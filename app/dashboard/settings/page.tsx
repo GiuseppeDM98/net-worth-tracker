@@ -392,6 +392,7 @@ export default function SettingsPage() {
         {mountedTabs.has('generale') && (
           <GeneraleTab
             slice={generale}
+            saved={draft.saved.generale}
             onChange={setGenerale}
             declarations={declarations}
             ownerId={ownerId}

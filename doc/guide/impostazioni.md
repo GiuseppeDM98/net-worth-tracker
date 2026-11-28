@@ -162,8 +162,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   there, doc/guide/email-pdf.md).
 - **«Email periodiche» has two rows** (2026-11-28, doc/guide/email-pdf.md): «Mensile» («Il 1° di ogni mese, sul mese
   appena chiuso») and «Annuale» («Il 1° gennaio, sull'anno appena chiuso»), each with its switch and, when the switch
-  is on, its «Invia ora» naming the last CLOSED period («Invia ora il riepilogo di ottobre 2026» / «… del 2025», from
-  `lastClosedMonth` / `lastClosedYear` on the Italian day); the recipients field is shared. `quarterlyEmailEnabled`,
+  is on IN THE SAVED SETTINGS, its «Invia ora» naming the last CLOSED period («Invia ora il riepilogo di ottobre 2026» /
+  «… del 2025», from `lastClosedMonth` / `lastClosedYear` on the Italian day); the recipients field is shared. The
+  route reads the stored document, so the button reads `draft.saved.generale` (the tab's `saved` prop) and waits,
+  disabled, with «Salva prima le impostazioni: «Invia ora» spedisce quelle salvate.» while a switch or a recipient
+  carries an unsaved edit (owner, 2026-11-28: it followed the draft, and a recipient just typed was not sent to;
+  `__tests__/generaleTab.email.test.tsx`). `quarterlyEmailEnabled`,
   `semiAnnualEmailEnabled` and `weeklyBudgetEmailEnabled` left all five places and `getSettingsAdmin` that day;
   the values already stored stay in the documents, read by nothing.
 - **Store a boolean explicitly, never derive it** from other fields. All feature toggles live in

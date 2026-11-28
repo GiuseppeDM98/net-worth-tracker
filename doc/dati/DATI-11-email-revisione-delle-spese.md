@@ -52,7 +52,8 @@ much it saves a month and a year, and the rows that show it.
 
 - **Decision 25** (owner, 2026-11-23): monthly, an email of its own.
 - **Decision 26** (owner, 2026-11-23): the day after, with the period closed (C5).
-- **Decision 27** (owner, 2026-11-23): Opus 5.5.
+- **Decision 27** (owner, 2026-11-23): Opus 5.5 — superseded for the emails on 2026-11-28; **decision 97** (owner,
+  2026-11-28): this email reads `EMAIL_ANALYSIS_MODEL`, Sonnet 5.5 at effort `high` (`lib/constants/aiModels.ts`).
 - **Decision 75** (owner, 2026-11-23, DATI-10): one cron per email family, each in its own hour — this one at 20:00
   UTC, the fourth entry of `vercel.json` (Vercel allows a hundred a project on every plan).
 - **Decision 77** (owner, 2026-11-23): the «Budget» tile reads a monthly line against the month and an annual line
@@ -70,7 +71,8 @@ much it saves a month and a year, and the rows that show it.
     `keepValidCuts` drops it. «IMPEGNI RICORRENTI» is the sum of the month's rows of a recorded series or instalment
     plan (`RowLine.recurring`), whatever their type. Taxes and medical rows are kept out by the prompt only.
   - (f) «Invia ora» for this email too, on the last closed month.
-  - (g) effort `high`, `max_tokens` 16.000: a batch with no reader waiting, as the periodic emails (DATI-10 (e)).
+  - (g) effort `high`, `max_tokens` 16.000: a batch with no reader waiting, as the periodic emails (`EMAIL_AI_MAX_TOKENS` in
+    `lib/server/monthlyEmailService.ts`; doc/guide/email-pdf.md).
   - (h) the history's floor (`cashflowHistoryStartYear`) applies, as in every cashflow query (decision 73; `selectRows` in `lib/utils/assistantExpenseQueries.ts`).
   - (i) a refund — a spending row with a positive amount — counts as spending, as in the queries (`Math.abs` in `selectRows`, `lib/utils/assistantExpenseQueries.ts`).
 
@@ -354,7 +356,8 @@ Se il mese non offre tre tagli difendibili, proponine meno.
   `export function spendingReviewDueOn(todayIso: string): { year: number; month: number; periodKey: string } | null` —
   null after day `EMAIL_CATCH_UP_DAYS`, else the month of `lastClosedMonth` with `periodKey = monthPeriodKey(year,
   month)`.
-- New route `app/api/cron/spending-review/route.ts`, the shape of DATI-10's `periodic-emails` route: `export const
+- New route `app/api/cron/spending-review/route.ts`, the shape of `app/api/cron/periodic-emails/route.ts` (its per-account step is the private `sendDueEmail`, typed on
+  `DueEmail`: this route writes its own, on `SPENDING_REVIEW_KIND`): `export const
   maxDuration = 300;`, the secret check, `const due = spendingReviewDueOn(getItalyDateIso(now))` — null → `{
   success: true, emails: { sent: 0, skipped: 0, errors: 0 } }` without reading the users; else, for each user but
   the demo one, one after the other: `settings.spendingReviewEmailEnabled` and recipients present (else skipped,
@@ -365,7 +368,7 @@ Se il mese non offre tre tagli difendibili, proponine meno.
 - `app/api/user/monthly-email/send/route.ts`: `periodType: 'spending-review'` joins the two accepted values → the
   last closed month, `spendingReviewEmailEnabled` required as the other two require their switch; a `false` from
   `buildAndSendSpendingReview` → 404 `{ error: 'Nessuna spesa registrata nel mese' }`; after a send,
-  `confirmEmailDelivery(…, true)`. The demo's 403 and the token's own uid are DATI-10's.
+  `confirmEmailDelivery(…, true)`. The demo's 403 and the token's own uid stay as the route has them.
 - Setting `spendingReviewEmailEnabled?: boolean` (default false) in the five places (`types/assets.ts:491`,
   `getSettings`, BOTH write chains of `setSettings`, `settingsDraft.ts`, `getSettingsAdmin`) and the fixtures
   (`__tests__/fixtures/storedSettings.ts`: `STORED_SETTINGS`, and `FULL_PAGE_SETTINGS` at `true`; `WRITTEN_KEYS`).
@@ -376,7 +379,9 @@ Se il mese non offre tre tagli difendibili, proponine meno.
 - `components/settings/tabs/GeneraleTab.tsx`, tile «Email periodiche»: a third row «Revisione delle spese» — «Il 1°
   di ogni mese: le spese del mese appena chiuso, riga per riga, con i tagli proposti dall'AI» — its switch (disabled
   in demo as the other two) and its «Invia ora la revisione di {mese anno}», a button of the same look as the other
-  two rows' (it sends an email; the model's text is marked in the email).
+  two rows' (it sends an email; the model's text is marked in the email), shown, like theirs, when its switch is on in
+  the SAVED settings and disabled while the tile carries an unsaved edit (the tab's `saved` prop,
+  doc/guide/impostazioni.md).
 
 ## 5. Constraints and traps
 
@@ -384,7 +389,7 @@ Se il mese non offre tre tagli difendibili, proponine meno.
   mechanism.
 - **Settings — the FIVE places** (doc/guide/impostazioni.md): the new flag enters all five and `WRITTEN_KEYS`.
 - **Classification by `type`, transfers out, the Italian day**: inherited from the queries — R1 holds it here too.
-- **Opus 5.5 refuses a forced `tool_choice`**: the structured answer goes through `output_config.format`, as the
+- **A forced `tool_choice` is refused with adaptive thinking**: the structured answer goes through `output_config.format`, as the
   Consulente's.
 - **The model's figures are never printed unchecked**: `keepValidCuts` is the gate; the closing's sums are code.
 - **The Out-Of-DOM Token Rule** and the emails' mark for model text (doc/guide/email-pdf.md: a tile on `--muted`
@@ -393,11 +398,12 @@ Se il mese non offre tre tagli difendibili, proponine meno.
 - **«The AI comment is a tile in SECOND position»** (AGENTS.md, doc/guide/email-pdf.md): this email is the declared
   exception (decision 78), written in the guide by this session.
 - **`__tests__/vercelConfig.test.ts`** holds the crons — its «keeps the three crons» case becomes four — and reads
-  the route's source for `export const maxDuration = 300;`, as DATI-10's V1 does.
+  the route's source for `export const maxDuration = 300;`, as `__tests__/vercelConfig.test.ts` does for the two others.
 - **Key by id, label by name**: the review matches a category to its history by the queries' `key`; a cut is
   matched by the LABEL the model read, folded.
 - **A cron route's cold import is slow under Vitest** and **the confirm never sits in the `try` that releases**:
-  both as in DATI-10 (§ 5, § 4.3).
+  both as in `__tests__/cronPeriodicEmails.test.ts` (the `beforeAll` import) and `sendDueEmail` in
+  `app/api/cron/periodic-emails/route.ts` (the confirm in a `try` of its own).
 - **A probe never opens a control that spends**: Resend and the model are mocked in every automated step.
 - **No owner data**: fixtures are «Consegne a domicilio 20 €» × 5, «Abbonamento 15 €», «Mutuo 500 €».
 
@@ -415,7 +421,7 @@ Se il mese non offre tre tagli difendibili, proponine meno.
 | K1 | unit · same | `keepValidCuts`: an unknown category, a saving above the category's month, a saving of zero, a repeated category are dropped; the category's spelling becomes the data's; at most five | no ceiling check |
 | K2 | unit · same | one valid cut of eight proposed → one kept (fewer than three is allowed) | return `[]` under three |
 | K3 | unit · same | a category whose month is one «Mutuo 500 €» `debt` row is `debtOnly` and a cut on it is dropped; a category with a `debt` row and a `fixed` one is not `debtOnly` | drop the `debtOnly` test |
-| A1 | unit · `__tests__/spendingReviewEmailService.test.ts` (new) | the request: model `claude-opus-5-5`, a `json_schema` format, no `tool_choice`, the static system; the user content has every row of the fixture; a monthly budget line over its ceiling is printed «nel mese», an annual one «nell'anno fino a ottobre», an income target reached is not printed | rows capped at 10; keep the `income` lines |
+| A1 | unit · `__tests__/spendingReviewEmailService.test.ts` (new) | the request: model `EMAIL_ANALYSIS_MODEL` (`claude-sonnet-5-5`), a `json_schema` format, no `tool_choice`, the static system; the user content has every row of the fixture; a monthly budget line over its ceiling is printed «nel mese», an annual one «nell'anno fino a ottobre», an income target reached is not printed | rows capped at 10; keep the `income` lines |
 | A2 | unit · same | the model throwing, a `max_tokens` stop, invalid JSON → the email is sent with «Questo mese l'AI non ha proposto tagli.»; one cut of four with a `why` of 300 characters → the other three are printed; an unreadable budget → the email leaves without its «Budget» tile; no rows in the month → not sent | throw to the caller; `safeParse` the whole answer |
 | H1 | unit · same | the HTML: the verdict before any tile; «Dove puoi tagliare» after «Le spese più grandi»; one card per kept cut with «€ al mese · € l'anno»; the code closing equals the sum of the kept cuts × 12; a note «<b>» is printed escaped | the section right after the verdict; drop `escapeHtml` |
 | U1 | unit · `__tests__/emailSchedule.test.ts` | `spendingReviewDueOn`: 1–3 November → October 2026, `periodKey` «2026-10»; 4 November → null | no window |
@@ -425,12 +431,13 @@ Se il mese non offre tre tagli difendibili, proponine meno.
 | S1 | unit · `__tests__/settingsDraft.test.ts`, `__tests__/settingsRoundTrip.test.ts` | the flag is in `WRITTEN_KEYS`, written by both chains of `setSettings` and read back at `true` | drop the flag from the no-merge chain of `setSettings` |
 | S2 | unit · `__tests__/monthlyEmailSendRoute.test.ts` | on 15 November «Invia ora» with `spending-review` sends October and confirms with `manual: true`; the setting off → 400; no spending row → 404 | send the month in progress |
 | N1 | unit · `__tests__/settingsNarrative.test.ts` | `describeEmails`: the three on → «Report mensile, annuale e revisione delle spese attivi, verso 2 destinatari.»; the review alone, no recipient → «Report revisione delle spese attivo, ma senza destinatari…» | drop the push |
-| D1 | dom · `__tests__/generaleTab.email.test.tsx` | DATI-10's assertion rewritten: exactly three switches — «Mensile», «Annuale», «Revisione delle spese» — the third off by default; its button reads «Invia ora la revisione di ottobre 2026» on 15 November | default the third switch to on |
+| D1 | dom · `__tests__/generaleTab.email.test.tsx` | its two-switch assertion rewritten: exactly three switches — «Mensile», «Annuale», «Revisione delle spese» — the third off by default; its button reads «Invia ora la revisione di ottobre 2026» on 15 November | default the third switch to on |
 | E1 | e2e · `e2e/settings.spec.ts` | toggling «Revisione delle spese» and saving persists | — (presence) |
 
-The harnesses are DATI-10's: `cronSpendingReview.test.ts` imports its route in a `beforeAll` with a 60 s timeout and
-runs the real ledger on the in-memory `adminDb`; `spendingReviewEmailService.test.ts` spies
-`Anthropic.Beta.Messages.prototype.stream` returning `{ finalMessage }` and mocks Resend and
+The harnesses are those of `__tests__/cronPeriodicEmails.test.ts` and `__tests__/fixtures/fakeAdminDb.ts`: `cronSpendingReview.test.ts` imports its route in a `beforeAll` with a 60 s timeout and
+runs the real ledger on the in-memory `adminDb`; `spendingReviewEmailService.test.ts` mocks
+`@anthropic-ai/sdk` with a `beta.messages.stream` returning `{ finalMessage }`, as `__tests__/monthlyEmailService.test.ts`
+does, and mocks Resend and
 `buildAssistantToolContext`.
 
 ## 7. Guided verification (WORKFLOW.md § 2)

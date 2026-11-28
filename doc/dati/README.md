@@ -136,7 +136,9 @@
 25. A new monthly email of its own, «Revisione delle spese» (every row of the closed month, twelve months of
     comparison, the budget, three to five cuts with their figure), with its own switch.
 26. Sent the day AFTER the period ends, with the period closed (and the Italian window in place of the UTC one).
-27. The emails' model: Opus 5.5.
+27. The emails' model: Opus 5.5. Superseded in DATI-10's phase F (owner, 2026-11-28): Sonnet 5.5 at effort `high`
+    (`EMAIL_ANALYSIS_MODEL`, doc/guide/email-pdf.md: on Opus a monthly comment took 168–204 s, and 1 January sends
+    two in one call under 300 s); for the spending review, decision 97.
 28. Daily archive: no reconstruction of the past; daily volatility and drawdown turn on with enough days and until
     then stay monthly, saying so.
 29. A new instrument in a purchase: ONE card that creates the instrument and records the purchase with one
@@ -272,6 +274,11 @@ Taken with the retirement prompt (2026-11-24):
     is published before that spec's retirement: the additive before or with the merge to `main`, the removal after
     the deploy and alone.
 
+Taken at the retirement of DATI-10 (2026-11-28):
+
+97. The «Revisione delle spese» (DATI-11) reads `EMAIL_ANALYSIS_MODEL`, Sonnet 5.5 at effort `high`, like the
+    periodic emails: decision 27's Opus 5.5 does not carry over to it.
+
 ## 4. The adopted choices (reversible before the implementation; each is listed in full in its spec § 3)
 
 | Spec | The adopted choices that shape it |
@@ -332,7 +339,6 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [10](DATI-10-email-tenute-e-giorno-dopo.md) | Periodic emails: two kept, sent the day after, once | M | 08 | Opus 5.5 · medium | implemented — 2026-11-28, branch `feat/dati-10-email-tenute` |
 | [11](DATI-11-email-revisione-delle-spese.md) | The «Revisione delle spese» email | L | 09, 10 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 25 rilievi, 2 decisioni |
 | [12](DATI-12-andamento-strumenti.md) | Patrimonio › Andamento: the instruments | L | — | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 29 rilievi, 5 decisioni |
 | [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni |
@@ -352,7 +358,8 @@ Still to be seen in production after a retirement (the calendar's, never waited 
 written before the deploy, corrected one by one on their payment day or at their asset's next trade; 07 — a foreign
 record announced before the deploy (no `fxSource`), converted again at the ECB rate of its payment day by the cron;
 09 — the server log line `[assistant] tools: N calls, R rounds, S s`, to read in the first week after the deploy of
-2026-11-26.
+2026-11-26; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
+key of `/api/cron/periodic-emails`'s response in Vercel's log.
 
 ## 7. Shared contracts (name, signature, file — as this section states them, in every spec that reads them)
 
@@ -477,7 +484,10 @@ says so; it never changes what is there. The full text of each is in the spec th
 
 ### C5 — the email schedule and the ledger of sends (created by DATI-10; extended by 11)
 
-Built by DATI-10 on 2026-11-28 exactly as below; «Invia ora» confirms its send with `manual: true`.
+Built by DATI-10 on 2026-11-28 as below; «Invia ora» confirms its send with `manual: true`. Read against the code at
+the retirement (2026-11-28): every name and signature unchanged; the per-account step of the cron is the private
+`sendDueEmail` of `app/api/cron/periodic-emails/route.ts`, typed on `DueEmail`. The guide: doc/guide/email-pdf.md
+§ Periodic Emails.
 
 - `lib/utils/emailSchedule.ts`: `type PeriodicEmailKind = 'monthly' | 'yearly'`, `interface DueEmail`,
   `EMAIL_CATCH_UP_DAYS = 3`, `monthPeriodKey(year, month)`, `lastClosedMonth(todayIso)`, `lastClosedYear(todayIso)`,
@@ -489,7 +499,7 @@ Built by DATI-10 on 2026-11-28 exactly as below; «Invia ora» confirms its send
 - `lib/server/emailHtml.ts`: `emailAppLink(appUrl)` (read by 11).
 - The cron of the periodic emails: `/api/cron/periodic-emails`, `0 19 * * *` UTC.
 - The period's window is the Italian one (`getItalyMonthBoundsUtc`); the emails' model is
-  `EMAIL_ANALYSIS_MODEL = 'claude-opus-5-5'`.
+  `EMAIL_ANALYSIS_MODEL = 'claude-sonnet-5-5'` (decisions 27 and 97).
 - **Added by DATI-11**: `SPENDING_REVIEW_KIND = 'spending-review'`, `spendingReviewDueOn(todayIso)`; the cron
   `/api/cron/spending-review`, `0 20 * * *` UTC.
 
@@ -605,11 +615,11 @@ Built by DATI-10 on 2026-11-28 exactly as below; «Invia ora» confirms its send
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 10 11 12 13 14 15 16 17 18 19 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 11 12 13 14 15 16 17 18 19 20 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-09 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27); the next spec is DATI-10. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-09 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28); the next spec is DATI-11. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)
