@@ -1,6 +1,6 @@
 /**
  * The ONE month-end spending projection of the app (Panoramica, Tracciamento, Budget and the
- * budget emails all read it): a plain linear extrapolation of what is booked up to today, plus
+ * monthly email's budget alerts all read it): a plain linear extrapolation of what is booked up to today, plus
  * the rows already dated after today as they are. SDK-free on purpose — the server's email
  * builders import it, and the narrative modules that used to own it pull the Firebase chain.
  */

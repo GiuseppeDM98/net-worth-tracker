@@ -1427,7 +1427,7 @@ useEffect(() => {
 - **Do** use inverted sign semantics (parameterized `positiveGood: boolean`) for expense delta annotations. A positive Spese delta means spending increased — the color should be `text-destructive`, opposite to the income logic. Never hardcode positive-as-green (raw `text-green-*`) in components that handle both income and expense metrics; use the `text-positive` / `text-destructive` tokens so the sign colors follow the theme.
 
 - **Do** take an out-of-DOM colour from `lib/constants/printTokens.ts` (**The Out-Of-DOM Token Rule**): an email and a PDF have no cascade, so the hex is the token, and every one of them must be the sRGB rendering of a declaration in `globals.css`.
-- **Do** name the window a figure is measured over when it is not the one the surface is titled after (**The Declared-Window Rule**): a "Totale" export that floors the cashflow at 2025 says so, and an email sent on Sunday says that none of its numbers are weekly.
+- **Do** name the window a figure is measured over when it is not the one the surface is titled after (**The Declared-Window Rule**): a "Totale" export that floors the cashflow at 2025 says so.
 - **Do** lay an email out in nested tables with percentage widths. Outlook on Windows renders through Word: flexbox and grid do not exist there, and a card that relies on them collapses.
 - **Do** generate the email's opening sentence from rules and put the AI comment under it. The comment's generation is non-blocking by design, so a message that opens on it opens on nothing whenever the model is unavailable.
 
