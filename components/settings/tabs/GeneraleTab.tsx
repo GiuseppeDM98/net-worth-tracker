@@ -73,6 +73,8 @@ function createFamilyMemberId(): string {
 
 export interface GeneraleTabProps {
   slice: GeneraleSlice;
+  /** The slice as last saved: «Invia ora» sends to the stored settings, so its button reads them. */
+  saved: GeneraleSlice;
   onChange: (patch: Partial<GeneraleSlice>) => void;
   /** The read-only tiles' fields (FIRE's parameters, the Assistant's preferences). */
   declarations: SettingsDeclarations;
@@ -89,6 +91,7 @@ export interface GeneraleTabProps {
 
 export function GeneraleTab({
   slice,
+  saved,
   onChange,
   declarations,
   ownerId,
@@ -123,6 +126,13 @@ export function GeneraleTab({
   const emailToday = getItalyDateIso(new Date());
   const lastMonth = lastClosedMonth(emailToday);
   const lastYear = lastClosedYear(emailToday);
+  // The send route reads the STORED settings (owner, 2026-11-28): the button appears for a period
+  // switched on there, and waits for «Salva» while the switches or the recipients carry an edit —
+  // otherwise a switch never saved showed a button, and a recipient just typed was not written to.
+  const emailEditsUnsaved =
+    monthlyEmailEnabled !== saved.monthlyEmailEnabled ||
+    yearlyEmailEnabled !== saved.yearlyEmailEnabled ||
+    monthlyEmailRecipients.join(',') !== saved.monthlyEmailRecipients.join(',');
 
   // Famiglia — add/update/remove a member row, each a patch of the slice.
   const addFamilyMemberRow = () => {
@@ -625,6 +635,7 @@ export function GeneraleTab({
                   help: 'Il 1° di ogni mese, sul mese appena chiuso',
                   sendLabel: `Invia ora il riepilogo di ${MONTH_NAMES[lastMonth.month - 1].toLowerCase()} ${lastMonth.year}`,
                   checked: monthlyEmailEnabled,
+                  sendable: saved.monthlyEmailEnabled,
                 },
                 {
                   id: 'yearlyEmailEnabled',
@@ -633,6 +644,7 @@ export function GeneraleTab({
                   help: "Il 1° gennaio, sull'anno appena chiuso",
                   sendLabel: `Invia ora il riepilogo del ${lastYear}`,
                   checked: yearlyEmailEnabled,
+                  sendable: saved.yearlyEmailEnabled,
                 },
               ] as const).map((row) => (
                 <div key={row.id} className="py-3">
@@ -649,13 +661,13 @@ export function GeneraleTab({
                       className={cn('shrink-0', INTERACTIVE_CONTROL_CLASS)}
                     />
                   </div>
-                  {row.checked && (
+                  {row.sendable && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       className="mt-2.5"
-                      disabled={isDemo || monthlyEmailRecipients.length === 0 || sendingTestEmailType !== null}
+                      disabled={isDemo || emailEditsUnsaved || saved.monthlyEmailRecipients.length === 0 || sendingTestEmailType !== null}
                       onClick={() => void sendTestEmail(row.type)}
                     >
                       {sendingTestEmailType === row.type ? (
@@ -673,9 +685,11 @@ export function GeneraleTab({
                   )}
                 </div>
               ))}
-              {anyEmailEnabled && (
+              {(saved.monthlyEmailEnabled || saved.yearlyEmailEnabled) && (
                 <p className="pt-3 text-[11px] leading-[1.45] text-muted-foreground">
-                  Manda adesso il riepilogo dell&apos;ultimo periodo chiuso, anche se è già partito.
+                  {emailEditsUnsaved
+                    ? 'Salva prima le impostazioni: «Invia ora» spedisce quelle salvate.'
+                    : "Manda adesso il riepilogo dell'ultimo periodo chiuso, anche se è già partito."}
                 </p>
               )}
             </div>

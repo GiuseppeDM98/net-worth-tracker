@@ -582,6 +582,10 @@ The current `vercel.json` file contains:
     {
       "path": "/api/cron/daily-dividend-processing",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/periodic-emails",
+      "schedule": "0 19 * * *"
     }
   ]
 }
@@ -590,6 +594,7 @@ The current `vercel.json` file contains:
 **What this does**:
 - `/api/cron/monthly-snapshot`: Creates or updates monthly portfolio snapshots for all users
 - `/api/cron/daily-dividend-processing`: Scrapes recent dividends, creates matching cashflow entries when payment dates are reached, and schedules next bond coupons
+- `/api/cron/periodic-emails`: On the 1st (the 2nd and 3rd catch up) sends each account's monthly email for the month just closed, and on 1 January the yearly too, each period once (doc/guide/email-pdf.md)
 - `schedule`: When to run (cron syntax format, UTC)
 
 #### Cron Schedule Format
