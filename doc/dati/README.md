@@ -350,7 +350,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [12](DATI-12-andamento-strumenti.md) | Patrimonio › Andamento: the instruments | L | — | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 29 rilievi, 5 decisioni |
+| [12](DATI-12-andamento-strumenti.md) | Patrimonio › Andamento: the instruments | L | — | Opus 5.5 · medium | implemented (2026-11-29) |
 | [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni |
 | [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |
 | [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
@@ -523,7 +523,7 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 - `lib/utils/assetPerformanceDeltas.ts`: exported `hasNoMarketPrice(asset)` (an account, a pension fund, a loan, a
   property: read by 13 and 15) and `snapshotUnitPrice(row: { quantity; price; totalValue }): number | null`.
 - `lib/utils/andamentoMatrix.ts`: `type AndamentoMeasure = 'price' | 'value'`, `AndamentoCell`, `AndamentoRow`,
-  `AndamentoMatrix { year; months; rows }`, `buildInstrumentMatrix({ year, assets, snapshots, trades, today })`,
+  `AndamentoMatrix { period; columns; months; rows; netOfTrades }`, `buildInstrumentMatrix({ year, assets, snapshots, trades, today })`,
   `listMatrixYears(snapshots)`, `summarizeMatrix(matrix): AndamentoSummary`.
 - `lib/utils/andamentoNarrative.ts`: `buildAndamentoVerdict(summary, rows, year, isCurrentYear)`,
   `selectAndamentoStrip(summary, tileId)`. `lib/utils/assetsTabs.ts`: `ASSETS_TAB_IDS`, `AssetsTabId`,
@@ -531,6 +531,33 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 - The tab: `/dashboard/assets?tab=andamento`, `components/assets/AndamentoTab.tsx` (`AndamentoTabProps`), loaded
   on demand; the shared heat scale `components/ui/heatmap-scale.tsx` (`HEATMAP_STEPS`, `heatmapCellStyle`,
   `HeatmapLegend`).
+- **As built by DATI-12** (2026-11-29; the guide: doc/guide/patrimonio-andamento.md): `hasNoMarketPrice(asset:
+  Pick<Asset, 'type'>): boolean` and `snapshotUnitPrice(row: { quantity; totalValue }): number | null` (the row's
+  `price` is not read: the unit is `totalValue / quantity`); the matrix's types and functions as written above, plus
+  `AndamentoSummary` (the counts, `best` and `worst` by the price YTD); `buildAndamentoVerdict(summary, rows: number,
+  year, isCurrentYear): PageVerdictModel`, `selectAndamentoStrip(summary, tileId): StripFigure[]` (two cells: the tile,
+  `VERDICT_REST_SECTION`); `AndamentoTabProps { assets; snapshotsQuery: UseQueryResult<MonthlySnapshot[]>; trades:
+  AssetTransaction[] | null; performance; today }` and `ANDAMENTO_TILE_ID`; `AndamentoLineProps { label; measure;
+  cells: AndamentoCell[]; priced; height? }` (the line uses Recharts' own Tooltip — owner, 2026-11-29); `getInitialTab(
+  param: string | null): AssetsTabId`; the heat scale also exports `heatmapStepOf` and `HeatmapLegend`'s
+  `emptyLabels: { label; outline? }[]`. Strumenti lost its Δ columns and toggle for the link `onOpenAndamento`; its
+  table may scroll at 1440 with composite chips, the sticky actions held inside the tile (owner, 2026-11-29). A
+  price cell keeps the fill and prints its figure on a chip of the card's surface (`bg-card text-foreground`), never
+  on the fill: on the fill no ink is AA on every palette, the chip is AA on all sixteen theme blocks (owner,
+  2026-11-29) — a matrix that reuses `AndamentoCellBlock` inherits it. **Widened in the same session (owner,
+  2026-11-29)**: `type AndamentoPeriod = number | 'all'` (`buildInstrumentMatrix`'s `year`; «Storico» is `'all'`:
+  one column per snapshot across the years), `type MonthKey = { year; month }`; `AndamentoMatrix { period; columns:
+  MonthKey[]; months: MonthKey[]; rows; netOfTrades: boolean }`; `AndamentoCell` gains `year` and `valuePct` (the
+  euro gain on the euro at work); `AndamentoRow`'s YTD bounds are `ytdFrom` / `ytdTo: MonthKey | null` (were
+  `ytdFromMonth` / `ytdToMonth`); `trades: readonly AndamentoTrade[] | null` (`Pick<AssetTransaction, 'assetId' |
+  'date' | 'isBaseline' | 'type' | 'quantity' | 'priceEur'>`; null = the Registro unread, the gross change);
+  `valueDelta` and `ytdValueDelta` are NET of the buys and sales (an entry with no buy in the Registro: `valueDelta`
+  null, the euro end column from that month's value); `isPeriodBase(matrix, key)`, `sameMonth(a, b)`;
+  `buildAndamentoVerdict(summary, rows, period: number | { from: MonthKey }, isCurrentYear)`; `AndamentoLineProps`
+  gains `history?`; `AndamentoCell` also gains `boughtEur`, `soldEur` (the month's trades at their price, 0 without)
+  and `grossValueDelta` (trades included), read by the cell's tooltip (`describeMonthTrades`) and the line's
+  triangles (`buildAndamentoLinePoints`, `LinePoint`); the period in the URL, `?anno=storico | <year>`. DATI-13's class matrix reads a `MonthKey`
+  column list, not a month number.
 - **Added by DATI-13**: `ClassCell`, `ClassRow`, `ClassMatrix`, `buildClassMatrix({ year, snapshots, today })`,
   `largestWeightMove(matrix)`, `buildClassVerdict`, `selectClassStrip(matrix, tileId)`;
   `lib/utils/andamentoDaily.ts`. **Changed by DATI-13, and said in both specs**: `AndamentoTabProps` gains

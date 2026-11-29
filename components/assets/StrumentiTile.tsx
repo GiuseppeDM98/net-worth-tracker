@@ -3,10 +3,10 @@
  *
  * The tile answers "cosa possiedo?": eyebrow, a reading line (how many instruments, how many
  * priced by hand, how concentrated the top of the table is), then the table itself. It stays a
- * table because this is the management page: sortable columns (the three Δ windows included),
- * the «Andamento» VIEW — the three Δ windows in place of Quantità · Prezzo · PMC · TER, so the
- * table never scrolls at 1440 — the optional grouping by class, the `--chart-3` tint on
- * hand-priced rows and the two-click delete.
+ * table because this is the management page: sortable columns, the optional grouping by class,
+ * the `--chart-3` tint on hand-priced rows and the two-click delete. How each instrument moved
+ * month by month is Patrimonio's «Andamento» tab (since 2026-11-29): the link «Andamento» opens it,
+ * and the three Δ columns that a toggle used to show here became its matrix.
  *
  * An instrument sold out WITH a history in the Registro leaves the list for a closed group at the
  * bottom (`ArchivedInstruments`, 2026-11-23), and one with operations of the owner's has a
@@ -16,7 +16,7 @@
  * a hand-valued holding (a property, a fund, a private-equity stake) prints its VALUE and when
  * it was typed («valore a mano dal 12/08»), never a quantity of 130.000 at 1,0000 €; a bond
  * prints its maturity and its next coupon under the name, so a BTP is not typographically a
- * crypto row; and the actions column is sticky, so switching «Andamento» on never scrolls the
+ * crypto row; and the actions column is sticky, so a table that ever scrolls never takes the
  * only gestures of the page out of view (it did, by 202px at 1440).
  *
  * Below `desktop:` the table becomes a flat list of expandable rows (`AssetRow`): a card per
@@ -24,10 +24,10 @@
  * 2026-10-07): until then both were, the hidden copy included, with every phone row's sparkline
  * mounted inside it. Since 2026-10-14 the tile itself is a closed ROW below `desktop:`
  * (`collapse`, `patrimonio-strumenti`): the list mounts at its first opening, and each row draws
- * its sparkline at ITS first opening. The two toggles are remembered per browser
- * (localStorage): a reader who compares the Δ windows every month should not re-enable them.
+ * its sparkline at ITS first opening; an opened row keeps its three Δ windows. The grouping and the
+ * sold-out group's toggle are remembered per browser (localStorage).
  *
- * The numbers are not computed here. Δ columns and the unit-price series come from
+ * The numbers are not computed here. The phone rows' Δ and the unit-price series come from
  * `lib/utils/assetPerformanceDeltas.ts`; the concentration and the bond facts from
  * `patrimonioSummary.ts`; the words from `patrimonioNarrative.ts`. Every dialog is owned by the
  * page (one AssetDialog serves the header, the Liquidità tile and this table); the tile only
@@ -44,7 +44,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Info,
   LayoutGrid,
   Pencil,
   PiggyBank,
@@ -96,7 +95,6 @@ import {
   InstrumentClassChip,
   RealEstateValueTooltip,
   describeAssetRowSubLine,
-  formatDeltaPercent,
   resolveMortgageOf,
 } from '@/components/assets/AssetRow';
 
@@ -108,21 +106,12 @@ import {
 const ArchivedInstruments = lazyComponent(() => import('@/components/assets/ArchivedInstruments').then((m) => m.ArchivedInstruments));
 const ARCHIVED_FALLBACK = <div className="mt-3 h-10 border-t border-border max-desktop:h-12" aria-hidden="true" />;
 
-const DELTA_WINDOWS = [
-  { key: 'lastSnapshotDelta', label: 'Δ Mese' },
-  { key: 'ytdDelta', label: 'Δ YTD' },
-  { key: 'allTimeDelta', label: 'Δ Inizio' },
-] as const;
-
-type DeltaKey = (typeof DELTA_WINDOWS)[number]['key'];
-type SortColumn = 'value' | 'gainPct' | 'weight' | 'name' | 'class' | DeltaKey;
+type SortColumn = 'value' | 'gainPct' | 'weight' | 'name' | 'class';
 type SortDir = 'asc' | 'desc';
 interface SortState {
   column: SortColumn;
   dir: SortDir;
 }
-
-const DELTA_KEYS: ReadonlySet<string> = new Set(DELTA_WINDOWS.map((w) => w.key));
 
 const HEAD_CLASS = cn(TILE_SUB_EYEBROW_CLASS, 'whitespace-nowrap px-1.5 py-2.5 text-right font-semibold');
 const CELL_CLASS = 'whitespace-nowrap px-1.5 py-2 text-right text-[13px] align-middle';
@@ -133,14 +122,13 @@ const MANUAL_ROW_TINT = 'bg-[color-mix(in_oklch,var(--chart-3)_6%,var(--card))]'
  * The actions column stays in view if the table ever scrolls (a narrow desktop, a long group
  * header): sticky at `right-0` — the sticky constraint is measured from the scroller's CONTENT
  * edge, so a `right-5` meant to mirror the wrapper's `px-5` pushed the column 20px over the
- * last Δ cell on a table that did not scroll at all (seen 2026-09-14) — on the card surface so
+ * last cell on a table that did not scroll at all (seen 2026-09-14) — on the card surface so
  * the cells behind slide under it, with a 1px left rule only while the table actually scrolls.
  */
 const STICKY_ACTIONS_CLASS = 'sticky right-0 z-[1] bg-card';
 
-/** The toggles are remembered per browser: a monthly reader keeps the Δ windows on and the sold-out group open. */
+/** The toggles are remembered per browser: a reader keeps the grouping and the sold-out group as they left them. */
 const STORAGE_KEYS = {
-  showDeltas: 'patrimonio.strumenti.andamento',
   groupByClass: 'patrimonio.strumenti.raggruppa',
   showArchived: 'patrimonio.strumenti.azzerati',
 } as const;
@@ -304,6 +292,8 @@ interface StrumentiTileProps {
    * instrument at zero WITH rows joins the closed group, one with operations of the owner's cannot be deleted.
    */
   ledgerFootprints?: ReadonlyMap<string, LedgerFootprint> | null;
+  /** The link «Andamento»: the page switches to its Andamento tab (2026-11-29). */
+  onOpenAndamento?: () => void;
   className?: string;
 }
 
@@ -330,6 +320,7 @@ export function StrumentiTile({
   allAssets,
   tradedAssetIds = null,
   ledgerFootprints = null,
+  onOpenAndamento,
   className,
 }: StrumentiTileProps) {
   // The rows' «Modifica» waits while the assets on screen are a restored copy being reread.
@@ -363,9 +354,7 @@ export function StrumentiTile({
   usePreloadWhenIdle(ASSET_ROW_LAZY_CHARTS, !isDesktop);
 
   const [sortState, setSortState] = useState<SortState | null>(null);
-  // Off by default: the Δ view replaces the price columns (see `showPriceColumns`). Both
-  // toggles come back the way the reader left them (per browser).
-  const [showDeltas, setShowDeltas] = useState(() => readStoredToggle(STORAGE_KEYS.showDeltas));
+  // Both toggles come back the way the reader left them (per browser).
   const [groupByClass, setGroupByClass] = useState(() => readStoredToggle(STORAGE_KEYS.groupByClass));
   const [showArchived, setShowArchived] = useState(() => readStoredToggle(STORAGE_KEYS.showArchived));
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -385,7 +374,7 @@ export function StrumentiTile({
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [showDeltas, groupByClass, assets.length, isDesktop]);
+  }, [groupByClass, assets.length, isDesktop]);
 
   // A sold-out row (the group's, or one with no history that stays in the list as «Azzerato») is not
   // something the user owns: the reading counts held positions only.
@@ -419,13 +408,6 @@ export function StrumentiTile({
     [ownerId, deleteAssetMutation, assets],
   );
 
-  const toggleShowDeltas = () => {
-    setShowDeltas((prev) => {
-      writeStoredToggle(STORAGE_KEYS.showDeltas, !prev);
-      return !prev;
-    });
-  };
-
   const toggleShowArchived = () => {
     setShowArchived((prev) => {
       writeStoredToggle(STORAGE_KEYS.showArchived, !prev);
@@ -455,17 +437,6 @@ export function StrumentiTile({
     if (!sortState) return live;
     const gainPct = (a: Asset) => computeUnrealizedGain(a)?.gainPercent ?? 0;
     return [...live].sort((a, b) => {
-      // A Δ column: a row without the window (a pension fund, a hand-valued row) goes last in
-      // both directions — «no measure» is not the smallest measure.
-      if (DELTA_KEYS.has(sortState.column)) {
-        const key = sortState.column as DeltaKey;
-        const da = performance[a.id]?.[key] ?? null;
-        const db = performance[b.id]?.[key] ?? null;
-        if (da === null && db === null) return 0;
-        if (da === null) return 1;
-        if (db === null) return -1;
-        return sortState.dir === 'asc' ? da - db : db - da;
-      }
       let cmp = 0;
       switch (sortState.column) {
         case 'value':
@@ -485,7 +456,7 @@ export function StrumentiTile({
       }
       return sortState.dir === 'asc' ? cmp : -cmp;
     });
-  }, [live, sortState, performance]);
+  }, [live, sortState]);
 
   // Grouped mode: an ordered map keyed by display class, in first-occurrence order of the sort.
   const groupedAssets = useMemo(() => {
@@ -508,12 +479,8 @@ export function StrumentiTile({
     });
   };
 
-  // «Andamento» is a VIEW, not four more columns: the price columns (Quantità · Prezzo · PMC ·
-  // TER) leave the table and the three Δ windows take their place, so at 1440 nothing scrolls
-  // and the actions never leave the reader's sight. With the Δ columns simply appended, the
-  // sticky actions column covered them at rest — hiding what the toggle exists to show.
-  const showPriceColumns = !showDeltas;
-  const columnCount = 5 + (showPriceColumns ? 4 : 0) + (showDeltas ? DELTA_WINDOWS.length : 0) + 1;
+  // Nome · Classe · Quantità · Prezzo · PMC · TER · Valore · Peso · G/P · the actions.
+  const columnCount = 10;
   const stickyCellClass = cn(STICKY_ACTIONS_CLASS, tableScrolls && 'border-l border-border');
 
   const renderRow = (asset: Asset) => {
@@ -522,7 +489,6 @@ export function StrumentiTile({
     // A hand-VALUED holding (no market quote at all, as opposed to a quoted one the owner
     // prices by hand): its quantity, price and PMC describe the storage, not the holding.
     const isHandValued = !hasMarketPrice(asset.type, asset.subCategory);
-    const perf = performance[asset.id];
     const gain = computeUnrealizedGain(asset);
     const withCost = gain !== null;
     const gainLoss = gain?.gainLoss ?? 0;
@@ -567,31 +533,27 @@ export function StrumentiTile({
         <td className={cn(CELL_CLASS, 'text-left')}>
           <InstrumentClassChip asset={asset} />
         </td>
-        {showPriceColumns && (
-          <>
-            <td className={cn(CELL_CLASS, 'font-mono tabular-nums')}>{isHandValued ? dash : formatNumber(asset.quantity, 2)}</td>
-            <td className={cn(CELL_CLASS, 'font-mono tabular-nums')}>
-              {isHandValued ? dash : formatCurrency(asset.currentPrice, asset.currency, 4)}
-            </td>
-            <td className={cn(CELL_CLASS, 'font-mono tabular-nums')}>
-              {pmcEur !== undefined || nativePmc !== undefined ? (
-                <span className="flex flex-col items-end leading-tight">
-                  {pmcEur !== undefined && <span>{formatCurrency(pmcEur, 'EUR', 4)}</span>}
-                  {nativePmc !== undefined && (
-                    <span className={cn(pmcEur !== undefined && 'text-[11px] text-muted-foreground')}>
-                      {formatCurrency(nativePmc, asset.currency, 4)}
-                    </span>
-                  )}
+        <td className={cn(CELL_CLASS, 'font-mono tabular-nums')}>{isHandValued ? dash : formatNumber(asset.quantity, 2)}</td>
+        <td className={cn(CELL_CLASS, 'font-mono tabular-nums')}>
+          {isHandValued ? dash : formatCurrency(asset.currentPrice, asset.currency, 4)}
+        </td>
+        <td className={cn(CELL_CLASS, 'font-mono tabular-nums')}>
+          {pmcEur !== undefined || nativePmc !== undefined ? (
+            <span className="flex flex-col items-end leading-tight">
+              {pmcEur !== undefined && <span>{formatCurrency(pmcEur, 'EUR', 4)}</span>}
+              {nativePmc !== undefined && (
+                <span className={cn(pmcEur !== undefined && 'text-[11px] text-muted-foreground')}>
+                  {formatCurrency(nativePmc, asset.currency, 4)}
                 </span>
-              ) : (
-                dash
               )}
-            </td>
-            <td className={cn(CELL_CLASS, 'font-mono tabular-nums text-muted-foreground')}>
-              {asset.totalExpenseRatio ? formatPercentage(asset.totalExpenseRatio, 2) : '—'}
-            </td>
-          </>
-        )}
+            </span>
+          ) : (
+            dash
+          )}
+        </td>
+        <td className={cn(CELL_CLASS, 'font-mono tabular-nums text-muted-foreground')}>
+          {asset.totalExpenseRatio ? formatPercentage(asset.totalExpenseRatio, 2) : '—'}
+        </td>
         <td className={cn(CELL_CLASS, 'font-mono font-semibold tabular-nums')}>
           {mortgage ? <RealEstateValueTooltip asset={asset} value={value} debt={mortgage.debt} /> : formatCurrency(value)}
         </td>
@@ -614,12 +576,6 @@ export function StrumentiTile({
             dash
           )}
         </td>
-        {showDeltas &&
-          DELTA_WINDOWS.map(({ key }) => (
-            <td key={key} className={cn(CELL_CLASS, 'font-mono font-semibold tabular-nums', getMetricValueColor(perf?.[key] ?? null, 'percentage'))}>
-              {formatDeltaPercent(perf?.[key] ?? null)}
-            </td>
-          ))}
         <td className={cn(CELL_CLASS, stickyCellClass, isManualPrice && MANUAL_ROW_TINT)}>
           <div className="flex justify-end gap-0.5">
             {withCost && (
@@ -716,8 +672,8 @@ export function StrumentiTile({
       eyebrow="Strumenti"
       ariaLabel="Strumenti"
       aside={
-        // The «Intestatario» filter at every width (as a row it is a control of the panel); the two
-        // toggles exist at 1440 only (their columns are the table's).
+        // The «Intestatario» filter at every width (as a row it is a control of the panel); the link
+        // «Andamento» and the grouping toggle at 1440 only (below it the link opens the panel).
         showOwnerFilter || (assets.length > 0 && !collapse) ? (
           <div className="flex items-center gap-1.5">
             {showOwnerFilter && (
@@ -736,17 +692,12 @@ export function StrumentiTile({
             )}
             {assets.length > 0 && !collapse && (
               <div className="hidden items-center gap-1.5 desktop:flex">
-                <Button
-                  type="button"
-                  variant={showDeltas ? 'default' : 'outline'}
-                  size="sm"
-                  className="h-8 px-2.5 text-[11px]"
-                  onClick={toggleShowDeltas}
-                  aria-pressed={showDeltas}
-                >
-                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                  Andamento
-                </Button>
+                {onOpenAndamento && (
+                  <Button type="button" variant="link" size="sm" className="h-8 px-2 text-[11px] text-foreground" onClick={onOpenAndamento}>
+                    <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                    Andamento
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant={groupByClass ? 'default' : 'outline'}
@@ -781,11 +732,20 @@ export function StrumentiTile({
             {announcement}
           </span>
 
+          {/* Below `desktop:` the aside holding the link is not mounted: the link is the open panel's
+              first line, a 44px target of its own (a control never sits in a row's button). */}
+          {collapse && onOpenAndamento && (
+            <Button type="button" variant="link" className="mt-1 h-11 self-start px-0 text-[13px] text-foreground" onClick={onOpenAndamento}>
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />
+              Andamento
+            </Button>
+          )}
+
           {live.length === 0 && archived.length > 0 ? (
             // Every instrument is in the group below: a sentence in place of an empty table.
             <p className="mt-3 text-[13px] text-muted-foreground">{ALL_ARCHIVED_SENTENCE}</p>
           ) : !isDesktop ? (
-            // Below desktop: flat expandable rows (the Δ windows and actions live inside each).
+            // Below desktop: flat expandable rows (the three Δ windows and the actions live inside each).
             <div className="mt-2 flex flex-col divide-y divide-border">
               {sortedAssets.map((asset) => (
                 <AssetRow
@@ -814,49 +774,21 @@ export function StrumentiTile({
               ))}
             </div>
           ) : (
-            // Desktop: the table. Scrolls inside the tile when the Δ columns are on; the actions
-            // column stays put.
+            // Desktop: the table. Scrolls inside the tile should it ever be wider than it; the
+            // actions column stays put.
             <div ref={scrollerRef} className="-mx-5 mt-2 overflow-x-auto px-5">
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
                     <SortHead column="name" align="left" sortState={sortState} onSort={handleSort}>Nome</SortHead>
                     <SortHead column="class" align="left" sortState={sortState} onSort={handleSort}>Classe</SortHead>
-                    {showPriceColumns && (
-                      <>
-                        <th scope="col" className={HEAD_CLASS}>Quantità</th>
-                        <th scope="col" className={HEAD_CLASS}>Prezzo</th>
-                        <th scope="col" className={HEAD_CLASS}>PMC</th>
-                        <th scope="col" className={HEAD_CLASS}>TER</th>
-                      </>
-                    )}
+                    <th scope="col" className={HEAD_CLASS}>Quantità</th>
+                    <th scope="col" className={HEAD_CLASS}>Prezzo</th>
+                    <th scope="col" className={HEAD_CLASS}>PMC</th>
+                    <th scope="col" className={HEAD_CLASS}>TER</th>
                     <SortHead column="value" sortState={sortState} onSort={handleSort}>Valore</SortHead>
                     <SortHead column="weight" sortState={sortState} onSort={handleSort}>Peso</SortHead>
                     <SortHead column="gainPct" sortState={sortState} onSort={handleSort}>G/P</SortHead>
-                    {showDeltas &&
-                      DELTA_WINDOWS.map(({ key, label }) => (
-                        <SortHead key={key} column={key} sortState={sortState} onSort={handleSort}>
-                          {key === 'allTimeDelta' ? (
-                            // The three Δ columns are price variations over time windows, not G/P.
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="inline-flex cursor-help items-center gap-1">
-                                    {label}
-                                    <Info className="h-3 w-3" aria-hidden="true" />
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent className="max-w-[240px] text-left font-normal normal-case tracking-normal">
-                                  Variazione del prezzo unitario nel periodo (dal primo dato registrato, per Δ Inizio). Diverso dal
-                                  G/P, che confronta col prezzo medio di carico (PMC). Per fondi pensione e conti non esiste.
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          ) : (
-                            label
-                          )}
-                        </SortHead>
-                      ))}
                     {/* Named for a screen reader only: a visible «AZIONI» sat over a column of «Azioni» class chips. */}
                     <th scope="col" className={cn(HEAD_CLASS, stickyCellClass)}>
                       <span className="sr-only">Azioni sulla riga</span>
@@ -889,14 +821,12 @@ export function StrumentiTile({
           )}
 
           {/* The tint is a theme slot (blue on the default light theme), so the copy names the
-              meaning, not a hue; the «Andamento» sentence only where the toggle exists. */}
+              meaning, not a hue; the PMC sentence only where the table exists. */}
           <p className="mt-auto border-t border-border pt-3.5 text-[11px] text-muted-foreground">
             {manualCount > 0 && <span>Righe evidenziate: prezzo inserito a mano.</span>}
             {manualCount > 0 && <span className="hidden desktop:inline"> · </span>}
             <span className="hidden desktop:inline">
-              {showDeltas
-                ? 'Le colonne Δ sono variazioni del prezzo unitario nel periodo, non G/P; spegni «Andamento» per tornare a quantità, prezzo, PMC e TER.'
-                : 'Il PMC è in euro, senza commissioni; uno strumento in valuta mostra sotto anche il PMC nella sua valuta. «Andamento» mostra le variazioni di prezzo al posto di queste colonne.'}
+              Il PMC è in euro, senza commissioni; uno strumento in valuta mostra sotto anche il PMC nella sua valuta. Mese per mese: «Andamento».
             </span>
             <span className="desktop:hidden">{manualCount === 0 && 'Apri una riga per i dettagli, le variazioni di prezzo e le azioni.'}</span>
           </p>

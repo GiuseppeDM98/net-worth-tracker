@@ -1,0 +1,31 @@
+/**
+ * Patrimonio › Andamento on a tablet (2026-11-29), at 768 and 1024 × 768 (the project runs both):
+ * the list of rows that open, as at 390 — no table below `desktop:` — and the 4 × 3 grid of an
+ * opened row stays inside `main`.
+ *
+ * Seen red on 2026-11-29 with the grid of an opened row at a fixed width.
+ */
+
+import { test, expect } from '@playwright/test';
+import { expectNoOverflow, isLandscape } from './tabletLayout';
+
+test.setTimeout(120_000);
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+test('the list of rows that open, the twelve months in a 4 × 3 grid, nothing sideways', async ({ page }) => {
+  await page.goto('/dashboard/assets?tab=andamento', { waitUntil: 'load' });
+  const list = page.getByRole('list', { name: 'Strumenti, mese per mese' });
+  await expect(list, isLandscape(page) ? 'landscape' : '768').toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('region', { name: /Matrice di Andamento/ })).toHaveCount(0);
+
+  const toggle = list.locator('li[data-andamento-row="seed-btc"]').getByRole('button').first();
+  await toggle.click();
+  const cells = list.locator('li[data-andamento-row="seed-btc"] [data-andamento-cell]');
+  await expect(cells).toHaveCount(12);
+  // Four columns: the first and the fifth month start a row each.
+  const [first, fifth] = await Promise.all([cells.nth(0).boundingBox(), cells.nth(4).boundingBox()]);
+  expect(Math.round(fifth!.x)).toBe(Math.round(first!.x));
+  expect(fifth!.y).toBeGreaterThan(first!.y);
+
+  await expectNoOverflow(page);
+});
