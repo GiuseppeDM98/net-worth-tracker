@@ -473,6 +473,7 @@ describe('describeEmails', () => {
     ).toBe('Report mensile attivo, ma senza destinatari: aggiungi un indirizzo o non parte nulla.');
   });
 
+  // The spending review (2026-11-29): both cases seen red with its `active.push` removed.
   it('names the spending review after the two reports', () => {
     expect(plain(describeEmails({ monthly: true, yearly: true, spendingReview: true, recipientCount: 2 }))).toBe(
       'Report mensile, annuale e revisione delle spese attivi, verso 2 destinatari.',

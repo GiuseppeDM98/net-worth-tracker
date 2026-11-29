@@ -148,24 +148,28 @@ docker compose --env-file .env.local down
 
 ## Cron Jobs
 
-Vercel runs the two cron jobs automatically. In a Docker deployment you need to trigger them yourself.
+Vercel runs the four cron jobs of `vercel.json` automatically. In a Docker deployment you need to trigger them yourself.
 
-The two endpoints:
-- `POST /api/cron/monthly-snapshot` — creates monthly portfolio snapshots for all users
-- `POST /api/cron/daily-dividend-processing` — processes dividend data and creates cashflow entries
+The four endpoints (all `GET`):
+- `GET /api/cron/monthly-snapshot` — creates monthly portfolio snapshots for all users
+- `GET /api/cron/daily-dividend-processing` — processes dividend data and creates cashflow entries
+- `GET /api/cron/periodic-emails` — the monthly and yearly emails; it acts only on the 1st–3rd of a month (once per period), so run it daily
+- `GET /api/cron/spending-review` — the monthly «Revisione delle spese» email; same days, same rule
 
-Both require the `Authorization: Bearer $CRON_SECRET` header.
+Each requires the `Authorization: Bearer $CRON_SECRET` header.
 
 ### Option A — external scheduler (recommended, zero-maintenance)
 
 Use a free service like [cron-job.org](https://cron-job.org) or [easycron.com](https://www.easycron.com):
 
-1. Create two jobs with the following settings:
+1. Create four jobs with the following settings:
 
 | Job | URL | Schedule (UTC) |
 |-----|-----|----------------|
 | Monthly Snapshot | `https://your-domain.com/api/cron/monthly-snapshot` | `0 18 28-31 * *` |
 | Daily Dividends | `https://your-domain.com/api/cron/daily-dividend-processing` | `0 18 * * *` |
+| Periodic Emails | `https://your-domain.com/api/cron/periodic-emails` | `0 19 * * *` |
+| Spending Review | `https://your-domain.com/api/cron/spending-review` | `0 20 * * *` |
 
 2. Add an HTTP header to each job:
    ```
@@ -178,9 +182,11 @@ Use a free service like [cron-job.org](https://cron-job.org) or [easycron.com](h
 # Edit the server crontab
 crontab -e
 
-# Add these two lines (replace YOUR_URL and YOUR_SECRET)
+# Add these four lines (replace YOUR_URL and YOUR_SECRET)
 0 18 28-31 * * curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/monthly-snapshot
 0 18 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/daily-dividend-processing
+0 19 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/periodic-emails
+0 20 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/spending-review
 ```
 
 ### Option C — cron sidecar in docker-compose
@@ -198,6 +204,8 @@ Add a lightweight cron container to `docker-compose.yml`:
     command: >
       sh -c "echo '0 18 28-31 * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/monthly-snapshot' > /etc/crontabs/root &&
              echo '0 18 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/daily-dividend-processing' >> /etc/crontabs/root &&
+             echo '0 19 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/periodic-emails' >> /etc/crontabs/root &&
+             echo '0 20 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/spending-review' >> /etc/crontabs/root &&
              crond -f -l 2"
     restart: unless-stopped
 ```

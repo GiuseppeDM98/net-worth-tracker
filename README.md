@@ -332,7 +332,7 @@ and a pension fund unlocking inside the projection's horizon). Note: the emulato
 
 1. Import the repository on [vercel.com](https://vercel.com)
 2. Add all environment variables from `.env.local`
-3. Deploy — cron jobs for snapshots and dividends, and the region the functions run in (`fra1`, next to Firestore), are configured in `vercel.json`
+3. Deploy — the four cron jobs (snapshots, dividends, the two email families), and the region the functions run in (`fra1`, next to Firestore), are configured in `vercel.json`
 
 Four cron jobs run daily:
 - `/api/cron/monthly-snapshot` (18:00 UTC) — Automatic monthly portfolio snapshots

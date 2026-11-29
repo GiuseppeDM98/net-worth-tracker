@@ -35,3 +35,5 @@
 - **Cashflow › Budget — molti budget annuali** — Improved the wide layout: «Budget annuali» spans the page with its budgets two by two, and «Tetto del mese» no longer stretches beside it, so its six-month bars keep a readable height.
 
 ## 📚 Documentation
+
+- **Self-hosting — i lavori pianificati** — Fixed the setup and Docker guides, which listed two or three scheduled jobs: they now list all four, the two email jobs included, with their hours and the GET calls they take.

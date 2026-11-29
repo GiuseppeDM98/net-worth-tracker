@@ -54,6 +54,7 @@ describe('vercel.json', () => {
    * The periodic emails leave from a cron of their own an hour after the snapshots (2026-11-28): Vercel
    * fires a daily cron anywhere inside its hour, and 19:00 UTC is still the same Italian day. The
    * spending review an hour after them (2026-11-29): one cron per email family, each in its own hour.
+   * Seen red with the fourth entry removed from `vercel.json`.
    */
   it('keeps the four crons, the emails an hour after the snapshots, the spending review an hour after them', () => {
     expect(config.crons).toEqual([
