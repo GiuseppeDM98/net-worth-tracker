@@ -151,6 +151,13 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   grows with the projects: restart the emulators past ~3 GB (the entry below). A worker's project is emptied with `DELETE
   /emulator/v1/projects/demo-net-worth-wN/databases/(default)/documents`; the next whole run seeds it again. What
   names them: `e2e/emulator.ts`; the measures: doc/guide/e2e-suite.md § The suite's speed.
+- **The base seed's two snapshots have their own `byAsset`** (2026-11-29, `scripts/seedEmulator.ts` → `seedSnapshots`):
+  the current month and the one before, both relative to the seed's day, share every row but `seed-btc`, which reads
+  `price: 53921.57` and `totalValue: 26960.78` in the previous month (the current 55.000 ÷ 1,02) — so Patrimonio ›
+  Andamento reads Bitcoin «+2,0» in the current month's column whatever the month (in January against the December
+  of slot 0), every other unit price flat. The snapshots' totals are not touched. **A change to the base seed
+  reaches a project only without its stamp**: the stamp is the month, so within the same month delete
+  `e2eSeedStamps/base` in every project (or start the emulators fresh) before the whole run.
 - **After a long session the Firestore emulator can refuse every gRPC WRITE while REST still answers** (2026-09-29,
   Windows machine: two full suites, six partial runs, four benchmarks and a mirror seed in one evening, the JVM at
   2,5 GB): `global-setup` died on the Centri seed's `WriteBatch.commit` with `4 DEADLINE_EXCEEDED … after 60.0s`, the

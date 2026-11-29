@@ -4,8 +4,9 @@
  * What only a browser can prove: the row stays ONE row under its prevailing class, while its chip
  * splits into proportional segments («Azioni · Obbl.» with the 60/40 stops in its gradient) and says
  * the shares to a screen reader; a leg under 5% gets no segment (a 97/3 fund reads «Azioni», plain
- * width); the 112px floor holds in the desktop table and nowhere else; the table still does not
- * scroll sideways with «Andamento» on; the group header keeps the plain chip; on a phone the chip
+ * width); the 112px floor holds in the desktop table and nowhere else; the table, its price columns
+ * always shown since the Δ view left for the «Andamento» tab (2026-11-29), may scroll sideways with
+ * these fixtures, and its sticky actions column stays inside the tile at both ends; the group header keeps the plain chip; on a phone the chip
  * ends before the amount even after a 12-character ticker, and `main` does not scroll sideways. The
  * label and share rules live in __tests__/assetDisplayClass.test.ts.
  *
@@ -108,14 +109,26 @@ test('a composite instrument keeps one row and splits its class chip — desktop
     await expect(capibaraChip.locator('.sr-only')).toHaveText('Azioni 97%, Liquidità 3%');
     expect((await capibaraChip.boundingBox())!.width).toBeLessThan(112);
 
-    // «Andamento» on, with the composites planted: the Classe column grew to at least 112px, and the
-    // table must still fit its tile (doc/guide/patrimonio.md: «at 1440 nothing scrolls»). The
-    // columnheader is the positive anchor that the view really switched before the measurement.
-    await switchOn(strumenti.getByRole('button', { name: 'Andamento', exact: true }));
-    await expect(strumenti.getByRole('columnheader', { name: /Δ Mese/ })).toBeVisible();
+    // With the composites planted the Classe column grew to at least 112px and the price columns are
+    // always on (2026-11-29): the table may scroll (57px on that day; it did in the default view before
+    // too), so what holds is the safety net — the sticky actions column inside the scroller at rest and
+    // scrolled to the end (owner, 2026-11-29). The PMC columnheader is the positive anchor that the
+    // price columns are on screen before the measurement.
+    await expect(strumenti.getByRole('columnheader', { name: /PMC/ })).toBeVisible();
     const scroller = strumenti.locator('div.overflow-x-auto').filter({ has: page.locator('table') });
-    const sideways = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(sideways).toBeLessThanOrEqual(0);
+    const actions = pellicanoRow.locator('td').last();
+    await expect(actions.getByRole('button', { name: `Elimina ${PELLICANO.name}` })).toBeVisible();
+    for (const end of ['start', 'end'] as const) {
+      await scroller.evaluate((el, to) => {
+        el.scrollLeft = to === 'end' ? el.scrollWidth : 0;
+      }, end);
+      const [box, frame] = await Promise.all([actions.boundingBox(), scroller.boundingBox()]);
+      expect(box!.x + box!.width, `the actions inside the tile (${end})`).toBeLessThanOrEqual(frame!.x + frame!.width + 1);
+      expect(box!.x, `the actions inside the tile (${end})`).toBeGreaterThanOrEqual(frame!.x);
+    }
+    await scroller.evaluate((el) => {
+      el.scrollLeft = 0;
+    });
 
     // The group header names the group: its chip stays plain. Grouping is OFF by default, so it is
     // switched on and a group header seen BEFORE the absence is asserted (AGENTS.md → Audit habits:

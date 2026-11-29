@@ -1,0 +1,68 @@
+/**
+ * Patrimonio › Andamento at 390 (2026-11-29): THE tile is a list of rows that open in place — never
+ * the table. A closed row prints two figures (the month and the YTD); an opened one shows its twelve
+ * months in a 4 × 3 grid and the line; the strip under the verdict has two cells; nothing pushes the
+ * page sideways and every target is at least 44 px. «Storico» opens a row as one titled block per
+ * year (owner, 2026-11-29), every cell inside one.
+ *
+ * Seen red on 2026-11-29 with the grid of an opened row at 6 × 2 and a fixed width (it overflows).
+ */
+
+import { test, expect } from '@playwright/test';
+import { expectNoOverflow } from './tabletLayout';
+
+test.setTimeout(120_000);
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const TOUCH_FLOOR = 44;
+
+test('the rows open inside THE tile, two figures closed, twelve months and the line open — 390', async ({ page }) => {
+  await page.goto('/dashboard/assets?tab=andamento', { waitUntil: 'load' });
+  const list = page.getByRole('list', { name: 'Strumenti, mese per mese' });
+  await expect(list).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('region', { name: /Matrice di Andamento/ })).toHaveCount(0);
+
+  await expect(page.getByRole('list', { name: 'Le cifre del verdetto' }).getByRole('listitem')).toHaveCount(2);
+
+  const bitcoin = list.locator('li[data-andamento-row="seed-btc"]');
+  const toggle = bitcoin.getByRole('button').first();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle.locator('[data-closed-figure]')).toHaveCount(2);
+  await expect(toggle).toContainText('+2,0');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(bitcoin.locator('[data-andamento-cell]')).toHaveCount(12);
+  await expect(bitcoin.getByRole('img', { name: /Prezzo unitario di Bitcoin/ })).toBeVisible();
+
+  await expectNoOverflow(page);
+
+  const targets = [
+    ...(await list.locator(':scope > li > button').all()),
+    ...(await page.getByRole('radio').filter({ visible: true }).all()),
+    page.getByRole('combobox', { name: 'Anno' }).filter({ visible: true }).first(),
+  ];
+  for (const target of targets) {
+    const box = await target.boundingBox();
+    expect(box, 'a target on screen').not.toBeNull();
+    expect(box!.height, (await target.textContent()) ?? '').toBeGreaterThanOrEqual(TOUCH_FLOOR);
+  }
+});
+
+test('«Storico» opens a row as one titled block per year, four columns each, nothing sideways — 390', async ({ page }) => {
+  await page.goto('/dashboard/assets?tab=andamento&anno=storico', { waitUntil: 'load' });
+  const list = page.getByRole('list', { name: 'Strumenti, mese per mese' });
+  await expect(list).toBeVisible({ timeout: 90_000 });
+
+  const bitcoin = list.locator('li[data-andamento-row="seed-btc"]');
+  await bitcoin.getByRole('button').first().click();
+  const blocks = bitcoin.locator('[data-andamento-year]');
+  expect(await blocks.count()).toBeGreaterThanOrEqual(1);
+  await expect(blocks.first()).toContainText(String(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).getFullYear()));
+  // At least the seed's two snapshots, and every cell inside a year's block.
+  const cells = await bitcoin.locator('[data-andamento-cell]').count();
+  expect(cells).toBeGreaterThanOrEqual(2);
+  await expect(blocks.locator('[data-andamento-cell]')).toHaveCount(cells);
+
+  await expectNoOverflow(page);
+});

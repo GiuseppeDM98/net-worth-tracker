@@ -1,6 +1,6 @@
 /**
- * Tests for lib/utils/assetPerformanceDeltas.ts — the Δ Mese / Δ YTD / Δ Inizio columns behind
- * Patrimonio's "Andamento" toggle, plus the per-instrument unit-price series of the mobile rows.
+ * Tests for lib/utils/assetPerformanceDeltas.ts — the Δ Mese / Δ YTD / Δ Inizio of an opened Strumenti
+ * row (Δ Inizio is also Andamento's «Da sempre»), plus the per-instrument unit-price series of the mobile rows.
  *
  * The rule under test: a Δ is a PRICE variation, measured on the canonical EUR unit price
  * (`totalValue / quantity` of the snapshot row, gross of debt for real estate) — never on the
