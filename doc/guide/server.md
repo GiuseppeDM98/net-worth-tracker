@@ -18,7 +18,9 @@
   an hour later, the same Italian day; doc/guide/email-pdf.md), `/api/cron/spending-review` at `0 20 * * *`
   (2026-11-29, one cron per email family in its own hour). The snapshot, the emails' and the review's routes declare
   `export const maxDuration = 300;`, read from their SOURCE by the test (importing a cron route drags its whole module
-  graph). The snapshot cron sends no email since that day.
+  graph). The snapshot cron sends no email since that day. **A new cron is written in four places** (2026-11-29):
+  `vercel.json` with its test, README.md § Deployment, SETUP.md § Step 5 (the JSON and its list) and DOCKER.md § Cron
+  Jobs (the three options) — no gate reads the last two, and both fell behind twice (2026-11-28, 2026-11-29).
 - **Validation**: `lib/server/validation.ts` owns the reusable schemas and `parseOr400` — never cast with `as { … }`
   first, coerce dates with `z.coerce.date()` (behind a string when they come from a request, below), and validate
   **Firestore-originated** inputs at the service entry point too.

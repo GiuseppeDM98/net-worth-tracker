@@ -9,7 +9,8 @@
  *
  * Each rule was seen red by the session that wrote it (2026-11-29): the rows capped at ten; the
  * income lines kept; the model's failure thrown to the caller; the whole answer `safeParse`d at once;
- * the cuts' section right after the verdict; `escapeHtml` dropped.
+ * the cuts' section right after the verdict; `escapeHtml` dropped. What comes back, in the prompt
+ * (owner, 2026-11-29), red again at the retirement with the «fuori budget» mark dropped from the rows.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromZonedTime } from 'date-fns-tz';
@@ -155,7 +156,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-describe('the request — A1', () => {
+describe('the request', () => {
   it('streams one structured request to the emails model, the static system, no tool_choice', async () => {
     await send();
     expect(createMock).not.toHaveBeenCalled();
@@ -185,7 +186,7 @@ describe('the request — A1', () => {
 
 // Owner, 2026-11-29 (phase F): the model sees what comes back and is told never to cut it, nor to build
 // a cut on one isolated row.
-describe('what comes back, in the prompt — A3', () => {
+describe('what comes back, in the prompt', () => {
   it('the refunds of the month, the rows «fuori budget» and «rimborsata», what comes back per category', async () => {
     const forOthers = { subCategoryId: 'sub-altri', subCategoryName: 'Acquisto per altri' };
     await send([
@@ -206,7 +207,7 @@ describe('what comes back, in the prompt — A3', () => {
   });
 });
 
-describe('the failures that still send — A2', () => {
+describe('the failures that still send', () => {
   it.each([
     ['the model throwing', () => streamMock.mockImplementation(() => { throw new Error('overloaded'); })],
     ['a max_tokens stop', () => answer({ cuts: [cut('Ristoranti', 40)] }, 'max_tokens')],
@@ -244,7 +245,7 @@ describe('the failures that still send — A2', () => {
   });
 });
 
-describe('the HTML — H1', () => {
+describe('the HTML', () => {
   it('verdict first, the cuts after «Le spese più grandi», one card per kept cut, the closing by code', async () => {
     answer({
       cuts: [

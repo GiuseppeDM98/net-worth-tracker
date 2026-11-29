@@ -10,7 +10,8 @@
  * `toISOString()`; the mean for the median; the history keyed by the folded label; each threshold of
  * «risen» dropped alone; `>` for `>=` on the repeated rows and the no-subcategory test dropped; the
  * committed total summed on the shown rows; a typical month from one month; a clock without the floor;
- * no ceiling on a cut; nothing kept under three cuts; the instalments-only test dropped.
+ * no ceiling on a cut; nothing kept under three cuts; the instalments-only test dropped. What comes
+ * back (owner, 2026-11-29) red again at the retirement with the cut's ceiling read without `refunded`.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -54,7 +55,7 @@ function monthly(months: string[], category: string, amount: number, extra: Part
 
 const JUL_SEP = ['2026-07', '2026-08', '2026-09'];
 
-describe('the month — R1', () => {
+describe('the month', () => {
   it('leaves out a transfer, an income row and a row at Italian midnight of the 1st of the next month', () => {
     const rows = [
       spend('2026-10-05', 'Spesa', 100),
@@ -70,7 +71,7 @@ describe('the month — R1', () => {
   });
 });
 
-describe('the history — R2', () => {
+describe('the history', () => {
   it('counts from the first month with a spending row, an empty month after it at zero, the typical month a median', () => {
     const months = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
     const rows = [
@@ -100,7 +101,7 @@ describe('the history — R2', () => {
   });
 });
 
-describe('what rose — R3', () => {
+describe('what rose', () => {
   const rows = [
     ...monthly(JUL_SEP, 'Ristoranti', 100),
     spend('2026-10-10', 'Ristoranti', 130),
@@ -124,7 +125,7 @@ describe('what rose — R3', () => {
   });
 });
 
-describe('what is new and what repeats — R4', () => {
+describe('what is new and what repeats', () => {
   it('a category absent from the history is new, one whose history rounds to 0,00 is not', () => {
     const rows = [
       ...monthly(JUL_SEP, 'Spesa', 100),
@@ -152,7 +153,7 @@ describe('what is new and what repeats — R4', () => {
   });
 });
 
-describe('the rows the model reads — R5', () => {
+describe('the rows the model reads', () => {
   it('450 rows → the first 400 by date, 50 omitted, no committed total', () => {
     const rows = Array.from({ length: 450 }, (_, index) =>
       spend(`2026-10-${String(1 + Math.floor(index / 15)).padStart(2, '0')}`, 'Spesa', 1, { isRecurring: index % 2 === 0 }),
@@ -178,7 +179,7 @@ describe('the rows the model reads — R5', () => {
   });
 });
 
-describe('without enough history — R6', () => {
+describe('without enough history', () => {
   it('two months of history: no typical month, nothing new or risen, and the verdict says why', () => {
     const rows = [
       ...monthly(['2026-08', '2026-09'], 'Spesa', 100),
@@ -207,7 +208,7 @@ describe('without enough history — R6', () => {
   });
 });
 
-describe('the history floor — R7', () => {
+describe('the history floor', () => {
   it('with a floor of 2026 the rows of 2025 are out, and the history counts from January', () => {
     const rows = [
       ...monthly(['2025-11', '2025-12'], 'Spesa', 1000),
@@ -225,7 +226,7 @@ function cut(category: string, monthlySaving: number, title = `Taglio ${category
   return { title, category, monthlySaving, why: 'perché', how: 'come' };
 }
 
-describe('the gate on the cuts — K1', () => {
+describe('the gate on the cuts', () => {
   const rows = [
     ...[1, 2, 3, 4, 5].map((day) => spend(`2026-10-0${day}`, 'Consegne a domicilio', 20)),
     spend('2026-10-06', 'Abbonamento', 15),
@@ -258,7 +259,7 @@ describe('the gate on the cuts — K1', () => {
     expect(kept).toHaveLength(5);
   });
 
-  it('one valid cut of eight is one cut — K2', () => {
+  it('one valid cut of eight is one cut', () => {
     const kept = keepValidCuts(
       [cut('Fenicottero', 1), cut('Pangolino', 1), cut('Abbonamento', 99), cut('Libri', -5), cut('Cinema', 0), cut('Vestiti', 500), cut('Altro', 3), cut('Libri', 12)],
       review,
@@ -267,7 +268,7 @@ describe('the gate on the cuts — K1', () => {
   });
 });
 
-describe('instalments are never a cut — K3', () => {
+describe('instalments are never a cut', () => {
   it('a category whose month is one «Mutuo 500 €» instalment is debt-only and its cut dropped; debt beside a fixed row is not', () => {
     const rows = [
       spend('2026-10-05', 'Mutuo', 500, { type: 'debt' }),
@@ -284,7 +285,7 @@ describe('instalments are never a cut — K3', () => {
 
 // Owner, 2026-11-29 (phase F): a purchase made for someone else comes back — as a row «Fuori dal budget»
 // or as an income row of the same subcategory — and what comes back is never a cut.
-describe('what comes back is never a cut — K4', () => {
+describe('what comes back is never a cut', () => {
   const income = (day: string, category: string, amount: number, subCategoryName: string) =>
     spend(day, category, -amount, { type: 'income', subCategoryId: `sub-${subCategoryName}`, subCategoryName });
   const forOthers = { subCategoryId: 'sub-altri', subCategoryName: 'Acquisto per altri' };

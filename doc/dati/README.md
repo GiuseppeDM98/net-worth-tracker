@@ -350,7 +350,6 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [11](DATI-11-email-revisione-delle-spese.md) | The «Revisione delle spese» email | L | 09, 10 | Opus 5.5 · medium | implemented — 2026-11-29, branch `feat/dati-11-revisione-spese` |
 | [12](DATI-12-andamento-strumenti.md) | Patrimonio › Andamento: the instruments | L | — | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 29 rilievi, 5 decisioni |
 | [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni |
 | [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |
@@ -370,7 +369,8 @@ written before the deploy, corrected one by one on their payment day or at their
 record announced before the deploy (no `fxSource`), converted again at the ECB rate of its payment day by the cron;
 09 — the server log line `[assistant] tools: N calls, R rounds, S s`, to read in the first week after the deploy of
 2026-11-26; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
-key of `/api/cron/periodic-emails`'s response in Vercel's log.
+key of `/api/cron/periodic-emails`'s response in Vercel's log; 11 — the first automatic «Revisione delle spese», at 20:00 UTC on
+the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd).
 
 ## 7. Shared contracts (name, signature, file — as this section states them, in every spec that reads them)
 
@@ -468,6 +468,8 @@ says so; it never changes what is there. The full text of each is in the spec th
   `lib/utils/assistantPortfolioQueries.ts` (`listTrades`, `TradeLine`, `dividendTotals`, …).
 - **Added by DATI-18**: `TradeLine.accruedEur`, and one sentence in the descriptions of `operazioni_registro` and
   `dividendi_cedole`.
+- **Added by DATI-11** (in its guided tour, 2026-11-29, decisions 98–99): `RowLine.outsideBudget?: true`, set by
+  `listRows` only for a row that does not count toward the budget (`countsTowardBudget`); every other name unchanged.
 - Registra and the emails receive no tool.
 
 ### C4 — the answer's tail and the system core (created by DATI-08, built 2026-11-25; read by 09, 10, 15, 16, 17)
@@ -512,7 +514,9 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 - The period's window is the Italian one (`getItalyMonthBoundsUtc`); the emails' model is
   `EMAIL_ANALYSIS_MODEL = 'claude-sonnet-5-5'` (decisions 27 and 97).
 - **Added by DATI-11**: `SPENDING_REVIEW_KIND = 'spending-review'`, `spendingReviewDueOn(todayIso)`; the cron
-  `/api/cron/spending-review`, `0 20 * * *` UTC.
+  `/api/cron/spending-review`, `0 20 * * *` UTC. As built (2026-11-29, read against the code at the retirement):
+  both names and the cron as written, `spendingReviewDueOn` returning `{ year, month, periodKey } | null`; the
+  route's per-account step is its own, on the kind. The guide: doc/guide/email-pdf.md § Revisione delle spese.
 
 ### C6 — the Andamento matrix (created by DATI-12; extended by 13; read by 13, 15)
 
@@ -626,11 +630,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 11 12 13 14 15 16 17 18 19 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 12 13 14 15 16 17 18 19 20 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-09 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28); the next spec is DATI-11. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-11 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 on 2026-11-29); the next spec is DATI-12. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)

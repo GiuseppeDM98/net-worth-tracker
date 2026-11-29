@@ -197,7 +197,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## Revisione delle spese (`lib/utils/spendingReview.ts`, `lib/server/spendingReviewEmailService.ts`)
 
-A third email (DATI-11, 2026-11-29), on its own switch `spendingReviewEmailEnabled` (off by default) and the same
+A third email (owner, 2026-11-23; built 2026-11-29), on its own switch `spendingReviewEmailEnabled` (off by default) and the same
 recipients: the month just closed, row by row, with three to five cuts proposed by the AI.
 
 - **Code computes, the model only proposes.** `buildSpendingReview` reads the month and up to twelve months before it
@@ -218,7 +218,7 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
   up to that month («nell'anno fino a ottobre»); income targets are not in it. An unreadable budget drops the tile,
   never the email.
 - **The request**: one `beta.messages.stream` to `EMAIL_ANALYSIS_MODEL` (Sonnet 5.5), adaptive thinking, effort
-  `high`, `max_tokens` 16.000, the answer as `output_config.format` json_schema — NO `tool_choice` (refused with
+  `high`, `max_tokens` 16.000 (`SPENDING_REVIEW_MAX_TOKENS`, the monthly's value of `EMAIL_AI_MAX_TOKENS`), the answer as `output_config.format` json_schema — NO `tool_choice` (refused with
   adaptive thinking), no tool loop: the static system `SPENDING_REVIEW_SYSTEM` and one message holding the review and
   every row of the month (at most `REVIEW_ROWS_CAP` = 400, the omission declared, «IMPEGNI RICORRENTI: non
   calcolati» then).
@@ -226,7 +226,7 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
   the model read, then spelt as the data's), when the category is made only of instalments (`debtOnly`), when it saves
   zero or more than the category spent, or repeats a category; at most five, fewer than three allowed. Each cut is
   parsed alone (`safeParse` per cut): one malformed cut does not cost the others.
-- **What comes back is never a cut** (owner, 2026-11-29, decisions 98–99, seen in phase F: a purchase for someone else,
+- **What comes back is never a cut** (owner, 2026-11-29, seen in the guided tour on the owner's own month: a purchase for someone else,
   refunded, was proposed as a cut): each category's `refunded` = its rows «Fuori dal budget» plus, for each
   subcategory an income row of the month names («Rimborsi › Acquisto per altri» against «Altro › Acquisto per
   altri»), its rows still in the budget up to that refund; `keepValidCuts` caps a cut at `month − refunded`. The
@@ -238,12 +238,12 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
   leaves with its tiles and «Questo mese l'AI non ha proposto tagli.» in the AI's tile — never a silent nothing,
   never a cut made up by code. No spending row in the month → nothing leaves (the cron releases the claim,
   «Invia ora» answers 404).
-- **The order is the declared exception to «the AI comment in SECOND position»** (decision 78): verdict → «Apri Net
+- **The order is the declared exception to «the AI comment in SECOND position»** (owner, 2026-11-23): verdict → «Apri Net
   Worth Tracker» → «Dove sono andati» → «Cosa è salito» → «Voci che si ripetono» → «Budget» → «Le spese più grandi»
   → the `--muted` tile «Tagli proposti dall'AI» with «Dove puoi tagliare» (one card per cut, `emailCards` in
   `lib/server/emailHtml.ts`) and the footer «Generato da Assistente AI…». Here the AI follows the tiles it cites.
-- **The cron** `/api/cron/spending-review` at `0 20 * * *` UTC (decision 75: one cron per family, each in its own
-  hour), `maxDuration = 300`: `spendingReviewDueOn` gives the month just closed on the 1st–3rd and null otherwise
+- **The cron** `/api/cron/spending-review` at `0 20 * * *` UTC (owner, 2026-11-23: one cron per email family,
+  each in its own hour), `maxDuration = 300`: `spendingReviewDueOn` gives the month just closed on the 1st–3rd and null otherwise
   (no read at all); per account the switch and the recipients are read BEFORE the claim (an account with the review
   off leaves no trace in the ledger), then claim → send → confirm in its own `try`, kind `SPENDING_REVIEW_KIND`.
   «Invia ora» (`periodType: 'spending-review'`) sends the last closed month and confirms with `manual: true`.

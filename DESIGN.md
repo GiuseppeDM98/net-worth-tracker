@@ -834,7 +834,7 @@ read «at risk» all month. First applied on Budget, 2026-08-23.
 
 ### Email Shell and Email Tile (out of the DOM)
 
-The two periodic emails are one card of 600px on `--muted`, `--card` inside a 1px `--border` at
+Every email — the two periodic ones and the spending review (2026-11-29) — is one card of 600px on `--muted`, `--card` inside a 1px `--border` at
 16px radius, and every block in it is a `<tr>` separated from its neighbours by a 1px rule rather
 than by a gap. **Every layout is a table**: Outlook on Windows renders through Word, which ignores
 flexbox, grid and most of `display`; radius and shadow are stated anyway and simply do not appear

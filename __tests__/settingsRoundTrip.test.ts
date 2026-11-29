@@ -284,6 +284,7 @@ describe('setSettings — scrittura, ramo senza targets (merge: true)', () => {
     expect(writtenPayload().expenseSplitEnabled).toBe(true);
   });
 
+  // 2026-11-29: seen red with the flag dropped from either chain of `setSettings`.
   it('writes spendingReviewEmailEnabled through both chains', async () => {
     await setSettings('user-1', { spendingReviewEmailEnabled: true } as AssetAllocationSettings);
     expect(writtenPayload().spendingReviewEmailEnabled).toBe(true);
