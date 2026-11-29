@@ -486,7 +486,8 @@ export interface AssetAllocationSettings {
   spendingRolesEnabled?: boolean;
   monthlyEmailEnabled?: boolean; // When true, the summary of the month just closed is sent on the 1st of the next (2nd and 3rd as catch-up)
   yearlyEmailEnabled?: boolean; // When true, the summary of the year just closed is sent on 1 January (2nd and 3rd as catch-up)
-  monthlyEmailRecipients?: string[]; // Recipient list shared by the monthly and the yearly summary emails
+  spendingReviewEmailEnabled?: boolean; // When true, the «Revisione delle spese» of the month just closed is sent on the 1st of the next (2nd and 3rd as catch-up)
+  monthlyEmailRecipients?: string[]; // Recipient list shared by the monthly, the yearly and the spending-review emails
   // Fondo pensione — household members, one RAL/eligibility per taxpayer (see FamilyMember). Feeds
   // computePensionTaxRecap in the Previdenza view, once per member with ≥1 linked fund. Editable
   // from Impostazioni → Preferenze → Famiglia, not part of the FIRE Coast tax params above.

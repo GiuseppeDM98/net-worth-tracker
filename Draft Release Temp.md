@@ -4,6 +4,7 @@
 
 ## ✨ New Features
 
+- **Email «Revisione delle spese»** — Added a monthly email, on its own switch: the day after the month closes the AI reads the spending row by row and proposes three to five cuts, each with its figure a month and a year. A purchase refunded to you, or marked «Fuori dal budget», is never proposed as a cut.
 - **Assistente — i conti esatti sulle tue spese** — Added tools the Assistente calls to total, compare and list the recorded cashflow over any period, category or single expense, and to read the budget and the cost centres: the figures are computed by code.
 - **Cashflow › Dividendi — dividendi esteri** — Added to the dividend form: the instrument's currency, «Ritenuta estera» and «Ritenuta italiana» for a foreign issuer, the ECB rate of the payment day or «Netto accreditato in euro» from the statement; a downloaded dividend is taxed at the instrument's own rate. A payment left on today's date now counts as received at once, where it showed «Attesa» until a reload.
 

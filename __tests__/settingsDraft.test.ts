@@ -45,7 +45,7 @@ const WRITTEN_KEYS = [
   'goalDrivenAllocationEnabled', 'includePrimaryResidenceInFIRE', 'laborIncomeCategoryIds', 'monthlyEmailEnabled',
   'monthlyEmailRecipients', 'pensionReturnStartMonth', 'performanceExcludesCash', 'performanceIncludesExcludedAssets',
   'performanceIncludesPensionFunds', 'plannedAnnualExpenses', 'realEstateCostCategories', 'riskFreeRate',
-  'spendingRolesEnabled', 'stampDutyEnabled', 'stampDutyRate', 'targets',
+  'spendingReviewEmailEnabled', 'spendingRolesEnabled', 'stampDutyEnabled', 'stampDutyRate', 'targets',
   'transferFeeCategoryId', 'transferFeeSubCategoryId', 'userAge', 'withdrawalRate',
   'yearlyEmailEnabled',
 ].sort();

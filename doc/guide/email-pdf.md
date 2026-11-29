@@ -1,12 +1,12 @@
 # Email periodiche e PDF export
 
-> **Quando aprire questa guida** — chi tocca `lib/server/{monthlyEmailService,emailHtml,emailPeriodComparison,emailAiComment,emailDeliveries}.ts`, `lib/utils/{emailNarrative,emailSchedule,pdfNarrative}.ts`, `lib/utils/pdfGenerator.tsx`, `lib/services/pdfDataService.ts`, `components/pdf/*`, `lib/constants/printTokens.ts`, il cron `app/api/cron/periodic-emails/route.ts`, «Invia ora» `app/api/user/monthly-email/send/route.ts`. Entrambe rendono fuori dal DOM: si verificano renderizzandole, e nessuna verifica è nella suite. In `AGENTS.md` resta lo stub con l'essenziale; qui c'è la regola completa. File: § *Files*, sotto.
+> **Quando aprire questa guida** — chi tocca `lib/server/{monthlyEmailService,emailHtml,emailPeriodComparison,emailAiComment,emailDeliveries,spendingReviewEmailService}.ts`, `lib/utils/{emailNarrative,emailSchedule,spendingReview,pdfNarrative}.ts`, `lib/utils/pdfGenerator.tsx`, `lib/services/pdfDataService.ts`, `components/pdf/*`, `lib/constants/printTokens.ts`, i cron `app/api/cron/{periodic-emails,spending-review}/route.ts`, «Invia ora» `app/api/user/monthly-email/send/route.ts`. Entrambe rendono fuori dal DOM: si verificano renderizzandole, e nessuna verifica è nella suite. In `AGENTS.md` resta lo stub con l'essenziale; qui c'è la regola completa. File: § *Files*, sotto.
 
 ## Files
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Email · PDF · token fuori dal DOM**: `lib/constants/printTokens.ts` (l'unica sede di un hex fuori dal DOM); email `lib/utils/emailNarrative.ts` (parole), `lib/server/emailHtml.ts` (chrome, tabelle annidate), `lib/server/{monthlyEmailService,emailPeriodComparison,emailAiComment}.ts`, what is due `lib/utils/emailSchedule.ts`, the ledger `lib/server/emailDeliveries.ts`; PDF `lib/utils/pdfNarrative.ts` (`pdfSafeText` = il confine WinAnsi), `components/pdf/primitives/*` (`PDF_RAMP`), `lib/utils/pdfGenerator.tsx` → `lib/services/pdfDataService.ts` → `components/pdf/{PDFDocument,sections/*}`, `lib/utils/pdfTimeFilters.ts`, `types/pdf.ts`; crons `app/api/cron/periodic-emails/route.ts` (the emails) and `app/api/cron/monthly-snapshot/route.ts` (the snapshot, phases 7-8), the manual send `app/api/user/monthly-email/send/route.ts`, `lib/server/{assetAdminRepository,dividendUseCase,dividendProcessor}.ts`
+- **Email · PDF · token fuori dal DOM**: `lib/constants/printTokens.ts` (l'unica sede di un hex fuori dal DOM); email `lib/utils/emailNarrative.ts` (parole), `lib/server/emailHtml.ts` (chrome, tabelle annidate), `lib/server/{monthlyEmailService,emailPeriodComparison,emailAiComment}.ts`, what is due `lib/utils/emailSchedule.ts`, the ledger `lib/server/emailDeliveries.ts`; the spending review `lib/utils/spendingReview.ts` (pure: the review, `keepValidCuts`, the verdict) and `lib/server/spendingReviewEmailService.ts` (budget, prompt, model, HTML, send), cron `app/api/cron/spending-review/route.ts`, tests `__tests__/{spendingReview,spendingReviewEmailService,cronSpendingReview}.test.ts`; PDF `lib/utils/pdfNarrative.ts` (`pdfSafeText` = il confine WinAnsi), `components/pdf/primitives/*` (`PDF_RAMP`), `lib/utils/pdfGenerator.tsx` → `lib/services/pdfDataService.ts` → `components/pdf/{PDFDocument,sections/*}`, `lib/utils/pdfTimeFilters.ts`, `types/pdf.ts`; crons `app/api/cron/periodic-emails/route.ts` (the emails) and `app/api/cron/monthly-snapshot/route.ts` (the snapshot, phases 7-8), the manual send `app/api/user/monthly-email/send/route.ts`, `lib/server/{assetAdminRepository,dividendUseCase,dividendProcessor}.ts`
 
 ## PDF Export (`lib/utils/pdfGenerator.tsx`, `lib/services/pdfDataService.ts`, `lib/utils/pdfTimeFilters.ts`)
 
@@ -94,7 +94,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **A verdict over tiles, out of the DOM** (2026-09-01). Both messages open on a RULE-GENERATED
   verdict from `lib/utils/emailNarrative.ts` — never on the AI comment, whose generation is
   non-blocking and can simply be absent, which is why an email that opened on it opened on a number
-  whenever Anthropic was unavailable. The comment is a tile on `--muted` in SECOND position. The
+  whenever Anthropic was unavailable. The comment is a tile on `--muted` in SECOND position (the spending review: after its tiles, § Revisione delle spese). The
   verdict's headline is also the hidden **preheader**, so the inbox preview answers the question.
 - **Every hex comes from `lib/constants/printTokens.ts`** and nothing else (DESIGN → *The Out-Of-DOM
   Token Rule*). The chrome — shell, verdict, tile, hero, KPI row, ranked rows, budget track,
@@ -195,6 +195,59 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   («l'81,0%», The Comma Rule, 2026-11-14), and so does the income tile's ranked category («Stipendio copre l'86,1%»,
   the share passed to the lead-in as a number).
 
+## Revisione delle spese (`lib/utils/spendingReview.ts`, `lib/server/spendingReviewEmailService.ts`)
+
+A third email (DATI-11, 2026-11-29), on its own switch `spendingReviewEmailEnabled` (off by default) and the same
+recipients: the month just closed, row by row, with three to five cuts proposed by the AI.
+
+- **Code computes, the model only proposes.** `buildSpendingReview` reads the month and up to twelve months before it
+  with the Assistente's queries (`totalsBy`, `listRows`, the `QueryClock` with its `cashflowHistoryStartYear` floor):
+  classification by `type`, transfers never counted, a refund counted as spending, the Italian day. It gives the
+  total against the «typical month» (the MEDIAN of the monthly totals from the first month that holds a spending row,
+  the empty months after it at zero — a median, so one month with a car repair does not raise the bar), each category
+  against its own average (matched by ID: a rename keeps the history), what rose, what is new, the subcategories with
+  four rows or more («Voci che si ripetono»), the largest rows, the committed total (rows of a series or an
+  instalment plan, whatever their type). The verdict (`describeReviewVerdict`), every tile and the cuts' closing
+  line («In tutto: X al mese, Y in un anno.») are code; the model writes only the cut cards.
+- **The thresholds**: a category «risen» needs BOTH +20 € and +15% over its average (`REVIEW_RISE_MIN_EUR`,
+  `REVIEW_RISE_MIN_SHARE`) — the euro alone flags a 2% drift on the rent, the share alone flags 3 € on 10 €; «new»
+  is a category absent from the history (one rounding to 0,00 is not); with fewer than three months of history
+  (`REVIEW_MIN_HISTORY_MONTHS`) there is no typical month, no «new» and no «risen», and the verdict says so.
+- **The budget tile** (`readOverBudget`, over `computeBudgetState` through `buildAssistantToolContext`): only the
+  spending lines over their ceiling — a monthly line against the month («nel mese»), an annual one against the year
+  up to that month («nell'anno fino a ottobre»); income targets are not in it. An unreadable budget drops the tile,
+  never the email.
+- **The request**: one `beta.messages.stream` to `EMAIL_ANALYSIS_MODEL` (Sonnet 5.5), adaptive thinking, effort
+  `high`, `max_tokens` 16.000, the answer as `output_config.format` json_schema — NO `tool_choice` (refused with
+  adaptive thinking), no tool loop: the static system `SPENDING_REVIEW_SYSTEM` and one message holding the review and
+  every row of the month (at most `REVIEW_ROWS_CAP` = 400, the omission declared, «IMPEGNI RICORRENTI: non
+  calcolati» then).
+- **The gate `keepValidCuts`**: a cut is dropped when its category is not in the month (matched by the folded LABEL
+  the model read, then spelt as the data's), when the category is made only of instalments (`debtOnly`), when it saves
+  zero or more than the category spent, or repeats a category; at most five, fewer than three allowed. Each cut is
+  parsed alone (`safeParse` per cut): one malformed cut does not cost the others.
+- **What comes back is never a cut** (owner, 2026-11-29, decisions 98–99, seen in phase F: a purchase for someone else,
+  refunded, was proposed as a cut): each category's `refunded` = its rows «Fuori dal budget» plus, for each
+  subcategory an income row of the month names («Rimborsi › Acquisto per altri» against «Altro › Acquisto per
+  altri»), its rows still in the budget up to that refund; `keepValidCuts` caps a cut at `month − refunded`. The
+  prompt lists «RIMBORSI DEL MESE», marks the rows «fuori budget» / «rimborsata» (`RowLine.outsideBudget`, set by
+  `listRows` only when true) and says «ne rientrano X» per category; the system forbids cutting them and forbids a
+  cut resting on one row under 100 € (`REVIEW_SINGLE_ROW_MIN_EUR`), even bundled with rows of another kind — a
+  single row of 100 € or more may be a cut (the prompt's rule alone: a cut names a category, not its rows).
+- **The failure modes**: the model throwing, a stop other than `end_turn`, invalid JSON or no valid cut → the email
+  leaves with its tiles and «Questo mese l'AI non ha proposto tagli.» in the AI's tile — never a silent nothing,
+  never a cut made up by code. No spending row in the month → nothing leaves (the cron releases the claim,
+  «Invia ora» answers 404).
+- **The order is the declared exception to «the AI comment in SECOND position»** (decision 78): verdict → «Apri Net
+  Worth Tracker» → «Dove sono andati» → «Cosa è salito» → «Voci che si ripetono» → «Budget» → «Le spese più grandi»
+  → the `--muted` tile «Tagli proposti dall'AI» with «Dove puoi tagliare» (one card per cut, `emailCards` in
+  `lib/server/emailHtml.ts`) and the footer «Generato da Assistente AI…». Here the AI follows the tiles it cites.
+- **The cron** `/api/cron/spending-review` at `0 20 * * *` UTC (decision 75: one cron per family, each in its own
+  hour), `maxDuration = 300`: `spendingReviewDueOn` gives the month just closed on the 1st–3rd and null otherwise
+  (no read at all); per account the switch and the recipients are read BEFORE the claim (an account with the review
+  off leaves no trace in the ledger), then claim → send → confirm in its own `try`, kind `SPENDING_REVIEW_KIND`.
+  «Invia ora» (`periodType: 'spending-review'`) sends the last closed month and confirms with `manual: true`.
+
 ## Verifying a surface with no DOM
 
 Moved here whole from `AGENTS.md` → *Commands* on 2026-09-20; the bullet «Verifying it means rendering it» above is the
@@ -247,6 +300,18 @@ PDF half seen from inside the section, this is the recipe for both surfaces.
 - **A confirm that fails after the email went out** leaves the claim «sending»: the same day nothing leaves again, but
   past `EMAIL_CLAIM_STALE_MS` the next day's run claims it and sends the period a second time.
 - **On 1 January the two emails arrive in no fixed order**: the two comments are written side by side.
+- **The spending review** (2026-11-29): a month above 400 rows is reviewed on its first 400 by date — the last days
+  are the ones the model does not read, the totals still count them; a category made of instalments only is never a
+  cut, while taxes and medical rows are kept out by the prompt alone; a cut on a subcategory's name is dropped (a cut
+  names a category); the cuts are proposals on one month, not a plan, and whether one was followed is not tracked;
+  there is no yearly review (a year is some 50 thousand tokens of rows: a different shape) and no review inside the
+  app (the Assistente answers the same question with its tools); with less than three months recorded there is no
+  «typical month», no «new» and no «risen»; past sixty categories in the history the smallest read as new; a run cut
+  by the function's timeout after the send leaves a stale claim, and the next day's run sends the review again.
+  A refund is matched by its subcategory's NAME and only inside the same month: one recorded in the next month, or
+  under another subcategory name, leaves the purchase cuttable unless the row is marked «Fuori dal budget»; a
+  one-off under 100 € spent for a reason the data does not hold is kept out only by the prompt (seen in phase F:
+  the model bundled one such row with rows of another kind to pass «at least two rows», which the rule now names).
 - **The comment keeps its six sections**, not the Assistente's one form (an email is scanned by section; the owner
   asked for the form in the chat). **No unsubscribe link**: the recipients are the owner's own list in Impostazioni.
 - **Fuori dal DOM restano tre punti ciechi**: le email non rispecchiano i cinque temi nominati (scelta — si leggono su una scheda bianca); «un hex sta solo in `printTokens`» è documentato ma **non applicato da un linter**; e `@react-pdf/renderer` scarta in SILENZIO ogni carattere fuori da WinAnsi (`pdfSafeText` copre U+2212; frecce, simboli ed emoji no). Le tre superfici si verificano solo renderizzandole, e **nessuna di quelle verifiche è nella suite**. doc/guide/email-pdf.md. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

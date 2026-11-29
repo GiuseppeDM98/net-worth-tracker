@@ -36,6 +36,7 @@ export const STORED_SETTINGS = {
   familyMembers: [{ id: 'm1', name: 'Paolo' }],
   expenseSplitEnabled: true,
   spendingRolesEnabled: true,
+  spendingReviewEmailEnabled: true,
   idealAllocation: STORED_IDEAL_ALLOCATION,
   dividendCashAssetId: 'cash-1',
   investmentCashAssetId: 'cash-invest',
@@ -125,6 +126,7 @@ export const FULL_PAGE_SETTINGS: AssetAllocationSettings = {
   pensionReturnStartMonth: '2026-07',
   monthlyEmailEnabled: true,
   yearlyEmailEnabled: true,
+  spendingReviewEmailEnabled: true,
   monthlyEmailRecipients: ['a@example.com', 'b@example.com'],
   familyMembers: [
     { id: 'm1', name: 'Paolo', grossAnnualIncome: 42000, isFirstEmploymentPost2007: true, firstEmploymentYear: 2015 },
