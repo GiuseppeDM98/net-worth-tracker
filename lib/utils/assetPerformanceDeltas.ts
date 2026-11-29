@@ -1,6 +1,9 @@
 /**
- * Per-instrument price deltas over three windows — the Δ Mese / Δ YTD / Δ Inizio columns behind
- * Patrimonio's "Andamento" toggle — and the unit-price series of the mobile rows' sparkline.
+ * Per-instrument price deltas over three windows — Mese / YTD / Inizio, the three Δ of an opened
+ * Strumenti row below `desktop:`, and Inizio as «Da sempre» in Patrimonio › Andamento — the
+ * unit-price series of those rows' sparkline, and the two rules the Andamento matrix shares with
+ * them: `hasNoMarketPrice` (who has no price to measure) and `snapshotUnitPrice` (a snapshot row's
+ * EUR unit). Until 2026-11-29 the three windows were also the table's Δ columns at 1440.
  *
  * A Δ is a PRICE variation, never a profit and never a value change. It is measured on the
  * canonical EUR unit price, `totalValue / quantity` of a snapshot row against
@@ -57,6 +60,20 @@ function isRealEstate(asset: Pick<Asset, 'type'>): boolean {
   return asset.type === 'realestate';
 }
 
+/**
+ * What has no market price to follow (owner, 2026-11-23): an account, a pension fund and a loan —
+ * their quantity carries the value — and the hand-valued property, whose «price» is the owner's own
+ * estimate. Andamento, the daily archive's readers and the Assistente's tools all ask here.
+ */
+export function hasNoMarketPrice(asset: Pick<Asset, 'type'>): boolean {
+  return hasNoUnitPrice(asset) || isRealEstate(asset);
+}
+
+/** One snapshot row's EUR unit price, for an instrument that has a market price; null without a quantity. */
+export function snapshotUnitPrice(row: { quantity: number; totalValue: number }): number | null {
+  return row.quantity > 0 ? row.totalValue / row.quantity : null;
+}
+
 /** Today's EUR unit price; null when there is no quantity to divide by, or for a loan (a debt has no price). */
 function currentUnitPrice(asset: Asset): number | null {
   if (!(asset.quantity > 0) || isLoanAsset(asset)) return null;
@@ -73,8 +90,9 @@ function unitPriceHistory(asset: Asset, sortedSnapshots: MonthlySnapshot[]): Uni
     const row = snapshot.byAsset?.find((entry) => entry.assetId === asset.id);
     if (!row || !(row.quantity > 0)) continue;
     // The snapshot's raw `price` is the gross property value; `totalValue` is net of debt.
-    const value = isRealEstate(asset) ? row.quantity * row.price : row.totalValue;
-    points.push({ year: snapshot.year, month: snapshot.month, value: value / row.quantity });
+    const unit = isRealEstate(asset) ? row.price : snapshotUnitPrice(row);
+    if (unit === null) continue;
+    points.push({ year: snapshot.year, month: snapshot.month, value: unit });
   }
   return points;
 }

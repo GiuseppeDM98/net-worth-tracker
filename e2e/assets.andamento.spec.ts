@@ -1,0 +1,84 @@
+/**
+ * Patrimonio › Andamento at 1440 (2026-11-29) — what only a browser proves: the tab opened from the
+ * Strumenti link lands on `?tab=andamento` with ONE panel in the DOM; the base seed's Bitcoin, 2%
+ * lower in the previous month's own snapshot (scripts/seedEmulator.ts), reads «+2,0» in the current
+ * month's column and the flat BTP «0,0»; the bank account is not listed; the house says it has no
+ * market price; «Valore €» colours Bitcoin's gain net of the trades (owner, 2026-11-29); the matrix
+ * scrolls inside its own region with the first column held; «Storico» ends on «Da sempre» and stays
+ * in the URL across a reload, with the tab.
+ *
+ * Seen red on 2026-11-29 with `getInitialTab` always answering `'posizioni'`.
+ */
+
+import { test, expect, type Locator, type Page } from '@playwright/test';
+
+test.setTimeout(120_000);
+
+/** The seed dates its snapshots on the machine's month: the current month's column is that one. */
+const CURRENT_MONTH = new Date().getMonth() + 1;
+
+function matrixOf(page: Page): Locator {
+  return page.getByRole('region', { name: /Matrice di Andamento/ });
+}
+
+/** The row of the matrix whose name button reads `name`. */
+function rowOf(matrix: Locator, name: string): Locator {
+  return matrix.locator('tbody tr').filter({ has: matrix.page().getByRole('button', { name: new RegExp(`^${name}`) }) });
+}
+
+/** The block of the month `month` in a row (the twelve `td > span` after the name). */
+function cellOf(row: Locator, month: number): Locator {
+  return row.locator('td > span').nth(month - 1);
+}
+
+test('Andamento from the Strumenti link: the month, the two measures, the scroll and the reload — 1440', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/dashboard/assets', { waitUntil: 'load' });
+  const strumenti = page.locator('section#strumenti');
+  await strumenti.getByRole('button', { name: 'Andamento', exact: true }).click({ timeout: 90_000 });
+
+  await expect(page).toHaveURL(/\?tab=andamento/);
+  await expect(page.getByRole('tab', { name: /Andamento/ })).toHaveAttribute('aria-selected', 'true');
+  const matrix = matrixOf(page);
+  await expect(matrix).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(1);
+
+  // «Prezzo %»: Bitcoin up 2%, the BTP flat, the account not listed, the house a sentence.
+  await expect(cellOf(rowOf(matrix, 'Bitcoin'), CURRENT_MONTH)).toHaveText('+2,0');
+  await expect(cellOf(rowOf(matrix, 'BTP Valore 2030'), CURRENT_MONTH)).toHaveText('0,0');
+  await expect(matrix.getByRole('button', { name: /^Bitcoin/ })).toBeVisible();
+  await expect(matrix.getByRole('button', { name: /^Conto Corrente/ })).toHaveCount(0);
+  await expect(rowOf(matrix, 'Abitazione principale')).toContainText('Senza prezzo di mercato');
+
+  // The region scrolls inside its wrapper, and the instrument column stays where it was.
+  const nameCell = rowOf(matrix, 'Bitcoin').locator('th');
+  const before = (await nameCell.boundingBox())!.x;
+  const scroll = await matrix.evaluate((el) => {
+    const room = el.scrollWidth - el.clientWidth;
+    el.scrollLeft = room;
+    return { room, left: el.scrollLeft };
+  });
+  expect(scroll.room, 'the matrix is wider than its region').toBeGreaterThan(0);
+  expect(scroll.left).toBeGreaterThan(0);
+  await expect.poll(async () => Math.round((await nameCell.boundingBox())!.x)).toBe(Math.round(before));
+  await matrix.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+
+  // «Valore €»: the gain net of the month's trades, on the heat scale like the price.
+  await page.getByRole('radio', { name: 'Valore €' }).click();
+  const bitcoinValue = cellOf(rowOf(matrix, 'Bitcoin'), CURRENT_MONTH);
+  await expect(bitcoinValue).toHaveText(/^\+/);
+  expect(await bitcoinValue.evaluate((el) => (el as HTMLElement).style.backgroundColor)).not.toBe('');
+  await expect(page.getByText(/Al netto di acquisti e vendite/)).toBeVisible();
+
+  // «Storico»: every month with a snapshot, the end column «Da sempre», the choice in the URL.
+  await page.getByRole('combobox', { name: 'Anno' }).filter({ visible: true }).first().click();
+  await page.getByRole('option', { name: 'Storico' }).click();
+  await expect(page).toHaveURL(/[?&]anno=storico/);
+  await expect(matrix.getByRole('columnheader', { name: /^Da sempre/ })).toBeVisible();
+
+  await page.reload({ waitUntil: 'load' });
+  await expect(page).toHaveURL(/\?tab=andamento&anno=storico/);
+  await expect(matrixOf(page).getByRole('columnheader', { name: /^Da sempre/ })).toBeVisible({ timeout: 60_000 });
+});

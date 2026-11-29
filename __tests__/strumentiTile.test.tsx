@@ -267,3 +267,35 @@ describe.each([
     expect(await screen.findByRole('button', { name: '1 strumento azzerato' })).toBeTruthy();
   });
 });
+
+// ─── D6 (2026-11-29): the month-by-month view left the table for Patrimonio's «Andamento» tab ───
+// Seen red with: the toggle kept; the link only in the aside (not in the open panel below `desktop:`).
+describe('STRUMENTI — the link to «Andamento»', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('at 1440 has no Δ column and no toggle; the link opens the tab', () => {
+    layout.compact = false;
+    const onOpenAndamento = vi.fn();
+    renderTile([held], { onOpenAndamento });
+    const table = screen.getByRole('table');
+    expect(within(table).queryByText(/Δ/)).toBeNull();
+    expect(within(table).getByText('PMC')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { pressed: false }).filter((b) => /Andamento/.test(b.textContent ?? ''))).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Andamento' }));
+    expect(onOpenAndamento).toHaveBeenCalledTimes(1);
+  });
+
+  it('below desktop, inside the open panel, the link is a line of its own', () => {
+    layout.compact = true;
+    const onOpenAndamento = vi.fn();
+    const collapse = { id: 'patrimonio-strumenti', open: true, mounted: true, failed: false, onOpenChange: () => {} };
+    renderTile([held], { onOpenAndamento, collapse });
+    const panel = document.getElementById('patrimonio-strumenti-panel');
+    expect(panel).not.toBeNull();
+    fireEvent.click(within(panel as HTMLElement).getByRole('button', { name: 'Andamento' }));
+    expect(onOpenAndamento).toHaveBeenCalledTimes(1);
+  });
+});

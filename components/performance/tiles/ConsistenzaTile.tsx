@@ -4,7 +4,8 @@ import type { Narrative } from '@/lib/utils/narrative';
 import type { MonthlyReturnHeatmapData } from '@/types/performance';
 import { Tile, type TileCollapse } from '@/components/ui/tile';
 import { TileMethodNote } from '@/components/ui/tile-method-note';
-import { HeatmapLegend, MonthlyReturnsHeatmap } from '@/components/performance/MonthlyReturnsHeatmap';
+import { MonthlyReturnsHeatmap } from '@/components/performance/MonthlyReturnsHeatmap';
+import { HeatmapLegend } from '@/components/ui/heatmap-scale';
 
 interface ConsistenzaTileProps {
   /** The row of the phone composition (`useMobileSections().collapse(id)`); `undefined` at 1440. The heatmap mounts on the first opening. */

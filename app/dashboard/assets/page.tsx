@@ -1,6 +1,10 @@
 /**
  * PATRIMONIO — verdict + tile grid (2026-08-22, the first page propagated after the Panoramica)
  *
+ * Two tabs since 2026-11-29: «Posizioni», everything below, and «Andamento» (`?tab=andamento`,
+ * components/assets/AndamentoTab.tsx, loaded on demand), each instrument month by month. Only the
+ * active panel is mounted: each carries its own verdict. The header stays above the tabs.
+ *
  * The page answers "cosa possiedo, e cosa si è mosso?" before it shows a number: a rule-generated
  * verdict (lib/utils/patrimonioNarrative.ts) whose driver is an INSTRUMENT, then a 12-column
  * bento, each tile one question with a one-line reading above its figures:
@@ -36,7 +40,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { House, Plus, RefreshCw } from 'lucide-react';
+import { House, Plus, RefreshCw, TrendingUp, Wallet } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
@@ -129,7 +134,23 @@ import { TransactionDialog } from '@/components/assets/TransactionDialog';
 import { AssetMovementsDialog } from '@/components/assets/AssetMovementsDialog';
 import { TaxCalculatorModal } from '@/components/assets/TaxCalculatorModal';
 import { CashAccountDialog } from '@/components/assets/CashAccountDialog';
+import { AndamentoTabSkeleton } from '@/components/assets/AndamentoTabSkeleton';
+import { PageTabs, type TabDef } from '@/components/layout/PageTabs';
+import { pageTabPanelId } from '@/components/layout/PageTabBar';
+import { TabsContent } from '@/components/ui/tabs';
+import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
+import { getInitialTab } from '@/lib/utils/assetsTabs';
 import Link from 'next/link';
+
+// The Andamento tab and everything it reaches (the matrix, its words, recharts) stay out of the
+// page's initial JavaScript; its fallback is the tab's own loading state (AndamentoTabSkeleton).
+const AndamentoTab = lazyComponent(() => import('@/components/assets/AndamentoTab').then((m) => m.AndamentoTab));
+const ANDAMENTO_LAZY = [AndamentoTab];
+
+const ASSETS_TABS: TabDef[] = [
+  { value: 'posizioni', label: 'Posizioni', icon: Wallet },
+  { value: 'andamento', label: 'Andamento', icon: TrendingUp },
+];
 
 /** The page's own skeleton spans — the grid above, no numbers. */
 const SKELETON_CELLS = [
@@ -199,6 +220,15 @@ export default function AssetsPage() {
   const isDemo = useDemoMode();
   const queryClient = useQueryClient();
   const chartColors = useChartColors();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => getInitialTab(searchParams.get('tab')));
+  const handleTabChange = (value: string) => {
+    const next = getInitialTab(value);
+    setActiveTab(next);
+    router.replace(`${pathname}?tab=${next}`, { scroll: false });
+  };
 
   const assetsQuery = useAssets(ownerId);
   const snapshotsQuery = useSnapshots(ownerId);
@@ -208,6 +238,9 @@ export default function AssetsPage() {
   const { data: settings } = useSettings(ownerId);
   const { data: assets = [], isLoading: loadingAssets, isError: assetsError } = assetsQuery;
   const { data: snapshots = [], isLoading: loadingSnapshots } = snapshotsQuery;
+  // Andamento's chunk is fetched once the page's own data is in: an «idle» browser waiting on
+  // Firestore is not idle (AGENTS.md § Dynamic Imports).
+  usePreloadWhenIdle(ANDAMENTO_LAZY, !loadingAssets && !loadingSnapshots);
   const { data: overview, isLoading: loadingOverview, isError: overviewError } = overviewQuery;
   const deleteAssetMutation = useDeleteAsset(ownerId || '');
 
@@ -604,14 +637,22 @@ export default function AssetsPage() {
   );
 
   // ─── Loading and errors ───────────────────────────────────────────────────────
-  // The skeleton waits for EVERY query the tiles read (a cold ledger meta or snapshot read would
-  // otherwise flash "registro non attivo" or empty Δ columns); a failed fetch is not an empty
-  // set, so an error is an alert, never a skeleton that never lifts.
-  if (loadingAssets || loadingOverview || loadingSnapshots || isLedgerMetaLoading || loadingMortgage) {
+  // The skeleton waits for EVERY query the active tab reads (a cold ledger meta or snapshot read
+  // would otherwise flash "registro non attivo" or empty Δ columns); a failed fetch is not an empty
+  // set, so an error is an alert, never a skeleton that never lifts. Andamento reads the assets and
+  // the snapshots only: it waits for neither the overview nor the instalments.
+  const waiting =
+    activeTab === 'andamento'
+      ? loadingAssets || loadingSnapshots
+      : loadingAssets || loadingOverview || loadingSnapshots || isLedgerMetaLoading || loadingMortgage;
+  if (waiting) {
     return (
       <PageContainer>
         <PageHeader label="Patrimonio" title="Strumenti e conti" freshness={freshness} emblem="patrimonio" />
-        <TileGridSkeleton cells={SKELETON_CELLS} />
+        {/* The tab bar's row exists from the first frame, on either tab. */}
+        <PageTabs tabs={ASSETS_TABS} value={activeTab} onValueChange={handleTabChange} layoutId="assets-tab" ariaLabel="Sezioni di Patrimonio" loading>
+          {activeTab === 'andamento' ? <AndamentoTabSkeleton /> : <TileGridSkeleton cells={SKELETON_CELLS} />}
+        </PageTabs>
       </PageContainer>
     );
   }
@@ -679,6 +720,31 @@ export default function AssetsPage() {
           freshness={freshness}
         />
 
+        <PageTabs
+          tabs={ASSETS_TABS}
+          value={activeTab}
+          onValueChange={handleTabChange}
+          layoutId="assets-tab"
+          ariaLabel="Sezioni di Patrimonio"
+          renderedPanels={new Set([activeTab])}
+        >
+        {/* Only the active panel is mounted: each carries its own verdict, and two sections with the
+            page-verdict view-transition name would break the page scene. */}
+        {activeTab === 'andamento' && (
+          <TabsContent value="andamento" id={pageTabPanelId('assets-tab', 'andamento')} aria-label="Andamento" aria-labelledby={undefined}>
+            <AndamentoTab
+              fallback={<AndamentoTabSkeleton />}
+              assets={assets}
+              snapshotsQuery={snapshotsQuery}
+              trades={tradesQuery.isSuccess ? tradesQuery.data : null}
+              performance={performance}
+              today={today}
+            />
+          </TabsContent>
+        )}
+
+        {activeTab === 'posizioni' && (
+        <TabsContent value="posizioni" id={pageTabPanelId('assets-tab', 'posizioni')} aria-label="Posizioni" aria-labelledby={undefined} className="mt-4">
         {/* The stage: the verdict over the grid; on a tablet in landscape the answer on the left
             (verdict and THE tile) and the index on the right (lib/utils/tabletComposition.ts). With
             the overview unread there is no THE tile: a plain box over the plain grid, at every width. */}
@@ -927,6 +993,7 @@ export default function AssetsPage() {
               allAssets={assets}
               tradedAssetIds={tradedAssetIds}
               ledgerFootprints={ledgerFootprints}
+              onOpenAndamento={() => handleTabChange('andamento')}
             />
           </motion.div>
           </div>
@@ -935,6 +1002,9 @@ export default function AssetsPage() {
         </div>
         </div>
         </RowAnswers>
+        </TabsContent>
+        )}
+        </PageTabs>
       </div>
 
       {/* ── Dialogs — one instance each, shared by the header and every tile ── */}

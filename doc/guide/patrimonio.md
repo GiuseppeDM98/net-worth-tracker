@@ -1,6 +1,6 @@
 # Patrimonio
 
-> **Quando aprire questa guida** — chi tocca `app/dashboard/assets/page.tsx`, `components/assets/*`, `lib/utils/{patrimonioSummary,patrimonioNarrative,assetPerformanceDeltas,assetPricing,assetLiquidity}.ts`. Include le regole di valutazione degli asset (prezzo di mercato, FX, GBp). In `AGENTS.md` resta lo stub con l'essenziale; qui c'è la regola completa. File: § *Files*, sotto.
+> **Quando aprire questa guida** — chi tocca `app/dashboard/assets/page.tsx`, `components/assets/*`, `lib/utils/{patrimonioSummary,patrimonioNarrative,assetPerformanceDeltas,assetPricing,assetLiquidity}.ts`. Include le regole di valutazione degli asset (prezzo di mercato, FX, GBp). Il secondo tab, «Andamento» (`?tab=andamento`, 2026-11-29), ha la sua guida: doc/guide/patrimonio-andamento.md. In `AGENTS.md` resta lo stub con l'essenziale; qui c'è la regola completa. File: § *Files*, sotto.
 
 ## Files
 
@@ -83,7 +83,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   2026-11-12: the PMC lost the fees; `averageCostEurBackfilledAt` is superseded). Until an account opens Patrimonio
   once, its stored PMC still carries the fees and stands in for the fiscal cost; its foreign positions without a EUR
   PMC have no G/P on the Panoramica and in the PDF.
-- **Patrimonio Δ columns are UNIT-PRICE variations over time windows, not profit/loss and not value changes**
+- **Patrimonio's Δ (the phone rows' three windows, Andamento's «Da sempre») are UNIT-PRICE variations over time windows, not profit/loss and not value changes**
   (`lib/utils/assetPerformanceDeltas.ts`): the canonical EUR unit `totalValue / quantity` of the snapshot row against
   today's, the property (by TYPE `realestate` — a REIT ETF in that class is a quoted fund) gross of debt, pension
   funds and cash `null` (their quantity IS the value), and no window based on the current month's snapshot. Never
@@ -104,6 +104,18 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## Patrimonio (`app/dashboard/assets/page.tsx`, `components/assets/*`)
 
+- **Two tabs since 2026-11-29**: «Posizioni» (everything this guide describes) and «Andamento» (each instrument
+  month by month, doc/guide/patrimonio-andamento.md), `PageTabs` under the header (`layoutId="assets-tab"`, «Sezioni
+  di Patrimonio»), the tab in the URL (`?tab=andamento`, `getInitialTab` in `lib/utils/assetsTabs.ts`: anything else
+  is «Posizioni»; `router.replace` on a switch, as Allocazione does). Only the active panel is mounted — each
+  carries its own `PageVerdict`, and two with the page-verdict view-transition name break the page scene. The
+  Andamento tab is a `lazyComponent` (its fallback `AndamentoTabSkeleton`, preloaded once the assets and the
+  snapshots are in: `usePreloadWhenIdle`), so neither its code nor recharts' line enters Posizioni's first load.
+  **The loading branch follows the tab**: Posizioni waits for every query its tiles read (assets, overview,
+  snapshots, the ledger's meta, the instalments); Andamento for the assets and the snapshots only. In both the
+  tab bar is drawn from the first frame (`PageTabs loading`) over the tab's own skeleton. The page computes
+  `performance` once and hands it to Strumenti (the phone rows' Δ) and to Andamento («Da sempre»); Andamento gets
+  the ledger's rows only once the query succeeded (`trades: null` otherwise — the query may never run).
 - **The page owns every dialog** (`AssetDialog`, `TransactionDialog`, `AssetMovementsDialog`, `TaxCalculatorModal`,
   `CashAccountDialog`): the header's «Aggiungi asset», the Liquidità tile's «Aggiungi conto», the table's Modifica and
   the Movimenti tile's rows all go through the same instances, so the dual invalidation (`assets.all` +
@@ -139,7 +151,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   read figures like «140%» and «−40%». The KPI «Sui conti» stays net of it.
 - **Peso is measured over the GROSS total** (cash accounts included), like the Classi and Liquidità shares —
   before the redesign the table measured it over the instruments only.
-- **Strumenti — the table, the rows, the sold-out group and the delete** live in `doc/guide/patrimonio-strumenti.md` (split off on 2026-11-24, when this guide passed ~500 lines): the table below `desktop:` as `AssetRow`, the composite class chip, the «Andamento» view, what the table says that the storage does not, the armed delete, the closed group of sold-out instruments, the refusal to delete over a history.
+- **Strumenti — the table, the rows, the sold-out group and the delete** live in `doc/guide/patrimonio-strumenti.md` (split off on 2026-11-24, when this guide passed ~500 lines): the table below `desktop:` as `AssetRow`, the composite class chip, the link to the «Andamento» tab (the Δ columns and their view left the table on 2026-11-29), what the table says that the storage does not, the armed delete, the closed group of sold-out instruments, the refusal to delete over a history.
 - **The ledger's third vital is annualised only past six months** (`MIN_ANNUALIZABLE_DAYS` = 180,
   `ledgerSpanDays`, both in `assetTransactionUtils.ts`; the words in `describeLedgerReturnVital`): under the floor
   it is «Rendimento sul periodo · +66,92% · in 53 giorni, non annualizzato», never an XIRR — VWCE's ledger, opened

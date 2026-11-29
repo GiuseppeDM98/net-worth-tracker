@@ -267,10 +267,14 @@ async function seedSnapshots(): Promise<void> {
   ];
   const total = byAsset.reduce((s, a) => s + a.totalValue, 0);
   const illiquid = 250000;
+  // The previous month's own copy, Bitcoin 2% lower (55.000 ÷ 1,02): Patrimonio › Andamento reads
+  // «+2,0» in the current month's column, whatever the month — every other unit price stays flat.
+  // The totals are not touched (doc/guide/e2e-emulatori.md).
+  const prevByAsset = byAsset.map((row) => (row.assetId === 'seed-btc' ? { ...row, price: 53921.57, totalValue: 26960.78 } : row));
 
   const snapshots = [
-    { ...prevMonth, factor: 0.98 },
-    { ...thisMonth, factor: 1 },
+    { ...prevMonth, factor: 0.98, byAsset: prevByAsset },
+    { ...thisMonth, factor: 1, byAsset },
   ];
   await Promise.all(
     snapshots.map((s) =>
@@ -288,7 +292,7 @@ async function seedSnapshots(): Promise<void> {
           cash: 8000,
           realestate: illiquid,
         },
-        byAsset,
+        byAsset: s.byAsset,
         assetAllocation: { equity: 15950, bonds: 505, crypto: 27500, cash: 8000, realestate: illiquid },
         createdAt: new Date(s.year, s.month - 1, 28),
       })

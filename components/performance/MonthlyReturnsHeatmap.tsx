@@ -1,12 +1,13 @@
 'use client';
 
-import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { MonthlyReturnHeatmapData } from '@/types/performance';
 import { formatPercentage } from '@/lib/services/chartService';
 import { ROVING_ITEM_ATTRIBUTE, useRovingFocus } from '@/lib/hooks/useRovingFocus';
 import { cn } from '@/lib/utils';
 import { MONTH_NAMES } from '@/lib/constants/months';
+import { heatmapCellStyle } from '@/components/ui/heatmap-scale';
 
 interface MonthlyReturnsHeatmapProps {
   data: MonthlyReturnHeatmapData[];
@@ -14,42 +15,6 @@ interface MonthlyReturnsHeatmapProps {
 }
 
 const MONTH_LETTERS = ['G', 'F', 'M', 'A', 'M', 'G', 'L', 'A', 'S', 'O', 'N', 'D'];
-
-/**
- * The three intensity steps, by the month's ABSOLUTE return in percent: under 1, under 2,5, and
- * everything from there up. The ONE source of the thresholds — the cell fill, the legend swatch and
- * the legend's labels all read it. Until 2026-09-20 the legend printed «−5% … 0 … +5%» beside
- * steps that were never at 5: a +2,6% and a +6,6% share a fill, and the key has to say so.
- */
-export const HEATMAP_STEPS = [
-  { below: 1, intensity: 30, positiveClass: 'bg-positive/30', negativeClass: 'bg-destructive/30' },
-  { below: 2.5, intensity: 55, positiveClass: 'bg-positive/55', negativeClass: 'bg-destructive/55' },
-  { below: Number.POSITIVE_INFINITY, intensity: 85, positiveClass: 'bg-positive/85', negativeClass: 'bg-destructive/85' },
-] as const;
-
-type HeatmapStep = (typeof HEATMAP_STEPS)[number];
-
-function heatmapStepOf(value: number): HeatmapStep {
-  const magnitude = Math.abs(value);
-  return HEATMAP_STEPS.find((step) => magnitude < step.below) ?? HEATMAP_STEPS[HEATMAP_STEPS.length - 1];
-}
-
-/**
- * The cell's fill: the sign token at three intensities, so the heatmap follows the theme like every
- * other gain and loss on the page (raw `bg-red-*`/`bg-green-*` stayed literal on Cyberpunk, where the
- * negative colour is orange — closed 2026-08-25). A month out of the
- * period, or exactly flat, is the muted surface: neither a gain nor a loss.
- *
- * An inline fill, not a class: a CSS class cannot cross-fade from one utility to another, an inline
- * `color-mix` can — so on a period switch a cell that changes intensity or sign fades to its new
- * colour instead of flipping (`transition-colors` below). The legend's swatches never change, so
- * they take the step's static classes.
- */
-export function heatmapCellStyle(value: number | null): CSSProperties {
-  if (value === null || value === 0) return { backgroundColor: 'var(--muted)' };
-  const token = value < 0 ? 'var(--destructive)' : 'var(--positive)';
-  return { backgroundColor: `color-mix(in oklab, ${token} ${heatmapStepOf(value).intensity}%, transparent)` };
-}
 
 /** A year that enters the window fades in; one that leaves it fades out — never a jump of the grid. */
 const ROW_FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.22 } } as const;
@@ -232,38 +197,6 @@ export function MonthlyReturnsHeatmap({ data, className }: MonthlyReturnsHeatmap
           'Scegli un mese per leggerne il rendimento.'
         )}
       </p>
-    </div>
-  );
-}
-
-const THRESHOLD_FORMAT = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
-
-/** «<1%», «<2,5%», «≥2,5%» — each step named by its own bound, the last by the one before it. */
-function heatmapStepLabel(index: number): string {
-  const step = HEATMAP_STEPS[index];
-  if (Number.isFinite(step.below)) return `<${THRESHOLD_FORMAT.format(step.below)}%`;
-  return `≥${THRESHOLD_FORMAT.format(HEATMAP_STEPS[index - 1].below)}%`;
-}
-
-/**
- * The legend under the grid: one entry per step — its loss and its gain swatch, then the bound the
- * step ends at, read from `HEATMAP_STEPS` so the key cannot drift from the fills — and the «out of
- * period» surface. The bounds are magnitudes: the pair of swatches says «either sign».
- */
-export function HeatmapLegend({ className }: { className?: string }) {
-  return (
-    <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground', className)} aria-hidden="true">
-      {HEATMAP_STEPS.map((step, index) => (
-        <span key={step.intensity} className="flex items-center gap-1 whitespace-nowrap">
-          <span className={cn('inline-block h-2 w-2 rounded-[2px]', step.negativeClass)} />
-          <span className={cn('inline-block h-2 w-2 rounded-[2px]', step.positiveClass)} />
-          <span className="font-mono tabular-nums">{heatmapStepLabel(index)}</span>
-        </span>
-      ))}
-      <span className="ml-auto flex items-center gap-1.5 whitespace-nowrap">
-        <span className="inline-block h-2 w-2 rounded-[2px] bg-muted" />
-        fuori periodo
-      </span>
     </div>
   );
 }
