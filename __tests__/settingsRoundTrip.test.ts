@@ -94,6 +94,11 @@ describe('getSettings — lettura', () => {
     expect(settings?.spendingRolesEnabled).toBe(true);
   });
 
+  it('returns the spending review switch instead of dropping it', async () => {
+    const settings = await getSettings('user-1');
+    expect(settings?.spendingReviewEmailEnabled).toBe(true);
+  });
+
   it('returns the transfer fee category instead of dropping it', async () => {
     const settings = await getSettings('user-1');
 
@@ -277,6 +282,14 @@ describe('setSettings — scrittura, ramo senza targets (merge: true)', () => {
 
     await setSettings('user-1', { targets: TARGETS, expenseSplitEnabled: true } as AssetAllocationSettings);
     expect(writtenPayload().expenseSplitEnabled).toBe(true);
+  });
+
+  it('writes spendingReviewEmailEnabled through both chains', async () => {
+    await setSettings('user-1', { spendingReviewEmailEnabled: true } as AssetAllocationSettings);
+    expect(writtenPayload().spendingReviewEmailEnabled).toBe(true);
+
+    await setSettings('user-1', { targets: TARGETS, spendingReviewEmailEnabled: true } as AssetAllocationSettings);
+    expect(writtenPayload().spendingReviewEmailEnabled).toBe(true);
   });
 
   it('writes spendingRolesEnabled through both chains', async () => {

@@ -440,6 +440,7 @@ describe('describeEmails', () => {
         describeEmails({
           monthly: true,
           yearly: true,
+          spendingReview: false,
           recipientCount: 2,
         })
       )
@@ -452,6 +453,7 @@ describe('describeEmails', () => {
         describeEmails({
           monthly: true,
           yearly: false,
+          spendingReview: false,
           recipientCount: 1,
         })
       )
@@ -464,10 +466,23 @@ describe('describeEmails', () => {
         describeEmails({
           monthly: true,
           yearly: false,
+          spendingReview: false,
           recipientCount: 0,
         })
       )
     ).toBe('Report mensile attivo, ma senza destinatari: aggiungi un indirizzo o non parte nulla.');
+  });
+
+  it('names the spending review after the two reports', () => {
+    expect(plain(describeEmails({ monthly: true, yearly: true, spendingReview: true, recipientCount: 2 }))).toBe(
+      'Report mensile, annuale e revisione delle spese attivi, verso 2 destinatari.',
+    );
+  });
+
+  it('the spending review alone, with no recipient', () => {
+    expect(plain(describeEmails({ monthly: false, yearly: false, spendingReview: true, recipientCount: 0 }))).toBe(
+      'Report revisione delle spese attivo, ma senza destinatari: aggiungi un indirizzo o non parte nulla.',
+    );
   });
 
   it('states the all-off state', () => {
@@ -476,6 +491,7 @@ describe('describeEmails', () => {
         describeEmails({
           monthly: false,
           yearly: false,
+          spendingReview: false,
           recipientCount: 2,
         })
       )

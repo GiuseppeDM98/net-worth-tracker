@@ -535,10 +535,10 @@ file used to carry.
 
 ### Periodic Emails · PDF Export → `doc/guide/email-pdf.md`
 - Both render OUTSIDE the DOM: every hex comes from `lib/constants/printTokens.ts` and nothing else; every email layout is a nested table (Outlook = Word). Verify by RENDERING — no check is in the suite.
-- A verdict over tiles: the email opens on a RULE-generated verdict (also the preheader), the AI comment is a tile in SECOND position and non-blocking. ONE template for the two periods; «Rispetto a un anno fa» is ABSENT on a yearly email (`previousEqualsYoy`). The «mercato» residual is `Δ − risparmio + tasse stimate sulle vendite` (`periodSales` from the ledger): a broker's withholding has no cashflow row and used to read as a market loss.
+- A verdict over tiles: the email opens on a RULE-generated verdict (also the preheader), the AI comment is a tile in SECOND position (the spending review: after its tiles) and non-blocking. ONE template for the two periods; «Rispetto a un anno fa» is ABSENT on a yearly email (`previousEqualsYoy`). The «mercato» residual is `Δ − risparmio + tasse stimate sulle vendite` (`periodSales` from the ledger): a broker's withholding has no cashflow row and used to read as a market loss.
 - PDF: the cover IS the verdict; on Cashflow, Export Totale applies `cashflowHistoryStartYear` as a floor and DECLARES it; the Rendimenti section measures the page's base (`resolvePerformanceBase`, `baseLabel` on its scope line), never the raw snapshots. No monospace, no typographic minus — `pdfSafeText` converts U+2212 at the boundary (react-pdf drops unencodable chars silently).
-- Monthly and yearly, the day after the period closes, once: cron `/api/cron/periodic-emails`, ledger `emailDeliveries`.
-- Il resto — `PDF_RAMP`, the class labels, `signedPct`/`signedEur` it-IT, the deterministic-comparison rule, the AI-prompt body — in `doc/guide/email-pdf.md`.
+- The day after the period, once: crons `periodic-emails`, `spending-review`; ledger `emailDeliveries`.
+- Il resto — `PDF_RAMP`, `signedPct`/`signedEur`, the AI prompts, the cuts' gate — in `doc/guide/email-pdf.md`.
 
 ### Impostazioni — tessere senza verdetto → `doc/guide/impostazioni.md`
 - ONE draft, six views (2026-10-08): the page is an orchestrator over `useReducer(settingsDraftReducer)` (`lib/utils/settingsDraft.ts`), each tab a module-level CONTROLLED view of its slice with no form state of its own (Radix unmounts an inactive panel); `compose ∘ slice ≡ document` is pinned by `__tests__/settingsDraft.test.ts`; the read is an observed `useSettings` seeding the draft in render; the focus of a refused «Salva» crosses the tabs through the draft (`pendingFocus`).

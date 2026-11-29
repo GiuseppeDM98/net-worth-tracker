@@ -30,7 +30,7 @@ import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { resolveRitaUnlockAge, DEFAULT_INPS_RETIREMENT_AGE } from '@/lib/utils/pensionUnlock';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { MONTH_NAMES } from '@/lib/constants/months';
-import { lastClosedMonth, lastClosedYear, type PeriodicEmailKind } from '@/lib/utils/emailSchedule';
+import { lastClosedMonth, lastClosedYear, SPENDING_REVIEW_KIND, type PeriodicEmailKind } from '@/lib/utils/emailSchedule';
 import type { SurfaceState } from '@/lib/utils/statesNarrative';
 import {
   describeAssistantPreferences,
@@ -63,7 +63,7 @@ const ASSISTANT_STYLE_LABELS: Record<'balanced' | 'concise' | 'deep', string> = 
   deep: 'Approfondito',
 };
 
-type TestEmailType = PeriodicEmailKind;
+type TestEmailType = PeriodicEmailKind | typeof SPENDING_REVIEW_KIND;
 
 // Famiglia — a local id for a member row. CoastFireTab.tsx has an identical `createLocalId`, not
 // exported; duplicated here rather than introducing a cross-module import for a one-line helper.
@@ -105,7 +105,8 @@ export function GeneraleTab({
     includePrimaryResidenceInFIRE, goalBasedInvestingEnabled, goalDrivenAllocationEnabled, stampDutyEnabled,
     stampDutyRate, checkingAccountSubCategory, cashflowHistoryStartYear, laborIncomeCategoryIds, costCentersEnabled,
     expenseSplitEnabled, performanceIncludesPensionFunds, performanceIncludesExcludedAssets, performanceExcludesCash,
-    pensionReturnStartMonth, monthlyEmailEnabled, yearlyEmailEnabled, monthlyEmailRecipients, familyMembers,
+    pensionReturnStartMonth, monthlyEmailEnabled, yearlyEmailEnabled, spendingReviewEmailEnabled, monthlyEmailRecipients,
+    familyMembers,
   } = slice;
   const { planParams, assistantPrefs } = declarations;
 
@@ -121,7 +122,7 @@ export function GeneraleTab({
   const familyMembersForReading = parseFamilyMemberDrafts(familyMembers);
   const inpsAgeShown = planParams.pensionInpsRetirementAge ?? DEFAULT_INPS_RETIREMENT_AGE;
   const ritaAgeShown = resolveRitaUnlockAge(planParams);
-  const anyEmailEnabled = monthlyEmailEnabled || yearlyEmailEnabled;
+  const anyEmailEnabled = monthlyEmailEnabled || yearlyEmailEnabled || spendingReviewEmailEnabled;
   // «Invia ora» sends the last CLOSED period, the one the email of the 1st was about (the Italian day).
   const emailToday = getItalyDateIso(new Date());
   const lastMonth = lastClosedMonth(emailToday);
@@ -132,6 +133,7 @@ export function GeneraleTab({
   const emailEditsUnsaved =
     monthlyEmailEnabled !== saved.monthlyEmailEnabled ||
     yearlyEmailEnabled !== saved.yearlyEmailEnabled ||
+    spendingReviewEmailEnabled !== saved.spendingReviewEmailEnabled ||
     monthlyEmailRecipients.join(',') !== saved.monthlyEmailRecipients.join(',');
 
   // Famiglia — add/update/remove a member row, each a patch of the slice.
@@ -622,6 +624,7 @@ export function GeneraleTab({
           reading={describeEmails({
             monthly: monthlyEmailEnabled,
             yearly: yearlyEmailEnabled,
+            spendingReview: spendingReviewEmailEnabled,
             recipientCount: monthlyEmailRecipients.length,
           })}
         >
@@ -645,6 +648,15 @@ export function GeneraleTab({
                   sendLabel: `Invia ora il riepilogo del ${lastYear}`,
                   checked: yearlyEmailEnabled,
                   sendable: saved.yearlyEmailEnabled,
+                },
+                {
+                  id: 'spendingReviewEmailEnabled',
+                  type: SPENDING_REVIEW_KIND,
+                  label: 'Revisione delle spese',
+                  help: "Il 1° di ogni mese: le spese del mese appena chiuso, riga per riga, con i tagli proposti dall'AI",
+                  sendLabel: `Invia ora la revisione di ${MONTH_NAMES[lastMonth.month - 1].toLowerCase()} ${lastMonth.year}`,
+                  checked: spendingReviewEmailEnabled,
+                  sendable: saved.spendingReviewEmailEnabled,
                 },
               ] as const).map((row) => (
                 <div key={row.id} className="py-3">
@@ -685,7 +697,7 @@ export function GeneraleTab({
                   )}
                 </div>
               ))}
-              {(saved.monthlyEmailEnabled || saved.yearlyEmailEnabled) && (
+              {(saved.monthlyEmailEnabled || saved.yearlyEmailEnabled || saved.spendingReviewEmailEnabled) && (
                 <p className="pt-3 text-[11px] leading-[1.45] text-muted-foreground">
                   {emailEditsUnsaved
                     ? 'Salva prima le impostazioni: «Invia ora» spedisce quelle salvate.'

@@ -3,21 +3,29 @@
  *
  * «Invia ora»: sends the summary of the LAST CLOSED period now, even if the cron already sent it — the
  * month just closed (`lastClosedMonth`) or the year just closed (`lastClosedYear`), on the Italian day;
- * never the month in progress. A send that went out is recorded in the ledger with `manual: true`, so
+ * never the month in progress; `'spending-review'` sends the «Revisione delle spese» of the month just
+ * closed. A send that went out is recorded in the ledger with `manual: true`, so
  * the cron does not send the same period again; a failed record is logged and the email still counts as
  * sent.
  *
  * Auth: Firebase ID token via Authorization: Bearer <token>; the route answers for the token's own uid
  * (a co-owner's «Invia ora» reads the co-owner's settings). The demo account is refused.
- * Body: { periodType?: 'monthly' | 'yearly' } — absent means monthly, any other value is a 400.
+ * Body: { periodType?: 'monthly' | 'yearly' | 'spending-review' } — absent means monthly, any other value is a 400.
  * Returns: { success: true } or error JSON
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
 import { getSettingsAdmin, buildAndSendForPeriod } from '@/lib/server/monthlyEmailService';
+import { buildAndSendSpendingReview } from '@/lib/server/spendingReviewEmailService';
 import { confirmEmailDelivery } from '@/lib/server/emailDeliveries';
-import { lastClosedMonth, lastClosedYear, monthPeriodKey, type PeriodicEmailKind } from '@/lib/utils/emailSchedule';
+import {
+  lastClosedMonth,
+  lastClosedYear,
+  monthPeriodKey,
+  SPENDING_REVIEW_KIND,
+  type PeriodicEmailKind,
+} from '@/lib/utils/emailSchedule';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 
 export async function POST(request: NextRequest) {
@@ -37,14 +45,16 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json().catch(() => ({}))) as { periodType?: unknown };
     const periodType = body.periodType ?? 'monthly';
-    if (periodType !== 'monthly' && periodType !== 'yearly') {
+    if (periodType !== 'monthly' && periodType !== 'yearly' && periodType !== SPENDING_REVIEW_KIND) {
       return NextResponse.json({ error: 'periodType non valido' }, { status: 400 });
     }
-    const kind: PeriodicEmailKind = periodType;
 
     const now = new Date();
     const todayIso = getItalyDateIso(now);
     const closed = lastClosedMonth(todayIso);
+
+    if (periodType === SPENDING_REVIEW_KIND) return sendSpendingReviewNow(userId, closed, now);
+    const kind: PeriodicEmailKind = periodType;
     const closedYear = lastClosedYear(todayIso);
     const period =
       kind === 'yearly'
@@ -92,4 +102,26 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/** The spending review of the last closed month: its own switch, the same recipients, the same ledger rule. Throws to the caller's 500. */
+async function sendSpendingReviewNow(userId: string, closed: { year: number; month: number }, now: Date): Promise<NextResponse> {
+  const settings = await getSettingsAdmin(userId);
+  if (!settings?.spendingReviewEmailEnabled) {
+    return NextResponse.json({ error: 'La revisione delle spese non è attiva' }, { status: 400 });
+  }
+  if (!settings.monthlyEmailRecipients?.length) {
+    return NextResponse.json({ error: 'Nessun destinatario configurato' }, { status: 400 });
+  }
+  const sent = await buildAndSendSpendingReview(userId, settings.monthlyEmailRecipients, closed.year, closed.month, now);
+  if (!sent) {
+    return NextResponse.json({ error: 'Nessuna spesa registrata nel mese' }, { status: 404 });
+  }
+  const periodKey = monthPeriodKey(closed.year, closed.month);
+  try {
+    await confirmEmailDelivery(userId, SPENDING_REVIEW_KIND, periodKey, new Date(), true);
+  } catch (confirmError) {
+    console.error(`Manual spending-review send: ledger confirm failed for user ${userId}:`, confirmError);
+  }
+  return NextResponse.json({ success: true });
 }

@@ -561,6 +561,40 @@ export function emailProse(html: string): string {
   return `            <div style="margin:10px 0 0;font-size:13px;line-height:1.7;color:${PRINT_COLORS.foreground};">${html}</div>`;
 }
 
+export interface EmailCard {
+  title: string;
+  /** The card's figure line, set in the numeric face. */
+  figure: string;
+  /** Sentences under the figure, each its own paragraph. */
+  lines: string[];
+}
+
+/**
+ * A heading, then cards stacked under 1px rules, then an optional closing line — the spending
+ * review's cuts (2026-11-29). A card is a table row, not a box: on the tile's `--muted` fill a
+ * second fill would not read, and a rule survives Outlook. Every string is escaped here.
+ */
+export function emailCards(heading: string, cards: EmailCard[], closing?: string): string {
+  const rows = cards
+    .map(
+      (card) => `                <tr>
+                  <td style="padding:12px 0;border-top:1px solid ${PRINT_COLORS.border};">
+                    <div style="font-size:14px;font-weight:600;line-height:1.3;color:${PRINT_COLORS.foreground};">${escapeHtml(card.title)}</div>
+                    <div style="margin-top:4px;${MONO}font-size:12px;font-weight:600;color:${PRINT_COLORS.foreground};">${escapeHtml(card.figure)}</div>
+${card.lines.map((line) => `                    <p style="margin:6px 0 0;font-size:13px;line-height:1.45;color:${PRINT_COLORS.foreground};">${escapeHtml(line)}</p>`).join('\n')}
+                  </td>
+                </tr>`,
+    )
+    .join('\n');
+  const closingRow = closing
+    ? `\n                <tr><td style="padding:12px 0 0;border-top:1px solid ${PRINT_COLORS.border};${MONO}font-size:13px;font-weight:600;color:${PRINT_COLORS.foreground};">${escapeHtml(closing)}</td></tr>`
+    : '';
+  return `            <p style="margin:10px 0 0;font-size:15px;font-weight:600;color:${PRINT_COLORS.foreground};">${escapeHtml(heading)}</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse;">
+${rows}${closingRow}
+            </table>`;
+}
+
 /** A severity rail beside a row — the budget alert's only chrome. */
 export function emailAlertRows(
   alerts: Array<{ label: string; caption: string; level: 'exceeded' | 'warning' }>,

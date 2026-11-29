@@ -1,7 +1,9 @@
 /**
  * «Invia ora» (POST /api/user/monthly-email/send): the last CLOSED period on the Italian day, never the
  * month in progress; a manual send recorded in the ledger with `manual: true`; an unknown period or the
- * demo account refused before any read; a ledger that fails after the send still answers success.
+ * demo account refused before any read; a ledger that fails after the send still answers success. The
+ * spending review (`'spending-review'`, 2026-11-29) on its own switch: the month just closed, recorded
+ * as manual; a month with no spending row is a 404. Seen red sending the month in progress.
  *
  * The email and the ledger are mocked: nothing here sends or calls the model.
  */
@@ -11,10 +13,11 @@ import { NextRequest } from 'next/server';
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 
-const { verifyIdTokenMock, getSettingsAdminMock, buildAndSendMock, confirmMock } = vi.hoisted(() => ({
+const { verifyIdTokenMock, getSettingsAdminMock, buildAndSendMock, reviewMock, confirmMock } = vi.hoisted(() => ({
   verifyIdTokenMock: vi.fn(),
   getSettingsAdminMock: vi.fn(),
   buildAndSendMock: vi.fn(),
+  reviewMock: vi.fn(),
   confirmMock: vi.fn(),
 }));
 
@@ -23,6 +26,7 @@ vi.mock('@/lib/server/monthlyEmailService', () => ({
   getSettingsAdmin: getSettingsAdminMock,
   buildAndSendForPeriod: buildAndSendMock,
 }));
+vi.mock('@/lib/server/spendingReviewEmailService', () => ({ buildAndSendSpendingReview: reviewMock }));
 vi.mock('@/lib/server/emailDeliveries', () => ({ confirmEmailDelivery: confirmMock }));
 
 type RouteHandler = (request: NextRequest) => Promise<Response>;
@@ -42,9 +46,11 @@ beforeEach(() => {
   getSettingsAdminMock.mockResolvedValue({
     monthlyEmailEnabled: true,
     yearlyEmailEnabled: true,
+    spendingReviewEmailEnabled: true,
     monthlyEmailRecipients: RECIPIENTS,
   });
   buildAndSendMock.mockResolvedValue(true);
+  reviewMock.mockResolvedValue(true);
   confirmMock.mockResolvedValue(undefined);
 });
 
@@ -90,6 +96,32 @@ describe('«Invia ora» sends the last closed period', () => {
     const response = await send({ periodType: 'monthly' });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true });
+  });
+});
+
+describe('«Invia ora» sends the spending review of the month just closed', () => {
+  it('sends October on 15 November, and records it as manual', async () => {
+    const response = await send({ periodType: 'spending-review' });
+    expect(response.status).toBe(200);
+    expect(reviewMock).toHaveBeenCalledWith('user-a', RECIPIENTS, 2026, 10, expect.any(Date));
+    expect(buildAndSendMock).not.toHaveBeenCalled();
+    expect(confirmMock).toHaveBeenCalledWith('user-a', 'spending-review', '2026-10', expect.any(Date), true);
+  });
+
+  it('answers 400 with the review switched off', async () => {
+    getSettingsAdminMock.mockResolvedValue({ monthlyEmailEnabled: true, spendingReviewEmailEnabled: false, monthlyEmailRecipients: RECIPIENTS });
+    const response = await send({ periodType: 'spending-review' });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'La revisione delle spese non è attiva' });
+    expect(reviewMock).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 to a month with no spending row, and records nothing', async () => {
+    reviewMock.mockResolvedValue(false);
+    const response = await send({ periodType: 'spending-review' });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'Nessuna spesa registrata nel mese' });
+    expect(confirmMock).not.toHaveBeenCalled();
   });
 });
 

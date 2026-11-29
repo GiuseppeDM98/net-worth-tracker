@@ -12,6 +12,10 @@
     {
       "path": "/api/cron/periodic-emails",
       "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/spending-review",
+      "schedule": "0 20 * * *"
     }
   ]
 }

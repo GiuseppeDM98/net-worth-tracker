@@ -306,6 +306,8 @@ export interface RowLine {
   notes: string | null;
   costCenter: string | null;
   recurring: boolean;
+  /** «Fuori dal budget» (`excludeFromBudget`): present only when true (2026-11-29, the spending review). */
+  outsideBudget?: true;
 }
 
 export interface RowsResult {
@@ -349,6 +351,7 @@ export function listRows(
       notes: row.notes?.slice(0, 160) ?? null,
       costCenter: row.costCenterName ?? null,
       recurring: row.isRecurring === true || Boolean(row.installmentParentId),
+      ...(countsTowardBudget(row) ? {} : { outsideBudget: true as const }),
     })),
     omitted: Math.max(0, selected.length - cap),
     beforeFloorRows: beforeFloor,

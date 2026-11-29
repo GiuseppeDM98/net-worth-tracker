@@ -176,12 +176,13 @@ test('Spese: the left column ends where the import tile ends (E3)', async ({ pag
   await undo();
 });
 
-// Impostazioni › Preferenze › «Email periodiche» (2026-11-28): two periods, the email of the 1st about
-// the period just closed. The yearly switch saved reaches the document; the three removed rows are gone.
+// Impostazioni › Preferenze › «Email periodiche» (2026-11-28): two periods and, since 2026-11-29, the
+// spending review, each email of the 1st about the period just closed. The yearly switch saved reaches the
+// document; the three removed rows are gone.
 test('Email periodiche: «Annuale» salvato arriva al documento, e non c\'è nessun altro periodo', async ({ page }) => {
   await openSettings(page, 'generale');
   const emails = page.locator('section[aria-label="Email periodiche"]');
-  await expect(emails.getByRole('switch')).toHaveCount(2);
+  await expect(emails.getByRole('switch')).toHaveCount(3);
   await expect(emails.getByRole('switch', { name: 'Mensile' })).toBeVisible();
   for (const gone of [/Trimestrale/i, /Semestrale/i, /Budget/i]) {
     await expect(emails.getByText(gone)).toHaveCount(0);
@@ -200,6 +201,27 @@ test('Email periodiche: «Annuale» salvato arriva al documento, e non c\'è nes
     await page.locator('button:visible', { hasText: /^Salva$/ }).first().click();
     await expect(unsavedBar(page)).toHaveCount(0, { timeout: 15_000 });
     await expect.poll(() => settingsBoolean('yearlyEmailEnabled')).toBe(!initially);
+  } finally {
+    // No update mask: the whole document is replaced by the one read before the save.
+    const res = await fetch(SETTINGS_DOC, { method: 'PATCH', headers: OWNER, body: JSON.stringify({ fields: savedFields }) });
+    expect(res.ok).toBe(true);
+  }
+});
+
+// «Revisione delle spese» (2026-11-29): its own switch, saved through «Salva» like the other two.
+test('Email periodiche: «Revisione delle spese» salvata arriva al documento', async ({ page }) => {
+  await openSettings(page, 'generale');
+  const review = page.locator('section[aria-label="Email periodiche"]').getByRole('switch', { name: 'Revisione delle spese' });
+  const initially = (await review.getAttribute('aria-checked')) === 'true';
+  const before = await fetch(SETTINGS_DOC, { headers: OWNER });
+  expect(before.ok).toBe(true);
+  const savedFields = ((await before.json()) as { fields: Record<string, unknown> }).fields;
+
+  try {
+    await review.click();
+    await page.locator('button:visible', { hasText: /^Salva$/ }).first().click();
+    await expect(unsavedBar(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect.poll(() => settingsBoolean('spendingReviewEmailEnabled')).toBe(!initially);
   } finally {
     // No update mask: the whole document is replaced by the one read before the save.
     const res = await fetch(SETTINGS_DOC, { method: 'PATCH', headers: OWNER, body: JSON.stringify({ fields: savedFields }) });

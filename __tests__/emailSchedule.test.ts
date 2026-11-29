@@ -13,6 +13,7 @@ import {
   emailsDueOn,
   lastClosedMonth,
   lastClosedYear,
+  spendingReviewDueOn,
 } from '@/lib/utils/emailSchedule';
 
 describe('emailsDueOn', () => {
@@ -37,6 +38,20 @@ describe('emailsDueOn', () => {
 
   it('sends nothing on the last day of a month (31 October)', () => {
     expect(emailsDueOn('2026-10-31')).toEqual([]);
+  });
+});
+
+describe('spendingReviewDueOn', () => {
+  it.each(['2026-11-01', '2026-11-02', '2026-11-03'])('on %s it is October 2026', (day) => {
+    expect(spendingReviewDueOn(day)).toEqual({ year: 2026, month: 10, periodKey: '2026-10' });
+  });
+
+  it('on 4 November nothing is due', () => {
+    expect(spendingReviewDueOn('2026-11-04')).toBeNull();
+  });
+
+  it('on 1 January it is December of the year before', () => {
+    expect(spendingReviewDueOn('2027-01-01')).toEqual({ year: 2026, month: 12, periodKey: '2026-12' });
   });
 });
 
