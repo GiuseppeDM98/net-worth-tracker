@@ -20,7 +20,9 @@ export const REVIEW_RISE_MIN_SHARE = 0.15;
 export const REVIEW_FREQUENT_ROWS = 4;
 export const REVIEW_CUTS_MIN = 3;
 export const REVIEW_CUTS_MAX = 5;
-/** A single row of the month may be a cut on its own from this amount (owner, 2026-11-29, decision 99). */
+/** A single row of the month may be a cut on its own from this amount; under it a one-off is never a cut,
+ *  not even bundled with rows of another kind (owner, 2026-11-29). A rule of the prompt: a cut names a
+ *  category, not its rows. */
 export const REVIEW_SINGLE_ROW_MIN_EUR = 100;
 
 export interface ReviewCategory {

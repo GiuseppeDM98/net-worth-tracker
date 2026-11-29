@@ -3,7 +3,8 @@
  *
  * A month's email leaves on the 1st of the next month (catch-up on the 2nd and 3rd), the yearly on
  * 1 January beside December's monthly; a «sent» period is never taken again, a «sending» one only
- * once its claim is stale.
+ * once its claim is stale. The spending review (2026-11-29) shares the three days: seen red with
+ * `spendingReviewDueOn`'s day check removed.
  */
 import { describe, expect, it } from 'vitest';
 import {

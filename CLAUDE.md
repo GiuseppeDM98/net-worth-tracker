@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-11-29): **DATI-11** implemented — the «Revisione delle spese» email: code reviews the closed month, the AI proposes three to five cuts, a gate drops the unfounded ones (doc/guide/email-pdf.md § Revisione delle spese); collaudo done and closed, its phase F adding decisions 98–99 (doc/dati/README.md § 3). Open: doc/dati/ (README § 6). Next: DATI-12.
+- Latest (2026-11-29): **DATI-11** retired — the «Revisione delle spese» email, its rules in doc/guide/email-pdf.md § Revisione delle spese; the crons' lists in SETUP.md and DOCKER.md now name all four. Open: doc/dati/ (README § 6). Next: DATI-12.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

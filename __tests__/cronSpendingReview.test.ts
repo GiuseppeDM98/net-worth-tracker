@@ -74,7 +74,7 @@ async function run(): Promise<{ emails: { sent: number; skipped: number; errors:
 
 const ledger = (id: string) => db.docs.get(`emailDeliveries/${id}`);
 
-describe('what the review cron sends, and when — C1', () => {
+describe('what the review cron sends, and when', () => {
   it('answers 401 without the secret', async () => {
     atCronHour('2026-11-01');
     const response = await GET(new NextRequest('http://localhost/api/cron/spending-review'));
@@ -141,7 +141,7 @@ describe('what the review cron sends, and when — C1', () => {
   });
 });
 
-describe('the switch before the claim — C2', () => {
+describe('the switch before the claim', () => {
   it('skips an account with the review off, and takes no claim', async () => {
     atCronHour('2026-11-01');
     getSettingsAdminMock.mockResolvedValue({ monthlyEmailEnabled: true, spendingReviewEmailEnabled: false, monthlyEmailRecipients: RECIPIENTS });
