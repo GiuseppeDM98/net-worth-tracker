@@ -638,6 +638,8 @@ export async function getSettingsAdmin(
   return {
     monthlyEmailEnabled: data.monthlyEmailEnabled,
     yearlyEmailEnabled: data.yearlyEmailEnabled,
+    // Read by the spending review's cron and «Invia ora» (lib/server/spendingReviewEmailService.ts).
+    spendingReviewEmailEnabled: data.spendingReviewEmailEnabled,
     monthlyEmailRecipients: data.monthlyEmailRecipients,
     // Read by the Divisione section below. This mapper is an INDEPENDENT re-listing of the
     // settings document (getSettings on the client is the other one): a field missing here is

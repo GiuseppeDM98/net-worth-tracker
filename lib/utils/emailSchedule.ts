@@ -44,6 +44,16 @@ export function emailsDueOn(todayIso: string): DueEmail[] {
   return due;
 }
 
+/** The ledger's kind of the monthly spending review (2026-11-29): its own email, cron and switch. */
+export const SPENDING_REVIEW_KIND = 'spending-review';
+
+/** The month whose spending review may leave on `todayIso`: the month just closed, in the same three days; null after them. */
+export function spendingReviewDueOn(todayIso: string): { year: number; month: number; periodKey: string } | null {
+  if (Number(todayIso.slice(8, 10)) > EMAIL_CATCH_UP_DAYS) return null;
+  const closed = lastClosedMonth(todayIso);
+  return { ...closed, periodKey: monthPeriodKey(closed.year, closed.month) };
+}
+
 export type EmailDeliveryStatus = 'sending' | 'sent';
 
 /** A claim older than this with no «sent» belongs to a run that died. */

@@ -169,6 +169,7 @@ export interface GeneraleSlice {
   pensionReturnStartMonth: string;
   monthlyEmailEnabled: boolean;
   yearlyEmailEnabled: boolean;
+  spendingReviewEmailEnabled: boolean;
   monthlyEmailRecipients: string[];
   familyMembers: FamilyMemberDraft[];
 }
@@ -406,6 +407,7 @@ export function sliceSettings(
     pensionReturnStartMonth: data.pensionReturnStartMonth ?? '',
     monthlyEmailEnabled: data.monthlyEmailEnabled ?? false,
     yearlyEmailEnabled: data.yearlyEmailEnabled ?? false,
+    spendingReviewEmailEnabled: data.spendingReviewEmailEnabled ?? false,
     monthlyEmailRecipients: data.monthlyEmailRecipients ?? [],
     familyMembers: toFamilyMemberDrafts(data.familyMembers),
   };
@@ -559,6 +561,7 @@ export function composeSettingsDocument(
     pensionReturnStartMonth: generale.pensionReturnStartMonth || undefined,
     monthlyEmailEnabled: generale.monthlyEmailEnabled,
     yearlyEmailEnabled: generale.yearlyEmailEnabled,
+    spendingReviewEmailEnabled: generale.spendingReviewEmailEnabled,
     monthlyEmailRecipients: generale.monthlyEmailRecipients,
     familyMembers: parseFamilyMemberDrafts(generale.familyMembers),
   };

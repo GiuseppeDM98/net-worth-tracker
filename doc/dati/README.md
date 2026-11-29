@@ -279,6 +279,17 @@ Taken at the retirement of DATI-10 (2026-11-28):
 97. The «Revisione delle spese» (DATI-11) reads `EMAIL_ANALYSIS_MODEL`, Sonnet 5.5 at effort `high`, like the
     periodic emails: decision 27's Opus 5.5 does not carry over to it.
 
+Taken in DATI-11's phase F (2026-11-29, on the owner's own October):
+
+98. What comes back is never a cut: a row «Fuori dal budget», and a row of a subcategory an income row of the same
+    month refunds (up to the refund), leave the ceiling of a cut — a gate in code (`refunded`, `keepValidCuts`),
+    and the model sees the month's refunds and the two marks on the rows.
+99. A cut rests on at least two rows (a repeated item, a risen or new category, several rows not to repeat), or on
+    one row of 100 € or more (`REVIEW_SINGLE_ROW_MIN_EUR`); a row under 100 € that appears once is never a cut, not
+    even bundled with rows of another kind in its category: why a one-off was spent is not in the data, while a large
+    discretionary purchase is what a review is for. A rule of the prompt, not of code (a cut names a category, not
+    its rows).
+
 ## 4. The adopted choices (reversible before the implementation; each is listed in full in its spec § 3)
 
 | Spec | The adopted choices that shape it |
@@ -339,7 +350,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [11](DATI-11-email-revisione-delle-spese.md) | The «Revisione delle spese» email | L | 09, 10 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 25 rilievi, 2 decisioni |
+| [11](DATI-11-email-revisione-delle-spese.md) | The «Revisione delle spese» email | L | 09, 10 | Opus 5.5 · medium | implemented — 2026-11-29, branch `feat/dati-11-revisione-spese` |
 | [12](DATI-12-andamento-strumenti.md) | Patrimonio › Andamento: the instruments | L | — | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 29 rilievi, 5 decisioni |
 | [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni |
 | [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |

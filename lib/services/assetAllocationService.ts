@@ -165,6 +165,7 @@ export async function getSettings(
       spendingRolesEnabled: data.spendingRolesEnabled,
       monthlyEmailEnabled: data.monthlyEmailEnabled,
       yearlyEmailEnabled: data.yearlyEmailEnabled,
+      spendingReviewEmailEnabled: data.spendingReviewEmailEnabled,
       monthlyEmailRecipients: data.monthlyEmailRecipients,
       familyMembers: data.familyMembers,
       performanceIncludesPensionFunds: data.performanceIncludesPensionFunds,
@@ -400,6 +401,9 @@ export async function setSettings(
       if (settings.yearlyEmailEnabled !== undefined) {
         docData.yearlyEmailEnabled = settings.yearlyEmailEnabled;
       }
+      if (settings.spendingReviewEmailEnabled !== undefined) {
+        docData.spendingReviewEmailEnabled = settings.spendingReviewEmailEnabled;
+      }
       if (settings.monthlyEmailRecipients !== undefined) {
         docData.monthlyEmailRecipients = settings.monthlyEmailRecipients;
       }
@@ -593,6 +597,9 @@ export async function setSettings(
       }
       if (settings.yearlyEmailEnabled !== undefined) {
         docData.yearlyEmailEnabled = settings.yearlyEmailEnabled;
+      }
+      if (settings.spendingReviewEmailEnabled !== undefined) {
+        docData.spendingReviewEmailEnabled = settings.spendingReviewEmailEnabled;
       }
       if (settings.monthlyEmailRecipients !== undefined) {
         docData.monthlyEmailRecipients = settings.monthlyEmailRecipients;

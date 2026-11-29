@@ -351,6 +351,7 @@ export function describeFamily({ members }: FamilyInput): Narrative {
 export interface EmailsInput {
   monthly: boolean;
   yearly: boolean;
+  spendingReview: boolean;
   recipientCount: number;
 }
 
@@ -359,6 +360,7 @@ export function describeEmails(input: EmailsInput): Narrative {
   const active: string[] = [];
   if (input.monthly) active.push('mensile');
   if (input.yearly) active.push('annuale');
+  if (input.spendingReview) active.push('revisione delle spese');
   if (active.length === 0) {
     return [prose('Nessun report attivo: nessuna email in partenza.')];
   }
