@@ -71,11 +71,12 @@ describe('filterSparklineByPeriod', () => {
   });
 });
 
+// Seen red (2026-11-30) with the daily threshold one point lower than `MIN_DAILY_POINTS`.
 describe('the hero’s points — a day or a month', () => {
   const days = (count: number) =>
     Array.from({ length: count }, (_, index) => ({ iso: `2026-06-${String(index + 1).padStart(2, '0')}`, netWorth: 1000 + index * 10 }));
 
-  it('U6: under 20 daily points there is no daily line; from 20, the days with their labels', () => {
+  it('under 20 daily points there is no daily line; from 20, the days with their labels', () => {
     expect(dailySparkline(days(19))).toBeNull();
     const line = dailySparkline(days(20));
     expect(line).toHaveLength(20);
@@ -83,7 +84,7 @@ describe('the hero’s points — a day or a month', () => {
     expect(line?.[19]).toEqual({ totalNetWorth: 1190, label: '2026-06-20' });
   });
 
-  it('U6: a monthly point is labelled YYYY-MM', () => {
+  it('a monthly point is labelled YYYY-MM', () => {
     expect(monthlySparkline([{ month: 4, year: 2025, totalNetWorth: 1000 }, { month: 11, year: 2025, totalNetWorth: 1100 }])).toEqual([
       { totalNetWorth: 1000, label: '2025-04' },
       { totalNetWorth: 1100, label: '2025-11' },

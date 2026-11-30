@@ -864,12 +864,14 @@ file used to carry.
   fix the comment in the same commit. Knip marks a dead chain's intermediate links "live", and a function that always
   returns `[]` keeps its pipeline "live": trace inward, delete the chain in ONE commit.
 - **A green check never seen red asserts nothing** — the check's own arithmetic included. **When a falsification stays
-  GREEN, the test is the bug** — one of five: another line holds the property (name it, or delete it as dead code —
+  GREEN, the test is the bug** — one of six: another line holds the property (name it, or delete it as dead code —
   2026-09-21 `splitFromSurplus`, `estimateSaleTax`, `AsideToggle`; 2026-11-07 the cashflow block); a test added beside
   others is proven by a falsification turning ONLY it red (2026-09-28, `__tests__/exposureEngine.test.ts`); the
   ASSERTION is inert — suspect its anchor (2026-09-21, `toContain('1400')` matched a caption); the fixture makes a branch
   unreachable (`allocateByShare` on two shares); the test PINS the defect (2026-09-07, `summarizeLaborMetrics`) — put
-  one row past every boundary.
+  one row past every boundary; the REFERENCE carries the defect too — two renders compared to each other change alike
+  (2026-11-30, `__tests__/rischioTile.test.tsx`: `daily={null}` against no prop both drew an empty block): anchor the
+  absence itself.
 - **A fire-and-forget whose `catch` only logs is verified by READING the document it should have written** (2026-09-06,
   `e2e/performance.degraded.spec.ts` on `performance-cache/{uid}`: an `undefined` in the metrics failed every write);
   `removeUndefinedDeep` before every `setDoc`.

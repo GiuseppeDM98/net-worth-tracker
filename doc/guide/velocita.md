@@ -22,6 +22,10 @@ npm run perf:build && npm run perf:budget -- --dist=.next-perf # la build del be
 npm run perf:budget -- --write   # abbassa i tetti alla misura di oggi (+2%); non ne alza mai uno
 ```
 
+Le due build non leggono uguale (2026-11-30): `.next` di `npm run build` sta fino a ~0,1 KB gz sopra `.next-perf` sulla
+stessa route (Patrimonio 760,1 contro 760,0, nessun codice nuovo); un rosso di quel decimo solo su `.next` si rilegge su
+`.next-perf` prima di alzare un tetto.
+
 Due secondi, nessun server. Per ogni `server/app/<route>.html` della build somma il gzip dei `<script
 src="/_next/static/chunks/…">` e lo confronta con il tetto (`lib/utils/perfBudget.ts`, `compareRoutesToBudget`).
 **Esce 1** se una route supera il suo tetto, se una pagina nuova non ha un tetto, se un tetto guarda una pagina che la

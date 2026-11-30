@@ -416,11 +416,13 @@ describe('describeRisk', () => {
   });
 });
 
+// Seen red (2026-11-30) with the figures printed under the minimum of returns, and with a reading
+// drawn on `data` undefined (the archive not answered yet).
 describe('describeDailyRisk — the block «Sui giorni»', () => {
   const unmeasured = { volatility: null, maxDrawdown: null, troughIso: null, currentDrawdown: null };
   const FLOOR = 'Giorni insufficienti: il rischio sui giorni si accende con 60 rendimenti giornalieri nel periodo';
 
-  it('N1: under the minimum it counts the returns and never prints a figure', () => {
+  it('under the minimum it counts the returns and never prints a figure', () => {
     const none = describeDailyRisk({ returns: 0, fromIso: null, toIso: null, ...unmeasured });
     expect(none.eyebrow).toBe('Sui giorni');
     expect(plain(none.reading)).toBe(`${FLOOR}, e l'archivio non ne ha ancora.`);
@@ -434,7 +436,7 @@ describe('describeDailyRisk — the block «Sui giorni»', () => {
     expect(plain(one.reading)).toBe(`${FLOOR}, oggi ce n'è uno.`);
   });
 
-  it('N1: measured — the volatility, the deepest fall with its day, and the last day when it sits below the peak', () => {
+  it('measured — the volatility, the deepest fall with its day, and the last day when it sits below the peak', () => {
     const measured = { returns: 70, fromIso: '2026-06-03', toIso: '2026-09-08', volatility: 15.9, maxDrawdown: -20, troughIso: '2026-08-12' };
 
     const atPeak = describeDailyRisk({ ...measured, currentDrawdown: -0.04 });
@@ -451,7 +453,7 @@ describe('describeDailyRisk — the block «Sui giorni»', () => {
     expect(plain(neverFell.reading)).toBe('Sui giorni la volatilità è 15,9% annua e il portafoglio non è mai sceso sotto un massimo.');
   });
 
-  it('N2: no reading while the archive has not answered or failed; with its points, the reading of the window', () => {
+  it('no reading while the archive has not answered or failed; with its points, the reading of the window', () => {
     const window = { excludedAssetIds: [], fromIso: '2026-06-01', toIso: '2026-06-30' };
     expect(readDailyRisk({ data: undefined, isError: false }, window)).toBeNull();
     // A read that failed whole answers no days, not undefined (useDailySnapshots' combine).

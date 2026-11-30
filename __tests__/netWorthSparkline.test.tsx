@@ -35,7 +35,7 @@ describe('NetWorthSparkline', () => {
   });
 
   // A mouse is present: `useChartHover` reads `(pointer: fine)`. jsdom's plot is 0px wide, so the pointer lands on the first point.
-  it('names a daily point by its day and a monthly point by its month (D2)', async () => {
+  it('names a daily point by its day and a monthly point by its month', async () => {
     window.matchMedia = (query: string): MediaQueryList =>
       ({ matches: query.includes('pointer: fine'), media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }) as MediaQueryList;
     const hoverFirst = async (data: { totalNetWorth: number; label: string }[]) => {
