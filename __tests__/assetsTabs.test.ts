@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { getInitialTab } from '@/lib/utils/assetsTabs';
 
-describe('getInitialTab (D1)', () => {
+describe('getInitialTab', () => {
   it('should open «Andamento» for its own id', () => {
     expect(getInitialTab('andamento')).toBe('andamento');
   });

@@ -9,7 +9,7 @@
  * A `<table>` in a horizontally scrollable region (focusable and named: a keyboard reader scrolls it
  * with the arrows), the first column sticky. The rows are ONE Tab stop (`useRovingFocus`): the name of
  * each row is a button that selects it, the selected row carries `aria-current` (DESIGN.md → The
- * Selected-Row Rule) and the line tile beside the matrix draws it.
+ * Selected-Row Rule) and the line tile below the matrix draws it.
  */
 import { useEffect, useRef } from 'react';
 import type { AndamentoMatrix as Matrix, AndamentoMeasure } from '@/lib/utils/andamentoMatrix';
@@ -95,7 +95,7 @@ export function AndamentoMatrix({ matrix, measure, isCurrentYear, performance, s
         <tbody>
           {matrix.rows.map((row, index) => {
             const selected = row.id === selectedId;
-            const ytd = ytdText(row, measure);
+            const ytd = ytdText(row, measure, matrix.netOfTrades);
             const bounds = measure === 'price' ? ytdBounds(row, matrix) : null;
             const allTime = allTimeText(performance[row.id]?.allTimeDelta);
             return (

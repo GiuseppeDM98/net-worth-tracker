@@ -16,7 +16,7 @@ function summary(overrides: Partial<AndamentoSummary>): AndamentoSummary {
   return { priced: 0, up: 0, down: 0, best: null, worst: null, ...overrides };
 }
 
-describe('buildAndamentoVerdict (U8)', () => {
+describe('buildAndamentoVerdict', () => {
   it('should read more up as positive on the current year, best and worst in the sentence, title only on a phone', () => {
     const verdict = buildAndamentoVerdict(
       summary({ priced: 5, up: 3, down: 2, best: { label: 'ETF Alfa', pct: 12.5 }, worst: { label: 'Azione Beta', pct: -4 } }),
@@ -74,7 +74,7 @@ describe('buildAndamentoVerdict (U8)', () => {
   });
 });
 
-describe('selectAndamentoStrip (U8)', () => {
+describe('selectAndamentoStrip', () => {
   it('should build two cells that pass validateStrip against the tile and «Il perché»', () => {
     const strip = selectAndamentoStrip(summary({ priced: 5, up: 3, best: { label: 'ETF Alfa', pct: 12.5 } }), TILE);
 

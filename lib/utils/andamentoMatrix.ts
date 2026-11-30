@@ -8,7 +8,7 @@
  * in euro (owner, 2026-11-29): the value's change NET of the month's trades in the Registro (buys
  * minus sales at their gross euro amount, `quantity × priceEur`, fee-free like the realized P&L —
  * the fee is its own spending row), coloured by that gain against what was at work in the month. With
- * the Registro unread the change is gross and the matrix says so (`netOfTrades: false`).
+ * the Registro unread the change is gross, uncoloured, and the matrix says so (`netOfTrades: false`).
  * Pure: the snapshots, the instruments and the trades come in; «today» is a parameter.
  */
 import type { Asset, MonthlySnapshot } from '@/types/assets';
@@ -47,7 +47,7 @@ export interface AndamentoCell {
    * when the Registro was read: the market's gain or loss on the position.
    */
   valueDelta: number | null;
-  /** `valueDelta` against the euro at work in the month (the month before plus the month's buys), in percent: the euro view's colour. */
+  /** `valueDelta` against the euro at work in the month (the month before plus the month's buys), in percent: the euro view's colour; null on a gross change. */
   valuePct: number | null;
   /** Unit price at the month's end, for the line. */
   unitPrice: number | null;
@@ -200,7 +200,8 @@ export function buildInstrumentMatrix(input: {
         pricePct: unit !== null && before !== null && before > 0 ? (unit / before - 1) * 100 : null,
         value,
         valueDelta,
-        valuePct: valueDelta !== null && atWork > 0 ? (valueDelta / atWork) * 100 : null,
+        // Gross (the Registro unread), the change includes the purchases: no gain to colour (2026-11-29).
+        valuePct: netOfTrades && valueDelta !== null && atWork > 0 ? (valueDelta / atWork) * 100 : null,
         unitPrice: unit,
         traded: tradedMonths.has(`${id}:${ord}`),
         boughtEur: roundToCents(bought.get(`${id}:${ord}`) ?? 0),
