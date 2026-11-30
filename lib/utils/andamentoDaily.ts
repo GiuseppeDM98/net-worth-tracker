@@ -112,7 +112,7 @@ export function dailySwing(points: readonly SeriesPoint[]): {
   const highest = Math.max(...held.map((point) => point.value));
   let worst: { iso: string; pct: number } | null = null;
   let best: { iso: string; pct: number } | null = null;
-  // A day's change is against the PREVIOUS point with a value: a skipped day is no point (choice g).
+  // A day's change is against the PREVIOUS point with a value: a skipped day is no point.
   for (let index = 1; index < held.length; index++) {
     const before = held[index - 1].value;
     if (before <= 0) continue;
@@ -215,7 +215,7 @@ export function describeLineCaption({ grain, unit, points, todayIso, currentYear
     else if (unit === 'value') parts.push(`Da inizio mese: ${formatSignedEuro(sinceMonthStart, true)}`);
     else parts.push(`Da inizio mese: ${formatPointsMove(sinceMonthStart)} punti`);
   }
-  // A weight is no price: its points have no swing (choice j).
+  // A weight is no price: its points have no swing.
   const swing = unit === 'weight' ? null : dailySwing(points);
   if (swing) {
     if (swing.rangePct !== null) parts.push(`Escursione ${formatNumberIt(swing.rangePct, 1)}%`);

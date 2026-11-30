@@ -27,8 +27,8 @@ function day(iso: string, assets: DailyPoint['assets'], byClass: DailyPoint['byC
 const series = (values: Array<[string, number | null]>): SeriesPoint[] => values.map(([iso, value]) => ({ iso, value }));
 
 describe('instrumentDailyLine / classDailyLine', () => {
-  // U5 — seen red with the value read for the price.
-  it('U5: skips the days the instrument was not held; price is v/q, value is v', () => {
+  // Seen red with the value read for the price.
+  it('skips the days the instrument was not held; price is v/q, value is v', () => {
     const points = [
       day('2026-03-02', { a: { q: 10, v: 1000 } }),
       day('2026-03-03', { a: { q: 0, v: 0 } }),
@@ -42,13 +42,13 @@ describe('instrumentDailyLine / classDailyLine', () => {
     expect(instrumentDailyLine(points, 'a', 'value').map((p) => p.value)).toEqual([1000, 1200]);
   });
 
-  it('U5: a class weight divides by the day\'s total; a class absent that day weighs 0', () => {
+  it('a class weight divides by the day\'s total; a class absent that day weighs 0', () => {
     const points = [day('2026-03-02', {}, { equity: 60, bonds: 40 }), day('2026-03-03', {}, { bonds: 40 })];
     expect(classDailyLine(points, 'equity', 'weight').map((p) => p.value)).toEqual([60, 0]);
     expect(classDailyLine(points, 'equity', 'value').map((p) => p.value)).toEqual([60, 0]);
   });
 
-  it('U5: dayOfYear counts from 1 on the first of January', () => {
+  it('dayOfYear counts from 1 on the first of January', () => {
     expect(dayOfYear('2026-01-01')).toBe(1);
     expect(dayOfYear('2026-12-31')).toBe(365);
     expect(dayOfYear('2028-12-31')).toBe(366);
@@ -59,14 +59,15 @@ describe('chooseLine / monthlyLine', () => {
   const days = (count: number): SeriesPoint[] => Array.from({ length: count }, (_, i) => ({ iso: `2026-03-${String(i + 1).padStart(2, '0')}`, value: 100 + i }));
   const months = series([['2026-01-31', 1]]);
 
-  // U6 — seen red with the threshold moved by one.
-  it('U6: 19 points stay monthly, 20 go daily; the threshold is the shared constant', () => {
+  // Seen red with the threshold moved by one.
+  it('19 points stay monthly, 20 go daily; the threshold is the shared constant', () => {
     expect(MIN_DAILY_POINTS).toBe(20);
     expect(chooseLine(days(19), months).grain).toBe('monthly');
     expect(chooseLine(days(20), months).grain).toBe('daily');
   });
 
-  it('U6: February ends on the 28th (29th in a leap year); a month without a value between two is ONE null point; the months before the first value are not emitted', () => {
+  // Seen red with the null point dropped.
+  it('February ends on the 28th (29th in a leap year); a month without a value between two is ONE null point; the months before the first value are not emitted', () => {
     const line = monthlyLine(2025, [
       { month: 1, value: null },
       { month: 2, value: 10 },
@@ -92,13 +93,13 @@ describe('monthToDate', () => {
     ['2026-03-10', 1500],
   ]);
 
-  // U7 — seen red with the base taken as the line's first point.
-  it('U7: the base is the last point before the month; with none, the month\'s first', () => {
+  // Seen red with the base taken as the line's first point.
+  it('the base is the last point before the month; with none, the month\'s first', () => {
     expect(monthToDate(line, '2026-03-10', 'difference')).toBe(500);
     expect(monthToDate(line.slice(2), '2026-03-10', 'difference')).toBe(300);
   });
 
-  it('U7: one point is no change; a ratio on a base at or below zero is null; a ratio is a percent', () => {
+  it('one point is no change; a ratio on a base at or below zero is null; a ratio is a percent', () => {
     expect(monthToDate(line.slice(3), '2026-03-10', 'difference')).toBeNull();
     expect(monthToDate(series([['2026-02-27', 0], ['2026-03-10', 5]]), '2026-03-10', 'ratio')).toBeNull();
     expect(monthToDate(line, '2026-03-10', 'ratio')).toBeCloseTo(50, 5);
@@ -106,8 +107,8 @@ describe('monthToDate', () => {
 });
 
 describe('dailySwing', () => {
-  // U9 — seen red with each day measured against the first point.
-  it('U9: 100 → 104 → 98 → 101: range 6,1%, worst −5,8% on the third day, best +4,0% on the second', () => {
+  // Seen red with each day measured against the first point.
+  it('100 → 104 → 98 → 101: range 6,1%, worst −5,8% on the third day, best +4,0% on the second', () => {
     const swing = dailySwing(series([['2026-03-02', 100], ['2026-03-03', 104], ['2026-03-04', 98], ['2026-03-05', 101]]))!;
     expect(swing.rangePct).toBeCloseTo(6.12, 2);
     expect(swing.worst.iso).toBe('2026-03-04');
@@ -116,7 +117,7 @@ describe('dailySwing', () => {
     expect(swing.best.pct).toBeCloseTo(4, 5);
   });
 
-  it('U9: a skipped day measures against the point before it; one point is null; a lowest at or below zero has no range', () => {
+  it('a skipped day measures against the point before it; one point is null; a lowest at or below zero has no range', () => {
     const skipped = dailySwing(series([['2026-03-02', 100], ['2026-03-06', 90]]))!;
     expect(skipped.worst.iso).toBe('2026-03-06');
     expect(skipped.worst.pct).toBeCloseTo(-10, 5);
@@ -124,7 +125,7 @@ describe('dailySwing', () => {
     expect(dailySwing(series([['2026-03-02', 0], ['2026-03-03', 5], ['2026-03-04', 10]]))!.rangePct).toBeNull();
   });
 
-  it('U9: on a tie the earlier day', () => {
+  it('on a tie the earlier day', () => {
     const swing = dailySwing(series([['2026-03-02', 100], ['2026-03-03', 110], ['2026-03-04', 121]]))!;
     expect(swing.best.iso).toBe('2026-03-03');
   });

@@ -83,7 +83,7 @@ export function selectAndamentoStrip(summary: AndamentoSummary, tileId: string):
   ];
 }
 
-/* ───────────────────────── The classes' view (DATI-13) ───────────────────────── */
+/* ───────────────────────── The classes' view (2026-11-30) ───────────────────────── */
 
 /** «+2,3», «−1,7», «0,0» — a weight's move in points, signed on the printed value. */
 function pointsText(points: number): string {
