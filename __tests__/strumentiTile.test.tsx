@@ -268,7 +268,7 @@ describe.each([
   });
 });
 
-// ─── D6 (2026-11-29): the month-by-month view left the table for Patrimonio's «Andamento» tab ───
+// ─── (2026-11-29): the month-by-month view left the table for Patrimonio's «Andamento» tab ───
 // Seen red with: the toggle kept; the link only in the aside (not in the open panel below `desktop:`).
 describe('STRUMENTI — the link to «Andamento»', () => {
   beforeEach(() => {

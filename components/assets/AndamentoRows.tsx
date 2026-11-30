@@ -51,7 +51,7 @@ function AndamentoRowItem({ row, measure, focusMonth, matrix }: { row: Andamento
   // The panel's content mounts at the first opening and stays: a closed row downloads no chart.
   const [hasOpened, setHasOpened] = useState(false);
   const panelId = useId();
-  const ytd = ytdText(row, measure);
+  const ytd = ytdText(row, measure, matrix.netOfTrades);
   const bounds = measure === 'price' ? ytdBounds(row, matrix) : null;
   const unpriced = measure === 'price' && !row.priced;
   const history = matrix.period === 'all';

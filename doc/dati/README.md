@@ -112,7 +112,7 @@
 12. Andamento: a new TAB «Andamento» in Patrimonio (tabs «Posizioni» | «Andamento»); the «Andamento» toggle of the
     Strumenti table is absorbed.
 13. Instruments: a cell is the Price % (default), with a switch to Value € (a month with purchases or sales is
-    marked, not coloured).
+    marked, not coloured). Superseded in DATI-12's phase F (owner, 2026-11-29): decision 100.
 14. Classes: a cell is the Weight in points (default, neutral, YTD «+3,1 → 55,1%», a December column as the base),
     with a switch to Value €.
 15. Phone: rows that open (the month in progress and the YTD; opened, a 4 × 3 grid of the twelve months and the
@@ -186,7 +186,8 @@ Taken in the adversarial reading (2026-11-23):
 52. Only the automatic dividends still to be paid are recomputed: no cashflow row AND an Italian payment day
     today or later.
 53. What has no market price — an account, a pension fund, a property, a loan — has no daily price: «—» in
-    Prezzo %, a line in Valore € only; the Assistente reads its value alone.
+    Prezzo %, a line in Valore € only; the Assistente reads its value alone. In Andamento the pension fund is
+    measured net of its contributions (decision 106, 2026-11-30).
 54. The risk «Sui giorni» is computed on the SAME base as Rendimenti's monthly risk (the page's excluded
     instruments).
 55. A ledger that cannot be read skips that user for that phase of the cron, counts the error, and is retried
@@ -290,6 +291,38 @@ Taken in DATI-11's phase F (2026-11-29, on the owner's own October):
     discretionary purchase is what a review is for. A rule of the prompt, not of code (a cut names a category, not
     its rows).
 
+Taken in DATI-12's phase F (2026-11-29, on the owner's own instruments):
+
+100. Value € is the change NET of the month's buys and sales in the Registro (at the trade's price), coloured on the
+     price's heat scale by that gain on the euro at work; an entry with no purchase reads «—»; a month with trades
+     says them on hover and as a ▼/▲ on the line; a period «Storico» reads every month with a snapshot across the
+     years. Decision 13's «not coloured» holds for a figure that includes flows (decision 101).
+
+Taken at the retirement of DATI-12 (2026-11-29):
+
+101. With the Registro unread the gross change stays uncoloured: plain cells, the end column without a sign token
+     (`valuePct` null when `netOfTrades` is false; doc/guide/patrimonio-andamento.md).
+102. «Classi» (DATI-13) reads the tab's period as the instruments do: a year, or «Storico» with a column per month
+     with a snapshot across the years and «Da sempre» at the end.
+103. The line DATI-13 replaces keeps the months with trades: the ▼/▲ and the amounts in its tooltip, on the monthly
+     and on the daily line (`buildAndamentoLinePoints` and `LinePoint` of `components/assets/AndamentoLine.tsx`,
+     reused, never redefined).
+104. (owner, 2026-11-30, at DATI-12's retirement) Strumenti loses its link «Andamento» — the head's at 1440, the
+     closed tile's below it, the method note's «Mese per mese: «Andamento»» — the tab bar is the way in. DATI-13
+     does it.
+105. (owner, 2026-11-30) On a daily line the caption also says how much the row swung: «Escursione {x,x%}» — the
+     highest point over the lowest of the window, in percent — and the worst and best day with their date
+     («peggior giorno −2,1% il 12 nov · migliore +1,8% il 3 nov»), on a unit price or a value alike, never coloured.
+     The portfolio's annualised volatility stays DATI-14's (Rendimenti, «Sui giorni»).
+106. (owner, 2026-11-30) A pension fund in Andamento is measured as Previdenza measures it: a month's cell in
+     «Prezzo %» is the month's return NET of every contribution (TFR, employer, personal), in «Valore €» the market
+     gain in euro, both coloured like a price, and the YTD chains the months (`computePensionReturn` of
+     `lib/utils/pensionReturn.ts`, reused); a month whose value did not move but by its contributions says «valore
+     non aggiornato», uncoloured. Decision 53 holds for the property, the loan and the accounts.
+107. (owner, 2026-11-30) A property keeps no percent: the principal an instalment repays is savings moved from the
+     account to the house, not a return (the rule of decision 100: a purchase is not a gain); the debt falling reads
+     on the loan's row in «Valore €».
+
 ## 4. The adopted choices (reversible before the implementation; each is listed in full in its spec § 3)
 
 | Spec | The adopted choices that shape it |
@@ -350,8 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [12](DATI-12-andamento-strumenti.md) | Patrimonio › Andamento: the instruments | L | — | Opus 5.5 · medium | implemented (2026-11-29) |
-| [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni |
+| [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni; al ritiro di 12 (2026-11-30) le decisioni 104–107 |
 | [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |
 | [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
@@ -557,11 +589,15 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
   gains `history?`; `AndamentoCell` also gains `boughtEur`, `soldEur` (the month's trades at their price, 0 without)
   and `grossValueDelta` (trades included), read by the cell's tooltip (`describeMonthTrades`) and the line's
   triangles (`buildAndamentoLinePoints`, `LinePoint`); the period in the URL, `?anno=storico | <year>`. DATI-13's class matrix reads a `MonthKey`
-  column list, not a month number.
+  column list, not a month number. Read against the code at the retirement (2026-11-29): every name above as written;
+  `valuePct` is null on a gross change (decision 101); DATI-13 reads the period, not a year (decision 102), and keeps
+  the line's trade marks (decision 103) — the name `LinePoint` is taken by `components/assets/AndamentoLine.tsx`.
 - **Added by DATI-13**: `ClassCell`, `ClassRow`, `ClassMatrix`, `buildClassMatrix({ year, snapshots, today })`,
   `largestWeightMove(matrix)`, `buildClassVerdict`, `selectClassStrip(matrix, tileId)`;
   `lib/utils/andamentoDaily.ts`. **Changed by DATI-13, and said in both specs**: `AndamentoTabProps` gains
-  `ownerId`; `AndamentoLineProps` is replaced.
+  `ownerId`; `AndamentoLineProps` is replaced. Since 2026-11-30 (decisions 104–106, DATI-13 § 4.4): `dailySwing`
+  in `andamentoDaily.ts`; `buildInstrumentMatrix` gains `pensionContributions?` at the end of its input,
+  `AndamentoCell` gains `stale`, `AndamentoRow` gains `netOfContributions`; `StrumentiTile` loses `onOpenAndamento`.
 
 ### C7 — the column that ends on one line, the curve that stays in its box (created by DATI-03; read by 14)
 
@@ -657,11 +693,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 12 13 14 15 16 17 18 19 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 13 14 15 16 17 18 19 20 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-11 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 on 2026-11-29); the next spec is DATI-12. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-12 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29); the next spec is DATI-13. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)
@@ -673,7 +709,7 @@ above; the last one deletes the line with the folder.
 - **Do not add a currency to a cash account** (decision 6).
 - **Do not let the Assistente write without a card and «Conferma»** (decision 23), and do not give a tool to
   Registra or to an email.
-- **Do not colour** a euro change that includes flows, nor a weight in points (decisions 13, 14).
+- **Do not colour** a euro change that includes flows, nor a weight in points (decisions 13, 14, 100, 101).
 - **Do not bring back** the quarterly, the half-yearly or the Sunday budget email (decision 24).
 - **Do not delete** an instrument that has operations — its opening position alone excepted — and do not add a
   trash for it (decisions 4, 57).
