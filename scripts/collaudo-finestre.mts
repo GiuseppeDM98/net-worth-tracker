@@ -10,6 +10,8 @@
  * Run it directly (the usual way; options after `--`):
  *   npx tsx scripts/collaudo-finestre.mts --email=test@example.com --url=/dashboard/assets [--url=/dashboard/assets]
  *     [--title="Finestra 1"] [--title="Finestra 2"] [--base=http://localhost:3000] [--minutes=30] [--width=390]
+ * From Git Bash prefix `MSYS_NO_PATHCONV=1`: it turns `--url=/dashboard/...` into a file path and the window dies on
+ * ERR_FILE_NOT_FOUND (2026-11-30); PowerShell passes it as written.
  * Two `--url` open two windows of ONE signed-in session (the same account in two tabs — a comparison); each window's
  * tab title starts with its `--title` (default «Finestra N»), so the owner can tell them apart.
  *

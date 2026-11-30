@@ -383,7 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |
+| [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | implemented |
 | [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
 | [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 19 rilievi, 0 decisioni |

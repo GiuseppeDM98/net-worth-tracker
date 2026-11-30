@@ -22,7 +22,7 @@ import { SparklinePeriod } from '@/components/dashboard/PeriodSelector';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
-import { filterSparklineByPeriod } from '@/lib/utils/sparklinePeriod';
+import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
 import {
   buildOverviewVerdict,
   describeScheduledCaption,
@@ -270,10 +270,7 @@ export default function DashboardPage() {
   const stageRef = useTabletStage();
   const tablet = useTabletComposition({ sections, order: overviewSections.map((section) => section.id) });
 
-  const sparklineDisplay = useMemo(() => {
-    if (!overview?.sparklineData) return [];
-    return filterSparklineByPeriod(overview.sparklineData, sparklinePeriod);
-  }, [overview, sparklinePeriod]);
+  const { points: sparklineDisplay, reader: dailyReader } = useHeroSparkline(ownerId, sparklinePeriod, overview?.sparklineData);
 
   // Overflow guard for the hero number: a 7-8 figure total at 44/54px would wrap in the tile.
   const heroValueClass = useMemo(() => resolveHeroValueClass(totalValue), [totalValue]);
@@ -551,6 +548,8 @@ export default function DashboardPage() {
             data-stage="lead"
             className={cn(CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-5 desktop:row-span-2')}
           >
+            {/* The archive's read on «3M»: no DOM, a chunk of its own. */}
+            {dailyReader}
             <PatrimonioTile
               id={OVERVIEW_PATRIMONIO_ID}
               className="scroll-mt-24"

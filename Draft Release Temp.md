@@ -4,6 +4,8 @@
 
 ## ✨ New Features
 
+- **Rendimenti — il rischio misurato anche sui giorni** — Added a daily reading to the Rischio tile: annualised volatility and deepest fall on the daily archive, over the chosen period.
+- **Panoramica e Patrimonio — la linea a 3 mesi è giornaliera** — The hero's 3M sparkline draws the daily net worth once the archive holds twenty days.
 - **Patrimonio › Andamento — strumenti e classi, mese per mese e giorno per giorno** — Added a second tab to Patrimonio: each instrument or each asset class month by month and year to date (the unit price's change or the value's change net of purchases and sales for instruments, the weight in points for classes), a year at a time or the whole «Storico», with instruments groupable by class and a pension fund read net of its contributions. Months with operations show them on hover, a month's cell can show a square per day, and the line is daily once the archive holds twenty days, with a switch between days and months.
 - **Email «Revisione delle spese»** — Added a monthly email, on its own switch: the day after the month closes the AI reads the spending row by row and proposes three to five cuts, each with its figure a month and a year. A purchase refunded to you, or marked «Fuori dal budget», is never proposed as a cut.
 - **Assistente — i conti esatti sulle tue spese** — Added tools the Assistente calls to total, compare and list the recorded cashflow over any period, category or single expense, and to read the budget and the cost centres: the figures are computed by code.

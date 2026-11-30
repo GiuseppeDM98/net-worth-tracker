@@ -10,6 +10,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Asset principali** (2026-10-17): `rankTopAssets` in `lib/utils/dashboardOverviewUtils.ts` (a property NET of the loans that finance it, `debtNetted`, the mortgage no row of its own; source version 23), the caption `describeNetOfDebtCaption` in `patrimonioNarrative.ts`, the tile `components/dashboard/overview/AssetPrincipaliTile.tsx`; test `__tests__/dashboardOverviewUtils.test.ts`
 - **Intestatari** (2026-10-17): the payload's `ownership` (`summarizeOwnership` of `lib/utils/assetOwnership.ts` on the server's assets and `settings.familyMembers`, null when no held asset names a person; source version 22, then 24 the same day when an asset became divisible by QUOTA — `Asset.ownerShares`, lib/utils/assetSlice.ts — and the summary gained `reassign`, read as none on a payload cached before it), the tile `components/dashboard/overview/IntestatariTile.tsx` (its footer in the warning tone with «quote da riassegnare»), the row `OVERVIEW_SECTION_IDS.intestatari` with its aside («quote per persona») and its answer in `overviewSummary.ts`; source version 25 on 2026-10-18, when every group gained its carry figures (`costValue`, `costSharePct`, `costTotal`, `withoutCostBasis` — `costBasisOf` of `patrimonioSummary.ts` injected as `costOf`) for the tile's «Valore | Carico» switch, a payload cached before it offering no switch (`hasCostFigures`); the rule in doc/guide/patrimonio.md § Patrimonio («Intestatari»)
 - **The resource bar** (2026-11-22): under the header, a costume theme with a resource bar prints four figures at ≥ 1440, each a tile's (`selectResourceBar`, `components/dashboard/overview/ResourceBar.tsx`; tests `__tests__/{overviewSummary,resourceBar}`, `e2e/theme.orbita.spec.ts`; doc/guide/temi.md § Il costume). The hero, Sintesi's rows and the year chip's percentage print the bar's text (the minus U+2212, a 0% year «0,00%»).
+- **The hero's daily «3M»** (2026-11-30): `lib/hooks/useHeroSparkline.ts`, `lib/hooks/useDeferredDailySnapshots.ts` + `components/dashboard/DailySnapshotsReader.tsx` (the archive's read in a chunk of its own), `SparklinePoint`/`dailySparkline`/`monthlySparkline` in `lib/utils/sparklinePeriod.ts`; tests `__tests__/{sparklinePeriod,netWorthSparkline,useHeroSparkline}.test.*`, the E1 block of `e2e/overview.spec.ts` (25 days planted by `e2e/dailyArchiveFixture.ts`)
 - **Server-Timing**: `lib/server/serverTiming.ts` (`startTiming` → `mark` → `toHeader`, pure, the clock injected) — the route's header since 2026-10-03
 - **Browser**: `e2e/overview.mobile.spec.ts` (390, the composition — nine tests) and `e2e/overview.spec.ts` (1440), both on the base account with the overview response patched on the wire by `e2e/overviewFixture.ts`; `e2e/panoramica.snapshot.spec.ts` («Crea snapshot»), `e2e/motion.layout{,.mobile}.spec.ts` (the period switch, the cascade, the pill)
 - **Suites to run after a change here — Overview / materialized summary** (moved from `AGENTS.md` § Commands on 2026-09-30): `apiAuthRoutes`, `dashboardOverviewService`, `dashboardOverviewUtils`, `monthFlows`, `serverTiming` · **Verdetto e letture** `overviewNarrative`, `salesNarrative`, `narrative` · **Composizione mobile** `overviewSummary` (with `describeOverviewClosedAnswers`, the landscape index), `verdictStrip`, `mobileSections`, `tabletComposition` · **Badge** `savingsRateBadge` · **Intestatari** (2026-11-15) `ownershipRing`, `intestatariTile` · **A writer of an overview input** (the invalidation it owes, § The materialized summary): `expenseCategoryRewriteInvalidation`, `goalWritesInvalidation`, `dividendIncomeService`, `pensionContributionService`, `settingsRoundTrip`
@@ -17,7 +18,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 ## Panoramica and Dashboard Data Isolation
 
 - Overview data flows through `GET /api/dashboard/overview` + `useDashboardOverview()` — no page-level fan-out queries and
-  no full-history expense queries. `dashboardOverviewSummaries/{userId}` is server-owned: the client never reads it, and
+  no full-history expense queries. **The one client read beside it is the daily archive on «3M»** (2026-11-30,
+  `useHeroSparkline`): additive, never part of the page's gate, read only when «3M» is chosen and from a chunk of its
+  own (`useDeferredDailySnapshots`), so the first screen — on the default «1A» — makes no extra read. `dashboardOverviewSummaries/{userId}` is server-owned: the client never reads it, and
   every overview-relevant mutation invalidates it explicitly. **Both endpoints are owner-scoped.**
 - **`DASHBOARD_OVERVIEW_SOURCE_VERSION` invalidates hardcoded `sourceVersion: N` literals in test fixtures too** — grep
   for `sourceVersion:` in tests whenever it changes.
@@ -35,6 +38,14 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   classes «Altre N classi» captioned with their names — DESIGN.md → The Ring Rule), the stacked bar otherwise.
   «Entrate per categoria» is the ring Tracciamento draws (2026-11-15, the owner's tour: `incomeRingSegments` from
   `lib/utils/categoryRing.ts` on `rankingFromOverview`, «entrate» under the total); «Spese per categoria» stays ranked rows. `resolveHeroValueClass` is the one overflow step-down.
+- **The hero's «3M» is drawn on the days** (2026-11-30, `lib/hooks/useHeroSparkline.ts`, the ONE choice for Panoramica and
+  Patrimonio): with at least `MIN_DAILY_POINTS` (20) days of the archive in the last 92 (`SPARKLINE_DAILY_DAYS`) the line
+  is the daily net worth (`dailySparkline`), otherwise and on every other period the server's months
+  (`monthlySparkline` over `filterSparklineByPeriod`). While the days load, and when their read fails, the monthly line
+  stays — same height, no skeleton. The archive's read lives in a component without UI loaded on demand
+  (`components/dashboard/DailySnapshotsReader.tsx`, published to `useDeferredDailySnapshots`): the hook returns
+  `{ points, reader }` and the page renders `reader` in the hero's cell — `useQueries` and the archive's service cost the
+  two pages ~2,4 KB gz they would otherwise ship on every load (measured 2026-11-30).
 - Count-up lives in `OverviewAnimatedCurrency` leaf nodes, never in the page component.
 - **No `layout` on the page root** (2026-10-08): the page sat in a `motion.div layout="position"` since
   2026-04-03 (`git log -S`: «softer reflow of conditional cards», for metric blocks that the Verdict-over-Tiles redesign
@@ -324,6 +335,10 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
 ## Per-page blind spots
 
 - **`SavingsRateBadge` covers the pill and the strip's cells at 390 while it shows** (`fixed bottom-4 left-4 z-50`; owner, 2026-10-11): from the 5th of the month, once per calendar month per account, when last month's savings rate was ≥ 30%, for 3 s (`AUTO_DISMISS_MS`). Transient and rare by design, left as is; the budget's fixture keeps last month's rate under 30% on purpose, and `e2e/overview.mobile.spec.ts` reads the badge at 0 before its taps.
+- **«3M» is monthly until the archive holds 20 days in it** (2026-11-30): no backfill (decision of 2026-11-23), so for
+  its first months the daily line covers the days there are, fewer than three months; a day the cron skipped takes no
+  room (the x is the point's index). «6M» and longer stay monthly: no daily points there by decision, they read well on
+  months.
 - **The YTD curve starts in January, the year's percentage counts from December** (`filterSparklineByPeriod`): the curve's left label is not the base of «Da inizio anno»; in January the YTD window falls back to the last two points, so the month's and the year's cells can carry the same percentage, correctly.
 - **`expenseStats: null` is a month with no rows OR a failed read of the expenses**: the payload cannot tell them apart (the service degrades the expenses to `null` with a warn), so the Cashflow row stays closed with «nessun dato questo mese» in both cases; telling them apart is a new field of the payload, which no spec of the series schedules (2026-10-11).
 - **«Asset principali» lists a property NET of its mortgage** (owner, 2026-10-17, `rankTopAssets`): the house printed its GROSS value as a weight on the NET total, while the mortgage, a negative row, never reached the top five. Now the row is the house minus the loans that finance it, captioned «netto del mutuo di 100.000 €» (an invented figure), the weight on the net worth, and the mortgage is no row (it would count twice); a personal loan keeps its negative value and never reaches the top; the return stays on the gross value (the mortgage is no cost of the house). The other per-asset lists — Patrimonio › Strumenti, Storico › Valore per strumento, the PDF — keep the house GROSS beside the loan as its own negative row, so their columns add up (the owner's choice: net with a caption here, gross with the loan row where the list is a ledger).

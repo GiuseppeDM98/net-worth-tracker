@@ -48,10 +48,12 @@ import {
   describePerformancePeriod,
   describePeriodAside,
   describeRealizedGains,
+  describeDailyRisk,
   describeRisk,
   describeReturnMetrics,
   describeYields,
   PERFORMANCE_CLOSED_ASIDES,
+  readDailyRisk,
   resolveBenchmarkGap,
   signedPercent,
   type PerformanceVerdictInput,
@@ -411,6 +413,54 @@ describe('describeRisk', () => {
   it('states the three-month floor instead of a number', () => {
     expect(plain(describeRisk({ volatility: null, sharpeRatio: null, monthsMeasured: 2 }))).toBe('Con 2 mesi misurati la volatilità non si calcola: servono almeno 3.');
     expect(plain(describeRisk({ volatility: null, sharpeRatio: null, monthsMeasured: 1 }))).toBe('Con 1 mese misurato la volatilità non si calcola: servono almeno 3.');
+  });
+});
+
+describe('describeDailyRisk — the block «Sui giorni»', () => {
+  const unmeasured = { volatility: null, maxDrawdown: null, troughIso: null, currentDrawdown: null };
+  const FLOOR = 'Giorni insufficienti: il rischio sui giorni si accende con 60 rendimenti giornalieri nel periodo';
+
+  it('N1: under the minimum it counts the returns and never prints a figure', () => {
+    const none = describeDailyRisk({ returns: 0, fromIso: null, toIso: null, ...unmeasured });
+    expect(none.eyebrow).toBe('Sui giorni');
+    expect(plain(none.reading)).toBe(`${FLOOR}, e l'archivio non ne ha ancora.`);
+
+    const nine = describeDailyRisk({ returns: 9, fromIso: '2026-06-03', toIso: '2026-06-15', ...unmeasured });
+    expect(nine.eyebrow).toBe('Sui giorni · dal 3 giugno 2026');
+    expect(plain(nine.reading)).toBe(`${FLOOR}, oggi sono 9.`);
+    expect(nine.reading.some((segment) => segment.mono)).toBe(false);
+
+    const one = describeDailyRisk({ returns: 1, fromIso: '2026-06-03', toIso: '2026-06-03', ...unmeasured });
+    expect(plain(one.reading)).toBe(`${FLOOR}, oggi ce n'è uno.`);
+  });
+
+  it('N1: measured — the volatility, the deepest fall with its day, and the last day when it sits below the peak', () => {
+    const measured = { returns: 70, fromIso: '2026-06-03', toIso: '2026-09-08', volatility: 15.9, maxDrawdown: -20, troughIso: '2026-08-12' };
+
+    const atPeak = describeDailyRisk({ ...measured, currentDrawdown: -0.04 });
+    expect(plain(atPeak.reading)).toBe('Sui giorni la volatilità è 15,9% annua e la caduta più profonda da un massimo è −20,0% (il 12 agosto 2026).');
+    expect(atPeak.reading.find((segment) => segment.text === '−20,0%')?.sign).toBe('negative');
+
+    const below = describeDailyRisk({ ...measured, currentDrawdown: -16 });
+    expect(plain(below.reading)).toBe(
+      "Sui giorni la volatilità è 15,9% annua e la caduta più profonda da un massimo è −20,0% (il 12 agosto 2026). L'ultimo giorno è a −16,0% dal massimo.",
+    );
+    expect(below.reading.find((segment) => segment.text === '−16,0%')?.sign).toBe('negative');
+
+    const neverFell = describeDailyRisk({ ...measured, maxDrawdown: null, troughIso: null, currentDrawdown: 0 });
+    expect(plain(neverFell.reading)).toBe('Sui giorni la volatilità è 15,9% annua e il portafoglio non è mai sceso sotto un massimo.');
+  });
+
+  it('N2: no reading while the archive has not answered or failed; with its points, the reading of the window', () => {
+    const window = { excludedAssetIds: [], fromIso: '2026-06-01', toIso: '2026-06-30' };
+    expect(readDailyRisk({ data: undefined, isError: false }, window)).toBeNull();
+    // A read that failed whole answers no days, not undefined (useDailySnapshots' combine).
+    expect(readDailyRisk({ data: [], isError: true }, window)).toBeNull();
+
+    const day = (iso: string, v: number) => ({ iso, netWorth: v, liquid: 0, byClass: {}, assets: { alfa: { q: 1, v } }, at: `${iso}T20:00:00.000Z` });
+    const reading = readDailyRisk({ data: [day('2026-06-02', 100), day('2026-06-03', 101)], isError: false }, window);
+    expect(reading?.eyebrow).toBe('Sui giorni · dal 3 giugno 2026');
+    expect(plain(reading?.reading ?? null)).toBe(`${FLOOR}, oggi ce n'è uno.`);
   });
 });
 

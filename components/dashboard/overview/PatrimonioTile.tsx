@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { TrendingDown, TrendingUp, Trophy } from 'lucide-react';
-import type { DashboardOverviewSparklinePoint } from '@/types/dashboardOverview';
+import type { SparklinePoint } from '@/lib/utils/sparklinePeriod';
 import { cachedFormatCurrencyEUR, formatSignedPercentIt } from '@/lib/utils/formatters';
 import { signChipClass, signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
@@ -64,7 +64,7 @@ interface PatrimonioTileProps {
   isNewATH?: boolean;
   sparklinePeriod: SparklinePeriod;
   onSparklinePeriodChange: (period: SparklinePeriod) => void;
-  sparklineDisplay: DashboardOverviewSparklinePoint[];
+  sparklineDisplay: SparklinePoint[];
   /**
    * The "Mercato:" digest. The Panoramica passes the payload's per-class movers, Patrimonio its
    * top instruments, so the two pages never print the same line.

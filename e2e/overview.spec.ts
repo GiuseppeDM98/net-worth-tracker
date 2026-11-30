@@ -14,6 +14,7 @@
 
 import { test, expect } from '@playwright/test';
 import { BASE_EXPENSE_STATS, openOverview, patchOverview } from './overviewFixture';
+import { removeDailyArchive, seedDailyArchive } from './dailyArchiveFixture';
 
 test('is the page of every width at 1440: no rows, no strip, the chips and the digest, one paragraph with the calendar under the figures', async ({ page }) => {
   await patchOverview(page);
@@ -76,4 +77,38 @@ test('says a deficit beyond the savings floor in euros, with how the calendar cl
     /Finora hai messo da parte −497\s?€: le spese superano le entrate; con il calendario \(2600\s?€ di entrate\) il mese chiude all'81%/,
   );
   await expect(paragraph).not.toContainText('delle entrate finora');
+});
+
+// The hero's «3M» on the days of the archive (2026-11-30): 25 Italian days ending today, planted on the
+// emulator and removed after; the overview's months stay patched on the wire (three points). Seen red with
+// `dailySparkline` answering null whatever the points.
+test.describe('the hero on «3M» draws the archive’s days (E1)', () => {
+  test.beforeAll(async () => {
+    await seedDailyArchive(25);
+  });
+
+  test.afterAll(async () => {
+    await removeDailyArchive(25);
+  });
+
+  test('a point a day on «3M», its hover names a day; the months on «1A»', async ({ page }) => {
+    await patchOverview(page);
+    await openOverview(page);
+    const hero = page.getByRole('region', { name: 'Patrimonio' });
+    const line = hero.locator('svg[preserveAspectRatio="none"] path[fill="none"]');
+    // A monotone path is `M` then one `C` per point after the first.
+    const segments = async () => ((await line.getAttribute('d')) ?? '').split('C').length - 1;
+
+    await expect.poll(segments).toBeLessThan(20);
+    await hero.getByRole('radio', { name: '3M' }).click();
+    await expect.poll(segments, { timeout: 30_000 }).toBeGreaterThan(20);
+
+    const plot = hero.locator('svg[preserveAspectRatio="none"] + div');
+    const box = (await plot.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(hero.getByRole('status').locator('span').first()).toHaveText(/^\d{1,2} [A-Z][a-z]{2}$/);
+
+    await hero.getByRole('radio', { name: '1A' }).click();
+    await expect.poll(segments).toBe(2);
+  });
 });

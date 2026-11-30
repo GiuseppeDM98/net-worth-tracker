@@ -63,7 +63,7 @@ import { queryKeys } from '@/lib/query/queryKeys';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
-import { filterSparklineByPeriod } from '@/lib/utils/sparklinePeriod';
+import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
 import { buildPatrimonioVerdict, describeLastPriceUpdate, formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
@@ -434,10 +434,7 @@ export default function AssetsPage() {
   const unitPriceSeries = useMemo(() => computeAssetUnitPriceSeries(instruments, snapshots), [instruments, snapshots]);
   const lastPriceUpdate = useMemo(() => describeLastPriceUpdate(resolveLastPriceUpdate(assets), new Date()), [assets]);
 
-  const sparklineDisplay = useMemo(() => {
-    if (!overview?.sparklineData) return [];
-    return filterSparklineByPeriod(overview.sparklineData, sparklinePeriod);
-  }, [overview, sparklinePeriod]);
+  const { points: sparklineDisplay, reader: dailyReader } = useHeroSparkline(ownerId, sparklinePeriod, overview?.sparklineData);
 
   const heroValueClass = useMemo(() => resolveHeroValueClass(totalValue), [totalValue]);
   const holdingCounts = formatHoldingCounts(heldInstruments.length, cashAccounts.length, heldLoans.length);
@@ -787,6 +784,8 @@ export default function AssetsPage() {
         >
           {!overviewUnavailable && (
             <motion.div variants={cardItem} data-stage="lead" className={cn(TILE_CELL_CLASS, leadCellClass(!overviewUnavailable), 'desktop:col-span-5 desktop:row-span-2')}>
+              {/* The archive's read on «3M»: no DOM, a chunk of its own. */}
+              {dailyReader}
               <PatrimonioTile
                 id={PATRIMONIO_PATRIMONIO_ID}
                 className="scroll-mt-24"

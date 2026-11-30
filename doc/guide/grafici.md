@@ -57,6 +57,11 @@
   are zero at a turning point and the harmonic mean of the two slopes elsewhere (Fritsch–Butland), so the curve never
   leaves the band between the two points it joins; a padding big enough for any overshoot would flatten every ordinary
   curve. Held by `__tests__/sparklinePath.test.ts` and, on the rendered path, `__tests__/netWorthSparkline.test.tsx`.
+- **The hero sparkline's point is `SparklinePoint { totalNetWorth, label }`** (2026-11-30, `lib/utils/sparklinePeriod.ts`):
+  a month (`label` `YYYY-MM`, `monthlySparkline`) or a day of the archive (`YYYY-MM-DD`, `dailySparkline`), so one line
+  can be drawn on either grain. `NetWorthSparkline`'s hover names a point by its label's length: 7 characters «Nov 2026»,
+  10 «12 Nov». Every caller builds the shape — the two heroes through `useHeroSparkline`, the landing through
+  `monthlySparkline`, Previdenza's `FondoOggiTile` by hand. The x is the point's index, so a missing day takes no room.
 
 ## The ring (2026-11-12)
 - **Parts of one positive whole are `RingChart`** (`components/ui/ring-chart.tsx` on the pure `lib/utils/ringChart.ts`;
