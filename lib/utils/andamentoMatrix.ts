@@ -23,7 +23,7 @@ import { computePensionReturn, isPensionReturnMeasurable, type PensionReturnResu
 import type { PensionContribution } from '@/types/pension';
 import { resolveDisplayAssetClass } from '@/lib/utils/assetDisplayClass';
 
-/** A month whose market gain is under one cent moved by its contributions alone: the statement was not typed (choice i). */
+/** A month whose market gain is under one cent moved by its contributions alone: the statement was not typed. */
 const STALE_GAIN_EUR = 0.01;
 
 export type AndamentoMeasure = 'price' | 'value';
@@ -65,9 +65,9 @@ export interface AndamentoCell {
   /** EUR against the previous month end, trades included: the hover's «variazione lorda»; null where `valueDelta`'s base is missing. */
   grossValueDelta: number | null;
   inProgress: boolean;
-  /** A pension fund's month moved only by its contributions: the statement was not typed (decision 106, choice i). False everywhere else. */
+  /** A pension fund's month moved only by its contributions: the statement was not typed (decision 106). False everywhere else. */
   stale: boolean;
-  /** A pension fund's month whose return is not measurable («versamenti incompleti», choice k). False everywhere else. */
+  /** A pension fund's month whose return is not measurable («versamenti incompleti»). False everywhere else. */
   incomplete: boolean;
 }
 
@@ -368,7 +368,7 @@ export function sameMonth(a: MonthKey | null, b: MonthKey | null): boolean {
   return a !== null && b !== null && a.year === b.year && a.month === b.month;
 }
 
-/* ───────────────────────── The classes by weight (DATI-13) ───────────────────────── */
+/* ───────────────────────── The classes by weight (2026-11-30) ───────────────────────── */
 
 export interface ClassCell {
   year: number;

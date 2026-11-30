@@ -85,7 +85,7 @@ test('Andamento from the tab bar: the month, the two measures, the scroll and th
 });
 
 /**
- * DATI-13 E4 — the seeded pension fund (`scripts/seedPensionE2E.mts`: 28.000 → 28.150 in February with no
+ * The seeded pension fund (`scripts/seedPensionE2E.mts`: 28.000 → 28.150 in February with no
  * contribution, a July jump of exactly the 821,01 € recorded that month) read net of its contributions:
  * a percent in February, «valore non aggiornato» in July; Strumenti has no «Andamento» link.
  * Seen red with the contributions never read by the tab.
@@ -104,7 +104,7 @@ test('the pension fund is read net of its contributions, and Strumenti has no li
 });
 
 /**
- * DATI-13 E1 — «Classi» at 1440: the seeded classes, a «→» in the YTD, nothing coloured; then 25 daily rows
+ * «Classi» at 1440: the seeded classes, a «→» in the YTD, nothing coloured; then 25 daily rows
  * planted through the emulator's REST (the client SDK reads the archive, `page.route` cannot stub it) make
  * the selected instrument's line daily. Seen red with `chooseLine` always monthly.
  */

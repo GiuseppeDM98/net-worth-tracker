@@ -1,12 +1,12 @@
 /**
- * Patrimonio › Andamento, DATI-13: the view switch «Strumenti» | «Classi» (D1), the line's two grains and
- * its captions (D3), the window of the daily read (D4) and the past year that reads nothing (D5). The
+ * Patrimonio › Andamento (2026-11-30): the view switch «Strumenti» | «Classi», the line's two grains and
+ * its captions, the window of the daily read and the past year that reads nothing. The
  * service of the daily archive and the compact layout are mocked — never the hook: the service's calls
- * are what D4 and D5 assert. Invented, round figures; the Radix Select is a native one.
+ * are what the window and the past-year blocks assert. Invented, round figures; the Radix Select is a native one.
  *
- * Each block was seen red with its mutation (2026-11-30): the view not read from storage (D1); the tab
- * failing with the daily read, and `measure` passed straight for a row with no market price (D3); `days`
- * = the day of the year alone (D4); the owner passed whatever the year (D5).
+ * Each block was seen red with its mutation (2026-11-30): the view not read from storage (the view switch); the tab
+ * failing with the daily read, and `measure` passed straight for a row with no market price (the line's caption); `days`
+ * = the day of the year alone (the window); the owner passed whatever the year (the past year).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -119,7 +119,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('D1 — the view switch', () => {
+describe('the view switch', () => {
   it('switches the matrix and the verdict; the choice survives a remount; each view keeps its selection', () => {
     const { unmount } = renderTab({ year: 2026, month: 3 });
     expect(screen.getByRole('region', { name: /Matrice di Andamento/ })).toBeTruthy();
@@ -150,7 +150,7 @@ describe('D1 — the view switch', () => {
   });
 });
 
-describe('D3 — the line\'s grain and its caption', () => {
+describe('the line\'s grain and its caption', () => {
   it('25 daily points: «Giornaliero dal …», the month so far as a percent in «Prezzo %» and as euro, operations included, in «Valore €»', async () => {
     setClock('2026-03-25');
     plantArchive('2026-03-25', 25);
@@ -205,7 +205,7 @@ describe('D3 — the line\'s grain and its caption', () => {
   });
 });
 
-describe('D4 — the daily window', () => {
+describe('the daily window', () => {
   it('compact layout: the months of the last 90 days', async () => {
     setClock('2026-03-25');
     layout.compact = true;
@@ -235,7 +235,7 @@ describe('D4 — the daily window', () => {
   });
 });
 
-describe('D5 — a past year reads nothing', () => {
+describe('a past year reads nothing', () => {
   it('the service is never called on 2025', async () => {
     setClock('2026-03-25');
     navigation.search = 'anno=2025';
@@ -246,7 +246,7 @@ describe('D5 — a past year reads nothing', () => {
   });
 });
 
-describe('D8 — «Raggruppa per classe» (owner, 2026-11-30)', () => {
+describe('«Raggruppa per classe» (owner, 2026-11-30)', () => {
   it('puts a closable header with the class chip over its instruments, in the matrix and in the phone\'s rows, remembered', () => {
     const { unmount } = renderTab({ year: 2026, month: 3 });
     expect(document.querySelector('[data-andamento-group]')).toBeNull();
@@ -272,7 +272,7 @@ describe('D8 — «Raggruppa per classe» (owner, 2026-11-30)', () => {
   });
 });
 
-describe('D9 — the days in the cells and the grain switch (owner, 2026-11-30)', () => {
+describe('the days in the cells and the grain switch (owner, 2026-11-30)', () => {
   it('draws a square per archive day under the month\'s figure, red or green, and all in one strip', async () => {
     setClock('2026-03-25');
     plantArchive('2026-03-25', 25);

@@ -383,7 +383,6 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | implemented (2026-11-30) |
 | [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |
 | [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
@@ -402,7 +401,7 @@ record announced before the deploy (no `fxSource`), converted again at the ECB r
 09 — the server log line `[assistant] tools: N calls, R rounds, S s`, to read in the first week after the deploy of
 2026-11-26; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
 key of `/api/cron/periodic-emails`'s response in Vercel's log; 11 — the first automatic «Revisione delle spese», at 20:00 UTC on
-the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd).
+the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd); 13 — the daily line of Andamento, which draws itself on the 20th day after 02 is in production.
 
 ## 7. Shared contracts (name, signature, file — as this section states them, in every spec that reads them)
 
@@ -601,7 +600,7 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
   `components/assets/andamentoLineModel.ts` (`buildInstrumentLine`, `buildClassLine`, `rowLineTitle`).
   **Changed by DATI-13, and said in both specs**: `AndamentoTabProps` gains `ownerId`; `AndamentoLineProps` is
   `{ label; title; points: LinePoint[]; grain; caption; unit; note?; height? }`; `AndamentoRows` gains `lineFor`,
-  `todayIso`, `lineNotice`. Since 2026-11-30 (decisions 104–106, DATI-13 § 4.4): `buildInstrumentMatrix` gains
+  `todayIso`, `lineNotice`. Since 2026-11-30 (decisions 104–107): `buildInstrumentMatrix` gains
   `pensionContributions?` at the end of its input, `AndamentoCell` gains `stale` and `incomplete`, `AndamentoRow`
   gains `netOfContributions`; `StrumentiTile` loses `onOpenAndamento`. **Added at the owner's request on the same
   day (outside the spec, said in the guide)**: `ClassCell` gains `traded`, `boughtEur`, `soldEur` (`buildClassMatrix`
@@ -703,11 +702,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 13 14 15 16 17 18 19 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 14 15 16 17 18 19 20 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-12 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29); the next spec is DATI-13. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-13 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 on 2026-11-30); the next spec is DATI-14. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)

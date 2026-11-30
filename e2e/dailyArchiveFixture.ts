@@ -1,5 +1,5 @@
 /**
- * The daily archive's rows for the base account (DATI-13): the last `count` Italian days ending today,
+ * The daily archive's rows for the base account (2026-11-30): the last `count` Italian days ending today,
  * written to the Firestore emulator on the wire (`Authorization: Bearer owner`, the pattern of
  * `accumuloFixture.ts`) under `dailySnapshots/{test-user-1}/months/{YYYY-MM}` and removed after. The
  * archive is read by the client SDK, not through a route: `page.route` cannot stub it, only the

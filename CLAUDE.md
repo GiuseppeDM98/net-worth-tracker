@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-11-30): **DATI-13** implemented — Andamento reads the classes by weight, a daily line with its days in the cells and a days/months switch, the instruments groupable by class and the pension fund net of its contributions; no link in Strumenti (doc/guide/patrimonio-andamento.md); guided tour done and closed. Open: doc/dati/ (README § 6). Next: DATI-14.
+- Latest (2026-11-30): **DATI-13** retired — Andamento's classes by weight, daily line and pension fund net of its contributions are in service (doc/guide/patrimonio-andamento.md); its first screen below `desktop:` is still to re-measure from 5 December (§ Per-page blind spots). Open: doc/dati/ (README § 6). Next: DATI-14.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

@@ -407,14 +407,15 @@ describe('summarizeMatrix', () => {
   });
 });
 
-// ─── DATI-13: the classes by weight (U1–U4) and the pension fund net of contributions (U10, U11) ───
+// ─── The classes by weight, and the pension fund net of its contributions (2026-11-30) ───
 
 function classSnapshot(year: number, month: number, byAssetClass: Record<string, number> | undefined): MonthlySnapshot {
   return { ...snapshot(year, month, []), byAssetClass: byAssetClass ?? {} } as MonthlySnapshot;
 }
 
 describe('buildClassMatrix', () => {
-  it('U1: weights are the class over the snapshot total; a move is in points, not in value', () => {
+  // Seen red with the move taken on the value instead of the weight.
+  it('weights are the class over the snapshot total; a move is in points, not in value', () => {
     const matrix = buildClassMatrix({
       period: 2025,
       snapshots: [
@@ -431,7 +432,8 @@ describe('buildClassMatrix', () => {
     expect(matrix.rows.find((r) => r.cls === 'bonds')!.cells[1].weightDelta).toBe(-1.7);
   });
 
-  it('U2: the base is December, else the first month; YTD rounds the two ends, then subtracts', () => {
+  // Seen red with the base always the year's first month, and with the difference rounded instead of the two ends.
+  it('the base is December, else the first month; YTD rounds the two ends, then subtracts', () => {
     const withDecember = buildClassMatrix({
       period: 2025,
       snapshots: [classSnapshot(2024, 12, { equity: 4504, bonds: 5496 }), classSnapshot(2025, 6, { equity: 4716, bonds: 5284 })],
@@ -455,7 +457,8 @@ describe('buildClassMatrix', () => {
     expect(single.rows[0].ytdPoints).toBeNull();
   });
 
-  it('U3: an absent class weighs zero; a total at or below zero has no weights; no byAssetClass is a missing month', () => {
+  // Seen red with the absent class skipped, and with a snapshot that has no `byAssetClass` read as zeros.
+  it('an absent class weighs zero; a total at or below zero has no weights; no byAssetClass is a missing month', () => {
     const matrix = buildClassMatrix({
       period: 2025,
       snapshots: [
@@ -479,7 +482,8 @@ describe('buildClassMatrix', () => {
     expect(matrix.months).toHaveLength(3);
   });
 
-  it('U4: the order is the apps; an unknown key comes after; zero all year is not listed; held at December only is', () => {
+  // Seen red with the classes in alphabetical order.
+  it('the order is the apps; an unknown key comes after; zero all year is not listed; held at December only is', () => {
     const matrix = buildClassMatrix({
       period: 2025,
       snapshots: [
@@ -534,7 +538,8 @@ describe('buildInstrumentMatrix — a pension fund net of its contributions', ()
     });
   }
 
-  it('U10: 10.000 → 10.450 with 300 of TFR is +1,5% and 150 of market gain; the year chains the months', () => {
+  // Seen red with no contribution subtracted.
+  it('10.000 → 10.450 with 300 of TFR is +1,5% and 150 of market gain; the year chains the months', () => {
     const matrix = buildFund([10_000, 10_450, 10_900], [contribution(300, 2), contribution(300, 3)]);
     const fundRow = rowOf(matrix.rows, 'fondo');
     expect(fundRow.priced).toBe(false);
@@ -546,7 +551,7 @@ describe('buildInstrumentMatrix — a pension fund net of its contributions', ()
     expect(fundRow.ytdValueDelta).toBe(300);
   });
 
-  it('U10: a month moved by exactly its contribution is stale, not a gain', () => {
+  it('a month moved by exactly its contribution is stale, not a gain', () => {
     const matrix = buildFund([10_000, 10_300], [contribution(300, 2)]);
     const cell = rowOf(matrix.rows, 'fondo').cells[1];
     expect(cell.stale).toBe(true);
@@ -554,14 +559,15 @@ describe('buildInstrumentMatrix — a pension fund net of its contributions', ()
     expect(cell.valuePct).toBeNull();
   });
 
-  it('U10: while the contributions are unread the fund is the plain value row it was', () => {
+  it('while the contributions are unread the fund is the plain value row it was', () => {
     const matrix = buildFund([10_000, 10_450], undefined);
     const fundRow = rowOf(matrix.rows, 'fondo');
     expect(fundRow.netOfContributions).toBe(false);
     expect(fundRow.cells[1].pricePct).toBeNull();
   });
 
-  it('U11: a property keeps no price and no net-of-contributions; contributions above the value are «—», never a figure', () => {
+  // Seen red with the property measured like the fund.
+  it('a property keeps no price and no net-of-contributions; contributions above the value are «—», never a figure', () => {
     const matrix = buildFund([10_000, 10_300], [contribution(11_000, 2)]);
     const casa = rowOf(matrix.rows, 'casa');
     expect(casa.netOfContributions).toBe(false);

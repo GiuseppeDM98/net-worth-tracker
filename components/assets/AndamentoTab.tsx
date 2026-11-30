@@ -95,7 +95,7 @@ const CLASS_MEASURE_STORAGE_KEY = 'patrimonio.andamento.misuraClassi';
 const GROUP_STORAGE_KEY = 'patrimonio.andamento.raggruppa';
 /** The line's grain, daily or monthly: the reader's choice, remembered (owner, 2026-11-30). */
 const GRAIN_STORAGE_KEY = 'patrimonio.andamento.grana';
-/** The daily window below `desktop:`: the last 90 days (choice c); at `desktop:` the year so far, never less (decision 84). */
+/** The daily window below `desktop:`: the last 90 days; at `desktop:` the year so far, never less (decision 84). */
 const COMPACT_DAILY_DAYS = 90;
 const MEASURE_OPTIONS = [
   { value: 'price', label: 'Prezzo %' },
