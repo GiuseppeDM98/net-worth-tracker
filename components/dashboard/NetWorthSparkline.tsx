@@ -5,7 +5,7 @@
  *
  * Intentionally minimal: no axes, no grid, no legend. The variation chips above already
  * carry the numeric context; this chart adds the visual shape of the trend. With
- * `interactive`, a mouse over the plot names the nearest snapshot (desktop only — see
+ * `interactive`, a mouse over the plot names the nearest point, a month or a day (desktop only — see
  * components/ui/chart-hover.tsx); the overlay positions against the caller's `relative` box,
  * the same one that holds the absolute SVG.
  *
@@ -21,14 +21,20 @@
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { DashboardOverviewSparklinePoint } from '@/types/dashboardOverview';
+import type { SparklinePoint } from '@/lib/utils/sparklinePeriod';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
 import { monotonePath } from '@/lib/utils/sparklinePath';
 
+/** The hover's name of a point: «Nov 2026» for a month (YYYY-MM), «12 Nov» for a day (YYYY-MM-DD). */
+function pointLabel(label: string): string {
+  const month = MONTH_NAMES_SHORT[Number(label.slice(5, 7)) - 1];
+  return label.length === 10 ? `${Number(label.slice(8, 10))} ${month}` : `${month} ${label.slice(0, 4)}`;
+}
+
 interface NetWorthSparklineProps {
-  data: DashboardOverviewSparklinePoint[];
+  data: SparklinePoint[];
   filled?: boolean;   // default false — add area gradient when true
   color?: string;     // default "var(--chart-2)"
   height?: number;    // default 48
@@ -136,7 +142,7 @@ export function NetWorthSparkline({
                 style={{ left: `${hoveredXY[0]}%`, top: `${(hoveredXY[1] / H) * 100}%`, background: strokeColor }}
                 aria-hidden="true"
               />
-              <ChartHoverTip x={hoveredXY[0] / W} label={`${MONTH_NAMES_SHORT[hoveredPoint.month - 1]} ${hoveredPoint.year}`}>
+              <ChartHoverTip x={hoveredXY[0] / W} label={pointLabel(hoveredPoint.label)}>
                 <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
                   {cachedFormatCurrencyEUR(hoveredPoint.totalNetWorth)}
                 </span>

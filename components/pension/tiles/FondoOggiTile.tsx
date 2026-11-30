@@ -25,7 +25,7 @@ import { ASIDE_LINK_CLASS } from '@/components/pension/pensionStyles';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { PensionValuePoint } from '@/lib/utils/pensionReturn';
 import type { FondoOggiChip } from '@/lib/utils/pensionNarrative';
-import type { DashboardOverviewSparklinePoint } from '@/types/dashboardOverview';
+import type { SparklinePoint } from '@/lib/utils/sparklinePeriod';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { signChipClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
@@ -101,12 +101,10 @@ export function FondoOggiTile({
   className,
 }: FondoOggiTileProps) {
   const hasSparkline = series.length >= 2;
-  // The sparkline reads the Panoramica's point shape; a pension point is the same three fields
-  // under another name, so the mapping is a rename, not a computation.
-  const sparklineData: DashboardOverviewSparklinePoint[] = series.map((point) => ({
-    year: point.year,
-    month: point.month,
+  // The sparkline reads the hero's point shape: a pension point is a month, its label YYYY-MM.
+  const sparklineData: SparklinePoint[] = series.map((point) => ({
     totalNetWorth: point.value,
+    label: `${point.year}-${String(point.month).padStart(2, '0')}`,
   }));
 
   return (
