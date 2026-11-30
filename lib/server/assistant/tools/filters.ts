@@ -4,8 +4,9 @@ import { foldName, unknownNames, type ExpenseQuery } from '@/lib/utils/assistant
 import { AssistantToolError, UNREADABLE, type AssistantToolContext } from './define';
 
 /**
- * What the three cashflow tools share: the day, the period, the filters by name, and the check
- * that every name asked exists. The model's input is untrusted: zod is its one gate, a name is
+ * What the tools share: the day and the period (every tool that takes one, the portfolio's too since
+ * 2026-11-30), and for the three cashflow tools the filters by name and the check that every name
+ * asked exists. The model's input is untrusted: zod is its one gate, a name is
  * only ever compared, never used as a path or a query.
  */
 

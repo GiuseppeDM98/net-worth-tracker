@@ -582,7 +582,7 @@ more than 1 KB gz and only with the register row (index § 8 rule 7). With phase
   «Entrate» without its ring (The Ring Rule: a ring wants parts of a whole).
 - `doc/guide/rendimenti.md` — the rateo's Cashflow row is dividend income, negative when paid: a return of the
   portfolio, never a contribution.
-- `doc/guide/assistente.md` — `operazioni_registro` names the rateo. `doc/guide/assistente-registra.md` § Per-page
+- `doc/guide/assistente-strumenti.md` § The portfolio tools — `operazioni_registro` names the rateo. `doc/guide/assistente-registra.md` § Per-page
   blind spots — the card of a bond carries no rateo: the form it opens has the field.
 - `doc/guide/impostazioni.md` — «Sincronizza» skips the rateo. `doc/guide/velocita.md` § Registro — only if a
   ceiling was raised.
