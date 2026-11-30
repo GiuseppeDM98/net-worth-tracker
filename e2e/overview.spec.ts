@@ -82,7 +82,7 @@ test('says a deficit beyond the savings floor in euros, with how the calendar cl
 // The hero's «3M» on the days of the archive (2026-11-30): 25 Italian days ending today, planted on the
 // emulator and removed after; the overview's months stay patched on the wire (three points). Seen red with
 // `dailySparkline` answering null whatever the points.
-test.describe('the hero on «3M» draws the archive’s days (E1)', () => {
+test.describe('the hero on «3M» draws the archive’s days', () => {
   test.beforeAll(async () => {
     await seedDailyArchive(25);
   });

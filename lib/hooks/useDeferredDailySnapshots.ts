@@ -9,7 +9,7 @@
  * `useDailySnapshots` and publishes its result here, keyed by owner and window; the caller reads it
  * back with `useSyncExternalStore` and renders the returned `reader` anywhere in its tree.
  *
- * Without an owner nothing is loaded and nothing is read (C1's one gate). Until the chunk and the
+ * Without an owner nothing is loaded and nothing is read (`useDailySnapshots`' only gate). Until the chunk and the
  * months arrive `data` is undefined, exactly as `useDailySnapshots` answers while pending.
  */
 

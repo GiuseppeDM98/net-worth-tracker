@@ -255,7 +255,7 @@ daily archive). The monthly figures cannot see a fall and a recovery inside one 
   Sortino, and the email, the PDF and «Analizza con AI» read `metrics.volatility` — changing it would move four figures
   and their stories at once. The method note gains its line only when the block is there.
 - **Additive, lazy and never a page state**: the read is not part of the page's gate; while it is pending or failed
-  the prop is null and the tile is the monthly one (`readDailyRisk` → null on `data` undefined OR `isError`: `useDailySnapshots` answers a failed month with no days, so a read failed whole is `data: []` and, without the second test, said «l'archivio non ne ha ancora» — found by the collaudo of 2026-11-30, held by N2). Below `desktop:` the
+  the prop is null and the tile is the monthly one (`readDailyRisk` → null on `data` undefined OR `isError`: `useDailySnapshots` answers a failed month with no days, so a read failed whole is `data: []` and, without the second test, said «l'archivio non ne ha ancora» — found by the collaudo of 2026-11-30, held by `__tests__/performanceNarrative.test.ts`). Below `desktop:` the
   archive is read at the first opening of the «Rischio» row (`sections.collapse(id).mounted`, AGENTS.md «Lazy-gate
   expensive panels»), so no first screen reads it; at 1440 as soon as the page has its figures. The hook sits above the
   page's three early returns with `metrics` possibly null; the read itself is a component without UI in a chunk of its own (`useDeferredDailySnapshots`, its `reader` rendered in the tile's cell), so the page's first load does not carry `useQueries` and the archive's service (doc/guide/velocita.md § Registro, 2026-11-30). The tile grows by one block and its column still ends on

@@ -87,7 +87,7 @@ describe('useHeroSparkline', () => {
     vi.useRealTimers();
   });
 
-  it('D3: «3M» with 25 archived days draws the days; with 5 it draws the months', async () => {
+  it('«3M» with 25 archived days draws the days; with 5 it draws the months', async () => {
     archive = { '2026-02': february(25) };
     const full = mountHero('owner-d3-full', '3M');
     // The first mount of the file also loads the reader's chunk.
@@ -103,7 +103,7 @@ describe('useHeroSparkline', () => {
     expect(labels(thin.seen.current)).toEqual(MONTHLY_3M);
   });
 
-  it('D4: on «1A» the archive is never read; switching to «3M» reads it', async () => {
+  it('on «1A» the archive is never read; switching to «3M» reads it', async () => {
     archive = { '2026-02': february(25) };
     const { seen, rerender } = mountHero('owner-d4', '1A');
     expect(labels(seen.current)).toEqual(['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03']);
@@ -115,7 +115,7 @@ describe('useHeroSparkline', () => {
     await waitFor(() => expect(seen.current).toHaveLength(25));
   });
 
-  it('D5: a failed read leaves the months and throws nothing', async () => {
+  it('a failed read leaves the months and throws nothing', async () => {
     failing = true;
     const { seen } = mountHero('owner-d5', '3M');
     await waitFor(() => expect(getDailySnapshotMonth).toHaveBeenCalled());

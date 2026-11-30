@@ -2,6 +2,10 @@
  * `RischioTile` of Rendimenti (components/performance/tiles/RischioTile.tsx): the block «Sui giorni»
  * sits after the five monthly rows, before the method note, and the note gains its line only with
  * the block; without the daily reading the tile is the monthly one, untouched. Figures invented.
+ *
+ * Seen red with (2026-11-30): the block rendered without the reading — an empty eyebrow under a rule,
+ * caught only by the eyebrow count, since a null and an absent reading render alike —; the note's line
+ * rendered without the block.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -16,6 +20,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/lib/services/userPreferencesService', () => ({ getUserPreferences: vi.fn(async () => ({})), setUserPreferences: vi.fn() }));
 
 import { RischioTile } from '@/components/performance/tiles/RischioTile';
+import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import type { DailyRiskReading } from '@/lib/utils/performanceNarrative';
 
 const nbsp = (text: string | null) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
@@ -44,7 +49,7 @@ function openNote() {
 }
 
 describe('RischioTile — the block «Sui giorni»', () => {
-  it('D1: with the daily reading, the eyebrow and the sentence after the rows, and the note\'s line', () => {
+  it('with the daily reading, the eyebrow and the sentence after the rows, and the note\'s line', () => {
     const { container } = render(<RischioTile {...MONTHLY} daily={DAILY} />);
     const eyebrow = screen.getByText('Sui giorni · dal 3 giugno 2026');
     const lastRow = screen.getByText('Durata');
@@ -57,9 +62,11 @@ describe('RischioTile — the block «Sui giorni»', () => {
     expect(openNote().getByText(DAILY_NOTE)).toBeTruthy();
   });
 
-  it('D1: without it, no block and no line — the monthly tile', () => {
+  it('without it, no block and no line — the monthly tile', () => {
     const { container } = render(<RischioTile {...MONTHLY} daily={null} />);
     expect(container.textContent).not.toContain('Sui giorni');
+    // No sub-block at all, not even an empty one: the monthly tile has no sub-eyebrow.
+    expect(container.querySelectorAll(`[class="${TILE_SUB_EYEBROW_CLASS}"]`)).toHaveLength(0);
     const without = render(<RischioTile {...MONTHLY} />);
     // The two renders differ only by their React ids.
     expect(ids(without.container.innerHTML)).toBe(ids(container.innerHTML));

@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-11-30): **DATI-14** implemented — Rendimenti's risk «Sui giorni» and the hero's daily «3M» read the daily archive from a chunk of their own; guided verification done and closed (B–E on the emulators, F on the mirror); the first screens to census from 5 December (doc/guide/prima-schermata.md § Per-page blind spots). Open: doc/dati/ (README § 6). Next: DATI-15.
+- Latest (2026-11-30): **DATI-14** retired — Rendimenti's risk «Sui giorni» and the hero's daily «3M» are in service (doc/guide/rendimenti.md, panoramica.md); their first screens still to census from 5 December (doc/guide/prima-schermata.md § Per-page blind spots). Open: doc/dati/ (README § 6). Next: DATI-15.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
