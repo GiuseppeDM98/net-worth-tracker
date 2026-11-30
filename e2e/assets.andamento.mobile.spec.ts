@@ -67,7 +67,7 @@ test('«Storico» opens a row as one titled block per year, four columns each, n
   await expectNoOverflow(page);
 });
 
-/** DATI-13 E2 — «Classi» below `desktop:`: rows that open, two figures closed, twelve cells and a line open. Seen red with the grid at 6 × 2 overflowing. */
+/** «Classi» below `desktop:`: rows that open, two figures closed, twelve cells and a line open. Seen red with the grid at 6 × 2 overflowing. */
 test('«Classi»: a closed row shows two figures, opens to twelve cells and a line, nothing sideways — 390', async ({ page }) => {
   await page.goto('/dashboard/assets?tab=andamento', { waitUntil: 'load' });
   await page.getByRole('radio', { name: 'Classi' }).click({ timeout: 90_000 });

@@ -98,7 +98,7 @@ describe('selectAndamentoStrip', () => {
   });
 });
 
-// ─── DATI-13 U8: the classes' verdict and strip ───
+// ─── The classes' verdict and strip (2026-11-30) ───
 
 function classMatrix(period: number | 'all', base: { year: number; month: number } | null, rows: Array<[string, number, number]>): ClassMatrix {
   return {

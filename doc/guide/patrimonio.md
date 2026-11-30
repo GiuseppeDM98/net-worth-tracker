@@ -151,7 +151,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   read figures like «140%» and «−40%». The KPI «Sui conti» stays net of it.
 - **Peso is measured over the GROSS total** (cash accounts included), like the Classi and Liquidità shares —
   before the redesign the table measured it over the instruments only.
-- **Strumenti — the table, the rows, the sold-out group and the delete** live in `doc/guide/patrimonio-strumenti.md` (split off on 2026-11-24, when this guide passed ~500 lines): the table below `desktop:` as `AssetRow`, the composite class chip, the link to the «Andamento» tab (the Δ columns and their view left the table on 2026-11-29), what the table says that the storage does not, the armed delete, the closed group of sold-out instruments, the refusal to delete over a history.
+- **Strumenti — the table, the rows, the sold-out group and the delete** live in `doc/guide/patrimonio-strumenti.md` (split off on 2026-11-24, when this guide passed ~500 lines): the table below `desktop:` as `AssetRow`, the composite class chip, no link to the «Andamento» tab, which the tab bar reaches (the Δ columns and their view left the table on 2026-11-29), what the table says that the storage does not, the armed delete, the closed group of sold-out instruments, the refusal to delete over a history.
 - **The ledger's third vital is annualised only past six months** (`MIN_ANNUALIZABLE_DAYS` = 180,
   `ledgerSpanDays`, both in `assetTransactionUtils.ts`; the words in `describeLedgerReturnVital`): under the floor
   it is «Rendimento sul periodo · +66,92% · in 53 giorni, non annualizzato», never an XIRR — VWCE's ledger, opened

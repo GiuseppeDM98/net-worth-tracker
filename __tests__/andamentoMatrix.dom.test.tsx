@@ -299,7 +299,7 @@ describe('Andamento — the selected row', () => {
   });
 });
 
-// ─── DATI-13 D7: a pension fund read net of its contributions (decision 106) ───
+// ─── A pension fund read net of its contributions (2026-11-30, decision 106) ───
 // Seen red with the stale month coloured, and with the contributions never read by the tab.
 describe('Andamento — a pension fund net of its contributions', () => {
   const fondo = asset('fondo', 'Fondo Gamma', { type: 'pensionFund', assetClass: 'bonds', quantity: 1 });

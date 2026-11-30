@@ -53,9 +53,8 @@
   spec reads the fill's stops only) — look at it in the browser when touching the mask.
 - **No Δ columns: the month by month is Patrimonio's «Andamento» tab** (2026-11-29; the «Andamento» VIEW of
   2026-09-14 — the three Δ windows in place of Quantità · Prezzo · PMC · TER — and its remembered toggle are gone,
-  doc/guide/patrimonio-andamento.md). The price columns are always on; a link-styled «Andamento» (`TrendingUp`,
-  prop `onOpenAndamento`, the page switches the tab) sits in the aside beside «Raggruppa per classe» at 1440 and,
-  below `desktop:` where that aside is not mounted, as the first line of the open panel, 44 px tall. The phone's
+  doc/guide/patrimonio-andamento.md). The price columns are always on; the table has no link «Andamento» at any width (2026-11-30, decision 104: the tab bar is the way in,
+  and the method note no longer says «Mese per mese: «Andamento»»). The phone's
   `AssetRow` keeps its three Δ and its sparkline (they were never behind the toggle). **The table may scroll at
   1440** (owner, 2026-11-29): with the composite chips at their 112px floor, a 12-character ticker and a six-digit
   value it is 57px wider than its tile — it already was in the default view, only the Δ view never scrolled — so

@@ -30,7 +30,7 @@ test('the list of rows that open, the twelve months in a 4 × 3 grid, nothing si
   await expectNoOverflow(page);
 });
 
-/** DATI-13 E3 — «Classi» on a tablet: the list of rows, no table; an opened row stays inside `main`. Seen red with the grid at a fixed width. */
+/** «Classi» on a tablet: the list of rows, no table; an opened row stays inside `main`. Seen red with the grid at a fixed width. */
 test('«Classi»: the list of rows, no table, an opened row with nothing sideways', async ({ page }) => {
   await page.goto('/dashboard/assets?tab=andamento', { waitUntil: 'load' });
   await page.getByRole('radio', { name: 'Classi' }).click({ timeout: 90_000 });
