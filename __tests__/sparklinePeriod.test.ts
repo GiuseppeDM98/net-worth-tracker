@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import type { DashboardOverviewSparklinePoint } from '@/types/dashboardOverview';
-import { filterSparklineByPeriod } from '@/lib/utils/sparklinePeriod';
+import { dailySparkline, filterSparklineByPeriod, monthlySparkline } from '@/lib/utils/sparklinePeriod';
 
 // 15 monthly points: 2025-04 .. 2026-06 (14 months back + current).
 function makeData(): DashboardOverviewSparklinePoint[] {
@@ -68,5 +68,25 @@ describe('filterSparklineByPeriod', () => {
     ];
     const result = filterSparklineByPeriod(data, 'YTD');
     expect(result).toHaveLength(2);
+  });
+});
+
+describe('the hero’s points — a day or a month', () => {
+  const days = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ iso: `2026-06-${String(index + 1).padStart(2, '0')}`, netWorth: 1000 + index * 10 }));
+
+  it('U6: under 20 daily points there is no daily line; from 20, the days with their labels', () => {
+    expect(dailySparkline(days(19))).toBeNull();
+    const line = dailySparkline(days(20));
+    expect(line).toHaveLength(20);
+    expect(line?.[0]).toEqual({ totalNetWorth: 1000, label: '2026-06-01' });
+    expect(line?.[19]).toEqual({ totalNetWorth: 1190, label: '2026-06-20' });
+  });
+
+  it('U6: a monthly point is labelled YYYY-MM', () => {
+    expect(monthlySparkline([{ month: 4, year: 2025, totalNetWorth: 1000 }, { month: 11, year: 2025, totalNetWorth: 1100 }])).toEqual([
+      { totalNetWorth: 1000, label: '2025-04' },
+      { totalNetWorth: 1100, label: '2025-11' },
+    ]);
   });
 });

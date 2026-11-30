@@ -134,6 +134,7 @@ import {
   describePeriodAside,
   describeRealizedGains,
   describeRisk,
+  readDailyRisk,
   describeWindow,
   PERFORMANCE_CLOSED_ASIDES,
   resolveBenchmarkGap,
@@ -141,7 +142,9 @@ import {
 } from '@/lib/utils/performanceNarrative';
 import { useAssetLedgerMeta } from '@/lib/hooks/useAssetTransactions';
 import { computeInvestedCapital, aggregateRealizedByYear } from '@/lib/utils/assetTransactionUtils';
-import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { getItalyDateIso, getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { useDeferredDailySnapshots } from '@/lib/hooks/useDeferredDailySnapshots';
+import { dailyRiskDays } from '@/lib/utils/dailyRisk';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { CustomDateRangeDialog } from '@/components/performance/CustomDateRangeDialog';
 import type { AIAnalysisDialogProps } from '@/components/performance/AIAnalysisDialog';
@@ -611,6 +614,18 @@ export default function PerformancePage() {
     [hasAttribution, realizedState, benchmarkFailed],
   );
   const sections = useMobileSections({ route: 'performance', sections: sectionSpecs });
+
+  // «Sui giorni» follows the period and the base of the figures beside it. Read at the first opening of the row
+  // below desktop, at once at 1440; additive: it is not part of the page's gate and its failure shows nothing.
+  // The read runs in a chunk of its own (`useDeferredDailySnapshots`), its `reader` rendered beside the grid.
+  const rischioRow = sections.collapse(PERFORMANCE_SECTION_IDS.rischio);
+  const measuredPeriod = metrics && !metrics.hasInsufficientData ? metrics : null;
+  const dailyWindow = measuredPeriod && base
+    ? { excludedAssetIds: base.excludedAssetIds, fromIso: getItalyDateIso(measuredPeriod.startDate), toIso: getItalyDateIso(measuredPeriod.endDate) }
+    : null;
+  const dailyWanted = dailyWindow !== null && (!rischioRow || rischioRow.mounted);
+  const daily = useDeferredDailySnapshots(dailyWanted ? ownerId : undefined, dailyWindow ? dailyRiskDays(dailyWindow.fromIso, getItalyDateIso()) : 1);
+  const dailyReading = dailyWindow ? readDailyRisk(daily.result, dailyWindow) : null;
   // At 768 the same rows on two columns; on a tablet in landscape the index beside the verdict and
   // THE tile (lib/utils/tabletComposition.ts). The specs ARE the DOM's rows.
   const stageRef = useTabletStage();
@@ -1017,6 +1032,8 @@ export default function PerformancePage() {
 
         <div data-tile-column className={cn(TILE_COLUMN_CLASS, 'desktop:col-span-5', INDEX_GROUP_CLASS)}>
           <div className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(PERFORMANCE_SECTION_IDS.rischio))}>
+            {/* The archive's read for «Sui giorni»: no DOM, a chunk of its own. */}
+            {daily.reader}
             <RischioTile
               collapse={sections.collapse(PERFORMANCE_SECTION_IDS.rischio)}
               asideWhenClosed={PERFORMANCE_CLOSED_ASIDES[PERFORMANCE_SECTION_IDS.rischio]}
@@ -1027,6 +1044,7 @@ export default function PerformancePage() {
               sharpeRatio={metrics.sharpeRatio}
               sortinoRatio={sortinoRatio}
               drawdown={drawdownStory}
+              daily={dailyReading}
             />
           </div>
 

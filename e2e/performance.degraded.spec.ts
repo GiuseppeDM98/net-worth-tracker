@@ -424,3 +424,18 @@ test('Rendimenti: the two columns end on one line, whichever is taller, with Plu
     await removeClosedSale(db, plantedMeta);
   }
 });
+
+// The risk on the days (2026-11-30): the read of the daily archive is wired to the Rischio tile. The scenario's
+// account has no archived day in its period, so the block says how many returns it takes. Seen red with the
+// tile's `daily` prop fixed to null on the page.
+test('Rischio: the block «Sui giorni» says the archive has no days yet (E2)', async ({ page }) => {
+  await setPensionToggle(false);
+  await gotoPerformance(page);
+  const rischio = page.getByRole('region', { name: 'Rischio', exact: true });
+  await expect(rischio.getByText('Sui giorni', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rischio).toContainText(
+    "Giorni insufficienti: il rischio sui giorni si accende con 60 rendimenti giornalieri nel periodo, e l'archivio non ne ha ancora.",
+  );
+  // The monthly rows are still there, before the block.
+  await expect(rischio.getByText('Max drawdown')).toBeVisible();
+});

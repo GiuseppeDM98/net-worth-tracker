@@ -129,6 +129,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   accounts, pension funds (a leftover `averageCost` from a type conversion is not a PMC) and sold positions, and
   `rankInstrumentReturns` applies the same exclusions to the payload's `topAssets` (whose `returnPercent` is computed
   on ANY `averageCost`) so the Rendimento KPI, its ranking and its footer share one rule.
+- **The hero's «3M» is the Panoramica's, daily once the archive holds 20 days** (2026-11-30, `useHeroSparkline`, the
+  same component and hook — doc/guide/panoramica.md § Panoramica and Dashboard Data Isolation).
 - **The verdict's driver is an INSTRUMENT** (`topInstrumentMovers`, `computeTopInstrumentMovers` — the same
   `computePriceEffectsByAsset` as the class digest, an instrument never split by its `composition`, capped at ten),
   named only when `marketEffect !== null`. Patrimonio's hero footer lists the top three instruments; the

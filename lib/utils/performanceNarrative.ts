@@ -54,6 +54,8 @@ import { formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, monthWithPrepositionA, ofThePercent, startsWithVowel } from '@/lib/utils/patrimonioNarrative';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
+import { computeDailyRisk, DAILY_RISK_MIN_RETURNS, type DailyRisk, type DailyRiskWindow } from '@/lib/utils/dailyRisk';
+import type { DailySnapshotsResult } from '@/lib/hooks/useDailySnapshots';
 
 // ─── Segment helpers ──────────────────────────────────────────────────────────
 
@@ -485,6 +487,59 @@ export function describeRisk(input: { volatility: number | null; sharpeRatio: nu
   }
   if (input.sharpeRatio !== null) return [prose(sharpeReading(input.sharpeRatio))];
   return [prose(`Volatilità ${ofThePercent(input.volatility, 1)}`), figure(formatPercentage(input.volatility, 1)), prose(' annua; lo Sharpe non è ancora misurabile.')];
+}
+
+/** The block «Sui giorni» of the Rischio tile: its eyebrow names the day the window starts from. */
+export interface DailyRiskReading {
+  eyebrow: string;
+  reading: Narrative;
+}
+
+/** «3 giugno 2026» — an Italian ISO day in a sentence. */
+function isoDayInSentence(iso: string): string {
+  return `${Number(iso.slice(8, 10))} ${monthInSentence(Number(iso.slice(5, 7)))} ${iso.slice(0, 4)}`;
+}
+
+/** Below this distance from the peak the last day reads as AT the peak: −0,0% is not a fall. */
+const DAILY_AT_PEAK_PCT = -0.05;
+
+/**
+ * The risk on the days, beside the monthly one (2026-11-23): under the minimum of returns the
+ * sentence says how many there are and how many it takes, never a figure on too few days.
+ */
+export function describeDailyRisk(risk: DailyRisk): DailyRiskReading {
+  const eyebrow = risk.fromIso ? `Sui giorni · dal ${isoDayInSentence(risk.fromIso)}` : 'Sui giorni';
+  const floor = `Giorni insufficienti: il rischio sui giorni si accende con ${DAILY_RISK_MIN_RETURNS} rendimenti giornalieri nel periodo`;
+  if (risk.returns === 0) return { eyebrow, reading: [prose(`${floor}, e l'archivio non ne ha ancora.`)] };
+  if (risk.volatility === null) {
+    return { eyebrow, reading: [prose(risk.returns === 1 ? `${floor}, oggi ce n'è uno.` : `${floor}, oggi sono ${risk.returns}.`)] };
+  }
+  const volatility = figure(formatPercentage(risk.volatility, 1));
+  if (risk.maxDrawdown === null || risk.troughIso === null) {
+    return { eyebrow, reading: [prose('Sui giorni la volatilità è '), volatility, prose(' annua e il portafoglio non è mai sceso sotto un massimo.')] };
+  }
+  const reading: Narrative = [
+    prose('Sui giorni la volatilità è '),
+    volatility,
+    prose(' annua e la caduta più profonda da un massimo è '),
+    { text: signedPercent(risk.maxDrawdown, 1), mono: true, sign: 'negative' },
+    prose(` (il ${isoDayInSentence(risk.troughIso)}).`),
+  ];
+  if (risk.currentDrawdown !== null && risk.currentDrawdown < DAILY_AT_PEAK_PCT) {
+    reading.push(prose(" L'ultimo giorno è a "), { text: signedPercent(risk.currentDrawdown, 1), mono: true, sign: 'negative' }, prose(' dal massimo.'));
+  }
+  return { eyebrow, reading };
+}
+
+/**
+ * The tile's block, or null while the archive's read is pending, failed or never asked: the reading
+ * is additive, and without its days the tile is the monthly one. A failed read must be asked by
+ * `isError`: `useDailySnapshots` answers a month it could not read with no days, so a read that failed
+ * whole comes back as `data: []` and would say «l'archivio non ne ha ancora» (collaudo, 2026-11-30).
+ */
+export function readDailyRisk(result: Pick<DailySnapshotsResult, 'data' | 'isError'>, window: DailyRiskWindow): DailyRiskReading | null {
+  if (result.data === undefined || result.isError) return null;
+  return describeDailyRisk(computeDailyRisk(result.data, window));
 }
 
 /** «9 mesi su 12 positivi (75%); il migliore aprile 2026 (+3,1%), il peggiore marzo 2026 (−3,0%).» */

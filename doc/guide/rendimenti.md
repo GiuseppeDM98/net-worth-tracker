@@ -6,9 +6,9 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Rendimenti**: `app/dashboard/performance/page.tsx`, `components/performance/*` (+ `tiles/*`, `AttribuzioneTile`; the hand-written plots glide through `lib/hooks/useMorphingSeries.ts` over pure `lib/utils/seriesMorph.ts`), pure `lib/utils/{performanceNarrative,performanceSummary,performanceBase,portfolioFlows,performanceAttribution,drawdownSeries,cashFlowMap,benchmarkPeriodReturn}.ts` (`resolvePerformanceBase` = the ONE base for service, page and PDF; `externalFlowOf`/`mergePensionFlows`/`mergePortfolioFlows` = the two flow channels; `buildPortfolioBoundaryFlows` = the measured boundary; `resolvePeriodReturnChip`/`deannualizeReturn`; `attributePeriodReturn` + `RESIDUAL_ALERT_SHARE` = the residual guard), `lib/services/performanceService.ts` (`CACHE_MATH_VERSION`); cache `performance-cache/{userId}`; spec `e2e/performance.degraded.spec.ts` on `npm run e2e:seed -- performance`. Yields: `lib/utils/yieldOnCost.ts` (`computeDividendYieldMetrics`, also behind `app/api/dividends/stats/route.ts`), `lib/utils/dividendYield.ts` (`computeYieldsForPeriods`, the twelve yield fields per period), `app/api/performance/yields/route.ts`, `lib/services/performanceYieldsService.ts` (the client reader, the PDF's too). Reads: `lib/hooks/usePerformanceData.ts` (every read of the page), `lib/query/performanceQueries.ts` (the two queries, built together — pure), `resolvePerformanceSetup` / `resolveYieldPeriods` / `PerformanceInputs` in the service
+- **Rendimenti**: `app/dashboard/performance/page.tsx`, `components/performance/*` (+ `tiles/*`, `AttribuzioneTile`; the hand-written plots glide through `lib/hooks/useMorphingSeries.ts` over pure `lib/utils/seriesMorph.ts`), pure `lib/utils/{performanceNarrative,performanceSummary,performanceBase,portfolioFlows,performanceAttribution,drawdownSeries,cashFlowMap,benchmarkPeriodReturn,dailyRisk}.ts` (`resolvePerformanceBase` = the ONE base for service, page and PDF; `externalFlowOf`/`mergePensionFlows`/`mergePortfolioFlows` = the two flow channels; `buildPortfolioBoundaryFlows` = the measured boundary; `resolvePeriodReturnChip`/`deannualizeReturn`; `attributePeriodReturn` + `RESIDUAL_ALERT_SHARE` = the residual guard), `lib/services/performanceService.ts` (`CACHE_MATH_VERSION`); cache `performance-cache/{userId}`; spec `e2e/performance.degraded.spec.ts` on `npm run e2e:seed -- performance`. Yields: `lib/utils/yieldOnCost.ts` (`computeDividendYieldMetrics`, also behind `app/api/dividends/stats/route.ts`), `lib/utils/dividendYield.ts` (`computeYieldsForPeriods`, the twelve yield fields per period), `app/api/performance/yields/route.ts`, `lib/services/performanceYieldsService.ts` (the client reader, the PDF's too). Reads: `lib/hooks/usePerformanceData.ts` (every read of the page), `lib/query/performanceQueries.ts` (the two queries, built together — pure), `resolvePerformanceSetup` / `resolveYieldPeriods` / `PerformanceInputs` in the service
 - **Benchmark**: `lib/constants/benchmarks.ts`, `app/api/benchmarks/*`, `lib/server/ecbRatesService.ts`; caches `benchmark-cache/*`, `fx-rate-cache/usd-eur`, `ecb-rate-cache/deposit-rate`
-- **Suites to run after a change here — Rendimenti** (moved from `AGENTS.md` § Commands on 2026-09-30): `performanceService` (+ `performanceBase`, `drawdownSeries`, `cashFlowMap`) · **Attribuzione** `performanceAttribution`, `snapshotAssetBreakdown` · **Verdetto e letture** `performanceNarrative`, `performanceSummaryTiles`, `performanceSummary` (+ `patrimonioNarrative` for the articles) · **Composizione mobile** `performanceNarrative` (`describePerformanceClosedAnswers`, the landscape index), `tabletComposition` · **Letture e rendimenti da dividendo** `performanceInputs`, `performanceQueries`, `dividendYield`, `performanceYieldsRoute` (+ `persistCache`) · **Analizza con AI** `analyzePerformanceRoute` (`app/api/ai/analyze-performance/route.ts`: the overload, the refusal, the `max_tokens` cut, the server-side fallback) + `performanceNarrative` (`describeReportAuthor`) · **Browser** `e2e/performance.degraded.spec.ts`, `e2e/mobile-composition.performance.degraded.mobile.spec.ts` (390, project `degraded-mobile`, since 2026-10-14), `e2e/modal.origin.spec.ts`
+- **Suites to run after a change here — Rendimenti** (moved from `AGENTS.md` § Commands on 2026-09-30): `performanceService` (+ `performanceBase`, `drawdownSeries`, `cashFlowMap`) · **Attribuzione** `performanceAttribution`, `snapshotAssetBreakdown` · **Rischio sui giorni** `dailyRisk`, `rischioTile` (+ `performanceNarrative`: `describeDailyRisk`) · **Verdetto e letture** `performanceNarrative`, `performanceSummaryTiles`, `performanceSummary` (+ `patrimonioNarrative` for the articles) · **Composizione mobile** `performanceNarrative` (`describePerformanceClosedAnswers`, the landscape index), `tabletComposition` · **Letture e rendimenti da dividendo** `performanceInputs`, `performanceQueries`, `dividendYield`, `performanceYieldsRoute` (+ `persistCache`) · **Analizza con AI** `analyzePerformanceRoute` (`app/api/ai/analyze-performance/route.ts`: the overload, the refusal, the `max_tokens` cut, the server-side fallback) + `performanceNarrative` (`describeReportAuthor`) · **Browser** `e2e/performance.degraded.spec.ts`, `e2e/mobile-composition.performance.degraded.mobile.spec.ts` (390, project `degraded-mobile`, since 2026-10-14), `e2e/modal.origin.spec.ts`
 
 ## Rendimenti — every collection read once (`lib/hooks/usePerformanceData.ts`, `lib/query/performanceQueries.ts`)
 
@@ -229,6 +229,38 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   unattributed part exceeds `RESIDUAL_ALERT_SHARE` (2%) of its starting base is NAMED in the reading
   (`residualMonths`) — where to look, never what happened.
 
+## Rendimenti — risk on the days (`lib/utils/dailyRisk.ts`, `describeDailyRisk`/`readDailyRisk`, 2026-11-30)
+
+The «Rischio» tile carries a second reading under its five monthly rows, «Sui giorni · dal {giorno}»: the volatility
+of the daily returns and the deepest daily fall from a peak, read on the daily archive (doc/guide/storico.md § The
+daily archive). The monthly figures cannot see a fall and a recovery inside one month; this one can.
+
+- **The return is holdings-based** (`dailyReturns`): the move of the instruments held on BOTH days, weighted by what
+  each was worth the day before — prices on yesterday's holdings. A purchase, a sale or a salary change the holdings of
+  the next pair, never the return, so it needs no cashflow adjustment and a transfer cannot bend it (a TWR on the net
+  worth would need the day's flows, which the archive does not hold). An instrument absent on either day, or worth zero
+  or less on either day, is out of that day: a loan (quantity its principal, value minus that) never enters, and a zero
+  is a failed quote far more often than a holding wiped out.
+- **The SAME base as the monthly figures beside it** (owner, 2026-11-23): the page passes `base.excludedAssetIds`
+  (`lib/utils/performanceBase.ts`), so what Rendimenti keeps out of its measured base is out here too.
+- **It follows the chosen period** (YTD, 1A, 3A, 5A, Tutto, a custom range), as far back as the archive goes and five
+  years at most (`DAILY_RISK_MAX_DAYS`, `dailyRiskDays`); the eyebrow names the day the first return ends on. The
+  archive's closed months are read once a day per device (the persisted cache, `useDailySnapshots`).
+- **Weekends are skipped** (no price moves, and they would thin the figure): Friday → Monday is one return; a gap
+  longer than four days (`DAILY_GAP_MAX_DAYS`) is a hole in the archive, not a return. The weekday is read at noon UTC
+  on the ISO day, the same in every zone.
+- **60 returns before a figure** (`DAILY_RISK_MIN_RETURNS`, about three months of trading days); under it the sentence
+  says how many there are («Giorni insufficienti: … oggi sono 9.»). Annualised by √252 (`TRADING_DAYS_PER_YEAR`).
+- **Beside, never instead of, the monthly figures**: the monthly volatility stays the input of the Sharpe and the
+  Sortino, and the email, the PDF and «Analizza con AI» read `metrics.volatility` — changing it would move four figures
+  and their stories at once. The method note gains its line only when the block is there.
+- **Additive, lazy and never a page state**: the read is not part of the page's gate; while it is pending or failed
+  the prop is null and the tile is the monthly one (`readDailyRisk` → null on `data` undefined OR `isError`: `useDailySnapshots` answers a failed month with no days, so a read failed whole is `data: []` and, without the second test, said «l'archivio non ne ha ancora» — found by the collaudo of 2026-11-30, held by N2). Below `desktop:` the
+  archive is read at the first opening of the «Rischio» row (`sections.collapse(id).mounted`, AGENTS.md «Lazy-gate
+  expensive panels»), so no first screen reads it; at 1440 as soon as the page has its figures. The hook sits above the
+  page's three early returns with `metrics` possibly null; the read itself is a component without UI in a chunk of its own (`useDeferredDailySnapshots`, its `reader` rendered in the tile's cell), so the page's first load does not carry `useQueries` and the archive's service (doc/guide/velocita.md § Registro, 2026-11-30). The tile grows by one block and its column still ends on
+  one line (`TILE_COLUMN_END_CLASS`, `e2e/performance.degraded.spec.ts`).
+
 ## Composizione mobile
 
 Composed on 2026-10-14 (its spec, retired the same day, is in `git log -- doc/mobile/`; the primitives and the sample page are Hall of Fame's, doc/guide/hall-of-fame.md § Composizione mobile): below `desktop:` the page is one sequence, the desktop DOM — the reading order on every device, never a CSS `order` swap (DESIGN.md → The First-Screen Rule); at 1440 it is the page above with three declared changes — the verdict's punctuation where the cut lands, Plusvalenze in error and Benchmark in error (below) — and the «dal massimo del periodo» clause in the verdict's sequel. The rules are DESIGN.md's (§ 5 → Small-Screen Composition: The First-Screen, Lifted-Figure, Closed-Row and Binding-Clause Rules); here is what this page does with them.
@@ -261,6 +293,17 @@ Composed on 2026-10-14 (its spec, retired the same day, is in `git log -- doc/mo
 
 ## Per-page blind spots
 
+- **The days end where the monthly period ends** (2026-11-30, collaudo): the window's `toIso` is `metrics.endDate`, the
+  last day of the last monthly snapshot's month. In production the cron rewrites the running month's snapshot every
+  evening, so the window reaches today; an account whose snapshots stop at last month (the census fixture) cuts the
+  running month's days — a tour of «Sui giorni» on it plants the running month's snapshot first.
+- **The risk on the days is a price return on an archive without a market calendar** (2026-11-30, declared): holidays
+  count as flat days; a pension fund or a property inside the base weighs as a flat holding (its value sits in the
+  quantity, its unit price never moves); an instrument priced by hand jumps on the day of its update; a split reads as
+  a fall on its day; a detached coupon or dividend is a price fall; a value at zero in the archive leaves the instrument
+  out of that day; a weekday the cron skipped makes one two-day return; with the cron stopped «L'ultimo giorno» is the
+  last archived one; the daily volatility differs from the monthly one by construction. Not built: a daily Sharpe or
+  Sortino (they need a daily risk-free rate and a longer history), a daily underwater chart, a market calendar.
 - **The ledger's meta in error is a row, its consequence on Contributi is not** (2026-10-14, declared): with the meta unreadable Plusvalenze is a red row and Contributi simply loses its «Registro operazioni» comparison row, saying nothing — a reader sees one failure where there are two surfaces of it. No spec of the series schedules a second notice; and the meta's failure itself is not reproducible in a browser (one Firestore channel for every read), so `resolveRealizedGainsState` is held by Vitest alone.
 - **The first screen moves once when the model lands late** (2026-10-14): the gap cell goes from «in arrivo» to its figure and the verdict from the cut paragraph to «title only» — a settle, not a flicker; the six series are read on every visit (6h `staleTime`, not persisted).
 - **The yields follow TODAY's window, the cached metrics the window of when they were cached** (2026-10-04). On a fresh

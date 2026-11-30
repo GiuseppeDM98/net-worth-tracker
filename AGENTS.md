@@ -214,7 +214,7 @@ holds it): how it was learned is `git log`'s.
   `refetchOnWindowFocus: false`): use `placeholderData`. Lazy-gate expensive panels with `enabled: !!userId && isOpen`
   and read **`isLoading`, not `isPending`**, on a disabled query (`isPending` stays true forever).
 - **An async view must gate on EVERY query it reads** (queries defaulting to `[]` short-circuit into "nothing tracked
-  yet" on a cold load) and **a failed fetch is not an empty set**: route `isError` to a `role="alert"` notice first.
+  yet" on a cold load; an additive reading with its own fallback is not part of the gate, doc/guide/stati.md) and **a failed fetch is not an empty set**: route `isError` to a `role="alert"` notice first.
 - **State belonging to a subject must be stored WITH its subject**, not reset by an effect (banned by
   `react-hooks/set-state-in-effect`): `useState<{ scopeKey, value } | null>` and derive, so a stale key falls back to
   the default with no effect and no extra render.
@@ -363,7 +363,7 @@ file used to carry.
 - `topMovers`/`marketEffect` are MARKET return, never the user's flows: `[]` when the previous snapshot has no `byAsset`, `null` when not attributable (≠ measured 0).
 - Every sentence comes from `overviewNarrative.ts`; a falling month blames the market only when `marketEffect < 0`. `resolveDeclineCause` (`lib/utils/periodSales.ts`) is the ONE decision for Panoramica, Patrimonio and the email (the tax in the headline, 2026-09-13), `resolveTaxedGrowth` its twin for a month that did NOT fall (2026-09-19).
 - A driver subject missing from `CLASS_SUBJECTS` drops the clause, never prints itself; the page has no «Dettaglio» of its own.
-- Il resto — the mobile composition (§ Composizione mobile), `salesNarrative.ts` (the shared words), the tax headlines, the month's split and the user's money outside the cashflow it names (`monthFlows`: pension contributions, principal repaid per debt — 2026-10-14), the trade-aware market, the lived savings rate, the category deep link, the hero step-down, the tile grid, the superseded-pattern rule, the Italian-copy test trap — in `doc/guide/panoramica.md`.
+- Il resto — the mobile composition (§ Composizione mobile), `salesNarrative.ts` (the shared words), the tax headlines, the month's split and the user's money outside the cashflow it names (`monthFlows`: pension contributions, principal repaid per debt — 2026-10-14), the trade-aware market, the lived savings rate, the category deep link, the hero (daily 3M, step-down), the superseded-pattern rule, the Italian-copy trap — in `doc/guide/panoramica.md`.
 
 ### Patrimonio · Asset Pricing, FX and Assets → `doc/guide/patrimonio.md`
 - "Does this asset have a market price?" is ONE rule in `assetPricing.ts` (`hasMarketPrice`/`requiresManualPricing`); a new hand-valued type goes in `MANUALLY_VALUED_TYPES` and nowhere else.
@@ -475,7 +475,7 @@ file used to carry.
 - **The flows follow the base** (2026-09-07): with anything out of it, the months with `byAsset` on both snapshots neutralise the MEASURED boundary flows (`lib/utils/portfolioFlows.ts`); the ledger speaks for an instrument only once the base has SEEN it (2026-09-13).
 - The first snapshot of a period is the starting valuation, never a measured month; the page must NEVER re-derive the window from `new Date()` (`metrics.nominalPeriodStart`).
 - No silent filters inside a metric (`null` with a reason); the attribution (`performanceAttribution.ts`) is EURO and reconciled to the TWR numerator.
-- Il resto — the mobile composition (§ Composizione mobile), `buildCacheKey`, the flow channels and the entry month, `performanceExcludesCash`, the hero below a YEAR and `resolveCompanionReturnChip`, Contributi's ONE answer (`summarizeCapitalEntered`; a migration baseline is never a purchase), the heatmap read by keyboard and tap, the residual guard (`RESIDUAL_ALERT_SHARE`), EUR benchmarks, drawdown, IRR signs, the verdict-over-tiles rules, the heatmap — in `doc/guide/rendimenti.md`.
+- Il resto — the mobile composition (§ Composizione mobile), `buildCacheKey`, the flow channels and the entry month, `performanceExcludesCash`, the hero below a YEAR and `resolveCompanionReturnChip`, Contributi's ONE answer (`summarizeCapitalEntered`; a migration baseline is never a purchase), the heatmap read by keyboard and tap, the residual guard (`RESIDUAL_ALERT_SHARE`), EUR benchmarks, drawdown, IRR signs, the verdict-over-tiles rules, daily risk — in `doc/guide/rendimenti.md`.
 
 ### Allocazione → `doc/guide/allocazione.md`
 - `Asset.allocationRole` is ONE field, THREE values: `tradable` (default), `frozen` (in the denominator, never in the plans), `excluded` (out of the page entirely); no role is ever inferred at read time — save a LOAN's, which is DERIVED from the asset it finances (`resolveAllocationRoleWithin`, 2026-10-17; a personal loan is in the base) so every class and group sums NET of its debts, a class below zero declared, never clamped. THE RULE: partition upstream of `compareAllocations`, never downstream (filtering the output breaks `targetValue = target% × totalValue` and the Σ(current − target) = 0 invariant), and do NOT push the filter into `calculateCurrentAllocation` (it also serves `/api/portfolio/snapshot`).

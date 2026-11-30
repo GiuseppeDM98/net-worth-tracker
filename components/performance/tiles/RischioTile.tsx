@@ -3,10 +3,12 @@
 import type { ReactNode } from 'react';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { DrawdownStory } from '@/lib/utils/performanceSummary';
+import type { DailyRiskReading } from '@/lib/utils/performanceNarrative';
 import { formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { cn } from '@/lib/utils';
-import { Tile, type TileCollapse } from '@/components/ui/tile';
+import { Tile, TILE_SUB_EYEBROW_CLASS, type TileCollapse } from '@/components/ui/tile';
+import { NarrativeText } from '@/components/ui/narrative-text';
 import { TileMethodNote } from '@/components/ui/tile-method-note';
 
 interface RischioTileProps {
@@ -22,6 +24,8 @@ interface RischioTileProps {
   sharpeRatio: number | null;
   sortinoRatio: number | null;
   drawdown: DrawdownStory | null;
+  /** The block «Sui giorni» on the daily archive; absent or null while it is not read, and the tile is the monthly one. */
+  daily?: DailyRiskReading | null;
   className?: string;
 }
 
@@ -58,7 +62,7 @@ function Value({ value, className }: { value: string | null; className?: string 
  * sign colour a Sharpe of 0,20 was green under a reading that said the risk is poorly paid — the
  * judgement belongs to the reading, which knows the thresholds. Max drawdown IS a loss and stays red.
  */
-export function RischioTile({ collapse, asideWhenClosed, reading, monthsMeasured, riskFreeRate, volatility, sharpeRatio, sortinoRatio, drawdown, className }: RischioTileProps) {
+export function RischioTile({ collapse, asideWhenClosed, reading, monthsMeasured, riskFreeRate, volatility, sharpeRatio, sortinoRatio, drawdown, daily, className }: RischioTileProps) {
   const duration = drawdown
     ? drawdown.recovery
       ? `${monthShort(drawdown.peak)} – ${monthShort(drawdown.recovery)}`
@@ -96,11 +100,22 @@ export function RischioTile({ collapse, asideWhenClosed, reading, monthsMeasured
           <Value value={drawdown ? `${drawdown.durationMonths} ${drawdown.durationMonths === 1 ? 'mese' : 'mesi'}` : null} className="text-foreground" />
         </Row>
       </div>
+      {daily && (
+        <div className="mt-3 border-t border-border pt-3">
+          <p className={TILE_SUB_EYEBROW_CLASS}>{daily.eyebrow}</p>
+          <NarrativeText segments={daily.reading} className="mt-1.5 text-[13px] leading-[1.45] text-foreground" />
+        </div>
+      )}
       <TileMethodNote subject="Rischio" summary="Misurato sui rendimenti mensili.">
         <span className="block">Volatilità = deviazione standard dei rendimenti mensili × √12, senza filtri sugli estremi.</span>
         <span className="block">Volatilità, Sharpe e Sortino chiedono almeno 3 mesi misurati: sotto, la riga resta vuota.</span>
         <span className="block">Sharpe e Sortino usano il tasso privo di rischio (RF) delle Impostazioni; il Sortino conta solo i mesi negativi.</span>
         <span className="block">Il drawdown è misurato sull&apos;indice TWR: un versamento non lo sposta.</span>
+        {daily && (
+          <span className="block">
+            Sui giorni: mosse degli strumenti della base posseduti il giorno prima, fine settimana esclusi, annualizzate su 252 sedute; segue il periodo scelto fin dove arriva l&apos;archivio.
+          </span>
+        )}
       </TileMethodNote>
     </Tile>
   );

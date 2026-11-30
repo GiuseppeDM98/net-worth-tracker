@@ -52,7 +52,7 @@ import type { SparklinePeriod } from '@/components/dashboard/PeriodSelector';
 import { APP_CONFIG } from '@/lib/constants/appConfig';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
-import { filterSparklineByPeriod } from '@/lib/utils/sparklinePeriod';
+import { filterSparklineByPeriod, monthlySparkline } from '@/lib/utils/sparklinePeriod';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
 import { resolveRegistrationAccess } from '@/lib/utils/authNarrative';
@@ -123,7 +123,7 @@ export default function HomePage() {
   );
 
   const sparklineDisplay = useMemo(
-    () => filterSparklineByPeriod(SAMPLE_SPARKLINE, sparklinePeriod),
+    () => monthlySparkline(filterSparklineByPeriod(SAMPLE_SPARKLINE, sparklinePeriod)),
     [sparklinePeriod],
   );
 
