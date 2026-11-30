@@ -6,7 +6,7 @@
 > `components/allocation/consulente/useConsulentePlan.ts`, the page `piano` and «Applica»'s plan row in
 > `ConsulenteBookPages.tsx`, the plan of accumulation the click creates (`lib/utils/advicePlan.ts`,
 > `lib/services/advicePlanService.ts`, `ConsulentePlanTick.tsx`, 2026-11-20). Born on 2026-11-19 beside `doc/guide/consulente.md` (504 lines that day, past
-> what a guide holds): the run, the book and the path stay there; the operating plan and «Applica» are here. In
+> what a guide holds): the run and the path stay there, the book in `doc/guide/consulente-libro.md` since 2026-11-30; the operating plan and «Applica» are here. In
 > `AGENTS.md` the stub with the essentials stays.
 
 ## Files
