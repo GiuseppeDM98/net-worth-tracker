@@ -12,6 +12,9 @@ import { roundToCents } from '@/lib/utils/cents';
 export const DAILY_SNAPSHOTS_COLLECTION = 'dailySnapshots';
 export const DAILY_SNAPSHOTS_SUBCOLLECTION = 'months';
 
+/** Below this many daily points a daily line is a stub: its reader falls back to the coarser grain. */
+export const MIN_DAILY_POINTS = 20;
+
 /** One instrument on one day. A loan keeps its residual principal in `q` and a negative `v`. */
 export interface DailyAssetRow {
   q: number;

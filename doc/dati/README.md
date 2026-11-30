@@ -383,7 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 28 rilievi, 3 decisioni; al ritiro di 12 (2026-11-30) le decisioni 104–107 |
+| [13](DATI-13-andamento-classi-e-giornaliero.md) | Andamento: the classes by weight, the daily line | M | 12, 02 | Sonnet 5.5 · medium | implemented (2026-11-30) |
 | [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 3 decisioni |
 | [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
@@ -592,12 +592,22 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
   column list, not a month number. Read against the code at the retirement (2026-11-29): every name above as written;
   `valuePct` is null on a gross change (decision 101); DATI-13 reads the period, not a year (decision 102), and keeps
   the line's trade marks (decision 103) — the name `LinePoint` is taken by `components/assets/AndamentoLine.tsx`.
-- **Added by DATI-13**: `ClassCell`, `ClassRow`, `ClassMatrix`, `buildClassMatrix({ year, snapshots, today })`,
-  `largestWeightMove(matrix)`, `buildClassVerdict`, `selectClassStrip(matrix, tileId)`;
-  `lib/utils/andamentoDaily.ts`. **Changed by DATI-13, and said in both specs**: `AndamentoTabProps` gains
-  `ownerId`; `AndamentoLineProps` is replaced. Since 2026-11-30 (decisions 104–106, DATI-13 § 4.4): `dailySwing`
-  in `andamentoDaily.ts`; `buildInstrumentMatrix` gains `pensionContributions?` at the end of its input,
-  `AndamentoCell` gains `stale`, `AndamentoRow` gains `netOfContributions`; `StrumentiTile` loses `onOpenAndamento`.
+- **Added by DATI-13** (as built, 2026-11-30): `ClassCell` (with `year`), `ClassRow`, `ClassMatrix { period; columns;
+  months; baseMonth: MonthKey | null; rows }`, `buildClassMatrix({ period: AndamentoPeriod, snapshots, today })`,
+  `largestWeightMove(matrix)`, `buildClassVerdict(matrix, isCurrentYear)`, `selectClassStrip(matrix, tileId)`;
+  `lib/utils/andamentoDaily.ts` (`SeriesPoint { iso; value }` — the daily type; the drawn `LinePoint` stays
+  `components/assets/AndamentoLine.tsx`'s, which gains `iso`), `instrumentDailyLine`, `classDailyLine`, `monthlyLine`,
+  `chooseLine`, `monthToDate`, `dayOfYear`, `dailySwing`, `tradesByDay`, `describeLineCaption`;
+  `components/assets/andamentoLineModel.ts` (`buildInstrumentLine`, `buildClassLine`, `rowLineTitle`).
+  **Changed by DATI-13, and said in both specs**: `AndamentoTabProps` gains `ownerId`; `AndamentoLineProps` is
+  `{ label; title; points: LinePoint[]; grain; caption; unit; note?; height? }`; `AndamentoRows` gains `lineFor`,
+  `todayIso`, `lineNotice`. Since 2026-11-30 (decisions 104–106, DATI-13 § 4.4): `buildInstrumentMatrix` gains
+  `pensionContributions?` at the end of its input, `AndamentoCell` gains `stale` and `incomplete`, `AndamentoRow`
+  gains `netOfContributions`; `StrumentiTile` loses `onOpenAndamento`. **Added at the owner's request on the same
+  day (outside the spec, said in the guide)**: `ClassCell` gains `traded`, `boughtEur`, `soldEur` (`buildClassMatrix`
+  takes `trades?` and `assets?`); `AndamentoRow` gains `displayClass`, `groupRowsByClass` and `AndamentoGroup`
+  («Raggruppa per classe»); `dayChanges`, `describeDayStep` and `DayStep` (the squares of a cell); `LineModel` gains
+  `switchable` and `LineContext` the reader's `grain`; `AndamentoLineProps` gains `grainSwitch`.
 
 ### C7 — the column that ends on one line, the curve that stays in its box (created by DATI-03; read by 14)
 

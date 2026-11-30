@@ -11,13 +11,15 @@
  * first-screen register (owner, 2026-11-23). Open, the twelve months as a 4 × 3 grid and the line;
  * over «Storico», one block per year, titled, each a 4-column grid of its months (owner, 2026-11-29).
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { sameMonth, type AndamentoCell, type AndamentoMatrix, type AndamentoMeasure, type AndamentoRow, type MonthKey } from '@/lib/utils/andamentoMatrix';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
-import { AndamentoLine } from '@/components/assets/AndamentoLine';
-import { AndamentoCellBlock, MONTH_ABBR, UNPRICED_SENTENCE, YTD_TONE_CLASS, columnLabel, endColumnLabel, ytdBounds, ytdText, formatCellPercent } from '@/components/assets/andamentoCells';
+import { AndamentoLine, type GrainSwitch } from '@/components/assets/AndamentoLine';
+import { rowLineTitle, type LineModel } from '@/components/assets/andamentoLineModel';
+import { AndamentoGroupHeaderItem, listEntries } from '@/components/assets/AndamentoGroupHeader';
+import { AndamentoCellBlock, type StripSource, MONTH_ABBR, UNPRICED_SENTENCE, YTD_TONE_CLASS, columnLabel, endColumnLabel, ytdBounds, ytdText, formatCellPercent } from '@/components/assets/andamentoCells';
 import { formatSignedEuro } from '@/lib/utils/formatters';
 
 export interface AndamentoRowsProps {
@@ -25,13 +27,26 @@ export interface AndamentoRowsProps {
   measure: AndamentoMeasure;
   /** The month the closed row shows: the month in progress, or the period's last month with a snapshot. */
   focusMonth: MonthKey | null;
+  /** The line of a row, built by the tab (the grain and the caption depend on the daily archive it read). */
+  lineFor: (row: AndamentoRow) => LineModel;
+  todayIso: string;
+  /** Above an opened row's line: the failed daily read, as a notice (`live={false}`, no `collapse`). */
+  lineNotice?: ReactNode;
+  /** «Raggruppa per classe»: a closable header per class above its rows (owner, 2026-11-30). */
+  grouped?: boolean;
+  collapsedGroups?: ReadonlySet<string>;
+  onToggleGroup?(key: string): void;
+  /** The days of each cell, from the daily archive (owner, 2026-11-30). */
+  strips?: StripSource;
+  /** The line's grain, chosen by the reader: the pill above an opened row's line. */
+  grainSwitch?: Omit<GrainSwitch, 'layoutId'>;
 }
 
 /** The closed row's month figure, in the measure on screen; «—» for an absence. */
 function monthText(row: AndamentoRow, month: MonthKey | null, measure: AndamentoMeasure): string {
   const cell = row.cells.find((candidate) => sameMonth(candidate, month));
   if (!cell) return '—';
-  if (measure === 'price') return row.priced && cell.pricePct !== null ? formatCellPercent(cell.pricePct) : '—';
+  if (measure === 'price') return (row.priced || row.netOfContributions) && cell.pricePct !== null ? formatCellPercent(cell.pricePct) : '—';
   return cell.valueDelta !== null ? formatSignedEuro(cell.valueDelta, true) : '—';
 }
 
@@ -46,14 +61,24 @@ function yearBlocks(cells: AndamentoCell[]): Array<{ year: number; cells: Andame
   return blocks;
 }
 
-function AndamentoRowItem({ row, measure, focusMonth, matrix }: { row: AndamentoRow; measure: AndamentoMeasure; focusMonth: MonthKey | null; matrix: AndamentoMatrix }) {
+function AndamentoRowItem({
+  row,
+  measure,
+  focusMonth,
+  matrix,
+  lineFor,
+  todayIso,
+  lineNotice,
+  strips,
+  grainSwitch,
+}: { row: AndamentoRow; measure: AndamentoMeasure; focusMonth: MonthKey | null; matrix: AndamentoMatrix } & Pick<AndamentoRowsProps, 'lineFor' | 'todayIso' | 'lineNotice' | 'strips' | 'grainSwitch'>) {
   const [open, setOpen] = useState(false);
   // The panel's content mounts at the first opening and stays: a closed row downloads no chart.
   const [hasOpened, setHasOpened] = useState(false);
   const panelId = useId();
   const ytd = ytdText(row, measure, matrix.netOfTrades);
   const bounds = measure === 'price' ? ytdBounds(row, matrix) : null;
-  const unpriced = measure === 'price' && !row.priced;
+  const unpriced = measure === 'price' && !row.priced && !row.netOfContributions;
   const history = matrix.period === 'all';
   const endLabel = endColumnLabel(matrix);
 
@@ -109,14 +134,30 @@ function AndamentoRowItem({ row, measure, focusMonth, matrix }: { row: Andamento
                             {MONTH_ABBR[cell.month - 1]}
                             {cell.inProgress && <span className="sr-only">, in corso</span>}
                           </span>
-                          <AndamentoCellBlock cell={cell} measure={measure} />
+                          <AndamentoCellBlock cell={cell} measure={measure} strip={strips?.(row.id, cell.year, cell.month)} />
                         </li>
                       ))}
                     </ol>
                   </div>
                 ))
               )}
-              <AndamentoLine label={row.label} measure={measure} cells={row.cells} priced={row.priced} history={history} height={160} />
+              {lineNotice}
+              {(() => {
+                const line = lineFor(row);
+                return (
+                  <AndamentoLine
+                    label={row.label}
+                    title={rowLineTitle(line, todayIso, matrix.period)}
+                    points={line.points}
+                    grain={line.grain}
+                    caption={line.caption}
+                    unit={line.unit}
+                    note={line.note}
+                    grainSwitch={line.switchable && grainSwitch ? { ...grainSwitch, layoutId: `andamento-grana-${row.id}` } : undefined}
+                    height={160}
+                  />
+                );
+              })()}
             </div>
           )}
         </div>
@@ -125,12 +166,18 @@ function AndamentoRowItem({ row, measure, focusMonth, matrix }: { row: Andamento
   );
 }
 
-export function AndamentoRows({ matrix, measure, focusMonth }: AndamentoRowsProps) {
+const NO_GROUPS: ReadonlySet<string> = new Set();
+
+export function AndamentoRows({ matrix, measure, focusMonth, lineFor, todayIso, lineNotice, grouped = false, collapsedGroups = NO_GROUPS, onToggleGroup, strips, grainSwitch }: AndamentoRowsProps) {
   return (
     <ul className="mt-2 flex flex-col divide-y divide-border" aria-label="Strumenti, mese per mese">
-      {matrix.rows.map((row) => (
-        <AndamentoRowItem key={row.id} row={row} measure={measure} focusMonth={focusMonth} matrix={matrix} />
-      ))}
+      {listEntries(matrix.rows, grouped, collapsedGroups).map((entry) =>
+        entry.kind === 'header' ? (
+          <AndamentoGroupHeaderItem key={`group-${entry.key}`} entry={entry} onToggle={(key) => onToggleGroup?.(key)} />
+        ) : (
+          <AndamentoRowItem key={entry.row.id} row={entry.row} measure={measure} focusMonth={focusMonth} matrix={matrix} lineFor={lineFor} todayIso={todayIso} lineNotice={lineNotice} strips={strips} grainSwitch={grainSwitch} />
+        ),
+      )}
     </ul>
   );
 }
