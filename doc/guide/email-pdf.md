@@ -314,4 +314,6 @@ PDF half seen from inside the section, this is the recipe for both surfaces.
   the model bundled one such row with rows of another kind to pass «at least two rows», which the rule now names).
 - **The comment keeps its six sections**, not the Assistente's one form (an email is scanned by section; the owner
   asked for the form in the chat). **No unsubscribe link**: the recipients are the owner's own list in Impostazioni.
+- **An email request carries no tool** (2026-11-30): the Assistente's nine — the ledger, the dividends and the
+  net-worth history by month and by day included — are the chat's alone, and no email reads the ULTIMI 30 GIORNI block.
 - **Fuori dal DOM restano tre punti ciechi**: le email non rispecchiano i cinque temi nominati (scelta — si leggono su una scheda bianca); «un hex sta solo in `printTokens`» è documentato ma **non applicato da un linter**; e `@react-pdf/renderer` scarta in SILENZIO ogni carattere fuori da WinAnsi (`pdfSafeText` copre U+2212; frecce, simboli ed emoji no). Le tre superfici si verificano solo renderizzandole, e **nessuna di quelle verifiche è nella suite**. doc/guide/email-pdf.md. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

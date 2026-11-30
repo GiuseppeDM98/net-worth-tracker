@@ -7,13 +7,40 @@
  * Each rule was seen red by the session that wrote it (2026-11-26): the Budget's gate dropped
  * (re-seen red on 2026-11-27) and `ceilingToDate` equal to `ceiling`; the centres grouped by name
  * through the cashflow query; the period not echoed and a `.describe()` dropped; a tool's throw
- * rethrown.
+ * rethrown. The portfolio tools (2026-11-30): one of the four dropped from the registry; a read per
+ * call and a rejected read kept in the memo; a throw on an empty archive; the dummy preference ignored.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { fromZonedTime } from 'date-fns-tz';
 
 vi.mock('server-only', () => ({}));
+// The class labels (allocationUtils) pull the client SDK: mocked, as advicePlan.test.ts does.
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
+vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), deleteField: vi.fn() }));
+// The lazy reads of context.ts, counted: every collection and the archive behind a mock.
+const reads = vi.hoisted(() => ({
+  assets: vi.fn(),
+  trades: vi.fn(),
+  snapshots: vi.fn(),
+  dividends: vi.fn(),
+  daily: vi.fn(),
+}));
+vi.mock('@/lib/firebase/admin', () => ({ adminDb: {} }));
+vi.mock('@/lib/server/assetAdminRepository', () => ({
+  getUserAssetsAdmin: reads.assets,
+  getAssetTransactionsAdmin: reads.trades,
+  getUserSnapshotsAdmin: reads.snapshots,
+}));
+vi.mock('@/lib/services/dividendService', () => ({ getAllDividends: reads.dividends }));
+vi.mock('@/lib/server/dailySnapshotStore', () => ({ readDailyPoints: reads.daily }));
+vi.mock('@/lib/services/assistantMonthContextService', () => ({
+  fetchBudgetConfig: vi.fn(),
+  fetchCashflowBlockInputs: vi.fn(),
+  fetchCostCenters: vi.fn(),
+}));
 
 import type { Expense, ExpenseCategory } from '@/types/expenses';
 import type { BudgetConfig, BudgetItem } from '@/types/budget';
@@ -21,6 +48,11 @@ import type { CostCenter } from '@/types/costCenters';
 import { queryClockOf } from '@/lib/utils/assistantExpenseQueries';
 import { ASSISTANT_TOOL_DEFINITIONS, runAssistantTool, UNREADABLE, type AssistantToolContext } from '@/lib/server/assistant/tools/registry';
 import { computeBudgetState } from '@/lib/server/assistant/tools/budgetState';
+import { lazyPortfolioReads } from '@/lib/server/assistant/tools/context';
+import type { Asset, MonthlySnapshot } from '@/types/assets';
+import type { AssetTransaction } from '@/types/assetTransactions';
+import type { Dividend } from '@/types/dividend';
+import type { DailyPoint } from '@/lib/utils/dailySnapshot';
 
 const TODAY = '2026-11-15';
 
@@ -69,6 +101,9 @@ function context(extra: Partial<AssistantToolContext> = {}): AssistantToolContex
     costCenters: [],
     budgetConfig: null,
     costCentersEnabled: true,
+    portfolio: () => Promise.resolve({ assets: [], trades: [], dividends: [], snapshots: [] }),
+    daily: () => Promise.resolve([]),
+    includeDummySnapshots: false,
     ...extra,
   };
 }
@@ -154,8 +189,11 @@ describe('the definitions', () => {
     expect(JSON.parse(result.content)).toMatchObject({ period: { from: '2026-01-01', to: '2026-10-31' }, today: TODAY, total: 300, rows: 1 });
   });
 
-  it('sends five object schemas, every property described, no dialect key', () => {
-    expect(ASSISTANT_TOOL_DEFINITIONS.map((definition) => definition.name)).toEqual(['cashflow_totali', 'cashflow_confronto', 'cashflow_righe', 'budget_stato', 'centri_di_costo']);
+  it('sends nine object schemas, the portfolio four at the end, every property described, no dialect key', () => {
+    expect(ASSISTANT_TOOL_DEFINITIONS.map((definition) => definition.name)).toEqual([
+      'cashflow_totali', 'cashflow_confronto', 'cashflow_righe', 'budget_stato', 'centri_di_costo',
+      'operazioni_registro', 'dividendi_cedole', 'patrimonio_storia', 'patrimonio_giorni',
+    ]);
     for (const definition of ASSISTANT_TOOL_DEFINITIONS) {
       const schema = definition.input_schema as Record<string, unknown>;
       expect(schema.type).toBe('object');
@@ -211,5 +249,166 @@ describe('a call that fails is an error result', () => {
   it('says the budget could not be read', async () => {
     const result = await runAssistantTool('budget_stato', { year: 2026 }, context({ budgetConfig: UNREADABLE }));
     expect(result).toEqual({ isError: true, content: 'Non riesco a leggere il budget adesso.' });
+  });
+});
+
+// ---- The portfolio tools: the ledger, the dividends, the month-end and the daily history ----
+
+const asset = (id: string, name: string, type: Asset['type'], ticker = ''): Asset => ({ id, name, type, ticker }) as Asset;
+const ALFA = asset('a-alfa', 'ETF Alfa', 'etf', 'ALFA.MI');
+const ALFA_DUE = asset('a-alfa2', 'ETF Alfa Due', 'etf', 'ALFD.MI');
+const FONDO = asset('a-fondo', 'Fondo Gamma', 'pensionFund');
+const noon = (day: string) => fromZonedTime(`${day}T12:00:00`, 'Europe/Rome');
+const PORTFOLIO = {
+  assets: [ALFA, ALFA_DUE, FONDO],
+  trades: [
+    { id: 't1', userId: 'u1', assetId: ALFA.id, type: 'buy', date: noon('2026-02-10'), quantity: 10, pricePerUnit: 100, priceEur: 100 },
+    { id: 't2', userId: 'u1', assetId: ALFA.id, type: 'sell', date: noon('2026-03-10'), quantity: 4, pricePerUnit: 130, priceEur: 130 },
+  ] as AssetTransaction[],
+  dividends: [
+    { id: 'd1', assetId: ALFA.id, assetName: 'ETF Alfa', paymentDate: noon('2026-11-10'), grossAmount: 50, taxAmount: 10, netAmount: 40, currency: 'EUR', dividendType: 'ordinary' },
+    { id: 'd2', assetId: ALFA.id, assetName: 'ETF Alfa', paymentDate: noon('2026-12-10'), grossAmount: 50, taxAmount: 10, netAmount: 40, currency: 'EUR', dividendType: 'ordinary' },
+  ] as Dividend[],
+  snapshots: [
+    { year: 2026, month: 9, totalNetWorth: 1000, liquidNetWorth: 500, byAssetClass: { equity: 1000 }, byAsset: [{ assetId: FONDO.id, quantity: 900, totalValue: 900 }] },
+    { year: 2026, month: 10, isDummy: true, totalNetWorth: 2000, liquidNetWorth: 900, byAssetClass: { equity: 2000 }, byAsset: [] },
+  ] as unknown as MonthlySnapshot[],
+};
+const dayPoint = (iso: string): DailyPoint => ({ iso, netWorth: 1000, liquid: 500, byClass: { equity: 1000 }, assets: { [FONDO.id]: { q: 900, v: 900 } }, at: `${iso}T20:00:00Z` });
+const portfolioContext = (extra: Partial<AssistantToolContext> = {}) =>
+  context({ portfolio: () => Promise.resolve(PORTFOLIO), daily: () => Promise.resolve([dayPoint('2026-11-14'), dayPoint('2026-11-15')]), ...extra });
+async function ask(name: string, input: Record<string, unknown>, ctx = portfolioContext()) {
+  const result = await runAssistantTool(name, input, ctx);
+  return { ...result, json: result.isError ? null : JSON.parse(result.content) };
+}
+
+describe('the portfolio tools answer with their query', () => {
+  it('operazioni_registro lists the trades with the period echoed and the realised result', async () => {
+    const result = await ask('operazioni_registro', { from: '2026-01-01', to: '2026-12-31', instruments: ['etf alfa'] });
+    expect(result.json).toMatchObject({ period: { from: '2026-01-01', to: '2026-12-31' }, today: TODAY, rows: 2, totals: { boughtEur: 1000, soldEur: 520, realizedEur: 120 } });
+  });
+
+  it('dividendi_cedole keeps received and announced apart', async () => {
+    const result = await ask('dividendi_cedole', { from: '2026-01-01', to: '2026-12-31', groupBy: 'year' });
+    expect(result.json).toMatchObject({ period: { from: '2026-01-01', to: '2026-12-31' }, total: { received: { net: 40, count: 1 }, announced: { net: 40, count: 1 } } });
+    expect(result.json).not.toHaveProperty('notes');
+  });
+
+  it('patrimonio_storia returns the months, and a pension fund by month with no unit price', async () => {
+    expect((await ask('patrimonio_storia', { fromMonth: '2026-01', toMonth: '2026-12' })).json).toEqual({
+      points: [{ month: '2026-09', netWorth: 1000, liquid: 500, byClass: { Azioni: 1000 } }],
+      omitted: 0,
+    });
+    expect((await ask('patrimonio_storia', { fromMonth: '2026-01', toMonth: '2026-12', instrument: 'Fondo Gamma' })).json).toEqual({
+      instrument: 'Fondo Gamma',
+      points: [{ month: '2026-09', quantity: 900, unitPrice: null, value: 900 }],
+      omitted: 0,
+    });
+  });
+
+  it('patrimonio_giorni reads the window up to today, and a pension fund by day with no unit price', async () => {
+    const daily = vi.fn(() => Promise.resolve([dayPoint('2026-11-14'), dayPoint('2026-11-15')]));
+    expect((await ask('patrimonio_giorni', { days: 30 }, portfolioContext({ daily }))).json).toMatchObject({ days: 2, points: [{ day: '2026-11-14' }, { day: '2026-11-15' }] });
+    expect(daily).toHaveBeenCalledWith('2026-10-17', TODAY);
+    expect((await ask('patrimonio_giorni', { days: 30, instrument: 'gamma' })).json).toEqual({
+      instrument: 'Fondo Gamma',
+      points: [
+        { day: '2026-11-14', quantity: 900, unitPrice: null, value: 900 },
+        { day: '2026-11-15', quantity: 900, unitPrice: null, value: 900 },
+      ],
+    });
+  });
+});
+
+describe('a portfolio tool refuses what the model can correct', () => {
+  it('names the existing securities for an unknown one, in the four tools', async () => {
+    const inputs: [string, Record<string, unknown>][] = [
+      ['operazioni_registro', { from: '2026-01-01', to: '2026-12-31', instruments: ['Zeta'] }],
+      ['dividendi_cedole', { from: '2026-01-01', to: '2026-12-31', groupBy: 'instrument', instruments: ['Zeta'] }],
+      ['patrimonio_storia', { fromMonth: '2026-01', toMonth: '2026-12', instrument: 'Zeta' }],
+      ['patrimonio_giorni', { days: 10, instrument: 'Zeta' }],
+    ];
+    for (const [name, input] of inputs) {
+      expect(await runAssistantTool(name, input, portfolioContext()), name).toEqual({
+        isError: true,
+        content: 'Nessun titolo si chiama «Zeta». Esistono: ETF Alfa, ETF Alfa Due, Fondo Gamma.',
+      });
+    }
+  });
+
+  it('asks to choose when a name finds two securities', async () => {
+    const inputs: [string, Record<string, unknown>][] = [
+      ['patrimonio_storia', { fromMonth: '2026-01', toMonth: '2026-12', instrument: 'etf al' }],
+      ['patrimonio_giorni', { days: 10, instrument: 'etf al' }],
+    ];
+    for (const [name, input] of inputs) {
+      expect(await runAssistantTool(name, input, portfolioContext()), name).toEqual({ isError: true, content: '«etf al» corrisponde a più titoli: ETF Alfa, ETF Alfa Due. Scegline uno.' });
+    }
+  });
+
+  it('refuses a period that ends before it starts', async () => {
+    expect((await ask('operazioni_registro', { from: '2026-05-01', to: '2026-04-01' })).content).toBe('Il periodo finisce prima di iniziare.');
+    expect((await ask('dividendi_cedole', { from: '2026-05-01', to: '2026-04-01', groupBy: 'month' })).content).toBe('Il periodo finisce prima di iniziare.');
+    expect((await ask('patrimonio_storia', { fromMonth: '2026-05', toMonth: '2026-04' })).content).toBe('Il periodo finisce prima di iniziare.');
+  });
+
+  it('answers an empty archive with a note, not an error', async () => {
+    const result = await ask('patrimonio_giorni', { days: 120 }, portfolioContext({ daily: () => Promise.resolve([]) }));
+    expect(result).toMatchObject({ isError: false, json: { days: 0, note: "L'archivio giornaliero non ha ancora giorni in questo intervallo." } });
+  });
+
+  it('follows the dummy preference in patrimonio_storia', async () => {
+    const months = async (includeDummySnapshots: boolean) =>
+      (await ask('patrimonio_storia', { fromMonth: '2026-01', toMonth: '2026-12' }, portfolioContext({ includeDummySnapshots }))).json.points.map((point: { month: string }) => point.month);
+    expect(await months(true)).toEqual(['2026-09', '2026-10']);
+    expect(await months(false)).toEqual(['2026-09']);
+  });
+});
+
+describe('the portfolio is read lazily, once per request', () => {
+  const lazyContext = () => context(lazyPortfolioReads('u1'));
+  const arm = () => {
+    for (const read of Object.values(reads)) read.mockReset();
+    reads.assets.mockResolvedValue(PORTFOLIO.assets);
+    reads.trades.mockResolvedValue(PORTFOLIO.trades);
+    reads.snapshots.mockResolvedValue(PORTFOLIO.snapshots);
+    reads.dividends.mockResolvedValue(PORTFOLIO.dividends);
+    reads.daily.mockResolvedValue([dayPoint('2026-11-15')]);
+  };
+
+  it('reads each collection once for two tools called together, and the archive once per window', async () => {
+    arm();
+    const ctx = lazyContext();
+    await Promise.all([
+      runAssistantTool('operazioni_registro', { from: '2026-01-01', to: '2026-12-31' }, ctx),
+      runAssistantTool('dividendi_cedole', { from: '2026-01-01', to: '2026-12-31', groupBy: 'month' }, ctx),
+    ]);
+    await runAssistantTool('patrimonio_giorni', { days: 30 }, ctx);
+    await runAssistantTool('patrimonio_giorni', { days: 30 }, ctx);
+    for (const read of [reads.assets, reads.trades, reads.snapshots, reads.dividends]) expect(read).toHaveBeenCalledTimes(1);
+    expect(reads.assets).toHaveBeenCalledWith('u1');
+    expect(reads.daily).toHaveBeenCalledTimes(1);
+    expect(reads.daily).toHaveBeenCalledWith({}, 'u1', '2026-10-17', TODAY);
+  });
+
+  it('reads nothing of the portfolio for a cashflow tool', async () => {
+    arm();
+    await runAssistantTool('cashflow_totali', { kind: 'spending', from: '2026-01-01', to: '2026-10-31', groupBy: 'category' }, lazyContext());
+    for (const read of Object.values(reads)) expect(read).not.toHaveBeenCalled();
+  });
+
+  it('reads again after a rejected read', async () => {
+    arm();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    reads.trades.mockRejectedValueOnce(new Error('unavailable'));
+    reads.daily.mockRejectedValueOnce(new Error('unavailable'));
+    const ctx = lazyContext();
+    expect((await runAssistantTool('operazioni_registro', { from: '2026-01-01', to: '2026-12-31' }, ctx)).isError).toBe(true);
+    expect((await runAssistantTool('operazioni_registro', { from: '2026-01-01', to: '2026-12-31' }, ctx)).isError).toBe(false);
+    expect(reads.trades).toHaveBeenCalledTimes(2);
+    expect((await runAssistantTool('patrimonio_giorni', { days: 5 }, ctx)).isError).toBe(true);
+    expect((await runAssistantTool('patrimonio_giorni', { days: 5 }, ctx)).isError).toBe(false);
+    expect(reads.daily).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 });

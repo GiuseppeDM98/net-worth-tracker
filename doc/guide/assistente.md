@@ -13,7 +13,7 @@
 > **Registra** (the `register` mode: card, questions, write, outcome) has its own guide since 2026-11-16:
 > doc/guide/assistente-registra.md. **The form of an answer** (the one contract, the tail, a question back, the
 > renderers of generated Markdown) has its own since 2026-11-25: doc/guide/assistente-risposta.md. **The tools on
-> the data** (the five tools, the one read of a turn, the loop with its cap and deadline, `computing`) have their own
+> the data** (the nine tools, the reads of a turn, the loop with its cap and deadline, `computing`) have their own
 > since 2026-11-26: doc/guide/assistente-strumenti.md.
 
 ## Files
@@ -263,9 +263,18 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   doc/guide/assistente-risposta.md (split from this guide on 2026-11-25, past 500 lines).
 
 ### The tools on the data (2026-11-26)
-- Every mode but Registra sends five tools that query the recorded cashflow, the budget and the centres, computed
-  by code over ONE read per message shared with the CASHFLOW block; a loop of at most 8 rounds or 200 s:
+- Every mode but Registra sends nine tools — the recorded cashflow, the budget and the centres over ONE read per
+  message shared with the CASHFLOW block; since 2026-11-30 the ledger, the dividends and the net-worth history by
+  month and by day, read at the first tool that asks — computed by code; a loop of at most 8 rounds or 200 s:
   doc/guide/assistente-strumenti.md (split from this guide on 2026-11-26, past 500 lines).
+
+### The last 30 days (2026-11-30)
+- Every mode but Registra: the route reads the daily archive's last 30 Italian days beside `readAssistantTurnData`
+  and appends `formatDailyBlockForPrompt` (`lib/utils/dailyBlock.ts`) after the CASHFLOW 12 MESI block, under the
+  same note — the block names itself («--- ULTIMI 30 GIORNI …»). Three states: the days (net worth, liquid, by
+  class); fewer than `DAILY_BLOCK_MIN_POINTS` = 5 days, «troppo pochi»; a failed read, «L'archivio giornaliero non è
+  stato letto: usa la storia mensile.» — never a 500. Registra reads no day; the periodic emails get no block. The
+  Consulente reads the same block (doc/guide/consulente.md § The run).
 
 ### Structured goals (`goalEvaluation.ts` pure, `goalEvaluationService.ts` I/O, `memoryExtraction.ts` extraction)
 - **Structure is NEVER parsed from text.** It arrives from a forced-tool-use Haiku call validated with zod. A malformed

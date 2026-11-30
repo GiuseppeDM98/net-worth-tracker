@@ -1,7 +1,7 @@
 # Assistente — the tools on the data
 
 > **When to open this guide** — whoever touches the tools the Assistente calls on the user's data:
-> `lib/server/assistant/tools/*`, the pure queries `lib/utils/assistantExpenseQueries.ts`, the tool loop of
+> `lib/server/assistant/tools/*`, the pure queries `lib/utils/{assistantExpenseQueries,assistantPortfolioQueries}.ts`, the tool loop of
 > `streamAssistantResponse` (`lib/server/assistant/anthropicStream.ts`), `TOOLS_SECTION` in
 > `lib/server/assistant/prompts.ts`, the `computing` status. Split from doc/guide/assistente.md on 2026-11-26,
 > past 500 lines; the page, the router and the stream stay there, the form of the answer in
@@ -11,12 +11,17 @@
 
 - Pure `lib/utils/assistantExpenseQueries.ts` (`totalsBy`, `comparePeriods`, `listRows`, `unknownNames`, `foldName`,
   `queryClockOf`; the caps `GROUPS_CAP` 60, `COMPARE_CAP` 40, `ROWS_CAP` 100).
+- Pure `lib/utils/assistantPortfolioQueries.ts` (2026-11-30: `resolveInstruments`, `listTrades`, `dividendTotals`,
+  `netWorthMonths`, `instrumentMonths`, `netWorthDays`, `instrumentDays`; the caps `TRADES_CAP` 100, `MONTHS_CAP`
+  60, `DAYS_CAP` 120) and `lib/utils/dailyBlock.ts` (the 30-day block, doc/guide/assistente.md § The last 30 days).
 - `lib/server/assistant/tools/`: `define.ts` (`defineAssistantTool`, `AssistantToolContext`, `AssistantToolError`,
-  `UNREADABLE`), `registry.ts` (`ASSISTANT_TOOLS`, `ASSISTANT_TOOL_DEFINITIONS`, `runAssistantTool`; it re-exports
-  `define.ts`), `filters.ts` (the day, the period, the filters by name), one file per tool (`cashflowTotals`,
-  `cashflowCompare`, `cashflowRows`, `budgetState`, `costCentersState`), `context.ts` (`readAssistantTurnData`, the
-  one read of a turn).
-- Suites: `assistantExpenseQueries` (Rome and UTC), `assistantTools`, `anthropicStream` (§ the tool loop),
+  `UNREADABLE`, `AssistantPortfolioReads`), `registry.ts` (`ASSISTANT_TOOLS`, `ASSISTANT_TOOL_DEFINITIONS`,
+  `runAssistantTool`; it re-exports `define.ts`), `filters.ts` (the day, the period, the filters by name),
+  `instrumentFilters.ts` (the month, the instrument's name, the two «titolo» errors), one file per tool
+  (`cashflowTotals`, `cashflowCompare`, `cashflowRows`, `budgetState`, `costCentersState`, `tradeLedger`,
+  `dividendSums`, `netWorthHistory`, `netWorthDaily`), `context.ts` (`readAssistantTurnData`, the one read of a turn,
+  and `lazyPortfolioReads`).
+- Suites: `assistantExpenseQueries` (Rome and UTC), `assistantPortfolioQueries`, `dailyBlock`, `assistantTools`, `anthropicStream` (§ the tool loop),
   `assistantRoutes`, `assistantPromptBundle`, `monthlyEmailService` (the email has no tools), `assistantChatNarrative`,
   and on the `dom` project `useAssistantStreaming`.
 
@@ -61,7 +66,35 @@
 - **The status**: `onStatus('computing')` before the tools run, `'writing'` again at the text that follows; the
   wait reads «Faccio i conti sui tuoi dati…» / «Controllo le cifre…» whatever the reading, and comes back under an
   answer already begun (as the web search's). The route logs `[assistant] tools: N calls, R rounds, S s` for every
-  answer that could call them, zero included: the measure of the first weeks.
+  answer that could call them, zero included: the measure of the first weeks. Since 2026-11-30 the line ends with
+  the calls grouped by name in the order they first came — `(operazioni_registro×1, cashflow_totali×2)` — from the
+  loop's `toolNames`.
+
+## The portfolio tools (2026-11-30, DATI-15)
+
+- **Four more entries of `ASSISTANT_TOOLS`**, after the five: `operazioni_registro` (the ledger's buys, sells and
+  adjustments in a period, by instrument and type; each row's euro price, value, fees, taxes, the statement's
+  total, a sale's realised result; the totals of EVERY matching row, the list capped at `limit` ≤ 100),
+  `dividendi_cedole` (dividends and coupons by payment day, grouped by instrument, month, year or kind; gross,
+  withheld, net; **received** — paid up to today — and **announced** always two figures; notes for rows in a
+  currency without their euro amounts and for provisional inflation-linked coupons), `patrimonio_storia` (the
+  month-end snapshots between two months, at most 60: net worth, liquid, by class; or one instrument's quantity,
+  unit price and value), `patrimonio_giorni` (the daily archive's last 1–120 days, the same two shapes). Their
+  descriptions say «titolo» for a security — in the prompt «strumenti» are the tools.
+- **Read lazily, once per request**: `context.portfolio()` keeps the PROMISE of one `Promise.all` of assets,
+  trades, snapshots (`assetAdminRepository`) and dividends (`getAllDividends`), started by the first tool that asks
+  — the calls of a round share it, a message that asks no portfolio tool reads nothing; `context.daily(from, to)`
+  keeps one promise per window over `readDailyPoints`. A rejected promise leaves its memo: the next call reads again.
+  `patrimonio_giorni` reads the portfolio only when an instrument is named.
+- **The dummy snapshots** follow the user's preference (`includeDummySnapshots`, from the route's preferences,
+  default false), as the message's bundle reads them.
+- **A name**: folded (case, accents), equal to an instrument's name, ticker, ticker before its exchange suffix
+  («MOND» for «MOND.DE», the owner's collaudo of 2026-11-30) or display ticker, else contained in a name; nothing found → «Nessun
+  titolo si chiama «X». Esistono: …» (the first 40); two where one is wanted → ««X» corrisponde a più titoli: A, B.
+  Scegline uno.». The period's error is the five tools' «Il periodo finisce prima di iniziare.».
+- **The prompt** (`TOOLS_SECTION`): the first sentence names the ledger, the dividends and the net-worth history;
+  the closing reads «non nominare mai queste funzioni di calcolo nella risposta (i titoli e i conti dell'utente
+  invece si nominano)»; one sentence: received and announced dividends never summed as received.
 
 ## Per-page blind spots
 
@@ -85,3 +118,13 @@
 - **The figure is the code's, the words around it the model's** (the owner's tour, 2026-11-26: four answers right to
   the cent): the model may still paraphrase a window or a row's date loosely — «up to today» for a total that
   includes the rows still scheduled, a row's day read one off. The tool result is right; the prompt does not police it.
+- **The realised result is fee-free** (the sale's price against the average cost), the fees a column apart.
+- **An adjustment has no total**: its quantity is the new position, its price the new average cost.
+- **A deleted instrument's trades read «Strumento eliminato»** and it cannot be asked by name.
+- **The pension contributions have no tool**: the fund's value is in the snapshots, its contributions are not asked.
+- **The days start at the archive's first day**: before it `patrimonio_giorni` has nothing, and says so.
+- **«Incassato» is by the payment DAY**, not the ex-date: a dividend paid tomorrow is announced today.
+- **A foreign dividend without its euro amounts counts at its native amount**, as everywhere in the app; the note
+  says how many.
+- **A trade's price is the ledger's**: an inflation-linked bond's as it was typed, not re-indexed.
+- **What has no market price has no unit price** (accounts, pension funds, property, loans): only the value.

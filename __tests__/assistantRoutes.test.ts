@@ -29,6 +29,7 @@ const {
   fetchRegisterInputsMock,
   fetchCostCentersMock,
   fetchBudgetConfigMock,
+  readDailyPointsMock,
 } = vi.hoisted(() => ({
   verifyIdTokenMock: vi.fn(),
   buildAssistantMonthContextMock: vi.fn(),
@@ -55,6 +56,13 @@ const {
   fetchRegisterInputsMock: vi.fn(),
   fetchCostCentersMock: vi.fn(),
   fetchBudgetConfigMock: vi.fn(),
+  // The daily archive (2026-11-30): thirty invented days unless a test says otherwise. Without this mock
+  // `adminDb.collection` throws on the unknown collection and every case would take the «not read» branch.
+  readDailyPointsMock: vi.fn(async () =>
+    Array.from({ length: 30 }, (_, index) => {
+      const iso = `2026-${index < 10 ? '10' : '11'}-${String(index < 10 ? 21 + index : index - 9).padStart(2, '0')}`;
+      return { iso, netWorth: 100000 + index * 100, liquid: 50000, byClass: { equity: 60000 }, assets: {}, at: `${iso}T20:00:00Z` };
+    })),
 }));
 
 // The router (2026-11) is never called for real: `mode: 'auto'` reads whatever the test hands it.
@@ -122,6 +130,8 @@ vi.mock('@/lib/server/assistant/store', () => ({
   buildThreadTitleFromPrompt: vi.fn(() => 'Titolo server'),
   isAssistantStoreError: vi.fn(() => false),
 }));
+
+vi.mock('@/lib/server/dailySnapshotStore', () => ({ readDailyPoints: readDailyPointsMock }));
 
 vi.mock('@/lib/server/assistant/anthropicStream', () => ({
   streamAssistantResponse: streamAssistantResponseMock,
@@ -353,7 +363,7 @@ describe('Assistant private API routes', () => {
         onStatus('writing');
         onText('Risposta');
         onStatus('saving');
-        return { text: 'Risposta', webSearchUsed: true };
+        return { text: 'Risposta', webSearchUsed: true, toolCalls: 0, toolRounds: 0, toolNames: [] };
       }
     );
   });
@@ -896,6 +906,38 @@ describe('Assistant private API routes', () => {
       expect(args.toolContext?.budgetConfig).toBe('unreadable');
       expect(args.toolContext?.costCenters).toEqual([]);
     });
+
+    // The last 30 days (2026-11-30): after the cashflow block, every mode but Registra. Seen red with the
+    // block handed to Registra and with the dummy preference dropped on the way to the tools.
+    it('a chat carries the 30-day block after the cashflow block, read up to today for the owner', async () => {
+      const response = await streamRequest({ mode: 'chat', chatContext: 'none' });
+      expect(response.status).toBe(200);
+      await response.text();
+      const args = streamAssistantResponseMock.mock.calls[0][0] as Parameters<typeof streamAssistantResponse>[0];
+      const block = args.cashflowBlock ?? '';
+      expect(block.indexOf('--- ULTIMI 30 GIORNI')).toBeGreaterThan(block.indexOf('--- CASHFLOW 12 MESI'));
+      expect(block).toContain('(30 giorni registrati)');
+      expect(readDailyPointsMock).toHaveBeenCalledTimes(1);
+      const [, userId, fromIso, toIso] = readDailyPointsMock.mock.calls[0] as unknown as [unknown, string, string, string];
+      expect(userId).toBe('user-1');
+      expect(toIso > fromIso).toBe(true);
+    });
+
+    it('a daily read that fails says it was not read, and the answer goes on', async () => {
+      readDailyPointsMock.mockRejectedValueOnce(new Error('archive down'));
+      const response = await streamRequest({ mode: 'ytd_analysis' });
+      expect(response.status).toBe(200);
+      await response.text();
+      const args = streamAssistantResponseMock.mock.calls[0][0] as Parameters<typeof streamAssistantResponse>[0];
+      expect(args.cashflowBlock).toContain("L'archivio giornaliero non è stato letto: usa la storia mensile.");
+    });
+
+    it('hands the dummy preference to the tools', async () => {
+      const response = await streamRequest({ mode: 'chat', chatContext: 'none', preferences: { includeDummySnapshots: true } });
+      await response.text();
+      const args = streamAssistantResponseMock.mock.calls[0][0] as Parameters<typeof streamAssistantResponse>[0];
+      expect(args.toolContext?.includeDummySnapshots).toBe(true);
+    });
   });
 
   // ── The body is validated before anything is read (2026-11) ──────────────────────────────
@@ -980,8 +1022,10 @@ describe('Assistant private API routes', () => {
       expect(fetchCashflowBlockInputsMock.mock.calls[0][0]).toBe('user-1');
       const args = streamAssistantResponseMock.mock.calls[0][0] as { cashflowBlock: string | null };
       expect(args.cashflowBlock).toContain('--- CASHFLOW 12 MESI');
-      // Registra runs no tool: no context, neither the budget nor the centres read.
+      // Registra runs no tool: no context, neither the budget nor the centres read; no day of the archive either.
       expect((args as { toolContext?: unknown }).toolContext).toBeUndefined();
+      expect(args.cashflowBlock).not.toContain('ULTIMI 30 GIORNI');
+      expect(readDailyPointsMock).not.toHaveBeenCalled();
       expect(fetchCostCentersMock).not.toHaveBeenCalled();
       expect(fetchBudgetConfigMock).not.toHaveBeenCalled();
     });
@@ -1007,7 +1051,7 @@ describe('Assistant private API routes', () => {
       const block = '```expense-proposal\n{"kind":"expense"}\n```';
       streamAssistantResponseMock.mockImplementationOnce(async ({ onText }: Parameters<typeof streamAssistantResponse>[0]) => {
         onText(`Ti propongo questa riga.\n\n${block}`);
-        return { text: `Ti propongo questa riga.\n\n${block}`, webSearchUsed: false };
+        return { text: `Ti propongo questa riga.\n\n${block}`, webSearchUsed: false, toolCalls: 0, toolRounds: 0, toolNames: [] };
       });
       await (await registerRequest()).text();
       expect(updateAssistantThreadMetadataMock).toHaveBeenLastCalledWith('thread-1', expect.objectContaining({ lastMessagePreview: 'Ti propongo questa riga.' }));
@@ -1016,7 +1060,7 @@ describe('Assistant private API routes', () => {
       appendAssistantMessageMock.mockReset().mockResolvedValue({ id: 'm', threadId: 'thread-1', userId: 'user-1', role: 'user', content: 'ho fatto spesa per 103 euro', createdAt: new Date(2026, 10, 1), mode: 'register' });
       streamAssistantResponseMock.mockImplementationOnce(async ({ onText }: Parameters<typeof streamAssistantResponse>[0]) => {
         onText(block);
-        return { text: block, webSearchUsed: false };
+        return { text: block, webSearchUsed: false, toolCalls: 0, toolRounds: 0, toolNames: [] };
       });
       await (await registerRequest()).text();
       expect(updateAssistantThreadMetadataMock).toHaveBeenLastCalledWith('thread-1', expect.objectContaining({ lastMessagePreview: 'ho fatto spesa per 103 euro' }));
@@ -1029,7 +1073,7 @@ describe('Assistant private API routes', () => {
       appendAssistantMessageMock.mockReset().mockResolvedValue({ id: 'm', threadId: 'thread-1', userId: 'user-1', role: 'assistant', content: 'x', createdAt: new Date(2026, 10, 1), mode: 'chat' });
       streamAssistantResponseMock.mockImplementationOnce(async ({ onText }: Parameters<typeof streamAssistantResponse>[0]) => {
         onText(`**2.400 €.**\n\n${tail}`);
-        return { text: `**2.400 €.**\n\n${tail}`, webSearchUsed: false };
+        return { text: `**2.400 €.**\n\n${tail}`, webSearchUsed: false, toolCalls: 0, toolRounds: 0, toolNames: [] };
       });
       const response = await streamRoute(
         createJsonRequest('http://localhost/api/ai/assistant/stream', {
@@ -1050,7 +1094,7 @@ describe('Assistant private API routes', () => {
       const text = 'Ti propongo questa riga.\n\n```assistant-followups\n["Altro?"]\n```';
       streamAssistantResponseMock.mockImplementationOnce(async ({ onText }: Parameters<typeof streamAssistantResponse>[0]) => {
         onText(text);
-        return { text, webSearchUsed: false };
+        return { text, webSearchUsed: false, toolCalls: 0, toolRounds: 0, toolNames: [] };
       });
       await (await registerRequest()).text();
       const saved = appendAssistantMessageMock.mock.calls.filter((call) => call[1].role === 'assistant').at(-1)![1];

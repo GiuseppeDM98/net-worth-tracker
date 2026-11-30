@@ -52,7 +52,10 @@ The archive is read by the client SDK, not through a route (2026-11-30): `page.r
   exercise a `server-only` module through its route. **A script CAN import one directly** with
   `npx tsx --conditions=react-server scripts/<x>.tmp.mts` (2026-11-25: the cron's payment-day phase,
   `runExpenseCreation`, called on the emulator without its route, which scrapes Borsa Italiana first); without the
-  flag the import throws «This module cannot be imported from a Client Component module».
+  flag the import throws «This module cannot be imported from a Client Component module». A server module that
+  pulls the CLIENT SDK on the way (`assetPerformanceDeltas` → `assetService`, 2026-11-30) also wants the client's
+  emulator env — `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`, `NEXT_PUBLIC_FIREBASE_API_KEY=demo-key`, the project id and
+  auth domain of `dev:emulator` — or it dies on `auth/invalid-api-key`.
   **A throwaway that fakes the Anthropic SDK patches the copy the APP loads** (2026-11-26): the app's modules
   run as CJS under tsx, so `await import('@anthropic-ai/sdk')` in the `.mts` is ANOTHER copy and a patch of its prototype
   leaves the app's client real — one request left with a dummy key (401, nothing spent). Take the class through

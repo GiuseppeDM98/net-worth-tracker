@@ -7,6 +7,10 @@ import { spendingCompare } from './cashflowCompare';
 import { spendingRows } from './cashflowRows';
 import { budgetState } from './budgetState';
 import { costCentersState } from './costCentersState';
+import { tradeLedger } from './tradeLedger';
+import { dividendSums } from './dividendSums';
+import { netWorthHistory } from './netWorthHistory';
+import { netWorthDaily } from './netWorthDaily';
 
 /**
  * The Assistente's tools: the questions the model may ask the server about the user's data,
@@ -19,11 +23,22 @@ export {
   AssistantToolError,
   defineAssistantTool,
   UNREADABLE,
+  type AssistantPortfolioReads,
   type AssistantTool,
   type AssistantToolContext,
 } from './define';
 
-export const ASSISTANT_TOOLS: readonly AssistantTool[] = [spendingTotals, spendingCompare, spendingRows, budgetState, costCentersState];
+export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
+  spendingTotals,
+  spendingCompare,
+  spendingRows,
+  budgetState,
+  costCentersState,
+  tradeLedger,
+  dividendSums,
+  netWorthHistory,
+  netWorthDaily,
+];
 export const ASSISTANT_TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = ASSISTANT_TOOLS.map((tool) => tool.definition);
 
 const UNANSWERED_RESULT = 'Lo strumento non ha risposto: rispondi con i dati che hai e dillo.';
