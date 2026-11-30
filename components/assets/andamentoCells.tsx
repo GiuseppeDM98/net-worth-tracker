@@ -125,7 +125,8 @@ function cellBlock(cell: AndamentoCell, measure: AndamentoMeasure, trades: Retur
   return (
     <span
       className={BLOCK_CLASS}
-      style={heatmapCellStyle(cell.valuePct)}
+      // A gross change (the Registro unread) has no percent: a plain cell, never the scale's «nessun dato» surface.
+      style={cell.valuePct !== null ? heatmapCellStyle(cell.valuePct) : undefined}
       title={cell.traded && !trades ? TRADED_LABEL : undefined}
       data-figure=""
       data-traded={cell.traded ? '' : undefined}
@@ -139,12 +140,16 @@ function cellBlock(cell: AndamentoCell, measure: AndamentoMeasure, trades: Retur
   );
 }
 
-/** The end column — the year to date, or «Da sempre» — in the measure on screen; «—» without one. Both carry their sign token. */
-export function ytdText(row: AndamentoRow, measure: AndamentoMeasure): { text: string; tone: 'positive' | 'negative' | null } {
+/**
+ * The end column — the year to date, or «Da sempre» — in the measure on screen; «—» without one. Both
+ * carry their sign token, but a gross euro figure (`netOfTrades: false`) includes the purchases and takes none (2026-11-29).
+ */
+export function ytdText(row: AndamentoRow, measure: AndamentoMeasure, netOfTrades: boolean): { text: string; tone: 'positive' | 'negative' | null } {
   const figure = measure === 'value' ? row.ytdValueDelta : row.ytdPricePct;
   if (figure === null) return { text: '—', tone: null };
   const sign = measure === 'value' ? printedSign(figure, 0) : printedSign(figure, 1);
   const text = measure === 'value' ? formatSignedEuro(figure, true) : formatSignedPercentIt(figure, 1);
+  if (measure === 'value' && !netOfTrades) return { text, tone: null };
   return { text, tone: sign > 0 ? 'positive' : sign < 0 ? 'negative' : null };
 }
 

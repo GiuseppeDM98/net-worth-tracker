@@ -4,14 +4,14 @@
  * year picker and the selected row. Invented instruments and round figures; the layout and the
  * Radix Select are mocked (a native select with the same props stands in).
  *
- * Each block was seen red with its mutation (doc/dati spec § 6): D2 no text in the cell, one
- * rendering for the three absences; D3 (rewritten 2026-11-29, the euro view coloured and net of the
- * trades) the euro view left uncoloured, the flows left in; D4 `inProgress` on every month; D5 the
- * selection by click only (no roving focus); D7 «Storico» drawing the year's twelve columns.
+ * Each block was seen red with its mutation (2026-11-29): «Prezzo %» with no text in the cell, and
+ * one rendering for the three absences; «Valore €» (the euro view coloured and net of the trades
+ * since 2026-11-29) left uncoloured with the flows left in; `inProgress` on every month; the
+ * selection by click only (no roving focus); «Storico» drawing the year's twelve columns.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { buildAndamentoLinePoints } from '@/components/assets/AndamentoLine';
+import { buildAndamentoLinePoints, describeAndamentoLine } from '@/components/assets/AndamentoLine';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
@@ -113,7 +113,7 @@ beforeEach(() => {
   navigation.replace.mockClear();
 });
 
-describe('Andamento — «Prezzo %» (D2)', () => {
+describe('Andamento — «Prezzo %»', () => {
   it('prints the change on the scale\'s fill and keeps the three absences apart', () => {
     renderTab();
     const alfaCells = cellsOf('ETF Alfa');
@@ -146,7 +146,7 @@ describe('Andamento — «Prezzo %» (D2)', () => {
   });
 });
 
-describe('Andamento — «Valore €» (D3)', () => {
+describe('Andamento — «Valore €»', () => {
   it('colours the gain net of the month\'s buy, marks the month with trades and shows the method note', async () => {
     renderTab();
     chooseMeasure('Valore €');
@@ -158,6 +158,9 @@ describe('Andamento — «Valore €» (D3)', () => {
     // February: 1020 → 2040 € with 1020 € bought at 102 — the market did nothing.
     expect(february.textContent).toMatch(/•/);
     expect(february.textContent).toMatch(/^•0\s€/);
+    expect(february.textContent).toMatch(/operazioni nel mese: Comprati 1020\s€/);
+    // The net YTD keeps its sign token: 1000 → 2040 € with 1020 € bought is +20 €.
+    expect(cellsOf('ETF Alfa')[0].closest('tr')?.querySelector('.text-positive')?.textContent?.replace(/\s/g, ' ')).toBe('+20 €');
     // The month's trades on hover, the app's tooltip: what was bought and the gross change the net comes from.
     fireEvent.focus(february);
     await waitFor(() => expect(document.querySelector('[data-month-trades]')).not.toBeNull());
@@ -172,12 +175,46 @@ describe('Andamento — «Valore €» (D3)', () => {
   it('reads the gross change and says the ledger was not read when there are no trades', () => {
     renderTab({ trades: null });
     chooseMeasure('Valore €');
-    expect(cellsOf('ETF Alfa')[1].textContent?.replace(/\s/g, ' ')).toBe('+1020 €');
+    const february = cellsOf('ETF Alfa')[1];
+    expect(february.textContent?.replace(/\s/g, ' ')).toBe('+1020 €');
     expect(screen.getByText(/Operazioni non lette/)).toBeTruthy();
+    // A figure that includes a purchase takes neither the scale nor a sign token (2026-11-29; seen red
+    // with the cell styled on the gross change and the YTD toned by its sign).
+    expect(february.getAttribute('style') ?? '').not.toMatch(/background/);
+    expect(february.closest('tr')?.querySelector('.text-positive, .text-destructive')).toBeNull();
   });
 });
 
-describe('Andamento — the year (D4)', () => {
+describe('Andamento — the bounds of the price YTD', () => {
+  // Seen red (2026-11-29) with `ytdBounds` returning null.
+  it('says «da feb» under one first held in February and «da giu · fino a lug» under one held June to July, in «Prezzo %» only', () => {
+    renderTab();
+    const betaRow = () => within(matrixRegion()).getByRole('button', { name: /Azione Beta/ }).closest('tr') as HTMLElement;
+    expect(betaRow().textContent).toMatch(/da feb/);
+    chooseMeasure('Valore €');
+    expect(betaRow().textContent).not.toMatch(/da feb/);
+    chooseMeasure('Prezzo %');
+
+    fireEvent.change(screen.getAllByLabelText('Anno')[0], { target: { value: '2025' } });
+    const gammaRow = within(matrixRegion()).getByRole('button', { name: /ETF Gamma/ }).closest('tr') as HTMLElement;
+    expect(gammaRow.textContent).toMatch(/da giu · fino a lug/);
+  });
+});
+
+describe('Andamento — the line draws the measure on screen', () => {
+  // Seen red (2026-11-29) with the line drawing `unitPrice` whatever the measure.
+  it('draws the unit price in «Prezzo %», the value in «Valore €», and the value for a row with no market price', () => {
+    const cell = { year: 2026, month: 1, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0, traded: false, boughtEur: 0, soldEur: 0 };
+    expect(describeAndamentoLine('price', true)).toMatchObject({ title: 'Prezzo unitario', note: null, series: 'unitPrice' });
+    expect(describeAndamentoLine('value', true).series).toBe('value');
+    expect(describeAndamentoLine('price', false)).toMatchObject({ series: 'value', note: 'Senza prezzo di mercato: la linea è il valore.' });
+    expect(buildAndamentoLinePoints([cell], 'price', true, false)[0].point).toBe(100);
+    expect(buildAndamentoLinePoints([cell], 'value', true, false)[0].point).toBe(1000);
+    expect(buildAndamentoLinePoints([cell], 'price', false, false)[0].point).toBe(1000);
+  });
+});
+
+describe('Andamento — the year', () => {
   it('reads «in corso» on the current month of the current year only, and rebuilds the rows per year', () => {
     renderTab();
     expect(within(matrixRegion()).getAllByText('in corso')).toHaveLength(1);
@@ -196,7 +233,7 @@ describe('Andamento — the year (D4)', () => {
   });
 });
 
-describe('Andamento — «Storico» (D7)', () => {
+describe('Andamento — «Storico»', () => {
   it('draws a column per month with a snapshot across the years, ends on «Da sempre» and writes the choice in the URL', () => {
     renderTab();
     fireEvent.change(screen.getAllByLabelText('Anno')[0], { target: { value: 'storico' } });
@@ -216,7 +253,7 @@ describe('Andamento — «Storico» (D7)', () => {
   });
 });
 
-describe('Andamento — the line marks the months with trades (D8)', () => {
+describe('Andamento — the line marks the months with trades', () => {
   it('draws ▼ on a month that sold more than it bought, ▲ on a buy, a dot elsewhere, in both measures', () => {
     const base = { year: 2026, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0 };
     const cells = [
@@ -233,7 +270,7 @@ describe('Andamento — the line marks the months with trades (D8)', () => {
   });
 });
 
-describe('Andamento — the selected row (D5)', () => {
+describe('Andamento — the selected row', () => {
   it('selects the first priced row, and the keyboard moves the selection and the line', () => {
     renderTab();
     // The house is the largest row, first in the list — but it has no price to draw.

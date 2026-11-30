@@ -98,7 +98,7 @@ function rowOf(rows: AndamentoRow[], id: string): AndamentoRow {
   return found;
 }
 
-describe('buildInstrumentMatrix — which instruments are listed (U1)', () => {
+describe('buildInstrumentMatrix — which instruments are listed', () => {
   it('should list an instrument held all year with twelve cells, one sold in May with endValue 0, and drop one never held', () => {
     const assets = [makeAsset('alfa'), makeAsset('beta'), makeAsset('zero')];
     const snapshots = fullYear((slot) => [
@@ -116,9 +116,35 @@ describe('buildInstrumentMatrix — which instruments are listed (U1)', () => {
     expect(beta.cells.filter((c) => c.held).map((c) => c.month)).toEqual([1, 2, 3, 4, 5]);
     expect(beta.endValue).toBe(0);
   });
+
+  // Seen red (2026-11-29) with the scope cut to the year's own months (`scope = months`).
+  it('should list an instrument held only at the previous December, sold before the year began', () => {
+    const assets = [makeAsset('alfa'), makeAsset('dicembre')];
+    const snapshots = fullYear((slot) => [row('alfa', 10, 100), row('dicembre', slot === 0 ? 4 : 0, 50)]);
+
+    const dicembre = rowOf(build({ assets, snapshots }).rows, 'dicembre');
+
+    expect(dicembre.cells).toHaveLength(12);
+    expect(dicembre.cells.some((c) => c.held)).toBe(false);
+    expect(dicembre.endValue).toBe(0);
+  });
+
+  // Seen red (2026-11-29) with `valuePct` computed on the gross change: a figure that includes a purchase never takes the scale.
+  it('should give the gross change no percent to colour when the Registro was not read', () => {
+    const assets = [makeAsset('alfa')];
+    const snapshots = fullYear((slot) => [row('alfa', slot >= 6 ? 20 : 10, 100)]);
+
+    const gross = rowOf(build({ assets, snapshots, trades: null }).rows, 'alfa');
+    const net = rowOf(build({ assets, snapshots, trades: [{ assetId: 'alfa', date: new Date('2025-06-10T12:00:00'), quantity: 10, priceEur: 100 }] }).rows, 'alfa');
+
+    expect(gross.cells[5].valueDelta).toBe(1000);
+    expect(gross.cells.every((c) => c.valuePct === null)).toBe(true);
+    expect(net.cells[5].valueDelta).toBe(0);
+    expect(net.cells[5].valuePct).toBe(0);
+  });
 });
 
-describe('buildInstrumentMatrix — names, tickers and what is not an instrument (U2)', () => {
+describe('buildInstrumentMatrix — names, tickers and what is not an instrument', () => {
   it('should keep the name and ticker of the last snapshot row for a deleted instrument', () => {
     const snapshots = fullYear((slot) => [row('gone', 2, 100, slot >= 6 ? { name: 'ETF Alfa', ticker: 'ALFA.MI' } : { name: 'Vecchio', ticker: 'OLD' })]);
 
@@ -146,7 +172,7 @@ describe('buildInstrumentMatrix — names, tickers and what is not an instrument
   });
 });
 
-describe('buildInstrumentMatrix — «Prezzo %» is the unit price (U3)', () => {
+describe('buildInstrumentMatrix — «Prezzo %» is the unit price', () => {
   it('should read +2,0% then −2,0% on 100 → 102 → 99,96, January against December, and 0% on a doubled quantity', () => {
     const units = [100, 102, 99.96];
     const snapshots = fullYear((slot) => [
@@ -164,7 +190,7 @@ describe('buildInstrumentMatrix — «Prezzo %» is the unit price (U3)', () => 
   });
 });
 
-describe('buildInstrumentMatrix — what has no market price (U4)', () => {
+describe('buildInstrumentMatrix — what has no market price', () => {
   it('should give a pension fund, a loan and a property no percent but keep their values', () => {
     const assets = [
       makeAsset('fondo', { type: 'pensionFund', assetClass: 'equity' }),
@@ -194,7 +220,7 @@ describe('buildInstrumentMatrix — what has no market price (U4)', () => {
   });
 });
 
-describe('buildInstrumentMatrix — «Valore €» and the month with trades (U5)', () => {
+describe('buildInstrumentMatrix — «Valore €» and the month with trades', () => {
   it('should read a flat month as 0 € net of a 500 € buy, 500 € with the Registro unread, and mark the month of a buy in the Italian month, never for a baseline', () => {
     const snapshots = fullYear((slot) => [row('alfa', slot >= 4 ? 15 : 10, 100), row('beta', 10, 100)]);
     const trades = [
@@ -222,7 +248,7 @@ describe('buildInstrumentMatrix — «Valore €» and the month with trades (U5
   });
 });
 
-describe('buildInstrumentMatrix — the euro gain, net of buys and sales (U9)', () => {
+describe('buildInstrumentMatrix — the euro gain, net of buys and sales', () => {
   it('should read a sale of half at 110 as +100 € (+10%) and a first buy of 1000 € worth 1020 € as +20 € (+2%), and the YTD net of both', () => {
     // alfa: 10 × 100 until February; 5 sold at 110 in March, the other 5 worth 110 at its end.
     // beta: bought 10 at 100 in June, 102 at June's end, flat after.
@@ -304,7 +330,7 @@ describe('buildInstrumentMatrix — «Storico», every month with a snapshot (U1
   });
 });
 
-describe('buildInstrumentMatrix — year to date (U6)', () => {
+describe('buildInstrumentMatrix — year to date', () => {
   it('should measure from December, from the first month of one bought in June, and to the last month of one sold in May', () => {
     // alfa +1 a month from 100; gamma bought in June at 50 rising 2 a month; delta sold after May.
     const snapshots = fullYear((slot) => [
@@ -341,7 +367,7 @@ describe('buildInstrumentMatrix — year to date (U6)', () => {
   });
 });
 
-describe('buildInstrumentMatrix — the month in progress and the three absences (U7)', () => {
+describe('buildInstrumentMatrix — the month in progress and the three absences', () => {
   it('should mark only today’s month of today’s year as in progress', () => {
     const snapshots = fullYear(() => [row('alfa', 1, 100)]);
     const current = rowOf(build({ assets: [makeAsset('alfa')], snapshots, today: { year: 2025, month: 7 } }).rows, 'alfa');

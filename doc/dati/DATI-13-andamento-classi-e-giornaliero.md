@@ -33,9 +33,17 @@
 5. The daily window is the year so far, and never less than 90 days, at `desktop:`; the last 90 days below it.
    Below `desktop:` the classes are rows that open like the instruments. Proof: D4, E2, E3.
 6. The daily read happens only with the tab open and only on the current year. Proof: D5.
-7. `npx tsc --noEmit`, `npm run lint`, `TZ=Europe/Rome npx vitest run`, `TZ=UTC npx vitest run` green; E1–E3 green;
+7. `npx tsc --noEmit`, `npm run lint`, `TZ=Europe/Rome npx vitest run`, `TZ=UTC npx vitest run` green; E1–E4 green;
    `npm run perf:budget` green with `/dashboard/assets` inside its ceiling, raised by no more than 1 KB gz and only
    with the register row (index § 8 rule 7); `mobile:census` and `mobile:budget` green.
+8. (since 2026-11-30, decision 104) Strumenti has no link «Andamento» at any width, and its method note no
+   «Mese per mese: «Andamento»». Proof: D6.
+9. (decision 105) A daily line's caption also states the row's swing over the window and its worst and best day,
+   with their dates. Proof: U9, D3.
+10. (decisions 106 and 107) A pension fund's cells are its monthly return net of every contribution («Prezzo %»)
+    and its market gain («Valore €»), coloured, the YTD chained; a month moved only by its contributions reads
+    «valore non aggiornato»; a property, a loan and an account keep «nessun prezzo di mercato». Proof: U10, U11, D7,
+    E4.
 
 ## 3. Decisions
 
@@ -46,7 +54,18 @@
 - **Decision 28** (owner, 2026-11-23): the daily archive starts the day it is deployed — no backfill; so the daily
   line begins there.
 - **Decision 53** (owner, 2026-11-23): what has no market price — a pension fund, a property, a loan — has no daily
-  price: its line is its value, in both grains and under both measures.
+  price: its line is its value, in both grains and under both measures. Its cells: decision 106.
+- **Decisions 104–107** (owner, 2026-11-30, at DATI-12's retirement): 104 Strumenti loses its link «Andamento»;
+  105 a daily line states its swing («Escursione») and its worst and best day; 106 a pension fund's cells are
+  measured net of its contributions, as Previdenza does; 107 a property keeps no percent (the principal repaid is
+  savings moved, not a return). Their text: the index § 3.
+- Adopted at the same date, reversible:
+  - (i) «valore non aggiornato» is a month whose market gain is under one cent in absolute value (the value moved
+    by its contributions alone): the fund's statement was not typed that month.
+  - (j) the swing and the two days are computed on the line's own points (unit price or value); on a value they
+    say «operazioni comprese» as «Da inizio mese» does; on a weight there is no swing (points are not a price).
+  - (k) a pension month whose `computePensionReturn` is not measurable (`isPensionReturnMeasurable` false) is «—»
+    with the `title` «versamenti incompleti», never a figure.
 - **Decision 83** (owner, 2026-11-23): a class's weight is read as the snapshot holds it, the pension funds inside
   their classes; the method note and the guide say that Storico's «Composizione» reads them apart.
 - **Decision 84** (owner, 2026-11-23): at `desktop:` the daily window is the larger of the day of the year and 90
@@ -302,9 +321,18 @@ export function dayOfYear(iso: string): number {
 
 - **What changes in DATI-12's tab.** `AndamentoTabProps` gains `ownerId: string | undefined` — the page passes its
   `useActiveAccount().ownerId`, the OWNER's, so a co-owner reads the owner's archive. The tab now makes ONE read of
-  its own, the daily archive; DATI-12 § 4.3's «no read of its own» stands for everything else. `AndamentoLineProps`
+  its own, the daily archive; for everything else the tab still reads only its props (`AndamentoTabProps` in
+  `components/assets/AndamentoTab.tsx`, doc/guide/patrimonio-andamento.md § Files). `AndamentoLineProps`
   becomes `{ label: string; title: string; points: LinePoint[]; grain: 'daily' | 'monthly'; caption: string | null;
   unit: 'price' | 'value' | 'weight'; height?: number }`: the tab builds the points, the line only draws them.
+  **Since the retirement of DATI-12 (2026-11-29, decisions 102 and 103)**: `LinePoint` is the one of
+  `components/assets/AndamentoLine.tsx` (`{ month; point; trades; mark }`), built by `buildAndamentoLinePoints` —
+  reused and widened at its end for the daily grain, never redefined in `andamentoDaily.ts`; the line keeps the ▼/▲
+  of a month with trades and the amounts in its tooltip, on the monthly and on the daily grain (a daily point
+  carries its month's mark on the trade's day). The tab's period is `AndamentoPeriod` (`number | 'all'`, the URL's
+  `?anno=`), and its columns are `MonthKey`s: «Classi» reads it as the instruments do — on «Storico» a column per
+  month with a snapshot across the years and «Da sempre» at the end — so `buildClassMatrix` takes `{ period:
+  AndamentoPeriod, snapshots, today }` where § 4.1 writes `year: number`, and its cells carry `year` beside `month`.
 - State added: `view: 'instruments' | 'classes'` (default `'instruments'`, remembered under
   `patrimonio.andamento.vista`), `selectedClass` (default the first row of `buildClassMatrix`), `classMeasure:
   'weight' | 'value'` (default `'weight'`, remembered under `patrimonio.andamento.misuraClassi`). Each view keeps
@@ -338,7 +366,9 @@ export function dayOfYear(iso: string): number {
 - **The caption**, under the title, never coloured:
   - `grain === 'daily'` → «Giornaliero dal {primo giorno, d MMM}», followed — when `monthToDate` is not null — by
     « · Da inizio mese: {±x,x%}» on a unit price (`'ratio'`), « · Da inizio mese: {±€}, operazioni comprese» on a
-    value (`'difference'`), « · Da inizio mese: {±x,x} punti» on a weight (`'difference'`, one decimal).
+    value (`'difference'`), « · Da inizio mese: {±x,x} punti» on a weight (`'difference'`, one decimal); then,
+    on a unit price or a value (decision 105, `dailySwing` of § 4.4), « · Escursione {x,x%} · peggior giorno
+    {±x,x%} il {d MMM} · migliore {±x,x%} il {d MMM}», on a value closed by «, operazioni comprese» once.
   - `'monthly'` on a past year → «Mensile».
   - `'monthly'` on the current year, in this order: `dailyQuery.isError` → «Mensile · archivio giornaliero non
     letto»; `daily.length === 0` → «Mensile · l'archivio giornaliero non ha ancora giorni»; otherwise (the archive
@@ -349,13 +379,47 @@ export function dayOfYear(iso: string): number {
   own span on a daily one. A daily line has no dots, a monthly one has them; `connectNulls={false}`. The title:
   «Prezzo unitario», «Valore» or «Peso» by `unit`.
 - **Below `desktop:`** «Classi» is a list of rows that open inside THE tile, on the model of the instruments' rows
-  (DATI-12 § 4.4), the ONE measure pill at the head of the tile: closed — the class and two figures in the chosen
+  (`components/assets/AndamentoRows.tsx`, doc/guide/patrimonio-andamento.md § Composizione mobile), the ONE measure pill at the head of the tile: closed — the class and two figures in the chosen
   measure, the month in progress (or the year's last month) and the YTD; open — the 4 × 3 grid of month cells and
   the line at 160 px. In an opened row of either view the line's title is «Ultimi 90 giorni» when the line is
   daily and its first point is 89 days back, «Dal {d MMM}» when it is daily and shorter, «{year}» when monthly.
 - **States** (doc/guide/stati.md): the daily read failing does NOT fail the tab — the line is the monthly one with
   the caption above and an `ErrorNotice` (`live={false}`): at `desktop:` in the line's tile, above the chart; below
   it inside the opened row, above its line, without `collapse` (that prop belongs to a section of the page).
+
+### 4.4 Added at DATI-12's retirement (owner, 2026-11-30, decisions 104–107)
+
+- **Strumenti without the link** (decision 104): `StrumentiTile` loses the prop `onOpenAndamento` and its two
+  buttons «Andamento» (the head's at 1440, the closed tile's below it), and the method note ends at «…nella sua
+  valuta.»; the page stops passing it. The tab bar (`PageTabBar`, «Strumenti» | «Andamento») is the way in.
+- **The swing** (decision 105), in `lib/utils/andamentoDaily.ts`:
+
+  ```ts
+  /** The swing of a daily line and its two extreme days (2026-11-30): null under two points. */
+  export function dailySwing(points: readonly LinePoint[]): {
+    rangePct: number; worst: { iso: string; pct: number }; best: { iso: string; pct: number };
+  } | null
+  ```
+
+  `rangePct` = (highest ÷ lowest − 1) × 100 over the points with a value, null when the lowest is ≤ 0; a day's
+  change is against the PREVIOUS point with a value (a skipped day is no point, choice (g)); `worst` the most
+  negative, `best` the most positive; on a tie the earlier day. Never on a weight.
+- **The pension fund** (decision 106), in `lib/utils/andamentoMatrix.ts`: `buildInstrumentMatrix` takes an
+  optional `pensionContributions?: PensionContribution[]` at the END of its input (C6 is added to, not changed).
+  For a row whose asset is `type === 'pensionFund'`, each month with a value at the month before and at the month
+  calls `computePensionReturn([prev, month], contributionsOfTheAsset, null)` (`lib/utils/pensionReturn.ts`,
+  reused, never rewritten): the cell's `pricePct` is its `twr`, its `valueDelta` the `marketGain`, its
+  `valuePct` `marketGain` over the value at the month before; the row's `priced` stays false (the line is the
+  value, decision 53), a new `netOfContributions: true` says why it has figures. The YTD is `computePensionReturn`
+  over the year's series (base December, as the instruments): `twr` and `marketGain`. Choice (i): a month with
+  `Math.abs(marketGain) < 0.01` is a cell with a new `AndamentoCell.stale: true` (false everywhere else), printed «valore non aggiornato», uncoloured;
+  choice (k): not measurable → «—» with `title="versamenti incompleti"`. The tab reads the contributions once,
+  `usePensionContributions(ownerId)` (`lib/hooks/usePensionContributions.ts`), behind its lazy boundary; while
+  pending, a pension row is the plain value row it is today; a failed read leaves it so, with no notice (the
+  figures are an addition, not the tab's data).
+- **The property** (decision 107): nothing changes — «nessun prezzo di mercato» in «Prezzo %», the value in «Valore
+  €»; the method note gains «La quota capitale di una rata sposta risparmio dal conto alla casa: non è un
+  rendimento, e si legge sulla riga del mutuo.»
 
 ## 5. Constraints and traps
 
@@ -398,6 +462,12 @@ export function dayOfYear(iso: string): number {
 | D3 | dom · `__tests__/andamentoTab.test.tsx` | 25 daily points → «Giornaliero dal …» with «Da inizio mese: …» as a percent in «Prezzo %» and as euro with «operazioni comprese» in «Valore €»; the read pending → the monthly line with no caption; an archive of 60 days and an instrument held for 5 → «Mensile · 5 giorni nell'archivio per questa riga, ne servono 20»; an empty archive → «… non ha ancora giorni»; a failed read → the monthly line, «… non letto» and the notice; a pension fund selected in «Prezzo %» draws its value under the title «Valore» | fail the tab; pass `measure` straight for a row without a market price |
 | D4 | dom · same | compact layout: the service is asked the month keys of 90 days; at 1440 with the clock on 10 January the same keys (not ten days'), on 1 July the keys from January; an opened row's line is titled «Ultimi 90 giorni» when its first point is 89 days back | `days` = the day of the year alone |
 | D5 | dom · same | a past year → the service is never called | always pass the owner |
+| U9 | unit · `__tests__/andamentoDaily.test.ts` | `dailySwing`: 100 → 104 → 98 → 101 → range 6,1%, worst −5,8% on the third day, best +4,0% on the second; a skipped day measures against the point before it; one point → null; a lowest ≤ 0 → null range | the change against the first point |
+| U10 | unit · `__tests__/andamentoMatrix.test.ts` | a pension fund 10.000 → 10.450 with 300 € of TFR in the month → `pricePct` 1,5 and `valueDelta` 150, coloured; the YTD chains two such months; 10.000 → 10.300 with exactly 300 € → «valore non aggiornato» | subtract no contribution |
+| U11 | unit · same | a property and a loan keep `pricePct` null and no `netOfContributions`; a pension month whose contributions exceed its value → «—» (not measurable) | measure the property like the fund |
+| D6 | dom · `__tests__/strumentiTile.test.tsx` | no button «Andamento» at 1440 nor below it; the method note does not name «Andamento» | the link left in either place |
+| D7 | dom · `__tests__/andamentoMatrix.dom.test.tsx` | the pension row's month cell has a background and «+1,5%»; the stale month reads «valore non aggiornato» with none; the property's cell reads «nessun prezzo di mercato» | colour the stale month |
+| E4 | e2e · `e2e/assets.andamento.spec.ts` | 1440: the seeded pension fund's row in «Prezzo %» shows a percent in a month with a statement, and Strumenti has no «Andamento» link | the contributions never read by the tab |
 | E1 | e2e · `e2e/assets.andamento.spec.ts` | 1440, «Classi»: the seeded classes, a «→» in the YTD cell, no cell with a fill or a metric colour class. Then 25 daily rows planted under `dailySnapshots/{test uid}/months/{YYYY-MM}` through the emulator's REST as `e2e/accumuloFixture.ts` does — the 25 Italian days ending today — and removed in `afterAll`: the selected instrument's caption reads «Giornaliero dal» | `chooseLine` always monthly |
 | E2 | e2e · `e2e/assets.andamento.mobile.spec.ts` | 390, «Classi»: a closed class row shows two figures; it opens to twelve cells and a line; no horizontal overflow | the class grid 6 × 2 overflowing |
 | E3 | e2e · `e2e/assets.andamento.tablet.spec.ts` | 768 and 1024, «Classi»: the list of rows, no table; a row opens with no horizontal overflow | the grid at a fixed width |
@@ -458,7 +528,8 @@ register row, index § 8 rule 7), `mobile:census` + `mobile:budget` (the surface
 - Reading a past year's days → doc/guide/patrimonio-andamento.md § Per-page blind spots (the hook reads «the last
   N days»).
 - The market effect per class net of trades → the same section.
-- Daily volatility and drawdown, the Panoramica sparkline → DATI-14.
+- The portfolio's annualised daily volatility and drawdown, the Panoramica sparkline → DATI-14 (a row's own swing
+  is here, decision 105).
 - A daily net-worth line on this tab → DATI-14 puts it on Panoramica, where the net worth lives.
 
 ## 11. The prompt that implements it
@@ -510,7 +581,12 @@ delle classi con U1–U4 e U8, la linea giornaliera con U5–U7, l'interruttore 
 delle classi (D1, D2), la linea a due grane con le sue didascalie (D3–D5), la composizione sotto
 desktop, poi E1–E3, i budget, i documenti del § 9 e la riga 13 di doc/dati/README.md § 6 a
 `implemented` (C6 e C1 nel § 7 come sono costruiti). OGNI test del § 6 va visto rosso con la sua
-mutazione. Il codice dei §§ 4.1 e 4.2 è già scritto: copialo.
+mutazione. Il codice dei §§ 4.1 e 4.2 è già scritto: copialo, adattato a ciò che il § 4.3 dice dal
+ritiro di DATI-12 (decisioni 102 e 103 dell'indice): il periodo del tab (anche «Storico») per le
+classi, il `LinePoint` e i triangoli delle operazioni di `components/assets/AndamentoLine.tsx` riusati.
+Poi il § 4.4 (decisioni 104–107 del 2026-11-30): il link «Andamento» tolto da Strumenti (D6),
+l'escursione e i giorni estremi nella didascalia (U9), il fondo pensione al netto dei contributi con
+computePensionReturn riusato (U10, U11, D7, E4).
 
 Fermati e chiedimi se: DATI-12 o DATI-02 non sono in develop con i contratti dell'indice
 (hasNoMarketPrice, AndamentoRow.priced, AndamentoTabProps, useDailySnapshots che restituisce
@@ -523,5 +599,5 @@ dell'indice).
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — an M spec in one area, no schema; it adds to C6 and one constant to C1
-(index § 7), every criterion closed by a test. Estimated size: M (one new module, two extended, two components, 16
-tests).
+(index § 7), every criterion closed by a test. Estimated size: M (one new module, two extended, two components, 22
+tests; § 4.4 added on 2026-11-30).

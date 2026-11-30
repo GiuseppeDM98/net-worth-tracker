@@ -251,7 +251,12 @@ test.describe('Cashflow › Tracciamento, composed for a phone', () => {
     // No row in the calendar: no scope line.
     await expect(page.getByText(/Nel totale c/)).toHaveCount(0);
 
-    // A row still ahead in the month: the scope says what is in the calendar, under the strip.
+    // A row still ahead in the month: the scope says what is in the calendar, under the strip. On
+    // the month's last Italian day no day is left ahead of today, so the planted row is booked and
+    // there is no scope to read: that half waits for another day (red on 2026-11-30).
+    const italyToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const [y, m, d] = italyToday.split('-').map(Number);
+    if (d === new Date(Date.UTC(y, m, 0)).getUTCDate()) return;
     await plantScheduledExpense();
     await page.reload({ waitUntil: 'load' });
     await expect(page.getByRole('region', { name: 'Verdetto del periodo' })).toBeVisible({ timeout: 45_000 });
