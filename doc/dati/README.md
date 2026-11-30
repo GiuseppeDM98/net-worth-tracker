@@ -383,7 +383,6 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [14](DATI-14-rischio-giornaliero-e-sparkline.md) | Risk on the days (Rendimenti), the daily sparkline (Panoramica) | M | 02, 03, 13 | Opus 5.5 · medium | implemented |
 | [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
 | [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 19 rilievi, 0 decisioni |
@@ -401,7 +400,7 @@ record announced before the deploy (no `fxSource`), converted again at the ECB r
 09 — the server log line `[assistant] tools: N calls, R rounds, S s`, to read in the first week after the deploy of
 2026-11-26; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
 key of `/api/cron/periodic-emails`'s response in Vercel's log; 11 — the first automatic «Revisione delle spese», at 20:00 UTC on
-the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd); 13 — the daily line of Andamento, which draws itself on the 20th day after 02 is in production.
+the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd); 13 — the daily line of Andamento, which draws itself on the 20th day after 02 is in production; 14 — Rendimenti's «Sui giorni», which lights up at 60 daily returns in the chosen period, and the hero's daily «3M», at 20 archived days (the first screens that read neither are censused from 5 December, doc/guide/prima-schermata.md § Per-page blind spots).
 
 ## 7. Shared contracts (name, signature, file — as this section states them, in every spec that reads them)
 
@@ -436,6 +435,12 @@ says so; it never changes what is there. The full text of each is in the spec th
 - `lib/hooks/useDailySnapshots.ts`: `useDailySnapshots(ownerId: string | undefined, days: number):
   DailySnapshotsResult` — `{ data: DailyPoint[] | undefined; isPending; isError }`, NOT a query: the last `days`
   Italian days, ascending, one query per month; no read without an owner (the ONLY gate the later specs use).
+- **As built by DATI-14** (2026-11-30, read against the code at the retirement; the guides: doc/guide/rendimenti.md,
+  doc/guide/panoramica.md): every name and signature above unchanged. The client pages read it through
+  `useDeferredDailySnapshots(ownerId | undefined, days): { result: DailySnapshotsResult; reader: ReactNode }`
+  (`lib/hooks/useDeferredDailySnapshots.ts`), which runs `useDailySnapshots` inside a component without UI loaded on
+  demand (`components/dashboard/DailySnapshotsReader.tsx`), so `useQueries` stays out of the first loads; the caller
+  renders `reader`. A month whose read failed adds no days and sets `isError`: settled, `data` is an array, never `undefined`.
 
 ### C2 — a trade in a foreign currency (created by DATI-06; read by 07, 16, 18)
 
@@ -702,11 +707,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 14 15 16 17 18 19 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 15 16 17 18 19 20 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-13 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 on 2026-11-30); the next spec is DATI-14. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-14 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 and 14 on 2026-11-30); the next spec is DATI-15. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)

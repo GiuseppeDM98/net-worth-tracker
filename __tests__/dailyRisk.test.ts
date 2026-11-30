@@ -10,6 +10,14 @@
  * is already left out by the guard on today's value.
  */
 
+/*
+ * Seen red, one mutation at a time (2026-11-30): the net worth's move in place of the holdings'
+ * prices, and the base's exclusions ignored (yesterday's weights); an instrument kept with a zero or
+ * negative value, and `before.v === 0` in place of `!(before.v > 0)` (what stays out of the day);
+ * the weekends kept, and the window dropped (the trading days); √12 in place of √252 (the
+ * annualisation); the fall measured from the first level instead of the running peak (the drawdown).
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   computeDailyRisk,
@@ -49,7 +57,7 @@ const MON = '2026-06-01';
 const TUE = '2026-06-02';
 
 describe('dailyReturns — prices on yesterday\'s holdings', () => {
-  it('U1: weights by yesterday\'s values; a purchase at the same price is no return; the base\'s exclusions are skipped', () => {
+  it('weights by yesterday\'s values; a purchase at the same price is no return; the base\'s exclusions are skipped', () => {
     const before = point(MON, { alfa: { q: 6, v: 600 }, beta: { q: 4, v: 400 } });
     const up = point(TUE, { alfa: { q: 6, v: 606 }, beta: { q: 4, v: 400 } });
     expect(dailyReturns([before, up], WIDE)[0].pct).toBeCloseTo(0.6, 10);
@@ -61,7 +69,7 @@ describe('dailyReturns — prices on yesterday\'s holdings', () => {
     expect(dailyReturns([before, up], { ...WIDE, excludedAssetIds: ['beta'] })[0].pct).toBeCloseTo(1, 10);
   });
 
-  it('U2: what is not held on both days, a loan and a value at zero stay out of the day', () => {
+  it('what is not held on both days, a loan and a value at zero stay out of the day', () => {
     const base = { alfa: { q: 6, v: 600 }, beta: { q: 4, v: 400 } };
     const moved = { alfa: { q: 6, v: 606 }, beta: { q: 4, v: 400 } };
 
@@ -82,7 +90,7 @@ describe('dailyReturns — prices on yesterday\'s holdings', () => {
     expect(dailyReturns(flipped, WIDE)[0].pct).toBeCloseTo(0.6, 10);
   });
 
-  it('U3: weekends are skipped, a gap over four days breaks the chain, the window bounds the days', () => {
+  it('weekends are skipped, a gap over four days breaks the chain, the window bounds the days', () => {
     const fri = point('2026-06-05', { alfa: { q: 1, v: 100 } });
     // A weekend row with a wild price: it must not make a return of its own.
     const sat = point('2026-06-06', { alfa: { q: 1, v: 900 } });
@@ -101,7 +109,7 @@ describe('dailyReturns — prices on yesterday\'s holdings', () => {
     expect(inside.map((item) => item.iso)).toEqual(['2026-06-03', '2026-06-04']);
   });
 
-  it('U3: how far back the archive is read for a period', () => {
+  it('how far back the archive is read for a period', () => {
     expect(dailyRiskDays('2026-01-01', '2026-01-10')).toBe(10);
     expect(dailyRiskDays('2026-02-01', '2026-01-10')).toBe(1);
     expect(dailyRiskDays('2016-01-10', '2026-01-10')).toBe(1830);
@@ -109,7 +117,7 @@ describe('dailyReturns — prices on yesterday\'s holdings', () => {
 });
 
 describe('computeDailyRisk', () => {
-  it('U4: under 60 returns nothing is measured; at 60 the volatility is annualised by √252', () => {
+  it('under 60 returns nothing is measured; at 60 the volatility is annualised by √252', () => {
     const short = computeDailyRisk(priceSeries(Array.from({ length: DAILY_RISK_MIN_RETURNS }, (_, i) => 100 + i)), WIDE);
     expect(short).toMatchObject({ returns: 59, volatility: null, maxDrawdown: null, troughIso: null, currentDrawdown: null });
 
@@ -122,7 +130,7 @@ describe('computeDailyRisk', () => {
     expect(risk.toIso).toBe(alternating[60].iso);
   });
 
-  it('U5: the deepest fall is measured from the running peak, with its day and today\'s distance', () => {
+  it('the deepest fall is measured from the running peak, with its day and today\'s distance', () => {
     const prices = [...Array.from({ length: 58 }, () => 100), 110, 88, 92.4];
     const series = priceSeries(prices);
     const risk = computeDailyRisk(series, WIDE);
