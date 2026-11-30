@@ -14,7 +14,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { AllocationAdviceAnswers } from '@/lib/utils/allocationAdviceProposal';
 
 let firstWrite: unknown = null;
-const { setMock, patchMock, getMock, ytdMock, cashflowMock, profilesMock, archiveMock, historyMock, planMock, assetsMock, settingsMock } = vi.hoisted(() => ({
+const { setMock, patchMock, getMock, ytdMock, cashflowMock, profilesMock, archiveMock, historyMock, planMock, assetsMock, settingsMock, dailyMock } = vi.hoisted(() => ({
+  // The daily archive's read (2026-11-30): thirty invented days unless a test says otherwise.
+  dailyMock: vi.fn(async () =>
+    Array.from({ length: 30 }, (_, index) => {
+      const iso = `2026-${index < 11 ? '09' : '10'}-${String(index < 11 ? 20 + index : index - 10).padStart(2, '0')}`;
+      return { iso, netWorth: 100000 + index * 100, liquid: 50000, byClass: { equity: 60000 + index * 100, cash: 40000 }, assets: {}, at: `${iso}T20:00:00Z` };
+    })),
   // The operating plan's reads (2026-11-19): no asset and no settings unless a test says otherwise.
   assetsMock: vi.fn(async () => [] as unknown[]),
   settingsMock: vi.fn(async () => null as unknown),
@@ -45,6 +51,7 @@ vi.mock('@/lib/server/allocationAdvice/store', () => ({
 vi.mock('@/lib/server/allocationAdvice/accumulationPlan', () => ({ readAccumulationPlanForAdvice: planMock }));
 vi.mock('@/lib/services/assistantMonthContextService', () => ({ buildAssistantYtdContext: ytdMock, fetchCashflowBlockInputs: cashflowMock, fetchSettings: settingsMock }));
 vi.mock('@/lib/server/assetAdminRepository', () => ({ getUserAssetsAdmin: assetsMock }));
+vi.mock('@/lib/server/dailySnapshotStore', () => ({ readDailyPoints: dailyMock }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/server/exposure/instrumentProfileService', () => ({ resolveInstrumentProfiles: profilesMock }));
 // Partial: the strategy prints the cashflow block through the real `formatCashflowBlockSection`.
@@ -502,6 +509,40 @@ describe('runAllocationAdviceStage', () => {
     const round = answerWith(message(JSON.stringify({ note: 'n', satisfied: true, questions: [] })));
     await runInterviewRound({ userId: 'u1', answers: ANSWERS, previousRounds: [], onRound: vi.fn(), now: NOW });
     expect(userTurn(round.mock.calls[0])).toContain('--- PIANO DI ACCUMULO ---');
+  });
+
+  // ── The last 30 days (2026-11-30): in the data block, between the bonds and the plan; the system untouched ──
+  // Seen red with the block put in the system.
+  it('the strategy and an interview round carry the 30-day block between the bonds and the plan, read up to today', async () => {
+    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    const strategy = userTurn(calls.mock.calls[0]);
+    const daily = strategy.indexOf('--- ULTIMI 30 GIORNI');
+    expect(daily).toBeGreaterThan(strategy.indexOf('--- OBBLIGAZIONI'));
+    expect(daily).toBeLessThan(strategy.indexOf('--- PIANO DI ACCUMULO'));
+    expect(strategy).toContain('Dal 2026-09-20 al 2026-10-19 (30 giorni registrati)');
+    expect(dailyMock).toHaveBeenCalledWith({}, 'u1', '2026-09-21', '2026-10-20');
+    vi.restoreAllMocks();
+    getMock.mockResolvedValue(null);
+    const round = answerWith(message(JSON.stringify({ note: 'n', satisfied: true, questions: [] })));
+    await runInterviewRound({ userId: 'u1', answers: ANSWERS, previousRounds: [], onRound: vi.fn(), now: NOW });
+    const interview = userTurn(round.mock.calls[0]);
+    expect(interview.indexOf('--- ULTIMI 30 GIORNI')).toBeGreaterThan(interview.indexOf('--- OBBLIGAZIONI'));
+    expect(interview.indexOf('--- ULTIMI 30 GIORNI')).toBeLessThan(interview.indexOf('--- PIANO DI ACCUMULO'));
+  });
+
+  it('a daily read that fails says it was not read, the run goes on, and the system is the same string', async () => {
+    const read = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    const systemWithDays = (read.mock.calls[0][0] as { system: unknown }).system;
+    vi.restoreAllMocks();
+    dailyMock.mockRejectedValueOnce(new Error('unavailable'));
+    const failed = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    expect(document.status).toBe('ready');
+    expect(userTurn(failed.mock.calls[0])).toContain("L'archivio giornaliero non è stato letto: usa la storia mensile.");
+    expect((failed.mock.calls[0][0] as { system: unknown }).system).toEqual(systemWithDays);
+    expect(JSON.stringify(systemWithDays)).not.toContain('ULTIMI 30 GIORNI');
   });
 });
 

@@ -1047,6 +1047,20 @@ describe('the answer contract: one form for every mode but Registra', () => {
     expect(emailSystem).not.toContain('# Gli strumenti sui tuoi dati');
   });
 
+  // 2026-11-30: the tools reach the ledger, the dividends and the history. Seen red with the old closing
+  // sentence: with tools on the portfolio, «strumenti» would read as the user's securities.
+  it('names the registers and the history, never the functions, and keeps received and announced apart', () => {
+    const system = systems.chat;
+    expect(system).toContain('il registro delle operazioni, i dividendi e la storia del patrimonio (a fine mese e giorno per giorno)');
+    expect(system).toContain('le operazioni e i dividendi di un periodo, il patrimonio di un mese o di un giorno');
+    expect(system).toContain("non nominare mai queste funzioni di calcolo nella risposta (i titoli e i conti dell'utente invece si nominano).");
+    expect(system).not.toContain('non nominare mai gli strumenti nella risposta');
+    expect(system).toContain('Dividendi incassati e annunciati restano due cifre: non presentarne mai la somma come incasso.');
+    const first = buildChatPrompt('Quanto ho incassato?', PREFERENCES, 'ottobre 2026', []).system;
+    const second = buildChatPrompt('Cosa ho comprato?', { ...PREFERENCES, responseStyle: 'deep' }, 'novembre 2026', []).system;
+    expect(second).toBe(first);
+  });
+
   it('is the same string twice, for two users on two days', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

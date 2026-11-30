@@ -42,6 +42,9 @@ import { splitAnswerTail } from '@/lib/utils/assistantAnswerTail';
 import { assistantStreamRequestSchema, parseOr400 } from '@/lib/server/validation';
 import { readCashflowBlockForPrompt } from '@/lib/server/assistant/cashflowBlockPrompt';
 import { readAssistantTurnData } from '@/lib/server/assistant/tools/context';
+import { readDailyPoints } from '@/lib/server/dailySnapshotStore';
+import { isoDaysBefore } from '@/lib/utils/dailySnapshot';
+import { DAILY_BLOCK_DAYS, formatDailyBlockForPrompt } from '@/lib/utils/dailyBlock';
 import type { AssistantToolContext } from '@/lib/server/assistant/tools/registry';
 import { createRouterClient, routeAssistantMessage } from '@/lib/server/assistant/router';
 import {
@@ -164,6 +167,14 @@ async function fetchHistoryStartYear(userId: string): Promise<number> {
     .doc(userId)
     .get();
   return settingsSnap.data()?.cashflowHistoryStartYear ?? new Date().getFullYear() - 5;
+}
+
+/** « (operazioni_registro×1, cashflow_totali×2)»: each name with its count, in the order it first came; empty with no call. */
+function describeToolNames(names: readonly string[]): string {
+  if (names.length === 0) return '';
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return ` (${[...counts].map(([name, count]) => `${name}×${count}`).join(', ')})`;
 }
 
 function encodeAssistantEvent(event: AssistantStreamEvent): Uint8Array {
@@ -339,12 +350,18 @@ export async function POST(request: NextRequest) {
     // 2026-11-07); a rejection reaches the catch below — a 500, never a silent empty block. Every
     // mode but Registra also gets the tools' context, built on the SAME expense read (2026-11-26):
     // one expense query a message; Registra has no tools and reads neither budget nor centres.
+    // The last 30 days of the daily archive follow the cashflow block under the same note
+    // (2026-11-30), read beside it; a failed read is the block's «non è stato letto», never a 500.
+    // Registra reads no day.
     let cashflowBlock: string;
     let toolContext: AssistantToolContext | undefined;
     if (selection.mode === 'register') {
       cashflowBlock = await readCashflowBlockForPrompt(body.userId, now);
     } else {
-      ({ cashflowBlock, toolContext } = await readAssistantTurnData(body.userId, now));
+      const dailyRead = readDailyPoints(adminDb, body.userId, isoDaysBefore(todayIso, DAILY_BLOCK_DAYS - 1), todayIso).catch(() => null);
+      const [turn, daily] = await Promise.all([readAssistantTurnData(body.userId, now, { includeDummySnapshots: includeDummy }), dailyRead]);
+      toolContext = turn.toolContext;
+      cashflowBlock = `${turn.cashflowBlock}\n\n${formatDailyBlockForPrompt(daily).join('\n')}`;
     }
 
     // Load active memory items to inject into the prompt.
@@ -427,9 +444,10 @@ export async function POST(request: NextRequest) {
               controller.enqueue(encodeAssistantEvent({ type: 'text', text }));
             },
           });
-          // The measure of the tools in the first weeks: every answer that could call them, zero included.
+          // The measure of the tools in the first weeks: every answer that could call them, zero included,
+          // with the calls grouped by name in the order they first came («operazioni_registro×1, …»).
           if (toolContext) {
-            console.info(`[assistant] tools: ${result.toolCalls} calls, ${result.toolRounds} rounds, ${((Date.now() - answerStartedAt) / 1000).toFixed(1)} s`);
+            console.info(`[assistant] tools: ${result.toolCalls} calls, ${result.toolRounds} rounds, ${((Date.now() - answerStartedAt) / 1000).toFixed(1)} s${describeToolNames(result.toolNames)}`);
           }
 
           // The next questions the model wrote close the answer in a fenced block: cut off the saved

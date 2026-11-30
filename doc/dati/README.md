@@ -383,7 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 26 rilievi, 1 decisione |
+| [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | implemented |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
 | [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 19 rilievi, 0 decisioni |
 | [18](DATI-18-rateo-di-cedola.md) | A bond's accrued interest: paid at the purchase, received at the sale, a row of its own | L | 04, 06, 15 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 3 decisioni |
@@ -502,6 +502,18 @@ says so; it never changes what is there. The full text of each is in the spec th
   end of `readAssistantTurnData` and `buildAssistantToolContext`; `toolNames` in the loop's return; the tools
   `operazioni_registro`, `dividendi_cedole`, `patrimonio_storia`, `patrimonio_giorni`;
   `lib/utils/assistantPortfolioQueries.ts` (`listTrades`, `TradeLine`, `dividendTotals`, …).
+  As built (2026-11-30), every name and signature above unchanged: `AssistantPortfolioReads { assets; trades;
+  dividends; snapshots }` in `tools/define.ts`, re-exported by the registry; the options are `AssistantTurnOptions
+  { includeDummySnapshots? }` (default false), the route passing the message's preference; `lazyPortfolioReads(userId)`
+  in `tools/context.ts` builds the two memoised reads (a rejected promise leaves its memo); `toolNames: string[]` beside
+  `toolCalls` and `toolRounds`, each call's name in order, grouped by the route's log line as `(name×n, …)`; the four
+  tools after the five, in that order, one file each (`tradeLedger.ts`, `dividendSums.ts`, `netWorthHistory.ts`,
+  `netWorthDaily.ts`), with a helper beside `filters.ts`: `tools/instrumentFilters.ts` (`isoMonth`, `instrumentName`,
+  `resolveNamedInstruments`, `resolveOneInstrument` and their two «titolo» errors). The period's error is the five
+  tools' «Il periodo finisce prima di iniziare.». `resolveInstruments` also matches a ticker before its exchange suffix
+  («MOND» → «MOND.DE»; the owner's decision at the collaudo). The 30-day block, `lib/utils/dailyBlock.ts`
+  (`DAILY_BLOCK_DAYS = 30`, `DAILY_BLOCK_MIN_POINTS = 5`, `formatDailyBlockForPrompt(points | null)`), is read by the
+  Assistente's route (every mode but Registra) and by `buildConsulenteContext`. The guide: doc/guide/assistente-strumenti.md.
 - **Added by DATI-18**: `TradeLine.accruedEur`, and one sentence in the descriptions of `operazioni_registro` and
   `dividendi_cedole`.
 - **Added by DATI-11** (in its guided tour, 2026-11-29, decisions 98–99): `RowLine.outsideBudget?: true`, set by

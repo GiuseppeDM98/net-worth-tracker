@@ -96,6 +96,9 @@ function context(expenses: Expense[], budgetConfig: AssistantToolContext['budget
     costCenters: [],
     budgetConfig,
     costCentersEnabled: false,
+    portfolio: () => Promise.reject(new Error('the email reads no portfolio')),
+    daily: () => Promise.reject(new Error('the email reads no daily archive')),
+    includeDummySnapshots: false,
   };
 }
 

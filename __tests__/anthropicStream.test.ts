@@ -5,6 +5,12 @@ import type { AssistantToolContext } from '@/lib/server/assistant/tools/registry
 import { queryClockOf } from '@/lib/utils/assistantExpenseQueries';
 
 vi.mock('server-only', () => ({}));
+// The portfolio tools' queries reach `assetService` (the client SDK) through hasNoMarketPrice: mocked,
+// as advicePlan.test.ts does.
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
+vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), deleteField: vi.fn() }));
 
 // The real tools, watched: the loop's tests count what ran (2026-11-26).
 vi.mock('@/lib/server/assistant/tools/registry', async (importOriginal) => {
@@ -299,7 +305,10 @@ describe('streamAssistantResponse — the status follows the stream', () => {
 // run on any `tool_use` block of a truncated turn; a «continua» pushed after a pause, and no cap on
 // the pauses; `status = 'computing'` dropped (re-seen red on 2026-11-27); the deadline unread.
 describe('streamAssistantResponse — the tool loop', () => {
-  const TOOL_NAMES = ['cashflow_totali', 'cashflow_confronto', 'cashflow_righe', 'budget_stato', 'centri_di_costo'];
+  const TOOL_NAMES = [
+    'cashflow_totali', 'cashflow_confronto', 'cashflow_righe', 'budget_stato', 'centri_di_costo',
+    'operazioni_registro', 'dividendi_cedole', 'patrimonio_storia', 'patrimonio_giorni',
+  ];
   const TOOL_LIMIT_RESULT = 'Limite di calcoli raggiunto: rispondi adesso con i dati che hai, senza chiedere altri strumenti.';
   const TOOL_LIMIT_NOTICE = '*Non sono riuscito a chiudere i conti: riprova con una domanda più stretta.*';
   const TODAY = '2026-11-15';
@@ -317,6 +326,9 @@ describe('streamAssistantResponse — the tool loop', () => {
     costCenters: [],
     budgetConfig: null,
     costCentersEnabled: false,
+    portfolio: () => Promise.reject(new Error('no portfolio in this suite')),
+    daily: () => Promise.reject(new Error('no daily archive in this suite')),
+    includeDummySnapshots: false,
   };
   const call = (id: string): Block => ({
     type: 'tool_use', id, name: 'cashflow_totali',
@@ -373,7 +385,7 @@ describe('streamAssistantResponse — the tool loop', () => {
     vi.restoreAllMocks();
   });
 
-  it('a chat with a context sends the five tools, beside the web when it is on; Registra sends none', async () => {
+  it('a chat with a context sends the nine tools, beside the web when it is on; Registra sends none', async () => {
     script([turn('end_turn', [text('Uno.')]), turn('end_turn', [text('Due.')])]);
     await answer().result;
     await answer({ enableWebSearch: true }).result;
@@ -405,6 +417,17 @@ describe('streamAssistantResponse — the tool loop', () => {
     ]);
     expect(JSON.parse(toolResults(sent[1])[0].content)).toMatchObject({ period: { from: '2026-11-01', to: '2026-11-30' } });
     expect(done).toMatchObject({ text: 'Hai speso zero euro.', toolCalls: 2, toolRounds: 1 });
+  });
+
+  it('returns the name of every call in call order, across the rounds', async () => {
+    const named = (id: string, name: string): Block => ({ ...call(id), name });
+    script([
+      turn('tool_use', [named('c1', 'cashflow_totali'), named('c2', 'operazioni_registro')]),
+      turn('tool_use', [named('c3', 'patrimonio_giorni')]),
+      turn('end_turn', [text('Fatto.')]),
+    ]);
+    const done = await answer().result;
+    expect(done.toolNames).toEqual(['cashflow_totali', 'operazioni_registro', 'patrimonio_giorni']);
   });
 
   it('caps the rounds at eight: two closing requests answered «stop», then the notice, the tools never dropped', async () => {

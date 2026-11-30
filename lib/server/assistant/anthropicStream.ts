@@ -215,7 +215,7 @@ export async function streamAssistantResponse({
   toolContext,
   onStatus,
   onText,
-}: StreamAssistantResponseArgs): Promise<{ text: string; webSearchUsed: boolean; toolCalls: number; toolRounds: number }> {
+}: StreamAssistantResponseArgs): Promise<{ text: string; webSearchUsed: boolean; toolCalls: number; toolRounds: number; toolNames: string[] }> {
   let aggregatedText = '';
   let webSearchUsed = false;
   let stopReason: string | null = null;
@@ -226,6 +226,8 @@ export async function streamAssistantResponse({
   let status: 'searching' | 'writing' | 'computing' = 'writing';
   let toolCalls = 0;
   let toolRounds = 0;
+  // Each call's name in order, across every round: the route's log line groups them.
+  const toolNames: string[] = [];
   // A search between two text blocks: the text that resumes is a new paragraph, or the two sentences
   // run into each other («materie prime.**In sintesi**»).
   let breakBeforeText = false;
@@ -380,6 +382,7 @@ export async function streamAssistantResponse({
         else {
           toolRounds += 1;
           toolCalls += calls.length;
+          toolNames.push(...calls.map((call) => call.name));
         }
         messages.push({ role: 'user', content: results });
         if (aggregatedText.length > 0) breakBeforeText = true;
@@ -413,6 +416,7 @@ export async function streamAssistantResponse({
       webSearchUsed,
       toolCalls,
       toolRounds,
+      toolNames,
     };
   } catch (error: unknown) {
     if (readAnthropicErrorType(error) === 'overloaded_error') {
