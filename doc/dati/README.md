@@ -383,7 +383,6 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [15](DATI-15-assistente-strumenti-patrimonio.md) | Assistente: tools on the ledger, the dividends, the net-worth history | M | 09, 02, 12, 05, 06 | Opus 5.5 · medium | implemented |
 | [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
 | [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 19 rilievi, 0 decisioni |
 | [18](DATI-18-rateo-di-cedola.md) | A bond's accrued interest: paid at the purchase, received at the sale, a row of its own | L | 04, 06, 15 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 3 decisioni |
@@ -398,7 +397,7 @@ Still to be seen in production after a retirement (the calendar's, never waited 
 written before the deploy, corrected one by one on their payment day or at their asset's next trade; 07 — a foreign
 record announced before the deploy (no `fxSource`), converted again at the ECB rate of its payment day by the cron;
 09 — the server log line `[assistant] tools: N calls, R rounds, S s`, to read in the first week after the deploy of
-2026-11-26; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
+2026-11-26, and for 15 the four portfolio tools' names grouped at its end, `(operazioni_registro×n, …)`, in the first week after the deploy of 2026-11-30; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
 key of `/api/cron/periodic-emails`'s response in Vercel's log; 11 — the first automatic «Revisione delle spese», at 20:00 UTC on
 the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd); 13 — the daily line of Andamento, which draws itself on the 20th day after 02 is in production; 14 — Rendimenti's «Sui giorni», which lights up at 60 daily returns in the chosen period, and the hero's daily «3M», at 20 archived days (the first screens that read neither are censused from 5 December, doc/guide/prima-schermata.md § Per-page blind spots).
 
@@ -509,8 +508,8 @@ says so; it never changes what is there. The full text of each is in the spec th
   `toolCalls` and `toolRounds`, each call's name in order, grouped by the route's log line as `(name×n, …)`; the four
   tools after the five, in that order, one file each (`tradeLedger.ts`, `dividendSums.ts`, `netWorthHistory.ts`,
   `netWorthDaily.ts`), with a helper beside `filters.ts`: `tools/instrumentFilters.ts` (`isoMonth`, `instrumentName`,
-  `resolveNamedInstruments`, `resolveOneInstrument` and their two «titolo» errors). The period's error is the five
-  tools' «Il periodo finisce prima di iniziare.». `resolveInstruments` also matches a ticker before its exchange suffix
+  `resolveNamedInstruments`, `resolveOneInstrument` and their two «titolo» errors). The period's error is the one
+  `assertPeriod` (`tools/filters.ts`) gives every tool with a period, «Il periodo finisce prima di iniziare.». `resolveInstruments` also matches a ticker before its exchange suffix
   («MOND» → «MOND.DE»; the owner's decision at the collaudo). The 30-day block, `lib/utils/dailyBlock.ts`
   (`DAILY_BLOCK_DAYS = 30`, `DAILY_BLOCK_MIN_POINTS = 5`, `formatDailyBlockForPrompt(points | null)`), is read by the
   Assistente's route (every mode but Registra) and by `buildConsulenteContext`. The guide: doc/guide/assistente-strumenti.md.
@@ -719,11 +718,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 15 16 17 18 19 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 16 17 18 19 20 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-14 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 and 14 on 2026-11-30); the next spec is DATI-15. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-15 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 to 15 on 2026-11-30); the next spec is DATI-16. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)

@@ -27,7 +27,7 @@
 
 ## The tools (2026-11-26)
 
-- **Five tools, one registry**: `cashflow_totali` (sums by category, subcategory, type, month or
+- **One registry; the first five tools** (the portfolio's four: § The portfolio tools): `cashflow_totali` (sums by category, subcategory, type, month or
   centre over any period), `cashflow_confronto` (two periods side by side), `cashflow_righe` (the rows behind a
   figure), `budget_stato` (the Budget page's measure for a year or a month), `centri_di_costo` (the centres as their
   page reads them). A tool is a `defineAssistantTool({ name, description, input, run })` in its own file: the zod
@@ -39,7 +39,8 @@
   `AssistantToolError` (an unknown name, with «Esistono: …» listing at most 40; a period ending before it starts;
   an unreadable budget or centres) are an `is_error` result the model can act on; any other throw is logged
   (`[assistant] tool X failed`) and answered «Lo strumento non ha risposto…».
-- **The context is read ONCE per message**, before the first round (`readAssistantTurnData`): the whole recorded
+- **The cashflow context is read ONCE per message**, before the first round (`readAssistantTurnData`; the portfolio and
+  the daily archive only when a tool asks, § The portfolio tools): the whole recorded
   cashflow is the read the CASHFLOW 12 MESI block already makes, so the block and the tools share it; the centres
   and the budget are read beside it with `Promise.allSettled` — a failure of either is `UNREADABLE` for its tool
   alone, a failure of the expenses is the route's 500, as before. Registra reads none of it (`readCashflowBlockForPrompt`
@@ -70,7 +71,7 @@
   the calls grouped by name in the order they first came — `(operazioni_registro×1, cashflow_totali×2)` — from the
   loop's `toolNames`.
 
-## The portfolio tools (2026-11-30, DATI-15)
+## The portfolio tools (2026-11-30)
 
 - **Four more entries of `ASSISTANT_TOOLS`**, after the five: `operazioni_registro` (the ledger's buys, sells and
   adjustments in a period, by instrument and type; each row's euro price, value, fees, taxes, the statement's
@@ -91,7 +92,8 @@
 - **A name**: folded (case, accents), equal to an instrument's name, ticker, ticker before its exchange suffix
   («MOND» for «MOND.DE», the owner's collaudo of 2026-11-30) or display ticker, else contained in a name; nothing found → «Nessun
   titolo si chiama «X». Esistono: …» (the first 40); two where one is wanted → ««X» corrisponde a più titoli: A, B.
-  Scegline uno.». The period's error is the five tools' «Il periodo finisce prima di iniziare.».
+  Scegline uno.». The period's error is the one every tool with a period shares (`assertPeriod`, `filters.ts`): «Il periodo finisce
+  prima di iniziare.».
 - **The prompt** (`TOOLS_SECTION`): the first sentence names the ledger, the dividends and the net-worth history;
   the closing reads «non nominare mai queste funzioni di calcolo nella risposta (i titoli e i conti dell'utente
   invece si nominano)»; one sentence: received and announced dividends never summed as received.
@@ -128,3 +130,6 @@
   says how many.
 - **A trade's price is the ledger's**: an inflation-linked bond's as it was typed, not re-indexed.
 - **What has no market price has no unit price** (accounts, pension funds, property, loans): only the value.
+- **A day is checked against the calendar, a month by its shape only**: `operazioni_registro` and `dividendi_cedole`
+  take the cashflow tools' `isoDay` (no «2026-02-30»), `patrimonio_storia`'s `isoMonth` is a pattern, so «2026-13»
+  passes and is compared as text — at worst a window with no snapshot past December, never a wrong figure.

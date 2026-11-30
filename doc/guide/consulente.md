@@ -188,7 +188,7 @@
   sell, an indicative time, the monthly instalment as an order of magnitude, and with an active plan whether it goes
   toward the targets — never a table, never the plan's figures recomputed; the review names «Crea un piano di
   accumulo verso questa allocazione» (owner, 2026-11-12).
-- **The ULTIMI 30 GIORNI block** (2026-11-30, DATI-15): `buildConsulenteContext` reads the daily archive's last 30
+- **The ULTIMI 30 GIORNI block** (2026-11-30): `buildConsulenteContext` reads the daily archive's last 30
   Italian days as a fourth read of its `Promise.all` and prints `formatDailyBlockForPrompt` (`lib/utils/dailyBlock.ts`)
   between OBBLIGAZIONI and PIANO DI ACCUMULO, in `userContent` of the strategy and of every interview round (a
   revision's included); the revision proper (`runRevise`) and the instruments' stage get none. Fewer than 5 days read
