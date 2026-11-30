@@ -14,6 +14,7 @@ import { MONTH_NAMES } from '@/lib/constants/months';
 import { formatEuroMinus, formatNumberIt, formatSignedEuro, formatSignedPercentIt, printedSign } from '@/lib/utils/formatters';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { describeDayStep, type DayStep, type LineUnit } from '@/lib/utils/andamentoDaily';
 
 /** «Gen» … «Dic». */
 export const MONTH_ABBR = MONTH_NAMES.map((name) => name.slice(0, 3));
@@ -28,6 +29,8 @@ export const NO_SNAPSHOT_TITLE = 'nessuno snapshot';
 export const NO_BASE_TITLE = 'nessun mese prima';
 export const TRADED_LABEL = 'operazioni nel mese';
 export const UNPRICED_SENTENCE = 'Senza prezzo di mercato: guarda il Valore €';
+export const STALE_TITLE = 'valore non aggiornato';
+export const INCOMPLETE_TITLE = 'versamenti incompleti';
 
 /** «+1,2», «−0,4», «0,0» — a cell's percent, one decimal, signed on the printed value, no «%». */
 export function formatCellPercent(pct: number): string {
@@ -52,7 +55,7 @@ const BLOCK_CLASS =
  * What a month with trades says on hover (owner, 2026-11-29): the euro sold and bought at the trades'
  * prices, and the gross change the net figure comes from. Null when the month has no trade with an amount.
  */
-export function describeMonthTrades(cell: AndamentoCell): { trades: string; gross: string | null } | null {
+export function describeMonthTrades(cell: Pick<AndamentoCell, 'traded' | 'soldEur' | 'boughtEur' | 'grossValueDelta'>): { trades: string; gross: string | null } | null {
   if (!cell.traded || (cell.soldEur <= 0 && cell.boughtEur <= 0)) return null;
   const parts: string[] = [];
   if (cell.soldEur > 0) parts.push(`Venduti ${formatEuroMinus(cell.soldEur)}`);
@@ -64,7 +67,59 @@ export function describeMonthTrades(cell: AndamentoCell): { trades: string; gros
 }
 
 /** The block inside a cell, for the measure on screen; a month with trades opens the app's tooltip on hover, in both measures. */
-export function AndamentoCellBlock({ cell, measure }: { cell: AndamentoCell; measure: AndamentoMeasure }) {
+/** The days of one cell (owner, 2026-11-30): what the strip under its figure draws. */
+export interface CellStrip {
+  steps: readonly DayStep[];
+  unit: LineUnit;
+  /** A class's days take no red or green (decision 14): one ink, darker when the weight rose. */
+  neutral?: boolean;
+}
+
+/** Where a cell finds its days: by the row's key and the month. */
+export type StripSource = (rowKey: string, year: number, month: number) => CellStrip | undefined;
+
+const STEP_CLASS = {
+  coloured: { up: 'bg-positive', down: 'bg-destructive', flat: 'bg-muted-foreground/30' },
+  neutral: { up: 'bg-foreground/70', down: 'bg-foreground/25', flat: 'bg-muted-foreground/20' },
+} as const;
+
+/**
+ * One square per day the archive holds in the month, green when the day rose on the point before, red when it
+ * fell, grey when it did not move, was the first, or had trades on a value. Hover names the day; a screen
+ * reader gets the count. No day name and no number on the squares (owner, 2026-11-30).
+ */
+export function DayStrip({ strip }: { strip: CellStrip }) {
+  const tones = strip.neutral ? STEP_CLASS.neutral : STEP_CLASS.coloured;
+  const up = strip.steps.filter((step) => step.direction === 'up').length;
+  const down = strip.steps.filter((step) => step.direction === 'down').length;
+  return (
+    <div
+      className="mt-1 flex h-1.5 w-full items-stretch justify-center gap-px"
+      role="img"
+      aria-label={`${strip.steps.length} giorni: ${up} al rialzo, ${down} al ribasso`}
+      data-day-strip=""
+    >
+      {strip.steps.map((step) => (
+        <span key={step.iso} className={cn('max-w-[4px] flex-1 rounded-[1px]', tones[step.direction])} title={describeDayStep(step, strip.unit)} data-day={step.direction} />
+      ))}
+    </div>
+  );
+}
+
+export function AndamentoCellBlock({ cell, measure, strip }: { cell: AndamentoCell; measure: AndamentoMeasure; strip?: CellStrip }) {
+  const body = <AndamentoCellBody cell={cell} measure={measure} />;
+  // The strip sits BESIDE the block, never inside it: the block is the tooltip's trigger and the table's `td > span`.
+  return strip && strip.steps.length > 0 ? (
+    <>
+      {body}
+      <DayStrip strip={strip} />
+    </>
+  ) : (
+    body
+  );
+}
+
+function AndamentoCellBody({ cell, measure }: { cell: AndamentoCell; measure: AndamentoMeasure }) {
   const trades = describeMonthTrades(cell);
   const block = cellBlock(cell, measure, trades);
   if (!trades) return block;
@@ -89,6 +144,15 @@ export function AndamentoCellBlock({ cell, measure }: { cell: AndamentoCell; mea
 function cellBlock(cell: AndamentoCell, measure: AndamentoMeasure, trades: ReturnType<typeof describeMonthTrades>) {
   if (!cell.snapshot) return <span className={BLOCK_CLASS} style={heatmapCellStyle(null)} title={NO_SNAPSHOT_TITLE} data-absence="snapshot" />;
   if (!cell.held) return <span className={BLOCK_CLASS} data-absence="held" />;
+  // A pension fund's month (decision 106): moved by its contributions alone, or not measurable — a «—» that says why.
+  if (cell.stale || cell.incomplete) {
+    const title = cell.stale ? STALE_TITLE : INCOMPLETE_TITLE;
+    return (
+      <span className={cn(BLOCK_CLASS, 'text-muted-foreground')} title={title} data-absence={cell.stale ? 'stale' : 'incomplete'}>
+        —<span className="sr-only"> {title}</span>
+      </span>
+    );
+  }
   // A screen reader reads the month's trades in the cell; a mouse reads them in the tooltip.
   const spoken = trades ? (
     <span className="sr-only">

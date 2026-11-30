@@ -24,7 +24,8 @@ vi.mock('firebase/firestore', () => ({
   deleteField: vi.fn(),
 }));
 
-import { buildInstrumentMatrix, listMatrixYears, summarizeMatrix, type AndamentoPeriod, type AndamentoRow, type AndamentoTrade } from '@/lib/utils/andamentoMatrix';
+import type { PensionContribution } from '@/types/pension';
+import { buildClassMatrix, buildInstrumentMatrix, groupRowsByClass, listMatrixYears, summarizeMatrix, type AndamentoPeriod, type AndamentoRow, type AndamentoTrade } from '@/lib/utils/andamentoMatrix';
 import { hasNoMarketPrice } from '@/lib/utils/assetPerformanceDeltas';
 
 type Row = MonthlySnapshot['byAsset'][number];
@@ -403,5 +404,205 @@ describe('summarizeMatrix', () => {
     expect(summary).toMatchObject({ priced: 2, up: 1, down: 1 });
     expect(summary.best?.label).toBe('ETF Alfa');
     expect(summary.worst?.label).toBe('Azione Beta');
+  });
+});
+
+// ─── DATI-13: the classes by weight (U1–U4) and the pension fund net of contributions (U10, U11) ───
+
+function classSnapshot(year: number, month: number, byAssetClass: Record<string, number> | undefined): MonthlySnapshot {
+  return { ...snapshot(year, month, []), byAssetClass: byAssetClass ?? {} } as MonthlySnapshot;
+}
+
+describe('buildClassMatrix', () => {
+  it('U1: weights are the class over the snapshot total; a move is in points, not in value', () => {
+    const matrix = buildClassMatrix({
+      period: 2025,
+      snapshots: [
+        classSnapshot(2025, 1, { equity: 60_000, bonds: 30_000, cash: 10_000 }),
+        classSnapshot(2025, 2, { equity: 66_000, bonds: 30_000, cash: 10_000 }),
+      ],
+      today: PAST_TODAY,
+    });
+    const equity = matrix.rows.find((r) => r.cls === 'equity')!;
+    expect(equity.cells[0].weight).toBe(60);
+    expect(matrix.rows.find((r) => r.cls === 'bonds')!.cells[0].weight).toBe(30);
+    expect(equity.cells[1].weightDelta).toBe(2.3);
+    expect(equity.endWeight).toBeCloseTo(62.3, 1);
+    expect(matrix.rows.find((r) => r.cls === 'bonds')!.cells[1].weightDelta).toBe(-1.7);
+  });
+
+  it('U2: the base is December, else the first month; YTD rounds the two ends, then subtracts', () => {
+    const withDecember = buildClassMatrix({
+      period: 2025,
+      snapshots: [classSnapshot(2024, 12, { equity: 4504, bonds: 5496 }), classSnapshot(2025, 6, { equity: 4716, bonds: 5284 })],
+      today: PAST_TODAY,
+    });
+    expect(withDecember.baseMonth).toEqual({ year: 2024, month: 12 });
+    const equity = withDecember.rows.find((r) => r.cls === 'equity')!;
+    expect(equity.baseWeight).toBeCloseTo(45.04, 2);
+    // 47,2 − 45,0, never the raw difference rounded (47,16 − 45,04 = 2,12 → 2,1).
+    expect(equity.ytdPoints).toBe(2.2);
+
+    const noDecember = buildClassMatrix({
+      period: 2025,
+      snapshots: [classSnapshot(2025, 3, { equity: 50, bonds: 50 }), classSnapshot(2025, 5, { equity: 60, bonds: 40 })],
+      today: PAST_TODAY,
+    });
+    expect(noDecember.baseMonth).toEqual({ year: 2025, month: 3 });
+    expect(noDecember.rows[0].ytdPoints).toBe(10);
+
+    const single = buildClassMatrix({ period: 2025, snapshots: [classSnapshot(2025, 3, { equity: 50, bonds: 50 })], today: PAST_TODAY });
+    expect(single.rows[0].ytdPoints).toBeNull();
+  });
+
+  it('U3: an absent class weighs zero; a total at or below zero has no weights; no byAssetClass is a missing month', () => {
+    const matrix = buildClassMatrix({
+      period: 2025,
+      snapshots: [
+        classSnapshot(2025, 1, { equity: 50, bonds: 50 }),
+        classSnapshot(2025, 2, { equity: 100 }),
+        classSnapshot(2025, 3, { equity: 10, bonds: -20 }),
+        classSnapshot(2025, 4, undefined),
+      ],
+      today: PAST_TODAY,
+    });
+    const bonds = matrix.rows.find((r) => r.cls === 'bonds')!;
+    expect(bonds.cells[1].weight).toBe(0);
+    expect(bonds.cells[1].weightDelta).toBe(-50);
+    // March: the total is −10, no weights, the values stay.
+    expect(bonds.cells[2].weight).toBeNull();
+    expect(bonds.cells[2].valueDelta).toBe(-20);
+    // April has no classes: a missing month, never zeros.
+    expect(bonds.cells[3].weight).toBeNull();
+    expect(bonds.cells[3].value).toBeNull();
+    expect(bonds.cells[3].weightDelta).toBeNull();
+    expect(matrix.months).toHaveLength(3);
+  });
+
+  it('U4: the order is the apps; an unknown key comes after; zero all year is not listed; held at December only is', () => {
+    const matrix = buildClassMatrix({
+      period: 2025,
+      snapshots: [
+        classSnapshot(2024, 12, { cash: 5, ornitorinco: 0, crypto: 7 }),
+        classSnapshot(2025, 1, { bonds: 10, equity: 20, strano: 3, ornitorinco: 0 }),
+      ],
+      today: PAST_TODAY,
+    });
+    expect(matrix.rows.map((r) => r.cls)).toEqual(['equity', 'bonds', 'crypto', 'cash', 'strano']);
+    expect(matrix.rows.find((r) => r.cls === 'strano')!.label).toBe('strano');
+  });
+
+  it('reads «Storico»: one column per month with classes, across the years', () => {
+    const matrix = buildClassMatrix({
+      period: 'all',
+      snapshots: [classSnapshot(2024, 11, { equity: 1, bonds: 1 }), classSnapshot(2025, 2, { equity: 3, bonds: 1 })],
+      today: PAST_TODAY,
+    });
+    expect(matrix.columns).toEqual([
+      { year: 2024, month: 11 },
+      { year: 2025, month: 2 },
+    ]);
+    expect(matrix.rows[0].cells.map((c) => c.year)).toEqual([2024, 2025]);
+    expect(matrix.rows[0].ytdPoints).toBe(25);
+  });
+});
+
+describe('buildInstrumentMatrix — a pension fund net of its contributions', () => {
+  const fund = makeAsset('fondo', { type: 'pensionFund', assetClass: 'bonds' });
+  const house = makeAsset('casa', { type: 'realestate', assetClass: 'realestate' });
+  const contribution = (amount: number, month: number) =>
+    ({
+      id: `c${month}`,
+      userId: 'u1',
+      assetId: 'fondo',
+      source: 'tfr',
+      amount,
+      date: new Date(2025, month - 1, 10, 12),
+      taxYear: 2025,
+      deductible: false,
+      createdAt: new Date(2025, month - 1, 10, 12),
+    }) as unknown as PensionContribution;
+
+  function buildFund(values: number[], contributions: PensionContribution[] | undefined) {
+    return buildInstrumentMatrix({
+      year: 2025,
+      assets: [fund, house],
+      snapshots: values.map((value, index) => snapshot(2025, index + 1, [row('fondo', 1, value), row('casa', 1, 300_000)])),
+      trades: [],
+      today: PAST_TODAY,
+      pensionContributions: contributions,
+    });
+  }
+
+  it('U10: 10.000 → 10.450 with 300 of TFR is +1,5% and 150 of market gain; the year chains the months', () => {
+    const matrix = buildFund([10_000, 10_450, 10_900], [contribution(300, 2), contribution(300, 3)]);
+    const fundRow = rowOf(matrix.rows, 'fondo');
+    expect(fundRow.priced).toBe(false);
+    expect(fundRow.netOfContributions).toBe(true);
+    expect(fundRow.cells[1].pricePct).toBeCloseTo(1.5, 5);
+    expect(fundRow.cells[1].valueDelta).toBe(150);
+    expect(fundRow.cells[1].stale).toBe(false);
+    expect(fundRow.ytdPricePct).toBeCloseTo(((10_450 - 300) / 10_000) * ((10_900 - 300) / 10_450) * 100 - 100, 5);
+    expect(fundRow.ytdValueDelta).toBe(300);
+  });
+
+  it('U10: a month moved by exactly its contribution is stale, not a gain', () => {
+    const matrix = buildFund([10_000, 10_300], [contribution(300, 2)]);
+    const cell = rowOf(matrix.rows, 'fondo').cells[1];
+    expect(cell.stale).toBe(true);
+    expect(cell.pricePct).toBeNull();
+    expect(cell.valuePct).toBeNull();
+  });
+
+  it('U10: while the contributions are unread the fund is the plain value row it was', () => {
+    const matrix = buildFund([10_000, 10_450], undefined);
+    const fundRow = rowOf(matrix.rows, 'fondo');
+    expect(fundRow.netOfContributions).toBe(false);
+    expect(fundRow.cells[1].pricePct).toBeNull();
+  });
+
+  it('U11: a property keeps no price and no net-of-contributions; contributions above the value are «—», never a figure', () => {
+    const matrix = buildFund([10_000, 10_300], [contribution(11_000, 2)]);
+    const casa = rowOf(matrix.rows, 'casa');
+    expect(casa.netOfContributions).toBe(false);
+    expect(casa.cells.every((c) => c.pricePct === null)).toBe(true);
+    const cell = rowOf(matrix.rows, 'fondo').cells[1];
+    expect(cell.incomplete).toBe(true);
+    expect(cell.pricePct).toBeNull();
+    expect(cell.valueDelta).toBeNull();
+  });
+});
+
+describe('buildClassMatrix — the trades of the class (owner, 2026-11-30)', () => {
+  it('sums the month\'s buys and sells per class at the trades\' prices; the opening position, an adjustment and a deleted instrument mark nothing', () => {
+    const matrix = buildClassMatrix({
+      period: 2025,
+      snapshots: [classSnapshot(2025, 1, { equity: 100, bonds: 50 }), classSnapshot(2025, 2, { equity: 160, bonds: 50 })],
+      today: PAST_TODAY,
+      assets: [makeAsset('alfa'), makeAsset('beta', { assetClass: 'bonds' })],
+      trades: [
+        { assetId: 'alfa', type: 'buy', quantity: 2, priceEur: 20, date: new Date(2025, 1, 10, 12) },
+        { assetId: 'alfa', type: 'sell', quantity: 1, priceEur: 15, date: new Date(2025, 1, 12, 12) },
+        { assetId: 'alfa', type: 'buy', quantity: 9, priceEur: 9, date: new Date(2025, 1, 3, 12), isBaseline: true },
+        { assetId: 'gone', type: 'buy', quantity: 1, priceEur: 99, date: new Date(2025, 1, 4, 12) },
+      ].map((t) => ({ isBaseline: false, ...t })) as never,
+    });
+    const equity = matrix.rows.find((r) => r.cls === 'equity')!.cells[1];
+    expect(equity).toMatchObject({ traded: true, boughtEur: 40, soldEur: 15 });
+    expect(matrix.rows.find((r) => r.cls === 'bonds')!.cells[1].traded).toBe(false);
+    expect(matrix.rows.find((r) => r.cls === 'equity')!.cells[0].traded).toBe(false);
+  });
+});
+
+describe('groupRowsByClass (owner, 2026-11-30)', () => {
+  it('groups by the display class in the order the classes first appear, keeping the rows\' order; a deleted instrument is the unknown group', () => {
+    const matrix = build({
+      assets: [makeAsset('alfa'), makeAsset('beta', { assetClass: 'bonds' }), makeAsset('gamma')],
+      snapshots: fullYear(() => [row('alfa', 10, 100), row('beta', 10, 50), row('gamma', 10, 20), row('gone', 1, 5)]),
+    });
+    const groups = groupRowsByClass(matrix.rows);
+    expect(groups.map((g) => g.cls)).toEqual(['equity', 'bonds', null]);
+    expect(groups[0].rows.map((r) => r.id)).toEqual(['alfa', 'gamma']);
+    expect(groups[2].rows.map((r) => r.id)).toEqual(['gone']);
   });
 });

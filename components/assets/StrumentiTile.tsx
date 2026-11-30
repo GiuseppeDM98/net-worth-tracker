@@ -5,8 +5,9 @@
  * priced by hand, how concentrated the top of the table is), then the table itself. It stays a
  * table because this is the management page: sortable columns, the optional grouping by class,
  * the `--chart-3` tint on hand-priced rows and the two-click delete. How each instrument moved
- * month by month is Patrimonio's «Andamento» tab (since 2026-11-29): the link «Andamento» opens it,
- * and the three Δ columns that a toggle used to show here became its matrix.
+ * month by month is Patrimonio's «Andamento» tab (since 2026-11-29), reached from the tab bar (the
+ * link here was withdrawn on 2026-11-30, decision 104); the three Δ columns that a toggle used to
+ * show here became its matrix.
  *
  * An instrument sold out WITH a history in the Registro leaves the list for a closed group at the
  * bottom (`ArchivedInstruments`, 2026-11-23), and one with operations of the owner's has a
@@ -50,7 +51,6 @@ import {
   Plus,
   ScrollText,
   Trash2,
-  TrendingUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isLoanAsset, type Asset, type FamilyMember } from '@/types/assets';
@@ -292,8 +292,6 @@ interface StrumentiTileProps {
    * instrument at zero WITH rows joins the closed group, one with operations of the owner's cannot be deleted.
    */
   ledgerFootprints?: ReadonlyMap<string, LedgerFootprint> | null;
-  /** The link «Andamento»: the page switches to its Andamento tab (2026-11-29). */
-  onOpenAndamento?: () => void;
   className?: string;
 }
 
@@ -320,7 +318,6 @@ export function StrumentiTile({
   allAssets,
   tradedAssetIds = null,
   ledgerFootprints = null,
-  onOpenAndamento,
   className,
 }: StrumentiTileProps) {
   // The rows' «Modifica» waits while the assets on screen are a restored copy being reread.
@@ -673,7 +670,7 @@ export function StrumentiTile({
       ariaLabel="Strumenti"
       aside={
         // The «Intestatario» filter at every width (as a row it is a control of the panel); the link
-        // «Andamento» and the grouping toggle at 1440 only (below it the link opens the panel).
+        // The grouping toggle at 1440 only.
         showOwnerFilter || (assets.length > 0 && !collapse) ? (
           <div className="flex items-center gap-1.5">
             {showOwnerFilter && (
@@ -692,12 +689,6 @@ export function StrumentiTile({
             )}
             {assets.length > 0 && !collapse && (
               <div className="hidden items-center gap-1.5 desktop:flex">
-                {onOpenAndamento && (
-                  <Button type="button" variant="link" size="sm" className="h-8 px-2 text-[11px] text-foreground" onClick={onOpenAndamento}>
-                    <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                    Andamento
-                  </Button>
-                )}
                 <Button
                   type="button"
                   variant={groupByClass ? 'default' : 'outline'}
@@ -731,15 +722,6 @@ export function StrumentiTile({
           <span className="sr-only" role="status" aria-live="polite">
             {announcement}
           </span>
-
-          {/* Below `desktop:` the aside holding the link is not mounted: the link is the open panel's
-              first line, a 44px target of its own (a control never sits in a row's button). */}
-          {collapse && onOpenAndamento && (
-            <Button type="button" variant="link" className="mt-1 h-11 self-start px-0 text-[13px] text-foreground" onClick={onOpenAndamento}>
-              <TrendingUp className="h-4 w-4" aria-hidden="true" />
-              Andamento
-            </Button>
-          )}
 
           {live.length === 0 && archived.length > 0 ? (
             // Every instrument is in the group below: a sentence in place of an empty table.
@@ -826,7 +808,7 @@ export function StrumentiTile({
             {manualCount > 0 && <span>Righe evidenziate: prezzo inserito a mano.</span>}
             {manualCount > 0 && <span className="hidden desktop:inline"> · </span>}
             <span className="hidden desktop:inline">
-              Il PMC è in euro, senza commissioni; uno strumento in valuta mostra sotto anche il PMC nella sua valuta. Mese per mese: «Andamento».
+              Il PMC è in euro, senza commissioni; uno strumento in valuta mostra sotto anche il PMC nella sua valuta.
             </span>
             <span className="desktop:hidden">{manualCount === 0 && 'Apri una riga per i dettagli, le variazioni di prezzo e le azioni.'}</span>
           </p>

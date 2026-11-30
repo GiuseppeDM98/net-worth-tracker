@@ -18,7 +18,8 @@ import { useRovingFocus } from '@/lib/hooks/useRovingFocus';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { formatSignedPercentIt, printedSign } from '@/lib/utils/formatters';
 import { cn } from '@/lib/utils';
-import { AndamentoCellBlock, UNPRICED_SENTENCE, YTD_TONE_CLASS, columnLabel, endColumnLabel, ytdBounds, ytdText } from '@/components/assets/andamentoCells';
+import { AndamentoGroupHeaderRow, listEntries } from '@/components/assets/AndamentoGroupHeader';
+import { AndamentoCellBlock, type StripSource, UNPRICED_SENTENCE, YTD_TONE_CLASS, columnLabel, endColumnLabel, ytdBounds, ytdText } from '@/components/assets/andamentoCells';
 
 export interface AndamentoMatrixProps {
   matrix: Matrix;
@@ -27,6 +28,12 @@ export interface AndamentoMatrixProps {
   performance: Record<string, AssetPerformanceData>;
   selectedId: string | null;
   onSelect(id: string): void;
+  /** «Raggruppa per classe»: a header per class, the group opening and closing (owner, 2026-11-30). */
+  grouped?: boolean;
+  collapsedGroups?: ReadonlySet<string>;
+  onToggleGroup?(key: string): void;
+  /** The days of each cell, from the daily archive (owner, 2026-11-30). */
+  strips?: StripSource;
 }
 
 /** The table's floor before it scrolls: the year's 1240, more as «Storico» adds month columns. */
@@ -44,8 +51,11 @@ function allTimeText(delta: number | null | undefined): { text: string; tone: 'p
   return { text: formatSignedPercentIt(delta, 1), tone: sign > 0 ? 'positive' : sign < 0 ? 'negative' : null };
 }
 
-export function AndamentoMatrix({ matrix, measure, isCurrentYear, performance, selectedId, onSelect }: AndamentoMatrixProps) {
-  const roving = useRovingFocus(matrix.rows.length);
+const NO_GROUPS: ReadonlySet<string> = new Set();
+
+export function AndamentoMatrix({ matrix, measure, isCurrentYear, performance, selectedId, onSelect, grouped = false, collapsedGroups = NO_GROUPS, onToggleGroup, strips }: AndamentoMatrixProps) {
+  const entries = listEntries(matrix.rows, grouped, collapsedGroups);
+  const roving = useRovingFocus(entries.filter((entry) => entry.kind === 'row').length);
   const history = matrix.period === 'all';
   const unit = measure === 'price' ? '%' : '€';
   const showAllTime = isCurrentYear && !history;
@@ -93,7 +103,11 @@ export function AndamentoMatrix({ matrix, measure, isCurrentYear, performance, s
           </tr>
         </thead>
         <tbody>
-          {matrix.rows.map((row, index) => {
+          {entries.map((entry) => {
+            if (entry.kind === 'header') {
+              return <AndamentoGroupHeaderRow key={`group-${entry.key}`} entry={entry} columns={matrix.columns.length + (showAllTime ? 3 : 2)} onToggle={(key) => onToggleGroup?.(key)} />;
+            }
+            const { row, index } = entry;
             const selected = row.id === selectedId;
             const ytd = ytdText(row, measure, matrix.netOfTrades);
             const bounds = measure === 'price' ? ytdBounds(row, matrix) : null;
@@ -119,7 +133,7 @@ export function AndamentoMatrix({ matrix, measure, isCurrentYear, performance, s
                     {row.ticker && row.ticker !== row.label && <span className="font-mono text-[11px] text-muted-foreground">{row.ticker}</span>}
                   </button>
                 </th>
-                {measure === 'price' && !row.priced ? (
+                {measure === 'price' && !row.priced && !row.netOfContributions ? (
                   <td colSpan={matrix.columns.length} className="px-0.5 py-1.5">
                     <span className="flex h-8 items-center rounded-[var(--costume-control-chip-radius,3px)] border border-dashed border-muted-foreground/60 px-3 text-[12px] text-muted-foreground">
                       {UNPRICED_SENTENCE}
@@ -128,7 +142,7 @@ export function AndamentoMatrix({ matrix, measure, isCurrentYear, performance, s
                 ) : (
                   row.cells.map((cell) => (
                     <td key={`${cell.year}-${cell.month}`} className="px-0.5 py-1.5">
-                      <AndamentoCellBlock cell={cell} measure={measure} />
+                      <AndamentoCellBlock cell={cell} measure={measure} strip={strips?.(row.id, cell.year, cell.month)} />
                     </td>
                   ))
                 )}

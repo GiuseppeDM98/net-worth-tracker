@@ -18,6 +18,13 @@ import { isCashAccount } from '@/types/assets';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { hasNoMarketPrice, snapshotUnitPrice } from '@/lib/utils/assetPerformanceDeltas';
+import { ASSET_CLASS_LABELS, ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
+import { computePensionReturn, isPensionReturnMeasurable, type PensionReturnResult } from '@/lib/utils/pensionReturn';
+import type { PensionContribution } from '@/types/pension';
+import { resolveDisplayAssetClass } from '@/lib/utils/assetDisplayClass';
+
+/** A month whose market gain is under one cent moved by its contributions alone: the statement was not typed (choice i). */
+const STALE_GAIN_EUR = 0.01;
 
 export type AndamentoMeasure = 'price' | 'value';
 
@@ -58,6 +65,10 @@ export interface AndamentoCell {
   /** EUR against the previous month end, trades included: the hover's «variazione lorda»; null where `valueDelta`'s base is missing. */
   grossValueDelta: number | null;
   inProgress: boolean;
+  /** A pension fund's month moved only by its contributions: the statement was not typed (decision 106, choice i). False everywhere else. */
+  stale: boolean;
+  /** A pension fund's month whose return is not measurable («versamenti incompleti», choice k). False everywhere else. */
+  incomplete: boolean;
 }
 
 export interface AndamentoRow {
@@ -66,6 +77,14 @@ export interface AndamentoRow {
   ticker: string;
   /** False for what has no market price (`hasNoMarketPrice`): a pension fund, a property, a loan. */
   priced: boolean;
+  /**
+   * A pension fund read net of its contributions (decision 106): it has no price but its cells carry a monthly
+   * return and a market gain, `computePensionReturn`'s. False for everything else, and for a fund while the
+   * contributions are not read.
+   */
+  netOfContributions: boolean;
+  /** The class the row sits in when the matrix is grouped (Posizioni's `resolveDisplayAssetClass`); null for a deleted instrument, whose class is not known. */
+  displayClass: string | null;
   /** One per column of the matrix. */
   cells: AndamentoCell[];
   /** The end column in «Prezzo %»: year to date, or «Da sempre» over the history. */
@@ -108,6 +127,8 @@ export function buildInstrumentMatrix(input: {
   /** The Registro's trades, or null when it was not read. */
   trades: readonly AndamentoTrade[] | null;
   today: { year: number; month: number };
+  /** The pension funds' contributions (decision 106); undefined while unread or failed: a fund stays a plain value row. */
+  pensionContributions?: readonly PensionContribution[];
 }): AndamentoMatrix {
   const { year: period, today } = input;
   const byOrdinal = new Map<number, Map<string, SnapshotRow>>();
@@ -180,6 +201,17 @@ export function buildInstrumentMatrix(input: {
     const entersUnbought = (ord: number): boolean =>
       netOfTrades && rowAt(ord) !== undefined && rowAt(ord - 1) === undefined && !((bought.get(`${id}:${ord}`) ?? 0) > 0);
 
+    // A pension fund is read net of its contributions once they are read (decision 106); until then, a plain value row.
+    const fundContributions =
+      asset?.type === 'pensionFund' && input.pensionContributions
+        ? input.pensionContributions.filter((contribution) => contribution.assetId === id)
+        : null;
+    const fundReturn = (from: number, to: number): PensionReturnResult | null => {
+      const points = [from, to].map((ord) => ({ ...keyOf(ord), value: rowAt(ord)?.totalValue ?? 0 }));
+      if (points.some((point) => point.value <= 0)) return null;
+      return computePensionReturn(points, fundContributions ?? [], null);
+    };
+
     const cells: AndamentoCell[] = columns.map((ord) => {
       const { year, month } = keyOf(ord);
       const both = byOrdinal.has(ord) && byOrdinal.has(ord - 1);
@@ -192,7 +224,7 @@ export function buildInstrumentMatrix(input: {
           ? roundToCents((value ?? 0) - (valueBefore ?? 0) - flowOf(ord))
           : null;
       const atWork = (valueBefore ?? 0) + (netOfTrades ? (bought.get(`${id}:${ord}`) ?? 0) : 0);
-      return {
+      const cell: AndamentoCell = {
         year,
         month,
         snapshot: byOrdinal.has(ord),
@@ -208,7 +240,30 @@ export function buildInstrumentMatrix(input: {
         soldEur: roundToCents(sold.get(`${id}:${ord}`) ?? 0),
         grossValueDelta: valueDelta !== null ? roundToCents((value ?? 0) - (valueBefore ?? 0)) : null,
         inProgress: year === today.year && month === today.month,
+        stale: false,
+        incomplete: false,
       };
+      if (fundContributions && rowAt(ord) && rowAt(ord - 1)) {
+        const result = fundReturn(ord - 1, ord);
+        if (result) {
+          if (Math.abs(result.marketGain) < STALE_GAIN_EUR) {
+            // The value moved by its contributions alone: no gain to read, no colour.
+            return { ...cell, pricePct: null, valueDelta: 0, valuePct: null, grossValueDelta: null, stale: true };
+          }
+          if (!isPensionReturnMeasurable(result)) {
+            return { ...cell, pricePct: null, valueDelta: null, valuePct: null, grossValueDelta: null, incomplete: true };
+          }
+          const before = rowAt(ord - 1)?.totalValue ?? 0;
+          return {
+            ...cell,
+            pricePct: result.twr,
+            valueDelta: roundToCents(result.marketGain),
+            valuePct: before > 0 ? (result.marketGain / before) * 100 : null,
+            grossValueDelta: roundToCents(result.valueGrowth),
+          };
+        }
+      }
+      return cell;
     });
 
     // The end column: from the base when it holds the instrument, else from the first month that does.
@@ -237,13 +292,35 @@ export function buildInstrumentMatrix(input: {
       ytdValueDelta = roundToCents((valueAt(lastOrdinal) ?? 0) - (valueAt(valueFrom) ?? 0) - flow);
     }
 
+    let ytdPricePct = unitEnd !== null && unitBase !== null && unitBase > 0 ? (unitEnd / unitBase - 1) * 100 : null;
+    if (fundContributions) {
+      // The fund's year: `computePensionReturn` over the base and the last month, as the months chain (decision 106).
+      ytdPricePct = null;
+      ytdValueDelta = null;
+      const chain = from !== null && lastHeld !== null ? months.filter((ord) => ord >= from! && ord <= lastHeld && rowAt(ord)) : [];
+      const result =
+        chain.length >= 2 && chain.every((ord) => (rowAt(ord)?.totalValue ?? 0) > 0)
+          ? computePensionReturn(
+              chain.map((ord) => ({ ...keyOf(ord), value: rowAt(ord)?.totalValue ?? 0 })),
+              fundContributions,
+              null,
+            )
+          : null;
+      if (result && isPensionReturnMeasurable(result)) {
+        ytdPricePct = result.twr;
+        ytdValueDelta = roundToCents(result.marketGain);
+      }
+    }
+
     rows.push({
       id,
       label: asset?.name ?? lastRow?.name ?? id,
       ticker: asset ? getAssetDisplayTicker(asset) : (lastRow?.ticker ?? ''),
       priced,
+      netOfContributions: fundContributions !== null,
+      displayClass: asset ? resolveDisplayAssetClass(asset) : null,
       cells,
-      ytdPricePct: unitEnd !== null && unitBase !== null && unitBase > 0 ? (unitEnd / unitBase - 1) * 100 : null,
+      ytdPricePct,
       ytdFrom: from !== null ? keyOf(from) : null,
       ytdTo: lastHeld !== null ? keyOf(lastHeld) : null,
       ytdValueDelta,
@@ -253,6 +330,27 @@ export function buildInstrumentMatrix(input: {
 
   rows.sort((a, b) => Math.abs(b.endValue) - Math.abs(a.endValue) || a.label.localeCompare(b.label, 'it'));
   return { period, columns: columns.map(keyOf), months: months.map(keyOf), rows, netOfTrades };
+}
+
+export interface AndamentoGroup {
+  /** The class key, or null for the rows whose class is not known (a deleted instrument). */
+  cls: string | null;
+  rows: AndamentoRow[];
+}
+
+/**
+ * The rows grouped by class, as Posizioni groups its table (owner, 2026-11-30): groups in the order their first
+ * row appears (the matrix is sorted by value, so the largest class first), rows keeping their order inside.
+ */
+export function groupRowsByClass(rows: readonly AndamentoRow[]): AndamentoGroup[] {
+  const groups = new Map<string, AndamentoGroup>();
+  for (const row of rows) {
+    const key = row.displayClass ?? '';
+    const group = groups.get(key) ?? { cls: row.displayClass, rows: [] };
+    group.rows.push(row);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 /** The years that have at least one snapshot, newest first. */
@@ -268,6 +366,169 @@ export function isPeriodBase(matrix: Pick<AndamentoMatrix, 'period' | 'columns'>
 
 export function sameMonth(a: MonthKey | null, b: MonthKey | null): boolean {
   return a !== null && b !== null && a.year === b.year && a.month === b.month;
+}
+
+/* ───────────────────────── The classes by weight (DATI-13) ───────────────────────── */
+
+export interface ClassCell {
+  year: number;
+  /** 1..12. */
+  month: number;
+  /** The class's share of the snapshot's total, in percent. */
+  weight: number | null;
+  /** Points against the previous month end. */
+  weightDelta: number | null;
+  value: number | null;
+  valueDelta: number | null;
+  inProgress: boolean;
+  /** The month has trades of the class's instruments in the Registro (the hover's «Venduti · Comprati»). */
+  traded: boolean;
+  /** EUR bought and sold in the month at the trades' prices, summed over the class's instruments (0 without, or with the Registro unread). */
+  boughtEur: number;
+  soldEur: number;
+}
+
+export interface ClassRow {
+  cls: string;
+  label: string;
+  /** At the base: the previous December, or the period's first snapshot when there is none. */
+  baseWeight: number | null;
+  baseValue: number | null;
+  cells: ClassCell[];
+  /** Points from the base to the period's last snapshot. */
+  ytdPoints: number | null;
+  endWeight: number | null;
+  ytdValueDelta: number | null;
+}
+
+export interface ClassMatrix {
+  period: AndamentoPeriod;
+  /** The columns drawn: the twelve months of a year, or every month with classes across the history. */
+  columns: MonthKey[];
+  /** The columns that have a snapshot with classes, ascending. */
+  months: MonthKey[];
+  /** The base: the previous December, or the period's first month with classes; null with none. */
+  baseMonth: MonthKey | null;
+  rows: ClassRow[];
+}
+
+interface SnapshotClasses {
+  /** The sum of the classes: the net worth the weights are a share of. */
+  total: number;
+  values: Map<string, number>;
+}
+
+/** Null without `byAssetClass`: for the classes such a snapshot (an old one, a hand-made one) is a missing month. */
+function classesOf(snapshot: MonthlySnapshot): SnapshotClasses | null {
+  const entries = Object.entries(snapshot.byAssetClass ?? {});
+  if (entries.length === 0) return null;
+  return { total: entries.reduce((sum, [, value]) => sum + value, 0), values: new Map(entries) };
+}
+
+export function buildClassMatrix(input: {
+  period: AndamentoPeriod;
+  snapshots: readonly MonthlySnapshot[];
+  today: { year: number; month: number };
+  /** The Registro's trades and the instruments' classes, for the hover of a month with operations; both optional. */
+  trades?: readonly AndamentoTrade[] | null;
+  assets?: readonly Asset[];
+}): ClassMatrix {
+  const { period, today } = input;
+  // The month's trades per class, at the trades' prices: the class is the instrument's today (a deleted one has none).
+  const classOfAsset = new Map((input.assets ?? []).map((asset) => [asset.id, asset.assetClass as string]));
+  const bought = new Map<string, number>();
+  const sold = new Map<string, number>();
+  const tradedKeys = new Set<string>();
+  for (const trade of input.trades ?? []) {
+    const cls = classOfAsset.get(trade.assetId);
+    if (!cls || trade.isBaseline || trade.type === 'adjustment') continue;
+    const iso = getItalyDateIso(trade.date);
+    const key = `${cls}:${ordinal({ year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) })}`;
+    tradedKeys.add(key);
+    const gross = trade.quantity * trade.priceEur;
+    const into = trade.type === 'buy' ? bought : sold;
+    into.set(key, (into.get(key) ?? 0) + gross);
+  }
+  const slots = new Map<number, SnapshotClasses>();
+  for (const snapshot of input.snapshots) {
+    const classes = classesOf(snapshot);
+    if (classes) slots.set(ordinal(snapshot), classes);
+  }
+
+  let columns: number[];
+  let baseOrdinal: number | null;
+  if (period === 'all') {
+    columns = [...slots.keys()].sort((a, b) => a - b);
+    baseOrdinal = columns[0] ?? null;
+  } else {
+    columns = Array.from({ length: 12 }, (_, index) => ordinal({ year: period, month: index + 1 }));
+    const december = ordinal({ year: period - 1, month: 12 });
+    baseOrdinal = slots.has(december) ? december : (columns.find((ord) => slots.has(ord)) ?? null);
+  }
+  const months = columns.filter((ord) => slots.has(ord));
+  const lastOrdinal = months.length > 0 ? months[months.length - 1] : null;
+  const scope = baseOrdinal !== null && !columns.includes(baseOrdinal) ? [baseOrdinal, ...months] : months;
+
+  const present = new Set<string>();
+  for (const ord of scope) for (const [cls, value] of slots.get(ord)?.values ?? []) if (value !== 0) present.add(cls);
+  const known = (ASSET_CLASS_SEQUENCE as string[]).filter((cls) => present.has(cls));
+  const ordered = [...known, ...[...present].filter((cls) => !known.includes(cls)).sort()];
+
+  const round1 = (value: number) => Math.round(value * 10) / 10;
+  const rows: ClassRow[] = ordered.map((cls) => {
+    // A class absent from a snapshot is worth zero there; a total at or below zero has no weights.
+    const at = (ord: number | null): { value: number; weight: number | null } | null => {
+      const classes = ord === null ? null : slots.get(ord);
+      if (!classes) return null;
+      const value = classes.values.get(cls) ?? 0;
+      return { value, weight: classes.total > 0 ? (value / classes.total) * 100 : null };
+    };
+    const cells: ClassCell[] = columns.map((ord) => {
+      const now = at(ord);
+      const before = at(ord - 1);
+      const { year, month } = keyOf(ord);
+      return {
+        year,
+        month,
+        weight: now?.weight ?? null,
+        weightDelta: now && before && now.weight !== null && before.weight !== null ? round1(now.weight - before.weight) : null,
+        value: now ? now.value : null,
+        valueDelta: now && before ? roundToCents(now.value - before.value) : null,
+        inProgress: year === today.year && month === today.month,
+        traded: tradedKeys.has(`${cls}:${ord}`),
+        boughtEur: roundToCents(bought.get(`${cls}:${ord}`) ?? 0),
+        soldEur: roundToCents(sold.get(`${cls}:${ord}`) ?? 0),
+      };
+    });
+    const base = at(baseOrdinal);
+    const end = at(lastOrdinal);
+    const measured = base !== null && end !== null && lastOrdinal !== baseOrdinal;
+    return {
+      cls,
+      label: ASSET_CLASS_LABELS[cls as keyof typeof ASSET_CLASS_LABELS] ?? cls,
+      baseWeight: base?.weight ?? null,
+      baseValue: base ? base.value : null,
+      cells,
+      // Rounded apart, then subtracted: the printed base, points and end always add up.
+      ytdPoints: measured && base.weight !== null && end.weight !== null ? round1(round1(end.weight) - round1(base.weight)) : null,
+      endWeight: end?.weight ?? null,
+      ytdValueDelta: measured ? roundToCents(end.value - base.value) : null,
+    };
+  });
+  return {
+    period,
+    columns: columns.map(keyOf),
+    months: months.map(keyOf),
+    baseMonth: baseOrdinal !== null ? keyOf(baseOrdinal) : null,
+    rows,
+  };
+}
+
+/** The class whose weight moved most since the base, for the verdict; null with nothing measured. */
+export function largestWeightMove(matrix: ClassMatrix): ClassRow | null {
+  const measured = matrix.rows.filter((row) => row.ytdPoints !== null);
+  if (measured.length === 0) return null;
+  return measured.reduce((best, row) => (Math.abs(row.ytdPoints!) > Math.abs(best.ytdPoints!) ? row : best));
 }
 
 export interface AndamentoSummary {

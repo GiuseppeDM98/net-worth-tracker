@@ -39,6 +39,11 @@ vi.mock('@/components/ui/select', () => ({
   SelectContent: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
 
+vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: vi.fn(async () => null), getDailySnapshotMonths: vi.fn(async () => []) }));
+vi.mock('@/lib/services/pensionContributionService', () => ({ getPensionContributions: vi.fn(async () => []) }));
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { getPensionContributions } from '@/lib/services/pensionContributionService';
 import { AndamentoTab } from '@/components/assets/AndamentoTab';
 
 type Row = MonthlySnapshot['byAsset'][number];
@@ -86,14 +91,18 @@ function query(data: MonthlySnapshot[]): UseQueryResult<MonthlySnapshot[]> {
 }
 
 function renderTab(overrides: { trades?: AssetTransaction[] | null; today?: { year: number; month: number } } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
+    <QueryClientProvider client={client}>
     <AndamentoTab
       assets={[alfa, beta, gamma, casa]}
       snapshotsQuery={query(SNAPSHOTS)}
       trades={overrides.trades === undefined ? TRADES : overrides.trades}
       performance={{}}
       today={overrides.today ?? { year: 2026, month: 3 }}
-    />,
+      ownerId={undefined}
+    />
+    </QueryClientProvider>,
   );
 }
 
@@ -204,7 +213,7 @@ describe('Andamento — the bounds of the price YTD', () => {
 describe('Andamento — the line draws the measure on screen', () => {
   // Seen red (2026-11-29) with the line drawing `unitPrice` whatever the measure.
   it('draws the unit price in «Prezzo %», the value in «Valore €», and the value for a row with no market price', () => {
-    const cell = { year: 2026, month: 1, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0, traded: false, boughtEur: 0, soldEur: 0 };
+    const cell = { year: 2026, month: 1, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0, traded: false, boughtEur: 0, soldEur: 0, stale: false, incomplete: false };
     expect(describeAndamentoLine('price', true)).toMatchObject({ title: 'Prezzo unitario', note: null, series: 'unitPrice' });
     expect(describeAndamentoLine('value', true).series).toBe('value');
     expect(describeAndamentoLine('price', false)).toMatchObject({ series: 'value', note: 'Senza prezzo di mercato: la linea è il valore.' });
@@ -255,7 +264,7 @@ describe('Andamento — «Storico»', () => {
 
 describe('Andamento — the line marks the months with trades', () => {
   it('draws ▼ on a month that sold more than it bought, ▲ on a buy, a dot elsewhere, in both measures', () => {
-    const base = { year: 2026, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0 };
+    const base = { year: 2026, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0, stale: false, incomplete: false };
     const cells = [
       { ...base, month: 1, traded: false, boughtEur: 0, soldEur: 0 },
       { ...base, month: 2, traded: true, boughtEur: 0, soldEur: 50_000 },
@@ -287,5 +296,44 @@ describe('Andamento — the selected row', () => {
     expect(focused.closest('tr')?.getAttribute('aria-current')).toBe('true');
     expect(names[1].closest('tr')?.getAttribute('aria-current')).toBeNull();
     expect(screen.getByRole('region', { name: 'Andamento di Azione Beta' })).toBeTruthy();
+  });
+});
+
+// ─── DATI-13 D7: a pension fund read net of its contributions (decision 106) ───
+// Seen red with the stale month coloured, and with the contributions never read by the tab.
+describe('Andamento — a pension fund net of its contributions', () => {
+  const fondo = asset('fondo', 'Fondo Gamma', { type: 'pensionFund', assetClass: 'bonds', quantity: 1 });
+  const FUND_SNAPSHOTS: MonthlySnapshot[] = [
+    snapshot(2026, 1, [row(fondo, 1, 10_000), row(casa, 1, 300_000)]),
+    snapshot(2026, 2, [row(fondo, 1, 10_450), row(casa, 1, 300_000)]),
+    snapshot(2026, 3, [row(fondo, 1, 10_750), row(casa, 1, 300_000)]),
+  ];
+  const tfr = (month: number) => ({ id: `c${month}`, userId: 'u1', assetId: 'fondo', source: 'tfr', amount: 300, date: new Date(2026, month - 1, 10, 12), taxYear: 2026, deductible: false, createdAt: new Date(2026, month - 1, 10, 12) });
+
+  async function renderFund() {
+    vi.mocked(getPensionContributions).mockResolvedValue([tfr(2), tfr(3)] as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AndamentoTab assets={[fondo, casa]} snapshotsQuery={query(FUND_SNAPSHOTS)} trades={[]} performance={{}} today={{ year: 2026, month: 3 }} ownerId="owner-1" />
+      </QueryClientProvider>,
+    );
+    // The row is a plain value row until the contributions are read.
+    await waitFor(() => expect(cellsOf('Fondo Gamma')[1].textContent).toBe('+1,5'));
+  }
+
+  it('draws a month with a statement as a coloured percent, a month moved by its contribution alone as «valore non aggiornato», uncoloured', async () => {
+    await renderFund();
+    const cells = cellsOf('Fondo Gamma');
+    expect(cells[1].style.backgroundColor).not.toBe('');
+    expect(cells[2].textContent).toContain('valore non aggiornato');
+    expect(cells[2].getAttribute('title')).toBe('valore non aggiornato');
+    expect(cells[2].style.backgroundColor).toBe('');
+  });
+
+  it('keeps «nessun prezzo di mercato» for the property', async () => {
+    await renderFund();
+    const house = within(matrixRegion()).getByRole('button', { name: /Casa al mare/ }).closest('tr') as HTMLElement;
+    expect(house.textContent).toContain('Senza prezzo di mercato');
   });
 });
