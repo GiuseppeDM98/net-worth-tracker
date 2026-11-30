@@ -186,6 +186,12 @@
   sell, an indicative time, the monthly instalment as an order of magnitude, and with an active plan whether it goes
   toward the targets — never a table, never the plan's figures recomputed; the review names «Crea un piano di
   accumulo verso questa allocazione» (owner, 2026-11-12).
+- **The ULTIMI 30 GIORNI block** (2026-11-30, DATI-15): `buildConsulenteContext` reads the daily archive's last 30
+  Italian days as a fourth read of its `Promise.all` and prints `formatDailyBlockForPrompt` (`lib/utils/dailyBlock.ts`)
+  between OBBLIGAZIONI and PIANO DI ACCUMULO, in `userContent` of the strategy and of every interview round (a
+  revision's included); the revision proper (`runRevise`) and the instruments' stage get none. Fewer than 5 days read
+  «troppo pochi»; a failed read is «non è stato letto», never the run's failure. No system prompt changes: the
+  block describes itself in its header.
 - **The CASHFLOW 12 MESI block** (2026-11): `lib/utils/cashflowBlock.ts` (pure; `buildCashflowBlock` +
   `formatCashflowBlockForPrompt`) over `fetchCashflowBlockInputs(userId, now)` (lib/services/assistantMonthContextService.ts),
   ONE expense query with no lower bound up to the Italian end of the month 12 ahead. The 12 full Italian months are
@@ -416,6 +422,8 @@ one page at a time; «Indice» is the one `ResponsiveModal` of the route. It is 
 on a phone, and from the row under the Assistente's conversation).
 
 ## Per-page blind spots
+- **The agents stay tool-less** (2026-11-30): the Assistente's nine tools are not theirs; the ULTIMI 30 GIORNI block
+  is their reading of the days, the snapshots in the bundle their reading of the months.
 - **jsdom ignores `inert`** (2026-11-11): during a turn the leaving page is still in the DOM with the same buttons, so a
   DOM test of the book waits until `[data-scene]` is the new page before it clicks (`landed(id)` in
   `__tests__/consulenteBook.test.tsx`); that the leaving page IS inert is proven in the browser, frame by frame

@@ -50,6 +50,10 @@ import { priorPlanOf } from '@/lib/utils/allocationAdviceDocument';
 import { formatBondTermsBlock } from '@/lib/utils/allocationAdviceBonds';
 import type { AssistantPortfolioContext } from '@/lib/utils/assistantPortfolioContext';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
+import { adminDb } from '@/lib/firebase/admin';
+import { readDailyPoints } from '@/lib/server/dailySnapshotStore';
+import { isoDaysBefore } from '@/lib/utils/dailySnapshot';
+import { DAILY_BLOCK_DAYS, formatDailyBlockForPrompt } from '@/lib/utils/dailyBlock';
 
 /**
  * The Consulente's run (2026-10-20): the context, then the model calls in series — the
@@ -322,13 +326,17 @@ async function archivePreviousPath(previous: AllocationAdviceDocument | null): P
  * that never fails the caller: a failed read prints its own sentence.
  */
 async function buildConsulenteContext(userId: string, now: Date): Promise<{ dataBlock: string; cashflowBlock: string }> {
-  const [bundle, cashflowBlock, planRead] = await Promise.all([
+  const todayIso = getItalyDateIso(now);
+  const [bundle, cashflowBlock, planRead, daily] = await Promise.all([
     buildAssistantYtdContext(userId),
     readCashflowBlockForPrompt(userId, now),
     readAccumulationPlanForAdvice(userId, now),
+    // The last 30 days (2026-11-30): a failed read is the block's «non è stato letto», never the run's failure.
+    readDailyPoints(adminDb, userId, isoDaysBefore(todayIso, DAILY_BLOCK_DAYS - 1), todayIso).catch(() => null),
   ]);
   const bondBlock = readBondTermsBlock(bundle.portfolio, now);
-  return { dataBlock: `${formatBundleForPrompt(bundle)}\n\n${bondBlock}\n\n${formatAccumulationPlanForPrompt(planRead)}`, cashflowBlock };
+  const dailyBlock = formatDailyBlockForPrompt(daily).join('\n');
+  return { dataBlock: `${formatBundleForPrompt(bundle)}\n\n${bondBlock}\n\n${dailyBlock}\n\n${formatAccumulationPlanForPrompt(planRead)}`, cashflowBlock };
 }
 
 /** The stage begins: the document says so before the model is called, so a cut leaves it there. */

@@ -5,6 +5,10 @@ import type { QueryClock } from '@/lib/utils/assistantExpenseQueries';
 import type { Expense, ExpenseCategory } from '@/types/expenses';
 import type { CostCenter } from '@/types/costCenters';
 import type { BudgetConfig } from '@/types/budget';
+import type { Asset, MonthlySnapshot } from '@/types/assets';
+import type { AssetTransaction } from '@/types/assetTransactions';
+import type { Dividend } from '@/types/dividend';
+import type { DailyPoint } from '@/lib/utils/dailySnapshot';
 
 /**
  * The pieces every tool is built from, apart from the registry that lists them: each tool module
@@ -14,6 +18,14 @@ import type { BudgetConfig } from '@/types/budget';
 
 /** A read that failed: its tool answers with an error, the message still goes. */
 export const UNREADABLE = 'unreadable' as const;
+
+/** The portfolio documents the trade, dividend and history tools read. */
+export interface AssistantPortfolioReads {
+  assets: Asset[];
+  trades: AssetTransaction[];
+  dividends: Dividend[];
+  snapshots: MonthlySnapshot[];
+}
 
 /** What a tool may read: built ONCE per request, before the first model round. */
 export interface AssistantToolContext {
@@ -30,6 +42,12 @@ export interface AssistantToolContext {
   /** null = no budget configured. */
   budgetConfig: BudgetConfig | null | typeof UNREADABLE;
   costCentersEnabled: boolean;
+  /** The portfolio documents, read at the first tool that asks and kept for the request. */
+  portfolio: () => Promise<AssistantPortfolioReads>;
+  /** The daily archive between two Italian days, read once per window. */
+  daily: (fromIso: string, toIso: string) => Promise<DailyPoint[]>;
+  /** The user's preference, as the message's bundle reads it: false keeps the dummy snapshots out. */
+  includeDummySnapshots: boolean;
 }
 
 /** A tool as the loop sees it: its definition, and one call that validates the raw input and runs. */
