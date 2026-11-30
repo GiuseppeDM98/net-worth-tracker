@@ -739,6 +739,7 @@ export default function AssetsPage() {
               trades={tradesQuery.isSuccess ? tradesQuery.data : null}
               performance={performance}
               today={today}
+              ownerId={ownerId}
             />
           </TabsContent>
         )}
@@ -993,7 +994,6 @@ export default function AssetsPage() {
               allAssets={assets}
               tradedAssetIds={tradedAssetIds}
               ledgerFootprints={ledgerFootprints}
-              onOpenAndamento={() => handleTabChange('andamento')}
             />
           </motion.div>
           </div>

@@ -1,6 +1,6 @@
 /**
- * Patrimonio › Andamento at 1440 (2026-11-29) — what only a browser proves: the tab opened from the
- * Strumenti link lands on `?tab=andamento` with ONE panel in the DOM; the base seed's Bitcoin, 2%
+ * Patrimonio › Andamento at 1440 (2026-11-29) — what only a browser proves: the tab opened from the tab bar (no link in Strumenti since 2026-11-30)
+ * lands on `?tab=andamento` with ONE panel in the DOM; the base seed's Bitcoin, 2%
  * lower in the previous month's own snapshot (scripts/seedEmulator.ts), reads «+2,0» in the current
  * month's column and the flat BTP «0,0»; the bank account is not listed; the house says it has no
  * market price; «Valore €» colours Bitcoin's gain net of the trades (owner, 2026-11-29); the matrix
@@ -11,6 +11,7 @@
  */
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { removeDailyArchive, seedDailyArchive } from './dailyArchiveFixture';
 
 test.setTimeout(120_000);
 
@@ -31,11 +32,11 @@ function cellOf(row: Locator, month: number): Locator {
   return row.locator('td > span').nth(month - 1);
 }
 
-test('Andamento from the Strumenti link: the month, the two measures, the scroll and the reload — 1440', async ({ page }) => {
+test('Andamento from the tab bar: the month, the two measures, the scroll and the reload — 1440', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/dashboard/assets', { waitUntil: 'load' });
-  const strumenti = page.locator('section#strumenti');
-  await strumenti.getByRole('button', { name: 'Andamento', exact: true }).click({ timeout: 90_000 });
+  // The way in is the tab bar (the link in Strumenti was withdrawn on 2026-11-30, decision 104).
+  await page.getByRole('tab', { name: /Andamento/ }).click({ timeout: 90_000 });
 
   await expect(page).toHaveURL(/\?tab=andamento/);
   await expect(page.getByRole('tab', { name: /Andamento/ })).toHaveAttribute('aria-selected', 'true');
@@ -81,4 +82,52 @@ test('Andamento from the Strumenti link: the month, the two measures, the scroll
   await page.reload({ waitUntil: 'load' });
   await expect(page).toHaveURL(/\?tab=andamento&anno=storico/);
   await expect(matrixOf(page).getByRole('columnheader', { name: /^Da sempre/ })).toBeVisible({ timeout: 60_000 });
+});
+
+/**
+ * DATI-13 E4 — the seeded pension fund (`scripts/seedPensionE2E.mts`: 28.000 → 28.150 in February with no
+ * contribution, a July jump of exactly the 821,01 € recorded that month) read net of its contributions:
+ * a percent in February, «valore non aggiornato» in July; Strumenti has no «Andamento» link.
+ * Seen red with the contributions never read by the tab.
+ */
+test('the pension fund is read net of its contributions, and Strumenti has no link — 1440', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/dashboard/assets', { waitUntil: 'load' });
+  await expect(page.locator('section#strumenti').getByRole('button', { name: 'Andamento', exact: true })).toHaveCount(0, { timeout: 90_000 });
+
+  await page.goto('/dashboard/assets?tab=andamento&anno=2026', { waitUntil: 'load' });
+  const matrix = matrixOf(page);
+  await expect(matrix).toBeVisible({ timeout: 90_000 });
+  const fund = rowOf(matrix, 'Fondo Pensione E2E');
+  await expect(cellOf(fund, 2)).toHaveText('+0,5', { timeout: 30_000 });
+  await expect(cellOf(fund, 7)).toContainText('valore non aggiornato');
+});
+
+/**
+ * DATI-13 E1 — «Classi» at 1440: the seeded classes, a «→» in the YTD, nothing coloured; then 25 daily rows
+ * planted through the emulator's REST (the client SDK reads the archive, `page.route` cannot stub it) make
+ * the selected instrument's line daily. Seen red with `chooseLine` always monthly.
+ */
+test.describe('Classi and the daily line — 1440', () => {
+  test.afterAll(async () => {
+    await removeDailyArchive();
+  });
+
+  test('«Classi» is neutral, and 25 planted days make the line daily', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/dashboard/assets?tab=andamento', { waitUntil: 'load' });
+    await page.getByRole('radio', { name: 'Classi' }).click({ timeout: 90_000 });
+    const classes = page.getByRole('region', { name: /Matrice delle classi/ });
+    await expect(classes).toBeVisible();
+    await expect(classes.locator('[data-class-end]').filter({ hasText: '→' }).first()).toBeVisible();
+    const coloured = await classes.evaluate((el) =>
+      [...el.querySelectorAll<HTMLElement>('*')].filter((node) => node.style.backgroundColor !== '' || /text-positive|text-destructive/.test(node.className.toString())).length,
+    );
+    expect(coloured, 'no cell with a fill or a metric colour').toBe(0);
+
+    await page.getByRole('radio', { name: 'Strumenti' }).click();
+    await seedDailyArchive();
+    await page.reload({ waitUntil: 'load' });
+    await expect(page.locator('[data-line-caption]')).toContainText('Giornaliero dal', { timeout: 60_000 });
+  });
 });

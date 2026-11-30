@@ -3,9 +3,15 @@
  * two-cell strip, both read from `summarizeMatrix`'s figures.
  */
 
-import { describe, expect, it } from 'vitest';
-import { buildAndamentoVerdict, selectAndamentoStrip } from '@/lib/utils/andamentoNarrative';
-import type { AndamentoSummary } from '@/lib/utils/andamentoMatrix';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
+vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), deleteField: vi.fn() }));
+
+import { buildAndamentoVerdict, buildClassVerdict, selectAndamentoStrip, selectClassStrip } from '@/lib/utils/andamentoNarrative';
+import type { AndamentoSummary, ClassMatrix } from '@/lib/utils/andamentoMatrix';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { narrativeToText } from '@/lib/utils/narrative';
 import { validateStrip } from '@/lib/utils/verdictStrip';
@@ -88,6 +94,70 @@ describe('selectAndamentoStrip', () => {
   it('should give «Migliore» its reason when nothing is measured', () => {
     const strip = selectAndamentoStrip(summary({}), TILE);
     expect(strip[1]).toMatchObject({ value: null, reason: 'nessuno strumento misurato' });
+    expect(validateStrip(strip, [TILE, VERDICT_REST_SECTION])).toEqual([]);
+  });
+});
+
+// ─── DATI-13 U8: the classes' verdict and strip ───
+
+function classMatrix(period: number | 'all', base: { year: number; month: number } | null, rows: Array<[string, number, number]>): ClassMatrix {
+  return {
+    period,
+    columns: [],
+    months: [],
+    baseMonth: base,
+    rows: rows.map(([label, ytdPoints, endWeight]) => ({
+      cls: label,
+      label,
+      baseWeight: endWeight - ytdPoints,
+      baseValue: null,
+      cells: [],
+      ytdPoints,
+      endWeight,
+      ytdValueDelta: null,
+    })),
+  };
+}
+
+describe('buildClassVerdict', () => {
+  // Seen red with the tone taken from the sign of the move.
+  it('names the class that moved most, neutral whatever the sign', () => {
+    const rise = buildClassVerdict(classMatrix(2026, { year: 2025, month: 12 }, [['Azioni', 2.3, 62.3], ['Obbligazioni', -1.7, 28.3]]), true);
+    expect(rise.headline).toBe('Da inizio anno il peso che si è mosso di più è Azioni: +2,3 punti');
+    expect(narrativeToText(rise.sentence)).toBe('Ora è al 62,3% del patrimonio netto.');
+    expect(rise.tone).toBe('neutral');
+    const fall = buildClassVerdict(classMatrix(2026, { year: 2025, month: 12 }, [['Azioni', 1, 50], ['Obbligazioni', -4.2, 20]]), true);
+    expect(fall.headline).toContain('Obbligazioni: −4,2 punti');
+    expect(fall.tone).toBe('neutral');
+  });
+
+  it('names the window: a base that is not December, a past year, the history', () => {
+    const rows: Array<[string, number, number]> = [['Azioni', 2.3, 62.3]];
+    expect(buildClassVerdict(classMatrix(2026, { year: 2026, month: 3 }, rows), true).headline).toMatch(/^Da marzo il peso/);
+    const past = buildClassVerdict(classMatrix(2025, { year: 2024, month: 12 }, rows), false);
+    expect(past.headline).toMatch(/^Nel 2025 il peso/);
+    expect(narrativeToText(past.sentence)).toBe('A fine 2025 era al 62,3% del patrimonio netto.');
+    expect(buildClassVerdict(classMatrix('all', { year: 2024, month: 11 }, rows), false).headline).toMatch(/^Da novembre 2024 il peso/);
+  });
+
+  it('says two months are needed when nothing is measured', () => {
+    expect(buildClassVerdict(classMatrix(2026, null, []), true).headline).toBe('Servono due mesi di storia per leggere i pesi');
+  });
+});
+
+describe('selectClassStrip', () => {
+  // Seen red with both cells opening the tile.
+  it('has two neutral cells, the rise opening the tile and the fall «Il perché», and passes validateStrip', () => {
+    const strip = selectClassStrip(classMatrix(2026, { year: 2025, month: 12 }, [['Azioni', 2.3, 62.3], ['Obbligazioni', -1.7, 28.3], ['Liquidità', 0.4, 9.4]]), TILE);
+    expect(strip).toHaveLength(2);
+    expect(strip[0]).toMatchObject({ label: 'Più su: Azioni', value: 2.3, format: 'points', tone: 'neutral', opens: TILE });
+    expect(strip[1]).toMatchObject({ label: 'Più giù: Obbligazioni', value: -1.7, opens: VERDICT_REST_SECTION });
+    expect(validateStrip(strip, [TILE, VERDICT_REST_SECTION])).toEqual([]);
+  });
+
+  it('a side with no class has a null value and its reason', () => {
+    const strip = selectClassStrip(classMatrix(2026, { year: 2025, month: 12 }, [['Azioni', 2.3, 62.3]]), TILE);
+    expect(strip[1]).toMatchObject({ label: 'Più giù', value: null, reason: 'nessuna classe' });
     expect(validateStrip(strip, [TILE, VERDICT_REST_SECTION])).toEqual([]);
   });
 });
