@@ -2,7 +2,8 @@
 
 /**
  * What the page holds for a proposed row to be read against (2026-11): the categories, the cash
- * accounts, the properties and the loans, the fees' category, the cost centres and the household —
+ * accounts, the properties and the loans, the fees' category, the cost centres and the household, the
+ * ledger's instruments and whether the ledger was started (DATI-16) —
  * from the four reads the expense form makes, from the
  * keys every page shares, so a visit after Cashflow opens with nothing to wait for.
  *
@@ -11,8 +12,10 @@
  * give the companion tile its summary before any message is sent, through the builder the server
  * uses (lib/utils/assistantRegisterContext.ts) with no rows and no month.
  */
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAssets } from '@/lib/hooks/useAssets';
+import { fetchFreshLedgerMeta, useAssetLedgerMeta } from '@/lib/hooks/useAssetLedgerMeta';
 import { useCostCenters } from '@/lib/hooks/useCostCenters';
 import { useExpenseCategories } from '@/lib/hooks/useExpenses';
 import { useSettings } from '@/lib/hooks/useSettings';
@@ -22,6 +25,8 @@ import { resolveExpenseFeeCategory } from '@/lib/utils/expenseFee';
 import type { ExpenseProposalRefs } from '@/lib/utils/expenseProposal';
 import { isRepayableDebt } from '@/lib/utils/mortgageRepayment';
 import { isTransferableProperty } from '@/lib/utils/propertyTransfer';
+import type { TradeProposalRefs } from '@/lib/utils/tradeProposal';
+import { isLedgerAssetType } from '@/types/assetTransactions';
 import { isCashAccount, type Asset, type FamilyMember } from '@/types/assets';
 import type { AssistantRegisterSummary } from '@/types/assistant';
 import type { CostCenter } from '@/types/costCenters';
@@ -32,9 +37,14 @@ const EMPTY_ASSETS: Asset[] = [];
 const EMPTY_COST_CENTERS: CostCenter[] = [];
 const EMPTY_MEMBERS: FamilyMember[] = [];
 
+/** Without a provider nothing was read: no instrument, the ledger not yet answered. */
+export const EMPTY_TRADE_REFS: TradeProposalRefs = { instruments: EMPTY_ASSETS, cashAssets: EMPTY_ASSETS, ledgerReady: null };
+
 export interface RegisterReads {
   refs: ExpenseProposalRefs;
-  /** Any of the four reads failed: a card cannot check its ids, so it writes nothing. */
+  /** What a trade card reads: the ledger's instruments, the cash accounts, whether the ledger was started (DATI-16). */
+  trade: TradeProposalRefs;
+  /** Any of the five reads (the ledger's meta included) failed: a card cannot check its ids, so it writes nothing. */
   readFailed: boolean;
   loading: boolean;
   /** The companion tile's summary, computed here; null until the reads have answered. */
@@ -46,13 +56,29 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
   const assetsQuery = useAssets(ownerId, { enabled });
   const settingsQuery = useSettings(ownerId, { enabled });
   const costCentersQuery = useCostCenters(ownerId, { enabled });
+  // The hook has no `enabled` option: no owner, no read.
+  const metaQuery = useAssetLedgerMeta(enabled ? ownerId : undefined);
+  const queryClient = useQueryClient();
+
+  // A `null` meta may come from the restored cache while the ledger was started on another device: it is
+  // asked once more of the server, and only then read as «not started».
+  const freshAskedFor = useRef<string | null>(null);
+  const [freshNullFor, setFreshNullFor] = useState<string | null>(null);
+  const metaIsNull = metaQuery.data === null;
+  useEffect(() => {
+    if (!enabled || !ownerId || !metaIsNull || freshAskedFor.current === ownerId) return;
+    freshAskedFor.current = ownerId;
+    fetchFreshLedgerMeta(queryClient, ownerId)
+      .then((meta) => { if (meta === null) setFreshNullFor(ownerId); })
+      .catch(() => {});
+  }, [enabled, ownerId, metaIsNull, queryClient]);
 
   const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
   const assets = assetsQuery.data ?? EMPTY_ASSETS;
   const settings = settingsQuery.data ?? null;
   const costCenters = costCentersQuery.data ?? EMPTY_COST_CENTERS;
 
-  const readFailed = categoriesQuery.isError || assetsQuery.isError || settingsQuery.isError || costCentersQuery.isError;
+  const readFailed = categoriesQuery.isError || assetsQuery.isError || settingsQuery.isError || costCentersQuery.isError || metaQuery.isError;
   const loading = categoriesQuery.isLoading || assetsQuery.isLoading || settingsQuery.isLoading || costCentersQuery.isLoading;
   const answered = categoriesQuery.data !== undefined && assetsQuery.data !== undefined && settingsQuery.data !== undefined;
 
@@ -64,6 +90,7 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
     assets,
     settings,
     costCenters,
+    ledgerReady: metaQuery.data != null,
     recentExpenses: null,
     month: null,
     assetValueOf: calculateAssetValue,
@@ -85,10 +112,21 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
     },
   };
 
-  return { refs, readFailed, loading, summary: answered ? summarizeRegisterContext(context) : null };
+  const cashAssets = refs.cashAssets;
+  const trade: TradeProposalRefs = {
+    instruments: assets.filter((asset) => isLedgerAssetType(asset.type)),
+    cashAssets,
+    ledgerReady:
+      metaQuery.data === undefined ? null
+        : metaQuery.data !== null ? true
+          : freshNullFor === ownerId ? false : null,
+  };
+
+  return { refs, trade, readFailed, loading, summary: answered ? summarizeRegisterContext(context) : null };
 }
 
 type RegisterRefsValue = ExpenseProposalRefs & {
+  trade: TradeProposalRefs;
   readFailed: boolean;
   /** The reads have not answered yet: a card waits, its buttons off. */
   readsLoading: boolean;
@@ -106,6 +144,7 @@ const RegisterRefsContext = createContext<RegisterRefsValue>({
   loans: EMPTY_ASSETS,
   feeCategory: null,
   settings: { costCentersEnabled: false, expenseSplitEnabled: false },
+  trade: EMPTY_TRADE_REFS,
   // Without a provider nothing was read: a card must not write on empty lists.
   readFailed: true,
   readsLoading: false,
@@ -114,14 +153,15 @@ const RegisterRefsContext = createContext<RegisterRefsValue>({
 
 interface RegisterRefsProviderProps {
   refs: ExpenseProposalRefs;
+  trade: TradeProposalRefs;
   readFailed: boolean;
   readsLoading?: boolean;
   submitAnswer: (text: string) => Promise<void>;
   children: ReactNode;
 }
 
-export function RegisterRefsProvider({ refs, readFailed, readsLoading = false, submitAnswer, children }: RegisterRefsProviderProps) {
-  const value: RegisterRefsValue = { ...refs, readFailed, readsLoading, submitAnswer };
+export function RegisterRefsProvider({ refs, trade, readFailed, readsLoading = false, submitAnswer, children }: RegisterRefsProviderProps) {
+  const value: RegisterRefsValue = { ...refs, trade, readFailed, readsLoading, submitAnswer };
   return <RegisterRefsContext.Provider value={value}>{children}</RegisterRefsContext.Provider>;
 }
 

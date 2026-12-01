@@ -67,6 +67,12 @@ describe('the router\'s request', () => {
     expect(ASSISTANT_ROUTER_SYSTEM).toContain('familiari a carico');
   });
 
+  it('sends a purchase or a sale of securities to Registra, with its example (DATI-16 R1)', () => {
+    // Seen RED with the register line as it was before DATI-16.
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('un acquisto o una vendita di titoli');
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('«ho comprato 10 azioni Alfa a 50 euro»');
+  });
+
   it('R2: Haiku, 256 tokens, one tool forced, nothing else; the call takes 4 s and no retry', async () => {
     const request = buildRouterRequest(input());
     expect(request.model).toBe(ASSISTANT_ROUTER_MODEL);

@@ -83,6 +83,7 @@ vi.mock('@/lib/hooks/useAssets', () => ({
 }));
 vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: { defaultDebitCashAssetId: 'acc-a' }, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useCostCenters', () => ({ useCostCenters: () => ({ data: [], isLoading: false, isError: false }) }));
+vi.mock('@/lib/hooks/useAssetLedgerMeta', () => ({ useAssetLedgerMeta: () => ({ data: null, isLoading: false, isError: false }), fetchFreshLedgerMeta: async () => null }));
 // The modals are real (their focus return is under test); their bodies have reads of their own.
 vi.mock('@/components/assistant/AssistantMemoryPanel', () => ({ AssistantMemoryPanel: () => <p>Pannello memoria</p> }));
 vi.mock('@/components/assistant/AssistantThreadList', () => ({ AssistantThreadList: () => <p>Lista conversazioni</p> }));

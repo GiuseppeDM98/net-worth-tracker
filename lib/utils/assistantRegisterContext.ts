@@ -20,7 +20,11 @@
  * a centre, the personal share, the share «fuori budget»), the loans an instalment may repay
  * (PRESTITI) and the properties a transfer may touch (IMMOBILI).
  */
-import type { Asset, AssetAllocationSettings } from '@/types/assets';
+import type { Asset, AssetAllocationSettings, AssetType } from '@/types/assets';
+import { isLedgerAssetType } from '@/types/assetTransactions';
+import { normalizeCurrencyAmount } from '@/lib/constants/currencies';
+import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
+import { TRADE_TYPE_LABELS } from '@/lib/utils/tradeProposalBlock';
 import type { AssistantRegisterSummary } from '@/types/assistant';
 import type { BudgetConfig, BudgetPeriod } from '@/types/budget';
 import type { CostCenter } from '@/types/costCenters';
@@ -61,6 +65,8 @@ export interface AssistantRegisterContextInput {
   recentExpenses: Expense[] | null;
   /** Null in the browser. */
   month: RegisterMonthInput | null;
+  /** The trade ledger was initialised (its meta exists): without it no trade is proposed. */
+  ledgerReady: boolean;
   /** Injected: `calculateAssetValue` imports the client Firebase config. */
   assetValueOf: (asset: Asset) => number;
 }
@@ -102,6 +108,9 @@ export interface AssistantRegisterContext {
   loans: { id: string; name: string; debt: number; ratePct: number | null; medianInstalment: { amount: number; lines: number } | null }[];
   /** The properties a transfer may land on or leave. */
   properties: { id: string; name: string; value: number }[];
+  /** The instruments a purchase or a sale may name, by name; `ticker` is the one the user sees. */
+  instruments: { id: string; name: string; ticker: string; type: AssetType; currency: string; quantity: number }[];
+  ledgerReady: boolean;
   month: {
     /** «novembre 2026». */
     label: string;
@@ -374,6 +383,19 @@ export function buildAssistantRegisterContext(input: AssistantRegisterContextInp
       .filter(isTransferableProperty)
       .map((property) => ({ id: property.id, name: property.name?.trim() || property.id, value: property.quantity }))
       .sort(byName),
+    instruments: input.assets
+      .filter((asset) => isLedgerAssetType(asset.type))
+      .map((asset) => ({
+        id: asset.id,
+        name: asset.name?.trim() || asset.id,
+        ticker: getAssetDisplayTicker(asset),
+        type: asset.type,
+        // A legacy «GBp» is the pound: the model reads one code per currency.
+        currency: normalizeCurrencyAmount(asset.currency ?? 'EUR', 0).currency,
+        quantity: asset.quantity,
+      }))
+      .sort(byName),
+    ledgerReady: input.ledgerReady,
     month: input.month ? buildMonth(input.month, built?.windowRows ?? [], now, todayIso) : null,
   };
 }
@@ -401,6 +423,12 @@ function formatLoan(loan: AssistantRegisterContext['loans'][number]): string {
     : 'nessuna rata nelle righe recenti';
   return [`[${loan.id}] ${loan.name}`, `debito residuo ${eur(loan.debt)}`, rate, median].join(' · ');
 }
+function formatInstrument(item: AssistantRegisterContext['instruments'][number]): string {
+  // Every ledger type is a key of the labels; a type outside them would print raw rather than vanish.
+  const type = TRADE_TYPE_LABELS[item.type as keyof typeof TRADE_TYPE_LABELS] ?? item.type;
+  return [`[${item.id}] ${item.name}`, item.ticker, type, item.currency, `quantità ${trimmed(item.quantity, 8)}`].join(' · ');
+}
+
 const ROLE_LABELS: Record<'addebito' | 'accredito', string> = { addebito: 'addebito predefinito', accredito: 'accredito predefinito' };
 const FREQUENCY_LABELS: Record<RecurrenceFrequency, string> = { monthly: 'mensile', yearly: 'annuale' };
 
@@ -476,6 +504,11 @@ export function formatRegisterContextForPrompt(ctx: AssistantRegisterContext): s
   lines.push('', '--- IMMOBILI ---');
   if (ctx.properties.length === 0) lines.push('nessun immobile');
   else for (const property of ctx.properties) lines.push(`[${property.id}] ${property.name} · valore ${eur(property.value)}`);
+
+  lines.push('', '--- STRUMENTI ---');
+  if (!ctx.ledgerReady) lines.push('Registro operazioni: non attivo');
+  else if (ctx.instruments.length === 0) lines.push('nessuno strumento');
+  else for (const item of ctx.instruments) lines.push(formatInstrument(item));
 
   lines.push('', '--- CENTRI DI COSTO ---');
   if (!ctx.costCenters.enabled) lines.push('Centri di costo: non attivi');

@@ -107,6 +107,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   ONE form for every purchase, which the later additions to a purchase (accrued interest, the lot warning, the
   premium line, the Assistente's prefill) meet once. Closing the trade form leaves the instrument empty, as «Crea
   vuoto» does (doc/guide/patrimonio-strumenti.md).
+- **A third writer: the Assistente's trade card** (DATI-16, 2026-11-30): the same route, `createAssetTransaction`,
+  after `createAsset` EMPTY for a new instrument (doc/guide/assistente-registra.md § Operazioni sui titoli). A bond
+  goes through the forms, prefilled: `TransactionDialog`'s `prefill` also takes `date`, `pricePerUnit` (the form's own
+  price field, a bond's quote), `fees` (in the instrument's currency: the euro field or the native one),
+  `settledTotalEur` and `withheldTaxEur` (a said tax the estimate never overwrites), applied at the create reset; the
+  form takes `returnFocusTo`. `AssetDialog` takes `createPrefill` (name, ticker, ISIN, currency) beside
+  `initialType`. `invalidateTradeCaches` is exported for the card. The ledger meta is read alone
+  (`lib/services/assetLedgerMetaService.ts`, `lib/hooks/useAssetLedgerMeta.ts`, both re-exported where they were): the
+  Assistente's first load reads it without the replay.
 - **Rows that outlive their trades stay as plain spending**: `deleteAllAssetTransactionsForAsset` (the pensionFund
   conversion) removes `feeOfTradeId` from each row a trade names, in the same transaction — the money left, and an
   unlinked row is deletable in Cashflow again. The asset's delete route no longer unlinks anything: an instrument with

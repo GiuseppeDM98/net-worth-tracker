@@ -17,6 +17,12 @@
  * cash account «Conto principale» as the default of both directions, and a decoy row whose note
  * says «ornitorinco» that no test may touch. `removeFixture` deletes it all and puts the settings'
  * two default fields back as they were.
+ *
+ * The trades (DATI-16): the ledger's meta document `assetTransactionsMeta/{UID}` when absent (removed
+ * at the end only if planted here), and «Azione Alfa» (ALFA.MI, EUR, 10 units held through a baseline
+ * trade). `resetFixture` deletes every trade but the baseline, the instruments a card created
+ * (ticker `E2E…`) and puts Alfa back at 10. The specs route the quote and the rate: no test reaches
+ * Yahoo or Frankfurter.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -33,6 +39,10 @@ export const HEALTH_ID = 'e2e-reg-salute';
 export const HEALTH_SUB_ID = 'e2e-reg-farmacia';
 export const THREAD_ID = 'e2e-reg-thread';
 export const DECOY_ID = 'e2e-reg-decoy';
+export const ALFA_ID = 'e2e-reg-alfa';
+export const ALFA_START = 10;
+/** The ticker prefix of an instrument a card creates in a spec: the reset finds and removes it. */
+export const CREATED_TICKER_PREFIX = 'E2E';
 const DECOY = { type: 'variable', categoryId: FOOD_ID, categoryName: 'Cibo', amount: -7, notes: 'ornitorinco' };
 
 export async function admin() {
@@ -62,6 +72,7 @@ export function previousMonthFifteenthIso(day = 15): string {
 }
 
 let settingsBefore: { debit: unknown; credit: unknown } | null = null;
+let plantedMeta = false;
 
 /** Plants the categories, the account, its two default roles and the decoy row. */
 export async function plantFixture(): Promise<void> {
@@ -81,6 +92,48 @@ export async function plantFixture(): Promise<void> {
   });
   await settingsRef.set({ defaultDebitCashAssetId: ACCOUNT_ID, defaultCreditCashAssetId: ACCOUNT_ID }, { merge: true });
   await db.collection('expenses').doc(DECOY_ID).set({ ...DECOY, userId: UID, currency: 'EUR', date: now, createdAt: now, updatedAt: now });
+  // The ledger, so a trade card can write (the precedent: e2e/assets.trade-fee.spec.ts).
+  const metaRef = db.collection('assetTransactionsMeta').doc(UID);
+  if (!(await metaRef.get()).exists) {
+    plantedMeta = true;
+    await metaRef.set({ userId: UID, migratedAt: now, baselineDate: new Date(2025, 0, 1), migratedAssetCount: 0, createdAt: now, updatedAt: now });
+  }
+  await db.collection('assets').doc(ALFA_ID).set({
+    userId: UID, ticker: 'ALFA.MI', name: 'Azione Alfa', type: 'stock', assetClass: 'equity', currency: 'EUR',
+    quantity: ALFA_START, averageCost: 50, averageCostEur: 50, currentPrice: 50, isLiquid: true, autoUpdatePrice: false,
+    taxRate: 26, allocationRole: 'tradable', lastPriceUpdate: now, createdAt: now, updatedAt: now,
+  });
+  await db.collection('assetTransactions').doc(`${ALFA_ID}-baseline`).set({
+    userId: UID, assetId: ALFA_ID, type: 'buy', date: new Date(2026, 0, 2, 12), quantity: ALFA_START,
+    pricePerUnit: 50, priceEur: 50, isBaseline: true, createdAt: now, updatedAt: now,
+  });
+}
+
+/** The trades a card wrote: every trade of Alfa and of the created instruments but the planted baseline. */
+export async function writtenTrades(db: Db) {
+  const created = new Set((await createdInstruments(db)).map((doc) => doc.id));
+  const snap = await db.collection('assetTransactions').where('userId', '==', UID).get();
+  return snap.docs.filter((doc) => {
+    const assetId = String(doc.data().assetId);
+    return !doc.data().isBaseline && (assetId === ALFA_ID || created.has(assetId) || createdIds.has(assetId));
+  });
+}
+
+/** The instruments a card created in a spec (ticker `E2E…`). */
+export async function createdInstruments(db: Db) {
+  const snap = await db.collection('assets').where('userId', '==', UID).get();
+  return snap.docs.filter((doc) => String(doc.data().ticker ?? '').startsWith(CREATED_TICKER_PREFIX));
+}
+const createdIds = new Set<string>();
+
+/** Every trade of Alfa and of the created instruments but the baseline, the created instruments, Alfa back at its start. */
+async function resetTrades(db: Db): Promise<void> {
+  for (const doc of await createdInstruments(db)) createdIds.add(doc.id);
+  const batch = db.batch();
+  for (const trade of await writtenTrades(db)) batch.delete(trade.ref);
+  for (const doc of await createdInstruments(db)) batch.delete(doc.ref);
+  batch.update(db.collection('assets').doc(ALFA_ID), { quantity: ALFA_START, averageCost: 50, averageCostEur: 50 });
+  await batch.commit();
 }
 
 /** The rows the tests wrote: every expense of the account in one of the fixture's categories, the planted ones (decoy, fillers) apart. */
@@ -126,6 +179,7 @@ export async function resetFixture(): Promise<void> {
   for (const row of await writtenRows(db)) batch.delete(row.ref);
   batch.update(db.collection('assets').doc(ACCOUNT_ID), { quantity: ACCOUNT_START });
   await batch.commit();
+  await resetTrades(db);
   await removeFillers(db);
   await deleteThread(db);
 }
@@ -139,6 +193,9 @@ export async function removeFixture(): Promise<void> {
   batch.delete(db.collection('expenseCategories').doc(HEALTH_ID));
   batch.delete(db.collection('assets').doc(ACCOUNT_ID));
   batch.delete(db.collection('expenses').doc(DECOY_ID));
+  batch.delete(db.collection('assets').doc(ALFA_ID));
+  batch.delete(db.collection('assetTransactions').doc(`${ALFA_ID}-baseline`));
+  if (plantedMeta) batch.delete(db.collection('assetTransactionsMeta').doc(UID));
   if (settingsBefore) {
     batch.set(
       db.collection('assetAllocationTargets').doc(UID),
@@ -188,6 +245,27 @@ export function proposalBlock(row: ProposedRow): string {
     reason: row.reason ?? 'Come le ultime spese al supermercato.',
   };
   return ['```expense-proposal', JSON.stringify(proposal), '```'].join('\n');
+}
+
+/** A ```trade-proposal block as the model writes it (DATI-16), the day today unless given. */
+export function tradeBlock(proposal: Record<string, unknown>): string {
+  return ['```trade-proposal', JSON.stringify({ dateIso: italyDateIso(new Date()), reason: 'Lo strumento è nel blocco STRUMENTI.', ...proposal }), '```'].join('\n');
+}
+
+/**
+ * Routes the quote service and the ECB rate (DATI-16): a ticker in `quotes` answers its price and
+ * currency, any other one no quote; the rate is a fixed 0,9 € per unit. No test reaches Yahoo or Frankfurter.
+ */
+export async function routeQuotesAndRates(page: Page, quotes: Record<string, { price: number; currency: string }> = {}): Promise<void> {
+  await page.route('**/api/prices/quote?*', async (route) => {
+    const ticker = new URL(route.request().url()).searchParams.get('ticker') ?? '';
+    const quote = quotes[ticker];
+    if (!quote) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticker, ...quote }) });
+  });
+  await page.route('**/api/fx/rate?*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rate: 0.9, isLatest: false }) }),
+  );
 }
 
 let messageSerial = 0;

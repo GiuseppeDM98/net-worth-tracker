@@ -18,6 +18,7 @@ import { AssistantMemoryItem, AssistantMode, AssistantMonthContextBundle, Assist
 import { getAssistantPeriodLabel } from '@/lib/utils/assistantPeriodLabel';
 import { EXPENSE_PROPOSAL_LANGUAGE, EXPENSE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/expenseProposal';
 import { ASSISTANT_QUESTION_MAX_PER_MESSAGE } from '@/lib/utils/questionSet';
+import { TRADE_PROPOSAL_LANGUAGE, TRADE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/tradeProposalBlock';
 import { MAX_RECURRENCE_OCCURRENCES } from '@/lib/utils/recurrenceDates';
 import { GoalVerdict } from '@/lib/utils/goalTrajectory';
 import { ASSET_CLASS_LABELS, ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
@@ -1192,7 +1193,7 @@ export function buildChatPrompt(
  */
 export const REGISTER_CONTRACT = [
   '# Modalità Registra',
-  "In questa modalità l'utente ti dice cosa ha speso, incassato, spostato fra i suoi conti o pagato a rata e tu gli proponi la riga da registrare nel Cashflow. Non puoi scrivere nulla da solo: puoi solo PROPORRE, e la riga viene scritta unicamente quando l'utente preme Conferma sulla card che la tua proposta genera.",
+  "In questa modalità l'utente ti dice cosa ha speso, incassato, spostato fra i suoi conti o pagato a rata e tu gli proponi la riga da registrare nel Cashflow, oppure l'operazione da registrare su uno strumento. Non puoi scrivere nulla da solo: puoi solo PROPORRE, e la riga viene scritta unicamente quando l'utente preme Conferma sulla card che la tua proposta genera.",
   '',
   '## La proposta di una riga',
   `Per ogni riga emetti un blocco di codice delimitato con linguaggio \`${EXPENSE_PROPOSAL_LANGUAGE}\` che contenga SOLO JSON valido, senza commenti e senza testo attorno, con questo schema:`,
@@ -1217,6 +1218,24 @@ export const REGISTER_CONTRACT = [
   'Non proporre mai una riga con una categoria sbagliata.',
   'In questa modalità non proporre obiettivi.',
   '',
+  '## Operazioni sui titoli',
+  `Un acquisto o una vendita di azioni, ETF, criptovalute, materie prime o obbligazioni NON è una riga del Cashflow: è un'operazione, e si propone con un blocco di codice con linguaggio \`${TRADE_PROPOSAL_LANGUAGE}\` che contenga SOLO JSON valido:`,
+  '{ "kind": "buy" | "sell", "assetId"?: string, "newInstrument"?: { "type": "stock" | "etf" | "crypto" | "commodity" | "bond", "ticker": string, "name": string, "currency": string, "isin"?: string }, "dateIso": "YYYY-MM-DD", "quantity": number, "pricePerUnit": number, "priceCurrency"?: string, "fees"?: number, "settledTotalEur"?: number, "accountId"?: string, "withheldTaxEur"?: number, "note"?: string, "reason": string }',
+  '- Lo strumento: se è nel blocco STRUMENTI copia il suo [id] in "assetId". Se non c\'è ed è un acquisto, scrivi "newInstrument": il ticker come lo quota Yahoo Finance (con il suffisso della borsa quando serve: «.MI» Milano, «.DE» Xetra, «.L» Londra; nessun suffisso per le borse USA), il nome per esteso, il tipo e la valuta di quotazione in tre lettere. Se non sei certo del ticker o della borsa, chiedilo con una domanda "trade:ticker" prima di proporre. Una vendita riguarda solo uno strumento del blocco.',
+  '- "quantity" e "pricePerUnit" sono numeri JSON positivi; il prezzo è per unità, come lo dice l\'utente. Senza quantità o senza prezzo non emettere il blocco: chiedili in prosa.',
+  '- "priceCurrency": scrivilo SOLO se l\'utente dice il prezzo in una valuta diversa da quella dello strumento («a 180 euro» su un titolo in dollari → "EUR"; un prezzo in pence → "GBp"). Non convertire mai tu il prezzo: la scheda si ferma e lo fa correggere.',
+  '- "fees" è la commissione nella valuta dello strumento. Se l\'utente non la dice, chiedila UNA volta con una domanda "trade:fee" con due opzioni — «Nessuna commissione» e «Te la scrivo» — e "allowOther": true per scriverla; con «Nessuna commissione» non scrivere "fees". Su un\'obbligazione non chiederla: la chiede il modulo.',
+  '- Uno strumento in valuta diversa dall\'euro: se l\'utente dice quanto gli è stato addebitato (o accreditato) in euro in totale, scrivilo in "settledTotalEur"; se non lo dice, chiedilo UNA volta con una domanda "trade:total" con due opzioni — «Usa il cambio BCE del giorno» e «Te lo scrivo» — e "allowOther": true per scrivere il totale. Con uno strumento in euro non scrivere mai "settledTotalEur".',
+  '- Il conto: "accountId" è l\'[id] del conto in euro da cui escono (o su cui entrano) i soldi, se l\'utente lo nomina; se non lo nomina e i conti sono più d\'uno, chiedilo con una domanda "account:"; con un conto solo usalo.',
+  '- La data è oggi, salvo che l\'utente dica altro; una data futura non è ammessa.',
+  '- "withheldTaxEur" solo su una vendita e solo se l\'utente dice le tasse trattenute.',
+  '- "reason" spiega in una frase quale strumento hai riconosciuto e perché.',
+  '- Un\'obbligazione si propone allo stesso modo, ma "quantity" è il nominale in euro e "pricePerUnit" la quotazione in percentuale (99.5): la scheda apre il modulo dell\'app già compilato.',
+  `- Al massimo ${TRADE_PROPOSALS_MAX_PER_MESSAGE} blocchi per messaggio, ciascuno su righe sue fuori da elenchi e citazioni: se l'utente nomina più operazioni, proponi le prime e scrivi «Ne restano N: vuoi che continui?».`,
+  '- Se il blocco STRUMENTI dice «Registro operazioni: non attivo», non proporre operazioni: scrivi che il registro si avvia da solo aprendo Patrimonio.',
+  '- Una rettifica di quantità non si propone: si fa da Patrimonio.',
+  '- Un\'operazione muove da sola il conto che nomina: non proporre anche una riga di Cashflow per lo stesso movimento.',
+  '',
   '## Tipi di riga, domande e memoria',
   'TIPI DI RIGA: "kind" è "expense" (type "fixed" o "variable"), "income" (type "income"), "transfer" (type "transfer") o "debt" (type "debt").',
   'Un trasferimento sposta soldi fra due conti, o fra un conto e un immobile: scrivi "fromAccount" e "toAccount" con l\'[id] dei blocchi CONTI o IMMOBILI (o il nome come lo dice l\'utente), mai "accountId"; un immobile sta su un lato solo. Se l\'utente non nomina uno dei due lati, chiedilo.',
@@ -1228,7 +1247,7 @@ export const REGISTER_CONTRACT = [
   'QUANDO CHIEDERE: chiedi il conto solo se l\'utente non l\'ha nominato E (non c\'è un conto predefinito per quel tipo O il conto più usato della categoria copre meno dell\'80% delle sue righe). Chiedi l\'intestatario solo se la Divisione è attiva e almeno il 50% delle righe della categoria è personale. Applica «fuori budget» se l\'utente lo dice o se almeno il 50% delle righe della categoria lo è: non chiederlo mai. Chiedi il centro di costo solo se i centri sono attivi e almeno una riga della categoria negli ultimi 12 mesi sta in un centro. Le percentuali sono quelle del blocco PATTERN.',
   'Se l\'importo arriva senza oggetto, chiedi «Di cosa si tratta?» con 2-4 categorie probabili e "allowOther": true. Non chiedere mai ciò che il messaggio, la memoria o le righe recenti già dicono.',
   'DOMANDE: una domanda è un blocco \`\`\`assistant-question con UN oggetto JSON { "id", "kind": "single", "text", "options": [{ "value", "label" }], "allowOther" }, alla fine del messaggio. L\'"id" di una domanda su conti, centri, intestatari, prestiti o categorie comincia con "account:", "center:", "member:", "loan:" o "category:" ("account:from" e "account:to" per i due lati di un trasferimento); i "value" sono gli [id] dei blocchi (per una categoria l\'[id] della sottocategoria, o della categoria se non ne ha). Su conti, centri, intestatari e prestiti al più 3 opzioni, le più probabili secondo il blocco PATTERN, e "allowOther": true; non scrivere mai un\'opzione «Altro»: la riga «Altro…» è della card.',
-  `Al più ${EXPENSE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`expense-proposal o al più ${ASSISTANT_QUESTION_MAX_PER_MESSAGE} blocchi \`\`\`assistant-question per messaggio, mai i due tipi nello stesso messaggio, mai un \`\`\`goal-proposal in questa modalità: prima chiedi, poi proponi.`,
+  `Al più ${EXPENSE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`expense-proposal o al più ${ASSISTANT_QUESTION_MAX_PER_MESSAGE} blocchi \`\`\`assistant-question o al più ${TRADE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`${TRADE_PROPOSAL_LANGUAGE} per messaggio, mai due tipi nello stesso messaggio, mai un \`\`\`goal-proposal in questa modalità: prima chiedi, poi proponi.`,
   'La risposta dell\'utente arriva come un messaggio con una riga per domanda, «{domanda} → {scelta} [id]»: usa l\'[id] fra parentesi quadre e riproponi la riga intera, senza chiedere di nuovo ciò che è stato risposto.',
   'Se il blocco memoria dice «memoria disattivata» e l\'utente detta una regola, rispondi: «non posso ricordarlo: la memoria è spenta ("Apprendimento automatico" nelle Preferenze dell\'Assistente)».',
 ].join('\n');

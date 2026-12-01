@@ -8,6 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { MARKDOWN_PROSE_COMPONENTS } from '@/components/ui/markdown-prose';
+import { lazyComponent } from '@/components/ui/lazy-component';
 import { AssistantMessage, AssistantProposalState } from '@/types/assistant';
 import { ExpenseProposalCard } from '@/components/assistant/ExpenseProposalCard';
 import { GoalProposalCard } from '@/components/assistant/GoalProposalCard';
@@ -23,6 +24,7 @@ import { EXPENSE_PROPOSAL_LANGUAGE, EXPENSE_PROPOSALS_MAX_PER_MESSAGE, parseExpe
 import { formatDate } from '@/lib/utils/formatters';
 import { GOAL_PROPOSAL_LANGUAGE, parseGoalProposal } from '@/lib/utils/goalProposal';
 import { ASSISTANT_QUESTION_LANGUAGE } from '@/lib/utils/questionSet';
+import { TRADE_PROPOSAL_LANGUAGE, TRADE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/tradeProposalBlock';
 import { cn } from '@/lib/utils';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
@@ -87,6 +89,14 @@ function extractCodeText(node: React.ReactNode): string {
  * Anything that fails to parse — malformed JSON, a missing field, an allocation that does not
  * total 100 — falls through to the code block: the user still sees exactly what the model wrote.
  */
+/**
+ * The trade card (DATI-16) and what it imports — the proposal's resolution, the rate, the two asset
+ * forms — load on demand: a page with 0,6 KB of room in its first load (doc/guide/velocita.md). The
+ * block parses inside the chunk; until it arrives, an empty frame the card's height.
+ */
+const LazyTradeProposalBlock = lazyComponent(() => import('@/components/assistant/TradeProposalCard').then((m) => m.TradeProposalBlock));
+const TRADE_CARD_FALLBACK = <div aria-hidden="true" className={cn('my-3 h-40 border border-border', COSTUME_FRAME_RADIUS_CLASS)} />;
+
 function MarkdownPre({ children, node }: React.ComponentProps<'pre'> & ExtraProps) {
   const { blocks, mode } = useMessageBlocks();
   const firstChild = React.Children.toArray(children)[0];
@@ -110,6 +120,9 @@ function MarkdownPre({ children, node }: React.ComponentProps<'pre'> & ExtraProp
     if (block.language === EXPENSE_PROPOSAL_LANGUAGE && mode === 'register' && block.index < EXPENSE_PROPOSALS_MAX_PER_MESSAGE) {
       const proposal = parseExpenseProposal(source);
       if (proposal) return <ExpenseProposalCard proposal={proposal} index={block.index} />;
+    }
+    if (block.language === TRADE_PROPOSAL_LANGUAGE && mode === 'register' && block.index < TRADE_PROPOSALS_MAX_PER_MESSAGE) {
+      return <LazyTradeProposalBlock fallback={TRADE_CARD_FALLBACK} source={source} index={block.index} codeBlock={codeBlock} />;
     }
   }
 
