@@ -97,7 +97,11 @@ const base = (name: string, amount: number): Pick<AssetFormData, 'ticker' | 'nam
   autoUpdatePrice: false,
 });
 
-/** A loan's document; `financedAssetId` undefined = a personal loan, the only one that names an owner. */
+/**
+ * A loan's document; `financedAssetId` undefined = a personal loan, the only one that names an owner.
+ * Not Compravendita's `loanFormData` (lib/services/realEstateOperationService.ts), which builds a loan
+ * from a plan step: two builders, two names (2026-12-01).
+ */
 export function assetProposalLoanFormData(
   name: string,
   residualDebt: number,

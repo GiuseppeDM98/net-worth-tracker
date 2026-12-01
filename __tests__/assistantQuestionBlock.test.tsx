@@ -144,6 +144,7 @@ describe('AssistantQuestionBlock — the cards and the one «Rispondi»', () => 
     expect(options).toEqual(['Conto A', 'Conto B', 'Conto E', 'Casa ornitorinco (immobile)']);
   });
 
+  // Seen red with the accounts' list offered for a property.
   it('lists every property of the account behind «Altro…» on the property a loan finances (2026-12-01)', async () => {
     const user = userEvent.setup();
     const content = fence(question('property:loan', 'Questo prestito finanzia un immobile?', [['r-uno', 'Casa Uno'], ['none', 'Nessuno: è un prestito personale']]));

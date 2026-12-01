@@ -1,5 +1,5 @@
 /**
- * Assistente › Registra: a property with its mortgage proposed as an ```asset-proposal card (DATI-17,
+ * Assistente › Registra: a property with its mortgage proposed as an ```asset-proposal card (2026-12-01,
  * doc/guide/assistente-registra.md § Conti, immobili, fondi pensione e prestiti), at 1440 on the base account.
  *
  * WHY IT EXISTS: what only the real documents prove — «Conferma» creates the property FIRST and then
@@ -39,7 +39,7 @@ async function assetNamed(name: string) {
   return snap.docs.filter((doc) => doc.data().name === name);
 }
 
-// E1. Seen red with the mortgage written without `financedAssetId` (the row reads «prestito», never «mutuo su Casa Beta»).
+// Seen red with the mortgage written without `financedAssetId` (the row reads «prestito», never «mutuo su Casa Beta»).
 test('a property with its mortgage: «Conferma» creates both, Patrimonio lists the property and its mortgage, a reload reads «creato»', async ({ page }) => {
   test.setTimeout(180_000);
   await installFakeStream(

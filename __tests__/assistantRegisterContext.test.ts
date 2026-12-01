@@ -442,7 +442,7 @@ describe('buildAssistantRegisterContext — STRUMENTI', () => {
     { id: 'a-btc', userId: 'u1', name: 'Bitcoin', ticker: 'BTC-EUR', type: 'crypto', assetClass: 'crypto', quantity: 0, currentPrice: 1, currency: 'EUR' } as Asset,
   ];
 
-  it('X1 — lists the ledger instruments by name with id, display ticker, Italian type, currency and quantity', () => {
+  it('lists the ledger instruments by name with id, display ticker, Italian type, currency and quantity', () => {
     const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments })));
     const section = block.slice(block.indexOf('--- STRUMENTI ---'), block.indexOf('--- FAMIGLIA ---'));
     expect(section.split('\n').filter((line) => line.startsWith('['))).toEqual([
@@ -455,6 +455,7 @@ describe('buildAssistantRegisterContext — STRUMENTI', () => {
     expect(formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: [cash('acc-main', 'Conto principale', 2500)] })))).toContain('--- STRUMENTI ---\nnessuno strumento');
   });
 
+  // Seen red with FAMIGLIA gated on the Divisione's switch.
   it('FAMIGLIA — lists the household after STRUMENTI with the Divisione off; empty → its line (2026-12-01)', () => {
     const off = { costCentersEnabled: false, expenseSplitEnabled: false, familyMembers: [{ id: 'm-a', name: 'Persona A' }, { id: 'm-b', name: 'Persona B' }] };
     const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments, settings: off })));
@@ -466,7 +467,7 @@ describe('buildAssistantRegisterContext — STRUMENTI', () => {
     expect(empty).toContain('--- FAMIGLIA ---\nnessun componente configurato\n');
   });
 
-  it('X2 — with the ledger off prints the single line and no list', () => {
+  it('with the ledger off prints the single line and no list', () => {
     const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments, ledgerReady: false })));
     expect(block).toContain('--- STRUMENTI ---\nRegistro operazioni: non attivo\n');
     expect(block).not.toContain('[a-beta]');

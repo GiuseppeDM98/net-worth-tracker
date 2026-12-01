@@ -4,6 +4,11 @@
  * the browser ONCE through `createAsset` — a property told with its mortgage, the property first
  * and then the loan linked to it — and records the outcome on the message. The write and the PATCH
  * are mocked. Invented names and round figures.
+ *
+ * Each block seen red with its mutation (2026-12-01): the write fired at render; the loan created
+ * before the property; the property created again on «Riprova», and the duplicate check refusing the
+ * property the card itself created; the comparto sentence on every kind; `error.message` printed
+ * instead of the narrative.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,7 +110,7 @@ beforeEach(() => {
   createAssetMock.mockResolvedValue('a-new');
 });
 
-describe('AssetProposalCard — an account (D1)', () => {
+describe('AssetProposalCard — an account', () => {
   it('prints its lines and creates ONE asset at «Conferma», never at render', async () => {
     const { container, recordProposal, invalidate } = renderCard(account({ memberId: 'm-b' }));
     const shown = text(container);
@@ -135,7 +140,7 @@ describe('AssetProposalCard — an account (D1)', () => {
   });
 });
 
-describe('AssetProposalCard — a property with its mortgage (D2, D3)', () => {
+describe('AssetProposalCard — a property with its mortgage', () => {
   it('creates the property first, then the loan linked to its new id, and saves both ids', async () => {
     createAssetMock.mockResolvedValueOnce('r-new').mockResolvedValueOnce('l-new');
     const { container, recordProposal } = renderCard(houseWithMortgage());
@@ -190,7 +195,7 @@ describe('AssetProposalCard — a property with its mortgage (D2, D3)', () => {
   });
 });
 
-describe('AssetProposalCard — the written card and the duplicate (D4)', () => {
+describe('AssetProposalCard — the written card and the duplicate', () => {
   it('a written pension fund says the comparto is still to be set, and links Patrimonio', () => {
     const { container } = renderCard(pensionFund(), { proposals: { 'asset:0': { status: 'written', writtenIds: ['p-1'], at: NOW } } });
     const shown = text(container);
@@ -221,7 +226,7 @@ describe('AssetProposalCard — the written card and the duplicate (D4)', () => 
   });
 });
 
-describe('AssetProposalCard — the first create failing (D6)', () => {
+describe('AssetProposalCard — the first create failing', () => {
   it('prints the narrative of the error, never its English text, and keeps «Conferma»', async () => {
     createAssetMock.mockRejectedValueOnce(new Error('Failed to create asset for user owner-1'));
     const { recordProposal } = renderCard(account());

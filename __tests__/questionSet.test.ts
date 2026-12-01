@@ -211,6 +211,7 @@ describe('entityQuestionProblems', () => {
   });
 });
 
+// Seen red with `property` out of ENTITY_KINDS.
 describe('the property a loan finances (2026-12-01)', () => {
   const PROPERTY_Q: Question = {
     id: 'property:loan',
