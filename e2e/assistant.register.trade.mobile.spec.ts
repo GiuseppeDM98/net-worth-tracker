@@ -1,5 +1,5 @@
 /**
- * Assistente › Registra at 390px: the trade card (DATI-16, doc/guide/assistente-registra.md).
+ * Assistente › Registra at 390px: the trade card (2026-11-30, doc/guide/assistente-registra.md).
  *
  * WHY IT EXISTS: what only a layout engine knows — the card, with its price field open (a price said
  * in another currency than the instrument's), stays inside `main`, and its button and field are

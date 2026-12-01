@@ -16,7 +16,7 @@ vi.mock('@/components/assistant/ExpenseProposalCard', () => ({
     <div data-proposal={`expense:${index}`}>{proposal.amount}</div>
   ),
 }));
-// The trade card loads on demand (DATI-16): its block, a stub that prints its key.
+// The trade card loads on demand (2026-11-30): its block, a stub that prints its key.
 vi.mock('@/components/assistant/TradeProposalCard', () => ({
   TradeProposalBlock: ({ index }: { index: number }) => <div data-proposal={`trade:${index}`} />,
 }));
@@ -120,7 +120,7 @@ describe('AssistantStreamingResponse — the cards of a message', () => {
     expect(code[0].textContent).toContain('"amount":100');
   });
 
-  // DATI-16 D8. Seen red with the mode check dropped, and with the cap of three dropped.
+  // 2026-11-30: a trade card only on a register message, three at most. Seen red with the mode check dropped, and with the cap of three dropped.
   it('renders a trade block as a card on a register message only, and only the first three', async () => {
     const trade = (quantity: number) => ['```trade-proposal', JSON.stringify({ kind: 'buy', assetId: 'a-alfa', dateIso: '2026-11-01', quantity, pricePerUnit: 50, reason: 'Azione Alfa.' }), '```'].join('\n');
     const { container } = renderMessages([

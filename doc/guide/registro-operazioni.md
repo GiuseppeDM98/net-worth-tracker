@@ -107,7 +107,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   ONE form for every purchase, which the later additions to a purchase (accrued interest, the lot warning, the
   premium line, the Assistente's prefill) meet once. Closing the trade form leaves the instrument empty, as «Crea
   vuoto» does (doc/guide/patrimonio-strumenti.md).
-- **A third writer: the Assistente's trade card** (DATI-16, 2026-11-30): the same route, `createAssetTransaction`,
+- **A third writer: the Assistente's trade card** (2026-11-30): the same route, `createAssetTransaction`,
   after `createAsset` EMPTY for a new instrument (doc/guide/assistente-registra.md § Operazioni sui titoli). A bond
   goes through the forms, prefilled: `TransactionDialog`'s `prefill` also takes `date`, `pricePerUnit` (the form's own
   price field, a bond's quote), `fees` (in the instrument's currency: the euro field or the native one),

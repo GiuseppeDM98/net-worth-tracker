@@ -18,7 +18,7 @@
  * says «ornitorinco» that no test may touch. `removeFixture` deletes it all and puts the settings'
  * two default fields back as they were.
  *
- * The trades (DATI-16): the ledger's meta document `assetTransactionsMeta/{UID}` when absent (removed
+ * The trades (2026-11-30): the ledger's meta document `assetTransactionsMeta/{UID}` when absent (removed
  * at the end only if planted here), and «Azione Alfa» (ALFA.MI, EUR, 10 units held through a baseline
  * trade). `resetFixture` deletes every trade but the baseline, the instruments a card created
  * (ticker `E2E…`) and puts Alfa back at 10. The specs route the quote and the rate: no test reaches
@@ -247,13 +247,13 @@ export function proposalBlock(row: ProposedRow): string {
   return ['```expense-proposal', JSON.stringify(proposal), '```'].join('\n');
 }
 
-/** A ```trade-proposal block as the model writes it (DATI-16), the day today unless given. */
+/** A ```trade-proposal block as the model writes it (2026-11-30), the day today unless given. */
 export function tradeBlock(proposal: Record<string, unknown>): string {
   return ['```trade-proposal', JSON.stringify({ dateIso: italyDateIso(new Date()), reason: 'Lo strumento è nel blocco STRUMENTI.', ...proposal }), '```'].join('\n');
 }
 
 /**
- * Routes the quote service and the ECB rate (DATI-16): a ticker in `quotes` answers its price and
+ * Routes the quote service and the ECB rate (2026-11-30): a ticker in `quotes` answers its price and
  * currency, any other one no quote; the rate is a fixed 0,9 € per unit. No test reaches Yahoo or Frankfurter.
  */
 export async function routeQuotesAndRates(page: Page, quotes: Record<string, { price: number; currency: string }> = {}): Promise<void> {

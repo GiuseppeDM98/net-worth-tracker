@@ -514,7 +514,7 @@ interface AssetDialogProps {
    */
   initialType?: AssetType;
   /**
-   * Create mode only: the instrument already named elsewhere (the Assistente's trade card, DATI-16),
+   * Create mode only: the instrument already named elsewhere (the Assistente's trade card, 2026-11-30),
    * applied at the create reset beside `initialType`. Ignored in edit mode.
    */
   createPrefill?: { name?: string; ticker?: string; isin?: string; currency?: string };

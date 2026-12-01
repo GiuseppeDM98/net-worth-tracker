@@ -67,8 +67,8 @@ describe('the router\'s request', () => {
     expect(ASSISTANT_ROUTER_SYSTEM).toContain('familiari a carico');
   });
 
-  it('sends a purchase or a sale of securities to Registra, with its example (DATI-16 R1)', () => {
-    // Seen RED with the register line as it was before DATI-16.
+  it('sends a purchase or a sale of securities to Registra, with its example (2026-11-30)', () => {
+    // Seen RED with the register line as it was before 2026-11-30 (expenses, income, transfers, instalments only).
     expect(ASSISTANT_ROUTER_SYSTEM).toContain('un acquisto o una vendita di titoli');
     expect(ASSISTANT_ROUTER_SYSTEM).toContain('«ho comprato 10 azioni Alfa a 50 euro»');
   });

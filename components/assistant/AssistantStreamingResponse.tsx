@@ -72,7 +72,7 @@ function extractCodeText(node: React.ReactNode): string {
  *
  * A ```goal-proposal block renders as a goal card and, on a message read as a registration (its own
  * `mode`, never the page's — 2026-11-12), an ```expense-proposal block as an expense card (the first
- * five of a message); an ```assistant-question block is a question card in any mode (the first two
+ * five of a message) and a ```trade-proposal block as a trade card (the first three, 2026-11-30); an ```assistant-question block is a question card in any mode (the first two
  * on a registration, the first elsewhere — 2026-11-25; `AssistantQuestionBlock` decides, and falls
  * back to the code). Intercepted at `pre` rather than at `code`
  * because a card is block content and would otherwise be nested inside a <pre>, whose content
@@ -90,7 +90,7 @@ function extractCodeText(node: React.ReactNode): string {
  * total 100 — falls through to the code block: the user still sees exactly what the model wrote.
  */
 /**
- * The trade card (DATI-16) and what it imports — the proposal's resolution, the rate, the two asset
+ * The trade card (2026-11-30) and what it imports — the proposal's resolution, the rate, the two asset
  * forms — load on demand: a page with 0,6 KB of room in its first load (doc/guide/velocita.md). The
  * block parses inside the chunk; until it arrives, an empty frame the card's height.
  */

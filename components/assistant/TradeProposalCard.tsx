@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The confirmation half of the ```trade-proposal protocol (Assistente › Registra, DATI-16).
+ * The confirmation half of the ```trade-proposal protocol (Assistente › Registra, 2026-11-30; doc/guide/assistente-registra.md § Operazioni sui titoli).
  *
  * The model proposes a purchase or a sale of an instrument; nothing is written until the user
  * presses «Conferma», and then the BROWSER writes it through the services the asset forms use —
@@ -92,7 +92,7 @@ async function fetchTickerQuote(ticker: string): Promise<TickerQuote> {
 
 /**
  * The write, module-level (the React Compiler: no branch inside the card's `try`). Copied from the
- * spec (DATI-16 § 4.5): the instrument first when it is new — kept in `created` for a retry, so a
+ * rule (2026-11-30, doc/guide/assistente-registra.md § Operazioni sui titoli): the instrument first when it is new — kept in `created` for a retry, so a
  * failed purchase never creates it twice — then the ONE trade.
  */
 async function writeTradeProposal(

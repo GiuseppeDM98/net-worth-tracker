@@ -602,7 +602,7 @@ minimo» 1.000; a plan already active keeps its lines until revised.
   § Per-page blind spots.
 - A warning on an adjustment to a quantity the lot does not allow → not planned: an adjustment is a correction of
   the count; doc/guide/registro-operazioni.md § Per-page blind spots.
-- Registra (the Assistente) on a bond → none: a bond goes through the form (DATI-16's adopted choice), where the
+- Registra (the Assistente) on a bond → none: a bond goes through the form (doc/guide/assistente-registra.md § Operazioni sui titoli), where the
   warning lives.
 
 ## 11. The prompt that implements it
