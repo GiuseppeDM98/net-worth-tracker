@@ -24,10 +24,11 @@ import { AssistantQuestionBlock } from '@/components/assistant/AssistantQuestion
 import { AssistantStreamingResponse } from '@/components/assistant/AssistantStreamingResponse';
 import { MessageIdProvider } from '@/components/assistant/MessageIdContext';
 import { MessageQuestionsProvider } from '@/components/assistant/MessageQuestionsContext';
-import { EMPTY_TRADE_REFS, RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
+import { EMPTY_ASSET_REFS, EMPTY_TRADE_REFS, RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
 import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';
 import { readAssistantQuestionBlocks } from '@/lib/utils/assistantQuestionBlocks';
 import { ANSWER_STATE_NOT_SAVED } from '@/lib/utils/dialogNarrative';
+import type { AssetProposalRefs } from '@/lib/utils/assetProposal';
 import type { ExpenseProposalRefs } from '@/lib/utils/expenseProposal';
 import type { Asset } from '@/types/assets';
 import type { AssistantMessage, AssistantProposalState } from '@/types/assistant';
@@ -63,6 +64,8 @@ interface HostOptions {
   proposals?: Record<string, AssistantProposalState>;
   answerable?: boolean;
   readFailed?: boolean;
+  /** What an asset card reads: every asset of the account and the household. */
+  asset?: AssetProposalRefs;
   /** Which block indexes the host renders (as the `pre` interceptor would). */
   render?: number[];
 }
@@ -77,7 +80,7 @@ function renderBlocks(options: HostOptions = {}) {
   };
   const blocks = readAssistantQuestionBlocks(content, 'register');
   const tree = (current: AssistantMessage): ReactNode => (
-    <RegisterRefsProvider refs={REFS} trade={EMPTY_TRADE_REFS} readFailed={options.readFailed ?? false} submitAnswer={submitAnswer}>
+    <RegisterRefsProvider refs={REFS} trade={EMPTY_TRADE_REFS} asset={options.asset ?? EMPTY_ASSET_REFS} readFailed={options.readFailed ?? false} submitAnswer={submitAnswer}>
       <MessageIdProvider message={current} mode="register" recordProposal={recordProposal}>
         <MessageQuestionsProvider blocks={blocks} answerable={options.answerable ?? true}>
           {(options.render ?? blocks.map((block) => block.index)).map((index) => (
@@ -139,6 +142,18 @@ describe('AssistantQuestionBlock — the cards and the one «Rispondi»', () => 
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
     const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
     expect(options).toEqual(['Conto A', 'Conto B', 'Conto E', 'Casa ornitorinco (immobile)']);
+  });
+
+  it('lists every property of the account behind «Altro…» on the property a loan finances (2026-12-01)', async () => {
+    const user = userEvent.setup();
+    const content = fence(question('property:loan', 'Questo prestito finanzia un immobile?', [['r-uno', 'Casa Uno'], ['none', 'Nessuno: è un prestito personale']]));
+    const loan = { ...asset('l-uno', 'Mutuo Uno', 'cash'), type: 'loan' } as Asset;
+    renderBlocks({ content, asset: { assets: [asset('acc-a', 'Conto A', 'cash'), asset('r-uno', 'Casa Uno', 'realestate'), asset('r-due', 'Casa Due', 'realestate'), loan], members: [] } });
+    await user.click(screen.getByRole('radio', { name: 'Altro…' }));
+    const trigger = screen.getByRole('combobox', { name: 'Scegli fra tutti gli immobili' });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(options).toEqual(['Casa Uno', 'Casa Due']);
   });
 
   it('records every answer, saves each, then sends ONE message with one line per question', async () => {
@@ -210,7 +225,7 @@ describe('AssistantQuestionBlock — read-only and fallbacks', () => {
       { id: 'msg-chat', threadId: 'thread-1', userId: 'owner-1', role: 'assistant', content: chatQuestions, createdAt: later, mode: 'chat' },
     ];
     const { container } = render(
-      <RegisterRefsProvider refs={REFS} trade={EMPTY_TRADE_REFS} readFailed={false} submitAnswer={async () => {}}>
+      <RegisterRefsProvider refs={REFS} trade={EMPTY_TRADE_REFS} asset={EMPTY_ASSET_REFS} readFailed={false} submitAnswer={async () => {}}>
         <AssistantStreamingResponse messages={messages} isInterrupted={false} onRetry={() => {}} threadId="thread-1" recordProposal={() => {}}
           changeableMessageId={undefined} onChangeReading={() => {}} />
       </RegisterRefsProvider>,

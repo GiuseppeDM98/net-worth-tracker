@@ -128,7 +128,7 @@ export function parseExpenseProposal(raw: string): ExpenseProposal | null {
 }
 
 /** The key of a card's outcome on its message: the kind and the block's rank among its language's blocks. */
-export function proposalKey(kind: 'expense' | 'goal' | 'question' | 'trade', index: number): string {
+export function proposalKey(kind: 'expense' | 'goal' | 'question' | 'trade' | 'asset', index: number): string {
   return `${kind}:${index}`;
 }
 

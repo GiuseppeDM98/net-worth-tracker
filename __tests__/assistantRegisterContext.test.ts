@@ -155,7 +155,8 @@ describe('buildAssistantRegisterContext — ids', () => {
     })));
     expect(off).toContain('Centri di costo: non attivi');
     expect(off).toContain('Intestatari: non attivi');
-    expect(off).not.toContain('[m-anna]');
+    // The Divisione's block lists no member; FAMIGLIA does, whatever the switch (2026-12-01).
+    expect(off.slice(off.indexOf('--- INTESTATARI ---'), off.indexOf('--- PATTERN ---'))).not.toContain('[m-anna]');
   });
 });
 
@@ -443,7 +444,7 @@ describe('buildAssistantRegisterContext — STRUMENTI', () => {
 
   it('X1 — lists the ledger instruments by name with id, display ticker, Italian type, currency and quantity', () => {
     const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments })));
-    const section = block.slice(block.indexOf('--- STRUMENTI ---'), block.indexOf('--- CENTRI DI COSTO ---'));
+    const section = block.slice(block.indexOf('--- STRUMENTI ---'), block.indexOf('--- FAMIGLIA ---'));
     expect(section.split('\n').filter((line) => line.startsWith('['))).toEqual([
       '[a-alfa] Azione Alfa · ALFA · Azione · GBP · quantità 10',
       '[a-btc] Bitcoin · BTC-EUR · Criptovaluta · EUR · quantità 0',
@@ -452,6 +453,17 @@ describe('buildAssistantRegisterContext — STRUMENTI', () => {
     expect(section).not.toContain('Conto principale');
     expect(block.indexOf('--- IMMOBILI ---')).toBeLessThan(block.indexOf('--- STRUMENTI ---'));
     expect(formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: [cash('acc-main', 'Conto principale', 2500)] })))).toContain('--- STRUMENTI ---\nnessuno strumento');
+  });
+
+  it('FAMIGLIA — lists the household after STRUMENTI with the Divisione off; empty → its line (2026-12-01)', () => {
+    const off = { costCentersEnabled: false, expenseSplitEnabled: false, familyMembers: [{ id: 'm-a', name: 'Persona A' }, { id: 'm-b', name: 'Persona B' }] };
+    const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments, settings: off })));
+    expect(block).toContain('--- FAMIGLIA ---\n[m-a] Persona A\n[m-b] Persona B\n');
+    // The Divisione's own block stays as it is.
+    expect(block).toContain('--- INTESTATARI ---\nIntestatari: non attivi');
+    expect(block.indexOf('--- STRUMENTI ---')).toBeLessThan(block.indexOf('--- FAMIGLIA ---'));
+    const empty = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ settings: { ...off, familyMembers: [] } })));
+    expect(empty).toContain('--- FAMIGLIA ---\nnessun componente configurato\n');
   });
 
   it('X2 — with the ledger off prints the single line and no list', () => {

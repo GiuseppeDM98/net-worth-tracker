@@ -46,6 +46,7 @@ const OTHER_SELECT_LABELS: Record<Exclude<EntityQuestionKind, 'category'>, strin
   center: 'Scegli fra tutti i centri di costo',
   member: 'Scegli fra tutti gli intestatari',
   loan: 'Scegli fra tutti i prestiti',
+  property: 'Scegli fra tutti gli immobili',
 };
 
 type Refs = ReturnType<typeof useRegisterRefs>;
@@ -55,6 +56,8 @@ function otherSelectItems(kind: Exclude<EntityQuestionKind, 'category'>, questio
   if (kind === 'center') return refs.costCenters.filter((center) => !center.archivedAt).map(({ id, name }) => ({ id, name }));
   if (kind === 'member') return refs.members.map(({ id, name }) => ({ id, name }));
   if (kind === 'loan') return refs.loans.map(({ id, name }) => ({ id, name }));
+  // Every property of the account (2026-12-01): the one a loan told to Registra finances, «property:loan».
+  if (kind === 'property') return refs.asset.assets.filter((asset) => asset.type === 'realestate').map(({ id, name }) => ({ id, name: name ?? id }));
   const accounts = refs.cashAssets.map(({ id, name }) => ({ id, name }));
   // A transfer's two ends may be a property: listed as such, after the accounts.
   if (questionId !== 'account:from' && questionId !== 'account:to') return accounts;

@@ -657,7 +657,7 @@ export function AssistantPageClient({ assistantConfigured }: AssistantPageClient
             message="La pagina resta accessibile, ma per usare l'assistente serve la chiave ANTHROPIC_API_KEY nell'ambiente."
           />
         ) : (
-          <RegisterRefsProvider refs={registerReads.refs} trade={registerReads.trade} readFailed={registerReads.readFailed} readsLoading={registerReads.loading} submitAnswer={(text) => streaming.submit(text, askingRoute ? { route: askingRoute, routeCarried: true } : {})}
+          <RegisterRefsProvider refs={registerReads.refs} trade={registerReads.trade} asset={registerReads.asset} readFailed={registerReads.readFailed} readsLoading={registerReads.loading} submitAnswer={(text) => streaming.submit(text, askingRoute ? { route: askingRoute, routeCarried: true } : {})}
           >
             {/* The verdict is the context. */}
             <div className="flex flex-col gap-4 pt-1 desktop:flex-row desktop:items-start desktop:justify-between desktop:gap-6">

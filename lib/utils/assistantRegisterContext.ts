@@ -102,6 +102,8 @@ export interface AssistantRegisterContext {
   defaults: { debitId: string | null; creditId: string | null };
   costCenters: { enabled: boolean; items: { id: string; name: string }[] };
   members: { enabled: boolean; items: { id: string; name: string }[] };
+  /** The family members whatever the Divisione's switch (2026-12-01): an asset's owner, a pension fund's holder. */
+  household: { id: string; name: string }[];
   recent: { rows: RegisterRecentRow[]; read: number; cut: number; sinceIso: string } | null;
   /** One line per category with rows in the window (fee rows apart); null when the rows were not read. */
   patterns: RegisterCategoryPattern[] | null;
@@ -368,6 +370,7 @@ export function buildAssistantRegisterContext(input: AssistantRegisterContextInp
       enabled: membersEnabled,
       items: membersEnabled ? members.map((member) => ({ id: member.id, name: member.name })) : [],
     },
+    household: members.map((member) => ({ id: member.id, name: member.name })),
     recent: built?.recent ?? null,
     patterns: built ? buildPatterns(built.windowRows, input.categories, accountNames, { costCentersEnabled, membersEnabled }) : null,
     loans: input.assets
@@ -510,6 +513,11 @@ export function formatRegisterContextForPrompt(ctx: AssistantRegisterContext): s
   if (!ctx.ledgerReady) lines.push('Registro operazioni: non attivo');
   else if (ctx.instruments.length === 0) lines.push('nessuno strumento');
   else for (const item of ctx.instruments) lines.push(formatInstrument(item));
+
+  // Whatever the Divisione's switch: who may own an account, a property or a loan, or hold a pension fund.
+  lines.push('', '--- FAMIGLIA ---');
+  if (ctx.household.length === 0) lines.push('nessun componente configurato');
+  else for (const member of ctx.household) lines.push(`[${member.id}] ${member.name}`);
 
   lines.push('', '--- CENTRI DI COSTO ---');
   if (!ctx.costCenters.enabled) lines.push('Centri di costo: non attivi');
