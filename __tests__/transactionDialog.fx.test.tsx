@@ -153,10 +153,10 @@ describe('TransactionDialog — the settlement account is in euro', () => {
   });
 });
 
-// DATI-16 D6: the Assistente's trade card opens this form already filled — the day, the price as the
+// 2026-11-30: the Assistente's trade card opens this form already filled — the day, the price as the
 // form's own field takes it, the fee in the instrument's currency, the euro total, the account, the
 // tax said on a sale. Seen red with the create reset ignoring the wider prefill.
-describe('TransactionDialog — the prefill of the Assistente (DATI-16)', () => {
+describe('TransactionDialog — the prefill of the Assistente (2026-11-30)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stubMatchMedia(true);

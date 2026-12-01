@@ -3,11 +3,11 @@
 /**
  * What the page holds for a proposed row to be read against (2026-11): the categories, the cash
  * accounts, the properties and the loans, the fees' category, the cost centres and the household, the
- * ledger's instruments and whether the ledger was started (DATI-16) —
- * from the four reads the expense form makes, from the
+ * ledger's instruments and whether the ledger was started (2026-11-30) —
+ * from the four reads the expense form makes and the ledger's meta, from the
  * keys every page shares, so a visit after Cashflow opens with nothing to wait for.
  *
- * The page enables the reads in Registra only (the one mode in which an expense card renders) and
+ * The page enables the reads in Registra only (the one mode in which an expense or a trade card renders) and
  * provides them to the cards, which sit under ReactMarkdown and cannot take props. The same reads
  * give the companion tile its summary before any message is sent, through the builder the server
  * uses (lib/utils/assistantRegisterContext.ts) with no rows and no month.
@@ -42,7 +42,7 @@ export const EMPTY_TRADE_REFS: TradeProposalRefs = { instruments: EMPTY_ASSETS, 
 
 export interface RegisterReads {
   refs: ExpenseProposalRefs;
-  /** What a trade card reads: the ledger's instruments, the cash accounts, whether the ledger was started (DATI-16). */
+  /** What a trade card reads: the ledger's instruments, the cash accounts, whether the ledger was started (2026-11-30). */
   trade: TradeProposalRefs;
   /** Any of the five reads (the ledger's meta included) failed: a card cannot check its ids, so it writes nothing. */
   readFailed: boolean;

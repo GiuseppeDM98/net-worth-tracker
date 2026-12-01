@@ -397,7 +397,7 @@ file used to carry.
 - Per-transaction derived data comes from `replayTransactionsWithEffects` (one pass), never a replay per prefix.
 - The PMC is fee-free and every tax reads `fiscalCostPerUnitEur`; a trade's fee row is written in the trade's transaction (`lib/utils/tradeFeeExpense.ts`, 2026-11-12), never for a fee saved before then.
 - A foreign trade (2026-11-23): price and fee in its currency, an optional euro total; `resolveTradeFx` (`lib/utils/tradeFx.ts`) stores the rate it implies, or the ECB day's.
-- Il resto — settlement timing, `averageCostEur` backfill, `resolveBondPrice`, `totalReturnAssets`, static copy, FX, the Assistente's card (DATI-16) — in the guide.
+- Il resto — settlement timing, `averageCostEur` backfill, `resolveBondPrice`, `totalReturnAssets`, static copy, FX, the Assistente's trade card (2026-11-30) — in the guide.
 
 ### Cashflow — expense mechanics → `doc/guide/cashflow.md`
 - Category names are NOT unique: group by `getCategoryKey`/`getSubCategoryKey`, display via `resolveDisplayLabels`.

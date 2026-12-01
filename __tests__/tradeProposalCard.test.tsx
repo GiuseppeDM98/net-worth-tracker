@@ -1,5 +1,5 @@
 /**
- * `TradeProposalCard` (components/assistant/TradeProposalCard.tsx, DATI-16): a purchase or a sale the
+ * `TradeProposalCard` (components/assistant/TradeProposalCard.tsx, 2026-11-30): a purchase or a sale the
  * Assistente proposed in Registra. «Conferma» writes it in the browser ONCE — the instrument first
  * when it is new, then the trade — and records the outcome on the message; a bond goes through the
  * app's two forms, prefilled. The writes, the quote, the rate and the two forms are mocked: no test

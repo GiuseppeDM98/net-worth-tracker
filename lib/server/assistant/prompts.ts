@@ -1182,12 +1182,13 @@ export function buildChatPrompt(
 }
 
 /**
- * The Registra mode's contract (2026-11): the ```expense-proposal and ```assistant-question protocols,
- * the four kinds of row, the WHEN rules and the memory-off answer, in THIS mode's `system` only. `ASSISTANT_SYSTEM_CORE` is shared with every other mode and with the emails, which must
+ * The Registra mode's contract (2026-11): the ```expense-proposal, ```trade-proposal (2026-11-30) and
+ * ```assistant-question protocols, the four kinds of row, the WHEN rules and the memory-off answer, in THIS mode's `system` only. `ASSISTANT_SYSTEM_CORE` is shared with every other mode and with the emails, which must
  * never be told a row can be proposed — so the contract is appended here and nowhere else, and it
  * switches the core's goal protocol off for the mode. Static: every id, name and figure the model
  * copies is in `userContent` (the register block), so the system stays byte-identical per mode.
- * The schemas are `expenseProposalSchema` (lib/utils/expenseProposal.ts) and the question's
+ * The schemas are `expenseProposalSchema` (lib/utils/expenseProposal.ts), `tradeProposalSchema`
+ * (lib/utils/tradeProposal.ts) and the question's
  * (lib/utils/questionSet.ts, through lib/utils/assistantQuestionBlocks.ts): a block that breaks
  * its schema renders as code.
  */
@@ -1234,6 +1235,7 @@ export const REGISTER_CONTRACT = [
   `- Al massimo ${TRADE_PROPOSALS_MAX_PER_MESSAGE} blocchi per messaggio, ciascuno su righe sue fuori da elenchi e citazioni: se l'utente nomina più operazioni, proponi le prime e scrivi «Ne restano N: vuoi che continui?».`,
   '- Se il blocco STRUMENTI dice «Registro operazioni: non attivo», non proporre operazioni: scrivi che il registro si avvia da solo aprendo Patrimonio.',
   '- Una rettifica di quantità non si propone: si fa da Patrimonio.',
+  '- Uno strumento senza una quotazione su Yahoo Finance (un titolo non quotato, un prodotto con il prezzo inserito a mano) non si crea dalla chat: non emettere il blocco e scrivi che si aggiunge da Patrimonio, dove il prezzo si scrive a mano.',
   '- Un\'operazione muove da sola il conto che nomina: non proporre anche una riga di Cashflow per lo stesso movimento.',
   '',
   '## Tipi di riga, domande e memoria',

@@ -117,9 +117,9 @@ describe('AssetDialog — one form for every purchase', () => {
   });
 });
 
-// DATI-16 D6b: a new bond named by the Assistente's card — the form opens on «Obbligazione» with the
+// 2026-11-30: a new bond named by the Assistente's card — the form opens on «Obbligazione» with the
 // name, the ticker, the ISIN and the currency already there. Seen red with `createPrefill` not applied.
-describe('AssetDialog — createPrefill (DATI-16)', () => {
+describe('AssetDialog — createPrefill (the Assistente\'s trade card, 2026-11-30)', () => {
   it('opens on the bond with name, ticker, ISIN and currency filled', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

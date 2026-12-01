@@ -165,7 +165,7 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   of slot 0), every other unit price flat. The snapshots' totals are not touched. **A change to the base seed
   reaches a project only without its stamp**: the stamp is the month, so within the same month delete
   `e2eSeedStamps/base` in every project (or start the emulators fresh) before the whole run.
-- **Registra's fixture holds a ledger** (DATI-16, `e2e/assistantRegister.ts`): `plantFixture` writes the meta document
+- **Registra's fixture holds a ledger** (2026-11-30, `e2e/assistantRegister.ts`): `plantFixture` writes the meta document
   `assetTransactionsMeta/{UID}` when absent (removed at the end only if planted there) and «Azione Alfa» (`e2e-reg-alfa`,
   10 units through a baseline trade); `resetFixture` deletes every other trade of it, the instruments a card created
   (ticker `E2E…`) and puts it back at 10. `routeQuotesAndRates` answers the quote and the ECB rate: no spec reaches

@@ -1,5 +1,5 @@
 /**
- * The ```trade-proposal block's constants (DATI-16), apart from the schema and the resolver in
+ * The ```trade-proposal block's constants (2026-11-30), apart from the schema and the resolver in
  * `tradeProposal.ts`: the Assistente's first load (`AssistantStreamingResponse`, the STRUMENTI block)
  * reads these alone, and the card's chunk brings the rest on demand.
  */
