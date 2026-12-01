@@ -4,7 +4,7 @@
 
 ## Files
 
-- **Motion**: `lib/utils/motionVariants.ts` (the shared variants), `components/providers/MotionProvider.tsx` (the ONE `<MotionConfig reducedMotion="user">`), `app/dashboard/template.tsx` + `lib/utils/viewTransition.ts` (page scenes, the ONE entry to `document.startViewTransition`), `lib/utils/useCountUp.ts`, `components/ui/tile.tsx` (`TileRowShell`, `TileCollapse`), `lib/hooks/useMobileSections.ts` (the controller of the composed rows), `components/ui/skeleton.tsx` (the ONE placeholder), `--ease-spring` in `app/globals.css`; tests `__tests__/mobileSections.test.ts`, `e2e/motion.layout.spec.ts`, `e2e/motion.layout.mobile.spec.ts`, `e2e/mobile-composition.hof.mobile.spec.ts`; the measure is `npm run perf:census` (doc/guide/velocita.md § Il census), never `LayoutCount`.
+- **Motion**: `lib/utils/motionVariants.ts` (the shared variants), `components/providers/MotionProvider.tsx` (the ONE `<MotionConfig reducedMotion="user">`), `app/dashboard/template.tsx` + `lib/utils/viewTransition.ts` (page scenes, the ONE entry to `document.startViewTransition`), `lib/utils/useCountUp.ts`, `components/ui/tile.tsx` (`TileRowShell`, `TileCollapse`), `lib/hooks/useMobileSections.ts` (the controller of the composed rows), `components/ui/skeleton.tsx` (the ONE placeholder), `--ease-spring` in `app/globals.css`; tests `__tests__/mobileSections.test.ts`, `e2e/motion.layout.spec.ts`, `e2e/motion.layout.mobile.spec.ts`, `e2e/mobile-composition.hof.mobile.spec.ts`; the measure is `npm run perf:census` (doc/guide/velocita-census.md), never `LayoutCount`.
 
 ## Motion
 - Shared variants live in `lib/utils/motionVariants.ts`; `useReducedMotion()` once per component, used inline, with ONE
@@ -27,7 +27,7 @@
   (`BottomNavigation`, `e2e/motion.layout.mobile.spec.ts`). The Panoramica's tile cascade plays once per session
   (doc/guide/panoramica.md). **The cost is React and Framer work, not browser layout** (census `nav`, 2026-10-08: −1
   `MeasureLayout` per change, CDP `LayoutCount` unmoved): a `layout` gate is judged by `perf:census`
-  (`doc/guide/velocita.md` § Il census), never by `LayoutCount`. **No `LazyMotion`/`m` in place of `motion`** (decided
+  (`doc/guide/velocita-census.md`), never by `LayoutCount`. **No `LazyMotion`/`m` in place of `motion`** (decided
   2026-09-26, 33 files): `layout` and `AnimatePresence` want `domMax` anyway.
 - **Collapsible technique, by content shape**: rows expanding into sub-rows → CSS `grid-rows-[0fr] → [1fr]` with an
   `overflow-hidden` child and `inert` on the closed wrapper (Framer + `height:'auto'` left rows stuck at opacity 0);

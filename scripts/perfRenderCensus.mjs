@@ -1,6 +1,6 @@
 /**
  * perf:census — «how much of the page does ONE keystroke re-render?», on a production build served
- * against the emulators (the manual: doc/guide/velocita.md § Il census). Written to measure the React
+ * against the emulators (the manual: doc/guide/velocita-census.md). Written to measure the React
  * Compiler (2026-10-05); a change that claims fewer re-renders runs a before/after of the same
  * scenario, same machine, same session, and adds its own scenario when none of these fits.
  *

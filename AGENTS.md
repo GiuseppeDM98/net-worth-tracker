@@ -668,7 +668,7 @@ file used to carry.
   function called during render (2026-10-10, `useMobileSections`: «Passing a ref to a function may read its value
   during render» — the handler reads the store at event time instead).
 - **The React Compiler RUNS since 2026-10-05** (`reactCompiler: true`, `babel-plugin-react-compiler` 1.0): no
-  `React.memo` by hand unless `npm run perf:census` shows it is needed (doc/guide/velocita.md § Il census). **A
+  `React.memo` by hand unless `npm run perf:census` shows it is needed (doc/guide/velocita-census.md). **A
   component it cannot compile is skipped WHOLE and in silence**, and lint at zero is NOT the map (`react-hooks/todo`
   and `react-hooks/hooks` are outside `recommended`; «value blocks within a try/catch» reaches no rule):
   **`__tests__/reactCompilerCoverage.test.ts` is the map** (48 skips on the first run, all rewritten; seen red with a
