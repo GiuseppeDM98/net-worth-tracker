@@ -22,6 +22,7 @@ import { useSettings } from '@/lib/hooks/useSettings';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { buildAssistantRegisterContext, summarizeRegisterContext } from '@/lib/utils/assistantRegisterContext';
 import { resolveExpenseFeeCategory } from '@/lib/utils/expenseFee';
+import type { AssetProposalRefs } from '@/lib/utils/assetProposal';
 import type { ExpenseProposalRefs } from '@/lib/utils/expenseProposal';
 import { isRepayableDebt } from '@/lib/utils/mortgageRepayment';
 import { isTransferableProperty } from '@/lib/utils/propertyTransfer';
@@ -39,11 +40,15 @@ const EMPTY_MEMBERS: FamilyMember[] = [];
 
 /** Without a provider nothing was read: no instrument, the ledger not yet answered. */
 export const EMPTY_TRADE_REFS: TradeProposalRefs = { instruments: EMPTY_ASSETS, cashAssets: EMPTY_ASSETS, ledgerReady: null };
+/** Without a provider nothing was read: no asset, no member. */
+export const EMPTY_ASSET_REFS: AssetProposalRefs = { assets: EMPTY_ASSETS, members: EMPTY_MEMBERS };
 
 export interface RegisterReads {
   refs: ExpenseProposalRefs;
   /** What a trade card reads: the ledger's instruments, the cash accounts, whether the ledger was started (2026-11-30). */
   trade: TradeProposalRefs;
+  /** What an account, property, pension fund or loan card reads: every asset and the household (2026-12-01). */
+  asset: AssetProposalRefs;
   /** Any of the five reads (the ledger's meta included) failed: a card cannot check its ids, so it writes nothing. */
   readFailed: boolean;
   loading: boolean;
@@ -122,11 +127,15 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
           : freshNullFor === ownerId ? false : null,
   };
 
-  return { refs, trade, readFailed, loading, summary: answered ? summarizeRegisterContext(context) : null };
+  // Every asset, whatever its type (the duplicate check and the properties a loan may finance), and the household.
+  const asset: AssetProposalRefs = { assets, members: refs.members };
+
+  return { refs, trade, asset, readFailed, loading, summary: answered ? summarizeRegisterContext(context) : null };
 }
 
 type RegisterRefsValue = ExpenseProposalRefs & {
   trade: TradeProposalRefs;
+  asset: AssetProposalRefs;
   readFailed: boolean;
   /** The reads have not answered yet: a card waits, its buttons off. */
   readsLoading: boolean;
@@ -145,6 +154,7 @@ const RegisterRefsContext = createContext<RegisterRefsValue>({
   feeCategory: null,
   settings: { costCentersEnabled: false, expenseSplitEnabled: false },
   trade: EMPTY_TRADE_REFS,
+  asset: EMPTY_ASSET_REFS,
   // Without a provider nothing was read: a card must not write on empty lists.
   readFailed: true,
   readsLoading: false,
@@ -154,14 +164,15 @@ const RegisterRefsContext = createContext<RegisterRefsValue>({
 interface RegisterRefsProviderProps {
   refs: ExpenseProposalRefs;
   trade: TradeProposalRefs;
+  asset: AssetProposalRefs;
   readFailed: boolean;
   readsLoading?: boolean;
   submitAnswer: (text: string) => Promise<void>;
   children: ReactNode;
 }
 
-export function RegisterRefsProvider({ refs, trade, readFailed, readsLoading = false, submitAnswer, children }: RegisterRefsProviderProps) {
-  const value: RegisterRefsValue = { ...refs, trade, readFailed, readsLoading, submitAnswer };
+export function RegisterRefsProvider({ refs, trade, asset, readFailed, readsLoading = false, submitAnswer, children }: RegisterRefsProviderProps) {
+  const value: RegisterRefsValue = { ...refs, trade, asset, readFailed, readsLoading, submitAnswer };
   return <RegisterRefsContext.Provider value={value}>{children}</RegisterRefsContext.Provider>;
 }
 

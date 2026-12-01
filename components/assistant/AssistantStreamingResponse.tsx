@@ -25,6 +25,7 @@ import { formatDate } from '@/lib/utils/formatters';
 import { GOAL_PROPOSAL_LANGUAGE, parseGoalProposal } from '@/lib/utils/goalProposal';
 import { ASSISTANT_QUESTION_LANGUAGE } from '@/lib/utils/questionSet';
 import { TRADE_PROPOSAL_LANGUAGE, TRADE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/tradeProposalBlock';
+import { ASSET_PROPOSAL_LANGUAGE, ASSET_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/assetProposalBlock';
 import { cn } from '@/lib/utils';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
@@ -72,7 +73,8 @@ function extractCodeText(node: React.ReactNode): string {
  *
  * A ```goal-proposal block renders as a goal card and, on a message read as a registration (its own
  * `mode`, never the page's — 2026-11-12), an ```expense-proposal block as an expense card (the first
- * five of a message) and a ```trade-proposal block as a trade card (the first three, 2026-11-30); an ```assistant-question block is a question card in any mode (the first two
+ * five of a message) and a ```trade-proposal block as a trade card (the first three, 2026-11-30) and an ```asset-proposal block as an account, property,
+ * pension fund or loan card (the first two, 2026-12-01); an ```assistant-question block is a question card in any mode (the first two
  * on a registration, the first elsewhere — 2026-11-25; `AssistantQuestionBlock` decides, and falls
  * back to the code). Intercepted at `pre` rather than at `code`
  * because a card is block content and would otherwise be nested inside a <pre>, whose content
@@ -96,6 +98,8 @@ function extractCodeText(node: React.ReactNode): string {
  */
 const LazyTradeProposalBlock = lazyComponent(() => import('@/components/assistant/TradeProposalCard').then((m) => m.TradeProposalBlock));
 const TRADE_CARD_FALLBACK = <div aria-hidden="true" className={cn('my-3 h-40 border border-border', COSTUME_FRAME_RADIUS_CLASS)} />;
+/** The account, property, pension fund and loan card (2026-12-01): on demand too, the same frame. */
+const LazyAssetProposalBlock = lazyComponent(() => import('@/components/assistant/AssetProposalCard').then((m) => m.AssetProposalBlock));
 
 function MarkdownPre({ children, node }: React.ComponentProps<'pre'> & ExtraProps) {
   const { blocks, mode } = useMessageBlocks();
@@ -123,6 +127,9 @@ function MarkdownPre({ children, node }: React.ComponentProps<'pre'> & ExtraProp
     }
     if (block.language === TRADE_PROPOSAL_LANGUAGE && mode === 'register' && block.index < TRADE_PROPOSALS_MAX_PER_MESSAGE) {
       return <LazyTradeProposalBlock fallback={TRADE_CARD_FALLBACK} source={source} index={block.index} codeBlock={codeBlock} />;
+    }
+    if (block.language === ASSET_PROPOSAL_LANGUAGE && mode === 'register' && block.index < ASSET_PROPOSALS_MAX_PER_MESSAGE) {
+      return <LazyAssetProposalBlock fallback={TRADE_CARD_FALLBACK} source={source} index={block.index} codeBlock={codeBlock} />;
     }
   }
 

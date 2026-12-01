@@ -20,6 +20,10 @@ vi.mock('@/components/assistant/ExpenseProposalCard', () => ({
 vi.mock('@/components/assistant/TradeProposalCard', () => ({
   TradeProposalBlock: ({ index }: { index: number }) => <div data-proposal={`trade:${index}`} />,
 }));
+// The account, property, pension fund and loan card loads on demand too (2026-12-01).
+vi.mock('@/components/assistant/AssetProposalCard', () => ({
+  AssetProposalBlock: ({ index }: { index: number }) => <div data-proposal={`asset:${index}`} />,
+}));
 vi.mock('@/components/assistant/GoalProposalCard', () => ({
   GoalProposalCard: ({ proposal, index }: { proposal: { name: string }; index: number }) => (
     <div data-proposal={`goal:${index}`}>{proposal.name}</div>
@@ -132,6 +136,20 @@ describe('AssistantStreamingResponse — the cards of a message', () => {
     expect(code).toHaveLength(2);
     expect(code[0]).toContain('"quantity":1');
     expect(code[1]).toContain('"quantity":4');
+  });
+
+  // 2026-12-01: an asset card only on a register message, two at most. Seen red with the mode check dropped, and with the cap of two dropped.
+  it('renders an asset block as a card on a register message only, and only the first two', async () => {
+    const add = (amount: number) => ['```asset-proposal', JSON.stringify({ kind: 'cash', name: `Conto ${amount}`, amount, reason: 'Un conto.' }), '```'].join('\n');
+    const { container } = renderMessages([
+      assistant(add(1), { id: 'msg-chat', mode: 'chat' }),
+      assistant([1, 2, 3].map(add).join('\n\n'), { id: 'msg-register', mode: 'register', createdAt: new Date(AT.getTime() + 1000) }),
+    ]);
+    await waitFor(() => expect(keys(container)).toEqual(['asset:0', 'asset:1']));
+    const code = Array.from(container.querySelectorAll('pre')).map((node) => node.textContent ?? '');
+    expect(code).toHaveLength(2);
+    expect(code[0]).toContain('"amount":1');
+    expect(code[1]).toContain('"amount":3');
   });
 
   // Rewritten 2026-11-25 (owner, phase F): the raw block was on screen while the answer arrived.

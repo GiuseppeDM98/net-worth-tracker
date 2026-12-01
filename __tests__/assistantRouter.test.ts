@@ -73,6 +73,12 @@ describe('the router\'s request', () => {
     expect(ASSISTANT_ROUTER_SYSTEM).toContain('«ho comprato 10 azioni Alfa a 50 euro»');
   });
 
+  it('sends an account, a property, a pension fund or a loan to add to Registra, with its example (2026-12-01)', () => {
+    // Seen RED with the register line as it was on 2026-11-30 (movements and trades only).
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('un conto, un immobile, un fondo pensione o un prestito da aggiungere');
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('«aggiungi il mutuo della casa, restano 120.000 euro»');
+  });
+
   it('R2: Haiku, 256 tokens, one tool forced, nothing else; the call takes 4 s and no retry', async () => {
     const request = buildRouterRequest(input());
     expect(request.model).toBe(ASSISTANT_ROUTER_MODEL);

@@ -53,8 +53,9 @@ Non rispondi mai all'utente: leggi il suo ultimo messaggio e chiami lo strumento
 
 Gli intenti:
 - register: racconta un movimento da registrare — una spesa, un'entrata, uno spostamento tra conti, una rata pagata,
-  un acquisto o una vendita di titoli. «oggi ho speso 40 euro al supermercato», «benzina 60», «è arrivato lo stipendio», «ho spostato
-  500 euro sul deposito», «ho comprato 10 azioni Alfa a 50 euro».
+  un acquisto o una vendita di titoli, un conto, un immobile, un fondo pensione o un prestito da aggiungere. «oggi ho speso
+  40 euro al supermercato», «benzina 60», «è arrivato lo stipendio», «ho spostato 500 euro sul deposito»,
+  «ho comprato 10 azioni Alfa a 50 euro», «aggiungi il mutuo della casa, restano 120.000 euro».
 - month_analysis: chiede il giudizio su un mese intero. «com'è andato ottobre?», «analizza il mese scorso».
 - year_analysis: il giudizio su un anno solare intero. «com'è andato il 2025?», «il bilancio dell'anno scorso».
 - ytd_analysis: l'andamento da inizio anno a oggi. «come sto andando quest'anno?», «da gennaio a oggi».
