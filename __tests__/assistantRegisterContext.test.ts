@@ -74,6 +74,7 @@ function input(overrides: Partial<AssistantRegisterContextInput> = {}): Assistan
     ],
     recentExpenses: [],
     month: { stats: null, budget: null, budgetFailed: false },
+    ledgerReady: true,
     assetValueOf: (asset) => asset.quantity * (asset.currentPrice ?? 1),
     ...overrides,
   };
@@ -126,7 +127,8 @@ describe('buildAssistantRegisterContext — ids', () => {
     expect(ctx.accounts.map((a) => a.id)).toEqual(['acc-main', 'acc-empty']);
     expect(block).toContain('[acc-main] Conto principale · 2500,00 € · addebito predefinito · accredito predefinito');
     expect(block).toContain('[acc-empty] Conto vuoto · 0,00 €');
-    expect(block).not.toContain('ETF Monetario');
+    // The ETF is an instrument: it is in STRUMENTI, never among the accounts.
+    expect(block.slice(block.indexOf('--- CONTI ---'), block.indexOf('--- PRESTITI ---'))).not.toContain('ETF Monetario');
     expect(ctx.defaults).toEqual({ debitId: 'acc-main', creditId: 'acc-main' });
   });
 
@@ -428,6 +430,34 @@ describe('buildAssistantRegisterContext — PRESTITI and IMMOBILI', () => {
     expect(block).toContain('nessun prestito');
     const none = formatRegisterContextForPrompt(buildAssistantRegisterContext(input()));
     expect(none).toContain('nessun immobile');
+  });
+});
+
+describe('buildAssistantRegisterContext — STRUMENTI', () => {
+  const instruments = [
+    cash('acc-main', 'Conto principale', 2500),
+    { id: 'a-beta', userId: 'u1', name: 'ETF Beta', ticker: 'BETA.MI', displayTicker: 'BETA', type: 'etf', assetClass: 'equity', quantity: 12.5, currentPrice: 80, currency: 'EUR' } as Asset,
+    { id: 'a-alfa', userId: 'u1', name: 'Azione Alfa', ticker: 'ALFA', type: 'stock', assetClass: 'equity', quantity: 10, currentPrice: 50, currency: 'GBp' } as Asset,
+    { id: 'a-btc', userId: 'u1', name: 'Bitcoin', ticker: 'BTC-EUR', type: 'crypto', assetClass: 'crypto', quantity: 0, currentPrice: 1, currency: 'EUR' } as Asset,
+  ];
+
+  it('X1 — lists the ledger instruments by name with id, display ticker, Italian type, currency and quantity', () => {
+    const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments })));
+    const section = block.slice(block.indexOf('--- STRUMENTI ---'), block.indexOf('--- CENTRI DI COSTO ---'));
+    expect(section.split('\n').filter((line) => line.startsWith('['))).toEqual([
+      '[a-alfa] Azione Alfa · ALFA · Azione · GBP · quantità 10',
+      '[a-btc] Bitcoin · BTC-EUR · Criptovaluta · EUR · quantità 0',
+      '[a-beta] ETF Beta · BETA · ETF · EUR · quantità 12,5',
+    ]);
+    expect(section).not.toContain('Conto principale');
+    expect(block.indexOf('--- IMMOBILI ---')).toBeLessThan(block.indexOf('--- STRUMENTI ---'));
+    expect(formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: [cash('acc-main', 'Conto principale', 2500)] })))).toContain('--- STRUMENTI ---\nnessuno strumento');
+  });
+
+  it('X2 — with the ledger off prints the single line and no list', () => {
+    const block = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ assets: instruments, ledgerReady: false })));
+    expect(block).toContain('--- STRUMENTI ---\nRegistro operazioni: non attivo\n');
+    expect(block).not.toContain('[a-beta]');
   });
 });
 

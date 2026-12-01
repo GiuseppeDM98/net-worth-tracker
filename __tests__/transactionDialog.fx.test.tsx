@@ -152,3 +152,47 @@ describe('TransactionDialog — the settlement account is in euro', () => {
     expect(trigger.textContent).toBe('Conto Dollari (in USD, non più selezionabile)');
   });
 });
+
+// DATI-16 D6: the Assistente's trade card opens this form already filled — the day, the price as the
+// form's own field takes it, the fee in the instrument's currency, the euro total, the account, the
+// tax said on a sale. Seen red with the create reset ignoring the wider prefill.
+describe('TransactionDialog — the prefill of the Assistente (DATI-16)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stubMatchMedia(true);
+    fx.data = { rate: 0.9123, isLatest: false };
+    fx.isLoading = false;
+    accounts.list = [EURO_ACCOUNT];
+  });
+
+  const value = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+  it('fills the day, the price, the native fee, the euro total and the account of a foreign buy', async () => {
+    render(
+      <TransactionDialog
+        open
+        onClose={() => {}}
+        asset={STOCK}
+        prefill={{ type: 'buy', quantity: 10, date: at('2026-11-16'), pricePerUnit: 50, fees: 5, settledTotalEur: 460, linkedCashAssetId: 'cash-eur' }}
+      />,
+    );
+    await screen.findByLabelText('Data');
+    expect(value('Data')).toBe('2026-11-16');
+    expect(value(/Prezzo per unità \(USD\)/)).toBe('50');
+    expect(value('Commissioni (USD)')).toBe('5');
+    expect(value(/Totale addebitato in euro/)).toBe('460');
+    expect(screen.getByRole('combobox', { name: 'Conto di regolamento' }).textContent).toContain('Conto Euro');
+  });
+
+  it('puts the fee of a euro instrument in the euro field', async () => {
+    render(<TransactionDialog open onClose={() => {}} asset={EUR_STOCK} prefill={{ type: 'buy', quantity: 10, pricePerUnit: 50, fees: 2 }} />);
+    await screen.findByLabelText('Data');
+    expect(value('Commissioni (€)')).toBe('2');
+  });
+
+  it('keeps the tax said on a sale: the estimate does not overwrite it', async () => {
+    render(<TransactionDialog open onClose={() => {}} asset={{ ...EUR_STOCK, quantity: 10 } as Asset} prefill={{ type: 'sell', quantity: 5, pricePerUnit: 80, withheldTaxEur: 12 }} />);
+    await screen.findByLabelText('Data');
+    await waitFor(() => expect(value(/Tasse trattenute/)).toBe('12'));
+  });
+});

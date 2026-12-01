@@ -13,8 +13,6 @@
 
 import {
   collection,
-  doc,
-  getDoc,
   getDocs,
   query,
   where,
@@ -26,11 +24,9 @@ import { sortTransactionsForReplay } from '@/lib/utils/assetTransactionUtils';
 import { userFacingError } from '@/lib/utils/dialogNarrative';
 import {
   ASSET_TRANSACTIONS_COLLECTION,
-  ASSET_TRANSACTIONS_META_COLLECTION,
   type AssetTransaction,
   type AssetTransactionFormData,
   type AssetTransactionUpdateData,
-  type AssetTransactionsMeta,
 } from '@/types/assetTransactions';
 import type { AnnouncedDividendsOutcome } from '@/lib/utils/announcedDividendsOutcome';
 
@@ -101,25 +97,8 @@ export async function getAssetTransactions(
   return sortTransactionsForReplay(transactions);
 }
 
-/** The per-user ledger metadata doc, or null when migration has not run yet. */
-export async function getAssetLedgerMeta(ownerId: string): Promise<AssetTransactionsMeta | null> {
-  const snapshot = await getDoc(doc(db, ASSET_TRANSACTIONS_META_COLLECTION, ownerId));
-  if (!snapshot.exists()) return null;
-
-  const data = snapshot.data() as Record<string, unknown>;
-  return {
-    userId: data.userId as string,
-    migratedAt: toDate(data.migratedAt as never),
-    baselineDate: toDate(data.baselineDate as never),
-    migratedAssetCount: data.migratedAssetCount as number,
-    averageCostEurBackfilledAt:
-      data.averageCostEurBackfilledAt !== undefined ? toDate(data.averageCostEurBackfilledAt as never) : undefined,
-    averageCostEurFeeFreeAt:
-      data.averageCostEurFeeFreeAt !== undefined ? toDate(data.averageCostEurFeeFreeAt as never) : undefined,
-    createdAt: toDate(data.createdAt as never),
-    updatedAt: toDate(data.updatedAt as never),
-  };
-}
+/** The ledger meta, read alone (`assetLedgerMetaService.ts`): the Assistente reads it without the replay. */
+export { getAssetLedgerMeta } from '@/lib/services/assetLedgerMetaService';
 
 // ---------------------------------------------------------------------------
 // Writes (Admin API via authenticatedFetch)

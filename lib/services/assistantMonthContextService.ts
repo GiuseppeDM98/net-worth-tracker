@@ -43,6 +43,7 @@ import { getItalyDateIso, getItalyDayBoundsUtc, getItalyMonthBoundsUtc, getItaly
 import { REGISTER_RECENT_MONTHS, type AssistantRegisterContextInput } from '@/lib/utils/assistantRegisterContext';
 import { normalizeBudgetItem } from '@/lib/utils/budgetUtils';
 import { getDashboardOverview } from '@/lib/services/dashboardOverviewService';
+import { isLedgerInitialized } from '@/lib/server/assetTransactionUseCase';
 import type { BudgetConfig, BudgetItem } from '@/types/budget';
 import type { CostCenter } from '@/types/costCenters';
 import { AssistantMonthContextBundle, AssistantMonthSelectorValue, AssistantTodayContext } from '@/types/assistant';
@@ -259,12 +260,13 @@ export async function fetchRegisterInputs(userId: string, now: Date): Promise<As
   const start = getItalyMonthBoundsUtc(Math.floor(first / 12), (first % 12) + 1).start;
   const end = getItalyDayBoundsUtc(now).end;
 
-  const [categories, assets, settings, costCenters, recentExpenses] = await Promise.all([
+  const [categories, assets, settings, costCenters, recentExpenses, ledgerReady] = await Promise.all([
     fetchExpenseCategories(userId),
     fetchAssets(userId),
     fetchSettings(userId),
     fetchCostCenters(userId),
     fetchExpenses(userId, start, end),
+    isLedgerInitialized(userId),
   ]);
   const [overview, budget] = await Promise.allSettled([
     getDashboardOverview(userId, { now }),
@@ -278,6 +280,7 @@ export async function fetchRegisterInputs(userId: string, now: Date): Promise<As
     settings,
     costCenters,
     recentExpenses,
+    ledgerReady,
     month: {
       stats: overview.status === 'fulfilled' ? overview.value.expenseStats : null,
       budget: budget.status === 'fulfilled' ? budget.value : null,

@@ -238,6 +238,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   helper that cannot know the real value.
 
 ### The router (2026-11)
+- **`register` also reads a trade** (DATI-16, 2026-11-30): its line names «un acquisto o una vendita di titoli» with
+  «ho comprato 10 azioni Alfa a 50 euro»; the card it leads to is doc/guide/assistente-registra.md § Operazioni sui titoli.
 - **`mode: 'auto'` is read by ONE forced-tool Haiku 5.5 call before any builder** (`routeAssistantMessage`, `router.ts`):
   intent (one of the six modes), period, web search, confidence; `routeToSelection` (`lib/utils/assistantRoute.ts`) turns
   the reading into today's request fields, so the pipeline after it is an explicit mode's. An explicit mode never calls it.

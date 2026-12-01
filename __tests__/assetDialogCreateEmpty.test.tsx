@@ -116,3 +116,31 @@ describe('AssetDialog — one form for every purchase', () => {
     expect(writes.createTrade).not.toHaveBeenCalled();
   });
 });
+
+// DATI-16 D6b: a new bond named by the Assistente's card — the form opens on «Obbligazione» with the
+// name, the ticker, the ISIN and the currency already there. Seen red with `createPrefill` not applied.
+describe('AssetDialog — createPrefill (DATI-16)', () => {
+  it('opens on the bond with name, ticker, ISIN and currency filled', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AssetDialog
+          open
+          onClose={() => {}}
+          initialType="bond"
+          onRegisterTrade={vi.fn()}
+          createPrefill={{ name: 'BTP Prova 2032', ticker: 'IT0000000001.MI', isin: 'IT0000000001', currency: 'EUR' }}
+        />
+      </QueryClientProvider>,
+    );
+    const ticker = await waitFor(() => {
+      const element = document.getElementById('ticker') as HTMLInputElement | null;
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(ticker.value).toBe('IT0000000001.MI');
+    expect((document.getElementById('name') as HTMLInputElement).value).toBe('BTP Prova 2032');
+    expect((document.getElementById('isin') as HTMLInputElement).value).toBe('IT0000000001');
+    expect(screen.getByText('Nuova Obbligazione')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Valuta' }).textContent).toContain('EUR');
+  });
+});

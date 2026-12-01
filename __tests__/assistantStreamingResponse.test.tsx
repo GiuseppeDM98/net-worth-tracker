@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 
 // MessageIdContext imports the authenticated fetch, which initialises Firebase.
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
@@ -15,6 +15,10 @@ vi.mock('@/components/assistant/ExpenseProposalCard', () => ({
   ExpenseProposalCard: ({ proposal, index }: { proposal: { amount: number }; index: number }) => (
     <div data-proposal={`expense:${index}`}>{proposal.amount}</div>
   ),
+}));
+// The trade card loads on demand (DATI-16): its block, a stub that prints its key.
+vi.mock('@/components/assistant/TradeProposalCard', () => ({
+  TradeProposalBlock: ({ index }: { index: number }) => <div data-proposal={`trade:${index}`} />,
 }));
 vi.mock('@/components/assistant/GoalProposalCard', () => ({
   GoalProposalCard: ({ proposal, index }: { proposal: { name: string }; index: number }) => (
@@ -114,6 +118,20 @@ describe('AssistantStreamingResponse — the cards of a message', () => {
     const code = container.querySelectorAll('pre');
     expect(code).toHaveLength(1);
     expect(code[0].textContent).toContain('"amount":100');
+  });
+
+  // DATI-16 D8. Seen red with the mode check dropped, and with the cap of three dropped.
+  it('renders a trade block as a card on a register message only, and only the first three', async () => {
+    const trade = (quantity: number) => ['```trade-proposal', JSON.stringify({ kind: 'buy', assetId: 'a-alfa', dateIso: '2026-11-01', quantity, pricePerUnit: 50, reason: 'Azione Alfa.' }), '```'].join('\n');
+    const { container } = renderMessages([
+      assistant(trade(1), { id: 'msg-chat', mode: 'chat' }),
+      assistant([1, 2, 3, 4].map(trade).join('\n\n'), { id: 'msg-register', mode: 'register', createdAt: new Date(AT.getTime() + 1000) }),
+    ]);
+    await waitFor(() => expect(keys(container)).toEqual(['trade:0', 'trade:1', 'trade:2']));
+    const code = Array.from(container.querySelectorAll('pre')).map((node) => node.textContent ?? '');
+    expect(code).toHaveLength(2);
+    expect(code[0]).toContain('"quantity":1');
+    expect(code[1]).toContain('"quantity":4');
   });
 
   // Rewritten 2026-11-25 (owner, phase F): the raw block was on screen while the answer arrived.

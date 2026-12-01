@@ -15,7 +15,6 @@ import { queryOptions, useQuery, useMutation, useQueryClient, type QueryClient }
 import { dividendStatsQueryKey, queryKeys } from '@/lib/query/queryKeys';
 import {
   getAssetTransactions,
-  getAssetLedgerMeta,
   createAssetTransaction,
   updateAssetTransaction,
   deleteAssetTransaction,
@@ -49,21 +48,15 @@ export function assetTransactionsQueryOptions(ownerId: string, assetId?: string)
   });
 }
 
-/** The per-user ledger metadata doc; `data === null` means migration has not run yet. */
-export function useAssetLedgerMeta(ownerId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.assetTransactions.meta(ownerId || ''),
-    queryFn: () => getAssetLedgerMeta(ownerId!),
-    enabled: !!ownerId,
-  });
-}
+// The meta hooks live apart (`useAssetLedgerMeta.ts`): the Assistente's first load reads them alone.
+export { useAssetLedgerMeta, fetchFreshLedgerMeta } from '@/lib/hooks/useAssetLedgerMeta';
 
 /**
  * Invalidate six keys after a trade mutation: the trade list, the asset table, the expenses, the
  * overview hero, and the two dividend reads — Rendimenti's receipts and the Dividendi tab's one
  * request — because the server rewrites the asset's announced dividends after the trade.
  */
-function invalidateTradeCaches(queryClient: QueryClient, ownerId: string): void {
+export function invalidateTradeCaches(queryClient: QueryClient, ownerId: string): void {
   // assetTransactions.all is a prefix of byAsset → this also refreshes any open movements list.
   queryClient.invalidateQueries({ queryKey: queryKeys.assetTransactions.all(ownerId) });
   queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
@@ -111,14 +104,5 @@ export function useDeleteAssetTransaction(ownerId: string) {
       deleteAssetTransaction(ownerId, transactionId, expectedUpdatedAt),
     onSuccess: () => invalidateTradeCaches(queryClient, ownerId),
     onError: () => invalidateTradeCaches(queryClient, ownerId),
-  });
-}
-
-/** The ledger meta as the SERVER holds it now — for a decision a restored `null` must not take. */
-export function fetchFreshLedgerMeta(queryClient: QueryClient, ownerId: string) {
-  return queryClient.fetchQuery({
-    queryKey: queryKeys.assetTransactions.meta(ownerId),
-    queryFn: () => getAssetLedgerMeta(ownerId),
-    staleTime: 0,
   });
 }
