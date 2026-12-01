@@ -22,7 +22,7 @@ export type AssistantMode = 'month_analysis' | 'year_analysis' | 'ytd_analysis' 
  */
 export interface AssistantProposalState {
   status: 'written' | 'ignored' | 'answered';
-  // The ids of what «Conferma» wrote (the expense rows, the goal).
+  // The ids of what «Conferma» wrote (the expense rows, the goal; a trade and, when the card created it, its instrument — 2026-11-30).
   writtenIds?: string[];
   // The Italian month (YYYY-MM) the written row was SAVED in, when it may differ from the
   // proposal's: «Modifica» lets the user move the date, and «apri in Cashflow» opens the row's

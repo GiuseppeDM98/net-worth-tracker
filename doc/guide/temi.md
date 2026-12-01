@@ -35,7 +35,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `app/dashboard/layout.tsx`, which outlives the pages: it reads while the shell waits for Firebase Auth, so a page mounts
   with the theme's colours already in hand and its charts render once (census `mount`: Storico's Composizione 2 → 1,
   FIRE's projection and scenarios 2 → 1, the Panoramica's composition bar 2 → 1; script at Storico's mount 1024 → 854
-  ms — `doc/guide/velocita.md` § Il census). Its value is the reader's state object, replaced only on a colour-theme or mode
+  ms — `doc/guide/velocita-census.md`). Its value is the reader's state object, replaced only on a colour-theme or mode
   change, so a consumer re-renders only then. The three hooks keep their signatures and, **without the provider** (the
   landing, the auth pages, a test), read the theme themselves through the same `useThemePaletteReader` — so the palette
   is the same with or without it by construction. **A new hex token for Nivo goes in `THEME_HEX_TOKENS`**

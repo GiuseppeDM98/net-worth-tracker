@@ -858,7 +858,7 @@ describe('the Registra prompt (2026-11)', () => {
     expect(REGISTER_CONTRACT).toContain('Un dubbio vero su categoria, conto, immobile, intestatario o prestito si chiede con un blocco ```assistant-question in un messaggio SENZA proposte, mai con una domanda in prosa sotto le card.');
   });
 
-  it('proposes a trade on an instrument in its own section, three at most (DATI-16 P1)', () => {
+  it('proposes a trade on an instrument in its own section, three at most (2026-11-30)', () => {
     // Seen RED with the section dropped from the contract.
     expect(REGISTER_CONTRACT).toContain('## Operazioni sui titoli');
     expect(REGISTER_CONTRACT).toContain('linguaggio `trade-proposal`');
@@ -867,6 +867,8 @@ describe('the Registra prompt (2026-11)', () => {
     // Phase F 2026-12-01 (owner): a fee not said is asked once, never assumed zero. Seen RED with the old «solo se l'utente la dice».
     expect(REGISTER_CONTRACT).toContain('domanda "trade:fee" con due opzioni — «Nessuna commissione» e «Te la scrivo»');
     expect(REGISTER_CONTRACT).not.toContain('"fees" è la commissione nella valuta dello strumento, solo se l\'utente la dice.');
+    // 2026-12-01: an instrument with no quote is not proposed, the answer sends it to Patrimonio. Seen RED with the line dropped.
+    expect(REGISTER_CONTRACT).toContain('- Uno strumento senza una quotazione su Yahoo Finance (un titolo non quotato, un prodotto con il prezzo inserito a mano) non si crea dalla chat: non emettere il blocco e scrivi che si aggiunge da Patrimonio, dove il prezzo si scrive a mano.');
     expect(REGISTER_CONTRACT).toContain('Al massimo 3 blocchi per messaggio');
     expect(REGISTER_CONTRACT).toContain('«Ne restano N: vuoi che continui?»');
     expect(REGISTER_CONTRACT).toContain('o al più 3 blocchi ```trade-proposal per messaggio, mai due tipi nello stesso messaggio');

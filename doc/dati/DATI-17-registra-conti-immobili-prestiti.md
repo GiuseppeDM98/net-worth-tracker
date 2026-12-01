@@ -334,9 +334,10 @@ Prima di proporre fai le domande del tipo, una per volta con un blocco ```assist
 ### 4.5 The card — `components/assistant/AssetProposalCard.tsx` (new)
 
 The shape and the states of DATI-16's card, through the same `describeProposalCardState`
-(`lib/utils/proposalCardState.ts`, DATI-16 § 4.5) with `problems: resolved.problems`, `pending: false`,
+(`lib/utils/proposalCardState.ts`; doc/guide/assistente-registra.md § Operazioni sui titoli) with `problems: resolved.problems`, `pending: false`,
 `writtenLine: 'creato'` and `confirmLabel` = «Riprova» once the property was created and the mortgage failed, else
-«Conferma». `MarkdownPre` renders it, through `lazyComponent`, for `ASSET_PROPOSAL_LANGUAGE && mode === 'register'
+«Conferma» — and, as the function's signature requires (as built, 2026-11-30), `waitLine` and the card's `flags`
+(`ProposalCardFlags`: messageId, saving, readFailed, isDemo, hasQuestionBlock). `MarkdownPre` renders it, through `lazyComponent`, for `ASSET_PROPOSAL_LANGUAGE && mode === 'register'
 && block.index < ASSET_PROPOSALS_MAX_PER_MESSAGE`. It writes with `useActiveAccount().ownerId`, as the form does
 for a co-owner.
 
@@ -501,7 +502,9 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
 - CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
   contesto: usalo per trovare la guida giusta
 - Leggi la spec per intero e l'indice della serie doc/dati/README.md (decisioni, contratti
-  condivisi — qui C3 per foldName —, regole della serie) e la spec DATI-16, di cui questa riusa lo
+  condivisi — qui C3 per foldName —, regole della serie) e la scheda delle operazioni — components/assistant/TradeProposalCard.tsx,
+  lib/utils/proposalCardState.ts, e2e/assistantRegister.ts e doc/guide/assistente-registra.md § Operazioni sui
+  titoli (la spec DATI-16 è ritirata: `git log -- doc/dati/`) —, di cui questa riusa lo
   stato della scheda, la chiave e la fixture
 - Leggi doc/guide/assistente-registra.md, doc/guide/patrimonio.md, doc/guide/compravendita.md,
   doc/guide/previdenza.md, doc/guide/velocita.md, doc/guide/e2e-emulatori.md e

@@ -1,7 +1,7 @@
 # Assistente › Registra
 
 > **When to open this guide** — whoever touches the Assistente's `register` mode: the proposal card, the questions,
-> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (DATI-16). Split from
+> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (2026-11-30). Split from
 > `doc/guide/assistente.md` on 2026-11-16 (the guide had passed 500 lines); the rest of the Assistente — the modes, the
 > prompts, the stream, the router, the goals, the page — stays there. E2E: the seven `e2e/assistant.register*.spec.ts`.
 
@@ -13,7 +13,8 @@
 
 «Ho fatto spesa per 103 euro» becomes a card; «Conferma» writes the row through the expense form's services (a series
 or a fee: the form's batch of documents); a reload never writes it twice. Since 2026-11-11 also transfers (onto a house too), instalments, series, fees and new categories,
-and the Assistente asks what it needs with options before proposing.
+and the Assistente asks what it needs with options before proposing. Since 2026-11-30 also a purchase or a sale of a security, written
+through the ledger's own route (§ Operazioni sui titoli).
 
 - **The mode** is `register`, handled EXPLICITLY at every site of the WARNING comment that opens `types/assistant.ts`
   (the true list; none falls through to chat). It has no period: the stream body carries no month, the context route
@@ -22,7 +23,8 @@ and the Assistente asks what it needs with options before proposing.
   prompt stops at 4000 characters in EVERY mode, the composer counts from 3800 by `aria-describedby`).
 - **The register block** (`buildAssistantRegisterContext` → `formatRegisterContextForPrompt`, pure, `userContent`):
   today's Italian date, the categories and sub-categories, the cash accounts with balance and default roles, the
-  centres and the members — all BY ID, uncapped — and the rows of the window from the first Italian day of the month
+  centres and the members — all BY ID, uncapped —, the ledger's instruments (STRUMENTI, 2026-11-30, § Operazioni sui
+  titoli) and the rows of the window from the first Italian day of the month
   eleven months back to the end of today, newest first, a recurring series as ONE row with its count, cut at 300 with
   the cut printed. **IL MESE** has two sources: the totals are the Panoramica's server summary (`getDashboardOverview`),
   the spending by type and the budget lines (20 at most, printed; a budget on a type under the type's label, «Spese
@@ -34,7 +36,8 @@ and the Assistente asks what it needs with options before proposing.
   answer of the other modes, `ANSWER_CONTRACT`, nor writes a tail: its text is saved as it came and its chips are the
   three starters, doc/guide/assistente-risposta.md): up to five
   ```expense-proposal blocks a message (`EXPENSE_PROPOSALS_MAX_PER_MESSAGE`; a sixth renders as code), `expenseProposal.ts`
-  the ONE schema. A block's key is `expense:N`, N its rank among the message's blocks of that language, DERIVED from the
+  the schema of a row (a trade's `trade-proposal` blocks have their own, § Operazioni sui titoli). A block's key is
+  `expense:N` (`trade:N` for a trade), N its rank among the message's blocks of that language, DERIVED from the
   markdown (`listFencedBlocks`, matched by the `pre` node's offset) — never counted in render.
 - **The four kinds** (2026-11-11, `expenseProposalSchema` and its `superRefine`): `kind` expense · income · transfer ·
   debt, `type` the row type of its kind. A **transfer** names `fromAccount`/`toAccount` (an id first, then the name:
@@ -77,7 +80,7 @@ and the Assistente asks what it needs with options before proposing.
   tratta?». The register block feeds it: **PATTERN** per category over the window (the most used account and its share,
   rows in a centre, the personal and out-of-budget shares, each clause only with its feature on; fee rows and transfers
   out), **PRESTITI** (debt, TAN, the median instalment of the recent rows, a series counted once) and **IMMOBILI**
-  (`[id] nome · valore`), after CONTI. **The proposal's rules defer to these thresholds** (2026-11-11, the retirement of
+  (`[id] nome · valore`), after CONTI; **STRUMENTI** after IMMOBILI (2026-11-30). **The proposal's rules defer to these thresholds** (2026-11-11, the retirement of
   the Registra details): the first contract's «the default account, unless the user names another», «a centre or a
   member only when the user names it» and «fuori budget only when the user says it» contradicted them; the account is
   now the one named or picked in an answer, else the default when QUANDO CHIEDERE does not ask, the centre and the
@@ -139,7 +142,7 @@ and the Assistente asks what it needs with options before proposing.
   the Admin SDK, `done` with the planted id), so the PATCH and the reload run on the real routes. The page needs the key
   in `.env.local` to render the composer; no request reaches a model (doc/guide/e2e-playwright.md).
 
-## Operazioni sui titoli (DATI-16, 2026-11-30)
+## Operazioni sui titoli (2026-11-30)
 
 «Ho comprato 10 azioni Alfa a 50 euro» becomes a card that records the trade on the instrument — and creates the
 instrument first when it is new. The fourth kind of block of the protocol.
@@ -210,7 +213,8 @@ instrument first when it is new. The fourth kind of block of the protocol.
   no per-user «always ask the account» setting (the asking policy is the contract's thresholds); it is a mode of the
   Assistente, never a page under Cashflow; what belongs to ONE mode never enters `formatBundleForPrompt` or
   `ASSISTANT_SYSTEM_CORE`, which the emails read too.
-- **What the trade card does not do** (DATI-16): an adjustment and a hand-priced instrument are not proposed (Patrimonio);
+- **What the trade card does not do** (2026-11-30): an adjustment and a hand-priced instrument are not proposed (Patrimonio — for an instrument with no quote the
+  contract tells the model to say so, 2026-12-01);
   editing or deleting a trade is not done from the chat; a bond goes through the form, never the card's own write. The
   card's euro figure is a preview. A new instrument takes the form's defaults and the model's type (correct it in
   Patrimonio); one quoted in a currency outside the list is refused. After a corrected price the fee stays as written.
@@ -221,4 +225,4 @@ instrument first when it is new. The fourth kind of block of the protocol.
   income row typed in Registra is a plain income, with no record in the registry.
 - **The Cashflow bridge reads the key at build, as this page does**: `app/dashboard/cashflow/page.tsx` passes `Boolean(process.env.ANTHROPIC_API_KEY)`; a key added on Vercel shows «Chiedi all'Assistente» after the next deploy.
 - **IL MESE's totals are as fresh as the Panoramica's summary** (2026-11): the first line is the server summary, the lines under it are computed from the rows read for the message; a row written outside the app's services (an Admin write, a restore) leaves the two apart until the summary is rebuilt — seen on the emulator after a spec's Admin deletes.
-- **Registra adds about 25 KB gz to the page's first load** (2026-11-10, the ceiling raised with the owner's OK: doc/guide/velocita.md § Registro): the card's services, the protocol and the four reads ship with the page; only `ExpenseDialog` is lazy. Loading the three write services on «Conferma» was measured at −0,9 KB and dropped. The questions and the four kinds added 13,3 more on 2026-11-11 (738,1 → 751,4, ceiling 753).
+- **Registra adds about 25 KB gz to the page's first load** (2026-11-10, the ceiling raised with the owner's OK: doc/guide/velocita.md § Registro): the card's services, the protocol and the four reads shipped with the page, only `ExpenseDialog` lazy (since 2026-11-30 the trade card is lazy too and the reads are five, § Operazioni sui titoli). Loading the three write services on «Conferma» was measured at −0,9 KB and dropped. The questions and the four kinds added 13,3 more on 2026-11-11 (738,1 → 751,4, ceiling 753).

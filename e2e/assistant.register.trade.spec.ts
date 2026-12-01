@@ -1,5 +1,5 @@
 /**
- * Assistente › Registra: a purchase proposed as a ```trade-proposal card (DATI-16,
+ * Assistente › Registra: a purchase proposed as a ```trade-proposal card (2026-11-30,
  * doc/guide/assistente-registra.md § Operazioni sui titoli), at 1440 on the base account.
  *
  * WHY IT EXISTS: what only the real routes and documents prove — «Conferma» posts the trade through

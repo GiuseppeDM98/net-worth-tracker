@@ -397,7 +397,7 @@ file used to carry.
 - Per-transaction derived data comes from `replayTransactionsWithEffects` (one pass), never a replay per prefix.
 - The PMC is fee-free and every tax reads `fiscalCostPerUnitEur`; a trade's fee row is written in the trade's transaction (`lib/utils/tradeFeeExpense.ts`, 2026-11-12), never for a fee saved before then.
 - A foreign trade (2026-11-23): price and fee in its currency, an optional euro total; `resolveTradeFx` (`lib/utils/tradeFx.ts`) stores the rate it implies, or the ECB day's.
-- Il resto — settlement timing, `averageCostEur` backfill, `resolveBondPrice`, `totalReturnAssets`, static copy, FX, the Assistente's card (DATI-16) — in the guide.
+- Il resto — settlement timing, `averageCostEur` backfill, `resolveBondPrice`, `totalReturnAssets`, static copy, FX, the Assistente's trade card (2026-11-30) — in the guide.
 
 ### Cashflow — expense mechanics → `doc/guide/cashflow.md`
 - Category names are NOT unique: group by `getCategoryKey`/`getSubCategoryKey`, display via `resolveDisplayLabels`.
@@ -668,7 +668,7 @@ file used to carry.
   function called during render (2026-10-10, `useMobileSections`: «Passing a ref to a function may read its value
   during render» — the handler reads the store at event time instead).
 - **The React Compiler RUNS since 2026-10-05** (`reactCompiler: true`, `babel-plugin-react-compiler` 1.0): no
-  `React.memo` by hand unless `npm run perf:census` shows it is needed (doc/guide/velocita.md § Il census). **A
+  `React.memo` by hand unless `npm run perf:census` shows it is needed (doc/guide/velocita-census.md). **A
   component it cannot compile is skipped WHOLE and in silence**, and lint at zero is NOT the map (`react-hooks/todo`
   and `react-hooks/hooks` are outside `recommended`; «value blocks within a try/catch» reaches no rule):
   **`__tests__/reactCompilerCoverage.test.ts` is the map** (48 skips on the first run, all rewritten; seen red with a

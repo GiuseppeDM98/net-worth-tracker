@@ -19,6 +19,11 @@
   `npm run dev:e2e` restarted, the same route answered 401 JSON and the nine red files reran green (30/31, the one
   left `modal.origin`, CLAUDE.md § Known Issues). Before reading a red spec, probe one route on :3100; if it 404s, restart the server and
   rerun the red files against it (`reuseExistingServer` is on locally).
+- **The emulators can die during the run's own build** (2026-12-01, Windows machine): started detached with
+  `Start-Process`, they stopped while `npm run test:e2e` built `.next-e2e-build` (eleven page workers), with no error in
+  their log. Follow the run with a monitor that probes `http://127.0.0.1:8080/` every 20 s; when it reads `000`, stop
+  the run, restart and re-seed the emulators, and run it again from the start — never read the reds it left. The
+  second run that day was green (603 tests, 6,4 min).
 - **All six setups red at 30 s on `/login` is a COLD dev server** (2026-09-30, after an `npm ci`, CPU loaded): start
   `npm run dev:e2e` detached, request the 13 routes once, run `--project=setup`, then the suite — it reuses the server.
 - **The full run and its known flakes** (the record of each run is in its commit message since 2026-10-19; before

@@ -225,7 +225,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   values; the type admits `null`, which no path produces today — and Tracciamento on a phone points `returnFocusTo` at the saved row's
   button in Movimenti (`TransactionFeed.focusRowRef`) — the focus goes to the row, not back to the FAB
   (doc/guide/cashflow-tracciamento.md § Composizione mobile). Every other host passes nothing and keeps the fallback.
-- **The two asset forms opened from an Assistente card** (DATI-16): `TransactionDialog` and `AssetDialog` are loaded
+- **The two asset forms opened from an Assistente card** (2026-11-30): `TransactionDialog` and `AssetDialog` are loaded
   with `lazyComponent` by `TradeProposalCard` and take `returnFocusTo` = the card's button — the card's button never
   held the focus when the asset form hands over to the trade form. Prefilled by `prefill` / `createPrefill`
   (doc/guide/registro-operazioni.md).
