@@ -383,7 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 30 rilievi, 3 decisioni |
+| [16](DATI-16-registra-operazioni-e-strumenti.md) | Registra: a trade told in words, and its instrument | L | 08, 06, 04 | Opus 5.5 · medium | implemented |
 | [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 19 rilievi, 0 decisioni |
 | [18](DATI-18-rateo-di-cedola.md) | A bond's accrued interest: paid at the purchase, received at the sale, a row of its own | L | 04, 06, 15 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 3 decisioni |
 | [19](DATI-19-consulente-strumenti-voluti.md) | The Consulente reads the instruments the user chose: specific assets kept, a «Ticker o ISIN» on every leaf | L | 16 (after 08, 09, 15) | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 4 decisioni |

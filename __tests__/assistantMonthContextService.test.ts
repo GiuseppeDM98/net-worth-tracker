@@ -20,7 +20,9 @@ const {
   budgetDocGetMock,
   getDashboardOverviewMock,
   pensionGetMock,
+  isLedgerInitializedMock,
 } = vi.hoisted(() => ({
+  isLedgerInitializedMock: vi.fn(() => Promise.resolve(true)),
   pensionGetMock: vi.fn(() => Promise.resolve({ docs: [] as unknown[] })),
   budgetDocGetMock: vi.fn(),
   getDashboardOverviewMock: vi.fn(),
@@ -89,6 +91,8 @@ vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} })
 vi.mock('server-only', () => ({}));
 // The Panoramica's summary, read by the Registra inputs alone: its own suite covers it.
 vi.mock('@/lib/services/dashboardOverviewService', () => ({ getDashboardOverview: getDashboardOverviewMock }));
+// Whether the trade ledger exists, read by the Registra inputs alone (its meta document).
+vi.mock('@/lib/server/assetTransactionUseCase', () => ({ isLedgerInitialized: isLedgerInitializedMock }));
 
 import {
   buildAssistantHistoryContext,
@@ -1026,6 +1030,8 @@ describe('fetchRegisterInputs', () => {
     expect(getItalyDateIso(new Date(end.getTime() + 1))).not.toBe(todayIso);
     expect(expenseWhereCalls.find((call) => call.field === 'userId')?.value).toBe('user1');
     expect(result.now).toBe(now);
+    expect(result.ledgerReady).toBe(true);
+    expect(isLedgerInitializedMock).toHaveBeenCalledWith('user1');
     expect(result.recentExpenses).toHaveLength(1);
     expect(result.settings).toMatchObject({ defaultDebitCashAssetId: 'acc-debit', costCentersEnabled: true, expenseSplitEnabled: false });
     expect(result.assetValueOf).toBe(calculateAssetValue);

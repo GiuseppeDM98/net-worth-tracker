@@ -270,7 +270,7 @@ export const assistantStreamRequestSchema = z.object({
 export const proposalPatchSchema = z
   .object({
     userId: z.string().min(1),
-    key: z.string().regex(/^(expense|goal|question):\d+$/, 'Invalid proposal key'),
+    key: z.string().regex(/^(expense|goal|question|trade):\d+$/, 'Invalid proposal key'),
     status: z.enum(['written', 'ignored', 'answered']),
     writtenIds: z.array(z.string().min(1)).max(60).optional(),
     answer: z.string().max(2000).optional(),

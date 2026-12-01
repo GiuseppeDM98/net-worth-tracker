@@ -24,7 +24,7 @@ import { AssistantQuestionBlock } from '@/components/assistant/AssistantQuestion
 import { AssistantStreamingResponse } from '@/components/assistant/AssistantStreamingResponse';
 import { MessageIdProvider } from '@/components/assistant/MessageIdContext';
 import { MessageQuestionsProvider } from '@/components/assistant/MessageQuestionsContext';
-import { RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
+import { EMPTY_TRADE_REFS, RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
 import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';
 import { readAssistantQuestionBlocks } from '@/lib/utils/assistantQuestionBlocks';
 import { ANSWER_STATE_NOT_SAVED } from '@/lib/utils/dialogNarrative';
@@ -77,7 +77,7 @@ function renderBlocks(options: HostOptions = {}) {
   };
   const blocks = readAssistantQuestionBlocks(content, 'register');
   const tree = (current: AssistantMessage): ReactNode => (
-    <RegisterRefsProvider refs={REFS} readFailed={options.readFailed ?? false} submitAnswer={submitAnswer}>
+    <RegisterRefsProvider refs={REFS} trade={EMPTY_TRADE_REFS} readFailed={options.readFailed ?? false} submitAnswer={submitAnswer}>
       <MessageIdProvider message={current} mode="register" recordProposal={recordProposal}>
         <MessageQuestionsProvider blocks={blocks} answerable={options.answerable ?? true}>
           {(options.render ?? blocks.map((block) => block.index)).map((index) => (
@@ -210,7 +210,7 @@ describe('AssistantQuestionBlock — read-only and fallbacks', () => {
       { id: 'msg-chat', threadId: 'thread-1', userId: 'owner-1', role: 'assistant', content: chatQuestions, createdAt: later, mode: 'chat' },
     ];
     const { container } = render(
-      <RegisterRefsProvider refs={REFS} readFailed={false} submitAnswer={async () => {}}>
+      <RegisterRefsProvider refs={REFS} trade={EMPTY_TRADE_REFS} readFailed={false} submitAnswer={async () => {}}>
         <AssistantStreamingResponse messages={messages} isInterrupted={false} onRetry={() => {}} threadId="thread-1" recordProposal={() => {}}
           changeableMessageId={undefined} onChangeReading={() => {}} />
       </RegisterRefsProvider>,

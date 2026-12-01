@@ -513,6 +513,11 @@ interface AssetDialogProps {
    * (2026-09-14). Ignored in edit mode.
    */
   initialType?: AssetType;
+  /**
+   * Create mode only: the instrument already named elsewhere (the Assistente's trade card, DATI-16),
+   * applied at the create reset beside `initialType`. Ignored in edit mode.
+   */
+  createPrefill?: { name?: string; ticker?: string; isin?: string; currency?: string };
   /** The control that opened the dialog: the focus goes back to it on close (`ResponsiveModal`). */
   returnFocusTo?: React.RefObject<HTMLElement | null>;
   /** The exit animation is over: a host that mounts the dialog only while open unmounts it here. */
@@ -916,7 +921,9 @@ function OwnerSharesRows({
   );
 }
 
-export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType, returnFocusTo, onExitComplete, createEmpty, onCreated }: AssetDialogProps) {
+export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType, createPrefill, returnFocusTo, onExitComplete, createEmpty, onCreated }: AssetDialogProps) {
+  // Primitives, not the object: a parent re-render must never re-reset a form the reader is typing in.
+  const { name: prefillName, ticker: prefillTicker, isin: prefillIsin, currency: prefillCurrency } = createPrefill ?? {};
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const queryClient = useQueryClient();
@@ -1276,14 +1283,14 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       }
     } else {
       reset({
-        ticker: '',
+        ticker: prefillTicker ?? '',
         displayTicker: undefined,
-        name: '',
-        isin: undefined,
+        name: prefillName ?? '',
+        isin: prefillIsin,
         type: initialType ?? 'etf',
         assetClass: TYPE_TO_CLASS[initialType ?? 'etf'],
         subCategory: '',
-        currency: 'EUR',
+        currency: prefillCurrency ?? 'EUR',
         quantity: 0,
         manualPrice: undefined,
         averageCost: undefined,
@@ -1317,7 +1324,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       });
       replaceTiers([]);
     }
-  }, [asset, reset, open, setValue, replaceTiers, initialType]);
+  }, [asset, reset, open, setValue, replaceTiers, initialType, prefillName, prefillTicker, prefillIsin, prefillCurrency]);
 
   // Selects the asset type in step 1, auto-derives the class, and advances to step 2
   const handleTypeSelect = (type: AssetType) => {

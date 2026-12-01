@@ -206,9 +206,14 @@ function buildTradeUpdateDocData(t: AssetTransaction): Record<string, unknown> {
 // Semantic validation (needs Firestore data — kept out of zod)
 // ---------------------------------------------------------------------------
 
-async function assertLedgerInitialized(ownerId: string): Promise<void> {
+/** Whether the account's trade ledger was initialised (its meta document exists): Registra's STRUMENTI block reads it too. */
+export async function isLedgerInitialized(ownerId: string): Promise<boolean> {
   const snap = await adminDb.collection(ASSET_TRANSACTIONS_META_COLLECTION).doc(ownerId).get();
-  if (!snap.exists) {
+  return snap.exists;
+}
+
+async function assertLedgerInitialized(ownerId: string): Promise<void> {
+  if (!(await isLedgerInitialized(ownerId))) {
     // The UI triggers migration before showing any trade affordance, so this is a safety net.
     throw new TradeUseCaseError(409, 'Registro operazioni non ancora inizializzato.');
   }

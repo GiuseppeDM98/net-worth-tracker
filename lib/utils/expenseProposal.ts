@@ -39,8 +39,11 @@ export const EXPENSE_PROPOSAL_LANGUAGE = 'expense-proposal';
 /** The cards one message may carry: a block past the fifth renders as code (the prompt says so too). */
 export const EXPENSE_PROPOSALS_MAX_PER_MESSAGE = 5;
 
-/** A real calendar day: «2026-02-31» has the right shape and is refused, because `Date` would roll it into March. */
-function isCalendarDate(dateIso: string): boolean {
+/**
+ * A real calendar day: «2026-02-31» has the right shape and is refused, because `Date` would roll it into March.
+ * The one calendar check of the proposal schemas (the trades' too).
+ */
+export function isCalendarDate(dateIso: string): boolean {
   const [year, month, day] = dateIso.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
@@ -125,7 +128,7 @@ export function parseExpenseProposal(raw: string): ExpenseProposal | null {
 }
 
 /** The key of a card's outcome on its message: the kind and the block's rank among its language's blocks. */
-export function proposalKey(kind: 'expense' | 'goal' | 'question', index: number): string {
+export function proposalKey(kind: 'expense' | 'goal' | 'question' | 'trade', index: number): string {
   return `${kind}:${index}`;
 }
 
@@ -318,6 +321,8 @@ export interface ResolvedExpenseProposal {
 }
 
 export const PROPOSAL_NO_ACCOUNT_LABEL = 'nessun conto: il saldo non si muove';
+/** A named account the reads do not hold — the expense card and the trade card alike. */
+export const PROPOSAL_ACCOUNT_NOT_FOUND_LABEL = 'conto non trovato';
 /** The line of an instalment that names no loan: written as the form's «nessun prestito». */
 export const PROPOSAL_UNLINKED_INSTALMENT_LABEL = 'Rata non collegata a un prestito';
 /** The problem of a row whose category the account does not have, when it has none at all (not a failed read). */
@@ -525,7 +530,7 @@ export function resolveExpenseProposal(p: ExpenseProposal, refs: ExpenseProposal
     account = accountId ? refs.cashAssets.find((a) => a.id === accountId) : undefined;
     if (p.accountId && !account) {
       problems.push('Il conto proposto non è fra i tuoi conti.');
-      labels.account = 'conto non trovato';
+      labels.account = PROPOSAL_ACCOUNT_NOT_FOUND_LABEL;
     } else if (account) {
       form.linkedCashAssetId = account.id;
       labels.account = account.name;

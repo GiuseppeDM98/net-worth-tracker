@@ -145,8 +145,24 @@ interface TransactionDialogProps {
   asset: Asset;
   /** Present = edit mode (same field-visibility logic as create). */
   transaction?: AssetTransaction | null;
-  /** Opens a new trade already filled in (the PAC's «Registra»). Ignored in edit mode. */
-  prefill?: { type: 'buy' | 'sell'; quantity: number; linkedCashAssetId?: string; note?: string };
+  /**
+   * Opens a new trade already filled in (the PAC's «Registra», the Assistente's trade card). Ignored in
+   * edit mode. `pricePerUnit` is the form's own price field (a bond's quote in percent); `fees` is in the
+   * instrument's currency — the euro field or, on a foreign instrument, the native one.
+   */
+  prefill?: {
+    type: 'buy' | 'sell';
+    quantity: number;
+    linkedCashAssetId?: string;
+    note?: string;
+    date?: Date;
+    pricePerUnit?: number;
+    fees?: number;
+    settledTotalEur?: number;
+    withheldTaxEur?: number;
+  };
+  /** Where the focus goes back at close, for an opener that never held it (the Assistente's card). */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
   /** Called once a NEW trade is saved: the server's result, the form data and the stored EUR unit price (the PAC links its line with them). */
   onCreated?: (result: AssetTransactionMutationResult, data: AssetTransactionFormData, priceEur: number) => void;
 }
@@ -199,14 +215,25 @@ function previewSaleEffect(
   return { value: replayed.state.realizedPnlEur - without, taxableGain };
 }
 
-export function TransactionDialog({ open, onClose, asset, transaction, prefill, onCreated }: TransactionDialogProps) {
+export function TransactionDialog({ open, onClose, asset, transaction, prefill, onCreated, returnFocusTo }: TransactionDialogProps) {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const reducedMotion = useReducedMotion();
   const layoutId = useId();
   const isEdit = !!transaction;
   // Primitives, not the `prefill` object: a parent re-render must never re-reset a form the reader is typing in.
-  const { type: prefillType, quantity: prefillQuantity, linkedCashAssetId: prefillCash, note: prefillNote } = prefill ?? {};
+  const {
+    type: prefillType,
+    quantity: prefillQuantity,
+    linkedCashAssetId: prefillCash,
+    note: prefillNote,
+    pricePerUnit: prefillPrice,
+    fees: prefillFees,
+    settledTotalEur: prefillTotal,
+    withheldTaxEur: prefillTax,
+  } = prefill ?? {};
+  // The day as the form's own field holds it (the edit path's conversion).
+  const prefillDateIso = prefill?.date ? prefill.date.toISOString().split('T')[0] : undefined;
   const isBaseline = transaction?.isBaseline === true;
 
   const { data: allAssets = [] } = useAssets(ownerId);
@@ -352,6 +379,11 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
 
   // Reset on open (Dialog Form Reset Pattern): include `open` in deps + `if (!open) return`, and
   // enumerate EVERY field in the new-record branch so stale values never carry across opens.
+  // The instrument's currency as the broker quotes it: a legacy `GBp` is typed in pounds, as the
+  // server's conversion already assumes.
+  const currency = asset.currency === 'GBp' ? 'GBP' : (asset.currency || 'EUR').toUpperCase();
+  const isEur = currency === 'EUR';
+
   useEffect(() => {
     if (!open) return;
     if (transaction) {
@@ -377,19 +409,19 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     } else {
       reset({
         type: prefillType ?? 'buy',
-        date: todayIso,
+        date: prefillDateIso ?? todayIso,
         quantity: prefillQuantity,
-        pricePerUnit: undefined,
-        fees: undefined,
-        feesNative: undefined,
-        settledTotalEur: undefined,
+        pricePerUnit: prefillPrice,
+        fees: isEur ? prefillFees : undefined,
+        feesNative: isEur ? undefined : prefillFees,
+        settledTotalEur: isEur ? undefined : prefillTotal,
         linkedCashAssetId: prefillCash ?? NO_SETTLEMENT,
-        withheldTaxEur: undefined,
+        withheldTaxEur: prefillTax,
         indexationCoefficient: knownCoefficient,
         note: prefillNote ?? '',
       });
     }
-  }, [open, transaction, prefillType, prefillQuantity, prefillCash, prefillNote, reset, todayIso, isBondPctMode, bondNominal, knownCoefficient]);
+  }, [open, transaction, prefillType, prefillQuantity, prefillCash, prefillNote, prefillDateIso, prefillPrice, prefillFees, prefillTotal, prefillTax, isEur, reset, todayIso, isBondPctMode, bondNominal, knownCoefficient]);
 
   const isAdjustment = type === 'adjustment';
   const heldQuantity = asset.quantity;
@@ -400,10 +432,6 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     return resolveBondPrice(pricePerUnit, quoteBasis, isBondWithIsin);
   }, [pricePerUnit, quoteBasis, isBondWithIsin]);
 
-  // The instrument's currency as the broker quotes it: a legacy `GBp` is typed in pounds, as the
-  // server's conversion already assumes.
-  const currency = asset.currency === 'GBp' ? 'GBP' : (asset.currency || 'EUR').toUpperCase();
-  const isEur = currency === 'EUR';
   // The two foreign fields: a buy or a sale on a foreign instrument, never an adjustment or a baseline.
   const showsForeignFields = !isEur && !isAdjustment && !isBaseline;
   // A fee saved in euro before 2026-11-23 lives inside a euro total typed alone (owner, 2026-11-23):
@@ -514,9 +542,10 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     asset.taxRate
   );
   useEffect(() => {
-    if (!open || isEdit || type !== 'sell' || isTaxTyped) return;
+    // A tax the opener prefilled is the owner's word (the Assistente's card): the estimate does not overwrite it.
+    if (!open || isEdit || type !== 'sell' || isTaxTyped || prefillTax !== undefined) return;
     setValue('withheldTaxEur', estimatedTax);
-  }, [open, isEdit, type, isTaxTyped, estimatedTax, setValue]);
+  }, [open, isEdit, type, isTaxTyped, prefillTax, estimatedTax, setValue]);
 
   const taxEur = type === 'sell' && withheldTaxEur !== undefined && !isNaN(withheldTaxEur) && withheldTaxEur > 0 ? withheldTaxEur : 0;
   const hasSettlement = linkedCashAssetId !== NO_SETTLEMENT;
@@ -739,6 +768,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
       reading={reading}
       width="md"
       footer={footer}
+      returnFocusTo={returnFocusTo}
     >
       <form id={formId} autoComplete="off" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Type selector — segmented pill (DESIGN.md Variant B). Disabled in edit; locked for baseline. */}

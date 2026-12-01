@@ -2,14 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 
 /**
- * fetchFreshLedgerMeta (lib/hooks/useAssetTransactions.ts): the ledger meta as the SERVER holds it
+ * fetchFreshLedgerMeta (lib/hooks/useAssetLedgerMeta.ts): the ledger meta as the SERVER holds it
  * now. The meta query is persisted to IndexedDB, `null` included, so a restored `null` on an account
  * migrated from another device must not decide which path a new ledger asset takes (2026-11-12).
  */
 
 const mocks = vi.hoisted(() => ({ getAssetLedgerMeta: vi.fn() }));
 
-vi.mock('@/lib/services/assetTransactionService', () => ({
+vi.mock('@/lib/services/assetLedgerMetaService', () => ({
   getAssetTransactions: vi.fn(),
   getAssetLedgerMeta: mocks.getAssetLedgerMeta,
   createAssetTransaction: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock('@/lib/services/assetTransactionService', () => ({
   deleteAssetTransaction: vi.fn(),
 }));
 
-import { fetchFreshLedgerMeta } from '@/lib/hooks/useAssetTransactions';
+import { fetchFreshLedgerMeta } from '@/lib/hooks/useAssetLedgerMeta';
 import { queryKeys } from '@/lib/query/queryKeys';
 
 describe('fetchFreshLedgerMeta', () => {

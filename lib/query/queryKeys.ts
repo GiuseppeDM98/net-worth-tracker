@@ -149,6 +149,12 @@ export const queryKeys = {
   // symbols joined by `,`; never persisted (a price read from a restored cache is not today's).
   adviceQuotes: (symbolsKey: string) => ['advice-quotes', symbolsKey] as const,
 
+  // The quote of ONE ticker a trade card of the Assistente names (DATI-16): does Yahoo know it, in
+  // which currency. Never persisted, for the same reason.
+  prices: {
+    quote: (ticker: string) => ['price-quote', ticker] as const,
+  },
+
   // Model portfolio (PAC / Accumulo) — one document per account, `modelPortfolios/{ownerId}`.
   modelPortfolio: {
     byOwner: (userId: string) => ['model-portfolio', userId] as const,

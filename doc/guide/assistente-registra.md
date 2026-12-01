@@ -1,13 +1,13 @@
 # Assistente › Registra
 
 > **When to open this guide** — whoever touches the Assistente's `register` mode: the proposal card, the questions,
-> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge. Split from
+> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (DATI-16). Split from
 > `doc/guide/assistente.md` on 2026-11-16 (the guide had passed 500 lines); the rest of the Assistente — the modes, the
-> prompts, the stream, the router, the goals, the page — stays there. E2E: the five `e2e/assistant.register*.spec.ts`.
+> prompts, the stream, the router, the goals, the page — stays there. E2E: the seven `e2e/assistant.register*.spec.ts`.
 
 ## Files
 
-- **Registra** (2026-11): pure `lib/utils/{expenseProposal,assistantRegisterContext,assistantStreamBuffer,assistantQuestionBlocks}.ts` (the question helpers in `lib/utils/questionSet.ts`), `components/assistant/{ExpenseProposalCard,MessageIdContext,RegisterRefsContext,AssistantQuestionBlock,MessageQuestionsContext}.tsx`, `components/assistant/tiles/RegistraContestoTile.tsx`, `app/api/ai/assistant/threads/[threadId]/messages/[messageId]/route.ts` (the PATCH of a card's outcome), `fetchRegisterInputs` in `assistantMonthContextService.ts`, `ExpenseDialog`'s `initialValues` (doc/guide/dialog.md), `parseCashflowMonthParam` in `lib/utils/period.ts`. Suites: `expenseProposal`, `assistantRegisterContext`, `assistantStreamBuffer`, `assistantQuestionBlocks`, `questionSet`, `assistantQuestionBlock` (`.test.tsx`), `assistantAnswerTail` (the starters), `assistantMessageRoute`, `expenseProposalCard`, `goalProposalCard`, `assistantStreamingResponse`, `assistantComposer`, `useAssistantStreaming`, `expenseDialogInitialValues`, `assistantCompanionScene`, `assistantHeader` (the last eight `.test.tsx`), and the five E2E specs with the emulators up.
+- **Registra** (2026-11): pure `lib/utils/{expenseProposal,tradeProposal,tradeProposalBlock,proposalCardState,assistantRegisterContext,assistantStreamBuffer,assistantQuestionBlocks}.ts` (the question helpers in `lib/utils/questionSet.ts`), `components/assistant/{ExpenseProposalCard,TradeProposalCard,MessageIdContext,RegisterRefsContext,AssistantQuestionBlock,MessageQuestionsContext}.tsx`, `components/assistant/tiles/RegistraContestoTile.tsx`, `app/api/ai/assistant/threads/[threadId]/messages/[messageId]/route.ts` (the PATCH of a card's outcome), `fetchRegisterInputs` in `assistantMonthContextService.ts`, `ExpenseDialog`'s `initialValues` (doc/guide/dialog.md), `TransactionDialog`'s `prefill`/`returnFocusTo` and `AssetDialog`'s `createPrefill` (doc/guide/registro-operazioni.md), `isLedgerInitialized` in `lib/server/assetTransactionUseCase.ts`, `parseCashflowMonthParam` in `lib/utils/period.ts`. Suites: `expenseProposal`, `tradeProposal`, `proposalCardState`, `tradeProposalCard` (`.test.tsx`), `assistantRegisterContext`, `assistantStreamBuffer`, `assistantQuestionBlocks`, `questionSet`, `assistantQuestionBlock` (`.test.tsx`), `assistantAnswerTail` (the starters), `assistantMessageRoute`, `expenseProposalCard`, `goalProposalCard`, `assistantStreamingResponse`, `assistantComposer`, `useAssistantStreaming`, `expenseDialogInitialValues`, `assistantCompanionScene`, `assistantHeader` (the last eight `.test.tsx`), and the seven E2E specs with the emulators up.
 
 ## Registra (2026-11)
 
@@ -139,6 +139,68 @@ and the Assistente asks what it needs with options before proposing.
   the Admin SDK, `done` with the planted id), so the PATCH and the reload run on the real routes. The page needs the key
   in `.env.local` to render the composer; no request reaches a model (doc/guide/e2e-playwright.md).
 
+## Operazioni sui titoli (DATI-16, 2026-11-30)
+
+«Ho comprato 10 azioni Alfa a 50 euro» becomes a card that records the trade on the instrument — and creates the
+instrument first when it is new. The fourth kind of block of the protocol.
+
+- **What the model knows**: the block STRUMENTI after IMMOBILI (`formatRegisterContextForPrompt`) — every asset of a
+  ledger type (`isLedgerAssetType`, the zeroed ones too) as `[id] Nome · TICKER · Tipo · VALUTA · quantità 12,5` (the
+  ticker the user sees, a legacy `GBp` printed `GBP`, the quantity trimmed to 8 decimals), `nessuno strumento` when
+  empty, and the single line `Registro operazioni: non attivo` when the ledger's meta is absent
+  (`isLedgerInitialized`, read by `fetchRegisterInputs`). The contract's section «## Operazioni sui titoli» says the
+  block's shape, the Yahoo ticker with the exchange's suffix, the questions `trade:ticker`, `trade:total` and `trade:fee` (a fee not said is asked once, «Nessuna
+  commissione» or written — never assumed zero; a bond's form asks it itself; owner, phase F 2026-12-01), at most
+  three blocks (`TRADE_PROPOSALS_MAX_PER_MESSAGE`), never a Cashflow row for the same movement. The router's `register` names «un acquisto o una
+  vendita di titoli». The system stays one constant: the instruments are data.
+- **The block**: ````trade-proposal``` — `lib/utils/tradeProposal.ts` (`tradeProposalSchema`: exactly one of
+  `assetId` and `newInstrument`, a past or present day). `resolveTradeProposal` turns it into the trade the ledger
+  posts, or into the reason it cannot: an unknown instrument, a non-ledger one, an account not in euro, an oversell, a
+  fee over a sale's value, the ledger off. A «new» instrument already held — by ticker, by the ticker shown, or by ISIN
+  — is the held one, with a muted note («Hai già …»).
+- **The card** (`TradeProposalCard.tsx`, LAZY: `MarkdownPre` mounts `TradeProposalBlock` through `lazyComponent`, the
+  block parsed inside the chunk; the frame of an empty tile stands in while it arrives). A `register` message only, the
+  first three blocks; a fourth stays code. Its state comes from `describeProposalCardState`
+  (`lib/utils/proposalCardState.ts`, the state of every non-expense card: saved, interrupted, saving, open), the
+  outcome saved under `proposals["trade:N"]` (`proposalPatchSchema` accepts `trade`).
+  - **A new instrument's ticker** is asked of `/api/prices/quote` (`queryKeys.prices.quote`, never persisted, 5
+    minutes): «Controllo il ticker…» while it answers, «Il ticker non ha una quotazione» when it does not; the quote's
+    currency is the instrument's (pence are pounds); a currency outside the list is refused, and the card then says
+    only that — no price field, no rate asked (collaudo 2026-12-01). Not in the demo, not for a bond, not for an
+    instrument already held.
+  - **While the page reads** (`readsLoading`): «Leggo strumenti e conti…», and nothing computed on reads it does not
+    hold yet — no lines, no total, no account; «Controllo il ticker…» only while a quote is on its way. A named
+    account the reads do not hold reads «conto non trovato» (`PROPOSAL_ACCOUNT_NOT_FOUND_LABEL`, the expense card's
+    too), never «nessun conto».
+  - **«Conferma»** writes in the browser, module-level `writeTradeProposal`: `createAsset` EMPTY (quantity 0,
+    `createdEmpty`, as the asset form since DATI-06) and THEN `createAssetTransaction` on its id — the server derives
+    the position, writes the fee's row, moves the account and the announced dividends. `writtenIds` holds the trade
+    and, when the card created it, the instrument. A purchase that fails after the create keeps the instrument («Mai
+    comprato» in Patrimonio): the line says «Strumento creato, ma l'acquisto non è stato registrato», the button reads
+    «Riprova», and the retry posts the trade alone. Then `invalidateTradeCaches` (exported for the card) and the PATCH;
+    the toast says the fee's missing category and the announced dividends as `TransactionDialog` does.
+  - **Another currency** (C2): under the total, `describeTradeFx` and «≈ … €» from `resolveTradeFx` on `useFxRate` —
+    «Leggo il cambio…» while it loads, «Cambio non disponibile: il totale si calcola al salvataggio.» without a rate
+    (not a block), `describeTotalOff` when the euro total is far from the ECB rate (a block). A preview: the server
+    decides.
+  - **A price said in another currency** (decision 85): the card stops with «Lo strumento è quotato in USD: il prezzo
+    che hai scritto è in EUR. Correggi il prezzo.» and a field «Prezzo per unità in USD»; a positive value enables
+    «Conferma» and is the price posted. The model never converts; the outcome keeps no trace of the field.
+  - **A bond** goes through the app's two forms (its price is a quote, the forms know the nominal and the coupons):
+    «Nominale 5.000 € · quotazione 99,5», no total, ONE button «Completa nel modulo». A held bond opens
+    `TransactionDialog` prefilled (day, quote, quantity, fee, euro total, account, tax, note); a new one opens
+    `AssetDialog` on «Obbligazione» with `createPrefill` (name, ticker, ISIN, currency), whose `onRegisterTrade` opens
+    the trade form on the created bond. The trade form's `onCreated` closes the card as written; a form closed
+    without a purchase leaves it open. Both forms lazy, `returnFocusTo` the card's button.
+- **The first load stays light**: the block's constants are `lib/utils/tradeProposalBlock.ts` (the schema and the
+  resolver come with the card's chunk) and the meta is read by `useAssetLedgerMeta.ts`, never through the trade hooks.
+- **The browser's references**: `useRegisterReads` gives `trade: TradeProposalRefs` — the ledger's instruments, the
+  cash accounts, `ledgerReady` from `useAssetLedgerMeta` (`null` while it loads; a `null` meta from the restored
+  cache is asked once more with `fetchFreshLedgerMeta` before it reads «off»; a failed read joins `readFailed`).
+- **E2E**: `e2e/assistant.register.trade.spec.ts` (a buy on «Azione Alfa», a new instrument) and
+  `.trade.mobile.spec.ts` (390, the price field open); `tradeBlock` and `routeQuotesAndRates` in
+  `e2e/assistantRegister.ts` — the quote and the rate always routed.
+
 ## Per-page blind spots
 
 - **A row written from Registra carries no mark**: in Tracciamento it is a row like any other — and never «Legata all'immobile»: «Modifica» sets it.
@@ -148,6 +210,12 @@ and the Assistente asks what it needs with options before proposing.
   no per-user «always ask the account» setting (the asking policy is the contract's thresholds); it is a mode of the
   Assistente, never a page under Cashflow; what belongs to ONE mode never enters `formatBundleForPrompt` or
   `ASSISTANT_SYSTEM_CORE`, which the emails read too.
+- **What the trade card does not do** (DATI-16): an adjustment and a hand-priced instrument are not proposed (Patrimonio);
+  editing or deleting a trade is not done from the chat; a bond goes through the form, never the card's own write. The
+  card's euro figure is a preview. A new instrument takes the form's defaults and the model's type (correct it in
+  Patrimonio); one quoted in a currency outside the list is refused. After a corrected price the fee stays as written.
+  Two cards of one message on the same instrument each check the holding before either writes. A day at the weekend
+  takes the ECB rate of the working day before. More than three trades are proposed three at a time («Ne restano N»).
 - **Registra does not record a dividend** (2026-11-25): a dividend — its two withholdings, its rate, «Netto accreditato
   in euro» — is entered from Cashflow › Dividendi (doc/guide/cashflow-dividendi.md § A dividend of a foreign issuer); an
   income row typed in Registra is a plain income, with no record in the registry.

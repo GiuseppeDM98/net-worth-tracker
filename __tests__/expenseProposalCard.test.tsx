@@ -62,7 +62,7 @@ vi.mock('@/components/expenses/ExpenseDialog', () => ({
 import { ExpenseProposalCard } from '@/components/assistant/ExpenseProposalCard';
 import { MessageIdProvider } from '@/components/assistant/MessageIdContext';
 import { MessageQuestionsProvider } from '@/components/assistant/MessageQuestionsContext';
-import { RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
+import { EMPTY_TRADE_REFS, RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
 import { AI_GENERATED_EYEBROW_CLASS, AI_GENERATED_SURFACE_CLASS } from '@/lib/constants/aiAccent';
 import { COSTUME_FRAME_RADIUS_CLASS, COSTUME_GENERATED_FILL_CLASS } from '@/lib/constants/themeCostume';
 import { queryKeys } from '@/lib/query/queryKeys';
@@ -123,7 +123,7 @@ function renderCard(p: ExpenseProposal, options: HostOptions = {}) {
   };
   const tree = (current: AssistantMessage): ReactNode => (
     <QueryClientProvider client={queryClient}>
-      <RegisterRefsProvider refs={{ ...REFS, ...options.refs }} readFailed={options.readFailed ?? false} submitAnswer={async () => {}}>
+      <RegisterRefsProvider refs={{ ...REFS, ...options.refs }} trade={EMPTY_TRADE_REFS} readFailed={options.readFailed ?? false} submitAnswer={async () => {}}>
         <MessageIdProvider message={current} mode="register" recordProposal={recordProposal}>
           <MessageQuestionsProvider blocks={options.withQuestion ? [QUESTION_BLOCK] : []} answerable>
             <ExpenseProposalCard proposal={p} index={options.index ?? 0} />
@@ -200,7 +200,7 @@ describe('ExpenseProposalCard — the row', () => {
   it('says a row with no account moves no balance', () => {
     const { container } = render(
       <QueryClientProvider client={new QueryClient()}>
-        <RegisterRefsProvider refs={{ ...REFS, defaults: { debitId: null, creditId: null } }} readFailed={false} submitAnswer={async () => {}}>
+        <RegisterRefsProvider refs={{ ...REFS, defaults: { debitId: null, creditId: null } }} trade={EMPTY_TRADE_REFS} readFailed={false} submitAnswer={async () => {}}>
           <MessageIdProvider message={{ id: 'msg-1', threadId: 'thread-1', userId: 'owner-1', role: 'assistant', content: '', createdAt: NOW, mode: 'register' }} mode="register" recordProposal={() => {}}>
             <ExpenseProposalCard proposal={proposal()} index={0} />
           </MessageIdProvider>
