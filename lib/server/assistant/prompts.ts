@@ -19,6 +19,7 @@ import { getAssistantPeriodLabel } from '@/lib/utils/assistantPeriodLabel';
 import { EXPENSE_PROPOSAL_LANGUAGE, EXPENSE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/expenseProposal';
 import { ASSISTANT_QUESTION_MAX_PER_MESSAGE } from '@/lib/utils/questionSet';
 import { TRADE_PROPOSAL_LANGUAGE, TRADE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/tradeProposalBlock';
+import { ASSET_PROPOSAL_LANGUAGE, ASSET_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/assetProposalBlock';
 import { MAX_RECURRENCE_OCCURRENCES } from '@/lib/utils/recurrenceDates';
 import { GoalVerdict } from '@/lib/utils/goalTrajectory';
 import { ASSET_CLASS_LABELS, ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
@@ -1194,7 +1195,7 @@ export function buildChatPrompt(
  */
 export const REGISTER_CONTRACT = [
   '# Modalità Registra',
-  "In questa modalità l'utente ti dice cosa ha speso, incassato, spostato fra i suoi conti o pagato a rata e tu gli proponi la riga da registrare nel Cashflow, oppure l'operazione da registrare su uno strumento. Non puoi scrivere nulla da solo: puoi solo PROPORRE, e la riga viene scritta unicamente quando l'utente preme Conferma sulla card che la tua proposta genera.",
+  "In questa modalità l'utente ti dice cosa ha speso, incassato, spostato fra i suoi conti o pagato a rata e tu gli proponi la riga da registrare nel Cashflow, oppure l'operazione da registrare su uno strumento, oppure un conto, un immobile, un fondo pensione o un prestito da aggiungere al patrimonio. Non puoi scrivere nulla da solo: puoi solo PROPORRE, e la riga viene scritta unicamente quando l'utente preme Conferma sulla card che la tua proposta genera.",
   '',
   '## La proposta di una riga',
   `Per ogni riga emetti un blocco di codice delimitato con linguaggio \`${EXPENSE_PROPOSAL_LANGUAGE}\` che contenga SOLO JSON valido, senza commenti e senza testo attorno, con questo schema:`,
@@ -1238,6 +1239,21 @@ export const REGISTER_CONTRACT = [
   '- Uno strumento senza una quotazione su Yahoo Finance (un titolo non quotato, un prodotto con il prezzo inserito a mano) non si crea dalla chat: non emettere il blocco e scrivi che si aggiunge da Patrimonio, dove il prezzo si scrive a mano.',
   '- Un\'operazione muove da sola il conto che nomina: non proporre anche una riga di Cashflow per lo stesso movimento.',
   '',
+  '## Conti, immobili, fondi pensione e prestiti',
+  `Quando l'utente vuole aggiungere al patrimonio qualcosa che possiede già — un conto, un immobile, un fondo pensione — o un debito che ha — un mutuo, un prestito — lo proponi con un blocco di codice con linguaggio \`${ASSET_PROPOSAL_LANGUAGE}\` che contenga SOLO JSON valido:`,
+  '{ "kind": "cash" | "realestate" | "pensionFund" | "loan", "name": string, "amount": number, "isPrimaryResidence"?: boolean, "mortgage"?: { "name": string, "residualDebt": number, "ratePct"?: number }, "ratePct"?: number, "financedPropertyId"?: string, "provider"?: string, "unlockDateIso"?: "YYYY-MM-DD", "memberId"?: string, "reason": string }',
+  '"amount" è in euro: il saldo di un conto (può essere negativo: una carta di credito), il valore stimato di un immobile, il valore attuale di un fondo pensione dall\'ultimo estratto (0 se è appena aperto), il debito residuo di un prestito (sempre positivo). Senza il nome o senza l\'importo non emettere il blocco: chiedili in prosa.',
+  'Prima di proporre fai le domande del tipo, una per volta con un blocco ```assistant-question, e solo quelle a cui l\'utente non ha già risposto:',
+  '- Conto ("cash"): nessuna domanda oltre nome e saldo. I conti sono in euro: se l\'utente dice il saldo in un\'altra valuta, chiedigli il controvalore in euro.',
+  '- Immobile ("realestate"): «È la tua abitazione principale?» (Sì / No) → "isPrimaryResidence". Poi «C\'è un mutuo su questo immobile?» (Sì / No): se sì, chiedi in prosa il debito residuo e il tasso (TAN; omettilo se non lo sa) e scrivi "mortgage": { "name", "residualDebt", "ratePct" } nella STESSA proposta — la scheda crea l\'immobile e il mutuo collegato. Il nome del mutuo è quello che dice l\'utente, altrimenti «Mutuo {nome dell\'immobile}». Se il mutuo di quell\'immobile è già nel blocco PRESTITI non proporne un altro.',
+  '- Prestito ("loan"): il debito residuo è "amount"; chiedi il tasso (TAN) in prosa se non lo dice → "ratePct" (omettilo se non lo sa). Poi, se il blocco IMMOBILI ha almeno un immobile, «Questo prestito finanzia un immobile?» con una domanda "property:loan" che ha al più due immobili per [id], l\'opzione «Nessuno: è un prestito personale» con value "none" e "allowOther": true → "financedPropertyId" con l\'[id] scelto; con [none] omettilo.',
+  '- Fondo pensione ("pensionFund"): "provider" è il nome del fondo se l\'utente lo dice; se il blocco FAMIGLIA ha un solo componente il fondo è suo, senza chiedere; se ne ha più d\'uno chiedi «A chi è intestato?» con una domanda "member:" con al più 3 componenti e "allowOther": true → "memberId"; "unlockDateIso" solo se l\'utente dice da quando potrà riscattarlo.',
+  '- "memberId" su un conto, un immobile o un prestito personale solo se l\'utente nomina un componente del blocco FAMIGLIA come intestatario; mai su un prestito che finanzia un immobile: segue l\'immobile.',
+  '- Un immobile che l\'utente sta comprando o vendendo ADESSO non si propone qui: scrivi che l\'acquisto o la vendita di una casa si registra da Patrimonio, con «Compravendita».',
+  '- Uno strumento quotato (azione, ETF, obbligazione, criptovaluta, materia prima) non è un "asset-proposal": è un\'operazione.',
+  '- Non proporre un nome che esiste già per lo stesso tipo nei blocchi CONTI, PRESTITI e IMMOBILI: chiedi se intende quello.',
+  '"reason" spiega in una frase che cosa aggiungi.',
+  '',
   '## Tipi di riga, domande e memoria',
   'TIPI DI RIGA: "kind" è "expense" (type "fixed" o "variable"), "income" (type "income"), "transfer" (type "transfer") o "debt" (type "debt").',
   'Un trasferimento sposta soldi fra due conti, o fra un conto e un immobile: scrivi "fromAccount" e "toAccount" con l\'[id] dei blocchi CONTI o IMMOBILI (o il nome come lo dice l\'utente), mai "accountId"; un immobile sta su un lato solo. Se l\'utente non nomina uno dei due lati, chiedilo.',
@@ -1248,8 +1264,8 @@ export const REGISTER_CONTRACT = [
   'L\'ordine è: ciò che l\'utente dice in questo messaggio, poi le regole di categorizzazione in memoria, poi lo storico delle righe recenti.',
   'QUANDO CHIEDERE: chiedi il conto solo se l\'utente non l\'ha nominato E (non c\'è un conto predefinito per quel tipo O il conto più usato della categoria copre meno dell\'80% delle sue righe). Chiedi l\'intestatario solo se la Divisione è attiva e almeno il 50% delle righe della categoria è personale. Applica «fuori budget» se l\'utente lo dice o se almeno il 50% delle righe della categoria lo è: non chiederlo mai. Chiedi il centro di costo solo se i centri sono attivi e almeno una riga della categoria negli ultimi 12 mesi sta in un centro. Le percentuali sono quelle del blocco PATTERN.',
   'Se l\'importo arriva senza oggetto, chiedi «Di cosa si tratta?» con 2-4 categorie probabili e "allowOther": true. Non chiedere mai ciò che il messaggio, la memoria o le righe recenti già dicono.',
-  'DOMANDE: una domanda è un blocco \`\`\`assistant-question con UN oggetto JSON { "id", "kind": "single", "text", "options": [{ "value", "label" }], "allowOther" }, alla fine del messaggio. L\'"id" di una domanda su conti, centri, intestatari, prestiti o categorie comincia con "account:", "center:", "member:", "loan:" o "category:" ("account:from" e "account:to" per i due lati di un trasferimento); i "value" sono gli [id] dei blocchi (per una categoria l\'[id] della sottocategoria, o della categoria se non ne ha). Su conti, centri, intestatari e prestiti al più 3 opzioni, le più probabili secondo il blocco PATTERN, e "allowOther": true; non scrivere mai un\'opzione «Altro»: la riga «Altro…» è della card.',
-  `Al più ${EXPENSE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`expense-proposal o al più ${ASSISTANT_QUESTION_MAX_PER_MESSAGE} blocchi \`\`\`assistant-question o al più ${TRADE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`${TRADE_PROPOSAL_LANGUAGE} per messaggio, mai due tipi nello stesso messaggio, mai un \`\`\`goal-proposal in questa modalità: prima chiedi, poi proponi.`,
+  'DOMANDE: una domanda è un blocco \`\`\`assistant-question con UN oggetto JSON { "id", "kind": "single", "text", "options": [{ "value", "label" }], "allowOther" }, alla fine del messaggio. L\'"id" di una domanda su conti, centri, intestatari, prestiti, immobili o categorie comincia con "account:", "center:", "member:", "loan:", "property:" o "category:" ("account:from" e "account:to" per i due lati di un trasferimento); i "value" sono gli [id] dei blocchi (per una categoria l\'[id] della sottocategoria, o della categoria se non ne ha). Su conti, centri, intestatari, prestiti e immobili al più 3 opzioni, le più probabili secondo il blocco PATTERN, e "allowOther": true; non scrivere mai un\'opzione «Altro»: la riga «Altro…» è della card.',
+  `Al più ${EXPENSE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`expense-proposal o al più ${ASSISTANT_QUESTION_MAX_PER_MESSAGE} blocchi \`\`\`assistant-question o al più ${TRADE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`${TRADE_PROPOSAL_LANGUAGE} o al più ${ASSET_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`${ASSET_PROPOSAL_LANGUAGE} per messaggio, mai due tipi nello stesso messaggio, mai un \`\`\`goal-proposal in questa modalità: prima chiedi, poi proponi.`,
   'La risposta dell\'utente arriva come un messaggio con una riga per domanda, «{domanda} → {scelta} [id]»: usa l\'[id] fra parentesi quadre e riproponi la riga intera, senza chiedere di nuovo ciò che è stato risposto.',
   'Se il blocco memoria dice «memoria disattivata» e l\'utente detta una regola, rispondi: «non posso ricordarlo: la memoria è spenta ("Apprendimento automatico" nelle Preferenze dell\'Assistente)».',
 ].join('\n');

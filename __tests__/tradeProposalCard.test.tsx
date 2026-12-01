@@ -79,7 +79,7 @@ vi.mock('@/components/assets/AssetDialog', () => ({
 import { TradeProposalCard } from '@/components/assistant/TradeProposalCard';
 import { MessageIdProvider } from '@/components/assistant/MessageIdContext';
 import { MessageQuestionsProvider } from '@/components/assistant/MessageQuestionsContext';
-import { RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
+import { EMPTY_ASSET_REFS, RegisterRefsProvider } from '@/components/assistant/RegisterRefsContext';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { describeAnnouncedDividendsOutcome } from '@/lib/utils/announcedDividendsOutcome';
 import type { ExpenseProposalRefs } from '@/lib/utils/expenseProposal';
@@ -131,7 +131,7 @@ function renderCard(p: TradeProposal, options: HostOptions = {}) {
   };
   const tree = (): ReactNode => (
     <QueryClientProvider client={queryClient}>
-      <RegisterRefsProvider refs={EXPENSE_REFS} trade={trade} readFailed={false} readsLoading={options.readsLoading} submitAnswer={async () => {}}>
+      <RegisterRefsProvider refs={EXPENSE_REFS} trade={trade} asset={EMPTY_ASSET_REFS} readFailed={false} readsLoading={options.readsLoading} submitAnswer={async () => {}}>
         <MessageIdProvider message={message} mode="register" recordProposal={recordProposal}>
           <MessageQuestionsProvider blocks={[]} answerable>
             <TradeProposalCard proposal={p} index={0} />

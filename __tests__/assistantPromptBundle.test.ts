@@ -834,8 +834,8 @@ describe('the Registra prompt (2026-11)', () => {
       'L\'ordine è: ciò che l\'utente dice in questo messaggio, poi le regole di categorizzazione in memoria, poi lo storico delle righe recenti.',
       'QUANDO CHIEDERE: chiedi il conto solo se l\'utente non l\'ha nominato E (non c\'è un conto predefinito per quel tipo O il conto più usato della categoria copre meno dell\'80% delle sue righe). Chiedi l\'intestatario solo se la Divisione è attiva e almeno il 50% delle righe della categoria è personale. Applica «fuori budget» se l\'utente lo dice o se almeno il 50% delle righe della categoria lo è: non chiederlo mai. Chiedi il centro di costo solo se i centri sono attivi e almeno una riga della categoria negli ultimi 12 mesi sta in un centro. Le percentuali sono quelle del blocco PATTERN.',
       'Se l\'importo arriva senza oggetto, chiedi «Di cosa si tratta?» con 2-4 categorie probabili e "allowOther": true. Non chiedere mai ciò che il messaggio, la memoria o le righe recenti già dicono.',
-      'DOMANDE: una domanda è un blocco ```assistant-question con UN oggetto JSON { "id", "kind": "single", "text", "options": [{ "value", "label" }], "allowOther" }, alla fine del messaggio. L\'"id" di una domanda su conti, centri, intestatari, prestiti o categorie comincia con "account:", "center:", "member:", "loan:" o "category:" ("account:from" e "account:to" per i due lati di un trasferimento); i "value" sono gli [id] dei blocchi (per una categoria l\'[id] della sottocategoria, o della categoria se non ne ha). Su conti, centri, intestatari e prestiti al più 3 opzioni, le più probabili secondo il blocco PATTERN, e "allowOther": true; non scrivere mai un\'opzione «Altro»: la riga «Altro…» è della card.',
-      `Al più ${EXPENSE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`expense-proposal o al più ${ASSISTANT_QUESTION_MAX_PER_MESSAGE} blocchi \`\`\`assistant-question o al più 3 blocchi \`\`\`trade-proposal per messaggio, mai due tipi nello stesso messaggio, mai un \`\`\`goal-proposal in questa modalità: prima chiedi, poi proponi.`,
+      'DOMANDE: una domanda è un blocco ```assistant-question con UN oggetto JSON { "id", "kind": "single", "text", "options": [{ "value", "label" }], "allowOther" }, alla fine del messaggio. L\'"id" di una domanda su conti, centri, intestatari, prestiti, immobili o categorie comincia con "account:", "center:", "member:", "loan:", "property:" o "category:" ("account:from" e "account:to" per i due lati di un trasferimento); i "value" sono gli [id] dei blocchi (per una categoria l\'[id] della sottocategoria, o della categoria se non ne ha). Su conti, centri, intestatari, prestiti e immobili al più 3 opzioni, le più probabili secondo il blocco PATTERN, e "allowOther": true; non scrivere mai un\'opzione «Altro»: la riga «Altro…» è della card.',
+      `Al più ${EXPENSE_PROPOSALS_MAX_PER_MESSAGE} blocchi \`\`\`expense-proposal o al più ${ASSISTANT_QUESTION_MAX_PER_MESSAGE} blocchi \`\`\`assistant-question o al più 3 blocchi \`\`\`trade-proposal o al più 2 blocchi \`\`\`asset-proposal per messaggio, mai due tipi nello stesso messaggio, mai un \`\`\`goal-proposal in questa modalità: prima chiedi, poi proponi.`,
       'La risposta dell\'utente arriva come un messaggio con una riga per domanda, «{domanda} → {scelta} [id]»: usa l\'[id] fra parentesi quadre e riproponi la riga intera, senza chiedere di nuovo ciò che è stato risposto.',
       'Se il blocco memoria dice «memoria disattivata» e l\'utente detta una regola, rispondi: «non posso ricordarlo: la memoria è spenta ("Apprendimento automatico" nelle Preferenze dell\'Assistente)».',
     ];
@@ -849,7 +849,7 @@ describe('the Registra prompt (2026-11)', () => {
     // the Registra details): «fuori budget only when the user says it», «the default account, unless the user names
     // another» and «a centre or a member only when the user names it» contradicted the thresholds and the questions
     // printed below them, and the opening still described spending and income alone.
-    expect(REGISTER_CONTRACT).toContain("In questa modalità l'utente ti dice cosa ha speso, incassato, spostato fra i suoi conti o pagato a rata e tu gli proponi la riga da registrare nel Cashflow, oppure l'operazione da registrare su uno strumento.");
+    expect(REGISTER_CONTRACT).toContain("In questa modalità l'utente ti dice cosa ha speso, incassato, spostato fra i suoi conti o pagato a rata e tu gli proponi la riga da registrare nel Cashflow, oppure l'operazione da registrare su uno strumento, oppure un conto, un immobile, un fondo pensione o un prestito da aggiungere al patrimonio.");
     expect(REGISTER_CONTRACT).toContain('- Il conto è quello che l\'utente nomina o sceglie rispondendo a una domanda "account:" (il suo [id]); se non lo nomina e QUANDO CHIEDERE non dice di chiederlo, è il predefinito del tipo (addebito per una spesa e per una rata, accredito per un\'entrata): ometti `accountId`.');
     expect(REGISTER_CONTRACT).toContain('- `costCenterId` e `memberId` solo se il loro blocco è attivo e l\'utente li nomina o li sceglie rispondendo a una domanda; `excludeFromBudget` su una spesa o una rata quando QUANDO CHIEDERE lo applica.');
     expect(REGISTER_CONTRACT).not.toContain('solo su una spesa che l\'utente dice fuori dal budget');
@@ -871,10 +871,30 @@ describe('the Registra prompt (2026-11)', () => {
     expect(REGISTER_CONTRACT).toContain('- Uno strumento senza una quotazione su Yahoo Finance (un titolo non quotato, un prodotto con il prezzo inserito a mano) non si crea dalla chat: non emettere il blocco e scrivi che si aggiunge da Patrimonio, dove il prezzo si scrive a mano.');
     expect(REGISTER_CONTRACT).toContain('Al massimo 3 blocchi per messaggio');
     expect(REGISTER_CONTRACT).toContain('«Ne restano N: vuoi che continui?»');
-    expect(REGISTER_CONTRACT).toContain('o al più 3 blocchi ```trade-proposal per messaggio, mai due tipi nello stesso messaggio');
+    expect(REGISTER_CONTRACT).toContain('o al più 3 blocchi ```trade-proposal o al più 2 blocchi ```asset-proposal per messaggio, mai due tipi nello stesso messaggio');
     expect(REGISTER_CONTRACT.indexOf('## Operazioni sui titoli')).toBeLessThan(REGISTER_CONTRACT.indexOf('## Tipi di riga, domande e memoria'));
     const a = buildRegisterPrompt('ho comprato 10 Alfa a 50 euro', PREFERENCES, [], REGISTER_BLOCK, null);
     const b = buildRegisterPrompt('vendi Beta', PREFERENCES, [], '--- REGISTRA ---\n--- STRUMENTI ---\nnessuno strumento', CASHFLOW_BLOCK);
+    expect(a.system).toBe(b.system);
+  });
+
+  it('adds an account, a property, a pension fund or a loan in its own section, two at most (2026-12-01)', () => {
+    // Seen RED with the section dropped from the contract.
+    expect(REGISTER_CONTRACT).toContain('oppure un conto, un immobile, un fondo pensione o un prestito da aggiungere al patrimonio');
+    expect(REGISTER_CONTRACT).toContain('## Conti, immobili, fondi pensione e prestiti');
+    expect(REGISTER_CONTRACT).toContain('linguaggio `asset-proposal`');
+    expect(REGISTER_CONTRACT).toContain('«C\'è un mutuo su questo immobile?» (Sì / No)');
+    expect(REGISTER_CONTRACT).toContain('"mortgage": { "name", "residualDebt", "ratePct" } nella STESSA proposta');
+    expect(REGISTER_CONTRACT).toContain('una domanda "property:loan" che ha al più due immobili per [id], l\'opzione «Nessuno: è un prestito personale» con value "none" e "allowOther": true');
+    expect(REGISTER_CONTRACT).toContain('con [none] omettilo');
+    expect(REGISTER_CONTRACT).toContain('si registra da Patrimonio, con «Compravendita»');
+    expect(REGISTER_CONTRACT).toContain('o al più 2 blocchi ```asset-proposal per messaggio, mai due tipi nello stesso messaggio');
+    // The entity prefixes of DOMANDE name the property, so its question is one (allowOther, three options at most).
+    expect(REGISTER_CONTRACT).toContain('"account:", "center:", "member:", "loan:", "property:" o "category:"');
+    expect(REGISTER_CONTRACT.indexOf('## Operazioni sui titoli')).toBeLessThan(REGISTER_CONTRACT.indexOf('## Conti, immobili, fondi pensione e prestiti'));
+    expect(REGISTER_CONTRACT.indexOf('## Conti, immobili, fondi pensione e prestiti')).toBeLessThan(REGISTER_CONTRACT.indexOf('## Tipi di riga, domande e memoria'));
+    const a = buildRegisterPrompt('aggiungi il conto Alfa', PREFERENCES, [], REGISTER_BLOCK, null);
+    const b = buildRegisterPrompt('aggiungi un mutuo', PREFERENCES, [], '--- REGISTRA ---\n--- FAMIGLIA ---\n[m-a] Persona A', CASHFLOW_BLOCK);
     expect(a.system).toBe(b.system);
   });
 

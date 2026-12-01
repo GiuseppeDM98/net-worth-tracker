@@ -383,7 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 19 rilievi, 0 decisioni |
+| [17](DATI-17-registra-conti-immobili-prestiti.md) | Registra: an account, a property, a pension fund, a loan | L | 16, 09 | Opus 5.5 · medium | implemented |
 | [18](DATI-18-rateo-di-cedola.md) | A bond's accrued interest: paid at the purchase, received at the sale, a row of its own | L | 04, 06, 15 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 3 decisioni |
 | [19](DATI-19-consulente-strumenti-voluti.md) | The Consulente reads the instruments the user chose: specific assets kept, a «Ticker o ISIN» on every leaf | L | 16 (after 08, 09, 15) | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 4 decisioni |
 | [20](DATI-20-lotto-minimo-obbligazioni.md) | A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it | L | 06, 18, 19 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |

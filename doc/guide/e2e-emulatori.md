@@ -170,6 +170,10 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   10 units through a baseline trade); `resetFixture` deletes every other trade of it, the instruments a card created
   (ticker `E2E…`) and puts it back at 10. `routeQuotesAndRates` answers the quote and the ECB rate: no spec reaches
   Yahoo or Frankfurter.
+- **An asset card creates a new id at every run** (DATI-17, 2026-12-01): `removeCreatedAssets(names)` in
+  `e2e/assistantRegister.ts` deletes, by Admin, the fixture user's assets whose name is in the list;
+  `e2e/assistant.register.asset.spec.ts` calls it in `beforeEach` and `afterAll` with «Casa Beta» and «Mutuo Casa
+  Beta», so a second run is never a duplicate. `assetBlock` writes the fake stream's block.
 - **After a long session the Firestore emulator can refuse every gRPC WRITE while REST still answers** (2026-09-29,
   Windows machine: two full suites, six partial runs, four benchmarks and a mirror seed in one evening, the JVM at
   2,5 GB): `global-setup` died on the Centri seed's `WriteBatch.commit` with `4 DEADLINE_EXCEEDED … after 60.0s`, the

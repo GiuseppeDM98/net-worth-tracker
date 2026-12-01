@@ -211,6 +211,33 @@ describe('entityQuestionProblems', () => {
   });
 });
 
+describe('the property a loan finances (2026-12-01)', () => {
+  const PROPERTY_Q: Question = {
+    id: 'property:loan',
+    kind: 'single',
+    text: 'Questo prestito finanzia un immobile?',
+    options: [
+      { value: 'r-uno', label: 'Casa Uno' },
+      { value: 'none', label: 'Nessuno: è un prestito personale' },
+    ],
+    allowOther: true,
+  };
+
+  it('is an entity question: «Altro…» and three options at most', () => {
+    expect(isEntityQuestion(PROPERTY_Q)).toBe('property');
+    expect(entityQuestionProblems(PROPERTY_Q)).toEqual([]);
+    expect(entityQuestionProblems({ ...PROPERTY_Q, allowOther: false })).toEqual(['domanda su un\'entità: "allowOther" deve essere true']);
+    const four = [1, 2, 3, 4].map((n) => ({ value: `r-${n}`, label: `Casa ${n}` }));
+    expect(entityQuestionProblems({ ...PROPERTY_Q, options: four })).toEqual(["domanda su un'entità: al più 3 opzioni"]);
+  });
+
+  it('travels as «… [id]», and «… [none]» for a personal loan', () => {
+    expect(formatQuestionAnswerAsMessage(PROPERTY_Q, 'r-uno', {})).toBe('Questo prestito finanzia un immobile? → Casa Uno [r-uno]');
+    expect(formatQuestionAnswerAsMessage(PROPERTY_Q, 'none', {})).toBe('Questo prestito finanzia un immobile? → Nessuno: è un prestito personale [none]');
+    expect(formatQuestionAnswerAsMessage(PROPERTY_Q, { entity: 'r-due' }, { 'r-due': 'Casa Due' })).toBe('Questo prestito finanzia un immobile? → Casa Due [r-due]');
+  });
+});
+
 describe('keepQuestionBlock', () => {
   it('keeps the first two blocks of a registration', () => {
     expect(ASSISTANT_QUESTION_MAX_PER_MESSAGE).toBe(2);

@@ -1,13 +1,13 @@
 # Assistente › Registra
 
 > **When to open this guide** — whoever touches the Assistente's `register` mode: the proposal card, the questions,
-> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (2026-11-30). Split from
+> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (2026-11-30), the asset card (DATI-17). Split from
 > `doc/guide/assistente.md` on 2026-11-16 (the guide had passed 500 lines); the rest of the Assistente — the modes, the
-> prompts, the stream, the router, the goals, the page — stays there. E2E: the seven `e2e/assistant.register*.spec.ts`.
+> prompts, the stream, the router, the goals, the page — stays there. E2E: the nine `e2e/assistant.register*.spec.ts`.
 
 ## Files
 
-- **Registra** (2026-11): pure `lib/utils/{expenseProposal,tradeProposal,tradeProposalBlock,proposalCardState,assistantRegisterContext,assistantStreamBuffer,assistantQuestionBlocks}.ts` (the question helpers in `lib/utils/questionSet.ts`), `components/assistant/{ExpenseProposalCard,TradeProposalCard,MessageIdContext,RegisterRefsContext,AssistantQuestionBlock,MessageQuestionsContext}.tsx`, `components/assistant/tiles/RegistraContestoTile.tsx`, `app/api/ai/assistant/threads/[threadId]/messages/[messageId]/route.ts` (the PATCH of a card's outcome), `fetchRegisterInputs` in `assistantMonthContextService.ts`, `ExpenseDialog`'s `initialValues` (doc/guide/dialog.md), `TransactionDialog`'s `prefill`/`returnFocusTo` and `AssetDialog`'s `createPrefill` (doc/guide/registro-operazioni.md), `isLedgerInitialized` in `lib/server/assetTransactionUseCase.ts`, `parseCashflowMonthParam` in `lib/utils/period.ts`. Suites: `expenseProposal`, `tradeProposal`, `proposalCardState`, `tradeProposalCard` (`.test.tsx`), `assistantRegisterContext`, `assistantStreamBuffer`, `assistantQuestionBlocks`, `questionSet`, `assistantQuestionBlock` (`.test.tsx`), `assistantAnswerTail` (the starters), `assistantMessageRoute`, `expenseProposalCard`, `goalProposalCard`, `assistantStreamingResponse`, `assistantComposer`, `useAssistantStreaming`, `expenseDialogInitialValues`, `assistantCompanionScene`, `assistantHeader` (the last eight `.test.tsx`), and the seven E2E specs with the emulators up.
+- **Registra** (2026-11): pure `lib/utils/{expenseProposal,tradeProposal,tradeProposalBlock,assetProposal,assetProposalBlock,proposalCardState,assistantRegisterContext,assistantStreamBuffer,assistantQuestionBlocks}.ts` (the question helpers in `lib/utils/questionSet.ts`), `components/assistant/{ExpenseProposalCard,TradeProposalCard,AssetProposalCard,MessageIdContext,RegisterRefsContext,AssistantQuestionBlock,MessageQuestionsContext}.tsx`, `components/assistant/tiles/RegistraContestoTile.tsx`, `app/api/ai/assistant/threads/[threadId]/messages/[messageId]/route.ts` (the PATCH of a card's outcome), `fetchRegisterInputs` in `assistantMonthContextService.ts`, `ExpenseDialog`'s `initialValues` (doc/guide/dialog.md), `TransactionDialog`'s `prefill`/`returnFocusTo` and `AssetDialog`'s `createPrefill` (doc/guide/registro-operazioni.md), `isLedgerInitialized` in `lib/server/assetTransactionUseCase.ts`, `parseCashflowMonthParam` in `lib/utils/period.ts`. Suites: `expenseProposal`, `tradeProposal`, `assetProposal`, `proposalCardState`, `tradeProposalCard` and `assetProposalCard` (`.test.tsx`), `assistantRegisterContext`, `assistantStreamBuffer`, `assistantQuestionBlocks`, `questionSet`, `assistantQuestionBlock` (`.test.tsx`), `assistantAnswerTail` (the starters), `assistantMessageRoute`, `expenseProposalCard`, `goalProposalCard`, `assistantStreamingResponse`, `assistantComposer`, `useAssistantStreaming`, `expenseDialogInitialValues`, `assistantCompanionScene`, `assistantHeader` (the last eight `.test.tsx`), and the nine E2E specs with the emulators up.
 
 ## Registra (2026-11)
 
@@ -204,6 +204,60 @@ instrument first when it is new. The fourth kind of block of the protocol.
   `.trade.mobile.spec.ts` (390, the price field open); `tradeBlock` and `routeQuotesAndRates` in
   `e2e/assistantRegister.ts` — the quote and the rate always routed.
 
+## Conti, immobili, fondi pensione e prestiti (DATI-17, 2026-12-01)
+
+«Aggiungi il mutuo della casa, restano 120.000 euro» becomes ONE card that creates the asset — an account, a
+property (with its mortgage), a pension fund or a loan — as the asset form would. The fifth kind of block.
+
+- **What the model knows**: the block FAMIGLIA after STRUMENTI (`formatRegisterContextForPrompt`) — every
+  `settings.familyMembers` as `[id] Nome`, whatever the Divisione's switch (INTESTATARI stays the Divisione's),
+  `nessun componente configurato` when empty. The contract's section «## Conti, immobili, fondi pensione e prestiti»
+  says the block's shape and the questions of each type, one at a time and only those not answered: an account none
+  (euro only: a balance in another currency is asked again in euro); a property «È la tua abitazione principale?»
+  and «C'è un mutuo su questo immobile?» (then the residual debt and the TAN in prose, into `mortgage` of the SAME
+  proposal); a loan its TAN and, with a property in IMMOBILI, the entity question `property:loan` with «Nessuno: è un
+  prestito personale» (value `none`, the field omitted); a pension fund its provider and, with more than one member,
+  `member:`. A house bought or sold NOW is sent to Compravendita; a quoted instrument is a trade. At most
+  `ASSET_PROPOSALS_MAX_PER_MESSAGE` (2) blocks. The router's `register` names «un conto, un immobile, un fondo
+  pensione o un prestito da aggiungere».
+- **The block**: ````asset-proposal``` — `lib/utils/assetProposal.ts` (`assetProposalSchema`: a property and a loan
+  above zero, a pension fund never negative, an account may be negative; each type's fields only on it; a loan on a
+  property names no member). `resolveAssetProposal` writes the form's own payload, `quantity` = the amount at price 1:
+
+  | Type | Class | Liquid | Role | Owner |
+  |---|---|---|---|---|
+  | `cash` | cash | yes | `tradable` | `ownerMemberId` if named |
+  | `realestate` | realestate | no | `excluded` (+ `isPrimaryResidence`) | `ownerMemberId` if named |
+  | `pensionFund` | equity | no | `frozen`, no comparto | `pensionFundDetails.familyMemberId` (the only member of a household of one, asked or not) |
+  | `loan` | realestate if it finances, else cash | only personal | none (follows what it finances) | personal only; `debtInterestRate` when > 0, `financedAssetId`, stamp-duty exempt |
+
+  A name already used by an asset of the same type is refused («Hai già un … che si chiama …», folded as
+  `foldName`), the mortgage's name too; an unknown member or property is a problem. The light constants are
+  `lib/utils/assetProposalBlock.ts`, re-exported by `assetProposal.ts` (the schema comes with the card's chunk).
+- **The card** (`AssetProposalCard.tsx`, LAZY through `lazyComponent`, `register` messages only, the first two
+  blocks; a third stays code). State from `describeProposalCardState`, outcome under `proposals["asset:N"]`
+  (`proposalPatchSchema` accepts `asset`). Lines: «{Tipo} · {nome}», «{Saldo | Valore stimato | Valore attuale |
+  Debito residuo} 2.500,00 €», the main home, «Mutuo «…» · debito residuo … · TAN …», «Finanzia …» or «Prestito
+  personale» (neither for a named property that is not there: only «Immobile non trovato», collaudo 2026-12-01), the provider, «Di …», «Riscattabile dal …», «Intestato a …», the reason. **While the page reads**
+  (`readsLoading`, owner 2026-12-01) «Conferma» is off under «Leggo conti e immobili…»: the duplicate check needs the
+  assets.
+  - **«Conferma»** writes in the browser, module-level `writeAssetProposal`: `createAsset`, and for a property with
+    a mortgage the PROPERTY FIRST, then the loan with `financedAssetId` on its id. `writtenIds` = `[assetId]`,
+    `[propertyId, loanId]`, or `[loanId]` when the property was there already. A mortgage that fails after the
+    property reads «Immobile creato, ma il mutuo non è stato creato: …» and «Riprova» creates only the loan; after a
+    reload the property found by name with no loan on it is completed («… è già in Patrimonio: «Conferma» crea solo il
+    mutuo collegato»), never refused as a duplicate. Then the assets and the overview are invalidated and the PATCH
+    saves the outcome.
+  - **Written**: «creato · apri in Patrimonio» (`/dashboard/assets`); a pension fund adds «Imposta il comparto in
+    Patrimonio: finché manca, il fondo conta come azionario.»
+- **The browser's references**: `useRegisterReads` gives `asset: AssetProposalRefs` — every asset (the read it already
+  makes) and `settings.familyMembers`; the default `EMPTY_ASSET_REFS`. A `property:` question's «Altro…» lists the
+  `realestate` assets («Scegli fra tutti gli immobili»).
+- **E2E**: `e2e/assistant.register.asset.spec.ts` (a property with its mortgage: both written, linked, Patrimonio's
+  loan row «mutuo su Casa Beta · TAN 3%», a reload reads «creato») and `.asset.mobile.spec.ts` (390); `assetBlock`
+  and `removeCreatedAssets` in `e2e/assistantRegister.ts`. The «Mutuo» tile is not asserted: Patrimonio draws it from
+  the first linked instalment (owner, 2026-12-01).
+
 ## Per-page blind spots
 
 - **A row written from Registra carries no mark**: in Tracciamento it is a row like any other — and never «Legata all'immobile»: «Modifica» sets it.
@@ -220,6 +274,13 @@ instrument first when it is new. The fourth kind of block of the protocol.
   Patrimonio); one quoted in a currency outside the list is refused. After a corrected price the fee stays as written.
   Two cards of one message on the same instrument each check the holding before either writes. A day at the weekend
   takes the ECB rate of the working day before. More than three trades are proposed three at a time («Ne restano N»).
+- **What the asset card does not do** (DATI-17, 2026-12-01): accounts are in euro only (a balance in another currency
+  is asked again in euro); a pension fund is born without its comparto (it counts as equity until set) — its comparto
+  and its contributions are set in Patrimonio and Previdenza; a house bought or sold now is Compravendita's; no
+  «Modifica» on the card, and no asset is edited or deleted from the chat; the card names ONE owner, never
+  `ownerShares`. A pension fund is in no data block, so only the card catches its duplicate name; a paid-off loan and
+  a property not at price 1 are not in the model's blocks either. A trade card and an asset card in one message both
+  render, each writes its own.
 - **Registra does not record a dividend** (2026-11-25): a dividend — its two withholdings, its rate, «Netto accreditato
   in euro» — is entered from Cashflow › Dividendi (doc/guide/cashflow-dividendi.md § A dividend of a foreign issuer); an
   income row typed in Registra is a plain income, with no record in the registry.

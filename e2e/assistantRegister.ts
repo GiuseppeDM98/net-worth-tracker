@@ -252,6 +252,23 @@ export function tradeBlock(proposal: Record<string, unknown>): string {
   return ['```trade-proposal', JSON.stringify({ dateIso: italyDateIso(new Date()), reason: 'Lo strumento è nel blocco STRUMENTI.', ...proposal }), '```'].join('\n');
 }
 
+/** An ```asset-proposal block as the model writes it (DATI-17): an account, a property, a pension fund or a loan. */
+export function assetBlock(proposal: Record<string, unknown>): string {
+  return ['```asset-proposal', JSON.stringify({ reason: 'Non è fra i tuoi conti e immobili.', ...proposal }), '```'].join('\n');
+}
+
+/**
+ * The assets of the fixture's user whose name is in `names`, deleted (DATI-17): a card creates them
+ * with a new id at every run, and one left behind would make the next run a duplicate.
+ */
+export async function removeCreatedAssets(names: string[]): Promise<void> {
+  const db = await admin();
+  const snap = await db.collection('assets').where('userId', '==', UID).get();
+  const batch = db.batch();
+  snap.docs.filter((doc) => names.includes(String(doc.data().name ?? ''))).forEach((doc) => batch.delete(doc.ref));
+  await batch.commit();
+}
+
 /**
  * Routes the quote service and the ECB rate (2026-11-30): a ticker in `quotes` answers its price and
  * currency, any other one no quote; the rate is a fixed 0,9 € per unit. No test reaches Yahoo or Frankfurter.

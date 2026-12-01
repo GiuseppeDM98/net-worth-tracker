@@ -388,6 +388,12 @@ form whose fields depend on a discriminant, and the marker rule itself, stay the
   clear the field — `updateAsset` for cash/realestate/pensionFund, `updateAssetMetadata` for every ledger type, each
   with the `'subCategory' in updates` guard so a partial caller does not wipe a classification it never sent. The
   allocation consequence is the `NO_SUBCATEGORY_LABEL` bucket: doc/guide/allocazione.md § Allocation — `allocationRole` and where the filter must live.
+- **A second writer of assets: Registra's asset card** (DATI-17, 2026-12-01, doc/guide/assistente-registra.md
+  § Conti, immobili, fondi pensione e prestiti): an account, a property (with its mortgage), a pension fund or a loan
+  told in words is created through `createAsset` with THIS form's create payload — value in `quantity` at price 1,
+  the roles the form proposes (an account `tradable`, a property `excluded`, a pension fund `frozen`, a loan none),
+  a loan's class following what it finances. A change to what the form writes for these four types changes
+  `resolveAssetProposal` (`lib/utils/assetProposal.ts`, held by `__tests__/assetProposal.test.ts` S2/S6) too.
 
 ## Composizione mobile
 
