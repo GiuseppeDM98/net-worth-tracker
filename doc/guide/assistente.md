@@ -2,14 +2,14 @@
 
 > **When to open this guide** — whoever touches `app/dashboard/assistant/*`, `components/assistant/*`,
 > `lib/server/assistant/*`, `lib/services/assistantMonthContextService.ts`,
-> `lib/utils/{assistantAnswerTail,assistantChatNarrative,assistantNarrative,assistantNetWorthDrivers,assistantPeriodOptions,assistantQuestionBlocks,assistantRegisterContext,assistantRoute,assistantStreamBuffer,cashflowBlock,expenseBreakdown,expenseProposal,goalProposal,tradeProposal,tradeProposalBlock,proposalCardState}.ts`,
+> `lib/utils/{assistantAnswerTail,assistantChatNarrative,assistantNarrative,assistantNetWorthDrivers,assistantPeriodOptions,assistantQuestionBlocks,assistantRegisterContext,assistantRoute,assistantStreamBuffer,cashflowBlock,expenseBreakdown,expenseProposal,goalProposal,tradeProposal,tradeProposalBlock,assetProposal,assetProposalBlock,proposalCardState}.ts`,
 > `components/ui/markdown-prose.tsx`,
 > `lib/hooks/useAssistantStreaming.ts`, `app/api/ai/assistant/*`, `app/api/goals/route.ts`. In
 > `AGENTS.md` the stub with the essentials stays; here is the full rule. Modules and files: § *Files* below.
 > E2E: `e2e/assistant.chat.spec.ts` and `e2e/assistant.chat.mobile.spec.ts` (the page as a chat, 2026-11-16),
 > `e2e/assistant.register.spec.ts`, `e2e/assistant.register.mobile.spec.ts`, `e2e/assistant.register.{kinds,question}.spec.ts`
-> `e2e/assistant.register.question.mobile.spec.ts`, `e2e/assistant.register.trade.spec.ts` and
-> `e2e/assistant.register.trade.mobile.spec.ts` (Registra) — the stream always faked with `page.route`, helper
+> `e2e/assistant.register.question.mobile.spec.ts`, `e2e/assistant.register.trade{,.mobile}.spec.ts` and
+> `e2e/assistant.register.asset{,.mobile}.spec.ts` (Registra) — the stream always faked with `page.route`, helper
 > `e2e/assistantRegister.ts`; no spec asserts an analysis's answer.
 > **Registra** (the `register` mode: card, questions, write, outcome) has its own guide since 2026-11-16:
 > doc/guide/assistente-registra.md. **The form of an answer** (the one contract, the tail, a question back, the
@@ -444,9 +444,10 @@ still, the companion column's content slides when the reading changes). The code
 
 «Ho fatto spesa per 103 euro» becomes a card; «Conferma» writes the row in the browser through the expense form's
 services, once; a purchase or a sale of a security (2026-11-30) becomes a trade card that records it through the
-ledger's route, creating the instrument when new. The mode is `register`, handled explicitly at every site of the WARNING in `types/assistant.ts`; its
+ledger's route, creating the instrument when new; an account, a property with its mortgage, a pension fund or a
+loan (2026-12-01) becomes an asset card that creates it as the asset form would. The mode is `register`, handled explicitly at every site of the WARNING in `types/assistant.ts`; its
 protocol lives only in `buildRegisterPrompt`, never in `ASSISTANT_SYSTEM_CORE` (the emails read it); it never searches
-the web. The rest — the four kinds of row, the trades, the questions, the card, the write, the outcome, its blind spots — in
+the web. The rest — the four kinds of row, the trades, the assets, the questions, the card, the write, the outcome, its blind spots — in
 doc/guide/assistente-registra.md.
 
 ## Composizione mobile

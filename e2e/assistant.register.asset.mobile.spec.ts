@@ -1,5 +1,5 @@
 /**
- * Assistente › Registra at 390px: the asset card (DATI-17, doc/guide/assistente-registra.md).
+ * Assistente › Registra at 390px: the asset card (2026-12-01, doc/guide/assistente-registra.md).
  *
  * WHY IT EXISTS: what only a layout engine knows — the card of a property with its mortgage, a long
  * name and a long reason, stays inside `main`, and its buttons are thumb targets.
@@ -24,7 +24,7 @@ test.afterAll(async () => {
   await removeFixture();
 });
 
-// E2. Seen red with a fixed min-width on the card.
+// Seen red with a fixed min-width on the card.
 test('the asset card fits the phone, and the targets are 44px', async ({ page }) => {
   test.setTimeout(120_000);
   await installFakeStream(

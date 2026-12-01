@@ -5,7 +5,7 @@
  *
  * The model proposes a purchase or a sale of an instrument; nothing is written until the user
  * presses «Conferma», and then the BROWSER writes it through the services the asset forms use —
- * `createAsset` (a new instrument, EMPTY, as the asset form creates it since DATI-06) and
+ * `createAsset` (a new instrument, EMPTY, as the asset form creates it since 2026-11-25) and
  * `createAssetTransaction` (the trade, the server deriving the position, the fee's row, the
  * account's move and the announced dividends). A bond goes through the app's own two forms,
  * prefilled: its price is a quote, and the forms know the nominal and the coupons.

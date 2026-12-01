@@ -154,7 +154,7 @@ path — one column at 720px, one card per screen, 44px buttons below `desktop:`
 
 ## Per-page blind spots
 
-- **The Assistente never records the purchase or the sale of a house** (DATI-17, 2026-12-01): its contract sends the
+- **The Assistente never records the purchase or the sale of a house** (2026-12-01): its contract sends the
   user here, with «Compravendita»; Registra's asset card only adds a property the user already owns (and its
   mortgage), moving no money.
 - **The value check reads today's value**: a transfer out of a property still in calendar is not counted against

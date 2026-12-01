@@ -3,11 +3,11 @@
 /**
  * What the page holds for a proposed row to be read against (2026-11): the categories, the cash
  * accounts, the properties and the loans, the fees' category, the cost centres and the household, the
- * ledger's instruments and whether the ledger was started (2026-11-30) —
- * from the four reads the expense form makes and the ledger's meta, from the
- * keys every page shares, so a visit after Cashflow opens with nothing to wait for.
+ * ledger's instruments and whether the ledger was started (2026-11-30), every asset and the family
+ * members for an asset card (2026-12-01) — from the reads the expense form makes and the ledger's
+ * meta, from the keys every page shares, so a visit after Cashflow opens with nothing to wait for.
  *
- * The page enables the reads in Registra only (the one mode in which an expense or a trade card renders) and
+ * The page enables the reads in Registra only (the one mode in which a proposal card renders) and
  * provides them to the cards, which sit under ReactMarkdown and cannot take props. The same reads
  * give the companion tile its summary before any message is sent, through the builder the server
  * uses (lib/utils/assistantRegisterContext.ts) with no rows and no month.

@@ -1,7 +1,7 @@
 # Assistente › Registra
 
 > **When to open this guide** — whoever touches the Assistente's `register` mode: the proposal card, the questions,
-> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (2026-11-30), the asset card (DATI-17). Split from
+> the register block, the write on «Conferma», the PATCH of a card's outcome, the Cashflow bridge, the trade card (2026-11-30), the asset card (2026-12-01). Split from
 > `doc/guide/assistente.md` on 2026-11-16 (the guide had passed 500 lines); the rest of the Assistente — the modes, the
 > prompts, the stream, the router, the goals, the page — stays there. E2E: the nine `e2e/assistant.register*.spec.ts`.
 
@@ -14,7 +14,8 @@
 «Ho fatto spesa per 103 euro» becomes a card; «Conferma» writes the row through the expense form's services (a series
 or a fee: the form's batch of documents); a reload never writes it twice. Since 2026-11-11 also transfers (onto a house too), instalments, series, fees and new categories,
 and the Assistente asks what it needs with options before proposing. Since 2026-11-30 also a purchase or a sale of a security, written
-through the ledger's own route (§ Operazioni sui titoli).
+through the ledger's own route (§ Operazioni sui titoli); since 2026-12-01 an account, a property with its mortgage, a
+pension fund or a loan added to the net worth (§ Conti, immobili, fondi pensione e prestiti).
 
 - **The mode** is `register`, handled EXPLICITLY at every site of the WARNING comment that opens `types/assistant.ts`
   (the true list; none falls through to chat). It has no period: the stream body carries no month, the context route
@@ -24,7 +25,7 @@ through the ledger's own route (§ Operazioni sui titoli).
 - **The register block** (`buildAssistantRegisterContext` → `formatRegisterContextForPrompt`, pure, `userContent`):
   today's Italian date, the categories and sub-categories, the cash accounts with balance and default roles, the
   centres and the members — all BY ID, uncapped —, the ledger's instruments (STRUMENTI, 2026-11-30, § Operazioni sui
-  titoli) and the rows of the window from the first Italian day of the month
+  titoli), the household (FAMIGLIA, 2026-12-01, § Conti, immobili, fondi pensione e prestiti) and the rows of the window from the first Italian day of the month
   eleven months back to the end of today, newest first, a recurring series as ONE row with its count, cut at 300 with
   the cut printed. **IL MESE** has two sources: the totals are the Panoramica's server summary (`getDashboardOverview`),
   the spending by type and the budget lines (20 at most, printed; a budget on a type under the type's label, «Spese
@@ -36,8 +37,8 @@ through the ledger's own route (§ Operazioni sui titoli).
   answer of the other modes, `ANSWER_CONTRACT`, nor writes a tail: its text is saved as it came and its chips are the
   three starters, doc/guide/assistente-risposta.md): up to five
   ```expense-proposal blocks a message (`EXPENSE_PROPOSALS_MAX_PER_MESSAGE`; a sixth renders as code), `expenseProposal.ts`
-  the schema of a row (a trade's `trade-proposal` blocks have their own, § Operazioni sui titoli). A block's key is
-  `expense:N` (`trade:N` for a trade), N its rank among the message's blocks of that language, DERIVED from the
+  the schema of a row (a trade's `trade-proposal` and an asset's `asset-proposal` blocks have their own, § Operazioni sui titoli, § Conti,
+  immobili, fondi pensione e prestiti). A block's key is `expense:N` (`trade:N` for a trade, `asset:N` for an asset), N its rank among the message's blocks of that language, DERIVED from the
   markdown (`listFencedBlocks`, matched by the `pre` node's offset) — never counted in render.
 - **The four kinds** (2026-11-11, `expenseProposalSchema` and its `superRefine`): `kind` expense · income · transfer ·
   debt, `type` the row type of its kind. A **transfer** names `fromAccount`/`toAccount` (an id first, then the name:
@@ -63,7 +64,7 @@ through the ledger's own route (§ Operazioni sui titoli).
   `ASSISTANT_QUESTION_MAX_PER_MESSAGE` (2) a message on a registration — ONE in any other mode, never on an entity
   there (`keepQuestionBlock(ordinal, mode)`, 2026-11-25) —, never beside a proposal of the same message (a card in a message
   with a question reads «Rispondi prima alla domanda», «Conferma» closed). An entity question (`account:`, `center:`,
-  `member:`, `loan:`, `category:` before the first «:») takes `allowOther: true`, three options at most (a category
+  `member:`, `loan:`, `property:` (2026-12-01), `category:` before the first «:») takes `allowOther: true`, three options at most (a category
   more), no «Preferisco non dire»; its «Altro…» is a `Select` of the page's own items (the houses as «X (immobile)» on
   `account:from`/`account:to`). ONE «Rispondi» under the message's last card, on the thread's LAST assistant message, saved,
   nothing streaming (`isAnswerableQuestionMessage`); it saves every answer on the message (`question:N`, `answered`,
@@ -80,7 +81,7 @@ through the ledger's own route (§ Operazioni sui titoli).
   tratta?». The register block feeds it: **PATTERN** per category over the window (the most used account and its share,
   rows in a centre, the personal and out-of-budget shares, each clause only with its feature on; fee rows and transfers
   out), **PRESTITI** (debt, TAN, the median instalment of the recent rows, a series counted once) and **IMMOBILI**
-  (`[id] nome · valore`), after CONTI; **STRUMENTI** after IMMOBILI (2026-11-30). **The proposal's rules defer to these thresholds** (2026-11-11, the retirement of
+  (`[id] nome · valore`), after CONTI; **STRUMENTI** after IMMOBILI (2026-11-30), **FAMIGLIA** after STRUMENTI (2026-12-01). **The proposal's rules defer to these thresholds** (2026-11-11, the retirement of
   the Registra details): the first contract's «the default account, unless the user names another», «a centre or a
   member only when the user names it» and «fuori budget only when the user says it» contradicted them; the account is
   now the one named or picked in an answer, else the default when QUANDO CHIEDERE does not ask, the centre and the
@@ -176,7 +177,7 @@ instrument first when it is new. The fourth kind of block of the protocol.
     account the reads do not hold reads «conto non trovato» (`PROPOSAL_ACCOUNT_NOT_FOUND_LABEL`, the expense card's
     too), never «nessun conto».
   - **«Conferma»** writes in the browser, module-level `writeTradeProposal`: `createAsset` EMPTY (quantity 0,
-    `createdEmpty`, as the asset form since DATI-06) and THEN `createAssetTransaction` on its id — the server derives
+    `createdEmpty`, as the asset form since 2026-11-25) and THEN `createAssetTransaction` on its id — the server derives
     the position, writes the fee's row, moves the account and the announced dividends. `writtenIds` holds the trade
     and, when the card created it, the instrument. A purchase that fails after the create keeps the instrument («Mai
     comprato» in Patrimonio): the line says «Strumento creato, ma l'acquisto non è stato registrato», the button reads
@@ -204,7 +205,7 @@ instrument first when it is new. The fourth kind of block of the protocol.
   `.trade.mobile.spec.ts` (390, the price field open); `tradeBlock` and `routeQuotesAndRates` in
   `e2e/assistantRegister.ts` — the quote and the rate always routed.
 
-## Conti, immobili, fondi pensione e prestiti (DATI-17, 2026-12-01)
+## Conti, immobili, fondi pensione e prestiti (2026-12-01)
 
 «Aggiungi il mutuo della casa, restano 120.000 euro» becomes ONE card that creates the asset — an account, a
 property (with its mortgage), a pension fund or a loan — as the asset form would. The fifth kind of block.
@@ -274,7 +275,7 @@ property (with its mortgage), a pension fund or a loan — as the asset form wou
   Patrimonio); one quoted in a currency outside the list is refused. After a corrected price the fee stays as written.
   Two cards of one message on the same instrument each check the holding before either writes. A day at the weekend
   takes the ECB rate of the working day before. More than three trades are proposed three at a time («Ne restano N»).
-- **What the asset card does not do** (DATI-17, 2026-12-01): accounts are in euro only (a balance in another currency
+- **What the asset card does not do** (2026-12-01): accounts are in euro only (a balance in another currency
   is asked again in euro); a pension fund is born without its comparto (it counts as equity until set) — its comparto
   and its contributions are set in Patrimonio and Previdenza; a house bought or sold now is Compravendita's; no
   «Modifica» on the card, and no asset is edited or deleted from the chat; the card names ONE owner, never

@@ -252,13 +252,13 @@ export function tradeBlock(proposal: Record<string, unknown>): string {
   return ['```trade-proposal', JSON.stringify({ dateIso: italyDateIso(new Date()), reason: 'Lo strumento è nel blocco STRUMENTI.', ...proposal }), '```'].join('\n');
 }
 
-/** An ```asset-proposal block as the model writes it (DATI-17): an account, a property, a pension fund or a loan. */
+/** An ```asset-proposal block as the model writes it (2026-12-01): an account, a property, a pension fund or a loan. */
 export function assetBlock(proposal: Record<string, unknown>): string {
   return ['```asset-proposal', JSON.stringify({ reason: 'Non è fra i tuoi conti e immobili.', ...proposal }), '```'].join('\n');
 }
 
 /**
- * The assets of the fixture's user whose name is in `names`, deleted (DATI-17): a card creates them
+ * The assets of the fixture's user whose name is in `names`, deleted (2026-12-01): a card creates them
  * with a new id at every run, and one left behind would make the next run a duplicate.
  */
 export async function removeCreatedAssets(names: string[]): Promise<void> {
