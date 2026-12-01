@@ -1183,8 +1183,8 @@ export function buildChatPrompt(
 }
 
 /**
- * The Registra mode's contract (2026-11): the ```expense-proposal, ```trade-proposal (2026-11-30) and
- * ```assistant-question protocols, the four kinds of row, the WHEN rules and the memory-off answer, in THIS mode's `system` only. `ASSISTANT_SYSTEM_CORE` is shared with every other mode and with the emails, which must
+ * The Registra mode's contract (2026-11): the ```expense-proposal, ```trade-proposal (2026-11-30),
+ * ```asset-proposal (2026-12-01) and ```assistant-question protocols, the four kinds of row, the WHEN rules and the memory-off answer, in THIS mode's `system` only. `ASSISTANT_SYSTEM_CORE` is shared with every other mode and with the emails, which must
  * never be told a row can be proposed — so the contract is appended here and nowhere else, and it
  * switches the core's goal protocol off for the mode. Static: every id, name and figure the model
  * copies is in `userContent` (the register block), so the system stays byte-identical per mode.

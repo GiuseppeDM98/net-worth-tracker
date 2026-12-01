@@ -341,7 +341,8 @@ describe('assistantStreamRequestSchema (2026-11)', () => {
 describe('proposalPatchSchema (2026-11)', () => {
   const base = { userId: 'u1', key: 'expense:0', status: 'written' };
 
-  it('accepts the four kinds of card by «kind:index»', () => {
+  // `asset` seen red with the key's regex closed on the kinds before 2026-12-01.
+  it('accepts every kind of card by «kind:index»', () => {
     for (const key of ['expense:0', 'expense:4', 'goal:0', 'question:12', 'trade:0', 'asset:0', 'asset:1']) {
       expect(proposalPatchSchema.safeParse({ ...base, key }).success, key).toBe(true);
     }

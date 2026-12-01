@@ -4,6 +4,12 @@
  * payload for that type (AssetDialog's `buildAssetFormDataFromValues` and its create-time
  * suggestions of role and liquidity).
  *
+ * Each block seen red with its mutation (2026-12-01; the completion seen red again the same day,
+ * at the spec's retirement): the schema accepting any field on any kind; a property written `tradable`, or an
+ * `allocationRole` on a loan; the mortgage's document without `financedAssetId`; the duplicate check
+ * by exact name; the property completed whatever loans already finance it; the only member taken
+ * whatever the household's size.
+ *
  * Every figure and name is invented.
  */
 import { describe, expect, it } from 'vitest';

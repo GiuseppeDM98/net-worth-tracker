@@ -6,7 +6,8 @@
  * holds (lib/utils/expenseProposal.ts); only a transfer's two ends and an instalment's loan may carry
  * a name, which the browser matches among the accounts, the houses and the loans (2026-11-11). So the block prints every id the form accepts,
  * the recent rows (how this user files what they buy) and the month so far. A trade (2026-11-30) is proposed
- * by the instrument's id in STRUMENTI, the ledger's instruments printed after IMMOBILI.
+ * by the instrument's id in STRUMENTI, the ledger's instruments printed after IMMOBILI; an asset card
+ * (2026-12-01) names its member by id in FAMIGLIA, printed after STRUMENTI.
  *
  * ONE builder runs on both sides. The server hands it the rows of the window and the month's
  * reads, and prints the result into the prompt; the browser hands it the hooks it already loaded
