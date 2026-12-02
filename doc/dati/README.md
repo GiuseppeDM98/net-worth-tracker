@@ -383,7 +383,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [18](DATI-18-rateo-di-cedola.md) | A bond's accrued interest: paid at the purchase, received at the sale, a row of its own | L | 04, 06, 15 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 3 decisioni |
+| [18](DATI-18-rateo-di-cedola.md) | A bond's accrued interest: paid at the purchase, received at the sale, a row of its own | L | 04, 06, 15 | Opus 5.5 · medium | implemented |
 | [19](DATI-19-consulente-strumenti-voluti.md) | The Consulente reads the instruments the user chose: specific assets kept, a «Ticker o ISIN» on every leaf | L | 16 (after 08, 09, 15) | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 4 decisioni |
 | [20](DATI-20-lotto-minimo-obbligazioni.md) | A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it | L | 06, 18, 19 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
 | [21](DATI-21-premio-finale-obbligazioni.md) | A bond's final premium is owed on the units bought at issue: the app counts them, the Consulente knows it | M | 04, 06, 18, 20 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
@@ -512,7 +512,8 @@ says so; it never changes what is there. The full text of each is in the spec th
   (`DAILY_BLOCK_DAYS = 30`, `DAILY_BLOCK_MIN_POINTS = 5`, `formatDailyBlockForPrompt(points | null)`), is read by the
   Assistente's route (every mode but Registra) and by `buildConsulenteContext`. The guide: doc/guide/assistente-strumenti.md.
 - **Added by DATI-18**: `TradeLine.accruedEur`, and one sentence in the descriptions of `operazioni_registro` and
-  `dividendi_cedole`.
+  `dividendi_cedole`. As built (2026-12-02): `accruedEur: number | null` — `signedAccrued(trade)`, negative when
+  paid, null on a trade without one; the two sentences as the spec wrote them.
 - **Added by DATI-11** (in its guided tour, 2026-11-29, decisions 98–99): `RowLine.outsideBudget?: true`, set by
   `listRows` only for a row that does not count toward the budget (`countsTowardBudget`); every other name unchanged.
 - Registra and the emails receive no tool.
@@ -653,6 +654,10 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
   `reconcileAnnouncedDividend` is unchanged (three arguments). `held` is read four times after its null branch —
   the delete test, the equality, the update's gross and its quantity. The guide: doc/guide/cashflow-dividendi.md
   § A dividend of a foreign issuer.
+- As built (2026-12-02), DATI-18's extension: `reconcileAnnouncedDividend`'s first line is
+  `if (dividend.dividendType === 'accrued') return { kind: 'keep' };` (the literal: `accruedInterest.ts` imports
+  `settlementDayIso` from this module); signature unchanged. The guide: doc/guide/cashflow-dividendi.md § A bond's
+  rateo.
 
 ### Other names one spec creates and a later one reads
 

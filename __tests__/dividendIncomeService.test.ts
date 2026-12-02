@@ -288,6 +288,19 @@ describe('updateDividend expenseId handling', () => {
   });
 });
 
+describe('syncDividendExpenses — a bond’s rateo (2026-12-01)', () => {
+  // Red when the skip is dropped: a second row with a random id, a second debit of the account.
+  it('T7: creates no row for a rateo without an expenseId', async () => {
+    seed();
+    const rateo = dividend({ dividendType: 'accrued', netAmount: -60, grossAmount: -60, taxAmount: 0, paymentDate: new Date('2026-03-12T12:00:00.000Z') });
+
+    const result = await syncDividendExpenses('u1', [rateo], 'cat-1', 'Dividendi');
+
+    expect(result).toEqual({ created: 0, skipped: 1, failed: 0 });
+    expect([...fake.docs.keys()].filter((key) => key.startsWith('expenses/'))).toEqual([]);
+  });
+});
+
 describe('syncDividendExpenses — «already paid» by the Italian day (2026-11-24)', () => {
   it('cashes a payment stored at UTC midnight of today in Italy, not one of tomorrow', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

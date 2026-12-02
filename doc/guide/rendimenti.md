@@ -75,7 +75,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   every month whose two snapshots both carry `byAsset`: the **trade ledger** for an instrument from its first trade on
   (dated to the operation, buys plus fees in, sells net of fees out; a covered instrument with no trade in a month is a
   0, not a gap — a trade's fee row is not a flow: `getCashFlowsFromExpenses` skips it, `isTradeFeeRow`, so the return
-  stays net of it, owner 2026-11-12), the **quantity changes** `(q₁ − q₀) × p₁` for the others — a cash account inside the base counts its
+  stays net of it, owner 2026-11-12; a bond's rateo row is NOT skipped: it is dividend income, negative when paid — a
+  return of the portfolio, never a contribution, 2026-12-01), the **quantity changes** `(q₁ − q₀) × p₁` for the others — a cash account inside the base counts its
   balance, so an internal purchase nets to zero and a deposit is outside money. A migration **baseline and an
   `adjustment` cover the instrument but move no money** (the original PR counted the baseline as a buy: a month's
   return read as a deep loss). **Flow-opaque instruments** — every hand-valued asset except cash: pension funds,

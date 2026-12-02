@@ -13,6 +13,7 @@ import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { foldName } from '@/lib/utils/assistantExpenseQueries';
 import { replayTransactionsWithEffects } from '@/lib/utils/assetTransactionUtils';
+import { accruedInterestOf, signedAccrued } from '@/lib/utils/accruedRows';
 import { hasNoMarketPrice, snapshotUnitPrice } from '@/lib/utils/assetPerformanceDeltas';
 import { grossEur, netEur } from '@/lib/utils/dividendAnalytics';
 import { DELETED_INSTRUMENT_NAME } from '@/lib/utils/instrumentArchive';
@@ -75,6 +76,8 @@ export interface TradeLine {
   withheldTaxEur: number | null;
   /** Sell only: against the average cost at the sale, fees apart; null when the history does not replay. */
   realizedEur: number | null;
+  /** A bond's accrued interest (2026-12-01): negative when paid on a purchase, positive when cashed on a sale; null when none. */
+  accruedEur: number | null;
 }
 
 export interface TradesResult {
@@ -149,6 +152,7 @@ export function listTrades(
       feesEur: trade.fees ?? 0,
       withheldTaxEur: trade.type === 'sell' ? (trade.withheldTaxEur ?? null) : null,
       realizedEur: realizedEur === null ? null : roundToCents(realizedEur),
+      accruedEur: accruedInterestOf(trade) > 0 ? signedAccrued(trade) : null,
     };
   });
   const shown = Math.max(1, Math.min(limit, TRADES_CAP));

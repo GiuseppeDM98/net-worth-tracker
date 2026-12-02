@@ -261,6 +261,7 @@ property (with its mortgage), a pension fund or a loan — as the asset form wou
 
 ## Per-page blind spots
 
+- **The card of a bond carries no rateo** (2026-12-01): the trade form it opens has the field and proposes it.
 - **A row written from Registra carries no mark**: in Tracciamento it is a row like any other — and never «Legata all'immobile»: «Modifica» sets it.
 - **A question is answered by a message** (2026-11-11): the thread shows the answer lines as the user's message, and the read-only cards above it.
 - **What Registra does not do** (owner, 2026-11-01): it never edits or deletes an existing row (the writer is the

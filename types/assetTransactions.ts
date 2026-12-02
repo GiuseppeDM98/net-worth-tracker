@@ -64,6 +64,9 @@ export interface AssetTransaction {
   // replaces the estimate in the period readings (periodSales); realized P&L and XIRR stay
   // gross of it. Absent on every sell recorded before 2026-09-20 — those read the estimate.
   withheldTaxEur?: number;
+  // A bond's accrued interest settled with the trade, EUR (> 0): paid on a buy, received on a sell;
+  // never in the PMC (lib/utils/accruedInterest.ts). Absent on trades saved before 2026-12-01.
+  accruedInterestEur?: number;
   isBaseline?: boolean;     // migration-created opening position; always type 'buy'
   // BTP€i only: the indexation coefficient the Borsa Italiana quote was multiplied by to reach
   // pricePerUnit (quote/100 × nominal × coefficient). Metadata for the edit form's back-conversion;
@@ -89,6 +92,8 @@ export interface AssetTransactionFormData {
   fees?: number;
   linkedCashAssetId?: string;
   withheldTaxEur?: number;
+  // A bond in euro only: the accrued interest the statement shows. `null` on an edit removes it.
+  accruedInterestEur?: number | null;
   indexationCoefficient?: number;
   note?: string;
   // A foreign instrument only: the fee in its currency and the statement's euro total.

@@ -139,6 +139,10 @@ describe('dividendDataSchema', () => {
     ).toBe(false);
   });
 
+  it('refuses the accrued interest: only a trade writes it', () => {
+    expect(dividendDataSchema.safeParse({ ...basePayload, dividendType: 'accrued' }).success).toBe(false);
+  });
+
   it('accepts all valid dividendType values', () => {
     const types = ['ordinary', 'extraordinary', 'interim', 'final', 'coupon', 'finalPremium'];
     for (const t of types) {
@@ -224,6 +228,29 @@ describe('assetTransactionDataSchema / assetTransactionUpdateSchema', () => {
     it('accepts null for both fields on an update, and refuses it on a create', () => {
       expect(assetTransactionUpdateSchema.safeParse({ feesNative: null, settledTotalEur: null }).success).toBe(true);
       expect(assetTransactionDataSchema.safeParse({ ...basePayload, settledTotalEur: null }).success).toBe(false);
+    });
+  });
+
+  describe('V1: the accrued interest of a bond (2026-12-01)', () => {
+    it('accepts a rateo on a buy and on a sell', () => {
+      expect(assetTransactionDataSchema.safeParse({ ...basePayload, accruedInterestEur: 60 }).success).toBe(true);
+      expect(assetTransactionDataSchema.safeParse({ ...basePayload, type: 'sell', accruedInterestEur: 60 }).success).toBe(true);
+    });
+
+    it.each([0, -5])('refuses a rateo of %s', (value) => {
+      expect(assetTransactionDataSchema.safeParse({ ...basePayload, accruedInterestEur: value }).success).toBe(false);
+    });
+
+    it('refuses a rateo on an adjustment, on a create and on an update', () => {
+      const result = assetTransactionDataSchema.safeParse({ ...basePayload, type: 'adjustment', accruedInterestEur: 60 });
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.error.issues[0].message).toBe('Una rettifica non prevede rateo.');
+      expect(assetTransactionUpdateSchema.safeParse({ type: 'adjustment', accruedInterestEur: 60 }).success).toBe(false);
+    });
+
+    it('accepts null on an update (it removes the rateo), and refuses it on a create', () => {
+      expect(assetTransactionUpdateSchema.safeParse({ accruedInterestEur: null }).success).toBe(true);
+      expect(assetTransactionDataSchema.safeParse({ ...basePayload, accruedInterestEur: null }).success).toBe(false);
     });
   });
 });

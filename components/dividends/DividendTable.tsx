@@ -42,7 +42,7 @@ import { toDate } from '@/lib/utils/dateHelpers';
 import { tableShellSettle } from '@/lib/utils/motionVariants';
 import { cn } from '@/lib/utils';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
-import { dividendTypeLabels } from '@/lib/constants/dividendTypes';
+import { accruedEditBlock, dividendRowTypeLabel, isTradeOwnedDividend } from '@/lib/utils/accruedRows';
 import { isPaid } from '@/lib/utils/dividendAnalytics';
 import { dividendTypeNoun } from '@/lib/utils/dividendiNarrative';
 import { describeDividendDeleteConsequence, describeWriteError } from '@/lib/utils/dialogNarrative';
@@ -227,6 +227,9 @@ function DesktopRow({ dividend, now, active, isDemo, busy, onEdit, onOpenDetails
       })
     : null;
   const disabled = isDemo || busy;
+  // A bond's rateo (2026-12-01): tied to its trade it offers neither action; unlinked, only «Elimina».
+  const editBlock = accruedEditBlock(dividend);
+  const ownedByTrade = isTradeOwnedDividend(dividend);
 
   return (
     <tr
@@ -255,7 +258,7 @@ function DesktopRow({ dividend, now, active, isDemo, busy, onEdit, onOpenDetails
         </span>
         {consequence && <span className="mt-1 block text-[11px] font-normal leading-[1.4] text-destructive">{consequence}</span>}
       </th>
-      <td className={cn(CELL, 'pl-3 text-muted-foreground')}>{dividendTypeLabels[dividend.dividendType]}</td>
+      <td className={cn(CELL, 'pl-3 text-muted-foreground')}>{dividendRowTypeLabel(dividend)}</td>
       <td className={cn(CELL, NUM, 'pl-3 text-muted-foreground')}>{formatDay(dividend.exDate)}</td>
       <td className={cn(CELL, NUM, 'pl-3')}>{formatDay(dividend.paymentDate)}</td>
       <td className={cn(CELL, NUM, 'pl-3 text-muted-foreground')}>
@@ -268,41 +271,45 @@ function DesktopRow({ dividend, now, active, isDemo, busy, onEdit, onOpenDetails
       <td className={cn(CELL, NUM, 'pl-3 text-muted-foreground')}>
         <AmountWithConversion originalAmount={dividend.taxAmount} eurAmount={dividend.taxAmountEur} currency={dividend.currency} />
       </td>
-      <td className={cn(CELL, NUM, 'pl-3 font-semibold', announced ? 'text-muted-foreground' : 'text-positive')}>
+      <td className={cn(CELL, NUM, 'pl-3 font-semibold', announced || dividend.netAmount < 0 ? 'text-muted-foreground' : 'text-positive')}>
         <AmountWithConversion originalAmount={dividend.netAmount} eurAmount={dividend.netAmountEur} currency={dividend.currency} />
       </td>
       <td className={cn(CELL, 'pl-3')}>
-        <div className="flex items-center justify-end gap-1">
-          {!armed && (
+        {ownedByTrade ? (
+          <p className="max-w-44 text-right text-[11px] leading-[1.4] text-muted-foreground">{editBlock}</p>
+        ) : (
+          <div className="flex items-center justify-end gap-1">
+            {!armed && !editBlock && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit(dividend);
+                }}
+                disabled={disabled}
+                aria-label={isDemo ? 'Modifica — non disponibile in modalità demo' : `Modifica ${name}`}
+              >
+                <Edit className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            )}
             <Button
-              variant="ghost"
+              ref={deleteRef}
+              variant={armed ? 'destructive' : 'ghost'}
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
-                onEdit(dividend);
+                onArmedClick();
               }}
+              onBlur={onBlur}
               disabled={disabled}
-              aria-label={isDemo ? 'Modifica — non disponibile in modalità demo' : `Modifica ${name}`}
+              aria-pressed={armed}
+              aria-label={isDemo ? 'Elimina — non disponibile in modalità demo' : armed ? `Premi di nuovo per eliminare ${name}` : `Elimina ${name}`}
             >
-              <Edit className="h-3.5 w-3.5" aria-hidden="true" />
+              {armed ? <span className="px-1 text-xs">Conferma</span> : <Trash2 className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />}
             </Button>
-          )}
-          <Button
-            ref={deleteRef}
-            variant={armed ? 'destructive' : 'ghost'}
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onArmedClick();
-            }}
-            onBlur={onBlur}
-            disabled={disabled}
-            aria-pressed={armed}
-            aria-label={isDemo ? 'Elimina — non disponibile in modalità demo' : armed ? `Premi di nuovo per eliminare ${name}` : `Elimina ${name}`}
-          >
-            {armed ? <span className="px-1 text-xs">Conferma</span> : <Trash2 className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />}
-          </Button>
-        </div>
+          </div>
+        )}
       </td>
     </tr>
   );
@@ -431,13 +438,13 @@ export function DividendTable({
                   <PaymentStateBadges announced={announced} provisional={!!dividend.isProvisional} />
                 </span>
                 <span className="truncate text-[11px] text-muted-foreground">
-                  {dividendTypeLabels[dividend.dividendType]} · {formatDay(dividend.paymentDate)}
+                  {dividendRowTypeLabel(dividend)} · {formatDay(dividend.paymentDate)}
                 </span>
               </span>
               <span
                 className={cn(
                   'shrink-0 font-mono text-[13px] font-semibold tabular-nums',
-                  announced ? 'text-muted-foreground' : 'text-positive'
+                  announced || dividend.netAmount < 0 ? 'text-muted-foreground' : 'text-positive'
                 )}
               >
                 {formatCurrency(dividend.netAmountEur ?? dividend.netAmount)}

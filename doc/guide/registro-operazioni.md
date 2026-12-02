@@ -6,8 +6,9 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
+- **A bond's accrued interest** (2026-12-01): `lib/utils/accruedInterest.ts` (pure: the proposal and the two rows' documents, with the coupon math) and its light half `lib/utils/accruedRows.ts` (the amount a trade carries, the rows' id, labels and locks — what the shared chunks import: from `accruedInterest.ts` the settlement alone carried the coupon math into every page, +2,5 KB gz), written by `commitTradeMutation`
 - **Asset trade ledger**: engine `lib/utils/assetTransactionUtils.ts` + `types/assetTransactions.ts`; server `lib/server/{assetTransactionUseCase,tradeFxService}.ts` (+ `backfillAverageCostEur`) + `app/api/asset-transactions/*` (incl. `backfill-average-cost-eur`); client `lib/services/assetTransactionService.ts`, UI `components/assets/{TransactionDialog,AssetMovementsDialog}.tsx`; a foreign trade `lib/utils/tradeFx.ts` (pure) + `lib/constants/currencies.ts` + `lib/hooks/useFxRate.ts` + `app/api/fx/rate/route.ts`; collections `assetTransactions`/`assetTransactionsMeta`
-- **Suites to run after a change here — Asset Trade Ledger** (moved from `AGENTS.md` § Commands on 2026-09-30): **Ledger** `assetTransactionUtils`, `assetTransactionsRoutes`, `assetTransactionWriteTx`, `assetTransactionAverageCostEurBackfill`, `ledgerMetaFreshness`, `saleTax`, `cents`, `periodSales`, `tradeFeeExpense`, `assetDeleteRoute`, `assetMovementsDialogReread` (dom) · **Foreign trades** `tradeFx`, `currencies`, `tradeFxService`, `fxRateRoute`, `assetTransactionUseCase.fx`, `serverValidation`, `transactionDialog.fx`, `assetMovementsDialog.fx`, `cashAccountDialog.fx`, `assetDialog.currency`, `assetDialogCreateEmpty` (dom) · **Browser** `e2e/assets.sale-tax.spec.ts`, `e2e/assets.ledger-meta.spec.ts`, `e2e/assets.trade-fee.spec.ts`, `e2e/assets.fx.spec.ts`
+- **Suites to run after a change here — Asset Trade Ledger** (moved from `AGENTS.md` § Commands on 2026-09-30): **Ledger** `assetTransactionUtils`, `assetTransactionsRoutes`, `assetTransactionWriteTx`, `assetTransactionAverageCostEurBackfill`, `ledgerMetaFreshness`, `saleTax`, `cents`, `periodSales`, `tradeFeeExpense`, `accruedInterest`, `assetDeleteRoute`, `assetMovementsDialogReread` (dom), `transactionDialogAccrued` (dom), `accruedRowLocks` (dom) · **Foreign trades** `tradeFx`, `currencies`, `tradeFxService`, `fxRateRoute`, `assetTransactionUseCase.fx`, `serverValidation`, `transactionDialog.fx`, `assetMovementsDialog.fx`, `cashAccountDialog.fx`, `assetDialog.currency`, `assetDialogCreateEmpty` (dom) · **Browser** `e2e/assets.sale-tax.spec.ts`, `e2e/assets.ledger-meta.spec.ts`, `e2e/assets.trade-fee.spec.ts`, `e2e/assets.accrued-interest.spec.ts`, `e2e/assets.fx.spec.ts`
 
 ## Asset Trade Ledger
 
@@ -126,6 +127,38 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (§ Engine above; `assetTransactionAverageCostEurBackfill.test.ts`).
 - Pinned by `tradeFeeExpense`, `assetTransactionWriteTx` (W1–W9), `assetTransactionsRoutes` (X1, X2),
   `assetDeleteRoute` and `e2e/assets.trade-fee.spec.ts`.
+
+### Accrued interest (`lib/utils/accruedInterest.ts`, 2026-12-01)
+- **The field**: for a bond in euro, on a buy or a sale that is not a baseline, `TransactionDialog` asks «Rateo
+  pagato (€)» / «Rateo incassato (€)» under the fee (`AssetTransaction.accruedInterestEur`, positive, net). On
+  create `proposeAccruedInterest` fills it while the owner has not typed in it: the days from the last coupon to
+  the value date (`settlementDayIso`, T+2 working days, the ONE rule of `dividendEntitlement.ts`) over the coupon
+  period, on the coupon rate in force (a step-up's schedule included), net of the instrument's `taxRate` (26% when
+  absent); the line under it says how. Checked on 2026-12-02 against Borsa Italiana and a broker's sheet (ACT/ACT,
+  T+2): the same gross and net; a net that falls on half a cent may read one cent apart on a statement. On edit the stored value is shown, nothing is proposed; emptying it sends
+  `null`; switching buy ↔ sell empties it. A date in a past month adds the sentence of
+  `describeAccruedPastMonth`. The total preview adds it to the debit or the credit.
+- **The settlement, not the PMC**: `computeCashDelta` debits it on a buy and credits it on a sale with price and
+  fees; the replay, the PMC, the fiscal cost and the realised result never see it — the rateo is interest, not
+  capital. An adjustment refuses it (validation, 400) and a non-bond or non-euro instrument too (422, read in the
+  transaction).
+- **Two rows, both at the id `accrued_{tradeId}`, on the trade's date**: a Dividendi record of type `accrued`
+  (signed: negative when paid, gross = net, tax 0, `sourceTradeId`) and — when Impostazioni › Dividendi names an
+  income category of the owner's — a Cashflow income row of that category (signed, NO account, `accruedOfTradeId`,
+  its member by `tradeFeeOwner`). Without a category there is no Cashflow row and the record carries no
+  `expenseId`. Edit moves amount, date and note of both; clearing the rateo or deleting the trade deletes both.
+- **What the transaction reads for them**: the settings and the dividend category only when the trade carries a
+  rateo (`wantsAccrued`), the stored `expenses/accrued_{id}` only when the stored trade carried one — a trade
+  without a rateo costs no extra read (`mocks.reads` in `assetTransactionWriteTx.test.ts`).
+- **The bulk delete unlinks them** (`deleteAllAssetTransactionsForAsset`): the two rows stay, without
+  `accruedOfTradeId` / `sourceTradeId` — the interest was paid. An unlinked record in Dividendi offers «Elimina»
+  alone (owner, 2026-12-02: nothing is left to correct, and the dividend form would not save a negative net).
+- **The readers that must not take it for a coupon**: the cron's expense creation and «Sincronizza» skip it, the
+  reconciliation of announced dividends keeps it, the growth figure and the reliability leave it out, the duplicate
+  check of a new dividend ignores it (owner, 2026-12-02: a coupon on the day of a purchase is still new). In
+  Rendimenti the Cashflow row is dividend income, negative when paid (`isTradeFeeRow` stays false for it).
+- Pinned by `accruedInterest` (U3–U6, U8), `assetTransactionUtils` (U1, U2), `assetTransactionWriteTx` (T1–T4,
+  T9), `transactionDialogAccrued` (D1, D2), `accruedRowLocks` (D3) and `e2e/assets.accrued-interest.spec.ts`.
 
 ### Service, API, migration (`lib/server/assetTransactionUseCase.ts`)
 - **Writes are Admin-API-only**: a trade atomically rewrites the asset's derived fields from a full replay, and only the
@@ -256,6 +289,14 @@ transactions and gates chosen calls.
   sets one, or `toDate(undefined)` reads «now» and the guard answers 409.
 
 ## Per-page blind spots
+
+- **The rateo, its limits** (2026-12-01, declared): bonds in euro only; no proposal for an inflation-linked, a
+  single-coupon or a zero-coupon bond (the owner types the statement's figure); holidays are not in the value date
+  (T+2 counts weekends only); a coupon calendar that drifts at a month's end (`addMonths`) drifts in the proposal
+  too; the row's gross equals its net. «Movimenti»'s vitals stay on the price alone while Dividendi's total return
+  sees the rateo. With no dividend category the Cashflow has no row and Storico's Driver reads the rateo among the
+  other changes. A rateo typed on an old trade moves the account TODAY and writes the rows in the trade's month. A
+  category changed in Impostazioni leaves the old rows where they were until their trade is saved again.
 
 - **A legacy fee has no row and stays in «mercato»** (2026-11-12): a trade saved with a fee before fees became rows keeps
   it as a figure on the trade; Storico's Driver and the Panoramica count it in the market effect (`feeOutsideCashflow`),

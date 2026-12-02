@@ -107,6 +107,9 @@ const assetTransactionBaseSchema = z.object({
   // (buy = debited, fee included; sell = credited net of the fee, before the withheld tax).
   feesNative: z.number().finite().min(0).optional(),
   settledTotalEur: z.number().finite().positive().optional(),
+  // A bond in euro only (2026-12-01): the accrued interest settled with the trade, EUR, > 0. The
+  // use case checks the bond and its currency inside the trade's transaction.
+  accruedInterestEur: z.number().finite().positive().optional(),
 });
 
 /** Cross-field rules shared by create and update. `type`/`quantity` may be absent on an update. */
@@ -119,6 +122,7 @@ function refineAssetTransaction(
     withheldTaxEur?: number;
     feesNative?: number | null;
     settledTotalEur?: number | null;
+    accruedInterestEur?: number | null;
   },
   ctx: z.RefinementCtx
 ): void {
@@ -160,6 +164,13 @@ function refineAssetTransaction(
       message: 'Una rettifica non movimenta liquidità.',
     });
   }
+  if (data.type === 'adjustment' && typeof data.accruedInterestEur === 'number') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['accruedInterestEur'],
+      message: 'Una rettifica non prevede rateo.',
+    });
+  }
   // One fee, one currency. A euro fee beside a euro TOTAL is not refused: it is the trade saved with a
   // euro fee whose total the owner types later, which includes that fee (owner, 2026-11-23).
   if ((data.fees ?? 0) > 0 && (data.feesNative ?? 0) > 0) {
@@ -184,7 +195,7 @@ export const assetTransactionDataSchema = assetTransactionBaseSchema.superRefine
 
 /**
  * PUT payload: every field optional, and a trade can never be moved to another asset. The two
- * foreign-currency fields also take `null`, which REMOVES them (an absent key means «keep», and JSON
+ * foreign-currency fields and the accrued interest also take `null`, which REMOVES them (an absent key means «keep», and JSON
  * cannot carry an explicit undefined); the inferred type is `AssetTransactionUpdateData`.
  */
 export const assetTransactionUpdateSchema = assetTransactionBaseSchema
@@ -193,6 +204,7 @@ export const assetTransactionUpdateSchema = assetTransactionBaseSchema
   .extend({
     feesNative: assetTransactionBaseSchema.shape.feesNative.nullable(),
     settledTotalEur: assetTransactionBaseSchema.shape.settledTotalEur.nullable(),
+    accruedInterestEur: assetTransactionBaseSchema.shape.accruedInterestEur.nullable(),
   })
   .superRefine(refineAssetTransaction);
 

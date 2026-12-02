@@ -75,9 +75,9 @@
 
 - **Four more entries of `ASSISTANT_TOOLS`**, after the five: `operazioni_registro` (the ledger's buys, sells and
   adjustments in a period, by instrument and type; each row's euro price, value, fees, taxes, the statement's
-  total, a sale's realised result; the totals of EVERY matching row, the list capped at `limit` ≤ 100),
+  total, a sale's realised result, a bond's rateo signed by the cash it moved — `accruedEur`, 2026-12-01; the totals of EVERY matching row, the list capped at `limit` ≤ 100),
   `dividendi_cedole` (dividends and coupons by payment day, grouped by instrument, month, year or kind; gross,
-  withheld, net; **received** — paid up to today — and **announced** always two figures; notes for rows in a
+  withheld, net; a bond's rateo a negative row of kind «Rateo»; **received** — paid up to today — and **announced** always two figures; notes for rows in a
   currency without their euro amounts and for provisional inflation-linked coupons), `patrimonio_storia` (the
   month-end snapshots between two months, at most 60: net worth, liquid, by class; or one instrument's quantity,
   unit price and value), `patrimonio_giorni` (the daily archive's last 1–120 days, the same two shapes). Their

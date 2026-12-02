@@ -43,6 +43,7 @@ interface TxInput {
   fees?: number;
   linkedCashAssetId?: string;
   withheldTaxEur?: number;
+  accruedInterestEur?: number;
   isBaseline?: boolean;
   id?: string;
   createdAt?: Date;
@@ -65,6 +66,7 @@ function tx(o: TxInput): AssetTransaction {
     fees: o.fees,
     linkedCashAssetId: o.linkedCashAssetId,
     withheldTaxEur: o.withheldTaxEur,
+    accruedInterestEur: o.accruedInterestEur,
     isBaseline: o.isBaseline,
     createdAt,
     updatedAt: createdAt,
@@ -419,6 +421,32 @@ describe('computeCashDelta — signed settlement delta', () => {
     expect(computeCashDelta(buy)).toBe(-273.7);
     // An edit nets reversal + application: the same trade must cancel to the cent.
     expect(computeCashDelta(sell) - computeCashDelta(sell)).toBe(0);
+  });
+
+  // A bond's accrued interest (2026-12-01): settled with the trade, never capital.
+  it('U1: debits a rateo with a purchase and credits it with a sale, to the cent', () => {
+    const buy = tx({ type: 'buy', date: day(0), quantity: 10_000, pricePerUnit: 0.99, fees: 5, linkedCashAssetId: 'c1', accruedInterestEur: 60 });
+    const sell = tx({ type: 'sell', date: day(1), quantity: 10_000, pricePerUnit: 1.01, fees: 5, linkedCashAssetId: 'c1', withheldTaxEur: 20, accruedInterestEur: 60 });
+    const adjustment = tx({ type: 'adjustment', date: day(2), quantity: 10_000, pricePerUnit: 1, linkedCashAssetId: 'c1', accruedInterestEur: 60 });
+
+    expect(computeCashDelta(buy)).toBe(-9965); // −(9.900 + 5 + 60)
+    expect(computeCashDelta(sell)).toBe(10_135); // 10.100 − 5 − 20 + 60
+    expect(computeCashDelta(adjustment)).toBe(0);
+    // Without one, today's figures.
+    expect(computeCashDelta({ ...buy, accruedInterestEur: undefined })).toBe(-9905);
+    expect(computeCashDelta({ ...sell, accruedInterestEur: undefined })).toBe(10_075);
+  });
+
+  it('U2: leaves the quantity, the PMC, the fiscal cost and the realised result as they are without it', () => {
+    const history = (accrued: number | undefined) => [
+      tx({ id: 'b1', type: 'buy', date: day(0), quantity: 10_000, pricePerUnit: 0.99, fees: 5, linkedCashAssetId: 'c1', accruedInterestEur: accrued }),
+      tx({ id: 'b2', type: 'buy', date: day(10), quantity: 5_000, pricePerUnit: 1, fees: 5, linkedCashAssetId: 'c1', accruedInterestEur: accrued }),
+      tx({ id: 's1', type: 'sell', date: day(20), quantity: 6_000, pricePerUnit: 1.02, fees: 5, linkedCashAssetId: 'c1', accruedInterestEur: accrued }),
+    ];
+    const withAccrued = replayTransactionsWithEffects(history(60));
+    const without = replayTransactionsWithEffects(history(undefined));
+    expect(withAccrued.state).toEqual(without.state);
+    expect(withAccrued.effects).toEqual(without.effects);
   });
 });
 

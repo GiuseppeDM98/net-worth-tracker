@@ -66,6 +66,7 @@ import { TradeFxError, describeTotalOff, formatFxPair, type TradeFxErrorCode } f
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { stripFloatNoise } from '@/lib/utils/floatNoise';
 import { dividendTypeLabels } from '@/lib/constants/dividendTypes';
+import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import {
   describeDividendIntent,
   describeFormRefusal,
@@ -436,7 +437,8 @@ export function DividendDialog({ open, onClose, dividend, onSuccess, returnFocus
         sharesHeld: dividend.quantity,
         exDate: toDate(dividend.exDate),
         paymentDate: toDate(dividend.paymentDate),
-        dividendType: dividend.dividendType,
+        // A rateo is written by its trade, never typed here: an unlinked one opens with no type chosen.
+        dividendType: dividend.dividendType === ACCRUED_DIVIDEND_TYPE ? undefined : dividend.dividendType,
         currency: dividend.currency,
         notes: dividend.notes || '',
         sourceUrl: '',
@@ -893,11 +895,13 @@ export function DividendDialog({ open, onClose, dividend, onSuccess, returnFocus
                     <SelectValue placeholder="Scegli il tipo" />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(dividendTypeLabels).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
+                    {Object.entries(dividendTypeLabels)
+                      .filter(([value]) => value !== ACCRUED_DIVIDEND_TYPE)
+                      .map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               )}

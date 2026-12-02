@@ -128,6 +128,17 @@ describe('reconcileAnnouncedDividend', () => {
     expect(zeroGross.foreignTaxAmount).toBe(0);
   });
 
+  // Red when the rateo's guard is dropped (the record is then deleted: nothing was held before the trade).
+  it('T6: keeps the rateo of a first purchase, auto-generated and with no expense', () => {
+    const firstPurchase = [trade('buy', noon('2026-03-12'), 10_000)];
+    const rateo = announced({
+      dividendType: 'accrued', exDate: noon('2026-03-12'), paymentDate: noon('2026-03-12'),
+      quantity: 10_000, dividendPerShare: -0.006, grossAmount: -60, taxAmount: 0,
+    });
+
+    expect(reconcileAnnouncedDividend(rateo, firstPurchase, '2026-03-12')).toEqual({ kind: 'keep' });
+  });
+
   // Red when the hand-entered / cashed guard is dropped.
   it('never touches a hand-entered record nor a cashed one', () => {
     const soldOut = [trade('buy', noon('2026-03-01'), 100), trade('sell', noon('2026-03-10'), 100)];

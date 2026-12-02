@@ -395,7 +395,7 @@ file used to carry.
 - The migration baseline (`isBaseline` BUY) NEVER stamps `holdingStartDate`; a replay returning `holdingStartDate: undefined` means leave the doc untouched (never `deleteField()`).
 - A trade date's ONE floor is the asset's OWN baseline (`BASELINE_NOT_FIRST`), its ceiling the future (2026-09-13); the meta's `baselineDate` is NOT a floor.
 - Per-transaction derived data comes from `replayTransactionsWithEffects` (one pass), never a replay per prefix.
-- The PMC is fee-free and every tax reads `fiscalCostPerUnitEur`; a trade's fee row is written in the trade's transaction (`lib/utils/tradeFeeExpense.ts`, 2026-11-12), never for a fee saved before then.
+- The PMC is fee-free, every tax reads `fiscalCostPerUnitEur`; a trade's fee row and a bond's rateo rows are written in its transaction (`tradeFeeExpense.ts`, `accruedInterest.ts`).
 - A foreign trade (2026-11-23): price and fee in its currency, an optional euro total; `resolveTradeFx` (`lib/utils/tradeFx.ts`) stores the rate it implies, or the ECB day's.
 - Il resto — settlement timing, `averageCostEur` backfill, `resolveBondPrice`, `totalReturnAssets`, static copy, FX, the Assistente's trade card (2026-11-30) — in the guide.
 
