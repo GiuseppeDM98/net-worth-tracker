@@ -185,7 +185,9 @@ function TransactionDetailModal({
   const catMeta = categoryMetaMap.get(expense.categoryId);
   const rowName = expense.notes?.trim() || expense.categoryName;
 
-  const amountLabel = `${isIncome ? '+' : ''}${cachedFormatCurrencyEUR(Math.abs(expense.amount))}`;
+  // An income below zero is money paid (a bond's rateo, 2026-12-02): «−» and the loss colour.
+  const paidIncome = isIncome && expense.amount < 0;
+  const amountLabel = `${paidIncome ? '−' : isIncome ? '+' : ''}${cachedFormatCurrencyEUR(Math.abs(expense.amount))}`;
 
   // No «Note» row: the title IS the note, and the modal prints it whole (the raw drawer
   // truncated its title, which is the only reason the row used to repeat it).
@@ -322,7 +324,7 @@ function TransactionDetailModal({
             'min-w-0 font-mono text-[22px] font-bold leading-none tabular-nums',
             scheduled
               ? 'text-muted-foreground'
-              : isIncome
+              : isIncome && !paidIncome
                 ? 'text-positive'
                 : isTransfer
                   ? 'text-foreground'

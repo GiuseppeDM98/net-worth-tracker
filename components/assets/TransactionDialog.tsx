@@ -246,7 +246,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     withheldTaxEur: prefillTax,
   } = prefill ?? {};
   // The day as the form's own field holds it (the edit path's conversion).
-  const prefillDateIso = prefill?.date ? prefill.date.toISOString().split('T')[0] : undefined;
+  const prefillDateIso = prefill?.date ? getItalyDateIso(prefill.date) : undefined;
   const isBaseline = transaction?.isBaseline === true;
 
   const { data: allAssets = [] } = useAssets(ownerId);
@@ -312,7 +312,8 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     [isEuroIndexed, transaction, asset.bondDetails]
   );
 
-  const todayIso = useMemo(() => new Date().toISOString().split('T')[0], []);
+  // The Italian day (2026-12-02): in UTC, between midnight and 1 or 2 in the morning «today» was yesterday.
+  const todayIso = useMemo(() => getItalyDateIso(new Date()), []);
   // The only floor a trade date has is the asset's OWN opening position (a migrated asset; the
   // replay refuses anything before it). An asset without a baseline accepts any past date, so a
   // purchase made years before the ledger existed is recorded with its real date (2026-09-13).
@@ -413,7 +414,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
           : eurVal;
       reset({
         type: transaction.type,
-        date: transaction.date.toISOString().split('T')[0],
+        date: getItalyDateIso(transaction.date),
         quantity: transaction.quantity,
         pricePerUnit: toBI(transaction.pricePerUnit),
         fees: transaction.fees,
@@ -519,7 +520,9 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
   useEffect(() => {
     if (!open || isEdit || !showsAccrued || isAccruedTyped || !accruedModule) return;
     setValue('accruedInterestEur', accruedProposal?.amount);
-  }, [open, isEdit, showsAccrued, isAccruedTyped, accruedModule, accruedProposal, setValue]);
+    // `type`: buy ↔ sell empties the field and the proposal is the same object, so without it the
+    // field stayed empty under its «Proposto: …» line (2026-12-02).
+  }, [open, isEdit, showsAccrued, isAccruedTyped, accruedModule, accruedProposal, type, setValue]);
   const accruedPastMonth = accruedModule && accruedEur > 0 && date ? accruedModule.describeAccruedPastMonth(date, todayIso) : null;
 
   const priceEurPreview = isEur ? resolvedPricePerUnit : fxResolution?.priceEur;

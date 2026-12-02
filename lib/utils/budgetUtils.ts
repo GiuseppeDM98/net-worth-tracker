@@ -21,6 +21,7 @@ import {
   SpendingSplit,
 } from '@/types/budget';
 import { getItalyDate, getItalyDateIso, getItalyMonth, getItalyMonthYear, getItalyYear, toDate } from './dateHelpers';
+import { sideAmount } from './expenseGrouping';
 import { projectMonthEndWithScheduled } from './spendingProjection';
 
 // Section display order: fixed → variable → debt → income
@@ -90,8 +91,9 @@ export function countsTowardBudget(expense: Pick<Expense, 'type' | 'excludeFromB
  * Returns true if an expense matches the budget item's scope, kind and identifiers.
  *
  * Type-scope expense items match only spending types; type-scope income items match
- * income transactions. Category/subcategory items match by ID regardless of sign —
- * a category is inherently income or expense, so its `kind` is fixed by the category.
+ * income transactions, a negative one included: it lowers what came in (`sideAmount`).
+ * Category/subcategory items match by ID regardless of sign — a category is inherently income
+ * or expense, so its `kind` is fixed by the category.
  */
 function expenseMatchesItem(expense: Expense, item: BudgetItem): boolean {
   if (!countsTowardBudget(expense)) return false;
@@ -99,7 +101,7 @@ function expenseMatchesItem(expense: Expense, item: BudgetItem): boolean {
   switch (item.scope) {
     case 'type':
       if (item.kind === 'income') {
-        return expense.type === 'income' && expense.amount > 0;
+        return expense.type === 'income';
       }
       // Expense type-scope budgets are spending-only: skip income and positive amounts
       if (expense.type === 'income' || expense.amount > 0) return false;
@@ -135,7 +137,7 @@ export function getActualForItem(
     const expYear = getItalyYear(toDate(expense.date));
     if (expYear !== year) continue;
     if (!expenseMatchesItem(expense, item)) continue;
-    total += Math.abs(expense.amount);
+    total += sideAmount(expense);
   }
   return total;
 }
@@ -155,7 +157,7 @@ export function getMonthlyActualsForItem(
     const { month, year: expYear } = getItalyMonthYear(toDate(expense.date));
     if (expYear !== year) continue;
     if (!expenseMatchesItem(expense, item)) continue;
-    monthly[month - 1] += Math.abs(expense.amount);
+    monthly[month - 1] += sideAmount(expense);
   }
   return monthly;
 }
@@ -196,7 +198,7 @@ export function getMonthActualForItem(
     const { month: expMonth, year: expYear } = getItalyMonthYear(toDate(expense.date));
     if (expYear !== year || expMonth !== month) continue;
     if (!expenseMatchesItem(expense, item)) continue;
-    total += Math.abs(expense.amount);
+    total += sideAmount(expense);
   }
   return total;
 }
@@ -241,8 +243,8 @@ export function splitYearActualForItem(item: BudgetItem, expenses: Expense[], ye
     const date = toDate(expense.date);
     if (getItalyYear(date) !== year) continue;
     if (!expenseMatchesItem(expense, item)) continue;
-    if (getItalyDateIso(date) > todayIso) scheduled += Math.abs(expense.amount);
-    else spentToDate += Math.abs(expense.amount);
+    if (getItalyDateIso(date) > todayIso) scheduled += sideAmount(expense);
+    else spentToDate += sideAmount(expense);
   }
   return { spentToDate, scheduled };
 }
@@ -263,8 +265,8 @@ export function splitMonthActualForItem(
     const { month: expMonth, year: expYear } = getItalyMonthYear(date);
     if (expYear !== year || expMonth !== month) continue;
     if (!expenseMatchesItem(expense, item)) continue;
-    if (getItalyDateIso(date) > todayIso) scheduled += Math.abs(expense.amount);
-    else spentToDate += Math.abs(expense.amount);
+    if (getItalyDateIso(date) > todayIso) scheduled += sideAmount(expense);
+    else spentToDate += sideAmount(expense);
   }
   return { spentToDate, scheduled };
 }
@@ -588,7 +590,7 @@ export function collectMonthItemSpending(item: BudgetItem, expenses: Expense[], 
     const { month: expMonth, year: expYear } = getItalyMonthYear(date);
     if (expYear !== year || expMonth !== month) continue;
     if (!expenseMatchesItem(expense, item)) continue;
-    out.push({ day: getItalyDate(date).getDate(), amount: Math.abs(expense.amount) });
+    out.push({ day: getItalyDate(date).getDate(), amount: sideAmount(expense) });
   }
   return out;
 }

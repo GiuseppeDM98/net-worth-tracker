@@ -28,7 +28,8 @@ interface FocusTransactionsProps {
  */
 export function FocusTransactions({ expenses, isIncome, periodLabel }: FocusTransactionsProps) {
   const [shown, setShown] = useState(PAGE_SIZE);
-  const amountClass = isIncome ? 'text-positive' : 'text-destructive';
+  // An income below zero (a bond's rateo paid, 2026-12-02) is money lost, in the rows and in the total.
+  const amountClass = (amount: number) => (isIncome && amount >= 0 ? 'text-positive' : 'text-destructive');
 
   if (expenses.length === 0) {
     return (
@@ -73,12 +74,12 @@ export function FocusTransactions({ expenses, isIncome, periodLabel }: FocusTran
                 </a>
               )}
             </span>
-            <span className={cn('shrink-0 font-mono text-[13px] tabular-nums', amountClass)}>{formatCurrency(expense.amount)}</span>
+            <span className={cn('shrink-0 font-mono text-[13px] tabular-nums', amountClass(expense.amount))}>{formatCurrency(expense.amount)}</span>
           </li>
         ))}
         <li className="flex items-center justify-between gap-3 py-2.5">
           <span className="text-[13px] font-semibold">Totale netto ({countLabel})</span>
-          <span className={cn('font-mono text-[13px] font-semibold tabular-nums', amountClass)}>{formatCurrency(totalAmount)}</span>
+          <span className={cn('font-mono text-[13px] font-semibold tabular-nums', amountClass(totalAmount))}>{formatCurrency(totalAmount)}</span>
         </li>
       </ul>
 
@@ -97,7 +98,7 @@ export function FocusTransactions({ expenses, isIncome, periodLabel }: FocusTran
             {visible.map((expense) => (
               <tr key={expense.id} className="border-b border-border hover:bg-muted/30">
                 <th scope="row" className="py-2 text-left font-mono text-[13px] font-normal tabular-nums">{format(toDate(expense.date), 'dd/MM/yyyy', { locale: it })}</th>
-                <td className={cn('py-2 text-right font-mono text-[13px] tabular-nums', amountClass)}>{formatCurrency(expense.amount)}</td>
+                <td className={cn('py-2 text-right font-mono text-[13px] tabular-nums', amountClass(expense.amount))}>{formatCurrency(expense.amount)}</td>
                 <td className="py-2 pl-4 text-[13px] text-muted-foreground">{expense.notes || '—'}</td>
                 <td className="py-2 text-center">
                   {expense.link && (
@@ -112,7 +113,7 @@ export function FocusTransactions({ expenses, isIncome, periodLabel }: FocusTran
           <tfoot>
             <tr>
               <th scope="row" className="py-2.5 text-left text-[13px] font-semibold">Totale netto ({countLabel})</th>
-              <td className={cn('py-2.5 text-right font-mono text-[13px] font-semibold tabular-nums', amountClass)}>{formatCurrency(totalAmount)}</td>
+              <td className={cn('py-2.5 text-right font-mono text-[13px] font-semibold tabular-nums', amountClass(totalAmount))}>{formatCurrency(totalAmount)}</td>
               <td colSpan={2} className="py-2.5 pl-4 text-left">{moreButton}</td>
             </tr>
           </tfoot>

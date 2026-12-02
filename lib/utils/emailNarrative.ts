@@ -659,13 +659,20 @@ function numberWord(count: number, form: 'feminine' | 'masculine' | 'pronoun' = 
   return words[count] ?? `${count}`;
 }
 
-export function describeDividendsTile(total: number, count: number): Narrative | null {
-  if (count <= 0) return null;
-  return [
-    prose(`${capitalise(numberWord(count, 'masculine'))} ${pluralise(count, 'pagamento ricevuto', 'pagamenti ricevuti')}, per un lordo di `),
-    euro(total, false),
-    prose('.'),
-  ];
+/**
+ * «Tre pagamenti ricevuti, per un lordo di 236,40 €.» — with a bond's rateos in the total the
+ * sentence says so («…, ratei di cedola compresi.»), a total below zero is named as the rateos it
+ * comes from, and a period of rateos alone counts no payment (owner, 2026-12-02: in the sums,
+ * never in the counts).
+ */
+export function describeDividendsTile(total: number, count: number, accrued = 0): Narrative | null {
+  if (count <= 0 && accrued === 0) return null;
+  if (count <= 0) {
+    return [prose(`Nessun pagamento ricevuto: ${accrued < 0 ? 'ratei di cedola pagati per ' : 'ratei di cedola incassati per '}`), euro(Math.abs(accrued), false), prose('.')];
+  }
+  const payments = `${capitalise(numberWord(count, 'masculine'))} ${pluralise(count, 'pagamento ricevuto', 'pagamenti ricevuti')}`;
+  if (total < 0) return [prose(`${payments}, ma i ratei di cedola pagati li superano di `), euro(Math.abs(total), false), prose('.')];
+  return [prose(`${payments}, per un lordo di `), euro(total, false), prose(accrued === 0 ? '.' : ', ratei di cedola compresi.')];
 }
 
 export interface YearOverYearDelta {

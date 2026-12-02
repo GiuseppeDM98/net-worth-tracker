@@ -125,7 +125,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   and inside Rendimento with the «Lettura fallita» eyebrow, never an empty space; a request that
   failed whole is the tab's own failure (§ Dividends and Coupons, the ONE request).
 - **The type labels are the readings' words**: «Acconto» and «Saldo» (`dividendTypeLabels`), the one
-  map the select, the table and the two detail dialogs read — the article map `LARGEST_TYPE_PREFIX`
+  map of the select and the filters; a row of the table or of a detail goes through `dividendRowTypeLabel`, which
+  reads it and names a rateo by its sign — the article map `LARGEST_TYPE_PREFIX`
   and `dividendTypeNoun` («la cedola», «il dividendo») live in `dividendiNarrative.ts`.
 - **«Chi paga di più» is a ring when the payers are one positive whole** (2026-11-15; The Ring Rule, 2026-11-12):
   `payerRingSegments(ranking)` — the held rows by rank (`RING_CATEGORY_COLORS`), then the remainder («Altri N strumenti» /
@@ -143,7 +144,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   working days, `settlementDayIso`), a baseline on its own day; no trade in the ledger, or an ex-date before a
   migration baseline, → today's quantity. **What is touched**: an auto-generated record with no `expenseId` whose
   Italian payment day is today or later — rewritten (quantity, gross, the tax in the proportion it had, net, the euro
-  fields) when its entitled quantity changed, deleted when it is 0. **What never is**: a hand-entered record, a cashed
+  fields) when its entitled quantity changed, deleted when it is 0. **What never is**: a bond's rateo, a hand-entered record, a cashed
   one (`expenseId`), one already paid. **The three moments**: after every trade's commit — create, edit, delete — the
   use case reconciles the asset OUTSIDE the transaction and never fails the trade (a failure logs and answers zeros;
   the answer's `announcedDividends` is the one `toast.info` of `components/assets/announcedDividendsToast.ts`); the
@@ -215,9 +216,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   Corollary: `deleteUpcomingCouponsForAsset`/`deleteUpcomingFinalPremiumForAsset` must batch-delete the linked expense.
 - **The coupon cron is self-healing, not exact-day**: Phases 2-3 query a 370-day lookback and Phase 3 walks
   `getFollowingCouponDate` forward, so a missed run cannot stop the chain.
-- **Adding a `DividendType` is a six-file fan-out** and nothing enforces it: `types/dividend.ts`, `DividendTable`,
-  `DividendDetailsDialog`, `DividendTrackingTab`, `DividendDialog`, plus the `byType` initializer of
-  `summarizeDividendStats` in `dividendAnalytics.ts` (in `dividendService.ts` until 2026-10-05).
+- **Adding a `DividendType` fans out over several files** and nothing enforces it: the list is the comment over the
+  type in `types/dividend.ts` — the labels, the narrative's articles, the `byType` initializer, the form and the API's
+  schema only for a type the owner may type — plus every reader that tells one type from another.
 - **A coupon's tax rate is the asset's own `taxRate`** (12,5% government, 26% corporate), never a constant.
 - **YOC and Current Yield share one pure function**, `computeDividendYieldMetrics`, prospective and per-share:
   `annualizedDPS = Σ(grossEur/div.quantity)` annualized, YOC = `DPS ÷ averageCost`, Current Yield = `DPS ÷ price`, only
@@ -314,6 +315,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   table, the record's details and the calendar print «Segue la sua operazione: si modifica da Patrimonio ›
   Movimenti» in place of «Modifica» / «Elimina», and PUT / DELETE of `/api/dividends/[id]` answer 409 with the same
   sentence. Unlinked by a bulk delete it offers «Elimina» alone (`accruedEditBlock`, owner 2026-12-02).
+- **Never in a yield** (2026-12-02): `computeDividendYieldMetrics` skips the type. Per unit of ONE trade, annualised and
+  projected on the whole holding, it bent the YOC and the current yield of a bond bought or sold in the window.
 - **Left out where a payment is counted**: the growth figure (`/api/dividends/stats`, with coupons and final
   premiums), the reliability (`computeReliability`: no paid month, no payer's share), the cron's expense creation,
   «Sincronizza», the reconciliation of announced dividends (kept), the duplicate check of a new dividend. It is
@@ -405,6 +408,8 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 
 ## Per-page blind spots
 
+- **An unlinked rateo cannot be deleted on a phone** (2026-12-02): like every record, its «Elimina» is in the table from
+  `desktop:` up; the detail a phone opens offers «Modifica» to the others and, to this one, only the sentence.
 - **The rateo is stored net** (2026-12-01): gross = net, tax 0 — the statement's figure. A month whose only row is a
   rateo paid shows a negative income.
 

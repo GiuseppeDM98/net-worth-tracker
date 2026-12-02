@@ -610,6 +610,16 @@ describe('assistant prompt data block', () => {
       expect(content).toContain("Esclusi dall'Allocazione (fuori dalla base, elencati per completezza): Casa 200.000 €.");
     });
 
+    // A bond's rateo (2026-12-02): red with «incassato» on every received row.
+    it('should call a rateo by its sign, never an «incassato» when it was paid', () => {
+      const base = portfolio();
+      const rateo = (netEur: number) => ({ paymentDateIso: '2026-03-10', assetName: 'BTP Esempio', grossEur: netEur, netEur, kind: 'accrued', isProvisional: false });
+      const content = render(makeBundle({ portfolio: { ...base, dividends: { ...base.dividends, received: [...base.dividends.received, rateo(-60), rateo(40)] } } }));
+      expect(content).toContain('2026-03-10 · rateo pagato con un acquisto, non un incasso · BTP Esempio: netto -60,00 € (lordo -60,00 €)');
+      expect(content).toContain('2026-03-10 · rateo incassato con una vendita · BTP Esempio: netto 40,00 €');
+      expect(content).toContain('REGISTRO (3 incassati ratei di cedola compresi, 1 annunciati)');
+    });
+
     it('should declare what the ledger cap left out and keep received and announced dividends apart', () => {
       const content = render(makeBundle({ portfolio: portfolio() }));
       expect(content).toContain('--- REGISTRO OPERAZIONI (acquisti, vendite, rettifiche; 5 in tutto) ---');

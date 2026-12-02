@@ -3,7 +3,7 @@
  * euro, on a buy and a sale, never on an adjustment, a baseline or a share; on create the proposal
  * fills it until the owner types in it, on edit it shows what the trade stores; a trade dated in a
  * past month says which month's Cashflow and Dividendi change; an emptied stored value is sent as
- * null; switching buy → sell empties it. An invented «BTP Alfa 4%», semi-annual, on round dates.
+ * null; switching buy ↔ sell starts the proposal again (a typed value empties); the form opens on the Italian day. An invented «BTP Alfa 4%», semi-annual, on round dates.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -72,7 +72,7 @@ async function openBuy(asset: Asset = BOND) {
   await screen.findByLabelText('Data');
 }
 
-describe('TransactionDialog — D1: where the rateo is asked', () => {
+describe('TransactionDialog — where the rateo is asked', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stubMatchMedia(true);
@@ -85,6 +85,7 @@ describe('TransactionDialog — D1: where the rateo is asked', () => {
     expect(await screen.findByLabelText(/^Rateo incassato \(€\)/)).toBeTruthy();
   });
 
+  // Red when the field shows on every type.
   it('asks nothing on an adjustment, on a share or on a baseline', async () => {
     await openBuy();
     clickType('Rettifica');
@@ -101,7 +102,7 @@ describe('TransactionDialog — D1: where the rateo is asked', () => {
   });
 });
 
-describe('TransactionDialog — D2: the proposal, the typed value, the payload', () => {
+describe('TransactionDialog — the proposal, the typed value, the payload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stubMatchMedia(true);
@@ -140,6 +141,31 @@ describe('TransactionDialog — D2: the proposal, the typed value, the payload',
     fireEvent.click(screen.getByRole('button', { name: 'Registra operazione' }));
     await waitFor(() => expect(createMock).toHaveBeenCalledOnce());
     expect(createMock.mock.calls[0][0]).toEqual(expect.objectContaining({ type: 'buy', accruedInterestEur: 10.46 }));
+  });
+
+  // Red without `type` in the effect's dependencies: the field empty under its «Proposto: …» line,
+  // and a sale saved without its rateo (2026-12-02).
+  it('proposes again when buy becomes sell and back, the field never typed in', async () => {
+    await fillMarch();
+    await waitFor(() => expect(accruedField().value).toBe('10.46'));
+    clickType('Vendi');
+    await screen.findByLabelText(/^Rateo incassato/);
+    await waitFor(() => expect(accruedField().value).toBe('10.46'));
+    clickType('Compra');
+    await screen.findByLabelText(/^Rateo pagato/);
+    await waitFor(() => expect(accruedField().value).toBe('10.46'));
+  });
+
+  // Red with the day read in UTC: at 00:30 in Rome the form opened on yesterday and refused today.
+  it('opens on the Italian day, just after midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T23:30:00Z') });
+    try {
+      await openBuy();
+      const field = screen.getByLabelText('Data') as HTMLInputElement;
+      expect([field.value, field.max]).toEqual(['2026-11-11', '2026-11-11']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('empties the field when buy becomes sell', async () => {

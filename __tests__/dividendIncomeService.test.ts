@@ -290,7 +290,7 @@ describe('updateDividend expenseId handling', () => {
 
 describe('syncDividendExpenses — a bond’s rateo (2026-12-01)', () => {
   // Red when the skip is dropped: a second row with a random id, a second debit of the account.
-  it('T7: creates no row for a rateo without an expenseId', async () => {
+  it('creates no row for a rateo without an expenseId', async () => {
     seed();
     const rateo = dividend({ dividendType: 'accrued', netAmount: -60, grossAmount: -60, taxAmount: 0, paymentDate: new Date('2026-03-12T12:00:00.000Z') });
 

@@ -129,7 +129,7 @@ describe('reconcileAnnouncedDividend', () => {
   });
 
   // Red when the rateo's guard is dropped (the record is then deleted: nothing was held before the trade).
-  it('T6: keeps the rateo of a first purchase, auto-generated and with no expense', () => {
+  it('keeps the rateo of a first purchase, auto-generated and with no expense', () => {
     const firstPurchase = [trade('buy', noon('2026-03-12'), 10_000)];
     const rateo = announced({
       dividendType: 'accrued', exDate: noon('2026-03-12'), paymentDate: noon('2026-03-12'),

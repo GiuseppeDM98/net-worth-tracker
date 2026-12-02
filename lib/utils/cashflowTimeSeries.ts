@@ -16,12 +16,12 @@
  * - `transfer` records are net-zero movements between cash accounts and are excluded
  *   everywhere, consistent with the rest of the Analisi tab.
  *
- * Sign convention (see types/expenses.ts): income amounts are positive, expense
- * amounts are negative — expense magnitudes are taken via Math.abs.
+ * Sign convention (see types/expenses.ts): an income amount is read as signed (a negative one
+ * lowers its bucket), an expense amount by magnitude — `sideAmount`.
  */
 
 import { type Expense, type ExpenseType, EXPENSE_TYPE_LABELS } from '@/types/expenses';
-import { getCategoryKey, getCategoryName, resolveDisplayLabels } from '@/lib/utils/expenseGrouping';
+import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
 import { getItalyMonth, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import { MONTH_NAMES } from '@/lib/constants/months';
 
@@ -255,7 +255,7 @@ export function buildCategoryTimeSeries(
       qualifier: EXPENSE_TYPE_LABELS[expense.type],
       total: 0,
     };
-    entry.total += Math.abs(expense.amount);
+    entry.total += sideAmount(expense);
     categoryTotals.set(categoryKey, entry);
   }
   const rankedKeys = Array.from(categoryTotals.entries())
@@ -278,7 +278,7 @@ export function buildCategoryTimeSeries(
     const index = bucketIndex.get(key);
     if (index === undefined) continue;
 
-    seriesByKey.get(categoryKey)![index] += Math.abs(expense.amount);
+    seriesByKey.get(categoryKey)![index] += sideAmount(expense);
   }
 
   // Preserve rank order so the legend reads strongest-first; a name shared by two

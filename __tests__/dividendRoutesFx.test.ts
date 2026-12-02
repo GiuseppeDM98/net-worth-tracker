@@ -142,7 +142,7 @@ describe('the dividend routes — a refused credit (R1)', () => {
   });
 });
 
-describe('the dividend routes — a bond’s rateo follows its trade (T8)', () => {
+describe('the dividend routes — a bond’s rateo follows its trade', () => {
   const accrued = { id: 'd1', userId: 'user-1', currency: 'EUR', dividendType: 'accrued', netAmount: -60 };
 
   it('should answer 409 to PUT and DELETE while the record names its trade', async () => {
@@ -156,6 +156,7 @@ describe('the dividend routes — a bond’s rateo follows its trade (T8)', () =
     expect(deleteDividend).not.toHaveBeenCalled();
   });
 
+  // Red when the guard reads the type alone.
   it('should treat an unlinked rateo as any record', async () => {
     getDividendByIdMock.mockResolvedValue(accrued);
     updateDividendMock.mockResolvedValue(undefined);
