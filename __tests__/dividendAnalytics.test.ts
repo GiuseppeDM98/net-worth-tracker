@@ -154,6 +154,15 @@ describe('computePeriodSummary', () => {
     // 300 net over 6 elapsed months
     expect(summary.averageMonthlyNet).toBe(50);
   });
+
+  it('sums a bond\'s rateo with the payments and never counts it as one', () => {
+    const dividends = [
+      makeDividend({ paymentDate: new Date('2026-02-15T12:00:00'), grossAmount: 120, taxAmount: 20, netAmount: 100 }),
+      makeDividend({ assetId: 'btp', dividendType: 'accrued', paymentDate: new Date('2026-04-10T12:00:00'), grossAmount: -60, taxAmount: 0, netAmount: -60 }),
+    ];
+    const summary = computePeriodSummary(dividends, 'year', NOW);
+    expect(summary).toMatchObject({ net: 40, gross: 60, count: 1 });
+  });
 });
 
 describe('computeNetComparison', () => {
@@ -228,6 +237,19 @@ describe('computeReliability', () => {
     expect(r.topPayerTicker).toBeNull();
   });
 
+  // A bond's rateo is no payment (2026-12-01). Red when every row is counted.
+  it('leaves a rateo paid out of the paid months and of the payers', () => {
+    const dividends = [
+      makeDividend({ assetId: 'a', assetTicker: 'A', paymentDate: new Date('2026-02-15T12:00:00'), netAmount: 100, grossAmount: 100, taxAmount: 0 }),
+      makeDividend({ assetId: 'btp', assetTicker: 'BTP', dividendType: 'accrued', paymentDate: new Date('2026-04-10T12:00:00'), netAmount: -60, grossAmount: -60, taxAmount: 0 }),
+    ];
+    const r = computeReliability(dividends, 'year', NOW);
+    expect(r.monthsWithIncome).toBe(1);
+    expect(r.payerCount).toBe(1);
+    expect(r.topPayerTicker).toBe('A');
+    expect(r.topPayerSharePct).toBeCloseTo(1);
+  });
+
   it('measures only the instruments still held when given the set, on the period’s own window', () => {
     // Tapiro (sold) paid the most in May; the BTP (held) paid in June. With the held set the
     // top payer is the BTP at 100% of the HELD income, over one month — but the window stays
@@ -282,6 +304,20 @@ describe('rankPayerShares', () => {
     expect(ranking.remainder).toBeNull();
     expect(ranking.payerCount).toBe(3);
     expect(ranking.top?.assetTicker).toBe('T0');
+  });
+
+  it('keeps a rateo-only bond as a row of the total but never as a payer, a leader or a stacco', () => {
+    const rateo = (assetId: string, assetTicker: string, net: number) =>
+      makeDividend({ assetId, assetTicker, dividendType: 'accrued', paymentDate: new Date(2026, 2, 11, 12), grossAmount: net, taxAmount: 0, netAmount: net });
+    const ranking = rankPayerShares([...payers(1), rateo('btp', 'BTP', 150), rateo('a0', 'T0', -10)], 'year', NOW, 5);
+    expect(ranking.total).toBe(240);
+    expect(ranking.rows.map((r) => [r.label, r.amount])).toEqual([
+      ['BTP', 150],
+      ['T0', 90],
+    ]);
+    expect(ranking.payerCount).toBe(1);
+    expect(ranking.heldPayerCount).toBe(1);
+    expect(ranking.top).toMatchObject({ assetTicker: 'T0', count: 1 });
   });
 
   it('closes a cut list with the residual, so the shares add up to the stated total', () => {
@@ -684,6 +720,12 @@ describe('summarizeDividendStats / selectUpcomingDividends', () => {
     expect(stats.totalGross).toBeCloseTo(25 + 26 + 62.5 + 2.6, 10);
     expect(stats.byType.final.count, 'the announced final dividend').toBe(0);
     expect(stats.byType.coupon.count, 'the paid coupon only').toBe(1);
+  });
+
+  it('sums a rateo under its own type', () => {
+    const rateo = makeDividend({ id: 'r1', assetId: 'btp', assetTicker: 'BTP', dividendType: 'accrued', paymentDate: at('2026-03-12T12:00:00Z'), grossAmount: -60, taxAmount: 0 });
+    const stats = summarizeDividendStats([...list, rateo], { now: routeNow });
+    expect(stats.byType.accrued).toMatchObject({ count: 1, totalGross: -60, totalNet: -60 });
   });
 
   it('sums the NATIVE amounts, never the *Eur fields the tab reads (the route’s contract)', () => {

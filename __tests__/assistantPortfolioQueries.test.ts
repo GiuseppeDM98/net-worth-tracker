@@ -84,6 +84,21 @@ describe('listTrades', () => {
     expect(result.totals.soldEur).toBe(0);
   });
 
+  // Red when the rateo is listed unsigned.
+  it('lists a bond’s rateo signed by the cash it moved, null on a trade without one', () => {
+    const trades = [
+      trade({ id: 't-r1', assetId: ALFA.id, type: 'buy', quantity: 10, priceEur: 100, accruedInterestEur: 60, day: '2026-01-10' }),
+      trade({ id: 't-r2', assetId: ALFA.id, type: 'sell', quantity: 4, priceEur: 101, accruedInterestEur: 12.5, day: '2026-02-10' }),
+      trade({ id: 't-r3', assetId: ALFA.id, type: 'buy', quantity: 1, priceEur: 100, day: '2026-03-10' }),
+    ];
+
+    const byId = new Map(listTrades(trades, ASSETS, ALL).lines.map((line) => [line.date, line.accruedEur]));
+
+    expect(byId.get('2026-01-10')).toBe(-60);
+    expect(byId.get('2026-02-10')).toBe(12.5);
+    expect(byId.get('2026-03-10')).toBeNull();
+  });
+
   it('gives a sale its realised result against the average cost, fees and withheld tax apart', () => {
     const trades = [
       trade({ assetId: ALFA.id, type: 'buy', quantity: 10, priceEur: 100, fees: 5, day: '2026-01-10' }),

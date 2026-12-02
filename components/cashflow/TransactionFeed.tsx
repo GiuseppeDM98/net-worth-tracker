@@ -34,8 +34,9 @@ import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { getItalyDate } from '@/lib/utils/dateHelpers';
 import { getExpenseDate } from '@/lib/utils/expenseHelpers';
 import { describeRecurrence } from '@/lib/utils/recurrenceDates';
-import { describeMovementDetailReading, EXPENSE_BUDGET_EXCLUSION_LABEL, TRADE_FEE_ROW_DELETE_BLOCKED } from '@/lib/utils/dialogNarrative';
-import { isTradeFeeRow } from '@/lib/utils/tradeFeeExpense';
+import { ACCRUED_ROW_LOCKED, describeMovementDetailReading, EXPENSE_BUDGET_EXCLUSION_LABEL, TRADE_FEE_ROW_DELETE_BLOCKED } from '@/lib/utils/dialogNarrative';
+import { isAccruedRow } from '@/lib/utils/accruedRows';
+import { isTradeFeeRow, isTradeOwnedRow } from '@/lib/utils/tradeFeeExpense';
 import { useArmedDelete } from '@/lib/hooks/useArmedDelete';
 import { resolveSeriesDeleteMode } from '@/components/expenses/SeriesDeleteDialog';
 import { isScheduledRow } from '@/lib/utils/tracciamentoSummary';
@@ -263,6 +264,7 @@ function TransactionDetailModal({
         // A row still waiting for its date has moved nothing, so its delete gives nothing back.
         deletion: { type: expense.type, amount: expense.amount, hasAccount: appliedBalanceEffectsOf(expense).length > 0, hasFee: !!expense.transferFeeExpenseId },
         tradeFee: isTradeFeeRow(expense),
+        accrued: isAccruedRow(expense),
       })}
       footer={
         <>
@@ -273,13 +275,13 @@ function TransactionDetailModal({
             className={cn(!armed && 'text-destructive hover:text-destructive')}
             onClick={isSeries ? () => onDelete(expense) : onArmedClick}
             onBlur={isSeries ? undefined : onBlur}
-            // A trade's fee row leaves with its trade, in Patrimonio (2026-11-12).
-            disabled={isDemo || held || isTradeFeeRow(expense)}
+            // A row its trade owns (the fee, 2026-11-12; the rateo, 2026-12-01) leaves with its trade, in Patrimonio.
+            disabled={isDemo || held || isTradeOwnedRow(expense)}
             aria-pressed={isSeries ? undefined : armed}
             aria-label={
               isDemo
                 ? 'Elimina — non disponibile in modalità demo'
-                : isTradeFeeRow(expense)
+                : isTradeOwnedRow(expense)
                   ? `Elimina ${rowName} — ${TRADE_FEE_ROW_DELETE_BLOCKED}`
                   : isSeries
                     ? `Elimina ${rowName} o la sua serie`
@@ -287,7 +289,7 @@ function TransactionDetailModal({
                       ? `Premi di nuovo per eliminare ${rowName}`
                       : `Elimina ${rowName}`
             }
-            title={isTradeFeeRow(expense) ? TRADE_FEE_ROW_DELETE_BLOCKED : undefined}
+            title={isTradeOwnedRow(expense) ? TRADE_FEE_ROW_DELETE_BLOCKED : undefined}
           >
             {!armed && <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />}
             {/* The ellipsis is the convention for «this opens a question»: a series row never arms. */}
@@ -296,8 +298,16 @@ function TransactionDetailModal({
           <Button
             type="button"
             onClick={() => onEdit(expense)}
-            disabled={isDemo || held}
-            aria-label={isDemo ? 'Modifica — non disponibile in modalità demo' : `Modifica ${rowName}`}
+            // A rateo row never opens the expense form (2026-12-01).
+            disabled={isDemo || held || isAccruedRow(expense)}
+            aria-label={
+              isDemo
+                ? 'Modifica — non disponibile in modalità demo'
+                : isAccruedRow(expense)
+                  ? `Modifica ${rowName} — ${ACCRUED_ROW_LOCKED}`
+                  : `Modifica ${rowName}`
+            }
+            title={isAccruedRow(expense) ? ACCRUED_ROW_LOCKED : undefined}
           >
             <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
             Modifica

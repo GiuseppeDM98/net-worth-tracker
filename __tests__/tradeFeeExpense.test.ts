@@ -4,11 +4,14 @@
  * Driver recognise it. Invented ids and round figures.
  */
 import { describe, it, expect } from 'vitest';
+import { isAccruedRow } from '@/lib/utils/accruedInterest';
+import type { Expense } from '@/types/expenses';
 import {
   buildTradeFeeExpenseDoc,
   describeTradeFeeNote,
   feeOutsideCashflow,
   isTradeFeeRow,
+  isTradeOwnedRow,
   planTradeFee,
   tradeFeeOwner,
 } from '@/lib/utils/tradeFeeExpense';
@@ -57,6 +60,22 @@ describe('isTradeFeeRow and feeOutsideCashflow', () => {
     expect(feeOutsideCashflow({ fees: 5, feeExpenseId: 'fee-1' })).toBe(0);
     expect(feeOutsideCashflow({ fees: 5 })).toBe(5);
     expect(feeOutsideCashflow({})).toBe(0);
+  });
+});
+
+// A bond's rateo row is its trade's too, but no fee (2026-12-01).
+describe('isTradeOwnedRow', () => {
+  it('should own the fee row and the rateo row, and tell them apart', () => {
+    type Row = Pick<Expense, 'feeOfTradeId' | 'accruedOfTradeId'>;
+    const feeRow: Row = { feeOfTradeId: 't1' };
+    const rateoRow: Row = { accruedOfTradeId: 't2' };
+
+    expect(isTradeOwnedRow(feeRow)).toBe(true);
+    expect(isTradeOwnedRow(rateoRow)).toBe(true);
+    expect(isTradeOwnedRow({})).toBe(false);
+    expect(isTradeFeeRow(rateoRow)).toBe(false);
+    expect(isAccruedRow(feeRow)).toBe(false);
+    expect(isAccruedRow(rateoRow)).toBe(true);
   });
 });
 

@@ -8,7 +8,7 @@ import { formatCurrency } from '@/lib/utils/formatters';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { dividendTypeLabels } from '@/lib/constants/dividendTypes';
+import { dividendRowTypeLabel, isTradeOwnedDividend, ACCRUED_DIVIDEND_LOCKED } from '@/lib/utils/accruedRows';
 import { isPaid } from '@/lib/utils/dividendAnalytics';
 
 interface DividendDetailsDialogProps {
@@ -60,7 +60,7 @@ export function DividendDetailsDialog({ open, onOpenChange, date, dividends, now
                   <span className="truncate text-[13px] font-medium">{dividend.assetTicker || dividend.assetName}</span>
                   <span className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline" className="h-4 px-1.5 py-0 text-[10px] font-normal text-muted-foreground">
-                      {dividendTypeLabels[dividend.dividendType]}
+                      {dividendRowTypeLabel(dividend)}
                     </Badge>
                     {isAnnounced && (
                       <Badge
@@ -80,12 +80,15 @@ export function DividendDetailsDialog({ open, onOpenChange, date, dividends, now
                     )}
                   </span>
                   {dividend.notes && <span className="text-[11px] text-muted-foreground">{dividend.notes}</span>}
+                  {isTradeOwnedDividend(dividend) && (
+                    <span className="text-[11px] text-muted-foreground">{ACCRUED_DIVIDEND_LOCKED}</span>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-0.5">
                   <span
                     className={cn(
                       'font-mono text-[13px] font-semibold tabular-nums',
-                      isAnnounced ? 'text-muted-foreground' : 'text-positive',
+                      isAnnounced || displayAmount < 0 ? 'text-muted-foreground' : 'text-positive',
                     )}
                   >
                     {formatCurrency(displayAmount)}

@@ -242,6 +242,30 @@ describe('buildDividendiVerdict', () => {
     expect(plain(verdict.sentence)).toContain('Da sempre hai incassato 3116 € netti da 7 strumenti');
   });
 
+  it('names a period below zero as rateos paid beyond the income — no comparison, no yield', () => {
+    const verdict = buildDividendiVerdict({
+      ...VERDICT_INPUT,
+      summary: { net: -89, gross: -89, tax: 0, count: 0, averageMonthlyNet: -11 },
+      comparison: { current: -89, previous: 2640, deltaPct: -1.03 },
+      payerCount: 0,
+    });
+    expect(verdict.headline).toBe('I ratei pagati superano gli incassi.');
+    expect(verdict.tone).toBe('neutral');
+    expect(plain(verdict.sentence)).toBe('Nel 2026 hai pagato 89 € netti di ratei più di quanto hai incassato. Il prossimo stacco è ENI il 15 settembre.');
+  });
+
+  it('reads a rateo received with no payment as money received, not as nothing', () => {
+    const verdict = buildDividendiVerdict({
+      ...VERDICT_INPUT,
+      summary: { net: 4, gross: 4, tax: 0, count: 0, averageMonthlyNet: 0.5 },
+      comparison: { current: 4, previous: 0, deltaPct: null },
+      payerCount: 0,
+      yieldSummary: null,
+    });
+    expect(verdict.headline).toBe('Il portafoglio produce reddito.');
+    expect(plain(verdict.sentence)).toContain('Nel 2026 hai incassato 4 € netti');
+  });
+
   it('drops the yield clause rather than printing a placeholder', () => {
     const verdict = buildDividendiVerdict({ ...VERDICT_INPUT, yieldSummary: null });
     expect(plain(verdict.sentence)).not.toContain('sul costo');
@@ -317,6 +341,12 @@ describe('describeNetIncome', () => {
 
   it('says nothing when nothing came in', () => {
     expect(describeNetIncome({ net: 0, gross: 0, tax: 0, count: 0, averageMonthlyNet: 0 }, 8)).toBeNull();
+  });
+
+  it('keeps the sign of a period the rateos took below zero', () => {
+    expect(plain(describeNetIncome({ net: -89, gross: -89, tax: 0, count: 0, averageMonthlyNet: -11 }, 8))).toBe(
+      'Lordo −89 €, ritenute 0 €: in media −11 € al mese.',
+    );
   });
 });
 
@@ -641,6 +671,12 @@ describe('describePaymentsInventory', () => {
     expect(plain(describePaymentsInventory(INVENTORY))).toBe(
       '15 voci: 12 incassate (3116 €) e 3 annunciate (712 €); la più grande è la cedola BTP Italia Nv30 (618 €).'
     );
+  });
+
+  it('keeps the sign of the rows a bond\'s rateo took below zero', () => {
+    expect(
+      plain(describePaymentsInventory({ total: 2, receivedCount: 2, receivedNet: -89, announcedCount: 0, announcedNet: 0, largest: { label: 'BTP', net: -29, dividendType: 'accrued' } }))
+    ).toBe('2 voci incassate (−89 €); la più grande è il rateo BTP (−29 €).');
   });
 
   it('does not introduce an ordinary dividend as a type — the list is already dividends', () => {

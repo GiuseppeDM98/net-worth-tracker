@@ -497,7 +497,8 @@ export async function isDuplicateDividend(
       .where('exDate', '<=', Timestamp.fromDate(endOfDay))
       .get();
 
-    return !querySnapshot.empty;
+    // A bond's rateo on the trade's day is no payment: a coupon of the same day is still new (owner, 2026-12-02).
+    return querySnapshot.docs.some((doc) => doc.data().dividendType !== 'accrued');
   } catch (error) {
     console.error('Error checking duplicate dividend:', error);
     throw new Error('Failed to check duplicate dividend');

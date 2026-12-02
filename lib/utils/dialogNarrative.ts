@@ -539,6 +539,8 @@ export interface MovementDetailFacts {
   deletion: ExpenseDeleteFacts;
   /** A trade's fee row (`isTradeFeeRow`): the idle reading says its trade keeps amount and date. */
   tradeFee?: boolean;
+  /** A bond's rateo row (`isAccruedRow`, 2026-12-01): the same, in its own words. */
+  accrued?: boolean;
 }
 
 /**
@@ -559,6 +561,7 @@ export function describeMovementDetailReading(facts: MovementDetailFacts): Modal
     ? [{ text: 'In calendario per il ' }, day, { text: ': non è ancora avvenuto.' }]
     : [{ text: 'Movimento del ' }, day, { text: '.' }];
   if (facts.tradeFee) idle.push({ text: ` ${TRADE_FEE_ROW_NOTE}` });
+  if (facts.accrued) idle.push({ text: ` ${ACCRUED_ROW_LOCKED}` });
 
   return {
     narrative: facts.phase === 'disarmed' ? [{ text: 'Eliminazione annullata. ' }, ...idle] : idle,
@@ -1102,6 +1105,11 @@ export const TRADE_FEE_ROW_NOTE =
   'Commissione di un’operazione del registro: importo e data li tiene l’operazione, in Patrimonio, '
   + 'che l’ha già addebitata.';
 export const TRADE_FEE_ROW_DELETE_BLOCKED = 'Si elimina con la sua operazione, in Patrimonio';
+/**
+ * A bond's rateo row (2026-12-01): its trade keeps amount and date, and «Modifica» is refused — the
+ * expense form's edit of a fee row would sign it as a spending and turn a rateo paid into one received.
+ */
+export const ACCRUED_ROW_LOCKED = 'Rateo di un’operazione del registro: importo e data li tiene l’operazione, in Patrimonio.';
 
 export interface TradeFeeFieldFacts {
   reading: boolean; categoryLabel: string | null; hasRow: boolean; legacyFee: boolean;

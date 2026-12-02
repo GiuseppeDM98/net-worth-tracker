@@ -29,4 +29,7 @@ export const dividendTypeLabels: Record<DividendType, string> = {
   final: 'Saldo',
   coupon: 'Cedola',
   finalPremium: 'Premio finale',
+  // A bond's accrued interest: a row its trade writes. A record reads «Rateo pagato» / «Rateo
+  // incassato» (`ACCRUED_LABELS`); this short label serves the filters, the groups and the reading.
+  accrued: 'Rateo',
 };

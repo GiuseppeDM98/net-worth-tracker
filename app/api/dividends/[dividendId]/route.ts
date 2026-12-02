@@ -16,6 +16,7 @@ import {
 } from '@/lib/server/apiAuth';
 import { dividendDataSchema, parseOr400 } from '@/lib/server/validation';
 import { describeDividendFxRefusal } from '@/lib/utils/dividendFx';
+import { ACCRUED_DIVIDEND_LOCKED, isTradeOwnedDividend } from '@/lib/utils/accruedRows';
 import type { DividendUpdateData } from '@/lib/services/dividendService';
 import * as z from 'zod';
 
@@ -84,6 +85,10 @@ export async function PUT(
     }
 
     await assertCanAccessAccount(decodedToken, existingDividend.userId);
+    // A rateo still tied to its trade changes only through that trade (2026-12-01).
+    if (isTradeOwnedDividend(existingDividend)) {
+      return NextResponse.json({ error: ACCRUED_DIVIDEND_LOCKED }, { status: 409 });
+    }
 
     // Update dividend; a refused credit is a 422 with its sentence. No currency check against the
     // instrument here: this route loads no asset, and the form's select is its door.
@@ -174,6 +179,9 @@ export async function DELETE(
     }
 
     await assertCanAccessAccount(decodedToken, dividend.userId);
+    if (isTradeOwnedDividend(dividend)) {
+      return NextResponse.json({ error: ACCRUED_DIVIDEND_LOCKED }, { status: 409 });
+    }
 
     // If dividend has linked expense, delete it first
     if (dividend.expenseId) {

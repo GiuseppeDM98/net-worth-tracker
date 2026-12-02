@@ -67,6 +67,7 @@ function docToAssetTransaction(id: string, data: Record<string, unknown>): Asset
     feeExpenseId: data.feeExpenseId as string | undefined,
     linkedCashAssetId: data.linkedCashAssetId as string | undefined,
     withheldTaxEur: data.withheldTaxEur as number | undefined,
+    accruedInterestEur: data.accruedInterestEur as number | undefined,
     isBaseline: data.isBaseline as boolean | undefined,
     indexationCoefficient: data.indexationCoefficient as number | undefined,
     note: data.note as string | undefined,

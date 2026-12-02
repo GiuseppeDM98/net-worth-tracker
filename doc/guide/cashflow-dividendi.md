@@ -303,6 +303,32 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Persist a bondDetails-only change with `updateAssetBondDetails`, never `updateAsset`** (which `deleteField()`s an
   absent `averageCost`/`taxRate`), passing the COMPLETE object — `updateDoc` replaces the whole map.
 
+## A bond's rateo (type `accrued`, 2026-12-01)
+
+- **Written by the trade, never by the form**: buying or selling a bond in euro with a rateo writes a record of
+  type `accrued` at `accrued_{tradeId}` on the trade's date (doc/guide/registro-operazioni.md § Accrued interest).
+  It is always received (its date is its trade's), signed — negative when paid — and reads «Rateo pagato» /
+  «Rateo incassato» (`dividendRowTypeLabel`); «Rateo» (`dividendTypeLabels.accrued`) stays for the filters, the
+  groups and the narrative. `DividendDialog` never offers the type.
+- **Changed only through its trade**: while it names its trade (`sourceTradeId`, `isTradeOwnedDividend`) the
+  table, the record's details and the calendar print «Segue la sua operazione: si modifica da Patrimonio ›
+  Movimenti» in place of «Modifica» / «Elimina», and PUT / DELETE of `/api/dividends/[id]` answer 409 with the same
+  sentence. Unlinked by a bulk delete it offers «Elimina» alone (`accruedEditBlock`, owner 2026-12-02).
+- **Left out where a payment is counted**: the growth figure (`/api/dividends/stats`, with coupons and final
+  premiums), the reliability (`computeReliability`: no paid month, no payer's share), the cron's expense creation,
+  «Sincronizza», the reconciliation of announced dividends (kept), the duplicate check of a new dividend. It is
+  summed under `byType.accrued` and counts in the total return.
+- **In the sums, never in the counts** (owner, 2026-12-02): the period's net, gross and average and a payer's
+  net include it; the number of payments (`DividendPeriodSummary.count`, the «N pagamenti» of «Incasso netto»), a
+  payer's stacchi and the instruments that paid (`rankPayerShares`: `payerCount`, `top`) do not. A bond whose only
+  rows are rateos stays a row of «Chi paga di più» (its money is in the total) but is no payer and no leader.
+- **A period below zero** (the rateos paid outweigh the income — a bond bought before its first coupon): the verdict
+  reads «I ratei pagati superano gli incassi.» (neutral) and «Nel 2026 hai pagato 89 € netti di ratei più di quanto
+  hai incassato», with no comparison and no yield clause; «Incasso netto» prints the gross and the average with
+  their sign (`signedEuro`), as the Pagamenti reading its sums and its largest row (a rateo is a row of the list,
+  so it stays among its «voci»). A period of rateos received alone reads as money received, not as «Nessun
+  dividendo» (`isEmptyPeriod`: no payment, no net, no gross). Found by the guided verification of 2026-12-02.
+
 ## A dividend of a foreign issuer
 
 Since 2026-11-25 (`lib/utils/dividendFx.ts`, the service `lib/services/dividendService.ts`, the form
@@ -378,6 +404,9 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 - **The specs**: `e2e/mobile-composition.cashflow.mobile.spec.ts` (a coupon planted through the emulator's REST API on the base account, which has none: the rows' order and no `order-*`; the stats read failed by REWRITING `/api/dividends/stats` with `stats: null` — `route.fetch()` + `route.fulfill`, never an abort, which is the tab's failure), `e2e/cashflow.dividendi.mobile.spec.ts` (opens Pagamenti first), `e2e/bundle.lazy.mobile.spec.ts` (the chunk lands on the fallback, axis included); `__tests__/dividendiNarrative.test.ts` (`describeDividendiClosedAnswers`); `npm run mobile:budget` holds the surface `cashflow-dividendi` of `perf/mobile-budget.json`.
 
 ## Per-page blind spots
+
+- **The rateo is stored net** (2026-12-01): gross = net, tax 0 — the statement's figure. A month whose only row is a
+  rateo paid shows a negative income.
 
 - **No strip on a phone** (2026-10-12): under the title there is the period pill and the «+», then the verdict's one sentence — received and announced are never one figure, and the two already open THE tile; a reader looking for the three cells the other tabs show finds none here, by design. Not proven in a browser: Pagamenti open by default while a provisional coupon asks for its rate, and the «nothing recorded» state on a phone (no axis, no rows, no memory) — the fixtures' coupons are past and not provisional.
 - **Rendimento's failure is spoken once, by the page** (2026-10-12): on a phone the row's notice and the Dettaglio's are silent (`live={false}`), `PageRest`'s one sentence says «1 sezione non è stata letta: Rendimento.»; a reader who closed the row sees the red eyebrow and nothing else until the next visit, when it opens again.

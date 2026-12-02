@@ -80,6 +80,7 @@ function mapAssetTransactionDoc(id: string, data: DocumentData): AssetTransactio
     linkedCashAssetId: data.linkedCashAssetId,
     feeExpenseId: data.feeExpenseId,
     withheldTaxEur: data.withheldTaxEur,
+    accruedInterestEur: data.accruedInterestEur,
     isBaseline: data.isBaseline,
     note: data.note,
     feesNative: data.feesNative,

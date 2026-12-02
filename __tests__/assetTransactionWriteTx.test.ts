@@ -11,7 +11,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * Covers: create with cash settlement, edit moving the settlement to a different cash account (two
  * aggregated deltas), delete reversing the cash, the holdingStartDate: undefined → field-left-
  * untouched rule on the derived asset write, a trade's fee row written, moved and removed in
- * the trade's own transaction, and the asset's announced dividends reconciled after the commit.
+ * the trade's own transaction, a bond's accrued interest settled and written as two rows of its
+ * own, and the asset's announced dividends reconciled after the commit.
  */
 
 // ─── In-memory Firestore, keyed by `${collection}/${id}` ────────────────────
@@ -24,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   getDividendsByAsset: vi.fn(async (): Promise<unknown[]> => []),
   updateDividend: vi.fn(async () => undefined),
   deleteDividend: vi.fn(async () => undefined),
+  // Every key a transaction read, in order (a query reads as `query:<collection>`).
+  reads: [] as string[],
 }));
 const store = mocks.store;
 const docKey = (collection: string, id: string) => `${collection}/${id}`;
@@ -116,7 +119,11 @@ vi.mock('@/lib/firebase/admin', () => {
           if (hasWritten) {
             throw new Error('Firestore transactions require all reads to be executed before all writes.');
           }
-          if (refOrQuery._filters) return refOrQuery.run!();
+          if (refOrQuery._filters) {
+            mocks.reads.push(`query:${refOrQuery._collection}`);
+            return refOrQuery.run!();
+          }
+          mocks.reads.push(key(refOrQuery._collection, refOrQuery.id as string));
           const data = store.get(key(refOrQuery._collection, refOrQuery.id as string));
           return { exists: data !== undefined, id: refOrQuery.id, data: () => data };
         },
@@ -199,6 +206,7 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
     mocks.getDividendsByAsset.mockReset().mockResolvedValue([]);
     mocks.updateDividend.mockClear();
     mocks.deleteDividend.mockClear();
+    mocks.reads.length = 0;
     seedMeta();
   });
 
@@ -595,6 +603,163 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       seedFeeCategory();
       await updateAssetTransaction(OWNER, 't1', { note: 'dopo' });
       expect(store.get(docKey('expenses', 'fee-1'))).toMatchObject({ amount: -5, feeOfTradeId: 't1' });
+    });
+  });
+
+  describe('a bond’s accrued interest (2026-12-01)', () => {
+    const TRADE_DAY = new Date(2026, 5, 1, 12);
+    function seedBond(overrides: Record<string, unknown> = {}) {
+      seedAsset({ type: 'bond', assetClass: 'bonds', ticker: 'ALFA', name: 'BTP Alfa 4%', isin: 'IT0000000001', ...overrides });
+    }
+    function seedDividendCategory() {
+      store.set(docKey('assetAllocationTargets', OWNER), { dividendIncomeCategoryId: 'cat-div' });
+      store.set(docKey('expenseCategories', 'cat-div'), { userId: OWNER, name: 'Dividendi', type: 'income', subCategories: [] });
+    }
+    const buyBond = (accruedInterestEur?: number) => ({
+      assetId: 'asset-1', type: 'buy' as const, date: TRADE_DAY, quantity: 10_000, pricePerUnit: 0.99,
+      linkedCashAssetId: 'cash-1', ...(accruedInterestEur !== undefined ? { accruedInterestEur } : {}),
+    });
+    const cash = () => store.get(docKey('assets', 'cash-1'))!.quantity;
+    const trade = (id: string) => store.get(docKey('assetTransactions', id))!;
+    const dividendRow = (id: string) => store.get(docKey('dividends', `accrued_${id}`));
+    const cashflowRow = (id: string) => store.get(docKey('expenses', `accrued_${id}`));
+    const accruedReads = () => mocks.reads.filter((k) => k.includes('accrued_') || k.startsWith('assetAllocationTargets/') || k.startsWith('expenseCategories/'));
+
+    it('T1: debits the rateo with the trade, moves it on an edit, gives it back on null and on a delete', async () => {
+      seedBond();
+      seedCash('cash-1', 20_000);
+
+      const { transactionId } = await createAssetTransaction(OWNER, buyBond(60));
+      expect(cash()).toBe(10_040); // 20.000 − 9.900 − 60
+      expect(trade(transactionId).accruedInterestEur).toBe(60);
+
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: 45 });
+      expect(cash()).toBe(10_055);
+
+      await updateAssetTransaction(OWNER, transactionId, { note: 'ricontrollata' });
+      expect(trade(transactionId).accruedInterestEur).toBe(45); // an update that does not name it keeps it
+      expect(cash()).toBe(10_055);
+
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: null });
+      expect('accruedInterestEur' in trade(transactionId)).toBe(false);
+      expect(cash()).toBe(10_100);
+
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: 60 });
+      expect(cash()).toBe(10_040);
+      await deleteAssetTransaction(OWNER, transactionId);
+      expect(cash()).toBe(20_000);
+      // The price of carry is the clean price: the rateo is not capital.
+      expect(store.get(docKey('assets', 'asset-1'))!.quantity).toBe(0);
+    });
+
+    it('T1: refuses a rateo on a share or on a bond in dollars from the commit, and on a baseline', async () => {
+      seedAsset({ ticker: 'ORNI' });
+      seedCash('cash-1', 20_000);
+      await expect(createAssetTransaction(OWNER, buyBond(60))).rejects.toMatchObject({ status: 422, userMessage: 'Il rateo riguarda solo le obbligazioni in euro.' });
+      expect(cash()).toBe(20_000);
+
+      seedBond({ currency: 'USD' });
+      // The USD path converts the price at the mocked rate 1, then the commit refuses the rateo.
+      await expect(createAssetTransaction(OWNER, buyBond(60))).rejects.toMatchObject({ status: 422 });
+
+      seedBond({ quantity: 10_000 });
+      store.set(docKey('assetTransactions', 'base-1'), {
+        userId: OWNER, assetId: 'asset-1', type: 'buy', isBaseline: true, date: BASELINE_DATE, quantity: 10_000,
+        pricePerUnit: 1, priceEur: 1, createdAt: BASELINE_DATE, updatedAt: BASELINE_DATE,
+      });
+      await expect(updateAssetTransaction(OWNER, 'base-1', { accruedInterestEur: 60 })).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('T2: writes the Dividendi row with the trade, rewrites it on an edit, deletes it with the rateo and with the trade', async () => {
+      seedBond();
+      seedCash('cash-1', 20_000);
+
+      const { transactionId } = await createAssetTransaction(OWNER, buyBond(60));
+      expect(dividendRow(transactionId)).toMatchObject({
+        userId: OWNER, assetId: 'asset-1', dividendType: 'accrued', netAmount: -60, grossAmount: -60, taxAmount: 0,
+        sourceTradeId: transactionId, assetTicker: 'ALFA', assetIsin: 'IT0000000001', paymentDate: TRADE_DAY,
+      });
+
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: 45 });
+      expect(dividendRow(transactionId)).toMatchObject({ netAmount: -45 });
+
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: null });
+      expect(dividendRow(transactionId)).toBeUndefined();
+
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: 60 });
+      expect(dividendRow(transactionId)).toBeDefined();
+      await deleteAssetTransaction(OWNER, transactionId);
+      expect(dividendRow(transactionId)).toBeUndefined();
+    });
+
+    it('T3: a trade with no rateo reads no dividend category and no accrued_ row, and writes none', async () => {
+      seedBond();
+      seedCash('cash-1', 20_000);
+      seedDividendCategory();
+
+      const { transactionId } = await createAssetTransaction(OWNER, buyBond());
+      await updateAssetTransaction(OWNER, transactionId, { quantity: 5_000 });
+      await deleteAssetTransaction(OWNER, transactionId);
+
+      expect(accruedReads()).toEqual([]);
+      expect([...store.keys()].filter((k) => k.includes('accrued_'))).toEqual([]);
+    });
+
+    it('T4: with the dividend category set, writes the Cashflow row (income, no account, the holder) and names it', async () => {
+      seedBond({ ownerMemberId: 'm1' });
+      seedCash('cash-1', 20_000);
+      seedDividendCategory();
+
+      const { transactionId } = await createAssetTransaction(OWNER, buyBond(60));
+      const row = cashflowRow(transactionId)!;
+      expect(row).toMatchObject({
+        userId: OWNER, type: 'income', categoryId: 'cat-div', categoryName: 'Dividendi', amount: -60,
+        date: TRADE_DAY, accruedOfTradeId: transactionId, personalMemberId: 'm1', notes: 'Rateo pagato — ALFA',
+      });
+      expect(row.linkedCashAssetId).toBeUndefined();
+      expect(dividendRow(transactionId)!.expenseId).toBe(`accrued_${transactionId}`);
+      expect(cash()).toBe(10_040); // the row moved no account: the settlement did
+    });
+
+    it('T4: with none set, writes no Cashflow row and names none', async () => {
+      seedBond();
+      seedCash('cash-1', 20_000);
+
+      const { transactionId } = await createAssetTransaction(OWNER, buyBond(60));
+      expect(cashflowRow(transactionId)).toBeUndefined();
+      expect(dividendRow(transactionId)).toBeDefined();
+      expect('expenseId' in dividendRow(transactionId)!).toBe(false);
+    });
+
+    it('T4: a row written with a category follows its trade in that category once the category is unset', async () => {
+      seedBond();
+      seedCash('cash-1', 20_000);
+      seedDividendCategory();
+      const { transactionId } = await createAssetTransaction(OWNER, buyBond(60));
+
+      store.set(docKey('assetAllocationTargets', OWNER), {});
+      await updateAssetTransaction(OWNER, transactionId, { accruedInterestEur: 45 });
+
+      expect(cashflowRow(transactionId)).toMatchObject({ amount: -45, categoryId: 'cat-div', accruedOfTradeId: transactionId });
+      expect(dividendRow(transactionId)!.expenseId).toBe(`accrued_${transactionId}`);
+    });
+
+    it('T9: the bulk delete leaves the two rows of a trade with a rateo, unlinked; one without costs no read', async () => {
+      seedBond({ quantity: 20_000 });
+      seedDividendCategory();
+      const stored = { userId: OWNER, assetId: 'asset-1', type: 'buy', date: TRADE_DAY, quantity: 10_000, pricePerUnit: 1, priceEur: 1, createdAt: TRADE_DAY, updatedAt: TRADE_DAY };
+      store.set(docKey('assetTransactions', 't1'), { ...stored, accruedInterestEur: 60 });
+      store.set(docKey('assetTransactions', 't2'), stored);
+      store.set(docKey('expenses', 'accrued_t1'), { userId: OWNER, type: 'income', amount: -60, accruedOfTradeId: 't1' });
+      store.set(docKey('dividends', 'accrued_t1'), { userId: OWNER, dividendType: 'accrued', netAmount: -60, sourceTradeId: 't1' });
+
+      await deleteAllAssetTransactionsForAsset(OWNER, 'asset-1');
+
+      expect(cashflowRow('t1')).toMatchObject({ amount: -60 });
+      expect('accruedOfTradeId' in cashflowRow('t1')!).toBe(false);
+      expect(dividendRow('t1')).toMatchObject({ netAmount: -60 });
+      expect('sourceTradeId' in dividendRow('t1')!).toBe(false);
+      expect(mocks.reads.filter((k) => k.includes('accrued_'))).toEqual(['expenses/accrued_t1', 'dividends/accrued_t1']);
     });
   });
 

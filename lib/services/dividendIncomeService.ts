@@ -263,6 +263,13 @@ export async function syncDividendExpenses(
         continue;
       }
 
+      // A bond's accrued interest gets its row from its trade only (2026-12-01): a second one here
+      // would carry a random id and a second debit of the account on the trade's day.
+      if (dividend.dividendType === 'accrued') {
+        results.skipped++;
+        continue;
+      }
+
       // Skip if payment date is in the future
       const paymentDate = toDate(dividend.paymentDate);
       if (isItalyDayAfter(paymentDate, todayIso)) {

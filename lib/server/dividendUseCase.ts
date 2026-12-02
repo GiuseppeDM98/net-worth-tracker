@@ -34,14 +34,25 @@ export async function resolveDividendIncomeCategory(userId: string): Promise<Div
   const categoryDoc = await adminDb.collection('expenseCategories').doc(settings.dividendIncomeCategoryId).get();
   if (!categoryDoc.exists) return undefined;
 
-  const category = categoryDoc.data() as ExpenseCategory;
-  const subCategory = settings.dividendIncomeSubCategoryId
-    ? category.subCategories?.find((sub) => sub.id === settings.dividendIncomeSubCategoryId)
-    : undefined;
+  return dividendIncomeCategoryFrom(settings, settings.dividendIncomeCategoryId, categoryDoc.data() as ExpenseCategory);
+}
+
+/**
+ * The category a dividend's income row lands in, from the settings and the category document
+ * already read — pure, so the trade's transaction builds the rateo's row from its own reads
+ * (2026-12-01) exactly as the dividends build theirs.
+ */
+export function dividendIncomeCategoryFrom(
+  settings: { dividendIncomeSubCategoryId?: string } | null | undefined,
+  categoryId: string,
+  category: Pick<ExpenseCategory, 'name' | 'subCategories'>
+): DividendIncomeCategory {
+  const subCategoryId = settings?.dividendIncomeSubCategoryId;
+  const subCategory = subCategoryId ? category.subCategories?.find((sub) => sub.id === subCategoryId) : undefined;
   return {
-    categoryId: settings.dividendIncomeCategoryId,
+    categoryId,
     categoryName: category.name,
-    subCategoryId: settings.dividendIncomeSubCategoryId,
+    subCategoryId,
     subCategoryName: subCategory?.name,
   };
 }

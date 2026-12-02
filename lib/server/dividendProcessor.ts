@@ -337,6 +337,11 @@ export async function runExpenseCreation(
         if (dividend.expenseId) {
           continue;
         }
+        // A bond's accrued interest is no coupon: its Cashflow row was written with its trade, or
+        // there is none by design (no dividend category then) — never one here (2026-12-01).
+        if (dividend.dividendType === 'accrued') {
+          continue;
+        }
 
         // Eligibility: due today, or an auto-generated coupon/premium being recovered.
         // Compare in milliseconds so both real Firestore Timestamps and normalized

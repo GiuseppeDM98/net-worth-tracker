@@ -63,6 +63,7 @@ import { useRestoredCopyReread } from '@/components/ui/row-actions-hold';
 import type { Asset } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
 import { describeTradeFx } from '@/lib/utils/tradeFx';
+import { ACCRUED_LABELS, accruedInterestOf } from '@/lib/utils/accruedRows';
 import { COSTUME_FRAME_RADIUS_CLASS, COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 interface AssetMovementsDialogProps {
@@ -376,6 +377,13 @@ function DeleteButton({ transaction, actionsDisabled, onDelete, className }: Del
 
 // ── Rows ────────────────────────────────────────────────────────────────────
 
+/** «Rateo pagato 60,00 €» / «Rateo incassato 12,50 €» — a bond's accrued interest (2026-12-01); null when none. */
+function accruedLineOf(transaction: AssetTransaction): string | null {
+  const amount = accruedInterestOf(transaction);
+  if (amount <= 0 || transaction.type === 'adjustment') return null;
+  return `${ACCRUED_LABELS[transaction.type]} ${cachedFormatCurrencyEUR(amount)}`;
+}
+
 interface MovementRowProps {
   transaction: AssetTransaction;
   currency: string;
@@ -415,6 +423,9 @@ function MovementTableRow({
       </td>
       <td className="py-2.5 text-right font-mono text-[13px] tabular-nums">
         {cachedFormatCurrencyEUR(transaction.quantity * transaction.priceEur)}
+        {accruedLineOf(transaction) && (
+          <span className="block text-[11px] text-muted-foreground">{accruedLineOf(transaction)}</span>
+        )}
       </td>
       <td
         className={cn(
@@ -471,6 +482,7 @@ function MovementRow({ transaction, currency, effect, actionsDisabled, onEdit, o
                 : `Commissioni ${cachedFormatCurrencyEUR(fees)}`}
             </span>
           )}
+          {accruedLineOf(transaction) && <span>{accruedLineOf(transaction)}</span>}
           {transaction.type === 'sell' && effect?.realizedPnlEur !== undefined && (
             <span className={cn('font-medium', signToneClass(effect.realizedPnlEur))}>
               P&L {formatSignedEur(effect.realizedPnlEur)}

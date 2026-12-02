@@ -55,6 +55,14 @@ const signed = (text: string, sign: 'positive' | 'negative'): NarrativeSegment =
 
 /** A whole-euro figure — a dividend reading never needs cents. */
 const euro = (value: number) => cachedFormatCurrencyEUR(Math.abs(value), true);
+/**
+ * A period sum, its sign kept (2026-12-02): a bond's rateo paid can take a period below zero,
+ * and «Lordo 89 €» beside a net of −89 € read as money received.
+ */
+const signedEuro = (value: number) => `${value < 0 ? '−' : ''}${euro(value)}`;
+
+/** Nothing in the period at all — no payment, no rateo. */
+const isEmptyPeriod = (summary: DividendPeriodSummary) => summary.count === 0 && summary.net === 0 && summary.gross === 0;
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -179,7 +187,10 @@ export interface DividendiVerdictInput {
 }
 
 function resolveHeadline(input: DividendiVerdictInput, subject: DividendPeriodSubject): { headline: string; tone: VerdictTone } {
-  if (input.summary.count === 0) {
+  // The rateos paid outweigh what came in (a bond bought before its first coupon): money spent
+  // on future income, so no warning — and no «produce reddito» (2026-12-02, the owner's call).
+  if (input.summary.net < 0) return { headline: 'I ratei pagati superano gli incassi.', tone: 'neutral' };
+  if (isEmptyPeriod(input.summary)) {
     return input.next
       ? { headline: `Nessun dividendo ${subject.inPeriod}, ma qualcosa è in arrivo.`, tone: 'neutral' }
       : { headline: `Nessun dividendo ${subject.inPeriod}.`, tone: 'neutral' };
@@ -229,8 +240,24 @@ export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdict
   const subject = describeDividendPeriod(input.period, input.now);
   const { headline, tone } = resolveHeadline(input, subject);
 
+  // Below zero: what the rateos cost beyond the income, then what is coming. No comparison — a
+  // percentage against a positive window would read as a fall — and no yield clause.
+  if (input.summary.net < 0) {
+    return {
+      headline,
+      tone,
+      sentence: [
+        prose(`${capitalise(subject.inPeriod)} hai pagato `),
+        figure(euro(input.summary.net)),
+        prose(' netti di ratei più di quanto hai incassato'),
+        ...nextPaymentClause(input.next, input.now),
+        prose('.'),
+      ],
+    };
+  }
+
   // Nothing received: the sentence is about what is coming, not about a zero.
-  if (input.summary.count === 0) {
+  if (isEmptyPeriod(input.summary)) {
     if (!input.next) {
       return { headline, tone, sentence: [prose('Nessun pagamento incassato e nessuno annunciato.')] };
     }
@@ -309,15 +336,15 @@ export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdict
  * hero, so the clause is dropped rather than repeated.
  */
 export function describeNetIncome(summary: DividendPeriodSummary, monthsInWindow: number): Narrative | null {
-  if (summary.count === 0) return null;
+  if (isEmptyPeriod(summary)) return null;
   const narrative: Narrative = [
     prose('Lordo '),
-    figure(euro(summary.gross)),
+    figure(signedEuro(summary.gross)),
     prose(', ritenute '),
     figure(euro(summary.tax)),
   ];
   if (monthsInWindow > 1) {
-    narrative.push(prose(': in media '), figure(euro(summary.averageMonthlyNet)), prose(' al mese'));
+    narrative.push(prose(': in media '), figure(signedEuro(summary.averageMonthlyNet)), prose(' al mese'));
   }
   narrative.push(prose('.'));
   return narrative;
@@ -618,6 +645,7 @@ const LARGEST_TYPE_PREFIX: Record<DividendType, string> = {
   final: 'il saldo ',
   coupon: 'la cedola ',
   finalPremium: 'il premio finale ',
+  accrued: 'il rateo ',
 };
 
 /**
@@ -641,13 +669,13 @@ export function describePaymentsInventory(inventory: PaymentsInventory): Narrati
   if (inventory.announcedCount === 0) {
     narrative.push(
       prose(` ${pluralize(inventory.total, 'voce incassata', 'voci incassate')} (`),
-      figure(euro(inventory.receivedNet)),
+      figure(signedEuro(inventory.receivedNet)),
       prose(')'),
     );
   } else if (inventory.receivedCount === 0) {
     narrative.push(
       prose(` ${pluralize(inventory.total, 'voce annunciata', 'voci annunciate')} (`),
-      figure(euro(inventory.announcedNet)),
+      figure(signedEuro(inventory.announcedNet)),
       prose(')'),
     );
   } else {
@@ -655,11 +683,11 @@ export function describePaymentsInventory(inventory: PaymentsInventory): Narrati
       prose(` ${pluralize(inventory.total, 'voce', 'voci')}: `),
       figure(String(inventory.receivedCount)),
       prose(` ${pluralize(inventory.receivedCount, 'incassata', 'incassate')} (`),
-      figure(euro(inventory.receivedNet)),
+      figure(signedEuro(inventory.receivedNet)),
       prose(') e '),
       figure(String(inventory.announcedCount)),
       prose(` ${pluralize(inventory.announcedCount, 'annunciata', 'annunciate')} (`),
-      figure(euro(inventory.announcedNet)),
+      figure(signedEuro(inventory.announcedNet)),
       prose(')'),
     );
   }
@@ -667,7 +695,7 @@ export function describePaymentsInventory(inventory: PaymentsInventory): Narrati
   if (inventory.largest) {
     narrative.push(
       prose(`; la più grande è ${LARGEST_TYPE_PREFIX[inventory.largest.dividendType]}${inventory.largest.label} (`),
-      figure(euro(inventory.largest.net)),
+      figure(signedEuro(inventory.largest.net)),
       prose(')'),
     );
   }

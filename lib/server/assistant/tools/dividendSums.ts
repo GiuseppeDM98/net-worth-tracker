@@ -14,7 +14,7 @@ import { instrumentName, resolveNamedInstruments } from './instrumentFilters';
 export const dividendSums = defineAssistantTool({
   name: 'dividendi_cedole',
   description:
-    'Somma dividendi e cedole per data di pagamento in un periodo, raggruppati per titolo, mese, anno o tipo, in euro: lordo, ritenute e netto. Gli incassati (pagati fino a oggi) e gli annunciati (pagamento futuro) sono sempre due cifre distinte: non sommarle mai.',
+    "Somma dividendi e cedole per data di pagamento in un periodo, raggruppati per titolo, mese, anno o tipo, in euro: lordo, ritenute e netto. Gli incassati (pagati fino a oggi) e gli annunciati (pagamento futuro) sono sempre due cifre distinte: non sommarle mai. Il rateo pagato comprando un'obbligazione è una riga negativa di tipo Rateo.",
   input: z.strictObject({
     from: isoDay('Primo giorno del periodo, incluso (AAAA-MM-GG), per data di pagamento.'),
     to: isoDay('Ultimo giorno del periodo, incluso (AAAA-MM-GG), per data di pagamento.'),
