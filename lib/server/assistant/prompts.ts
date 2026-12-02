@@ -15,6 +15,7 @@
  */
 
 import { AssistantMemoryItem, AssistantMode, AssistantMonthContextBundle, AssistantPreferences, AssistantTodayContext } from '@/types/assistant';
+import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { getAssistantPeriodLabel } from '@/lib/utils/assistantPeriodLabel';
 import { EXPENSE_PROPOSAL_LANGUAGE, EXPENSE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/expenseProposal';
 import { ASSISTANT_QUESTION_MAX_PER_MESSAGE } from '@/lib/utils/questionSet';
@@ -26,6 +27,7 @@ import { ASSET_CLASS_LABELS, ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocation
 import {
   HOLDING_ROLE_LABELS,
   ledgerTypeLabel,
+  type AssistantDividendRow,
   type AssistantPortfolioContext,
 } from '@/lib/utils/assistantPortfolioContext';
 
@@ -276,6 +278,12 @@ function formatGoalsSection(goals: (AssistantMonthContextBundle['goals'] & { cov
   return lines;
 }
 
+/** A bond's rateo is a received row that may be money PAID: its own label, by its sign (2026-12-02). */
+function receivedLabel(row: Pick<AssistantDividendRow, 'kind' | 'netEur'>): string {
+  if (row.kind !== ACCRUED_DIVIDEND_TYPE) return 'incassato';
+  return row.netEur < 0 ? 'rateo pagato con un acquisto, non un incasso' : 'rateo incassato con una vendita';
+}
+
 function eurCents(value: number): string {
   return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(value);
 }
@@ -401,7 +409,7 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
 
   // Dividends: received and announced never one figure.
   lines.push(
-    `--- DIVIDENDI E CEDOLE: REGISTRO (${dividends.received.length + dividends.omittedReceived} incassati, ${dividends.announced.length} annunciati) ---`
+    `--- DIVIDENDI E CEDOLE: REGISTRO (${dividends.received.length + dividends.omittedReceived} incassati${dividends.received.some((row) => row.kind === ACCRUED_DIVIDEND_TYPE) ? ' ratei di cedola compresi' : ''}, ${dividends.announced.length} annunciati) ---`
   );
   if (dividends.received.length === 0 && dividends.announced.length === 0) {
     lines.push('Nessun dividendo o cedola nel registro.');
@@ -411,7 +419,7 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
   }
   for (const row of dividends.received) {
     lines.push(
-      `${row.paymentDateIso} · incassato · ${row.assetName}${row.ticker ? ` (${row.ticker})` : ''}: netto ${eurCents(row.netEur)} (lordo ${eurCents(row.grossEur)})${row.isProvisional ? ' — provvisorio' : ''}`
+      `${row.paymentDateIso} · ${receivedLabel(row)} · ${row.assetName}${row.ticker ? ` (${row.ticker})` : ''}: netto ${eurCents(row.netEur)} (lordo ${eurCents(row.grossEur)})${row.isProvisional ? ' — provvisorio' : ''}`
     );
   }
   for (const row of dividends.announced) {

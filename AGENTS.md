@@ -451,7 +451,7 @@ file used to carry.
 - A PENDING RECORD FOLLOWS THE LEDGER (`dividendEntitlement.ts`): an auto record neither cashed nor paid is owed on the quantity held the day before its ex-date (a coupon by value date), reconciled after every trade's commit, never failing it, and on its payment day.
 - A coupon's expense is created only by the cron on payment date (idempotent via `expenseId`), crediting the instrument's account, else the default, ONLY when not an arrear (`dividendAccount.ts`) — one transaction.
 - A FOREIGN ISSUER (ISIN not `IT`) IS WITHHELD TWICE (`dividendFx.ts`): `foreignTaxAmount` beside `taxAmount`, still the TOTAL; non-EUR at the PAYMENT day's rate (25% guard), re-converted before cashing.
-- Two inflation mechanisms, ONE field (`resolveInflationIndexation`): BTP Italia ADDS the FOI rate, a BTP€i MULTIPLIES by the coefficient. A new `DividendType` is a six-file fan-out. `CouponFrequency 'maturity'`: ONE coupon with the redemption, `getPeriodsPerYear` 0, every divider asks `isSingleCouponAtMaturity` first, COMPOUNDED.
+- Two inflation mechanisms, ONE field (`resolveInflationIndexation`): BTP Italia ADDS the FOI rate, a BTP€i MULTIPLIES by the coefficient. A new `DividendType` fans out (the list: `types/dividend.ts`). `CouponFrequency 'maturity'`: ONE coupon with the redemption, `getPeriodsPerYear` 0, every divider asks `isSingleCouponAtMaturity` first, COMPOUNDED.
 - Il resto — mobile composition, Rendimento off the axis, ONE request (`useDividendRegistry`; `stats: null` keeps the list), `dividendAnalytics.ts`, the scrape's ONE floor (`dividendEligibility.ts`), zero coupon, calendar, form, armed delete, yields, provisional coupons, `couponUtils` — in `doc/guide/cashflow-dividendi.md`.
 
 ### Storico · History and Snapshot Baselines → `doc/guide/storico.md`
@@ -891,6 +891,10 @@ file used to carry.
   it as a selector or an expected class — the dead `not-prose` of the Assistente's cards was the hook of
   `e2e/assistant.register.question.spec.ts` (now `data-question-block`) and an expectation of
   `__tests__/expenseProposalCard.test.tsx`; `__tests__/markdownProseClasses.test.ts` keeps it out.
+- **A value the app starts writing is looked for in EVERY reader of the convention it bends** (2026-12-02): the first
+  income row below zero the app writes itself (a bond's rateo paid) was right on the pages of its feature and read by
+  magnitude in eight other modules, the PDF and Budget among them. Grep the convention's idiom (`Math.abs(`, `> 0`), not
+  the feature's name; one test file holds the class (`__tests__/negativeIncome.test.ts`).
 
 ### Per-page blind spots
 The "looks like a bug, is not" behaviours live at the end of each `doc/guide/<page>.md` (*Per-page blind spots*,

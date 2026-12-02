@@ -31,6 +31,7 @@
  * it is left out, never measured against its dollar PMC.
  */
 
+import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { costBasisPerUnitEur, unitPriceEur } from '@/lib/utils/costBasisEur';
 
 export interface DividendInput {
@@ -41,6 +42,8 @@ export interface DividendInput {
   netAmount: number;
   grossAmountEur?: number;
   netAmountEur?: number;
+  /** A bond's rateo (`accrued`) is no payment of the instrument, and never enters a rate. */
+  dividendType?: string;
 }
 
 export interface AssetInput {
@@ -153,6 +156,9 @@ export function computeDividendYieldMetrics(
 
   for (const div of dividends) {
     if (!div.quantity || div.quantity <= 0) continue; // guard: avoid divide-by-zero
+    // A rateo is settled once, on the quantity of ONE trade: annualised per unit and projected on
+    // the whole holding it bent the yield of a bond bought or sold in the window (2026-12-02).
+    if (div.dividendType === ACCRUED_DIVIDEND_TYPE) continue;
     const paymentDate = toDate(div.paymentDate);
     if (paymentDate < startDate || paymentDate > endDate) continue;
 

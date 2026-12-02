@@ -1,11 +1,12 @@
 import type { TradeFxSource } from '@/lib/utils/tradeFx';
 
-// WARNING: If you add a type here, also update:
-// - DividendTable.tsx (type badge map)
-// - DividendDetailsDialog.tsx (type labels + badge map)
-// - DividendTrackingTab.tsx (type labels)
-// - DividendDialog.tsx (select options + Zod enum)
+// WARNING: If you add a type here, also update at least:
+// - lib/constants/dividendTypes.ts (dividendTypeLabels: the table, the filters, the dialogs read it)
+// - dividendiNarrative.ts (LARGEST_TYPE_PREFIX, dividendTypeNoun)
 // - dividendAnalytics.ts (byType initializer in summarizeDividendStats)
+// - DividendDialog.tsx (select options + Zod enum) and the dividend API's schema — ONLY for a type the
+//   owner may type: one a trade writes (accrued) stays out of both
+// and grep the readers that tell one type from another (`dividendType ===`, `dividendType !==`).
 export type DividendType = 'ordinary' | 'extraordinary' | 'interim' | 'final' | 'coupon' | 'finalPremium' | 'accrued';
 // coupon: bond coupon payment, auto-generated from BondDetails on asset save
 // finalPremium: one-time bonus paid at maturity (e.g. BTP Valore 0.8%)

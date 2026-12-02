@@ -343,11 +343,12 @@ export function EntityDossier({ allExpenses, scope, color, period, periodLabel, 
   // The newest row is the "this year vs last year" answer — open by default.
   const expandedYear = toggledYear && toggledYear.scopeKey === scopeKey ? toggledYear.year : (yearRows[0]?.year ?? null);
 
-  const hasAnyData = yearRows.some((row) => row.total > 0);
+  // Not `> 0`: an income category can net below zero (a bond's rateo paid, 2026-12-02).
+  const hasAnyData = yearRows.some((row) => row.total !== 0);
   // Same threshold YearRow uses to decide it is expandable — one subcategory would only
   // restate the row, so it earns no chevron and no reserved space.
   const hasExpandableYear = Array.from(subRowsByYear.values()).some((rows) => rows.length > 1);
-  const hasTrendData = monthlySeries.some((point) => point.value > 0 || (point.prevYearValue ?? 0) > 0);
+  const hasTrendData = monthlySeries.some((point) => point.value !== 0 || (point.prevYearValue ?? 0) !== 0);
   const seriesName = isIncome ? 'Entrate' : 'Spesa';
 
   // A single-month period's "monthly average" IS the hero total — hide the chip.

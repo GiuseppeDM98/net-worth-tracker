@@ -61,7 +61,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **A sell credits its account NET of the tax the broker withheld** (2026-09-20, `AssetTransaction.withheldTaxEur`,
   SELL only, `>= 0`). In regime amministrato the tax leaves the proceeds the day of the sale; crediting the gross left
   the owner to lower the account by hand, and every verdict read that as «altre variazioni». `computeCashDelta` =
-  `quantity·priceEur − fees − withheldTaxEur`, **to the cent** (`lib/utils/cents.ts` — a bank moves cents, the record
+  `quantity·priceEur − fees − withheldTaxEur` (plus a bond's rateo, § Accrued interest), **to the cent** (`lib/utils/cents.ts` — a bank moves cents, the record
   keeps its exact value; the rounding is sign-symmetric so a reversal cancels its application). Realized P&L, XIRR and
   invested capital stay GROSS of the tax: it is a fact of the settlement and of the period readings, never of the
   return. **The estimate stands on the FISCAL gain — the sale's gross minus its fee minus the fiscal cost of the units
@@ -135,8 +135,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   the value date (`settlementDayIso`, T+2 working days, the ONE rule of `dividendEntitlement.ts`) over the coupon
   period, on the coupon rate in force (a step-up's schedule included), net of the instrument's `taxRate` (26% when
   absent); the line under it says how. Checked on 2026-12-02 against Borsa Italiana and a broker's sheet (ACT/ACT,
-  T+2): the same gross and net; a net that falls on half a cent may read one cent apart on a statement. On edit the stored value is shown, nothing is proposed; emptying it sends
-  `null`; switching buy ↔ sell empties it. A date in a past month adds the sentence of
+  T+2): the same gross and net; a net that falls on half a cent may read one cent apart on a statement. On edit the
+  stored value is shown, nothing is proposed; emptying it sends `null`; switching buy ↔ sell drops a typed value and
+  proposes again (2026-12-02: until then the field stayed empty under its «Proposto: …» line). A date in a past month adds the sentence of
   `describeAccruedPastMonth`. The total preview adds it to the debit or the credit.
 - **The settlement, not the PMC**: `computeCashDelta` debits it on a buy and credits it on a sale with price and
   fees; the replay, the PMC, the fiscal cost and the realised result never see it — the rateo is interest, not
@@ -154,11 +155,13 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `accruedOfTradeId` / `sourceTradeId` — the interest was paid. An unlinked record in Dividendi offers «Elimina»
   alone (owner, 2026-12-02: nothing is left to correct, and the dividend form would not save a negative net).
 - **The readers that must not take it for a coupon**: the cron's expense creation and «Sincronizza» skip it, the
-  reconciliation of announced dividends keeps it, the growth figure and the reliability leave it out, the duplicate
-  check of a new dividend ignores it (owner, 2026-12-02: a coupon on the day of a purchase is still new). In
-  Rendimenti the Cashflow row is dividend income, negative when paid (`isTradeFeeRow` stays false for it).
-- Pinned by `accruedInterest` (U3–U6, U8), `assetTransactionUtils` (U1, U2), `assetTransactionWriteTx` (T1–T4,
-  T9), `transactionDialogAccrued` (D1, D2), `accruedRowLocks` (D3) and `e2e/assets.accrued-interest.spec.ts`.
+  reconciliation of announced dividends keeps it, the growth figure, the reliability and the yields leave it out, the
+  periodic email sums it without counting it, the duplicate check of a new dividend ignores it (owner, 2026-12-02: a
+  coupon on the day of a purchase is still new). In Rendimenti the Cashflow row is dividend income, negative when paid
+  (`isTradeFeeRow` stays false for it). **Paid, it is an income below zero**: every reader of the cashflow takes it
+  signed (doc/guide/cashflow.md § Expense Sign Convention).
+- Pinned by `accruedInterest`, `assetTransactionUtils`, `assetTransactionWriteTx`, `transactionDialogAccrued`,
+  `accruedRowLocks`, `negativeIncome` and `e2e/assets.accrued-interest.spec.ts`.
 
 ### Service, API, migration (`lib/server/assetTransactionUseCase.ts`)
 - **Writes are Admin-API-only**: a trade atomically rewrites the asset's derived fields from a full replay, and only the

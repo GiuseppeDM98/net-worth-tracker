@@ -25,6 +25,7 @@ import {
   getSubCategoryKey,
   getSubCategoryLabel,
   selectExpensesForDrillDown,
+  sideAmount,
   type CategoryScope,
 } from '@/lib/utils/expenseGrouping';
 
@@ -60,9 +61,6 @@ export interface EntityYearRow {
   deltaPercent: number | null;
 }
 
-/** Magnitudes everywhere: a refund does not read negative, income reads like spending. */
-const magnitude = (expense: Expense): number => Math.abs(expense.amount);
-
 /** Absolute month index (year × 12 + month − 1), for calendar arithmetic without Date objects. */
 const toMonthIndex = (when: { year: number; month: number }): number => when.year * 12 + (when.month - 1);
 
@@ -85,7 +83,7 @@ function sumEntityByMonth(
     const when = monthOf(row);
     if (when.year < historyStartYear) continue;
     const key = monthKey(when.year, when.month);
-    totals.set(key, (totals.get(key) ?? 0) + magnitude(row));
+    totals.set(key, (totals.get(key) ?? 0) + sideAmount(row));
   }
   return totals;
 }
@@ -124,7 +122,7 @@ export function buildEntityYearRows(
     const when = monthOf(row);
     if (when.year < historyStartYear) continue;
     const months = monthTotalsByYear.get(when.year) ?? new Array<number>(12).fill(0);
-    months[when.month - 1] += magnitude(row);
+    months[when.month - 1] += sideAmount(row);
     monthTotalsByYear.set(when.year, months);
     if (firstYearWithData === null || when.year < firstYearWithData) firstYearWithData = when.year;
   }
@@ -151,12 +149,12 @@ export function buildEntityYearRows(
       prevSameMonthsTotal = year - 1 >= historyStartYear ? sameMonthsTotal(year - 1) : null;
       if (prevSameMonthsTotal !== null) {
         delta = total - prevSameMonthsTotal;
-        deltaPercent = prevSameMonthsTotal !== 0 ? (delta / prevSameMonthsTotal) * 100 : null;
+        deltaPercent = prevSameMonthsTotal > 0 ? (delta / prevSameMonthsTotal) * 100 : null;
       }
     } else if (year - 1 >= firstYearWithData) {
       const baseline = fullYearTotal(year - 1);
       delta = total - baseline;
-      deltaPercent = baseline !== 0 ? (delta / baseline) * 100 : null;
+      deltaPercent = baseline > 0 ? (delta / baseline) * 100 : null;
     }
 
     rows.push({ year, total, isPartial, prevSameMonthsTotal, delta, deltaPercent });
@@ -236,7 +234,7 @@ function sumEntityInWindow(
     if (when.year < historyStartYear) continue;
     if (when.year !== window.year) continue;
     if (window.upToMonth !== null && when.month > window.upToMonth) continue;
-    onRow(getSubCategoryKey(row), getSubCategoryLabel(row), magnitude(row));
+    onRow(getSubCategoryKey(row), getSubCategoryLabel(row), sideAmount(row));
   }
 }
 
@@ -292,7 +290,7 @@ export function buildEntitySubCategoryDeltas(
   }
 
   return Array.from(buckets.entries())
-    .filter(([, bucket]) => bucket.current > 0 || bucket.previous > 0)
+    .filter(([, bucket]) => bucket.current !== 0 || bucket.previous !== 0)
     .map(([key, bucket]): EntitySubCategoryDeltaRow => {
       const delta = baseline ? bucket.current - bucket.previous : null;
       return {
@@ -302,7 +300,7 @@ export function buildEntitySubCategoryDeltas(
         previous: bucket.previous,
         delta,
         deltaPercent:
-          delta !== null && bucket.previous !== 0 ? (delta / bucket.previous) * 100 : null,
+          delta !== null && bucket.previous > 0 ? (delta / bucket.previous) * 100 : null,
         // Without a baseline every row would read 'new', which is a claim about
         // the past this call has no window to support.
         status: !baseline
@@ -421,7 +419,7 @@ export function computeEntityRunRate(
   for (const row of entityRows) {
     const when = monthOf(row);
     if (!isInPeriod(when)) continue;
-    const amount = magnitude(row);
+    const amount = sideAmount(row);
     periodTotal += amount;
     if (isLived(when)) livedTotal += amount;
   }
@@ -465,7 +463,7 @@ export function computeEntityRunRate(
     const isSameSide = isIncomeEntity ? row.type === 'income' : row.type !== 'income' && row.type !== 'transfer';
     if (!isSameSide) continue;
     if (!isInPeriod(monthOf(row))) continue;
-    sameSideTotal += magnitude(row);
+    sameSideTotal += sideAmount(row);
   }
   const shareOfPeriodTotal = sameSideTotal > 0 ? periodTotal / sameSideTotal : null;
 

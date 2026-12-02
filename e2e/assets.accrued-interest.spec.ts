@@ -7,6 +7,7 @@
  * a negative «Rateo pagato» in Dividendi that offers neither «Modifica» nor «Elimina», and an income
  * row of −60 in the dividend category in Tracciamento whose «Modifica» is refused; deleting the trade
  * takes the three effects away. Every outcome is asserted on Firestore (Admin SDK) where it is data.
+ * Red with `computeCashDelta` blind to the rateo (the account stops at 10.000).
  * The plan of each save belongs to Vitest (__tests__/{accruedInterest,assetTransactionWriteTx}.test.ts).
  *
  * Plants its own bond «BTP Alfa 4%» (EUR, no ISIN — the price typed in euro — 4% semi-annual, nominal
@@ -46,13 +47,13 @@ let plantedMeta = false;
 
 async function accruedDividends(db: FirebaseFirestore.Firestore) {
   const rows = await db.collection('dividends').where('userId', '==', UID).where('assetId', '==', BOND_ID).get();
-  return rows.docs.map((d) => ({ id: d.id, ...d.data() }) as { id: string; dividendType: string; netAmount: number; sourceTradeId?: string })
+  return rows.docs.map((d) => ({ id: d.id, ...d.data() }) as { id: string; dividendType: string; netAmount: number; sourceTradeId?: string; paymentDate: FirebaseFirestore.Timestamp })
     .filter((d) => d.dividendType === 'accrued');
 }
 
 async function incomeRows(db: FirebaseFirestore.Firestore) {
   const rows = await db.collection('expenses').where('userId', '==', UID).where('categoryId', '==', INCOME_CATEGORY_ID).get();
-  return rows.docs.map((d) => ({ id: d.id, ...d.data() }) as { id: string; amount: number; accruedOfTradeId?: string; linkedCashAssetId?: string });
+  return rows.docs.map((d) => ({ id: d.id, ...d.data() }) as { id: string; amount: number; accruedOfTradeId?: string; linkedCashAssetId?: string; date: FirebaseFirestore.Timestamp });
 }
 
 async function remove(db: FirebaseFirestore.Firestore) {
@@ -134,10 +135,13 @@ test('a bond bought with its rateo: the account pays it, Dividendi and Cashflow 
   // Price + rateo leave the account once; the PMC stands on the price alone.
   expect((await db.collection('assets').doc(ACCOUNT_ID).get()).data()?.quantity).toBe(9940);
   expect((await db.collection('assets').doc(BOND_ID).get()).data()).toMatchObject({ averageCostEur: 1 });
-  expect(await accruedDividends(db)).toEqual([expect.objectContaining({ id: `accrued_${buy.id}`, netAmount: -60, sourceTradeId: buy.id })]);
+  const records = await accruedDividends(db);
+  expect(records).toEqual([expect.objectContaining({ id: `accrued_${buy.id}`, netAmount: -60, sourceTradeId: buy.id })]);
   const rows = await incomeRows(db);
   expect(rows).toEqual([expect.objectContaining({ id: `accrued_${buy.id}`, amount: -60, accruedOfTradeId: buy.id })]);
   expect(rows[0].linkedCashAssetId).toBeUndefined();
+  const tradeMs = (buy.data().date as FirebaseFirestore.Timestamp).toMillis();
+  expect([records[0].paymentDate.toMillis(), rows[0].date.toMillis()]).toEqual([tradeMs, tradeMs]);
 
   // ── 2. Dividendi: «Rateo pagato», negative, the trade's line in place of both actions ──
   await page.goto('/dashboard/cashflow?tab=dividends');
@@ -156,6 +160,8 @@ test('a bond bought with its rateo: the account pays it, Dividendi and Cashflow 
   await movimenti.waitFor({ timeout: 60_000 });
   await movimenti.getByRole('tab', { name: 'Tabella' }).click();
   const table = movimenti.getByRole('table');
+  // Money paid, not received (2026-12-02): «−60,00 €» in the table.
+  await expect(table.getByRole('row').filter({ hasText: ROW_NOTE })).toContainText('−60,00');
   const edit = table.getByRole('button', { name: `Modifica ${ROW_NOTE} — ${ROW_LOCKED}` });
   await expect(edit).toBeDisabled();
   await expect(edit).toHaveAttribute('title', ROW_LOCKED);

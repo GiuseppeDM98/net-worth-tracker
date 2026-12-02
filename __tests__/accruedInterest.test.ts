@@ -41,7 +41,8 @@ const bond = (over: Partial<BondAsset> = {}, details: Partial<BondDetails> = {})
 const netOf = (days: number, periodDays: number, rate: number) =>
   Math.round(200 * (days / periodDays) * (1 - rate / 100) * 100) / 100;
 
-describe('proposeAccruedInterest — U3: the value date, the period, the tax', () => {
+describe('proposeAccruedInterest — the value date, the period, the tax', () => {
+  // Red with the trade date in place of the value date.
   it('counts the days from the last coupon to the value date (a Tuesday trade settles on Thursday), net of 12,5%', () => {
     // 2026-03-10 is a Tuesday: value date Thursday 12 March; period 1 March → 1 September, 184 days.
     const proposal = proposeAccruedInterest(bond(), 10_000, '2026-03-10');
@@ -49,6 +50,7 @@ describe('proposeAccruedInterest — U3: the value date, the period, the tax', (
     expect(proposal?.amount).toBe(10.46);
   });
 
+  // Red without `toDate` on the bond's dates.
   it('reads the dates of a bond as the browser hands them, Firestore Timestamps', () => {
     const asTimestamp = (date: Date) => ({ toDate: () => date }) as unknown as Date;
     const proposal = proposeAccruedInterest(
@@ -66,7 +68,8 @@ describe('proposeAccruedInterest — U3: the value date, the period, the tax', (
   });
 });
 
-describe('proposeAccruedInterest — U4: weekends and the coupon date', () => {
+describe('proposeAccruedInterest — weekends and the coupon date', () => {
+  // Red when the weekend counts as working days.
   it('settles a Friday trade on the Tuesday after', () => {
     // Friday 13 March → Tuesday 17 March: 16 days accrued.
     expect(proposeAccruedInterest(bond(), 10_000, '2026-03-13')?.days).toBe(16);
@@ -84,7 +87,8 @@ describe('proposeAccruedInterest — U4: weekends and the coupon date', () => {
   });
 });
 
-describe('proposeAccruedInterest — U5: when the app cannot tell', () => {
+describe('proposeAccruedInterest — when the app cannot tell', () => {
+  // Red on the three inflation-linked rows when a BTP Italia is proposed on.
   it.each([
     ['a share', bond({ type: 'stock' })],
     ['a bond in dollars', bond({ currency: 'USD' })],
@@ -110,7 +114,7 @@ describe('proposeAccruedInterest — U5: when the app cannot tell', () => {
   });
 });
 
-describe('U6: a step-up bond, and the two rows', () => {
+describe('a step-up bond, and the two rows', () => {
   it('takes the tier of the period whose coupon closes it', () => {
     const stepUp = bond({}, { couponRate: 2, couponRateSchedule: [{ yearFrom: 1, yearTo: 1, rate: 2 }, { yearFrom: 2, yearTo: 5, rate: 6 }] });
     // The period that closes on 1 March 2026 is still the first bond-year: 2%.
@@ -125,6 +129,7 @@ describe('U6: a step-up bond, and the two rows', () => {
   const buy = { id: 't-1', assetId: 'bond-1', type: 'buy' as const, date: noon('2026-03-10'), quantity: 10_000, accruedInterestEur: 60 };
   const now = noon('2026-03-10');
 
+  // Red when a purchase is signed positive.
   it('writes a purchase as money paid: negative, of type accrued, tied to its trade', () => {
     const dividend = buildAccruedDividendDoc({ userId: 'u-1', trade: buy, asset: { ticker: 'ALFA', name: 'BTP Alfa 4%', isin: 'IT0000000001' }, expenseId: 'accrued_t-1', now });
     expect(dividend).toMatchObject({
@@ -159,13 +164,14 @@ describe('U6: a step-up bond, and the two rows', () => {
   });
 });
 
-describe('describeAccruedPastMonth — U8: a rateo typed on a month already over', () => {
+describe('describeAccruedPastMonth — a rateo typed on a month already over', () => {
   it('names the month the rows land in', () => {
     expect(describeAccruedPastMonth('2026-09-30', '2026-11-23')).toBe(
       'Il rateo scrive una riga in settembre 2026: Cashflow e Dividendi di quel mese cambiano.'
     );
   });
 
+  // Red when the days are compared, not the months.
   it('says nothing for a trade of this month, even of an earlier day, nor of a later one', () => {
     expect(describeAccruedPastMonth('2026-11-01', '2026-11-23')).toBeNull();
     expect(describeAccruedPastMonth('2026-12-01', '2026-11-23')).toBeNull();

@@ -99,7 +99,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   categories carry their subcategories (`IncomeCategoryBreakdown.subCategories`, only when a row names one) and the
   prompt prints them like the expenses'; the loans; the household (`familyMembers`, `userAge`). `formatPortfolioForPrompt` prints every
   list whole or declares the cut (`PORTFOLIO_LEDGER_ROW_CAP` 300, `PORTFOLIO_DIVIDEND_ROW_CAP` 150, the oldest rows
-  dropped, the omission written) — the silent-cap rule above. A full portfolio fits in a few thousand tokens.
+  dropped, the omission written) — the silent-cap rule above. A bond's rateo among the received rows is called by its
+  sign, «rateo pagato con un acquisto, non un incasso» (`receivedLabel`, 2026-12-02). A full portfolio fits in a few thousand tokens.
 - **A free question with NO context still gets the portfolio of today** (owner's run, 2026-10-20: with «Nessuno» the
   assistant answered «non c'è il blocco STRUMENTI» to «quali strumenti ho liberi da obiettivi?», because the route built
   a bundle only for a chosen period). `buildAssistantTodayContext(userId)` returns `AssistantTodayContext` — the

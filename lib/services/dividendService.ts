@@ -472,6 +472,8 @@ export async function deleteDividend(dividendId: string): Promise<void> {
  *
  * Uses same-day range logic (00:00:00 to 23:59:59) to match dividends with the same ex-date,
  * even if the exact timestamp differs slightly. This prevents duplicate imports from scraping.
+ * A bond's rateo dated that day is no duplicate: a coupon on the day of a purchase is still new
+ * (owner, 2026-12-02).
  *
  * @param userId - User ID
  * @param assetId - Asset ID

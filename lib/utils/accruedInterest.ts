@@ -115,7 +115,6 @@ export function describeAccruedPastMonth(tradeDayIso: string, todayIso: string):
   return `Il rateo scrive una riga in ${MONTH_NAMES[month - 1].toLowerCase()} ${year}: Cashflow e Dividendi di quel mese cambiano.`;
 }
 
-
 /** The Dividendi row of a trade's accrued interest. */
 export function buildAccruedDividendDoc(input: {
   userId: string;

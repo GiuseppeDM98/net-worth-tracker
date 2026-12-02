@@ -625,7 +625,8 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
     const cashflowRow = (id: string) => store.get(docKey('expenses', `accrued_${id}`));
     const accruedReads = () => mocks.reads.filter((k) => k.includes('accrued_') || k.startsWith('assetAllocationTargets/') || k.startsWith('expenseCategories/'));
 
-    it('T1: debits the rateo with the trade, moves it on an edit, gives it back on null and on a delete', async () => {
+    // Red without the reversal of the stored rateo, or with `null` read as «keep».
+    it('debits the rateo with the trade, moves it on an edit, gives it back on null and on a delete', async () => {
       seedBond();
       seedCash('cash-1', 20_000);
 
@@ -652,7 +653,7 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       expect(store.get(docKey('assets', 'asset-1'))!.quantity).toBe(0);
     });
 
-    it('T1: refuses a rateo on a share or on a bond in dollars from the commit, and on a baseline', async () => {
+    it('refuses a rateo on a share or on a bond in dollars from the commit, and on a baseline', async () => {
       seedAsset({ ticker: 'ORNI' });
       seedCash('cash-1', 20_000);
       await expect(createAssetTransaction(OWNER, buyBond(60))).rejects.toMatchObject({ status: 422, userMessage: 'Il rateo riguarda solo le obbligazioni in euro.' });
@@ -670,7 +671,8 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       await expect(updateAssetTransaction(OWNER, 'base-1', { accruedInterestEur: 60 })).rejects.toMatchObject({ status: 400 });
     });
 
-    it('T2: writes the Dividendi row with the trade, rewrites it on an edit, deletes it with the rateo and with the trade', async () => {
+    // Red when the row is left behind by a cleared rateo.
+    it('writes the Dividendi row with the trade, rewrites it on an edit, deletes it with the rateo and with the trade', async () => {
       seedBond();
       seedCash('cash-1', 20_000);
 
@@ -692,7 +694,8 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       expect(dividendRow(transactionId)).toBeUndefined();
     });
 
-    it('T3: a trade with no rateo reads no dividend category and no accrued_ row, and writes none', async () => {
+    // Red when the dividend category is read for every trade.
+    it('a trade with no rateo reads no dividend category and no accrued_ row, and writes none', async () => {
       seedBond();
       seedCash('cash-1', 20_000);
       seedDividendCategory();
@@ -705,7 +708,8 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       expect([...store.keys()].filter((k) => k.includes('accrued_'))).toEqual([]);
     });
 
-    it('T4: with the dividend category set, writes the Cashflow row (income, no account, the holder) and names it', async () => {
+    // Red with the settlement account on the row.
+    it('with the dividend category set, writes the Cashflow row (income, no account, the holder) and names it', async () => {
       seedBond({ ownerMemberId: 'm1' });
       seedCash('cash-1', 20_000);
       seedDividendCategory();
@@ -721,7 +725,7 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       expect(cash()).toBe(10_040); // the row moved no account: the settlement did
     });
 
-    it('T4: with none set, writes no Cashflow row and names none', async () => {
+    it('with none set, writes no Cashflow row and names none', async () => {
       seedBond();
       seedCash('cash-1', 20_000);
 
@@ -731,7 +735,8 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       expect('expenseId' in dividendRow(transactionId)!).toBe(false);
     });
 
-    it('T4: a row written with a category follows its trade in that category once the category is unset', async () => {
+    // Red when the row is deleted because no category is named.
+    it('a row written with a category follows its trade in that category once the category is unset', async () => {
       seedBond();
       seedCash('cash-1', 20_000);
       seedDividendCategory();
@@ -744,7 +749,8 @@ describe('assetTransactionUseCase — atomic write transaction', () => {
       expect(dividendRow(transactionId)!.expenseId).toBe(`accrued_${transactionId}`);
     });
 
-    it('T9: the bulk delete leaves the two rows of a trade with a rateo, unlinked; one without costs no read', async () => {
+    // Red when the two rows are deleted with the trade.
+    it('the bulk delete leaves the two rows of a trade with a rateo, unlinked; one without costs no read', async () => {
       seedBond({ quantity: 20_000 });
       seedDividendCategory();
       const stored = { userId: OWNER, assetId: 'asset-1', type: 'buy', date: TRADE_DAY, quantity: 10_000, pricePerUnit: 1, priceEur: 1, createdAt: TRADE_DAY, updatedAt: TRADE_DAY };

@@ -16,7 +16,8 @@
  *
  * SCOPE
  * Keying and labelling only — no aggregation, no chart shapes. Callers do their own
- * summing; they just have to agree on what "the same bucket" means.
+ * summing; they just have to agree on what "the same bucket" means, and on the amount a
+ * row brings to it (`sideAmount`).
  */
 
 import {
@@ -39,6 +40,16 @@ import {
  */
 export function getCategoryKey(expense: Expense): string {
   return expense.categoryId?.trim() || expense.categoryName?.trim() || UNCATEGORIZED_LABEL;
+}
+
+/**
+ * What a row adds to its own side: a spending row its magnitude (a refund does not read
+ * negative), an income row its SIGNED amount. An income can be negative — a bond's rateo paid
+ * with a purchase (2026-12-01), a reversal — and it lowers its category and the period's
+ * income; by magnitude, money paid out read as money received (2026-12-02).
+ */
+export function sideAmount(expense: Pick<Expense, 'type' | 'amount'>): number {
+  return expense.type === 'income' ? expense.amount : Math.abs(expense.amount);
 }
 
 /** Display name for a row's category. */

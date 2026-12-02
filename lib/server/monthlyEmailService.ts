@@ -59,6 +59,7 @@ import {
   type PeriodEmailVerdictInput,
 } from '@/lib/utils/emailNarrative';
 import { printChartHexForAssetClass } from '@/lib/constants/printTokens';
+import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
 import { getItalyMonthBoundsUtc } from '@/lib/utils/dateHelpers';
 import { AssetAllocationSettings, isLoanAsset } from '@/types/assets';
@@ -151,8 +152,9 @@ export interface MonthlyEmailData {
   topIndividualExpenses: Array<{ description: string; categoryName: string; subCategoryName?: string; amount: number }>; // top transactions (5, or 10 for yearly)
   topIndividualIncome: Array<{ description: string; categoryName: string; subCategoryName?: string; amount: number }>; // top income transactions (used only in the yearly report)
   expensesByType: Array<{ type: ExpenseType; label: string; amount: number }>; // Necessarie/Non necessarie/Debiti, sorted desc
-  dividendTotal: number; // gross EUR
-  dividendCount: number;
+  dividendTotal: number; // gross EUR, a bond's rateos included (signed)
+  dividendCount: number; // payments: a rateo is in the sum, never in the count
+  accruedTotal?: number; // the rateos in dividendTotal, signed; absent = none
   // Hall of Fame standing of this period's net-worth change — only for monthly/yearly
   // (the Hall of Fame tracks months and years); undefined when not computable.
   hallOfFameRank?: PeriodGrowthRank & { scope: 'month' | 'year' };
@@ -488,6 +490,9 @@ export function buildEmailAiPrompt(
     // two figures from reading as a contradiction.
     `--- DIVIDENDI DEL PERIODO (registro dividendi) ---`,
     `Incassati: ${formatEur(emailData.dividendTotal)} lordi in ${emailData.dividendCount} pagament${emailData.dividendCount === 1 ? 'o' : 'i'}.`,
+    ...(emailData.accruedTotal
+      ? [`Il totale comprende ${formatEur(emailData.accruedTotal)} di ratei di cedola, regolati con la compravendita di obbligazioni (negativi se pagati): non sono pagamenti.`]
+      : []),
     '',
     formatComparisonForPrompt('CONFRONTO COL PERIODO PRECEDENTE', comparison.vsPrevious),
     '',
@@ -831,6 +836,7 @@ export function aggregateExpenses(
 interface DividendAggregation {
   dividendTotal: number;
   dividendCount: number;
+  accruedTotal: number;
 }
 
 function aggregateDividends(
@@ -838,14 +844,17 @@ function aggregateDividends(
 ): DividendAggregation {
   let dividendTotal = 0;
   let dividendCount = 0;
+  let accruedTotal = 0;
   for (const doc of docs) {
     const data = doc.data();
     // Prefer EUR-converted gross amount when available
     const amount = (data.grossAmountEur ?? data.grossAmount ?? 0) as number;
     dividendTotal += amount;
-    dividendCount++;
+    // A bond's rateo: in the sums, never in the counts, as in Dividendi (owner, 2026-12-02).
+    if (data.dividendType === ACCRUED_DIVIDEND_TYPE) accruedTotal += amount;
+    else dividendCount++;
   }
-  return { dividendTotal, dividendCount };
+  return { dividendTotal, dividendCount, accruedTotal };
 }
 
 /**
@@ -1028,7 +1037,7 @@ export async function buildPeriodEmailData(
     topIndividualIncome,
     expensesByType,
   } = aggregateExpenses(expensesSnap.docs, topIndividualLimit);
-  const { dividendTotal, dividendCount } = aggregateDividends(dividendsSnap.docs);
+  const { dividendTotal, dividendCount, accruedTotal } = aggregateDividends(dividendsSnap.docs);
 
   // Budget alerts are month-centric — only attach them to monthly emails.
   const budgetAlerts =
@@ -1064,6 +1073,7 @@ export async function buildPeriodEmailData(
     expensesByType,
     dividendTotal,
     dividendCount,
+    accruedTotal,
     hallOfFameRank,
     budgetAlerts,
     expenseSplit,
@@ -1623,7 +1633,7 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
   }
 
   // ── Dividendi ──
-  const dividendReading = describeDividendsTile(data.dividendTotal, data.dividendCount);
+  const dividendReading = describeDividendsTile(data.dividendTotal, data.dividendCount, data.accruedTotal);
   if (dividendReading) {
     tiles.push(
       emailTile({

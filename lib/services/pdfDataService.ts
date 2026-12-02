@@ -51,7 +51,7 @@ import {
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { computeUnrealizedGain } from '@/lib/utils/patrimonioSummary';
 import { ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
-import { getCategoryKey, getCategoryName, resolveDisplayLabels } from '@/lib/utils/expenseGrouping';
+import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/types/expenses';
 import {
   compareAllocations,
@@ -419,7 +419,7 @@ function calculateYoYComparison(snapshots: MonthlySnapshot[]): YoYDataPoint[] {
 /**
  * Prepare cashflow data from expenses
  */
-function prepareCashflowData(expenses: Expense[], historyFloorYear: number | null): CashflowData {
+export function prepareCashflowData(expenses: Expense[], historyFloorYear: number | null): CashflowData {
   if (expenses.length === 0) {
     return {
       totalIncome: 0,
@@ -445,7 +445,7 @@ function prepareCashflowData(expenses: Expense[], historyFloorYear: number | nul
   const monthsSet = new Set<string>();
 
   expenses.forEach(expense => {
-    const amount = Math.abs(expense.amount);
+    const amount = sideAmount(expense);
 
     // Track unique months
     const date = expense.date;

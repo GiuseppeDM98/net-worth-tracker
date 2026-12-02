@@ -60,6 +60,7 @@ import {
   getSubCategoryKey,
   getSubCategoryLabel,
   resolveDisplayLabels,
+  sideAmount,
   type LabelledGroup,
 } from '@/lib/utils/expenseGrouping';
 
@@ -371,7 +372,7 @@ function aggregateFlow(expenses: Expense[]): FlowTotals {
     // Internal movements are net-zero and are excluded from every metric in the app.
     if (expense.type === 'transfer') continue;
 
-    const amount = Math.abs(expense.amount);
+    const amount = sideAmount(expense);
 
     if (expense.type === 'income') {
       upsertCategory(totals.incomeCategories, expense, amount);
@@ -470,7 +471,12 @@ function buildBudgetFlow(expenses: Expense[], options: BudgetFlowOptions, palett
   const totals = aggregateFlow(expenses);
   const savings = totals.totalIncome - totals.totalExpenses;
 
-  const incomeCategories = rank(totals.incomeCategories.values());
+  // Net per category: one at or below zero has no width, and what it takes back comes off the
+  // others, so the left side adds up to the income Periodo prints (as in the roles view).
+  const incomeCategories = trimToTotal(
+    Array.from(totals.incomeCategories.values()).filter((category) => category.value > 0),
+    Math.max(totals.totalIncome, 0),
+  );
 
   // Every category of every type, ranked: the labels are resolved over what is on screen.
   const categoriesByType = new Map<ExpenseType, CategoryTotal[]>(
@@ -801,9 +807,7 @@ function buildSpendingRolesFlow(
   if (summary.income + summary.deficit <= 0) return EMPTY_VIEW;
 
   // The income side comes from the SAME summary as the role totals, net per category (a reversal
-  // lowers its category). aggregateFlow's income is a magnitude per row — right for the type
-  // view's own totals, but it would add a reversal to the left of this one while the summary
-  // subtracts it on the right.
+  // lowers its category), as the type view's does from aggregateFlow.
   //
   // The right side of Budget is spending + surplus = max(spending, income), so the left side is
   // built to match it: the income categories carry max(income, 0) and «Coperto dal patrimonio»

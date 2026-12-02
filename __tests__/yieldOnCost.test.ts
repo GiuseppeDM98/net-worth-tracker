@@ -154,6 +154,19 @@ describe('computeDividendYieldMetrics', () => {
   });
 });
 
+describe('computeDividendYieldMetrics — a bond’s rateo (2026-12-02)', () => {
+  // Red without the `accrued` filter: the rateo of a 10-unit trade, per unit, projected on 1000 held.
+  it('is no payment of the instrument: neither the yield nor the assets counted move', () => {
+    const coupon = makeDividend('btp', new Date(2025, 5, 1), 0.04, 1000);
+    const rateo = { ...makeDividend('btp', new Date(2025, 2, 10), -0.02, 10), dividendType: 'accrued' };
+    const bond = makeAsset('btp', 1000, 1);
+    const alone = computeDividendYieldMetrics([coupon], [bond], START, END, 12);
+    expect(alone.portfolioYocGross).toBeCloseTo(4, 10);
+    expect(computeDividendYieldMetrics([coupon, rateo], [bond], START, END, 12)).toEqual(alone);
+    expect(computeDividendYieldMetrics([rateo], [bond], START, END, 12)).toMatchObject({ assetCount: 0, portfolioYocGross: null });
+  });
+});
+
 describe('computeDividendYieldMetrics — EUR denominators (costBasisEur.ts)', () => {
   it('divides a EUR dividend by the EUR PMC and the EUR price of a foreign asset', () => {
     // 1 USD/share gross = 0,9 €/share; PMC 100 USD but 90 € (no fee); price 145 USD = 130 €.

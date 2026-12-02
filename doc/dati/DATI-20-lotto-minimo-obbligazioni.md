@@ -1,7 +1,9 @@
 # DATI-20 — A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it
 
 > Series `doc/dati/` (index: [README.md](README.md)). Depends on: DATI-06 (ONE form: the instrument is created
-> empty, re-read, and handed to the trade form), DATI-18 (the trade form's bond block, which it edits too) and
+> empty, re-read, and handed to the trade form), DATI-18 (the trade form's bond field, «Rateo
+> pagato/incassato»: `showsAccrued` and `proposeAccruedInterest` in `components/assets/TransactionDialog.tsx`,
+> doc/guide/registro-operazioni.md § Accrued interest) and
 > DATI-19 (the Consulente's facts, prompts and reconcile, which it edits too). DATI-21 adds its line beside this
 > spec's warning. Written on 2026-11-23 in the adversarial-reading session, on the owner's point 14; every
 > `file:line` is cited @ 94101a1c (a line number is a hint, the function's name is the anchor). Decisions 40–45
@@ -659,7 +661,7 @@ lib/utils/advicePlan.ts (U13, P1, D2, U20, T1) —, il Consulente — fatti, con
 sua mutazione. Il codice dei §§ 4.1, 4.3, 4.4 e 4.5 è già scritto: copialo.
 
 Fermati e chiedimi se: DATI-06, DATI-18 o DATI-19 non sono in develop come li descrivono le loro spec (per una ritirata, l'indice § 7)
-(il modulo unico che rilegge lo strumento, il blocco obbligazione del modulo dell'operazione,
+(il modulo unico che rilegge lo strumento, il campo «Rateo pagato/incassato» del modulo dell'operazione,
 OperatingPlanInstrument.wanted e le diciassette regole della riconciliazione), una suite esistente
 del piano di accumulo va rossa per uno strumento che non è un'obbligazione, la somma «righe + residuo
 = totali» non torna al centesimo con un lotto, il prompt di sistema del piano smette di essere
