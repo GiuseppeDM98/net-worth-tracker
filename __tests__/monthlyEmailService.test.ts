@@ -1206,6 +1206,25 @@ describe('buildMonthlyEmailData', () => {
     expect(result!.dividendCount).toBe(2);
   });
 
+  // Red when every record is counted: «Tre pagamenti» for two coupons and a rateo paid.
+  it('keeps a bond’s rateo in the sum and out of the count', async () => {
+    collectionMocks['monthly-snapshots'] = {
+      empty: false,
+      docs: [{ data: () => ({ totalNetWorth: 100, liquidNetWorth: 50, byAssetClass: {} }) }],
+    };
+    collectionMocks['expenses'] = { docs: [] };
+    collectionMocks['dividends'] = {
+      docs: [
+        { data: () => ({ grossAmount: 200, dividendType: 'coupon' }) },
+        { data: () => ({ grossAmount: 150, dividendType: 'coupon' }) },
+        { data: () => ({ grossAmount: -60, dividendType: 'accrued' }) },
+      ],
+    };
+
+    const result = await buildMonthlyEmailData('user-1', 2025, 3);
+    expect(result).toMatchObject({ dividendTotal: 290, dividendCount: 2, accruedTotal: -60 });
+  });
+
   it('uses grossAmount when grossAmountEur is absent', async () => {
     collectionMocks['monthly-snapshots'] = {
       empty: false,

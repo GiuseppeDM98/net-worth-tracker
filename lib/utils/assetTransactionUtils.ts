@@ -356,8 +356,8 @@ export function buildDerivedAssetFields(state: LedgerPositionState): {
 
 /**
  * Signed EUR delta to apply to the linked cash asset's balance for ONE transaction.
- *   buy  → −(quantity·priceEur + fees)                    (cash debited)
- *   sell → +(quantity·priceEur − fees − withheldTaxEur)   (cash credited)
+ *   buy  → −(quantity·priceEur + fees + rateo)                    (cash debited)
+ *   sell → +(quantity·priceEur − fees − withheldTaxEur + rateo)   (cash credited)
  *   adjustment, or no linkedCashAssetId → 0
  *
  * A sell credits what the broker actually paid out: in regime amministrato the capital-gains tax

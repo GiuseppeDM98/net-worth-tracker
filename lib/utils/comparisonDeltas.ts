@@ -21,7 +21,7 @@
  */
 
 import { Expense, ExpenseType, EXPENSE_TYPE_LABELS } from '@/types/expenses';
-import { getCategoryKey, getCategoryName, resolveDisplayLabels } from '@/lib/utils/expenseGrouping';
+import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
 import { MONTH_NAMES } from '@/lib/constants/months';
 
 /**
@@ -134,9 +134,9 @@ function isMonthInScope(when: ExpenseCalendarRef, scope: ComparisonMonthScope): 
   }
 }
 
-/** Delta as a share of the baseline; null when there is no baseline to divide by. */
+/** Delta as a share of the baseline; null without a positive one to divide by (an income can net below zero). */
 const percentOf = (delta: number, previous: number): number | null =>
-  previous === 0 ? null : (delta / previous) * 100;
+  previous <= 0 ? null : (delta / previous) * 100;
 
 interface ComparisonAccumulator {
   expenseType: ExpenseType;
@@ -227,13 +227,13 @@ export function buildCategoryComparison(
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 }
 
-/** One side (spending or income) of the totals pacing, all values as magnitudes. */
+/** One side of the totals pacing: spending by magnitude, income signed (`sideAmount`). */
 export interface PacingSide {
   current: number;
   previous: number;
   /** current − previous. */
   delta: number;
-  /** Delta as a share of the baseline, null when previous === 0. */
+  /** Delta as a share of the baseline, null when previous is not above zero. */
   deltaPercent: number | null;
 }
 
@@ -313,8 +313,8 @@ export function computeTotalsPacing(
     if (!isCurrent) comparisonWindowHasRows = true;
 
     if (expense.type === 'income') {
-      if (isCurrent) incomeCurrent += magnitude(expense);
-      else incomePrevious += magnitude(expense);
+      if (isCurrent) incomeCurrent += sideAmount(expense);
+      else incomePrevious += sideAmount(expense);
     } else if (isCurrent) {
       spendingCurrent += magnitude(expense);
     } else {

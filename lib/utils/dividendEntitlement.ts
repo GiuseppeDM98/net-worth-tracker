@@ -93,7 +93,7 @@ export type AnnouncedDividend = Pick<
 
 /**
  * What the ledger does to one pending record, as of the Italian day `asOfIso`. Never touched: a
- * hand-entered record, a cashed one, and one whose payment day is before `asOfIso` — the page
+ * bond's rateo (its trade's, not an announced payment), a hand-entered record, a cashed one, and one whose payment day is before `asOfIso` — the page
  * already shows it as received, and a share's dividend never gets an `expenseId` without an
  * income category (2026-11-23).
  */

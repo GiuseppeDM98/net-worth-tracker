@@ -336,7 +336,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
     return [...byId.entries()].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label, 'it'));
   }, [periodList]);
 
-  // The types the period actually holds: a filter offering six types over two is a menu of
+  // The types the period actually holds: a filter offering them all over two is a menu of
   // dead options.
   const typeOptions = useMemo(() => {
     const present = new Set(periodList.map((d) => d.dividendType));

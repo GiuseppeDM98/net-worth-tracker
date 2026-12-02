@@ -3,7 +3,8 @@
 > Series `doc/dati/` (index: [README.md](README.md)). Depends on: DATI-04 (contract C8: `lib/utils/dividendEntitlement.ts`,
 > `lib/server/dividendEntitlementService.ts`, the zero-quantity guard of `scheduleFinalPremium`,
 > `scheduleCouponsForOpenedPosition`, the dialog's `toast.info`), DATI-06 (ONE form for every purchase), DATI-18
-> (it edits `commitTradeMutation` and the trade form before this spec) and DATI-20 (`lib/utils/bondLot.ts`, the lot
+> (`commitTradeMutation` already reads and writes a bond's accrued-interest rows — its steps r5b, r7 and w5 — and
+> the trade form already has their field: doc/guide/registro-operazioni.md § Accrued interest) and DATI-20 (`lib/utils/bondLot.ts`, the lot
 > branch in step 6 of `reconcileOperatingPlan`, the warning line under the trade form's quantity). Written on
 > 2026-11-23; every `file:line` is cited @ 94101a1c (a line number is a hint, the function's name is the anchor).
 > Owner's point 15; decisions 69, 70, 71, 72 and 94.
@@ -281,8 +282,9 @@ export function describePremiumReminder(input: {
   `reconcileAnnouncedDividend(dividend, trades, asOfIso, premiumQuantity?: number)` gains its fourth, optional
   argument — after `const held = quantityHeldBefore(…)` and its `null` branch,
   `const owed = dividend.dividendType === 'finalPremium' && premiumQuantity !== undefined ? Math.min(held, Math.max(0, premiumQuantity)) : held;`
-  and the three later uses — the delete test, the equality, the update — read `owed`. A coupon or a dividend is
-  untouched; DATI-07's and DATI-18's additions stay as they are.
+  and every later use — the delete test, the equality, the update's gross amount and its quantity — reads `owed`. A coupon or a dividend is
+  untouched; what is there stays as it is: the foreign part of the tax on the `update` verdict, and the function's
+  first guard, which keeps an `'accrued'` row.
 - `lib/server/dividendEntitlementService.ts` (DATI-04), `reconcileAnnouncedDividendsForAsset`: reads the asset once
   with the Admin SDK (`adminDb.collection('assets').doc(assetId).get()`) and passes
   `premiumDetailsOf(asset)?.finalPremiumQuantity` — the stored count, raw (choice h); `undefined` for anything that
@@ -440,7 +442,7 @@ export function describePremiumReminder(input: {
 - **The Firestore fake of the use case's tests writes a dotted key as a literal field**
   (`__tests__/assetTransactionWriteTx.test.ts:132-138`, `merged[field] = value`): the new file's copy applies a
   dotted key as a nested path, or S1 proves nothing.
-- **A hand-entered or cashed record is never touched** (`reconcileAnnouncedDividend`'s first guard, `lib/utils/dividendEntitlement.ts`): here it means a premium the owner typed by
+- **A hand-entered or cashed record is never touched** (`reconcileAnnouncedDividend`'s second guard, after the accrued interest's, `lib/utils/dividendEntitlement.ts`): here it means a premium the owner typed by
   hand keeps its quantity; only the automatic, pending record follows the count.
 - **The system prompt is static** (index § 8): here it means no figure, name or ISIN enters `PLAN_CONTRACT` or
   `STRATEGY_CONTRACT`.
@@ -481,6 +483,8 @@ Expected outcome declared first. On the emulators (`npm run emulators`, `emulato
 invented bond «BTP Prova 2032» (rate 1 %, nominal 1, quantity 1.000), phases B–E by a throwaway Playwright script
 at 1440 and 390:
 
+- Every purchase and sale of the bond below proposes a «Rateo» when its coupon data allow it, and once saved writes
+  two rows more (Dividendi «Rateo», a Cashflow income when the dividend category is set): expected, not a defect.
 - A. The diff, read by the owner.
 - B. Patrimonio › the bond's form: «Unità con diritto al premio» reads 1.000; typing 1.200 is refused.
 - C. A purchase of 500: the line «Le unità comprate ora non danno diritto…»; after the save Dividendi shows the

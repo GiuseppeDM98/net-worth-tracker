@@ -137,6 +137,14 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - Income positive, expenses negative, net savings = `sum(income) + sum(expenses)`; crossing the boundary flips the sign.
 - **Classification is ALWAYS by `type`, never by the sign of `amount`** (`transfer` skipped, `income` income, everything
   else spending via `Math.abs`) — by sign, a refund counts as income. Fixtures must carry an explicit `type`.
+- **An income is summed SIGNED, a spending by magnitude** (`sideAmount`, `lib/utils/expenseGrouping.ts`, 2026-12-02): a
+  bond's rateo paid is an income row below zero the app writes itself, and the readers that took `Math.abs` of an
+  income counted money paid as money received — Analisi's Entrate, Flusso by type, Confronto, history by category and
+  Scheda, the income goals of Budget, the PDF, Registra's recent rows. A category of income at or below zero is no
+  share: it leaves the rankings (`buildIncomeComposition`, `rankCategories`) and the Sankey takes what it owes off the
+  largest sources (`trimToTotal`); a baseline below zero has no percentage. A single row prints «−» in the loss colour
+  (`CompactExpenseRow`, the feed's detail, `ExpenseTable`, `FocusTransactions`). Pinned for the whole class by
+  `__tests__/negativeIncome.test.ts`: a new reader of income gets its case there.
 - **`ExpenseDialog` type change is shape-aware across all five types**: `editBalanceEffects` (lib/utils/cashSettlement.ts)
   gives back the OLD shape's applied effect and applies the new one, both legs of a transfer included, in one transaction.
   `updateExpense` re-derives the sign from the incoming type and nulls `transferCashAssetId` when it leaves transfer.

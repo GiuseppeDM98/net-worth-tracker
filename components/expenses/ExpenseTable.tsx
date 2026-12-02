@@ -205,15 +205,16 @@ function ExpenseTableRow({ expense, scheduled, ownerLabel, singleType, categoryM
       </TableCell>
       <TableCell className="text-sm text-muted-foreground">{expense.subCategoryName || '-'}</TableCell>
       <TableCell className={cn('text-right', FIGURE_CLASS)}>
-        {/* The sign colour means money gained or lost; a scheduled row is neither yet. */}
+        {/* The sign colour means money gained or lost; a scheduled row is neither yet. An income
+            below zero (a bond's rateo paid) is money lost: the arrow and the colour follow the money. */}
         <div
           className={cn(
             'flex items-center justify-end gap-1 font-medium',
-            scheduled ? 'text-muted-foreground' : expense.type === 'income' ? 'text-positive' : 'text-destructive',
+            scheduled ? 'text-muted-foreground' : expense.type === 'income' && expense.amount >= 0 ? 'text-positive' : 'text-destructive',
           )}
         >
-          {expense.type === 'income' ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
-          <span>{formatCurrency(Math.abs(expense.amount))}</span>
+          {expense.type === 'income' && expense.amount >= 0 ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
+          <span>{`${expense.type === 'income' && expense.amount < 0 ? '−' : ''}${formatCurrency(Math.abs(expense.amount))}`}</span>
         </div>
       </TableCell>
       <TableCell className="max-w-[200px] text-sm text-muted-foreground">

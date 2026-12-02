@@ -60,7 +60,9 @@ export function CompactExpenseRow({
 
   const title = expense.notes?.trim() || expense.categoryName;
 
-  const amountLabel = `${isIncome ? '+' : isTransfer ? '' : ''}${cachedFormatCurrencyEUR(Math.abs(expense.amount))}`;
+  // An income below zero is money paid (a bond's rateo, 2026-12-02): «−» and the loss colour.
+  const paidIncome = isIncome && expense.amount < 0;
+  const amountLabel = `${paidIncome ? '−' : isIncome ? '+' : ''}${cachedFormatCurrencyEUR(Math.abs(expense.amount))}`;
 
   return (
     <button
@@ -142,7 +144,7 @@ export function CompactExpenseRow({
           'text-[14px] font-bold font-mono tabular-nums flex-shrink-0',
           scheduled || isTransfer
             ? 'text-muted-foreground'
-            : isIncome
+            : isIncome && !paidIncome
               ? 'text-positive'
               : 'text-destructive',
         )}

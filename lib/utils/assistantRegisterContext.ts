@@ -32,7 +32,9 @@ import type { BudgetConfig, BudgetPeriod } from '@/types/budget';
 import type { CostCenter } from '@/types/costCenters';
 import type { DashboardOverviewExpenseStats } from '@/types/dashboardOverview';
 import { EXPENSE_TYPE_LABELS, type Expense, type ExpenseCategory, type ExpenseType, type RecurrenceFrequency } from '@/types/expenses';
+import { isAccruedRow } from '@/lib/utils/accruedRows';
 import { isFeeRow } from '@/lib/utils/expenseFee';
+import { sideAmount } from '@/lib/utils/expenseGrouping';
 import { debtBalanceOf, isRepayableDebt } from '@/lib/utils/mortgageRepayment';
 import { isTransferableProperty } from '@/lib/utils/propertyTransfer';
 import { budgetItemLabel, getMonthlyTotalExpenses, getPeriodActual } from '@/lib/utils/budgetUtils';
@@ -202,7 +204,7 @@ function buildRecent(
     lines.push({
       dateIso,
       type: row.type,
-      amount: Math.abs(row.amount),
+      amount: sideAmount(row),
       categoryId: row.categoryId,
       categoryName: row.categoryName,
       subCategoryId: row.subCategoryId ?? null,
@@ -245,7 +247,7 @@ function buildPatterns(
 ): RegisterCategoryPattern[] {
   const byCategory = new Map<string, Expense[]>();
   for (const row of windowRows) {
-    if (isFeeRow(row) || row.type === 'transfer') continue;
+    if (isFeeRow(row) || isAccruedRow(row) || row.type === 'transfer') continue;
     byCategory.set(row.categoryId, [...(byCategory.get(row.categoryId) ?? []), row]);
   }
   const patterns: RegisterCategoryPattern[] = [];

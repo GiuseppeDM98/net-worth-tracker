@@ -1,6 +1,6 @@
 /**
  * A bond's accrued interest on screen (2026-12-01): its Cashflow row offers neither «Modifica» nor
- * «Elimina», each saying why; its Dividendi record reads «Rateo pagato», signed, with the line of its
+ * «Elimina», each saying why, and one paid reads as money paid; its Dividendi record reads «Rateo pagato», signed, with the line of its
  * trade in place of both actions, and once unlinked offers «Elimina» alone (owner, 2026-12-02);
  * «Movimenti» names it beside the trade's total. Invented, round figures.
  */
@@ -31,6 +31,8 @@ vi.mock('@/lib/hooks/useAssetTransactions', () => ({
 }));
 
 import { ExpenseTable } from '@/components/expenses/ExpenseTable';
+import { CompactExpenseRow } from '@/components/cashflow/CompactExpenseRow';
+import { FocusTransactions } from '@/components/cashflow/analisi/FocusTransactions';
 import { DividendTable } from '@/components/dividends/DividendTable';
 import { DividendRecordDetailsDialog } from '@/components/dividends/DividendRecordDetailsDialog';
 import { AssetMovementsDialog } from '@/components/assets/AssetMovementsDialog';
@@ -84,6 +86,25 @@ describe('a rateo in Cashflow', () => {
     expect(edit.title).toBe('Rateo di un’operazione del registro: importo e data li tiene l’operazione, in Patrimonio.');
     expect(remove.disabled).toBe(true);
     expect(remove.title).toBe('Si elimina con la sua operazione, in Patrimonio');
+  });
+
+  // Red with the amount by magnitude and the colour by type (until 2026-12-02: a green «60,00 €», a «+60,00 €» on a phone).
+  it('reads as money paid in the table, in the phone’s row and in the Scheda’s list; a rateo received stays a gain', () => {
+    const received = { ...rateoRow, id: 'accrued_t-2', amount: 60 } as Expense;
+    const { unmount } = render(withQuery(<ExpenseTable expenses={[rateoRow]} onEdit={() => {}} onRefresh={() => {}} now={NOW} />));
+    expect(screen.getByText('−60,00 €').parentElement!.className).toContain('text-destructive');
+    unmount();
+
+    const phone = render(<CompactExpenseRow expense={rateoRow} onSelect={() => {}} />);
+    expect(screen.getByText('−60,00 €').className).toContain('text-destructive');
+    phone.rerender(<CompactExpenseRow expense={received} onSelect={() => {}} />);
+    expect(screen.getByText('+60,00 €').className).toContain('text-positive');
+    phone.unmount();
+
+    render(<FocusTransactions expenses={[rateoRow]} isIncome periodLabel="Marzo 2026" />);
+    const amounts = screen.getAllByText(/^-60/);
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const amount of amounts) expect(amount.className).toContain('text-destructive');
   });
 });
 

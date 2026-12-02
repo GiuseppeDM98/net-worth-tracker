@@ -231,7 +231,7 @@ describe('assetTransactionDataSchema / assetTransactionUpdateSchema', () => {
     });
   });
 
-  describe('V1: the accrued interest of a bond (2026-12-01)', () => {
+  describe('the accrued interest of a bond (2026-12-01)', () => {
     it('accepts a rateo on a buy and on a sell', () => {
       expect(assetTransactionDataSchema.safeParse({ ...basePayload, accruedInterestEur: 60 }).success).toBe(true);
       expect(assetTransactionDataSchema.safeParse({ ...basePayload, type: 'sell', accruedInterestEur: 60 }).success).toBe(true);

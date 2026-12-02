@@ -1011,7 +1011,7 @@ function buildResult(
 
 /**
  * The asset's pending dividends follow the committed ledger (lib/server/dividendEntitlementService.ts).
- * Outside the transaction on purpose: a dividend is a forecast, the commit already holds five
+ * Outside the transaction on purpose: a dividend is a forecast, the commit already holds many
  * collections, and the cron's payment-day pass re-applies the same verdict — so a failure here is
  * logged and answered as zeros, never as a failed trade the owner would record twice.
  */
@@ -1071,7 +1071,7 @@ export async function deleteAssetTransaction(
  * trades. Left in place, they would still be summed by ledger consumers keyed on `assetId` alone
  * (e.g. Rendimenti "Capitale investito") even though the asset itself no longer looks like a ledger
  * position — a silent, hard-to-diagnose overcount. One transaction (an asset's history is well under
- * Firestore's 500-write cap — at most three writes per trade), so a trade committed meanwhile cannot
+ * Firestore's 500-write cap — a few writes per trade, its fee and rateo rows included), so a trade committed meanwhile cannot
  * survive as the orphan this exists to remove.
  *
  * Not exposed for any other use case: a still-ledger asset must never lose its trades this way (use

@@ -23,6 +23,7 @@ import {
   getSubCategoryLabel,
   resolveDisplayLabels,
   selectExpensesForDrillDown,
+  sideAmount,
   type CategoryScope,
 } from '@/lib/utils/expenseGrouping';
 
@@ -107,8 +108,9 @@ export function buildExpenseComposition(expenses: Expense[]): CategorySlice[] {
 }
 
 /**
- * Rank income categories. No type qualifier: every row is income, and the card heading
- * already says so.
+ * Rank income categories, each net of its negative rows (`sideAmount`). No type qualifier:
+ * every row is income, and the card heading already says so. A category at or below zero is
+ * not a share of anything and leaves the ranking, as in `rankCategories` (Tracciamento).
  */
 export function buildIncomeComposition(expenses: Expense[]): CategorySlice[] {
   const buckets = new Map<string, CategoryAccumulator>();
@@ -123,12 +125,12 @@ export function buildIncomeComposition(expenses: Expense[]): CategorySlice[] {
       name: getCategoryName(expense),
       value: 0,
     };
-    bucket.value += magnitude(expense);
+    bucket.value += sideAmount(expense);
     buckets.set(categoryKey, bucket);
   }
 
   return withPercentages(
-    Array.from(buckets.values()).map((bucket) => ({
+    Array.from(buckets.values()).filter((bucket) => bucket.value > 0).map((bucket) => ({
       key: `income:${bucket.categoryKey}`,
       name: bucket.name,
       value: bucket.value,
@@ -141,7 +143,8 @@ export function buildIncomeComposition(expenses: Expense[]): CategorySlice[] {
 
 /**
  * Rank one category's subcategories. Rows carrying none land in the shared sentinel
- * bucket rather than vanishing from a breakdown that is supposed to add up.
+ * bucket rather than vanishing from a breakdown that is supposed to add up. A subcategory of
+ * income that nets below zero leaves the ranking, like a category.
  */
 export function buildSubCategoryComposition(expenses: Expense[], category: CategoryScope): CompositionSlice[] {
   const buckets = new Map<string, { key: string; name: string; value: number }>();
@@ -149,11 +152,11 @@ export function buildSubCategoryComposition(expenses: Expense[], category: Categ
   for (const expense of selectExpensesForDrillDown(expenses, category)) {
     const key = getSubCategoryKey(expense);
     const bucket = buckets.get(key) ?? { key, name: getSubCategoryLabel(expense), value: 0 };
-    bucket.value += magnitude(expense);
+    bucket.value += sideAmount(expense);
     buckets.set(key, bucket);
   }
 
-  return withPercentages(Array.from(buckets.values()).map((bucket) => ({ ...bucket, percentage: 0 })));
+  return withPercentages(Array.from(buckets.values()).filter((bucket) => bucket.value >= 0).map((bucket) => ({ ...bucket, percentage: 0 })));
 }
 
 export interface SpendingAnomaly {

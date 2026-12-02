@@ -533,6 +533,14 @@ describe('describeDividendsTile', () => {
   it('is absent when nothing was received', () => {
     expect(describeDividendsTile(0, 0)).toBeNull();
   });
+
+  // A bond's rateo (2026-12-02): in the sum, never a payment. Red with the third argument ignored.
+  it('names the rateos in the total, and never counts them', () => {
+    expect(plain(describeDividendsTile(176.4, 3, -60))).toBe('Tre pagamenti ricevuti, per un lordo di 176,40 €, ratei di cedola compresi.');
+    expect(plain(describeDividendsTile(-20, 1, -60))).toBe('Un pagamento ricevuto, ma i ratei di cedola pagati li superano di 20,00 €.');
+    expect(plain(describeDividendsTile(-60, 0, -60))).toBe('Nessun pagamento ricevuto: ratei di cedola pagati per 60,00 €.');
+    expect(plain(describeDividendsTile(60, 0, 60))).toBe('Nessun pagamento ricevuto: ratei di cedola incassati per 60,00 €.');
+  });
 });
 
 describe('describeYearOverYearTile', () => {

@@ -80,6 +80,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   dividends from `getItalyMonthBoundsUtc(year, startMonth).start` to `getItalyMonthBoundsUtc(year, month).end` — a
   row dated 1 November 00:00 in Rome is November's, one dated 31 October 23:30 is October's, in every zone the
   server runs in.
+- **«Dividendi e cedole» sums a bond's rateo and never counts it** (owner's rule of 2026-12-02 in Dividendi):
+  `aggregateDividends` keeps it in `dividendTotal`, out of `dividendCount`, and alone in `accruedTotal`; the tile
+  (`describeDividendsTile`) says «ratei di cedola compresi», names the rateos when they outweigh the payments or stand
+  alone, and the AI comment is told what the total comprises.
 - **«Invia ora»** (`POST /api/user/monthly-email/send`, `{ periodType: 'monthly' | 'yearly' }`, absent = monthly,
   any other value 400 before any read, the demo 403) sends the LAST CLOSED period (`lastClosedMonth` /
   `lastClosedYear`), never the month in progress, even if the cron already sent it; the send is recorded with
