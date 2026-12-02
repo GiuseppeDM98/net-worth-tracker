@@ -3,6 +3,8 @@
  * sentence, never the generic 500 (2026-11-23); the POST also refuses a currency the instrument does
  * not have and the list does not hold. The service is mocked to reject as the real one does.
  * Seen red (2026-11-25) by: the catch removed from either route (the error falls to the 500).
+ * A bond's rateo still tied to its trade answers 409 to PUT and DELETE (2026-12-01); an unlinked one
+ * is a record like any other. Seen red by: the guard on the type alone.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -50,7 +52,8 @@ vi.mock('@/lib/services/dividendIncomeService', () => ({
 }));
 
 import { POST } from '@/app/api/dividends/route';
-import { PUT } from '@/app/api/dividends/[dividendId]/route';
+import { DELETE, PUT } from '@/app/api/dividends/[dividendId]/route';
+import { deleteDividend } from '@/lib/services/dividendService';
 import { TradeFxError, describeTotalOff } from '@/lib/utils/tradeFx';
 
 const DIVIDEND_DATA = {
@@ -81,6 +84,10 @@ const post = (dividendData: Record<string, unknown> = DIVIDEND_DATA) =>
   POST(request('http://localhost/api/dividends', 'POST', { userId: 'user-1', dividendData }));
 const put = (updates: Record<string, unknown> = DIVIDEND_DATA) =>
   PUT(request('http://localhost/api/dividends/d1', 'PUT', { updates }), { params: Promise.resolve({ dividendId: 'd1' }) });
+const remove = () =>
+  DELETE(new NextRequest('http://localhost/api/dividends/d1', { method: 'DELETE', headers: { authorization: 'Bearer token' } }), {
+    params: Promise.resolve({ dividendId: 'd1' }),
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -132,5 +139,29 @@ describe('the dividend routes — a refused credit (R1)', () => {
 
     expect(response.status).toBe(200);
     expect(updateDividendMock).toHaveBeenCalledWith('d1', { foreignTaxAmount: null, settledNetEur: null, notes: 'fenicottero' });
+  });
+});
+
+describe('the dividend routes — a bond’s rateo follows its trade (T8)', () => {
+  const accrued = { id: 'd1', userId: 'user-1', currency: 'EUR', dividendType: 'accrued', netAmount: -60 };
+
+  it('should answer 409 to PUT and DELETE while the record names its trade', async () => {
+    getDividendByIdMock.mockResolvedValue({ ...accrued, sourceTradeId: 't1' });
+
+    for (const response of [await put({ notes: 'fenicottero' }), await remove()]) {
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toBe('Segue la sua operazione: si modifica da Patrimonio › Movimenti');
+    }
+    expect(updateDividendMock).not.toHaveBeenCalled();
+    expect(deleteDividend).not.toHaveBeenCalled();
+  });
+
+  it('should treat an unlinked rateo as any record', async () => {
+    getDividendByIdMock.mockResolvedValue(accrued);
+    updateDividendMock.mockResolvedValue(undefined);
+
+    expect((await put({ notes: 'fenicottero' })).status).toBe(200);
+    expect((await remove()).status).toBe(200);
+    expect(deleteDividend).toHaveBeenCalledWith('d1');
   });
 });

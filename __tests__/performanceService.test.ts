@@ -1068,6 +1068,17 @@ describe('getCashFlowsFromExpenses', () => {
     expect(result[0].netCashFlow).toBe(1000)
   })
 
+  // A rateo paid is an income of the dividend category, negative: the return stays net of it (2026-12-01).
+  // Red when the rateo row is skipped as a fee row.
+  it('should count a rateo paid in the dividend income and leave the net cash flow alone', () => {
+    const rateoRow = { ...makeExpense(2025, 4, 12, 'income', -60, 'div-cat'), accruedOfTradeId: 't1' }
+    const rows = [makeExpense(2025, 4, 5, 'income', 1000), makeExpense(2025, 4, 20, 'income', 400, 'div-cat'), rateoRow]
+    const result = getCashFlowsFromExpenses(rows, new Date(2025, 3, 1), new Date(2025, 3, 30), 'div-cat')
+    expect(result).toHaveLength(1)
+    expect(result[0].dividendIncome).toBe(340)
+    expect(result[0].netCashFlow).toBe(1000)
+  })
+
   it('should separate dividend income from regular income', () => {
     const start = new Date(2025, 0, 1)
     const end = new Date(2025, 1, 28)

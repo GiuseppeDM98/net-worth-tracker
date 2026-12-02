@@ -334,13 +334,13 @@ export async function GET(request: NextRequest) {
       .filter((asset): asset is TotalReturnAsset => asset !== null)
       .sort((a, b) => b.totalReturnPercentage - a.totalReturnPercentage);
 
-    // Compute DPS growth for equity assets only (excludes coupons and finalPremium).
+    // Compute DPS growth for equity assets only (excludes coupons, finalPremium and a bond's rateo).
     // Bond coupons have a fixed rate by contract — they don't grow organically, so they
     // would dilute this metric without providing meaningful information on dividend growth.
     // Groups paid dividends by assetId → calendar year → sums dividendPerShare (gross).
     // Only active assets (quantity > 0) with at least 1 year of data are included.
     const equityPaidDividends = paidDividends.filter(
-      div => div.dividendType !== 'coupon' && div.dividendType !== 'finalPremium'
+      div => div.dividendType !== 'coupon' && div.dividendType !== 'finalPremium' && div.dividendType !== 'accrued'
     );
 
     // When assetId filter is active, scope growth data to that single asset

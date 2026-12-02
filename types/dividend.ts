@@ -6,9 +6,11 @@ import type { TradeFxSource } from '@/lib/utils/tradeFx';
 // - DividendTrackingTab.tsx (type labels)
 // - DividendDialog.tsx (select options + Zod enum)
 // - dividendAnalytics.ts (byType initializer in summarizeDividendStats)
-export type DividendType = 'ordinary' | 'extraordinary' | 'interim' | 'final' | 'coupon' | 'finalPremium';
+export type DividendType = 'ordinary' | 'extraordinary' | 'interim' | 'final' | 'coupon' | 'finalPremium' | 'accrued';
 // coupon: bond coupon payment, auto-generated from BondDetails on asset save
 // finalPremium: one-time bonus paid at maturity (e.g. BTP Valore 0.8%)
+// accrued: a bond's accrued interest, written with its trade (lib/utils/accruedInterest.ts) — never
+// by the dividend API, never a coupon to any reader
 
 // Dividend payment record for a specific asset.
 // Supports manual entry and automatic scraping from Borsa Italiana (via ISIN).
@@ -40,6 +42,8 @@ export interface Dividend {
   // filtered by ProvisionalCouponBanner — keep those in sync.
   isProvisional?: boolean;
   expenseId?: string; // Reference to corresponding expense entry (if synced)
+  // An 'accrued' row still tied to the trade that wrote it: changed only through that trade.
+  sourceTradeId?: string;
   // Currency conversion fields (populated automatically if currency !== EUR)
   // Uses Frankfurter API with 24h cache. If conversion fails, these fields remain undefined.
   // Exchange rate format: 1 originalCurrency = X EUR (e.g., 1 USD = 0.92 EUR)

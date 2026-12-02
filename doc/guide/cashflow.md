@@ -208,6 +208,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   Patrimonio»), and the detail's reading appends the same note. `isFeeRow` is true on it (it takes no fee of its own,
   the AI's patterns skip it). Category, subcategory, member, centre and note stay editable. A row whose trade
   was deleted wholesale loses `feeOfTradeId` and is a plain spending row again.
+- **A bond's rateo is a row its trade owns too** (2026-12-01; `Expense.accruedOfTradeId`, `isAccruedRow`,
+  doc/guide/registro-operazioni.md § Accrued interest): an income of the dividend category, signed (negative when
+  paid), NO account. `isTradeOwnedRow` (the fee or the rateo) disables «Elimina» with the same title; `isAccruedRow`
+  disables «Modifica» too, titled `ACCRUED_ROW_LOCKED`, and the detail's reading says it — the expense form's edit
+  of a fee row signs the amount by the type and would turn a rateo paid into one received. `isTradeFeeRow` and
+  `isFeeRow` stay false on it: a rateo is not a fee.
 - **A `debt` row can repay a LOAN — by its PRINCIPAL** (2026-09-25 on the property's own debt, on a `loan` asset since
   2026-10-10 — doc/guide/patrimonio.md; `lib/utils/mortgageRepayment.ts`). `debtAssetId` names the loan; on the row's
   date (the SAME `balancePending` as its account: `hasDatedEffects`) the loan's principal falls by `instalment − debt

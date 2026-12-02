@@ -85,6 +85,7 @@ import {
 } from '@/lib/utils/dialogNarrative';
 import { prefillWithheldTax, resolveWithheldTaxToSend } from '@/lib/utils/saleTax';
 import { roundToCents } from '@/lib/utils/cents';
+import { ACCRUED_LABELS } from '@/lib/utils/accruedRows';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { Button } from '@/components/ui/button';
@@ -132,6 +133,8 @@ const transactionSchema = z.object({
   linkedCashAssetId: z.string(),
   // Sell only: the tax the broker withheld, prefilled with the estimate (lib/utils/saleTax.ts).
   withheldTaxEur: z.number().min(0, 'Le tasse non possono essere negative').optional().or(z.nan()),
+  // A bond in euro, buy or sell (2026-12-01): the accrued interest of the statement, net.
+  accruedInterestEur: z.number().min(0, 'Il rateo non può essere negativo').optional().or(z.nan()),
   // BTP€i only: the indexation coefficient at the trade date (the quote is real, the euro is not).
   indexationCoefficient: z.number().positive('Il coefficiente deve essere positivo').optional().or(z.nan()),
   note: z.string().max(500, 'Massimo 500 caratteri').optional(),
@@ -175,6 +178,16 @@ interface TransactionDialogProps {
 async function scheduleCouponsForOpenedPositionLazily(params: OpenedPositionParams): Promise<void> {
   const { scheduleCouponsForOpenedPosition } = await import('@/lib/services/couponScheduling');
   await scheduleCouponsForOpenedPosition(params);
+}
+
+type AccruedModule = typeof import('@/lib/utils/accruedInterest');
+
+/**
+ * A bond's accrued interest, its module loaded on demand (2026-12-02): the proposal's coupon math
+ * stays out of Patrimonio's first load (perf:budget). Module-level for the same reason as above.
+ */
+function loadAccruedModule(): Promise<AccruedModule> {
+  return import('@/lib/utils/accruedInterest');
 }
 
 /** The preview of a foreign trade's euro side: the server's own rule, or why it cannot be read yet. */
@@ -266,6 +279,8 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
   const [status, setStatus] = useState<ModalStatus>({ phase: 'idle' });
   // True once the owner has typed in «Tasse trattenute»: from then on the estimate stops driving it.
   const [isTaxTyped, setIsTaxTyped] = useState(false);
+  // The same for the rateo: the proposal fills the field until the owner types in it.
+  const [isAccruedTyped, setIsAccruedTyped] = useState(false);
 
   // Cash accounts eligible as a settlement target: in euro only (2026-11-23) — the app counts a
   // foreign account's balance as euro, so a trade could never move it by the right figure.
@@ -326,6 +341,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
       settledTotalEur: undefined,
       linkedCashAssetId: NO_SETTLEMENT,
       withheldTaxEur: undefined,
+      accruedInterestEur: undefined,
       indexationCoefficient: undefined,
       note: '',
     },
@@ -340,6 +356,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
   const settledTotalEur = useWatch({ control, name: 'settledTotalEur' });
   const linkedCashAssetId = useWatch({ control, name: 'linkedCashAssetId' });
   const withheldTaxEur = useWatch({ control, name: 'withheldTaxEur' });
+  const accruedInterestEur = useWatch({ control, name: 'accruedInterestEur' });
   const indexationCoefficient = useWatch({ control, name: 'indexationCoefficient' });
   // The scaling of the typed quote, live: nominal per unit and (BTP€i) the typed coefficient.
   const quoteBasis = useMemo<BondQuoteBasis>(
@@ -374,6 +391,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     if (open) {
       setStatus({ phase: 'idle' });
       setIsTaxTyped(false);
+      setIsAccruedTyped(false);
     }
   }
 
@@ -403,6 +421,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
         settledTotalEur: transaction.settledTotalEur,
         linkedCashAssetId: transaction.linkedCashAssetId ?? NO_SETTLEMENT,
         withheldTaxEur: transaction.withheldTaxEur,
+        accruedInterestEur: transaction.accruedInterestEur,
         indexationCoefficient: knownCoefficient,
         note: transaction.note ?? '',
       });
@@ -417,6 +436,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
         settledTotalEur: isEur ? undefined : prefillTotal,
         linkedCashAssetId: prefillCash ?? NO_SETTLEMENT,
         withheldTaxEur: prefillTax,
+        accruedInterestEur: undefined,
         indexationCoefficient: knownCoefficient,
         note: prefillNote ?? '',
       });
@@ -474,16 +494,44 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
       : null;
 
   // The euro side the summary and the sale's P&L read: the typed figures on EUR, the resolution on a foreign one.
+  // A bond's accrued interest (2026-12-01): a buy or a sale of a bond in euro, never a baseline.
+  const showsAccrued = asset.type === 'bond' && isEur && !isAdjustment && !isBaseline;
+  const accruedEur = showsAccrued ? (positiveOrUndefined(accruedInterestEur) ?? 0) : 0;
+  const [accruedModule, setAccruedModule] = useState<AccruedModule | null>(null);
+  useEffect(() => {
+    if (!open || !showsAccrued || accruedModule) return;
+    let live = true;
+    void loadAccruedModule().then((loaded) => {
+      if (live) setAccruedModule(loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, showsAccrued, accruedModule]);
+  // On create the proposal follows quantity and date; an edit shows what the trade stores.
+  const accruedProposal = useMemo(
+    () =>
+      accruedModule && !isEdit && showsAccrued && hasQuantity && date
+        ? accruedModule.proposeAccruedInterest(asset, quantity, date)
+        : null,
+    [accruedModule, isEdit, showsAccrued, hasQuantity, date, asset, quantity]
+  );
+  useEffect(() => {
+    if (!open || isEdit || !showsAccrued || isAccruedTyped || !accruedModule) return;
+    setValue('accruedInterestEur', accruedProposal?.amount);
+  }, [open, isEdit, showsAccrued, isAccruedTyped, accruedModule, accruedProposal, setValue]);
+  const accruedPastMonth = accruedModule && accruedEur > 0 && date ? accruedModule.describeAccruedPastMonth(date, todayIso) : null;
+
   const priceEurPreview = isEur ? resolvedPricePerUnit : fxResolution?.priceEur;
   const feesEur = isEur ? (fees && !isNaN(fees) && fees > 0 ? fees : 0) : (fxResolution?.feesEur ?? 0);
 
   const summary = useMemo(() => {
     if (priceEurPreview === undefined || !hasQuantity) return null;
     const gross = quantity * priceEurPreview;
-    if (type === 'buy') return { totalEur: gross + feesEur };
-    if (type === 'sell') return { totalEur: gross - feesEur };
+    if (type === 'buy') return { totalEur: gross + feesEur + accruedEur };
+    if (type === 'sell') return { totalEur: gross - feesEur + accruedEur };
     return { totalEur: gross }; // adjustment: new position value at the new PMC
-  }, [priceEurPreview, hasQuantity, quantity, feesEur, type]);
+  }, [priceEurPreview, hasQuantity, quantity, feesEur, accruedEur, type]);
 
   // The line naming the rate the preview used, or why there is none yet.
   const fxLine = useMemo((): string | null => {
@@ -618,6 +666,16 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     // native fee and the broker's euro total, and NO euro fee — the server converts it (2026-11-23).
     const feesNativeValue = positiveOrUndefined(data.feesNative);
     const totalValue = positiveOrUndefined(data.settledTotalEur);
+    // The rateo: sent when above zero; an edit that empties a stored one sends null; else absent.
+    const accruedValue = showsAccrued ? positiveOrUndefined(data.accruedInterestEur) : undefined;
+    const createAccruedFields: Partial<AssetTransactionFormData> =
+      accruedValue !== undefined ? { accruedInterestEur: accruedValue } : {};
+    const editAccruedFields: Partial<AssetTransactionUpdateData> =
+      accruedValue !== undefined
+        ? { accruedInterestEur: accruedValue }
+        : showsAccrued && (transaction?.accruedInterestEur ?? 0) > 0
+          ? { accruedInterestEur: null }
+          : {};
     const createFeeFields: Partial<AssetTransactionFormData> = isEur
       ? { fees: feeValue }
       : { feesNative: feesNativeValue, settledTotalEur: totalValue };
@@ -661,7 +719,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
               quantity: qty,
               pricePerUnit: price,
               indexationCoefficient: coefficientValue,
-              ...(data.type === 'adjustment' ? {} : { ...editFeeFields, linkedCashAssetId: settlement }),
+              ...(data.type === 'adjustment' ? {} : { ...editFeeFields, ...editAccruedFields, linkedCashAssetId: settlement }),
               ...(taxValue !== undefined ? { withheldTaxEur: taxValue } : {}),
               note: noteValue,
             };
@@ -688,7 +746,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
           quantity: qty,
           pricePerUnit: price,
           indexationCoefficient: coefficientValue,
-          ...(data.type === 'adjustment' ? {} : { ...createFeeFields, linkedCashAssetId: settlement }),
+          ...(data.type === 'adjustment' ? {} : { ...createFeeFields, ...createAccruedFields, linkedCashAssetId: settlement }),
           ...(taxValue !== undefined ? { withheldTaxEur: taxValue } : {}),
           note: noteValue,
         };
@@ -789,7 +847,14 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
                 role="radio"
                 aria-checked={isActive}
                 disabled={isEdit}
-                onClick={() => setValue('type', option.key)}
+                onClick={() => {
+                  // A buy's rateo is no sale's: the field empties, and the proposal starts again.
+                  if (option.key !== type) {
+                    setValue('accruedInterestEur', undefined);
+                    setIsAccruedTyped(false);
+                  }
+                  setValue('type', option.key);
+                }}
                 className={cn(
                   'relative flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
                   isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
@@ -946,6 +1011,34 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
                 )}
               </p>
             </div>
+
+            {showsAccrued && (
+              <div className="space-y-2">
+                <Label htmlFor="trade-accrued">
+                  {ACCRUED_LABELS[type === 'sell' ? 'sell' : 'buy']} (€){' '}
+                  <span className="font-normal text-muted-foreground">(opzionale)</span>
+                </Label>
+                <Input
+                  id="trade-accrued"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  placeholder="es. 10.00"
+                  aria-describedby="trade-accrued-hint"
+                  {...register('accruedInterestEur', { valueAsNumber: true, onChange: () => setIsAccruedTyped(true) })}
+                />
+                {errors.accruedInterestEur && (
+                  <p className="text-sm text-destructive">{errors.accruedInterestEur.message}</p>
+                )}
+                <p id="trade-accrued-hint" className="text-xs text-muted-foreground">
+                  {accruedModule && accruedProposal && !isAccruedTyped
+                    ? accruedModule.describeAccruedProposal(accruedProposal)
+                    : "Scrivi il rateo dell'estratto, se c'è."}
+                </p>
+                {accruedPastMonth && <p className="text-xs text-muted-foreground">{accruedPastMonth}</p>}
+              </div>
+            )}
 
             {showsForeignFields && (
               <div className="space-y-2">

@@ -78,6 +78,15 @@ describe('the Italian day of an ex-date', () => {
     }
   });
 
+  // Red when the rateo counts as a record of the day.
+  it('takes no rateo of the day for a duplicate, any other record yes', async () => {
+    queryDocs.current = [{ ref: 'rateo', data: () => ({ dividendType: 'accrued' }) }];
+    expect(await isDuplicateDividend('u1', 'a1', ITALIAN_MIDNIGHT)).toBe(false);
+
+    queryDocs.current = [...queryDocs.current, { ref: 'coupon', data: () => ({ dividendType: 'coupon' }) }];
+    expect(await isDuplicateDividend('u1', 'a1', ITALIAN_MIDNIGHT)).toBe(true);
+  });
+
   it('gives an automatic coupon one id whichever instant of its day it carries', async () => {
     for (const exDate of [ITALIAN_MIDNIGHT, UTC_MIDNIGHT]) {
       await createDividend('u1', {

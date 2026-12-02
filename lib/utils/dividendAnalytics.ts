@@ -196,6 +196,7 @@ export interface DividendPeriodSummary {
   net: number;
   gross: number;
   tax: number;
+  /** The payments: a bond's rateo is in the sums and never counted (2026-12-02, the owner's call). */
   count: number;
   // Net divided by the calendar months in the window — a true monthly average, so a
   // lumpy semi-annual payer reads as the modest monthly income it really is.
@@ -219,7 +220,7 @@ export function computePeriodSummary(
     net,
     gross,
     tax,
-    count: scoped.length,
+    count: scoped.filter((d) => d.dividendType !== 'accrued').length,
     averageMonthlyNet: net / monthsInWindow(period, scoped, now),
   };
 }
@@ -287,7 +288,8 @@ function rankPayersRaw(
       count: 0,
     };
     row.net += netEur(d);
-    row.count += 1;
+    // A rateo moves the payer's net, never its stacchi (2026-12-02).
+    if (d.dividendType !== 'accrued') row.count += 1;
     byAsset.set(d.assetId, row);
   }
 
@@ -391,7 +393,10 @@ export function computeReliability(
 ): DividendReliability {
   const paid = filterPaidByPeriod(dividends, period, now);
   const totalMonths = monthsInWindow(period, paid, now);
-  const scoped = heldAssetIds ? paid.filter((d) => heldAssetIds.has(d.assetId)) : paid;
+  // A bond's rateo is no payment (2026-12-01): a month whose only row is a rateo paid did not pay,
+  // and its negative net is no payer's share.
+  const payments = paid.filter((d) => d.dividendType !== 'accrued');
+  const scoped = heldAssetIds ? payments.filter((d) => heldAssetIds.has(d.assetId)) : payments;
 
   // Distinct paid months in the window.
   const paidMonths = new Set<string>();
@@ -503,6 +508,9 @@ export function rankPayerShares(
   // asking it for the raw list (no "Altri" collapse) keeps the two functions in step.
   const payers = rankPayersRaw(dividends, period, now);
   const total = payers.reduce((sum, p) => sum + p.net, 0);
+  // A payer is an instrument that paid: one whose only rows are rateos stays a row (its money is
+  // in `total`) but is no payer, no leader (2026-12-02).
+  const paying = (list: PayerRow[]) => list.filter((p) => p.count > 0);
   const empty: PayerRanking = {
     rows: [],
     remainder: null,
@@ -538,11 +546,11 @@ export function rankPayerShares(
     rows: shown.map((p) => ({ key: p.assetId, label: p.assetTicker || p.assetName, amount: p.net, percentage: share(p.net) })),
     remainder: remainderLabel ? { label: remainderLabel, amount: remainderAmount, percentage: share(remainderAmount) } : null,
     total,
-    payerCount: payers.length,
-    heldPayerCount: held.length,
-    soldPayerCount: sold.length,
+    payerCount: paying(payers).length,
+    heldPayerCount: paying(held).length,
+    soldPayerCount: paying(sold).length,
     soldNet,
-    top: held[0] ?? null,
+    top: paying(held)[0] ?? null,
   };
 }
 
@@ -973,6 +981,7 @@ export function summarizeDividendStats(dividends: Dividend[], scope: DividendSta
       final: emptyTotals(),
       coupon: emptyTotals(),
       finalPremium: emptyTotals(),
+      accrued: emptyTotals(),
     },
   };
 

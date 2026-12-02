@@ -23,6 +23,15 @@ import { toDate, getItalyDayBoundsUtc } from '@/lib/utils/dateHelpers';
 import { roundToCents } from '@/lib/utils/cents';
 import { normalizeExpenseFee, resolveExpenseFeeCategory, type ExpenseFeeCategory } from '@/lib/utils/expenseFee';
 import { buildTradeFeeExpenseDoc, describeTradeFeeNote, planTradeFee, tradeFeeOwner } from '@/lib/utils/tradeFeeExpense';
+import {
+  accruedInterestOf,
+  accruedRowId,
+  accruedRowNote,
+  buildAccruedDividendDoc,
+  buildAccruedExpenseDoc,
+  signedAccrued,
+} from '@/lib/utils/accruedInterest';
+import { dividendIncomeCategoryFrom, type DividendIncomeCategory } from '@/lib/server/dividendUseCase';
 import type { ExpenseCategory } from '@/types/expenses';
 import {
   ASSET_TRANSACTIONS_COLLECTION,
@@ -60,6 +69,10 @@ import type { Asset, AssetType } from '@/types/assets';
  * A TRADE'S FEE (2026-11-12) is a spending row written by the same transaction as its trade
  * (lib/utils/tradeFeeExpense.ts): the plan — create, move, delete or nothing — is decided in the
  * commit on the stored trade, the fee category and the named row, all read there.
+ *
+ * A BOND'S ACCRUED INTEREST (2026-12-01) is settled with the trade (computeCashDelta) and written as
+ * two rows of its own in the same transaction, `accrued_{tradeId}` in Dividendi and in Cashflow
+ * (lib/utils/accruedInterest.ts): the bond, its currency and the dividend category are read there.
  *
  * THE ANNOUNCED DIVIDENDS (2026-11-23) follow every committed trade: after the transaction, outside
  * it, the asset's automatic records still to be paid are re-read against the ledger
@@ -138,6 +151,7 @@ function docToAssetTransaction(id: string, data: DocumentData): AssetTransaction
     linkedCashAssetId: data.linkedCashAssetId,
     feeExpenseId: data.feeExpenseId,
     withheldTaxEur: data.withheldTaxEur,
+    accruedInterestEur: data.accruedInterestEur,
     isBaseline: data.isBaseline,
     indexationCoefficient: data.indexationCoefficient,
     note: data.note,
@@ -164,6 +178,7 @@ function buildTradeSetDocData(t: AssetTransaction): Record<string, unknown> {
     linkedCashAssetId: t.linkedCashAssetId,
     feeExpenseId: t.feeExpenseId,
     withheldTaxEur: t.withheldTaxEur,
+    accruedInterestEur: t.accruedInterestEur,
     isBaseline: t.isBaseline,
     indexationCoefficient: t.indexationCoefficient,
     note: t.note,
@@ -192,6 +207,7 @@ function buildTradeUpdateDocData(t: AssetTransaction): Record<string, unknown> {
     linkedCashAssetId: t.linkedCashAssetId ?? FieldValue.delete(),
     feeExpenseId: t.feeExpenseId ?? FieldValue.delete(),
     withheldTaxEur: t.withheldTaxEur ?? FieldValue.delete(),
+    accruedInterestEur: t.accruedInterestEur ?? FieldValue.delete(),
     indexationCoefficient: t.indexationCoefficient ?? FieldValue.delete(),
     note: t.note ?? FieldValue.delete(),
     feesNative: t.feesNative ?? FieldValue.delete(),
@@ -273,7 +289,9 @@ function assertBaselineEditableFields(updates: AssetTransactionUpdateData): void
     updates.date !== undefined ||
     updates.fees !== undefined ||
     updates.linkedCashAssetId !== undefined ||
-    updates.withheldTaxEur !== undefined
+    updates.withheldTaxEur !== undefined ||
+    // A baseline is the opening position, not a purchase with a statement: no rateo.
+    updates.accruedInterestEur !== undefined
   ) {
     throw new TradeUseCaseError(
       400,
@@ -439,6 +457,9 @@ async function prepareCreate(
     fees: fx.fees,
     linkedCashAssetId: data.linkedCashAssetId,
     withheldTaxEur: data.type === 'sell' ? data.withheldTaxEur : undefined,
+    // Kept above zero on a buy or a sell; the commit decides whether the asset may carry it.
+    accruedInterestEur:
+      data.type !== 'adjustment' && (data.accruedInterestEur ?? 0) > 0 ? data.accruedInterestEur! : undefined,
     indexationCoefficient: data.indexationCoefficient,
     note: data.note,
     feesNative: fx.feesNative,
@@ -586,6 +607,11 @@ async function prepareEdit(
       : updates.withheldTaxEur !== undefined
         ? updates.withheldTaxEur
         : oldTrade.withheldTaxEur;
+  // null = the form cleared it; undefined = this update does not speak of it.
+  const mergedAccrued =
+    mergedType === 'adjustment' || updates.accruedInterestEur === null
+      ? undefined
+      : updates.accruedInterestEur ?? oldTrade.accruedInterestEur;
   const mergedNote = updates.note !== undefined ? updates.note : oldTrade.note;
   // The coefficient travels with the price it scaled: a price update carries its own (or none).
   const mergedIndexationCoefficient =
@@ -626,6 +652,7 @@ async function prepareEdit(
     ...euroSide,
     linkedCashAssetId: mergedLinkedCash,
     withheldTaxEur: mergedWithheldTax,
+    accruedInterestEur: mergedAccrued,
     indexationCoefficient: mergedIndexationCoefficient,
     note: mergedNote,
     updatedAt: new Date(),
@@ -725,6 +752,29 @@ function feeCategoryFrom(
   return resolveExpenseFeeCategory([category as ExpenseCategory], settingsSnap?.data());
 }
 
+/** A rateo is a bond's, in euro (2026-12-01): checked on the asset the transaction read. */
+function assertAccruedAllowed(assetData: DocumentData | undefined): void {
+  const currency = ((assetData?.currency as string | undefined) ?? 'EUR').toUpperCase();
+  if (assetData?.type !== 'bond' || currency !== 'EUR') {
+    throw new TradeUseCaseError(422, 'Il rateo riguarda solo le obbligazioni in euro.');
+  }
+}
+
+/**
+ * The dividend category the rateo's Cashflow row lands in, from the documents the transaction
+ * read: null when the settings name none, or the category is gone or is not the owner's.
+ */
+function accruedCategoryFrom(
+  ownerId: string,
+  settingsSnap: DocumentSnapshot | undefined,
+  categoryId: string | undefined,
+  categorySnap: DocumentSnapshot | undefined
+): DividendIncomeCategory | null {
+  const data = categorySnap?.exists ? categorySnap.data() : undefined;
+  if (!categoryId || !data || data.userId !== ownerId) return null;
+  return dividendIncomeCategoryFrom(settingsSnap?.data(), categoryId, data as Pick<ExpenseCategory, 'name' | 'subCategories'>);
+}
+
 interface CommitOutcome {
   derived: { quantity: number; averageCost: number | undefined; averageCostEur: number | undefined };
   realizedDelta?: number;
@@ -756,17 +806,31 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
 
     const existing = existingSnap.docs.map((d) => docToAssetTransaction(d.id, d.data())); // a pure map
     const expenses = adminDb.collection(EXPENSES_COLLECTION);
-    // r4-r5: where a NEW fee row would land — read only when the new version carries a fee.
+    // r4-r5: where a NEW fee row would land — read only when the new version carries a fee. The
+    // settings are ONE document and also name the dividend category the rateo's row lands in.
     const wantsFee = normalizeExpenseFee(plan.newTransaction?.fees) !== null;
+    const wantsAccrued = accruedInterestOf(plan.newTransaction) > 0;
     const settingsRef = adminDb.collection('assetAllocationTargets').doc(plan.ownerId);
-    const settingsSnap = wantsFee ? await tx.get(settingsRef) : undefined;
-    const feeCategoryId = settingsSnap?.data()?.transferFeeCategoryId as string | undefined;
+    const settingsSnap = wantsFee || wantsAccrued ? await tx.get(settingsRef) : undefined;
+    const feeCategoryId = wantsFee ? (settingsSnap?.data()?.transferFeeCategoryId as string | undefined) : undefined;
     const categoryRef = feeCategoryId ? adminDb.collection('expenseCategories').doc(feeCategoryId) : undefined;
     const categorySnap = categoryRef ? await tx.get(categoryRef) : undefined;
+    // r5b: the dividend category, only for a trade that carries a rateo.
+    const dividendCategoryId = wantsAccrued
+      ? (settingsSnap?.data()?.dividendIncomeCategoryId as string | undefined)
+      : undefined;
+    const dividendCategorySnap = dividendCategoryId
+      ? await tx.get(adminDb.collection('expenseCategories').doc(dividendCategoryId))
+      : undefined;
     // r6: the fee row the STORED trade names (an edit or a delete).
     const stored = plan.targetTransactionId ? existing.find((t) => t.id === plan.targetTransactionId) : undefined;
     const storedFeeRef = stored?.feeExpenseId ? expenses.doc(stored.feeExpenseId) : undefined;
     const storedFeeSnap = storedFeeRef ? await tx.get(storedFeeRef) : undefined;
+    // r7: the rateo's Cashflow row of the STORED trade, only when it carried one.
+    const hadAccrued = accruedInterestOf(stored) > 0;
+    const accruedId = accruedRowId(plan.tradeRef.id);
+    const accruedExpenseRef = expenses.doc(accruedId);
+    const storedAccruedSnap = hadAccrued ? await tx.get(accruedExpenseRef) : undefined;
 
     // ── COMPUTE (pure) ─────────────────────────────────────────────────────────
     // The checks of what prepare read outside, above the replay: a 404/409/422 must win over a
@@ -777,7 +841,9 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
     if (!isLedgerAssetType(assetSnap.data()?.type as AssetType)) {
       throw new TradeUseCaseError(422, 'Questo tipo di asset non usa il registro operazioni.');
     }
+    if (wantsAccrued) assertAccruedAllowed(assetSnap.data());
     assertSettlementAccountsStillCash(cashReads, plan.cashDeltaByDocId);
+    const accruedCategory = accruedCategoryFrom(plan.ownerId, settingsSnap, dividendCategoryId, dividendCategorySnap);
 
     // The fee plan stands on `stored`, checked just above — never on prepare's copy.
     const feeCategory = feeCategoryFrom(plan.ownerId, settingsSnap, categorySnap);
@@ -867,6 +933,36 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
         category: feeCategory!, notes: describeTradeFeeNote(tradeToWrite!.type, label), now: new Date(),
         personalMemberId: tradeFeeOwner(assetData as Pick<Asset, 'ownerMemberId' | 'ownerShares'> | undefined, cashData as Pick<Asset, 'ownerMemberId' | 'ownerShares'> | undefined),
       }));
+    }
+
+    // w5: the accrued-interest rows, with their trade or not at all. They move no account: the settlement did.
+    const accruedDividendRef = adminDb.collection('dividends').doc(accruedId);
+    const accruedRowExists = !!storedAccruedSnap?.exists;
+    if (!wantsAccrued) {
+      // A trade that never had one has no row: nothing to delete, nothing written.
+      if (hadAccrued) {
+        tx.delete(accruedDividendRef);
+        if (accruedRowExists) tx.delete(accruedExpenseRef);
+      }
+    } else {
+      const assetData = assetSnap.data();
+      const label = (assetData?.ticker as string | undefined) || (assetData?.name as string | undefined) || '';
+      // A row that exists follows its trade even with the category unset since, where it was written.
+      const withExpense = accruedCategory !== null || accruedRowExists;
+      tx.set(accruedDividendRef, buildAccruedDividendDoc({
+        userId: plan.ownerId, trade: tradeToWrite!, now: new Date(),
+        asset: { ticker: (assetData?.ticker as string) ?? '', name: (assetData?.name as string) ?? '', isin: assetData?.isin as string | undefined },
+        expenseId: withExpense ? accruedId : undefined,
+      }));
+      if (accruedCategory !== null) {
+        const cashData = cashReads.find(({ ref }) => ref.id === tradeToWrite!.linkedCashAssetId)?.snap.data();
+        tx.set(accruedExpenseRef, buildAccruedExpenseDoc({
+          userId: plan.ownerId, trade: tradeToWrite!, assetLabel: label, category: accruedCategory, now: new Date(),
+          personalMemberId: tradeFeeOwner(assetData as Pick<Asset, 'ownerMemberId' | 'ownerShares'> | undefined, cashData as Pick<Asset, 'ownerMemberId' | 'ownerShares'> | undefined),
+        }));
+      } else if (accruedRowExists) {
+        tx.update(accruedExpenseRef, { amount: signedAccrued(tradeToWrite!), date: tradeToWrite!.date, notes: accruedRowNote(tradeToWrite!.type, label), updatedAt: new Date() });
+      }
     }
 
     outcome = {
@@ -975,15 +1071,17 @@ export async function deleteAssetTransaction(
  * trades. Left in place, they would still be summed by ledger consumers keyed on `assetId` alone
  * (e.g. Rendimenti "Capitale investito") even though the asset itself no longer looks like a ledger
  * position — a silent, hard-to-diagnose overcount. One transaction (an asset's history is well under
- * Firestore's 500-write cap), so a trade committed meanwhile cannot survive as the orphan this exists
- * to remove.
+ * Firestore's 500-write cap — at most three writes per trade), so a trade committed meanwhile cannot
+ * survive as the orphan this exists to remove.
  *
  * Not exposed for any other use case: a still-ledger asset must never lose its trades this way (use
  * `deleteAssetTransaction` for a single trade, which re-validates the replay). It does not refuse a
  * still-ledger asset itself: its one caller flips the type first.
  *
  * Its fee rows stay as plain spending: the money left (2026-11-12). Each row a deleted trade names
- * loses `feeOfTradeId`, so Cashflow no longer locks it and the owner can delete it there.
+ * loses `feeOfTradeId`, so Cashflow no longer locks it and the owner can delete it there. The two
+ * rows of a bond's accrued interest stay the same way (owner, 2026-11-23): unlinked, they are a
+ * plain income row and a plain Dividendi record.
  */
 export async function deleteAllAssetTransactionsForAsset(
   ownerId: string,
@@ -1001,10 +1099,23 @@ export async function deleteAllAssetTransactionsForAsset(
       .map((id) => adminDb.collection(EXPENSES_COLLECTION).doc(id));
     const feeSnaps = [];
     for (const ref of feeRefs) feeSnaps.push({ ref, snap: await tx.get(ref) });
+    // The rateo's two rows, read only for a trade that carried one.
+    const accruedReads = [];
+    for (const doc of snap.docs) {
+      if (accruedInterestOf(docToAssetTransaction(doc.id, doc.data())) <= 0) continue;
+      const id = accruedRowId(doc.id);
+      const expenseRef = adminDb.collection(EXPENSES_COLLECTION).doc(id);
+      const dividendRef = adminDb.collection('dividends').doc(id);
+      accruedReads.push({ expenseRef, dividendRef, expenseSnap: await tx.get(expenseRef), dividendSnap: await tx.get(dividendRef) });
+    }
 
     for (const doc of snap.docs) tx.delete(doc.ref);
     for (const { ref, snap: feeSnap } of feeSnaps) {
       if (feeSnap.exists) tx.update(ref, { feeOfTradeId: FieldValue.delete(), updatedAt: new Date() });
+    }
+    for (const { expenseRef, dividendRef, expenseSnap, dividendSnap } of accruedReads) {
+      if (expenseSnap.exists) tx.update(expenseRef, { accruedOfTradeId: FieldValue.delete(), updatedAt: new Date() });
+      if (dividendSnap.exists) tx.update(dividendRef, { sourceTradeId: FieldValue.delete(), updatedAt: new Date() });
     }
     return snap.docs.length;
   });

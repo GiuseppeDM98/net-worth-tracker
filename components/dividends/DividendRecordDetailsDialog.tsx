@@ -16,7 +16,7 @@ import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { getItalyDateIso, toDate } from '@/lib/utils/dateHelpers';
 import { describeTradeFx } from '@/lib/utils/tradeFx';
 import { Dividend } from '@/types/dividend';
-import { dividendTypeLabels } from '@/lib/constants/dividendTypes';
+import { accruedEditBlock, dividendRowTypeLabel } from '@/lib/utils/accruedRows';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
 
@@ -51,12 +51,14 @@ export function DividendRecordDetailsDialog({
   const foreignTax =
     dividend.foreignTaxAmount !== undefined ? (dividend.foreignTaxAmountEur ?? dividend.foreignTaxAmount) : undefined;
   const fxLine = describeDividendRate(dividend);
+  // A bond's rateo (2026-12-01) is edited through its trade, or only deleted once unlinked.
+  const editBlock = accruedEditBlock(dividend);
 
   return (
     <ResponsiveModal
       open={open}
       onClose={() => onOpenChange(false)}
-      eyebrow={`Dividendi · ${dividendTypeLabels[dividend.dividendType]}${dividend.isProvisional ? ' · Provvisoria' : ''}`}
+      eyebrow={`Dividendi · ${dividendRowTypeLabel(dividend)}${dividend.isProvisional ? ' · Provvisoria' : ''}`}
       title={dividend.assetTicker}
       reading={
         dividend.isProvisional
@@ -68,15 +70,19 @@ export function DividendRecordDetailsDialog({
       returnFocusTo={returnFocusTo}
       footer={
         <>
-          <Button
-            variant="outline"
-            onClick={() => {
-              onOpenChange(false);
-              onEdit(dividend);
-            }}
-          >
-            Modifica
-          </Button>
+          {editBlock ? (
+            <p className="text-[12px] leading-[1.4] text-muted-foreground">{editBlock}</p>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                onOpenChange(false);
+                onEdit(dividend);
+              }}
+            >
+              Modifica
+            </Button>
+          )}
           {dividend.isProvisional && onSetInflationRate && (
             <Button
               onClick={() => {
@@ -129,7 +135,7 @@ export function DividendRecordDetailsDialog({
           <div className="space-y-4 rounded-lg bg-muted p-4">
             <div>
               <p className={TILE_SUB_EYEBROW_CLASS}>Netto</p>
-              <p className="mt-1.5 font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums text-positive">
+              <p className={cn('mt-1.5 font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums', netAmount < 0 ? 'text-foreground' : 'text-positive')}>
                 {formatCurrency(netAmount)}
               </p>
               {dividend.currency.toUpperCase() !== 'EUR' && dividend.netAmountEur !== undefined && (

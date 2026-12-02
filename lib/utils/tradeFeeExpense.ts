@@ -67,6 +67,11 @@ export function isTradeFeeRow(row: Pick<Expense, 'feeOfTradeId'>): boolean {
   return !!row.feeOfTradeId;
 }
 
+/** A row its trade owns — the fee, the accrued interest: it is deleted with its trade, in Patrimonio. */
+export function isTradeOwnedRow(row: Pick<Expense, 'feeOfTradeId' | 'accruedOfTradeId'>): boolean {
+  return !!row.feeOfTradeId || !!row.accruedOfTradeId;
+}
+
 /** The part of a trade's fee the cashflow does NOT carry: all of it without a row, nothing with one. */
 export function feeOutsideCashflow(trade: Pick<AssetTransaction, 'fees' | 'feeExpenseId'>): number {
   return trade.feeExpenseId ? 0 : (trade.fees ?? 0);

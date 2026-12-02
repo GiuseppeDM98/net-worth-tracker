@@ -26,6 +26,7 @@
 import type { AssetTransaction } from '@/types/assetTransactions';
 import { getItalyDateIso, getItalyYear } from '@/lib/utils/dateHelpers';
 import { roundToCents } from '@/lib/utils/cents';
+import { accruedInterestOf } from '@/lib/utils/accruedRows';
 
 /** Float-dust tolerance: quantities within this of a boundary are treated as the boundary. */
 export const EPSILON = 1e-9;
@@ -371,8 +372,10 @@ export function buildDerivedAssetFields(state: LedgerPositionState): {
 export function computeCashDelta(t: AssetTransaction): number {
   if (!t.linkedCashAssetId || t.type === 'adjustment') return 0;
   const fees = t.fees ?? 0;
-  if (t.type === 'buy') return roundToCents(-(t.quantity * t.priceEur + fees));
-  return roundToCents(t.quantity * t.priceEur - fees - (t.withheldTaxEur ?? 0)); // sell
+  // A bond's accrued interest is settled with the trade: paid by who buys, received by who sells.
+  const accrued = accruedInterestOf(t);
+  if (t.type === 'buy') return roundToCents(-(t.quantity * t.priceEur + fees + accrued));
+  return roundToCents(t.quantity * t.priceEur - fees - (t.withheldTaxEur ?? 0) + accrued); // sell
 }
 
 // ---------------------------------------------------------------------------

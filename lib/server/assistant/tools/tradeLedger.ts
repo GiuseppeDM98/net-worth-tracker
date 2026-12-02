@@ -13,7 +13,7 @@ import { instrumentName, resolveNamedInstruments } from './instrumentFilters';
 export const tradeLedger = defineAssistantTool({
   name: 'operazioni_registro',
   description:
-    "Elenca le operazioni del registro (acquisti, vendite, rettifiche) in un periodo, anche per uno o più titoli: per ciascuna data, quantità, prezzo in euro, controvalore, commissioni, tasse trattenute, il totale dell'estratto conto quando è registrato e — per una vendita — il risultato realizzato. Per una rettifica la quantità è la nuova posizione totale e il prezzo il nuovo prezzo medio di carico: non ha controvalore. Restituisce anche i totali di TUTTE le operazioni che corrispondono. Usalo per \"cosa ho comprato quest'anno\", \"quanto ho realizzato vendendo X\", \"quante commissioni ho pagato\".",
+    "Elenca le operazioni del registro (acquisti, vendite, rettifiche) in un periodo, anche per uno o più titoli: per ciascuna data, quantità, prezzo in euro, controvalore, commissioni, tasse trattenute, il totale dell'estratto conto quando è registrato, per una vendita il risultato realizzato e, per un'obbligazione, il rateo di cedola pagato o incassato (negativo se pagato). Per una rettifica la quantità è la nuova posizione totale e il prezzo il nuovo prezzo medio di carico: non ha controvalore. Restituisce anche i totali di TUTTE le operazioni che corrispondono. Usalo per \"cosa ho comprato quest'anno\", \"quanto ho realizzato vendendo X\", \"quante commissioni ho pagato\".",
   input: z.strictObject({
     from: isoDay('Primo giorno del periodo, incluso (AAAA-MM-GG).'),
     to: isoDay('Ultimo giorno del periodo, incluso (AAAA-MM-GG).'),

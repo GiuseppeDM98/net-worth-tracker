@@ -145,6 +145,9 @@ export interface Expense {
   // The trade names the row back (`AssetTransaction.feeExpenseId`). It moves no account — the
   // trade's own settlement already debits the fee — and the trade use case owns its lifecycle.
   feeOfTradeId?: string;
+  // On the accrued-interest row of a bond trade (lib/utils/accruedInterest.ts): the trade that wrote
+  // it. Income of the dividend category, signed, moving no account; changed only through its trade.
+  accruedOfTradeId?: string;
   // A `debt` row may repay a loan (lib/utils/mortgageRepayment.ts; a property's own debt until
   // 2026-10-10): on the row's date — `balancePending` until then, like its account — the loan's
   // principal falls by the instalment's PRINCIPAL (instalment − debt × TAN / 12), which is then
