@@ -504,8 +504,14 @@ describe('leverage, the two jobs of the bonds and where the reserve sits', () =>
     const { system } = buildStrategyPrompt(ANSWERS, 'DATI');
     expect(system).toContain('Le obbligazioni fanno due lavori');
     expect(system).toContain("può essere zero, ma è una scelta da motivare, non un'omissione");
+    expect(system).toContain("quella gamba non dà una cifra a una data e non serve un obiettivo con una scadenza.");
     expect(system).toContain('Nella classe Liquidità di\' dove sta la riserva');
+    expect(system).toContain('da quando (una data o un evento) e quanta parte riportare in un fondo monetario');
+    expect(system).toContain('Il piano operativo non compra fondi monetari');
     expect(system).toContain('Le percentuali di `proposal` sono SOLDI INVESTITI e sommano a 100');
+    expect(system).toContain('le sue gambe nelle altre classi non sono sotto-target da proporre');
+    expect(system).toContain('la gamba aggiunta, meno il costo del finanziamento');
+    expect(system).toContain('correggilo con garbo');
   });
 
   it("a round never promises to remove the user's own choices", () => {
@@ -516,7 +522,8 @@ describe('leverage, the two jobs of the bonds and where the reserve sits', () =>
   it('the search writes the mix of a leveraged fund, with the key in the schema', () => {
     const { system } = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI');
     expect(system).toContain('"exposure"?: { chiave di classe: number }');
-    expect(system).toContain('scrivilo in "exposure"');
+    expect(system).toContain('scrivilo in "exposure", anche se l\'utente lo possiede già');
+    expect(system).toContain('Un fondo di una sola classe senza leva non ha "exposure"');
   });
 
   it('the review and the revision read the block only when there is one; the system never changes', () => {
@@ -534,7 +541,8 @@ describe('leverage, the two jobs of the bonds and where the reserve sits', () =>
     expect(revision.userContent).toContain(block);
     expect(buildReviewPrompt(ANSWERS, 'S', 'I', null).userContent).not.toContain('ESPOSIZIONE REALE');
     expect(review.system).toBe(buildReviewPrompt(ANSWERS, 'S', 'I', null).system);
-    expect(review.system).toContain('Non perdere due parti della strategia');
+    expect(review.system).toContain('Non perdere due parti della strategia: dove sta la riserva (conto e fondo monetario, quanta, da quando) e la quota di obbligazioni che rende stabile il portafoglio, anche quando è zero');
+    expect(review.system).toContain('I target che «Applica» scrive sono l\'esposizione');
   });
 });
 
@@ -792,6 +800,7 @@ describe("the user's instruments in the contracts and the prompts", () => {
     expect(strategy).toBe(buildStrategyPrompt(other, 'ALTRO').system);
 
     const instruments = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI', PINS).system;
+    expect(instruments).toContain('"name" è il nome vero dello strumento, mai il codice.');
     expect(instruments).toContain("quelli con un ticker non li cerchi: il ticker fissa già listino e valuta; quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.");
     expect(instruments).toBe(buildInstrumentsPrompt(other, { ...PROPOSAL, classes: [] }, 'X').system);
 

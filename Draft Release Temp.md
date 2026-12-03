@@ -25,7 +25,7 @@
 ## 🐛 Bug Fixes
 
 - **Allocazione — il Piano con la leva** — Fixed Ribilancia and Versa when the targets ask for leverage: they never buy for more than they sell or pay in, follow your subcategory weights, and buy a leveraged fund you created and have not bought yet. A class your targets do not name is no longer sold to pay for it.
-- **Consulente — niente strumenti doppi** — Fixed an instrument you already hold being proposed as one to create when the report wrote its name differently.
+- **Consulente — niente strumenti doppi** — Fixed an instrument you already hold being proposed as one to create when the report wrote its name differently, and one with another ISIN being taken for yours because the name matched. A single bond is always created as a bond, priced by Borsa Italiana.
 
 - **Impostazioni — «Invia ora» sulle impostazioni salvate** — Fixed: «Invia ora il riepilogo…» appears for an email switched on and saved, and waits with «Salva prima le impostazioni» while a switch or a recipient has an unsaved change. Before, it appeared as soon as a switch was turned on, and sent to the recipients saved before.
 - **Tutte le liste — modificare una riga appena riaperta la pagina** — Fixed: for the instant a reloaded page shows the saved copy of a list while it reads it again («Aggiornato alle…, sto rileggendo…»), «Modifica», «Elimina» and the other actions of a row now wait, on Patrimonio, Cashflow, Centri di Costo, Previdenza, FIRE › Obiettivi, Allocazione › Accumulo, Hall of Fame, Storico and the categories in Impostazioni. Before, a change made from that copy could overwrite a newer one saved from another device.

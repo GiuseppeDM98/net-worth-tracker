@@ -201,7 +201,7 @@ describe("the user's instruments in the facts", () => {
     expect(again.rows.map((row) => row.targetPercentage)).toEqual(stored.rows.map((row) => row.targetPercentage));
   });
 
-  // Mutation that turned it red: the name tried before the ticker.
+  // Mutations that turned it red: the name tried before the ticker; the other ISIN's asset left in the pool.
   it('findAdviceInstrument: by ISIN, then by ticker also after a rename, then by name; an empty ticker finds nothing', () => {
     const renamed = makeAsset('renamed', { name: 'Il mio titolo', ticker: 'beta' });
     const shown = makeAsset('shown', { name: 'Altro', ticker: 'IE00TEST0017', displayTicker: 'ALFA.MI' });
@@ -213,5 +213,8 @@ describe("the user's instruments in the facts", () => {
     expect(findAdviceInstrument(assets, { name: 'Alfa', ticker: 'alfa.mi' })?.id).toBe('shown');
     expect(findAdviceInstrument(assets, { name: 'Beta', ticker: '' })?.id).toBe('homonym');
     expect(findAdviceInstrument([makeAsset('blank', { name: 'Senza ticker' })], { name: 'Delta', ticker: '' })).toBeNull();
+    // Same name and ticker, another ISIN: another instrument (2026-12-03).
+    const other = makeAsset('other', { name: 'Beta', ticker: 'BETA', isin: 'IE00ALTRO009' });
+    expect(findAdviceInstrument([other], { name: 'Beta', ticker: 'BETA', isin: 'IE00TEST0025' })).toBeNull();
   });
 });

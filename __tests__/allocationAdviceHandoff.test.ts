@@ -226,6 +226,24 @@ describe("the user's instruments", () => {
     }]);
   });
 
+  // 2026-12-03. Red with the mix left out of the pinned branch, and with the level's type over it.
+  it('a fund with leverage is created as a fund with its composition, also as a specific asset', () => {
+    const levered = candidate('Ornitorinco 90/60', { isin: 'IE00TEST0017', ticker: 'ORNI', exposure: { equity: 90, bonds: 60 } });
+    const wanted = { type: 'etf', leverageRatio: 1.5, composition: [{ assetClass: 'equity', percentage: 60, subCategory: 'Mondo' }, { assetClass: 'bonds', percentage: 40 }] };
+    const p = proposal([cls('equity', 100, [{ name: 'Mondo', targetPercentage: 100 }])]);
+    for (const level of [{ targetPercentage: 100, instrument: 'IE00TEST0017' }, specific({ name: 'Orni', targetPercentage: 100, instrument: 'IE00TEST0017' })]) {
+      expect(planConsulenteHandoff(p, sleeveOf('Mondo', levered), [], [], equity({ Mondo: level })).toCreate[0].prefill).toMatchObject(wanted);
+    }
+    // An Italian ISIN with no ticker is a bond only when it carries no mix: report's instrument and user's code alike.
+    const bonds = proposal([cls('bonds', 100, [{ name: 'Euro', targetPercentage: 100 }])]);
+    const sleeve = (exposure?: Record<string, number>): InstrumentCandidates => ({ sleeves: [{ assetClass: 'bonds', subTarget: 'Euro', candidates: [candidate('Airone', { isin: 'IT0000000EI1', ...(exposure ? { exposure } : {}) })] }] });
+    const coded: AssetAllocationTarget = { bonds: { targetPercentage: 100, subCategoryConfig: { enabled: true, categories: ['Euro'] }, subTargets: { Euro: { targetPercentage: 100, instrument: 'IT0000000EI1' } } } };
+    for (const targets of [null, coded]) {
+      expect(planConsulenteHandoff(bonds, sleeve({ bonds: 200 }), [], [], targets).toCreate[0].prefill).toMatchObject({ type: 'etf', leverageRatio: 2 });
+      expect(planConsulenteHandoff(bonds, sleeve(), [], [], targets).toCreate[0].prefill.type).toBe('bond');
+    }
+  });
+
   it('a coded sub-category held by ISIN is matched, never created', () => {
     const p = proposal([cls('equity', 100, [{ name: 'Mondo', targetPercentage: 100 }])]);
     const out = planConsulenteHandoff(p, sleeveOf('Mondo', candidate('Nome diverso', { isin: 'IE00AAAAAAA1' })), [], [orni], equity({ Mondo: { targetPercentage: 100, instrument: 'IE00AAAAAAA1' } }));

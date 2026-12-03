@@ -23,7 +23,7 @@ import { selectOpenPlan, useAccumulationPlans } from '@/lib/hooks/useAccumulatio
 import { useAdviceQuotes } from '@/lib/hooks/useAdviceQuotes';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { compareAllocations } from '@/lib/services/assetAllocationService';
-import { buildAdvicePlan, resolveNewInstrumentPricing, type AdvicePlanBuild, type NewInstrumentPricing, type RawQuote } from '@/lib/utils/advicePlan';
+import { buildAdvicePlan, isIsinPricedBond, resolveNewInstrumentPricing, type AdvicePlanBuild, type NewInstrumentPricing, type RawQuote } from '@/lib/utils/advicePlan';
 import { isPlanSourceAccount, resolveInvestmentAccountId } from '@/lib/utils/accumulationPlanUtils';
 import { DEFAULT_REBALANCE_BAND } from '@/lib/utils/allocationUtils';
 import { buildModelBasis, type ModelBasis } from '@/lib/utils/modelPortfolio';
@@ -95,7 +95,7 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
   const plan = operatingPlanOf(document);
 
   // Every `new` instrument by its symbols, but a government bond with an ISIN: Borsa Italiana by its ISIN (2026-11-20).
-  const isBond = (instrument: OperatingPlanInstrument) => instrument.prefill?.type === 'bond' && !!instrument.prefill.isin?.trim();
+  const isBond = (instrument: OperatingPlanInstrument) => isIsinPricedBond(instrument.prefill);
   const newInstruments = (plan?.instruments ?? []).filter((instrument) => instrument.kind === 'new');
   const symbols = newInstruments.filter((instrument) => !isBond(instrument)).flatMap((instrument) => instrument.symbols ?? []);
   const bondIsins = newInstruments.filter(isBond).map((instrument) => instrument.prefill!.isin!.trim().toUpperCase());

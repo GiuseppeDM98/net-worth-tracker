@@ -554,6 +554,7 @@ describe('hasSpecificAssetTargets', () => {
     expect(hasSpecificAssetTargets(targets, ['equity'])).toBe(false);
   });
 
+  // 2026-11-23. Red with any object taken for a level that tracks its assets.
   it('is false when a sub-target only carries a «Ticker o ISIN»', () => {
     const targets: AssetAllocationTarget = {
       equity: { targetPercentage: 100, subTargets: { Momentum: { targetPercentage: 100, instrument: 'ALFA.MI' } } },

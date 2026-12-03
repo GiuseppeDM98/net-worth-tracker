@@ -335,14 +335,18 @@ describe('newInstrumentFormData and resolveNewInstrumentPricing', () => {
       expect(created({}, coded).name).toBe('IE00TEST0017');
     });
 
-    // 2026-12-03. Red with the two fields left out of the form data, and with them on a share.
-    it("a fund with leverage is created with its composition, a share never is", () => {
+    // 2026-12-03. Red with the two fields left out of the form data, and with the quote's or the level's type over the mix:
+    // the targets «Applica» writes already count that exposure.
+    it('what carries a composition is created as a fund, whatever its level and its quote say', () => {
       const mix = { composition: [{ assetClass: 'equity' as const, percentage: 60, subCategory: 'Tematici' }, { assetClass: 'bonds' as const, percentage: 40 }], leverageRatio: 1.5 };
       const fund = { ...beta, prefill: { ...beta.prefill!, ...mix } };
       expect(created({ quoteType: 'ETF' }, fund)).toMatchObject(mix);
-      const share = created({ quoteType: 'EQUITY' }, fund);
-      expect(share.composition).toBeUndefined();
-      expect(share.leverageRatio).toBeUndefined();
+      expect(created({ quoteType: 'EQUITY' }, fund)).toMatchObject({ type: 'etf', ...mix });
+      // A plan written before that day filed a specific asset of Azioni as a share, one of Obbligazioni as a bond.
+      for (const type of ['stock', 'bond'] as const) {
+        const filed = { ...beta, prefill: { ...beta.prefill!, type, isin: 'IE00TEST0017', ...mix } };
+        expect(created({}, filed)).toMatchObject({ type: 'etf', ticker: 'BETA', currentPrice: 20, ...mix });
+      }
       expect(created({ quoteType: 'ETF' })).not.toHaveProperty('composition');
     });
 
