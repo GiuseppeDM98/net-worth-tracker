@@ -21,11 +21,11 @@
   (`splitNamed`, `splitInstrumentList`, `matchNamedInstrument`): ONE rule for the hand-off and the exposure.
 - `lib/utils/proposalExposure.ts` — money → exposure (`computeProposalExposure`, `buildAppliedTargets`, `exposureToAssetFields`).
 - The field in Impostazioni: doc/guide/impostazioni.md § The «Ticker o ISIN» of a leaf.
-- Tests: `__tests__/targetInstruments.test.ts`, `subTargetEditor.test.tsx`, `assistantTargetsBlock.test.ts`, `instrumentMatch.test.ts`,
+- **Suites to run after a change here**: `__tests__/targetInstruments.test.ts`, `subTargetEditor.test.tsx`, `assistantTargetsBlock.test.ts`, `instrumentMatch.test.ts`,
   `proposalExposure.test.ts`, and the
   pins' cases in `allocationAdvice{Apply,Handoff,Prompts,Run}`, `operatingPlan{,Facts}`, `advicePlan`,
   `consulenteBook{,Plan}`, `useAdviceQuotes`, `yahooFinanceService`, `modelPortfolio`, `settingsDraft`,
-  `allocationTargetValidation`; browser: `e2e/settings{,.mobile}.spec.ts` (the field) and
+  `allocationTargetValidation`, `leverageAwareAllocationUtils`; browser: `e2e/settings{,.mobile}.spec.ts` (the field) and
   `e2e/allocation.consulente.plan.spec.ts` (the click keeps them, creates and buys the coded one).
 
 ## Rules
@@ -58,7 +58,7 @@
   never the report's instrument nor the candidates. Held → matched, with `wantedPct` on a specific asset; not held with
   a code → created, named as the user wrote it, else the candidate's name, else the code with `nameFromQuote` (a candidate named by the
   code itself has no name, 2026-12-03: the first real run created «IE…» as the name); not held
-  with no code → `outOfPlan`. Without pins the function is the one of before, to the case.
+  with no code → `outOfPlan`. A level without pins takes the report's instrument, matched as § Money and exposure says.
 - **The plan's facts**: `wanted { pct, group }` on an instrument («peso voluto nella sotto-categoria …» on its row), the
   section «Fuori dal piano» only when it has rows. A `pinnedTicker` has ONE symbol, the user's: never a candidate's.
 - **The reconcile's two rules** (12 and 17 of the seventeen): the specific assets of one sub-category that the plan
@@ -70,7 +70,8 @@
 - **What the click creates**: the quote's `quoteType` gives the type when its class is the leaf's
   (`LEDGER_TYPE_CLASS`; a fund sits in any class), the quote's name replaces a placeholder one, a pinned ticker is kept
   also without a fresh quote. `findAdviceInstrument` matches by ISIN, then by ticker, then by name: an instrument
-  renamed in Patrimonio is not created twice.
+  renamed in Patrimonio is not created twice. `fetchQuote` (`useAdviceQuotes.ts`) copies the route's answer field by
+  field: a field added to the service and not there never reaches the click, and the tests on a faked quote stay green.
 
 ## Money and exposure — a fund with leverage (owner, 2026-12-03)
 
@@ -86,14 +87,20 @@
   100 the sum is a target leverage (`deriveTargetLeverageRatio`). A leg in another class is a sub-category of that class, named
   as the instrument's own without its code, when the class has sub-categories; a recorded leg goes where the user filed it.
   Pins stay on their level, never on the leg.
-- **What the click creates** carries `composition` and `leverageRatio`, and only when the final type is `etf`.
+- **What carries a mix is created as a fund** (`carriesMix`, owner, 2026-12-03): type `etf` with its `composition` and
+  `leverageRatio`, whatever its level (a specific asset of Azioni or Obbligazioni, an Italian ISIN) and its quote say, because
+  the targets already count that exposure; never priced as a bond, also from a plan stored before (`isIsinPricedBond`).
 - **The prompts**: the strategy proposes money and argues on exposure (what the added leg earns, minus its financing; a fall of
   equities and bonds together; a user's wrong expectation is corrected); the review and the revision read the block «ESPOSIZIONE
-  REALE DELLA PROPOSTA», computed by the app on THEIR base proposal, in the user content and only when there is one.
+  REALE», computed by the app on THEIR base proposal, in the user content and only when there is one.
 - **The context** shows a leveraged holding's exposure per 100 €, and compares the targets with exposures when there is leverage
   (doc/guide/assistente.md).
 - **A named instrument is recognised in every form seen** — «Nome», «Nome (TICKER)», «Nome (TICKER, ISIN)», «(TICKER) — ISIN non
-  verificato», an ISIN used as the ticker («GB00….SG») —, and never as an asset whose own ISIN is another. A share class («(Acc)») is no ticker.
+  verificato», an ISIN used as the ticker («GB00….SG»). Capitals that describe it are no ticker (`NOT_A_TICKER`: a share class,
+  «ETC», «UCITS», «MOT», a year): read as one, they priced a fund as another security and made a BTP an ETF (2026-12-03).
+- **Two known ISINs that differ are two instruments** (`withoutOtherIsins`, owner, 2026-12-03), whatever the name or the ticker
+  says, in the report's match and in `findAdviceInstrument`. One exception: a candidate the search read as already held, because a
+  BTP Valore has an ISIN for who subscribed it and another on the market.
 
 ## The reserve's place and the bonds' two jobs (owner, 2026-12-03)
 
@@ -118,6 +125,9 @@
   «Applica» says what leaves.
 - **«Chiedi una modifica» cannot remove a level that carries the user's instruments**: the note says to take them out
   in Impostazioni first.
+- **A word in capitals the list does not know is still read as a ticker** («(XYZ)»): the list is `NOT_A_TICKER`.
+- **A specific asset with a code is still matched by its name when no ISIN answers** (`findLeafAsset`), also on an asset with
+  another ISIN: it is the Allocazione page's own rule for that row (`matchesSpecificAsset`).
 - **A bare ticker may match another listing of the same symbol already held** («ALFA» and «ALFA.MI»): the exact one
   wins when both are there.
 - **The search keeps its ceiling of 20 searches**: many pinned ISINs leave fewer for the rest.

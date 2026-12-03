@@ -347,14 +347,14 @@ interface SubCategoryConfig {
 export interface SpecificAssetAllocation {
   name: string; // Ticker or asset name (e.g., "AAPL", "MSFT")
   targetPercentage: number; // Percentage relative to the subcategory
-  instrument?: string; // The user's «Ticker o ISIN» for this leaf, upper-cased (lib/utils/targetInstruments.ts)
+  instrument?: string; // The user's «Ticker o ISIN» for this leaf, upper-cased (lib/utils/instrumentCodes.ts)
 }
 
 export interface SubCategoryTarget {
   targetPercentage: number;
   specificAssetsEnabled?: boolean;
   specificAssets?: SpecificAssetAllocation[];
-  instrument?: string; // The user's «Ticker o ISIN» for this leaf (no specific assets), upper-cased (lib/utils/targetInstruments.ts)
+  instrument?: string; // The user's «Ticker o ISIN» for this leaf (no specific assets), upper-cased (lib/utils/instrumentCodes.ts)
 }
 
 // Asset allocation target structure for portfolio rebalancing.
@@ -380,7 +380,7 @@ export interface AssetAllocationTarget {
     useFixedAmount?: boolean;
     fixedAmount?: number;
     subCategoryConfig?: SubCategoryConfig;
-    instrument?: string; // The user's «Ticker o ISIN» for this leaf (no sub-categories), upper-cased (lib/utils/targetInstruments.ts)
+    instrument?: string; // The user's «Ticker o ISIN» for this leaf (no sub-categories), upper-cased (lib/utils/instrumentCodes.ts)
     subTargets?: {
       [subCategory: string]: number | SubCategoryTarget; // Support both old (number) and new (SubCategoryTarget) format for backward compatibility. Migrate to SubCategoryTarget when possible.
     };

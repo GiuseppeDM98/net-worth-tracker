@@ -53,6 +53,7 @@
   strategy, the review, the operating plan) and `ALLOCATION_ADVICE_INSTRUMENTS_MODEL` (Sonnet 5.5).
 - **Suites to run after a change here**: `questionSet`, `allocationAdviceInterview`, `allocationAdviceProposal`, `allocationAdviceBook`,
   `allocationAdviceDraft`, `allocationAdviceDocument`, `allocationAdviceBonds`, `allocationAdviceApply`, `allocationAdviceNarrative`,
+  `allocationAdviceHandoff`, `targetInstruments`, `instrumentMatch`, `proposalExposure`,
   `allocationAdvicePrompts`, `allocationAdviceRun`, `allocationAdviceRoutes`, `cashflowBlock`,
   `assistantMonthContextService`, `motionVariants` and the Testing Library suites `choiceList`, `pathRail`, `tile`,
   `questionCard`, `consulenteInterviewTile`, `consulenteRevisionTile`, `consulenteBook`, `useSceneTurn`, `consulenteRun`, `useConsulenteRun`, `useConsulenteInterview`; for the bond block `instrumentProfileService`, `exposureYahooSource`, `assistantPortfolioContext` ·
@@ -359,6 +360,7 @@ one page at a time; «Indice» is the one `ResponsiveModal` of the route. It is 
 on a phone, and from the row under the Assistente's conversation).
 
 ## Per-page blind spots
+- **The daughters have their own lists**: doc/guide/consulente-libro.md, consulente-piano.md, consulente-strumenti.md § Per-page blind spots.
 - **The agents stay tool-less** (2026-11-30): the Assistente's nine tools are not theirs; the ULTIMI 30 GIORNI block
   is their reading of the days, the snapshots in the bundle their reading of the months.
 - **The strategy reads this year's rows twice** (2026-11): the YTD bundle and the cashflow block query them apart —

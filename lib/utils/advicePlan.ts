@@ -40,6 +40,7 @@ import { reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrumen
 import { refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
 import { ACCUMULO_PLAN_NOTHING_TO_REVISE, ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
 import { bondUnitPriceEur } from '@/lib/utils/bondPricing';
+import { carriesMix } from '@/lib/utils/proposalExposure';
 import { instrumentTypeFromQuote } from '@/lib/utils/targetInstruments';
 import { LEDGER_TYPE_CLASS } from '@/lib/utils/tradeProposal';
 
@@ -111,6 +112,9 @@ export function isEuroIndexedBondName(name: string): boolean {
   return /BTP\s*€\s*i\b|BTP\s*ei\b/i.test(name);
 }
 
+/** Priced by Borsa Italiana through its ISIN, not by a symbol. A fund filed as a bond by a plan written before 2026-12-03 is not. */
+export const isIsinPricedBond = (prefill: AssetPrefill | undefined): boolean =>
+  prefill?.type === 'bond' && !!prefill.isin?.trim() && !carriesMix(prefill);
 
 /** The form data of an instrument the plan creates: 0 quotes, `createdEmpty`, priced or not. */
 export function newInstrumentFormData(instrument: OperatingPlanInstrument, pricing: NewInstrumentPricing): AssetFormData {
@@ -118,8 +122,9 @@ export function newInstrumentFormData(instrument: OperatingPlanInstrument, prici
   const priced = pricing.kind === 'priced' ? pricing.quote : null;
   const bondPrice = pricing.kind === 'bond' ? bondUnitPriceEur(pricing) : null;
   // The quote says what the instrument is (2026-11-23): a fund sits in any class, a share or a coin only in its own.
+  // What carries a composition or a leverage stays a fund: the targets already count it, and Yahoo says EQUITY of some.
   const quoted = instrumentTypeFromQuote(priced?.quoteType);
-  const type = quoted && (quoted === 'etf' || LEDGER_TYPE_CLASS[quoted] === prefill.assetClass) ? quoted : prefill.type;
+  const type = carriesMix(prefill) ? 'etf' : quoted && (quoted === 'etf' || LEDGER_TYPE_CLASS[quoted] === prefill.assetClass) ? quoted : prefill.type;
   return {
     // A name that is the ISIN says nothing: a plan written before 2026-12-03 may carry one.
     name: prefill.nameFromQuote || prefill.name === prefill.isin ? priced?.name?.trim() || prefill.name : prefill.name,
@@ -127,9 +132,8 @@ export function newInstrumentFormData(instrument: OperatingPlanInstrument, prici
     ticker: priced ? priced.symbol : prefill.pinnedTicker ? prefill.ticker : fallbackTicker(prefill),
     isin: prefill.isin,
     type,
-    // Composition and leverage are an ETF's alone, as in the asset form (2026-12-03).
-    ...(type === 'etf' && prefill.composition ? { composition: prefill.composition } : {}),
-    ...(type === 'etf' && prefill.leverageRatio ? { leverageRatio: prefill.leverageRatio } : {}),
+    ...(prefill.composition ? { composition: prefill.composition } : {}),
+    ...(prefill.leverageRatio ? { leverageRatio: prefill.leverageRatio } : {}),
     assetClass: prefill.assetClass,
     subCategory: prefill.subCategory || undefined,
     // An unpriced instrument is created in euro whatever its listing: its form completes it with its ticker.
@@ -159,7 +163,7 @@ export function resolveNewInstrumentPricing(
   bond: { pricePct: number | null; coefficient?: number } = { pricePct: null },
 ): NewInstrumentPricing {
   const prefill = instrument.prefill!;
-  if (prefill.type === 'bond' && prefill.isin?.trim()) {
+  if (isIsinPricedBond(prefill)) {
     const indexed = isEuroIndexedBondName(prefill.name);
     return {
       kind: 'bond',

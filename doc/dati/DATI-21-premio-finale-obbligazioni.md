@@ -522,8 +522,7 @@ register row (index § 8 rule 7). With phases A–E closed and the commit in `de
 - `doc/guide/consulente-piano.md` — the premium in the plan's facts, the contract's rule, the `premiumLost`
   sentence (a sale is kept, never removed); § Per-page blind spots: a bond past its maturity and still held
   keeps the premium in the plan's facts until its redemption is recorded.
-- `doc/guide/consulente.md` (507 lines: past ~500, this session splits it by sub-topic when DATI-19 has not —
-  decision 47) — one line in the bonds block: the premium fact and the strategy's sentence.
+- `doc/guide/consulente.md` (430 lines on 2026-12-03, already split by sub-topic: nothing to divide) — one line in the bonds block: the premium fact and the strategy's sentence.
 - `doc/guide/assistente.md` § Per-page blind spots — the chat's holdings do not print the final premium: the row
   carries it for the Consulente's block alone.
 - `doc/guide/patrimonio.md` (and `doc/guide/patrimonio-strumenti.md` for the instruments' rows) — the form's field, one line.

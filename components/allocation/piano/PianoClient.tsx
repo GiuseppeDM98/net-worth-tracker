@@ -2,8 +2,8 @@
 
 /**
  * ALLOCAZIONE › PIANO DI ACCUMULO (owner, 2026-11-19: «deve essere il più semplice possibile») — the guided
- * path that creates a plan by hand, or continues the draft in Accumulo (doc/guide/accumulo.md § Creare un
- * piano: il percorso). Compravendita's shape: one column, one 720px card (DESIGN.md → The Path-Scene Rule).
+ * path that creates a plan by hand, or continues the draft in Accumulo (doc/guide/accumulo.md § Il percorso:
+ * creare e rivedere). Compravendita's shape: one column, one 720px card (DESIGN.md → The Path-Scene Rule).
  *
  * The page reads what the plan needs — assets, settings, goals (the effective targets and the model's
  * basis), the plans, the model, the ledger (the «Mai comprato» rule) — and, beside them and never a reason

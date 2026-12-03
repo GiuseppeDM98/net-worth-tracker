@@ -11,7 +11,7 @@
  *
  * What the user pinned on the targets wins over both (owner, 2026-11-23): each specific asset and
  * each coded leaf is matched or created on its own, whatever the report names; one not held and
- * without a code is `outOfPlan`. A level with no pin reads as it always did.
+ * without a code is `outOfPlan`. A level with no pin takes the report's instrument.
  *
  * Until 2026-11-20 the module also seeded the editor's plan through the optimizer, behind a link of
  * «Applica»; the click of «Applica» now creates the plan from the operating plan
@@ -21,7 +21,7 @@ import type { Asset, AssetAllocationTarget, AssetClass, AssetPrefill } from '@/t
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import { printInstrumentCode } from '@/lib/utils/instrumentCodes';
 import { matchNamedInstrument, splitInstrumentList } from '@/lib/utils/instrumentMatch';
-import { exposureToAssetFields, usableExposure, type ExposureMix } from '@/lib/utils/proposalExposure';
+import { carriesMix, exposureToAssetFields, usableExposure, type ExposureMix } from '@/lib/utils/proposalExposure';
 import { findLeafAsset, isPinnedLeaf, listTargetLeaves, typeOfLeaf } from '@/lib/utils/targetInstruments';
 import { buildTargetsFromProposal, findAssetByName } from './allocationAdviceApply';
 import { isPlanBuyable } from './accumulationPlanUtils';
@@ -96,16 +96,17 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
           const sameCode = (prefill: AssetPrefill) =>
             (!!code.isin && (prefill.isin ?? '').toUpperCase() === code.isin) || (!!code.ticker && prefill.pinnedTicker === true && prefill.ticker.toUpperCase() === code.ticker);
           if (out.toCreate.some((c) => norm(c.name) === norm(name) || sameCode(c.prefill))) continue;
+          const mix = mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '');
           out.toCreate.push({ ...row, name, ...(wantedPct !== undefined ? { wantedPct } : {}), prefill: {
             name, ticker: code.ticker ?? candidate?.ticker ?? '', isin: code.isin ?? candidate?.isin,
-            type: typeOfLeaf(leaf), assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '',
+            type: carriesMix(mix) ? 'etf' : typeOfLeaf(leaf), assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '',
             ...(code.ticker ? { pinnedTicker: true as const } : {}), ...(ownName === '' ? { nameFromQuote: true as const } : {}),
-            ...mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '') } });
+            ...mix } });
         }
         continue;
       }
 
-      // No choice of the user's here: the report's instrument, else the sleeve's candidates (unchanged).
+      // No choice of the user's here: the report's instrument, else the sleeve's candidates.
       // A sub-target may name several instruments, «A (IT…) + B (IT…)» or «A; B» (owner, 2026-11-20): each is its own.
       const namedParts = splitInstrumentList(sub.instrument);
       const parts = namedParts.length > 1 ? namedParts.map((instrument) => ({ ...sub, instrument })) : [sub];
@@ -118,10 +119,11 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
         const ticker = candidate?.ticker ?? named.ticker ?? '';
         const isin = candidate ? candidate.isin : named.isin; // one source: never a name with another's ISIN
         // A government or euro bond is quoted by Borsa Italiana through its ISIN: no ticker needed.
-        const type = cls.assetClass === 'crypto' ? 'crypto'
+        const mix = mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '');
+        const type = carriesMix(mix) ? 'etf' : cls.assetClass === 'crypto' ? 'crypto'
           : cls.assetClass === 'bonds' && !ticker && /^(IT|XS)/.test(isin ?? '') ? 'bond' : 'etf';
         out.toCreate.push({ ...row, name, prefill: { name, ticker, isin, type,
-          assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '', ...mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '') } });
+          assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '', ...mix } });
       }
     }
   }

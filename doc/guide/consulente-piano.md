@@ -18,7 +18,7 @@
 - `lib/utils/operatingPlanFacts.ts` — `buildOperatingPlanFacts`: the keys and what the app knows of each instrument
   (quantity, unit price, value, «da tenere», the tax per euro, the limits of «Criteri del modello»);
   `refreshOperatingPlanFacts` (the stored plan's facts on TODAY's portfolio, the click's) and `findAdviceInstrument`
-  (a `new` instrument among the assets, by ISIN, then ticker, then name). On the route only `ConsulentePlanTick` imports it.
+  (a `new` instrument among the assets, by ISIN, then ticker, then name, never one with another ISIN). On the route only `ConsulentePlanTick` imports it.
 - `lib/utils/advicePlan.ts` (2026-11-20) — `buildAdvicePlan` (pure: the draft, the instruments to create, the
   notes, the issues, `blocked`), `pickFreshQuote`, `resolveNewInstrumentPricing`, `newInstrumentFormData`,
   `fallbackTicker`, `ADVICE_PLAN_COPY`.
@@ -54,6 +54,7 @@
   import guard); E2E in `e2e/allocation.consulente{,.report,.plan}.spec.ts`, the fake stage in
   `e2e/consulenteInterview.ts` writing through `e2e/consulenteReport.ts`.
 - **Suites to run after a change here**: `operatingPlan`, `operatingPlanFacts`, `operatingPlanSchema`,
+  `allocationAdviceApply`, `allocationAdviceHandoff`, `targetInstruments`, `instrumentMatch`, `proposalExposure`,
   `allocationAdviceRun`, `allocationAdvicePrompts`, `allocationAdviceProposal`, `allocationAdviceDocument`,
   `allocationAdviceBook`, `allocationAdviceNarrative`, `advicePlanNarrative`, `allocationAdviceRoutes`, `accumulationPlanUtils`
   (`resolvePlanReserve`), `advicePlan`, `advicePlanService`, `accumulationPlanService`, `accumulationPlanSchema`,
