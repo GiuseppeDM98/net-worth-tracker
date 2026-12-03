@@ -15,8 +15,17 @@ export type InstrumentCandidate = InstrumentCandidates['sleeves'][number]['candi
 
 const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 const TICKER = /^[A-Z0-9]{2,10}(\.[A-Z]{1,4})?$/;
-/** A share class in parentheses is not a ticker. */
-const SHARE_CLASS = /^(EUR|USD|GBP|CHF|JPY|ACC|DIST|DIS|INC)$/;
+/**
+ * Capitals in parentheses that describe the instrument or its market, never its ticker (2026-12-03): a ticker read
+ * there priced a fund as another security, and made a BTP «(IT…, MOT)» an ETF. A bare number is a year, «1C» a share class, «2X» a leverage.
+ */
+const NOT_A_TICKER = new RegExp(`^(${[
+  'EUR|USD|GBP|CHF|JPY|ACC|DIST|DIS|INC|CAP|HDG|HEDGED',
+  'ETF|ETFS|ETC|ETCS|ETN|ETNS|ETP|ETPS|UCITS|SICAV|OICR|ESG|SRI|ISIN',
+  'BTP|BOT|CCT|CTZ|BUND|OAT',
+  'MOT|EUROMOT|EXTRAMOT|ETFPLUS|MTA|EXM|XMIL|XETRA|XETR|XAMS|XPAR|XLON|LSE|NYSE|NASDAQ',
+  'USA|UE|EU|\\d+|\\d[A-Z]',
+].join('|')})$`);
 
 export interface NamedInstrument { head: string; isin?: string; ticker?: string }
 
@@ -27,12 +36,19 @@ export function splitNamed(text: string): NamedInstrument {
   const printed = /^(.*)\s\(([^()]+)\)(?:\s+[—–-]\s.*)?$/.exec(trimmed);
   const pieces = (printed?.[2] ?? '').split(',').map((piece) => piece.trim());
   const isin = pieces.map((piece) => piece.toUpperCase()).find(isIsin);
-  const ticker = pieces.find((piece) => !isIsin(piece) && TICKER.test(piece) && !SHARE_CLASS.test(piece));
+  const ticker = pieces.find((piece) => !isIsin(piece) && TICKER.test(piece) && !NOT_A_TICKER.test(piece));
   if (!printed || (!isin && !ticker)) return { head: trimmed };
   return { head: printed[1].trim(), ...(isin ? { isin } : {}), ...(ticker ? { ticker } : {}) };
 }
 
-const isinOf = (asset: Asset) => (asset.isin ?? '').replace(/\s+/g, '').toUpperCase();
+const isinKey = (isin: string | undefined) => (isin ?? '').replace(/\s+/g, '').toUpperCase();
+const isinOf = (asset: Asset) => isinKey(asset.isin);
+
+/** Two known ISINs that differ are two instruments, whatever the name or the ticker says (owner, 2026-12-03). */
+export function withoutOtherIsins(assets: readonly Asset[], isin: string | undefined): readonly Asset[] {
+  const wanted = isinKey(isin);
+  return wanted === '' ? assets : assets.filter((asset) => isinOf(asset) === '' || isinOf(asset) === wanted);
+}
 
 export function findAssetByIsin(assets: readonly Asset[], isin: string | undefined): Asset | null {
   if (!isin) return null;
@@ -56,13 +72,15 @@ export function matchNamedInstrument(
   const candidate = candidates.find((c) => !!named.isin && (c.isin ?? '').toUpperCase() === named.isin)
     ?? candidates.find((c) => named.head !== '' && (norm(c.name) === norm(named.head) || norm(c.name) === norm(text ?? '')))
     ?? (namesOne ? null : candidates.find((c) => c.alreadyHeld) ?? candidates[0] ?? null);
-  // The ticker, and an ISIN used as one («GB00….SG»), last: never an asset whose own ISIN is another.
-  const byCode = [named.ticker, named.isin].map((code) => (code ? findAssetByName(assets, code) : null))
-    .find((asset) => asset !== null && (!named.isin || isinOf(asset) === '' || isinOf(asset) === named.isin)) ?? null;
-  const asset = (text ? findAssetByName(assets, text) : null)
-    ?? findAssetByIsin(assets, named.isin) ?? (named.head ? findAssetByName(assets, named.head) : null)
-    ?? byCode
-    ?? (candidate ? findAssetByIsin(assets, candidate.isin) ?? findAssetByName(assets, candidate.name)
-      ?? (candidate.ticker ? findAssetByName(assets, candidate.ticker) : null) : null);
+  const own = withoutOtherIsins(assets, named.isin ?? candidate?.isin);
+  // A candidate the search read as held may carry another ISIN of the same bond: a BTP Valore has one for who
+  // subscribed it and one on the market.
+  const theirs = candidate?.alreadyHeld ? assets : withoutOtherIsins(assets, candidate?.isin);
+  // The ticker, and an ISIN used as one («GB00….SG»), after the names.
+  const asset = (text ? findAssetByName(own, text) : null)
+    ?? findAssetByIsin(own, named.isin) ?? (named.head ? findAssetByName(own, named.head) : null)
+    ?? (named.ticker ? findAssetByName(own, named.ticker) : null) ?? (named.isin ? findAssetByName(own, named.isin) : null)
+    ?? (candidate ? findAssetByIsin(theirs, candidate.isin) ?? findAssetByName(theirs, candidate.name)
+      ?? (candidate.ticker ? findAssetByName(theirs, candidate.ticker) : null) : null);
   return { named, candidate, asset };
 }

@@ -733,7 +733,7 @@ export function calculateCurrentAllocation(assets: Asset[]): {
 /**
  * Find assets that match a specific asset name/ticker
  *
- * Matching is case-insensitive and checks both ticker and name fields.
+ * Matching is case-insensitive: the name or the ticker contains the row's name, or the ISIN or the ticker is its code.
  * Only returns assets that match the specified asset class and subcategory.
  *
  * @param assets - Array of all portfolio assets
@@ -914,7 +914,7 @@ export function deriveTargetLeverageRatio(targets: AssetAllocationTarget | null)
  * For an unleveraged portfolio this reduces to the previous behavior (market == notional,
  * weights sum to 100), so pre-leverage results are unchanged (invariant #1).
  *
- * `assets` is only needed for the specific-asset level (matched by ticker/name via
+ * `assets` is only needed for the specific-asset level (matched by ticker, name or the row's code via
  * `findMatchingAssets`, summing plain market value — specific-asset targets are individual
  * stocks, not leveraged instruments, so market value is an adequate proxy there).
  */

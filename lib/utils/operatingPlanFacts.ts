@@ -16,6 +16,7 @@ import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils
 import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
 import { planConsulenteHandoff } from '@/lib/utils/allocationAdviceHandoff';
 import { findAssetByName } from '@/lib/utils/allocationAdviceApply';
+import { findAssetByIsin, withoutOtherIsins } from '@/lib/utils/instrumentMatch';
 import { isPlanBuyable, isPlanCashFund } from '@/lib/utils/accumulationPlanUtils';
 import { assetClassSequenceIndex, buildHoldings } from '@/lib/utils/allocationUtils';
 import { candidateSaleTaxPerEuro } from '@/lib/utils/saleTax';
@@ -125,22 +126,20 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
 /**
  * The instrument a `new` row of the operating plan names, once it exists: by ISIN (case- and
  * space-insensitive), else by its ticker or display ticker — so one renamed in Patrimonio is still found
- * (owner, 2026-11-23) —, else by name through `findAssetByName`. ONE matcher for the «Applica» page and the click that creates the instruments, so a
- * second press finds what a first one created (2026-11-20).
+ * (owner, 2026-11-23) —, else by name through `findAssetByName`; never one whose own ISIN is another (2026-12-03).
+ * ONE matcher for the «Applica» page and the click that creates the instruments, so a second press finds what a
+ * first one created (2026-11-20).
  */
 export function findAdviceInstrument(assets: readonly Asset[], prefill: Pick<AssetPrefill, 'name' | 'isin' | 'ticker'>): Asset | null {
-  const isinOf = (value: string | undefined) => (value ?? '').replace(/\s+/g, '').toUpperCase();
-  const wanted = isinOf(prefill.isin);
-  if (wanted) {
-    const byIsin = assets.find((asset) => isinOf(asset.isin) === wanted);
-    if (byIsin) return byIsin;
-  }
+  const pool = withoutOtherIsins(assets, prefill.isin);
+  const byIsin = findAssetByIsin(pool, prefill.isin);
+  if (byIsin) return byIsin;
   const ticker = prefill.ticker.trim().toLowerCase();
   if (ticker) {
-    const byTicker = assets.find((asset) => [asset.ticker, asset.displayTicker].some((text) => (text ?? '').trim().toLowerCase() === ticker));
+    const byTicker = pool.find((asset) => [asset.ticker, asset.displayTicker].some((text) => (text ?? '').trim().toLowerCase() === ticker));
     if (byTicker) return byTicker;
   }
-  return findAssetByName(assets, prefill.name);
+  return findAssetByName(pool, prefill.name);
 }
 
 export interface RefreshOperatingPlanFactsInput {

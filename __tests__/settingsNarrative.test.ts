@@ -643,6 +643,7 @@ describe('describeClassTargets', () => {
 });
 
 describe('describeTargetProblem', () => {
+  // 2026-11-23. Red with the case out of the switch.
   it('says what a «Ticker o ISIN» may hold', () => {
     expect(plain(describeTargetProblem({ kind: 'instrument-invalid', assetClass: 'equity', subIndex: 0 }))).toBe(
       'Ticker o ISIN non valido: lettere, cifre e . - = ^, al massimo 20 caratteri.'

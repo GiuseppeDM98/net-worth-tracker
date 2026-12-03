@@ -121,6 +121,21 @@ describe('computeProposalExposure', () => {
   });
 });
 
+// 2026-12-03. Red with every specific asset taken whole, and with the candidate not read on a pinned level.
+describe('a specific asset with leverage', () => {
+  it('counts its mix for its own share of the sub-category', () => {
+    const userTargets: AssetAllocationTarget = { equity: { targetPercentage: 100, subCategoryConfig: { enabled: true, categories: ['Efficiente'] }, subTargets: {
+      Efficiente: { targetPercentage: 100, specificAssetsEnabled: true, specificAssets: [{ name: 'Orni', targetPercentage: 25, instrument: 'IE00TEST0017' }, { name: 'Alfa', targetPercentage: 75, instrument: 'ALFA.MI' }] },
+    } } };
+    const proposal = proposalOf(cls('equity', 80, [['Efficiente', 100]]), cls('bonds', 20));
+    const exposure = computeProposalExposure(proposal, { ...SOURCES, userTargets })!;
+    // 20 € of 100 in the fund: 18 of equities and 12 of bonds, beside the 60 of the share.
+    expect(exposure.rows.find((row) => row.assetClass === 'equity')!.exposurePct).toBeCloseTo(78, 9);
+    expect(exposure.rows.find((row) => row.assetClass === 'bonds')!.exposurePct).toBeCloseTo(32, 9);
+    expect(exposure.instruments.map((row) => row.name)).toEqual(['Orni']);
+  });
+});
+
 describe('the portfolio bought as the proposal says reads on target', () => {
   it('no class and no sub-category has a gap, with the instrument created as «Applica» creates it', () => {
     const targets = buildAppliedTargets(PROPOSAL, SOURCES);

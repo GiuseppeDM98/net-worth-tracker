@@ -8,7 +8,7 @@
  * the search's candidate. A proposal of plain instruments has no exposure of its own: `null`, and the
  * targets written are the ones of before.
  */
-import type { Asset, AssetAllocationTarget, AssetClass, AssetComposition, SubCategoryTarget } from '@/types/assets';
+import type { Asset, AssetAllocationTarget, AssetClass, AssetComposition, AssetPrefill, SubCategoryTarget } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import { buildTargetsFromProposal } from '@/lib/utils/allocationAdviceApply';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
@@ -62,6 +62,10 @@ export function exposureToAssetFields(
   if (residue !== 0) composition[0].percentage = round2(composition[0].percentage + residue);
   return { ...out, composition };
 }
+
+/** An instrument with a composition or a leverage is a fund, whatever its level or its quote says (2026-12-03). */
+export const carriesMix = (fields: Pick<AssetPrefill, 'composition' | 'leverageRatio'>): boolean =>
+  fields.composition !== undefined || fields.leverageRatio !== undefined;
 
 interface Leg { assetClass: AssetClass; subCategory?: string; pct: number }
 

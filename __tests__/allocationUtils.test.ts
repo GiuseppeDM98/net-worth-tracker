@@ -278,7 +278,8 @@ describe('hasSpecificAssetTracking', () => {
     expect(hasSpecificAssetTracking(absent, 'equity', 'ETF World')).toBe(false);
   });
 
-  // A sub-category written as an object only to carry its «Ticker o ISIN» (2026-11-23).
+  // A sub-category written as an object only to carry its «Ticker o ISIN» (2026-11-23). Red with any object taken for
+  // a level that tracks its assets.
   it('should return false for a sub-category that only carries a code', () => {
     const coded: AssetAllocationTarget = {
       equity: { targetPercentage: 60, subTargets: { 'ETF World': { targetPercentage: 70, instrument: 'ALFA.MI' } } },
