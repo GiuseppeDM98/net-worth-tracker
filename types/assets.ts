@@ -188,6 +188,13 @@ export interface AssetPrefill {
   type: AssetType;
   assetClass: AssetClass;
   subCategory: string;
+  /** The ticker is the user's: the only symbol to quote, kept also without a fresh quote. */
+  pinnedTicker?: true;
+  /** The name is a placeholder — the code: the quote's name replaces it at the click. */
+  nameFromQuote?: true;
+  /** A fund that spans several classes or uses leverage (2026-12-03): what the asset form would hold. */
+  composition?: AssetComposition[];
+  leverageRatio?: number;
 }
 
 // Core asset model representing a single financial holding.
@@ -340,12 +347,14 @@ interface SubCategoryConfig {
 export interface SpecificAssetAllocation {
   name: string; // Ticker or asset name (e.g., "AAPL", "MSFT")
   targetPercentage: number; // Percentage relative to the subcategory
+  instrument?: string; // The user's «Ticker o ISIN» for this leaf, upper-cased (lib/utils/targetInstruments.ts)
 }
 
 export interface SubCategoryTarget {
   targetPercentage: number;
   specificAssetsEnabled?: boolean;
   specificAssets?: SpecificAssetAllocation[];
+  instrument?: string; // The user's «Ticker o ISIN» for this leaf (no specific assets), upper-cased (lib/utils/targetInstruments.ts)
 }
 
 // Asset allocation target structure for portfolio rebalancing.
@@ -371,6 +380,7 @@ export interface AssetAllocationTarget {
     useFixedAmount?: boolean;
     fixedAmount?: number;
     subCategoryConfig?: SubCategoryConfig;
+    instrument?: string; // The user's «Ticker o ISIN» for this leaf (no sub-categories), upper-cased (lib/utils/targetInstruments.ts)
     subTargets?: {
       [subCategory: string]: number | SubCategoryTarget; // Support both old (number) and new (SubCategoryTarget) format for backward compatibility. Migrate to SubCategoryTarget when possible.
     };

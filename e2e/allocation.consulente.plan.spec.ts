@@ -15,7 +15,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { reconcileOperatingPlan } from '../lib/utils/operatingPlan';
+import { reconcileOperatingPlan, type OperatingPlanFacts } from '../lib/utils/operatingPlan';
 import { bookCard, expectPage, openReport, plant, rememberHeld, restoreHeld } from './consulenteReport';
 import { removeOwnerPlans, seedAccumuloFixture } from './accumuloFixture';
 import { pointAdminAtEmulator } from './emulator';
@@ -55,8 +55,33 @@ const SWAP_ROWS: SeedRows = [
   { ref: 'N1', action: 'buy', targetPercentage: 0, reason: 'Comprato con la vendita.' },
 ];
 
+const PINNED_NAME = 'Alfa';
+const PINNED_TICKER = 'ALFA.MI';
+/** The user's two specific assets of «Single Stock», 60 and 40 in it, beside the ETF: 30 of 100 split 18 and 12. */
+const PINNED_ROWS: SeedRows = [
+  { ref: 'S1', action: 'buy', targetPercentage: 70, reason: 'Il nucleo azionario.' },
+  { ref: 'S2', action: 'buy', targetPercentage: 18, reason: 'Scelta tua.' },
+  { ref: 'N1', action: 'buy', targetPercentage: 12, reason: 'Scelta tua.' },
+];
+const SEED_HELD: OperatingPlanFacts['held'] = {
+  S1: { quantity: 20, priceEur: 110, valueEur: 2200, keep: false, tax: { kind: 'exempt' } },
+  S2: { quantity: 10, priceEur: 175, valueEur: 1750, keep: false, tax: { kind: 'exempt' } },
+};
+/** The instruments as the hand-off writes them for a ticker of the user's: `pinnedTicker`, a stock until the quote says otherwise. */
+const PINNED_FACTS: OperatingPlanFacts = {
+  instruments: [
+    { ref: 'S1', kind: 'held', name: 'Vanguard FTSE All-World', assetClass: 'equity', assetId: 'seed-vwce' },
+    { ref: 'S2', kind: 'held', name: 'Apple Inc.', assetClass: 'equity', assetId: 'seed-aapl', wanted: { pct: 60, group: 'equity|Single Stock' } },
+    {
+      ref: 'N1', kind: 'new', name: PINNED_NAME, assetClass: 'equity', symbols: [PINNED_TICKER], wanted: { pct: 40, group: 'equity|Single Stock' },
+      prefill: { name: PINNED_NAME, ticker: PINNED_TICKER, type: 'stock', assetClass: 'equity', subCategory: 'Single Stock', pinnedTicker: true },
+    },
+  ],
+  held: SEED_HELD,
+};
+
 /** The operating plan on the seed: 60 on VWCE, 5 Apple sold in month 2, 40 on the new ETF; one stored correction. */
-function seedOperatingPlan(rows: SeedRows = SEED_ROWS) {
+function seedOperatingPlan(rows: SeedRows = SEED_ROWS, facts?: OperatingPlanFacts) {
   const plan = reconcileOperatingPlan(
     {
       summary: 'Il piano piantato per «Applica».',
@@ -67,7 +92,7 @@ function seedOperatingPlan(rows: SeedRows = SEED_ROWS) {
       reviewReason: 'A metà strada.',
       departures: [],
     },
-    {
+    facts ?? {
       instruments: [
         { ref: 'S1', kind: 'held', name: 'Vanguard FTSE All-World', assetClass: 'equity', assetId: 'seed-vwce' },
         { ref: 'S2', kind: 'held', name: 'Apple Inc.', assetClass: 'equity', assetId: 'seed-aapl' },
@@ -76,10 +101,7 @@ function seedOperatingPlan(rows: SeedRows = SEED_ROWS) {
           prefill: { name: NEW_NAME, ticker: '', isin: NEW_ISIN, type: 'etf', assetClass: 'equity', subCategory: '' },
         },
       ],
-      held: {
-        S1: { quantity: 20, priceEur: 110, valueEur: 2200, keep: false, tax: { kind: 'exempt' } },
-        S2: { quantity: 10, priceEur: 175, valueEur: 1750, keep: false, tax: { kind: 'exempt' } },
-      },
+      held: SEED_HELD,
     },
   );
   expect(plan.usable).toBe(true);
@@ -87,13 +109,13 @@ function seedOperatingPlan(rows: SeedRows = SEED_ROWS) {
 }
 
 /** A report (`ready` or `applied`) with the operating plan stored on it, `reportFinishedAt` its own. */
-async function plantWithPlan(status: 'ready' | 'applied', rows?: SeedRows) {
+async function plantWithPlan(status: 'ready' | 'applied', rows?: SeedRows, facts?: OperatingPlanFacts) {
   await plant(status, 'headings');
   const { db, Timestamp } = await admin();
   const ref = db.collection('allocationAdvice').doc(UID);
   const reportFinishedAt = (await ref.get()).get('report.finishedAt');
   const now = Timestamp.fromDate(new Date());
-  await ref.update({ operatingPlan: { status: 'ready', plan: seedOperatingPlan(rows), error: null, model: 'opus-finto', startedAt: now, finishedAt: now, reportFinishedAt } });
+  await ref.update({ operatingPlan: { status: 'ready', plan: seedOperatingPlan(rows, facts), error: null, model: 'opus-finto', startedAt: now, finishedAt: now, reportFinishedAt } });
 }
 
 /** The quote route faked: every symbol at 50 €, its last trade `ageDays` old. */
@@ -113,6 +135,12 @@ async function assetsWithIsin() {
   const { db } = await admin();
   const snap = await db.collection('assets').where('userId', '==', UID).where('isin', '==', NEW_ISIN).get();
   return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as Record<string, unknown> & { id: string });
+}
+
+/** What the click created for the user's own ticker: it has no ISIN, so `afterEach` does not find it. */
+async function pinnedAssets() {
+  const { db } = await admin();
+  return (await db.collection('assets').where('userId', '==', UID).where('ticker', '==', PINNED_TICKER).get()).docs;
 }
 
 async function ownerPlans() {
@@ -330,4 +358,100 @@ test('a swap → the summary names it; the plan sells and buys the new ETF in mo
   const dialog = page.getByRole('dialog', { name: 'Calendario' });
   await dialog.getByRole('listitem').first().getByRole('button').click();
   await expect(dialog.getByText(NEW_NAME).first()).toBeVisible({ timeout: 15_000 });
+});
+
+// Money and exposure (2026-12-03): 28 € of 100 in a fund that invests 90 in equities and 60 in bonds. Mutations that turn
+// it red: the targets written as money (`buildTargetsFromProposal` at the click); the mix left out of the created asset.
+test('a fund with leverage: the report says the exposure, the click writes it in the targets and on the instrument', async ({ page }) => {
+  const mix = { composition: [{ assetClass: 'equity' as const, percentage: 60, subCategory: 'Efficiente' }, { assetClass: 'bonds' as const, percentage: 40 }], leverageRatio: 1.5 };
+  await plantWithPlan('ready', SEED_ROWS, {
+    instruments: [
+      { ref: 'S1', kind: 'held', name: 'Vanguard FTSE All-World', assetClass: 'equity', assetId: 'seed-vwce' },
+      { ref: 'S2', kind: 'held', name: 'Apple Inc.', assetClass: 'equity', assetId: 'seed-aapl' },
+      { ref: 'N1', kind: 'new', name: NEW_NAME, assetClass: 'equity', symbols: [NEW_SYMBOL], prefill: { name: NEW_NAME, ticker: '', isin: NEW_ISIN, type: 'etf', assetClass: 'equity', subCategory: 'Efficiente', ...mix } },
+    ],
+    held: SEED_HELD,
+  });
+  const { db } = await admin();
+  const advice = db.collection('allocationAdvice').doc(UID);
+  const report = (await advice.get()).get('report');
+  report.proposal.classes[0].subTargets = [{ name: 'World', targetPercentage: 60 }, { name: 'Efficiente', targetPercentage: 40, instrument: `${NEW_NAME} (AIRO, ${NEW_ISIN})` }];
+  await advice.update({
+    'report.proposal': report.proposal,
+    'instruments.candidates': { sleeves: [{ assetClass: 'equity', subTarget: 'Efficiente', candidates: [{ name: NEW_NAME, isin: NEW_ISIN, ticker: 'AIRO', exchange: 'Borsa Italiana', note: 'Finto.', exposure: { equity: 90, bonds: 60 } }] }] },
+  });
+  await fakeQuotes(page, 0);
+
+  await openReport(page, '?pagina=allocazione');
+  const block = bookCard(page).locator('[data-proposal-exposure]').first();
+  await expect(block).toContainText('per 100 € investiti, 90 € in Azioni e 60 € in Obbligazioni');
+  await expect(block).toContainText('114,0%');
+
+  const card = await openApply(page);
+  await expect(card.getByText(/sommano 114,0%/)).toBeVisible();
+  await expect(card.getByText(/1 strumento da creare/)).toBeVisible({ timeout: 30_000 });
+  await card.getByRole('button', { name: 'Applica alle impostazioni' }).click();
+  await expect(card.getByText('Piano creato.')).toBeVisible({ timeout: 30_000 });
+
+  const targets = (await db.collection('assetAllocationTargets').doc(UID).get()).get('targets');
+  expect(targets.equity).toMatchObject({ targetPercentage: 67.2, subTargets: { World: 62.5, Efficiente: 37.5 } });
+  expect(targets.bonds.targetPercentage).toBe(46.8);
+  const created = await assetsWithIsin();
+  expect(created).toHaveLength(1);
+  expect(created[0]).toMatchObject({ type: 'etf', subCategory: 'Efficiente', ...mix });
+
+  // The Piano of Allocazione buys it with the money of what it sells (2026-12-03). Mutation that turns it red:
+  // the page's gate back to `hasLeveragedExposure` alone — the class plan names no leverage.
+  await page.goto('/dashboard/allocation');
+  await expect(page.getByText(/compra .*la leva risultante è 1,\d+×/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/parte di un ordine da/).first()).toBeVisible();
+  // The targets do not name real estate: the house is not what pays for it.
+  await expect(page.getByRole('list', { name: 'Operazioni del ribilanciamento' })).not.toContainText('Immobili');
+});
+
+// The instruments the user chose in Impostazioni (2026-12-02): «Single Stock» holds Apple, owned, and «Alfa», with a
+// ticker and not owned. Mutation that turns it red: the write without the current targets
+// (`buildTargetsFromProposal(proposal)` in ConsulenteReport's `save`).
+test('the specific assets the user chose stay in the targets; the one with a ticker is created as a stock and bought', async ({ page }) => {
+  const single = {
+    targetPercentage: 20, specificAssetsEnabled: true,
+    specificAssets: [{ name: 'Apple Inc.', targetPercentage: 60 }, { name: PINNED_NAME, targetPercentage: 40, instrument: PINNED_TICKER }],
+  };
+  const { db } = await admin();
+  await db.collection('assetAllocationTargets').doc(UID).update({
+    targets: { ...SEED_TARGETS, equity: { targetPercentage: 60, subCategoryConfig: { enabled: true, categories: ['World', 'Single Stock'] }, subTargets: { World: { targetPercentage: 80 }, 'Single Stock': single } } },
+  });
+  await plantWithPlan('ready', PINNED_ROWS, PINNED_FACTS);
+  // The proposal moves the class and the sub-category's weight, and keeps its name.
+  const advice = db.collection('allocationAdvice').doc(UID);
+  const report = (await advice.get()).get('report');
+  report.proposal.classes[0].subTargets = [{ name: 'World', targetPercentage: 70 }, { name: 'Single Stock', targetPercentage: 30 }];
+  await advice.update({ 'report.proposal': report.proposal });
+  await page.route('**/api/prices/quote*', (route) => {
+    const symbol = new URL(route.request().url()).searchParams.get('ticker') ?? '';
+    return route.fulfill({ json: { symbol, price: 50, currency: 'EUR', quoteType: 'EQUITY', name: 'Alfa S.p.A.', quotedAt: new Date().toISOString() } });
+  });
+
+  try {
+    const card = await openApply(page);
+    await expect(card.getByText('Restano i 2 strumenti che hai scelto tu.')).toBeVisible();
+    await expect(card.getByText(/1 strumento da creare/)).toBeVisible({ timeout: 30_000 });
+    await card.getByRole('button', { name: 'Applica alle impostazioni' }).click();
+    await expect(card.getByText('Piano creato.')).toBeVisible({ timeout: 30_000 });
+
+    const equity = (await db.collection('assetAllocationTargets').doc(UID).get()).get('targets.equity');
+    expect(equity.targetPercentage).toBe(70);
+    expect(equity.subTargets['Single Stock']).toEqual({ ...single, targetPercentage: 30 });
+
+    const created = await pinnedAssets();
+    expect(created).toHaveLength(1);
+    expect(created[0].data()).toMatchObject({ name: PINNED_NAME, type: 'stock', quantity: 0, createdEmpty: true, autoUpdatePrice: true, subCategory: 'Single Stock' });
+    const plans = await ownerPlans();
+    expect((plans[0].positions as Array<{ buyAssetId: string }>).map((p) => p.buyAssetId)).toContain(created[0].id);
+
+    await page.goto('/dashboard/allocation?tab=accumulo');
+    await expect(page.getByRole('region', { name: 'Portafoglio modello' })).toContainText(PINNED_TICKER, { timeout: 60_000 });
+  } finally {
+    for (const asset of await pinnedAssets()) await asset.ref.delete();
+  }
 });

@@ -340,6 +340,7 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
     if (row.gainEur !== undefined && row.gainPct !== undefined) parts.push(`G/P ${eur(row.gainEur)} (${pct(row.gainPct)})`);
     if (row.owner) parts.push(`intestatario: ${row.owner}`);
     parts.push(row.isLiquid ? 'liquido' : 'illiquido');
+    if (row.exposure) parts.push(`a leva, esposizione per 100 € investiti: ${row.exposure.map((leg) => `${assetClassLabel(leg.assetClass)} ${share(leg.pct)}`).join(', ')}`);
     if (row.financedAssetName) parts.push(`finanzia: ${row.financedAssetName}`);
     if (row.goalAssignedPct !== undefined && row.goalFreeEur !== undefined) {
       // The free figure always, even with no goal on it: a property is free NET of its loan, and
@@ -373,16 +374,32 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
   // Target vs current, on the same base.
   if (allocation.targets) {
     lines.push('--- ALLOCAZIONE TARGET vs ATTUALE (sulla base della pagina Allocazione) ---');
+    if (allocation.targetsAreExposure) {
+      lines.push(
+        "(Attuale e target sono ESPOSIZIONE sul capitale investito, non soldi: uno strumento a leva conta in più classi e le percentuali possono superare 100. Una sottocategoria con il nome di uno strumento di un'altra classe è la sua gamba, non un acquisto a parte.)"
+      );
+    }
+    if (allocation.targets.some((row) => row.instrument || row.subRows.some((sub) => sub.instrument || sub.specific))) {
+      lines.push(
+        "(«strumento voluto» e le righe «·» sono scelte dell'utente: il ticker o l'ISIN che ha segnato in Impostazioni e gli asset specifici di una sottocategoria, con il loro peso.)"
+      );
+    }
     for (const row of allocation.targets) {
       const target =
         row.fixedAmount !== undefined
           ? `target ${eur(row.fixedAmount)} fisso (${share(row.targetPct)} della base oggi)`
           : `target ${share(row.targetPct)}`;
-      lines.push(`${row.label}: attuale ${share(row.currentPct)} (${eur(row.currentValue)}) | ${target} | gap ${pp(row.gapPp)}`);
+      lines.push(
+        `${row.label}: attuale ${share(row.currentPct)} (${eur(row.currentValue)}) | ${target} | gap ${pp(row.gapPp)}${row.instrument ? ` | strumento voluto: ${row.instrument}` : ''}`
+      );
       for (const sub of row.subRows) {
         lines.push(
-          `  › ${sub.subCategory}: attuale ${share(sub.currentPctOfClass)} della classe | target ${share(sub.targetPctOfClass)} della classe | gap ${pp(sub.gapPp)}`
+          `  › ${sub.subCategory}: attuale ${share(sub.currentPctOfClass)} della classe | target ${share(sub.targetPctOfClass)} della classe | gap ${pp(sub.gapPp)}${sub.instrument ? ` | strumento voluto: ${sub.instrument}` : ''}`
         );
+        for (const specific of sub.specific ?? []) {
+          const state = specific.held ? 'posseduto' : specific.instrument ? 'non posseduto' : 'non posseduto, senza ticker né ISIN';
+          lines.push(`    · ${specific.name}${specific.instrument ? ` [${specific.instrument}]` : ''}: ${share(specific.targetPctOfSub)} della sottocategoria — ${state}`);
+        }
       }
     }
     lines.push('');

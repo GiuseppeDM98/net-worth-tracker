@@ -40,6 +40,8 @@ import {
 import { costBasisPerUnitEur } from '@/lib/utils/costBasisEur';
 import { hasMarketPrice } from '@/lib/utils/assetPricing';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
+import { printInstrumentCode } from '@/lib/utils/instrumentCodes';
+import { findLeafAsset, listTargetLeaves } from '@/lib/utils/targetInstruments';
 import { describeAssetOwnerLabel } from '@/lib/utils/assetOwnership';
 import { getItalyDateIso, toDate } from '@/lib/utils/dateHelpers';
 import { valueEffectMonth } from '@/lib/utils/pensionReturn';
@@ -85,6 +87,8 @@ export interface AssistantHoldingRow {
   /** «di Elena», «Paolo 273 quote, 692 in comune», null when the whole asset is in comune. */
   owner: string | null;
   isLiquid: boolean;
+  /** Percent of the value by class, only on an instrument with leverage (2026-12-03). */
+  exposure?: { assetClass: string; pct: number }[];
   /** A bond's redemption date (`bondDetails.maturityDate`) as an ISO day; only on a `bond` with its details (2026-11-08). */
   maturityIso?: string;
   /** Created empty for a plan and never bought (`Asset.createdEmpty`, no ledger row, quantity 0): the prompt prints «0 quote, mai comprato» (2026-11-12). */
@@ -113,11 +117,23 @@ export interface AssistantAllocationClassRow {
   subCategories: { subCategory: string; value: number; pctOfClass: number; pctOfBase: number }[];
 }
 
+/** A specific asset the user set inside a sub-category (2026-11-23). */
+export interface AssistantTargetSpecificRow {
+  name: string;
+  targetPctOfSub: number;
+  /** The user's «Ticker o ISIN». */
+  instrument?: string;
+  held: boolean;
+}
+
 export interface AssistantTargetSubRow {
   subCategory: string;
   currentPctOfClass: number;
   targetPctOfClass: number;
   gapPp: number;
+  /** The user's «Ticker o ISIN» on a sub-category without specific assets. */
+  instrument?: string;
+  specific?: AssistantTargetSpecificRow[];
 }
 
 export interface AssistantTargetRow {
@@ -130,6 +146,8 @@ export interface AssistantTargetRow {
   /** Set when the class is Liquidità with a fixed euro target. */
   fixedAmount?: number;
   gapPp: number;
+  /** The user's «Ticker o ISIN» on a class without sub-categories. */
+  instrument?: string;
   subRows: AssistantTargetSubRow[];
 }
 
@@ -145,6 +163,8 @@ export interface AssistantAllocationContext {
   frozen: { name: string; assetClass: string; value: number }[];
   /** null without configured targets. */
   targets: AssistantTargetRow[] | null;
+  /** Set when a leveraged instrument is held or the targets sum past 100: the target rows then compare EXPOSURE (2026-12-03). */
+  targetsAreExposure?: true;
 }
 
 export interface AssistantLedgerRow {
@@ -368,6 +388,12 @@ function buildHoldingRows(
       ...(gainEur !== undefined && costBasisEur ? { gainPct: (gainEur / costBasisEur) * 100 } : {}),
       owner: describeAssetOwnerLabel(asset, assets, memberNames),
       isLiquid: asset.isLiquid !== false,
+      ...((asset.leverageRatio ?? 1) > 1
+        ? {
+            exposure: (asset.composition?.length ? asset.composition : [{ assetClass: asset.assetClass, percentage: 100 }])
+              .map((leg) => ({ assetClass: leg.assetClass, pct: leg.percentage * (asset.leverageRatio ?? 1) })),
+          }
+        : {}),
       ...(financed ? { financedAssetName: financed.name.trim() } : {}),
       ...(neverBought ? { neverBought: true as const } : {}),
       ...(assignedFraction !== null ? { goalAssignedPct: assignedFraction * 100, goalFreeEur: goalValueEur * (1 - assignedFraction), goalValueEur } : {}),
@@ -401,46 +427,55 @@ function buildAllocationContext(
   const baseTotal = tradableTotal + frozenTotal;
   const excludedTotal = sum(excludedHoldings.map((holding) => holding.value));
 
-  const classes = new Map<string, AssistantAllocationClassRow>();
-  const subTotals = new Map<string, Map<string, number>>();
-  const addTo = (holding: AllocatableHolding) => {
-    const row =
-      classes.get(holding.assetClass) ??
-      {
-        assetClass: holding.assetClass,
-        label: ASSET_CLASS_LABELS[holding.assetClass] ?? holding.assetClass,
-        value: 0,
-        pct: 0,
-        tradableValue: 0,
-        frozenValue: 0,
-        subCategories: [],
-      };
-    row.value += holding.value;
-    if (holding.tradable) row.tradableValue += holding.value;
-    else row.frozenValue += holding.value;
-    classes.set(holding.assetClass, row);
-    const subs = subTotals.get(holding.assetClass) ?? new Map<string, number>();
-    const key = holding.subCategory || NO_SUBCATEGORY_LABEL;
-    subs.set(key, (subs.get(key) ?? 0) + holding.value);
-    subTotals.set(holding.assetClass, subs);
-  };
-  for (const holding of tradableHoldings) addTo(holding);
-  for (const holding of frozenHoldings) addTo(holding);
+  // The page's reading of a target: exposure (value × leverage) over the invested MARKET base. Without leverage the two are one.
+  const leverageOf = new Map(assets.map((asset) => [asset.id, asset.leverageRatio ?? 1]));
+  const leveraged = [...tradableHoldings, ...frozenHoldings].some((holding) => (leverageOf.get(holding.assetId ?? holding.id) ?? 1) > 1);
+  const rowsOf = (exposed: boolean): AssistantAllocationClassRow[] => {
+    const classes = new Map<string, AssistantAllocationClassRow>();
+    const subTotals = new Map<string, Map<string, number>>();
+    const addTo = (source: AllocatableHolding) => {
+      const holding = exposed ? { ...source, value: source.value * (leverageOf.get(source.assetId ?? source.id) ?? 1) } : source;
+      const row =
+        classes.get(holding.assetClass) ??
+        {
+          assetClass: holding.assetClass,
+          label: ASSET_CLASS_LABELS[holding.assetClass] ?? holding.assetClass,
+          value: 0,
+          pct: 0,
+          tradableValue: 0,
+          frozenValue: 0,
+          subCategories: [],
+        };
+      row.value += holding.value;
+      if (holding.tradable) row.tradableValue += holding.value;
+      else row.frozenValue += holding.value;
+      classes.set(holding.assetClass, row);
+      const subs = subTotals.get(holding.assetClass) ?? new Map<string, number>();
+      const key = holding.subCategory || NO_SUBCATEGORY_LABEL;
+      subs.set(key, (subs.get(key) ?? 0) + holding.value);
+      subTotals.set(holding.assetClass, subs);
+    };
+    for (const holding of tradableHoldings) addTo(holding);
+    for (const holding of frozenHoldings) addTo(holding);
 
-  const byClass = [...classes.values()]
-    .map((row) => ({
-      ...row,
-      pct: pctOf(row.value, baseTotal),
-      subCategories: [...(subTotals.get(row.assetClass) ?? new Map()).entries()]
-        .map(([subCategory, value]) => ({
-          subCategory,
-          value,
-          pctOfClass: pctOf(value, row.value),
-          pctOfBase: pctOf(value, baseTotal),
-        }))
-        .sort((a, b) => b.value - a.value),
-    }))
-    .sort((a, b) => b.value - a.value);
+    return [...classes.values()]
+      .map((row) => ({
+        ...row,
+        pct: pctOf(row.value, baseTotal),
+        subCategories: [...(subTotals.get(row.assetClass) ?? new Map()).entries()]
+          .map(([subCategory, value]) => ({
+            subCategory,
+            value,
+            pctOfClass: pctOf(value, row.value),
+            pctOfBase: pctOf(value, baseTotal),
+          }))
+          .sort((a, b) => b.value - a.value),
+      }))
+      .sort((a, b) => b.value - a.value);
+  };
+  const byClass = rowsOf(false);
+  const targetSum = Object.values(targets ?? {}).reduce((total, target) => total + (target.useFixedAmount ? 0 : target.targetPercentage), 0);
+  const targetsAreExposure = targets !== null && (leveraged || targetSum > 100.5);
 
   return {
     baseTotal,
@@ -450,19 +485,22 @@ function buildAllocationContext(
     byClass,
     excluded: groupHoldings(excludedHoldings).sort((a, b) => b.value - a.value),
     frozen: groupHoldings(frozenHoldings).sort((a, b) => b.value - a.value),
-    targets: buildTargetRows(targets, byClass, baseTotal),
+    targets: buildTargetRows(targets, leveraged ? rowsOf(true) : byClass, baseTotal, assets),
+    ...(targetsAreExposure ? { targetsAreExposure: true as const } : {}),
   };
 }
 
 /**
  * Target vs current on the base, class by class and sub-category by sub-category, with the
  * page's reading of a fixed-amount cash target: the reserved euro is carved out of the base
- * before the other classes' percentages apply (`toLegacyAllocationResult`).
+ * before the other classes' percentages apply (`toLegacyAllocationResult`). What the user pinned on
+ * a leaf — a code, the specific assets with their weights — rides on its row (2026-11-23).
  */
 function buildTargetRows(
   targets: AssetAllocationTarget | null,
   byClass: AssistantAllocationClassRow[],
-  baseTotal: number
+  baseTotal: number,
+  assets: readonly Asset[]
 ): AssistantTargetRow[] | null {
   if (!targets || baseTotal <= 0) return null;
   const cashTarget = targets['cash'];
@@ -480,12 +518,30 @@ function buildTargetRows(
     const targetValue = isFixedCash ? cashFixedAmount : (target.targetPercentage / 100) * targetBase;
     const targetPct = pctOf(targetValue, baseTotal);
 
+    const leaves = listTargetLeaves({ [assetClass]: target }, { isinInNames: true });
+    const classCode = printInstrumentCode(leaves.find((leaf) => leaf.subCategory === '')?.code);
+
     const subRows: AssistantTargetSubRow[] = [];
     for (const [subCategory, subTarget] of Object.entries(target.subTargets ?? {})) {
       const targetPctOfClass = subTargetPct(subTarget);
       const currentSub = current?.subCategories.find((row) => row.subCategory === subCategory);
       const currentPctOfClass = currentSub?.pctOfClass ?? 0;
-      subRows.push({ subCategory, currentPctOfClass, targetPctOfClass, gapPp: currentPctOfClass - targetPctOfClass });
+      const ofSub = leaves.filter((leaf) => leaf.subCategory === subCategory);
+      const specific = ofSub.flatMap((leaf): AssistantTargetSpecificRow[] => {
+        if (leaf.specificName === undefined) return [];
+        const code = printInstrumentCode(leaf.code);
+        const held = (findLeafAsset(leaf, assets)?.quantity ?? 0) > 0;
+        return [{ name: leaf.specificName, targetPctOfSub: leaf.pctOfParent, ...(code ? { instrument: code } : {}), held }];
+      });
+      const subCode = specific.length === 0 ? printInstrumentCode(ofSub[0]?.code) : '';
+      subRows.push({
+        subCategory,
+        currentPctOfClass,
+        targetPctOfClass,
+        gapPp: currentPctOfClass - targetPctOfClass,
+        ...(subCode ? { instrument: subCode } : {}),
+        ...(specific.length > 0 ? { specific } : {}),
+      });
     }
     // A sub-category the page files as «Senza sottocategoria» inside a class that has targets:
     // its euros count in the class, no sleeve has an opinion on them.
@@ -503,6 +559,7 @@ function buildTargetRows(
       targetPct,
       ...(isFixedCash ? { fixedAmount: cashFixedAmount } : {}),
       gapPp: currentPct - targetPct,
+      ...(classCode ? { instrument: classCode } : {}),
       subRows,
     });
   }

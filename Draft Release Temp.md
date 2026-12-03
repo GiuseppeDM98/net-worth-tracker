@@ -16,7 +16,16 @@
 - **Patrimonio — operazioni in valuta** — Added to «Registra operazione» on a foreign instrument: the fee in the instrument's currency, «Totale addebitato in euro» from the broker's statement, and the rate each operation used, shown in «Movimenti».
 - **Patrimonio — un solo modulo per gli acquisti** — Changed «Nuovo asset»: a new instrument is created empty and «Registra operazione» opens for its first purchase; the currency is a list, and cash accounts are in euro only.
 
+- **Impostazioni › Allocazione — lo strumento che vuoi** — Added «Ticker o ISIN» to every class, subcategory and specific asset of the targets, so a target can name the instrument you want before you own it.
+- **Consulente — gli strumenti che scegli tu** — Added: the Consulente reads the instruments and the specific assets on your targets, keeps them through the review and «Applica», creates at zero the ones you do not hold and buys them by the weights you gave. One with neither a ticker nor an ISIN is named as left out of the plan.
+- **Consulente — i fondi a leva** — Added to the report what a leveraged or mixed fund really invests in each class, per 100 € and for the whole portfolio; «Applica» writes the targets on that exposure and creates the instrument with its composition and leverage.
+- **Consulente — riserva e obbligazioni** — Added to the report how much of the reserve belongs on the account and how much in a money-market fund, and the bonds that serve a goal apart from the ones that steady the portfolio.
+- **Consulente — «Chiedi una modifica» risponde** — Added the progress of the revision, stage by stage, and the Consulente's answer to your request. It no longer promises to remove a level where you chose the instruments yourself.
+
 ## 🐛 Bug Fixes
+
+- **Allocazione — il Piano con la leva** — Fixed Ribilancia and Versa when the targets ask for leverage: they never buy for more than they sell or pay in, follow your subcategory weights, and buy a leveraged fund you created and have not bought yet. A class your targets do not name is no longer sold to pay for it.
+- **Consulente — niente strumenti doppi** — Fixed an instrument you already hold being proposed as one to create when the report wrote its name differently.
 
 - **Impostazioni — «Invia ora» sulle impostazioni salvate** — Fixed: «Invia ora il riepilogo…» appears for an email switched on and saved, and waits with «Salva prima le impostazioni» while a switch or a recipient has an unsaved change. Before, it appeared as soon as a switch was turned on, and sent to the recipients saved before.
 - **Tutte le liste — modificare una riga appena riaperta la pagina** — Fixed: for the instant a reloaded page shows the saved copy of a list while it reads it again («Aggiornato alle…, sto rileggendo…»), «Modifica», «Elimina» and the other actions of a row now wait, on Patrimonio, Cashflow, Centri di Costo, Previdenza, FIRE › Obiettivi, Allocazione › Accumulo, Hall of Fame, Storico and the categories in Impostazioni. Before, a change made from that copy could overwrite a newer one saved from another device.

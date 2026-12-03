@@ -304,6 +304,53 @@ describe('newInstrumentFormData and resolveNewInstrumentPricing', () => {
     expect(resolveNewInstrumentPricing(noIsin, [{ symbol: 'NEW1.MI', price: 99, currency: 'EUR', quotedAt: new Date(now - DAY).toISOString() }], now)).toMatchObject({ kind: 'priced' });
     expect(resolveNewInstrumentPricing({ ...noIsin, symbols: [] }, [], now)).toEqual({ kind: 'unpriced', reason: 'no-symbol' });
   });
+
+  // 2026-11-23. Mutations that turned it red: the prefill's type always; `fallbackTicker` for a pinned one.
+  describe("an instrument of the user's", () => {
+    const beta: OperatingPlanInstrument = {
+      ref: 'N1', kind: 'new', name: 'BETA', assetClass: 'equity', symbols: ['BETA'],
+      prefill: { name: 'BETA', ticker: 'BETA', type: 'etf', assetClass: 'equity', subCategory: 'Tematici', pinnedTicker: true, nameFromQuote: true },
+    };
+    const created = (quote: { quoteType?: string; name?: string }, own = beta) =>
+      newInstrumentFormData(own, resolveNewInstrumentPricing(own, [{ symbol: 'BETA', price: 20, currency: 'USD', currentPriceEur: 18, quotedAt: new Date(now - DAY).toISOString(), ...quote }], now));
+
+    it('takes the type the quote says when its class allows it, its currency and its euro price', () => {
+      expect(created({ quoteType: 'EQUITY' })).toMatchObject({ type: 'stock', ticker: 'BETA', currency: 'USD', currentPrice: 20, currentPriceEur: 18, subCategory: 'Tematici' });
+      const stock = { ...beta, prefill: { ...beta.prefill!, type: 'stock' as const } };
+      expect(created({ quoteType: 'ETF' }, stock).type).toBe('etf');
+      expect(created({}, stock).type).toBe('stock');
+      expect(created({ quoteType: 'CRYPTOCURRENCY' }, stock).type).toBe('stock');
+      const gold = { ...beta, assetClass: 'commodity' as const, prefill: { ...beta.prefill!, assetClass: 'commodity' as const } };
+      expect(created({ quoteType: 'EQUITY' }, gold).type).toBe('etf');
+      expect(created({ quoteType: 'MUTUALFUND' }, gold).type).toBe('etf');
+    });
+
+    it("a placeholder name takes the quote's, the code when it has none; the user's own name stays", () => {
+      expect(created({ name: 'Beta Incorporated' }).name).toBe('Beta Incorporated');
+      expect(created({}).name).toBe('BETA');
+      expect(created({ name: 'Beta Incorporated' }, { ...beta, prefill: { ...beta.prefill!, name: 'La mia Beta', nameFromQuote: undefined } }).name).toBe('La mia Beta');
+      // A stored plan whose name is the ISIN (2026-12-03). Red with `nameFromQuote` alone.
+      const coded = { ...beta, prefill: { ...beta.prefill!, name: 'IE00TEST0017', isin: 'IE00TEST0017', nameFromQuote: undefined } };
+      expect(created({ name: 'Beta Incorporated' }, coded).name).toBe('Beta Incorporated');
+      expect(created({}, coded).name).toBe('IE00TEST0017');
+    });
+
+    // 2026-12-03. Red with the two fields left out of the form data, and with them on a share.
+    it("a fund with leverage is created with its composition, a share never is", () => {
+      const mix = { composition: [{ assetClass: 'equity' as const, percentage: 60, subCategory: 'Tematici' }, { assetClass: 'bonds' as const, percentage: 40 }], leverageRatio: 1.5 };
+      const fund = { ...beta, prefill: { ...beta.prefill!, ...mix } };
+      expect(created({ quoteType: 'ETF' }, fund)).toMatchObject(mix);
+      const share = created({ quoteType: 'EQUITY' }, fund);
+      expect(share.composition).toBeUndefined();
+      expect(share.leverageRatio).toBeUndefined();
+      expect(created({ quoteType: 'ETF' })).not.toHaveProperty('composition');
+    });
+
+    it('with no fresh quote keeps its ticker, never the ISIN or the name', () => {
+      const own = { ...beta, prefill: { ...beta.prefill!, isin: 'IE00TEST0017' } };
+      expect(newInstrumentFormData(own, { kind: 'unpriced', reason: 'no-fresh-quote' })).toMatchObject({ ticker: 'BETA', currentPrice: 0, autoUpdatePrice: false });
+    });
+  });
 });
 
 function activePlan(overrides: Partial<AccumulationPlan> = {}, closed = 3, months = 12): AccumulationPlan {

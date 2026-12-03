@@ -13,7 +13,8 @@
 import type { Asset, AssetAllocationTarget, AllocationRole } from '@/types/assets';
 import type { GoalAssetAssignment, GoalBasedInvestingData, InvestmentGoal } from '@/types/goals';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
-import { buildHoldings, partitionByAllocationRole, resolveAllocationRoleWithin } from '@/lib/utils/allocationUtils';
+import { ASSET_CLASS_LABELS, buildHoldings, partitionByAllocationRole, resolveAllocationRoleWithin } from '@/lib/utils/allocationUtils';
+import { isPinnedLeaf, listTargetLeaves, preserveUserInstruments } from '@/lib/utils/targetInstruments';
 import { pickNextGoalColor } from '@/lib/utils/goalMath';
 
 function roundPct(value: number): number {
@@ -68,8 +69,12 @@ export function findAssetByName(assets: readonly Asset[], name: string): Asset |
  * the user holds should be in the proposal; `subCategoryConfig.enabled` follows whether the
  * class has sleeves. A fixed cash amount keeps the page's shape (`useFixedAmount`, a 0
  * percentage beside it).
+ *
+ * With `current`, the targets in force, the user's specific assets and codes are carried over
+ * wherever their level stays (2026-11-23): «Applica» replaces the whole document, so what this
+ * does not carry is lost.
  */
-export function buildTargetsFromProposal(proposal: AllocationAdviceProposal): AssetAllocationTarget {
+export function buildTargetsFromProposal(proposal: AllocationAdviceProposal, current?: AssetAllocationTarget | null): AssetAllocationTarget {
   const targets: AssetAllocationTarget = {};
   for (const cls of proposal.classes) {
     const hasSleeves = cls.subTargets.length > 0;
@@ -82,7 +87,52 @@ export function buildTargetsFromProposal(proposal: AllocationAdviceProposal): As
       ...(hasSleeves ? { subTargets } : {}),
     };
   }
-  return targets;
+  return current ? preserveUserInstruments(targets, current).targets : targets;
+}
+
+/**
+ * After the review or a revision: every level of `reference` that carries the user's pins is in
+ * `reviewed` under its exact name (owner, 2026-11-23). A renamed or removed sub-target puts back the
+ * class's sub-targets as `reference` had them — the one repair that keeps the class at 100. Null
+ * when the class itself is gone: the reviewed proposal is refused and the reference stands.
+ */
+export function restorePinnedSubTargets(
+  reviewed: AllocationAdviceProposal,
+  reference: AllocationAdviceProposal,
+  userTargets: AssetAllocationTarget | null | undefined
+): { proposal: AllocationAdviceProposal; restored: string[] } | null {
+  const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+  const pinned = new Set(listTargetLeaves(userTargets, { isinInNames: true }).filter(isPinnedLeaf)
+    .map((leaf) => `${leaf.assetClass}|${norm(leaf.subCategory)}`));
+  const restored: string[] = [];
+  const classes = reviewed.classes.map((cls) => ({ ...cls, subTargets: cls.subTargets.map((sub) => ({ ...sub })) }));
+  for (const ref of reference.classes) {
+    const leafPinned = ref.subTargets.length === 0 && pinned.has(`${ref.assetClass}|`);
+    const names = ref.subTargets.filter((sub) => pinned.has(`${ref.assetClass}|${norm(sub.name)}`)).map((sub) => sub.name);
+    if (!leafPinned && names.length === 0) continue;
+    const cls = classes.find((item) => item.assetClass === ref.assetClass);
+    if (!cls) return null;
+    const missing = names.filter((name) => !cls.subTargets.some((sub) => norm(sub.name) === norm(name)));
+    if ((leafPinned && cls.subTargets.length > 0) || missing.length > 0) {
+      cls.subTargets = ref.subTargets.map((sub) => ({ ...sub }));
+      restored.push(...(leafPinned ? [ASSET_CLASS_LABELS[ref.assetClass] ?? ref.assetClass] : missing));
+      continue;
+    }
+    // Kept: the exact name, whatever case the review wrote.
+    for (const sub of cls.subTargets) {
+      const exact = names.find((name) => norm(name) === norm(sub.name));
+      if (exact) sub.name = exact;
+    }
+  }
+  return { proposal: { ...reviewed, classes }, restored };
+}
+
+/** The line the report gains when the guard put something back. */
+export function describeRestoredPins(restored: readonly string[]): string {
+  const names = restored.map((name) => `«${name}»`).join(', ');
+  return restored.length === 1
+    ? `Nota: ${names} resta nei target com'era: porta strumenti che hai scelto tu. Per toglierlo, togli prima quegli strumenti in Impostazioni › Allocazione.`
+    : `Nota: ${names} restano nei target com'erano: portano strumenti che hai scelto tu. Per toglierli, togli prima quegli strumenti in Impostazioni › Allocazione.`;
 }
 
 // ─── Roles ────────────────────────────────────────────────────────────────────

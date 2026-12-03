@@ -507,7 +507,7 @@ describe('describePlan', () => {
   it('keeps the disclaimers as the tile footer, per mode and per engine', () => {
     expect(describePlanFooter('rebalance', false)).toContain('Stima indicativa, non un consiglio finanziario.');
     expect(describePlanFooter('withdraw', false)).toContain('Le tasse sulla plusvalenza non sono considerate.');
-    expect(describePlanFooter('contribute', true)).toContain('strumenti reali');
+    expect(describePlanFooter('contribute', true)).toContain('non ancora comprati');
   });
 
   it('swaps the tax disclaimer for the method once the figure is printed', () => {

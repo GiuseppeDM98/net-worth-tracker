@@ -137,4 +137,26 @@ describe('«Chiedi una modifica»', () => {
     expect(bodies()[1].interview.rounds).toHaveLength(1);
     expect(screen.queryByText('Quanti titoli singoli?')).toBeNull();
   });
+
+  // Owner, 2026-12-03: two minutes under one still line read as a page stuck. Red with the rows left out, and with the stage never moved.
+  it('while it works the two stages are rows, the one that is on first the review, then the plan; gone at the end', async () => {
+    const user = userEvent.setup();
+    let endReview!: (response: Response) => void;
+    let endPlan!: (response: Response) => void;
+    authenticatedFetch.mockResolvedValueOnce(sse({ type: 'interview', round: round([]) }));
+    authenticatedFetch.mockReturnValueOnce(new Promise<Response>((resolve) => { endReview = resolve; }));
+    authenticatedFetch.mockReturnValueOnce(new Promise<Response>((resolve) => { endPlan = resolve; }));
+    renderSubject();
+    const states = () => [...document.querySelectorAll('[data-revision-progress] li')].map((row) => row.getAttribute('data-state'));
+    expect(states()).toEqual([]);
+    await user.type(screen.getByLabelText('Cosa vuoi cambiare'), 'più fenicotteri');
+    await user.click(reviseButton());
+    await waitFor(() => expect(states()).toEqual(['active', 'pending']));
+    expect(screen.getByRole('status').textContent).toContain('Rivedo il report');
+    endReview(sse({ type: 'done' }));
+    await waitFor(() => expect(states()).toEqual(['done', 'active']));
+    expect(screen.getByRole('status').textContent).toContain('Scrivo il piano operativo');
+    endPlan(sse({ type: 'done' }));
+    await waitFor(() => expect(states()).toEqual([]));
+  });
 });

@@ -261,6 +261,8 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
 
 ## Per-page blind spots
 
+- **The manual path does not offer the instruments pinned on the targets** (2026-12-02): only the Consulente's plan creates
+  and buys them; a by-hand plan starts from the assets that exist.
 - **A sale in a later month makes the first instalments smaller** (2026-11-19): it is the plan not spending money it
   does not have yet, not a bug; below the reserve the months before it may be 0 € («Solo riserva»).
 - **The recalibration's cash ceiling never binds once the budgets come from `monthShares`** (2026-11-19): a guard no

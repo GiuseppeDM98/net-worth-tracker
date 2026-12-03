@@ -126,4 +126,38 @@ describe('findTargetProblem', () => {
       findTargetProblem(100, withAssets([{ name: 'VWCE', targetPercentage: 50 }, { name: 'vwce', targetPercentage: 50 }]))
     ).toMatchObject({ kind: 'specific-name-duplicate', assetIndex: 1, name: 'vwce' });
   });
+
+  // «Ticker o ISIN» (2026-11-23). Seen red with an empty code refused and with the class leaf skipped.
+  it('refuses a malformed «Ticker o ISIN» on each of the three levels, never an empty one', () => {
+    const tree = (codes: { cls?: string; sub?: string; asset?: string }): ClassTargetDraft[] => [
+      { ...flatClass('bonds'), instrument: codes.cls ?? '' },
+      {
+        assetClass: 'equity',
+        subCategoryEnabled: true,
+        subTargets: [
+          { name: 'Mondo', percentage: 60, specificAssetsEnabled: false, instrument: codes.sub ?? '' },
+          { name: 'Tematici', percentage: 40, specificAssetsEnabled: true, specificAssets: [{ name: 'Alfa', targetPercentage: 100, instrument: codes.asset ?? '' }] },
+        ],
+      },
+    ];
+    expect(findTargetProblem(100, tree({}))).toBeNull();
+    expect(findTargetProblem(100, tree({ cls: '  ', sub: 'IE00TEST0017', asset: 'alfa.mi' }))).toBeNull();
+    expect(findTargetProblem(100, tree({ cls: 'due parole' }))).toEqual({ kind: 'instrument-invalid', assetClass: 'bonds' });
+    expect(findTargetProblem(100, tree({ sub: 'ALFA/MI' }))).toEqual({ kind: 'instrument-invalid', assetClass: 'equity', subIndex: 0 });
+    expect(findTargetProblem(100, tree({ asset: 'A'.repeat(21) }))).toEqual({ kind: 'instrument-invalid', assetClass: 'equity', subIndex: 1, assetIndex: 0 });
+  });
+
+  it('reads no code where there is no field: Liquidità, and a level that is not a leaf', () => {
+    expect(findTargetProblem(100, [{ ...flatClass('cash'), instrument: 'due parole' }])).toBeNull();
+    expect(
+      findTargetProblem(100, [
+        {
+          assetClass: 'equity',
+          subCategoryEnabled: true,
+          instrument: 'due parole',
+          subTargets: [{ name: 'Tematici', percentage: 100, specificAssetsEnabled: true, instrument: 'due parole', specificAssets: [{ name: 'Alfa', targetPercentage: 100 }] }],
+        },
+      ])
+    ).toBeNull();
+  });
 });

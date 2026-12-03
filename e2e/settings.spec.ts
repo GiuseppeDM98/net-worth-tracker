@@ -10,8 +10,8 @@
  *  4. «Salva» con un gruppo di sottocategorie che non somma 100 rispondeva con un toast e lasciava lì;
  *  5. cinque `aria-controls` puntavano a pannelli mai montati.
  *
- * Un solo test qui SCRIVE, «Email periodiche» (2026-11-28): accende «Annuale», salva, rilegge il campo
- * sull'emulatore e alla fine rimette il documento delle impostazioni INTERO com'era (un «Salva» della
+ * Tre test qui SCRIVONO, i due di «Email periodiche» (2026-11-28) e «Ticker o ISIN» (2026-12-02): salvano, rileggono
+ * il campo sull'emulatore e alla fine rimettono il documento delle impostazioni INTERO com'era (un «Salva» della
  * pagina normalizza anche i sotto-target del seed, che i test di questo worker leggono). Gli altri modificano il modulo e annullano, o premono «Salva» su
  * un albero che la validazione rifiuta: che nulla sia stato scritto si verifica sull'emulatore
  * (l'`updateTime` del documento delle impostazioni), non sull'aspetto della pagina.
@@ -140,6 +140,44 @@ test('«Salva» con un gruppo che non somma 100 non scrive e porta il fuoco sul 
 
   await unsavedBar(page).getByRole('button', { name: 'Annulla modifiche' }).click();
   await expect(unsavedBar(page)).toHaveCount(0);
+});
+
+// «Ticker o ISIN» on a leaf of the targets (2026-12-02). «Salva» is fired WITHOUT moving the focus (a shortcut, a
+// voice command): the field upper-cases on blur too, and a click would hide a save that does not. Seen red with
+// `normalizeInstrumentCode` not called by the draft's save.
+test('«Ticker o ISIN»: uno scritto male blocca «Salva», uno in minuscolo si salva in maiuscolo', async ({ page }) => {
+  await openSettings(page);
+  const before = await fetch(SETTINGS_DOC, { headers: OWNER });
+  expect(before.ok).toBe(true);
+  const { fields: savedFields, updateTime } = (await before.json()) as { fields: Record<string, unknown>; updateTime: string };
+  const save = () => page.locator('button:visible', { hasText: /^Salva$/ }).first();
+
+  try {
+    await page.getByRole('button', { name: /^Apri sottocategorie di Azioni/ }).click();
+    await page.locator('#toggle-equity').click();
+    const code = page.getByRole('textbox', { name: 'Ticker o ISIN di World' });
+
+    await code.fill('non un codice');
+    await save().click();
+    await expect(page.getByText('Ticker o ISIN non valido: lettere, cifre e . - = ^, al massimo 20 caratteri.').first()).toBeVisible();
+    await expect(code).toBeFocused();
+    expect(await settingsUpdateTime()).toBe(updateTime);
+
+    await code.fill('alfa.mi');
+    await expect(code).toHaveValue('alfa.mi');
+    await save().dispatchEvent('click');
+    await expect(unsavedBar(page)).toHaveCount(0, { timeout: 15_000 });
+    const stored = await fetch(SETTINGS_DOC, { headers: OWNER }).then((res) => res.text());
+    expect(stored).toContain('"ALFA.MI"');
+
+    await page.reload({ waitUntil: 'load' });
+    await page.getByRole('button', { name: /^Apri sottocategorie di Azioni/ }).click({ timeout: 60_000 });
+    await expect(code).toHaveValue('ALFA.MI');
+  } finally {
+    // No update mask: the whole document is replaced by the one read before the save.
+    const res = await fetch(SETTINGS_DOC, { method: 'PATCH', headers: OWNER, body: JSON.stringify({ fields: savedFields }) });
+    expect(res.ok).toBe(true);
+  }
 });
 
 test('una lettura fallita degli accessi non diventa «nessun accesso»', async ({ page }) => {

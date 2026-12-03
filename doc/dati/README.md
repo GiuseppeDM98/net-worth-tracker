@@ -322,6 +322,16 @@ Taken at the retirement of DATI-12 (2026-11-29):
 107. (owner, 2026-11-30) A property keeps no percent: the principal an instalment repays is savings moved from the
      account to the house, not a return (the rule of decision 100: a purchase is not a gain); the debt falling reads
      on the loan's row in «Valore €».
+108. (owner, 2026-12-03, on DATI-19's mirror tour, for this and the next three) A fund with leverage is counted for what it
+     really invests: the report says it and «Applica» writes the targets as EXPOSURE, the measure of the Allocazione page, also
+     above 100.
+109. (owner, 2026-12-03) The Consulente says how much of the reserve stays on the account and how much goes in a money-market
+     fund, from when and why; the plan does not buy that fund.
+110. (owner, 2026-12-03) The bonds have two jobs, kept apart: the goals with a date, and the portfolio's stability, which is always
+     said, zero included.
+111. (owner, 2026-12-03) An instrument already held is recognised however the report writes it, never offered as one to create.
+112. (owner, 2026-12-03) Allocazione's Piano counts the leveraged instruments created and never bought, spends only the money it
+     has and respects the sub-categories' weights (doc/guide/allocazione.md).
 
 ## 4. The adopted choices (reversible before the implementation; each is listed in full in its spec § 3)
 
@@ -383,7 +393,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [19](DATI-19-consulente-strumenti-voluti.md) | The Consulente reads the instruments the user chose: specific assets kept, a «Ticker o ISIN» on every leaf | L | 16 (after 08, 09, 15) | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 21 rilievi, 4 decisioni |
+| [19](DATI-19-consulente-strumenti-voluti.md) | The Consulente reads the instruments the user chose: specific assets kept, a «Ticker o ISIN» on every leaf | L | 16 (after 08, 09, 15) | Opus 5.5 · medium | implemented |
 | [20](DATI-20-lotto-minimo-obbligazioni.md) | A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it | L | 06, 18, 19 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
 | [21](DATI-21-premio-finale-obbligazioni.md) | A bond's final premium is owed on the units bought at issue: the app counts them, the Consulente knows it | M | 04, 06, 18, 20 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
 
@@ -667,7 +677,13 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
   (`lib/utils/expenseProposal.ts`), DATI-16 — read by 17.
 - `LEDGER_TYPE_CLASS` (`lib/utils/tradeProposal.ts`, DATI-16) — read by 19.
 - `OperatingPlanInstrument.wanted`, the facts row whose last part is the wanted weight, and the reconcile's
-  seventeen rules (DATI-19) — read by 20 and 21.
+  seventeen rules (DATI-19) — read by 20 and 21. As built (2026-12-02): the code's parsing and the page's match live in
+  `lib/utils/instrumentCodes.ts`, the leaves in `lib/utils/targetInstruments.ts`; `refreshOperatingPlanFacts` drops `wanted`
+  from held keys; the out-of-plan sentences are the seventeenth rule, before the blocking reason of an unusable plan.
+  Widened by the owner on the mirror tour (2026-12-03): money → exposure for a fund with leverage
+  (`lib/utils/proposalExposure.ts`, the targets written as exposure), the instruments recognised in every written form
+  (`lib/utils/instrumentMatch.ts`), the reserve's place, the bonds' two jobs, the Piano's engine
+  (`needsLeverageEngine`, the sub-categories' rows in `leverageAwareAllocationUtils.ts`).
 - `lib/utils/bondLot.ts` (`LotRule`, `lotRuleOf`, `sellableUnits`, `describeLotWarning`), `OperatingPlanInstrument.lot`
   and the lot branch of the reconcile's sixth step (DATI-20) — read by 21, which writes that step whole.
 

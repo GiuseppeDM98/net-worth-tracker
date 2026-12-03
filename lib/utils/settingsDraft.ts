@@ -36,6 +36,7 @@ import type {
   SubCategoryTarget,
 } from '@/types/assets';
 import { DEFAULT_IDEAL_ALLOCATION } from '@/lib/constants/idealAllocation';
+import { hasInstrumentField, normalizeInstrumentCode } from '@/lib/utils/instrumentCodes';
 import {
   dropUnnamedSubTargets,
   findTargetProblem,
@@ -102,6 +103,10 @@ export const targetFieldId = {
     `target-${assetClass}-sub-${subIndex}-asset-${assetIndex}-name`,
   assetPct: (assetClass: AssetClass, subIndex: number, assetIndex: number) =>
     `target-${assetClass}-sub-${subIndex}-asset-${assetIndex}-pct`,
+  classInstrument: (assetClass: AssetClass) => `target-${assetClass}-instrument`,
+  subInstrument: (assetClass: AssetClass, subIndex: number) => `target-${assetClass}-sub-${subIndex}-instrument`,
+  assetInstrument: (assetClass: AssetClass, subIndex: number, assetIndex: number) =>
+    `target-${assetClass}-sub-${subIndex}-asset-${assetIndex}-instrument`,
   assetAdd: (assetClass: AssetClass, subIndex: number) => `target-${assetClass}-sub-${subIndex}-asset-add`,
 };
 
@@ -110,6 +115,8 @@ export const targetFieldId = {
 export interface SpecificAssetDraft {
   name: string;
   targetPercentage: number;
+  /** The «Ticker o ISIN» field as typed; '' when empty. */
+  instrument: string;
 }
 
 export interface SubTargetDraft {
@@ -117,6 +124,8 @@ export interface SubTargetDraft {
   percentage: number;
   specificAssetsEnabled: boolean;
   specificAssets: SpecificAssetDraft[];
+  /** «Ticker o ISIN», shown and written only while the row tracks no specific assets. */
+  instrument: string;
   /** UI only — the asset list open under this row. Never written, never part of the dirty check. */
   expanded: boolean;
 }
@@ -127,6 +136,8 @@ export interface AssetClassDraft {
   /** The subcategory names, kept equal to the named `subTargets` (the datalist and the Costi select read it). */
   categories: string[];
   subTargets: SubTargetDraft[];
+  /** «Ticker o ISIN», shown and written only while the class has no subcategories. */
+  instrument: string;
   /** UI only — the class's group open in the tile. */
   expanded: boolean;
 }
@@ -241,7 +252,7 @@ function toSubTargetDrafts(subTargets: AssetAllocationTarget[string]['subTargets
   if (!subTargets) return [];
   return Object.entries(subTargets).map(([name, value]) =>
     typeof value === 'number'
-      ? { name, percentage: value, specificAssetsEnabled: false, specificAssets: [], expanded: false }
+      ? { name, percentage: value, specificAssetsEnabled: false, specificAssets: [], instrument: '', expanded: false }
       : {
           name,
           percentage: value.targetPercentage,
@@ -249,7 +260,9 @@ function toSubTargetDrafts(subTargets: AssetAllocationTarget[string]['subTargets
           specificAssets: (value.specificAssets || []).map((asset) => ({
             name: asset.name,
             targetPercentage: asset.targetPercentage,
+            instrument: asset.instrument ?? '',
           })),
+          instrument: value.instrument ?? '',
           expanded: false,
         }
   );
@@ -265,6 +278,7 @@ export function targetsToClassDrafts(targets: AssetAllocationTarget): Record<Ass
       subCategoryEnabled: entry?.subCategoryConfig?.enabled || false,
       categories: entry?.subCategoryConfig?.categories || [],
       subTargets: toSubTargetDrafts(entry?.subTargets),
+      instrument: entry?.instrument ?? '',
       expanded: false,
     };
   }
@@ -354,6 +368,7 @@ export function toClassTargetDrafts(slice: AllocazioneSlice): ClassTargetDraft[]
     assetClass,
     subCategoryEnabled: slice.classes[assetClass]?.subCategoryEnabled ?? false,
     subTargets: slice.classes[assetClass]?.subTargets ?? [],
+    instrument: slice.classes[assetClass]?.instrument ?? '',
   }));
 }
 
@@ -473,6 +488,8 @@ function composeTargets(slice: AllocazioneSlice): AssetAllocationTarget {
   const targets: AssetAllocationTarget = {};
   for (const assetClass of SETTINGS_CLASS_ORDER) {
     const draft = slice.classes[assetClass];
+    // A code is written on a LEAF only (2026-11-23): a level with another one open under it has no field.
+    const classCode = !draft.subCategoryEnabled && hasInstrumentField(assetClass) ? normalizeInstrumentCode(draft.instrument) : '';
     targets[assetClass] = {
       targetPercentage: draft.targetPercentage,
       ...(assetClass === 'cash' && {
@@ -484,6 +501,7 @@ function composeTargets(slice: AllocazioneSlice): AssetAllocationTarget {
         // Always derived from the rows: a renamed or deleted row never survives in `categories`.
         categories: draft.subCategoryEnabled ? draft.subTargets.map((target) => target.name).filter((name) => name !== '') : [],
       },
+      ...(classCode ? { instrument: classCode } : {}),
     };
     if (draft.subCategoryEnabled && draft.subTargets.length > 0) {
       // Rebuilt from scratch so a deleted or renamed row is gone from the document too.
@@ -493,9 +511,14 @@ function composeTargets(slice: AllocazioneSlice): AssetAllocationTarget {
             ? {
                 targetPercentage: target.percentage,
                 specificAssetsEnabled: true,
-                specificAssets: target.specificAssets.map((asset) => ({ name: asset.name, targetPercentage: asset.targetPercentage })),
+                specificAssets: target.specificAssets.map((asset) => {
+                  const code = normalizeInstrumentCode(asset.instrument);
+                  return { name: asset.name, targetPercentage: asset.targetPercentage, ...(code ? { instrument: code } : {}) };
+                }),
               }
-            : target.percentage;
+            : normalizeInstrumentCode(target.instrument)
+              ? { targetPercentage: target.percentage, instrument: normalizeInstrumentCode(target.instrument) }
+              : target.percentage;
         return acc;
       }, {});
     }
@@ -586,9 +609,14 @@ function familyMembersSnapshot(members: FamilyMember[]) {
     }));
 }
 
+/** The field as «Salva» would read it, malformed text kept: that is an edit too, the one «Salva» refuses. */
+const codeSnapshot = (text: string): string => text.trim().toUpperCase();
+
 /**
  * The persisted content of a slice as a comparable string: percentages at two decimals (what the
  * page writes), lists whose order the UI shuffles sorted, the UI-only flags (`expanded`) left out.
+ * A «Ticker o ISIN» counts where «Salva» writes it, on a leaf: one left in the draft of a level
+ * that is no longer a leaf does not make the tab dirty.
  */
 function snapshotSlice(tab: WritableTabId, slices: SettingsSlices): string {
   switch (tab) {
@@ -607,15 +635,21 @@ function snapshotSlice(tab: WritableTabId, slices: SettingsSlices): string {
             targetPercentage: roundToTwoDecimals(draft?.targetPercentage || 0),
             subCategoryEnabled: draft?.subCategoryEnabled || false,
             categories: draft?.categories || [],
-            subTargets: (draft?.subTargets || []).map((target) => ({
-              name: target.name,
-              percentage: roundToTwoDecimals(target.percentage),
-              specificAssetsEnabled: target.specificAssetsEnabled,
-              specificAssets: target.specificAssets.map((asset) => ({
-                name: asset.name,
-                targetPercentage: roundToTwoDecimals(asset.targetPercentage),
-              })),
-            })),
+            instrument: draft && !draft.subCategoryEnabled && hasInstrumentField(assetClass) ? codeSnapshot(draft.instrument) : '',
+            subTargets: (draft?.subTargets || []).map((target) => {
+              const tracksSpecific = target.specificAssetsEnabled && target.specificAssets.length > 0;
+              return {
+                name: target.name,
+                percentage: roundToTwoDecimals(target.percentage),
+                specificAssetsEnabled: target.specificAssetsEnabled,
+                instrument: draft.subCategoryEnabled && !tracksSpecific ? codeSnapshot(target.instrument) : '',
+                specificAssets: target.specificAssets.map((asset) => ({
+                  name: asset.name,
+                  targetPercentage: roundToTwoDecimals(asset.targetPercentage),
+                  instrument: draft.subCategoryEnabled && tracksSpecific ? codeSnapshot(asset.instrument) : '',
+                })),
+              };
+            }),
           };
         }),
       });
@@ -661,6 +695,7 @@ export function revealTargetProblem(
     );
     return { slice, fieldId: targetFieldId.classPct(editable ?? SETTINGS_CLASS_ORDER[0]) };
   }
+  if (problem.kind === 'instrument-invalid') return revealInvalidInstrument(problem, slice);
 
   const { assetClass } = problem;
   const draft = slice.classes[assetClass];
@@ -689,6 +724,24 @@ export function revealTargetProblem(
     slice: { ...slice, classes: { ...slice.classes, [assetClass]: { ...draft, expanded: true, subTargets } } },
     fieldId,
   };
+}
+
+/** The leaf whose «Ticker o ISIN» does not read as a code: its class opened, its asset list too. */
+function revealInvalidInstrument(
+  { assetClass, subIndex, assetIndex }: Extract<TargetProblem, { kind: 'instrument-invalid' }>,
+  slice: AllocazioneSlice
+): { slice: AllocazioneSlice; fieldId: string } {
+  const draft = slice.classes[assetClass];
+  const opened = {
+    ...draft,
+    expanded: true,
+    subTargets: draft.subTargets.map((target, index) => (index === subIndex && assetIndex !== undefined ? { ...target, expanded: true } : target)),
+  };
+  let fieldId = targetFieldId.classInstrument(assetClass);
+  if (subIndex !== undefined) {
+    fieldId = assetIndex === undefined ? targetFieldId.subInstrument(assetClass, subIndex) : targetFieldId.assetInstrument(assetClass, subIndex, assetIndex);
+  }
+  return { slice: { ...slice, classes: { ...slice.classes, [assetClass]: opened } }, fieldId };
 }
 
 // ─── The reducer ──────────────────────────────────────────────────────────────────────────

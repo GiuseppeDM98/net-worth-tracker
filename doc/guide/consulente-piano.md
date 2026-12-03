@@ -18,7 +18,7 @@
 - `lib/utils/operatingPlanFacts.ts` — `buildOperatingPlanFacts`: the keys and what the app knows of each instrument
   (quantity, unit price, value, «da tenere», the tax per euro, the limits of «Criteri del modello»);
   `refreshOperatingPlanFacts` (the stored plan's facts on TODAY's portfolio, the click's) and `findAdviceInstrument`
-  (a `new` instrument among the assets, by ISIN then name). On the route only `ConsulentePlanTick` imports it.
+  (a `new` instrument among the assets, by ISIN, then ticker, then name). On the route only `ConsulentePlanTick` imports it.
 - `lib/utils/advicePlan.ts` (2026-11-20) — `buildAdvicePlan` (pure: the draft, the instruments to create, the
   notes, the issues, `blocked`), `pickFreshQuote`, `resolveNewInstrumentPricing`, `newInstrumentFormData`,
   `fallbackTicker`, `ADVICE_PLAN_COPY`.
@@ -111,15 +111,17 @@
   never asked to the user, said in `summary`); never sell a «DA TENERE»; a later sale refills the reserve first
   (owner, 2026-11-19); only the blocks' numbers.
 - **The reconcile** (`reconcileOperatingPlan`, ONE pure function, run here and again at the click of «Applica» on
-  the live portfolio, 2026-11-20), fifteen rules in order, each correction ONE sentence in `corrections`: months clamped to 1..60;
+  the live portfolio, 2026-11-20), seventeen rules in order, each correction ONE sentence in `corrections`: months clamped to 1..60;
   a negative inflow to 0 (silent); an unknown or repeated key dropped (one sentence); a new instrument held or sold
   dropped, a money-market fund bought turned into a hold; a sale of a «da tenere» removed (owner, 2026-11-19: the interview's «da tenere» wins, «smetti di comprare»
   stays allowed); the quantity
   floored, a sale of 0 removed, more than held = every share (said); a sale carries 0; the sale's month clamped; a
   held instrument without a row = a hold at 0, named (owner, 2026-11-19); negative quotas to 0, a buy at 0 to hold, a hold
-  above 0 to buy; the buys scaled to 100 (said past 0,5); the limits applied AFTER the scaling, redistributed within
+  above 0 to buy; the buys scaled to 100 (said past 0,5); the user's specific assets of one sub-category split what it gets by
+  the weights he gave them (2026-12-02, doc/guide/consulente-strumenti.md); the limits applied AFTER the scaling, redistributed within
   the others' limits until stable — limits that cannot reach 100 make the plan `usable: false`; two decimals summing
-  to 100,00; a review month outside the plan dropped; no buy above 0 → `usable: false`. Then each sale's proceeds and
+  to 100,00; a review month outside the plan dropped; no buy above 0 → `usable: false`; the specific assets the
+  plan cannot buy, each named. Then each sale's proceeds and
   tax at today's price. Idempotent. The sentences agree in number (2026-11-19: «il piano dura 1 mese», «{nome}: il
   piano non lo cita. Resta dov'è…» for one name).
 - **The swap** (owner, 2026-11-20): a sell row may carry `reinvestInto` (the ref of a buy row): its whole proceeds
@@ -150,8 +152,9 @@
   document alike. A stored `running` older than `RUN_STALE_AFTER_MS` (from the page's opening) offers the button
   again.
 - **«Applica» shows the plans BEFORE writing, one tick per item** (owner, 2026-10-20): the targets
-  (`buildTargetsFromProposal` → `setSettings({ targets })`, which REPLACES the targets document as Impostazioni does;
-  a class absent from the proposal disappears from the targets), the roles (`updateAssetAllocationRole`, an `updateDoc`
+  (`buildAppliedTargets`, which is `buildTargetsFromProposal(proposal, current)` read as exposure since 2026-12-03 → `setSettings({ targets })`, which REPLACES the targets document as Impostazioni does;
+  a class absent from the proposal disappears from the targets, the user's specific assets and codes stay with every level it keeps —
+  doc/guide/consulente-strumenti.md), the roles (`updateAssetAllocationRole`, an `updateDoc`
   on the field alone: `updateAsset` and `updateAssetMetadata` delete `taxRate`/`displayTicker` absent from the
   partial), the goals (`planGoalDocument` → `saveGoalData`, the whole document as FIRE › Obiettivi does: existing ones
   updated by id, new ones with a colour, those marked «da eliminare» in the answers deleted, the quotas of the touched
@@ -175,7 +178,7 @@
   verso i nuovi target: applicali insieme.»), `blocked` (the build's sentence; an active plan with no intact
   instalment adds «Apri Accumulo»); no account chosen yet: disabled, no sentence.
 - **What it is built on** (`buildAdvicePlan`, pure, in render): the stored plan refreshed on TODAY's portfolio
-  (`refreshOperatingPlanFacts`: a `new` instrument found by ISIN or name is held; an instrument bought since gets
+  (`refreshOperatingPlanFacts`: a `new` instrument found by ISIN, ticker or name is held; an instrument bought since gets
   a row), a sale already executed by the active plan kept as a position at 0, then the reconcile again; the
   portfolio AS THE CLICK LEAVES IT — the ticked role changes applied — and the targets it goes toward
   (`resolveEffectiveTargets` on the proposal's targets and the goals the click writes; on an applied document the
@@ -231,6 +234,7 @@
 
 ## Per-page blind spots
 
+- **The instruments the user pins on the targets have their own list**: doc/guide/consulente-strumenti.md § Per-page blind spots.
 - **A plan stage that fails leaves the report `ready`** (by design, 2026-11-19): the document's status is the report's; the
   failure lives on `operatingPlan.status` and on «Applica»'s row only.
 - **A plan started in another tab reads «Scrivo il piano operativo…» until the document is read again** (2026-11-19):

@@ -24,6 +24,10 @@ export interface QuoteResult {
   currency: string;
   /** The last trade's time (ISO), when Yahoo gives one: a symbol that stopped updating is told from a live one. */
   quotedAt?: string;
+  /** Yahoo's `quoteType` («EQUITY», «ETF», …): what the Consulente's click creates an instrument as (2026-11-23). */
+  quoteType?: string;
+  /** The instrument's name, the long one first. */
+  name?: string;
   error?: string;
 }
 
@@ -46,11 +50,14 @@ export async function getQuote(ticker: string): Promise<QuoteResult> {
       };
     }
 
+    const name = [quote.longName, quote.shortName].find((text) => typeof text === 'string' && text.trim() !== '');
     return {
       ticker,
       price: quote.regularMarketPrice,
       currency: quote.currency || 'EUR',
       ...(quote.regularMarketTime instanceof Date ? { quotedAt: quote.regularMarketTime.toISOString() } : {}),
+      ...(quote.quoteType ? { quoteType: quote.quoteType } : {}),
+      ...(name ? { name } : {}),
     };
   } catch (error) {
     console.error(`Error fetching quote for ${ticker}:`, error);

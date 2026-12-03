@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import type { Asset } from '@/types/assets';
+import type { Asset, AssetAllocationTarget } from '@/types/assets';
 
 // `goalMath` reaches `assetService`, which initialises the client SDK at import: mocked away,
 // as every pure suite that crosses it does (assistantMonthContextService.test.ts).
@@ -15,10 +15,12 @@ import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdvicePropo
 import {
   buildTargetsFromProposal,
   currentAllocationOnBase,
+  describeRestoredPins,
   findAssetByName,
   lossScenarios,
   planGoalDocument,
   planRoleChanges,
+  restorePinnedSubTargets,
 } from '@/lib/utils/allocationAdviceApply';
 
 const NOW = new Date('2026-10-20T12:00:00.000Z');
@@ -69,6 +71,80 @@ describe('buildTargetsFromProposal', () => {
     expect(targets.bonds).toEqual({ targetPercentage: 40, subCategoryConfig: { enabled: false, categories: [] } });
     expect(targets.cash).toEqual({ targetPercentage: 0, useFixedAmount: true, fixedAmount: 10000, subCategoryConfig: { enabled: false, categories: [] } });
     expect(Object.keys(targets)).toEqual(['equity', 'bonds', 'cash']);
+  });
+
+  // 2026-11-23. Mutation that turned it red: the numbers alone returned, whatever `current` carries.
+  it("keeps the user's specific assets and codes of a level that stays, with the proposal's percentages; without them it is today's output", () => {
+    const targets = buildTargetsFromProposal(PROPOSAL, PINNED);
+    expect(targets.equity.subTargets).toEqual({
+      'All World': { targetPercentage: 70, specificAssetsEnabled: true, specificAssets: [{ name: 'Alfa', targetPercentage: 60, instrument: 'ALFA.MI' }, { name: 'Gamma', targetPercentage: 40 }] },
+      'Small cap': { targetPercentage: 30, instrument: 'IE00TEST0017' },
+    });
+    expect(targets.bonds).toEqual({ targetPercentage: 40, subCategoryConfig: { enabled: false, categories: [] }, instrument: 'OBBL.MI' });
+    const plain = JSON.stringify(buildTargetsFromProposal(PROPOSAL));
+    expect(plain).not.toContain('instrument');
+    expect(JSON.stringify(buildTargetsFromProposal(PROPOSAL, null))).toBe(plain);
+    expect(JSON.stringify(buildTargetsFromProposal(PROPOSAL, { equity: { targetPercentage: 50, subCategoryConfig: { enabled: true, categories: ['All World'] }, subTargets: { 'All World': 100 } } }))).toBe(plain);
+  });
+
+  // 2026-11-23. Mutation that turned it red: the sub-categories matched by position, so the assets moved to another.
+  it('a sub-category the proposal drops loses them, and no other receives them', () => {
+    const only = { ...PROPOSAL, classes: [{ ...PROPOSAL.classes[0], subTargets: [{ name: 'Emergenti', targetPercentage: 100 }] }] };
+    expect(buildTargetsFromProposal(only, PINNED)).toEqual({
+      equity: { targetPercentage: 60, subCategoryConfig: { enabled: true, categories: ['Emergenti'] }, subTargets: { Emergenti: 100 } },
+    });
+  });
+});
+
+/** What the user pinned: two specific assets, a coded sub-category, a coded class. */
+const PINNED: AssetAllocationTarget = {
+  equity: {
+    targetPercentage: 50,
+    subCategoryConfig: { enabled: true, categories: ['all world', 'Small cap'] },
+    subTargets: {
+      'all world': { targetPercentage: 20, specificAssetsEnabled: true, specificAssets: [{ name: 'Alfa', targetPercentage: 60, instrument: 'ALFA.MI' }, { name: 'Gamma', targetPercentage: 40 }] },
+      'Small cap': { targetPercentage: 80, instrument: 'IE00TEST0017' },
+    },
+  },
+  bonds: { targetPercentage: 50, subCategoryConfig: { enabled: false, categories: [] }, instrument: 'OBBL.MI' },
+};
+
+// 2026-11-23. Mutation that turned it red: a renamed pinned sub-target accepted as the review wrote it.
+describe('restorePinnedSubTargets', () => {
+  const withEquity = (subTargets: AllocationAdviceProposal['classes'][number]['subTargets'], rest = PROPOSAL.classes.slice(1)): AllocationAdviceProposal =>
+    ({ ...PROPOSAL, summary: 'Rivista.', classes: [{ ...PROPOSAL.classes[0], subTargets }, ...rest] });
+
+  it('kept in another case: the exact name back, everything else as reviewed', () => {
+    const out = restorePinnedSubTargets(withEquity([{ name: 'ALL  world', targetPercentage: 55, instrument: 'X' }, { name: 'small cap', targetPercentage: 45 }]), PROPOSAL, PINNED);
+    expect(out?.restored).toEqual([]);
+    expect(out?.proposal.classes[0].subTargets).toEqual([{ name: 'All World', targetPercentage: 55, instrument: 'X' }, { name: 'Small cap', targetPercentage: 45 }]);
+    expect(out?.proposal.summary).toBe('Rivista.');
+  });
+
+  it("renamed or removed: the class's sub-targets are the reference's, the missing names in `restored`", () => {
+    const renamed = restorePinnedSubTargets(withEquity([{ name: 'Mondo', targetPercentage: 50 }, { name: 'Small cap', targetPercentage: 50 }]), PROPOSAL, PINNED);
+    expect(renamed?.restored).toEqual(['All World']);
+    expect(renamed?.proposal.classes[0].subTargets).toEqual(PROPOSAL.classes[0].subTargets);
+    const removed = restorePinnedSubTargets(withEquity([]), PROPOSAL, PINNED);
+    expect(removed?.restored).toEqual(['All World', 'Small cap']);
+    expect(removed?.proposal.classes[0].subTargets).toEqual(PROPOSAL.classes[0].subTargets);
+  });
+
+  it('a pinned class given sub-targets is emptied again; the class gone refuses the proposal; nothing pinned leaves it alone', () => {
+    const split = withEquity(PROPOSAL.classes[0].subTargets, [{ ...PROPOSAL.classes[1], subTargets: [{ name: 'Euro', targetPercentage: 100 }] }, PROPOSAL.classes[2]]);
+    const out = restorePinnedSubTargets(split, PROPOSAL, PINNED);
+    expect(out?.proposal.classes[1].subTargets).toEqual([]);
+    expect(out?.restored).toEqual(['Obbligazioni']);
+    expect(restorePinnedSubTargets({ ...PROPOSAL, classes: PROPOSAL.classes.slice(1) }, PROPOSAL, PINNED)).toBeNull();
+    const renamed = withEquity([{ name: 'Mondo', targetPercentage: 100 }]);
+    for (const targets of [null, { equity: { targetPercentage: 50, subTargets: { 'All World': 100 } } } as AssetAllocationTarget]) {
+      expect(restorePinnedSubTargets(renamed, PROPOSAL, targets)).toEqual({ proposal: renamed, restored: [] });
+    }
+  });
+
+  it('says what was put back, one or more', () => {
+    expect(describeRestoredPins(['Tematici'])).toBe("Nota: «Tematici» resta nei target com'era: porta strumenti che hai scelto tu. Per toglierlo, togli prima quegli strumenti in Impostazioni › Allocazione.");
+    expect(describeRestoredPins(['Tematici', 'Mondo'])).toBe("Nota: «Tematici», «Mondo» restano nei target com'erano: portano strumenti che hai scelto tu. Per toglierli, togli prima quegli strumenti in Impostazioni › Allocazione.");
   });
 });
 

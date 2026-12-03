@@ -19,7 +19,10 @@ import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { OperatingPlan, OperatingPlanRow } from '@/lib/utils/operatingPlan';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
 import type { GoalPlan, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
-import { ADVICE_PLAN_TICK_COPY, BOOK_COPY, describePlanAside, describePlanTaxTotal, describeProposalReading, OPERATING_PLAN_PAGE_COPY, type ProposalClassRow } from '@/lib/utils/allocationAdviceNarrative';
+import { countUserInstruments, describeDroppedInstruments, type PreservedTargets } from '@/lib/utils/targetInstruments';
+import type { ProposalExposure } from '@/lib/utils/proposalExposure';
+import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
+import { ADVICE_PLAN_TICK_COPY, BOOK_COPY, describePlanAside, describeAppliedExposure, describeExposure, describePlanTaxTotal, describeProposalReading, OPERATING_PLAN_PAGE_COPY, type ProposalClassRow } from '@/lib/utils/allocationAdviceNarrative';
 import { ACCUMULO_HREF, ACCUMULO_OPEN_LINK } from '@/lib/utils/accumuloCopy';
 import Link from 'next/link';
 import { formatCurrency, formatDate, formatNumberIt, formatPercentageIt, formatSignedPoints } from '@/lib/utils/formatters';
@@ -122,12 +125,47 @@ function ProposalRows({ rows, countUp }: { rows: ProposalClassRow[]; countUp: bo
   );
 }
 
+/**
+ * Under the classes, only when an instrument uses leverage or spans classes (owner, 2026-12-03): what each of them
+ * invests, and the classes whose exposure differs from the money put in.
+ */
+function ExposureBlock({ exposure }: { exposure: ProposalExposure }) {
+  const moved = exposure.rows.filter((row) => Math.abs(row.exposurePct - row.moneyPct) >= 0.05);
+  return (
+    <div className="mt-4 border-t border-border pt-3.5" data-proposal-exposure="">
+      <p className={TILE_SUB_EYEBROW_CLASS}>Esposizione reale · soldi → esposizione</p>
+      {describeExposure(exposure).map((sentence) => (
+        <p key={sentence} className="mt-1 text-[13px] leading-[1.45] text-foreground">{sentence}</p>
+      ))}
+      {moved.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-0.5" aria-label="Soldi investiti ed esposizione per classe">
+          {moved.map((row) => (
+            <li key={row.assetClass} className="flex items-baseline justify-between gap-3 text-[13px] text-foreground">
+              <span>{ASSET_CLASS_LABELS[row.assetClass] ?? row.assetClass}</span>
+              <span className="shrink-0 font-mono tabular-nums">
+                <span className="sr-only">soldi investiti </span>
+                {formatPercentageIt(row.moneyPct, 1)} → <span className="sr-only">esposizione </span>
+                {formatPercentageIt(row.exposurePct, 1)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** «L'allocazione proposta»: the classes against today; the review date and its reason live on «Rischi e revisione». */
-export function proposalPieces(rows: ProposalClassRow[], countUp: boolean): BookPagePieces {
+export function proposalPieces(rows: ProposalClassRow[], countUp: boolean, exposure: ProposalExposure | null = null): BookPagePieces {
   return {
     aside: 'oggi → proposta',
     reading: describeProposalReading(rows),
-    body: <ProposalRows rows={rows} countUp={countUp} />,
+    body: (
+      <>
+        <ProposalRows rows={rows} countUp={countUp} />
+        {exposure && <ExposureBlock exposure={exposure} />}
+      </>
+    ),
     footnote: <p className={FOOTNOTE_CLASS}>Percentuali sulla base della pagina Allocazione (negoziabile e non negoziabile, al netto dei debiti).</p>,
   };
 }
@@ -376,6 +414,10 @@ export interface ApplyPiecesInput {
   goalPlan: GoalPlan | null;
   goalsCount: number;
   applySummary: string;
+  /** The targets the click writes with what the user chose carried over, and what leaves with a dropped level; null without a proposal. */
+  keptTargets: PreservedTargets | null;
+  /** The proposal's real exposure; absent or null when every instrument is plain. */
+  exposure?: ProposalExposure | null;
   applyTargets: boolean;
   setApplyTargets: (value: boolean) => void;
   applyRoles: boolean;
@@ -425,6 +467,26 @@ function AppliedPlanBlock({ input }: { input: ApplyPiecesInput }) {
   );
 }
 
+/** Under «I target»: how many of the user's instruments stay, and what leaves with a level the proposal drops (2026-11-23). */
+function KeptInstrumentLines({ kept }: { kept: PreservedTargets | null }) {
+  if (!kept) return null;
+  const count = countUserInstruments(kept.targets);
+  return (
+    <>
+      {count > 0 && (
+        <p className="text-[12px] leading-[1.45] text-muted-foreground">
+          {count === 1 ? 'Resta lo strumento che hai scelto tu.' : `Restano i ${count} strumenti che hai scelto tu.`}
+        </p>
+      )}
+      {kept.dropped.map((row) => (
+        <p key={`${row.assetClass}|${row.subCategory}`} className="text-[12px] leading-[1.45] text-warning-foreground">
+          {describeDroppedInstruments(row, ASSET_CLASS_LABELS[row.assetClass] ?? row.assetClass)}
+        </p>
+      ))}
+    </>
+  );
+}
+
 /**
  * «Applica»: on a ready report one checkbox per thing it writes — the plan of accumulation's among
  * them —, the plans' warnings and the status line; once applied, the plan the document records, else
@@ -440,9 +502,13 @@ export function applyPieces(input: ApplyPiecesInput): BookPagePieces {
         <div className="mt-3 flex flex-col gap-3">
           <div className="flex items-start gap-3">
             <Checkbox id="apply-targets" checked={input.applyTargets} onCheckedChange={(checked) => input.setApplyTargets(checked === true)} className="mt-0.5" disabled={applyState.phase === 'writing'} />
-            <Label htmlFor="apply-targets" className="min-h-11 cursor-pointer leading-[1.45] desktop:min-h-0">
-              I target e i sotto-target in Impostazioni → Allocazione ({rows.filter((row) => row.proposedPct > 0 || row.fixedAmount !== undefined).length} classi). Sostituiscono quelli di oggi.
-            </Label>
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor="apply-targets" className="min-h-11 cursor-pointer leading-[1.45] desktop:min-h-0">
+                I target e i sotto-target in Impostazioni → Allocazione ({rows.filter((row) => row.proposedPct > 0 || row.fixedAmount !== undefined).length} classi). Sostituiscono quelli di oggi.
+              </Label>
+              {input.exposure && input.exposure.leverage > 1.0005 && <p className="text-[12px] leading-[1.45] text-muted-foreground">{describeAppliedExposure(input.exposure)}</p>}
+              <KeptInstrumentLines kept={input.keptTargets} />
+            </div>
           </div>
           <div className="flex items-start gap-3">
             <Checkbox id="apply-roles" checked={input.applyRoles} onCheckedChange={(checked) => input.setApplyRoles(checked === true)} className="mt-0.5" disabled={applyState.phase === 'writing' || roles.changes.length === 0} />

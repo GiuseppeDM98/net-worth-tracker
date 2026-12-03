@@ -87,7 +87,7 @@ describe('sliceSettings ∘ composeSettingsDocument — the identity', () => {
 
     expect(slices.allocazione.classes.equity.targetPercentage).toBe(60);
     expect(slices.allocazione.classes.bonds.categories).toEqual(['Governativi']);
-    expect(slices.allocazione.classes.crypto).toEqual({ targetPercentage: 0, subCategoryEnabled: false, categories: [], subTargets: [], expanded: false });
+    expect(slices.allocazione.classes.crypto).toEqual({ instrument: '', targetPercentage: 0, subCategoryEnabled: false, categories: [], subTargets: [], expanded: false });
     expect(slices.allocazione.autoCalculate).toBe(false);
     expect(slices.generale.stampDutyRate).toBe(0.2);
     expect(slices.generale.cashflowHistoryStartYear).toBe(2025);
@@ -155,7 +155,7 @@ describe('composeSettingsDocument — the first broken rule, with its tab', () =
   it('drops an unnamed subcategory row before validating and writing, and hands the cleaned tree back', () => {
     const slices = sliceSettings(FULL_PAGE_SETTINGS, DEFAULT_TARGETS);
     const equity = slices.allocazione.classes.equity;
-    equity.subTargets = [...equity.subTargets, { name: '  ', percentage: 15, specificAssetsEnabled: false, specificAssets: [], expanded: false }];
+    equity.subTargets = [...equity.subTargets, { name: '  ', percentage: 15, specificAssetsEnabled: false, specificAssets: [], instrument: '', expanded: false }];
 
     const result = composeOk(slices);
 
@@ -211,7 +211,7 @@ describe('isSliceDirty — the dot on the tab', () => {
   it('sees a renamed sub-target and a changed specific asset', () => {
     const equity = saved.allocazione.classes.equity;
     const renamed = { ...saved, allocazione: { ...saved.allocazione, classes: { ...saved.allocazione.classes, equity: { ...equity, subTargets: [{ ...equity.subTargets[1], name: 'Mid Cap' }, equity.subTargets[0]] } } } };
-    const asset = { ...saved, allocazione: { ...saved.allocazione, classes: { ...saved.allocazione.classes, equity: { ...equity, subTargets: [{ ...equity.subTargets[0], specificAssets: [{ name: 'SWDA', targetPercentage: 61 }, { name: 'VWCE', targetPercentage: 39 }] }, equity.subTargets[1]] } } } };
+    const asset = { ...saved, allocazione: { ...saved.allocazione, classes: { ...saved.allocazione.classes, equity: { ...equity, subTargets: [{ ...equity.subTargets[0], specificAssets: [{ name: 'SWDA', targetPercentage: 61, instrument: '' }, { name: 'VWCE', targetPercentage: 39, instrument: '' }] }, equity.subTargets[1]] } } } };
 
     expect(isSliceDirty('allocazione', renamed, saved)).toBe(true);
     expect(isSliceDirty('allocazione', asset, saved)).toBe(true);
@@ -254,7 +254,7 @@ describe('settingsDraftReducer', () => {
     const withEmptyRow = settingsDraftReducer(loaded, {
       type: 'allocazione/setClass',
       assetClass: 'equity',
-      patch: { subTargets: [...equity.subTargets, { name: '', percentage: 0, specificAssetsEnabled: false, specificAssets: [], expanded: false }] },
+      patch: { subTargets: [...equity.subTargets, { name: '', percentage: 0, specificAssetsEnabled: false, specificAssets: [], instrument: '', expanded: false }] },
     });
     const result = composeOk(withEmptyRow.slices);
     const saved = settingsDraftReducer(withEmptyRow, { type: 'saved', cleaned: result.cleaned });
@@ -280,6 +280,101 @@ describe('settingsDraftReducer', () => {
     const consumed = settingsDraftReducer(focused, { type: 'focusConsumed' });
     expect(consumed.pendingFocus).toBeNull();
     expect(settingsDraftReducer(consumed, { type: 'focusConsumed' })).toBe(consumed);
+  });
+});
+
+// «Ticker o ISIN» (2026-11-23). Seen red with the class's code written with its subcategories on
+// (`classCode` without the leaf condition) and with the dirty check reading every code of the draft.
+describe('the user’s «Ticker o ISIN» on a leaf of the targets', () => {
+  const CODED_TARGETS: AssetAllocationTarget = {
+    ...FULL_PAGE_SETTINGS.targets,
+    equity: {
+      targetPercentage: 55.5,
+      subCategoryConfig: { enabled: true, categories: ['World', 'Small Cap', 'Tematici'] },
+      subTargets: {
+        World: {
+          targetPercentage: 60,
+          specificAssetsEnabled: true,
+          specificAssets: [
+            { name: 'Alfa', targetPercentage: 60, instrument: 'ALFA.MI' },
+            { name: 'Gamma', targetPercentage: 40 },
+          ],
+        },
+        'Small Cap': { targetPercentage: 30, instrument: 'IE00TEST0017' },
+        Tematici: 10,
+      },
+    },
+    crypto: { targetPercentage: 7.5, subCategoryConfig: { enabled: false, categories: [] }, instrument: 'BETA' },
+  };
+  const coded = { ...FULL_PAGE_SETTINGS, targets: CODED_TARGETS };
+  const read = () => sliceSettings(coded, DEFAULT_TARGETS);
+  const withClass = (slices: SettingsSlices, assetClass: 'equity' | 'crypto' | 'cash', patch: object): SettingsSlices => ({
+    ...slices,
+    allocazione: {
+      ...slices.allocazione,
+      classes: { ...slices.allocazione.classes, [assetClass]: { ...slices.allocazione.classes[assetClass], ...patch } },
+    },
+  });
+
+  it('is read on the three levels and written back as it was', () => {
+    const { classes } = read().allocazione;
+
+    expect(classes.crypto.instrument).toBe('BETA');
+    expect(classes.bonds.instrument).toBe('');
+    expect(classes.equity.subTargets.map((row) => row.instrument)).toEqual(['', 'IE00TEST0017', '']);
+    expect(classes.equity.subTargets[0].specificAssets.map((row) => row.instrument)).toEqual(['ALFA.MI', '']);
+    expect(composeOk(read(), coded).document.targets).toEqual(CODED_TARGETS);
+  });
+
+  it('is written upper-cased on a leaf, a number where there is none', () => {
+    const rows = read().allocazione.classes.equity.subTargets;
+    const { targets } = composeOk(
+      withClass(read(), 'equity', { subTargets: [rows[0], { ...rows[1], instrument: '' }, { ...rows[2], instrument: ' alfa.mi ' }] })
+    ).document;
+
+    expect(targets.equity.subTargets?.['Small Cap']).toBe(30);
+    expect(targets.equity.subTargets?.Tematici).toEqual({ targetPercentage: 10, instrument: 'ALFA.MI' });
+  });
+
+  it('is not written on a level that is not a leaf, nor on Liquidità', () => {
+    const rows = read().allocazione.classes.equity.subTargets;
+    let slices = withClass(read(), 'equity', { instrument: 'ALFA.MI', subTargets: [{ ...rows[0], instrument: 'BETA' }, rows[1], rows[2]] });
+    slices = withClass(slices, 'cash', { instrument: 'BETA', subCategoryEnabled: false });
+    const { targets } = composeOk(slices).document;
+
+    expect(targets.equity).not.toHaveProperty('instrument');
+    expect(targets.equity.subTargets?.World).not.toHaveProperty('instrument');
+    expect(targets.cash).not.toHaveProperty('instrument');
+  });
+
+  it('makes the tab dirty on a leaf only, and not for its case', () => {
+    const rows = read().allocazione.classes.equity.subTargets;
+    const dirty = (slices: SettingsSlices) => isSliceDirty('allocazione', slices, read());
+
+    expect(dirty(withClass(read(), 'crypto', { instrument: 'ALFA.MI' }))).toBe(true);
+    expect(dirty(withClass(read(), 'crypto', { instrument: 'beta' }))).toBe(false);
+    expect(dirty(withClass(read(), 'equity', { subTargets: [rows[0], rows[1], { ...rows[2], instrument: 'ALFA.MI' }] }))).toBe(true);
+    // Left on a level that is no longer a leaf: nothing «Salva» would write.
+    expect(dirty(withClass(read(), 'equity', { instrument: 'ALFA.MI' }))).toBe(false);
+    expect(dirty(withClass(read(), 'equity', { subTargets: [{ ...rows[0], instrument: 'BETA' }, rows[1], rows[2]] }))).toBe(false);
+  });
+
+  it('refuses a malformed one and takes the reader to its field, the groups above it open', () => {
+    const rows = read().allocazione.classes.equity.subTargets;
+    const wrong = withClass(read(), 'equity', {
+      subTargets: [{ ...rows[0], specificAssets: [rows[0].specificAssets[0], { ...rows[0].specificAssets[1], instrument: 'due parole' }] }, rows[1], rows[2]],
+    });
+    const result = composeSettingsDocument(wrong, coded);
+    expect(result).toMatchObject({ ok: false, problem: { kind: 'instrument-invalid', assetClass: 'equity', subIndex: 0, assetIndex: 1 } });
+
+    const slice = read().allocazione;
+    const reveal = (where: { subIndex?: number; assetIndex?: number }) => revealTargetProblem({ kind: 'instrument-invalid', assetClass: 'equity', ...where }, slice);
+    expect(reveal({}).fieldId).toBe('target-equity-instrument');
+    expect(reveal({ subIndex: 1 }).fieldId).toBe('target-equity-sub-1-instrument');
+    expect(reveal({ subIndex: 1 }).slice.classes.equity.subTargets[1].expanded).toBe(false);
+    const asset = reveal({ subIndex: 0, assetIndex: 1 });
+    expect(asset.fieldId).toBe('target-equity-sub-0-asset-1-instrument');
+    expect(asset.slice.classes.equity).toMatchObject({ expanded: true, subTargets: [{ expanded: true }, {}, {}] });
   });
 });
 

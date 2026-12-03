@@ -1,12 +1,13 @@
 import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
-import { Asset, AssetClass, AssetAllocationTarget, AssetAllocationSettings, IdealAllocationSettings, AllocationResult, AllocationData } from '@/types/assets';
+import { Asset, AssetClass, AssetAllocationTarget, AssetAllocationSettings, IdealAllocationSettings, AllocationResult, AllocationData, SpecificAssetAllocation } from '@/types/assets';
 import { calculateAssetValue, calculateTotalValue } from './assetService';
 import { expandAssetExposure } from '@/lib/utils/assetExposureUtils';
 import { calculateFormulaEquityPercentage } from '@/lib/utils/equityBondsAutoTargets';
 import { partitionByAllocationRole, ASSET_CLASS_SEQUENCE, NO_SUBCATEGORY_LABEL } from '@/lib/utils/allocationUtils';
 import { DEFAULT_SUB_CATEGORIES } from '@/lib/constants/defaultSubCategories';
+import { matchesSpecificAsset } from '@/lib/utils/instrumentCodes';
 
 const ALLOCATION_TARGETS_COLLECTION = 'assetAllocationTargets';
 
@@ -736,32 +737,18 @@ export function calculateCurrentAllocation(assets: Asset[]): {
  * Only returns assets that match the specified asset class and subcategory.
  *
  * @param assets - Array of all portfolio assets
- * @param specificAssetName - Name or ticker to search for (e.g., "Enel", "AAPL")
+ * @param specificAsset - The row: the name or ticker to search for (e.g., "Enel", "AAPL") and the user's code
  * @param assetClass - Asset class to filter by
  * @param subCategory - Subcategory to filter by
  * @returns Array of matching assets
  */
 function findMatchingAssets(
   assets: Asset[],
-  specificAssetName: string,
+  specificAsset: SpecificAssetAllocation,
   assetClass: string,
   subCategory: string
 ): Asset[] {
-  const searchTerm = specificAssetName.trim().toLowerCase();
-
-  return assets.filter(asset => {
-    // Must match asset class
-    if (asset.assetClass !== assetClass) return false;
-
-    // Must match subcategory
-    if (asset.subCategory !== subCategory) return false;
-
-    // Match on ticker or name (case-insensitive, partial match)
-    const tickerMatch = asset.ticker.toLowerCase().includes(searchTerm);
-    const nameMatch = asset.name.toLowerCase().includes(searchTerm);
-
-    return tickerMatch || nameMatch;
-  });
+  return assets.filter((asset) => matchesSpecificAsset(asset, specificAsset, assetClass, subCategory));
 }
 
 /**
@@ -1041,7 +1028,7 @@ function toLegacyAllocationResult(
 
             // Find matching assets and sum their (market) value. Specific-asset targets are
             // individual unleveraged stocks, so market ≈ notional here.
-            const matchingAssets = findMatchingAssets(assets, specificAsset.name, assetClass, subCategory);
+            const matchingAssets = findMatchingAssets(assets, specificAsset, assetClass, subCategory);
             const specificCurrentValue = matchingAssets.reduce(
               (sum, asset) => sum + calculateAssetValue(asset),
               0

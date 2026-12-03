@@ -24,6 +24,15 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('useAdviceQuotes', () => {
+  // 2026-11-23. Mutation that turned it red: the two fields not copied (the route's body is read field by field).
+  it("carries the instrument's type and name to the click", async () => {
+    authenticatedFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ ticker: 'BETA', price: 20, currency: 'USD', currentPriceEur: 18, quoteType: 'EQUITY', name: 'Beta Inc.' }) } as Response);
+    const { result } = renderHook(() => useAdviceQuotes(['BETA'], { enabled: true }), { wrapper });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.data?.BETA).toEqual({ symbol: 'BETA', price: 20, currency: 'USD', currentPriceEur: 18, quoteType: 'EQUITY', name: 'Beta Inc.' });
+    authenticatedFetch.mockClear();
+  });
+
   it('a symbol through the quote route, a bond by ISIN through Borsa Italiana, each under its own key', async () => {
     const { result } = renderHook(() => useAdviceQuotes(['NEW1.MI'], { enabled: true, isins: ['IT0000000EI1'] }), { wrapper });
     await waitFor(() => expect(result.current.data).toBeDefined());

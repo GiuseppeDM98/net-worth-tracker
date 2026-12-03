@@ -25,6 +25,8 @@ async function fetchQuote(symbol: string): Promise<RawQuote> {
       ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
       ...(typeof body.currentPriceEur === 'number' ? { currentPriceEur: body.currentPriceEur } : {}),
       ...(typeof body.quotedAt === 'string' ? { quotedAt: body.quotedAt } : {}),
+      ...(typeof body.quoteType === 'string' ? { quoteType: body.quoteType } : {}),
+      ...(typeof body.name === 'string' ? { name: body.name } : {}),
     };
   } catch {
     return { symbol, price: null };
