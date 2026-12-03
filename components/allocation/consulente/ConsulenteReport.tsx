@@ -22,7 +22,7 @@ import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { Asset, AssetAllocationSettings, AssetAllocationTarget } from '@/types/assets';
 import type { GoalBasedInvestingData } from '@/types/goals';
 import { calculateAssetValue, updateAssetAllocationRole } from '@/lib/services/assetService';
-import { compareAllocations, setSettings } from '@/lib/services/assetAllocationService';
+import { compareAllocations, getSettings, setSettings } from '@/lib/services/assetAllocationService';
 import { resolveEffectiveTargets } from '@/lib/services/effectiveTargets';
 import { saveGoalData } from '@/lib/services/goalService';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
@@ -42,6 +42,8 @@ import { ConsulenteBook } from './ConsulenteBook';
 import type { ApplyState, PlanRow } from './ConsulenteBookPages';
 import type { BookPageId } from '@/lib/utils/allocationAdviceBook';
 import { buildTargetsFromProposal, currentAllocationOnBase, planGoalDocument, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
+import { buildAppliedTargets, computeProposalExposure } from '@/lib/utils/proposalExposure';
+import { preserveUserInstruments } from '@/lib/utils/targetInstruments';
 import { RUN_STALE_AFTER_MS, runStageStates } from '@/lib/utils/allocationAdviceDocument';
 import { removedGoalIds } from '@/lib/utils/allocationAdviceDraft';
 import { ADVICE_PLAN_TICK_COPY, buildConsulenteVerdict, buildProposalRows, describeAdvicePlanFailure, describeApplySummary, describeRunHeadline } from '@/lib/utils/allocationAdviceNarrative';
@@ -130,6 +132,7 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
   const verdict = useMemo(() => buildConsulenteVerdict(document, todayIso), [document, todayIso]);
   const base = useMemo(() => currentAllocationOnBase(assets, calculateAssetValue), [assets]);
   const rows = useMemo(() => (proposal ? buildProposalRows(proposal, base.pctByClass) : []), [proposal, base.pctByClass]);
+  const candidates = document.instruments?.candidates ?? null;
   const roles = useMemo(() => (proposal ? planRoleChanges(proposal, assets) : { changes: [], unmatched: [] }), [proposal, assets]);
   const goalPlan = useMemo(
     () => (proposal ? planGoalDocument(proposal, goalData, assets, removedGoalIds(document.answers), new Date()) : null),
@@ -156,6 +159,16 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
   // roles applied, the proposal's targets, the goals it writes (none of them is in the cache yet).
   // On an applied report, the live settings and goals.
   const settings = settingsQuery.data ?? null;
+  // What the tick «I target» keeps of the user's specific assets and codes, and what leaves (2026-11-23).
+  const keptTargets = useMemo(
+    () => (proposal ? preserveUserInstruments(buildTargetsFromProposal(proposal), settings?.targets ?? null) : null),
+    [proposal, settings?.targets]
+  );
+  // Leverage and mixed funds: what the proposal's money becomes as exposure, the measure the targets are written in (2026-12-03).
+  const exposure = useMemo(
+    () => (proposal ? computeProposalExposure(proposal, { candidates, assets, userTargets: settings?.targets ?? null }) : null),
+    [proposal, candidates, assets, settings?.targets]
+  );
   const goalsAfter = document.status === 'ready' && applyGoals && goalPlan?.document ? goalPlan.document : goalData;
   const planAssets = useMemo(() => {
     if (document.status !== 'ready' || !applyRoles || roles.changes.length === 0) return assets;
@@ -168,9 +181,9 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
   const planTargets = useMemo(
     () =>
       document.status === 'ready' && proposal
-        ? resolveEffectiveTargets({ ...(settings ?? {}), targets: buildTargetsFromProposal(proposal) } as AssetAllocationSettings, goalsAfter, planAssets).targets
+        ? resolveEffectiveTargets({ ...(settings ?? {}), targets: buildAppliedTargets(proposal, { candidates, assets, userTargets: settings?.targets ?? null }) } as AssetAllocationSettings, goalsAfter, planAssets).targets
         : resolveEffectiveTargets(settings, goalData, planAssets).targets,
-    [document.status, proposal, settings, goalsAfter, goalData, planAssets]
+    [document.status, proposal, candidates, assets, settings, goalsAfter, goalData, planAssets]
   );
   const recordedPlanId = document.status === 'applied' ? (document.applied?.planId ?? null) : null;
   const tickMode: 'tick' | 'button' | null =
@@ -267,7 +280,10 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
     const written = { targetsWritten: false, rolesChanged: 0, goalsWritten: 0 };
     const save = async () => {
       if (applyTargets) {
-        await setSettings(ownerId, { targets: buildTargetsFromProposal(proposal) });
+        // Read again, as Impostazioni's «Salva» does: the write replaces the whole targets document, and a
+        // settings query still pending or stale would drop the user's specific assets and codes (2026-12-02).
+        const current = await getSettings(ownerId);
+        await setSettings(ownerId, { targets: buildAppliedTargets(proposal, { candidates, assets, userTargets: current?.targets ?? null }) });
         written.targetsWritten = true;
       }
       if (applyRoles) {
@@ -319,6 +335,7 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
       verdict={verdict}
       proposal={proposal}
       rows={rows}
+      exposure={exposure}
       roles={roles}
       goalPlan={goalPlan}
       revision={revision}
@@ -330,6 +347,8 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
         goalPlan,
         goalsCount,
         applySummary,
+        keptTargets,
+        exposure,
         applyTargets,
         setApplyTargets,
         applyRoles,

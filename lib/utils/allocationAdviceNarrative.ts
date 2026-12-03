@@ -6,7 +6,8 @@
 
 import type { Narrative, PageVerdictModel } from '@/lib/utils/narrative';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
+import { formatCurrency, formatDate, formatNumberIt, formatPercentageIt } from '@/lib/utils/formatters';
+import type { ProposalExposure } from '@/lib/utils/proposalExposure';
 import { ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
 import type { AdvicePlanBuild } from '@/lib/utils/advicePlan';
 import type { AdvicePlanStep } from '@/lib/services/advicePlanService';
@@ -89,10 +90,13 @@ export function describeLossScenario(pct: number, eur: number): Narrative {
 
 /** «Chiedi una modifica» on the report (2026-10-20): what it does, in the tile's words. */
 export const REVISION_COPY = {
-  reading: 'Una richiesta rilancia solo la revisione (Opus 5.5, un paio di minuti): strategia e strumenti restano, il report e la proposta vengono riscritti e «Applica» scrive quelli nuovi.',
+  reading: 'Una richiesta rilancia solo la revisione e il piano operativo (Opus 5.5, due o tre minuti): strategia e strumenti restano, il report e la proposta vengono riscritti e «Applica» scrive quelli nuovi.',
   label: 'Cosa vuoi cambiare',
   placeholder: 'es. vorrei liberarmi degli ETF obbligazionari e concentrarmi sui bond singoli, per arrivare a 50.000 € in titoli di Stato',
-  running: 'Rivedo il report con la tua richiesta…',
+  running: 'Rivedo il report con la tua richiesta. Intanto puoi leggere le altre pagine.',
+  runningPlan: 'Il report è rivisto. Scrivo il piano operativo.',
+  replyEyebrow: 'Il Consulente risponde',
+  done: 'Il report è riscritto: lo rileggi da «In una frase». Per altro, scrivi una nuova richiesta.',
 } as const;
 
 // ─── The book (2026-11-08) ────────────────────────────────────────────────────
@@ -274,6 +278,26 @@ export function describeProposalReading(rows: ProposalClassRow[]): Narrative {
   });
   out.push(prose('.'));
   return out;
+}
+
+const classLabel = (assetClass: string) => ASSET_CLASS_LABELS[assetClass] ?? assetClass;
+
+/** «ETF 90/60: per 100 € investiti, 90 € in Azioni e 60 € in Obbligazioni.», then the whole, then what Patrimonio does not know. */
+export function describeExposure(exposure: ProposalExposure): string[] {
+  const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : parts[0]);
+  const out = exposure.instruments.map(
+    (item) => `${item.name}: per 100 € investiti, ${list(Object.entries(item.mix).map(([cls, pct]) => `${formatNumberIt(pct, 0)} € in ${classLabel(cls)}`))}.`
+  );
+  if (exposure.leverage > 1.0005) out.push(`Nel complesso il portafoglio si muove come se fosse investito al ${formatPercentageIt(exposure.leverage * 100, 1)}.`);
+  for (const item of exposure.instruments.filter((row) => row.unrecorded)) {
+    out.push(`In Patrimonio ${item.name} è registrato senza composizione: finché non la aggiungi, Allocazione lo conta tutto in ${classLabel(item.assetClass)}.`);
+  }
+  return out;
+}
+
+/** Under «I target»: why they pass 100. */
+export function describeAppliedExposure(exposure: ProposalExposure): string {
+  return `Sono scritti come esposizione, la misura della pagina Allocazione: sommano ${formatPercentageIt(exposure.leverage * 100, 1)}, perché uno strumento a leva conta in più classi.`;
 }
 
 /** What «Applica» writes; with a plan, what the same click does to it (2026-11-20). */

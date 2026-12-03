@@ -178,12 +178,13 @@ describe('runAllocationAdvice', () => {
     ytdMock.mockResolvedValue({ portfolio: EMPTY_PORTFOLIO });
     cashflowMock.mockResolvedValue(EMPTY_CASHFLOW_INPUTS);
     planMock.mockResolvedValue({ read: true, plan: null });
+    assetsMock.mockResolvedValue([]);
   });
 
   it('runs the stages in order (the operating plan the last), on their models, efforts and formats, with web search only for the instruments, and persists each', async () => {
     const reviewed = { ...PROPOSAL, summary: 'Rivista.' };
     const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(reviewed), 'end_turn', 'opus'), message(planText, 'end_turn', 'opus'));
-    assetsMock.mockResolvedValueOnce([ORNITORINCO]);
+    assetsMock.mockResolvedValue([ORNITORINCO]);
     const stages: string[] = [];
 
     const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: (stage) => stages.push(stage), now: new Date('2026-10-20T10:00:00.000Z') });
@@ -295,6 +296,9 @@ describe('runAllocationAdvice', () => {
 
 // ── One request per stage (Vercel Hobby's 300 s ceiling, 2026-10-20) ─────────────────────
 describe('runAllocationAdviceStage', () => {
+  beforeEach(() => {
+    assetsMock.mockResolvedValue([]);
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -978,5 +982,113 @@ describe('the operating plan stage', () => {
     }
     expect(patchMock).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalled();
+  });
+});
+
+// ── The user's instruments (2026-11-23): the block in the prompts, the guard on what a review rewrites ─────
+describe("the user's instruments on the run", () => {
+  const sub = (name: string, targetPercentage: number) => ({ name, targetPercentage });
+  const withEquity = (summary: string, ...subTargets: ReturnType<typeof sub>[]) => ({ ...PROPOSAL, summary, classes: [{ ...PROPOSAL.classes[0], subTargets }, PROPOSAL.classes[1]] });
+  const STRATEGY = withEquity('Strategia.', sub('Tematici', 70), sub('Mondo', 30));
+  const PREVIOUS = withEquity('Report di prima.', sub('Tematici', 40), sub('Mondo', 60));
+  const PINNED = { equity: { targetPercentage: 60, subCategoryConfig: { enabled: true, categories: ['Tematici'] }, subTargets: { Tematici: { targetPercentage: 100, specificAssetsEnabled: true, specificAssets: [{ name: 'Alfa', targetPercentage: 100, instrument: 'ALFA.MI' }] } } } };
+  const BLOCK = 'Azioni › Tematici — asset specifici: Alfa [ALFA.MI] 100% (non posseduto)';
+  const NOTE = "\n\nNota: «Tematici» resta nei target com'era: porta strumenti che hai scelto tu. Per toglierlo, togli prima quegli strumenti in Impostazioni › Allocazione.";
+  const subTargetsOf = (document: AllocationAdviceDocument) => document.report?.proposal?.classes[0].subTargets.map((row) => [row.name, row.targetPercentage]);
+  const searched = (): AllocationAdviceDocument => ({
+    ...afterStrategy(),
+    strategy: { markdown: 'S', proposal: STRATEGY as never, model: 'opus', finishedAt: NOW },
+    instruments: { markdown: 'I', candidates: null, model: 'sonnet', webSearchUsed: true, finishedAt: NOW },
+  });
+  const reported = (): AllocationAdviceDocument => ({ ...searched(), status: 'ready', report: { markdown: 'R', proposal: PREVIOUS as never, model: 'opus', finishedAt: NOW } });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    patchMock.mockResolvedValue(undefined);
+    historyMock.mockResolvedValue([]);
+    getMock.mockResolvedValue(null);
+    ytdMock.mockResolvedValue({ portfolio: EMPTY_PORTFOLIO });
+    cashflowMock.mockResolvedValue(EMPTY_CASHFLOW_INPUTS);
+    planMock.mockResolvedValue({ read: true, plan: null });
+    assetsMock.mockResolvedValue([]);
+    settingsMock.mockResolvedValue({ targets: PINNED });
+  });
+
+  // Mutation that turned it red: the model's proposal stored as it came.
+  it('a review that renames a pinned sub-target stores the strategy’s and says so at the end of the report', async () => {
+    answerWith(message(reviewText(withEquity('Rivista.', sub('Temi', 50), sub('Mondo', 50)))));
+    const closed = await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn() });
+    expect(subTargetsOf(closed)).toEqual([['Tematici', 70], ['Mondo', 30]]);
+    expect(closed.report?.proposal?.summary).toBe('Rivista.');
+    expect(closed.report?.markdown).toBe(`# In una frase\nReport.${NOTE}`);
+    expect(patchMock.mock.calls.at(-1)?.[1]).toMatchObject({ report: closed.report });
+  });
+
+  it('a revision is held to the PREVIOUS report, not to the strategy', async () => {
+    answerWith(message(reviewText(withEquity('Su richiesta.', sub('Mondo', 100)))));
+    const revised = await runAllocationAdviceStage({ userId: 'u1', stage: 'revise', document: reported(), request: 'togli i tematici', onStage: vi.fn() });
+    expect(subTargetsOf(revised)).toEqual([['Tematici', 40], ['Mondo', 60]]);
+    expect(revised.report?.markdown).toBe(`# In una frase\nReport.${NOTE}`);
+  });
+
+  it('a pinned class gone refuses the reviewed proposal: the strategy stands', async () => {
+    const gone = { ...PROPOSAL, summary: 'Senza azioni.', classes: [{ ...PROPOSAL.classes[1], targetPercentage: 100 }] };
+    answerWith(message(reviewText(gone)));
+    const closed = await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn() });
+    expect(closed.report?.proposal?.summary).toBe('Strategia.');
+    expect(closed.report?.markdown).toBe('# In una frase\nReport.');
+  });
+
+  it('with nothing pinned both store what the model wrote', async () => {
+    settingsMock.mockResolvedValue({ targets: { equity: { targetPercentage: 60, subTargets: { Tematici: 100 } } } });
+    answerWith(message(reviewText(withEquity('Rivista.', sub('Temi', 100)))), message(reviewText(withEquity('Su richiesta.', sub('Altri temi', 100)))));
+    const closed = await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn() });
+    expect(subTargetsOf(closed)).toEqual([['Temi', 100]]);
+    expect(closed.report?.markdown).toBe('# In una frase\nReport.');
+    const revised = await runAllocationAdviceStage({ userId: 'u1', stage: 'revise', document: reported(), request: 'x', onStage: vi.fn() });
+    expect(subTargetsOf(revised)).toEqual([['Altri temi', 100]]);
+  });
+
+  // Mutation that turned it red: the block left out of the context, or of a stage's own read.
+  it('the strategy, the interview, the search, the review and the revision read the block, in the user turn, once', async () => {
+    const round = JSON.stringify({ note: 'Nota.', satisfied: true, questions: [] });
+    const calls = answerWith(message(strategyText(STRATEGY)), message(instrumentsText), message(reviewText(STRATEGY)), message(reviewText(PREVIOUS)), message(round));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: searched(), onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'revise', document: reported(), request: 'x', onStage: vi.fn(), now: NOW });
+    await runInterviewRound({ userId: 'u1', answers: ANSWERS, previousRounds: [], onRound: vi.fn(), now: NOW });
+    expect(calls).toHaveBeenCalledTimes(5);
+    for (const call of calls.mock.calls) {
+      expect(userTurn(call).split(BLOCK)).toHaveLength(2);
+      expect((call[0] as unknown as { system: string }).system).not.toContain('ALFA.MI');
+    }
+    // In the context it closes the data, after PIANO DI ACCUMULO.
+    expect(userTurn(calls.mock.calls[0])).toMatch(/Nessun piano di accumulo attivo\.[^\n]*\n\n--- SCELTE DELL'UTENTE SUI TARGET/);
+  });
+
+  // 2026-12-03. Red with the block left out of either stage, and with the strategy's proposal in the revision's.
+  it('a leveraged candidate: the review reads the exposure of the strategy, the revision the one of the report', async () => {
+    const candidates = { sleeves: [{ assetClass: 'equity' as const, subTarget: 'Mondo', candidates: [{ name: 'ETF ornitorinco', exchange: 'XMIL', note: '', exposure: { equity: 90, bonds: 60 } }] }] };
+    const withFund = (document: AllocationAdviceDocument) => ({ ...document, instruments: { ...document.instruments!, candidates } });
+    const calls = answerWith(message(reviewText(STRATEGY)), message(reviewText(PREVIOUS)), message(reviewText(STRATEGY)));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: withFund(searched()), onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'revise', document: withFund(reported()), request: 'x', onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn(), now: NOW });
+    const line = (index: number) => userTurn(calls.mock.calls[index]).match(/Totale: esposizione [^\n]*/)?.[0];
+    // 60% in equities: 30% of it in the fund, then 60% of it.
+    expect(line(0)).toBe('Totale: esposizione 109% dei soldi investiti.');
+    expect(line(1)).toBe('Totale: esposizione 118% dei soldi investiti.');
+    expect(line(2)).toBeUndefined();
+  });
+
+  it('with nothing pinned no prompt names the block', async () => {
+    settingsMock.mockResolvedValue(null);
+    const calls = answerWith(message(strategyText(STRATEGY)), message(reviewText(STRATEGY)));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn(), now: NOW });
+    for (const call of calls.mock.calls) expect(userTurn(call)).not.toContain('SCELTE DELL');
   });
 });

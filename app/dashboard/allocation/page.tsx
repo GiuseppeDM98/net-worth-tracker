@@ -87,7 +87,7 @@ import {
   deriveTargetLeverageRatio,
 } from '@/lib/services/assetAllocationService';
 import { resolveEffectiveTargets } from '@/lib/services/effectiveTargets';
-import type { LeveragePlanInputs } from '@/lib/utils/leverageAwareAllocationUtils';
+import { needsLeverageEngine, LEVERAGED_TARGET_THRESHOLD, type LeveragePlanInputs } from '@/lib/utils/leverageAwareAllocationUtils';
 import type { Asset } from '@/types/assets';
 import {
   applyRebalanceBand,
@@ -313,9 +313,10 @@ export default function AllocationPage() {
   const excludedGroup = useMemo(() => summarizeHoldings(excludedHoldings), [excludedHoldings]);
   const targetLeverageRatio = useMemo(() => deriveTargetLeverageRatio(targets), [targets]);
 
-  // The instrument-aware planner inputs — only when the portfolio actually has leverage.
+  // The instrument-aware planner inputs — only with leverage in the portfolio, or asked by the targets
+  // with the instrument for it still to be bought.
   const leverageInputs = useMemo<LeveragePlanInputs | undefined>(() => {
-    if (!allocation || !allocation.hasLeveragedExposure) return undefined;
+    if (!allocation || !needsLeverageEngine(allocation.hasLeveragedExposure, targetLeverageRatio, tradableAssets)) return undefined;
     const currentNotionalByAssetClass: Record<string, number> = {};
     for (const [assetClass, data] of Object.entries(allocation.byAssetClass)) {
       currentNotionalByAssetClass[assetClass] = data.currentValue;
@@ -332,7 +333,9 @@ export default function AllocationPage() {
       currentNotionalTotal: allocation.notionalValue,
       currentMarketTotal: allocation.marketValue,
       targetPercentageByAssetClass,
-      targetLeverageRatio,
+      // The leverage those effective targets add up to, so the engine's two aims agree: with a fixed
+      // cash amount the Settings' sum is measured on what is left of the capital.
+      targetLeverageRatio: Object.values(targetPercentageByAssetClass).reduce((sum, value) => sum + value, 0) / 100,
     };
   }, [allocation, tradableAssets, targetLeverageRatio]);
 
@@ -424,7 +427,7 @@ export default function AllocationPage() {
   const classCount = activeGaps.length;
   const hasAssets = classCount > 0;
   usePreloadWhenIdle(ACCUMULO_LAZY, hasAssets && !!composed);
-  const leverageInPlay = !!bandedAllocation && (bandedAllocation.hasLeveragedExposure || targetLeverageRatio > 1.01);
+  const leverageInPlay = !!bandedAllocation && (bandedAllocation.hasLeveragedExposure || targetLeverageRatio > LEVERAGED_TARGET_THRESHOLD);
   const leverageReading = useMemo(
     () => (bandedAllocation && leverageInPlay ? { current: bandedAllocation.leverageRatio, target: targetLeverageRatio } : null),
     [bandedAllocation, leverageInPlay, targetLeverageRatio],

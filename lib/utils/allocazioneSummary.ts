@@ -17,6 +17,7 @@ import {
   ASSET_CLASS_LABELS,
   assetClassSequenceIndex,
   buildContributionPlan,
+  buildHoldings,
   buildRebalancePlan,
   buildWithdrawalPlan,
   holdingLabel,
@@ -28,6 +29,7 @@ import {
   type RebalanceMove,
 } from '@/lib/utils/allocationUtils';
 import {
+  isNeverBoughtInstrument,
   planInstrumentContribution,
   planInstrumentRebalance,
   planInstrumentWithdrawal,
@@ -358,7 +360,7 @@ export interface PlanInputs {
   holdings: AllocatableHolding[];
   /** Euro a plan may actually sell per class (`sumTradableByClass`). */
   tradableByClass: Record<string, number>;
-  /** Present only when the portfolio has leveraged exposure: the instrument engine takes over. */
+  /** Present only when `needsLeverageEngine` says so: the instrument engine takes over. */
   leverage?: LeveragePlanInputs;
   labels?: Record<string, string>;
 }
@@ -524,7 +526,7 @@ interface TradeLeg {
  * id, which is what `estimatePlanSaleTax` prices. A sleeve carries the whole order in
  * `order` (amount and ticker), so the reader can put «NTSG · Azioni» and «NTSG · Obbligazioni» back together.
  */
-function splitTradeIntoLegs(trade: InstrumentTrade, sleeves: AllocatableHolding[]): TradeLeg[] {
+function splitTradeIntoLegs(trade: InstrumentTrade, sleeves: AllocatableHolding[], held: boolean): TradeLeg[] {
   const size = Math.abs(trade.amount);
   const isBuy = trade.amount > 0;
   const total = sleeves.reduce((sum, sleeve) => sum + sleeve.value, 0);
@@ -543,6 +545,7 @@ function splitTradeIntoLegs(trade: InstrumentTrade, sleeves: AllocatableHolding[
 
   return sleeves.map((sleeve) => {
     const amount = (size * sleeve.value) / total;
+    const currentValue = held ? sleeve.value : 0;
     return {
       assetClass: sleeve.assetClass,
       amount,
@@ -550,8 +553,8 @@ function splitTradeIntoLegs(trade: InstrumentTrade, sleeves: AllocatableHolding[
         key: sleeve.id,
         label: holdingLabel(sleeve),
         amount,
-        currentValue: sleeve.value,
-        newValue: isBuy ? sleeve.value + amount : Math.max(0, sleeve.value - amount),
+        currentValue,
+        newValue: isBuy ? currentValue + amount : Math.max(0, currentValue - amount),
         newPercentage: 0,
         targetPercentage: 0,
         children: [],
@@ -562,16 +565,22 @@ function splitTradeIntoLegs(trade: InstrumentTrade, sleeves: AllocatableHolding[
   });
 }
 
-/** Every visible leg of `trades`, bucketed by class; a trade finds its sleeves through `assetId`. */
-function legsByClass(trades: InstrumentTrade[], holdings: AllocatableHolding[]): Map<string, TradeLeg[]> {
+/**
+ * Every visible leg of `trades`, bucketed by class; a trade finds its sleeves through `assetId`. A
+ * never-bought instrument has no holding (`buildHoldings` drops a zero value): its sleeves are the
+ * ones it will have, valued by their composition alone.
+ */
+function legsByClass(trades: InstrumentTrade[], { holdings, leverage }: PlanInputs): Map<string, TradeLeg[]> {
   const sleevesByAsset = new Map<string, AllocatableHolding[]>();
-  for (const holding of holdings) {
+  const toBuy = buildHoldings((leverage?.tradableAssets ?? []).filter(isNeverBoughtInstrument), () => 1);
+  for (const holding of [...holdings, ...toBuy]) {
     const assetId = holding.assetId ?? holding.id;
     sleevesByAsset.set(assetId, [...(sleevesByAsset.get(assetId) ?? []), holding]);
   }
+  const unbought = new Set(toBuy.map((holding) => holding.assetId));
   const byClass = new Map<string, TradeLeg[]>();
   for (const trade of trades) {
-    for (const leg of splitTradeIntoLegs(trade, sleevesByAsset.get(trade.assetId) ?? [])) {
+    for (const leg of splitTradeIntoLegs(trade, sleevesByAsset.get(trade.assetId) ?? [], !unbought.has(trade.assetId))) {
       if (leg.amount < MIN_VISIBLE_AMOUNT) continue;
       byClass.set(leg.assetClass, [...(byClass.get(leg.assetClass) ?? []), leg]);
     }
@@ -593,7 +602,7 @@ const classLabel = (assetClass: string, labels: Record<string, string>): string 
  */
 function groupFlowTrades(plan: LeverageAwarePlan, inputs: PlanInputs, labels: Record<string, string>): PlanNode[] {
   const nodes: PlanNode[] = [];
-  for (const [assetClass, legs] of legsByClass(plan.trades, inputs.holdings)) {
+  for (const [assetClass, legs] of legsByClass(plan.trades, inputs)) {
     const notionalAfter = plan.resultingNotionalByAssetClass[assetClass] ?? 0;
     nodes.push({
       key: assetClass,
@@ -620,8 +629,8 @@ function groupFlowTrades(plan: LeverageAwarePlan, inputs: PlanInputs, labels: Re
  */
 function groupRebalanceTrades(plan: LeverageAwarePlan, inputs: PlanInputs, labels: Record<string, string>): RebalanceMove[] {
   const sides = [
-    ['VENDI', legsByClass(plan.trades.filter((trade) => trade.amount < 0), inputs.holdings)],
-    ['COMPRA', legsByClass(plan.trades.filter((trade) => trade.amount > 0), inputs.holdings)],
+    ['VENDI', legsByClass(plan.trades.filter((trade) => trade.amount < 0), inputs)],
+    ['COMPRA', legsByClass(plan.trades.filter((trade) => trade.amount > 0), inputs)],
   ] as const;
   const moves: RebalanceMove[] = [];
   for (const [action, byClass] of sides) {
@@ -661,6 +670,7 @@ export function buildPlanView(mode: PlanMode, amount: number, inputs: PlanInputs
         leverage.currentMarketTotal,
         leverage.targetPercentageByAssetClass,
         leverage.targetLeverageRatio,
+        inputs.bySubCategory,
       );
       return { mode, moves: groupRebalanceTrades(plan, inputs, labels), trades: plan.trades, resultingLeverageRatio: plan.resultingLeverageRatio };
     }
@@ -689,6 +699,7 @@ export function buildPlanView(mode: PlanMode, amount: number, inputs: PlanInputs
         leverage.targetPercentageByAssetClass,
         safeAmount,
         leverage.targetLeverageRatio,
+        inputs.bySubCategory,
       );
       return { mode, amount: safeAmount, nodes: groupFlowTrades(plan, inputs, labels), trades: plan.trades, overTarget: [] };
     }
@@ -719,6 +730,7 @@ export function buildPlanView(mode: PlanMode, amount: number, inputs: PlanInputs
         leverage.targetPercentageByAssetClass,
         Math.min(gross, tradableTotal),
         leverage.targetLeverageRatio,
+        inputs.bySubCategory,
       );
       return { nodes: groupFlowTrades(plan, inputs, labels), trades: plan.trades };
     });

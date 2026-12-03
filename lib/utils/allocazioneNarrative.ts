@@ -586,12 +586,12 @@ export function describePlanFooter(mode: PlanMode, leveraged: boolean, taxEstima
     : 'Le tasse sulla plusvalenza non sono considerate.';
   if (mode === 'rebalance') {
     return leveraged
-      ? `Operazioni sugli strumenti reali che detieni, a saldo cassa nullo, per riportare l'esposizione nozionale di ogni classe verso il target. ${taxNote} ${disclaimer}`
+      ? `Operazioni sugli strumenti che detieni o non ancora comprati, a saldo cassa nullo, per riportare l'esposizione nozionale di ogni classe verso il target. ${taxNote} ${disclaimer}`
       : `Le vendite sono limitate a ciò che puoi negoziare. ${taxNote} ${disclaimer}`;
   }
   if (mode === 'contribute') {
     return leveraged
-      ? `Ripartisce la nuova liquidità sugli strumenti reali che detieni (solo acquisti), verso l'esposizione nozionale target di ogni classe. ${disclaimer}`
+      ? `Ripartisce la nuova liquidità sugli strumenti che detieni o non ancora comprati (solo acquisti), verso l'esposizione nozionale target di ogni classe. ${disclaimer}`
       : `Colma prima le classi e le sottocategorie sotto target, senza vendere nulla. Sul singolo strumento segue i tuoi asset specifici, se configurati; altrimenti ripartisce in proporzione a quanto detieni. ${disclaimer}`;
   }
   return leveraged

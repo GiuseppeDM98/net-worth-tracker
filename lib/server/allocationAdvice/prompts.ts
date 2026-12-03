@@ -33,6 +33,7 @@ import { formatCashflowBlockSection, type AssistantPromptParts } from '@/lib/ser
 // Types only: the prompts' tests never load `server-only` nor the Admin SDK through the reader.
 import type { AccumulationPlanRead } from './accumulationPlan';
 import type { InstallmentLineStatus } from '@/types/accumulationPlan';
+import type { ProposalExposure } from '@/lib/utils/proposalExposure';
 import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
 import { roundToCents } from '@/lib/utils/cents';
 import { formatNumberIt } from '@/lib/utils/formatters';
@@ -167,11 +168,19 @@ const STRATEGY_CONTRACT = [
   '',
   'In `proposal` la proposta strutturata, con questi campi:',
   PROPOSAL_SCHEMA_TEXT,
-  'Vincoli: le "targetPercentage" delle classi senza "fixedAmount" sommano esattamente a 100; ogni classe compare una volta; i nomi in "assetName" sono copiati ESATTAMENTE dal blocco STRUMENTI; una riga «0 quote, mai comprato» è uno strumento già creato e mai acquistato: non è posseduto e non pesa nell\'allocazione, ma un sotto-target che gli corrisponde lo nomina in "instrument" con quel nome; "assetRoles" contiene solo gli strumenti il cui ruolo deve CAMBIARE o che l\'utente ha nominato (casa, fondi pensione, illiquidi), non tutti; un sotto-target che corrisponde a uno strumento già posseduto lo nomina in "instrument". Il nome di un sotto-target è la SOTTOCATEGORIA che gli strumenti posseduti portano già nel blocco STRUMENTI (es. «All World», «Bond Singoli»): un sotto-target con un nome nuovo resta vuoto finché l\'utente non riclassifica lo strumento a mano — se lo proponi, dillo nel testo.',
+  'Vincoli: le "targetPercentage" delle classi senza "fixedAmount" sommano esattamente a 100; ogni classe compare una volta; i nomi in "assetName" sono copiati ESATTAMENTE dal blocco STRUMENTI; una riga «0 quote, mai comprato» è uno strumento già creato e mai acquistato: non è posseduto e non pesa nell\'allocazione, ma un sotto-target che gli corrisponde lo nomina in "instrument" con quel nome; "assetRoles" contiene solo gli strumenti il cui ruolo deve CAMBIARE o che l\'utente ha nominato (casa, fondi pensione, illiquidi), non tutti; un sotto-target che corrisponde a uno strumento già posseduto lo nomina in "instrument". Il nome di un sotto-target è la SOTTOCATEGORIA che gli strumenti posseduti portano già nel blocco STRUMENTI (es. «All World», «Bond Singoli»): un sotto-target con un nome nuovo resta vuoto finché l\'utente non riclassifica lo strumento a mano — se lo proponi, dillo nel testo. ' +
+    // What the user pinned in Impostazioni (owner, 2026-11-23): the block is in the data, only when there is something.
+    'Il blocco «SCELTE DELL\'UTENTE SUI TARGET» elenca ciò che l\'utente ha fissato da sé in Impostazioni: gli asset specifici di una sottocategoria con il loro peso, e lo «strumento voluto» di una classe o di una sottocategoria. Non li cambi, non li ripesi e non ne proponi altri per quel livello. Se tieni un sotto-target che ha asset specifici ne ricopi il nome ESATTO e non scrivi "instrument"; se lo togli, di\' nel testo che i suoi asset specifici escono con lui. Per uno «strumento voluto: X» tieni il nome ESATTO del sotto-target e scrivi X in "instrument"; se lo ritieni inadatto dillo nel testo, ma resta quello.',
+  // Money and exposure (owner, 2026-12-03): the app converts, the model reasons.
+  "Le percentuali di `proposal` sono SOLDI INVESTITI e sommano a 100; i target attuali nei dati, quando il blocco lo dice, sono ESPOSIZIONE e possono superare 100: non confrontarli come se fossero la stessa misura. Uno strumento a leva o che unisce più classi (per esempio un fondo che per 100 € investe 90 € in azioni e 60 € in futures su titoli di Stato) sta per intero nel sotto-target della sua classe: la conversione in esposizione la fa l'app, e le sue gambe nelle altre classi non sono sotto-target da proporre. Nel testo però ragiona sull'esposizione vera: di' quanto investe in ciascuna classe per 100 €, che cosa cambia davvero nel portafoglio e da dove viene il rendimento atteso in più (la gamba aggiunta, meno il costo del finanziamento), con il rischio di un ribasso insieme di azioni e titoli di Stato. Se l'utente si aspetta un effetto diverso da quello vero (per esempio più azioni da un fondo che ne tiene il 90%), correggilo con garbo.",
+  // Where the reserve sits (owner, 2026-12-03): the first real run put it all on the account with no word on when that ends.
+  "Nella classe Liquidità di' dove sta la riserva: sul conto quello che può servire entro pochi mesi (le spese vicine che l'utente ha nominato, più un cuscinetto), in un fondo monetario il resto, se la cifra e il tempo ripagano commissioni e tasse. Se oggi conviene tenere tutto sul conto, di' perché, e da quando (una data o un evento) e quanta parte riportare in un fondo monetario. Di' in una riga che un fondo monetario non è un conto: per usarlo va venduto e servono alcuni giorni. Il piano operativo non compra fondi monetari: quell'acquisto lo fa l'utente a mano, e va detto.",
   // The goals' contributions and the cash reserve rest on the cashflow block (owner, 2026-11-01).
   'I "monthlyContribution" degli obiettivi stanno dentro la mediana del risparmio mensile del blocco CASHFLOW 12 MESI (se la superano, dillo e perché); la riserva di liquidità si misura sulla spesa mensile mediana e sui conti liquidi del blocco.',
   // The bonds by horizon (owner, 2026-11-08, after the interview's phase F on the mirror): the block OBBLIGAZIONI is the data, the goals' dates the horizons.
-  "Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale obiettivo serve, a partire dalle scadenze degli obiettivi e dal blocco OBBLIGAZIONI (le scadenze dei titoli); non scrivere la duration di un ETF in numeri: la verifica il secondo agente con la ricerca web, tu descrivi l'orizzonte che il sotto-target deve coprire. Se l'orizzonte di un obiettivo resta scoperto, proponi il sotto-target che lo copre e di' che resta vuoto finché l'utente non ci mette uno strumento; se le scadenze possedute sono già allineate, dillo in una riga.",
+  // Two jobs (owner, 2026-12-03, on the mirror tour): until then every bond had to serve a goal, and a stabilising share had no place.
+  "Le obbligazioni fanno due lavori, e nel testo li tieni distinti. Il primo è una cifra a una data: la quota che serve gli obiettivi con una scadenza. Il secondo è rendere più stabile il portafoglio: attenuare i ribassi e avere qualcosa da vendere quando le azioni scendono. Per il secondo di' SEMPRE quanta parte del portafoglio gli dai e perché, a partire da età, orizzonte, tolleranza alle perdite e vicinanza del momento in cui userà i soldi: può essere zero, ma è una scelta da motivare, non un'omissione. Conta in questo lavoro anche la gamba obbligazionaria di uno strumento a leva: quella gamba non dà una cifra a una data e non serve un obiettivo con una scadenza.",
+  "Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l'obiettivo che serve, o la stabilità del portafoglio —, a partire dalle scadenze degli obiettivi e dal blocco OBBLIGAZIONI (le scadenze dei titoli); non scrivere la duration di un ETF in numeri: la verifica il secondo agente con la ricerca web, tu descrivi l'orizzonte che il sotto-target deve coprire. Se l'orizzonte di un obiettivo resta scoperto, proponi il sotto-target che lo copre e di' che resta vuoto finché l'utente non ci mette uno strumento; se le scadenze possedute sono già allineate, dillo in una riga.",
   // A goal with a date and an amount wants a known sum on that date (owner, 2026-11-20, on the mirror tour of the one-click «Applica»).
   "Un obiettivo con una scadenza e un importo, servito dalle obbligazioni, chiede una cifra certa a quella data: proponi per lui un titolo di Stato tenuto a scadenza (un BTP, o un BTP€i se la cifra va protetta dall'inflazione) che scade entro l'anno dell'obiettivo, in un sotto-target che nel testo nomina l'obiettivo e l'anno di scadenza cercato. Un ETF obbligazionario non ha una scadenza: al posto del titolo lo proponi solo se l'utente nel colloquio ha scelto gli ETF per quell'obiettivo, e allora dici in una riga cosa perde (il suo prezzo a quella data non è garantito).",
   // The previous paths (owner, 2026-11-08): what changed since then, and whether the facts or the words moved it.
@@ -370,6 +379,8 @@ export const INTERVIEW_CONTRACT = [
   "Hai davanti le risposte del percorso e i dati dell'intero portafoglio e del cashflow. Fai da amico critico: chiedi SOLO ciò che i dati o le risposte rendono dubbio e che cambierebbe la strategia. Esempi del genere di dubbio: un reddito concentrato su una sola fonte con un orizzonte lungo e una tolleranza alle perdite alta; un obiettivo entro pochi anni con molte azioni; una riserva di emergenza che i conti liquidi non coprono; una rata di prestito accanto a «niente da evitare».",
   'Non chiedere ciò che le risposte dicono già. Non dare consigli, non proporre allocazioni, non giudicare il mercato.',
   "Le obbligazioni: se il blocco OBBLIGAZIONI elenca titoli o ETF, o la classe dovrà avere peso nel piano, chiedi a cosa servono (quale obiettivo, quale orizzonte), se l'utente preferisce titoli singoli, ETF o entrambi, e quali scadenze vuole coprire — nel `why` le scadenze che il blocco riporta, mai una duration in numeri: il blocco non ne riporta. Se un obiettivo ha una scadenza e un importo e le obbligazioni lo servono, fra le opzioni c'è un titolo singolo che scade vicino a quella data, tenuto a scadenza, e nel `why` dici perché: la cifra a scadenza è nota, un ETF obbligazionario a quella data non la garantisce.",
+  // 2026-12-03: the round before a revision promised «con «Applica» la sottocategoria sparisce», and the guard put it back.
+  "Le scelte del blocco «SCELTE DELL'UTENTE SUI TARGET» restano: né una revisione né «Applica» le tolgono, le rinominano o le ripesano. Se la richiesta di modifica chiede di farlo, dillo nella `note` — la sottocategoria resta, e per toglierla l'utente deve prima togliere quegli strumenti in Impostazioni › Allocazione e poi rifare il percorso — e non fare domande su come distribuire il suo peso; mai scrivere che quella sottocategoria sparirà. Le domande restano solo per il resto della richiesta: se non c'è altro, `satisfied` è true e `questions` è vuota.",
   '',
   '# Cosa devi produrre',
   "La risposta è UN oggetto JSON con tre campi, in quest'ordine: `note`, `satisfied`, `questions`.",
@@ -436,7 +447,7 @@ export function buildInterviewPrompt(
 
 const CANDIDATES_SCHEMA_TEXT = [
   '```instrument-candidates',
-  '{ "sleeves": [ { "assetClass": chiave di classe, "subTarget": nome del sotto-target, "candidates": [ { "name": string, "isin"?: string, "ticker"?: string, "yahooSymbols"?: [ string ] (da 1 a 3 simboli con cui Yahoo Finance quota lo strumento: il primo sulla borsa indicata dall\'utente, poi altri listini in euro, es. "SWDA.MI", "EUNL.DE", "IWDA.AS"), "exchange": string, "policy"?: "accumulazione" | "distribuzione", "ter"?: number (percento annuo, es. 0.2), "duration"?: number (anni: la duration effettiva di un ETF obbligazionario, verificata), "domicile"?: string, "alreadyHeld"?: boolean, "note": string, "source"?: string (URL o fonte) } ], "caveat"?: string } ] }',
+  '{ "sleeves": [ { "assetClass": chiave di classe, "subTarget": nome del sotto-target, "candidates": [ { "name": string, "isin"?: string, "ticker"?: string, "yahooSymbols"?: [ string ] (da 1 a 3 simboli con cui Yahoo Finance quota lo strumento: il primo sulla borsa indicata dall\'utente, poi altri listini in euro, es. "SWDA.MI", "EUNL.DE", "IWDA.AS"), "exchange": string, "policy"?: "accumulazione" | "distribuzione", "ter"?: number (percento annuo, es. 0.2), "duration"?: number (anni: la duration effettiva di un ETF obbligazionario, verificata), "domicile"?: string, "exposure"?: { chiave di classe: number } (solo per un fondo a leva o che unisce più classi: quanto investe in ciascuna classe per 100 € investiti, es. { "equity": 90, "bonds": 60 }), "alreadyHeld"?: boolean, "note": string, "source"?: string (URL o fonte) } ], "caveat"?: string } ] }',
   '```',
 ].join('\n');
 
@@ -444,8 +455,10 @@ const INSTRUMENTS_CONTRACT = [
   '# Cosa devi fare',
   "Per OGNI sotto-target della proposta trova da 1 a 3 strumenti (ETF/ETC UCITS, o titoli di Stato quando il sotto-target lo richiede) negoziabili sulla borsa indicata dall'utente, con la politica dei proventi che preferisce. Usa la ricerca web per verificare: quotazione sulla borsa indicata, ISIN, ticker, TER, domicilio. Cita la fonte di ogni verifica.",
   "Se l'utente possiede già uno strumento adatto a un sotto-target, è il primo candidato e lo segni «alreadyHeld»: cambiare strumento ha un costo fiscale.",
+  "Gli strumenti del blocco «SCELTE DELL'UTENTE SUI TARGET» non si sostituiscono, e per il loro sotto-target (o la loro classe) non proponi altri candidati: i candidati sono quelli, con il nome che l'utente ha scritto; per uno «strumento voluto», che è solo un codice, \"name\" è il nome vero dello strumento, mai il codice. Per quelli «non posseduto» che hanno il solo ISIN verifica per primi la quotazione sulla borsa indicata e i simboli di Yahoo Finance; quelli con un ticker non li cerchi: il ticker fissa già listino e valuta; quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.",
   'Non inventare ISIN o ticker: un dato che non riesci a verificare lo ometti e lo dici in "caveat". Per ogni strumento che l\'utente non possiede scrivi in "yahooSymbols" i simboli di Yahoo Finance che hai verificato con la ricerca: il primo sulla borsa indicata, poi fino a due altri listini in euro dello stesso strumento (stesso ISIN) — l\'app userà il primo che ha un prezzo recente. Per un titolo di Stato basta l\'ISIN. Non dare giudizi di mercato né previsioni.',
   "Una ricerca per strumento, non per sotto-target: le ricerche sono limitate, quindi verifica prima gli strumenti che l'utente NON possiede ancora e per quelli già posseduti conferma solo quotazione e ISIN. Parla all'utente in seconda persona («lo possiedi già»), mai in prima.",
+  "Per un fondo che usa la leva o che unisce più classi (azioni e futures su titoli di Stato, un bilanciato) verifica sulla scheda dell'emittente quanto investe in ciascuna classe e scrivilo in \"exposure\", anche se l'utente lo possiede già; le coperture del cambio non sono una classe. Un fondo di una sola classe senza leva non ha \"exposure\"; un dato che non trovi lo ometti e lo dici in \"caveat\".",
   "Per un sotto-target obbligazionario verifica anche la duration effettiva (o la scadenza media) di ogni ETF e scrivila in \"duration\" (anni): vale anche per gli ETF già posseduti, che il blocco OBBLIGAZIONI elenca senza duration; il testo della strategia dice quale orizzonte il sotto-target deve coprire — un candidato la cui duration non lo copre non è un candidato.",
   "Per un sotto-target che chiede un titolo tenuto a scadenza, i candidati sono titoli di Stato (BTP, o BTP€i quando il testo chiede la protezione dall'inflazione) quotati sulla borsa indicata o sul MOT che scadono entro l'anno nominato dal testo della strategia, mai dopo, il più vicino a quell'anno per primo: verifica con la ricerca ISIN e data di scadenza e scrivi la data nella \"note\"; un titolo non ha \"duration\".",
   '',
@@ -453,7 +466,7 @@ const INSTRUMENTS_CONTRACT = [
   CANDIDATES_SCHEMA_TEXT,
 ].join('\n');
 
-export function buildInstrumentsPrompt(answers: AllocationAdviceAnswers, proposal: AllocationAdviceProposal, holdingsBlock: string): AssistantPromptParts {
+export function buildInstrumentsPrompt(answers: AllocationAdviceAnswers, proposal: AllocationAdviceProposal, holdingsBlock: string, userPins = ''): AssistantPromptParts {
   const sleeves: string[] = ['--- SOTTO-TARGET DA COPRIRE ---'];
   for (const cls of proposal.classes) {
     const label = ASSET_CLASS_LABELS[cls.assetClass] ?? cls.assetClass;
@@ -471,12 +484,30 @@ export function buildInstrumentsPrompt(answers: AllocationAdviceAnswers, proposa
     '',
     sleeves.join('\n'),
     '',
+    ...(userPins ? [userPins, ''] : []),
     holdingsBlock,
     'Trova gli strumenti per ogni sotto-target, come descritto.',
   ]
     .filter((line) => line !== undefined)
     .join('\n');
   return { system: `${CONSULENTE_CORE}\n${INSTRUMENTS_CONTRACT}`, userContent };
+}
+
+/**
+ * The proposal's real exposure as the review and a revision read it (2026-12-03): computed by the app on the proposal
+ * under review, `''` when every instrument is plain.
+ */
+export function formatProposalExposure(exposure: ProposalExposure | null): string {
+  if (!exposure) return '';
+  const pct = (value: number) => `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(value)}%`;
+  const label = (assetClass: string) => ASSET_CLASS_LABELS[assetClass] ?? assetClass;
+  return [
+    "--- ESPOSIZIONE REALE (calcolata dall'app sulla proposta qui sopra, in % dei soldi investiti oltre la riserva fissa) ---",
+    ...exposure.instruments.map((item) =>
+      `${item.name} (${label(item.assetClass)}${item.subTarget ? ` › ${item.subTarget}` : ''}): per 100 € investiti ${Object.entries(item.mix).map(([cls, value]) => `${label(cls)} ${pct(value)}`).join(', ')}${item.unrecorded ? ' — in Patrimonio è registrato senza composizione: la pagina Allocazione lo conta tutto nella sua classe finché l\'utente non la aggiunge' : ''}`),
+    ...exposure.rows.map((row) => `${label(row.assetClass)}: soldi ${pct(row.moneyPct)} | esposizione ${pct(row.exposurePct)}`),
+    `Totale: esposizione ${pct(exposure.leverage * 100)} dei soldi investiti.`,
+  ].join('\n');
 }
 
 // ─── 3. Review (Opus 5.5) ─────────────────────────────────────────────────────
@@ -492,7 +523,9 @@ const REVIEW_CONTRACT = [
   "6. **Cosa fare adesso** — i passi concreti, in ordine, con i costi fiscali di un eventuale cambio di strumento; poi la strada che la strategia indica per arrivare ai target — accumulare con il risparmio mensile o vendere, il tempo indicativo e la rata come la strategia li stima, senza ricalcolarli — e, se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va verso i nuovi target o va rivisto. Le cifre del piano — versamento, mesi, quote, vendite — le scrive il passo successivo, nella pagina «Il piano operativo»: qui ragiona a parole, niente tabelle di rate né quote per strumento.",
   '7. **Rischi e revisione** — e la data entro cui rivedere il piano.',
   '',
-  'In `proposal` la proposta con gli stessi campi della strategia (il suo blocco `allocation-proposal` nei dati qui sotto), rivista alla luce degli strumenti: in ogni sotto-target "instrument" nomina lo strumento scelto (nome e ISIN); le percentuali, i ruoli, gli obiettivi e la data di revisione restano coerenti con il testo. Se non cambi nulla della strategia, ricopia la sua proposta.',
+  'In `proposal` la proposta con gli stessi campi della strategia (il suo blocco `allocation-proposal` nei dati qui sotto), rivista alla luce degli strumenti: in ogni sotto-target "instrument" nomina lo strumento scelto (nome e ISIN); le percentuali, i ruoli, gli obiettivi e la data di revisione restano coerenti con il testo. Se non cambi nulla della strategia, ricopia la sua proposta. I sotto-target e le classi del blocco «SCELTE DELL\'UTENTE SUI TARGET» restano con il nome ESATTO che hanno nella strategia: non li rinomini, non li togli e non ne cambi lo strumento; nella sezione «Gli strumenti» li presenti come scelte dell\'utente.',
+  "Le percentuali di `proposal` restano SOLDI INVESTITI e sommano a 100. Se nei dati c'è il blocco ESPOSIZIONE REALE, l'app ha calcolato quanto pesa davvero ogni classe contando la leva: nella sezione «L'allocazione proposta» riporta quelle cifre accanto ai soldi investiti e spiega in parole semplici che cosa cambiano, senza ricalcolarle; se cambi le percentuali della strategia, di' che l'app le ricalcola sotto il testo. I target che «Applica» scrive sono l'esposizione: dillo in una riga.",
+  "Non perdere due parti della strategia: dove sta la riserva (conto e fondo monetario, quanta, da quando) e la quota di obbligazioni che rende stabile il portafoglio, anche quando è zero, con il suo perché.",
   PROPOSAL_SCHEMA_TEXT,
 ].join('\n');
 
@@ -500,7 +533,7 @@ const REVIEW_CONTRACT = [
 const REVISION_CONTRACT = [
   '',
   '# La revisione su richiesta',
-  "L'utente ha letto il report e chiede una modifica. Riscrivi il report INTERO con le stesse sette sezioni, applicando la richiesta dove è sensata e coerente con i dati e con le risposte del percorso; dove non lo è, o ha un costo (fiscale, di rischio, per gli obiettivi), dillo apertamente in una sezione in più, «La tua richiesta», subito dopo «In una frase». Le richieste precedenti restano applicate, salvo contrasto con l'ultima. La `proposal` riflette il report rivisto.",
+  "L'utente ha letto il report e chiede una modifica. Riscrivi il report INTERO con le stesse sette sezioni, applicando la richiesta dove è sensata e coerente con i dati e con le risposte del percorso. Subito dopo «In una frase» scrivi SEMPRE una sezione in più, «La tua richiesta», in poche righe: è la risposta che l'utente legge per prima. Di' cosa hai cambiato, con le cifre di prima e di adesso, oppure cosa non hai cambiato e perché; e dillo apertamente se la richiesta non è sensata o ha un costo (fiscale, di rischio, per gli obiettivi). Le richieste precedenti restano applicate, salvo contrasto con l'ultima. La `proposal` riflette il report rivisto. Se la richiesta chiede di togliere o rinominare un sotto-target che porta scelte dell'utente, non farlo: spiega che deve prima togliere quegli strumenti in Impostazioni › Allocazione.",
 ].join('\n');
 
 /**
@@ -514,7 +547,7 @@ export function buildRevisionPrompt(
   candidates: InstrumentCandidates | null,
   previousReport: string,
   requests: readonly string[],
-  opts: { interview?: AllocationAdviceInterview | null; accumulationPlan?: string } = {}
+  opts: { interview?: AllocationAdviceInterview | null; accumulationPlan?: string; userPins?: string; exposure?: string } = {}
 ): AssistantPromptParts {
   // The REVISION's round (asked on the written request, 2026-11-08), never the path's: that one
   // reached the revision through the strategy and the previous report it already carries.
@@ -543,6 +576,8 @@ export function buildRevisionPrompt(
         ]
       : []),
     ...(opts.accumulationPlan ? [opts.accumulationPlan, ''] : []),
+    ...(opts.userPins ? [opts.userPins, ''] : []),
+    ...(opts.exposure ? [opts.exposure, ''] : []),
     "Riscrivi il report intero applicando l'ultima richiesta, come descritto.",
   ].join('\n');
   return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}${REVISION_CONTRACT}`, userContent };
@@ -553,7 +588,7 @@ export function buildReviewPrompt(
   strategyMarkdown: string,
   instrumentsMarkdown: string,
   candidates: InstrumentCandidates | null,
-  opts: { interview?: AllocationAdviceInterview | null; accumulationPlan?: string } = {}
+  opts: { interview?: AllocationAdviceInterview | null; accumulationPlan?: string; userPins?: string; exposure?: string } = {}
 ): AssistantPromptParts {
   const userContent = [
     formatAnswersForPrompt(answers),
@@ -566,6 +601,8 @@ export function buildReviewPrompt(
     candidates ? '' : 'NOTA: il secondo agente non ha prodotto un blocco strutturato valido; usa solo il suo testo.',
     '',
     ...(opts.accumulationPlan ? [opts.accumulationPlan, ''] : []),
+    ...(opts.userPins ? [opts.userPins, ''] : []),
+    ...(opts.exposure ? [opts.exposure, ''] : []),
     'Scrivi il report finale come descritto.',
   ].join('\n');
   return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}`, userContent };
@@ -599,6 +636,9 @@ function classFact(instrument: OperatingPlanInstrument): string {
   return instrument.subCategory ? `${label} › ${instrument.subCategory}` : label;
 }
 
+/** The weight the user gave a specific asset inside its sub-category, last on the row; nothing without one. */
+const wantedFact = (instrument: OperatingPlanInstrument): string[] => (instrument.wanted ? [`peso voluto nella sotto-categoria ${pctFact(instrument.wanted.pct)}`] : []);
+
 /** One held instrument's line: key, name, class, quotes, price and — while it holds something — value, tax, «DA TENERE», limits. */
 function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFacts['held'][string], withClass: boolean): string {
   // Names as the user typed them may carry outer spaces (2026-11-19): the block prints them trimmed.
@@ -614,7 +654,7 @@ function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFa
   if (fact.keep) parts.push('DA TENERE');
   const limits = [fact.minPct !== undefined ? `minimo ${pctFact(fact.minPct)}` : null, fact.maxPct !== undefined ? `massimo ${pctFact(fact.maxPct)}` : null].filter((part): part is string => part !== null);
   if (limits.length > 0) parts.push(`limite: ${limits.join(' · ')}`);
-  return parts.join(' · ');
+  return [...parts, ...wantedFact(instrument)].join(' · ');
 }
 
 /**
@@ -622,7 +662,7 @@ function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFa
  * accounts' sum), the reserve the click will use and how far the cash is from it, then every key
  * with its legend — the held instruments a plan can buy, the money-market funds, the new
  * instruments of the report. Never an asset id, a tax rate or a held ISIN; a section with no row
- * prints «nessuno».
+ * prints «nessuno», but for «Fuori dal piano» (2026-11-23), there only when it has rows.
  */
 export function formatOperatingPlanFacts(input: {
   facts: OperatingPlanFacts;
@@ -654,8 +694,10 @@ export function formatOperatingPlanFacts(input: {
   section('Fondi monetari (si possono vendere, mai comprare):', of('cashFund').map((instrument) => heldFactLine(instrument, facts.held[instrument.ref], false)));
   section(
     'Strumenti nuovi indicati dal report (0 quote, da creare):',
-    of('new').map((instrument) => [instrument.ref, instrument.prefill?.isin ? `${instrument.name.trim()} (${instrument.prefill.isin})` : instrument.name.trim(), classFact(instrument)].join(' · '))
+    of('new').map((instrument) => [instrument.ref, instrument.prefill?.isin ? `${instrument.name.trim()} (${instrument.prefill.isin})` : instrument.name.trim(), classFact(instrument), ...wantedFact(instrument)].join(' · '))
   );
+  // The specific assets nobody can price (owner, 2026-11-23): said to the plan, with no key to write.
+  if (facts.outOfPlan?.length) lines.push('Fuori dal piano (asset specifici non posseduti, senza ticker né ISIN):', ...facts.outOfPlan.map((name) => name.trim()));
   return lines.join('\n');
 }
 
@@ -675,6 +717,7 @@ export const PLAN_CONTRACT = [
   'Regole:',
   '- Una riga per OGNI chiave S: "buy" (il piano lo compra), "hold" (smetti di comprarlo: resta dov\'è) o "sell". Una riga "buy" per ogni chiave N che il piano compra. Le chiavi M compaiono solo se le vendi.',
   '- "targetPercentage" è il peso a cui il piano porta lo strumento fra gli strumenti che compra: le righe "buy" sommano esattamente a 100; "hold" e "sell" hanno 0. I pesi seguono l\'allocazione e i sotto-target del report; rispetta i limiti scritti accanto a uno strumento.',
+  '- Le righe con «peso voluto nella sotto-categoria» sono asset specifici scelti dall\'utente: si dividono la quota della loro sotto-categoria in proporzione a quei pesi. Gli strumenti sotto «Fuori dal piano» non hanno una riga: nominali in "departures".',
   '- Vendi solo quando serve ad arrivare ai target in un tempo ragionevole o a uscire da uno strumento che il report sostituisce: ogni vendita ha un costo fiscale, scritto nel blocco («tasse stimate»), e la sua ragione lo pesa. Non vendere MAI uno strumento segnato DA TENERE: puoi solo smettere di comprarlo.',
   '- Una vendita in un mese successivo al primo fa entrare il suo ricavato nelle rate da quel mese: usala per diluire le tasse o per non restare fuori dal mercato.',
   // The swap (owner, 2026-11-20): the proceeds buy one instrument at once, never the reserve.

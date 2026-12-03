@@ -1,5 +1,5 @@
 /**
- * The operating plan's reconcile (lib/utils/operatingPlan.ts, 2026-11-19): the fifteen rules that
+ * The operating plan's reconcile (lib/utils/operatingPlan.ts, 2026-11-19): the seventeen rules that
  * turn what the «Piano» stage wrote into a plan the app can create — the quotas back to 100, the
  * money-market fund never bought, the «da tenere» never sold, the quantities held, the limits of
  * «Criteri del modello» — each correction said in one sentence; idempotent. Invented instruments,
@@ -258,5 +258,59 @@ describe('reconcileOperatingPlan — the swap', () => {
     // Nor does it keep a new instrument at quota 0 alive: only a sale's swap funds one.
     const stale = reconcileOperatingPlan(raw([buy('S1', 100), { ...hold('S2'), reinvestInto: 'N1' }, buy('N1', 0)]), facts());
     expect(rowOf(stale, 'N1')).toBeUndefined();
+  });
+});
+
+// ── The user's specific assets (2026-11-23) ──────────────────────────────────────────────────
+describe("reconcileOperatingPlan — the user's weights and what stays out", () => {
+  const TEMATICI = 'equity|Tematici';
+  const SENTENCE = 'Tematici: le quote degli asset specifici seguono i pesi che hai dato in Impostazioni.';
+  const withWanted = (wanted: Record<string, number>, base = facts()): OperatingPlanFacts => ({
+    ...base,
+    instruments: base.instruments.map((item) => (wanted[item.ref] === undefined ? item : { ...item, wanted: { pct: wanted[item.ref], group: TEMATICI } })),
+  });
+  const quotas = (plan: ReturnType<typeof reconcileOperatingPlan>) => Object.fromEntries(plan.rows.map((row) => [row.ref, row.targetPercentage]));
+
+  // Mutation that turned it red: the sentences pushed again on the stored plan's own output.
+  it('one sentence per instrument out of the plan, last; none when the facts carry none', () => {
+    const own = { ...facts(), outOfPlan: ['Gamma', 'Delta'] };
+    const plan = reconcileOperatingPlan(raw([buy('S1', 60), buy('S2', 50)]), own);
+    expect(plan.corrections.slice(-2)).toEqual(['Gamma non ha un ticker né un ISIN: il piano non lo compra.', 'Delta non ha un ticker né un ISIN: il piano non lo compra.']);
+    expect(plan.corrections).toHaveLength(4);
+    expect(reconcileOperatingPlan(plan, facts()).corrections).toEqual([]);
+  });
+
+  // «Applica» shows an unusable plan's LAST correction as the reason. Mutation: the sentences always last.
+  it('an unusable plan keeps its reason last', () => {
+    const plan = reconcileOperatingPlan(raw([hold('S1'), hold('S2'), hold('S3')]), { ...facts(), outOfPlan: ['Gamma'] });
+    expect(plan.usable).toBe(false);
+    expect(plan.corrections).toEqual(['Gamma non ha un ticker né un ISIN: il piano non lo compra.', 'Il piano non compra niente: non può diventare un piano di accumulo.']);
+  });
+
+  // Mutation that turned it red: each row kept at the quota the model wrote.
+  it('two bought ones split what the plan gives them by their weights, the other rows untouched', () => {
+    const own = withWanted({ S1: 60, N1: 40 });
+    const plan = reconcileOperatingPlan(raw([buy('S1', 30), buy('N1', 10), buy('S2', 60), hold('S3')]), own);
+    expect(quotas(plan)).toEqual({ S1: 24, S2: 60, S3: 0, N1: 16 });
+    expect(plan.corrections).toEqual([SENTENCE]);
+    expect(reconcileOperatingPlan(raw([buy('S1', 24), buy('N1', 16), buy('S2', 60), hold('S3')]), own).corrections).toEqual([]);
+  });
+
+  // Mutation that turned it red: every row of the group counted, bought or not.
+  it('one the plan holds keeps out; a single bought one is left alone; a second pass moves nothing', () => {
+    const own = withWanted({ S1: 50, N1: 30, S3: 20 });
+    const plan = reconcileOperatingPlan(raw([buy('S1', 32), buy('N1', 32), buy('S2', 36), hold('S3')]), own);
+    expect(quotas(plan)).toEqual({ S1: 40, S2: 36, S3: 0, N1: 24 });
+    expect(reconcileOperatingPlan(plan, own)).toEqual({ ...plan, corrections: [] });
+    const single = reconcileOperatingPlan(raw([buy('S1', 70), buy('S2', 30), hold('S3')]), own);
+    expect(quotas(single)).toEqual({ S1: 70, S2: 30, S3: 0 });
+    expect(single.corrections).toEqual([]);
+  });
+
+  it('the limits of «Criteri del modello» come after and win', () => {
+    const plan = reconcileOperatingPlan(raw([buy('S1', 30), buy('N1', 10), buy('S2', 60), hold('S3')]), withWanted({ S1: 60, N1: 40 }, facts({ S1: { maxPct: 10 } })));
+    expect(rowOf(plan, 'S1')?.targetPercentage).toBe(10);
+    expect(plan.corrections[0]).toBe(SENTENCE);
+    expect(plan.corrections[1]).toContain('il limite dei tuoi Criteri del modello');
   });
 });

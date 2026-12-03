@@ -9,93 +9,120 @@
  * sub-target with no instrument is `unnamed`, an asset a plan cannot buy (a loan, an account, a
  * money-market fund) is `notBuyable`. Cash and real estate are never searched.
  *
+ * What the user pinned on the targets wins over both (owner, 2026-11-23): each specific asset and
+ * each coded leaf is matched or created on its own, whatever the report names; one not held and
+ * without a code is `outOfPlan`. A level with no pin reads as it always did.
+ *
  * Until 2026-11-20 the module also seeded the editor's plan through the optimizer, behind a link of
  * «Applica»; the click of «Applica» now creates the plan from the operating plan
  * (lib/utils/advicePlan.ts), and the seed is gone with the link.
  */
-import type { Asset, AssetClass, AssetPrefill } from '@/types/assets';
+import type { Asset, AssetAllocationTarget, AssetClass, AssetPrefill } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
-import { findAssetByName } from './allocationAdviceApply';
+import { printInstrumentCode } from '@/lib/utils/instrumentCodes';
+import { matchNamedInstrument, splitInstrumentList } from '@/lib/utils/instrumentMatch';
+import { exposureToAssetFields, usableExposure, type ExposureMix } from '@/lib/utils/proposalExposure';
+import { findLeafAsset, isPinnedLeaf, listTargetLeaves, typeOfLeaf } from '@/lib/utils/targetInstruments';
+import { buildTargetsFromProposal, findAssetByName } from './allocationAdviceApply';
 import { isPlanBuyable } from './accumulationPlanUtils';
 import { ASSET_CLASS_LABELS } from './allocationUtils';
 
-const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 
 export interface HandoffRow { assetClass: AssetClass; subTarget: string }
 export interface ConsulenteHandoffPlan {
-  matched: Array<HandoffRow & { assetId: string; name: string; held: boolean }>;
-  toCreate: Array<HandoffRow & { name: string; prefill: AssetPrefill }>;
+  /** `wantedPct`: a specific asset's weight in its sub-category, as the user set it. */
+  matched: Array<HandoffRow & { assetId: string; name: string; held: boolean; wantedPct?: number }>;
+  toCreate: Array<HandoffRow & { name: string; prefill: AssetPrefill; wantedPct?: number }>;
   unnamed: HandoffRow[];
   notBuyable: Array<HandoffRow & { assetId: string; name: string }>;
+  /** Specific assets not held and without ticker or ISIN: nothing to price or buy. */
+  outOfPlan: Array<HandoffRow & { name: string }>;
   /** The instruments the Consulente keeps: the matched ones and the answers' «da tenere» found. */
   keepAssetIds: string[];
 }
 
-/** «Nome (IE00…)», an ISIN alone, or a plain name. */
-function splitNamed(text: string): { head: string; isin?: string } {
-  const printed = /^(.*)\s\(([^()]+)\)$/.exec(text.trim());
-  // «(IT…, da comprare sul MOT)»: the ISIN first, a note after it (owner, 2026-11-20).
-  const first = printed?.[2].split(',')[0].trim().toUpperCase() ?? '';
-  if (printed && ISIN.test(first)) {
-    return { head: printed[1].trim(), isin: first };
-  }
-  return ISIN.test(text.trim().toUpperCase()) ? { head: '', isin: text.trim().toUpperCase() } : { head: text.trim() };
-}
-
-function findAssetByIsin(assets: readonly Asset[], isin: string | undefined): Asset | null {
-  if (!isin) return null;
-  const wanted = isin.trim().toUpperCase();
-  return assets.find((asset) => (asset.isin ?? '').trim().toUpperCase() === wanted) ?? null;
-}
-
 /** The Consulente's instruments against the assets: what a plan can buy now, what to create, what is missing. */
 export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candidates: InstrumentCandidates | null,
-  keepAssets: readonly string[], assets: readonly Asset[]): ConsulenteHandoffPlan {
-  const out: ConsulenteHandoffPlan = { matched: [], toCreate: [], unnamed: [], notBuyable: [], keepAssetIds: [] };
+  keepAssets: readonly string[], assets: readonly Asset[], userTargets: AssetAllocationTarget | null = null): ConsulenteHandoffPlan {
+  const out: ConsulenteHandoffPlan = { matched: [], toCreate: [], unnamed: [], notBuyable: [], outOfPlan: [], keepAssetIds: [] };
+  // The targets «Applica» would write: the proposal's, with the user's third level and codes where the level stays.
+  // No name is read here: `preserveUserInstruments` already wrote in the field the ISIN of a kept name.
+  const leaves = listTargetLeaves(buildTargetsFromProposal(proposal, userTargets));
+  // A fund that spans several classes or uses leverage is created with its composition (owner, 2026-12-03).
+  const mixFields = (exposure: ExposureMix | undefined, own: AssetClass, subCategory: string) => {
+    const mix = usableExposure(exposure, own);
+    return mix ? exposureToAssetFields(mix, own, subCategory, (other) => (proposal.classes.find((c) => c.assetClass === other)?.subTargets.length ?? 0) > 0) : {};
+  };
+  const place = (row: HandoffRow, asset: Asset, wantedPct?: number) => {
+    if (!isPlanBuyable(asset, assets)) { out.notBuyable.push({ ...row, assetId: asset.id, name: asset.name }); return; }
+    const already = out.matched.find((m) => m.assetId === asset.id);
+    // Two specific assets that name the same instrument buy it once, with their weights added.
+    if (already) { if (wantedPct !== undefined) already.wantedPct = (already.wantedPct ?? 0) + wantedPct; return; }
+    out.matched.push({ ...row, assetId: asset.id, name: asset.name, held: asset.quantity > 0, ...(wantedPct !== undefined ? { wantedPct } : {}) });
+  };
   for (const cls of proposal.classes) {
     if (cls.assetClass === 'cash' || cls.assetClass === 'realestate') continue;
     const sleeves = (candidates?.sleeves ?? []).filter((sleeve) => sleeve.assetClass === cls.assetClass);
+    const hasSubs = cls.subTargets.length > 0;
     // A class without sub-targets was searched under the class's label (the instruments' prompt).
-    const subs = cls.subTargets.length > 0 ? cls.subTargets
+    const subs: Array<{ name: string; instrument?: string }> = hasSubs ? cls.subTargets
       : [{ name: ASSET_CLASS_LABELS[cls.assetClass] ?? cls.assetClass, instrument: undefined }];
-    // A sub-target may name several instruments, «A (IT…) + B (IT…)» or «A; B» (owner, 2026-11-20): each is its own.
-    const parts = (subs as Array<{ name: string; instrument?: string }>).flatMap((sub): Array<{ name: string; instrument?: string }> => {
-      const named = (sub.instrument ?? '').split(/\s+\+\s+|;\s*/).map((part) => part.trim()).filter((part) => part !== '');
-      return named.length > 1 ? named.map((instrument) => ({ ...sub, instrument })) : [sub];
-    });
-    for (const sub of parts) {
+    for (const sub of subs) {
       const row: HandoffRow = { assetClass: cls.assetClass, subTarget: sub.name };
-      const sleeve = cls.subTargets.length > 0 ? sleeves.find((s) => norm(s.subTarget) === norm(sub.name)) : sleeves[0];
-      const named = splitNamed(sub.instrument ?? '');
+      const sleeve = hasSubs ? sleeves.find((s) => norm(s.subTarget) === norm(sub.name)) : sleeves[0];
       const list = sleeve?.candidates ?? [];
-      const namesOne = named.head !== '' || !!named.isin;
-      // The candidate the sub-target names; only when it names none, the held one, else the first:
-      // the review is the Consulente's last word, never overruled by the search's order.
-      const candidate = list.find((c) => !!named.isin && (c.isin ?? '').toUpperCase() === named.isin)
-        ?? list.find((c) => named.head !== '' && norm(c.name) === norm(named.head))
-        ?? (namesOne ? null : list.find((c) => c.alreadyHeld) ?? list[0] ?? null);
-      const asset = (sub.instrument ? findAssetByName(assets, sub.instrument) : null)
-        ?? findAssetByIsin(assets, named.isin) ?? (named.head ? findAssetByName(assets, named.head) : null)
-        ?? (candidate ? findAssetByIsin(assets, candidate.isin) ?? findAssetByName(assets, candidate.name)
-          ?? (candidate.ticker ? findAssetByName(assets, candidate.ticker) : null) : null);
-      if (asset) {
-        if (!isPlanBuyable(asset, assets)) out.notBuyable.push({ ...row, assetId: asset.id, name: asset.name });
-        else if (!out.matched.some((m) => m.assetId === asset.id)) {
-          out.matched.push({ ...row, assetId: asset.id, name: asset.name, held: asset.quantity > 0 });
+
+      // What the user chose for this level wins over the report's instrument and the search (owner, 2026-11-23).
+      const pinned = leaves.filter((leaf) => leaf.assetClass === cls.assetClass
+        && (hasSubs ? norm(leaf.subCategory) === norm(sub.name) : leaf.subCategory === '')
+        && isPinnedLeaf(leaf));
+      if (pinned.length > 0) {
+        for (const leaf of pinned) {
+          const wantedPct = leaf.specificName !== undefined ? leaf.pctOfParent : undefined;
+          const asset = findLeafAsset(leaf, assets);
+          if (asset) { place(row, asset, wantedPct); continue; }
+          const candidate = list.find((c) => !!leaf.code?.isin && (c.isin ?? '').toUpperCase() === leaf.code.isin)
+            ?? list.find((c) => !!leaf.code?.ticker && (c.ticker ?? '').toUpperCase() === leaf.code.ticker)
+            ?? null;
+          // The user's name; else the candidate's; else the code, which the quote's name replaces at the click.
+          // A candidate the search named by the code itself has no name (2026-12-03, on the mirror tour).
+          const candidateName = candidate && candidate.name.trim().toUpperCase() !== printInstrumentCode(leaf.code) ? candidate.name : '';
+          const ownName = leaf.specificName?.trim() || candidateName;
+          const name = ownName || printInstrumentCode(leaf.code) || (hasSubs ? sub.name : ASSET_CLASS_LABELS[cls.assetClass] ?? cls.assetClass);
+          // Not held and no code: nothing to price or buy (owner, 2026-11-23).
+          if (!leaf.code) { out.outOfPlan.push({ ...row, name }); continue; }
+          const code = leaf.code;
+          const sameCode = (prefill: AssetPrefill) =>
+            (!!code.isin && (prefill.isin ?? '').toUpperCase() === code.isin) || (!!code.ticker && prefill.pinnedTicker === true && prefill.ticker.toUpperCase() === code.ticker);
+          if (out.toCreate.some((c) => norm(c.name) === norm(name) || sameCode(c.prefill))) continue;
+          out.toCreate.push({ ...row, name, ...(wantedPct !== undefined ? { wantedPct } : {}), prefill: {
+            name, ticker: code.ticker ?? candidate?.ticker ?? '', isin: code.isin ?? candidate?.isin,
+            type: typeOfLeaf(leaf), assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '',
+            ...(code.ticker ? { pinnedTicker: true as const } : {}), ...(ownName === '' ? { nameFromQuote: true as const } : {}),
+            ...mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '') } });
         }
         continue;
       }
-      const name = candidate?.name ?? named.head;
-      if (!name) { out.unnamed.push(row); continue; }
-      if (out.toCreate.some((c) => norm(c.name) === norm(name))) continue;
-      const ticker = candidate?.ticker ?? '';
-      const isin = candidate ? candidate.isin : named.isin; // one source: never a name with another's ISIN
-      // A government or euro bond is quoted by Borsa Italiana through its ISIN: no ticker needed.
-      const type = cls.assetClass === 'crypto' ? 'crypto'
-        : cls.assetClass === 'bonds' && !ticker && /^(IT|XS)/.test(isin ?? '') ? 'bond' : 'etf';
-      out.toCreate.push({ ...row, name, prefill: { name, ticker, isin, type,
-        assetClass: cls.assetClass, subCategory: cls.subTargets.length > 0 ? sub.name : '' } });
+
+      // No choice of the user's here: the report's instrument, else the sleeve's candidates (unchanged).
+      // A sub-target may name several instruments, «A (IT…) + B (IT…)» or «A; B» (owner, 2026-11-20): each is its own.
+      const namedParts = splitInstrumentList(sub.instrument);
+      const parts = namedParts.length > 1 ? namedParts.map((instrument) => ({ ...sub, instrument })) : [sub];
+      for (const part of parts) {
+        const { named, candidate, asset } = matchNamedInstrument(part.instrument, list, assets);
+        if (asset) { place(row, asset); continue; }
+        const name = candidate?.name ?? named.head;
+        if (!name) { out.unnamed.push(row); continue; }
+        if (out.toCreate.some((c) => norm(c.name) === norm(name))) continue;
+        const ticker = candidate?.ticker ?? named.ticker ?? '';
+        const isin = candidate ? candidate.isin : named.isin; // one source: never a name with another's ISIN
+        // A government or euro bond is quoted by Borsa Italiana through its ISIN: no ticker needed.
+        const type = cls.assetClass === 'crypto' ? 'crypto'
+          : cls.assetClass === 'bonds' && !ticker && /^(IT|XS)/.test(isin ?? '') ? 'bond' : 'etf';
+        out.toCreate.push({ ...row, name, prefill: { name, ticker, isin, type,
+          assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '', ...mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '') } });
+      }
     }
   }
   const kept = keepAssets.map((name) => findAssetByName(assets, name)).filter((a): a is Asset => a !== null);

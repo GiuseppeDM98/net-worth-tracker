@@ -78,6 +78,34 @@ test('«Ripristina default» ha un nome anche quando mostra solo l\'icona', asyn
   expect(Math.round((await reset.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
 });
 
+// «Ticker o ISIN» (2026-12-02): below `desktop:` the field is the row's second line, under the name and the
+// percentage. Seen red with the field on the percentage's line (`INSTRUMENT_CODE_ROW_CLASS` without its wrap).
+test('«Ticker o ISIN» sta sulla seconda riga, largo e alto quanto un dito', async ({ page }) => {
+  await openSettings(page, 'allocazione');
+  await page.getByRole('button', { name: /^Apri sottocategorie di Azioni/ }).click();
+  await page.locator('#toggle-equity').click();
+
+  const code = page.getByRole('textbox', { name: 'Ticker o ISIN di World' });
+  await code.scrollIntoViewIfNeeded();
+  const codeBox = (await code.boundingBox())!;
+  const pctBox = (await page.locator('input[id^="target-equity-sub-"][id$="-pct"]').first().boundingBox())!;
+  expect(codeBox.y).toBeGreaterThanOrEqual(pctBox.y + pctBox.height);
+  expect(codeBox.width).toBeGreaterThan(200);
+  expect(Math.round(codeBox.height)).toBeGreaterThanOrEqual(44);
+  expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
+  // The opened group clips what is wider than it: a scroll to a field then cuts the group's left edge (2026-12-02,
+  // seen red with the group's negative margin back).
+  const clipped = await code.evaluate((el) => {
+    const group = el.closest('.overflow-hidden')!;
+    return group.scrollWidth - group.clientWidth;
+  });
+  expect(clipped).toBe(0);
+
+  const bar = page.getByRole('region', { name: 'Modifiche non salvate' });
+  await bar.getByRole('button', { name: 'Annulla modifiche' }).click();
+  await expect(bar).toHaveCount(0);
+});
+
 test('nessun tab scorre di lato', async ({ page }) => {
   for (const tab of ['allocazione', 'generale', 'spese', 'dividendi', 'condivisione', 'aspetto']) {
     await openSettings(page, tab);

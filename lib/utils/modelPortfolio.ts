@@ -4,7 +4,7 @@
  * ledger does not trade. The kept weights are rescaled to Σ = 100 at a 0,01 step. Also the model's
  * fingerprint, which says when the targets, the criteria or the roles moved under it.
  */
-import type { Asset, AssetAllocationSettings, AssetAllocationTarget, IdealAllocationSettings } from '@/types/assets';
+import type { Asset, AssetAllocationSettings, AssetAllocationTarget, IdealAllocationSettings, SubCategoryTarget } from '@/types/assets';
 import type { InvestmentGoal } from '@/types/goals';
 import type { ModelPortfolio, ModelPortfolioWeight } from '@/types/modelPortfolio';
 import { isLedgerAssetType } from '@/types/assetTransactions';
@@ -445,17 +445,36 @@ export function buildModelBasis(
   };
 }
 
+/** A sub-category without the user's codes; one that has none is unchanged, so a stored fingerprint still matches. */
+function weighingSubTarget(value: number | SubCategoryTarget): unknown {
+  if (typeof value === 'number') return value;
+  const kept: Partial<SubCategoryTarget> = { ...value };
+  delete kept.instrument;
+  if (kept.specificAssets) {
+    kept.specificAssets = kept.specificAssets.map((asset) => {
+      const row = { ...asset };
+      delete row.instrument;
+      return row;
+    });
+  }
+  return value.instrument !== undefined && Object.keys(kept).length === 1 ? value.targetPercentage : kept;
+}
+
 /**
  * The targets as they weigh, not as they are written: a class at 0% with nothing else, a switched-off
  * sub-category block and a switched-off fixed amount count as absent — Impostazioni writes them on a save that
- * changes nothing, and they turned the model «superato» (owner, 2026-11-17). Anything else is kept as is.
+ * changes nothing, and they turned the model «superato» (owner, 2026-11-17). A «Ticker o ISIN» does not weigh
+ * (2026-11-23): it is dropped at the three levels, and a sub-category written as an object only to carry it is
+ * its number. Anything else is kept as is.
  */
 function weighingTargets(targets: AssetAllocationTarget | null): Record<string, unknown> | null {
   if (!targets) return null;
   const out: Record<string, unknown> = {};
   for (const [assetClass, target] of Object.entries(targets)) {
-    const { targetPercentage, useFixedAmount, fixedAmount, subCategoryConfig, ...rest } = target;
+    const { targetPercentage, useFixedAmount, fixedAmount, subCategoryConfig, subTargets, ...rest } = target;
     const kept: Record<string, unknown> = { ...rest };
+    delete kept.instrument;
+    if (subTargets) kept.subTargets = Object.fromEntries(Object.entries(subTargets).map(([name, value]) => [name, weighingSubTarget(value)]));
     if (targetPercentage) kept.targetPercentage = targetPercentage;
     if (useFixedAmount) Object.assign(kept, { useFixedAmount, fixedAmount });
     if (subCategoryConfig?.enabled) kept.subCategoryConfig = subCategoryConfig;

@@ -643,6 +643,12 @@ describe('describeClassTargets', () => {
 });
 
 describe('describeTargetProblem', () => {
+  it('says what a «Ticker o ISIN» may hold', () => {
+    expect(plain(describeTargetProblem({ kind: 'instrument-invalid', assetClass: 'equity', subIndex: 0 }))).toBe(
+      'Ticker o ISIN non valido: lettere, cifre e . - = ^, al massimo 20 caratteri.'
+    );
+  });
+
   it('reads a total below 100 with the missing points', () => {
     expect(plain(describeTargetProblem({ kind: 'total-below-100', total: 90 }))).toBe(
       'Le classi sommano 90%: mancano 10 punti al 100%.'

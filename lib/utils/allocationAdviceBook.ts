@@ -230,6 +230,29 @@ export function assignSections(split: { preamble: string; sections: ReportSectio
   return texts;
 }
 
+const REQUEST_HEADING = 'la tua richiesta';
+
+/**
+ * What the Consulente answered to the last request: the section «La tua richiesta» of the rewritten report, its own
+ * sub-headings included, up to the next section of the report. Null when the report has none (a report written before
+ * 2026-12-03 has it only where the request was refused or had a cost).
+ */
+export function revisionReplyOf(markdown: string | null | undefined): string | null {
+  if (!markdown) return null;
+  const { sections } = splitReportSections(markdown);
+  const start = sections.findIndex((section) => normalizeHeading(section.heading) === REQUEST_HEADING);
+  if (start < 0) return null;
+  const level = sections[start].level;
+  const out = [sections[start].body];
+  for (const section of sections.slice(start + 1)) {
+    const closes = pageOfHeading(section.heading, true) !== null || (level !== null && section.level !== null && section.level <= level);
+    if (closes) break;
+    out.push(section.shape === 'inline' ? section.body : `${section.line}\n${section.body}`);
+  }
+  const text = out.join('\n').trim();
+  return text === '' ? null : text;
+}
+
 export interface BookPageInput {
   markdown: string | null;
   source: BookTextSource | null;

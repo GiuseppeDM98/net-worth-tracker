@@ -4,7 +4,8 @@
  * One subcategory row of a class in Impostazioni › Allocazione › Target per classe: name, share of
  * the class, delete — and, once named, the «Traccia asset specifici» switch with its asset list
  * behind a Collapsible that is NOT force-mounted (since 2026-10-08): a closed list is not in the DOM, so a
- * keystroke elsewhere on the page renders no hidden editor.
+ * keystroke elsewhere on the page renders no hidden editor. «Ticker o ISIN» sits on the leaf: on the
+ * row while it tracks no specific assets, on each specific asset once it does (2026-11-23).
  *
  * A controlled row: `target` in, `onChange(patch)` out (the class editor patches its row by copy).
  * The field ids (`targetFieldId`) are what «Salva» sends the focus to.
@@ -19,7 +20,9 @@ import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 import { targetFieldId, type SubTargetDraft } from '@/lib/utils/settingsDraft';
 import type { AssetClass } from '@/types/assets';
+import { hasInstrumentField } from '@/lib/utils/instrumentCodes';
 import { INTERACTIVE_CONTROL_CLASS, pctLabel } from '@/components/settings/tabs/shared';
+import { INSTRUMENT_CODE_ROW_CLASS, InstrumentCodeField, InstrumentCodeHelp } from './InstrumentCodeField';
 
 const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
 
@@ -37,21 +40,24 @@ export interface SubTargetEditorProps {
   target: SubTargetDraft;
   /** The class's known subcategory names, offered by the name field's datalist. */
   datalistId: string;
+  /** This row shows the class's first «Ticker o ISIN»: the help line goes under it. */
+  showsCodeHelp?: boolean;
   onChange: (patch: Partial<SubTargetDraft>) => void;
   onRemove: () => void;
 }
 
-export function SubTargetEditor({ assetClass, index, target, datalistId, onChange, onRemove }: SubTargetEditorProps) {
+export function SubTargetEditor({ assetClass, index, target, datalistId, showsCodeHelp = false, onChange, onRemove }: SubTargetEditorProps) {
+  const takesCode = hasInstrumentField(assetClass);
   const specificAssetTotal = target.specificAssets.reduce((sum, asset) => sum + asset.targetPercentage, 0);
   const isValidSpecificTotal = Math.abs(specificAssetTotal - 100) < 0.01;
 
-  const updateSpecificAsset = (assetIndex: number, patch: { name?: string; targetPercentage?: number }) =>
+  const updateSpecificAsset = (assetIndex: number, patch: { name?: string; targetPercentage?: number; instrument?: string }) =>
     onChange({ specificAssets: target.specificAssets.map((asset, i) => (i === assetIndex ? { ...asset, ...patch } : asset)) });
 
   return (
     <div className="space-y-3 py-3">
-      {/* Name + % + delete */}
-      <div className="flex items-center gap-2">
+      {/* Name + % + code (its own line below desktop:) + delete */}
+      <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
           <Input
             id={targetFieldId.subName(assetClass, index)}
@@ -75,6 +81,15 @@ export function SubTargetEditor({ assetClass, index, target, datalistId, onChang
           onChange={(e) => onChange({ percentage: roundToTwoDecimals(parseFloat(e.target.value) || 0) })}
         />
         <span className="shrink-0 text-sm text-muted-foreground">%</span>
+        {takesCode && !target.specificAssetsEnabled && (
+          <InstrumentCodeField
+            id={targetFieldId.subInstrument(assetClass, index)}
+            of={target.name || 'sottocategoria'}
+            value={target.instrument}
+            onChange={(instrument) => onChange({ instrument })}
+            className={INSTRUMENT_CODE_ROW_CLASS}
+          />
+        )}
         <Button
           variant="ghost"
           size="icon"
@@ -85,6 +100,7 @@ export function SubTargetEditor({ assetClass, index, target, datalistId, onChang
           <Trash2 className="h-4 w-4 text-muted-foreground" />
         </Button>
       </div>
+      {showsCodeHelp && !target.specificAssetsEnabled && <InstrumentCodeHelp />}
 
       {/* Specific assets toggle + expand */}
       {target.name && (
@@ -138,14 +154,14 @@ export function SubTargetEditor({ assetClass, index, target, datalistId, onChang
                 <CollapsibleContent className={COLLAPSIBLE_CONTENT_CLASS}>
                   <div className="mt-1 space-y-2">
                     {target.specificAssets.map((specificAsset, specificIndex) => (
-                      <div key={specificIndex} className="flex items-center gap-2">
+                      <div key={specificIndex} className="flex flex-wrap items-center gap-2">
                         <Input
                           id={targetFieldId.assetName(assetClass, index, specificIndex)}
                           placeholder="Ticker/Nome (es. AAPL)"
                           value={specificAsset.name}
                           onChange={(e) => updateSpecificAsset(specificIndex, { name: e.target.value })}
                           aria-label="Nome asset specifico"
-                          className={cn('flex-1 text-sm', INTERACTIVE_CONTROL_CLASS)}
+                          className={cn('min-w-0 flex-1 text-sm', INTERACTIVE_CONTROL_CLASS)}
                         />
                         <Input
                           id={targetFieldId.assetPct(assetClass, index, specificIndex)}
@@ -161,6 +177,15 @@ export function SubTargetEditor({ assetClass, index, target, datalistId, onChang
                           }
                         />
                         <span className="shrink-0 text-xs text-muted-foreground">%</span>
+                        {takesCode && (
+                          <InstrumentCodeField
+                            id={targetFieldId.assetInstrument(assetClass, index, specificIndex)}
+                            of={specificAsset.name || 'asset specifico'}
+                            value={specificAsset.instrument}
+                            onChange={(instrument) => updateSpecificAsset(specificIndex, { instrument })}
+                            className={INSTRUMENT_CODE_ROW_CLASS}
+                          />
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -170,6 +195,11 @@ export function SubTargetEditor({ assetClass, index, target, datalistId, onChang
                         >
                           <Trash2 className="h-3 w-3 text-muted-foreground" />
                         </Button>
+                        {showsCodeHelp && specificIndex === 0 && (
+                          <div className="order-last basis-full">
+                            <InstrumentCodeHelp />
+                          </div>
+                        )}
                       </div>
                     ))}
                     <Button
@@ -177,7 +207,7 @@ export function SubTargetEditor({ assetClass, index, target, datalistId, onChang
                       variant="outline"
                       size="sm"
                       className="h-11 w-full text-xs desktop:h-8"
-                      onClick={() => onChange({ specificAssets: [...target.specificAssets, { name: '', targetPercentage: 0 }] })}
+                      onClick={() => onChange({ specificAssets: [...target.specificAssets, { name: '', targetPercentage: 0, instrument: '' }] })}
                     >
                       <Plus className="mr-1.5 h-3 w-3" />
                       Aggiungi asset specifico

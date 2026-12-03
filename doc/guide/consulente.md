@@ -8,7 +8,8 @@
 > essentials stays; here is the full rule. Born on 2026-10-20 (owner's decision: «io sinceramente farei tutto
 > adesso in questa sessione»). **The book** (how a finished report is read: its pages, pager, address, print sheet)
 > has its own guide since 2026-11-30: doc/guide/consulente-libro.md; **the operating plan and «Applica»** since
-> 2026-11-19: doc/guide/consulente-piano.md.
+> 2026-11-19: doc/guide/consulente-piano.md; **the instruments the user pins on the targets** since 2026-12-02:
+> doc/guide/consulente-strumenti.md.
 
 ## Files
 
@@ -240,6 +241,9 @@
   a held instrument wins over one at quantity 0 with the same name or ticker, 2026-11-12). A row «0 quote, mai comprato» is an
   instrument created empty for an accumulation plan (`Asset.createdEmpty`, no ledger row): the strategy's «Vincoli» sentence says it
   is not held and weighs nothing, but a sub-target that matches it names it in `instrument` — one constant sentence of the system.
+  What the user pinned on the targets reaches the interview, the strategy, the search, the review and the revision as one block, and
+  a guard after the last two puts back a pinned sub-target they lost (2026-12-02, doc/guide/consulente-strumenti.md).
+  The same guide holds money against exposure, where the reserve sits and the bonds' two jobs (2026-12-03).
 - **The document** `allocationAdvice/{uid}` is ONE per account, rewritten whole at the start (`setAllocationAdviceAdmin`)
   and then updated per stage (`patchAllocationAdviceAdmin`, `merge: true`, `removeUndefinedDeep`); the dates travel
   as Timestamp and come back as Date field by field (`mapAllocationAdviceData`, shared by the two SDKs). States:
@@ -314,10 +318,12 @@
   `buildRevisionPrompt` after the requests and shown under the last request — 2026-11-01); `runRevise` requires a
   finished report, re-enters `stage: 'review'`, calls Opus 5.5 with `buildRevisionPrompt` — strategy and instruments
   with the blocks put back, the previous report, ALL the requests in order (the last is the new one), the review's
-  contract plus the section «La tua richiesta» where the request is not sensible or has a cost — and replaces
+  contract plus the section «La tua richiesta», ALWAYS written since 2026-12-03 (what changed, or why not) — and replaces
   `report` (revised proposal, or the previous one if the block is malformed), appends to `document.revisions`
   (`{ request, at }`, always an array from the mapper) and brings the state back to `ready` (a plan already applied
-  is to be applied again). The page lists the requests made; «Applica» is disabled while the review is running. A
+  is to be applied again). While it works the page shows the run's own rows, the review then the operating plan, with the clock
+  (`RevisionProgress`); then it shows that section as the answer, «Il Consulente risponde» (`revisionReplyOf`; owner, 2026-12-03: the
+  page read as stuck, then as if nothing had been done). The page lists the requests made; «Applica» is disabled while the review is running. A
   request worth knowing BEFORE (a constraint, a class to avoid) still goes in the «Vincoli» screen. The revision's
   round lives in the book's memory (`useRevisionDraft`): it survives a turn, not a reload: a round with no question sends the
   revision at once, «Salta le domande» while the round is asked aborts it and sends `{ rounds: [], skipped: true }`.

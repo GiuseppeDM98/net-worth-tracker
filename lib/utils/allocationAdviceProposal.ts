@@ -306,6 +306,14 @@ export const instrumentCandidateSchema = z.object({
   /** Years: a bond ETF's effective duration as the agent verified it (2026-11-08, the bonds by horizon). */
   duration: z.number().finite().min(0).max(40).optional(),
   domicile: z.string().trim().max(60).optional(),
+  /**
+   * Percent of the money by class, only for a fund that spans several classes or uses leverage (2026-12-03):
+   * { equity: 90, bonds: 60 }. A shape the schema refuses loses this key alone, never the candidate.
+   */
+  exposure: z
+    .object(Object.fromEntries(ASSET_CLASSES.map((cls) => [cls, z.number().finite().min(0).max(1000).optional()])) as Record<AssetClass, z.ZodOptional<z.ZodNumber>>)
+    .optional()
+    .catch(undefined),
   /** Set when the user already holds this very instrument. */
   alreadyHeld: z.boolean().optional(),
   // The caps are generous (the owner's run 4, 2026-10-20, lost the WHOLE block to one field

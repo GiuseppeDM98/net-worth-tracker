@@ -261,6 +261,7 @@ property (with its mortgage), a pension fund or a loan — as the asset form wou
 
 ## Per-page blind spots
 
+- **The card keeps the type the model read** (2026-12-02): only the Consulente's «Applica» reads the quote's `quoteType`.
 - **The card of a bond carries no rateo** (2026-12-01): the trade form it opens has the field and proposes it.
 - **A row written from Registra carries no mark**: in Tracciamento it is a row like any other — and never «Legata all'immobile»: «Modifica» sets it.
 - **A question is answered by a message** (2026-11-11): the thread shows the answer lines as the user's message, and the read-only cards above it.

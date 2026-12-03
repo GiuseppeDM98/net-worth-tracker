@@ -10,7 +10,7 @@ import {
   bookIndexOf,
   bookPageUrl,
   buildBookPages,
-  normalizeHeading,
+  normalizeHeading, revisionReplyOf,
   splitReportSections,
   turnDirection,
   type BookPageInput,
@@ -144,6 +144,14 @@ describe('assignSections', () => {
     const texts = assign('## In una frase\nA.\n**Obiettivi**\n## Gli strumenti\nB.')!;
     expect(texts.get('copertina')).toBe('A.\n**Obiettivi**');
     expect(texts.has('obiettivi')).toBe(false);
+  });
+
+  // Owner, 2026-12-03: the page of the request showed no answer at all.
+  it('revisionReplyOf: the section with its sub-headings, up to the next one; null without it', () => {
+    expect(revisionReplyOf('## 1. In una frase\nA.\n\n## La tua richiesta\nB.\n\n**Nel merito**\n\n- c\n\n### Costi\nD.\n\n## 2. L\'allocazione proposta\nE.')).toBe('B.\n\n**Nel merito**\n\n- c\n\n### Costi\nD.');
+    expect(revisionReplyOf('**In una frase**\nA.\n**La tua richiesta**\nB.\n**Gli strumenti**\nC.')).toBe('B.');
+    expect(revisionReplyOf('## In una frase\nA.')).toBeNull();
+    expect(revisionReplyOf(null)).toBeNull();
   });
 
   it('«## La tua richiesta» after «## In una frase» stays on the cover WITH its heading line', () => {

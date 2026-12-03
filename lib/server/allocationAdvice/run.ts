@@ -15,13 +15,16 @@ import { compareAllocations } from '@/lib/services/assetAllocationService';
 import { unitPriceEur } from '@/lib/utils/costBasisEur';
 import { isPlanSourceAccount, resolveInvestmentAccountId, resolvePlanReserve } from '@/lib/utils/accumulationPlanUtils';
 import { addMonths, monthLabelLong, toMonthKey } from '@/lib/utils/planMonths';
-import { buildTargetsFromProposal } from '@/lib/utils/allocationAdviceApply';
+import { buildTargetsFromProposal, describeRestoredPins, restorePinnedSubTargets } from '@/lib/utils/allocationAdviceApply';
+import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
+import { formatUserPinsForPrompt } from '@/lib/utils/targetInstruments';
 import { buildOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
 import { reconcileOperatingPlan } from '@/lib/utils/operatingPlan';
 import { operatingPlanAnswerSchema, parseOperatingPlanAnswer } from '@/lib/utils/operatingPlanSchema';
 import { readCashflowBlockForPrompt } from '@/lib/server/assistant/cashflowBlockPrompt';
 import { formatBundleForPrompt, formatPortfolioForPrompt } from '@/lib/server/assistant/prompts';
-import { buildInstrumentsPrompt, buildInterviewPrompt, buildPlanPrompt, buildReviewPrompt, buildRevisionPrompt, buildStrategyPrompt, formatAccumulationPlanForPrompt, formatOperatingPlanFacts } from './prompts';
+import { buildInstrumentsPrompt, buildInterviewPrompt, buildPlanPrompt, buildReviewPrompt, buildRevisionPrompt, buildStrategyPrompt, formatAccumulationPlanForPrompt, formatOperatingPlanFacts, formatProposalExposure } from './prompts';
+import { computeProposalExposure } from '@/lib/utils/proposalExposure';
 import { readAccumulationPlanForAdvice } from './accumulationPlan';
 import { archiveAllocationAdviceAdmin, getAllocationAdviceAdmin, listAllocationAdviceHistoryAdmin, patchAllocationAdviceAdmin, setAllocationAdviceAdmin } from './store';
 import {
@@ -34,6 +37,8 @@ import {
   parseInterviewRound,
   stripFencedBlocks,
   type AllocationAdviceAnswers,
+  type AllocationAdviceProposal,
+  type InstrumentCandidates,
 } from '@/lib/utils/allocationAdviceProposal';
 import {
   ALLOCATION_ADVICE_HISTORY_LIMIT,
@@ -48,6 +53,7 @@ import {
 } from '@/types/allocationAdvice';
 import { priorPlanOf } from '@/lib/utils/allocationAdviceDocument';
 import { formatBondTermsBlock } from '@/lib/utils/allocationAdviceBonds';
+import type { Asset, AssetAllocationTarget } from '@/types/assets';
 import type { AssistantPortfolioContext } from '@/lib/utils/assistantPortfolioContext';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { adminDb } from '@/lib/firebase/admin';
@@ -317,26 +323,68 @@ async function archivePreviousPath(previous: AllocationAdviceDocument | null): P
 }
 
 /**
+ * What the user pinned on the targets — specific assets with their weight, a «Ticker o ISIN» — and its
+ * block (2026-11-23), `''` with nothing pinned. Read from the targets document, never from the context's
+ * rows: an account with nothing invested has no rows and still has pins.
+ */
+async function readUserPins(userId: string): Promise<{ targets: AssetAllocationTarget | null; assets: Asset[]; block: string }> {
+  const [settings, assets] = await Promise.all([fetchSettings(userId), getUserAssetsAdmin(userId)]);
+  const targets = settings?.targets ?? null;
+  return { targets, assets, block: formatUserPinsForPrompt(targets, assets, (cls) => ASSET_CLASS_LABELS[cls] ?? cls).join('\n') };
+}
+
+/** What the proposal under review puts in each class once leverage counts; '' when every instrument is plain (2026-12-03). */
+function exposureBlock(proposal: AllocationAdviceProposal, candidates: InstrumentCandidates | null, pins: { targets: AssetAllocationTarget | null; assets: Asset[] }): string {
+  return formatProposalExposure(computeProposalExposure(proposal, { candidates, assets: pins.assets, userTargets: pins.targets }));
+}
+
+/**
+ * The report a review or a revision stores. The proposal is the model's when valid, `reference` otherwise
+ * (a review that breaks a sum loses its structure, never the proposal); a level that carries the user's
+ * pins keeps its exact name whatever the model wrote, and the markdown says when it was put back
+ * (owner, 2026-11-23).
+ */
+function reportFromReview(stage: 'review' | 'revision', answer: CollectedAnswer, reference: AllocationAdviceProposal | null, userTargets: AssetAllocationTarget | null): NonNullable<AllocationAdviceDocument['report']> {
+  const reviewed = parseAllocationAnswer(answer.text);
+  if (reviewed && !reviewed.proposal) console.warn(`[consulente] ${stage} proposal refused`, reviewed.refused);
+  let proposal = reviewed?.proposal ?? reference;
+  let markdown = reviewed?.markdown ?? answer.text;
+  if (reviewed?.proposal && reference) {
+    const guarded = restorePinnedSubTargets(reviewed.proposal, reference, userTargets);
+    if (!guarded) console.warn(`[consulente] ${stage} proposal refused`, 'a class with pinned instruments is gone');
+    proposal = guarded?.proposal ?? reference;
+    if (guarded && guarded.restored.length > 0) {
+      console.warn('[consulente] pinned sub-targets restored', guarded.restored);
+      markdown = `${markdown}\n\n${describeRestoredPins(guarded.restored)}`;
+    }
+  }
+  return { markdown, proposal, model: answer.model, finishedAt: new Date() };
+}
+
+/**
  * The strategy's context, read once per call: the YTD bundle, the fullest picture of the year
  * the app has, with every portfolio block the assistant reads, and under it the OBBLIGAZIONI
  * block (2026-11-08); beside them the CASHFLOW 12 MESI block (2026-11), on its own read of the
  * whole history. Shared by the strategy and the interview (2026-11-08), so a round reads exactly
  * the strategy's data. A failed read rejects here and fails the caller, retryable: never a
  * strategy on a silent empty cashflow. The PIANO DI ACCUMULO block (2026-11-12) is the one read
- * that never fails the caller: a failed read prints its own sentence.
+ * that never fails the caller: a failed read prints its own sentence. The user's pins close the
+ * block, only when there are any (2026-11-23).
  */
 async function buildConsulenteContext(userId: string, now: Date): Promise<{ dataBlock: string; cashflowBlock: string }> {
   const todayIso = getItalyDateIso(now);
-  const [bundle, cashflowBlock, planRead, daily] = await Promise.all([
+  const [bundle, cashflowBlock, planRead, daily, pins] = await Promise.all([
     buildAssistantYtdContext(userId),
     readCashflowBlockForPrompt(userId, now),
     readAccumulationPlanForAdvice(userId, now),
     // The last 30 days (2026-11-30): a failed read is the block's «non è stato letto», never the run's failure.
     readDailyPoints(adminDb, userId, isoDaysBefore(todayIso, DAILY_BLOCK_DAYS - 1), todayIso).catch(() => null),
+    readUserPins(userId),
   ]);
   const bondBlock = readBondTermsBlock(bundle.portfolio, now);
   const dailyBlock = formatDailyBlockForPrompt(daily).join('\n');
-  return { dataBlock: `${formatBundleForPrompt(bundle)}\n\n${bondBlock}\n\n${dailyBlock}\n\n${formatAccumulationPlanForPrompt(planRead)}`, cashflowBlock };
+  const pinsBlock = pins.block ? `\n\n${pins.block}` : '';
+  return { dataBlock: `${formatBundleForPrompt(bundle)}\n\n${bondBlock}\n\n${dailyBlock}\n\n${formatAccumulationPlanForPrompt(planRead)}${pinsBlock}`, cashflowBlock };
 }
 
 /** The stage begins: the document says so before the model is called, so a cut leaves it there. */
@@ -376,13 +424,13 @@ async function runStrategy(
 async function runInstruments(document: AllocationAdviceDocument, onStage: (stage: AllocationAdviceStage) => void, now: Date): Promise<void> {
   const proposal = document.strategy?.proposal;
   if (!proposal) throw new AllocationAdviceStageError('instruments', 'Manca la strategia da cui partire. Avvia di nuovo la ricerca.', false);
-  const bundle = await buildAssistantYtdContext(document.userId);
+  const [bundle, pins] = await Promise.all([buildAssistantYtdContext(document.userId), readUserPins(document.userId)]);
   // The holdings and, under them, the OBBLIGAZIONI block: the agent reads the durations it must confirm.
   const holdingsBlock = [...formatPortfolioForPrompt(bundle.portfolio), '', readBondTermsBlock(bundle.portfolio, now)].join('\n');
   await enterStage(document, 'instruments', onStage);
   const answer = await callModel('instruments', {
     model: ALLOCATION_ADVICE_INSTRUMENTS_MODEL,
-    prompt: buildInstrumentsPrompt(document.answers, proposal, holdingsBlock),
+    prompt: buildInstrumentsPrompt(document.answers, proposal, holdingsBlock, pins.block),
     effort: ALLOCATION_ADVICE_INSTRUMENTS_EFFORT,
     webSearch: true,
   });
@@ -404,8 +452,9 @@ async function runInstruments(document: AllocationAdviceDocument, onStage: (stag
 async function runReview(document: AllocationAdviceDocument, onStage: (stage: AllocationAdviceStage) => void, now: Date): Promise<void> {
   const { strategy, instruments } = document;
   if (!strategy?.proposal || !instruments) throw new AllocationAdviceStageError('review', 'Mancano strategia o strumenti da rivedere. Avvia di nuovo la ricerca.', false);
-  // The review reads no portfolio data block — only PIANO DI ACCUMULO, to judge whether the active plan goes toward the new targets.
-  const accumulationPlan = formatAccumulationPlanForPrompt(await readAccumulationPlanForAdvice(document.userId, now));
+  // The review reads no portfolio data block — only PIANO DI ACCUMULO, to judge whether the active plan goes toward the new targets, and the user's pins.
+  const [planRead, pins] = await Promise.all([readAccumulationPlanForAdvice(document.userId, now), readUserPins(document.userId)]);
+  const accumulationPlan = formatAccumulationPlanForPrompt(planRead);
   await enterStage(document, 'review', onStage);
   const answer = await callModel('review', {
     model: ALLOCATION_ADVICE_STRATEGY_MODEL,
@@ -414,16 +463,12 @@ async function runReview(document: AllocationAdviceDocument, onStage: (stage: Al
       withBlock(strategy.markdown, ALLOCATION_PROPOSAL_BLOCK, strategy.proposal),
       withBlock(instruments.markdown, INSTRUMENT_CANDIDATES_BLOCK, instruments.candidates),
       instruments.candidates,
-      { interview: document.interview, accumulationPlan }
+      { interview: document.interview, accumulationPlan, userPins: pins.block, exposure: exposureBlock(strategy.proposal, instruments.candidates, pins) }
     ),
     effort: ALLOCATION_ADVICE_STRATEGY_EFFORT,
     format: ALLOCATION_ANSWER_FORMAT,
   });
-  // The review's proposal when valid, the strategy's otherwise: a review that breaks a sum loses
-  // its structure, never the proposal.
-  const reviewed = parseAllocationAnswer(answer.text);
-  if (reviewed && !reviewed.proposal) console.warn('[consulente] review proposal refused', reviewed.refused);
-  document.report = { markdown: reviewed?.markdown ?? answer.text, proposal: reviewed?.proposal ?? strategy.proposal, model: answer.model, finishedAt: new Date() };
+  document.report = reportFromReview('review', answer, strategy.proposal, pins.targets);
   document.status = 'ready';
   await patchAllocationAdviceAdmin(document.userId, { report: document.report, status: 'ready' });
 }
@@ -437,7 +482,8 @@ async function runRevise(document: AllocationAdviceDocument, request: string, in
   const { strategy, instruments, report } = document;
   if (!strategy?.proposal || !instruments || !report) throw new AllocationAdviceStageError('review', "Non c'è un report finito da rivedere. Avvia la ricerca.");
   const requests = [...(document.revisions ?? []).map((row) => row.request), request];
-  const accumulationPlan = formatAccumulationPlanForPrompt(await readAccumulationPlanForAdvice(document.userId, now));
+  const [planRead, pins] = await Promise.all([readAccumulationPlanForAdvice(document.userId, now), readUserPins(document.userId)]);
+  const accumulationPlan = formatAccumulationPlanForPrompt(planRead);
   await enterStage(document, 'review', onStage);
   const answer = await callModel('review', {
     model: ALLOCATION_ADVICE_STRATEGY_MODEL,
@@ -448,14 +494,12 @@ async function runRevise(document: AllocationAdviceDocument, request: string, in
       instruments.candidates,
       withBlock(report.markdown, ALLOCATION_PROPOSAL_BLOCK, report.proposal),
       requests,
-      { interview, accumulationPlan }
+      { interview, accumulationPlan, userPins: pins.block, exposure: exposureBlock(report.proposal ?? strategy.proposal, instruments.candidates, pins) }
     ),
     effort: ALLOCATION_ADVICE_STRATEGY_EFFORT,
     format: ALLOCATION_ANSWER_FORMAT,
   });
-  const reviewed = parseAllocationAnswer(answer.text);
-  if (reviewed && !reviewed.proposal) console.warn('[consulente] revision proposal refused', reviewed.refused);
-  document.report = { markdown: reviewed?.markdown ?? answer.text, proposal: reviewed?.proposal ?? report.proposal, model: answer.model, finishedAt: new Date() };
+  document.report = reportFromReview('revision', answer, report.proposal, pins.targets);
   document.revisions = [...(document.revisions ?? []), { request, at: new Date() }];
   document.revisionInterview = interview ?? null;
   document.status = 'ready';
@@ -500,13 +544,14 @@ async function runPlan(document: AllocationAdviceDocument, onStage: (stage: Allo
     candidates: instruments.candidates,
     keepNames: document.answers.keepAssets,
     limits: settings?.idealAllocation?.instrumentLimits ?? [],
+    userTargets: settings?.targets ?? null,
     ...deps,
   });
   const accountId = resolveInvestmentAccountId(settings, assets);
   const account = accountId ? assets.find((asset) => asset.id === accountId) : undefined;
   const accountsEur = assets.filter(isPlanSourceAccount).reduce((sum, asset) => sum + calculateAssetValue(asset), 0);
   // The reserve the click will use; indicative under goal-driven targets (the click recomputes it).
-  const { reserveEur } = resolvePlanReserve(assets, buildTargetsFromProposal(report.proposal), compareAllocations, deps, 0, accountId ? [accountId] : undefined);
+  const { reserveEur } = resolvePlanReserve(assets, buildTargetsFromProposal(report.proposal, settings?.targets ?? null), compareAllocations, deps, 0, accountId ? [accountId] : undefined);
   const factsBlock = formatOperatingPlanFacts({
     facts,
     firstMonthLabel: monthLabelLong(addMonths(toMonthKey(now), 1)),

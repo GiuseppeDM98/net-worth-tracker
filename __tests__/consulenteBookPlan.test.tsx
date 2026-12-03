@@ -121,7 +121,7 @@ describe('«Applica» and the operating plan row', () => {
     applied: status === 'applied' ? { at: NOW, targetsWritten: true, rolesChanged: 0, goalsWritten: 0 } : null,
     interview: null,
   });
-  const body = (status: 'ready' | 'applied', planRow: PlanRow | null, plan: Partial<Pick<ApplyPiecesInput, 'planTick' | 'planDone' | 'planFailure' | 'onCreatePlan' | 'creatingPlan'>> = {}) =>
+  const body = (status: 'ready' | 'applied', planRow: PlanRow | null, plan: Partial<Pick<ApplyPiecesInput, 'planTick' | 'planDone' | 'planFailure' | 'onCreatePlan' | 'creatingPlan' | 'keptTargets'>> = {}) =>
     applyPieces({
       document: makeDocument(status),
       proposal: status === 'ready' ? ({ classes: [], goals: [], assetRoles: [], risks: [], summary: '', reviewByIso: '2027-11-19', reviewReason: '' } as never) : null,
@@ -130,6 +130,7 @@ describe('«Applica» and the operating plan row', () => {
       goalPlan: null,
       goalsCount: 0,
       applySummary: 'Scrive i target.',
+      keptTargets: null,
       applyTargets: true,
       setApplyTargets: () => {},
       applyRoles: true,
@@ -146,6 +147,27 @@ describe('«Applica» and the operating plan row', () => {
       ...plan,
     }).body;
   const row = (state: PlanRow['state'], message: string | null = null, onWrite = vi.fn(), disabled = false): PlanRow => ({ state, message, onWrite, disabled });
+
+  // 2026-11-23. Mutation that turned it red: the lines under «I target» not rendered.
+  it('«I target» says how many of the chosen instruments stay and names what leaves; nothing without them', () => {
+    const keptTargets: ApplyPiecesInput['keptTargets'] = {
+      targets: { equity: { targetPercentage: 60, subTargets: { Tematici: { targetPercentage: 100, specificAssetsEnabled: true, specificAssets: [{ name: 'Alfa', targetPercentage: 60, instrument: 'ALFA.MI' }, { name: 'Gamma', targetPercentage: 40 }] } } } },
+      dropped: [{ assetClass: 'equity', subCategory: 'Settori', names: ['Beta'] }, { assetClass: 'bonds', subCategory: '', names: ['OBBL.MI'] }],
+    };
+    const kept = render(<>{body('ready', null, { keptTargets })}</>);
+    expect(kept.container.textContent).toContain('Restano i 2 strumenti che hai scelto tu.');
+    expect(kept.container.textContent).toContain('Azioni › Settori: Beta esce dai target con la sottocategoria.');
+    expect(kept.container.textContent).toContain('Obbligazioni: OBBL.MI esce dai target con la classe.');
+    kept.unmount();
+    const one = render(<>{body('ready', null, { keptTargets: { targets: { bonds: { targetPercentage: 40, instrument: 'OBBL.MI' } }, dropped: [] } })}</>);
+    expect(one.container.textContent).toContain('Resta lo strumento che hai scelto tu.');
+    one.unmount();
+    for (const none of [null, { targets: { bonds: { targetPercentage: 40 } }, dropped: [] }]) {
+      const view = render(<>{body('ready', null, { keptTargets: none })}</>);
+      expect(view.container.textContent).not.toMatch(/hai scelto tu|dai target con/);
+      view.unmount();
+    }
+  });
 
   // 2026-11-19. Mutation that turned it red: the row hidden on `applied`.
   it('says each of the four states, on a ready and on an applied document with no note and no hand-off', async () => {

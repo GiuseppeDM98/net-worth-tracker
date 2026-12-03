@@ -34,6 +34,11 @@ export interface OperatingPlanInstrument {
   /** new only: what the asset is created from (the hand-off's prefill and the candidate's symbols). */
   prefill?: AssetPrefill;
   symbols?: string[];
+  /**
+   * A specific asset's weight in its sub-category as the user set it, and the level it is of —
+   * `{assetClass}|{sub-target}` of the hand-off's row, not the asset's own sub-category (2026-11-23).
+   */
+  wanted?: { pct: number; group: string };
 }
 
 export interface OperatingPlanRow {
@@ -78,6 +83,8 @@ export interface OperatingPlanFacts {
     quantity: number; priceEur: number; valueEur: number; keep: boolean;
     tax: SaleTaxPerEuro; minPct?: number; maxPct?: number;
   }>;
+  /** Names of the user's specific assets the plan cannot buy; only when the plan is written, never at the click. */
+  outOfPlan?: string[];
 }
 
 /** What the stage answered, after the schema: the numbers are the reconcile's to check. */
@@ -133,6 +140,8 @@ export const OPERATING_PLAN_COPY = {
   scaled: (sum: number) => `Le quote sommavano a ${formatPct(sum)}%: riportate a 100 in proporzione.`,
   limit: (name: string, from: number, to: number) => `${name}: quota portata dal ${formatPct(from)}% al ${formatPct(to)}%, il limite dei tuoi Criteri del modello.`,
   limitsUnreachable: 'I limiti dei tuoi Criteri del modello non lasciano arrivare al 100%: il piano non può diventare un piano di accumulo.',
+  wantedWeights: (subTarget: string) => `${subTarget}: le quote degli asset specifici seguono i pesi che hai dato in Impostazioni.`,
+  outOfPlan: (name: string) => `${name} non ha un ticker né un ISIN: il piano non lo compra.`,
   nothingBought: 'Il piano non compra niente: non può diventare un piano di accumulo.',
 } as const;
 
@@ -171,7 +180,7 @@ function redistributeWithinLimits(rows: WorkRow[], limits: (ref: string) => { mi
 }
 
 /**
- * The fifteen rules (doc/guide/consulente-piano.md § The reconcile), in order; each correction
+ * The seventeen rules (doc/guide/consulente-piano.md § The reconcile), in order; each correction
  * pushes ONE sentence. The scaling to 100 runs BEFORE the limits, so a quota clamped to its limit
  * is never scaled off it again — which is what makes the function idempotent: a second pass adds
  * no sentence. The rows come back in the order of `facts.instruments` (S, N, M).
@@ -322,7 +331,31 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
     if (Math.abs(sum - 100) > OPERATING_PLAN_SUM_TOLERANCE) corrections.push(OPERATING_PLAN_COPY.scaled(sum));
   }
 
-  // 12. The limits of «Criteri del modello», AFTER the scaling.
+  // 12. The user's weights (owner, 2026-11-23): the specific assets of one sub-category split what the plan gives
+  // them TOGETHER in proportion to the weights set in Impostazioni. Only the rows the plan buys: one it holds or
+  // sells keeps out, and the others split among themselves.
+  const wantedOf = (ref: string) => facts.instruments.find((item) => item.ref === ref)?.wanted;
+  const groups = new Map<string, WorkRow[]>();
+  for (const row of buys()) {
+    const wanted = wantedOf(row.ref);
+    if (!wanted || !(row.targetPercentage > 0)) continue;
+    groups.set(wanted.group, [...(groups.get(wanted.group) ?? []), row]);
+  }
+  for (const [group, members] of groups) {
+    const weights = members.map((row) => wantedOf(row.ref)!.pct);
+    const weightSum = weights.reduce((sum, pct) => sum + pct, 0);
+    if (members.length < 2 || !(weightSum > 0)) continue;
+    const total = members.reduce((sum, row) => sum + row.targetPercentage, 0);
+    let moved = false;
+    members.forEach((row, index) => {
+      const next = (total * weights[index]) / weightSum;
+      if (Math.abs(next - row.targetPercentage) > OPERATING_PLAN_SUM_TOLERANCE) moved = true;
+      row.targetPercentage = next;
+    });
+    if (moved) corrections.push(OPERATING_PLAN_COPY.wantedWeights(group.split('|')[1]));
+  }
+
+  // 13. The limits of «Criteri del modello», AFTER the scaling and the user's weights: they are the user's too, and they win.
   const limits = (ref: string) => ({ min: facts.held[ref]?.minPct ?? 0, max: facts.held[ref]?.maxPct ?? 100 });
   let usable = true;
   if (sum > 0) {
@@ -344,7 +377,7 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
     }
   }
 
-  // 13. Two decimals; the missing or extra cents to the largest quota its limits leave room on.
+  // 14. Two decimals; the missing or extra cents to the largest quota its limits leave room on.
   const order = new Map(facts.instruments.map((instrument, index) => [instrument.ref, index]));
   rows.sort((a, b) => (order.get(a.ref) ?? 0) - (order.get(b.ref) ?? 0));
   for (const row of buys()) row.targetPercentage = roundToCents(row.targetPercentage);
@@ -363,16 +396,20 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
     }
   }
 
-  // 14. The review month.
+  // 15. The review month.
   const reviewMonth = raw.reviewMonth !== undefined && Number.isFinite(raw.reviewMonth) && Math.round(raw.reviewMonth) >= 1 && Math.round(raw.reviewMonth) <= months
     ? Math.round(raw.reviewMonth)
     : undefined;
 
-  // 15. A plan that buys nothing is no plan of accumulation.
+  // 16. A plan that buys nothing is no plan of accumulation.
   if (!buys().some((row) => row.targetPercentage > 0)) {
     corrections.push(OPERATING_PLAN_COPY.nothingBought);
     usable = false;
   }
+
+  // 17. The specific assets the plan cannot buy (owner, 2026-11-23). Last, but for an unusable plan: «Applica»
+  // shows its last correction as the reason.
+  const outOfPlan = (facts.outOfPlan ?? []).map((name) => OPERATING_PLAN_COPY.outOfPlan(name));
 
   // The sales' figures: on the quantity really sold, at the price and the tax of today.
   const out: OperatingPlanRow[] = rows.map((row) => {
@@ -407,7 +444,7 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
     ...(reviewMonth !== undefined ? { reviewMonth } : {}),
     reviewReason: raw.reviewReason,
     departures: raw.departures,
-    corrections,
+    corrections: usable ? [...corrections, ...outOfPlan] : [...outOfPlan, ...corrections],
     usable,
   };
 }

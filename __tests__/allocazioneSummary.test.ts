@@ -463,6 +463,42 @@ describe('buildPlanView under leverage: the engine trades as the class → instr
     expect(bonds.newPercentage).toBeCloseTo((notionalAfter / 110000) * 100, 6);
   });
 
+  it('draws a never-bought fund in the classes it enters, starting from zero', () => {
+    const fund = { ...ntsg, quantity: 0, createdEmpty: true as const, averageCost: undefined };
+    const inputs = leveragedInputs([vwce, ibgl], { equity: 65, bonds: 45 });
+    inputs.leverage.tradableAssets = [vwce, ibgl, fund];
+    const view = buildPlanView('rebalance', 0, inputs);
+    if (view.mode !== 'rebalance') throw new Error('mode');
+
+    const order = view.trades!.find((trade) => trade.assetId === 'ntsg')!;
+    const legs = view.moves.flatMap((move) => move.children.filter((child) => child.key.startsWith('ntsg')).map((child) => [move.assetClass, move.action, child] as const));
+    expect(legs.map(([assetClass, action]) => [assetClass, action]).sort()).toEqual([['bonds', 'COMPRA'], ['equity', 'COMPRA']]);
+    expect(sum(legs.map(([, , leg]) => leg))).toBeCloseTo(order.amount, 6);
+    for (const [, , leg] of legs) {
+      expect(leg.currentValue).toBe(0);
+      expect(leg.newValue).toBeCloseTo(leg.amount, 6);
+    }
+    expect(view.moves.some((move) => move.assetClass === 'unmatched')).toBe(false);
+  });
+
+  it('hands the sub-categories to the engine in the three plans', () => {
+    const core = { ...vwce, subCategory: 'Mondo', currentPrice: 40000 };
+    const small = { ...vwce, id: 'small', ticker: 'SMALL', name: 'Small Cap', subCategory: 'Small', currentPrice: 10000 };
+    const amountsOf = (equity: number, mode: 'rebalance' | 'contribute' | 'withdraw', weights: [number, number]) => {
+      const inputs = leveragedInputs([core, small, ibgl], { equity, bonds: 100 - equity });
+      const sub = (currentValue: number, targetPercentage: number) => ({ ...inputs.byAssetClass.equity, currentValue, targetPercentage });
+      const view = buildPlanView(mode, 4000, { ...inputs, bySubCategory: { 'equity:Mondo': sub(40000, weights[0]), 'equity:Small': sub(10000, weights[1]) } });
+      const of = (id: string) => view.trades!.find((trade) => trade.assetId === id)?.amount ?? 0;
+      return { core: of('vwce'), small: of('small') };
+    };
+    const bought = amountsOf(75, 'contribute', [20, 80]);
+    expect(bought.small).toBeGreaterThan(bought.core + 500);
+    const moved = amountsOf(75, 'rebalance', [20, 80]);
+    expect(moved.small).toBeGreaterThan(moved.core + 500);
+    const sold = amountsOf(60, 'withdraw', [99, 1]);
+    expect(sold.small).toBeLessThan(sold.core - 500);
+  });
+
   it('grosses a withdrawal up like the class plan: what is left after the withholding is the request', () => {
     const inputs = leveragedInputs(portfolio, { equity: 80, bonds: 45 });
     const view = buildPlanView('withdraw', 5000, inputs);

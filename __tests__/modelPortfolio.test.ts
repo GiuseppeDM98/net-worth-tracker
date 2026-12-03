@@ -320,6 +320,29 @@ describe('modelFingerprint / isModelStale', () => {
     ]);
   });
 
+  // «Ticker o ISIN» (2026-11-23): a code does not weigh. Seen red with `instrument` kept in `weighingTargets`.
+  it('a «Ticker o ISIN» on the targets does not move it, at any of the three levels', () => {
+    const targets = (coded: boolean): AssetAllocationTarget => ({
+      equity: {
+        targetPercentage: 80,
+        subTargets: {
+          Mondo: coded ? { targetPercentage: 60, instrument: 'IE00TEST0017' } : 60,
+          Tematici: {
+            targetPercentage: 40,
+            specificAssetsEnabled: true,
+            specificAssets: [{ name: 'Alfa', targetPercentage: 100, ...(coded ? { instrument: 'ALFA.MI' } : {}) }],
+          },
+        },
+      },
+      bonds: { targetPercentage: 20, ...(coded ? { instrument: 'BETA' } : {}) },
+    });
+    expect(fp(settings({ targets: targets(true) }))).toBe(fp(settings({ targets: targets(false) })));
+    // The weights still do.
+    const moved = targets(true);
+    moved.equity.subTargets = { ...moved.equity.subTargets, Mondo: { targetPercentage: 61, instrument: 'IE00TEST0017' } };
+    expect(fp(settings({ targets: moved }))).not.toBe(fp(settings({ targets: targets(false) })));
+  });
+
   it('a model with no fingerprint is stale; one saved on this basis is not', () => {
     const basis = buildModelBasis(settings(), undefined);
     expect(isModelStale({}, basis, assets)).toBe(true);
