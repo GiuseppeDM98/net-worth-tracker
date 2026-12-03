@@ -11,7 +11,7 @@
  * sources) — the route's first load stays without it.
  */
 
-import type { Asset, AssetPrefill, IdealAllocationSettings } from '@/types/assets';
+import type { Asset, AssetAllocationTarget, AssetPrefill, IdealAllocationSettings } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
 import { planConsulenteHandoff } from '@/lib/utils/allocationAdviceHandoff';
@@ -23,6 +23,8 @@ import { candidateSaleTaxPerEuro } from '@/lib/utils/saleTax';
 export interface OperatingPlanFactsInput {
   assets: Asset[];
   proposal: AllocationAdviceProposal;
+  /** The targets in force: what the user pinned on them wins over the report (2026-11-23). */
+  userTargets: AssetAllocationTarget | null;
   candidates: InstrumentCandidates | null;
   /** The answers' `keepAssets`: «DA TENERE» comes from these alone. */
   keepNames: readonly string[];
@@ -42,13 +44,16 @@ function byClassThenName(a: Asset, b: Asset): number {
  * S — every asset a plan may buy with a value, created empty for a plan, or matched by the report
  * (an instrument sold down to 0 that the report chooses again is matched, never created); M — every
  * money-market fund with a value; N — what the hand-off would create, with the candidate's Yahoo
- * symbols. `keep` is true ONLY for what the answers' «da tenere» name: the hand-off's `keepAssetIds`
+ * symbols, or the user's own ticker alone. A specific asset's key carries the weight the user gave it
+ * (`wanted`), `outOfPlan` names the ones the plan cannot buy. `keep` is true ONLY for what the answers' «da tenere» name: the hand-off's `keepAssetIds`
  * also holds every instrument the report matched, and the «da tenere» of the interview is what
  * forbids a sale (owner, 2026-11-19).
  */
 export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): OperatingPlanFacts {
-  const { assets, proposal, candidates, keepNames, limits, valueOf, priceOf } = input;
-  const handoff = planConsulenteHandoff(proposal, candidates, keepNames, assets);
+  const { assets, proposal, userTargets, candidates, keepNames, limits, valueOf, priceOf } = input;
+  const handoff = planConsulenteHandoff(proposal, candidates, keepNames, assets, userTargets);
+  const wantedOf = (row: { assetClass: string; subTarget: string; wantedPct?: number } | undefined): Pick<OperatingPlanInstrument, 'wanted'> =>
+    row?.wantedPct !== undefined ? { wanted: { pct: row.wantedPct, group: `${row.assetClass}|${row.subTarget}` } } : {};
   const matched = new Set(handoff.matched.map((row) => row.assetId));
 
   const heldAssets = assets
@@ -70,7 +75,8 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
     const isin = row.prefill.isin?.trim().toUpperCase();
     const candidate = allCandidates.find((c) => !!isin && (c.isin ?? '').trim().toUpperCase() === isin)
       ?? allCandidates.find((c) => norm(c.name) === norm(row.prefill.name));
-    const symbols = candidate?.yahooSymbols && candidate.yahooSymbols.length > 0
+    // The user's ticker fixes listing and currency: never a candidate's symbol in its place (2026-11-23).
+    const symbols = !row.prefill.pinnedTicker && candidate?.yahooSymbols && candidate.yahooSymbols.length > 0
       ? candidate.yahooSymbols
       : row.prefill.ticker ? [row.prefill.ticker] : [];
     return {
@@ -81,6 +87,7 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
       ...(row.prefill.subCategory ? { subCategory: row.prefill.subCategory } : {}),
       prefill: row.prefill,
       symbols,
+      ...wantedOf(row),
     };
   });
 
@@ -103,7 +110,7 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
   const instruments: OperatingPlanInstrument[] = [];
   heldAssets.forEach((asset, index) => {
     const ref = `S${index + 1}`;
-    instruments.push(legendOf(asset, ref, 'held'));
+    instruments.push({ ...legendOf(asset, ref, 'held'), ...wantedOf(handoff.matched.find((row) => row.assetId === asset.id)) });
     held[ref] = factOf(asset);
   });
   instruments.push(...newInstruments);
@@ -112,21 +119,26 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
     instruments.push(legendOf(asset, ref, 'cashFund'));
     held[ref] = factOf(asset);
   });
-  return { instruments, held };
+  return { instruments, held, outOfPlan: handoff.outOfPlan.map((row) => row.name) };
 }
 
 /**
  * The instrument a `new` row of the operating plan names, once it exists: by ISIN (case- and
- * space-insensitive), else by name through `findAssetByName` (name, ticker, display ticker — never
- * the ISIN). ONE matcher for the «Applica» page and the click that creates the instruments, so a
+ * space-insensitive), else by its ticker or display ticker — so one renamed in Patrimonio is still found
+ * (owner, 2026-11-23) —, else by name through `findAssetByName`. ONE matcher for the «Applica» page and the click that creates the instruments, so a
  * second press finds what a first one created (2026-11-20).
  */
-export function findAdviceInstrument(assets: readonly Asset[], prefill: Pick<AssetPrefill, 'name' | 'isin'>): Asset | null {
+export function findAdviceInstrument(assets: readonly Asset[], prefill: Pick<AssetPrefill, 'name' | 'isin' | 'ticker'>): Asset | null {
   const isinOf = (value: string | undefined) => (value ?? '').replace(/\s+/g, '').toUpperCase();
   const wanted = isinOf(prefill.isin);
   if (wanted) {
     const byIsin = assets.find((asset) => isinOf(asset.isin) === wanted);
     if (byIsin) return byIsin;
+  }
+  const ticker = prefill.ticker.trim().toLowerCase();
+  if (ticker) {
+    const byTicker = assets.find((asset) => [asset.ticker, asset.displayTicker].some((text) => (text ?? '').trim().toLowerCase() === ticker));
+    if (byTicker) return byTicker;
   }
   return findAssetByName(assets, prefill.name);
 }
@@ -148,7 +160,9 @@ export interface RefreshOperatingPlanFactsInput {
  * with its sentence; a `new` one that now exists keeps its key and becomes `held` on that asset (the
  * rows cite the key, every rule reads `kind`); a held buyable asset with a value no key names gets
  * the next free S key (the reconcile gives it a row at 0 %). Quantities, prices, taxes, limits and
- * «da tenere» are today's.
+ * «da tenere» are today's. A held key drops its `wanted`: the stored quotas already follow the user's
+ * weights, every later rule keeps their proportion, and imposing them again would undo a limit of
+ * «Criteri del modello» the first pass applied (2026-12-02).
  */
 export function refreshOperatingPlanFacts(input: RefreshOperatingPlanFactsInput): OperatingPlanFacts {
   const { assets, keepNames, limits, valueOf, priceOf } = input;

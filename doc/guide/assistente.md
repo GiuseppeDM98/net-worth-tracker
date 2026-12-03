@@ -118,7 +118,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   targets against `currentSnapshot.byAssetClass` — the home, the mortgage and the pension funds included — and
   the model saw «Immobili 22%» on a page that shows no real estate. The snapshot's block stays, renamed
   «PATRIMONIO PER CLASSE A FINE PERIODO», and the system core tells the model which is which; the old
-  «ALLOCAZIONE TARGET vs CORRENTE» block on the snapshot is gone.
+  «ALLOCAZIONE TARGET vs CORRENTE» block on the snapshot is gone. Since 2026-12-02 the block has the user's third level: a row's
+  «strumento voluto» (its code) and one «·» line per specific asset, with its weight in the sub-category and «posseduto» or not
+  (`listTargetLeaves`, `findLeafAsset`); the sentence that explains them is printed only when there are some. Since 2026-12-03 a holding with leverage says its exposure per
+  100 €, and with leverage (or targets above 100) the block compares exposure with exposure (`targetsAreExposure`); without, it reads as before.
 - **A goal carries its instruments** (`goals.items[].assignments`: name, ticker, the quota as written — «50%»,
   «273 quote» through `formatOwnerSlice` — and its euro today) **and its id** (`[id …]` on the goal's line: the handle a
   ```goal-proposal block names to MODIFY it). **Every holding says what the goals hold of it** (owner, same day: «vede

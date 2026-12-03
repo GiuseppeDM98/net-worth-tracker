@@ -31,7 +31,8 @@ import remarkGfm from 'remark-gfm';
 import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
 import type { GoalPlan, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
-import { bookIndexOf, bookPageUrl, buildBookPages, turnDirection, type BookPage, type BookPageId } from '@/lib/utils/allocationAdviceBook';
+import { bookIndexOf, bookPageUrl, buildBookPages, revisionReplyOf, turnDirection, type BookPage, type BookPageId } from '@/lib/utils/allocationAdviceBook';
+import type { ProposalExposure } from '@/lib/utils/proposalExposure';
 import { BOOK_COPY, describeInterviewAside, REVISION_COPY, type ProposalClassRow } from '@/lib/utils/allocationAdviceNarrative';
 import { operatingPlanOf } from '@/lib/utils/operatingPlan';
 import { cardItem, sceneVariants, sceneVariantsReduced, staggerContainer } from '@/lib/utils/motionVariants';
@@ -76,6 +77,8 @@ export interface ConsulenteBookProps {
   verdict: PageVerdictModel;
   proposal: AllocationAdviceProposal | null;
   rows: ProposalClassRow[];
+  /** The proposal's real exposure; null or absent when every instrument is plain. */
+  exposure?: ProposalExposure | null;
   roles: ReturnType<typeof planRoleChanges>;
   goalPlan: GoalPlan | null;
   revision: ReturnType<typeof useConsulenteRevision>;
@@ -101,7 +104,7 @@ function piecesOf(page: BookPage, pages: readonly BookPage[], props: ConsulenteB
     case 'report':
       return { ...NO_PIECES, aside: modelAside(document) };
     case 'allocazione':
-      return proposal ? proposalPieces(props.rows, countUp) : NO_PIECES;
+      return proposal ? proposalPieces(props.rows, countUp, props.exposure ?? null) : NO_PIECES;
     case 'strumenti':
       return document.instruments ? instrumentsPieces(document.instruments) : NO_PIECES;
     case 'obiettivi':
@@ -116,8 +119,10 @@ function piecesOf(page: BookPage, pages: readonly BookPage[], props: ConsulenteB
       return proposal ? risksPieces(proposal) : NO_PIECES;
     case 'colloquio':
       return { ...NO_PIECES, aside: describeInterviewAside(document.interview), body: <InterviewBody interview={document.interview} /> };
-    case 'modifica':
-      return { ...NO_PIECES, aside: describeRevisionAside(draft), reading: [{ text: REVISION_COPY.reading }], body: <RevisionBody draft={draft} /> };
+    case 'modifica': {
+      const reply = revisionReplyOf(document.report?.markdown);
+      return { ...NO_PIECES, aside: describeRevisionAside(draft), reading: [{ text: REVISION_COPY.reading }], body: <RevisionBody draft={draft} reply={reply && <PageText text={reply} />} /> };
+    }
     case 'applica':
       return applyPieces(props.apply);
     default:

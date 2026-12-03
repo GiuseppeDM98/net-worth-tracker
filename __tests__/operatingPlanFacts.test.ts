@@ -12,9 +12,10 @@ vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), deleteField: vi.fn() }));
 
-import type { Asset } from '@/types/assets';
+import type { Asset, AssetAllocationTarget } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
-import { buildOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
+import { buildOperatingPlanFacts, findAdviceInstrument, refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
+import { reconcileOperatingPlan } from '@/lib/utils/operatingPlan';
 
 function makeAsset(id: string, overrides: Partial<Asset> = {}): Asset {
   return {
@@ -87,6 +88,7 @@ const build = (overrides: Partial<Parameters<typeof buildOperatingPlanFacts>[0]>
   buildOperatingPlanFacts({
     assets: ASSETS,
     proposal: PROPOSAL,
+    userTargets: null,
     candidates: CANDIDATES,
     keepNames: ['ETF ornitorinco'],
     limits: [{ assetId: 'a-fenicottero', maxPct: 15 }],
@@ -150,5 +152,66 @@ describe('buildOperatingPlanFacts', () => {
     expect(facts.instruments.some((instrument) => instrument.kind === 'held' && instrument.assetId === 'a-ornitorinco')).toBe(true);
     expect(JSON.stringify(facts)).not.toContain('IE00HELD0001');
     expect(JSON.stringify(facts)).not.toMatch(/"taxRate"/);
+  });
+});
+
+// ── The user's specific assets and codes (2026-11-23) ────────────────────────────────────────
+describe("the user's instruments in the facts", () => {
+  const TARGETS: AssetAllocationTarget = {
+    equity: {
+      targetPercentage: 60,
+      subCategoryConfig: { enabled: true, categories: ['Mondo', 'Emergenti'] },
+      subTargets: {
+        Mondo: {
+          targetPercentage: 80, specificAssetsEnabled: true,
+          specificAssets: [{ name: 'ETF ornitorinco', targetPercentage: 60 }, { name: 'Beta', targetPercentage: 30, instrument: 'BETA' }, { name: 'Gamma', targetPercentage: 10 }],
+        },
+        Emergenti: 20,
+      },
+    },
+  };
+  const WITH_BETA: InstrumentCandidates = {
+    sleeves: [...CANDIDATES.sleeves, { assetClass: 'equity', subTarget: 'Mondo', candidates: [{ name: 'Beta', ticker: 'BETA', exchange: 'Borsa Italiana', note: '', yahooSymbols: ['BETA.MI', 'BETA.DE'] }] }],
+  };
+
+  // Mutation that turned it red: the candidate's symbols given to a pinned ticker.
+  it('the keys carry the weight and the level, a pinned ticker is the only symbol, the uncoded one is out of the plan', () => {
+    const facts = build({ userTargets: TARGETS, candidates: WITH_BETA, valueOf });
+    const named = (name: string) => facts.instruments.find((item) => item.name === name);
+    expect(named('ETF ornitorinco')).toMatchObject({ kind: 'held', wanted: { pct: 60, group: 'equity|Mondo' } });
+    expect(named('Beta')).toMatchObject({ kind: 'new', symbols: ['BETA'], wanted: { pct: 30, group: 'equity|Mondo' }, prefill: { ticker: 'BETA', pinnedTicker: true, type: 'stock' } });
+    expect(named('ETF fenicottero')).not.toHaveProperty('wanted');
+    expect(facts.outOfPlan).toEqual(['Gamma']);
+    expect(build().outOfPlan).toEqual([]);
+    expect(build().instruments.some((item) => item.wanted)).toBe(false);
+  });
+
+  // The stored quotas already follow the weights, and a limit may have moved one since (2026-12-02).
+  // Mutation that turned it red: the stored `wanted` kept on a held key.
+  it("at the click a held key carries no weight, so a limit the first pass applied is not undone", () => {
+    const facts = build({ userTargets: { equity: { ...TARGETS.equity, subTargets: { ...TARGETS.equity.subTargets, Mondo: { targetPercentage: 80, specificAssetsEnabled: true, specificAssets: [{ name: 'ETF ornitorinco', targetPercentage: 60 }, { name: 'ETF airone', targetPercentage: 40 }] } } } }, limits: [{ assetId: 'a-ornitorinco', maxPct: 20 }], keepNames: [], valueOf });
+    const ref = (name: string) => facts.instruments.find((item) => item.name === name)!.ref;
+    const rows = [['ETF ornitorinco', 40], ['ETF airone', 10], ['ETF fenicottero', 50]].map(([name, pct]) => ({ ref: ref(name as string), action: 'buy' as const, targetPercentage: pct as number, reason: '' }));
+    const stored = reconcileOperatingPlan({ summary: '', monthlyInflowEur: 500, months: 12, rows, reviewReason: '', departures: [] }, facts);
+    expect(stored.rows.find((row) => row.ref === ref('ETF ornitorinco'))?.targetPercentage).toBe(20);
+    const today = refreshOperatingPlanFacts({ instruments: stored.instruments, assets: ASSETS, keepNames: [], limits: [{ assetId: 'a-ornitorinco', maxPct: 20 }], valueOf, priceOf });
+    expect(today.instruments.some((item) => item.wanted)).toBe(false);
+    const again = reconcileOperatingPlan(stored, today);
+    expect(again.corrections).toEqual([]);
+    expect(again.rows.map((row) => row.targetPercentage)).toEqual(stored.rows.map((row) => row.targetPercentage));
+  });
+
+  // Mutation that turned it red: the name tried before the ticker.
+  it('findAdviceInstrument: by ISIN, then by ticker also after a rename, then by name; an empty ticker finds nothing', () => {
+    const renamed = makeAsset('renamed', { name: 'Il mio titolo', ticker: 'beta' });
+    const shown = makeAsset('shown', { name: 'Altro', ticker: 'IE00TEST0017', displayTicker: 'ALFA.MI' });
+    const homonym = makeAsset('homonym', { name: 'Beta', ticker: 'ZZZ' });
+    const byIsin = makeAsset('by-isin', { name: 'Terzo', isin: 'ie00 test0025' });
+    const assets = [homonym, renamed, shown, byIsin];
+    expect(findAdviceInstrument(assets, { name: 'Beta', ticker: 'BETA', isin: 'IE00TEST0025' })?.id).toBe('by-isin');
+    expect(findAdviceInstrument(assets, { name: 'Beta', ticker: 'BETA' })?.id).toBe('renamed');
+    expect(findAdviceInstrument(assets, { name: 'Alfa', ticker: 'alfa.mi' })?.id).toBe('shown');
+    expect(findAdviceInstrument(assets, { name: 'Beta', ticker: '' })?.id).toBe('homonym');
+    expect(findAdviceInstrument([makeAsset('blank', { name: 'Senza ticker' })], { name: 'Delta', ticker: '' })).toBeNull();
   });
 });

@@ -40,6 +40,8 @@ import { reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrumen
 import { refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
 import { ACCUMULO_PLAN_NOTHING_TO_REVISE, ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
 import { bondUnitPriceEur } from '@/lib/utils/bondPricing';
+import { instrumentTypeFromQuote } from '@/lib/utils/targetInstruments';
+import { LEDGER_TYPE_CLASS } from '@/lib/utils/tradeProposal';
 
 /** Calendar days a quote may be old and still price a new instrument: a long weekend passes. */
 export const FRESH_QUOTE_DAYS = 5;
@@ -66,8 +68,8 @@ export const ADVICE_PLAN_COPY = {
 
 // ─── The quotes and the new instruments ──────────────────────────────────────
 
-export interface AdviceQuote { symbol: string; price: number; currency: string; priceEur: number; quotedAt: string }
-export interface RawQuote { symbol: string; price: number | null; currency?: string; currentPriceEur?: number; quotedAt?: string }
+export interface AdviceQuote { symbol: string; price: number; currency: string; priceEur: number; quotedAt: string; quoteType?: string; name?: string }
+export interface RawQuote { symbol: string; price: number | null; currency?: string; currentPriceEur?: number; quotedAt?: string; quoteType?: string; name?: string }
 
 /** The first quote, in the given order, with a price whose last trade is at most five days old. */
 export function pickFreshQuote(quotes: readonly RawQuote[], nowMs: number): AdviceQuote | null {
@@ -78,7 +80,11 @@ export function pickFreshQuote(quotes: readonly RawQuote[], nowMs: number): Advi
     const currency = (quote.currency ?? 'EUR').toUpperCase();
     const priceEur = currency === 'EUR' ? quote.price : quote.currentPriceEur;
     if (!priceEur || priceEur <= 0) continue;
-    return { symbol: quote.symbol, price: quote.price, currency, priceEur, quotedAt: quote.quotedAt };
+    return {
+      symbol: quote.symbol, price: quote.price, currency, priceEur, quotedAt: quote.quotedAt,
+      ...(quote.quoteType ? { quoteType: quote.quoteType } : {}),
+      ...(quote.name ? { name: quote.name } : {}),
+    };
   }
   return null;
 }
@@ -111,11 +117,19 @@ export function newInstrumentFormData(instrument: OperatingPlanInstrument, prici
   const prefill = instrument.prefill!;
   const priced = pricing.kind === 'priced' ? pricing.quote : null;
   const bondPrice = pricing.kind === 'bond' ? bondUnitPriceEur(pricing) : null;
+  // The quote says what the instrument is (2026-11-23): a fund sits in any class, a share or a coin only in its own.
+  const quoted = instrumentTypeFromQuote(priced?.quoteType);
+  const type = quoted && (quoted === 'etf' || LEDGER_TYPE_CLASS[quoted] === prefill.assetClass) ? quoted : prefill.type;
   return {
-    name: prefill.name,
-    ticker: priced ? priced.symbol : fallbackTicker(prefill),
+    // A name that is the ISIN says nothing: a plan written before 2026-12-03 may carry one.
+    name: prefill.nameFromQuote || prefill.name === prefill.isin ? priced?.name?.trim() || prefill.name : prefill.name,
+    // The user's own ticker stays also without a fresh quote: the daily update may find it later.
+    ticker: priced ? priced.symbol : prefill.pinnedTicker ? prefill.ticker : fallbackTicker(prefill),
     isin: prefill.isin,
-    type: prefill.type,
+    type,
+    // Composition and leverage are an ETF's alone, as in the asset form (2026-12-03).
+    ...(type === 'etf' && prefill.composition ? { composition: prefill.composition } : {}),
+    ...(type === 'etf' && prefill.leverageRatio ? { leverageRatio: prefill.leverageRatio } : {}),
     assetClass: prefill.assetClass,
     subCategory: prefill.subCategory || undefined,
     // An unpriced instrument is created in euro whatever its listing: its form completes it with its ticker.
@@ -283,6 +297,8 @@ function syntheticAsset(ref: string, formData: AssetFormData, today: Date): Asse
     type: formData.type,
     assetClass: formData.assetClass,
     ...(formData.subCategory ? { subCategory: formData.subCategory } : {}),
+    ...(formData.composition ? { composition: formData.composition } : {}),
+    ...(formData.leverageRatio ? { leverageRatio: formData.leverageRatio } : {}),
     currency: formData.currency,
     quantity: 0,
     currentPrice: formData.currentPrice,

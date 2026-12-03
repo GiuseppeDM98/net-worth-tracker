@@ -15,7 +15,8 @@ import { queryKeys } from '@/lib/query/queryKeys';
 import type { AllocationAdviceInterview } from '@/types/allocationAdvice';
 import { requestPlanQuietly, requestStage } from './useConsulenteRun';
 
-export type ConsulenteRevisionState = { kind: 'idle' } | { kind: 'running' } | { kind: 'failed'; error: string };
+/** `stage`: the review, then the operating plan it asks for; `stageStartedAt` as in the run (2026-12-03). */
+export type ConsulenteRevisionState = { kind: 'idle' } | { kind: 'running'; stage: 'review' | 'plan'; stageStartedAt: number } | { kind: 'failed'; error: string };
 
 export function useConsulenteRevision(ownerId: string) {
   const queryClient = useQueryClient();
@@ -26,7 +27,7 @@ export function useConsulenteRevision(ownerId: string) {
     (request: string, interview: AllocationAdviceInterview | null, onDone: () => void) => {
       if (inFlight.current || request.trim() === '') return;
       inFlight.current = true;
-      setState({ kind: 'running' });
+      setState({ kind: 'running', stage: 'review', stageStartedAt: Date.now() });
 
       const run = async () => {
         const result = await requestStage(ownerId, { stage: 'revise', request, interview }, () => {});
@@ -34,6 +35,7 @@ export function useConsulenteRevision(ownerId: string) {
         if (result.ok) {
           // A new report drops the old plan (2026-11-19): the plan is asked again, and its outcome
           // never fails the revision — the row on «Applica» tells a plan that did not land.
+          setState({ kind: 'running', stage: 'plan', stageStartedAt: Date.now() });
           await requestPlanQuietly(ownerId, () => {});
           await queryClient.invalidateQueries({ queryKey: queryKeys.allocationAdvice.all(ownerId) });
           setState({ kind: 'idle' });

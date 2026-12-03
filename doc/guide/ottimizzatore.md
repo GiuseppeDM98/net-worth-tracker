@@ -103,6 +103,8 @@ should look like and the plan is how the monthly inflow gets closer.
 
 ## Per-page blind spots
 
+- **The model and the optimizer do not read the «Ticker o ISIN» of the targets** (2026-12-02): a code weighs nothing, and
+  `weighingTargets` (`lib/utils/modelPortfolio.ts`) drops it at the three levels, so writing one does not make the model «superato».
 - **«Ricalcola» grey, «Raggiungibile col PAC» that does nothing** (seen on the guided verification of
   2026-11-20): «Ricalcola» waits for the criteria to be on («Modifica i criteri» › «Attiva», under the classes), and
   «Raggiungibile col PAC» for an amount to invest — the line under the three modes says so. «Crea un PAC con questi

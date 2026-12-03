@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ProposalExposure } from '@/lib/utils/proposalExposure';
 import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
 import { initialAnswers } from '@/lib/utils/allocationAdviceDraft';
@@ -103,7 +104,7 @@ function makeDocument(overrides: Partial<AllocationAdviceDocument> = {}): Alloca
 
 const ROLES = { changes: [{ assetId: 'a1', assetName: 'Fondo fenicottero', from: 'tradable' as const, to: 'excluded' as const, reason: 'Un fondo pensione.' }], unmatched: [] };
 
-function Host({ document, initialPage = null, onPage, applyState = { phase: 'idle' } }: { document: AllocationAdviceDocument; initialPage?: string | null; onPage?: (id: BookPageId) => void; applyState?: ApplyState }) {
+function Host({ document, initialPage = null, onPage, applyState = { phase: 'idle' }, exposure }: { document: AllocationAdviceDocument; initialPage?: string | null; onPage?: (id: BookPageId) => void; applyState?: ApplyState; exposure?: ProposalExposure }) {
   const [pageId, setPageId] = useState<string | null>(initialPage);
   const revision = useConsulenteRevision('u1');
   const proposal = document.report?.proposal ?? document.strategy?.proposal ?? null;
@@ -115,10 +116,11 @@ function Host({ document, initialPage = null, onPage, applyState = { phase: 'idl
       verdict={buildConsulenteVerdict(document, '2026-11-08')}
       proposal={proposal}
       rows={rows}
+      exposure={exposure}
       roles={ROLES}
       goalPlan={null}
       revision={revision}
-      apply={{ document, proposal, rows, roles: ROLES, goalPlan: null, goalsCount: 0, applySummary: 'Scrive i target.', applyTargets: true, setApplyTargets: () => {}, applyRoles: true, setApplyRoles: () => {}, applyGoals: true, setApplyGoals: () => {}, applyState, planRow: null, planTick: null, planDone: null, planFailure: null, onCreatePlan: null, creatingPlan: false }}
+      apply={{ document, proposal, rows, roles: ROLES, goalPlan: null, goalsCount: 0, applySummary: 'Scrive i target.', keptTargets: null, applyTargets: true, setApplyTargets: () => {}, applyRoles: true, setApplyRoles: () => {}, applyGoals: true, setApplyGoals: () => {}, applyState, planRow: null, exposure, planTick: null, planDone: null, planFailure: null, onCreatePlan: null, creatingPlan: false }}
       canApply
       onApply={() => {}}
       pageId={pageId}
@@ -337,6 +339,27 @@ describe('the pages keep their figures and their author', () => {
     expect(within(card()).getByText(/opus-finto ·/)).not.toBeNull();
   });
 
+  // 2026-12-03. Red with the block always drawn, and with the sentence left out of «Applica».
+  it('a fund with leverage: the proposal page says money beside exposure, «Applica» what it writes; without one neither', () => {
+    const exposure: ProposalExposure = { rows: [{ assetClass: 'equity', moneyPct: 60, exposurePct: 58.8 }, { assetClass: 'bonds', moneyPct: 30, exposurePct: 37.2 }], leverage: 1.06, instruments: [{ name: 'ETF ornitorinco', assetClass: 'equity', subTarget: 'Mondo', mix: { equity: 90, bonds: 60 } }] };
+    const at = (page: string, given?: ProposalExposure) => render(
+      <QueryClientProvider client={new QueryClient()}><Host document={makeDocument()} initialPage={page} exposure={given} /></QueryClientProvider>
+    );
+    const block = () => card().querySelector('[data-proposal-exposure]');
+    const first = at('allocazione', exposure);
+    expect(block()!.textContent).toContain('per 100 € investiti, 90 € in Azioni e 60 € in Obbligazioni.');
+    expect(block()!.textContent).toContain('58,8%');
+    first.unmount();
+    const plain = at('allocazione');
+    expect(block()).toBeNull();
+    plain.unmount();
+    const apply = at('applica', exposure);
+    expect(card().textContent).toContain('sommano 106,0%');
+    apply.unmount();
+    at('applica');
+    expect(card().textContent).not.toContain('sommano');
+  });
+
   it('the proposal page keeps its base footnote; the review date, its reason and the risks are on «Rischi e revisione»; the model sits on the cover', () => {
     const { unmount } = renderBook(makeDocument(), 'allocazione');
     expect(within(card()).getByText('Percentuali sulla base della pagina Allocazione (negoziabile e non negoziabile, al netto dei debiti).')).not.toBeNull();
@@ -366,6 +389,20 @@ describe('the pages keep their figures and their author', () => {
     expect(card().getAttribute('aria-label')).toBe('Pagina 6 di 10 · Cosa fare adesso');
     second.rerenderWith(lost);
     await waitFor(() => expect(card().getAttribute('aria-label')).toBe('Pagina 1 di 9 · In una frase'));
+  });
+
+  // Red with the reply left out of the page.
+  it('after a revision the page shows what the Consulente answered, and where to read the report', () => {
+    const document = makeDocument();
+    const report = { ...document.report!, markdown: '## In una frase\nA.\n## La tua richiesta\nGli ornitorinchi scendono dal 30% al 20%.\n## Gli strumenti\nC.' };
+    const { unmount } = renderBook({ ...document, report }, 'modifica');
+    const reply = card().querySelector('[data-revision-reply]')!;
+    expect(reply.textContent).toBe('Il Consulente rispondeGli ornitorinchi scendono dal 30% al 20%.');
+    expect(within(card()).getByRole('status').textContent).toContain('Il report è riscritto');
+    unmount();
+    renderBook({ ...document, report, revisions: [] }, 'modifica');
+    expect(card().querySelector('[data-revision-reply]')).toBeNull();
+    expect(within(card()).getByRole('status').textContent).toBe('');
   });
 
   it('the revision’s draft survives a turn', async () => {

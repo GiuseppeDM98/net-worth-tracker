@@ -321,6 +321,47 @@ describe('buildAssistantPortfolioContext — allocation on the page\'s base', ()
     expect(untargeted?.targetPctOfClass).toBe(0);
   });
 
+  // What the user pinned on the targets (2026-11-23). Seen red with the rows left without the third level.
+  it('carries the user’s codes and the specific assets, each held or not', () => {
+    const { allocation } = build({
+      targets: {
+        equity: {
+          targetPercentage: 60,
+          subTargets: {
+            'All World': {
+              targetPercentage: 70,
+              specificAssetsEnabled: true,
+              specificAssets: [
+                { name: 'ETF Mondo', targetPercentage: 60 },
+                { name: 'Alfa', targetPercentage: 30, instrument: 'ALFA.MI' },
+                { name: 'Gamma', targetPercentage: 10 },
+              ],
+            },
+            Tematici: { targetPercentage: 20, instrument: 'BETA' },
+            'Globale (IE00TEST0017)': 10,
+          },
+        },
+        bonds: { targetPercentage: 40, instrument: 'IE00TEST0017' },
+      },
+    });
+    const equity = allocation.targets?.find((row) => row.assetClass === 'equity');
+    expect(equity).not.toHaveProperty('instrument');
+    expect(equity?.subRows[0]).toMatchObject({
+      targetPctOfClass: 70,
+      specific: [
+        { name: 'ETF Mondo', targetPctOfSub: 60, held: true },
+        { name: 'Alfa', targetPctOfSub: 30, instrument: 'ALFA.MI', held: false },
+        { name: 'Gamma', targetPctOfSub: 10, held: false },
+      ],
+    });
+    expect(equity?.subRows[0]).not.toHaveProperty('instrument');
+    // An object without specific assets reads its percentage, and a code in the name is the leaf's.
+    expect(equity?.subRows[1]).toMatchObject({ subCategory: 'Tematici', targetPctOfClass: 20, instrument: 'BETA' });
+    expect(equity?.subRows[1]).not.toHaveProperty('specific');
+    expect(equity?.subRows[2]).toMatchObject({ targetPctOfClass: 10, instrument: 'IE00TEST0017' });
+    expect(allocation.targets?.find((row) => row.assetClass === 'bonds')?.instrument).toBe('IE00TEST0017');
+  });
+
   it('answers null targets when none are configured', () => {
     expect(build({ targets: null }).allocation.targets).toBeNull();
   });
@@ -408,6 +449,27 @@ describe('buildAssistantPortfolioContext — pension, loans, family', () => {
 });
 
 // A contribution moves the fund's value in the month it is RECORDED (`valueEffectMonth`), not in its
+// 2026-12-03: an exposure target is compared with an exposure. Red with the money rows kept for the targets, and with the
+// leverage written on a plain holding.
+describe('a fund with leverage in the context', () => {
+  const LEVERED = asset({ id: 'a-lev', name: 'ETF ornitorinco', type: 'etf', assetClass: 'equity', subCategory: 'All World', quantity: 100, currentPrice: 100, leverageRatio: 1.5, composition: [{ assetClass: 'equity', percentage: 60, subCategory: 'All World' }, { assetClass: 'bonds', percentage: 40 }] });
+
+  it('carries its exposure, and the targets read exposure', () => {
+    const context = build({ assets: [{ ...ETF, quantity: 100, currentPrice: 100 }, LEVERED], targets: { equity: { targetPercentage: 95 }, bonds: { targetPercentage: 30 } } });
+    expect(context.holdings.find((row) => row.name === 'ETF ornitorinco')!.exposure).toEqual([{ assetClass: 'equity', pct: 90 }, { assetClass: 'bonds', pct: 60 }]);
+    expect(context.holdings.find((row) => row.name === 'ETF Mondo')!.exposure).toBeUndefined();
+    expect(context.allocation.targetsAreExposure).toBe(true);
+    // Money: 10.000 € each; the fund is 9.000 € of equities and 6.000 € of bonds.
+    const of = (name: string) => context.allocation.targets!.find((row) => row.assetClass === name)!;
+    expect(of('equity').currentPct).toBeCloseTo(95, 9);
+    expect(of('bonds').currentPct).toBeCloseTo(30, 9);
+  });
+
+  it('a portfolio without leverage reads as before', () => {
+    expect(build().allocation.targetsAreExposure).toBeUndefined();
+  });
+});
+
 // month of competence (owner, 2026-11-16: September's contributions recorded in October read as a
 // jump of the bond class in October that the assistant could not explain).
 describe('the pension contributions with an effect on the period', () => {

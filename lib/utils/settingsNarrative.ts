@@ -27,6 +27,7 @@ import type { CategoryClassificationCounts } from '@/lib/utils/spendingRoles';
 import type { AssetClass, IdealAllocationSettings, ObjectivePriority } from '@/types/assets';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import type { TargetProblem } from '@/lib/utils/allocationTargetValidation';
+import { INSTRUMENT_CODE_INVALID } from '@/lib/utils/instrumentCodes';
 
 // ─── Segment helpers ──────────────────────────────────────────────────────────
 
@@ -524,6 +525,8 @@ export function describeTargetProblem(problem: TargetProblem): Narrative {
       return [
         prose(`Due asset specifici di «${problem.subName}» (${classLabel(problem.assetClass)}) si chiamano «${problem.name}».`),
       ];
+    case 'instrument-invalid':
+      return [prose(INSTRUMENT_CODE_INVALID)];
     case 'specific-total':
       return [
         prose(`Gli asset specifici di «${problem.subName}» (${classLabel(problem.assetClass)}) sommano `),

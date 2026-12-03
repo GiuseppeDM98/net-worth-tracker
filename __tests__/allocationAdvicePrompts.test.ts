@@ -20,6 +20,7 @@ import {
   formatInterviewForPrompt,
   formatPreviousPathsForPrompt,
   formatPriorPlanForPrompt,
+  formatProposalExposure,
 } from '@/lib/server/allocationAdvice/prompts';
 import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { AllocationAdviceAnswers, AllocationAdviceInterview, AllocationAdviceInterviewRound, AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
@@ -149,8 +150,8 @@ describe('the CASHFLOW 12 MESI block in the strategy (2026-11)', () => {
     const { system } = buildStrategyPrompt(ANSWERS, 'DATI');
     expect(system).toContain('1. **La situazione** — cosa vedi nel portafoglio di oggi e nel cashflow (entrate e loro concentrazione, spesa, capacità di risparmio) rispetto a orizzonte, tolleranza e obiettivi (2-4 frasi).');
     expect(system).toContain('I "monthlyContribution" degli obiettivi stanno dentro la mediana del risparmio mensile del blocco CASHFLOW 12 MESI (se la superano, dillo e perché); la riserva di liquidità si misura sulla spesa mensile mediana e sui conti liquidi del blocco.');
-    // Right after the «Vincoli» element.
-    expect(system).toMatch(/Vincoli: [^\n]*\nI "monthlyContribution" degli obiettivi/);
+    // After the «Vincoli» element: money and exposure, the place of the reserve, then its size.
+    expect(system).toMatch(/Vincoli: [^\n]*\nLe percentuali di `proposal`[^\n]*\nNella classe Liquidità [^\n]*\nI "monthlyContribution" degli obiettivi/);
   });
 });
 
@@ -161,7 +162,7 @@ describe('the revision prompt («Chiedi una modifica», 2026-10-20)', () => {
     expect(prompt.userContent).toContain('1. meno cripto\n2. solo bond singoli');
     expect(prompt.userContent).toContain('non ha prodotto un blocco strutturato valido');
     expect(prompt.system).toContain('# La revisione su richiesta');
-    expect(prompt.system).toContain('«La tua richiesta»');
+    expect(prompt.system).toContain('scrivi SEMPRE una sezione in più, «La tua richiesta»');
     // The review's contract stays whole underneath: the same seven sections and the block.
     expect(prompt.system).toContain('7. **Rischi e revisione**');
     expect(prompt.system).toBe(buildRevisionPrompt({ ...ANSWERS, age: 60 }, 'X', 'Y', { sleeves: [] }, 'Z', ['a']).system);
@@ -359,7 +360,7 @@ describe('buildInterviewPrompt (the round\'s user turn and system, 2026-11-08)',
 describe('the OBBLIGAZIONI block in the four contracts', () => {
   it('the interview asks what the bond part is for, the strategy ties each bond sub-target to a horizon, the search verifies and writes a duration, the review reports it', () => {
     expect(INTERVIEW_CONTRACT).toContain('Le obbligazioni: se il blocco OBBLIGAZIONI elenca titoli o ETF, o la classe dovrà avere peso nel piano, chiedi a cosa servono');
-    expect(buildStrategyPrompt(ANSWERS, 'DATI').system).toContain('Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale obiettivo serve');
+    expect(buildStrategyPrompt(ANSWERS, 'DATI').system).toContain('Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l\'obiettivo che serve, o la stabilità del portafoglio');
     const instruments = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system;
     expect(instruments).toContain('verifica anche la duration effettiva (o la scadenza media) di ogni ETF e scrivila in "duration" (anni)');
     expect(instruments).toContain('"duration"?: number (anni: la duration effettiva di un ETF obbligazionario, verificata)');
@@ -490,6 +491,53 @@ describe('formatPreviousPathsForPrompt', () => {
 });
 
 // ── The PIANO DI ACCUMULO block and the path in words (owner, 2026-11-12) ──────────────────────
+// 2026-12-03, from the mirror tour: the stabilising bonds, the reserve's place, money and exposure.
+// Mutations that turned each red: the sentence out of its contract; the block out of the review.
+describe('leverage, the two jobs of the bonds and where the reserve sits', () => {
+  const exposure = {
+    rows: [{ assetClass: 'equity' as const, moneyPct: 60, exposurePct: 58.8 }, { assetClass: 'bonds' as const, moneyPct: 30, exposurePct: 37.2 }],
+    leverage: 1.06,
+    instruments: [{ name: 'ETF ornitorinco', assetClass: 'equity' as const, subTarget: 'Efficiente', mix: { equity: 90, bonds: 60 }, unrecorded: true as const }],
+  };
+
+  it('the strategy weighs both jobs, says where the reserve sits and keeps money and exposure apart', () => {
+    const { system } = buildStrategyPrompt(ANSWERS, 'DATI');
+    expect(system).toContain('Le obbligazioni fanno due lavori');
+    expect(system).toContain("può essere zero, ma è una scelta da motivare, non un'omissione");
+    expect(system).toContain('Nella classe Liquidità di\' dove sta la riserva');
+    expect(system).toContain('Le percentuali di `proposal` sono SOLDI INVESTITI e sommano a 100');
+  });
+
+  it("a round never promises to remove the user's own choices", () => {
+    expect(INTERVIEW_CONTRACT).toContain('né una revisione né «Applica» le tolgono, le rinominano o le ripesano');
+    expect(INTERVIEW_CONTRACT).toContain("se non c'è altro, `satisfied` è true e `questions` è vuota");
+  });
+
+  it('the search writes the mix of a leveraged fund, with the key in the schema', () => {
+    const { system } = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI');
+    expect(system).toContain('"exposure"?: { chiave di classe: number }');
+    expect(system).toContain('scrivilo in "exposure"');
+  });
+
+  it('the review and the revision read the block only when there is one; the system never changes', () => {
+    const block = formatProposalExposure(exposure);
+    expect(block.split('\n').slice(1)).toEqual([
+      "ETF ornitorinco (Azioni › Efficiente): per 100 € investiti Azioni 90%, Obbligazioni 60% — in Patrimonio è registrato senza composizione: la pagina Allocazione lo conta tutto nella sua classe finché l'utente non la aggiunge",
+      'Azioni: soldi 60% | esposizione 58,8%',
+      'Obbligazioni: soldi 30% | esposizione 37,2%',
+      'Totale: esposizione 106% dei soldi investiti.',
+    ]);
+    expect(formatProposalExposure(null)).toBe('');
+    const review = buildReviewPrompt(ANSWERS, 'S', 'I', null, { exposure: block });
+    const revision = buildRevisionPrompt(ANSWERS, 'S', 'I', null, 'R', ['x'], { exposure: block });
+    expect(review.userContent).toContain(block);
+    expect(revision.userContent).toContain(block);
+    expect(buildReviewPrompt(ANSWERS, 'S', 'I', null).userContent).not.toContain('ESPOSIZIONE REALE');
+    expect(review.system).toBe(buildReviewPrompt(ANSWERS, 'S', 'I', null).system);
+    expect(review.system).toContain('Non perdere due parti della strategia');
+  });
+});
+
 describe('the PIANO DI ACCUMULO block', () => {
   const nbsp = (text: string) => text.replace(/ /g, ' ');
   const RUNNING = {
@@ -727,5 +775,75 @@ describe('formatOperatingPlanFacts and buildPlanPrompt', () => {
     expect(PLAN_CONTRACT).toContain('"reinvestInto"?: string (solo su una riga "sell": la chiave della riga "buy" che il ricavato compra tutto nel mese della vendita, lo scambio)');
     expect(PLAN_CONTRACT).toContain('- Scrivi "reinvestInto" solo quando il report dice di vendere uno strumento per comprarne un altro con quei soldi');
     expect(PLAN_CONTRACT).toContain('una riga comprata solo con lo scambio ha "targetPercentage" 0');
+  });
+});
+
+// ── What the user pinned on the targets (2026-11-23): constants in the contracts, the block in the user turn ──
+describe("the user's instruments in the contracts and the prompts", () => {
+  const PINS = '--- SCELTE DELL\'UTENTE SUI TARGET (prova) ---\nAzioni › Tematici — asset specifici: Alfa [ALFA.MI] 50% (posseduto)';
+  const other = { ...ANSWERS, age: 60, broker: 'Altro' };
+  const occurrences = (text: string) => text.split(PINS).length - 1;
+
+  // Mutation that turned it red: the strategy's paragraph moved to the user content.
+  it('the five contracts carry their rule, and no system changes with the user or the block', () => {
+    const strategy = buildStrategyPrompt(ANSWERS, `DATI\n\n${PINS}`).system;
+    expect(strategy).toContain('Il blocco «SCELTE DELL\'UTENTE SUI TARGET» elenca ciò che l\'utente ha fissato da sé in Impostazioni');
+    expect(strategy).toContain('tieni il nome ESATTO del sotto-target e scrivi X in "instrument"; se lo ritieni inadatto dillo nel testo, ma resta quello.');
+    expect(strategy).toBe(buildStrategyPrompt(other, 'ALTRO').system);
+
+    const instruments = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI', PINS).system;
+    expect(instruments).toContain("quelli con un ticker non li cerchi: il ticker fissa già listino e valuta; quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.");
+    expect(instruments).toBe(buildInstrumentsPrompt(other, { ...PROPOSAL, classes: [] }, 'X').system);
+
+    const review = buildReviewPrompt(ANSWERS, 'S', 'I', null, { userPins: PINS }).system;
+    expect(review).toContain("restano con il nome ESATTO che hanno nella strategia: non li rinomini, non li togli e non ne cambi lo strumento; nella sezione «Gli strumenti» li presenti come scelte dell'utente.");
+    expect(review).toBe(buildReviewPrompt(other, 'S2', 'I2', { sleeves: [] }).system);
+    expect(review).not.toContain('La revisione su richiesta');
+
+    const revision = buildRevisionPrompt(ANSWERS, 'S', 'I', null, 'R', ['x'], { userPins: PINS }).system;
+    expect(revision).toContain('non farlo: spiega che deve prima togliere quegli strumenti in Impostazioni › Allocazione.');
+    expect(revision).toBe(buildRevisionPrompt(other, 'S2', 'I2', null, 'R2', ['y']).system);
+
+    expect(PLAN_CONTRACT).toContain("Le righe con «peso voluto nella sotto-categoria» sono asset specifici scelti dall'utente: si dividono la quota della loro sotto-categoria in proporzione a quei pesi. Gli strumenti sotto «Fuori dal piano» non hanno una riga: nominali in \"departures\".");
+    for (const system of [strategy, instruments, review, revision]) expect(system).not.toContain('ALFA.MI');
+  });
+
+  // Mutation that turned it red: the block's lines printed also when it is empty.
+  it('the block rides once in the search, the review and the revision; without it each is byte for byte what it was', () => {
+    const search = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI', PINS).userContent;
+    expect(occurrences(search)).toBe(1);
+    expect(search).toContain(`con sotto-target "Obbligazioni"\n\n${PINS}\n\nSTRUMENTI\n`);
+    const plainSearch = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').userContent;
+    expect(plainSearch).toContain('con sotto-target "Obbligazioni"\n\nSTRUMENTI\nTrova gli strumenti');
+    expect(buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI', '').userContent).toBe(plainSearch);
+
+    const review = (userPins?: string) => buildReviewPrompt(ANSWERS, 'S', 'I', null, { userPins }).userContent;
+    expect(occurrences(review(PINS))).toBe(1);
+    expect(review(PINS).endsWith(`${PINS}\n\nScrivi il report finale come descritto.`)).toBe(true);
+    expect(review('')).toBe(buildReviewPrompt(ANSWERS, 'S', 'I', null).userContent);
+    expect(review('').endsWith('usa solo il suo testo.\n\nScrivi il report finale come descritto.')).toBe(true);
+
+    const revision = (userPins?: string) => buildRevisionPrompt(ANSWERS, 'S', 'I', null, 'R', ['meno cripto'], { userPins }).userContent;
+    expect(occurrences(revision(PINS))).toBe(1);
+    expect(revision(PINS).endsWith(`${PINS}\n\nRiscrivi il report intero applicando l'ultima richiesta, come descritto.`)).toBe(true);
+    expect(revision('').endsWith("1. meno cripto\n\nRiscrivi il report intero applicando l'ultima richiesta, come descritto.")).toBe(true);
+  });
+
+  // Mutation that turned it red: the section «Fuori dal piano» always printed.
+  it('the plan’s facts say the wanted weight last on its row and list what is out of the plan only when there is something', () => {
+    const own = (outOfPlan?: string[], wanted = true): OperatingPlanFacts => ({
+      instruments: [
+        { ref: 'S1', kind: 'held', name: 'Alfa', assetClass: 'equity', subCategory: 'Tematici', assetId: 'a1', ...(wanted ? { wanted: { pct: 60, group: 'equity|Tematici' } } : {}) },
+        { ref: 'N1', kind: 'new', name: 'Beta', assetClass: 'equity', subCategory: 'Tematici', prefill: { name: 'Beta', ticker: 'BETA', type: 'stock', assetClass: 'equity', subCategory: 'Tematici' }, ...(wanted ? { wanted: { pct: 12.5, group: 'equity|Tematici' } } : {}) },
+      ],
+      held: { S1: { quantity: 10, priceEur: 10, valueEur: 100, keep: true, tax: { kind: 'exempt' }, maxPct: 15 } },
+      ...(outOfPlan ? { outOfPlan } : {}),
+    });
+    const block = (facts: OperatingPlanFacts) => formatOperatingPlanFacts({ facts, firstMonthLabel: 'gennaio 2027', investmentAccount: null, accountsEur: 0, reserveEur: 0 });
+    const lines = block(own(['Gamma'])).split('\n');
+    expect(lines).toContain('S1 · Alfa · Azioni › Tematici · 10 quote · €10,00 · €100 · esente · DA TENERE · limite: massimo 15% · peso voluto nella sotto-categoria 60%');
+    expect(lines).toContain('N1 · Beta · Azioni › Tematici · peso voluto nella sotto-categoria 12,5%');
+    expect(lines.slice(-2)).toEqual(['Fuori dal piano (asset specifici non posseduti, senza ticker né ISIN):', 'Gamma']);
+    for (const none of [own([], false), own(undefined, false)]) expect(block(none)).not.toMatch(/Fuori dal piano|peso voluto/);
   });
 });

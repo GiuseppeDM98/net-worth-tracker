@@ -19,7 +19,7 @@
  * keeps `useConsulenteRevision`, whose `revising` disables «Applica».
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AllocationAdviceDocument, AllocationAdviceInterview } from '@/types/allocationAdvice';
 import { interviewReducer, describeInterviewBlock } from '@/lib/utils/allocationAdviceInterview';
 import { INTERVIEW_COPY, REVISION_COPY } from '@/lib/utils/allocationAdviceNarrative';
@@ -33,6 +33,7 @@ import { QuestionCard } from '@/components/ui/question-card';
 import { cn } from '@/lib/utils';
 import { InterviewSkeleton } from './ConsulenteInterviewScene';
 import { InterviewRoundRows } from './ConsulenteInterviewTile';
+import { StageRows, useElapsed } from './ConsulenteRun';
 import { useConsulenteInterview } from './useConsulenteInterview';
 import type { useConsulenteRevision } from './useConsulenteRevision';
 
@@ -78,10 +79,10 @@ export function useRevisionDraft(ownerId: string, document: AllocationAdviceDocu
       : interview.state.kind === 'failed'
         ? { text: interview.state.error, tone: 'text-destructive' }
         : revising
-          ? { text: REVISION_COPY.running, tone: 'text-muted-foreground' }
+          ? { text: REVISION_COPY[revision.state.kind === 'running' && revision.state.stage === 'plan' ? 'runningPlan' : 'running'], tone: 'text-muted-foreground' }
           : block
             ? { text: block, tone: 'text-warning-foreground' }
-            : { text: '', tone: 'text-muted-foreground' };
+            : { text: requests.length > 0 && text === '' && !asking ? REVISION_COPY.done : '', tone: 'text-muted-foreground' };
 
   const primary =
     interview.state.kind === 'failed'
@@ -93,7 +94,7 @@ export function useRevisionDraft(ownerId: string, document: AllocationAdviceDocu
   const showSkip = asking || round !== null || interview.state.kind === 'failed';
   const lastRevisionRound = document.revisionInterview?.rounds[0] ?? null;
 
-  return { request, setRequest, round, last, answer, asking, revising, status, primary, showSkip, skipQuestions, requests, lastRevisionRound };
+  return { request, setRequest, round, last, answer, asking, revising, running: revision.state.kind === 'running' ? revision.state : null, status, primary, showSkip, skipQuestions, requests, lastRevisionRound };
 }
 
 export type RevisionDraft = ReturnType<typeof useRevisionDraft>;
@@ -104,9 +105,23 @@ export function describeRevisionAside(draft: RevisionDraft): string {
   return `${draft.requests.length} ${draft.requests.length === 1 ? 'richiesta' : 'richieste'}`;
 }
 
-/** The page's body: the requests so far, the textarea, the skeleton or the round, the status line. */
-export function RevisionBody({ draft }: { draft: RevisionDraft }) {
-  const { request, setRequest, round, last, answer, asking, revising, status, requests, lastRevisionRound } = draft;
+/**
+ * The two stages a request runs, as the run's own rows: what is on, what it usually takes, the time gone (owner,
+ * 2026-12-03: two minutes under one still grey line read as a page stuck). The clock lives here, so it redraws this alone.
+ */
+function RevisionProgress({ running }: { running: { stage: 'review' | 'plan'; stageStartedAt: number } }) {
+  const elapsed = useElapsed(running.stageStartedAt);
+  const plan = running.stage === 'plan';
+  return (
+    <div className="mt-4" data-revision-progress={running.stage}>
+      <StageRows rows={[{ stage: 'review', state: plan ? 'done' : 'active' }, { stage: 'plan', state: plan ? 'active' : 'pending' }]} elapsed={elapsed} />
+    </div>
+  );
+}
+
+/** The page's body: the requests so far and the answer to the last one (`reply`, the report's own section), the textarea, the skeleton or the round, the status line. */
+export function RevisionBody({ draft, reply = null }: { draft: RevisionDraft; reply?: ReactNode }) {
+  const { request, setRequest, round, last, answer, asking, revising, running, status, requests, lastRevisionRound } = draft;
   return (
     <>
       {requests.length > 0 && (
@@ -124,7 +139,14 @@ export function RevisionBody({ draft }: { draft: RevisionDraft }) {
           ))}
         </ol>
       )}
-      <div className="mt-3 flex flex-col gap-1.5">
+      {/* While the report is being rewritten the answer on it is the one before. */}
+      {requests.length > 0 && reply && running?.stage !== 'review' && (
+        <div className="mt-4 border-t border-border pt-3.5" data-revision-reply="">
+          <p className={cn(TILE_SUB_EYEBROW_CLASS, AI_GENERATED_EYEBROW_CLASS)}>{REVISION_COPY.replyEyebrow}</p>
+          {reply}
+        </div>
+      )}
+      <div className={cn('flex flex-col gap-1.5', requests.length > 0 ? 'mt-4 border-t border-border pt-3.5' : 'mt-3')}>
         <Label htmlFor="consulente-revision">{REVISION_COPY.label}</Label>
         <Textarea id="consulente-revision" rows={3} value={request} onChange={(event) => setRequest(event.target.value)} placeholder={REVISION_COPY.placeholder} disabled={revising} readOnly={asking || round !== null} maxLength={1000} />
       </div>
@@ -137,6 +159,7 @@ export function RevisionBody({ draft }: { draft: RevisionDraft }) {
           ))}
         </div>
       )}
+      {running && <RevisionProgress running={running} />}
       <p role="status" className={cn('mt-2 min-h-[1.25rem] text-[12px]', status.tone)}>
         {status.text}
       </p>

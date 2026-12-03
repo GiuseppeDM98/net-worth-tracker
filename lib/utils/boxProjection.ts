@@ -1,7 +1,7 @@
 /**
- * Euclidean projection onto a capped-simplex budget box, extracted from
- * `leverageAwareAllocationUtils.ts` so `weightOptimizer.ts` (a different convex QP over the same
- * kind of box) can reuse it without importing the leverage-aware planner. No dependencies.
+ * Euclidean projection onto a capped-simplex budget box, shared by `leverageAwareAllocationUtils.ts`
+ * (the Piano's engine) and `weightOptimizer.ts` (a different convex QP over the same kind of box).
+ * No dependencies.
  */
 
 function dot(a: number[], b: number[]): number {

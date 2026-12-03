@@ -46,7 +46,7 @@ const STATE_WORD: Record<StageRowState, string | null> = { done: ', fatto', acti
  * the mount; a stage that starts between two ticks reads 0:00 until the next (no setState in the
  * effect's body: `react-hooks/set-state-in-effect`).
  */
-function useElapsed(since: number | null): string {
+export function useElapsed(since: number | null): string {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (since === null) return;

@@ -16,6 +16,7 @@
  */
 
 import type { AssetClass } from '@/types/assets';
+import { hasInstrumentField, parseInstrumentCode } from '@/lib/utils/instrumentCodes';
 
 /**
  * Rounding slack: every percentage is typed with two decimals and summed in floating point. It is not
@@ -26,6 +27,7 @@ const TOLERANCE = 0.01;
 export interface SpecificAssetDraft {
   name: string;
   targetPercentage: number;
+  instrument?: string;
 }
 
 export interface SubTargetDraft {
@@ -33,12 +35,14 @@ export interface SubTargetDraft {
   percentage: number;
   specificAssetsEnabled?: boolean;
   specificAssets?: SpecificAssetDraft[];
+  instrument?: string;
 }
 
 export interface ClassTargetDraft {
   assetClass: AssetClass;
   subCategoryEnabled: boolean;
   subTargets: SubTargetDraft[];
+  instrument?: string;
 }
 
 export type TargetProblem =
@@ -49,7 +53,8 @@ export type TargetProblem =
   | { kind: 'specific-name-missing'; assetClass: AssetClass; subIndex: number; subName: string; assetIndex: number }
   | { kind: 'specific-out-of-range'; assetClass: AssetClass; subIndex: number; subName: string; assetIndex: number }
   | { kind: 'specific-name-duplicate'; assetClass: AssetClass; subIndex: number; subName: string; assetIndex: number; name: string }
-  | { kind: 'specific-total'; assetClass: AssetClass; subIndex: number; subName: string; total: number };
+  | { kind: 'specific-total'; assetClass: AssetClass; subIndex: number; subName: string; total: number }
+  | { kind: 'instrument-invalid'; assetClass: AssetClass; subIndex?: number; assetIndex?: number };
 
 /**
  * The class total is valid from 100% up: the targets are desired NOTIONAL exposure over the
@@ -81,6 +86,9 @@ export function dropUnnamedSubTargets(classes: ClassTargetDraft[]): ClassTargetD
       : draft
   );
 }
+
+/** A «Ticker o ISIN» the field holds and the parser refuses; an empty field is no code, not a wrong one. */
+const isInvalidCode = (text: string | undefined): boolean => (text ?? '').trim() !== '' && parseInstrumentCode(text) === null;
 
 function findDuplicateIndex(names: string[]): number {
   const seen = new Set<string>();
@@ -117,6 +125,9 @@ function findSpecificAssetProblem(
   const total = assets.reduce((sum, asset) => sum + asset.targetPercentage, 0);
   if (!sumsToHundred(total)) return { kind: 'specific-total', ...where, total };
 
+  const invalidCode = assets.findIndex((asset) => isInvalidCode(asset.instrument));
+  if (invalidCode !== -1) return { kind: 'instrument-invalid', assetClass, subIndex, assetIndex: invalidCode };
+
   return null;
 }
 
@@ -130,7 +141,10 @@ export function findTargetProblem(total: number, classes: ClassTargetDraft[]): T
   if (!isTargetTotalValid(total)) return { kind: 'total-below-100', total };
 
   for (const draft of classes) {
-    if (!draft.subCategoryEnabled) continue;
+    if (!draft.subCategoryEnabled) {
+      if (hasInstrumentField(draft.assetClass) && isInvalidCode(draft.instrument)) return { kind: 'instrument-invalid', assetClass: draft.assetClass };
+      continue;
+    }
     const { assetClass, subTargets } = draft;
 
     const subTotal = sumSubTargets(subTargets);
@@ -143,7 +157,10 @@ export function findTargetProblem(total: number, classes: ClassTargetDraft[]): T
 
     for (let subIndex = 0; subIndex < subTargets.length; subIndex += 1) {
       const target = subTargets[subIndex];
-      if (!target.specificAssetsEnabled) continue;
+      if (!target.specificAssetsEnabled) {
+        if (isInvalidCode(target.instrument)) return { kind: 'instrument-invalid', assetClass, subIndex };
+        continue;
+      }
       const problem = findSpecificAssetProblem(assetClass, subIndex, target);
       if (problem) return problem;
     }
