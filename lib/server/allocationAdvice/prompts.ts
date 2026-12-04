@@ -35,6 +35,7 @@ import type { AccumulationPlanRead } from './accumulationPlan';
 import type { InstallmentLineStatus } from '@/types/accumulationPlan';
 import type { ProposalExposure } from '@/lib/utils/proposalExposure';
 import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
+import type { LotRule } from '@/lib/utils/bondLot';
 import { roundToCents } from '@/lib/utils/cents';
 import { formatNumberIt } from '@/lib/utils/formatters';
 import { addMonths } from '@/lib/utils/planMonths';
@@ -636,10 +637,16 @@ function classFact(instrument: OperatingPlanInstrument): string {
   return instrument.subCategory ? `${label} › ${instrument.subCategory}` : label;
 }
 
+/** A single bond's lot (2026-11-23), in QUOTES: the unit `sellQuantity` is written in. */
+function lotFact(lot: LotRule): string {
+  const step = lot.stepUnits !== lot.minUnits ? `, poi multipli di ${quantityFact(lot.stepUnits)}` : '';
+  return `taglio minimo ${quantityFact(lot.minUnits)} quote${step}`;
+}
+
 /** The weight the user gave a specific asset inside its sub-category, last on the row; nothing without one. */
 const wantedFact = (instrument: OperatingPlanInstrument): string[] => (instrument.wanted ? [`peso voluto nella sotto-categoria ${pctFact(instrument.wanted.pct)}`] : []);
 
-/** One held instrument's line: key, name, class, quotes, price and — while it holds something — value, tax, «DA TENERE», limits. */
+/** One held instrument's line: key, name, class, quotes, price and — while it holds something — value, tax, then a bond's lot, «DA TENERE», limits. */
 function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFacts['held'][string], withClass: boolean): string {
   // Names as the user typed them may carry outer spaces (2026-11-19): the block prints them trimmed.
   const parts = [instrument.ref, instrument.name.trim(), ...(withClass ? [classFact(instrument)] : [])];
@@ -651,6 +658,7 @@ function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFa
     // Created empty for a plan, or sold down to 0 and chosen again: either way it holds nothing (owner, 2026-11-19).
     parts.push('0 quote, non posseduto', euroPrice(fact.priceEur));
   }
+  if (instrument.lot) parts.push(lotFact(instrument.lot));
   if (fact.keep) parts.push('DA TENERE');
   const limits = [fact.minPct !== undefined ? `minimo ${pctFact(fact.minPct)}` : null, fact.maxPct !== undefined ? `massimo ${pctFact(fact.maxPct)}` : null].filter((part): part is string => part !== null);
   if (limits.length > 0) parts.push(`limite: ${limits.join(' · ')}`);
@@ -688,13 +696,13 @@ export function formatOperatingPlanFacts(input: {
   const section = (header: string, rows: string[]) => lines.push(header, ...(rows.length > 0 ? rows : ['nessuno']));
   const of = (kind: OperatingPlanInstrument['kind']) => facts.instruments.filter((instrument) => instrument.kind === kind);
   section(
-    'Strumenti posseduti che un piano può comprare (chiave · nome · classe › sotto-categoria · quote · prezzo · valore · tasse stimate se venduto tutto):',
+    "Strumenti posseduti che un piano può comprare (chiave · nome · classe › sotto-categoria · quote · prezzo · valore · tasse stimate se venduto tutto · taglio minimo in quote per un'obbligazione singola):",
     of('held').map((instrument) => heldFactLine(instrument, facts.held[instrument.ref], true))
   );
   section('Fondi monetari (si possono vendere, mai comprare):', of('cashFund').map((instrument) => heldFactLine(instrument, facts.held[instrument.ref], false)));
   section(
     'Strumenti nuovi indicati dal report (0 quote, da creare):',
-    of('new').map((instrument) => [instrument.ref, instrument.prefill?.isin ? `${instrument.name.trim()} (${instrument.prefill.isin})` : instrument.name.trim(), classFact(instrument), ...wantedFact(instrument)].join(' · '))
+    of('new').map((instrument) => [instrument.ref, instrument.prefill?.isin ? `${instrument.name.trim()} (${instrument.prefill.isin})` : instrument.name.trim(), classFact(instrument), ...(instrument.lot ? [lotFact(instrument.lot)] : []), ...wantedFact(instrument)].join(' · '))
   );
   // The specific assets nobody can price (owner, 2026-11-23): said to the plan, with no key to write.
   if (facts.outOfPlan?.length) lines.push('Fuori dal piano (asset specifici non posseduti, senza ticker né ISIN):', ...facts.outOfPlan.map((name) => name.trim()));
@@ -724,6 +732,8 @@ export const PLAN_CONTRACT = [
   '- Scrivi "reinvestInto" solo quando il report dice di vendere uno strumento per comprarne un altro con quei soldi (uno scambio): il ricavato compra tutto lo strumento indicato nel mese della vendita, senza passare dalla riserva né dalle rate. "targetPercentage" della riga comprata conta solo i soldi delle rate: una riga comprata solo con lo scambio ha "targetPercentage" 0. Senza "reinvestInto" il ricavato entra nel piano come ogni vendita.',
   "- Il piano compra dal conto per gli investimenti e non scende mai sotto la riserva scritta nel blocco: se alla riserva manca qualcosa, le vendite e i primi versamenti la ricostituiscono prima che il piano compri (lo fa l'app, anche con una vendita in un mese successivo). Tienine conto nella durata e nel versamento, e non proporre di spendere la riserva.",
   "- Le quote da vendere non superano quelle possedute. Non scrivere prezzi né importi che non siano nei campi: gli importi delle rate li calcola l'app dai tuoi campi.",
+  // The lot of a single bond (owner, 2026-11-23): the rule is the same for every user, each lot sits in the facts block.
+  "- Un'obbligazione singola si compra e si vende a tagli, scritti nel blocco in quote («taglio minimo N quote», e «poi multipli di M» quando il passo è più piccolo): la posizione non resta sotto il taglio minimo e ogni ordine è un multiplo del passo. L'app la compra nel mese in cui la sua quota accumulata arriva a un ordine possibile, non ogni mese. Non dare un peso \"buy\" a un'obbligazione la cui quota nell'intero piano (il suo peso × il versamento × i mesi, più la sua parte della liquidità sopra la riserva) resta sotto il taglio: mettila \"hold\" oppure allunga il piano, e dillo in \"departures\". \"sellQuantity\" di un'obbligazione è un multiplo del passo che lascia almeno il taglio minimo, oppure tutte le quote.",
   '- Usa esclusivamente i numeri dei blocchi: non ricalcolarli e non inventarne.',
 ].join('\n');
 

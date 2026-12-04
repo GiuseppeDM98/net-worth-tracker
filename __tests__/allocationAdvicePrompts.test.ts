@@ -685,7 +685,7 @@ describe('formatOperatingPlanFacts and buildPlanPrompt', () => {
       'Mese 1 del piano: dicembre 2026.',
       'Conto per gli investimenti: Conto ornitorinco, saldo €12.000.',
       "Riserva di liquidità dell'allocazione proposta: €10.000. Sopra la riserva ci sono €2.000.",
-      'Strumenti posseduti che un piano può comprare (chiave · nome · classe › sotto-categoria · quote · prezzo · valore · tasse stimate se venduto tutto):',
+      "Strumenti posseduti che un piano può comprare (chiave · nome · classe › sotto-categoria · quote · prezzo · valore · tasse stimate se venduto tutto · taglio minimo in quote per un'obbligazione singola):",
       'S1 · ETF Mondo · Azioni › Mondo · 120 quote · €100,00 · €12.000 · tasse stimate €520 · DA TENERE',
       "S2 · ETF Emergenti · Azioni › Emergenti · 40 quote · €50,00 · €2.000 · tasse non stimabili (manca l'aliquota) · limite: massimo 15%",
       'S3 · ETF Oro · Materie Prime · 0 quote, non posseduto · €60,00',
@@ -710,6 +710,46 @@ describe('formatOperatingPlanFacts and buildPlanPrompt', () => {
     expect(text).toContain('Mancano €3.000 alla riserva.');
     expect(text).toContain('tasse non stimabili (manca il costo fiscale) · limite: minimo 5% · massimo 15%');
     expect(text).toContain('Fondi monetari (si possono vendere, mai comprare):\nnessuno');
+  });
+
+  // Owner, 2026-11-23: a bond's lot in QUOTES, the unit `sellQuantity` is written in. Mutation: `lot.minNominal` printed.
+  it("prints a single bond's lot in quotes, before «DA TENERE» and the weight, and none on an ETF", () => {
+    const lot = (minUnits: number, stepUnits: number, perUnit = 1) => ({ minUnits, stepUnits, minNominal: minUnits * perUnit, stepNominal: stepUnits * perUnit });
+    const btp = { quantity: 5000, priceEur: 0.99, valueEur: 4950, keep: false, tax: { kind: 'exempt' as const } };
+    const own: OperatingPlanFacts = {
+      instruments: [
+        { ref: 'S1', kind: 'held', name: 'ETF Mondo', assetClass: 'equity', assetId: 'a1' },
+        { ref: 'S2', kind: 'held', name: 'BTP Alfa', assetClass: 'bonds', assetId: 'a2', lot: lot(1000, 1000), wanted: { pct: 50, group: 'bonds|BTP' } },
+        { ref: 'S3', kind: 'held', name: 'BTP Gamma', assetClass: 'bonds', assetId: 'a3', lot: lot(1, 1, 1000) },
+        { ref: 'S4', kind: 'held', name: 'Obbligazione Beta', assetClass: 'bonds', assetId: 'a4', lot: lot(100000, 1000) },
+        { ref: 'N1', kind: 'new', name: 'BTP Delta', assetClass: 'bonds', prefill: { name: 'BTP Delta', ticker: '', isin: 'IT0000000002', type: 'bond', assetClass: 'bonds', subCategory: '' }, lot: lot(1000, 1000), wanted: { pct: 50, group: 'bonds|BTP' } },
+      ],
+      held: {
+        S1: { quantity: 10, priceEur: 10, valueEur: 100, keep: false, tax: { kind: 'exempt' } },
+        S2: { ...btp, keep: true },
+        S3: { ...btp, quantity: 5, priceEur: 990 },
+        S4: { ...btp, quantity: 0, valueEur: 0 },
+      },
+    };
+    const lines = block({ facts: own }).split('\n');
+    expect(lines).toContain('S1 · ETF Mondo · Azioni · 10 quote · €10,00 · €100 · esente');
+    expect(lines).toContain('S2 · BTP Alfa · Obbligazioni · 5000 quote · €0,99 · €4.950 · esente · taglio minimo 1000 quote · DA TENERE · peso voluto nella sotto-categoria 50%');
+    expect(lines).toContain('S3 · BTP Gamma · Obbligazioni · 5 quote · €990,00 · €4.950 · esente · taglio minimo 1 quote');
+    expect(lines).toContain('S4 · Obbligazione Beta · Obbligazioni · 0 quote, non posseduto · €0,99 · taglio minimo 100.000 quote, poi multipli di 1000');
+    expect(lines).toContain('N1 · BTP Delta (IT0000000002) · Obbligazioni · taglio minimo 1000 quote · peso voluto nella sotto-categoria 50%');
+  });
+
+  // Mutation: a lot interpolated into the contract (the system prompt would differ between users).
+  it('the contract carries the rule of the lot, the same words for every user', () => {
+    expect(PLAN_CONTRACT).toContain("- Un'obbligazione singola si compra e si vende a tagli, scritti nel blocco in quote");
+    expect(PLAN_CONTRACT).toContain('la posizione non resta sotto il taglio minimo e ogni ordine è un multiplo del passo');
+    const own = facts();
+    own.instruments[0] = { ...own.instruments[0], lot: { minUnits: 5000, stepUnits: 5000, minNominal: 5000, stepNominal: 5000 } };
+    const system = (factsBlock: string) => buildPlanPrompt(ANSWERS, 'R', 'I', null, { factsBlock, cashflowBlock: '', accumulationPlan: '' }).system;
+    expect(block({ facts: own })).toContain('taglio minimo 5000 quote');
+    expect(system(block({ facts: own }))).toBe(system(block()));
+    expect(system(block({ facts: own })).endsWith(PLAN_CONTRACT)).toBe(true);
+    expect(PLAN_CONTRACT).not.toMatch(/taglio minimo \d/);
   });
 
   // Found on the guided verification (2026-11-19): a proposal without a cash class gave a reserve of

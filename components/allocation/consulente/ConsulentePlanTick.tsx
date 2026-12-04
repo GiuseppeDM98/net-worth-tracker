@@ -24,7 +24,8 @@ import { useAdviceQuotes } from '@/lib/hooks/useAdviceQuotes';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { compareAllocations } from '@/lib/services/assetAllocationService';
 import { buildAdvicePlan, isIsinPricedBond, resolveNewInstrumentPricing, type AdvicePlanBuild, type NewInstrumentPricing, type RawQuote } from '@/lib/utils/advicePlan';
-import { isPlanSourceAccount, resolveInvestmentAccountId } from '@/lib/utils/accumulationPlanUtils';
+import { isPlanSourceAccount, resolveInvestmentAccountId, summarizeLotPurchases } from '@/lib/utils/accumulationPlanUtils';
+import { describeLotSchedules } from '@/lib/utils/accumulationNarrative';
 import { DEFAULT_REBALANCE_BAND } from '@/lib/utils/allocationUtils';
 import { buildModelBasis, type ModelBasis } from '@/lib/utils/modelPortfolio';
 import { operatingPlanOf, type OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
@@ -175,6 +176,9 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
 
   const sentence = state ?? (build ? (build.blocked ?? describeAdvicePlanSummary(build)) : null);
   const line = sentence ? `${labelOf(build?.action ?? null)}: ${sentence}` : labelOf(build?.action ?? null);
+  // On the build's own states: the route's assets do not hold the instruments still to create.
+  const lotSchedules =
+    build && build.blocked === null ? describeLotSchedules(summarizeLotPurchases(build.states, build.preview.schedule.installments, build.firstIndex)) : [];
   const showSelect = state === null && investmentId === null && sourceAccounts.length > 0;
 
   return (
@@ -189,6 +193,11 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
       ) : (
         <p className="text-[13px] leading-[1.45] text-foreground">{line}</p>
       )}
+      {lotSchedules.map((lotSentence) => (
+        <p key={lotSentence} className={cn('text-[12px] leading-[1.45] text-muted-foreground', mode === 'tick' && 'pl-7')}>
+          {lotSentence}
+        </p>
+      ))}
       {build?.blocked === ACCUMULO_PLAN_NOTHING_TO_REVISE && (
         <Link href={ACCUMULO_HREF} className={cn(TILE_FOOTER_ACTION_CLASS, 'w-fit')}>
           {ACCUMULO_OPEN_LINK}

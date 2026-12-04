@@ -25,6 +25,8 @@ export interface BondDetailsFormInput {
   bondIssueDate?: string;
   bondMaturityDate?: string;
   bondNominalValue?: number;
+  bondMinimumLot?: number;
+  bondLotStep?: number;
   bondCouponRateSchedule?: CouponRateTier[];
   bondFinalPremiumRate?: number;
   bondInflationIndexation?: BondInflationIndexation | typeof NO_INFLATION_INDEXATION;
@@ -83,6 +85,8 @@ export function buildBondDetailsFromForm(
     issueDate: new Date(data.bondIssueDate),
     maturityDate: new Date(data.bondMaturityDate),
     ...(isFilledNumber(data.bondNominalValue) && data.bondNominalValue > 0 ? { nominalValue: data.bondNominalValue } : {}),
+    ...(isFilledNumber(data.bondMinimumLot) && data.bondMinimumLot > 0 ? { minimumLot: data.bondMinimumLot } : {}),
+    ...(isFilledNumber(data.bondLotStep) && data.bondLotStep > 0 ? { lotStep: data.bondLotStep } : {}),
     ...(showStepUp && data.bondCouponRateSchedule && data.bondCouponRateSchedule.length > 0
       ? { couponRateSchedule: data.bondCouponRateSchedule }
       : {}),

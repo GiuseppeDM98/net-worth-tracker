@@ -5,13 +5,14 @@
  *
  * `ClassDriftChart` draws the trajectory (solid where measured, dashed where projected);
  * under it, one row per installment — month, total, the class drift after that rata (grey while
- * only projected), a status chip — that expands into its lines on a tap, with the SAME simplified
+ * only projected), a status chip, a chevron — that expands into its lines on a tap, with the SAME simplified
  * actions the tile once had (mark a line executed by hand, skip it, undo a manual mark): this modal
  * keeps its own plan-calendar-only view, never ledger matching (`accumulationPlanMatching.ts`),
  * which lives on the tile itself. `initialExpandedIndex` lets the tile's «Rivedi» action on a
  * `lostLink` line open the modal already expanded on the rata that needs a look.
  */
 import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { Asset, AssetAllocationTarget } from '@/types/assets';
 import type { AccumulationPlan, Installment, InstallmentLine } from '@/types/accumulationPlan';
 import { ASSET_CLASS_LABELS, type RebalanceBand } from '@/lib/utils/allocationUtils';
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { ClassDriftChart } from '@/components/allocation/ClassDriftChart';
 import { cachedFormatCurrencyEUR, formatNumberIt } from '@/lib/utils/formatters';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
+import { cn } from '@/lib/utils';
 import {
   ACCUMULO_ACTION_CANCEL,
   ACCUMULO_ACTION_MARK_EXECUTED,
@@ -166,6 +168,7 @@ export function AccumulationCalendarDialog({ open, onClose, plan, ownerId, allAs
                   <span className="shrink-0 text-[11px] text-muted-foreground">
                     {describeInstallmentStatus(installment.lines)}
                   </span>
+                  <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-200', isOpen && 'rotate-180')} aria-hidden="true" />
                 </button>
 
                 {point && (

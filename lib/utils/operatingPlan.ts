@@ -19,6 +19,7 @@ import type { AssetClass, AssetPrefill } from '@/types/assets';
 import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { SaleTaxPerEuro } from '@/lib/utils/saleTax';
 import { roundToCents } from '@/lib/utils/cents';
+import { sellableUnits, type LotRule } from '@/lib/utils/bondLot';
 
 export type OperatingPlanAction = 'buy' | 'hold' | 'sell';
 
@@ -39,6 +40,8 @@ export interface OperatingPlanInstrument {
    * `{assetClass}|{sub-target}` of the hand-off's row, not the asset's own sub-category (2026-11-23).
    */
   wanted?: { pct: number; group: string };
+  /** A single bond's lot, in quotes and in nominal (2026-11-23); absent on anything else. */
+  lot?: LotRule;
 }
 
 export interface OperatingPlanRow {
@@ -131,6 +134,9 @@ export const OPERATING_PLAN_COPY = {
   cashFund: (name: string) => `${name} è un fondo monetario: il piano non lo compra.`,
   kept: (name: string) => `Hai indicato di tenere ${name}: la vendita non entra nel piano.`,
   tooMany: (asked: number, name: string, held: number) => `Il Consulente indicava ${formatQuantity(asked)} quote di ${name}: il piano ne vende ${formatQuantity(held)}, quelle che possiedi.`,
+  toLot: (asked: number, name: string, sold: number) =>
+    `Il Consulente indicava ${formatQuantity(asked)} quote di ${name}: il piano ne vende ${formatQuantity(sold)}, quanto il suo taglio minimo permette.`,
+  belowLot: (name: string) => `La vendita parziale di ${name} non rispetta il suo taglio minimo: non entra nel piano.`,
   saleMonth: (name: string, month: number) => `La vendita di ${name} era fissata fuori dal piano: va al mese ${month}.`,
   swapDropped: (name: string) => `La vendita di ${name} reinvestiva in uno strumento che il piano non compra: il ricavato entra nel piano come le altre vendite.`,
   forgotten: (names: readonly string[]) =>
@@ -262,6 +268,19 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
     const asked = Number.isFinite(row.sellQuantity) ? Math.floor(row.sellQuantity) : 0;
     if (asked <= 0) {
       removeSale(row);
+      continue;
+    }
+    // A partial sale of a single bond is brought down to what its lot allows, or leaves the plan (owner, 2026-11-23).
+    const lot = facts.instruments.find((instrument) => instrument.ref === row.ref)?.lot;
+    if (lot && asked < heldQuantity) {
+      const whole = sellableUnits(asked, lot, heldQuantity);
+      if (whole <= 0) {
+        corrections.push(OPERATING_PLAN_COPY.belowLot(nameOf(row.ref)));
+        removeSale(row);
+        continue;
+      }
+      if (whole !== asked) corrections.push(OPERATING_PLAN_COPY.toLot(asked, nameOf(row.ref), whole));
+      row.sellQuantity = whole;
       continue;
     }
     if (asked >= heldQuantity) {

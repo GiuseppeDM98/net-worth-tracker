@@ -44,6 +44,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   it. **Never re-implement it in a component or the cron; never guard it on `nominal > 1` again (issue #340).** **No migration for documents saved wrong before the fix** (owner's call): the current price self-heals at the next
   cron, the PMC and the opening trade are corrected by the user from the Registro (the form shows 9900 for a 99 stored
   as euro; typing 99 saves 0,99).
+- **A bond has a lot** (2026-12-03): «Taglio minimo» (1.000 when empty) and «Multipli di» (the minimum when empty) beside the
+  nominal, stored as `bondDetails.minimumLot` / `lotStep` (`buildBondDetailsFromForm`) and read ONLY through
+  `lib/utils/bondLot.ts`: they change no value and no price, only which quantities the plan of accumulation, the Consulente
+  and the trade form's warning accept (doc/guide/accumulo.md § Rules).
 - **A BTP€i's quote is REAL** (`inflationIndexation: 'euro'`, issue #341): the euro value carries the HICP indexation
   coefficient, so the price cron multiplies the quote by the latest coefficient the user has entered
   (`latestIndexationCoefficient`, never scraped — Borsa Italiana does not publish it), the asset form takes «il
@@ -440,6 +444,8 @@ Composed for a small screen on 2026-10-14, with Analisi and Storico, after Hall 
   no segment in the bar: a legend row without an arc is a key to nothing.
 - **Loans** (2026-10-10): a personal loan larger than the accounts turns the Liquidità class NEGATIVE on the Composizione tiles and in Storico's composition (the credit-card case of 2026-09-19, now reachable on purpose — declared, not clamped); a loan's row in Storico's «Valore per strumento» is a negative line that rises to zero; the Panoramica's «Asset principali» never ranks it (price effect 0 by construction); a loan deleted by hand after its payoff is read by the Driver as repaid in that month (its negative `totalValue` leaves the snapshots); the demo account keeps the legacy property debt (no write on the demo), so there a mortgage is still a field of the house and the «Mutuo» tile reads the property; the migration runs on the owner's next visit to Patrimonio and nowhere else — an account that never opens the page keeps the old model, which still works.
 - **FX** depends on Frankfurter with a 24h in-memory cache (no fallback on a cold instance). Pre-migration non-EUR assets without `currentPriceEur` show the native price as EUR until the first update; one with `autoUpdatePrice: false` never self-heals until re-saved. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)
+- **The lot is the user's field** (2026-12-03): Borsa Italiana's page is not read for it, so a corporate bond of 100.000 keeps
+  the default 1.000 until it is typed.
 - **Bonds saved before 2026-09-11 with the nominal empty or 1 keep a wrong PMC and opening trade** (the raw quote as
   euro: 99 for 0,99); the current price heals at the next cron, the PMC does not — corrected by the user from the
   Registro, no backfill by the owner's decision. **A BTP€i is only as current as its coefficient**: Borsa Italiana does

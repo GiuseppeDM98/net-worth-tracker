@@ -103,6 +103,8 @@ should look like and the plan is how the monthly inflow gets closer.
 
 ## Per-page blind spots
 
+- **The model's weights are not rounded to a bond's lots** (2026-12-03): a model is weights, the plan turns them into orders
+  (doc/guide/accumulo.md § Rules).
 - **The model and the optimizer do not read the «Ticker o ISIN» of the targets** (2026-12-02): a code weighs nothing, and
   `weighingTargets` (`lib/utils/modelPortfolio.ts`) drops it at the three levels, so writing one does not make the model «superato».
 - **«Ricalcola» grey, «Raggiungibile col PAC» that does nothing** (seen on the guided verification of

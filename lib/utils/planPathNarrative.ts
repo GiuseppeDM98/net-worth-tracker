@@ -14,10 +14,12 @@ import {
   isOpenSavedDisposal,
   proceedsOfDisposal,
   resolvePositionStates,
+  summarizeLotPurchases,
 } from '@/lib/utils/accumulationPlanUtils';
 import {
   describeDraftIssue,
   describeInsufficientLiquidityWarning,
+  describeLotSchedules,
   describePlanPastReview,
   describeSaleStep,
   describeStep3Summary,
@@ -212,6 +214,8 @@ export interface PlanPathSummary {
   changes: string[];
   sales: string[];
   taxTotal: string | null;
+  /** When each single bond bought in lots is bought (2026-11-23): a calendar, not a warning. */
+  lotSchedules: string[];
   warnings: string[];
   firstMonth: MonthKey;
   firstEur: number;
@@ -264,6 +268,9 @@ export function buildPlanPathSummary(answers: PlanPathAnswers, context: PlanPath
     changes: [],
     sales,
     taxTotal: describePathTaxTotal(estimates.map(({ estimate }) => estimate.taxEur)),
+    lotSchedules: describeLotSchedules(
+      summarizeLotPurchases(resolvePositionStates(draft.positions, assetsById, context.deps, draft.disposals), preview.schedule.installments, 1)
+    ),
     warnings,
     firstMonth,
     firstEur,
@@ -298,7 +305,7 @@ function buildRevisionSummary(answers: PlanPathAnswers, context: PlanPathContext
     const reason = result.issue === 'duplicate_asset'
       ? describeDraftIssue({ code: 'duplicate_asset', label: nameOf(result.assetId) })
       : describeDraftIssue({ code: result.issue });
-    return { headline: [{ text: reason }], first: null, saleSteps: [], changes: [], sales: [], taxTotal: null, warnings: [], firstMonth: revision.firstMonth, firstEur: 0 };
+    return { headline: [{ text: reason }], first: null, saleSteps: [], changes: [], sales: [], taxTotal: null, lotSchedules: [], warnings: [], firstMonth: revision.firstMonth, firstEur: 0 };
   }
   const { plan } = result;
   const upcoming = plan.installments.filter((installment) => installment.index >= result.firstIndex);
@@ -342,12 +349,24 @@ function buildRevisionSummary(answers: PlanPathAnswers, context: PlanPathContext
 
   const openDisposals = plan.disposals.filter((disposal) => disposal.status !== 'executed' && disposal.status !== 'skipped');
   const coveragePct = liquidityCoveragePct(plan.positions, openDisposals, result.liquidity.L, assetsById, context);
-  const unpriced = resolvePositionStates(plan.positions, assetsById, context.deps, openDisposals).filter((state) => state.unpriced);
+  const states = resolvePositionStates(plan.positions, assetsById, context.deps, openDisposals);
+  const unpriced = states.filter((state) => state.unpriced);
   const warnings: string[] = [];
   if (coveragePct !== null) warnings.push(describeInsufficientLiquidityWarning(coveragePct));
   if (unpriced.length > 0) warnings.push(describeUnpricedWarning(unpriced.map((state) => plan.positions.find((position) => position.id === state.positionId)?.label ?? state.positionId)));
 
-  return { headline, first: null, saleSteps, changes, sales, taxTotal: describePathTaxTotal(estimates.map(({ estimate }) => estimate.taxEur)), warnings, firstMonth, firstEur };
+  return {
+    headline,
+    first: null,
+    saleSteps,
+    changes,
+    sales,
+    taxTotal: describePathTaxTotal(estimates.map(({ estimate }) => estimate.taxEur)),
+    lotSchedules: describeLotSchedules(summarizeLotPurchases(states, plan.installments, result.firstIndex)),
+    warnings,
+    firstMonth,
+    firstEur,
+  };
 }
 
 /** «Conferma» after the Italian month changed: nothing written. */

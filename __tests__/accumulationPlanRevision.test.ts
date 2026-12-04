@@ -434,3 +434,49 @@ describe('a revision built on a plan that moved meanwhile', () => {
     expect(revisedPlanGateDraft(plan).disposals).toEqual([plan.disposals[1]]);
   });
 });
+
+// ── The recalibration and a bond's lot (owner, 2026-11-23): the month the calendar waited for buys the lot, with the
+// carried money counted ONCE. Invented: a bond at 0,99 €, lot 1.000, and an ETF at 100 € beside it — alone, the bond's
+// doubled carry would be stopped by the cash ceiling — with the account holding what the calendar carried.
+describe('the recalibration of a position that waits for its lot', () => {
+  const btp = (quantity: number) =>
+    makeAsset({ id: 'btp', name: 'BTP Alfa', type: 'bond', assetClass: 'bonds', isin: 'IT0000000001', quantity, currentPrice: 0.99 });
+  const etf = (quantity: number) => makeAsset({ id: 'etf-x', name: 'ETF X', quantity, currentPrice: 100 });
+  const both: PlanPosition[] = [
+    { id: 'p-btp', label: 'BTP Alfa', targetPercentage: 50, memberAssetIds: ['btp'], buyAssetId: 'btp' },
+    { id: 'p-etf', label: 'ETF X', targetPercentage: 50, memberAssetIds: ['etf-x'], buyAssetId: 'etf-x' },
+  ];
+
+  /** The recalibration at `index` of a plan that puts `shareEur` a month on each of the two positions. */
+  function recalibrate(shareEur: number, index: number) {
+    const months = 6;
+    const states = resolvePositionStates(both, byId(btp(0), etf(0)), deps);
+    const schedule = scheduleInstallments({ 'p-btp': shareEur * months, 'p-etf': shareEur * months }, states, months, '2027-01');
+    const plan: AccumulationPlan = {
+      id: 'p', userId: 'u1', name: 'PAC', status: 'active', startMonth: '2027-01', months,
+      liquidity: { sourceCashAssetIds: ['conto'], reserveEur: 0, monthlyInflowEur: shareEur * 2 },
+      positions: both, disposals: [], installments: schedule.installments, residualEur: schedule.residualEur,
+      createdAt: new Date(0), updatedAt: new Date(0),
+    };
+    const before = schedule.installments.filter((i) => i.index < index).flatMap((i) => i.lines);
+    const spent = before.reduce((sum, l) => sum + l.plannedAmountEur, 0);
+    const held = (id: string) => before.filter((l) => l.positionId === id).reduce((sum, l) => sum + l.plannedQuantity, 0);
+    // This month's inflow is the engine's: the account holds the months before, less what they bought.
+    return recalibrateInstallment(plan, index, byId(btp(held('p-btp')), etf(held('p-etf')), conto(shareEur * 2 * (index - 1) - spent)), deps);
+  }
+
+  it('proposes the lot the calendar planned, and none in a waiting month', () => {
+    for (const index of [3, 5]) {
+      const result = recalibrate(400, index);
+      expect(result.lines[0]).toMatchObject({ plannedQuantity: 1000, suggestedQuantity: 1000 });
+      expect(shouldProposeRecalibration(result)).toBe(false);
+    }
+    expect(recalibrate(400, 2).lines[0]).toMatchObject({ plannedQuantity: 0, suggestedQuantity: 0 });
+    expect(recalibrate(400, 4).lines[0]).toMatchObject({ plannedQuantity: 0, suggestedQuantity: 0 });
+  });
+
+  it('counts the carried money once: not a month early, not a month late', () => {
+    expect(recalibrate(320, 3).lines[0].suggestedQuantity).toBe(0);
+    expect(recalibrate(320, 4).lines[0]).toMatchObject({ plannedQuantity: 1000, suggestedQuantity: 1000 });
+  });
+});

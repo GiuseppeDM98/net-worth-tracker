@@ -31,6 +31,7 @@ import {
   resolveAccountReserveEur,
   planCashFundSaleEur,
   isPlanSourceAccount,
+  summarizeLotPurchases,
 } from '@/lib/utils/accumulationPlanUtils';
 import { createSeededRandom } from '@/lib/utils/seededRandom';
 import { resolveInvestmentAccountId } from '@/lib/utils/accumulationPlanUtils';
@@ -563,7 +564,7 @@ describe('the engine writes euros in cents', () => {
   const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 
   it('scheduleInstallments: every planned amount, carry and the residual', () => {
-    const states = [{ positionId: 'p', label: 'ETF A', targetPercentage: 100, currentValueEur: 0, buyAssetId: 'etf-a', buyPriceEur: 33.333, unpriced: false }];
+    const states = [{ positionId: 'p', label: 'ETF A', targetPercentage: 100, currentValueEur: 0, buyAssetId: 'etf-a', buyPriceEur: 33.333, unpriced: false, lot: null }];
     const { installments, residualEur } = scheduleInstallments({ p: 900 }, states, 3, '2027-01');
     for (const installment of installments) {
       for (const l of installment.lines) expect(twoDecimals(l.plannedAmountEur), `${l.plannedAmountEur}`).toBe(true);
@@ -1084,5 +1085,129 @@ describe('the swap: a sale that buys one instrument in its month', () => {
     const bondLines = merged.schedule.installments[0].lines.filter((line) => line.positionId === 'p-bond');
     expect(bondLines).toHaveLength(1);
     expect(bondLines[0].plannedQuantity).toBeGreaterThan(42);
+  });
+});
+
+// ── The lot of a single bond (owner, 2026-11-23): the plan waits for a whole lot, never a unit. Invented figures: «BTP
+// Alfa» at 99 (0,99 € a euro of nominal), lot 1.000, 400 € a month. Each case was seen red on 2026-12-03 with its mutation.
+describe('a single bond is bought in lots', () => {
+  const bondAsset = (overrides: Partial<Asset> = {}) =>
+    makeAsset({ id: 'btp', name: 'BTP Alfa', type: 'bond', assetClass: 'bonds', isin: 'IT0000000001', quantity: 0, currentPrice: 0.99, ...overrides });
+  const position = (id: string, assetId: string, targetPercentage = 100): PlanPosition => ({ id, label: id, targetPercentage, memberAssetIds: [assetId], buyAssetId: assetId });
+  const statesOf = (asset: Asset, targetPercentage = 100) => resolvePositionStates([position('p-btp', asset.id, targetPercentage)], byId(asset), deps);
+  const quantities = (installments: AccumulationPlan['installments'], id = 'p-btp') =>
+    installments.map((i) => i.lines.filter((l) => l.positionId === id).reduce((sum, l) => sum + l.plannedQuantity, 0));
+
+  it('buys only in the months whose carried share reaches a lot, in whole lots', () => {
+    const { installments } = scheduleInstallments({ 'p-btp': 2400 }, statesOf(bondAsset()), 6, '2027-01');
+    expect(quantities(installments)).toEqual([0, 0, 1000, 0, 1000, 0]);
+    expect(installments.map((i) => i.carryInEur['p-btp'])).toEqual([0, 400, 800, 210, 610, 20]);
+  });
+
+  it('what was spent plus the residual is the total, to the cent', () => {
+    const { installments, residualEur } = scheduleInstallments({ 'p-btp': 2400 }, statesOf(bondAsset()), 6, '2027-01');
+    const spent = installments.flatMap((i) => i.lines).reduce((sum, l) => sum + l.plannedAmountEur, 0);
+    expect(roundCents(spent + residualEur)).toBe(2400);
+    expect(residualEur).toBe(420);
+  });
+
+  it('a swap buys whole lots and leaves the rest in the residual', () => {
+    const swaps = [{ assetId: 'btp', offset: 0, eur: 2500 }];
+    const { installments, residualEur } = scheduleInstallments({ 'p-btp': 0 }, statesOf(bondAsset()), 3, '2027-01', 1, 0, null, swaps);
+    expect(quantities(installments)).toEqual([2000, 0, 0]);
+    expect(residualEur).toBe(520);
+  });
+
+  describe('the last month hands out the pool by orders', () => {
+    // One month: the bond's own share is `lacking`, the ETF's the rest of the 1.200 € pool, which at 1.500 € it cannot spend.
+    const run = (bond: Asset, lacking: number, unitPrice: number) => {
+      const etf = makeAsset({ id: 'etf-x', quantity: 0, currentPrice: unitPrice });
+      const states = resolvePositionStates([position('p-btp', 'btp', 50), position('p-etf', 'etf-x', 50)], byId(bond, etf), deps);
+      return quantities(scheduleInstallments({ 'p-btp': lacking, 'p-etf': 1200 - lacking }, states, 1, '2027-01').installments);
+    };
+
+    it('a bond that lacks at least half a lot takes one', () => {
+      expect(run(bondAsset(), 600, 1500)).toEqual([1000]);
+    });
+
+    it('a bond that lacks less takes none, and a unit position takes the money', () => {
+      expect(run(bondAsset(), 300, 1500)).toEqual([0]);
+      const etf = makeAsset({ id: 'etf-x', quantity: 0, currentPrice: 1100 });
+      const states = resolvePositionStates([position('p-btp', 'btp', 50), position('p-etf', 'etf-x', 50)], byId(bondAsset(), etf), deps);
+      const { installments } = scheduleInstallments({ 'p-btp': 300, 'p-etf': 900 }, states, 1, '2027-01');
+      expect(quantities(installments)).toEqual([0]);
+      expect(quantities(installments, 'p-etf')).toEqual([1]);
+    });
+
+    it('a bond whose lot is ONE unit keeps the half-order rule', () => {
+      const perUnit = bondAsset({ currentPrice: 990, bondDetails: { nominalValue: 1000 } as Asset['bondDetails'] });
+      expect(run(perUnit, 300, 1500)).toEqual([0]);
+      expect(run(perUnit, 600, 1500)).toEqual([1]);
+    });
+  });
+
+  it('the first purchase reaches the minimum, the next ones go by steps', () => {
+    const big = (quantity: number) =>
+      bondAsset({ quantity, currentPrice: 1, bondDetails: { minimumLot: 100000, lotStep: 1000 } as Asset['bondDetails'] });
+    expect(quantities(scheduleInstallments({ 'p-btp': 180000 }, statesOf(big(0)), 3, '2027-01').installments)).toEqual([0, 120000, 60000]);
+    expect(quantities(scheduleInstallments({ 'p-btp': 180000 }, statesOf(big(100000)), 3, '2027-01').installments)).toEqual([60000, 60000, 60000]);
+  });
+
+  it('a seeded sale keeps the lot: brought down to whole lots, none when no lot fits', () => {
+    const sell = (quantity: number, soldEur: number) => seedDisposalsFromSale([{ key: 'btp', soldEur }], new Set(), byId(bondAsset({ quantity })), deps);
+    expect(sell(5000, 2990)).toEqual([{ assetId: 'btp', quantity: 3000, estimatedProceedsEur: 2970, status: 'planned' }]);
+    expect(sell(5000, 900)).toEqual([]);
+    expect(sell(1000, 900)).toEqual([]);
+  });
+
+  describe('summarizeLotPurchases', () => {
+    const schedule = () => scheduleInstallments({ 'p-btp': 2400 }, statesOf(bondAsset()), 6, '2027-01').installments;
+
+    it('names the buying months from the given one, and what was bought before', () => {
+      const states = statesOf(bondAsset());
+      const base = { positionId: 'p-btp', label: 'p-btp', minNominal: 1000, stepNominal: 1000 };
+      expect(summarizeLotPurchases(states, schedule(), 1)).toEqual([{ ...base, months: ['2027-03', '2027-05'], buyingMonths: 4, bought: false, waits: true }]);
+      expect(summarizeLotPurchases(states, schedule(), 4)).toEqual([{ ...base, months: ['2027-05'], buyingMonths: 3, bought: true, waits: true }]);
+    });
+
+    it('an executed line leaves the months and counts as bought; a skipped one does neither', () => {
+      const states = statesOf(bondAsset());
+      const executed = schedule();
+      executed[2].lines[0].status = 'executed';
+      expect(summarizeLotPurchases(states, executed, 3)[0]).toMatchObject({ months: ['2027-05'], bought: true });
+      const skipped = schedule();
+      skipped[2].lines[0].status = 'skipped';
+      expect(summarizeLotPurchases(states, skipped, 3)[0]).toMatchObject({ months: ['2027-05'], bought: false });
+    });
+
+    it('counts the buying months from the first month ANY position buys', () => {
+      const states = statesOf(bondAsset());
+      // Alone at 300 € a month over 6 months the bond buys in month 4: three months from there on, one purchase.
+      const alone = scheduleInstallments({ 'p-btp': 1800 }, states, 6, '2027-01').installments;
+      expect(summarizeLotPurchases(states, alone, 1)[0]).toMatchObject({ months: ['2027-04'], buyingMonths: 3 });
+      const etf = makeAsset({ id: 'etf-x', quantity: 0, currentPrice: 100 });
+      const two = resolvePositionStates([position('p-btp', 'btp', 50), position('p-etf', 'etf-x', 50)], byId(bondAsset(), etf), deps);
+      const both = scheduleInstallments({ 'p-btp': 1800, 'p-etf': 1800 }, two, 6, '2027-01').installments;
+      expect(summarizeLotPurchases(two, both, 1)).toHaveLength(1);
+      expect(summarizeLotPurchases(two, both, 1)[0]).toMatchObject({ months: ['2027-04'], buyingMonths: 6 });
+      const never = scheduleInstallments({ 'p-btp': 300 }, states, 6, '2027-01').installments;
+      expect(summarizeLotPurchases(states, never, 1)[0]).toMatchObject({ months: [], buyingMonths: 0, bought: false });
+    });
+
+    // Owner, 2026-12-03: a bond the plan only holds has no share to wait for. Mutation that turns it red: `waits` always true.
+    it('tells a bond the plan only holds from one whose money waits', () => {
+      const held = bondAsset({ quantity: 5000 });
+      const etf = makeAsset({ id: 'etf-x', quantity: 0, currentPrice: 100 });
+      const states = resolvePositionStates([position('p-btp', 'btp', 50), position('p-etf', 'etf-x', 50)], byId(held, etf), deps);
+      const run = (bondEur: number) => scheduleInstallments({ 'p-btp': bondEur, 'p-etf': 1800 }, states, 6, '2027-01').installments;
+      expect(summarizeLotPurchases(states, run(0), 1)[0]).toMatchObject({ months: [], buyingMonths: 6, bought: false, waits: false });
+      expect(summarizeLotPurchases(states, run(300), 1)[0]).toMatchObject({ months: [], buyingMonths: 6, bought: false, waits: true });
+    });
+
+    it('says nothing for a fund, a 0% position and a bond without a price', () => {
+      expect(summarizeLotPurchases(statesOf(makeAsset({ id: 'etf-x', currentPrice: 100 })), schedule(), 1)).toEqual([]);
+      expect(summarizeLotPurchases(statesOf(bondAsset(), 0), schedule(), 1)).toEqual([]);
+      expect(summarizeLotPurchases(statesOf(bondAsset({ currentPrice: 0 })), schedule(), 1)).toEqual([]);
+    });
   });
 });

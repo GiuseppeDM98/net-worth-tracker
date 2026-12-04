@@ -488,7 +488,7 @@ describe('a new government bond priced at the click', () => {
   });
 
   // Mutation that turns it red: the bond's price left off the synthetic asset.
-  it('a swap toward a priced new bond buys it at once, in whole units of 1 € of nominal', () => {
+  it('a swap toward a priced new bond buys it at once, in whole lots of 1.000 of nominal', () => {
     const instruments: OperatingPlanInstrument[] = [...INSTRUMENTS.filter((i) => i.ref !== 'N1'), { ...bond('BTP Valore Marzo 2032'), assetClass: 'bonds' }];
     const raw: RawOperatingPlan = {
       ...RAW,
@@ -505,7 +505,21 @@ describe('a new government bond priced at the click', () => {
     const build = buildAdvicePlan(input({ plan, pricing }));
     expect(build.notes).toEqual([]);
     expect(build.preview.schedule.installments[0].lines.filter((line) => line.swap)).toEqual([
-      expect.objectContaining({ assetId: 'new:N1', plannedQuantity: 2500, plannedAmountEur: 2000, swap: true }),
+      expect.objectContaining({ assetId: 'new:N1', plannedQuantity: 2000, plannedAmountEur: 1600, swap: true }),
     ]);
+  });
+
+  // Owner, 2026-11-23. Mutation that turns it red: the ISIN left off the synthetic asset.
+  it('the rates buy a new bond in lots, and the build carries its position with the lot', () => {
+    const instruments: OperatingPlanInstrument[] = [...INSTRUMENTS.filter((i) => i.ref !== 'N1'), { ...bond('BTP Alfa'), assetClass: 'bonds' }];
+    const plan = reconcileOperatingPlan(RAW, factsOf([conto(), etfA(), etfB(), etfC(), mm1()], instruments));
+    const pricing = { N1: resolveNewInstrumentPricing(instruments.at(-1)!, [], now, { pricePct: 99 }) };
+    const build = buildAdvicePlan(input({ plan, pricing }));
+    expect(build.blocked).toBeNull();
+    const state = build.states.find((s) => s.buyAssetId === 'new:N1');
+    expect(state?.lot).toMatchObject({ minUnits: 1000, stepUnits: 1000, heldUnits: 0 });
+    const bought = build.preview.schedule.installments.flatMap((i) => i.lines).filter((line) => line.assetId === 'new:N1');
+    expect(bought.length).toBeGreaterThan(0);
+    for (const line of bought) expect(line.plannedQuantity % 1000).toBe(0);
   });
 });
