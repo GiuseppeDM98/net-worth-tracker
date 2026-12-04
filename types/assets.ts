@@ -131,6 +131,8 @@ export interface BondDetails {
   issueDate: Date; // Reference date for coupon schedule (first coupon = issueDate + 1 period)
   maturityDate: Date; // Bond redemption date (no coupons generated after this)
   nominalValue?: number;       // Face value per unit in currency (e.g. 1000 for a €1000 lot). Default: 1 (quantity = nominal in EUR)
+  minimumLot?: number;         // Smallest tradable nominal, in currency (1000 for a government bond). Default: 1000 (lib/utils/bondLot.ts)
+  lotStep?: number;            // Every order is a multiple of this nominal. Default: minimumLot (lib/utils/bondLot.ts)
   couponRateSchedule?: CouponRateTier[]; // Step-up tiers; overrides couponRate when present
   finalPremiumRate?: number;   // Bonus % of nominalValue paid at maturity (e.g. 0.8 for BTP Valore, 0.6 for BTP Italia Sì loyalty premium)
   inflationIndexation?: BondInflationIndexation; // Which inflation mechanism, if any — read through `resolveInflationIndexation`

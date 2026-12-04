@@ -314,3 +314,36 @@ describe("reconcileOperatingPlan — the user's weights and what stays out", () 
     expect(plan.corrections[1]).toContain('il limite dei tuoi Criteri del modello');
   });
 });
+
+// Owner, 2026-11-23: a partial sale of a single bond keeps its lot. Mutation that turns it red: the `lot &&` branch dropped.
+describe('reconcileOperatingPlan — a single bond sells in lots', () => {
+  const withLot = (units: number, quantity: number) => {
+    const base = facts({ S2: { quantity } });
+    base.instruments[1] = { ...base.instruments[1], name: 'BTP Alfa', assetClass: 'bonds', lot: { minUnits: units, stepUnits: units, minNominal: 1000, stepNominal: 1000 } };
+    return base;
+  };
+  const reconcile = (sellQuantity: number, units = 1000, quantity = 5000) =>
+    reconcileOperatingPlan(raw([buy('S1', 100), sell('S2', { sellQuantity }), hold('S3')]), withLot(units, quantity));
+
+  it('brings a quantity the lot does not allow down to one it allows, and says so', () => {
+    const plan = reconcile(2500);
+    expect(rowOf(plan, 'S2')).toMatchObject({ action: 'sell', sellQuantity: 2000 });
+    expect(plan.corrections).toEqual(['Il Consulente indicava 2500 quote di BTP Alfa: il piano ne vende 2000, quanto il suo taglio minimo permette.']);
+  });
+
+  it('removes a sale no lot allows, and says so', () => {
+    const plan = reconcile(800);
+    expect(rowOf(plan, 'S2')).toMatchObject({ action: 'hold' });
+    expect(plan.corrections).toEqual(['La vendita parziale di BTP Alfa non rispetta il suo taglio minimo: non entra nel piano.']);
+  });
+
+  it('sells the whole position as it is, and a bond of one quote a lot by the quote', () => {
+    const whole = reconcile(5000);
+    expect(rowOf(whole, 'S2')?.sellQuantity).toBeUndefined();
+    expect(rowOf(whole, 'S2')?.action).toBe('sell');
+    expect(whole.corrections).toEqual([]);
+    const single = reconcile(2, 1, 5);
+    expect(rowOf(single, 'S2')?.sellQuantity).toBe(2);
+    expect(single.corrections).toEqual([]);
+  });
+});

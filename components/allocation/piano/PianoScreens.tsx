@@ -417,6 +417,11 @@ export function RiepilogoScreen({
         </ul>
       )}
       {summary.taxTotal && <p className={NOTE_CLASS}>{summary.taxTotal}</p>}
+      {summary.lotSchedules.map((sentence) => (
+        <p key={sentence} className={NOTE_CLASS}>
+          {sentence}
+        </p>
+      ))}
       {summary.warnings.map((warning) => (
         <p key={warning} className={WARNING_BOX_CLASS}>
           {warning}

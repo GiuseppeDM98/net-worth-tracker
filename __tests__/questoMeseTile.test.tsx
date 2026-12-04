@@ -290,3 +290,37 @@ describe('QuestoMeseTile — «Attiva piano» reads the assets again', () => {
     expect(spies.activate.mock.calls[0][0].input.allAssets).toBe(fresh);
   });
 });
+
+// Owner, 2026-11-23: a single bond is bought in lots, and the tile says when. Mutation that turns it red: the paragraph dropped.
+describe('QuestoMeseTile — a bond bought in lots', () => {
+  it('says how many purchases are left and the next month, between the unpriced line and the Consulente\'s notes', () => {
+    const base = activePlan();
+    const plan = activePlan({
+      months: 6,
+      disposals: [],
+      advisorNotes: ['Una nota.'],
+      positions: [
+        { id: 'p1', label: 'ETF Uno', targetPercentage: 50, memberAssetIds: ['etf-uno'], buyAssetId: 'etf-uno' },
+        { id: 'p2', label: 'ETF Nuovo', targetPercentage: 10, memberAssetIds: ['etf-nuovo'], buyAssetId: 'etf-nuovo' },
+        { id: 'p3', label: 'BTP Alfa', targetPercentage: 40, memberAssetIds: ['btp'], buyAssetId: 'btp' },
+      ],
+      installments: base.installments.slice(0, 6).map((installment) => ({
+        ...installment,
+        lines: [4, 6].includes(installment.index)
+          ? [...installment.lines, { positionId: 'p3', assetId: 'btp', plannedQuantity: 1000, priceEurAtPlan: 0.99, plannedAmountEur: 990, status: 'planned' as const }]
+          : installment.lines,
+      })),
+    });
+    const btp = asset('btp', 'BTP Alfa', { type: 'bond', assetClass: 'bonds', isin: 'IT0000000001', currentPrice: 0.99 });
+    renderTile({ plan, assets: [...ASSETS, asset('etf-nuovo', 'ETF Nuovo', { currentPrice: 0 }), btp] });
+    const sentence = screen.getByText('BTP Alfa si compra a tagli da 1000 di nominale: 2 acquisti da qui alla fine del piano, il prossimo ad aprile 2027.');
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByText(/non ha un prezzo disponibile/), sentence)).toBe(true);
+    expect(follows(sentence, screen.getByText('Una nota.'))).toBe(true);
+  });
+
+  it('says nothing on a plan of ETFs', () => {
+    renderTile();
+    expect(screen.queryByText(/si compra (a tagli|da)/)).toBeNull();
+  });
+});

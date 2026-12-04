@@ -81,6 +81,21 @@ weight, month by month, proposes the purchases and never writes a transaction on
   scambio, prima rata a febbraio 2028», the calendar «Scambio da fare»; sales that buy one instrument in one month are ONE purchase on their summed proceeds (`computeUsableLiquidity` merges them: the mirror had two lines and two orders); the verdict counts the rate as the months that buy (`countPlanInstalments`): before the start «N rate; a dicembre lo scambio: il ricavato delle vendite compra X», in the swap month «Scambio di dicembre: …» with «Prima rata a febbraio 2028, …», a month with nothing to buy beside late lines «Niente da comprare a gennaio, 1 in ritardo», a refill month «Rata k di n» on the NEXT rata (it read the month index over all the months before); the recalibration adds the swap's units to the
   suggested ones; `diffRevisionDisposals` reads a changed swap as a changed sale (removed + new). «Questo mese» draws a swap's purchase under the sales that pay it, «Con il ricavato: X» with its own Registra, from the moment the sales are registrable (before the plan starts too; owner, 2026-11-20: the sales read «Da fare» in November and the purchase appeared only in December, as a line of the rata); it is never among the rata's lines (`renderLine`, `swapRows`). The path keeps
   the swap on a new quantity or month (`PlanPathSale.reinvestAssetId`) and sets none.
+- **A single bond is bought in lots** (owner, 2026-11-23; built 2026-12-03). `lib/utils/bondLot.ts` is the ONE place that
+  turns «Taglio minimo» and «Multipli di» into units (`lotRuleOf`; null for anything but a single bond whose unit has a
+  known nominal). `PositionState.lot` carries the rule and the units held today: `scheduleInstallments` buys the minimum
+  first and then whole steps (`buyableUnits`), a month whose money is under an order buys nothing and its money waits in
+  the carry (the same `carryInEur` a share's cents use), the swap obeys the same rule. The last month's spending of the
+  leftovers places a bond's order only when at least HALF of it is still lacking; any other instrument keeps the old rule,
+  one unit on any deficit. The recalibration spends the carry that waited (`carryIn`) and takes it out of the split: the
+  cash is on the account, `totals` counts it already, so it is never added twice. «Con vendite mirate» sells whole steps
+  that leave the minimum (`sellableUnits`). **When it buys is said**: `summarizeLotPurchases` →
+  `describeLotSchedule` («BTP X si compra a tagli da 1000 di nominale: 2 acquisti da qui alla fine del piano, il prossimo
+  a marzo 2027.», or «…non verrà comprato.») on four surfaces: the path's summary (creating and revising), «Questo mese» with a
+  draft and with an active plan, the tick of «Applica» — always as a reading, never a warning; silent when the bond buys every month. Two choices of the owner's (2026-12-03):
+  the nominal is printed as the app prints its amounts, four digits with no dot («1000»); a bond the plan only HOLDS —
+  no money set aside for it (`LotPurchases.waits`) — gets no «non verrà comprato».
+  The months one by one are in «Calendario»: a row opens on its purchases, and its chevron says so (owner, 2026-12-04).
 - **The default source account** (owner, 2026-11-19): Impostazioni › Spese › «Conto per gli investimenti»
   (`AssetAllocationSettings.investmentCashAssetId`, doc/guide/impostazioni.md); `resolveInvestmentAccountId` — the path
   pre-ticks it alone while it is still a plan source account (`isPlanSourceAccount`), and nothing when it is gone.
@@ -244,12 +259,12 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
 
 ## Files
 
-`types/accumulationPlan.ts` · `lib/utils/{accumulationPlanUtils,accumulationPlanMatching,accumulationPlanSchema,accumulationNarrative,accumuloSummary,zeroQuantityChip}.ts` · the slim read path `lib/utils/{openAccumulationPlan,planMonths,accumulationPlanDoc,accumuloMonth}.ts`, `lib/services/accumulationPlanRead.ts`, `lib/hooks/{useAccumulationPlans,usePacMonth}.ts` · `lib/services/accumulationPlanService.ts` (the transactions and the lock) · `lib/hooks/{useAccumulationPlan,useOpenAccumuloPlan,useMonthlySavingsMedian}.ts` · `components/allocation/{AccumuloTab,AccumuloTabSkeleton,AccumulationCalendarDialog,ClassDriftChart}.tsx` · the plan the Consulente's click creates: `lib/utils/advicePlan.ts`, `lib/services/advicePlanService.ts` (doc/guide/consulente-piano.md), the sentences both routes show in `lib/utils/accumuloCopy.ts` · `components/allocation/tiles/{QuestoMese,ClassiDelPiano,AccumuloVuoto,PianiConclusi}Tile.tsx` · the guided path: `app/dashboard/allocation/piano/page.tsx`, `components/allocation/piano/{PianoClient,PianoWizard,PianoScreens}.tsx`, `lib/utils/{planPath,planPathNarrative}.ts`, the shared `components/ui/{path-card,path-fields}.tsx` and `lib/utils/pathDraftStorage.ts` · tests `__tests__/accumul*.test.ts`, `__tests__/questoMeseTile.test.tsx`, `e2e/accumulo.{mobile,tablet,piano,piano.mobile}.spec.ts` (fixture `e2e/accumuloFixture.ts`, `walkPlanPath` for the path).
+`types/accumulationPlan.ts` · `lib/utils/{accumulationPlanUtils,accumulationPlanMatching,accumulationPlanSchema,accumulationNarrative,accumuloSummary,zeroQuantityChip,bondLot}.ts` · the slim read path `lib/utils/{openAccumulationPlan,planMonths,accumulationPlanDoc,accumuloMonth}.ts`, `lib/services/accumulationPlanRead.ts`, `lib/hooks/{useAccumulationPlans,usePacMonth}.ts` · `lib/services/accumulationPlanService.ts` (the transactions and the lock) · `lib/hooks/{useAccumulationPlan,useOpenAccumuloPlan,useMonthlySavingsMedian}.ts` · `components/allocation/{AccumuloTab,AccumuloTabSkeleton,AccumulationCalendarDialog,ClassDriftChart}.tsx` · the plan the Consulente's click creates: `lib/utils/advicePlan.ts`, `lib/services/advicePlanService.ts` (doc/guide/consulente-piano.md), the sentences both routes show in `lib/utils/accumuloCopy.ts` · `components/allocation/tiles/{QuestoMese,ClassiDelPiano,AccumuloVuoto,PianiConclusi}Tile.tsx` · the guided path: `app/dashboard/allocation/piano/page.tsx`, `components/allocation/piano/{PianoClient,PianoWizard,PianoScreens}.tsx`, `lib/utils/{planPath,planPathNarrative}.ts`, the shared `components/ui/{path-card,path-fields}.tsx` and `lib/utils/pathDraftStorage.ts` · tests `__tests__/accumul*.test.ts`, `__tests__/questoMeseTile.test.tsx`, `e2e/accumulo.{mobile,tablet,piano,piano.mobile}.spec.ts` (fixture `e2e/accumuloFixture.ts`, `walkPlanPath` for the path).
 
 - **Suites to run after a change here — Accumulo** (2026-11-17; the Consulente's click since 2026-11-20): `accumulationPlanUtils`, `accumulationPlanMatching`,
   `accumulationPlanSchema`, `accumulationPlanDoc`, `accumulationPlanService`, `accumulationPlanRevision`,
   `accumulationPlanReviewFlow`, `accumulationClassTrajectory`, `accumulationNarrative`, `accumulationReactivate`,
-  `accumuloMonth`, `accumuloSummary`, `accumuloTileSentences`, `zeroQuantityChip`, `allocazioneNarrative`,
+  `accumuloMonth`, `accumuloSummary`, `accumuloTileSentences`, `bondLot`, `zeroQuantityChip`, `allocazioneNarrative`,
   `allocazioneSummary`, `mirrorCollections`, `persistCache`, `allocationAdviceHandoff`, `allocationAdviceDocument`, `advicePlan`, `advicePlanService`,
   `advicePlanNarrative`, `effectiveTargets`, `priceUpdater`, `yahooFinanceService`, `modelPortfolioGroups`, `narrativeTextNesting`, `planPath`, `pathDraftStorage` · **dom** `accumuloVuotoTile`, `pianoScreens`, `pianoWizard`, `pianoClient`, `pathCard`, `portafoglioModelloTile`,
   `assetDialogCreateEmpty`, `strumentiTile`, `consulenteBook`, `consulentePlanTick`, `useAdviceQuotes`,
@@ -261,6 +276,12 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
 
 ## Per-page blind spots
 
+- **A bond's lot, its limits** (2026-12-03, declared): a plan saved before that day keeps its unit-sized bond lines until
+  revised, and its recalibration proposes 0 while the month's money is under a lot; the sale quantity typed on the path is
+  not checked against the lot; a bond priced by hand with no nominal has no lot; «Con vendite mirate» never sells part of a
+  bond that holds a single lot; a sale still to be made is not subtracted from the units held when the plan decides whether
+  the minimum is reached; the sentences print the nominal without a currency; with a single month ahead nothing is carried
+  yet, so a bond that month cannot buy gets no sentence.
 - **The manual path does not offer the instruments pinned on the targets** (2026-12-02): only the Consulente's plan creates
   and buys them; a by-hand plan starts from the assets that exist.
 - **A sale in a later month makes the first instalments smaller** (2026-11-19): it is the plan not spending money it

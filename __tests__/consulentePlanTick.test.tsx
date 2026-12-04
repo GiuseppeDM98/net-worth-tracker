@@ -225,3 +225,20 @@ describe('a new BTP€i on the tick', () => {
     expect(screen.getByText(/× coefficiente 1,25: 1,225 € per euro di nominale/)).not.toBeNull();
   });
 });
+
+// Owner, 2026-11-23: the preview buys a new bond in lots, and the tick says when. Mutation that turns it red: the states
+// resolved on the route's assets, which do not hold the bond still to create.
+describe('a new bond bought in lots', () => {
+  it('prints when it is bought under the tick', () => {
+    quotesState = ok({ IT0000000001: { symbol: 'IT0000000001', price: 99 } });
+    const instruments: OperatingPlanInstrument[] = [
+      ...INSTRUMENTS.slice(0, 2),
+      { ref: 'N1', kind: 'new', name: 'BTP Alfa', assetClass: 'bonds', prefill: { name: 'BTP Alfa', ticker: '', isin: 'IT0000000001', type: 'bond', assetClass: 'bonds', subCategory: '' }, symbols: [] },
+    ];
+    const { unmount } = renderTick({ document: makeDocument(storedPlan(instruments)) });
+    expect(screen.getByText(/^BTP Alfa si compra a tagli da 1000 di nominale: \d+ acquisti? da qui alla fine del piano, il prossimo ad? /)).not.toBeNull();
+    unmount();
+    renderTick();
+    expect(screen.queryByText(/si compra a tagli/)).toBeNull();
+  });
+});

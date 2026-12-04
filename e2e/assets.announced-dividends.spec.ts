@@ -11,7 +11,7 @@
  * (doc/guide/e2e-playwright.md § Browser-Driven E2E (Playwright)). Invented, round figures.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { pointAdminAtEmulator } from './emulator';
 
 pointAdminAtEmulator();
@@ -67,10 +67,16 @@ async function plantStock(db: FirebaseFirestore.Firestore) {
     userId: UID, assetId: ASSET_ID, type: 'buy', date: new Date(2026, 0, 2, 12), quantity: 10,
     pricePerUnit: 10, priceEur: 10, isBaseline: true, createdAt: now, updatedAt: now,
   });
-  // Both payments a few weeks out, inside the year the tab shows by default near December.
+  // Both payments a few weeks out: in December they fall in the next year, so the tab is read on «Storico» (openDividendi).
   for (const record of [announced(AUTO_ID, true, 15, 25), announced(DECOY_ID, false, 18, 28)]) {
     await db.collection('dividends').doc(record.id).set(record.data);
   }
+}
+
+/** Dividendi on «Storico»: the default «Anno» hides a payment of next January, and this test runs in December too (2026-12-04). */
+async function openDividendi(page: Page) {
+  await page.goto('/dashboard/cashflow?tab=dividends', { waitUntil: 'load' });
+  await page.getByRole('radiogroup', { name: 'Periodo' }).getByRole('radio', { name: 'Storico' }).click({ timeout: 90_000 });
 }
 
 test('a sale before the ex-date deletes the automatic announced dividend, never the hand-entered one', async ({ page }) => {
@@ -86,7 +92,7 @@ test('a sale before the ex-date deletes the automatic announced dividend, never 
 
   try {
     // ── 1. Dividendi before: both records of the stock are announced ──
-    await page.goto('/dashboard/cashflow?tab=dividends', { waitUntil: 'load' });
+    await openDividendi(page);
     const stockRows = page.locator('tr').filter({ hasText: TICKER }).filter({ hasText: 'Attesa' });
     await expect(stockRows).toHaveCount(2, { timeout: 90_000 });
 
@@ -110,7 +116,7 @@ test('a sale before the ex-date deletes the automatic announced dividend, never 
     expect(decoy.data()?.quantity).toBe(10);
 
     // ── 4. Dividendi after, with no reload of the cache: one announced row left ──
-    await page.goto('/dashboard/cashflow?tab=dividends', { waitUntil: 'load' });
+    await openDividendi(page);
     await expect(stockRows).toHaveCount(1, { timeout: 90_000 });
   } finally {
     await removeStock(db);

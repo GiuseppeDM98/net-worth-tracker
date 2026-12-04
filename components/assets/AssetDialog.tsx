@@ -67,6 +67,7 @@ import {
   toBorsaItalianaQuote,
   type BondQuoteBasis,
 } from '@/lib/utils/bondPricing';
+import { DEFAULT_BOND_MINIMUM_LOT, effectiveBondMinimumLot } from '@/lib/utils/bondLot';
 import { buildBondDetailsFromForm, NO_INFLATION_INDEXATION } from '@/lib/utils/bondDetailsForm';
 import {
   bondTermYears,
@@ -422,6 +423,9 @@ const assetSchema = z.object({
   bondIssueDate: z.string().optional(),
   bondMaturityDate: z.string().optional(),
   bondNominalValue: z.number().positive('Il valore nominale deve essere positivo').optional().or(z.nan()),
+  // The lot (2026-11-23): an empty minimum is 1.000, an empty step the minimum (lib/utils/bondLot.ts)
+  bondMinimumLot: z.number().positive('Il taglio minimo deve essere positivo').optional().or(z.nan()),
+  bondLotStep: z.number().positive('Il multiplo deve essere positivo').optional().or(z.nan()),
   // Step-up coupon rate tiers (optional, up to 5)
   bondCouponRateSchedule: z.array(z.object({
     yearFrom: z.number().int().min(1, 'Anno minimo 1'),
@@ -551,6 +555,8 @@ const FIELD_LABELS: Partial<Record<keyof AssetFormValues, string>> = {
   financedAssetId: 'Immobile finanziato',
   bondCouponRate: 'Tasso cedola',
   bondNominalValue: 'Valore nominale',
+  bondMinimumLot: 'Taglio minimo',
+  bondLotStep: 'Multipli di',
   bondFinalPremiumRate: 'Premio finale',
   bondIndexationCoefficient: 'Coefficiente di indicizzazione',
   bondCouponRateSchedule: 'Tasso variabile',
@@ -986,6 +992,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       isPrimaryResidence: false,
       allocationRole: 'tradable',
       dividendCashAssetId: NO_DIVIDEND_ACCOUNT,
+      bondMinimumLot: DEFAULT_BOND_MINIMUM_LOT,
       ownerShares: [],
     },
   });
@@ -1253,6 +1260,9 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         allocationRole: resolveAllocationRole(asset),
         isin: asset.isin || undefined,
         dividendCashAssetId: asset.dividendCashAssetId || NO_DIVIDEND_ACCOUNT,
+        // Here and not in the block below: a bond saved without details opens the section on its default lot.
+        bondMinimumLot: effectiveBondMinimumLot(asset.bondDetails?.minimumLot),
+        bondLotStep: asset.bondDetails?.lotStep,
         pensionProvider: asset.pensionFundDetails?.provider || undefined,
         pensionUnlockDate: asset.pensionFundDetails?.unlockDate || undefined,
         pensionFamilyMemberId: asset.pensionFundDetails?.familyMemberId || '__none__',
@@ -1311,6 +1321,8 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         bondIssueDate: undefined,
         bondMaturityDate: undefined,
         bondNominalValue: undefined,
+        bondMinimumLot: DEFAULT_BOND_MINIMUM_LOT,
+        bondLotStep: undefined,
         bondCouponRateSchedule: [],
         bondFinalPremiumRate: undefined,
         bondInflationIndexation: NO_INFLATION_INDEXATION,
@@ -2623,6 +2635,8 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
                       setValue('bondIssueDate', undefined);
                       setValue('bondMaturityDate', undefined);
                       setValue('bondNominalValue', undefined);
+                      setValue('bondMinimumLot', DEFAULT_BOND_MINIMUM_LOT);
+                      setValue('bondLotStep', undefined);
                       setValue('bondCouponRateSchedule', []);
                       setValue('bondFinalPremiumRate', undefined);
                       setValue('bondInflationIndexation', NO_INFLATION_INDEXATION);
@@ -2788,6 +2802,33 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
                       isEuroIndexed={isEuroIndexed}
                       currency={watchCurrency}
                     />
+                  </div>
+
+                  {/* The lot (2026-11-23): what a bank trades at least and the step of every order (lib/utils/bondLot.ts) */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {(['bondMinimumLot', 'bondLotStep'] as const).map((name) => (
+                        <div key={name} className="space-y-2">
+                          <Label htmlFor={name}>
+                            {name === 'bondMinimumLot' ? 'Taglio minimo' : 'Multipli di'} ({watchCurrency})
+                            {name === 'bondLotStep' && <span className="text-muted-foreground/70 font-normal">(opzionale)</span>}
+                          </Label>
+                          <Input
+                            id={name}
+                            type="number"
+                            step="any"
+                            min="0"
+                            {...register(name, { valueAsNumber: true })}
+                            placeholder={name === 'bondMinimumLot' ? '1000' : 'come il taglio minimo'}
+                          />
+                          {errors[name] && <p className="text-sm text-destructive">{errors[name].message}</p>}
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Il nominale minimo che si può comprare e il passo di ogni ordine: 1.000 e 1.000 per i titoli di
+                      Stato. Il piano di accumulo compra solo quantità che li rispettano.
+                    </p>
                   </div>
 
                   {/* Step-Up Coupon Rate Schedule — not for a single coupon at maturity, which has one rate */}

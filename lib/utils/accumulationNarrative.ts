@@ -17,7 +17,7 @@ import type { MonthKey } from '@/types/accumulationPlan';
 import type { LineUiState } from './accumulationPlanMatching';
 import type { Narrative, PageVerdictModel } from './narrative';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
-import type { ClassTrajectoryPoint } from './accumulationPlanUtils';
+import type { ClassTrajectoryPoint, LotPurchases } from './accumulationPlanUtils';
 import { ASSET_CLASS_LABELS, bandForTarget, type RebalanceBand } from './allocationUtils';
 import { cachedFormatCurrencyEUR, formatDate, formatNumberIt, formatPercentageIt } from './formatters';
 import { addMonths, monthLabelLong, parseMonthKey } from './planMonths';
@@ -482,6 +482,28 @@ export function describeUnpricedWarning(labels: string[]): string {
   return labels.length === 1
     ? `${who} non ha un prezzo disponibile: non riceve acquisti finché non lo aggiorni.`
     : `${who} non hanno un prezzo disponibile: non ricevono acquisti finché non li aggiorni.`;
+}
+
+/** A lot instrument's calendar in one sentence (2026-11-23); null when there is nothing to say. */
+export function describeLotSchedule(purchases: LotPurchases): string | null {
+  const nominal = (amount: number) => formatNumberIt(amount, 0);
+  const lot = purchases.stepNominal === purchases.minNominal
+    ? `a tagli da ${nominal(purchases.minNominal)} di nominale`
+    : `da ${nominal(purchases.minNominal)} di nominale in su, a multipli di ${nominal(purchases.stepNominal)}`;
+  if (purchases.months.length === 0) {
+    // Bought already, only held (no money is set aside for it), or a plan with no buying month left: nothing to say.
+    if (purchases.bought || !purchases.waits || purchases.buyingMonths === 0) return null;
+    return `${purchases.label} si compra ${lot}: la sua quota non ci arriva entro la fine del piano, non verrà comprato.`;
+  }
+  if (purchases.months.length >= purchases.buyingMonths) return null;
+  const count = purchases.months.length === 1 ? '1 acquisto' : `${purchases.months.length} acquisti`;
+  const { year, monthIndex } = parseMonthKey(purchases.months[0]);
+  return `${purchases.label} si compra ${lot}: ${count} da qui alla fine del piano, il prossimo ${monthWithPrepositionA(monthIndex + 1)} ${year}.`;
+}
+
+/** Every lot sentence of a plan, in the positions' order. */
+export function describeLotSchedules(purchases: readonly LotPurchases[]): string[] {
+  return purchases.map(describeLotSchedule).filter((sentence): sentence is string => sentence !== null);
 }
 
 // ─────────────────────────────────────────────────────────────────────────

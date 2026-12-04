@@ -234,6 +234,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   of a foreign issuer.
 
 ### UI and Rendimenti/Dividendi surfaces
+- **A bond's lot warns and never blocks** (owner, 2026-11-23; built 2026-12-03): under «Quantità» of a new buy or sell,
+  `describeLotWarning` (`lib/utils/bondLot.ts`) says a quantity that is no multiple of the step or leaves the position under
+  the minimum lot, «…Puoi salvare comunque.»; a sale of everything held says nothing.
 - `resolveBondPrice` lives in `lib/utils/bondPricing.ts` (since 2026-09-11; it used to be exported from
   `AssetDialog.tsx`) and is REUSED by the dialog, the trade form and the price cron — a trade's `pricePerUnit` must mean
   exactly what `averageCost` means: euro per unit, the nominal defaulting to 1 € (doc/guide/patrimonio.md § Asset
@@ -293,6 +296,8 @@ transactions and gates chosen calls.
 
 ## Per-page blind spots
 
+- **The lot's warning is the form's alone** (2026-12-03): it never blocks and the server never checks it; an edit shows none
+  (the held quantity already counts that trade), an adjustment neither.
 - **The rateo, its limits** (2026-12-01, declared): bonds in euro only; no proposal for an inflation-linked, a
   single-coupon or a zero-coupon bond (the owner types the statement's figure); holidays are not in the value date
   (T+2 counts weekends only); a coupon calendar that drifts at a month's end (`addMonths`) drifts in the proposal

@@ -218,3 +218,28 @@ describe("the user's instruments in the facts", () => {
     expect(findAdviceInstrument([other], { name: 'Beta', ticker: 'BETA', isin: 'IE00TEST0025' })).toBeNull();
   });
 });
+
+// Owner, 2026-11-23. Mutations that turn it red: the lot dropped from the build's legend, from the refresh's, from a new key.
+describe("a single bond's lot in the facts", () => {
+  const LOT = { minUnits: 1000, stepUnits: 1000, minNominal: 1000, stepNominal: 1000 };
+  const BTP = makeAsset('a-btp', { name: 'BTP Alfa', type: 'bond', assetClass: 'bonds', isin: 'IT0000000001', quantity: 5000, currentPrice: 0.99 });
+  const proposal: AllocationAdviceProposal = {
+    ...PROPOSAL,
+    classes: [PROPOSAL.classes[0], { assetClass: 'bonds', targetPercentage: 40, rationale: '', subTargets: [{ name: 'BTP', targetPercentage: 100, instrument: 'BTP Beta 2032 (IT0000000002)' }] }],
+  };
+  const lotOfName = (items: ReturnType<typeof build>['instruments'], name: string) => items.find((item) => item.name.startsWith(name))?.lot;
+
+  it('a held bond and a new one carry it, an ETF does not; the refresh reads the held one again and keeps the new one', () => {
+    const facts = build({ assets: [...ASSETS, BTP], proposal, candidates: null, valueOf });
+    expect(facts.instruments.find((item) => item.name.startsWith('BTP Beta'))).toMatchObject({ kind: 'new', prefill: { type: 'bond', isin: 'IT0000000002' } });
+    expect(lotOfName(facts.instruments, 'BTP Alfa')).toEqual(LOT);
+    expect(lotOfName(facts.instruments, 'BTP Beta')).toEqual(LOT);
+    expect(facts.instruments.filter((item) => item.lot)).toHaveLength(2);
+
+    const changed = { ...BTP, bondDetails: { minimumLot: 5000 } as Asset['bondDetails'] };
+    const today = refreshOperatingPlanFacts({ instruments: facts.instruments, assets: [...ASSETS, changed], keepNames: [], limits: [], valueOf, priceOf });
+    expect(lotOfName(today.instruments, 'BTP Alfa')).toMatchObject({ minUnits: 5000, stepUnits: 5000 });
+    expect(lotOfName(today.instruments, 'BTP Beta')).toEqual(LOT);
+    expect(today.instruments.filter((item) => item.lot)).toHaveLength(2);
+  });
+});
