@@ -1,7 +1,7 @@
 /**
  * Patrimonio › Compravendita (owner, 2026-10-21): the guided path that records the purchase or the
- * sale of a property — one EVENT per run (the preliminare, then the rogito), each written on the day
- * it happens. The answers are the path's state; the plan (lib/utils/realEstateOperationPlan.ts) turns
+ * sale of a property — one EVENT per run (the preliminare, then the rogito), each dated the day
+ * it happens, today or ahead. The answers are the path's state; the plan (lib/utils/realEstateOperationPlan.ts) turns
  * them into writes made of the app's own pieces: a property, a loan, transfers, spending rows, series,
  * a payoff and the series stopped after a sale.
  */
@@ -116,6 +116,8 @@ export interface LoanAnswer {
   ratePct: number | null;
   years: number | null;
   firstInstalmentIso: string;
+  /** Every instalment on the last day of its month (owner, 2026-12-04); absent in a draft saved before = off. */
+  endOfMonth?: boolean;
   /** Null: the French instalment of principal, TAN and years (`frenchInstalment`). */
   instalmentOverride: number | null;
 }
@@ -123,10 +125,14 @@ export interface LoanAnswer {
 export type HomeInsuranceMode = 'none' | 'single' | 'monthly';
 export type LifePolicyMode = 'single' | 'monthly' | 'financed';
 
+/** The insured of a policy tied to the house that covers every holder of the loan: «Entrambi», never a member's id. */
+export const INSURED_EVERYONE = '__everyone__';
+
 export interface LifePolicyAnswer {
   /**
    * Who the policy insures: a household member of Impostazioni (owner, 2026-10-21 tour — no free
    * name). '' while none is chosen, and always without members (the policy is then named by its number).
+   * `INSURED_EVERYONE` on a policy tied to the house that covers every holder (owner, 2026-12-04): no name.
    */
   insuredMemberId: string;
   mode: LifePolicyMode;
@@ -135,6 +141,8 @@ export interface LifePolicyAnswer {
   /** Monthly: the first premium and how many months. */
   firstIso: string;
   months: number | null;
+  /** Monthly: every premium on the last day of its month. */
+  endOfMonth?: boolean;
   /** Financed: the personal loan that paid the premium. */
   loan: LoanAnswer;
   /**
@@ -155,7 +163,10 @@ export type CostCenterMode = 'new' | 'existing' | 'none';
 export interface RealEstateOperationAnswers {
   kind: OperationKind;
   event: OperationEvent;
-  /** The day of the preliminare or the rogito: never after today (one run per event, as it happens). */
+  /**
+   * The day of the preliminare or the rogito, one run per event. It may be after today (owner,
+   * 2026-12-04): the rows then wait for it in calendar, what is no row is written at «Conferma».
+   */
   eventDateIso: string;
   /** The account the money leaves (purchase) or lands on (sale). */
   accountId: string;
@@ -175,7 +186,7 @@ export interface RealEstateOperationAnswers {
   hasMortgage: boolean;
   mortgage: LoanAnswer;
   mortgageCategory: CategoryChoice | null;
-  homeInsurance: { mode: HomeInsuranceMode; amount: number | null; firstIso: string; months: number | null; category: CategoryChoice | null };
+  homeInsurance: { mode: HomeInsuranceMode; amount: number | null; firstIso: string; months: number | null; endOfMonth?: boolean; category: CategoryChoice | null };
   lifePolicies: LifePolicyAnswer[];
   lifeCategory: CategoryChoice | null;
   lifeLoanCategory: CategoryChoice | null;

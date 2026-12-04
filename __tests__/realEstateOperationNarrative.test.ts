@@ -9,6 +9,9 @@ import { emptyLifePolicy, initialAnswers } from '@/lib/utils/realEstateOperation
 import { buildRealEstatePlan } from '@/lib/utils/realEstateOperationPlan';
 import {
   describeBalance,
+  describeDone,
+  describeFutureRun,
+  describeMortgageEnd,
   describeMortgageInstalment,
   describePlanStep,
   describeSaleAdjustment,
@@ -38,9 +41,11 @@ const excessRogito: Partial<RealEstateOperationAnswers> = {
 const names: PlanNames = { assetName: (id) => ({ acc: 'Conto Fenicottero', house: 'Casa Gabbiano', loan: 'Mutuo Gabbiano' })[id] ?? id, propertyName: 'Casa Gabbiano', costCenterName: 'Vendita' };
 
 describe('describeScreenBlock', () => {
-  it('should refuse an event in the future: one run per event, as it happens', () => {
-    expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '2026-06-16' }), context)).toContain('nel futuro');
+  it('should accept an event today, before or ahead (owner, 2026-12-04), and refuse only a day that is none', () => {
+    expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '2026-06-16' }), context)).toBeNull();
+    expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '2027-01-20' }), context)).toBeNull();
     expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '2026-06-15' }), context)).toBeNull();
+    expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '' }), context)).toBe('Scegli la data dell’evento.');
   });
 
   it('should ask a new property for a name and a price, quotas for 100%', () => {
@@ -69,6 +74,10 @@ describe('describeScreenBlock', () => {
     expect(describeScreenBlock('polizze', polizze, context)).toBe('Scegli chi assicura la polizza vita 1.');
     expect(describeScreenBlock('polizze', { ...polizze, lifePolicies: [{ ...policy, insuredMemberId: 'm-airone' }] }, context)).not.toBe('Scegli chi assicura la polizza vita 1.');
     expect(describeScreenBlock('polizze', polizze, makeContext({ familyMembers: [] }))).not.toBe('Scegli chi assicura la polizza vita 1.');
+    // «Entrambi» answers it on a policy tied to the house only (owner, 2026-12-04).
+    const everyone = { ...policy, insuredMemberId: '__everyone__' };
+    expect(describeScreenBlock('polizze', { ...polizze, lifePolicies: [{ ...everyone, linkedToProperty: true }] }, context)).not.toBe('Scegli chi assicura la polizza vita 1.');
+    expect(describeScreenBlock('polizze', { ...polizze, lifePolicies: [{ ...everyone, linkedToProperty: false }] }, context)).toBe('Scegli chi assicura la polizza vita 1.');
   });
 
   it('should ask a typed cost for its category', () => {
@@ -81,6 +90,40 @@ describe('the sentences', () => {
   it('should say the instalment and where it comes from', () => {
     const answers = answersWith({ mortgage: { principal: 100000, ratePct: 3, years: 25, firstInstalmentIso: '2026-07-27', instalmentOverride: null } });
     expect(flat(describeMortgageInstalment(answers) ?? '')).toBe('300 rate da 474,21 € (piano alla francese), dalla prima del 27 luglio 2026.');
+  });
+
+  it('should say an end-of-month series from the last day of its first month', () => {
+    // A first date typed inside February is written on the 28th, and the sentence says the day written.
+    const answers = answersWith({ mortgage: { principal: 100000, ratePct: 3, years: 25, firstInstalmentIso: '2027-02-10', endOfMonth: true, instalmentOverride: null } });
+    expect(flat(describeMortgageInstalment(answers) ?? '')).toBe('300 rate da 474,21 € (piano alla francese), dalla prima del 28 febbraio 2027, l’ultimo giorno di ogni mese.');
+    // 300 months from febbraio 2027 end in gennaio 2052.
+    expect(describeMortgageEnd({ ...answers, hasMortgage: true })).toBe('gennaio 2052');
+  });
+
+  it('should say nothing about the future for an event today or before', () => {
+    const plan = buildRealEstatePlan(answersWith(excessRogito), excessContext);
+    expect(describeFutureRun(plan, '2026-06-15', '2026-06-15')).toBeNull();
+    expect(describeFutureRun(plan, '2026-06-01', '2026-06-15')).toBeNull();
+  });
+
+  it('should declare, for an event ahead, what waits in calendar, what lands that day and what «Conferma» writes at once', () => {
+    // The mortgage beyond the residual: the loan's debt, the house's rise and the excess are no rows, and wait too.
+    const purchase = buildRealEstatePlan(answersWith({ ...excessRogito, eventDateIso: '2026-12-10' }), excessContext);
+    expect(flat(describeFutureRun(purchase, '2026-12-10', '2026-06-15') ?? '')).toBe(
+      'L’evento è il 10 dicembre 2026: il patrimonio non si muove prima. Trasferimenti e spese restano «In calendario» e muovono i conti quel giorno. Lo stesso giorno: il mutuo prende il suo debito e la casa sale di quanto versa al venditore; i 10.000,00 € che avanzano dal mutuo entrano sul conto. Subito, alla conferma: il mutuo nasce a zero.'
+    );
+    // A preliminare on a new house: only the house is written now.
+    const preliminare = buildRealEstatePlan(answersWith({ propertyName: 'Casa Nuova', price: 100000, depositAmount: 5000, eventDateIso: '2026-12-10', costCenter: { mode: 'none', name: '', existingId: '' } }), context);
+    expect(describeFutureRun(preliminare, '2026-12-10', '2026-06-15')).toContain('Subito, alla conferma: la casa entra in Patrimonio a zero.');
+    // A sale's deposit: a transfer and nothing else, so nothing is written at once.
+    const saleDeposit = buildRealEstatePlan(answersWith({ kind: 'sale', propertyId: 'house', price: 150000, depositAmount: 5000, eventDateIso: '2026-12-10', costCenter: { mode: 'none', name: '', existingId: '' } }), context);
+    expect(describeFutureRun(saleDeposit, '2026-12-10', '2026-06-15')).toBe('L’evento è il 10 dicembre 2026: il patrimonio non si muove prima. Trasferimenti e spese restano «In calendario» e muovono i conti quel giorno.');
+  });
+
+  it('should close a run dated ahead on the day its rows are in calendar for', () => {
+    const answers = answersWith({ event: 'rogito', eventDateIso: '2026-12-10' });
+    expect(describeDone(answers, 'Casa Nuova', 7, '2026-06-15')).toBe('Rogito d’acquisto registrato: Casa Nuova, 7 scritture. Trasferimenti e spese sono in calendario per il 10 dicembre 2026.');
+    expect(describeDone({ ...answers, eventDateIso: '2026-06-15' }, 'Casa Nuova', 7, '2026-06-15')).toBe('Rogito d’acquisto registrato: Casa Nuova, 7 scritture.');
   });
 
   it('should say the balance of a purchase and of a sale', () => {

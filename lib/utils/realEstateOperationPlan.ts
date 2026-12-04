@@ -2,7 +2,9 @@
  * Patrimonio › Compravendita — the arithmetic and the PLAN of writes (owner, 2026-10-21).
  *
  * The path records ONE event of a property's purchase or sale — the preliminare, then the rogito —
- * on the day it happens, out of the app's own pieces, and this module says which pieces:
+ * dated the day it happens (today, before, or ahead: the rows of a future event wait in calendar,
+ * what is no row is written at «Conferma»; owner, 2026-12-04), out of the app's own pieces, and this
+ * module says which pieces:
  *
  *   purchase · preliminare   a new property (worth 0) and the deposit TRANSFERRED onto it from the
  *                            account; the agency as a spending row.
@@ -31,6 +33,7 @@ import type { Asset, FamilyMember } from '@/types/assets';
 import type { CostCenter } from '@/types/costCenters';
 import type { Expense, ExpenseCategory, ExpenseType } from '@/types/expenses';
 import {
+  INSURED_EVERYONE,
   REAL_ESTATE_COST_TYPES,
   type CategoryChoice,
   type LifePolicyAnswer,
@@ -41,6 +44,7 @@ import {
 } from '@/types/realEstateOperation';
 import { roundToCents } from '@/lib/utils/cents';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
+import { endOfMonthIso } from '@/lib/utils/recurrenceDates';
 import { isLoanAsset } from '@/types/assets';
 import { isTransferableProperty } from '@/lib/utils/propertyTransfer';
 
@@ -79,6 +83,26 @@ export function addMonthsIso(iso: string, months: number): string {
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   const clamped = Math.min(day, lastDay);
   return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(clamped).padStart(2, '0')}`;
+}
+
+/**
+ * The first instalment a run proposes: the last day of the month after the event's (owner,
+ * 2026-12-04 — a rogito on 10 dicembre starts repaying on 31 gennaio), with «l'ultimo giorno di ogni
+ * mese» on.
+ */
+export function defaultFirstInstalmentIso(eventIso: string): string {
+  return endOfMonthIso(addMonthsIso(eventIso, 1));
+}
+
+/** A series' first date as it will be written: on the last day of its month when the series is an end-of-month one. */
+export function firstDateOf(firstIso: string, endOfMonth: boolean | undefined): string {
+  return endOfMonth && isValidIso(firstIso) ? endOfMonthIso(firstIso) : firstIso;
+}
+
+/** The date of a monthly series' last occurrence, on its month's last day for an end-of-month series. */
+export function seriesLastIso(firstIso: string, months: number, endOfMonth: boolean | undefined): string {
+  const last = addMonthsIso(firstIso, months - 1);
+  return endOfMonth ? endOfMonthIso(last) : last;
 }
 
 // ─── Money ─────────────────────────────────────────────────────────────────────
@@ -326,7 +350,7 @@ export function figuresOf(answers: RealEstateOperationAnswers, context: Pick<Rea
     saleNet: roundToCents(saleBalance - salePayoff),
     saleAdjustment: roundToCents(saleBalance - valueToday),
     mortgageInstalment: answers.hasMortgage ? instalmentOf(answers.mortgage) : 0,
-    mortgageLastIso: answers.hasMortgage && months > 0 && isValidIso(answers.mortgage.firstInstalmentIso) ? addMonthsIso(answers.mortgage.firstInstalmentIso, months - 1) : null,
+    mortgageLastIso: answers.hasMortgage && months > 0 && isValidIso(answers.mortgage.firstInstalmentIso) ? seriesLastIso(answers.mortgage.firstInstalmentIso, months, answers.mortgage.endOfMonth) : null,
   };
 }
 
@@ -350,6 +374,8 @@ export interface PlannedRow {
   loan?: AssetRef;
   isPayoff?: boolean;
   months?: number;
+  /** A series whose every occurrence falls on the last day of its month (`LAST_DAY_OF_MONTH`, lib/utils/recurrenceDates.ts). */
+  endOfMonth?: boolean;
   /** «Legata all'immobile»: the property a later sale stops this series for (`Expense.propertyAssetId`). */
   property?: AssetRef;
   /** «Spesa di»: the household member the row belongs to (`Expense.personalMemberId`); absent = in comune. */
@@ -382,6 +408,12 @@ export interface RealEstatePlan {
   /** The existing property the run is about; null when a step creates it. */
   propertyId: string | null;
   propertyName: string;
+  /**
+   * The event's day when it is AFTER today, else null (owner, 2026-12-04): the steps that are no row
+   * — a loan's debt, the principal on the house, the excess, a revaluation, a payoff — then wait for
+   * it on the property (`Asset.scheduledEffects`) instead of landing at «Conferma».
+   */
+  effectsOnIso: string | null;
 }
 
 /** The transfer category's name for the plan; the executor resolves (or creates) the real one. */
@@ -401,8 +433,19 @@ export function defaultCostCenterName(kind: RealEstateOperationAnswers['kind'], 
   return `${kind === 'purchase' ? 'Acquisto' : 'Vendita'} ${propertyName}`.trim();
 }
 
-/** Who a life policy insures, in its notes: the member's name, else the policy's number. */
-export function insuredLabel(policy: Pick<LifePolicyAnswer, 'insuredMemberId'>, index: number, members: readonly FamilyMember[]): string {
+/** «Entrambi» with two members, «Tutti» with more: the choice of a policy tied to the house that names no one. */
+export function everyoneLabel(members: readonly FamilyMember[]): string {
+  return members.length === 2 ? 'Entrambi' : 'Tutti';
+}
+
+/** A policy tied to the house may insure every holder; a personal one names its person, whose spending it is. */
+export function insuresEveryone(policy: Pick<LifePolicyAnswer, 'insuredMemberId' | 'linkedToProperty'>, members: readonly FamilyMember[]): boolean {
+  return policy.insuredMemberId === INSURED_EVERYONE && policy.linkedToProperty === true && members.length > 1;
+}
+
+/** Who a life policy insures, in its notes: the member's name, nothing when it insures everyone, else the policy's number. */
+export function insuredLabel(policy: Pick<LifePolicyAnswer, 'insuredMemberId' | 'linkedToProperty'>, index: number, members: readonly FamilyMember[]): string {
+  if (insuresEveryone(policy, members)) return '';
   return members.find((member) => member.id === policy.insuredMemberId)?.name.trim() || String(index + 1);
 }
 
@@ -460,7 +503,7 @@ export function buildRealEstatePlan(answers: RealEstateOperationAnswers, context
     }
     const mortgageCategory = resolve(answers.mortgageCategory, 'mortgageInstalment');
     if (answers.hasMortgage && mortgageCategory && figures.mortgageInstalment > 0) {
-      steps.push({ kind: 'row', label: 'mortgageInstalments', row: { type: 'debt', amount: figures.mortgageInstalment, dateIso: answers.mortgage.firstInstalmentIso, category: mortgageCategory, notes: `Rata mutuo · ${name}`, account, loan: { ref: 'mortgage' }, months: loanMonths(answers.mortgage), inCostCenter: false } });
+      steps.push({ kind: 'row', label: 'mortgageInstalments', row: { type: 'debt', amount: figures.mortgageInstalment, dateIso: firstDateOf(answers.mortgage.firstInstalmentIso, answers.mortgage.endOfMonth), category: mortgageCategory, notes: `Rata mutuo · ${name}`, account, loan: { ref: 'mortgage' }, months: loanMonths(answers.mortgage), endOfMonth: answers.mortgage.endOfMonth || undefined, inCostCenter: false } });
     }
     const home = answers.homeInsurance;
     const homeCategory = resolve(home.category, 'homeInsurance');
@@ -470,7 +513,7 @@ export function buildRealEstatePlan(answers: RealEstateOperationAnswers, context
         label: 'homeInsurance',
         row: home.mode === 'single'
           ? { type: homeCategory.type, amount: positive(home.amount), dateIso: date, category: homeCategory, notes: `Polizza scoppio e incendio · ${name}`, account, property: propertyRef, inCostCenter: true }
-          : { type: homeCategory.type, amount: positive(home.amount), dateIso: home.firstIso, category: homeCategory, notes: `Polizza scoppio e incendio · ${name}`, account, months: home.months ?? 0, property: propertyRef, inCostCenter: false },
+          : { type: homeCategory.type, amount: positive(home.amount), dateIso: firstDateOf(home.firstIso, home.endOfMonth), category: homeCategory, notes: `Polizza scoppio e incendio · ${name}`, account, months: home.months ?? 0, endOfMonth: home.endOfMonth || undefined, property: propertyRef, inCostCenter: false },
       });
     }
     answers.lifePolicies.forEach((policy, index) => {
@@ -483,9 +526,9 @@ export function buildRealEstatePlan(answers: RealEstateOperationAnswers, context
       if (policy.mode === 'financed') {
         const loanCategory = resolve(answers.lifeLoanCategory, 'insuranceLoanInstalment');
         const loan = { ...policy.loan, principal: positive(policy.amount) };
-        steps.push({ kind: 'createLoan', ref: `lifeLoan:${index}`, name: `Prestito polizza vita ${insured}`, principal: loan.principal, ratePct: loan.ratePct ?? 0, financesProperty: false, ownership: answers.ownership });
+        steps.push({ kind: 'createLoan', ref: `lifeLoan:${index}`, name: `Prestito polizza vita ${insured}`.trim(), principal: loan.principal, ratePct: loan.ratePct ?? 0, financesProperty: false, ownership: answers.ownership });
         if (loanCategory && instalmentOf(loan) > 0) {
-          steps.push({ kind: 'row', label: 'lifeLoanInstalments', row: { type: 'debt', amount: instalmentOf(loan), dateIso: loan.firstInstalmentIso, category: loanCategory, notes: `Rata prestito polizza vita ${insured}`, account, loan: { ref: `lifeLoan:${index}`, name: `Prestito polizza vita ${insured}` }, months: loanMonths(loan), property, member, inCostCenter: false } });
+          steps.push({ kind: 'row', label: 'lifeLoanInstalments', row: { type: 'debt', amount: instalmentOf(loan), dateIso: firstDateOf(loan.firstInstalmentIso, loan.endOfMonth), category: loanCategory, notes: `Rata prestito polizza vita ${insured}`.trim(), account, loan: { ref: `lifeLoan:${index}`, name: `Prestito polizza vita ${insured}`.trim() }, months: loanMonths(loan), endOfMonth: loan.endOfMonth || undefined, property, member, inCostCenter: false } });
         }
         return;
       }
@@ -495,8 +538,8 @@ export function buildRealEstatePlan(answers: RealEstateOperationAnswers, context
         kind: 'row',
         label: 'lifeInsurance',
         row: policy.mode === 'single'
-          ? { type: lifeCategory.type, amount: positive(policy.amount), dateIso: date, category: lifeCategory, notes: `Polizza vita ${insured}`, account, property, member, inCostCenter: true }
-          : { type: lifeCategory.type, amount: positive(policy.amount), dateIso: policy.firstIso, category: lifeCategory, notes: `Polizza vita ${insured}`, account, months: policy.months ?? 0, property, member, inCostCenter: false },
+          ? { type: lifeCategory.type, amount: positive(policy.amount), dateIso: date, category: lifeCategory, notes: `Polizza vita ${insured}`.trim(), account, property, member, inCostCenter: true }
+          : { type: lifeCategory.type, amount: positive(policy.amount), dateIso: firstDateOf(policy.firstIso, policy.endOfMonth), category: lifeCategory, notes: `Polizza vita ${insured}`.trim(), account, months: policy.months ?? 0, endOfMonth: policy.endOfMonth || undefined, property, member, inCostCenter: false },
       });
     });
   }
@@ -535,7 +578,7 @@ export function buildRealEstatePlan(answers: RealEstateOperationAnswers, context
     }
   }
 
-  return { steps, costCenterId, propertyId: property?.id ?? null, propertyName: name };
+  return { steps, costCenterId, propertyId: property?.id ?? null, propertyName: name, effectsOnIso: isValidIso(answers.eventDateIso) && answers.eventDateIso > context.todayIso ? answers.eventDateIso : null };
 }
 
 /** The note a cost row is written with (the property's name follows). */

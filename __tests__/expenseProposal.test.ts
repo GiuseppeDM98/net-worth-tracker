@@ -600,7 +600,7 @@ describe('resolveExpenseProposal — a series', () => {
     const fifth = resolveExpenseProposal(proposal({ dateIso: '2026-11-20', recurring: { frequency: 'monthly', count: 12, day: 5 } }), refs(), NOW);
     expect(fifth.labels.series).toBe('12 occorrenze mensili, dal 05/11/2026 al 05/10/2027');
     expect(fifth.form).toMatchObject({ isRecurring: true, recurringFrequency: 'monthly', recurringCount: 12, recurringDay: 5 });
-    expect(resolveExpenseProposal(proposal({ dateIso: '2026-11-20', recurring: { frequency: 'monthly', count: 3, day: 31 } }), refs(), NOW).labels.series).toBe('3 occorrenze mensili, dal 30/11/2026 al 31/01/2027');
+    expect(resolveExpenseProposal(proposal({ dateIso: '2026-11-20', recurring: { frequency: 'monthly', count: 3, day: 31 } }), refs(), NOW).labels.series).toBe('3 occorrenze mensili, l’ultimo giorno del mese, dal 30/11/2026 al 31/01/2027');
     const yearly = resolveExpenseProposal(proposal({ dateIso: '2026-11-20', recurring: { frequency: 'yearly', count: 2 } }), refs(), NOW);
     expect(yearly.labels.series).toBe('2 occorrenze annuali, dal 20/11/2026 al 20/11/2027');
     expect(yearly.form.recurringDay).toBe(20);

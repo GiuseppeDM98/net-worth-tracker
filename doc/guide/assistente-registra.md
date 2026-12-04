@@ -50,7 +50,8 @@ pension fund or a loan added to the net worth (§ Conti, immobili, fondi pension
   «prestito sconosciuto: …»; two loans a name does not tell apart are asked first, «Quale prestito?», a `loan:`
   question), and shows the principal / interest split (`splitInstalment`); no `loanName` is «Rata non collegata a un prestito»; `payoff` is all principal, one row. A
   **series** (`recurring`: monthly or yearly, count up to `MAX_RECURRENCE_OCCURRENCES`, `canTypeRecur`: expenses and
-  instalments only) reads «12 occorrenze mensili, dal … al …» and writes the dialog's documents of one parent. A **fee**
+  instalments only) reads «12 occorrenze mensili, dal … al …» and writes the dialog's documents of one parent; «a fine
+  mese» is `"day": 31` in the contract (2026-12-04, cashflow.md § recurring), the card adding «, l’ultimo giorno del mese». A **fee**
   (`fee.amount`) goes in the category of Impostazioni › Spese (`resolveExpenseFeeCategory`), never the model's; with none
   set the card links Impostazioni. A field that does not belong to the row is dropped and said («ignorato: intestatario»,
   «… fuori budget», «… commissione»).

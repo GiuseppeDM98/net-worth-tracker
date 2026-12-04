@@ -25,9 +25,10 @@ import {
   type RealEstateOperationScreen,
 } from '@/types/realEstateOperation';
 import {
-  addMonthsIso,
   costKindsFor,
   defaultCostCenterName,
+  defaultFirstInstalmentIso,
+  isValidIso,
   depositsReceivedFrom,
   figuresOf,
   futureSeriesAfter,
@@ -94,7 +95,22 @@ export function screenPosition(draft: RealEstateOperationDraft, context: RealEst
   return { index: Math.max(0, screens.indexOf(draft.screen)), total: screens.length };
 }
 
-const emptyLoan = (todayIso: string): LoanAnswer => ({ principal: null, ratePct: null, years: null, firstInstalmentIso: addMonthsIso(todayIso, 1), instalmentOverride: null });
+/** A loan not yet typed: its first instalment at the end of the month after the event, every one at month end. */
+const emptyLoan = (eventIso: string): LoanAnswer => ({ principal: null, ratePct: null, years: null, firstInstalmentIso: defaultFirstInstalmentIso(eventIso), endOfMonth: true, instalmentOverride: null });
+
+/**
+ * The event's day moved: the first dates still on the old day's proposal follow it, the ones the
+ * owner typed stay. An invalid day (a date being typed) moves nothing.
+ */
+function followEventDate(answers: RealEstateOperationAnswers, eventDateIso: string): Partial<RealEstateOperationAnswers> {
+  if (eventDateIso === answers.eventDateIso || !isValidIso(eventDateIso) || !isValidIso(answers.eventDateIso)) return {};
+  const before = defaultFirstInstalmentIso(answers.eventDateIso);
+  const after = defaultFirstInstalmentIso(eventDateIso);
+  return {
+    ...(answers.mortgage.firstInstalmentIso === before ? { mortgage: { ...answers.mortgage, firstInstalmentIso: after } } : {}),
+    ...(answers.homeInsurance.firstIso === before ? { homeInsurance: { ...answers.homeInsurance, firstIso: after } } : {}),
+  };
+}
 
 /** A new life policy: monthly, its first premium beside the mortgage's first instalment. */
 export function emptyLifePolicy(answers: RealEstateOperationAnswers): LifePolicyAnswer {
@@ -104,7 +120,8 @@ export function emptyLifePolicy(answers: RealEstateOperationAnswers): LifePolicy
     amount: null,
     firstIso: answers.mortgage.firstInstalmentIso,
     months: answers.mortgage.years ? Math.round(answers.mortgage.years * 12) : null,
-    loan: { ...emptyLoan(answers.eventDateIso), firstInstalmentIso: answers.mortgage.firstInstalmentIso },
+    endOfMonth: answers.mortgage.endOfMonth,
+    loan: { ...emptyLoan(answers.eventDateIso), firstInstalmentIso: answers.mortgage.firstInstalmentIso, endOfMonth: answers.mortgage.endOfMonth },
     linkedToProperty: false,
   };
 }
@@ -139,7 +156,7 @@ export function initialAnswers(context: RealEstateDraftContext): RealEstateOpera
     hasMortgage: true,
     mortgage: emptyLoan(context.todayIso),
     mortgageCategory: suggest('mortgageInstalment'),
-    homeInsurance: { mode: 'none', amount: null, firstIso: addMonthsIso(context.todayIso, 1), months: null, category: suggest('homeInsurance') },
+    homeInsurance: { mode: 'none', amount: null, firstIso: defaultFirstInstalmentIso(context.todayIso), months: null, endOfMonth: true, category: suggest('homeInsurance') },
     lifePolicies: [],
     lifeCategory: suggest('lifeInsurance'),
     lifeLoanCategory: suggest('insuranceLoanInstalment'),
@@ -201,7 +218,7 @@ export function realEstateOperationReducer(draft: RealEstateOperationDraft, acti
   const { answers } = draft;
   switch (action.type) {
     case 'patch':
-      return { ...draft, answers: { ...answers, ...action.patch } };
+      return { ...draft, answers: { ...answers, ...(action.patch.eventDateIso !== undefined ? followEventDate(answers, action.patch.eventDateIso) : {}), ...action.patch } };
     case 'patchCost': {
       const current = answers.costs[action.kind] ?? { amount: null, category: null };
       return { ...draft, answers: { ...answers, costs: { ...answers.costs, [action.kind]: { ...current, ...action.patch } } } };

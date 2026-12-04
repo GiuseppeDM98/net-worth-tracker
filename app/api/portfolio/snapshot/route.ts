@@ -20,6 +20,7 @@ import {
 import { snapshotRequestSchema, parseOr400 } from '@/lib/server/validation';
 import { invalidateDashboardOverviewSummaryServer } from '@/lib/services/dashboardOverviewInvalidation.server';
 import { settleDueBalances } from '@/lib/server/cashSettlement';
+import { applyDueAssetEffects } from '@/lib/server/scheduledAssetEffects';
 import { preserveUserAuthoredSnapshotFields } from '@/lib/utils/snapshotUserFields';
 import { buildDailySnapshotDay } from '@/lib/utils/dailySnapshot';
 import { writeDailySnapshotDay } from '@/lib/server/dailySnapshotStore';
@@ -122,6 +123,14 @@ export async function POST(request: NextRequest) {
     // read: the photo of the month must see today's instalments already out of the account,
     // whichever of the two daily crons runs first. A failure is logged and the snapshot goes on
     // — the rows stay pending and the next run settles them.
+    // What a Compravendita dated ahead left waiting on a property (lib/server/scheduledAssetEffects.ts)
+    // lands first, the same way: logged, never blocking.
+    try {
+      const { applied, dropped } = await applyDueAssetEffects(userId, new Date());
+      if (applied > 0 || dropped > 0) console.log(`Applied ${applied} scheduled asset effects (${dropped} dropped) for user ${userId}`);
+    } catch (error) {
+      console.error('Error applying scheduled asset effects:', error);
+    }
     try {
       const { settled } = await settleDueBalances(userId, new Date());
       if (settled > 0) console.log(`Settled ${settled} scheduled cashflow rows for user ${userId}`);

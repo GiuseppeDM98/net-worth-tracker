@@ -114,6 +114,8 @@ import {
   canTypeRecur,
   DEFAULT_RECURRENCE_COUNT,
   DEFAULT_RECURRENCE_FREQUENCY,
+  isLastDayOfMonth,
+  LAST_DAY_OF_MONTH,
   MAX_RECURRENCE_OCCURRENCES,
   RECURRENCE_FREQUENCY_LABELS,
   resolveRecurrenceFrequency,
@@ -571,6 +573,8 @@ function ExpenseFormBody({
   // linked to stays listed, or opening an old row would show «Nessun centro» and unlink it on save.
   const linkableCostCenters = costCenters.filter((center) => !center.archivedAt || center.id === selectedCostCenterId);
   const recurringFrequency = selectedRecurringFrequency ?? DEFAULT_RECURRENCE_FREQUENCY;
+  // «L'ultimo giorno del mese» is the day itself (LAST_DAY_OF_MONTH), so the switch only mirrors the field.
+  const recurringOnLastDay = isLastDayOfMonth(useWatch({ control, name: 'recurringDay' }));
   return (
     <form id="expense-form" autoComplete="off" onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-5">
 
@@ -1474,10 +1478,34 @@ function ExpenseFormBody({
                       <p className="text-xs text-muted-foreground">
                         {recurringFrequency === 'yearly'
                           ? 'Es: il 10 dello stesso mese, ogni anno'
-                          : 'Es: il 10 di ogni mese'}
+                          : recurringOnLastDay
+                            ? 'Fine mese: 31 gennaio, 28 febbraio, 30 aprile'
+                            : 'Es: il 10 di ogni mese'}
                       </p>
                     </div>
                   </div>
+
+                  {/* A monthly series that follows the month's end (a mortgage, a rent): the day
+                      becomes 31 and the series' own clamp lands it on the 28th, 29th or 30th. */}
+                  {recurringFrequency === 'monthly' && (
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="recurringLastDay" className="cursor-pointer">
+                        L’ultimo giorno del mese
+                      </Label>
+                      <Switch
+                        id="recurringLastDay"
+                        checked={recurringOnLastDay}
+                        onCheckedChange={(checked) =>
+                          setValue(
+                            'recurringDay',
+                            // Off: back to the date's own day — but never 31, which IS the last day.
+                            checked ? LAST_DAY_OF_MONTH : Math.min(getValues('date')?.getDate() ?? 1, LAST_DAY_OF_MONTH - 1),
+                            { shouldValidate: true, shouldDirty: true }
+                          )
+                        }
+                      />
+                    </div>
+                  )}
 
                   {/* The series is materialised as real future-dated rows, so it shows up in
                       Cashflow and Analisi straight away. Stating it costs one line; letting
@@ -1656,6 +1684,8 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
 
   // The transfer category id fetched during THIS opening (see the auto-set effect below).
   const transferCategoryIdRef = useRef<string | null>(null);
+  /** The day of the date the recurring-day effect last saw: tells a mirrored 31 from a chosen one. */
+  const previousDateDayRef = useRef<number | null>(null);
 
   // The step, the status line, the advanced disclosure and the two non-form fields belong to
   // one opening over one row: they are adjusted during render when `open` or `expense` changes
@@ -1850,8 +1880,13 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
     // A series opened prefilled (the Assistente's «Modifica», 2026-11) keeps the day it names —
     // «il 5 di ogni mese» from a date of the 20th — until the user moves the date.
     const keepsPrefilledDay = initialValues?.recurringDay !== undefined && initialValues.date?.getTime() === selectedDate.getTime();
-    if (!keepsPrefilledDay) setValue('recurringDay', selectedDate.getDate());
-  }, [selectedDate, selectedIsRecurring, expense, initialValues, setValue]);
+    // «L'ultimo giorno del mese» switched on by hand survives a moved date (2026-12-04); a 31 that
+    // only mirrored a date of the 31st follows the date like any other day.
+    const previousDateDay = previousDateDayRef.current;
+    previousDateDayRef.current = selectedDate.getDate();
+    const keepsLastDay = isLastDayOfMonth(getValues('recurringDay')) && previousDateDay !== null && previousDateDay !== LAST_DAY_OF_MONTH;
+    if (!keepsPrefilledDay && !keepsLastDay) setValue('recurringDay', selectedDate.getDate());
+  }, [selectedDate, selectedIsRecurring, expense, initialValues, setValue, getValues]);
 
   const availableCategories = useMemo(
     () =>

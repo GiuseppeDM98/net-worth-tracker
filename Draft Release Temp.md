@@ -4,6 +4,8 @@
 
 ## ✨ New Features
 
+- **Compravendita — una data futura** — Added a date still to come to the path, for a preliminare or a rogito whose figures you already know: nothing moves before that day — the house and the mortgage appear at zero, marked «Dal 10 dic 2026», every transfer and expense waits «In calendario» — and on the day the debt, the house's value and what the bank credits land together. A policy tied to the house can now insure «Entrambi».
+- **Spese ricorrenti — l’ultimo giorno del mese** — Added to a monthly series the last day of every month (31 January, 28 February, 30 April): a switch in the expense form, a tick on the instalments and the policies of Compravendita, and «a fine mese» said to the Assistente.
 - **Obbligazioni — il premio finale** — The final premium of a bond bought at issue is owed only on the units entitled to it: a later purchase does not raise it, a sale lowers it, the trade form says what a sale gives up, and the Consulente and the Assistente know it.
 - **Obbligazioni — il rimborso a scadenza** — Added to a matured bond you still hold «rimborso da registrare» and the button «Registra rimborso», which opens the sale already filled in with every unit, the redemption price and the maturity day; nothing is recorded until you save.
 - **Obbligazioni — il taglio minimo** — The plan of accumulation and the Consulente buy and sell a single bond in lots: «Taglio minimo» and «Multipli di» on the bond (1.000 by default), a month that does not reach a lot waits, and the trade form warns on a quantity the lot does not allow. The plan's «Calendario» shows with an arrow that a month opens on its purchases.
@@ -28,6 +30,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Percorsi guidati — gli importi scritti all'italiana** — Fixed the amounts of Compravendita and of the plan of accumulation, where a thousands dot was taken for the decimal mark: «12.345,67», «12345,67» and «12345.67» are now the same figure, shown under the field as it was read.
 - **Patrimonio — un'obbligazione che cambia tipo** — Fixed coupons and the final premium, which went on being announced after you changed a bond's type to another one (an ETF, for example).
 - **Patrimonio — un ISIN già posseduto** — Fixed «Nuovo asset» on an instrument you already have with payments recorded: it replaced the held one's quantity and price; now it is refused and names the instrument to record the operation on.
 - **Cashflow › Dividendi — eliminare un pagamento dal telefono** — Fixed the payment's detail, which on a phone could edit but not delete.

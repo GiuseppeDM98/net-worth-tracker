@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Pencil, Trash2, Calculator, ArrowLeftRight, ScrollText, PiggyBank, Info } from 'lucide-react';
 import { isLoanAsset, type Asset } from '@/types/assets';
-import { describeZeroQuantityChip } from '@/lib/utils/zeroQuantityChip';
+import { describeZeroDebtChip, describeZeroQuantityChip } from '@/lib/utils/zeroQuantityChip';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/services/chartService';
@@ -366,7 +366,7 @@ export function AssetRow({
             <span className="truncate text-[13px] font-medium text-foreground">{asset.name}</span>
             {asset.quantity === 0 && (
               <span className={cn('shrink-0 border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground', COSTUME_PILL_RADIUS_CLASS)}>
-                {isLoanAsset(asset) ? 'Estinto' : describeZeroQuantityChip(asset, tradedAssetIds)}
+                {isLoanAsset(asset) ? describeZeroDebtChip(asset) : describeZeroQuantityChip(asset, tradedAssetIds)}
               </span>
             )}
           </span>
