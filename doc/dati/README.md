@@ -335,6 +335,10 @@ Taken at the retirement of DATI-12 (2026-11-29):
 113. (owner, 2026-12-03, at DATI-19's retirement) Two known ISINs that differ are two instruments, whatever the name says, but for
      a candidate the search read as held; a word in capitals that describes an instrument is never its ticker; what carries a
      composition or a leverage is created as a fund, also as a specific asset.
+114. (owner, 2026-12-04, at DATI-20's retirement) The spec is retired before its first-screen census, which its fixture refuses on the
+     month's first four days (as DATI-13 and DATI-14 were): what is left to run is below the table of § 6.
+115. (owner, 2026-12-04, at DATI-20's retirement) The last instalment's recalibration hands out the leftovers as the calendar does,
+     for a bond and for every other instrument.
 
 ## 4. The adopted choices (reversible before the implementation; each is listed in full in its spec § 3)
 
@@ -396,7 +400,6 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [20](DATI-20-lotto-minimo-obbligazioni.md) | A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it | L | 06, 18, 19 | Opus 5.5 · medium | implemented — open: `mobile:census` + `mobile:budget` from 2026-12-05, in develop; the PR to main did not wait for them (owner, 2026-12-04) |
 | [21](DATI-21-premio-finale-obbligazioni.md) | A bond's final premium is owed on the units bought at issue: the app counts them, the Consulente knows it | M | 04, 06, 18, 20 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
 
 Status values: `written` → `read` (after the adversarial reading) → `implemented` (in `develop`, awaiting its
@@ -408,7 +411,7 @@ record announced before the deploy (no `fxSource`), converted again at the ECB r
 09 — the server log line `[assistant] tools: N calls, R rounds, S s`, to read in the first week after the deploy of
 2026-11-26, and for 15 the four portfolio tools' names grouped at its end, `(operazioni_registro×n, …)`, in the first week after the deploy of 2026-11-30; 10 — the first automatic send, on 1 December 2026 at 19:00 UTC: the email in the inbox, or the `emails`
 key of `/api/cron/periodic-emails`'s response in Vercel's log; 11 — the first automatic «Revisione delle spese», at 20:00 UTC on
-the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd); 13 — the daily line of Andamento, which draws itself on the 20th day after 02 is in production; 14 — Rendimenti's «Sui giorni», which lights up at 60 daily returns in the chosen period, and the hero's daily «3M», at 20 archived days (the first screens that read neither are censused from 5 December, doc/guide/prima-schermata.md § Per-page blind spots); 18 — the accrued interest the owner types on his past purchases, each edit moving the account that day and writing its rows in the purchase's month.
+the 1st of the month after the owner turns its switch on (that same evening when he does it on the 1st–3rd); 13 — the daily line of Andamento, which draws itself on the 20th day after 02 is in production; 14 — Rendimenti's «Sui giorni», which lights up at 60 daily returns in the chosen period, and the hero's daily «3M», at 20 archived days (the first screens that read neither are censused from 5 December, doc/guide/prima-schermata.md § Per-page blind spots); 18 — the accrued interest the owner types on his past purchases, each edit moving the account that day and writing its rows in the purchase's month; 20 — `mobile:census` and `mobile:budget`, from 5 December (doc/guide/accumulo.md § Per-page blind spots), and the first month in which a plan's bond reaches its lot.
 
 ## 7. Shared contracts (name, signature, file — as this section states them, in every spec that reads them)
 
@@ -687,10 +690,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
   (`lib/utils/instrumentMatch.ts`, whose `withoutOtherIsins` `findAdviceInstrument` shares), the reserve's place, the bonds' two jobs, the Piano's engine
   (`needsLeverageEngine`, the sub-categories' rows in `leverageAwareAllocationUtils.ts`).
 - `carriesMix` (`lib/utils/proposalExposure.ts`) and `isIsinPricedBond` (`lib/utils/advicePlan.ts`), DATI-19's retirement
-  (2026-12-03): a `new` instrument whose prefill is a `bond` is a single bond, never a fund. Read by 20.
+  (2026-12-03): a `new` instrument whose prefill is a `bond` is a single bond, never a fund: what `lotRuleOf` finds on a `new` row rests on it.
 - `lib/utils/bondLot.ts` (`LotRule`, `lotRuleOf`, `sellableUnits`, `describeLotWarning`), `OperatingPlanInstrument.lot`
   and the lot branch of the reconcile's sixth step (DATI-20) — read by 21, which writes that step whole. As built
-  (2026-12-03): `LotPurchases` has one field more than the spec, `waits` (a bond the plan only holds says nothing).
+  (2026-12-03): `LotPurchases` has one field more than the spec, `waits` (a bond the plan only holds says nothing); the last
+  month's leftovers are one function, `spendLeftovers`, for the calendar and the recalibration (2026-12-04).
 
 ## 8. The rules that bind every spec
 
@@ -741,11 +745,11 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 20 21`
+`SERIE: doc/dati/ · INDICE: doc/dati/README.md · SPEC VIVE: 21`
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-19 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 to 15 on 2026-11-30, 16 and 17 on 2026-12-01, 18 on 2026-12-02, 19 on 2026-12-03); the next spec is DATI-20. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-20 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 to 15 on 2026-11-30, 16 and 17 on 2026-12-01, 18 on 2026-12-02, 19 on 2026-12-03, 20 on 2026-12-04); the next spec is DATI-21, the last one. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)

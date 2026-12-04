@@ -5,7 +5,8 @@
 > `scheduleCouponsForOpenedPosition`, the dialog's `toast.info`), DATI-06 (ONE form for every purchase), DATI-18
 > (`commitTradeMutation` already reads and writes a bond's accrued-interest rows — its steps r5b, r7 and w5 — and
 > the trade form already has their field: doc/guide/registro-operazioni.md § Accrued interest) and DATI-20 (`lib/utils/bondLot.ts`, the lot
-> branch in step 6 of `reconcileOperatingPlan`, the warning line under the trade form's quantity). Written on
+> branch in step 6 of `reconcileOperatingPlan`, the warning line under the trade form's quantity:
+> doc/guide/accumulo.md § Rules, doc/guide/consulente-piano.md § The stage, doc/guide/registro-operazioni.md). Written on
 > 2026-11-23; every `file:line` is cited @ 94101a1c (a line number is a hint, the function's name is the anchor).
 > Owner's point 15; decisions 69, 70, 71, 72 and 94.
 
@@ -25,7 +26,7 @@
 - **The Consulente does not know the premium exists.** `formatBondTermsBlock` (`lib/utils/allocationAdviceBonds.ts`)
   prints maturity, coupon, value and role; `heldFactLine` (`lib/server/allocationAdvice/prompts.ts:603`) prints
   quantity, price, value and tax; `reconcileOperatingPlan` (`lib/utils/operatingPlan.ts`) checks a sale against the
-  held quantity and nothing else. It can propose selling a bond that loses its premium by being sold, or buying more
+  held quantity and, since DATI-20, a bond's lot, and nothing else. It can propose selling a bond that loses its premium by being sold, or buying more
   of it as if the new units earned one.
 - **A sale typed by hand says nothing either**: `TransactionDialog.tsx` has no line about the premium.
 
@@ -332,7 +333,9 @@ export function describePremiumReminder(input: {
   (`<p className="text-sm text-warning-foreground" role="status">`), from the watched `type`, `quantity` and
   `date`, the `heldQuantity` the dialog already reads, `asset` and `asset.currency`; in an edit the line is not
   shown (`transaction` set: the quantity held is already the one after the trade).
-- After the save, following DATI-04's `toast.info` of the announced dividends: `toast.info(line)` with `line =
+- After the save, following DATI-04's `toast.info` of the announced dividends — as built, the call to
+  `toastAnnouncedDividends` (`components/assets/announcedDividendsToast.ts`): a function of its own because the React Compiler
+  does not lower a condition inside the `try`, so this one is a sibling function too —: `toast.info(line)` with `line =
   describePremiumOutcome(result.premium) ?? describePremiumReminder({ op, wasOrIsBuy, asset })` when it is not null
   — `op` `'create'` or `'update'`, `wasOrIsBuy` true when the stored trade or the submitted one is a purchase. The
   success toast itself is unchanged.

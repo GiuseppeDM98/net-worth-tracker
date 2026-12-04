@@ -441,15 +441,14 @@ describe('a revision built on a plan that moved meanwhile', () => {
 describe('the recalibration of a position that waits for its lot', () => {
   const btp = (quantity: number) =>
     makeAsset({ id: 'btp', name: 'BTP Alfa', type: 'bond', assetClass: 'bonds', isin: 'IT0000000001', quantity, currentPrice: 0.99 });
-  const etf = (quantity: number) => makeAsset({ id: 'etf-x', name: 'ETF X', quantity, currentPrice: 100 });
   const both: PlanPosition[] = [
     { id: 'p-btp', label: 'BTP Alfa', targetPercentage: 50, memberAssetIds: ['btp'], buyAssetId: 'btp' },
     { id: 'p-etf', label: 'ETF X', targetPercentage: 50, memberAssetIds: ['etf-x'], buyAssetId: 'etf-x' },
   ];
 
   /** The recalibration at `index` of a plan that puts `shareEur` a month on each of the two positions. */
-  function recalibrate(shareEur: number, index: number) {
-    const months = 6;
+  function recalibrate(shareEur: number, index: number, { months = 6, etfPrice = 100 } = {}) {
+    const etf = (quantity: number) => makeAsset({ id: 'etf-x', name: 'ETF X', quantity, currentPrice: etfPrice });
     const states = resolvePositionStates(both, byId(btp(0), etf(0)), deps);
     const schedule = scheduleInstallments({ 'p-btp': shareEur * months, 'p-etf': shareEur * months }, states, months, '2027-01');
     const plan: AccumulationPlan = {
@@ -478,5 +477,18 @@ describe('the recalibration of a position that waits for its lot', () => {
   it('counts the carried money once: not a month early, not a month late', () => {
     expect(recalibrate(320, 3).lines[0].suggestedQuantity).toBe(0);
     expect(recalibrate(320, 4).lines[0]).toMatchObject({ plannedQuantity: 1000, suggestedQuantity: 1000 });
+  });
+
+  // Found reading the code again (owner, 2026-12-04): the calendar's last month hands out what is left over, the
+  // recalibration of that month did not. Seen red without its last-instalment step: 0 for the bond, 2 for the ETF.
+  it('the last instalment proposes the order the calendar took from the leftovers', () => {
+    // 600 € lacking of a 990 € lot, over half: the bond takes it from the ETF's 600 €, which buy no 1.500 € unit.
+    const bond = recalibrate(300, 2, { months: 2, etfPrice: 1500 });
+    expect(bond.lines[0]).toMatchObject({ plannedQuantity: 1000, suggestedQuantity: 1000 });
+    expect(shouldProposeRecalibration(bond)).toBe(false);
+    // A unit instrument too: the third unit is the leftovers'.
+    const unit = recalibrate(270, 7, { months: 7, etfPrice: 130 });
+    expect(unit.lines[1]).toMatchObject({ plannedQuantity: 3, suggestedQuantity: 3 });
+    expect(shouldProposeRecalibration(unit)).toBe(false);
   });
 });
