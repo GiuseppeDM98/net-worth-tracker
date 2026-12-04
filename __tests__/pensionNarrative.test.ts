@@ -302,9 +302,9 @@ describe('Rendimento', () => {
     // The mirror image: the advice is NOT «registra i versamenti mancanti».
     const contradictory = { ...MARIO, returnState: 'contradictory' as const, return: { ...RETURN, isCoverageContradictory: true, valueGrowth: 1_520, contributions: { ...RETURN.contributions, total: 2_250 } } };
     expect(plain(describeRendimento([contradictory]))).toBe(
-      'Il fondo è cresciuto di 1520 € ma risultano registrati 2250 € di versamenti, più della crescita stessa: o alcuni erano già inclusi nel valore che hai inserito a mano, o sono stati contati due volte. Non è un rendimento negativo, è un dato da sistemare: indica da quale mese il calcolo è affidabile nelle Impostazioni.'
+      'Il fondo è cresciuto di 1520 € ma risultano registrati 2250 € di versamenti, più della crescita stessa: o alcuni erano già inclusi nel valore che hai inserito a mano, o sono stati contati due volte. Non è un rendimento negativo, è un dato da sistemare: apri quei versamenti e spunta «Il valore del fondo lo comprende già», oppure indica da quale mese il calcolo è affidabile nelle Impostazioni.'
     );
-    expect(plain(describeRendimento([{ ...contradictory, hasConfiguredStart: true }]))).toMatch(/è un dato da sistemare\.$/);
+    expect(plain(describeRendimento([{ ...contradictory, hasConfiguredStart: true }]))).toMatch(/lo comprende già»\.$/);
     expect(plain(describeRendimento([contradictory]))).not.toContain('Registra i versamenti mancanti');
 
     const idle = { ...MARIO, returnState: 'idle' as const, return: { ...RETURN, hasNoMovement: true } };
@@ -416,6 +416,8 @@ describe('Versamenti', () => {
     recordedOn: new Date(2026, 7, 10),
     recordedInLaterMonth: false,
     isStraddling: false,
+    alreadyInValue: false,
+    valueTypedSince: false,
     notes: undefined,
     ...over,
   });
@@ -514,6 +516,8 @@ describe('describePensionClosedAnswers', () => {
     recordedOn: new Date(2026, 8, 20, 12),
     recordedInLaterMonth: false,
     isStraddling: false,
+    alreadyInValue: false,
+    valueTypedSince: false,
     notes: undefined,
   };
   const LEDGER: LedgerSummary = { year: 2026, count: 3, rows: [LEDGER_ROW], latest: LEDGER_ROW };

@@ -14,6 +14,8 @@
  * and the component only formats a date and an amount. A contribution is a flow, never a gain,
  * so no figure wears a sign token.
  *
+ * Modifica (2026-12-04) opens the contribution form on the row; it stands before Elimina.
+ *
  * Elimina is a two-click confirm without a timer (`useArmedDelete`): a 3-second auto-disarm would
  * be a WCAG time limit, and the row unmounts on success, so the hook disarms BEFORE delegating.
  * The armed button reads «Conferma» and the ROW says the consequence in visible words
@@ -27,7 +29,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { Narrative } from '@/lib/utils/narrative';
 import { NATURE_LABELS, type LedgerRow } from '@/lib/utils/pensionSummary';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
@@ -54,6 +56,8 @@ export interface VersamentiTileProps {
   showFund: boolean;
   /** Called on the confirming click; the parent owns the mutation and the toast. */
   onDelete: (row: LedgerRow) => void;
+  /** Opens the contribution form on the row; the parent owns the dialog. */
+  onEdit: (row: LedgerRow) => void;
   /** The row of the phone composition (The Closed-Row Rule); absent at 1440. */
   collapse?: TileCollapse;
   asideWhenClosed?: string;
@@ -99,13 +103,16 @@ function rowHints(row: LedgerRow, { fund, competence, notes }: HintOptions): str
   if (row.sourceAccountName) hints.push(`dal ${row.sourceAccountName}`);
   if (row.recordedInLaterMonth) hints.push(`registrato il ${formatDay(row.recordedOn)}`);
   if (competence !== null && row.isStraddling) hints.push(`competenza ${competence}`);
+  if (row.alreadyInValue) hints.push('già nel valore');
   if (notes && row.notes) hints.push(row.notes);
   return hints;
 }
 
 /** What deleting THIS row undoes, in the words the armed button and its name both use. */
 function deleteConsequence(row: LedgerRow): string | null {
-  return row.nature === 'voluntary' ? 'il conto verrà riaccreditato' : null;
+  const account = row.sourceAccountName ? 'il conto verrà riaccreditato' : null;
+  const value = row.valueTypedSince && !row.alreadyInValue ? 'il valore del fondo resta quello aggiornato dopo' : null;
+  return [account, value].filter(Boolean).join(', ') || null;
 }
 
 /**
@@ -117,6 +124,22 @@ function ArmedConsequence({ row, armed }: { row: LedgerRow; armed: boolean }) {
   const consequence = deleteConsequence(row);
   if (!armed || !consequence) return null;
   return <span className="text-destructive">eliminando, {consequence} · </span>;
+}
+
+/** «Modifica», before the delete: the same target, the form does the rest. */
+function EditButton({ row, onEdit, disabled }: { row: LedgerRow; onEdit: (row: LedgerRow) => void; disabled: boolean }) {
+  const held = useRowActionsHeld();
+  return (
+    <button
+      type="button"
+      onClick={() => onEdit(row)}
+      disabled={disabled || held}
+      aria-label={`Modifica versamento ${natureInSentence(row)} del ${formatDay(row.date)}`}
+      className={cn(GHOST_BUTTON_CLASS, 'h-11 w-11 shrink-0 desktop:h-8 desktop:w-8')}
+    >
+      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
 }
 
 interface DeleteButtonProps {
@@ -172,7 +195,7 @@ function DeleteButton({ row, onDelete, disabled, announce, onArmedChange }: Dele
   );
 }
 
-export function VersamentiTile({ taxYear, reading, aside, footer, rows, showFund, onDelete, isDemo, collapse, asideWhenClosed, className }: VersamentiTileProps) {
+export function VersamentiTile({ taxYear, reading, aside, footer, rows, showFund, onDelete, onEdit, isDemo, collapse, asideWhenClosed, className }: VersamentiTileProps) {
   // Session-only: the ledger opens on its first twelve rows and the reader unfolds the rest.
   const [showAll, setShowAll] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -208,7 +231,7 @@ export function VersamentiTile({ taxYear, reading, aside, footer, rows, showFund
                     {showFund && <th scope="col" className={HEAD_CLASS}>Fondo</th>}
                     <th scope="col" className={HEAD_CLASS}>Note</th>
                     <th scope="col" className={cn(HEAD_CLASS, 'w-[150px] text-right')}>Importo</th>
-                    <th scope="col" className={cn(HEAD_CLASS, 'w-[90px] pr-0')}>
+                    <th scope="col" className={cn(HEAD_CLASS, 'w-[120px] pr-0')}>
                       <span className="sr-only">Azioni</span>
                     </th>
                   </tr>
@@ -226,7 +249,8 @@ export function VersamentiTile({ taxYear, reading, aside, footer, rows, showFund
                         {rowHints(row, { fund: false, competence: taxYear, notes: true }).join(' · ')}
                       </td>
                       <td className={cn(CELL_CLASS, 'text-right font-mono tabular-nums text-foreground')}>{cachedFormatCurrencyEUR(row.amount)}</td>
-                      <td className={cn(CELL_CLASS, 'pr-0 text-right')}>
+                      <td className={cn(CELL_CLASS, 'whitespace-nowrap pr-0 text-right')}>
+                        <EditButton row={row} onEdit={onEdit} disabled={isDemo} />
                         <DeleteButton row={row} onDelete={onDelete} disabled={isDemo} announce={setAnnouncement} onArmedChange={handleArmedChange} />
                       </td>
                     </tr>
@@ -255,8 +279,9 @@ export function VersamentiTile({ taxYear, reading, aside, footer, rows, showFund
                         </p>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-[13px] tabular-nums text-foreground">{cachedFormatCurrencyEUR(row.amount)}</span>
+                    <div className="flex shrink-0 items-center">
+                      <span className="mr-1 font-mono text-[13px] tabular-nums text-foreground">{cachedFormatCurrencyEUR(row.amount)}</span>
+                      <EditButton row={row} onEdit={onEdit} disabled={isDemo} />
                       <DeleteButton row={row} onDelete={onDelete} disabled={isDemo} announce={setAnnouncement} onArmedChange={handleArmedChange} />
                     </div>
                   </li>

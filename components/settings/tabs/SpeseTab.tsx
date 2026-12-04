@@ -34,6 +34,7 @@ import { Tile, TILE_CELL_CLASS, TILE_COLUMN_CLASS, TILE_COLUMN_END_CLASS, TILE_S
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { CategoryManagementDialog, invalidateCategoryCaches } from '@/components/expenses/CategoryManagementDialog';
 import { CategoryDeleteConfirmDialog } from '@/components/expenses/CategoryDeleteConfirmDialog';
+import { loadExpensesRetype } from '@/components/expenses/ExpensesRetypeNotice';
 import { CategoryMoveDialog } from '@/components/expenses/CategoryMoveDialog';
 import { LAZY_CATEGORY_ICONS } from '@/components/expenses/IconPickerPopover';
 import ExpenseImportSection from '@/components/settings/ExpenseImportSection';
@@ -46,7 +47,6 @@ import { deleteCategory, getCategoryById } from '@/lib/services/expenseCategoryS
 import {
   clearExpensesCategoryAssignment,
   getExpenseCountByCategoryId,
-  moveExpensesToCategory,
   reassignExpensesCategory,
   TransferBoundaryError,
 } from '@/lib/services/expenseService';
@@ -398,15 +398,12 @@ export function SpeseTab({
         newSubCategoryId = undefined;
       }
 
-      const movedCount = await moveExpensesToCategory(
-        categoryToMove.id,
-        categoryToMove.type,
-        newCategoryId,
-        newCategory.name,
+      const { retypeExpenses } = await loadExpensesRetype();
+      const movedCount = await retypeExpenses(
+        { userId: ownerId, categoryId: categoryToMove.id },
         newCategory.type,
-        ownerId,
-        newSubCategoryId,
-        newSubCategoryName
+        'expense_category_moved',
+        { categoryId: newCategoryId, categoryName: newCategory.name, subCategoryId: newSubCategoryId, subCategoryName: newSubCategoryName }
       );
 
       toast.success(

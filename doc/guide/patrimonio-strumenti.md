@@ -16,6 +16,8 @@
 - **A new ledger instrument is born empty and bought in «Registra operazione»** (owner, 2026-11-23): `AssetDialog`'s create of a ledger type has no quantity, PMC or opening date; «Crea e registra l’acquisto» creates it at 0 units (`createdEmpty: true`), toasts «Strumento creato: ora registra il primo acquisto.», closes and opens the row's trade dialog on `buy` with the created asset re-read (`getAssetById`). Closed without buying, it sits in the list as «Mai comprato». The manual price («Prezzo manuale») is the only price field left on that create. The flow and the cached-`null` meta: doc/guide/registro-operazioni.md § Per-page blind spots.
 - **A bond created here has the default lot** (2026-12-03): «Taglio minimo» opens on 1.000 and «Multipli di» empty, in the bond's
   details; saved without details, the rule applies the same default (doc/guide/patrimonio.md § Asset Pricing, FX and Assets).
+- **A bond created here has no premium count** (2026-12-04): «Unità con diritto al premio» appears on the edit of a held bond; until then
+  the premium is owed on everything held.
 - **The currency is a list, locked once the instrument has operations** (owner, 2026-11-23): «Valuta» offers the thirteen `INSTRUMENT_CURRENCIES` (`lib/constants/currencies.ts`) plus the form's current value when it is not among them (a legacy `GBp`, a currency a quote found). The ticker's blur looks the quote up silently and sets the currency with «Valuta rilevata: {CUR}» — never over a currency the owner picked (dirty field), and the submit's own quote never overwrites a picked or locked one. On an edit the select is disabled while the instrument holds units or has trades, with «La valuta non cambia: le operazioni sono registrate in {CUR}.» — a trade's price is in the instrument's currency. A cash account has no select: it is saved in euro (doc/guide/patrimonio.md § Asset Pricing, FX and Assets).
 - **A sale whose instrument is gone reads «Strumento eliminato»** (`DELETED_INSTRUMENT_NAME`): in `summarizePeriodSales` (the Panoramica's and Patrimonio's sales verdict, the monthly email) and in Movimenti's rows, the row's id staying its key; a stored overview payload that names an orphan by id is rewritten the next Italian day.
 - **Below `desktop:` the rows are `AssetRow`, flat and expandable** (CSS `grid-rows-[0fr] → [1fr]` with `inert`
@@ -75,7 +77,8 @@
   instrument the owner prices by hand (`autoUpdatePrice: false`) keeps its real quantity, price and PMC. A bond
   prints «scade il 10/03/2032 · prossima cedola 10/12» (`resolveBondRowFacts` in `patrimonioSummary.ts` reads the
   dates the coupon scheduler already knows, `describeBondRow` in `patrimonioNarrative.ts` says them; the coupon
-  clause drops for a zero coupon or a matured bond); the composition of the sub-line is `describeAssetRowSubLine` in
+  clause drops for a zero coupon or a matured bond; one matured and still held reads «scaduta il 04/03 · rimborso da
+  registrare» and its trade button «Registra rimborso», 2026-12-04, doc/guide/cashflow-dividendi.md); the composition of the sub-line is `describeAssetRowSubLine` in
   `AssetRow.tsx`, shared by the table and the mobile row — NOT in the narrative module, which must stay SDK-free.
 - **Every delete on the page is `useArmedDelete`** (2026-09-14, owner's call: the table rows, `AssetRow` and the
   cash-account modal all lost the 3 s timer that dialog.md had kept «by design» on rows): the arm and the disarm

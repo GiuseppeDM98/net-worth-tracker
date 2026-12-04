@@ -57,6 +57,7 @@ import {
   type BondQuoteBasis,
 } from '@/lib/utils/bondPricing';
 import { describeLotWarning, lotRuleOf } from '@/lib/utils/bondLot';
+import { describePremiumWarning } from '@/lib/utils/bondPremium';
 import { latestIndexationCoefficient, resolveInflationIndexation } from '@/lib/utils/couponUtils';
 import { formatItalianDate, getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { useFxRate } from '@/lib/hooks/useFxRate';
@@ -70,6 +71,7 @@ import {
   type TradeFxResolution,
 } from '@/lib/utils/tradeFx';
 import { toastAnnouncedDividends } from '@/components/assets/announcedDividendsToast';
+import { toastPremium } from '@/components/assets/premiumToast';
 import type { OpenedPositionParams } from '@/lib/services/couponScheduling';
 
 import { cachedFormatCurrencyEUR, formatCurrency } from '@/lib/utils/formatters';
@@ -164,6 +166,10 @@ interface TransactionDialogProps {
     fees?: number;
     settledTotalEur?: number;
     withheldTaxEur?: number;
+    /** Absent: the latest known. Null: the form asks for it (a redemption wants the maturity day's). */
+    indexationCoefficient?: number | null;
+    /** A line under the trade's figures: what the opener filled in, and what stays out of it. */
+    hint?: string;
   };
   /** Where the focus goes back at close, for an opener that never held it (the Assistente's card). */
   returnFocusTo?: React.RefObject<HTMLElement | null>;
@@ -245,6 +251,8 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
     fees: prefillFees,
     settledTotalEur: prefillTotal,
     withheldTaxEur: prefillTax,
+    indexationCoefficient: prefillCoefficient,
+    hint: prefillHint,
   } = prefill ?? {};
   // The day as the form's own field holds it (the edit path's conversion).
   const prefillDateIso = prefill?.date ? getItalyDateIso(prefill.date) : undefined;
@@ -439,16 +447,18 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
         linkedCashAssetId: prefillCash ?? NO_SETTLEMENT,
         withheldTaxEur: prefillTax,
         accruedInterestEur: undefined,
-        indexationCoefficient: knownCoefficient,
+        indexationCoefficient: prefillCoefficient === undefined ? knownCoefficient : (prefillCoefficient ?? undefined),
         note: prefillNote ?? '',
       });
     }
-  }, [open, transaction, prefillType, prefillQuantity, prefillCash, prefillNote, prefillDateIso, prefillPrice, prefillFees, prefillTotal, prefillTax, isEur, reset, todayIso, isBondPctMode, bondNominal, knownCoefficient]);
+  }, [open, transaction, prefillType, prefillQuantity, prefillCash, prefillNote, prefillDateIso, prefillPrice, prefillFees, prefillTotal, prefillTax, prefillCoefficient, isEur, reset, todayIso, isBondPctMode, bondNominal, knownCoefficient]);
 
   const isAdjustment = type === 'adjustment';
   const heldQuantity = asset.quantity;
   // A bond's lot warns and never blocks (owner, 2026-11-23); in an edit the held quantity already counts this trade.
   const lotWarning = isEdit ? null : describeLotWarning({ type, quantity, heldQuantity, rule: lotRuleOf(asset), currency: asset.currency });
+  // Nor does its final premium (owner, 2026-11-23): what a sale gives up, or that a purchase earns none.
+  const premiumWarning = isEdit ? null : describePremiumWarning({ type, quantity, heldQuantity, asset, currency: asset.currency, tradeDayIso: date || todayIso });
 
   // Native price the engine sees (bond BI quote → EUR-per-unit; everything else passthrough).
   const resolvedPricePerUnit = useMemo(() => {
@@ -744,6 +754,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
           )
         );
         toastAnnouncedDividends(result.announcedDividends);
+        toastPremium(result.premium, { op: 'update', wasOrIsTrade: transaction.type !== 'adjustment' || data.type !== 'adjustment', asset });
       } else {
         const formData: AssetTransactionFormData = {
           assetId: asset.id,
@@ -768,6 +779,7 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
           )
         );
         toastAnnouncedDividends(result.announcedDividends);
+        toastPremium(result.premium, { op: 'create', wasOrIsTrade: formData.type !== 'adjustment', asset });
         // A bond bought from 0 has no pending coupon and the cron would not reseed it: schedule it now.
         if (formData.type === 'buy' && asset.bondDetails) await scheduleOpenedPositionCoupons(result.derived.quantity);
       }
@@ -940,6 +952,12 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
           {lotWarning && (
             <p role="status" className="text-sm text-warning-foreground">
               {lotWarning}
+            </p>
+          )}
+          {prefillHint && !isEdit && type === prefillType && <p className="text-xs text-muted-foreground">{prefillHint}</p>}
+          {premiumWarning && (
+            <p role="status" className="text-sm text-warning-foreground">
+              {premiumWarning}
             </p>
           )}
         </div>

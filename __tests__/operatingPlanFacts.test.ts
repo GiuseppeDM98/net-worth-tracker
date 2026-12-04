@@ -94,6 +94,7 @@ const build = (overrides: Partial<Parameters<typeof buildOperatingPlanFacts>[0]>
     limits: [{ assetId: 'a-fenicottero', maxPct: 15 }],
     valueOf,
     priceOf,
+    todayIso: '2026-12-04',
     ...overrides,
   });
 
@@ -194,7 +195,7 @@ describe("the user's instruments in the facts", () => {
     const rows = [['ETF ornitorinco', 40], ['ETF airone', 10], ['ETF fenicottero', 50]].map(([name, pct]) => ({ ref: ref(name as string), action: 'buy' as const, targetPercentage: pct as number, reason: '' }));
     const stored = reconcileOperatingPlan({ summary: '', monthlyInflowEur: 500, months: 12, rows, reviewReason: '', departures: [] }, facts);
     expect(stored.rows.find((row) => row.ref === ref('ETF ornitorinco'))?.targetPercentage).toBe(20);
-    const today = refreshOperatingPlanFacts({ instruments: stored.instruments, assets: ASSETS, keepNames: [], limits: [{ assetId: 'a-ornitorinco', maxPct: 20 }], valueOf, priceOf });
+    const today = refreshOperatingPlanFacts({ instruments: stored.instruments, assets: ASSETS, keepNames: [], limits: [{ assetId: 'a-ornitorinco', maxPct: 20 }], valueOf, priceOf, todayIso: '2026-12-04' });
     expect(today.instruments.some((item) => item.wanted)).toBe(false);
     const again = reconcileOperatingPlan(stored, today);
     expect(again.corrections).toEqual([]);
@@ -237,9 +238,43 @@ describe("a single bond's lot in the facts", () => {
     expect(facts.instruments.filter((item) => item.lot)).toHaveLength(2);
 
     const changed = { ...BTP, bondDetails: { minimumLot: 5000 } as Asset['bondDetails'] };
-    const today = refreshOperatingPlanFacts({ instruments: facts.instruments, assets: [...ASSETS, changed], keepNames: [], limits: [], valueOf, priceOf });
+    const today = refreshOperatingPlanFacts({ instruments: facts.instruments, assets: [...ASSETS, changed], keepNames: [], limits: [], valueOf, priceOf, todayIso: '2026-12-04' });
     expect(lotOfName(today.instruments, 'BTP Alfa')).toMatchObject({ minUnits: 5000, stepUnits: 5000 });
     expect(lotOfName(today.instruments, 'BTP Beta')).toEqual(LOT);
     expect(today.instruments.filter((item) => item.lot)).toHaveLength(2);
+  });
+});
+
+// Owner, 2026-11-23. Mutations that turned it red: the currency guard dropped; the premium given by one builder only.
+describe("a bond's final premium in the facts", () => {
+  const details = (finalPremiumQuantity?: number) =>
+    ({ maturityDate: new Date('2032-03-01T12:00:00'), nominalValue: 1, finalPremiumRate: 1, ...(finalPremiumQuantity !== undefined ? { finalPremiumQuantity } : {}) }) as Asset['bondDetails'];
+  const bond = (id: string, overrides: Partial<Asset>) => makeAsset(id, { name: id, type: 'bond', assetClass: 'bonds', quantity: 1000, currentPrice: 1, ...overrides });
+  const assets = [
+    ...ASSETS,
+    bond('BTP Prova', { bondDetails: details(600) }),
+    bond('BTP Senza Conteggio', { bondDetails: details() }),
+    bond('BTP Azzerato', { bondDetails: details(0) }),
+    bond('Bond Dollaro', { currency: 'USD', bondDetails: details(600) }),
+    makeAsset('a-residuo', { name: 'ETF residuo', quantity: 1000, currentPrice: 1, bondDetails: details(600) }),
+  ];
+  const premiums = (facts: ReturnType<typeof build>) =>
+    Object.fromEntries(facts.instruments.filter((item) => facts.held[item.ref]?.premium).map((item) => [item.name, facts.held[item.ref].premium]));
+  const EXPECTED = { 'BTP Prova': { units: 600, perUnitEur: 0.01 }, 'BTP Senza Conteggio': { units: 1000, perUnitEur: 0.01 } };
+
+  it('a EUR bond with entitled units carries it when the plan is written and again at the click; a USD bond, a count of 0 and an ETF do not', () => {
+    const facts = build({ assets, valueOf });
+    expect(facts.instruments.map((item) => item.name)).toEqual(expect.arrayContaining(['BTP Azzerato', 'Bond Dollaro', 'ETF residuo']));
+    expect(premiums(facts)).toEqual(EXPECTED);
+    expect(premiums(refreshOperatingPlanFacts({ instruments: facts.instruments, assets, keepNames: [], limits: [], valueOf, priceOf, todayIso: '2026-12-04' }))).toEqual(EXPECTED);
+  });
+
+  // Owner, 2026-12-04. Seen red with the day ignored in either builder.
+  it('a bond at its maturity, still held until the redemption is recorded, carries none in either builder', () => {
+    const todayIso = '2032-03-01';
+    const facts = build({ assets, valueOf, todayIso });
+    expect(facts.instruments.map((item) => item.name)).toContain('BTP Prova');
+    expect(premiums(facts)).toEqual({});
+    expect(premiums(refreshOperatingPlanFacts({ instruments: facts.instruments, assets, keepNames: [], limits: [], valueOf, priceOf, todayIso }))).toEqual({});
   });
 });

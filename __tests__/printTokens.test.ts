@@ -59,7 +59,7 @@ const GLOBALS_ROOT: Record<string, [number, number, number]> = {
   'warning-foreground': [0.468, 0.098, 75],
   'chart-1': [0.5, 0.2, 262],
   'chart-2': [0.6, 0.125, 172],
-  'chart-3': [0.7, 0.16, 72],
+  'chart-3': [0.672, 0.16, 72],
   'chart-4': [0.48, 0.21, 298],
   'chart-5': [0.62, 0.2, 16],
   'chart-6': [0.6, 0.118, 100],

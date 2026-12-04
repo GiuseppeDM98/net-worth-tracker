@@ -70,7 +70,7 @@ export const PRINT_COLORS = {
 export const PRINT_CHART_HEX: readonly string[] = [
   '#1957d2', // --chart-1 · oklch(0.500 0.200 262)
   '#009878', // --chart-2 · oklch(0.600 0.125 172)
-  '#da8b00', // --chart-3 · oklch(0.700 0.160 72)
+  '#d18200', // --chart-3 · oklch(0.672 0.160 72)
   '#7030c1', // --chart-4 · oklch(0.480 0.210 298)
   '#e5405c', // --chart-5 · oklch(0.620 0.200 16)
   '#918117', // --chart-6 · oklch(0.600 0.118 100)

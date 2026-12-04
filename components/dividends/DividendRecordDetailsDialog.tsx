@@ -1,6 +1,9 @@
 /**
  * Read-only dividend details opened from a table row or mobile card.
  *
+ * «Elimina» is here too (2026-12-04): below `desktop:` this is the only place a payment is acted on. It
+ * arms in the footer and the reading says what the second press does, as Tracciamento's detail.
+ *
  * It grows from the row that opened it: the caller resolves `triggerOrigin` at the click
  * (`resolveCenteredModalOrigin`), so the origin is on the window from its first frame.
  *
@@ -9,16 +12,19 @@
  */
 'use client';
 
-import type { RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { getItalyDateIso, toDate } from '@/lib/utils/dateHelpers';
 import { describeTradeFx } from '@/lib/utils/tradeFx';
 import { Dividend } from '@/types/dividend';
-import { accruedEditBlock, dividendRowTypeLabel } from '@/lib/utils/accruedRows';
+import { accruedEditBlock, dividendRowTypeLabel, isTradeOwnedDividend } from '@/lib/utils/accruedRows';
+import { useArmedDelete } from '@/lib/hooks/useArmedDelete';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
+import { dividendDeleteConsequence, dividendRowName } from './dividendDelete';
 
 const FIGURE_CLASS = 'font-mono text-[13px] font-medium tabular-nums';
 
@@ -27,6 +33,9 @@ interface DividendRecordDetailsDialogProps {
   dividend: Dividend | null;
   onOpenChange: (open: boolean) => void;
   onEdit: (dividend: Dividend) => void;
+  /** Runs after the second press, with the detail already closing. */
+  onDelete: (dividend: Dividend) => void;
+  isDemo?: boolean;
   /** Provisional inflation-linked coupons: opens the FOI-rate dialog from here. */
   onSetInflationRate?: (dividend: Dividend) => void;
   triggerOrigin?: string;
@@ -39,10 +48,23 @@ export function DividendRecordDetailsDialog({
   dividend,
   onOpenChange,
   onEdit,
+  onDelete,
+  isDemo = false,
   onSetInflationRate,
   triggerOrigin,
   returnFocusTo,
 }: DividendRecordDetailsDialogProps) {
+  const deleteRef = useRef<HTMLButtonElement | null>(null);
+  const { armed, onClick: onArmedClick, onBlur } = useArmedDelete(deleteRef, () => {
+    if (!dividend) return;
+    onOpenChange(false);
+    onDelete(dividend);
+  });
+  // «Disarmed» is a phase of one opening: settled during render, forgotten on close.
+  const [wasArmed, setWasArmed] = useState(false);
+  if (armed && !wasArmed) setWasArmed(true);
+  if (!open && wasArmed) setWasArmed(false);
+
   if (!dividend) return null;
 
   const grossAmount = dividend.grossAmountEur ?? dividend.grossAmount;
@@ -53,6 +75,10 @@ export function DividendRecordDetailsDialog({
   const fxLine = describeDividendRate(dividend);
   // A bond's rateo (2026-12-01) is edited through its trade, or only deleted once unlinked.
   const editBlock = accruedEditBlock(dividend);
+  const rowName = dividendRowName(dividend);
+  const idleReading = dividend.isProvisional
+    ? 'La cedola è provvisoria: manca il dato d’inflazione del periodo, quindi il netto qui sotto è una stima, non l’incasso finale.'
+    : `${dividend.assetName}. Il netto è già al netto della ritenuta e, per una valuta estera, convertito al cambio del pagamento.`;
 
   return (
     <ResponsiveModal
@@ -60,21 +86,40 @@ export function DividendRecordDetailsDialog({
       onClose={() => onOpenChange(false)}
       eyebrow={`Dividendi · ${dividendRowTypeLabel(dividend)}${dividend.isProvisional ? ' · Provvisoria' : ''}`}
       title={dividend.assetTicker}
+      // The modal's one live region: armed it says the consequence, let go it says nothing was deleted.
       reading={
-        dividend.isProvisional
-          ? 'La cedola è provvisoria: manca il dato d’inflazione del periodo, quindi il netto qui sotto è una stima, non l’incasso finale.'
-          : `${dividend.assetName}. Il netto è già al netto della ritenuta e, per una valuta estera, convertito al cambio del pagamento.`
+        armed
+          ? { narrative: [{ text: dividendDeleteConsequence(dividend) }], tone: 'negative' }
+          : wasArmed
+            ? `Eliminazione annullata. ${idleReading}`
+            : idleReading
       }
       width="md"
       triggerOrigin={triggerOrigin}
       returnFocusTo={returnFocusTo}
       footer={
         <>
-          {editBlock ? (
-            <p className="text-[12px] leading-[1.4] text-muted-foreground">{editBlock}</p>
-          ) : (
+          {editBlock && <p className="text-[12px] leading-[1.4] text-muted-foreground">{editBlock}</p>}
+          {!isTradeOwnedDividend(dividend) && (
+            <Button
+              ref={deleteRef}
+              type="button"
+              variant={armed ? 'destructive' : 'outline'}
+              className={cn(!armed && 'text-destructive hover:text-destructive')}
+              onClick={onArmedClick}
+              onBlur={onBlur}
+              disabled={isDemo}
+              aria-pressed={armed}
+              aria-label={isDemo ? 'Elimina — non disponibile in modalità demo' : armed ? `Premi di nuovo per eliminare ${rowName}` : `Elimina ${rowName}`}
+            >
+              {!armed && <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />}
+              {armed ? 'Premi di nuovo per eliminare' : 'Elimina'}
+            </Button>
+          )}
+          {!editBlock && (
             <Button
               variant="outline"
+              disabled={isDemo}
               onClick={() => {
                 onOpenChange(false);
                 onEdit(dividend);

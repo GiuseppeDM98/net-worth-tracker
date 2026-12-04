@@ -12,7 +12,10 @@ export interface PDFDataContext {
   userId: string;
   userName: string;
   generatedAt: Date;
+  /** The snapshots of the chosen period: the rows the report prints. */
   snapshots: MonthlySnapshot[];
+  /** The whole history: a yearly measure opens on the previous December (2026-12-04). */
+  allSnapshots: MonthlySnapshot[];
   assets: Asset[];
   allocationTargets: AssetAllocationTarget;
   timeFilter?: TimeFilter;
@@ -246,6 +249,8 @@ export interface PDFGenerateOptions {
   userName: string;
   sections: SectionSelection;
   snapshots: MonthlySnapshot[];
+  /** As in `PDFDataContext`. */
+  allSnapshots: MonthlySnapshot[];
   assets: Asset[];
   allocationTargets: AssetAllocationTarget;
   timeFilter?: TimeFilter;     // Optional: default 'total'

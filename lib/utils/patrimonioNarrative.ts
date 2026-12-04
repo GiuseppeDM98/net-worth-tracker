@@ -449,14 +449,16 @@ function shortDate(date: Date, now: Date): string {
  * «scade il 04/03/2032 · prossima cedola 04/09» — the sub-line of a bond row, so a BTP is not
  * typographically a crypto row (TER and PMC say nothing about a bond; its maturity and its next
  * coupon do). The coupon clause drops for a zero coupon or once the bond has matured; the whole
- * line drops without a maturity. `nextCoupon` is the caller's (couponUtils knows the schedule).
+ * line drops without a maturity. A bond matured and still held says instead that its redemption is
+ * to be recorded (2026-12-04): «scaduta il 04/03 · rimborso da registrare». `nextCoupon` is the caller's (couponUtils knows the schedule).
  */
 export function describeBondRow(
-  bond: { maturityDate: Date; hasCoupons: boolean },
+  bond: { maturityDate: Date; hasCoupons: boolean; awaitsRedemption?: boolean },
   nextCoupon: Date | null,
   now: Date,
 ): string | null {
   if (!(bond.maturityDate instanceof Date) || Number.isNaN(bond.maturityDate.getTime())) return null;
+  if (bond.awaitsRedemption) return `scaduta il ${shortDate(bond.maturityDate, now)} · rimborso da registrare`;
   const parts = [`scade il ${shortDate(bond.maturityDate, now)}`];
   if (bond.hasCoupons && nextCoupon && nextCoupon <= bond.maturityDate) {
     parts.push(`prossima cedola ${shortDate(nextCoupon, now)}`);

@@ -338,6 +338,12 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
     parts.push(`valore ${eur(row.valueEur)}`);
     if (row.costPerUnitEur !== undefined) parts.push(`PMC ${eurCents(row.costPerUnitEur)}`);
     if (row.gainEur !== undefined && row.gainPct !== undefined) parts.push(`G/P ${eur(row.gainEur)} (${pct(row.gainPct)})`);
+    // What a sale before maturity gives up (owner, 2026-12-04): the chat answers on it, the Consulente has its own block.
+    if (row.finalPremium && row.maturityIso) {
+      const { ratePct, units, grossEur } = row.finalPremium;
+      const gross = grossEur !== undefined ? ` (${eurCents(grossEur)} lordi)` : '';
+      parts.push(`premio finale ${quantity(ratePct)}% alla scadenza ${row.maturityIso} su ${quantity(units)} quote${gross}, perso sulle quote vendute prima, non dovuto su un nuovo acquisto`);
+    }
     if (row.owner) parts.push(`intestatario: ${row.owner}`);
     parts.push(row.isLiquid ? 'liquido' : 'illiquido');
     if (row.exposure) parts.push(`a leva, esposizione per 100 € investiti: ${row.exposure.map((leg) => `${assetClassLabel(leg.assetClass)} ${share(leg.pct)}`).join(', ')}`);

@@ -111,13 +111,20 @@ test('never lets the page scroll sideways, measured on the elements, rows open',
   expect(result.scrollWidth).toBe(result.clientWidth);
 });
 
-test('keeps the ledger rows and their delete targets at 44px, once the row is open', async ({ page }) => {
+test('keeps the ledger rows and their edit and delete targets at 44px, once the row is open', async ({ page }) => {
   // Below `desktop:` Versamenti is a closed row with an empty panel: it is opened before reading inside.
   await trigger(page, 'prev-versamenti').click();
   const versamenti = page.getByRole('region', { name: /^Versamenti 20[0-9][0-9]$/ });
   const deletes = versamenti.getByRole('button', { name: /^Elimina versamento/ }).filter({ visible: true });
   await expect(deletes).toHaveCount(3);
-  const box = (await deletes.first().boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(44);
-  expect(box.width).toBeGreaterThanOrEqual(44);
+  const edits = versamenti.getByRole('button', { name: /^Modifica versamento/ }).filter({ visible: true });
+  await expect(edits).toHaveCount(3);
+  for (const target of [deletes.first(), edits.first()]) {
+    const box = (await target.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  // The two targets side by side leave the row inside the screen.
+  const edge = (await deletes.first().boundingBox())!;
+  expect(edge.x + edge.width).toBeLessThanOrEqual(390);
 });

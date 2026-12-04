@@ -99,6 +99,23 @@ describe('the quantity decides whether a coupon is owed', () => {
     expect(authenticatedFetch).not.toHaveBeenCalled();
   });
 
+  // Red when the premium takes the whole quantity, and when the POST is skipped at a count of 0 (2026-12-04).
+  it('asks the premium on the entitled units, and a delete of the pending one when none is left', async () => {
+    const premiumOn = (finalPremiumQuantity: number): BondDetails => ({ ...PREMIUM_BOND, finalPremiumRate: 1, finalPremiumQuantity });
+    const params = { ...BASE_PARAMS, quantity: 1000 };
+    const sent = (call: number) => JSON.parse(authenticatedFetch.mock.calls[call][1].body).dividendData;
+
+    expect(await scheduleFinalPremium({ ...params, bondDetails: premiumOn(600) })).toBe(true);
+    expect(sent(0)).toMatchObject({ dividendType: 'finalPremium', dividendPerShare: 0.01, quantity: 600, grossAmount: 6 });
+
+    expect(await scheduleFinalPremium({ ...params, bondDetails: premiumOn(0) })).toBe(false);
+    expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+    expect(sent(1)).toMatchObject({ dividendType: 'finalPremium', quantity: 0, grossAmount: 0, taxAmount: 0, netAmount: 0 });
+
+    expect(await scheduleFinalPremium({ ...params, quantity: 0, bondDetails: premiumOn(600) })).toBe(false);
+    expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+  });
+
   // Red when the `quantityBefore === 0` test is dropped.
   const bond = { id: 'asset-1', bondDetails: PREMIUM_BOND, currency: 'EUR', taxRate: 12.5 };
   const typesSent = () =>

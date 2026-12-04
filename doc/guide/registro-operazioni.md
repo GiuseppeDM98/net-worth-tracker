@@ -8,7 +8,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **A bond's accrued interest** (2026-12-01): `lib/utils/accruedInterest.ts` (pure: the proposal and the two rows' documents, with the coupon math) and its light half `lib/utils/accruedRows.ts` (the amount a trade carries, the rows' id, labels and locks — what the shared chunks import: from `accruedInterest.ts` the settlement alone carried the coupon math into every page, +2,5 KB gz), written by `commitTradeMutation`
 - **Asset trade ledger**: engine `lib/utils/assetTransactionUtils.ts` + `types/assetTransactions.ts`; server `lib/server/{assetTransactionUseCase,tradeFxService}.ts` (+ `backfillAverageCostEur`) + `app/api/asset-transactions/*` (incl. `backfill-average-cost-eur`); client `lib/services/assetTransactionService.ts`, UI `components/assets/{TransactionDialog,AssetMovementsDialog}.tsx`; a foreign trade `lib/utils/tradeFx.ts` (pure) + `lib/constants/currencies.ts` + `lib/hooks/useFxRate.ts` + `app/api/fx/rate/route.ts`; collections `assetTransactions`/`assetTransactionsMeta`
-- **Suites to run after a change here — Asset Trade Ledger** (moved from `AGENTS.md` § Commands on 2026-09-30): **Ledger** `assetTransactionUtils`, `assetTransactionsRoutes`, `assetTransactionWriteTx`, `assetTransactionAverageCostEurBackfill`, `ledgerMetaFreshness`, `saleTax`, `cents`, `periodSales`, `tradeFeeExpense`, `accruedInterest`, `assetDeleteRoute`, `assetMovementsDialogReread` (dom), `transactionDialogAccrued` (dom), `accruedRowLocks` (dom) · **Foreign trades** `tradeFx`, `currencies`, `tradeFxService`, `fxRateRoute`, `assetTransactionUseCase.fx`, `serverValidation`, `transactionDialog.fx`, `assetMovementsDialog.fx`, `cashAccountDialog.fx`, `assetDialog.currency`, `assetDialogCreateEmpty` (dom) · **Browser** `e2e/assets.sale-tax.spec.ts`, `e2e/assets.ledger-meta.spec.ts`, `e2e/assets.trade-fee.spec.ts`, `e2e/assets.accrued-interest.spec.ts`, `e2e/assets.fx.spec.ts`
+- **Suites to run after a change here — Asset Trade Ledger** (moved from `AGENTS.md` § Commands on 2026-09-30): **Ledger** `assetTransactionUtils`, `assetTransactionsRoutes`, `assetTransactionWriteTx`, `assetTransactionAverageCostEurBackfill`, `ledgerMetaFreshness`, `saleTax`, `cents`, `periodSales`, `tradeFeeExpense`, `accruedInterest`, `assetDeleteRoute`, `assetMovementsDialogReread` (dom), `transactionDialogAccrued` (dom), `bondPremium`, `assetTransactionUseCase.premium`, `transactionDialogPremium` (dom), `accruedRowLocks` (dom) · **Foreign trades** `tradeFx`, `currencies`, `tradeFxService`, `fxRateRoute`, `assetTransactionUseCase.fx`, `serverValidation`, `transactionDialog.fx`, `assetMovementsDialog.fx`, `cashAccountDialog.fx`, `assetDialog.currency`, `assetDialogCreateEmpty` (dom) · **Browser** `e2e/assets.sale-tax.spec.ts`, `e2e/assets.ledger-meta.spec.ts`, `e2e/assets.trade-fee.spec.ts`, `e2e/assets.accrued-interest.spec.ts`, `e2e/assets.fx.spec.ts`
 
 ## Asset Trade Ledger
 
@@ -178,6 +178,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **The trade's answer carries `announcedDividends`** (2026-11-23): `{ updated, deleted }`, the asset's pending
   auto-generated dividends the reconciliation rewrote or removed after the commit (doc/guide/cashflow-dividendi.md
   § A pending record follows the ledger); zeros when none, or when the reconciliation failed — it never fails the trade.
+- **A trade keeps the final premium's count** (2026-12-04, doc/guide/cashflow-dividendi.md § Dividends and Coupons): the
+  asset's write inside the transaction carries `bondDetails.finalPremiumQuantity` by DOTTED path, so the rest of the details
+  stays as it is, and only when `nextPremiumQuantity` says it changes. The answer's `premium` (`{ entitled, lost }`) is
+  there only when the trade removed entitled units.
 - **`updateAssetMetadata` closes the `deleteField()` trap** — ledger-type edits go through it, never `updateAsset`.
   **Testing the atomic write**: the in-memory Admin fake is built inside the hoisted `vi.mock` factory, so reference
   `vi.hoisted(...)` state, never a plain const.
@@ -237,6 +241,14 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **A bond's lot warns and never blocks** (owner, 2026-11-23; built 2026-12-03): under «Quantità» of a new buy or sell,
   `describeLotWarning` (`lib/utils/bondLot.ts`) says a quantity that is no multiple of the step or leaves the position under
   the minimum lot, «…Puoi salvare comunque.»; a sale of everything held says nothing.
+- **The final premium says what a trade does to it, and never blocks** (2026-12-04, `describePremiumWarning`): under the lot's
+  line, a sale that reaches entitled units names them and the gross amount («Vendendo perdi il premio finale su 300
+  unità: 3,00 € lordi a scadenza. Puoi salvare comunque.»), a purchase on a bond already held says the new units are not
+  entitled; nothing in an edit, nor for a trade settled from the maturity on. After the save `toastPremium`
+  (`components/assets/premiumToast.ts`) says the new count when units were lost; after the edit or the delete of a
+  purchase or a sale on a bond with a stored count, it reminds to check the form (the sales since 2026-12-04, owner: a
+  deleted sale does not give its units back). The Assistente's trade card needs nothing of its own: a bond's trade,
+  a sale too, always opens this form.
 - `resolveBondPrice` lives in `lib/utils/bondPricing.ts` (since 2026-09-11; it used to be exported from
   `AssetDialog.tsx`) and is REUSED by the dialog, the trade form and the price cron — a trade's `pricePerUnit` must mean
   exactly what `averageCost` means: euro per unit, the nominal defaulting to 1 € (doc/guide/patrimonio.md § Asset

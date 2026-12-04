@@ -4,7 +4,7 @@
  * WHY THIS IS A MODULE AND NOT THREE LINES IN THE HOOK. `useActionColors` reads the active theme's
  * `--chart-*` through `getComputedStyle().getPropertyValue()` and clamped it with a regex on
  * `oklch(…)`. **The browser never returns `oklch(…)`**: Chrome serialises a computed custom
- * property to CSS `lab()` — `--chart-3`, authored `oklch(0.700 0.160 72)`, comes back as
+ * property to CSS `lab()` — `--chart-3`, authored `oklch(0.700 0.160 72)` that day, comes back as
  * `lab(64.8793% 25.0679 78.4211)`. The regex therefore never matched, `clampLightness` returned
  * its input untouched, and the clamp had been dead code since it was written (measured on the
  * mirror, 2026-09-21). AGENTS.md records the same trap for `useChartColors` — «the browser RETURNS

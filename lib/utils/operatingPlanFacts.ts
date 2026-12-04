@@ -21,6 +21,7 @@ import { isPlanBuyable, isPlanCashFund } from '@/lib/utils/accumulationPlanUtils
 import { assetClassSequenceIndex, buildHoldings } from '@/lib/utils/allocationUtils';
 import { candidateSaleTaxPerEuro } from '@/lib/utils/saleTax';
 import { lotRuleOf } from '@/lib/utils/bondLot';
+import { outstandingPremiumOf, premiumPerUnit } from '@/lib/utils/bondPremium';
 
 export interface OperatingPlanFactsInput {
   assets: Asset[];
@@ -33,6 +34,8 @@ export interface OperatingPlanFactsInput {
   limits: IdealAllocationSettings['instrumentLimits'];
   valueOf: (asset: Asset) => number;
   priceOf: (asset: Asset) => number;
+  /** The Italian day the facts are read on: a bond at its maturity or past it owes no premium any more. */
+  todayIso: string;
 }
 
 const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -41,6 +44,12 @@ const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 function lotOf(asset: Parameters<typeof lotRuleOf>[0]): Pick<OperatingPlanInstrument, 'lot'> {
   const lot = lotRuleOf(asset);
   return lot ? { lot } : {};
+}
+
+/** A bond's final premium (2026-11-23), in EUR only: the facts carry no exchange rate. Nothing when no unit is entitled or the bond has matured. */
+function premiumOf(asset: Asset, todayIso: string): Pick<OperatingPlanFacts['held'][string], 'premium'> {
+  const outstanding = asset.currency === 'EUR' ? outstandingPremiumOf(asset, todayIso) : null;
+  return outstanding ? { premium: { units: outstanding.units, perUnitEur: premiumPerUnit(outstanding.details) } } : {};
 }
 
 /** Class sequence, then name, then id: the same portfolio always gets the same keys. */
@@ -58,7 +67,7 @@ function byClassThenName(a: Asset, b: Asset): number {
  * forbids a sale (owner, 2026-11-19).
  */
 export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): OperatingPlanFacts {
-  const { assets, proposal, userTargets, candidates, keepNames, limits, valueOf, priceOf } = input;
+  const { assets, proposal, userTargets, candidates, keepNames, limits, valueOf, priceOf, todayIso } = input;
   const handoff = planConsulenteHandoff(proposal, candidates, keepNames, assets, userTargets);
   const wantedOf = (row: { assetClass: string; subTarget: string; wantedPct?: number } | undefined): Pick<OperatingPlanInstrument, 'wanted'> =>
     row?.wantedPct !== undefined ? { wanted: { pct: row.wantedPct, group: `${row.assetClass}|${row.subTarget}` } } : {};
@@ -115,6 +124,7 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
       tax: candidateSaleTaxPerEuro(asset.id, holdings),
       ...(limit?.minPct !== undefined ? { minPct: limit.minPct } : {}),
       ...(limit?.maxPct !== undefined ? { maxPct: limit.maxPct } : {}),
+      ...premiumOf(asset, todayIso),
     };
   };
 
@@ -160,6 +170,8 @@ export interface RefreshOperatingPlanFactsInput {
   limits: IdealAllocationSettings['instrumentLimits'];
   valueOf: (asset: Asset) => number;
   priceOf: (asset: Asset) => number;
+  /** As in `OperatingPlanFactsInput`. */
+  todayIso: string;
 }
 
 /**
@@ -174,7 +186,7 @@ export interface RefreshOperatingPlanFactsInput {
  * «Criteri del modello» the first pass applied (2026-12-02).
  */
 export function refreshOperatingPlanFacts(input: RefreshOperatingPlanFactsInput): OperatingPlanFacts {
-  const { assets, keepNames, limits, valueOf, priceOf } = input;
+  const { assets, keepNames, limits, valueOf, priceOf, todayIso } = input;
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const legendOf = (asset: Asset, ref: string, kind: 'held' | 'cashFund'): OperatingPlanInstrument => ({
     ref,
@@ -226,6 +238,7 @@ export function refreshOperatingPlanFacts(input: RefreshOperatingPlanFactsInput)
       tax: candidateSaleTaxPerEuro(asset.id, holdings),
       ...(limit?.minPct !== undefined ? { minPct: limit.minPct } : {}),
       ...(limit?.maxPct !== undefined ? { maxPct: limit.maxPct } : {}),
+      ...premiumOf(asset, todayIso),
     };
   }
   return { instruments, held };

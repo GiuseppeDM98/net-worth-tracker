@@ -586,6 +586,18 @@ describe('assistant prompt data block', () => {
       expect(content).toContain("Casa: Immobili (senza sottocategoria) | escluso dall'Allocazione | 200.000 € | valore 200.000 € | illiquido");
     });
 
+    // Owner, 2026-12-04. Seen red without the part, and with a whole-euro amount.
+    it('should say a bond\'s final premium, its units and its amount, and nothing on the other instruments', () => {
+      const block = portfolio();
+      const premium = { maturityIso: '2032-03-15', finalPremium: { ratePct: 0.8, units: 600, grossEur: 4.8 } };
+      const holdings = block.holdings.map((row, index) => (index === 0 ? { ...row, ...premium } : row));
+      const content = render(makeBundle({ portfolio: { ...block, holdings } })).replace(/\u00a0/g, ' ');
+      expect(content).toContain(
+        '| premio finale 0,8% alla scadenza 2032-03-15 su 600 quote (4,80 € lordi), perso sulle quote vendute prima, non dovuto su un nuovo acquisto |'
+      );
+      expect(content.split('premio finale')).toHaveLength(2);
+    });
+
     // Choice u (2026-11-12): an instrument created empty for a plan reaches the model as «0 quote, mai comprato»,
     // in the user content only — the system prompt stays one constant for every user.
     // Seen red with the row count printed in the system.

@@ -10,10 +10,9 @@
  * 3. The form is a drawer here and refuses in its reading line exactly like the dialog.
  *
  * Base account, `mobile` project (390×844, touch). The spec creates its own coupon on «BTP
- * Valore 2030», dated twenty days ahead so it is announced, with a decoy note. A phone has no
- * delete for a payment (the record drawer edits, the table's armed delete is desktop-only), so
- * the fixture is removed through the emulator's REST API — the one place this file does not
- * go through the app — before and after the test.
+ * Valore 2030», dated twenty days ahead so it is announced, with a decoy note, and deletes it from
+ * the record's drawer (2026-12-04: until then a phone had no delete for a payment). The emulator's
+ * REST API still clears a leftover before and after the test.
  *
  * Since 2026-10-12 Pagamenti is a closed row below `desktop:` and the «+» sits in the
  * verdict's axis slot: the test opens the row before reading it. The composition itself is
@@ -138,4 +137,17 @@ test('an announced coupon is chipped «Attesa» in the row, the totals and the c
   await expect(cell).toBeVisible();
   await expect(cell).toContainText('attesa');
   expect(await heightOf(next)).toBeGreaterThanOrEqual(44);
+
+  // 4. The record's drawer deletes, in two presses: the first one says what the second does.
+  await pagamenti.getByRole('tab', { name: 'Tabella' }).click();
+  await row.click();
+  const record = page.getByRole('dialog');
+  const remove = record.getByRole('button', { name: /^Elimina la cedola di BTP del / });
+  expect(await heightOf(remove)).toBeGreaterThanOrEqual(44);
+  await remove.click();
+  await expect(record.getByText(/sparisce dal registro/)).toBeVisible();
+  await record.getByRole('button', { name: /^Premi di nuovo per eliminare/ }).click();
+  await expect(record).toBeHidden();
+  await expect.poll(decoyDividendIds).toEqual([]);
+  await expect(row).toHaveCount(0);
 });

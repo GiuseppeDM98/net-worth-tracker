@@ -77,3 +77,24 @@ describe('formatBondTermsBlock', () => {
     expect(lines[2]).toBe(`- BTP scaduto: scade il 2026-01-01 (scaduto), cedola semestrale, BTP Italia: somma il FOI alla cedola, valore ${eur(5000)}, negoziabile`);
   });
 });
+
+// Owner, 2026-11-23: the premium is owed on the units bought at issue alone. Mutations that turned it red: printed past
+// the maturity; the amount rounded to whole euro.
+describe('formatBondTermsBlock — the final premium', () => {
+  const line = (overrides: Partial<AssistantHoldingRow>) =>
+    formatBondTermsBlock({ coupons: [COUPON], todayIso: '2026-10-20', holdings: [{ ...BTP, ...overrides }] })[2].replace(/\u00a0/g, ' ');
+  const TAIL = 'perso sulle unità vendute prima, non dovuto su un nuovo acquisto';
+
+  it('names the rate, the entitled units and the gross amount, between the coupon and the value', () => {
+    expect(line({ finalPremium: { ratePct: 1, units: 1000, grossEur: 10 } })).toContain(
+      `cedola 3,00% semestrale, premio finale 1,00% a scadenza su 1000 unità (10,00 € lordi), ${TAIL}, valore`,
+    );
+    expect(line({ finalPremium: { ratePct: 0.5, units: 500, grossEur: 2.5 } })).toContain('su 500 unità (2,50 € lordi)');
+  });
+
+  it('leaves the amount out of a bond in another currency, and the premium out of one with no rate or past its maturity', () => {
+    expect(line({ currency: 'USD', finalPremium: { ratePct: 1, units: 1000 } })).toContain(`premio finale 1,00% a scadenza su 1000 unità, ${TAIL}`);
+    expect(line({})).not.toContain('premio finale');
+    expect(line({ maturityIso: '2026-01-01', finalPremium: { ratePct: 1, units: 1000, grossEur: 10 } })).not.toContain('premio finale');
+  });
+});

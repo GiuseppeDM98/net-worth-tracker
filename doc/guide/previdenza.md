@@ -6,8 +6,8 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Previdenza**: `types/pension.ts`, pure `lib/utils/{pensionSummary,pensionNarrative}.ts` over `lib/utils/{pensionDeduction,pensionContributions,pensionReturn,pensionFire,pensionFamilyMembers}.ts` (`indexPensionSnapshots` = the snapshots reduced ONCE to the funds; `isPensionValueStale` = the ONE age of a hand-kept value), `lib/services/pensionContributionService.ts` (`assertFundValueLivesInQuantity`, `updatePensionFundValue`), `app/dashboard/pension/page.tsx`, `components/pension/*` (`PensionValueDialog`, `pensionStyles.ts`); the two modals' words in `lib/utils/dialogNarrative.ts`; collection `pensionContributions`
-- **Suites to run after a change here — Fondo pensione** (moved from `AGENTS.md` § Commands on 2026-09-30): `pensionDeduction`, `pensionContributions`, `pensionReturn`, `pensionContributionService`, `performanceBase`, `pensionFire`, `pensionUnlock`, `pensionFamilyMembers` + the transfer trio · **Verdetto e letture** `pensionSummary`, `pensionNarrative` (with `describePensionClosedAnswers`, the landscape index), `pensionRendimentoTile` · **Composizione mobile** `tabletComposition`
+- **Previdenza**: `types/pension.ts`, pure `lib/utils/{pensionSummary,pensionNarrative}.ts` over `lib/utils/{pensionDeduction,pensionContributions,pensionReturn,pensionFire,pensionFamilyMembers}.ts` (`indexPensionSnapshots` = the snapshots reduced ONCE to the funds; `isPensionValueStale` = the ONE age of a hand-kept value), `lib/utils/pensionContributionForm.ts` (the edit's effects and its sentences), `lib/services/pensionContributionReads.ts` (the one read, shared by the other pages) and `pensionContributionService.ts` (the writes: `assertFundValueLivesInQuantity`, `updatePensionFundValue`), `lib/hooks/{usePensionContributions,usePensionContributionMutations}.ts`, `app/dashboard/pension/page.tsx`, `components/pension/*` (`PensionValueDialog`, `pensionStyles.ts`); the two modals' words in `lib/utils/dialogNarrative.ts`; collection `pensionContributions`
+- **Suites to run after a change here — Fondo pensione** (moved from `AGENTS.md` § Commands on 2026-09-30): `pensionDeduction`, `pensionContributions`, `pensionContributionForm`, `pensionReturn`, `pensionContributionService`, `performanceBase`, `pensionFire`, `pensionUnlock`, `pensionFamilyMembers` + the transfer trio · **Verdetto e letture** `pensionSummary`, `pensionNarrative` (with `describePensionClosedAnswers`, the landscape index), `pensionRendimentoTile` · **Composizione mobile** `tabletComposition`
 
 ## Fondo Pensione
 
@@ -56,7 +56,26 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   leaves the TWR, returning in `personalReturn = (marketGain + employer) / (startValue + voluntary + tfr)`; TFR is
   deferred salary → denominator, never numerator; the IRPEF saving stays in its own per-taxpayer card.
 - **The window starts where the data is trustworthy, not where the snapshots start** (`resolvePensionReturnStart`), and
-  **a contribution is attributed to the month its VALUE MOVED (`createdAt`), not its accounting date**.
+  **a contribution is attributed to the month its VALUE MOVED (`createdAt`), not its accounting date** —
+  unless the value already held it (`alreadyInValue`, below): then the month of its date (`valueEffectMonth`).
+- **A contribution is corrected in its own form** (owner, 2026-12-04; before, a wrong amount was a delete plus a
+  re-entry). `updatePensionContribution(before, input)` gives back what the saved row had done and applies the new one:
+  one transaction on the fund and the accounts (`contributionEditEffects`), then the record and its transfer in one
+  batch, the balances given back if that batch fails; `createdAt` never moves. Before the save the form says which
+  balances move and by how much (`describeContributionEdit`, `lib/utils/pensionContributionForm.ts`).
+- **A value typed after the recording stays** (owner, 2026-12-04): when the fund's `lastPriceUpdate` is later than the
+  contribution's `createdAt` (`isValueTypedAfter`) the value is a statement's, so an edit and a delete move the account
+  alone and the form and the armed row say it. «Aggiorna valore» and the fund's form in Patrimonio both count as a
+  statement: `updateAsset` stamps `lastPriceUpdate` when a `pensionFund`'s `quantity` changes.
+- **«Il valore del fondo lo comprende già»** (`PensionContribution.alreadyInValue`, owner, 2026-12-04): a past
+  contribution the value on screen already contains is recorded without touching the value or any account, and counts
+  in the month of its date. It cures the false market loss of a month in which old contributions were entered — on
+  «Il fondo oggi», the Panoramica's digest and Rendimenti alike, which all ask `valueEffectMonth`. The line under the box
+  says what ticking it does (`describeAlreadyInValue`); deduction, plafond and «Versato» count it like any other, the row
+  says «già nel valore». The sentence of the unreliable return names the box as the remedy for rows already saved.
+- **The two forms are chunks of their own** (`components/pension/lazyPensionDialogs.tsx`, mounted closed with the page)
+  and the writes a module of their own (`usePensionContributionMutations` over `pensionContributionService`; the read
+  every other page shares is `pensionContributionReads.ts`): −79 KB gz on the route (2026-12-04, doc/guide/velocita.md).
 - **A contribution the fund credits LATE reads as a temporary market loss** (decided 2026-08-26: no change). The model
   moves the value on `createdAt` and the user overwrites the value monthly from the fund's site, which shows the
   contribution 1-2 months later: the recording month subtracts a contribution the snapshot does not yet contain
@@ -148,6 +167,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `pensionContributions` query hides the hero's reading and chips (a `[]` would say «nessun versamento registrato»)
   and replaces Rendimento, Anno fiscale, Versato and Versamenti with an `ErrorNotice`; a failed snapshots query
   drops the series and the Rendimento tile. `assets`/`settings` errors stay blocking.
+- Each row carries «Modifica versamento…» beside its delete, 44px both on a phone (2026-12-04; `e2e/pension.contribution-edit.spec.ts`,
+  `e2e/pension.mobile.spec.ts`).
 - The ledger's delete is `useArmedDelete` (two clicks, no timer); the armed button reads «Conferma» and the ROW says
   the consequence in VISIBLE words («eliminando, il conto verrà riaccreditato», in the hint cell, `text-destructive`;
   inside the button it wrapped in the 90px action column — found on the owner's tour) and the tile owns ONE live region
@@ -218,7 +239,4 @@ Composed on 2026-10-15 (its spec, retired on 2026-10-16, is in `git log -- doc/m
 
 - **The sparkline's line is uneven in thickness** (2026-11-23, declared out of scope of the columns-and-curve change): the SVG's viewBox is stretched (`preserveAspectRatio="none"`) with no `vector-effect` on the stroke, so a steep stretch of the curve is thinner than a flat one — on «Andamento» and on the Panoramica's hero alike. Kept: curing it changes the look of the hero, a design choice of its own. The curve itself no longer leaves its box (monotone path, doc/guide/grafici.md).
 
-- **Previdenza**: a contribution can be deleted but not edited — a wrong amount is a delete (which reverses the cash
-  transfer) plus a re-entry, because the service has no update path and an in-place edit of a voluntary row would
-  have to re-reconcile the transfer (left open on 2026-09-13, from the critique's P2); «Aggiorna valore» in demo is
-  disabled like every write; a contribution the fund credits late reads as a temporary market loss in the month it is recorded (the window's total heals once credited and the value updated — by design, → *Fondo Pensione*); the sparkline starts where the snapshots carry `byAsset`; the month chip needs the previous month's snapshot; two contributors stack one block per person; the IRPEF saving uses the default brackets; the dialog keeps its old chrome; **the contradictory guard covers the WINDOW's return only** (2026-09-07): the month chip of «Il fondo oggi» (`monthEffect`), the Panoramica's market digest and Rendimenti's per-instrument attribution all read `Δvalue − contributions moved that month` for a single month without it, so the same backfilled contributions print a −2.250 € «market» effect for that month on those three surfaces — a month, not a return, and said as such nowhere yet.
+- **Previdenza**: «Aggiorna valore» in demo is disabled like every write; an edit made in a later month, with no value typed in between, moves the fund's value NOW while the contribution stays in its month, so the difference reads as that month's market until the next statement; a contribution the fund credits late reads as a temporary market loss in the month it is recorded (the window's total heals once credited and the value updated — by design, → *Fondo Pensione*); the sparkline starts where the snapshots carry `byAsset`; the month chip needs the previous month's snapshot; two contributors stack one block per person; the IRPEF saving uses the default brackets; the dialog keeps its old chrome; **the contradictory guard covers the WINDOW's return only** (2026-09-07): rows entered in bulk WITHOUT the box «Il valore del fondo lo comprende già» still print a market loss in their month on the month chip, the Panoramica's digest and Rendimenti's attribution — cured by opening them and ticking it (2026-12-04), never by the app on its own.

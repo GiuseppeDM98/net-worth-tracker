@@ -60,8 +60,8 @@ rules below name.
   a route rendered by the same `NavItems` as the groups (gated by `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` at render); there
   is no banner component to restyle.
 - **The shell's label is the tiles' eyebrow**: sidebar group labels, the drawer's section labels and the compact
-  `PageHeader` all use `TILE_EYEBROW_CLASS` (`components/ui/tile.tsx`) — on the sidebar surface with
-  `text-sidebar-foreground/60`, because `text-muted-foreground` is tuned against `--background`, not `--sidebar`.
+  `PageHeader` all use `TILE_EYEBROW_CLASS` (`components/ui/tile.tsx`) — in `text-muted-foreground`
+  on the sidebar too since 2026-12-04, measured there in every theme (doc/guide/temi.md § The contrast floors).
   In a costume theme the shell's labels take the eyebrow's colour and its quiet text `--muted-foreground`
   (doc/guide/temi.md § Il costume). Do not reintroduce a 12px label in the chrome (DESIGN.md → The One-Eyebrow Rule).
 - **`PageHeader` has ONE variant, the compact one**: `variant="legacy"` was deleted on 2026-08-26 with Previdenza, the

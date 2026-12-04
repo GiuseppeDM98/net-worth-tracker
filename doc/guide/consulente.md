@@ -146,7 +146,9 @@
   `bondDetails.maturityDate` and the coupon the DIVIDENDI facts know), the funds by CLASS (`bonds`, never an account or
   a loan) by value and role, «--- OBBLIGAZIONI: SCADENZE ---». The block closes the data of the interview and
   the strategy (`buildConsulenteContext`) and the holdings of the instrument search; a single without a date reads
-  «scadenza non registrata». **No duration in the block, and no Yahoo read** (owner, 2026-11-20, on the mirror
+  «scadenza non registrata». A single not yet expired with entitled units carries its final premium (2026-12-04: rate, units,
+  gross amount for a EUR bond; lost on units sold before, not owed on a new purchase), and the strategy contract asks to
+  name it before reducing that bond (doc/guide/cashflow-dividendi.md). **No duration in the block, and no Yahoo read** (owner, 2026-11-20, on the mirror
   tour of the one-click «Applica»): Yahoo's `topHoldings.bondHoldings` proved wrong on real ETFs — an inflation-linked fund at
   1,08 years of duration against about 7 verified by the search, a 1-3 year fund at 9,8 years of average maturity —
   and the strategy had written its reasoning on the wrong figure. The funds' line says the second agent verifies it

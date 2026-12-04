@@ -994,6 +994,12 @@ export const PENSION_CONTRIBUTION_COPY: ModalStatusCopy = {
   submitting: 'Registrazione del versamento in corso…',
 };
 
+/** The same form on a recorded contribution (2026-12-04): the form itself says what the save moves. */
+export const PENSION_CONTRIBUTION_EDIT_COPY: ModalStatusCopy = {
+  idle: [{ text: 'Correggi quello che serve: in fondo c’è scritto quali saldi si muovono salvando.' }],
+  submitting: 'Salvataggio delle modifiche in corso…',
+};
+
 /** The toast after a contribution: the next step, so the order is taught where it matters. */
 export const PENSION_CONTRIBUTION_RECORDED = {
   title: 'Versamento registrato',

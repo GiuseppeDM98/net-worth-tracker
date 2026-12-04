@@ -8,7 +8,6 @@ import {
   updateDoc,
   query,
   where,
-  limit,
   deleteField,
   runTransaction,
 } from 'firebase/firestore';
@@ -125,43 +124,22 @@ export async function getAssetById(assetId: string): Promise<Asset | null> {
 /**
  * Create a new asset
  * If ISIN exists and we have historical dividends with that ISIN, reuse the existing assetId
- * to maintain continuity with historical dividend data
+ * to maintain continuity with historical dividend data — only when that asset was DELETED: while it
+ * still exists the create is refused, because the write would replace its quantity, its price and its
+ * details with the new form's (2026-12-04).
  */
 export async function createAsset(
   userId: string,
   assetData: AssetFormData
 ): Promise<string> {
+  // Before the try: a refusal is a sentence for the form, and the catch below wraps what it meets.
+  const assetId = assetData.isin?.trim()
+    ? await (await import('@/lib/services/isinContinuity')).resolveAssetIdOfIsin(userId, assetData.isin)
+    : null;
+
   try {
     const now = new Date();
     const assetsRef = collection(db, ASSETS_COLLECTION);
-
-    // Check if ISIN exists and we have historical dividends with that ISIN
-    let assetId: string | null = null;
-
-    if (assetData.isin && assetData.isin.trim() !== '') {
-      // Query dividends collection to find existing assetId for this ISIN
-      const dividendsRef = collection(db, 'dividends');
-      const dividendsQuery = query(
-        dividendsRef,
-        where('userId', '==', userId),
-        where('assetIsin', '==', assetData.isin.trim()),
-        limit(1)
-      );
-
-      const dividendsSnapshot = await getDocs(dividendsQuery);
-
-      if (!dividendsSnapshot.empty) {
-        // Found existing dividend with this ISIN - reuse its assetId
-        const existingDividend = dividendsSnapshot.docs[0].data();
-        assetId = existingDividend.assetId;
-
-        console.log('Reusing existing asset ID for ISIN continuity', {
-          userId,
-          assetId,
-          isin: assetData.isin,
-        });
-      }
-    }
 
     // Remove undefined fields to prevent Firebase errors
     const cleanedData = removeUndefinedFields({
@@ -181,19 +159,11 @@ export async function createAsset(
       const assetRef = doc(db, ASSETS_COLLECTION, assetId);
       await setDoc(assetRef, cleanedData);
       await invalidateDashboardOverviewSummary(userId, 'asset_created');
-      console.log('Asset created with existing ID', {
-        userId,
-        assetId,
-      });
       return assetId;
     } else {
       // Generate new ID
       const docRef = await addDoc(assetsRef, cleanedData);
       await invalidateDashboardOverviewSummary(userId, 'asset_created');
-      console.log('Asset created with new ID', {
-        userId,
-        assetId: docRef.id,
-      });
       return docRef.id;
     }
   } catch (error) {
@@ -285,6 +255,10 @@ export async function updateAsset(
     const previousQuantity = existingAsset.data()?.quantity ?? 0;
     if (previousQuantity <= 0 && typeof updates.quantity === 'number' && updates.quantity > 0) {
       cleanedUpdates.holdingStartDate = new Date();
+    }
+    // A fund's value typed by hand IS its statement: the same stamp as «Aggiorna valore» (2026-12-04).
+    if (updates.type === 'pensionFund' && typeof updates.quantity === 'number' && updates.quantity !== previousQuantity) {
+      cleanedUpdates.lastPriceUpdate = new Date();
     }
 
     await updateDoc(assetRef, cleanedUpdates);

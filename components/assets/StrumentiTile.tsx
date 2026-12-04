@@ -54,6 +54,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isLoanAsset, type Asset, type FamilyMember } from '@/types/assets';
+import { awaitsRedemption } from '@/lib/utils/bondRedemption';
 import { describeZeroQuantityChip } from '@/lib/utils/zeroQuantityChip';
 import {
   ALL_ARCHIVED_SENTENCE,
@@ -589,7 +590,7 @@ export function StrumentiTile({
                   className={ICON_BUTTON_CLASS}
                   onClick={() => onRegisterTrade(asset)}
                   disabled={isDemo}
-                  aria-label={`Registra operazione su ${asset.name}`}
+                  aria-label={`${awaitsRedemption(asset, now) ? 'Registra rimborso di' : 'Registra operazione su'} ${asset.name}`}
                   title={isDemo ? 'Non disponibile in modalità demo' : undefined}
                 >
                   <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />

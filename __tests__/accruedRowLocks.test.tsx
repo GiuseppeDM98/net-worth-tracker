@@ -4,7 +4,7 @@
  * trade in place of both actions, and once unlinked offers «Elimina» alone (owner, 2026-12-02);
  * «Movimenti» names it beside the trade's total. Invented, round figures.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,18 +130,45 @@ describe('a rateo in Dividendi', () => {
   });
 
   it('says the same in the record’s details, and an unlinked one says it can only be deleted', () => {
-    const { rerender } = render(<DividendRecordDetailsDialog open dividend={rateoRecord()} onOpenChange={() => {}} onEdit={() => {}} />);
+    const { rerender } = render(<DividendRecordDetailsDialog open dividend={rateoRecord()} onOpenChange={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     expect(screen.getByText('Segue la sua operazione: si modifica da Patrimonio › Movimenti')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Modifica' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Elimina/ })).toBeNull();
 
-    rerender(<DividendRecordDetailsDialog open dividend={rateoRecord({ sourceTradeId: undefined })} onOpenChange={() => {}} onEdit={() => {}} />);
+    rerender(<DividendRecordDetailsDialog open dividend={rateoRecord({ sourceTradeId: undefined })} onOpenChange={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     expect(screen.getByText('Rateo di un’operazione non più nel registro: si può solo eliminare')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Modifica' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Elimina/ })).toBeTruthy();
   });
 
   it('leaves «Modifica» to any other record', () => {
-    render(<DividendRecordDetailsDialog open dividend={rateoRecord({ dividendType: 'coupon', netAmount: 52.5, grossAmount: 60, taxAmount: 7.5, sourceTradeId: undefined })} onOpenChange={() => {}} onEdit={() => {}} />);
+    render(<DividendRecordDetailsDialog open dividend={rateoRecord({ dividendType: 'coupon', netAmount: 52.5, grossAmount: 60, taxAmount: 7.5, sourceTradeId: undefined })} onOpenChange={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     expect(screen.getByRole('button', { name: 'Modifica' })).toBeTruthy();
+  });
+
+  // Owner, 2026-12-04: the detail is what a phone opens, and the delete was in the desktop table alone.
+  it('deletes from the details in two presses, the first one saying what the second does', () => {
+    const onDelete = vi.fn();
+    const onOpenChange = vi.fn();
+    const coupon = rateoRecord({ dividendType: 'coupon', netAmount: 52.5, grossAmount: 60, taxAmount: 7.5, sourceTradeId: undefined, expenseId: 'e-1' });
+    render(<DividendRecordDetailsDialog open dividend={coupon} onOpenChange={onOpenChange} onEdit={() => {}} onDelete={onDelete} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Elimina/ }));
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(screen.getByText(/sparisce dal registro e dal Cashflow/)).toBeTruthy();
+    // Let go: it says nothing was deleted.
+    fireEvent.blur(screen.getByRole('button', { name: /^Premi di nuovo per eliminare/ }));
+    expect(screen.getByText(/^Eliminazione annullata/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Elimina/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Premi di nuovo per eliminare/ }));
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith(coupon);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('offers neither action in the demo', () => {
+    const coupon = rateoRecord({ dividendType: 'coupon', sourceTradeId: undefined });
+    render(<DividendRecordDetailsDialog open dividend={coupon} onOpenChange={() => {}} onEdit={() => {}} onDelete={() => {}} isDemo />);
+    expect((screen.getByRole('button', { name: /^Elimina/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Modifica' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

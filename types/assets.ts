@@ -135,6 +135,7 @@ export interface BondDetails {
   lotStep?: number;            // Every order is a multiple of this nominal. Default: minimumLot (lib/utils/bondLot.ts)
   couponRateSchedule?: CouponRateTier[]; // Step-up tiers; overrides couponRate when present
   finalPremiumRate?: number;   // Bonus % of nominalValue paid at maturity (e.g. 0.8 for BTP Valore, 0.6 for BTP Italia Sì loyalty premium)
+  finalPremiumQuantity?: number; // Units the final premium is owed on (bought at issue, never sold); absent = everything held (lib/utils/bondPremium.ts)
   inflationIndexation?: BondInflationIndexation; // Which inflation mechanism, if any — read through `resolveInflationIndexation`
   isInflationLinked?: boolean; // LEGACY (docs before 2026-09-11): true meant `inflationIndexation: 'italia'`. Read-only fallback, never written any more.
   announcedInflationRates?: AnnouncedInflationRate[]; // `italia`: user-announced per-period FOI rates, keyed by coupon date

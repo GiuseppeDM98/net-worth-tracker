@@ -5,7 +5,7 @@
  * CSS the app serves has been down-levelled by the build (Lightning CSS): `#rrggbb` for a colour
  * inside sRGB, `lab()` for the rest — and `getComputedStyle().getPropertyValue('--chart-3')` hands
  * back that served string. Chrome answers `lab(64.8793% 25.0679 78.4211)` for a `--chart-3`
- * authored `oklch(0.700 0.160 72)`. Two readers were written against `oklch(…)` and were dead code
+ * authored `oklch(0.700 0.160 72)` at the time. Two readers were written against `oklch(…)` and were dead code
  * for months: `useActionColors`' clamp until 2026-09-21 (`lib/utils/actionColor.ts`) and
  * `useChartColors`' luminance filter until 2026-10-08 (`lib/utils/themePalette.ts`).
  *

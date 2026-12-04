@@ -8,7 +8,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **Temi**: `app/globals.css` (sixteen theme blocks — eight themes; Egeo and Orbita also with two scope blocks each —, plus the five `--role-*` aliases in `:root`), `contexts/ColorThemeContext.tsx`, `contexts/ChartColorsContext.tsx` (`ChartColorsProvider`, mounted by `app/dashboard/layout.tsx`), `lib/hooks/{useThemePaletteReader,useChartColors,useActionColors,useCssColorTokens}.ts`, pure `lib/utils/themePalette.ts` (`readThemePalette`: the slots through the luminance filter, the action colours, the `--role-*` hexes), `lib/utils/colorParse.ts` (the ONE colour parser: `oklch()`, `lab()`, `#hex`, `rgb()` → OKLCH, and OKLCH → hex), `lib/utils/cssColorToHex.ts` (a served colour → `#rrggbb` for Nivo), `lib/utils/actionColor.ts` (the COMPRA/VENDI/OK clamp), `lib/utils/costCenterColors.ts` — doc/guide/temi.md; tests `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext}.test.ts`, `e2e/motion.layout.spec.ts` (a client navigation reads no palette token)
 - **The costume** (2026-11-21, § Il costume): `lib/constants/colorTheme.ts` (`COLOR_THEME_META`, `COSTUME_ATTRIBUTE`, `COSTUME_THEMES`, `buildColorThemeInitScript`), `lib/constants/themeCostume.ts` (`COSTUME_SCOPE_PROPERTIES`, the emblem types, `THEME_EMBLEMS`, `resolveEmblem`), `contexts/CostumeScopeContext.tsx` (`CostumeScope`; `useCostumeScope` and `useThemeCostume` re-exported from `contexts/ColorThemeContext.tsx`, where they and the context live), `components/ui/theme-costume.tsx` (`EmblemSvg`, `ThemeEmblem`, `ThemeEmblemLead`, `ThemeHeaderBand`, `HeadingText` re-exported), `components/ui/heading-text.tsx`, pure `lib/utils/headingFigures.ts` (`splitHeadingFigures`), `components/dashboard/overview/ResourceBar.tsx` with `selectResourceBar` in `lib/utils/overviewSummary.ts` (the resource bar, 2026-11-22); tests `__tests__/{themeBlocks.ts,themeCostume,headingFigures,colorTheme}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume}.test.tsx`, `__tests__/themeCostumeContrast.test.ts` (generic over `COSTUME_THEMES`), `e2e/theme.neutral{,.mobile}.spec.ts` on `e2e/themeNeutral.ts` + `e2e/themeNeutral.baseline.json`, `e2e/theme.egeo{,.mobile}.spec.ts` on `e2e/themeEgeo.ts` (they write `userPreferences/test-user-1.colorTheme` and put it back; `e2e/theme.orbita{,.mobile,.tablet}.spec.ts` reuse the same helper), `e2e/shell.boot{,.mobile}.spec.ts` (Geist, the scope's boundary)
-- **Suites to run after a change here**: `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext,mutedForegroundContrast,themeColor,colorTheme,themeCostume,themeCostumeContrast,headingFigures}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume,assistantHeader}.test.tsx`, `__tests__/overviewSummary.test.ts`; `__tests__/{cashflowSankey,chartColorsContext}.test.ts` and `__tests__/{costumePortals,consulenteBook,pathCard,expenseProposalCard}.test.tsx` (the costume on the dialogs and the pages, 2026-11-23); `npx playwright test e2e/theme.neutral e2e/theme.egeo e2e/theme.orbita e2e/theme.costume e2e/shell.boot` on the emulators
+- **Suites to run after a change here**: `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext,mutedForegroundContrast,themeColor,colorTheme,themeCostume,themeCostumeContrast,themeContrast,headingFigures}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume,assistantHeader}.test.tsx`, `__tests__/overviewSummary.test.ts`; `__tests__/{cashflowSankey,chartColorsContext}.test.ts` and `__tests__/{costumePortals,consulenteBook,pathCard,expenseProposalCard}.test.tsx` (the costume on the dialogs and the pages, 2026-11-23); `npx playwright test e2e/theme.neutral e2e/theme.egeo e2e/theme.orbita e2e/theme.costume e2e/shell.boot` on the emulators
 - **The browser's chrome** (2026-10-17): `lib/utils/themeColor.ts` (`DEFAULT_THEME_COLORS`, `resolveThemeColor`), `components/providers/ThemeColorSync.tsx`, the `viewport.themeColor` export in `app/layout.tsx`, the `html`/`html.dark` rules in `app/globals.css`; tests `__tests__/themeColor.test.ts`, `e2e/shell.boot{,.mobile}.spec.ts` → `expectBrowserChromeFollowsTheme` (`e2e/shellBoot.ts`)
 
 ## Color Theme System
@@ -209,7 +209,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   passes an unprefixed one; Analisi's period control gives `SegmentedPill` a `max-sm:rounded-2xl`, the tile's radius below
   `sm:`, which follows the costume through `--radius-2xl` (2026-11-22). Held by `themeCostume.test.ts` (the class case and the site scan).
 - **The shell** (2026-11-22): `.costume-shell-eyebrow` (the sidebar's and «Altro»'s group labels take
-  `--costume-eyebrow-color`, not 60 % of the sidebar's ink), `.costume-shell-quiet` (the inactive pill labels, the
+  `--costume-eyebrow-color`, `--muted-foreground` in the palette themes), `.costume-shell-quiet` (the inactive pill labels, the
   account e-mail, the collapse toggle, the account chevron on `--muted-foreground`; `:not(a:hover):not(button:hover)`
   keeps a hovered control's ink, a span stays muted), `.costume-wordmark` (the sidebar's and the top bar's «Net Worth
   Tracker» in the heading face, weight, tracking and case, `font-synthesis: none`). In a costume theme a dark
@@ -354,10 +354,11 @@ mechanism has a neutral default, and the palette themes are held to render exact
   the tree with only the Geist fix applied. Every string is compared exact but `color`, `background-color` and
   `border-top-color`, compared as colours (ΔOKLab < 0.002, alpha within 0.01): the production build's minifier
   serialises `lab()` where `next dev` writes `rgb()` for the same token (measured 2026-11-21). A colour mixed with
-  alpha (the sidebar label's `/60`) is served as `oklab()`, and the production build rounds it ~0,0002 away from `next
+  alpha (the sidebar label's `/60`, until 2026-12-04) is served as `oklab()`, and the production build rounds it ~0,0002 away from `next
   dev`'s: `cssColorToOklch` reads `oklab()` since 2026-11-22 (four palette cases were red on the full run, held by
   `chartColorsContext.test.ts`). `THEME_NEUTRAL_RECORD=1` rewrites one viewport key — only on code the
-  costume has not touched (a red is a finding, never a baseline to refresh). Seen red with the gate stripped from the
+  costume has not touched (a red is a finding, never a baseline to refresh). Re-recorded once, on 2026-12-04, for an owner's decision on the palettes
+  themselves (§ The contrast floors): the diff moved `color` values alone. Seen red with the gate stripped from the
   tile-shadow rule (`box-shadow` → `none`). The repo's one recorded comparison: no snapshot tests.
 - **Geist Sans was never applied until 2026-11-21**: next/font's variables sat on `<body>`, while Tailwind's preflight
   resolves `--font-sans` on `<html>`, so the sans fell back to `system-ui` (Segoe UI and SF masked it). They are on
@@ -441,23 +442,31 @@ Where a costume theme's numbers live, the shell's included; a later pass adds it
   that form. The bars themselves are outside the page — the owner looks at them on the phone; the dark branch runs
   only on a stored dark mode, which no fixture holds.
 
+## The contrast floors (2026-12-04)
+
+Every theme block is held by a test that reads `app/globals.css` itself. The owner approved the fourteen values under a
+floor from a drawing: LIGHTNESS alone moved, hue and chroma never.
+
+- **Text, 4,5:1** — `--muted-foreground` on the page, a tile and a pill (`mutedForegroundContrast`); `--foreground` on the same three,
+  `--ai-accent` on `--card`, the shell's quiet texts on `--sidebar` (`themeContrast`); the signs and actions in `themeCostumeContrast` and
+  `actionColorContrast`.
+- **Non-text, 3:1 on `--card`** — every chart slot and `--ring` (`themeContrast`); `--sidebar-ring` follows `--ring`.
+- **`--ai-accent` is one value per mode, re-pitched in five blocks**: Retro Arcade `0.475` light and `0.73` dark, Solar Dusk and Elegant
+  Luxury dark `0.665`, Midnight Bloom dark `0.75`. A new theme whose card reads under 4,5:1 declares its own lightness; `--ai-glow` follows.
+- **The shell's quiet texts are `text-muted-foreground`**, never a faded `text-sidebar-foreground/NN`: at 60 % six blocks of
+  sixteen read under the floor. Retro Arcade dark's one ink (`--foreground` and its card, popover and sidebar twins) is `0.7359`.
+- **`--chart-3` light also lives in `PRINT_CHART_HEX`** (`#d18200`): a slot re-pitched in `:root` moves the emails and the PDF with it.
+
 ## Per-page blind spots
 
-- **The AI accent reads under 4.5:1 as TEXT on the card in five theme blocks** (measured 2026-11-06 with the Impeccable
-  detector, the figures of DESIGN.md → The AI-Accent Rule): `oklch(0.56 0.2 305)` on the light blocks (the value DESIGN.md declares and `app/globals.css` serves in `:root` since 2026-11-07; before, 0.65 in both modes
-  until the Consulente's redesign) and `oklch(0.65 0.2 305)` on the dark ones, on `--card` — Retro Arcade light 4.19:1 and dark 3.68:1, Solar Dusk dark
-  4.34:1, Elegant Luxury dark 4.31:1, Midnight Bloom dark 3.58:1; every block clears 3:1 as a border. The accent is one
-  value per mode by the owner's choice of 2026-11-01, so an AI eyebrow reads under AA there; Midnight
-  Bloom's `--primary` (hue 283) also sits 22° from the accent, Cyberpunk's (341) 36°. The fix is a per-theme
-  `--ai-accent`, a decision on those themes' look.
+- **The AI accent keeps its hue close to two themes' primaries** (2026-11-06): Midnight Bloom's `--primary` (hue 283) sits 22°
+  from it, Cyberpunk's (341) 36°.
 - **The AI accent on a `bg-muted/40` sub-tile over the card would read 4,48:1 in Egeo light and 4,39:1 in Egeo dark**:
   cured on 2026-11-23 by moving the FILL, not the accent — Egeo's generated sub-tiles sit on `--card`
-  (`--costume-page-generated-fill`, § Il costume); there is still ONE `--ai-accent` per mode, no per-theme accent.
+  (`--costume-page-generated-fill`, § Il costume); the per-theme accents of 2026-12-04 are palette blocks' only, Egeo and Orbita keep the mode's.
   A new generated sub-tile that paints `bg-muted/40` by hand instead of `COSTUME_GENERATED_FILL_CLASS` reopens it.
-- **The default theme's quiet shell labels read 4,35:1** (2026-11-22): the inactive bottom-pill labels,
-  `text-sidebar-foreground/55`, on `--sidebar` in default light. `.costume-shell-quiet` lifts them to `--muted-foreground`
-  in a costume theme only: a palette theme renders as before by contract, and a palette contrast fix is a decision on
-  that theme's look, not a costume rule. The toaster (`app/layout.tsx`, outside the dashboard layout) and the
+- **The shell's quiet texts no longer fade** (2026-12-04): in Retro Arcade and Cyberpunk light their ink, `--muted-foreground`, is as
+  dark as the active label's, so what marks the active entry there is its fill alone. The toaster (`app/layout.tsx`, outside the dashboard layout) and the
   landing's `ThemePicker` are out of the scope too: palette only, by the owner's rule of 2026-11-12.
 - **What the dialogs' pass left round or untouched, on purpose** (2026-11-23): the dots, the knob, the spinners and
   the round icon button of the listed files (`ONE_ROUND_THING`), the drag handles and the avatars (in no list: a
@@ -467,20 +476,15 @@ Where a costume theme's numbers live, the shell's included; a later pass adds it
 - **A theme copies no game** (owner, 2026-11-12, when Egeo and Orbita were asked for in the spirit of two browser
   games): no name, image, sound or look of a game — a costume is an original world with our own names. It holds
   for every theme added later.
-- **Retro-arcade dark prints its `--foreground` on a pill at 4,02:1** (2026-10-08): the theme's foreground is a light
-  teal (L 0.70) and the pill (`--muted`) now sits at L 0.36 — lowering it further would make it indistinguishable from
-  the card (L 0.31). Only `--muted-foreground` is held to the floor on `--muted` (`mutedForegroundContrast`); an active
-  pill label in that theme is the one place a foreground reads under AA, and the fix is a lighter foreground for the
-  whole theme, a decision on its look rather than a token.
 
-- **The chart slots are measured for DISTANCE, not for every surface they land on** (2026-09-20): ΔE00 ≥ 14 and the luminance guard hold on all sixteen blocks, and the re-pitched slots were searched at ≥ 3:1 against their card — but that contrast is NOT asserted by the suite, the default theme's two slots under 3:1 (next entry) are untouched, and a colour-blind reader is not modelled: a composition is never readable by colour alone, which is why every band is also a named row.
-- **Two DEFAULT-theme chart slots and the row focus ring sit under 3:1 as non-text signals** (measured 2026-09-18 on a
-  card, re-derived by hand): `--chart-3` light `#da8b00` on white 2,74:1, `--chart-1` dark `#1447e6` on `#171717` 2,62:1,
-  `ring-ring` `#a1a1a1` on white 2,58:1 — against AGENTS.md's «worst case 3.38:1». Theme tokens: a `doc/guide/temi.md` session. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)
+- **A chart slot is measured on the card alone** (2026-09-20, the contrast since 2026-12-04): ΔE00 ≥ 14 between slots
+  (`chartPaletteDistinctness`) and ≥ 3:1 on `--card` (`themeContrast`) in all sixteen blocks; on a tinted ground it is not
+  asserted, and a colour-blind reader is not modelled: a composition is never readable by colour alone, which is why
+  every band is also a named row.
   **Where a slot is printed as TEXT the floor is 4,5:1 and it is now enforced**: `useActionColors` clamps
   COMPRA/VENDI/OK into a measured lightness band before they reach a chip label, a plan amount or a gap column
   (`lib/utils/actionColor.ts`, all sixteen blocks held by `__tests__/actionColorContrast.test.ts`, 2026-09-21). The
-  entry above is about a slot used as a NON-text signal, which is a different floor and is still open.
+  entry above is about a slot used as a NON-text signal, a different floor.
 - **Index 9 of `useChartColors()` is still the static lime** (`CHART_COLORS[9]`): no surface uses it. Indices 0-7 are theme-aware since 2026-08-30, index 8 (`--chart-9`, Previdenza) since 2026-09-20.
 - **Sign-colour CHIPS sit below AA, structurally** (`bg-positive/10 text-positive` washes the background with the text's hue: 15 of 24 combinations at 3.34–4.40:1; deliberately not fixed). `MonthlyReturnsHeatmap` fills its cells with the sign tokens at 30/55/85% (the figure is never printed in the cell, so the AA text floor does not apply). (moved from `CLAUDE.md` → Known Issues on 2026-09-19)
 - **Una tinta del chrome viola la Zero-Chroma Rule** (`switch.tsx` ON blu in dark — a costume theme paints it `--primary` (`--costume-control-switch-on`); lo spinner di `ProtectedRoute` è sparito il 2026-09-28 con la shell prima dell'auth, l'attesa è lo skeleton a tessere; la mask-icon smeraldo è stata rimossa il 2026-09-13; il `text-emerald-*` di `ExpenseTable` è passato a `text-positive` il 2026-09-14); gli altri ~100 hex DOM-side sono eccezioni dichiarate in DESIGN.md → The DOM-side hex inventory. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

@@ -109,6 +109,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { describeReadFailure } from '@/lib/utils/statesNarrative';
 import { resolveLivedCashflow } from '@/lib/utils/overviewNarrative';
+import { redemptionPrefill } from '@/lib/utils/bondRedemption';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -1032,7 +1033,7 @@ export default function AssetsPage() {
         />
       )}
 
-      {tradeAsset && <TransactionDialog open onClose={() => setTradeAsset(null)} asset={tradeAsset} />}
+      {tradeAsset && <TransactionDialog open onClose={() => setTradeAsset(null)} asset={tradeAsset} prefill={redemptionPrefill(tradeAsset, new Date())} />}
 
       {movementsAsset && <AssetMovementsDialog open onClose={() => setMovementsAsset(null)} asset={movementsAsset} />}
 

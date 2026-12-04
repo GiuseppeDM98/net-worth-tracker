@@ -9,8 +9,8 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Dividendi**: `components/dividends/DividendTrackingTab.tsx` + `tiles/*` + `DividendiDettaglio.tsx`, pure `lib/utils/{dividendAnalytics,dividendiNarrative,dividendEligibility,dividendFx}.ts` (`dividendFx`: the two withholdings and the euro side of a foreign dividend) (`resolveDividendFloor` = the ONE floor under a scraped dividend), `lib/hooks/useDividendStats.ts` (`useDividendRegistry` for the page's list, `useDividendStats` for the tab's measures: ONE request) → `app/api/dividends/stats/route.ts`; registry and coupons `components/dividends/{DividendTable,DividendCalendar,DividendDialog,DividendDetailsDialog,DividendRecordDetailsDialog,InflationRateDialog,ProvisionalCouponBanner}.tsx`, `lib/utils/couponUtils.ts` (`resolveCoupon` for both mechanisms, `resolveInflationIndexation`, `hasCouponPayments`, the coefficient lookups), `lib/services/couponScheduling.ts`, `types/dividend.ts`
-- **Suites to run after a change here — Dividendi / cron** (moved from `AGENTS.md` § Commands on 2026-09-30): `dividendUseCase`, `dividendProcessor`, `dividendEntitlement`, `dividendServiceItalyDay`, `dividendScrapeRoute`, `couponScheduling`, `transactionDialog.announced` (dom), `dividendAccount`, `dividendIncomeService`, `floatNoise`, `dividendFx`, `dividendService.fx`, `dividendRoutesFx`, `dividendDialog.fx` (dom) · **Email** `monthlyEmailService`
+- **Dividendi**: `components/dividends/DividendTrackingTab.tsx` + `tiles/*` + `DividendiDettaglio.tsx`, pure `lib/utils/{dividendAnalytics,dividendiNarrative,dividendEligibility,dividendFx}.ts` (`dividendFx`: the two withholdings and the euro side of a foreign dividend) (`resolveDividendFloor` = the ONE floor under a scraped dividend), `lib/hooks/useDividendStats.ts` (`useDividendRegistry` for the page's list, `useDividendStats` for the tab's measures: ONE request) → `app/api/dividends/stats/route.ts`; registry and coupons `components/dividends/{DividendTable,DividendCalendar,DividendDialog,DividendDetailsDialog,DividendRecordDetailsDialog,InflationRateDialog,ProvisionalCouponBanner}.tsx`, `lib/utils/couponUtils.ts` (`resolveCoupon` for both mechanisms, `resolveInflationIndexation`, `hasCouponPayments`, the coefficient lookups), `lib/services/couponScheduling.ts`, `lib/utils/bondPremium.ts` (the final premium's entitled units, 2026-12-04), `types/dividend.ts`
+- **Suites to run after a change here — Dividendi / cron** (moved from `AGENTS.md` § Commands on 2026-09-30): `dividendUseCase`, `dividendProcessor`, `dividendEntitlement`, `dividendServiceItalyDay`, `dividendScrapeRoute`, `couponScheduling`, `bondPremium`, `dividendEntitlementService`, `transactionDialog.announced` (dom), `dividendAccount`, `dividendIncomeService`, `floatNoise`, `dividendFx`, `dividendService.fx`, `dividendRoutesFx`, `dividendDialog.fx` (dom) · **Email** `monthlyEmailService`
 - **Suites to run after a change here — Cashflow › Dividendi** (moved from `AGENTS.md` § Commands on 2026-09-30): `dividendAnalytics`, `dividendiNarrative` (with `describeDividendiClosedAnswers`, the landscape index), `tabletComposition` (+ `patrimonioNarrative` for the articles), `pagatoriTile`, `searchableComboboxRefocus` (the picker after a refusal) · **Browser** `e2e/cashflow.dividendi{,.mobile}.spec.ts`, `e2e/ring-chart.dividendi.spec.ts`, `e2e/assets.announced-dividends.spec.ts`, `e2e/cashflow.dividendi.fx.spec.ts` · **The stats route** `dividendStatsRoute` (its answer pinned on a fixture, 2026-10-05)
 
 ## Cashflow › Dividendi (`components/dividends/DividendTrackingTab.tsx`, `components/dividends/tiles/*`)
@@ -112,8 +112,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   focus back (`returnFocusTo`); the two actions name their record; the delete is `useArmedDelete`
   (no timer): «Conferma» in words AND in the accessible name («Premi di nuovo per eliminare …»),
   `describeDividendDeleteConsequence` printed in the row (it says «e dal Cashflow» when a booked
-  expense goes with it), one live region per table. A phone has NO delete for a payment (the record
-  drawer edits; a spec that plants a row on the `mobile` project removes it through the REST API).
+  expense goes with it), one live region per table. **The record's detail deletes too** (owner, 2026-12-04: it is all a
+  phone opens, and until then a phone had no delete): «Elimina» arms in its footer, the reading says the consequence and,
+  let go, «Eliminazione annullata. …» — never on a rateo tied to its trade, alone on an unlinked one; both actions off in
+  the demo. The words and the call are shared by the two surfaces (`components/dividends/dividendDelete.ts`).
 - **«Annunciato» is a word on every surface**: the «Attesa»/«Provvisoria» chips are on the desktop
   `<th>` AND the phone's row; the phone's list closes on the two totals; the calendar's announced day
   carries a `--warning-border` hairline and the word «attesa» under its amount. Its name to a reader is
@@ -199,6 +201,19 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   back what was applied. The amount is cents (`dividendIncomeAmount`); an account that is not the user's own cash
   account, or is in another currency than the row, is skipped and the row written without a link. The BALANCE the
   credit lands on is rounded to the cent too (2026-10-07, doc/guide/cashflow.md § Expense Sign Convention).
+- **The final premium is owed on the units bought at issue and never sold** (owner, 2026-11-23; built 2026-12-04,
+  `lib/utils/bondPremium.ts`, pure). `BondDetails.finalPremiumQuantity` counts them; absent, everything held
+  (`premiumEntitledQuantity`: the count capped by the holding). Until then the record took the whole quantity, and a
+  second purchase on the market raised a premium nobody pays. **Three writers**: the bond's form («Unità con diritto al
+  premio», empty = all the units held); a trade CREATED on a bond that already holds something, which stores the missing
+  count at the quantity held before it; any mutation after which less is held, which lowers it (`nextPremiumQuantity`,
+  called by the ledger's use case inside its transaction). A purchase never raises it; a sale takes the units WITHOUT
+  the premium first. A trade settled on the maturity day or after — the redemption — leaves it alone
+  (`settlesBeforeMaturity`). **The record at maturity** is owed on the smaller of the count and the quantity the ledger
+  gives for its date: `reconcileAnnouncedDividend`'s fourth argument (`premiumQuantity`), read from the asset by
+  `readPremiumQuantity` for the reconcile after a trade and again on the payment day; at 0 the record is deleted,
+  and `scheduleFinalPremium` writes none. Only an asset of type `bond`: details left on an instrument whose type was
+  changed are not read (`premiumDetailsOf`).
 - **A coupon per unit is stored as the decimal it is, not its binary neighbour** (2026-10-07,
   `lib/utils/floatNoise.ts`): `(1,3 / 100 / 2) × 1000` is 6.500000000000001 in binary, and a BTP Valore showed
   it in «Importo lordo per unità». It cannot be cents — a BTP€i per 1 € of nominal has five or six meaningful decimals —
@@ -223,7 +238,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **YOC and Current Yield share one pure function**, `computeDividendYieldMetrics`, prospective and per-share:
   `annualizedDPS = Σ(grossEur/div.quantity)` annualized, YOC = `DPS ÷ averageCost`, Current Yield = `DPS ÷ price`, only
   `quantity > 0` contributing. Never reintroduce an inline YOC in Rendimenti or `/api/dividends/stats`.
-- **YOC, Current Yield and per-asset Total Return are scoped to the CURRENT holding** (`createAsset` re-links by ISIN, so
+- **YOC, Current Yield and per-asset Total Return are scoped to the CURRENT holding** (`createAsset` gives a deleted instrument's id back by ISIN, so
   dividends before `holdingStartDate` are dropped, with `deriveHoldingStartDates` for legacy rebuys). **DPS growth is
   deliberately NOT scoped** — it is a security-level payout history.
 - **A scraped dividend has ONE floor** (`lib/utils/dividendEligibility.ts`, 2026-09-13): the holding start from the
@@ -257,8 +272,13 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`lib/utils/bondDetailsForm.ts`, pure, tested against the real function) treats only an EMPTY rate as missing, and
   `scheduleNextCoupon` returns `{ scheduled: false }` through `hasCouponPayments` (rate 0 and no positive tier). Cron
   Phase 3 never sees such a bond: it walks from an existing coupon.
-- **Redemption at maturity is not an event, for any bond**: a matured bond keeps its last price until the user sells it
-  in the Registro; for a BTP€i the final `nominal × coefficient` is therefore recorded as that sale, never generated.
+- **The redemption is PROPOSED, never generated** (owner, 2026-12-04; `lib/utils/bondRedemption.ts`): from the maturity day on,
+  a bond still held says «scaduta il 04/03 · rimborso da registrare» on its row in Patrimonio, whose button becomes «Registra
+  rimborso» and opens the trade form on a sale already filled in — every unit, at 100 (the nominal, for a bond priced in
+  euro), on the maturity day, note «Rimborso a scadenza». The account is the owner's choice, like any sale. A BTP€i asks for
+  the maturity day's coefficient, empty when the bond does not hold it, with a floor of 1 said in the hint. The last coupon and
+  the final premium are records of Dividendi and never part of the price; a sale settled on the maturity day leaves both as
+  they are. Until the sale is saved the bond keeps its last price. Held by `bondRedemption.test.ts` and `e2e/assets.redemption.spec.ts`.
 - **`/api/dividends/stats` returns the NET yields too** (`portfolioYieldOnCostNet`,
   `portfolioCurrentYieldGross/Net`): `computeDividendYieldMetrics` has always produced them and the
   route used to drop them, which forced every consumer wanting a net figure to re-derive it from an
@@ -408,8 +428,11 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 
 ## Per-page blind spots
 
-- **An unlinked rateo cannot be deleted on a phone** (2026-12-02): like every record, its «Elimina» is in the table from
-  `desktop:` up; the detail a phone opens offers «Modifica» to the others and, to this one, only the sentence.
+- **The final premium's count, its limits** (2026-12-04): a deleted sale does not give its units back; a missing count is
+  stored only by a trade created in the app, never by an edit or a delete; a stored count does not follow a correction
+  of the trade it came from (a toast reminds the owner to check the form); a purchase at issue recorded AFTER a
+  market purchase leaves the count at the market quantity until the owner corrects it; a premium typed by hand beside
+  the automatic one is a second record, and both show.
 - **The rateo is stored net** (2026-12-01): gross = net, tax 0 — the statement's figure. A month whose only row is a
   rateo paid shows a negative income.
 
