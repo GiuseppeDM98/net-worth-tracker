@@ -20,7 +20,7 @@ import {
 const trade = (assetId: string, type: 'buy' | 'sell', date: string, extra: Partial<AssetTransaction> = {}): AssetTransaction =>
   ({ id: `${assetId}-${type}-${date}`, assetId, type, date: new Date(`${date}T12:00:00`), ...extra }) as AssetTransaction;
 
-describe('isArchivedInstrument / splitArchivedInstruments (U1)', () => {
+describe('isArchivedInstrument / splitArchivedInstruments', () => {
   const footprints = summarizeLedgerFootprints([
     trade('sold', 'buy', '2026-01-10'),
     trade('sold', 'sell', '2026-02-10'),
@@ -44,7 +44,7 @@ describe('isArchivedInstrument / splitArchivedInstruments (U1)', () => {
   });
 });
 
-describe('summarizeLedgerFootprints (U2)', () => {
+describe('summarizeLedgerFootprints', () => {
   it('lastSale is the latest SELL, a later BUY ignored', () => {
     const footprints = summarizeLedgerFootprints([
       trade('a', 'buy', '2026-01-10'),
@@ -76,7 +76,7 @@ describe('summarizeLedgerFootprints (U2)', () => {
   });
 });
 
-describe('the words (U3)', () => {
+describe('the words', () => {
   it('describeArchiveGroup: singular and plural', () => {
     expect(describeArchiveGroup(1)).toBe('1 strumento azzerato');
     expect(describeArchiveGroup(3)).toBe('3 strumenti azzerati');
@@ -87,7 +87,7 @@ describe('the words (U3)', () => {
   });
 });
 
-describe('deleteBlockingOperations (U5)', () => {
+describe('deleteBlockingOperations', () => {
   const footprints = summarizeLedgerFootprints([
     trade('baseline-only', 'buy', '2025-12-31', { isBaseline: true }),
     trade('mixed', 'buy', '2025-12-31', { isBaseline: true }),

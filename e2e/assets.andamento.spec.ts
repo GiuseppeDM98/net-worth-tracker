@@ -35,7 +35,7 @@ function cellOf(row: Locator, month: number): Locator {
 test('Andamento from the tab bar: the month, the two measures, the scroll and the reload — 1440', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/dashboard/assets', { waitUntil: 'load' });
-  // The way in is the tab bar (the link in Strumenti was withdrawn on 2026-11-30, decision 104).
+  // The way in is the tab bar (the link in Strumenti was withdrawn on 2026-11-30, the owner).
   await page.getByRole('tab', { name: /Andamento/ }).click({ timeout: 90_000 });
 
   await expect(page).toHaveURL(/\?tab=andamento/);

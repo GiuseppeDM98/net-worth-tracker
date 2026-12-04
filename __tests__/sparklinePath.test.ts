@@ -25,7 +25,7 @@ describe('monotoneSegments', () => {
   it.each([
     ['flat-jump-flat', FLAT_JUMP_FLAT],
     ['steepening ramp', [[0, 0], [10, 1], [20, 100]] as SparkPoint[]],
-  ])('keeps every control point between the y of its segment ends on %s (U1)', (_name, pts) => {
+  ])('keeps every control point between the y of its segment ends on %s', (_name, pts) => {
     monotoneSegments(pts).forEach((segment, i) => {
       const lo = Math.min(pts[i][1], pts[i + 1][1]);
       const hi = Math.max(pts[i][1], pts[i + 1][1]);
@@ -36,7 +36,7 @@ describe('monotoneSegments', () => {
     });
   });
 
-  it('ends every segment on the next point and draws a flat series on its line (U2)', () => {
+  it('ends every segment on the next point and draws a flat series on its line', () => {
     const segments = monotoneSegments(FLAT_JUMP_FLAT);
     segments.forEach((segment, i) => expect(segment.to).toEqual(FLAT_JUMP_FLAT[i + 1]));
     expect(monotonePath(FLAT_JUMP_FLAT).startsWith('M 0,100')).toBe(true);
@@ -46,7 +46,7 @@ describe('monotoneSegments', () => {
     }
   });
 
-  it('gives one segment for two points, its controls on the straight line (U3)', () => {
+  it('gives one segment for two points, its controls on the straight line', () => {
     const segments = monotoneSegments([[0, 0], [30, 60]]);
     expect(segments).toHaveLength(1);
     expect(segments[0].c1).toEqual([10, 20]);
@@ -55,7 +55,7 @@ describe('monotoneSegments', () => {
 });
 
 describe('monotonePath', () => {
-  it('is empty under two points and one C for two (U3)', () => {
+  it('is empty under two points and one C for two', () => {
     expect(monotonePath([[0, 0]])).toBe('');
     const path = monotonePath([[0, 0], [30, 60]]);
     expect(path.startsWith('M')).toBe(true);

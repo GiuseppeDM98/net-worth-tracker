@@ -79,7 +79,7 @@ describe('DELETE /api/assets/[assetId]', () => {
     mocks.verifyIdToken.mockResolvedValue({ uid: OWNER });
   });
 
-  it('refuses an asset with a trade of the owner: 409, the count, nothing deleted (S1)', async () => {
+  it('refuses an asset with a trade of the owner: 409, the count, nothing deleted', async () => {
     store.set('assets/asset-1', { userId: OWNER, name: 'Ornitorinco', type: 'etf' });
     store.set('assetTransactions/t1', { userId: OWNER, assetId: 'asset-1', type: 'buy' });
     store.set('dividends/d1', { assetId: 'asset-1', exDate: new Date('2999-01-01') });
@@ -92,7 +92,7 @@ describe('DELETE /api/assets/[assetId]', () => {
     expect(new Map(store)).toEqual(before);
   });
 
-  it('counts the trades but never the opening position (S1)', async () => {
+  it('counts the trades but never the opening position', async () => {
     store.set('assets/asset-1', { userId: OWNER, type: 'etf' });
     store.set('assetTransactions/baseline-asset-1', { userId: OWNER, assetId: 'asset-1', type: 'buy', isBaseline: true });
     store.set('assetTransactions/t1', { userId: OWNER, assetId: 'asset-1', type: 'buy' });
@@ -105,7 +105,7 @@ describe('DELETE /api/assets/[assetId]', () => {
     expect(store.has('assetTransactions/baseline-asset-1')).toBe(true);
   });
 
-  it('deletes an asset with no row in the ledger, with its future dividends (S2)', async () => {
+  it('deletes an asset with no row in the ledger, with its future dividends', async () => {
     store.set('assets/asset-1', { userId: OWNER, name: 'Fenicottero', type: 'etf' });
     store.set('dividends/future', { assetId: 'asset-1', exDate: new Date('2999-01-01') });
     store.set('dividends/other', { assetId: 'asset-2', exDate: new Date('2999-01-01') });
@@ -120,7 +120,7 @@ describe('DELETE /api/assets/[assetId]', () => {
     expect(store.has('assetTransactions/other-trade')).toBe(true);
   });
 
-  it('deletes an asset whose only row is the opening position, with that row (S3)', async () => {
+  it('deletes an asset whose only row is the opening position, with that row', async () => {
     store.set('assets/asset-1', { userId: OWNER, name: 'Ornitorinco', type: 'etf' });
     store.set('assetTransactions/baseline-asset-1', { userId: OWNER, assetId: 'asset-1', type: 'buy', isBaseline: true });
 

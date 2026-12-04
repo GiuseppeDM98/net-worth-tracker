@@ -19,7 +19,7 @@
  * Elimina is a two-click confirm without a timer (`useArmedDelete`): a 3-second auto-disarm would
  * be a WCAG time limit, and the row unmounts on success, so the hook disarms BEFORE delegating.
  * The armed button reads «Conferma» and the ROW says the consequence in visible words
- * («eliminando, il conto verrà riaccreditato», in the hint cell — the 90px action column
+ * («eliminando, il conto verrà riaccreditato», in the hint cell — the action column
  * cannot hold a sentence), the same words the button's accessible name carries: a sighted
  * reader used to get less than a screen reader at the destructive moment. The arm and the disarm are announced
  * through ONE live region for the whole tile (emptying a live region announces nothing, so the
@@ -148,7 +148,7 @@ interface DeleteButtonProps {
   disabled: boolean;
   /** The tile's one live region: arm and disarm are sentences, spoken there. */
   announce: (text: string) => void;
-  /** The tile prints the consequence in the ROW while this button is armed (the 90px column cannot hold it). */
+  /** The tile prints the consequence in the ROW while this button is armed (the action column cannot hold it). */
   onArmedChange: (rowId: string, armed: boolean) => void;
 }
 

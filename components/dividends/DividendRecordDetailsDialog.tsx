@@ -1,5 +1,5 @@
 /**
- * Read-only dividend details opened from a table row or mobile card.
+ * A dividend's details, opened from a table row or a mobile card, with its edit and its delete.
  *
  * «Elimina» is here too (2026-12-04): below `desktop:` this is the only place a payment is acted on. It
  * arms in the footer and the reading says what the second press does, as Tracciamento's detail.

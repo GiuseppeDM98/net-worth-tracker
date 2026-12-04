@@ -71,7 +71,7 @@ export function describeMonthTrades(cell: Pick<AndamentoCell, 'traded' | 'soldEu
 export interface CellStrip {
   steps: readonly DayStep[];
   unit: LineUnit;
-  /** A class's days take no red or green (decision 14): one ink, darker when the weight rose. */
+  /** A class's days take no red or green (owner, 2026-11-23): one ink, darker when the weight rose. */
   neutral?: boolean;
 }
 
@@ -144,7 +144,7 @@ function AndamentoCellBody({ cell, measure }: { cell: AndamentoCell; measure: An
 function cellBlock(cell: AndamentoCell, measure: AndamentoMeasure, trades: ReturnType<typeof describeMonthTrades>) {
   if (!cell.snapshot) return <span className={BLOCK_CLASS} style={heatmapCellStyle(null)} title={NO_SNAPSHOT_TITLE} data-absence="snapshot" />;
   if (!cell.held) return <span className={BLOCK_CLASS} data-absence="held" />;
-  // A pension fund's month (decision 106): moved by its contributions alone, or not measurable — a «—» that says why.
+  // A pension fund's month, net of its contributions (owner, 2026-11-30): moved by its contributions alone, or not measurable — a «—» that says why.
   if (cell.stale || cell.incomplete) {
     const title = cell.stale ? STALE_TITLE : INCOMPLETE_TITLE;
     return (

@@ -177,7 +177,7 @@ beforeEach(() => {
   createAssetTransactionMock.mockResolvedValue({ transactionId: 'tx-1', derived: { quantity: 14 }, feeRow: 'written', priceEur: 50, feesEur: 2 });
 });
 
-describe('TradeProposalCard — a held instrument (D1)', () => {
+describe('TradeProposalCard — a held instrument', () => {
   it('prints the trade and posts ONE trade at «Conferma», never at render', async () => {
     createAssetTransactionMock.mockResolvedValueOnce({
       transactionId: 'tx-1', derived: { quantity: 14 }, feeRow: 'written', priceEur: 50, feesEur: 2,
@@ -210,7 +210,7 @@ describe('TradeProposalCard — a held instrument (D1)', () => {
   });
 });
 
-describe('TradeProposalCard — a new instrument (D2)', () => {
+describe('TradeProposalCard — a new instrument', () => {
   it('creates the instrument empty, then the trade on its id, and names both', async () => {
     const { container, recordProposal } = renderCard(buyDelta());
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
@@ -226,7 +226,7 @@ describe('TradeProposalCard — a new instrument (D2)', () => {
   });
 });
 
-describe('TradeProposalCard — the waits (D3)', () => {
+describe('TradeProposalCard — the waits', () => {
   const warningLine = (container: HTMLElement) => container.querySelector('.text-warning-foreground');
 
   it('waits for the quote: «Conferma» off, the wait line, no red line', async () => {
@@ -292,7 +292,7 @@ describe('TradeProposalCard — the waits (D3)', () => {
   });
 });
 
-describe('TradeProposalCard — another currency (D4)', () => {
+describe('TradeProposalCard — another currency', () => {
   const buyGamma = (overrides: Partial<TradeProposal> = {}) => buyAlfa({ assetId: 'a-gamma', quantity: 2, pricePerUnit: 100, fees: undefined, ...overrides });
 
   it('shows the rate of the day and the euro it makes', () => {
@@ -323,7 +323,7 @@ describe('TradeProposalCard — another currency (D4)', () => {
   });
 });
 
-describe('TradeProposalCard — a purchase that fails after the create (D5)', () => {
+describe('TradeProposalCard — a purchase that fails after the create', () => {
   it('keeps the instrument, says so, and retries the trade alone', async () => {
     createAssetTransactionMock.mockRejectedValueOnce(new Error('rete'));
     const { container, recordProposal, invalidate, setTrade } = renderCard(buyDelta());
@@ -348,7 +348,7 @@ describe('TradeProposalCard — a purchase that fails after the create (D5)', ()
   });
 });
 
-describe('TradeProposalCard — a bond, through the forms (D6, D6b)', () => {
+describe('TradeProposalCard — a bond, through the forms', () => {
   const buyBtp = (overrides: Partial<TradeProposal> = {}): TradeProposal => ({
     kind: 'buy', assetId: 'a-btp', dateIso: DAY, quantity: 5000, pricePerUnit: 99.5, fees: 3, accountId: 'acc-main',
     reason: 'Il BTP è nel blocco.', ...overrides,
@@ -416,7 +416,7 @@ describe('TradeProposalCard — a bond, through the forms (D6, D6b)', () => {
   });
 });
 
-describe('TradeProposalCard — a saved outcome (D7)', () => {
+describe('TradeProposalCard — a saved outcome', () => {
   it('a written card shows its line and the link, no buttons', () => {
     renderCard(buyAlfa(), { proposals: { 'trade:0': { status: 'written', writtenIds: ['tx-1'], at: NOW } } });
     expect(screen.getByText('registrata')).not.toBeNull();
@@ -431,7 +431,7 @@ describe('TradeProposalCard — a saved outcome (D7)', () => {
   });
 });
 
-describe('TradeProposalCard — a price said in another currency (D9)', () => {
+describe('TradeProposalCard — a price said in another currency', () => {
   it('asks the price in the instrument’s currency and posts the typed one', async () => {
     fx.data = { rate: 0.9, isLatest: false };
     renderCard(buyAlfa({ assetId: 'a-gamma', quantity: 2, pricePerUnit: 180, priceCurrency: 'EUR', fees: undefined }));

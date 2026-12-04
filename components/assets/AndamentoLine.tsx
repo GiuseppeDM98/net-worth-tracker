@@ -157,7 +157,7 @@ export function buildClassLinePoints(cells: readonly ClassCell[], measure: 'weig
 /**
  * The line the tab chose, as drawn points: a monthly series takes its label and its trade mark from the
  * row's cells (found by month); a daily one is labelled by the day and takes the mark of the trades of
- * THAT day (decision 103). A class has neither.
+ * THAT day (owner, 2026-11-29). A class has neither.
  */
 export function drawSeries(
   series: readonly SeriesPoint[],

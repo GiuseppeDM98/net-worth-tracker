@@ -33,8 +33,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   MEMBER-FILTERED `deductibleByYear`**, or one person's history leaks into another's plafond.
 
 ### Contributions (`lib/services/pensionContributionService.ts`)
-- **Client SDK, not an Admin route** — there is no multi-doc replay to serialise, and the only two-balance step is already
-  atomic inside `reconcileTransferCreate`. That is the discriminator against the trade ledger.
+- **Client SDK, not an Admin route** — there is no multi-doc replay to serialise, and every step that moves two balances is one
+  transaction (`reconcileTransferCreate`/`reconcileTransferDelete`, `applyBalanceEffects` for an edit). That is the discriminator against the trade ledger.
 - **Two write-side guards, both before anything is written**: the origin must be a real cash account
   (`updateCashAssetBalance` writes `quantity` directly, so a wrong origin subtracts euros from an ETF's share count) and
   `assertFundValueLivesInQuantity` must confirm the destination is a `pensionFund` priced at 1. **Write-side only** —
@@ -44,7 +44,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **`taxYear` is validated as ±1 year from `date`** and both roll-ups group by `taxYear`, NEVER `date.getFullYear()`.
   **Contributions never touch spending or savings, by construction** — TFR/employer create no `Expense`, voluntary
   creates a net-zero `transfer`. A nature needing a non-transfer `Expense` means re-auditing every consumer.
-- **The periodic statement (NAV overwrite) is NOT a contribution** — plain `updateAsset`. **Register the month's
+- **The periodic statement (NAV overwrite) is NOT a contribution** — `updatePensionFundValue`, or `updateAsset` from the fund's form. **Register the month's
   contributions FIRST, then overwrite "Valore attuale"**: the statement already includes them.
 - **Converting a pre-existing fund is a type EDIT, never delete + recreate** (`byAsset` is keyed by `assetId`): the submit
   branch reads the **stored** type so the edit goes through `updateAssetMetadata`, and the conversion deletes the asset's

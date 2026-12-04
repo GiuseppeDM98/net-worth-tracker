@@ -154,7 +154,7 @@ export async function scheduleFinalPremium(params: ScheduleCouponParams): Promis
 }
 
 export interface OpenedPositionParams {
-  asset: Pick<Asset, 'id' | 'bondDetails' | 'currency' | 'taxRate'>;
+  asset: Pick<Asset, 'id' | 'type' | 'bondDetails' | 'currency' | 'taxRate'>;
   quantityBefore: number;
   quantityAfter: number;
   userId: string;
@@ -167,11 +167,12 @@ export interface OpenedPositionParams {
  * created it — and the cron reseeds a bond only from a coupon it PAID in the catch-up window, which
  * a bond that never cashed one does not have. The record is created on today's quantity; a purchase
  * within two working days of the coupon date is corrected by the payment-day pass.
- * A no-op for anything but a bond going from 0 to a positive quantity.
+ * A no-op for anything but a bond going from 0 to a positive quantity; the type is asked, because the
+ * details survive a change of type (2026-12-04).
  */
 export async function scheduleCouponsForOpenedPosition(params: OpenedPositionParams): Promise<void> {
   const { asset, quantityBefore, quantityAfter, userId } = params;
-  if (!asset.bondDetails || quantityBefore !== 0 || quantityAfter <= 0) return;
+  if (asset.type !== 'bond' || !asset.bondDetails || quantityBefore !== 0 || quantityAfter <= 0) return;
 
   const scheduleParams: ScheduleCouponParams = {
     assetId: asset.id,

@@ -77,7 +77,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`staleTime: Infinity`, `isDailyMonthFinal`), the month in course and a copy taken while its month was open take the
   global five minutes. The prefix is persisted (doc/guide/cache-persistita.md), so «read once» means once a day per
   device at most. «Crea snapshot» invalidates `['daily-snapshots', uid]`. On the server `readDailyPoints(db, uid, from,
-  to)`. No page reads it yet; the archive started the day it shipped, with no reconstruction of the past.
+  to)`. Read by the hero's «3M» (panoramica.md), Andamento (patrimonio-andamento.md), Rendimenti's
+  «Sui giorni» (rendimenti.md), the Assistente and the Consulente (assistente-strumenti.md). The archive started the day it
+  shipped, with no reconstruction of the past (owner, 2026-11-23).
 
 ## Storico — a verdict over tiles (`app/dashboard/history/page.tsx`, `components/history/tiles/*`, `lib/utils/{storicoSummary,storicoNarrative}.ts`)
 

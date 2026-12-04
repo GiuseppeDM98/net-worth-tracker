@@ -145,7 +145,7 @@ export async function fetchPDFData(
       data.fire = await prepareFireData(userId, cachedExpenses!, fireNetWorth);
     }
 
-    // Performance: calculate metrics for selected time period (yearly = YTD, total = ALL)
+    // Performance: calculate metrics for selected time period (yearly = YTD, or January to December of a past year; total = ALL)
     if (sections.performance) {
       data.performance = await preparePerformanceData(
         userId,
@@ -557,7 +557,7 @@ async function prepareFireData(
  * Prepare performance data with all metrics for the selected time period.
  *
  * Fetches performance metrics (ROI, CAGR, TWR, IRR, Sharpe, Drawdown, YOC, Current Yield)
- * for the specified time filter (yearly = YTD, total = ALL).
+ * for the specified time filter (yearly = YTD, or January to December of a past year; total = ALL).
  *
  * Monthly exports are not supported as performance metrics require multiple time periods.
  *
@@ -567,10 +567,10 @@ async function prepareFireData(
  * net worth, house included, with no pension flow — so the PDF printed a different TWR and ROI
  * from the page under the same title, and told no one which perimeter it meant.
  *
- * @param userId - User ID for fetching settings and dividends
  * A yearly report opens on the previous December, as «YTD» does (2026-12-04): until then it received the
  * year's snapshots alone, January was the starting valuation and the window was one month shorter.
  *
+ * @param userId - User ID for fetching settings and dividends
  * @param allSnapshots - Every monthly snapshot of the account: the period is selected here
  * @param assets - Every asset of the account, to resolve the base
  * @param timeFilter - Time filter ('yearly' or 'total', monthly returns null)

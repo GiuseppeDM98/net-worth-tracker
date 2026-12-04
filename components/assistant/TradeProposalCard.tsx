@@ -141,7 +141,7 @@ interface TradeFxPreview {
 }
 
 /**
- * The euro preview of a foreign trade (C2): the rate the server will use and the euro it makes. A
+ * The euro preview of a foreign trade (doc/guide/registro-operazioni.md § A trade in a foreign currency): the rate the server will use and the euro it makes. A
  * preview only — the server decides. Module-level: a `try` with branches inside a render is not
  * lowered by the React Compiler.
  */

@@ -282,7 +282,7 @@ describe('buildInstrumentMatrix — the euro gain, net of buys and sales', () =>
   });
 });
 
-describe('buildInstrumentMatrix — an entry with no purchase is no gain (U11)', () => {
+describe('buildInstrumentMatrix — an entry with no purchase is no gain', () => {
   it('should read «no base» for a month entered with no buy in the Registro and start the euro YTD from it, and keep a bought entry net of its buy', () => {
     // casa appears in April at 300.000 (no trade), 301.000 in May; beta is bought in April (10 × 100), 1020 at its end.
     const snapshots = fullYear((slot) => [
@@ -308,7 +308,7 @@ describe('buildInstrumentMatrix — an entry with no purchase is no gain (U11)',
   });
 });
 
-describe('buildInstrumentMatrix — «Storico», every month with a snapshot (U10)', () => {
+describe('buildInstrumentMatrix — «Storico», every month with a snapshot', () => {
   it('should draw one column per snapshot across the years, never bridge a gap, and measure «Da sempre» from the first month that holds it', () => {
     // December 2024 and 2025 without March; alfa +1 a month from 100, gamma from June.
     const snapshots = fullYear((slot) => [row('alfa', 10, 100 + slot), ...(slot >= 6 ? [row('gamma', 4, 50 + (slot - 6) * 2)] : [])], [3]);

@@ -212,8 +212,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`settlesBeforeMaturity`). **The record at maturity** is owed on the smaller of the count and the quantity the ledger
   gives for its date: `reconcileAnnouncedDividend`'s fourth argument (`premiumQuantity`), read from the asset by
   `readPremiumQuantity` for the reconcile after a trade and again on the payment day; at 0 the record is deleted,
-  and `scheduleFinalPremium` writes none. Only an asset of type `bond`: details left on an instrument whose type was
-  changed are not read (`premiumDetailsOf`).
+  and `scheduleFinalPremium` writes none. Only an asset of type `bond`: the details left on an instrument whose type was
+  changed are not read — by `premiumDetailsOf`, and, coupons included, by the form's save, a purchase from 0 and the cron's
+  next coupon (2026-12-04: until then those three kept scheduling on them).
 - **A coupon per unit is stored as the decimal it is, not its binary neighbour** (2026-10-07,
   `lib/utils/floatNoise.ts`): `(1,3 / 100 / 2) × 1000` is 6.500000000000001 in binary, and a BTP Valore showed
   it in «Importo lordo per unità». It cannot be cents — a BTP€i per 1 € of nominal has five or six meaningful decimals —
@@ -433,6 +434,9 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
   of the trade it came from (a toast reminds the owner to check the form); a purchase at issue recorded AFTER a
   market purchase leaves the count at the market quantity until the owner corrects it; a premium typed by hand beside
   the automatic one is a second record, and both show.
+- **A bond whose type is changed keeps what was already announced** (2026-12-04): nothing new is scheduled, but the pending
+  coupon and premium stay and, the count being no longer read, a trade brings the premium to the whole holding. Delete
+  them in Dividendi before or after the change.
 - **The rateo is stored net** (2026-12-01): gross = net, tax 0 — the statement's figure. A month whose only row is a
   rateo paid shows a negative income.
 
@@ -455,7 +459,7 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
   payment dated today or later credits, so arrears never count twice). The income row is there, without an account:
   adjust the balance by hand or link the row from Tracciamento.
 - **A single coupon at maturity** (2026-10-10): YOC and the current yield of a BTP Valore Insieme read 0 until the coupon is paid — the registry holds one future payment and the yields measure what was received; the coupon's note states the capitalisation the OWNER chose (compound), not a figure the MEF published — the scheda of 16/10 is the check; a step-up schedule saved on a bond later switched to «Unica a scadenza» is dropped by the form (`showStepUp` off), by design.
-- **Dividendi**: the payments table dropped *Tax/Netto/Costo per azione*; the calendar day opens the day dialog instead of filtering; under «Mese» no month arrows, under «Anno» they stop at January/December; the list toolbar is rendered twice (desktop and phone, one hidden). The yield never follows the period (TTM on the current holding); the DPS running-year column is a partial sum; no `averageCost` → the tile becomes an explanation. Since 2026-09-14: Chi paga di più ranks only the HELD payers while its aside's total is the whole period's (the «venduti» row closes the gap); the verdict's «da 3 strumenti» counts sold payers too, on purpose; an edit form opens with the picker focused and its list open (Radix focuses the first field); a phone has no delete for a payment; the Dividendi axis options are `radio`, not `tab`, in a spec.
+- **Dividendi**: the payments table dropped *Tax/Netto/Costo per azione*; the calendar day opens the day dialog instead of filtering; under «Mese» no month arrows, under «Anno» they stop at January/December; the list toolbar is rendered twice (desktop and phone, one hidden). The yield never follows the period (TTM on the current holding); the DPS running-year column is a partial sum; no `averageCost` → the tile becomes an explanation. Since 2026-09-14: Chi paga di più ranks only the HELD payers while its aside's total is the whole period's (the «venduti» row closes the gap); the verdict's «da 3 strumenti» counts sold payers too, on purpose; an edit form opens with the picker focused and its list open (Radix focuses the first field); the Dividendi axis options are `radio`, not `tab`, in a spec.
 - **The form's dates left on «today» are the day's start** (2026-11-25, `startOfToday` in `DividendDialog.tsx`), as
   a typed date (`T00:00:00`): with the clock of the form's opening a payment of today was later than the tab's
   `now` (read once, at its mount) and showed «Attesa» among the announced until a reload. A record saved before

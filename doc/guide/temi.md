@@ -454,7 +454,8 @@ floor from a drawing: LIGHTNESS alone moved, hue and chroma never.
 - **`--ai-accent` is one value per mode, re-pitched in five blocks**: Retro Arcade `0.475` light and `0.73` dark, Solar Dusk and Elegant
   Luxury dark `0.665`, Midnight Bloom dark `0.75`. A new theme whose card reads under 4,5:1 declares its own lightness; `--ai-glow` follows.
 - **The shell's quiet texts are `text-muted-foreground`**, never a faded `text-sidebar-foreground/NN`: at 60 % six blocks of
-  sixteen read under the floor. Retro Arcade dark's one ink (`--foreground` and its card, popover and sidebar twins) is `0.7359`.
+  sixteen read under the floor. Two fades stay above theirs: a drawer item not active at `/80` (text, 4,65:1 at worst) and the
+  tablet rail's icons at `/70` (no text, 3,89:1). Retro Arcade dark's one ink (`--foreground` and its card, popover and sidebar twins) is `0.7359`.
 - **`--chart-3` light also lives in `PRINT_CHART_HEX`** (`#d18200`): a slot re-pitched in `:root` moves the emails and the PDF with it.
 
 ## Per-page blind spots

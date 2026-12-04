@@ -9,9 +9,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Asset, BondDetails } from '@/types/assets';
 
-const { updateAssetMetadata, scheduleFinalPremium } = vi.hoisted(() => ({
+const { updateAssetMetadata, scheduleFinalPremium, scheduleNextCoupon } = vi.hoisted(() => ({
   updateAssetMetadata: vi.fn<(assetId: string, updates: Partial<Asset>) => Promise<void>>(async () => {}),
   scheduleFinalPremium: vi.fn(),
+  scheduleNextCoupon: vi.fn(async () => ({ scheduled: false })),
 }));
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
@@ -34,7 +35,7 @@ vi.mock('@/lib/services/assetService', () => ({
 vi.mock('@/lib/services/assetTransactionService', () => ({ deleteAllAssetTransactionsForAsset: vi.fn() }));
 vi.mock('@/lib/services/assetAllocationService', () => ({ addSubCategory: vi.fn() }));
 vi.mock('@/lib/services/couponScheduling', () => ({
-  scheduleNextCoupon: vi.fn(async () => ({ scheduled: false })),
+  scheduleNextCoupon,
   scheduleFinalPremium,
 }));
 vi.mock('@/lib/utils/authFetch', () => ({
@@ -92,6 +93,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   updateAssetMetadata.mockClear();
   scheduleFinalPremium.mockClear();
+  scheduleNextCoupon.mockClear();
 });
 
 describe('AssetDialog — the units a final premium is owed on', () => {
@@ -152,5 +154,29 @@ describe('AssetDialog — the units a final premium is owed on', () => {
     save();
     await waitFor(() => expect(updateAssetMetadata).toHaveBeenCalledTimes(1));
     expect(savedDetails().finalPremiumQuantity).toBe(600);
+  });
+
+  // 2026-12-04: the form kept the details of the bond it was and scheduled on them. Red without the type test.
+  it('schedules nothing on a bond whose type is changed, and on the bond itself still does', async () => {
+    const { unmount } = renderDialog({ asset: btpProva(1000) });
+    await screen.findByDisplayValue('BTP Prova 2032');
+    save();
+    await waitFor(() => expect(scheduleFinalPremium).toHaveBeenCalledTimes(1));
+    expect(scheduleNextCoupon).toHaveBeenCalledTimes(1);
+    unmount();
+
+    updateAssetMetadata.mockClear();
+    scheduleFinalPremium.mockClear();
+    scheduleNextCoupon.mockClear();
+    renderDialog({ asset: btpProva(1000) });
+    await screen.findByDisplayValue('BTP Prova 2032');
+    // Radix mirrors the select in a native one, which jsdom can change.
+    const type = [...document.querySelectorAll('select')].find((el) => [...el.options].some((o) => o.value === 'etf'));
+    fireEvent.change(type!, { target: { value: 'etf' } });
+    save();
+    await waitFor(() => expect(updateAssetMetadata).toHaveBeenCalledTimes(1));
+    expect(updateAssetMetadata.mock.calls[0][1].type).toBe('etf');
+    expect(scheduleNextCoupon).not.toHaveBeenCalled();
+    expect(scheduleFinalPremium).not.toHaveBeenCalled();
   });
 });

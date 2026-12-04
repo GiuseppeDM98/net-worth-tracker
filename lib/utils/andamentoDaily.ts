@@ -233,7 +233,7 @@ export interface DayTrades {
 }
 
 /**
- * An instrument's trades by Italian day, for the marks of a daily line (decision 103: a daily point
+ * An instrument's trades by Italian day, for the marks of a daily line (owner, 2026-11-29: a daily point
  * carries its month's mark on the trade's day). The migration's opening position and an adjustment
  * move no money and mark nothing, as in the monthly matrix.
  */

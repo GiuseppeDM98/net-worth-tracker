@@ -94,7 +94,7 @@ function pointsText(points: number): string {
 
 /**
  * The verdict of the «Classi» view: the class whose weight moved most since the base. Always neutral:
- * a weight that rises is not a judgement, it says how the net worth shifted (decision 14). The window
+ * a weight that rises is not a judgement, it says how the net worth shifted (owner, 2026-11-23). The window
  * measured is named — «Da inizio anno», «Da marzo» when the base is not the previous December, «Nel
  * 2025» on a past year, «Da gen 2024» over the whole history.
  */
