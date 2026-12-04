@@ -27,7 +27,9 @@ describe('initialAnswers', () => {
     expect(answers).toMatchObject({ kind: 'purchase', event: 'preliminare', eventDateIso: '2026-06-15', accountId: 'acc', isPrimaryResidence: true });
     expect(answers.costs.notary?.category).toEqual({ categoryId: 'casa', subCategoryId: 'casa-notaio' });
     expect(answers.mortgageCategory).toEqual({ categoryId: 'mutuo' });
-    expect(answers.mortgage.firstInstalmentIso).toBe('2026-07-15');
+    // The first instalment is proposed at the end of the month after the event, every one at month end.
+    expect(answers.mortgage).toMatchObject({ firstInstalmentIso: '2026-07-31', endOfMonth: true });
+    expect(answers.homeInsurance).toMatchObject({ firstIso: '2026-07-31', endOfMonth: true });
   });
 
   it('should start on a saved default over the suggestion', () => {
@@ -95,6 +97,24 @@ describe('realEstateOperationReducer', () => {
     // On «Rivaluta», the price changed to the recorded value: «Avanti» moves on from its place.
     const draft = realEstateOperationReducer(at('rivaluta', answersWith({ kind: 'sale', event: 'rogito', propertyId: 'house', price: 130000, depositsReceived: 0 })), { type: 'next', context });
     expect(draft.screen).toBe('estinzione');
+  });
+
+  it('should move the proposed first instalment with the event’s day, a future one included', () => {
+    const draft = realEstateOperationReducer(initialDraft(answersWith({})), { type: 'patch', patch: { eventDateIso: '2026-12-10' } });
+    expect(draft.answers.eventDateIso).toBe('2026-12-10');
+    expect(draft.answers.mortgage.firstInstalmentIso).toBe('2027-01-31');
+    expect(draft.answers.homeInsurance.firstIso).toBe('2027-01-31');
+  });
+
+  it('should keep a first instalment the owner typed when the event’s day moves, and move nothing on a day being typed', () => {
+    const typed = answersWith({ mortgage: { principal: null, ratePct: null, years: null, firstInstalmentIso: '2026-08-10', endOfMonth: false, instalmentOverride: null } });
+    expect(realEstateOperationReducer(initialDraft(typed), { type: 'patch', patch: { eventDateIso: '2026-12-10' } }).answers.mortgage.firstInstalmentIso).toBe('2026-08-10');
+    expect(realEstateOperationReducer(initialDraft(answersWith({})), { type: 'patch', patch: { eventDateIso: '' } }).answers.mortgage.firstInstalmentIso).toBe('2026-07-31');
+  });
+
+  it('should start a life policy, and the loan that finances it, on the mortgage’s first date and its month-end choice', () => {
+    const draft = realEstateOperationReducer(initialDraft(answersWith({})), { type: 'addLifePolicy' });
+    expect(draft.answers.lifePolicies[0]).toMatchObject({ firstIso: '2026-07-31', endOfMonth: true, loan: { firstInstalmentIso: '2026-07-31', endOfMonth: true } });
   });
 
   it('should add, edit and remove a life policy', () => {

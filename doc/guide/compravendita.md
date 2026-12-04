@@ -35,17 +35,38 @@
 - **Suites to run after a change here**: `realEstateOperationPlan`, `realEstateOperationDraft`,
   `realEstateOperationNarrative`, `realEstateOperationService`, `propertyTransfer`, `propertyLink`, `dialogNarrative`,
   `settingsDraft`, `settingsRoundTrip`, `reactCompilerCoverage` · **Browser** `e2e/assets.compravendita.spec.ts`
-  (the five acts on the base seed — the second house takes the mortgage above the residual —, every write read back from Firestore; two decoy series in calendar — a debt and a
+  (the six acts on the base seed — the second house takes the mortgage above the residual, a third a rogito dated ten days ahead: house and loan now, rows pending, twelve month-end instalments —, every write read back from Firestore; two decoy series in calendar — a debt and a
   life policy of no house — are planted so the sale's pre-tick has something to leave unticked: the base seed has no
   future series of its own).
 
 ## The path
 
 - **One EVENT per run, written the day it happens** (owner, 2026-10-21): the preliminare (the deposit, the agency),
-  then — another run — the rogito (the rest). A date after today is refused on the first screen: the property and
-  the loans are created when «Conferma» is pressed, so a rogito typed ahead would show the debt months early. The
-  rows the run writes still follow the app's one settlement rule: a mortgage's first instalment next month waits for
-  its date (`balancePending`).
+  then — another run — the rogito (the rest). The rows the run writes follow the app's one settlement rule: a
+  mortgage's first instalment next month waits for its date (`balancePending`).
+- **A date AHEAD is taken, on all four events** (owner, 2026-12-04 — a rogito whose costs are known before the day).
+  **The net worth does not move before the day** (owner, same day, at the tour: a policy loan confirmed days
+  early lowered it at once). Every transfer and expense is a row dated that day, «In calendario» until
+  `settleDueBalances` moves the accounts; what is NO row waits too, on the PROPERTY's document
+  (`Asset.scheduledEffects`, lib/utils/scheduledAssetEffects.ts): `plan.effectsOnIso` (the event's day when after
+  today, else null) makes the executor create each loan at ZERO debt with `startsOnIso` and leave, through
+  `scheduleAssetEffect` (`arrayUnion`, one effect per step), the deltas that the same steps apply at once on the day
+  itself — the loan's principal, the house's rise and the mortgage's excess on the account (`requires` the mortgage:
+  no rise without the loan), a sale's revaluation, a loan closed with the price. `applyDueAssetEffects`
+  (lib/server/scheduledAssetEffects.ts) lands them in the snapshot route BEFORE the rows' settlement — the evening
+  cron, or the day's first «Crea snapshot» —, one transaction per property, idempotent, an effect WHOLE or dropped
+  when one of its assets is gone or someone else's. On the property and not in a collection: it is read, mirrored,
+  shared and deleted with the house. «Conferma» writes at once only the house and the loans (at zero), and stops a
+  sale's ticked series. A loan at zero with `startsOnIso` reads «Dal 10 dic 2026», not «Estinto»
+  (`describeZeroDebtChip`). The summary says which is which (`describeFutureRun`: «Lo stesso giorno: …», «Subito,
+  alla conferma: …»; null when the date is not ahead), the closing sentence that the rows are in calendar.
+- **A series' first date, and «L’ultimo giorno di ogni mese»** (owner, 2026-12-04): `SeriesStartField` on the four
+  series of the path (the mortgage, the home policy paid monthly, a life policy paid monthly, the instalments of a
+  policy loan) — a date and a tick, `endOfMonth` on the answer. Ticked, the first date is snapped to its month's end
+  (`firstDateOf`), the last one too (`seriesLastIso`), and the executor writes `recurringDay: LAST_DAY_OF_MONTH`
+  (doc/guide/cashflow.md § recurring). Proposed: the end of the month AFTER the event, ticked
+  (`defaultFirstInstalmentIso`); a first date still on that proposal follows the event's date when it moves
+  (`followEventDate`), one typed by hand stays; a policy starts on the mortgage's tick.
 - **One question per screen, «Indietro» always** — the Consulente's card (doc/guide/consulente.md), so the reader
   learns one shape. `screensFor` keeps the screens an answer set needs, in `REAL_ESTATE_OPERATION_SCREENS` order:
   the mortgage BEFORE the balance at a purchase (the balance is the price minus the mortgage; **with a mortgage above
@@ -157,6 +178,26 @@ path — one column at 720px, one card per screen, 44px buttons below `desktop:`
 - **The Assistente never records the purchase or the sale of a house** (2026-12-01): its contract sends the
   user here, with «Compravendita»; Registra's asset card only adds a property the user already owns (and its
   mortgage), moving no money.
+- **Between a «Conferma» dated ahead and its day nothing has happened, and nothing undoes it** (2026-12-04): the
+  house and the loans stand at zero, the series of a sale are already stopped. A run repeated on the same house
+  before the day counts neither the rows in calendar (next bullet) nor the effects waiting. To cancel: delete the
+  rows in Cashflow and the loans in Patrimonio — an effect that needs a deleted loan is dropped on the day —, or the
+  house, which takes every effect with it; a debt typed by hand on the loan before the day is ADDED to on the day.
+  The effects land with the snapshot route: on a day with no cron and no «Crea snapshot» they land at the next one.
+  The day itself is not walked in the browser (the clock): `serverScheduledAssetEffects.test.ts` runs the real
+  function on an in-memory Admin Firestore, the E2E reads what «Conferma» leaves waiting.
+- **An amount of euro is typed the Italian way** (owner, 2026-12-04, at the tour: «12.345,67» in a `type="number"`
+  field had become 12,35 € — the browser takes the dot for the decimal mark): `MoneyField`
+  (`components/ui/path-fields.tsx`) is a TEXT field read by `parseItalianAmount` (`lib/utils/italianAmount.ts`: dots
+  in groups of three are thousands, an amount has two decimals at most) and says under it what it read («Letto:
+  12.345,67 €.») from a typed mark or a thousand up. Every amount of the path and of the plan of accumulation;
+  percentages, years and months stay `NumberField`.
+- **«Entrambi» as the insured, on a policy tied to the house only** (owner, 2026-12-04 — one CPI on both holders,
+  one premium, no figure per person): `INSURED_EVERYONE`, offered with two members or more («Tutti» above two,
+  `everyoneLabel`); the policy, its loan and its instalments then carry no name («Prestito polizza vita»). Left on a
+  policy turned personal it is no answer: the screen asks again (`insuresEveryone`), a person's spending needs a person.
+- **Month-end is day 31, with no field of its own**: a series typed on the 31st elsewhere reads «l’ultimo giorno»
+  too, which is what it does; the tick is offered on a monthly cadence only.
 - **The value check reads today's value**: a transfer out of a property still in calendar is not counted against
   the next one, and a rogito's revaluation does not move `lastPriceUpdate` (like a transfer onto a property, the
   sub-line keeps «valore a mano dal …» of the last hand-typed value).

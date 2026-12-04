@@ -10,6 +10,7 @@ import {
   where,
   deleteField,
   runTransaction,
+  arrayUnion,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
@@ -20,6 +21,7 @@ import { costBasisPerUnitEur, fiscalCostPerUnitEur, unitPriceEur } from '@/lib/u
 import { CHECKING_ACCOUNT_STAMP_DUTY_EUR, CHECKING_ACCOUNT_STAMP_DUTY_THRESHOLD_EUR } from '@/lib/constants/stampDuty';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { AllocationRole, Asset, AssetFormData, BondDetails, isLoanAsset } from '@/types/assets';
+import type { ScheduledAssetEffect } from '@/lib/utils/scheduledAssetEffects';
 
 const ASSETS_COLLECTION = 'assets';
 
@@ -492,6 +494,15 @@ export async function updateCashAssetBalancesAtomic(
   if (userId) {
     await invalidateDashboardOverviewSummary(userId, 'cash_asset_balance_updated');
   }
+}
+
+/**
+ * Leaves an effect waiting on a property for its day (lib/utils/scheduledAssetEffects.ts): the
+ * server applies it beside the rows in calendar. `arrayUnion`, so two steps of one run never
+ * overwrite each other.
+ */
+export async function scheduleAssetEffect(anchorAssetId: string, effect: ScheduledAssetEffect): Promise<void> {
+  await updateDoc(doc(db, ASSETS_COLLECTION, anchorAssetId), { scheduledEffects: arrayUnion(removeUndefinedFields(effect)), updatedAt: new Date() });
 }
 
 /**

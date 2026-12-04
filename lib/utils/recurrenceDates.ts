@@ -140,6 +140,24 @@ function daysInMonth(year: number, monthIndex: number): number {
   return new Date(year, monthIndex + 1, 0).getDate();
 }
 
+/**
+ * «L'ultimo giorno del mese» as a series stores it (owner, 2026-12-04): day 31, which the clamp of
+ * `buildRecurrenceDates` already lands on the 28th, 29th or 30th of a shorter month. No field of its
+ * own: a series saved on the 31st before the choice existed behaves the same, so it reads the same.
+ */
+export const LAST_DAY_OF_MONTH = 31;
+
+/** Whether a stored day means «the last day of every month». */
+export function isLastDayOfMonth(recurringDay: number | undefined): boolean {
+  return recurringDay === LAST_DAY_OF_MONTH;
+}
+
+/** The last day of the month `iso` (`YYYY-MM-DD`) falls in: 2027-02-10 → 2027-02-28. */
+export function endOfMonthIso(iso: string): string {
+  const [year, month] = iso.split('-').map(Number);
+  return `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth(year, month - 1)).padStart(2, '0')}`;
+}
+
 const MONTH_NAMES_IT = [
   'gennaio',
   'febbraio',
@@ -174,5 +192,6 @@ export function describeRecurrence(
   if (resolveRecurrenceFrequency(frequency) === 'yearly') {
     return `Ogni anno, il ${recurringDay} ${MONTH_NAMES_IT[date.getMonth()]}`;
   }
+  if (isLastDayOfMonth(recurringDay)) return 'Ogni mese, l’ultimo giorno';
   return `Ogni mese, il giorno ${recurringDay}`;
 }

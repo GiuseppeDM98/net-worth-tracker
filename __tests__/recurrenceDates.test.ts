@@ -5,6 +5,9 @@ import {
   canTypeRecur,
   describeRecurrence,
   DEFAULT_RECURRENCE_FREQUENCY,
+  endOfMonthIso,
+  isLastDayOfMonth,
+  LAST_DAY_OF_MONTH,
   MAX_RECURRENCE_OCCURRENCES,
   resolveRecurrenceFrequency,
 } from '@/lib/utils/recurrenceDates';
@@ -253,6 +256,34 @@ describe('recurrenceDates', () => {
 
     it('should return null when the day is unknown, so the caller can omit the row', () => {
       expect(describeRecurrence('monthly', undefined, localMidnight('2026-03-10'))).toBeNull();
+    });
+
+    it('should read a monthly day 31 as the last day, on a short month too', () => {
+      expect(describeRecurrence('monthly', 31, localMidnight('2027-02-28'))).toBe('Ogni mese, l’ultimo giorno');
+      // A yearly series keeps its month, so its 31 is a date and not a month-end rule.
+      expect(describeRecurrence('yearly', 31, localMidnight('2026-12-31'))).toBe('Ogni anno, il 31 dicembre');
+    });
+  });
+
+  describe('the last day of the month', () => {
+    it('should be day 31, and no other', () => {
+      expect(LAST_DAY_OF_MONTH).toBe(31);
+      expect(isLastDayOfMonth(31)).toBe(true);
+      expect(isLastDayOfMonth(30)).toBe(false);
+      expect(isLastDayOfMonth(undefined)).toBe(false);
+    });
+
+    it('should land a series from 28 febbraio on every month’s end, where its own day would stay on the 28th', () => {
+      const start = localMidnight('2027-02-28');
+      expect(buildRecurrenceDates({ start, frequency: 'monthly', count: 4, dayOfMonth: LAST_DAY_OF_MONTH }).map(toCalendar)).toEqual(['2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31']);
+      expect(buildRecurrenceDates({ start, frequency: 'monthly', count: 3 }).map(toCalendar)).toEqual(['2027-02-28', '2027-03-28', '2027-04-28']);
+    });
+
+    it('should give the last day of a date’s month, leap years included', () => {
+      expect(endOfMonthIso('2027-02-10')).toBe('2027-02-28');
+      expect(endOfMonthIso('2028-02-01')).toBe('2028-02-29');
+      expect(endOfMonthIso('2027-01-31')).toBe('2027-01-31');
+      expect(endOfMonthIso('2026-12-10')).toBe('2026-12-31');
     });
   });
 });

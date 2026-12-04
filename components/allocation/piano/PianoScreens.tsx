@@ -45,7 +45,7 @@ import { cachedFormatCurrencyEUR, formatNumberIt } from '@/lib/utils/formatters'
 import type { MonthlySavingsMedian } from '@/lib/hooks/useMonthlySavingsMedian';
 import { cn } from '@/lib/utils';
 import { ChoiceList, type ChoiceListOption } from '@/components/ui/choice-list';
-import { NumberField, PATH_FIELD_HEIGHT_CLASS, numberOrNull } from '@/components/ui/path-fields';
+import { MoneyField, NumberField, PATH_FIELD_HEIGHT_CLASS, numberOrNull } from '@/components/ui/path-fields';
 import { PATH_BUTTON_CLASS } from '@/components/ui/path-card';
 import { SegmentedPill } from '@/components/ui/segmented-pill';
 import { NarrativeText } from '@/components/ui/narrative-text';
@@ -135,7 +135,7 @@ export function VersamentoScreen({ answers, dispatch, savingsMedian }: PianoScre
   const suggestion = suggestMonthlyInflow(savingsMedian?.medianEur);
   return (
     <>
-      <NumberField id="plan-inflow" label="Ogni mese, in euro" value={answers.monthlyInflowEur} onChange={(monthlyInflowEur) => dispatch({ type: 'set', patch: { monthlyInflowEur } })} />
+      <MoneyField id="plan-inflow" label="Ogni mese, in euro" value={answers.monthlyInflowEur} onChange={(monthlyInflowEur) => dispatch({ type: 'set', patch: { monthlyInflowEur } })} />
       {suggestion !== null && savingsMedian && (
         <div className="flex flex-col items-start gap-2">
           <p className={NOTE_CLASS}>{describeSuggestedInflow(suggestion, savingsMedian.months)}</p>
@@ -198,7 +198,7 @@ export function RiservaScreen({ answers, dispatch, context }: PianoScreenProps) 
   const computed = resolvePathReserve({ ...answers, reserveEur: null }, context);
   return (
     <>
-      <NumberField id="plan-reserve" label="Riserva, in euro" value={resolvePathReserveEur(answers, context)} onChange={(reserveEur) => dispatch({ type: 'set', patch: { reserveEur } })} />
+      <MoneyField id="plan-reserve" label="Riserva, in euro" value={resolvePathReserveEur(answers, context)} onChange={(reserveEur) => dispatch({ type: 'set', patch: { reserveEur } })} />
       <p className={NOTE_CLASS}>{describePathReserveSource(computed.quotaEur, computed.otherCashEur)}</p>
       {answers.reserveEur !== null && (
         <Button type="button" variant="link" className={cn(PATH_BUTTON_CLASS, 'self-start px-0')} onClick={() => dispatch({ type: 'set', patch: { reserveEur: null } })}>

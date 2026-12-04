@@ -33,7 +33,7 @@ import { categoryMatchKey } from '@/lib/utils/expenseCategoryMatching';
 import { cachedFormatCurrencyEUR, formatDate } from '@/lib/utils/formatters';
 import { debtBalanceOf, splitInstalment } from '@/lib/utils/mortgageRepayment';
 import { exceedsPropertyValue, propertyValueAvailable } from '@/lib/utils/propertyTransfer';
-import { buildRecurrenceDates, canTypeRecur, MAX_RECURRENCE_OCCURRENCES } from '@/lib/utils/recurrenceDates';
+import { buildRecurrenceDates, canTypeRecur, isLastDayOfMonth, MAX_RECURRENCE_OCCURRENCES } from '@/lib/utils/recurrenceDates';
 
 export const EXPENSE_PROPOSAL_LANGUAGE = 'expense-proposal';
 /** The cards one message may carry: a block past the fifth renders as code (the prompt says so too). */
@@ -582,7 +582,9 @@ export function resolveExpenseProposal(p: ExpenseProposal, refs: ExpenseProposal
     form.recurringDay = recurringDay;
     // Where the series REALLY starts: in the date's month, on the day asked (clamped), as the service writes it.
     const dates = buildRecurrenceDates({ start: new Date(`${p.dateIso}T00:00:00`), frequency: p.recurring.frequency, count: p.recurring.count, dayOfMonth: p.recurring.day });
-    labels.series = `${p.recurring.count} occorrenze ${SERIES_FREQUENCY_LABELS[p.recurring.frequency]}, dal ${formatDate(dates[0])} al ${formatDate(dates[dates.length - 1])}`;
+    // A monthly series on day 31 follows the month's end: the card says so, the two dates alone do not.
+    const atMonthEnd = p.recurring.frequency === 'monthly' && isLastDayOfMonth(recurringDay) ? ', l’ultimo giorno del mese' : '';
+    labels.series = `${p.recurring.count} occorrenze ${SERIES_FREQUENCY_LABELS[p.recurring.frequency]}${atMonthEnd}, dal ${formatDate(dates[0])} al ${formatDate(dates[dates.length - 1])}`;
   }
 
   // ── Cost centre ──

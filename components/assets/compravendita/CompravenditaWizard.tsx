@@ -25,7 +25,7 @@ import {
   type RealEstateDraftContext,
 } from '@/lib/utils/realEstateOperationDraft';
 import { buildRealEstatePlan, figuresOf, propertyNameOf } from '@/lib/utils/realEstateOperationPlan';
-import { describeDone, describePartialFailure, describePlanStep, describeScreenBlock, firstScreenRefusal, screenCopy, type PlanNames } from '@/lib/utils/realEstateOperationNarrative';
+import { describeDone, describeFutureRun, describePartialFailure, describePlanStep, describeScreenBlock, firstScreenRefusal, screenCopy, type PlanNames } from '@/lib/utils/realEstateOperationNarrative';
 import { executeRealEstatePlan } from '@/lib/services/realEstateOperationService';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { PATH_BUTTON_CLASS, PathCard, PathDoneCard } from '@/components/ui/path-card';
@@ -64,6 +64,8 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
   // moved in another tab cannot slip past a refusal (2026-11-12).
   const refusal = screen === 'riepilogo' ? firstScreenRefusal(screensFor(answers, context), answers, context) : null;
   const plan = useMemo(() => (screen === 'riepilogo' ? buildRealEstatePlan(answers, context) : null), [screen, answers, context]);
+  // An event dated ahead: the summary says what waits for the day and what «Conferma» writes at once.
+  const futureRun = plan ? describeFutureRun(plan, answers.eventDateIso, context.todayIso) : null;
 
   const names: PlanNames = {
     assetName: (id) => context.assets.find((asset) => asset.id === id)?.name ?? 'un conto',
@@ -83,7 +85,7 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
     }
     if (result.failedAt === null) {
       clearStoredDraft(storage, ownerId);
-      setRun({ kind: 'done', message: describeDone(answers, propertyName, result.total) });
+      setRun({ kind: 'done', message: describeDone(answers, propertyName, result.total, context.todayIso) });
       return;
     }
     const failedStep = describePlanStep(plan.steps[result.failedAt], names);
@@ -123,7 +125,7 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
     <PathCard
       step={{ index: position.index, total: position.total, theme: copy.eyebrow }}
       question={copy.question}
-      help={copy.help}
+      help={futureRun ? `${copy.help} ${futureRun}` : copy.help}
       back={{ onClick: () => dispatch({ type: 'back', context }), disabled: position.index === 0 || running }}
       restart={{ onConfirm: restart, disabled: running }}
       status={statusText ? { tone: run.kind === 'failed' ? 'failure' : 'warning', text: statusText } : null}

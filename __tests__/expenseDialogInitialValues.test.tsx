@@ -154,4 +154,27 @@ describe('ExpenseDialog — initialValues of a transfer, an instalment, a series
     fireEvent.change(field('date')!, { target: { value: '2026-10-21' } });
     await waitFor(() => expect(field('recurringDay')?.value).toBe('21'));
   });
+
+  it('switches a monthly series onto the last day of the month, and keeps it when the date moves (2026-12-04)', async () => {
+    renderDialog({ ...PROPOSED, isRecurring: true, recurringFrequency: 'monthly', recurringCount: 3, recurringDay: 5 });
+    await waitFor(() => expect(field('recurringLastDay')?.getAttribute('aria-checked')).toBe('false'));
+    fireEvent.click(field('recurringLastDay')!);
+    await waitFor(() => expect(field('recurringDay')?.value).toBe('31'));
+    expect(field('recurringLastDay')?.getAttribute('aria-checked')).toBe('true');
+    // The preview is the service's own dates: ottobre has 31 days, novembre 30.
+    expect(screen.getByText('Verranno create 3 voci, dal 31/10/2026 al 31/12/2026.')).not.toBeNull();
+    // A moved date does not take a chosen month-end with it.
+    fireEvent.change(field('date')!, { target: { value: '2026-11-10' } });
+    await waitFor(() => expect(screen.getByText('Verranno create 3 voci, dal 30/11/2026 al 31/01/2027.')).not.toBeNull());
+    expect(field('recurringDay')?.value).toBe('31');
+    // Off: back to the date's own day.
+    fireEvent.click(field('recurringLastDay')!);
+    await waitFor(() => expect(field('recurringDay')?.value).toBe('10'));
+  });
+
+  it('offers the last day of the month on a monthly series only', async () => {
+    renderDialog({ ...PROPOSED, isRecurring: true, recurringFrequency: 'yearly', recurringCount: 3, recurringDay: 5 });
+    await waitFor(() => expect(field('recurringCount')?.value).toBe('3'));
+    expect(field('recurringLastDay')).toBeNull();
+  });
 });

@@ -7,14 +7,14 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/services/assetService', () => ({ createAsset: vi.fn(), updateCashAssetBalancesAtomic: vi.fn() }));
+vi.mock('@/lib/services/assetService', () => ({ createAsset: vi.fn(), scheduleAssetEffect: vi.fn(), updateCashAssetBalancesAtomic: vi.fn() }));
 vi.mock('@/lib/services/costCenterService', () => ({ createCostCenter: vi.fn() }));
 vi.mock('@/lib/services/expenseCategoryService', () => ({ ensureTransferCategory: vi.fn() }));
 vi.mock('@/lib/services/expenseService', () => ({ createExpenseSettledOnDate: vi.fn(), deleteExpenseRows: vi.fn(), getFeesOf: vi.fn() }));
 vi.mock('@/lib/services/cashBalanceReconciliation', () => ({ applyBalanceEffects: vi.fn(), reverseAppliedBalances: vi.fn() }));
 vi.mock('@/lib/services/debtRepaymentService', () => ({ applyDebtRepayments: vi.fn() }));
 
-import { createAsset, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
+import { createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
 import { createExpenseSettledOnDate, deleteExpenseRows, getFeesOf } from '@/lib/services/expenseService';
@@ -50,6 +50,62 @@ describe('ownershipFields', () => {
   });
 });
 
+describe('executeRealEstatePlan — an event dated ahead (owner, 2026-12-04)', () => {
+  const rogito = (eventDateIso: string) =>
+    answersWith({
+      event: 'rogito',
+      eventDateIso,
+      propertyId: 'house',
+      price: 280000,
+      hasMortgage: true,
+      // 130.000 already in the house: 150.000 left to pay, 10.000 beyond it.
+      mortgage: { principal: 160000, ratePct: 3, years: 25, firstInstalmentIso: '2027-01-31', instalmentOverride: null, endOfMonth: true },
+      lifePolicies: [{ insuredMemberId: 'm-airone', mode: 'financed', amount: 1200, firstIso: '2027-01-31', months: null, loan: { principal: null, ratePct: 0, years: 1, firstInstalmentIso: '2027-01-31', instalmentOverride: null }, linkedToProperty: true }],
+      costCenter: { mode: 'none', name: '', existingId: '' },
+    });
+
+  it('should open the loans at zero with their day, and leave every delta waiting on the property', async () => {
+    const plan = buildRealEstatePlan(rogito('2026-12-10'), context);
+    expect(plan.effectsOnIso).toBe('2026-12-10');
+    const result = await executeRealEstatePlan('u1', plan, CATEGORIES, null, new Date(2026, 5, 15, 12));
+
+    expect(result.failedAt).toBeNull();
+    const loans = vi.mocked(createAsset).mock.calls.map((call) => call[1]);
+    expect(loans).toHaveLength(2);
+    expect(loans.every((loan) => loan.type === 'loan' && loan.quantity === 0 && loan.startsOnIso === '2026-12-10')).toBe(true);
+    // Nothing moves now: no asset is touched outside the rows' own settlement.
+    expect(updateCashAssetBalancesAtomic).not.toHaveBeenCalled();
+    expect(vi.mocked(scheduleAssetEffect).mock.calls).toEqual([
+      ['house', { dateIso: '2026-12-10', deltas: [{ assetId: 'new-1', signedDelta: 160000 }] }],
+      // The house and the excess follow the mortgage: with the loan gone they do not land.
+      ['house', { dateIso: '2026-12-10', deltas: [{ assetId: 'house', signedDelta: 150000 }, { assetId: 'acc', signedDelta: 10000 }], requires: ['new-1'] }],
+      ['house', { dateIso: '2026-12-10', deltas: [{ assetId: 'new-2', signedDelta: 1200 }] }],
+    ]);
+  });
+
+  it('should write everything at once on the day itself, as it always did', async () => {
+    const plan = buildRealEstatePlan(rogito('2026-06-15'), context);
+    expect(plan.effectsOnIso).toBeNull();
+    await executeRealEstatePlan('u1', plan, CATEGORIES, null, new Date(2026, 5, 15, 12));
+
+    expect(scheduleAssetEffect).not.toHaveBeenCalled();
+    expect(vi.mocked(createAsset).mock.calls[0][1]).toMatchObject({ type: 'loan', quantity: 160000 });
+    expect(vi.mocked(createAsset).mock.calls[0][1].startsOnIso).toBeUndefined();
+    expect(updateCashAssetBalancesAtomic).toHaveBeenCalledWith([{ assetId: 'house', signedDelta: 150000 }, { assetId: 'acc', signedDelta: 10000 }]);
+  });
+
+  it('should leave a sale’s revaluation and payoff waiting too', async () => {
+    const sale = answersWith({ kind: 'sale', event: 'rogito', eventDateIso: '2026-12-10', propertyId: 'house', price: 150000, depositsReceived: 0, costCenter: { mode: 'none', name: '', existingId: '' } });
+    const plan = buildRealEstatePlan(sale, context);
+    await executeRealEstatePlan('u1', plan, CATEGORIES, null, new Date(2026, 5, 15, 12));
+
+    const waiting = plan.steps.filter((step) => step.kind === 'adjustProperty' || step.kind === 'payOffWithSale').length;
+    expect(waiting).toBeGreaterThan(0);
+    expect(scheduleAssetEffect).toHaveBeenCalledTimes(waiting);
+    expect(updateCashAssetBalancesAtomic).not.toHaveBeenCalled();
+  });
+});
+
 describe('executeRealEstatePlan', () => {
   it('should create the property, name it in the transfer and book the cost in the new centre', async () => {
     const answers = answersWith({ propertyName: 'Casa Nuova', price: 200000, depositAmount: 20000, costs: { agency: { amount: 3000, category: { categoryId: 'casa' } } }, costCenter: { mode: 'new', name: 'Acquisto Casa Nuova', existingId: '' } });
@@ -82,6 +138,22 @@ describe('executeRealEstatePlan', () => {
     const series = vi.mocked(createExpenseSettledOnDate).mock.calls[1][1];
     expect(series).toMatchObject({ type: 'debt', amount: 474.21, isRecurring: true, recurringFrequency: 'monthly', recurringDay: 27, recurringCount: 300, debtAssetId: 'new-1' });
     expect(applyDebtRepayments).toHaveBeenCalled();
+  });
+
+  it('should write a month-end series on day 31, which the series’ clamp lands on every month’s last day', async () => {
+    const answers = answersWith({
+      event: 'rogito',
+      propertyId: 'house',
+      price: 280000,
+      hasMortgage: true,
+      mortgage: { principal: 100000, ratePct: 3, years: 25, firstInstalmentIso: '2027-02-28', endOfMonth: true, instalmentOverride: null },
+      costCenter: { mode: 'none', name: '', existingId: '' },
+    });
+    await executeRealEstatePlan('u1', buildRealEstatePlan(answers, context), CATEGORIES, null);
+
+    const series = vi.mocked(createExpenseSettledOnDate).mock.calls[1][1];
+    expect(series).toMatchObject({ isRecurring: true, recurringFrequency: 'monthly', recurringDay: 31, recurringCount: 300 });
+    expect(series.date.getDate()).toBe(28);
   });
 
   it('should give back and delete the occurrences of a stopped series, its fees with them', async () => {
