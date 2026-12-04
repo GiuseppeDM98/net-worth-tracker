@@ -300,6 +300,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   chunking both.
 - **`new Date(y, m, 31)` rolls February forward into March** — the clamp must cap the day against the real length of
   the TARGET month before constructing the Date, never fix up an already-overflowed one.
+- **«L’ultimo giorno del mese» IS day 31** (owner, 2026-12-04): that clamp makes a monthly `recurringDay` of 31 the
+  end of every month, so nothing new is stored — `LAST_DAY_OF_MONTH`, `isLastDayOfMonth`, `endOfMonthIso` in
+  `recurrenceDates.ts`. The form's switch `#recurringLastDay` (monthly cadence only) sets 31 and gives back the
+  date's own day, capped at 30, when turned off; a date moved afterwards does not take a chosen 31 with it
+  (`keepsLastDay`). `describeRecurrence` reads «Ogni mese, l’ultimo giorno»; a yearly 31 stays a date. The same
+  word in Compravendita's series (compravendita.md) and in Registra's contract (`"day": 31`, assistente-registra.md).
 - **An absent `recurringFrequency` means monthly, never unknown** (rows predate the cadence): read it through
   `resolveRecurrenceFrequency`. A yearly series' MONTH is not stored — it is the month of the row's own date, which
   every occurrence shares by construction, and `describeRecurrence` is the only place that turns that into words.

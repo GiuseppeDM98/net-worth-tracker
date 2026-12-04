@@ -10,10 +10,10 @@ import type { Dispatch } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Asset, FamilyMember } from '@/types/assets';
 import type { CostCenter } from '@/types/costCenters';
-import { REAL_ESTATE_COST_LABELS, REAL_ESTATE_COST_TYPES, type LifePolicyMode, type RealEstateOperationAnswers, type RealEstateOperationScreen } from '@/types/realEstateOperation';
+import { INSURED_EVERYONE, REAL_ESTATE_COST_LABELS, REAL_ESTATE_COST_TYPES, type LifePolicyMode, type RealEstateOperationAnswers, type RealEstateOperationScreen } from '@/types/realEstateOperation';
 import type { RealEstateOperationAction } from '@/lib/utils/realEstateOperationDraft';
 import { costKindsOf, propertyChoices } from '@/lib/utils/realEstateOperationDraft';
-import { figuresOf, futureSeriesAfter, loansFinancing, mortgageFromPercent, percentOfPrice, type RealEstatePlanContext } from '@/lib/utils/realEstateOperationPlan';
+import { everyoneLabel, figuresOf, futureSeriesAfter, loansFinancing, mortgageFromPercent, percentOfPrice, type RealEstatePlanContext } from '@/lib/utils/realEstateOperationPlan';
 import {
   LIFE_POLICY_INSURED_HINT,
   LIFE_POLICY_LINK_HINT,
@@ -34,8 +34,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { ChoiceList } from '@/components/ui/choice-list';
-import { AccountField, NumberField, PATH_FIELD_HEIGHT_CLASS } from '@/components/ui/path-fields';
-import { CategoryField, DateField } from './fields';
+import { AccountField, MoneyField, NumberField, PATH_FIELD_HEIGHT_CLASS } from '@/components/ui/path-fields';
+import { CategoryField, DateField, SeriesStartField } from './fields';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 export interface ScreenProps {
@@ -74,7 +74,7 @@ export function ScreenBody(props: ScreenProps) {
       return (
         <div className="flex flex-col gap-4">
           <AccountField id="re-account" label={props.answers.kind === 'purchase' ? 'Dal conto' : 'Sul conto'} accounts={props.accounts} value={props.answers.accountId} onChange={(accountId) => props.dispatch({ type: 'patch', patch: { accountId } })} />
-          <NumberField id="re-deposit" label="Caparra, in euro" value={props.answers.depositAmount} onChange={(depositAmount) => props.dispatch({ type: 'patch', patch: { depositAmount } })} />
+          <MoneyField id="re-deposit" label="Caparra, in euro" value={props.answers.depositAmount} onChange={(depositAmount) => props.dispatch({ type: 'patch', patch: { depositAmount } })} />
         </div>
       );
     case 'mutuo':
@@ -98,12 +98,12 @@ export function ScreenBody(props: ScreenProps) {
   }
 }
 
-function OperazioneScreen({ answers, dispatch, context }: ScreenProps) {
+function OperazioneScreen({ answers, dispatch }: ScreenProps) {
   return (
     <div className="flex flex-col gap-4">
       <ChoiceList mode="single" name="re-kind" label="Operazione" value={answers.kind} options={KIND_OPTIONS} onChange={(kind) => dispatch({ type: 'patch', patch: { kind, propertyId: null } })} />
       <ChoiceList mode="single" name="re-event" label="Evento" value={answers.event} options={EVENT_OPTIONS} onChange={(event) => dispatch({ type: 'patch', patch: { event } })} />
-      <DateField id="re-date" label="Data dell’evento" value={answers.eventDateIso} max={context.todayIso} onChange={(eventDateIso) => dispatch({ type: 'patch', patch: { eventDateIso } })} />
+      <DateField id="re-date" label="Data dell’evento" value={answers.eventDateIso} onChange={(eventDateIso) => dispatch({ type: 'patch', patch: { eventDateIso } })} />
     </div>
   );
 }
@@ -148,7 +148,7 @@ function ImmobileScreen({ answers, dispatch, context, familyMembers }: ScreenPro
           {familyMembers.length > 0 && <OwnershipField answers={answers} dispatch={dispatch} familyMembers={familyMembers} />}
         </>
       )}
-      <NumberField id="re-price" label={isPurchase ? 'Prezzo pattuito, in euro' : 'Prezzo di vendita, in euro'} value={answers.price} onChange={(price) => dispatch({ type: 'patch', patch: { price } })} />
+      <MoneyField id="re-price" label={isPurchase ? 'Prezzo pattuito, in euro' : 'Prezzo di vendita, in euro'} value={answers.price} onChange={(price) => dispatch({ type: 'patch', patch: { price } })} />
     </div>
   );
 }
@@ -222,7 +222,7 @@ function MutuoScreen({ answers, dispatch, context }: ScreenProps) {
       {answers.hasMortgage && (
         <>
           <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
-            <NumberField id="re-principal" label="Importo del mutuo, in euro" value={loan.principal} onChange={(principal) => patchLoan({ principal })} />
+            <MoneyField id="re-principal" label="Importo del mutuo, in euro" value={loan.principal} onChange={(principal) => patchLoan({ principal })} />
             <NumberField
               id="re-principal-percent"
               label="Oppure in % del prezzo"
@@ -233,9 +233,9 @@ function MutuoScreen({ answers, dispatch, context }: ScreenProps) {
             />
             <NumberField id="re-rate" label="TAN, in %" value={loan.ratePct} step="0.001" onChange={(ratePct) => patchLoan({ ratePct })} />
             <NumberField id="re-years" label="Durata, in anni" value={loan.years} step="1" onChange={(years) => patchLoan({ years })} />
-            <DateField id="re-first" label="Prima rata" value={loan.firstInstalmentIso} onChange={(firstInstalmentIso) => patchLoan({ firstInstalmentIso })} />
           </div>
-          <NumberField
+          <SeriesStartField id="re-first" label="Prima rata" value={loan.firstInstalmentIso} endOfMonth={loan.endOfMonth === true} onChange={({ firstIso, endOfMonth }) => patchLoan({ firstInstalmentIso: firstIso, endOfMonth })} />
+          <MoneyField
             id="re-instalment"
             label="Rata mensile, se diversa dal piano (facoltativa)"
             value={loan.instalmentOverride}
@@ -258,7 +258,7 @@ function SaldoScreen({ answers, dispatch, context, accounts }: ScreenProps) {
     <div className="flex flex-col gap-4">
       <AccountField id="re-account" label={creditsAccount ? 'Sul conto' : 'Dal conto'} accounts={accounts} value={answers.accountId} onChange={(accountId) => dispatch({ type: 'patch', patch: { accountId } })} />
       {!isPurchase && (
-        <NumberField
+        <MoneyField
           id="re-deposits-received"
           label="Caparre già ricevute, in euro"
           value={answers.depositsReceived}
@@ -291,15 +291,17 @@ function PolizzeScreen({ answers, dispatch, context }: ScreenProps) {
             { value: 'single', label: 'Pagata tutta al rogito', hint: 'Una spesa nel giorno del rogito.' },
             { value: 'monthly', label: 'Mensile con la rata', hint: `Una serie a parte, nello stesso giorno della rata${end ? `, fino a ${end}` : ''}.` },
           ]}
-          onChange={(mode) => patchHome({ mode, firstIso: answers.mortgage.firstInstalmentIso, months: home.months ?? (answers.mortgage.years ? Math.round(answers.mortgage.years * 12) : null) })}
+          onChange={(mode) => patchHome({ mode, firstIso: answers.mortgage.firstInstalmentIso, endOfMonth: answers.mortgage.endOfMonth, months: home.months ?? (answers.mortgage.years ? Math.round(answers.mortgage.years * 12) : null) })}
         />
         {home.mode !== 'none' && (
           <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
-            <NumberField id="re-home-amount" label={home.mode === 'monthly' ? 'Premio mensile, in euro' : 'Premio, in euro'} value={home.amount} onChange={(amount) => patchHome({ amount })} />
+            <MoneyField id="re-home-amount" label={home.mode === 'monthly' ? 'Premio mensile, in euro' : 'Premio, in euro'} value={home.amount} onChange={(amount) => patchHome({ amount })} />
             {home.mode === 'monthly' && (
               <>
-                <DateField id="re-home-first" label="Primo premio" value={home.firstIso} onChange={(firstIso) => patchHome({ firstIso })} />
                 <NumberField id="re-home-months" label="Per quanti mesi" value={home.months} step="1" onChange={(months) => patchHome({ months })} />
+                <div className="tablet:col-span-2">
+                  <SeriesStartField id="re-home-first" label="Primo premio" value={home.firstIso} endOfMonth={home.endOfMonth === true} onChange={({ firstIso, endOfMonth }) => patchHome({ firstIso, endOfMonth })} />
+                </div>
               </>
             )}
             <div className="tablet:col-span-2">
@@ -324,7 +326,7 @@ function PolizzeScreen({ answers, dispatch, context }: ScreenProps) {
             {context.familyMembers.length > 0 ? (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`re-life-${index}-insured`}>Assicurato</Label>
-                <Select value={policy.insuredMemberId || undefined} onValueChange={(insuredMemberId) => dispatch({ type: 'updateLifePolicy', index, patch: { insuredMemberId } })}>
+                <Select value={policy.insuredMemberId === INSURED_EVERYONE && policy.linkedToProperty !== true ? undefined : policy.insuredMemberId || undefined} onValueChange={(insuredMemberId) => dispatch({ type: 'updateLifePolicy', index, patch: { insuredMemberId } })}>
                   <SelectTrigger id={`re-life-${index}-insured`} className={PATH_FIELD_HEIGHT_CLASS}>
                     <SelectValue placeholder="Scegli chi assicura" />
                   </SelectTrigger>
@@ -334,6 +336,7 @@ function PolizzeScreen({ answers, dispatch, context }: ScreenProps) {
                         {member.name}
                       </SelectItem>
                     ))}
+                    {policy.linkedToProperty === true && context.familyMembers.length > 1 ? <SelectItem value={INSURED_EVERYONE}>{everyoneLabel(context.familyMembers)}</SelectItem> : null}
                   </SelectContent>
                 </Select>
                 <p className="text-[12px] text-muted-foreground">{LIFE_POLICY_INSURED_HINT}</p>
@@ -348,25 +351,35 @@ function PolizzeScreen({ answers, dispatch, context }: ScreenProps) {
                 onCheckedChange={(checked) => dispatch({ type: 'updateLifePolicy', index, patch: { linkedToProperty: checked === true } })}
                 className="mt-0.5"
               />
-              <Label htmlFor={`re-life-${index}-linked`} className="flex min-h-11 flex-1 cursor-pointer flex-col gap-0.5 desktop:min-h-0">
+              <Label htmlFor={`re-life-${index}-linked`} className="flex min-h-11 flex-1 cursor-pointer flex-col items-start gap-0.5 desktop:min-h-0">
                 <span className="text-[14px] font-medium text-foreground">Legata alla casa</span>
                 <span className="text-[13px] font-normal text-muted-foreground">{LIFE_POLICY_LINK_HINT}</span>
               </Label>
             </div>
             <ChoiceList mode="single" name={`re-life-${index}-mode`} label={`Come si paga la polizza vita ${index + 1}`} value={policy.mode} options={LIFE_MODE_OPTIONS} onChange={(mode) => dispatch({ type: 'updateLifePolicy', index, patch: { mode } })} />
             <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
-              <NumberField id={`re-life-${index}-amount`} label={policy.mode === 'monthly' ? 'Premio mensile, in euro' : 'Premio unico, in euro'} value={policy.amount} onChange={(amount) => dispatch({ type: 'updateLifePolicy', index, patch: { amount } })} />
+              <MoneyField id={`re-life-${index}-amount`} label={policy.mode === 'monthly' ? 'Premio mensile, in euro' : 'Premio unico, in euro'} value={policy.amount} onChange={(amount) => dispatch({ type: 'updateLifePolicy', index, patch: { amount } })} />
               {policy.mode === 'monthly' && (
                 <>
-                  <DateField id={`re-life-${index}-first`} label="Primo premio" value={policy.firstIso} onChange={(firstIso) => dispatch({ type: 'updateLifePolicy', index, patch: { firstIso } })} />
                   <NumberField id={`re-life-${index}-months`} label="Per quanti mesi" value={policy.months} step="1" onChange={(months) => dispatch({ type: 'updateLifePolicy', index, patch: { months } })} />
+                  <div className="tablet:col-span-2">
+                    <SeriesStartField id={`re-life-${index}-first`} label="Primo premio" value={policy.firstIso} endOfMonth={policy.endOfMonth === true} onChange={({ firstIso, endOfMonth }) => dispatch({ type: 'updateLifePolicy', index, patch: { firstIso, endOfMonth } })} />
+                  </div>
                 </>
               )}
               {policy.mode === 'financed' && (
                 <>
                   <NumberField id={`re-life-${index}-rate`} label="TAN del prestito, in %" value={policy.loan.ratePct} step="0.001" onChange={(ratePct) => dispatch({ type: 'updateLifePolicy', index, patch: { loan: { ...policy.loan, ratePct } } })} />
                   <NumberField id={`re-life-${index}-years`} label="Durata del prestito, in anni" value={policy.loan.years} step="1" onChange={(years) => dispatch({ type: 'updateLifePolicy', index, patch: { loan: { ...policy.loan, years } } })} />
-                  <DateField id={`re-life-${index}-loan-first`} label="Prima rata del prestito" value={policy.loan.firstInstalmentIso} onChange={(firstInstalmentIso) => dispatch({ type: 'updateLifePolicy', index, patch: { loan: { ...policy.loan, firstInstalmentIso } } })} />
+                  <div className="tablet:col-span-2">
+                    <SeriesStartField
+                      id={`re-life-${index}-loan-first`}
+                      label="Prima rata del prestito"
+                      value={policy.loan.firstInstalmentIso}
+                      endOfMonth={policy.loan.endOfMonth === true}
+                      onChange={({ firstIso, endOfMonth }) => dispatch({ type: 'updateLifePolicy', index, patch: { loan: { ...policy.loan, firstInstalmentIso: firstIso, endOfMonth } } })}
+                    />
+                  </div>
                 </>
               )}
             </div>
@@ -399,7 +412,7 @@ function EstinzioneScreen({ answers, dispatch, context }: ScreenProps) {
                 Estingui {loan.name} ({formatCurrency(loan.quantity)} di debito).
               </Label>
             </div>
-            {payoff.include && <NumberField id={`re-payoff-${loan.id}-amount`} label="Importo estinto, in euro" value={payoff.amount} onChange={(amount) => patchPayoff({ amount })} />}
+            {payoff.include && <MoneyField id={`re-payoff-${loan.id}-amount`} label="Importo estinto, in euro" value={payoff.amount} onChange={(amount) => patchPayoff({ amount })} />}
           </div>
         );
       })}
@@ -425,7 +438,7 @@ function SerieScreen({ answers, dispatch, context }: ScreenProps) {
               }
               className="mt-0.5"
             />
-            <Label htmlFor={id} className="flex min-h-11 flex-1 cursor-pointer flex-col gap-0.5 desktop:min-h-0">
+            <Label htmlFor={id} className="flex min-h-11 flex-1 cursor-pointer flex-col items-start gap-0.5 desktop:min-h-0">
               <span className="text-[14px] font-medium text-foreground">{entry.notes || entry.categoryLabel}</span>
               <span className="text-[13px] font-normal text-muted-foreground">
                 {entry.categoryLabel} · {formatCurrency(entry.amount)} · {entry.rows.length} {entry.rows.length === 1 ? 'voce' : 'voci'} dopo il rogito{entry.linkedToProperty ? ' · legata alla casa' : entry.repaysLoan ? ' · rimborsa il mutuo' : ''}
@@ -445,7 +458,7 @@ function CostiScreen({ answers, dispatch, context }: ScreenProps) {
         const cost = answers.costs[kind] ?? { amount: null, category: null };
         return (
           <div key={kind} className="grid grid-cols-1 gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0 tablet:grid-cols-2">
-            <NumberField id={`re-cost-${kind}`} label={`${REAL_ESTATE_COST_LABELS[kind]}, in euro`} value={cost.amount} onChange={(amount) => dispatch({ type: 'patchCost', kind, patch: { amount } })} />
+            <MoneyField id={`re-cost-${kind}`} label={`${REAL_ESTATE_COST_LABELS[kind]}, in euro`} value={cost.amount} onChange={(amount) => dispatch({ type: 'patchCost', kind, patch: { amount } })} />
             <CategoryField id={`re-cost-${kind}-category`} label="Categoria" categories={context.categories} allowed={REAL_ESTATE_COST_TYPES[kind]} value={cost.category} onChange={(category) => dispatch({ type: 'patchCost', kind, patch: { category } })} />
           </div>
         );

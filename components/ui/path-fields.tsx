@@ -6,7 +6,10 @@
  * reducer's. Compravendita's date and category pickers stay in components/assets/compravendita/fields.tsx.
  */
 
+import { useState } from 'react';
+
 import type { Asset } from '@/types/assets';
+import { amountFieldText, amountNeedsEcho, parseItalianAmount } from '@/lib/utils/italianAmount';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -59,6 +62,57 @@ export function NumberField({
       {hint && (
         <p id={`${id}-hint`} className="text-[12px] text-muted-foreground">
           {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A labelled amount of euro, typed the Italian way (lib/utils/italianAmount.ts): a text field, so the
+ * thousands dot is read as one, and under it the amount as it was read — the check before «Avanti».
+ * The text typed is the field's own; a value changed from outside (a restored draft, the mortgage
+ * derived from its percentage) replaces it.
+ */
+export function MoneyField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  hint?: string | null;
+  placeholder?: string;
+}) {
+  const [typed, setTyped] = useState(() => amountFieldText(value));
+  const text = parseItalianAmount(typed) === value ? typed : amountFieldText(value);
+  const echo = amountNeedsEcho(text, value) ? `Letto: ${formatCurrency(value as number)}.` : null;
+  const line = [echo, hint].filter(Boolean).join(' ');
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder={placeholder}
+        className={PATH_FIELD_HEIGHT_CLASS}
+        value={text}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(parseItalianAmount(event.target.value));
+        }}
+        aria-describedby={line ? `${id}-hint` : undefined}
+      />
+      {line && (
+        <p id={`${id}-hint`} className="text-[12px] text-muted-foreground">
+          {line}
         </p>
       )}
     </div>

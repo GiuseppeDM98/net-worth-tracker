@@ -4,7 +4,11 @@
  * Every step goes through the service that already owns that write, so a row written here is the row
  * the expense form would write: `createAsset` for the property and the loans, `createExpenseSettledOnDate`
  * (+ `applyBalanceEffects`, `applyDebtRepayments`) for transfers, spending rows and series — each moves
- * its account ON ITS OWN DATE (lib/utils/cashSettlement.ts) —, `updateCashAssetBalancesAtomic` for a
+ * its account ON ITS OWN DATE (lib/utils/cashSettlement.ts), so the rows of an event dated ahead wait
+ * for it in calendar; what is no row waits too, on the property (`plan.effectsOnIso` →
+ * `scheduleAssetEffect`, lib/utils/scheduledAssetEffects.ts): a loan is created at zero debt with the
+ * day it starts, and its principal, the house's rise, the excess, a revaluation and a payoff land
+ * together that day, on the server (2026-12-04) —, `updateCashAssetBalancesAtomic` for a
  * value moved by hand (and, in ONE transaction with the account, for a mortgage's disbursement beyond what
  * is left to pay: no row, 2026-11-12), `reverseAppliedBalances` + `deleteExpenseRows` for the occurrences a sale stops.
  *
@@ -13,7 +17,7 @@
  * name what was written and what was not (`describePartialFailure`) instead of retrying blindly.
  */
 
-import { createAsset, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
+import { createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
 import { createExpenseSettledOnDate, deleteExpenseRows, getFeesOf } from '@/lib/services/expenseService';
@@ -22,6 +26,7 @@ import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import type { AssetFormData } from '@/types/assets';
 import type { ExpenseCategory, ExpenseFormData } from '@/types/expenses';
 import type { OwnershipAnswer } from '@/types/realEstateOperation';
+import { LAST_DAY_OF_MONTH } from '@/lib/utils/recurrenceDates';
 import { dateOfIso, type AssetRef, type PlanStep, type PlannedRow, type RealEstatePlan } from '@/lib/utils/realEstateOperationPlan';
 
 export interface RealEstateExecution {
@@ -66,14 +71,16 @@ export function propertyFormData(step: Extract<PlanStep, { kind: 'createProperty
 }
 
 /** A loan as the asset form writes one: the principal in `quantity`, its TAN; a mortgage names its property and derives its owner. */
-export function loanFormData(step: Extract<PlanStep, { kind: 'createLoan' }>, propertyId: string | undefined): AssetFormData {
+export function loanFormData(step: Extract<PlanStep, { kind: 'createLoan' }>, propertyId: string | undefined, startsOnIso: string | null = null): AssetFormData {
   return {
     ticker: '',
     name: step.name,
     type: 'loan',
     assetClass: step.financesProperty ? 'realestate' : 'cash',
     currency: 'EUR',
-    quantity: step.principal,
+    // Opened ahead: no debt until its day, when the scheduled effect adds the principal.
+    quantity: startsOnIso ? 0 : step.principal,
+    startsOnIso: startsOnIso ?? undefined,
     currentPrice: 1,
     isLiquid: false,
     autoUpdatePrice: false,
@@ -100,7 +107,7 @@ export function expenseFormDataOf(row: PlannedRow, resolveId: (ref: AssetRef) =>
     notes: row.notes,
     isRecurring: isSeries,
     recurringFrequency: isSeries ? 'monthly' : undefined,
-    recurringDay: isSeries ? date.getDate() : undefined,
+    recurringDay: isSeries ? (row.endOfMonth ? LAST_DAY_OF_MONTH : date.getDate()) : undefined,
     recurringCount: isSeries ? row.months : undefined,
     linkedCashAssetId: row.account ? resolveId(row.account) : undefined,
     transferCashAssetId: row.destination ? resolveId(row.destination) : undefined,
@@ -129,6 +136,17 @@ export async function executeRealEstatePlan(
   let costCenter = existingCostCenter;
   let transferCategory: { id: string; name: string } | null = null;
   const resolveId = (ref: AssetRef): string | undefined => ('id' in ref ? ref.id : created[ref.ref]);
+  const effectsOnIso = plan.effectsOnIso;
+  /** Now, or on the event's day when it is ahead: the deltas wait on the property, whole or not at all. */
+  const move = async (propertyId: string, deltas: { assetId: string; signedDelta: number }[], requires?: string[]): Promise<void> => {
+    if (effectsOnIso) await scheduleAssetEffect(propertyId, { dateIso: effectsOnIso, deltas, requires });
+    else await updateCashAssetBalancesAtomic(deltas);
+  };
+  const propertyOfRun = (): string => {
+    const propertyId = created.property ?? plan.propertyId;
+    if (!propertyId) throw new Error('The property of the run is unknown');
+    return propertyId;
+  };
 
   // A step of its own, awaited below: the React Compiler map wants no logic inside a try.
   const run = async (step: PlanStep): Promise<void> => {
@@ -145,30 +163,34 @@ export async function executeRealEstatePlan(
         return;
       }
       case 'createLoan': {
-        created[step.ref] = await createAsset(ownerId, loanFormData(step, created.property ?? plan.propertyId ?? undefined));
+        created[step.ref] = await createAsset(ownerId, loanFormData(step, created.property ?? plan.propertyId ?? undefined, effectsOnIso));
         if (step.ref === 'mortgage') createdIds.mortgage = created[step.ref];
+        if (effectsOnIso) await scheduleAssetEffect(propertyOfRun(), { dateIso: effectsOnIso, deltas: [{ assetId: created[step.ref], signedDelta: step.principal }] });
         return;
       }
       case 'adjustProperty': {
-        const propertyId = created.property ?? plan.propertyId;
-        if (!propertyId) throw new Error('The property to adjust is unknown');
-        await updateCashAssetBalancesAtomic([{ assetId: propertyId, signedDelta: step.delta }]);
+        const propertyId = propertyOfRun();
+        // The mortgage's principal on the house follows the loan: no rise without it.
+        await move(propertyId, [{ assetId: propertyId, signedDelta: step.delta }], step.reason === 'mortgage' && created.mortgage ? [created.mortgage] : undefined);
         return;
       }
       case 'disburseMortgage': {
-        const propertyId = created.property ?? plan.propertyId;
-        if (!propertyId) throw new Error('The property to adjust is unknown');
+        const propertyId = propertyOfRun();
         // One transaction: the house and the account rise together, no row (the payOffWithSale precedent).
-        await updateCashAssetBalancesAtomic([
-          { assetId: propertyId, signedDelta: step.toProperty },
-          { assetId: step.accountId, signedDelta: step.toAccount },
-        ]);
+        await move(
+          propertyId,
+          [
+            { assetId: propertyId, signedDelta: step.toProperty },
+            { assetId: step.accountId, signedDelta: step.toAccount },
+          ],
+          created.mortgage ? [created.mortgage] : undefined
+        );
         return;
       }
       case 'payOffWithSale': {
         if (!plan.propertyId) throw new Error('The property sold is unknown');
         // One transaction: the debt and the house fall together, no row, no account.
-        await updateCashAssetBalancesAtomic([
+        await move(plan.propertyId, [
           { assetId: step.loanId, signedDelta: -step.amount },
           { assetId: plan.propertyId, signedDelta: -step.amount },
         ]);

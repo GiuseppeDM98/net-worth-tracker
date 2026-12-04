@@ -1,6 +1,22 @@
 import type { PensionFundDetails } from './pension';
 import type { RealEstateCostDefault } from './realEstateOperation';
 
+/** One asset moved by a scheduled effect (lib/utils/scheduledAssetEffects.ts). */
+export interface ScheduledAssetDelta {
+  assetId: string;
+  /** Added to the asset's `quantity`: a loan's debt rises with a positive one. */
+  signedDelta: number;
+}
+
+/** Deltas that land together on a day: what a Compravendita dated ahead leaves on its property. */
+export interface ScheduledAssetEffect {
+  /** The Italian day it lands on, `YYYY-MM-DD`. */
+  dateIso: string;
+  deltas: ScheduledAssetDelta[];
+  /** Assets that must still exist for the effect to land, beyond the ones it moves. */
+  requires?: string[];
+}
+
 // AssetType: Granular classification used in UI (stock, ETF, bond, crypto, etc.)
 // AssetClass: Broad financial categories for allocation analysis (equity, bonds, etc.)
 //
@@ -257,6 +273,13 @@ export interface Asset {
   // residence — `filterFireEligibleAssets`) and Patrimonio's «Mutuo» tile eyebrow. Absent = a
   // personal loan.
   financedAssetId?: string;
+  // On a `loan` opened by a Compravendita dated ahead (2026-12-04): the Italian day its debt lands
+  // (`scheduledEffects` on the property). Until then `quantity` is 0 and the row reads «Dal …», not
+  // «Estinto»; the server clears it when the effect lands.
+  startsOnIso?: string;
+  // On a property: the effects of a Compravendita dated ahead that are no row, waiting for their day
+  // (lib/utils/scheduledAssetEffects.ts). Never set by the form; read through `readScheduledEffects`.
+  scheduledEffects?: ScheduledAssetEffect[];
   isPrimaryResidence?: boolean; // Indicates if this real estate is the primary residence (excluded from FIRE calculations based on user setting)
   allocationRole?: AllocationRole; // How the Allocazione page treats this asset. See AllocationRole. Absent → legacy excludeFromAllocation, else 'tradable'.
   // «Intestatario» (owner, 2026-10-17): the household member this asset belongs to — the id of a
@@ -329,6 +352,7 @@ export interface AssetFormData {
   outstandingDebt?: number; // LEGACY, never set by the form: sent `undefined` so a save clears a migrated field (see Asset)
   debtInterestRate?: number; // TAN % of a loan (see Asset)
   financedAssetId?: string; // The property a loan finances (see Asset)
+  startsOnIso?: string; // The day a loan opened ahead takes its debt (see Asset)
   isPrimaryResidence?: boolean;
   allocationRole?: AllocationRole; // How the Allocazione page treats this asset. See AllocationRole.
   ownerMemberId?: string; // «Intestatario»: the member who takes the rest; absent = in comune (see Asset)

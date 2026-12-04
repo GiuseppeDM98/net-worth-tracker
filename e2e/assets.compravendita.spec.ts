@@ -33,6 +33,8 @@ const ACCOUNT_ID = 'seed-cash';
 const HOUSE_NAME = 'Casa Fenicottero';
 /** The second house: a mortgage above what is left to pay (its rows' notes contain `HOUSE_NAME`, so `ownRows` collects them). */
 const HOUSE_2_NAME = 'Casa Fenicottero 2';
+/** The third house: a rogito dated ahead (its rows wait in calendar, the house and the loan are written at once). */
+const HOUSE_3_NAME = 'Casa Fenicottero 3';
 const HOME_CATEGORY_ID = 'e2e-re-home';
 const MORTGAGE_CATEGORY_ID = 'e2e-re-mortgage';
 const DRAFT_KEY = `real-estate-operation-draft:${UID}`;
@@ -116,7 +118,7 @@ test.afterAll(async () => {
   const db = await admin();
   const batch = db.batch();
   for (const doc of await ownRows(db)) batch.delete(doc.ref);
-  for (const name of [HOUSE_NAME, `Mutuo ${HOUSE_NAME}`, HOUSE_2_NAME, `Mutuo ${HOUSE_2_NAME}`]) {
+  for (const name of [HOUSE_NAME, `Mutuo ${HOUSE_NAME}`, HOUSE_2_NAME, `Mutuo ${HOUSE_2_NAME}`, HOUSE_3_NAME, `Mutuo ${HOUSE_3_NAME}`]) {
     const asset = await assetNamed(db, name);
     if (asset) batch.delete(asset.ref);
   }
@@ -351,4 +353,76 @@ test('a mortgage above what is left to pay credits the excess to the account, wi
   const rows = (await ownRows(db)).filter((row) => String(row.data().notes ?? '').includes(HOUSE_2_NAME));
   expect(rows.some((row) => Math.abs(row.data().amount) === 10000)).toBe(false);
   expect(rows.filter((row) => row.data().type !== 'debt')).toHaveLength(1); // the preliminare's deposit
+});
+
+test('a rogito dated ahead moves nothing before its day: the loan at zero, its debt waiting on the house, its rows in calendar', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const accountBefore = await quantityOf(db, ACCOUNT_ID);
+  const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  // Ten days from the run, at noon: a day no time zone moves.
+  const now = new Date();
+  const event = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 10, 12);
+  const firstInstalment = new Date(event.getFullYear(), event.getMonth() + 2, 0, 12);
+
+  await openPath(page);
+  await page.getByText('Rogito', { exact: true }).click();
+  // The first screen takes a day after today (owner, 2026-12-04).
+  await page.locator('#re-date').fill(iso(event));
+  await next(page, 'Immobile');
+  await page.locator('#re-name').fill(HOUSE_3_NAME);
+  await page.locator('#re-price').fill('200000');
+  await next(page, 'Mutuo');
+  await page.locator('#re-principal').fill('150000');
+  await page.locator('#re-rate').fill('3');
+  await page.locator('#re-years').fill('1');
+  // Proposed: the last day of the month after the event, every instalment at month end.
+  await expect(page.locator('#re-first')).toHaveValue(iso(firstInstalment));
+  await expect(page.locator('#re-first-eom')).toBeChecked();
+  await pick(page, 're-mortgage-category', 'Mutuo Fenicottero');
+  await next(page, 'Rogito');
+  await pick(page, 're-account', /^Conto Corrente/);
+  await next(page, 'Polizze');
+  await next(page, 'Costi');
+  await page.locator('#re-cost-notary').fill('2000');
+  await pick(page, 're-cost-notary-category', 'Casa Ornitorinco › Notaio');
+  await skipCentre(page);
+  // The summary declares what waits for the day and what «Conferma» writes at once.
+  const summary = screen(page, 'Riepilogo');
+  await expect(summary).toContainText('Trasferimenti e spese restano «In calendario»');
+  await expect(summary).toContainText('Lo stesso giorno: il mutuo prende il suo debito e la casa sale di quanto versa al venditore.');
+  await expect(summary).toContainText('Subito, alla conferma: la casa entra in Patrimonio a zero; il mutuo nasce a zero.');
+  await page.getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Rogito d’acquisto registrato: ${HOUSE_3_NAME}` })).toContainText('Trasferimenti e spese sono in calendario per il', { timeout: 30_000 });
+
+  const house = await assetNamed(db, HOUSE_3_NAME);
+  const loan = await assetNamed(db, `Mutuo ${HOUSE_3_NAME}`);
+  // Now: a house and a loan at zero. The debt and the house's rise wait on the house for the day, together.
+  expect(house?.data()?.quantity).toBe(0);
+  expect(loan?.data()).toMatchObject({ type: 'loan', quantity: 0, startsOnIso: iso(event), financedAssetId: house!.id });
+  expect(house?.data()?.scheduledEffects).toEqual([
+    { dateIso: iso(event), deltas: [{ assetId: loan!.id, signedDelta: 150000 }] },
+    { dateIso: iso(event), deltas: [{ assetId: house!.id, signedDelta: 150000 }], requires: [loan!.id] },
+  ]);
+  // Patrimonio says when the loan starts, not that it is paid off.
+  await page.goto('/dashboard/assets', { waitUntil: 'load' });
+  await expect(page.getByText(/^Dal \d{1,2} \w{3} \d{4}$/).first()).toBeVisible({ timeout: 60_000 });
+  // In calendar: the balance and the notary wait for the day, and the account has not moved.
+  const rows = (await ownRows(db)).filter((row) => String(row.data().notes ?? '').includes(HOUSE_3_NAME));
+  const dayOf = (row: (typeof rows)[number]) => iso(row.data().date.toDate());
+  const balance = rows.find((row) => row.data().type === 'transfer');
+  const notary = rows.find((row) => row.data().categoryId === HOME_CATEGORY_ID);
+  expect(balance?.data()).toMatchObject({ amount: 50000, balancePending: true, transferCashAssetId: house!.id });
+  expect(notary?.data()).toMatchObject({ amount: -2000, balancePending: true });
+  expect([dayOf(balance!), dayOf(notary!)]).toEqual([iso(event), iso(event)]);
+  expect(await quantityOf(db, ACCOUNT_ID)).toBeCloseTo(accountBefore, 2);
+  // The instalments: day 31 as stored, each on the last day of its own month.
+  const instalments = rows.filter((row) => row.data().debtAssetId === loan!.id).sort((a, b) => a.data().date.toMillis() - b.data().date.toMillis());
+  expect(instalments).toHaveLength(12);
+  expect(instalments.every((row) => row.data().recurringDay === 31)).toBe(true);
+  expect(dayOf(instalments[0])).toBe(iso(firstInstalment));
+  for (const row of instalments) {
+    const date: Date = row.data().date.toDate();
+    expect(date.getDate()).toBe(new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate());
+  }
 });

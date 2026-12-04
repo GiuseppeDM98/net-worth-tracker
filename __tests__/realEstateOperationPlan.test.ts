@@ -8,8 +8,13 @@ import { describe, expect, it } from 'vitest';
 import {
   addMonthsIso,
   buildRealEstatePlan,
+  defaultFirstInstalmentIso,
+  everyoneLabel,
+  insuresEveryone,
   depositsReceivedFrom,
   figuresOf,
+  firstDateOf,
+  seriesLastIso,
   frenchInstalment,
   futureSeriesAfter,
   isProposedToStop,
@@ -20,7 +25,7 @@ import {
   type PlanStep,
 } from '@/lib/utils/realEstateOperationPlan';
 import { initialAnswers } from '@/lib/utils/realEstateOperationDraft';
-import type { RealEstateOperationAnswers } from '@/types/realEstateOperation';
+import { INSURED_EVERYONE, type RealEstateOperationAnswers } from '@/types/realEstateOperation';
 import { ACCOUNT, asset, CATEGORIES, EXPENSES, makeContext } from './fixtures/realEstateOperation';
 
 const context = makeContext();
@@ -43,6 +48,22 @@ describe('dates', () => {
   it('should clamp a month-end to the target month', () => {
     expect(addMonthsIso('2026-01-31', 1)).toBe('2026-02-28');
     expect(addMonthsIso('2026-11-15', 2)).toBe('2027-01-15');
+  });
+
+  it('should propose the first instalment at the end of the month after the event (owner, 2026-12-04)', () => {
+    expect(defaultFirstInstalmentIso('2026-12-10')).toBe('2027-01-31');
+    expect(defaultFirstInstalmentIso('2027-01-31')).toBe('2027-02-28');
+    expect(defaultFirstInstalmentIso('2028-01-10')).toBe('2028-02-29');
+  });
+
+  it('should snap an end-of-month series to its month’s last day, first and last, and leave any other alone', () => {
+    expect(firstDateOf('2027-02-10', true)).toBe('2027-02-28');
+    expect(firstDateOf('2027-02-10', false)).toBe('2027-02-10');
+    // A date being typed is not a day yet: nothing to snap.
+    expect(firstDateOf('', true)).toBe('');
+    // From 28 febbraio, three months later: the 30th of April for a month-end series, the 28th otherwise.
+    expect(seriesLastIso('2027-02-28', 3, true)).toBe('2027-04-30');
+    expect(seriesLastIso('2027-02-28', 3, false)).toBe('2027-04-28');
   });
 
   it('should accept only real calendar days', () => {
@@ -138,6 +159,26 @@ describe('a purchase', () => {
     expect((plan.steps[3] as Extract<PlanStep, { kind: 'row' }>).row).toMatchObject({ type: 'debt', amount: 474.21, months: 300, loan: { ref: 'mortgage' }, dateIso: '2026-07-27' });
     // The house comes from the mortgage (lib/utils/propertyLink.ts): no second link on the instalments.
     expect((plan.steps[3] as Extract<PlanStep, { kind: 'row' }>).row.property).toBeUndefined();
+    // A series on its own day carries no month-end mark.
+    expect((plan.steps[3] as Extract<PlanStep, { kind: 'row' }>).row.endOfMonth).toBeUndefined();
+  });
+
+  it('should date a rogito ahead as it is typed and start a month-end mortgage on the last day of its first month', () => {
+    const answers = answersWith({
+      event: 'rogito',
+      eventDateIso: '2026-12-10',
+      propertyId: 'house',
+      price: 280000,
+      hasMortgage: true,
+      mortgage: { principal: 100000, ratePct: 3, years: 25, firstInstalmentIso: '2027-02-10', endOfMonth: true, instalmentOverride: null },
+      costs: { notary: { amount: 2500, category: { categoryId: 'casa', subCategoryId: 'casa-notaio' } } },
+      costCenter: { mode: 'none', name: '', existingId: '' },
+    });
+    expect(figuresOf(answers, context).mortgageLastIso).toBe('2052-01-31');
+    const rows = buildRealEstatePlan(answers, context).steps.filter((step): step is Extract<PlanStep, { kind: 'row' }> => step.kind === 'row');
+    // The balance and the notary wait for the day of the rogito; the instalments start at February's end.
+    expect(rows.map(({ label, row }) => [label, row.dateIso])).toEqual([['balance', '2026-12-10'], ['mortgageInstalments', '2027-02-28'], ['cost:notary', '2026-12-10']]);
+    expect(rows[1].row).toMatchObject({ months: 300, endOfMonth: true });
   });
 
   it('should write the policies: a monthly home series, a paid life premium, a financed one as a loan and its instalments', () => {
@@ -192,6 +233,24 @@ describe('a life policy and its insured (owner, 2026-10-21 tour)', () => {
 
   it('should name a policy by its number without a household', () => {
     expect(lifeRow(buildRealEstatePlan(policies(false), makeContext({ familyMembers: [] }))).notes).toBe('Polizza vita 1');
+  });
+
+  it('should name no one on a CPI that insures every holder, and its loan too (owner, 2026-12-04)', () => {
+    const everyone = (linkedToProperty: boolean, mode: 'monthly' | 'financed') => {
+      const base = policies(linkedToProperty);
+      return { ...base, lifePolicies: [{ ...base.lifePolicies[0], insuredMemberId: INSURED_EVERYONE, mode, amount: 1200, loan: { principal: null, ratePct: 0, years: 1, firstInstalmentIso: '2026-07-31', instalmentOverride: null } }] };
+    };
+    const split = makeContext({ splitEnabled: true });
+    expect(lifeRow(buildRealEstatePlan(everyone(true, 'monthly'), split))).toMatchObject({ notes: 'Polizza vita' });
+    expect(lifeRow(buildRealEstatePlan(everyone(true, 'monthly'), split)).member).toBeUndefined();
+    const financed = buildRealEstatePlan(everyone(true, 'financed'), split);
+    expect(financed.steps.find((step) => step.kind === 'createLoan')).toMatchObject({ name: 'Prestito polizza vita' });
+    expect((financed.steps.find((step) => step.kind === 'row' && step.label === 'lifeLoanInstalments') as Extract<PlanStep, { kind: 'row' }>).row.notes).toBe('Rata prestito polizza vita');
+    // A personal policy is someone's: «Entrambi» left on it reads as no choice, and takes the number.
+    expect(lifeRow(buildRealEstatePlan(everyone(false, 'monthly'), split)).notes).toBe('Polizza vita 1');
+    expect(insuresEveryone({ insuredMemberId: INSURED_EVERYONE, linkedToProperty: false }, split.familyMembers)).toBe(false);
+    expect(everyoneLabel(split.familyMembers)).toBe('Entrambi');
+    expect(everyoneLabel([...split.familyMembers, { ...split.familyMembers[0], id: 'm-gru' }])).toBe('Tutti');
   });
 });
 

@@ -10,17 +10,20 @@ import { MONTH_NAMES } from '@/lib/constants/months';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { REAL_ESTATE_COST_LABELS, type RealEstateCostKind, type RealEstateOperationAnswers, type RealEstateOperationScreen } from '@/types/realEstateOperation';
 import {
-  addMonthsIso,
   COST_NOTE,
   dateOfIso,
   figuresOf,
   instalmentOf,
+  insuresEveryone,
   isValidIso,
   loanMonths,
   loansFinancing,
   propertyValueToday,
   resolveCategoryChoice,
+  firstDateOf,
+  seriesLastIso,
   type PlanStep,
+  type RealEstatePlan,
   type RealEstatePlanContext,
 } from '@/lib/utils/realEstateOperationPlan';
 import { REAL_ESTATE_COST_TYPES } from '@/types/realEstateOperation';
@@ -50,7 +53,7 @@ export const MORTGAGE_PERCENT_HINT = 'Facoltativa: calcola l’importo del mutuo
 export const MORTGAGE_PERCENT_NO_PRICE_HINT = 'Scrivi prima il prezzo della casa: la percentuale si calcola su quello.';
 
 /** Under a life policy's «Assicurato»: what the choice does, and the shape without a household. */
-export const LIFE_POLICY_INSURED_HINT = 'Con la Divisione accesa, i premi di una polizza personale sono suoi («Spesa di»); una CPI legata alla casa resta in comune.';
+export const LIFE_POLICY_INSURED_HINT = 'Con la Divisione accesa, i premi di una polizza personale sono suoi («Spesa di»); una CPI legata alla casa resta in comune, e può assicurare tutti gli intestatari.';
 export const LIFE_POLICY_NO_MEMBERS_HINT = 'Per scegliere l’assicurato aggiungi i componenti della famiglia in Impostazioni › Generale; senza, la polizza prende il suo numero.';
 
 /** Under a life policy's «Legata alla casa». */
@@ -71,8 +74,8 @@ export function screenCopy(screen: RealEstateOperationScreen, answers: RealEstat
     case 'operazione':
       return {
         eyebrow: 'Operazione',
-        question: 'Che cosa è successo?',
-        help: 'Un percorso per evento: al preliminare registri caparra e agenzia, al rogito il resto. Ogni voce vale dal giorno in cui è successa.',
+        question: 'Quale evento registri?',
+        help: 'Un percorso per evento: al preliminare registri caparra e agenzia, al rogito il resto. Ogni voce vale dal giorno dell’evento: se è nel futuro, trasferimenti, spese e rate restano «In calendario» fino a quel giorno.',
       };
     case 'immobile':
       return {
@@ -162,8 +165,8 @@ export function describeScreenBlock(screen: RealEstateOperationScreen, answers: 
   const positive = (value: number | null) => value !== null && value > 0;
   switch (screen) {
     case 'operazione':
+      // A day after today is accepted (owner, 2026-12-04): `describeFutureRun` says what waits for it.
       if (!isValidIso(answers.eventDateIso)) return 'Scegli la data dell’evento.';
-      if (answers.eventDateIso > context.todayIso) return 'Registra l’evento il giorno in cui avviene, o dopo: la data è nel futuro.';
       return null;
     case 'immobile': {
       if (answers.kind === 'sale' && !answers.propertyId) return 'Scegli la casa che vendi.';
@@ -209,7 +212,7 @@ export function describeScreenBlock(screen: RealEstateOperationScreen, answers: 
       }
       for (const [index, policy] of answers.lifePolicies.entries()) {
         const which = `polizza vita ${index + 1}`;
-        if (context.familyMembers.length > 0 && !context.familyMembers.some((member) => member.id === policy.insuredMemberId)) return `Scegli chi assicura la ${which}.`;
+        if (context.familyMembers.length > 0 && !insuresEveryone(policy, context.familyMembers) && !context.familyMembers.some((member) => member.id === policy.insuredMemberId)) return `Scegli chi assicura la ${which}.`;
         if (!positive(policy.amount)) return `Scrivi il premio della ${which}.`;
         if (policy.mode === 'monthly' && (!positive(policy.months) || (policy.months ?? 0) > 360 || !isValidIso(policy.firstIso))) return `Scrivi da quando e per quanti mesi (al massimo 360) si paga la ${which}.`;
         if (policy.mode === 'financed') {
@@ -290,7 +293,38 @@ export function describeMortgageInstalment(answers: RealEstateOperationAnswers):
   const instalment = instalmentOf(loan);
   if (!(instalment > 0) || months === 0 || !isValidIso(loan.firstInstalmentIso)) return null;
   const typed = loan.instalmentOverride !== null && loan.instalmentOverride > 0;
-  return `${months} rate da ${eur(instalment)}${typed ? ' (scritta da te)' : ' (piano alla francese)'}, dalla prima del ${formatIsoDay(loan.firstInstalmentIso)}.`;
+  return `${months} rate da ${eur(instalment)}${typed ? ' (scritta da te)' : ' (piano alla francese)'}, dalla prima del ${formatIsoDay(firstDateOf(loan.firstInstalmentIso, loan.endOfMonth))}${loan.endOfMonth ? ', l’ultimo giorno di ogni mese' : ''}.`;
+}
+
+/** The label of the tick beside a series' first date, and what it does to that date. */
+export const END_OF_MONTH_LABEL = 'L’ultimo giorno di ogni mese';
+export const END_OF_MONTH_HINT = 'La prima data va a fine mese e ogni voce cade l’ultimo giorno del suo: 31 gennaio, 28 febbraio, 31 marzo.';
+
+/**
+ * The summary's declaration for an event dated after today (owner, 2026-12-04), or null: the rows wait
+ * for the day in calendar, and what is NOT a row — named here from the plan's own steps — lands the
+ * same day (`plan.effectsOnIso`); «Conferma» only creates the house and the loans, at zero.
+ */
+export function describeFutureRun(plan: Pick<RealEstatePlan, 'steps'>, eventDateIso: string, todayIso: string): string | null {
+  if (!isValidIso(eventDateIso) || eventDateIso <= todayIso) return null;
+  const has = (kind: PlanStep['kind']) => plan.steps.some((step) => step.kind === kind);
+  const hasMortgage = plan.steps.some((step) => step.kind === 'createLoan' && step.financesProperty);
+  const hasPolicyLoan = plan.steps.some((step) => step.kind === 'createLoan' && !step.financesProperty);
+  const thatDay: string[] = [];
+  if (hasMortgage) thatDay.push('il mutuo prende il suo debito e la casa sale di quanto versa al venditore');
+  const excess = plan.steps.find((step) => step.kind === 'disburseMortgage');
+  if (excess && excess.kind === 'disburseMortgage') thatDay.push(`i ${eur(excess.toAccount)} che avanzano dal mutuo entrano sul conto`);
+  if (hasPolicyLoan) thatDay.push('il prestito della polizza prende il suo debito');
+  if (plan.steps.some((step) => step.kind === 'adjustProperty' && step.reason === 'revaluation')) thatDay.push('la casa va al prezzo di vendita');
+  if (has('payOffWithSale')) thatDay.push('il mutuo si estingue con il prezzo');
+  const now: string[] = [];
+  if (has('createProperty')) now.push('la casa entra in Patrimonio a zero');
+  if (hasMortgage && hasPolicyLoan) now.push('il mutuo e il prestito della polizza nascono a zero');
+  else if (hasMortgage) now.push('il mutuo nasce a zero');
+  else if (hasPolicyLoan) now.push('il prestito della polizza nasce a zero');
+  if (has('stopSeries')) now.push('le serie spuntate si fermano');
+  const waiting = `L’evento è il ${formatIsoDay(eventDateIso)}: il patrimonio non si muove prima. Trasferimenti e spese restano «In calendario» e muovono i conti quel giorno.`;
+  return `${waiting}${thatDay.length > 0 ? ` Lo stesso giorno: ${thatDay.join('; ')}.` : ''}${now.length > 0 ? ` Subito, alla conferma: ${now.join('; ')}.` : ''}`;
 }
 
 /** Names the plan needs to speak: the accounts and loans by id. */
@@ -356,12 +390,14 @@ function formatRate(ratePct: number): string {
 }
 
 /** The verdict of a confirmed run: what it recorded, and where to see it. */
-export function describeDone(answers: RealEstateOperationAnswers, propertyName: string, writes: number): string {
+export function describeDone(answers: RealEstateOperationAnswers, propertyName: string, writes: number, todayIso?: string): string {
   const what =
     answers.kind === 'purchase'
       ? answers.event === 'preliminare' ? 'Preliminare d’acquisto registrato' : 'Rogito d’acquisto registrato'
       : answers.event === 'preliminare' ? 'Preliminare di vendita registrato' : 'Vendita registrata';
-  return `${what}: ${propertyName}, ${writes} ${writes === 1 ? 'scrittura' : 'scritture'}.`;
+  // An event still to come: its rows are in calendar, and the verdict says for which day.
+  const ahead = todayIso !== undefined && answers.eventDateIso > todayIso ? ` Trasferimenti e spese sono in calendario per il ${formatIsoDay(answers.eventDateIso)}.` : '';
+  return `${what}: ${propertyName}, ${writes} ${writes === 1 ? 'scrittura' : 'scritture'}.${ahead}`;
 }
 
 /** The refusal when a write fails halfway: what landed, what did not, what to do. */
@@ -385,5 +421,5 @@ export function describeLoansToPayOff(propertyId: string, context: RealEstatePla
 export function describeMortgageEnd(answers: RealEstateOperationAnswers): string | null {
   const months = loanMonths(answers.mortgage);
   if (!answers.hasMortgage || months === 0 || !isValidIso(answers.mortgage.firstInstalmentIso)) return null;
-  return formatIsoMonth(addMonthsIso(answers.mortgage.firstInstalmentIso, months - 1));
+  return formatIsoMonth(seriesLastIso(answers.mortgage.firstInstalmentIso, months, answers.mortgage.endOfMonth));
 }

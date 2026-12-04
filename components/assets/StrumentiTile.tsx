@@ -55,7 +55,7 @@ import {
 import { toast } from 'sonner';
 import { isLoanAsset, type Asset, type FamilyMember } from '@/types/assets';
 import { awaitsRedemption } from '@/lib/utils/bondRedemption';
-import { describeZeroQuantityChip } from '@/lib/utils/zeroQuantityChip';
+import { describeZeroDebtChip, describeZeroQuantityChip } from '@/lib/utils/zeroQuantityChip';
 import {
   ALL_ARCHIVED_SENTENCE,
   DELETED_INSTRUMENT_NAME,
@@ -523,7 +523,7 @@ export function StrumentiTile({
             </div>
             {asset.quantity === 0 && (
               <span className={cn('shrink-0 border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground', COSTUME_PILL_RADIUS_CLASS)}>
-                {isLoanAsset(asset) ? 'Estinto' : describeZeroQuantityChip(asset, tradedAssetIds)}
+                {isLoanAsset(asset) ? describeZeroDebtChip(asset) : describeZeroQuantityChip(asset, tradedAssetIds)}
               </span>
             )}
           </div>
