@@ -183,11 +183,11 @@ instrument first when it is new. The fourth kind of block of the protocol.
     comprato» in Patrimonio): the line says «Strumento creato, ma l'acquisto non è stato registrato», the button reads
     «Riprova», and the retry posts the trade alone. Then `invalidateTradeCaches` (exported for the card) and the PATCH;
     the toast says the fee's missing category and the announced dividends as `TransactionDialog` does.
-  - **Another currency** (C2): under the total, `describeTradeFx` and «≈ … €» from `resolveTradeFx` on `useFxRate` —
+  - **Another currency** (doc/guide/registro-operazioni.md § A trade in a foreign currency): under the total, `describeTradeFx` and «≈ … €» from `resolveTradeFx` on `useFxRate` —
     «Leggo il cambio…» while it loads, «Cambio non disponibile: il totale si calcola al salvataggio.» without a rate
     (not a block), `describeTotalOff` when the euro total is far from the ECB rate (a block). A preview: the server
     decides.
-  - **A price said in another currency** (decision 85): the card stops with «Lo strumento è quotato in USD: il prezzo
+  - **A price said in another currency** (owner, 2026-11-23): the card stops with «Lo strumento è quotato in USD: il prezzo
     che hai scritto è in EUR. Correggi il prezzo.» and a field «Prezzo per unità in USD»; a positive value enables
     «Conferma» and is the price posted. The model never converts; the outcome keeps no trace of the field.
   - **A bond** goes through the app's two forms (its price is a quote, the forms know the nominal and the coupons):

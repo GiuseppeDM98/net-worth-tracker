@@ -1,7 +1,7 @@
 /**
  * Patrimonio › Andamento, view «Classi» at 1440 (components/assets/AndamentoClassMatrix.tsx): a cell is a
  * weight's move in points, the end column «{±points} → {weight}%», the base column the weight at the base;
- * a missing month is an empty cell with its reason; nothing carries a fill or a metric colour (decision 14);
+ * a missing month is an empty cell with its reason; nothing carries a fill or a metric colour (owner, 2026-11-23);
  * «Valore €» shows euro. Invented, round figures (60.000 / 30.000 / 10.000).
  *
  * Seen red on 2026-11-30 with the cells coloured by the sign of the move.

@@ -4,7 +4,8 @@
  * Until 2026-11-23 a scraped dividend took today's quantity and no trade ever touched it: one announced
  * on a hundred shares stayed at a hundred after they were sold before the ex-date, and the payment-day
  * cron turned it into an income that never arrived. The ledger knows the quantity of any day, so the
- * scrape, every trade and the payment day now ask it the same question.
+ * scrape, every trade and the payment day now ask it the same question. A bond's final premium is
+ * capped by the units entitled to it as well (lib/utils/bondPremium.ts).
  */
 import type { AssetTransaction } from '@/types/assetTransactions';
 import type { Dividend } from '@/types/dividend';

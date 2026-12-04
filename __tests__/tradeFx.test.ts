@@ -32,7 +32,7 @@ function errorOf(run: () => unknown): TradeFxError {
   throw new Error('expected a TradeFxError');
 }
 
-describe('resolveTradeFx — with the statement total (U1, U2)', () => {
+describe('resolveTradeFx — with the statement total', () => {
   it('should derive the rate from the total of a buy so that quantity × priceEur + fee is the total to the cent', () => {
     const result = resolveTradeFx({ ...BUY, settledTotalEur: 460 });
 
@@ -51,7 +51,7 @@ describe('resolveTradeFx — with the statement total (U1, U2)', () => {
   });
 });
 
-describe('resolveTradeFx — without a total (U3)', () => {
+describe('resolveTradeFx — without a total', () => {
   it('should convert price and fee at the ECB rate of the day', () => {
     const result = resolveTradeFx({ ...BUY, ecb: { rate: 0.9, isLatest: false } });
 
@@ -70,7 +70,7 @@ describe('resolveTradeFx — without a total (U3)', () => {
   });
 });
 
-describe('resolveTradeFx — the typing guard (U4)', () => {
+describe('resolveTradeFx — the typing guard', () => {
   const ecb = { rate: 0.9, isLatest: false };
 
   it('should refuse a total whose implied rate is 30% off the ECB one, carrying the ECB rate', () => {
@@ -93,7 +93,7 @@ describe('resolveTradeFx — the typing guard (U4)', () => {
   });
 });
 
-describe('the words (U5)', () => {
+describe('the words', () => {
   it('should print the pair as it is quoted, the inverse of the stored rate', () => {
     expect(formatFxPair('USD', 0.9123)).toBe('EUR/USD 1,0961');
   });
@@ -119,7 +119,7 @@ describe('the words (U5)', () => {
   });
 });
 
-describe('resolveTradeFx — a euro fee saved before 2026-11-23 (U6)', () => {
+describe('resolveTradeFx — a euro fee saved before 2026-11-23', () => {
   const LEGACY: TradeFxInput = { type: 'buy', quantity: 10, pricePerUnit: 50, feesNative: 0, legacyFeesEur: 5, ecb: null };
 
   it('should keep the euro fee inside the total of a buy and derive the rate from the titles alone', () => {

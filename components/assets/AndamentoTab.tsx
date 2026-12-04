@@ -7,7 +7,7 @@
  * The page's second tab, loaded on demand (its chunk and recharts stay out of Posizioni's first
  * load). It reads what the page already read — the assets, the snapshots' query, the ledger, the
  * Δ the page computes once — plus two reads of its own: the daily archive of the current year, and the
- * pension funds' contributions (decision 106).
+ * pension funds' contributions, which a fund's months are net of (owner, 2026-11-30).
  *
  *   ≥ desktop: verdict with the period as its axis — a year, or «Storico», every month with a snapshot
  *              (owner, 2026-11-29; `?anno=` in the URL) and the view «Strumenti» | «Classi» beside it ·
@@ -95,7 +95,7 @@ const CLASS_MEASURE_STORAGE_KEY = 'patrimonio.andamento.misuraClassi';
 const GROUP_STORAGE_KEY = 'patrimonio.andamento.raggruppa';
 /** The line's grain, daily or monthly: the reader's choice, remembered (owner, 2026-11-30). */
 const GRAIN_STORAGE_KEY = 'patrimonio.andamento.grana';
-/** The daily window below `desktop:`: the last 90 days; at `desktop:` the year so far, never less (decision 84). */
+/** The daily window below `desktop:`: the last 90 days; at `desktop:` the year so far, never less, so January never falls back to months (owner, 2026-11-23). */
 const COMPACT_DAILY_DAYS = 90;
 const MEASURE_OPTIONS = [
   { value: 'price', label: 'Prezzo %' },

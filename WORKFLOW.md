@@ -332,8 +332,8 @@ The why and the measures of each rule: `doc/guide/collaudo.md` § Obligation 4.
 
 - **Branches**: `develop` is the integration branch, `main` the default; a session branches off
   whatever is active (usually `develop`) and merges into it by PR. **A series of specs reaches `main` together after its
-  last spec is retired, by a PR the owner opens** (owner, 2026-10-12), unless its index says otherwise (the DATI series
-  of 2026-11-23 goes spec by spec, `doc/dati/README.md` § 8); its status table says which spec is in `develop`. The
+  last spec is retired, by a PR the owner opens** (owner, 2026-10-12), unless its index says otherwise (the series
+  of 2026-11-23 went spec by spec); its status table says which spec is in `develop`. The
   precedents: `doc/guide/collaudo.md` § Where things are recorded.
 - **A spec is retired by a session of its own** (since 2026-09-28): the code read against the spec, every divergence
   given a verdict, the lessons home, then the spec and every pointer go; **the LAST spec of a series retires its whole

@@ -159,8 +159,7 @@ export function resolveTradeProposal(
   let asset = p.assetId ? (refs.instruments.find((item) => item.id === p.assetId) ?? null) : null;
   if (p.assetId && !asset) problems.push(TRADE_PROBLEM.unknownInstrument);
   // A «new» instrument already held — by ticker, by the ticker the user sees, or by ISIN — is the held one: a
-  // second document would split the position, and `createAsset` reuses the id an ISIN already has and
-  // overwrites that document.
+  // second document would split the position, and `createAsset` refuses an ISIN that already has payments.
   let createdHere = false;
   if (p.newInstrument) {
     const ticker = p.newInstrument.ticker.toUpperCase();

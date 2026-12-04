@@ -632,7 +632,7 @@ export interface LedgerRow {
   fundName: string;
   /** The cash account a voluntary contribution left; null for TFR/employer or an untracked account. */
   sourceAccountName: string | null;
-  /** When the value moved (`createdAt`). */
+  /** When it was recorded (`createdAt`). */
   recordedOn: Date;
   /** The value moved in a later month than the accounting date (`valueEffectMonth` rule). */
   recordedInLaterMonth: boolean;

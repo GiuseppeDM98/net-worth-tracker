@@ -1612,7 +1612,10 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       if (data.type === 'cash') data.currency = 'EUR';
 
       // Step 2: Assemble bond details and full form payload
-      const bondDetailsValue = buildBondDetailsFromForm(data, showBondDetails, showStepUp, asset?.bondDetails, new Date());
+      // Only a bond's: the fields outlive a change of type, and a bond turned into an ETF went on being
+      // scheduled coupons and a final premium (2026-12-04).
+      const bondDetailsValue =
+        data.type === 'bond' ? buildBondDetailsFromForm(data, showBondDetails, showStepUp, asset?.bondDetails, new Date()) : undefined;
       const formData: AssetFormData = {
         ...buildAssetFormDataFromValues(data, currentPrice, fetchedCurrentPriceEur, isComposite, composition, isBondWithIsin, knownCoefficient),
         bondDetails: bondDetailsValue,

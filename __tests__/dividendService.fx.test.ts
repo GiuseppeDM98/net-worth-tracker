@@ -103,7 +103,7 @@ beforeEach(() => {
   resolveEcbRateToEur.mockResolvedValue(DAY_RATE);
 });
 
-describe('createDividend — a foreign dividend (S1)', () => {
+describe('createDividend — a foreign dividend', () => {
   it('should store the two withholdings with taxAmount as their sum and convert at the PAYMENT day’s rate', async () => {
     await createDividend('u1', USD_FORM, 'ALFA', 'Azione Alfa', 'US0000000001');
 
@@ -139,7 +139,7 @@ describe('createDividend — a foreign dividend (S1)', () => {
   });
 });
 
-describe('a refused credit and a missing rate (S2)', () => {
+describe('a refused credit and a missing rate', () => {
   const offBy30 = USD_FORM.netAmount * 0.9 * 1.3;
 
   it('should reject a credit 30% off with the TradeFxError itself, on a create and on an update', async () => {
@@ -165,7 +165,7 @@ describe('a refused credit and a missing rate (S2)', () => {
   });
 });
 
-describe('reconvertAtPaymentDay (S3)', () => {
+describe('reconvertAtPaymentDay', () => {
   it('should return a record with a credit, one at the day’s rate and an EUR one as they are, unread', async () => {
     const cases = [
       record({ settledNetEur: 2.88, fxSource: 'statement' }),
@@ -200,7 +200,7 @@ describe('reconvertAtPaymentDay (S3)', () => {
   });
 });
 
-describe('updateDividend — converts again only on a changed figure (S3)', () => {
+describe('updateDividend — converts again only on a changed figure', () => {
   it('should read no rate and write no euro field when only the note changed', async () => {
     stored.set('d1', storedUsd());
 

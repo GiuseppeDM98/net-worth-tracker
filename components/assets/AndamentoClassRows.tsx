@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Patrimonio › Andamento, view «Classi», below `desktop:` (2026-11-30, decision 15): the classes as a list
+ * Patrimonio › Andamento, view «Classi», below `desktop:` (2026-11-30): the classes as a list
  * of flat rows that open inside THE tile, the model of `AndamentoRows` — `divide-y`, a 44px button with
  * `aria-expanded`, the panel on `grid-rows-[0fr] → [1fr]` and `inert` while closed. Closed, two figures in
  * the chosen measure: the month in progress (or the period's last month) and the YTD. Open, the twelve
  * months in a 4 × 3 grid (one titled block per year over «Storico») and the line at 160 px. The cells are
- * as neutral as the matrix's: no fill, no sign colour (decision 14).
+ * as neutral as the matrix's: no fill, no sign colour (owner, 2026-11-23).
  */
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';

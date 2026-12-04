@@ -6,7 +6,7 @@
  * table because this is the management page: sortable columns, the optional grouping by class,
  * the `--chart-3` tint on hand-priced rows and the two-click delete. How each instrument moved
  * month by month is Patrimonio's «Andamento» tab (since 2026-11-29), reached from the tab bar (the
- * link here was withdrawn on 2026-11-30, decision 104); the three Δ columns that a toggle used to
+ * link here was withdrawn on 2026-11-30, the owner); the three Δ columns that a toggle used to
  * show here became its matrix.
  *
  * An instrument sold out WITH a history in the Registro leaves the list for a closed group at the

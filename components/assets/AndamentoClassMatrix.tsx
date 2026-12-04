@@ -4,7 +4,7 @@
  * Patrimonio › Andamento, view «Classi», at 1440 (2026-11-30): the asset classes × the months. A cell is the
  * class's weight moved in POINTS against the month before — or, in «Valore €», its value moved in euro. A
  * weight is the class's share of the snapshot's total, the pension funds inside their classes as the
- * snapshot holds them (decision 83). NO semantic colour anywhere (decision 14): a weight that rises is not a
+ * snapshot holds them, unlike Storico (owner, 2026-11-23). NO semantic colour anywhere (same day): a weight that rises is not a
  * judgement, it says how the net worth shifted; the figures are in the foreground, no fill, no sign colour.
  *
  * The wrapper, the sticky first column and the roving focus copy `AndamentoMatrix.tsx`; nothing is shared.
@@ -27,7 +27,7 @@ export interface AndamentoClassMatrixProps {
   measure: ClassMeasure;
   selectedCls: string | null;
   onSelect(cls: string): void;
-  /** The days of each cell, from the daily archive — neutral ink (owner, 2026-11-30, decision 14 kept). */
+  /** The days of each cell, from the daily archive — neutral ink, as the rest of the matrix (owner, 2026-11-30). */
   strips?: StripSource;
 }
 

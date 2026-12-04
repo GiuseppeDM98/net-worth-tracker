@@ -164,13 +164,16 @@ The app **is** locally runnable; there is no fallback to declare.
   whatever is active (usually `develop`) and merges into it by PR. **A series of specs lands on `develop`, one
   session at a time, and reaches `main` together after its last spec is retired, by a PR the owner opens** (owner,
   2026-10-12, for the mobile-composition series, whose last spec was retired on 2026-10-17; the PERF series went to
-  `main` on its own, PR #446; the DATI series of 2026-11-23 goes to `main` spec by spec, each as soon as it is
-  implemented — owner, 2026-11-23, `doc/dati/README.md` § 8). While a series is open, its index's status table says which spec is in `develop`.
+  `main` on its own, PR #446; the series of 2026-11-23 on the data the app keeps went to `main` spec by spec, each as soon as it
+  was implemented and again at its retirement, so that the owner tried each novelty at once — owner, 2026-11-23). While a series is open, its index's status table says which spec is in `develop`.
 - **A spec is retired by a session of its own** (since 2026-09-28: the fourteen PERF specs, then the nine MOB ones —
   a retired series is read in `git log -- doc/<serie>/` and in its pull requests): the code is read against the
   spec, every divergence gets a verdict, the lessons go home (AGENTS.md, the guide, a comment at the line, CLAUDE.md),
-  then the spec and every pointer to it go. **The LAST spec of a series retires its whole folder** (`doc/perf/` on
-  2026-10-08, `doc/mobile/` on 2026-10-17): before the delete, each operative piece of the index goes to ONE home — a rule
+  then the spec and every pointer to it go. **A spec is retired only once it is in service** (owner, 2026-11-24): its PR in
+  `develop` and `develop` in `main`, its closing proof redone on the merged code before any edit, what it publishes by hand
+  (Firestore rules and indexes) published, and the owner's check on the production account done and said. What waits for the
+  calendar — a first automatic send, the twentieth day of an archive — is written down, never waited for. **The LAST spec of a series retires its whole folder** (`doc/perf/` on
+  2026-10-08, `doc/mobile/` on 2026-10-17, `doc/dati/` on 2026-12-04): before the delete, each operative piece of the index goes to ONE home — a rule
   to AGENTS.md or the guide, a measure table to a guide, a live artefact (a budget file) moved with `git mv` and never
   deleted —, every numbered decision cited in code, tests and guides is rewritten as its rule and date (a number outlives
   the document that numbered it). **No history of the series is written anywhere** (owner, 2026-11-23; README.md's three
@@ -178,7 +181,8 @@ The app **is** locally runnable; there is no fallback to declare.
   enters the code in the first place** (2026-11-12): no spec name or number in a file, function or test name nor in a
   comment, no «decision N», «criterion N» or section sign of a spec — a comment cites the rule and its date. A text-only defect found there is fixed in the retirement with `tsc`, lint
   and Vitest, no Playwright; a runtime one only on the owner's call, with the area suite and the full Playwright; a
-  deferral nobody wrote goes where its theme lives (a guide's blind spots, the speed manual); a tour done in the
+  deferral names its heir — a later spec or a guide's blind spots, never «later» — and one nobody wrote goes where its theme
+  lives (a guide's blind spots, the speed manual); a tour done in the
   implementation session is recorded by the dossier's index (outside a series: one line of CLAUDE.md «Latest»). **`Draft Release Temp.md` never says a spec was retired**
   (owner, 2026-10-08): its § Documentation line names what the guides now say, surface by surface. **The draft carries
   user-visible changes only** (owner, 2026-10-10): a developer tool — a census, a budget, a seed, a script — gets no
