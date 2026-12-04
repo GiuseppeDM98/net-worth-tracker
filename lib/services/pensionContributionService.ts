@@ -7,9 +7,9 @@
  * event-per-asset shape as `dividends`.
  *
  * Why the client SDK and not an Admin route (unlike the trade ledger): there is no multi-document
- * replay to serialise here. The one place that touches two balances at once — the voluntary
- * contribution — is already atomic through `reconcileTransferCreate` → `updateCashAssetBalancesAtomic`
- * (a single Firestore transaction). Firestore rules authorise owner + delegated members.
+ * replay to serialise here. Every step that moves two balances is ONE Firestore transaction
+ * (`reconcileTransferCreate`/`reconcileTransferDelete` for a voluntary contribution, `applyBalanceEffects`
+ * for an edit); the records follow, and a failure gives the balances back (`compensate`). Firestore rules authorise owner + delegated members.
  *
  * VALUE EFFECT (invariant #2). Every contribution raises the fund's value by `amount` immediately:
  * the fund is a manually-valued asset whose euro value lives in `quantity` at price 1, exactly like a
@@ -20,9 +20,9 @@
  *     `reconcileTransferCreate` (account −amount, fund +amount, atomic). The transfer's destination
  *     credit IS the fund's value increment, so the value is never double-counted.
  *
- * NOT handled here, by design: the periodic statement update (the absolute NAV overwrite that
- * captures market return) is a plain asset edit in Patrimonio via `updateAsset` — `pensionFund` is a
- * non-ledger type, so it keeps direct value editing like `cash`/`realestate`.
+ * NOT a contribution: the periodic statement update (the absolute NAV overwrite that captures market
+ * return). `updatePensionFundValue` below overwrites the value alone (Previdenza › «Aggiorna valore»);
+ * the fund's form in Patrimonio does the same through `updateAsset`.
  *
  * EDITING (`updatePensionContribution`, 2026-12-04) gives back what the old contribution did and applies
  * the new one, netted in one transaction. A fund whose value was typed by hand after the contribution
@@ -349,7 +349,7 @@ export async function updatePensionContribution(before: PensionContribution, inp
   try {
     await applyBalanceEffects(effects);
   } catch (error) {
-    await compensate(removeCreatedEntry, { step: 'edit transfer entry rollback', expenseId: createdEntryId });
+    await compensate(removeCreatedEntry, { operation: 'updatePensionContribution', step: 'edit transfer entry rollback', expenseId: createdEntryId });
     throw error;
   }
 
@@ -388,7 +388,7 @@ export async function updatePensionContribution(before: PensionContribution, inp
     await compensate(async () => {
       await applyBalanceEffects(reverseBalanceEffects(effects));
       await removeCreatedEntry();
-    }, { step: 'edit balance rollback', contributionId: before.id });
+    }, { operation: 'updatePensionContribution', step: 'edit balance rollback', contributionId: before.id });
     throw error;
   }
   await invalidateDashboardOverviewSummary(before.userId, 'pension_contribution_updated');
@@ -489,8 +489,8 @@ async function compensate(
     await action();
   } catch (compensationError) {
     console.error('Pension contribution compensation failed', {
-      ...context,
       operation: 'recordPensionContribution',
+      ...context,
       error: compensationError,
     });
   }

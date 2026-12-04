@@ -117,7 +117,7 @@ describe('the quantity decides whether a coupon is owed', () => {
   });
 
   // Red when the `quantityBefore === 0` test is dropped.
-  const bond = { id: 'asset-1', bondDetails: PREMIUM_BOND, currency: 'EUR', taxRate: 12.5 };
+  const bond = { id: 'asset-1', type: 'bond' as const, bondDetails: PREMIUM_BOND, currency: 'EUR', taxRate: 12.5 };
   const typesSent = () =>
     authenticatedFetch.mock.calls.map((call) => JSON.parse(call[1].body).dividendData as { dividendType: string; quantity: number });
 
@@ -129,8 +129,14 @@ describe('the quantity decides whether a coupon is owed', () => {
   it('makes no request when the position was already open, nor for a stock', async () => {
     await scheduleCouponsForOpenedPosition({ asset: bond, quantityBefore: 500, quantityAfter: 1500, userId: 'owner-1' });
     await scheduleCouponsForOpenedPosition({
-      asset: { id: 'asset-2', bondDetails: undefined, currency: 'EUR' }, quantityBefore: 0, quantityAfter: 100, userId: 'owner-1',
+      asset: { id: 'asset-2', type: 'stock', bondDetails: undefined, currency: 'EUR' }, quantityBefore: 0, quantityAfter: 100, userId: 'owner-1',
     });
+    expect(authenticatedFetch).not.toHaveBeenCalled();
+  });
+
+  // The details survive a change of type (2026-12-04). Red without the type in the guard.
+  it('makes no request for an ETF that still carries the details of the bond it was', async () => {
+    await scheduleCouponsForOpenedPosition({ asset: { ...bond, type: 'etf' }, quantityBefore: 0, quantityAfter: 1000, userId: 'owner-1' });
     expect(authenticatedFetch).not.toHaveBeenCalled();
   });
 });

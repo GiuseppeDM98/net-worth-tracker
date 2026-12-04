@@ -268,7 +268,7 @@ describe.each([
   });
 });
 
-// ─── (2026-11-29): the month-by-month view left the table for Patrimonio's «Andamento» tab; (2026-11-30, decision 104) the link left too ───
+// ─── (2026-11-29): the month-by-month view left the table for Patrimonio's «Andamento» tab; (owner, 2026-11-30) the link left too ───
 // Seen red with the link kept in the head at 1440, in the open panel below it, or the method note naming «Andamento».
 describe('STRUMENTI — no link to «Andamento»', () => {
   beforeEach(() => {

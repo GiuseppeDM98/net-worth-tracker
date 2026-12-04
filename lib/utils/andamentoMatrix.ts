@@ -65,7 +65,7 @@ export interface AndamentoCell {
   /** EUR against the previous month end, trades included: the hover's «variazione lorda»; null where `valueDelta`'s base is missing. */
   grossValueDelta: number | null;
   inProgress: boolean;
-  /** A pension fund's month moved only by its contributions: the statement was not typed (decision 106). False everywhere else. */
+  /** A pension fund's month moved only by its contributions: the statement was not typed (owner, 2026-11-30). False everywhere else. */
   stale: boolean;
   /** A pension fund's month whose return is not measurable («versamenti incompleti»). False everywhere else. */
   incomplete: boolean;
@@ -78,7 +78,7 @@ export interface AndamentoRow {
   /** False for what has no market price (`hasNoMarketPrice`): a pension fund, a property, a loan. */
   priced: boolean;
   /**
-   * A pension fund read net of its contributions (decision 106): it has no price but its cells carry a monthly
+   * A pension fund read net of its contributions (owner, 2026-11-30): it has no price but its cells carry a monthly
    * return and a market gain, `computePensionReturn`'s. False for everything else, and for a fund while the
    * contributions are not read.
    */
@@ -127,7 +127,7 @@ export function buildInstrumentMatrix(input: {
   /** The Registro's trades, or null when it was not read. */
   trades: readonly AndamentoTrade[] | null;
   today: { year: number; month: number };
-  /** The pension funds' contributions (decision 106); undefined while unread or failed: a fund stays a plain value row. */
+  /** The pension funds' contributions, which its months are net of; undefined while unread or failed: a fund stays a plain value row. */
   pensionContributions?: readonly PensionContribution[];
 }): AndamentoMatrix {
   const { year: period, today } = input;
@@ -201,7 +201,7 @@ export function buildInstrumentMatrix(input: {
     const entersUnbought = (ord: number): boolean =>
       netOfTrades && rowAt(ord) !== undefined && rowAt(ord - 1) === undefined && !((bought.get(`${id}:${ord}`) ?? 0) > 0);
 
-    // A pension fund is read net of its contributions once they are read (decision 106); until then, a plain value row.
+    // A pension fund is read net of its contributions once they are read; until then, a plain value row.
     const fundContributions =
       asset?.type === 'pensionFund' && input.pensionContributions
         ? input.pensionContributions.filter((contribution) => contribution.assetId === id)
@@ -294,7 +294,7 @@ export function buildInstrumentMatrix(input: {
 
     let ytdPricePct = unitEnd !== null && unitBase !== null && unitBase > 0 ? (unitEnd / unitBase - 1) * 100 : null;
     if (fundContributions) {
-      // The fund's year: `computePensionReturn` over the base and the last month, as the months chain (decision 106).
+      // The fund's year: `computePensionReturn` over the base and the last month, as the months chain.
       ytdPricePct = null;
       ytdValueDelta = null;
       const chain = from !== null && lastHeld !== null ? months.filter((ord) => ord >= from! && ord <= lastHeld && rowAt(ord)) : [];

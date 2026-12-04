@@ -28,7 +28,7 @@ function errorOf(run: () => unknown): TradeFxError {
   throw new Error('expected a TradeFxError');
 }
 
-describe('computeDividendTaxes (U1)', () => {
+describe('computeDividendTaxes', () => {
   it('should levy the Italian tax on the gross less the foreign withholding', () => {
     const taxes = computeDividendTaxes(100, 15, 26);
 
@@ -39,7 +39,7 @@ describe('computeDividendTaxes (U1)', () => {
   });
 });
 
-describe('the foreign rate proposed and the two withholdings (U2)', () => {
+describe('the foreign rate proposed and the two withholdings', () => {
   it('should propose the instrument’s last foreign rate first', () => {
     expect(proposeForeignTaxRate('US0000000001', 'equity', 10)).toBe(10);
   });
@@ -63,7 +63,7 @@ describe('the foreign rate proposed and the two withholdings (U2)', () => {
   });
 });
 
-describe('resolveDividendFx — the ECB rate (U3)', () => {
+describe('resolveDividendFx — the ECB rate', () => {
   it('should convert at the ECB rate and take the euro tax as the difference', () => {
     const result = resolveDividendFx({
       grossAmount: 100, netAmount: 62.9, foreignTaxAmount: 15, ecb: { rate: 0.9, isLatest: false },
@@ -103,7 +103,7 @@ describe('resolveDividendFx — the ECB rate (U3)', () => {
   });
 });
 
-describe('resolveDividendFx — the euro credited (U4)', () => {
+describe('resolveDividendFx — the euro credited', () => {
   it('should take the credit as the euro net and derive the rate from it', () => {
     const result = resolveDividendFx({
       grossAmount: 100, netAmount: 62.9, foreignTaxAmount: 15, settledNetEur: 57,

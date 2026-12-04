@@ -365,10 +365,11 @@ describe('runNextCouponScheduling', () => {
     };
   }
 
-  function makeBondAsset(maturity: Date) {
+  function makeBondAsset(maturity: Date, type = 'bond') {
     const assetDocData = {
       exists: true,
       data: () => ({
+        type,
         quantity: 1000,
         isin: 'IT0001',
         taxRate: 12.5,
@@ -428,6 +429,21 @@ describe('runNextCouponScheduling', () => {
     expect(createDividendMock).toHaveBeenCalledOnce();
     expect(result.scheduled).toBe(1);
     expect(result.skipped).toBe(0);
+  });
+
+  // The details survive a change of type (2026-12-04). Red without the type in the guard.
+  it('schedules nothing for an ETF that still carries the details of the bond it was', async () => {
+    vi.mocked(getFollowingCouponDate).mockReturnValue(futureDate);
+    isDuplicateDividendMock.mockResolvedValue(false);
+    collectionMocks['dividends'] = makeCollection(
+      makeQuerySnapshot([makeCouponDoc(() => new Date('2026-06-10T08:00:00.000Z'))])
+    );
+    makeBondAsset(new Date('2032-03-10'), 'etf');
+
+    const result = await runNextCouponScheduling([makeUserDoc('u1')], todayStart, todayEnd, lookbackStart);
+
+    expect(createDividendMock).not.toHaveBeenCalled();
+    expect(result.skipped).toBe(1);
   });
 
   it('heals the chain from a coupon whose payment date already passed', async () => {
@@ -508,7 +524,7 @@ describe('the cron reads the quantity held at the ex-date', () => {
     const assetDocData = {
       exists: true,
       data: () => ({
-        quantity: 1000, isin: 'IT0000000002', taxRate: 12.5,
+        type: 'bond', quantity: 1000, isin: 'IT0000000002', taxRate: 12.5,
         bondDetails: {
           couponRate: 5, couponFrequency: 'semiannual', nominalValue: 1,
           maturityDate: { toDate: () => at('2032-03-10') }, issueDate: { toDate: () => at('2020-03-10') },

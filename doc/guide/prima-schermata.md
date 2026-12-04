@@ -139,6 +139,10 @@ si legge prima di stringere o allargare.
 
 ## Per-page blind spots
 
+- **The work of 4 December 2026 was not censused** (owner, 2026-12-04): a matured bond's «rimborso da registrare», the pension
+  contribution's «Modifica», the shell's quiet texts and the themes' contrast floors landed on a day the fixture refuses, and
+  the owner closed the work without the run. A census of a later session that finds a figure moved on Patrimonio, Previdenza or
+  Impostazioni starts from that day's commit.
 - **The daily archive's reads were not censused on the day they shipped** (2026-11-30, owner): the hero's «3M» and Rendimenti's «Sui giorni» landed on the last day of November, when the fixture refuses; no first screen reads the archive by construction — the hero opens on «1A», the «Rischio» row is closed on a first visit, the read lives in a chunk loaded only when asked (`useDeferredDailySnapshots`) — and `__tests__/useHeroSparkline.test.tsx` («on «1A» the archive is never read») and the guided verification's network probe at 390 hold it. From 5 December `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` against `develop` of the same day close it, together with Andamento's (doc/guide/patrimonio-andamento.md § Per-page blind spots).
 
 - **A 1024 una riga chiusa che risponde è una cifra sopra la piega** (2026-10-16): nello stage in orizzontale ogni riga

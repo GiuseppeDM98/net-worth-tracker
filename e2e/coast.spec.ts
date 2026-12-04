@@ -196,7 +196,7 @@ test('at 1440 the tab is the tab of today: no closed row, no strip, the pace and
 // each column grows, so the columns end on one line whichever is taller; a style tag stretches the first tile
 // of one column and `forceColumnTaller` proves it is the taller before anything is measured. Seen red alone by
 // taking the class off Modello della pensione's cell, then off Scaglioni IRPEF's.
-test('Ipotesi: the two columns end on one line, whichever is taller (E2)', async ({ page }) => {
+test('Ipotesi: the two columns end on one line, whichever is taller', async ({ page }) => {
   await gotoCoast(page);
   await page.getByRole('button', { name: /^Ipotesi/ }).first().click();
   await expect(page.getByRole('region', { name: 'Profilo Coast FIRE' })).toBeVisible();

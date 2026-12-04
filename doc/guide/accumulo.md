@@ -289,9 +289,8 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
   still it can propose one unit less in a month whose extra unit the carry paid for. Only a lot position's carry is spent
   in its month (owner, 2026-11-23: the others keep their arithmetic).
 - **The first screen was not re-measured after the lot's sentence in «Questo mese»** (owner, 2026-12-04): the census fixture refuses
-  the month's first four days. From 5 December `npm run mobile:census -- --email=census@example.com` and `npm run
-  mobile:budget` close it, compared with `develop` before the lot; its plan buys the BTP every month, and a bond that buys
-  every month prints no sentence, so no figure should move.
+  the month's first four days, and the owner closed it there. Its plan buys the BTP every month, and a bond that buys every
+  month prints no sentence, so no figure should move: a census of a later session that finds one moved starts here.
 - **The manual path does not offer the instruments pinned on the targets** (2026-12-02): only the Consulente's plan creates
   and buys them; a by-hand plan starts from the assets that exist.
 - **A sale in a later month makes the first instalments smaller** (2026-11-19): it is the plan not spending money it

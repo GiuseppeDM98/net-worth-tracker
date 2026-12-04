@@ -83,7 +83,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   twice beside the cashflow block); the dividend
   registry in its two halves and the coupon of every bond held; the pension funds with their contributions by tax
   year and nature and, in a bundle with a period, `paidInPeriod`: the contributions that moved the fund's value in
-  the period, by the month they were RECORDED (`valueEffectMonth`, the rule of Previdenza and of the Panoramica's
+  the period, by the month they were RECORDED (`valueEffectMonth`: of its date when the value already held it; the rule of Previdenza and of the Panoramica's
   «versati nel fondo pensione»), each with its competence date and the day it was recorded, and one prompt rule —
   take the paid-in out before blaming the market for a fund's change or its class's (owner, 2026-11-16: September's
   contributions recorded in October read as an unexplained October jump of the bond class). Each builder passes its

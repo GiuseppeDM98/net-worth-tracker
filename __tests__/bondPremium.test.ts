@@ -126,7 +126,7 @@ describe('the toasts', () => {
     expect(describePremiumOutcome(undefined)).toBeNull();
   });
 
-  it('reminds after an edit or a delete of a purchase on a bond that stores its count', () => {
+  it('reminds after an edit or a delete of a trade on a bond that stores its count', () => {
     const stored = bond({ finalPremiumQuantity: 600 });
     expect(describePremiumReminder({ op: 'update', wasOrIsTrade: true, asset: stored })).toBe(PREMIUM_CHECK_REMINDER);
     expect(describePremiumReminder({ op: 'delete', wasOrIsTrade: true, asset: stored })).toBe(PREMIUM_CHECK_REMINDER);

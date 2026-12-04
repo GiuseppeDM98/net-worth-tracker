@@ -391,7 +391,7 @@ async function removeClosedSale(db: FirebaseFirestore.Firestore, plantedMeta: bo
   if (plantedMeta) await db.collection('assetTransactionsMeta').doc(UID).delete();
 }
 
-test('Rendimenti: the two columns end on one line, whichever is taller, with Plusvalenze or without (E1)', async ({ page }) => {
+test('Rendimenti: the two columns end on one line, whichever is taller, with Plusvalenze or without', async ({ page }) => {
   test.setTimeout(240_000);
   const db = await adminDb();
   await removeClosedSale(db, false);

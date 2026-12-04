@@ -211,8 +211,8 @@ export interface AssistantCouponFact {
 }
 
 /**
- * The contributions that moved a fund's value IN the period: by the month they were recorded
- * (`valueEffectMonth`, the rule of Previdenza and of the Panoramica's «versati nel fondo pensione»),
+ * The contributions that moved a fund's value IN the period: by the month they were recorded, or
+ * of their date when the value already held them (`valueEffectMonth`, the rule of Previdenza and of the Panoramica's «versati nel fondo pensione»),
  * not their month of competence — September's contributions recorded on 13 October move October.
  */
 export interface AssistantPensionPaidIn {

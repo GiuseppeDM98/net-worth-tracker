@@ -523,7 +523,7 @@ file used to carry.
 - `pensionFund` is an `AssetType`, never an `AssetClass`, never a ledger type; its value is statement-driven, held in `quantity` at price 1 (`assertFundValueLivesInQuantity`).
 - «Aggiorna valore» (`updatePensionFundValue`, 2026-09-13) overwrites the asset only, never a contribution; the value's age is ONE rule, `isPensionValueStale` — never re-derive it in a component.
 - Contributions run on the CLIENT SDK; `taxYear` groups every roll-up, never `date.getFullYear()`; contributions never touch spending or savings.
-- Three causes of growth, three numbers — never one blended percentage. A contribution belongs to the month its VALUE MOVED (`createdAt`); `MonthlySnapshot.pension` is FROZEN at write time.
+- Three causes of growth, three numbers — never one blended percentage. A contribution belongs to the month its VALUE MOVED (`valueEffectMonth`); `MonthlySnapshot.pension` is FROZEN at write time.
 - A return is a measure only through `isPensionReturnMeasurable`; `resolveReturnState` reads the contradiction BEFORE the suspicion.
 - Il resto — the mobile composition (§ Composizione mobile), the return's formulas and window (`resolvePensionReturnStart`), the `isFirstEmploymentPost2007` trap, the two coverage guards, `indexPensionSnapshots` and what is deliberately not bounded, the two tax mechanisms, `overlayLivePensionValue`, the per-contributor return, the verdict-over-tiles rules — in `doc/guide/previdenza.md`.
 
@@ -621,7 +621,8 @@ file used to carry.
 - **Viewer vs owner**: `useAuth().user` is the viewer and never changes; `useActiveAccount().ownerId` is whose data is
   displayed. Data-scoped hooks and pages take `ownerId`; manual `useEffect` loaders include it in their deps.
 - **Three enforcement layers, kept in sync** over the grant `account-access/{ownerUid}`: `firestore.rules`,
-  `assertCanAccessAccount` on Admin routes, the client substituting `ownerId`. Rules changes are inert until deployed — by hand, never by a merge
+  `assertCanAccessAccount` on Admin routes, the client substituting `ownerId`. Rules changes are inert until deployed — by hand, never by a merge:
+  what ADDS a rule or an index before the merge to `main` or with it, what REMOVES one after the deploy and alone (owner, 2026-11-24)
   (the `history` rule PR #509 wrote reached production only on 2026-11-08, deployed by hand in the next session on the owner's call).
 - Il resto — l'auto-login dalla landing, dove resta `user.uid`, `memberUids` e la discovery, il banner demo, le rules
   per collezione, lo switcher in Sidebar E `SecondaryMenuDrawer` — in `doc/guide/account-condiviso-demo.md`.

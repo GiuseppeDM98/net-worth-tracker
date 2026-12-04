@@ -528,7 +528,8 @@ export async function runNextCouponScheduling(
 
           const asset = assetDoc.data() as Asset & { bondDetails?: BondDetails };
 
-          if (!asset.bondDetails) {
+          // The details survive a change of type: only a bond has a next coupon (2026-12-04).
+          if (asset.type !== 'bond' || !asset.bondDetails) {
             skipped++;
             continue;
           }

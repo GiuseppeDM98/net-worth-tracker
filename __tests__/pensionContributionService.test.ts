@@ -222,6 +222,16 @@ describe('updatePensionContribution', () => {
     expect(applyBalanceEffectsMock.mock.calls[1][0]).toEqual([{ assetId: FUND_ID, delta: -300 }]);
   });
 
+  // Red with the context spread before the default label (2026-12-04): the log blamed the recording.
+  it('names the edit in the log when giving the balances back fails too', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    batchCommitMock.mockRejectedValue(new Error('not-found'));
+    applyBalanceEffectsMock.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('offline'));
+    await expect(updatePensionContribution(makeStoredContribution(), asInput({ amount: 1800 }))).rejects.toThrow('not-found');
+    expect(logged.mock.calls[0][1]).toMatchObject({ operation: 'updatePensionContribution', step: 'edit balance rollback' });
+    logged.mockRestore();
+  });
+
   it('refuses an account that is not cash before moving anything', async () => {
     getAssetByIdMock.mockImplementation(async (assetId: string) =>
       assetId === FUND_ID ? { id: FUND_ID, name: 'Fondo', type: 'pensionFund', currentPrice: 1 } : { id: CASH_ID, assetClass: 'equity', type: 'etf' }

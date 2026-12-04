@@ -28,6 +28,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Patrimonio — un'obbligazione che cambia tipo** — Fixed coupons and the final premium, which went on being announced after you changed a bond's type to another one (an ETF, for example).
 - **Patrimonio — un ISIN già posseduto** — Fixed «Nuovo asset» on an instrument you already have with payments recorded: it replaced the held one's quantity and price; now it is refused and names the instrument to record the operation on.
 - **Cashflow › Dividendi — eliminare un pagamento dal telefono** — Fixed the payment's detail, which on a phone could edit but not delete.
 - **Export PDF — l'anno intero** — Fixed the annual report, whose returns started from January's snapshot and missed the first month; they now start from December, as Rendimenti does.

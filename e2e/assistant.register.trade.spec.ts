@@ -30,7 +30,7 @@ test.afterAll(async () => {
   await removeFixture();
 });
 
-// E1. Seen red with the card not invalidating the trade caches (the row kept the 10 units it was read with).
+// Seen red with the card not invalidating the trade caches (the row kept the 10 units it was read with).
 test('a buy on a held instrument: «Conferma» posts the trade, Movimenti shows it, the account moved, a reload reads «registrata»', async ({ page }) => {
   test.setTimeout(180_000);
   await routeQuotesAndRates(page);
@@ -73,7 +73,7 @@ test('a buy on a held instrument: «Conferma» posts the trade, Movimenti shows 
   await expect(reloaded.getByRole('button')).toHaveCount(0);
 });
 
-// E2. Seen red with the trade posted twice. The spec's mutation (`createAsset` with the bought quantity) leaves no
+// Seen red with the trade posted twice. `createAsset` with the bought quantity would leave no
 // trace: the use case rewrites the quantity from a full replay of the ledger.
 test('a new instrument: the quote is routed, «Conferma» creates it empty and buys it once', async ({ page }) => {
   test.setTimeout(180_000);

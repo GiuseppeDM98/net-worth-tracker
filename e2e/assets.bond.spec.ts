@@ -12,8 +12,8 @@
  * The base seed has no inflation-linked bond, so the test plants one (a decoy name absent from the
  * seed) with the Admin SDK and removes everything it and the app created in `finally` — data-only,
  * never a re-seed (doc/guide/e2e-playwright.md § Browser-Driven E2E (Playwright)). The zero-coupon ISIN is a real BTP the seed's
- * dividends do not reference: `createAsset` re-links a new asset onto an existing one whose ISIN
- * already has dividends, which would merge the new bond into the seed's.
+ * dividends do not reference: `createAsset` refuses an ISIN whose payments belong to an instrument still
+ * held (2026-12-04).
  */
 
 import { test, expect, type Page } from '@playwright/test';

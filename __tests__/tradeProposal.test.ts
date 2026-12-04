@@ -54,7 +54,7 @@ function buy(overrides: Partial<TradeProposal> = {}): TradeProposal {
 const NEW_SHARE = { type: 'stock' as const, ticker: 'delta', name: 'Azione Delta', currency: 'EUR' };
 const FOUND_EUR: TickerQuote = { status: 'found', price: 40, currency: 'EUR' };
 
-describe('S1 — the schema and a buy on a held instrument', () => {
+describe('the schema and a buy on a held instrument', () => {
   it('resolves a buy to a trade at noon of its day, with the account and the fee as `fees`', () => {
     const resolved = resolveTradeProposal(buy({ fees: 2, accountId: 'acc-main' }), refs(), null, TODAY);
     expect(resolved.problems).toEqual([]);
@@ -91,7 +91,7 @@ describe('S1 — the schema and a buy on a held instrument', () => {
   });
 });
 
-describe('S2 — a new instrument and its twin', () => {
+describe('a new instrument and its twin', () => {
   const p = buy({ assetId: undefined, newInstrument: NEW_SHARE });
 
   it('creates a new share empty, class equity, at the quote', () => {
@@ -143,7 +143,7 @@ describe('S2 — a new instrument and its twin', () => {
   });
 });
 
-describe('S3 — a foreign instrument', () => {
+describe('a foreign instrument', () => {
   it('puts the fee in `feesNative` and the statement total on the trade, never `fees`', () => {
     const resolved = resolveTradeProposal(buy({ assetId: 'a-gamma', pricePerUnit: 180, fees: 3, settledTotalEur: 1700 }), refs(), null, TODAY);
     expect(resolved.currency).toBe('USD');
@@ -160,7 +160,7 @@ describe('S3 — a foreign instrument', () => {
   });
 });
 
-describe('S4 — the problems', () => {
+describe('the problems', () => {
   it('refuses a sale beyond the holding', () => {
     const resolved = resolveTradeProposal(buy({ kind: 'sell', quantity: 11 }), refs(), null, TODAY);
     expect(resolved.problems).toEqual([TRADE_PROBLEM.oversell(10)]);
@@ -202,7 +202,7 @@ describe('S4 — the problems', () => {
   });
 });
 
-describe('S5 — the currency the price was said in', () => {
+describe('the currency the price was said in', () => {
   it('stops a euro price on a USD instrument until a price is typed', () => {
     const said = resolveTradeProposal(buy({ assetId: 'a-gamma', pricePerUnit: 180, priceCurrency: 'EUR' }), refs(), null, TODAY);
     expect(said.needsPrice).toBe(true);

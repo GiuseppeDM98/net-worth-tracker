@@ -2,7 +2,7 @@
  * What the selected row's line says and draws (Patrimonio › Andamento, 2026-11-30): the tab builds the
  * points, the line only draws them. On the current year a line is DAILY when the archive holds at least
  * `MIN_DAILY_POINTS` days for the row, MONTHLY otherwise, and the caption says which and why; a past
- * year and «Storico» are monthly. What has no market price draws its value, never a price (decision 53).
+ * year and «Storico» are monthly. What has no market price draws its value, never a price (owner, 2026-11-23).
  * While the archive is read the line is the monthly one with no caption: a wait is not an absence (DESIGN →
  * The Absence-Has-Three-Names Rule); the grain and the caption are chosen when the read settles.
  */
@@ -73,7 +73,7 @@ function chooseFor(context: LineContext, unit: LineUnit, monthly: ReturnType<typ
   return { ...chosen, caption };
 }
 
-/** An instrument's line. `measure` is the tab's; a row with no market price draws its value under both (decision 53). */
+/** An instrument's line. `measure` is the tab's; a row with no market price draws its value under both. */
 export function buildInstrumentLine(
   row: AndamentoRow,
   measure: AndamentoMeasure,
