@@ -42,6 +42,8 @@ export interface AssetTransactionMutationResult {
   /** The stored trade's euro price per unit and euro fee, as the server resolved them (2026-11-23); zeros on a delete. */
   priceEur: number;
   feesEur: number;
+  /** A bond's final premium: the units it is owed on now and how many the trade removed (2026-11-23); present only when they fell. */
+  premium?: { entitled: number; lost: number };
 }
 
 export type AssetLedgerMigrationResult =

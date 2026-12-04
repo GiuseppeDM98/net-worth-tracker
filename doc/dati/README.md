@@ -400,7 +400,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [21](DATI-21-premio-finale-obbligazioni.md) | A bond's final premium is owed on the units bought at issue: the app counts them, the Consulente knows it | M | 04, 06, 18, 20 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
+| [21](DATI-21-premio-finale-obbligazioni.md) | A bond's final premium is owed on the units bought at issue: the app counts them, the Consulente knows it | M | 04, 06, 18, 20 | Opus 5.5 · medium | implemented — open: `mobile:census` + `mobile:budget` from 2026-12-05, phase F after the PR to main |
 
 Status values: `written` → `read` (after the adversarial reading) → `implemented` (in `develop`, awaiting its
 retirement) → the row is removed by the retirement.
@@ -749,7 +749,7 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 
 The adversarial reading of the specs together (prompt 07) was done on 2026-11-23, with DATI-20 and DATI-21
 written and read in it; prompt 08 (`08_CREA_RITIRO_SPEC`) ran on 2026-11-24, in a session of its own, and wrote
-`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-20 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 to 15 on 2026-11-30, 16 and 17 on 2026-12-01, 18 on 2026-12-02, 19 on 2026-12-03, 20 on 2026-12-04); the next spec is DATI-21, the last one. A retirement removes its number from the line
+`doc/dati/PROMPT-RITIRO.md`; DATI-01 to DATI-20 were implemented and retired (01–04 on 2026-11-24, 05 to 07 on 2026-11-25, 08 on 2026-11-26, 09 on 2026-11-27, 10 on 2026-11-28, 11 and 12 on 2026-11-29, 13 to 15 on 2026-11-30, 16 and 17 on 2026-12-01, 18 on 2026-12-02, 19 on 2026-12-03, 20 on 2026-12-04); DATI-21, the last one, was implemented on 2026-12-04 and awaits its retirement. A retirement removes its number from the line
 above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-11-23)

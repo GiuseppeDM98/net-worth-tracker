@@ -203,12 +203,16 @@ function monthKey(year: number, month: number): string {
  * iniziato a registrare (`resolvePensionReturnStart`). Domande diverse, campi diversi.
  * Fallback su `date` per i documenti senza `createdAt`.
  *
+ * Un versamento che il valore comprendeva già (`alreadyInValue`, 2026-12-04) non l'ha mosso alla
+ * registrazione: era entrato nel mese della sua data, ed è lì che va tolto. Attribuito al mese della
+ * registrazione, cinque mesi di TFR inseriti in un giorno erano una falsa perdita di quel mese.
+ *
  * Esportata perché la Panoramica usa la STESSA attribuzione per scorporare i versamenti del mese
  * dall'effetto mercato dei fondi (`computeTopMovers`): due risposte diverse alla stessa domanda
  * sarebbero un bug che si vede solo il mese in cui un versamento cade a cavallo dello snapshot.
  */
 export function valueEffectMonth(contribution: PensionContribution): string {
-  const effectDate = contribution.createdAt ?? contribution.date;
+  const effectDate = contribution.alreadyInValue ? contribution.date : (contribution.createdAt ?? contribution.date);
   return monthKey(effectDate.getFullYear(), effectDate.getMonth() + 1);
 }
 

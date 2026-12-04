@@ -51,7 +51,8 @@ import { useAssets } from '@/lib/hooks/useAssets';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { useSettings } from '@/lib/hooks/useSettings';
 import { useSnapshots } from '@/lib/hooks/useSnapshots';
-import { usePensionContributions, useDeletePensionContribution } from '@/lib/hooks/usePensionContributions';
+import { usePensionContributions } from '@/lib/hooks/usePensionContributions';
+import { useDeletePensionContribution } from '@/lib/hooks/usePensionContributionMutations';
 import { derivePensionContributionYears, resolveActivePensionYear } from '@/lib/utils/pensionContributions';
 import { calculateProgressiveTax, normalizeCoastFireTaxBrackets } from '@/lib/services/fireService';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
@@ -118,7 +119,8 @@ import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { describeReadFailure } from '@/lib/utils/statesNarrative';
 import { PensionDettaglio } from '@/components/pension/PensionDettaglio';
-import { PensionValueDialog } from '@/components/pension/PensionValueDialog';
+import type { PensionContribution } from '@/types/pension';
+import { LazyContributionDialog, LazyValueDialog } from '@/components/pension/lazyPensionDialogs';
 import { ASIDE_LINK_CLASS } from '@/components/pension/pensionStyles';
 import { indexPensionSnapshots } from '@/lib/utils/pensionReturn';
 import { FondoOggiTile } from '@/components/pension/tiles/FondoOggiTile';
@@ -231,6 +233,13 @@ export function PensionOverview() {
     () => describePensionClosedAnswers({ blocks, versato, ledger, contributionsError, snapshotsError }),
     [blocks, versato, ledger, contributionsError, snapshotsError],
   );
+
+  // ─── Edit: the contribution form on the row. The last row stays mounted, so the close animates on its own words ─
+  const [editing, setEditing] = useState<{ contribution: PensionContribution; open: boolean } | null>(null);
+  const handleEdit = (row: LedgerRow) => {
+    const contribution = contributions.find((c) => c.id === row.id);
+    if (contribution) setEditing({ contribution, open: true });
+  };
 
   // ─── Delete: reverses the value/transfer effect (invariant #5) ───────────────
   const handleDelete = (row: LedgerRow) => {
@@ -438,6 +447,7 @@ export function PensionOverview() {
               rows={ledger.rows}
               showFund={funds.length > 1}
               onDelete={handleDelete}
+              onEdit={handleEdit}
               isDemo={isDemo}
             />
           )}
@@ -450,7 +460,10 @@ export function PensionOverview() {
       </div>
 
       <PensionDettaglio description={DETTAGLIO_DESCRIPTION} blocks={contributionsError || snapshotsError ? [] : blocks} crescitaFooter={CRESCITA_FOOTER} comeAggiornare={COME_AGGIORNARE} />
-      <PensionValueDialog open={valueDialogOpen} onClose={() => setValueDialogOpen(false)} />
+      {editing && (
+        <LazyContributionDialog fallback={null} open={editing.open} contribution={editing.contribution} onClose={() => setEditing({ ...editing, open: false })} />
+      )}
+      <LazyValueDialog fallback={null} open={valueDialogOpen} onClose={() => setValueDialogOpen(false)} />
     </div>
   );
 }

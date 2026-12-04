@@ -25,8 +25,7 @@ import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { PensionContributionDialog } from '@/components/pension/PensionContributionDialog';
-import { PensionValueDialog } from '@/components/pension/PensionValueDialog';
+import { LazyContributionDialog, LazyValueDialog } from '@/components/pension/lazyPensionDialogs';
 
 const ACTION_CLASS = 'h-10 desktop:h-8';
 
@@ -51,8 +50,8 @@ export function PensionHeaderAction() {
         <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
         Registra versamento
       </Button>
-      <PensionContributionDialog open={contributionOpen} onClose={() => setContributionOpen(false)} onRecorded={() => setValueOpen(true)} />
-      <PensionValueDialog open={valueOpen} onClose={() => setValueOpen(false)} />
+      <LazyContributionDialog fallback={null} open={contributionOpen} onClose={() => setContributionOpen(false)} onRecorded={() => setValueOpen(true)} />
+      <LazyValueDialog fallback={null} open={valueOpen} onClose={() => setValueOpen(false)} />
     </>
   );
 }

@@ -1,7 +1,11 @@
 'use client';
 
 /**
- * PensionContributionDialog — "Registra versamento" flow.
+ * PensionContributionDialog — "Registra versamento" flow, and the edit of a recorded contribution
+ * (`contribution`, 2026-12-04): same fields, and a line that says which balances the save moves.
+ *
+ * «Il valore del fondo lo comprende già» records a past payment without adding it to the value again;
+ * the line under the box says what ticking it does (`pensionContributionForm.ts`).
  *
  * Records a contribution into the dedicated `pensionContributions` collection (never as an Expense
  * of consumption — invariant #1). Nature carries an inline micro-education note at the point of
@@ -29,10 +33,11 @@ import { toast } from 'sonner';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { useAssets } from '@/lib/hooks/useAssets';
-import { useRecordPensionContribution } from '@/lib/hooks/usePensionContributions';
-import type { ContributionSource } from '@/types/pension';
+import { useEditPensionContribution, useRecordPensionContribution } from '@/lib/hooks/usePensionContributionMutations';
+import type { ContributionSource, PensionContribution } from '@/types/pension';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -44,10 +49,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { getItalyDateIso, getItalyYear } from '@/lib/utils/dateHelpers';
+import { ALREADY_IN_VALUE_LABEL, describeAlreadyInValue, describeContributionEdit, NEW_CONTRIBUTION_ORDER } from '@/lib/utils/pensionContributionForm';
 import {
   describeModalStatus,
   describeWriteError,
   PENSION_CONTRIBUTION_COPY,
+  PENSION_CONTRIBUTION_EDIT_COPY,
   PENSION_CONTRIBUTION_RECORDED,
   type ModalStatus,
 } from '@/lib/utils/dialogNarrative';
@@ -97,6 +104,7 @@ const contributionSchema = z
       .number({ error: "Inserisci l'anno fiscale" })
       .int("L'anno fiscale deve essere un numero intero"),
     sourceCashAssetId: z.string().optional(),
+    alreadyInValue: z.boolean(),
     notes: z.string().optional(),
   })
   .superRefine((data, ctx) => {
@@ -113,15 +121,34 @@ interface PensionContributionDialogProps {
   onClose: () => void;
   /** Pre-select a fund, e.g. when opened from a specific fund's context. */
   defaultAssetId?: string;
+  /** Present = edit mode: the recorded contribution the form opens on. */
+  contribution?: PensionContribution;
   /** Offered as the success toast's action («Aggiorna valore»): the next step of the monthly order. */
   onRecorded?: () => void;
 }
 
-export function PensionContributionDialog({ open, onClose, defaultAssetId, onRecorded }: PensionContributionDialogProps) {
+const NO_ACCOUNT = '__none__';
+
+/** The form's values for a recorded contribution. */
+function valuesOf(contribution: PensionContribution): ContributionFormValues {
+  return {
+    assetId: contribution.assetId,
+    source: contribution.source,
+    amount: Math.abs(contribution.amount),
+    date: getItalyDateIso(contribution.date),
+    taxYear: contribution.taxYear,
+    sourceCashAssetId: contribution.sourceCashAssetId ?? NO_ACCOUNT,
+    alreadyInValue: contribution.alreadyInValue === true,
+    notes: contribution.notes ?? '',
+  };
+}
+
+export function PensionContributionDialog({ open, onClose, defaultAssetId, contribution, onRecorded }: PensionContributionDialogProps) {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const { data: assets = [] } = useAssets(ownerId);
   const recordMutation = useRecordPensionContribution(ownerId || '');
+  const editMutation = useEditPensionContribution(ownerId || '');
   const [status, setStatus] = useState<ModalStatus>({ phase: 'idle' });
 
   const funds = assets.filter((a) => a.type === 'pensionFund');
@@ -146,7 +173,8 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
       amount: undefined,
       date: todayIso,
       taxYear: currentTaxYear,
-      sourceCashAssetId: '__none__',
+      sourceCashAssetId: NO_ACCOUNT,
+      alreadyInValue: false,
       notes: '',
     },
   });
@@ -156,17 +184,24 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
   const watchSourceCashAssetId = useWatch({ control, name: 'sourceCashAssetId' });
   const watchDate = useWatch({ control, name: 'date' });
   const watchTaxYear = useWatch({ control, name: 'taxYear' });
+  const watchAmount = useWatch({ control, name: 'amount' });
+  const watchAlreadyInValue = useWatch({ control, name: 'alreadyInValue' });
 
   // Dialog reset pattern (AGENTS.md): `open` in deps, guard on !open, enumerate every field.
   // The funds, today and the fiscal year are read at the opening, never triggers of their own.
   const resetForOpening = useEffectEvent((assetIdFromCaller: string | undefined) => {
+    if (contribution) {
+      reset(valuesOf(contribution));
+      return;
+    }
     reset({
       assetId: assetIdFromCaller ?? funds[0]?.id ?? '',
       source: 'voluntary',
       amount: undefined,
       date: todayIso,
       taxYear: currentTaxYear,
-      sourceCashAssetId: '__none__',
+      sourceCashAssetId: NO_ACCOUNT,
+      alreadyInValue: false,
       notes: '',
     });
   });
@@ -183,47 +218,73 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
     if (open) setStatus({ phase: 'idle' });
   }
 
-  // The fiscal year follows the date: a new date resets it to its own year, and the reader
-  // re-chooses the neighbouring year only for the straddling case (January for the year before).
+  // The fiscal year follows the date as it is TYPED: a date in another year resets it to its own, and
+  // the reader re-chooses the neighbouring year only for the straddling case (January for the year
+  // before). Never an effect on the date: opening an edit would overwrite the year it was filed under.
   const dateYear = yearOfIso(watchDate);
-  // Runs on the date's year only: `setValue` is react-hook-form's stable setter, never a trigger.
-  useEffect(() => {
-    if (dateYear !== null) setValue('taxYear', dateYear, { shouldValidate: true });
-  }, [dateYear, setValue]);
+  const followDateYear = (iso: string) => {
+    const year = yearOfIso(iso);
+    if (year !== null && year !== dateYear) setValue('taxYear', year, { shouldValidate: true });
+  };
   const taxYearOptions = dateYear !== null ? [dateYear - 1, dateYear, dateYear + 1] : [currentTaxYear - 1, currentTaxYear, currentTaxYear + 1];
+
+  // A past payment the value already holds left no account of today's: the field is asked only when the
+  // amount moves something, or when the edited row is already linked to its account.
+  const keepsAccount = !!contribution?.sourceCashAssetId;
+  const asksAccount = watchSource === 'voluntary' && (!watchAlreadyInValue || keepsAccount);
+  const resolveAccount = (source: ContributionSource, accountId: string | undefined, alreadyInValue: boolean) =>
+    source === 'voluntary' && accountId && accountId !== NO_ACCOUNT && (!alreadyInValue || keepsAccount) ? accountId : undefined;
 
   const onSubmit = async (data: ContributionFormValues) => {
     setStatus({ phase: 'submitting' });
     // Built before the try: the React Compiler cannot lower conditionals inside a try block.
-    const contribution = {
+    const input = {
       assetId: data.assetId,
       source: data.source,
       amount: data.amount,
       date: new Date(data.date),
       taxYear: data.taxYear,
       notes: data.notes?.trim() || undefined,
-      sourceCashAssetId:
-        data.source === 'voluntary' && data.sourceCashAssetId !== '__none__'
-          ? data.sourceCashAssetId
-          : undefined,
+      sourceCashAssetId: resolveAccount(data.source, data.sourceCashAssetId, data.alreadyInValue),
+      alreadyInValue: data.alreadyInValue,
+    };
+    const save = async () => {
+      if (contribution) {
+        await editMutation.mutateAsync({ before: contribution, input });
+        toast.success('Versamento aggiornato');
+        return;
+      }
+      await recordMutation.mutateAsync(input);
+      // The next step is the statement — unless this payment came out of one.
+      if (input.alreadyInValue) toast.success(PENSION_CONTRIBUTION_RECORDED.title);
+      else toast.success(PENSION_CONTRIBUTION_RECORDED.title, { description: PENSION_CONTRIBUTION_RECORDED.next, action: recordedAction });
     };
     const recordedAction = onRecorded ? { label: PENSION_CONTRIBUTION_RECORDED.action, onClick: onRecorded } : undefined;
     try {
-      await recordMutation.mutateAsync(contribution);
-      toast.success(PENSION_CONTRIBUTION_RECORDED.title, {
-        description: PENSION_CONTRIBUTION_RECORDED.next,
-        action: recordedAction,
-      });
+      await save();
       onClose();
     } catch (error) {
-      console.error('Error recording pension contribution:', error);
+      console.error('Error saving pension contribution:', error);
       setStatus({ phase: 'error', message: describeWriteError(error) });
     }
   };
 
   const hasFunds = funds.length > 0;
   const selectedNature = NATURE_OPTIONS.find((o) => o.value === watchSource);
-  const reading = describeModalStatus(isSubmitting ? { phase: 'submitting' } : status, PENSION_CONTRIBUTION_COPY);
+  const reading = describeModalStatus(isSubmitting ? { phase: 'submitting' } : status, contribution ? PENSION_CONTRIBUTION_EDIT_COPY : PENSION_CONTRIBUTION_COPY);
+  const footnote = contribution
+    ? describeContributionEdit({
+        before: contribution,
+        after: {
+          assetId: watchAssetId,
+          source: watchSource,
+          amount: watchAmount,
+          sourceCashAssetId: resolveAccount(watchSource, watchSourceCashAssetId, watchAlreadyInValue),
+          alreadyInValue: watchAlreadyInValue,
+        },
+        assets,
+      })
+    : watchAlreadyInValue ? null : NEW_CONTRIBUTION_ORDER;
 
   // DOM order «secondary … primary»: the modal right-aligns them on a dialog and stacks them
   // primary-first at 44px on a drawer, so no `useMediaQuery` branch is needed here.
@@ -233,7 +294,7 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
         Annulla
       </Button>
       <Button type="submit" form="pension-contribution-form" disabled={isSubmitting || isDemo || !hasFunds}>
-        {isSubmitting ? 'Salvataggio...' : 'Registra'}
+        {isSubmitting ? 'Salvataggio...' : contribution ? 'Salva modifiche' : 'Registra'}
       </Button>
     </>
   );
@@ -243,7 +304,7 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
       open={open}
       onClose={onClose}
       eyebrow="Previdenza · Versamenti"
-      title="Registra un versamento"
+      title={contribution ? 'Modifica il versamento' : 'Registra un versamento'}
       reading={reading}
       width="md"
       footer={footer}
@@ -303,7 +364,24 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
             )}
           </div>
 
-          {watchSource === 'voluntary' && (
+          <div className="space-y-1.5">
+            {/* The label is the whole row below `desktop:`, so the target is 44px on a phone. */}
+            <label htmlFor="pc-already" className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-medium desktop:min-h-0">
+              <Checkbox
+                id="pc-already"
+                checked={watchAlreadyInValue}
+                onCheckedChange={(checked) => setValue('alreadyInValue', checked === true)}
+                disabled={isDemo}
+                aria-describedby="pc-already-hint"
+              />
+              {ALREADY_IN_VALUE_LABEL}
+            </label>
+            <p id="pc-already-hint" className="text-xs text-muted-foreground">
+              {describeAlreadyInValue(watchAlreadyInValue, asksAccount && keepsAccount)}
+            </p>
+          </div>
+
+          {asksAccount && (
             <div className="space-y-2">
               <Label htmlFor="pc-source">Conto di provenienza (opzionale)</Label>
               {cashAccounts.length > 0 ? (
@@ -373,7 +451,7 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
                 disabled={isDemo}
                 aria-invalid={!!errors.date}
                 aria-describedby={errors.date ? 'pc-date-error' : undefined}
-                {...register('date')}
+                {...register('date', { onChange: (event: { target: { value: string } }) => followDateYear(event.target.value) })}
               />
               {errors.date && (
                 <p id="pc-date-error" role="alert" className="text-sm text-destructive">
@@ -418,12 +496,7 @@ export function PensionContributionDialog({ open, onClose, defaultAssetId, onRec
             <Textarea id="pc-notes" disabled={isDemo} rows={2} {...register('notes')} />
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            Il versamento aumenta subito il valore del fondo. Registra prima tutti i versamenti del
-            mese, poi aggiorna il valore con «Aggiorna valore» quando arriva l&apos;estratto conto —
-            che li include già. Meglio entro la fine del mese di competenza: lo storico congela una
-            fotografia a fine mese.
-          </p>
+          {footnote && <p className="text-xs text-muted-foreground">{footnote}</p>}
         </form>
       )}
     </ResponsiveModal>

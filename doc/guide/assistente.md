@@ -76,7 +76,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **`bundle.portfolio` is REQUIRED and built by ONE pure function**, `buildAssistantPortfolioContext`
   (`lib/utils/assistantPortfolioContext.ts`), from the documents every builder fetches beside the assets
   (`fetchPortfolioDocuments`: `assetTransactions`, `dividends`, `pensionContributions`) and the period's expenses:
-  every held instrument with class, sub-category, ROLE, quantity, value, fee-free PMC and G/P in euro, owner
+  every held instrument with class, sub-category, ROLE, quantity, value, fee-free PMC and G/P in euro, a bond's final
+  premium with its units and gross amount until the day before maturity (2026-12-04, `outstandingPremiumOf`), owner
   (`describeAssetOwnerLabel`), liquidity; the allocation on the Allocazione page's base; the ledger (a fee with its
   spending row prints «commissioni X (già fra le spese)», `feeIsSpendingRow`, 2026-11-12, so the AI never counts it
   twice beside the cashflow block); the dividend

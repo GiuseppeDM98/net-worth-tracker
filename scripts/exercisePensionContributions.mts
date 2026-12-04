@@ -43,8 +43,8 @@ const { signInWithEmailAndPassword } = await import('firebase/auth');
 const { auth } = await import('@/lib/firebase/config');
 
 const adminDb = getAdminFirestore(initAdminApp({ projectId: process.env.GCLOUD_PROJECT || 'demo-net-worth' }));
+const { getPensionContributions } = await import('@/lib/services/pensionContributionReads');
 const {
-  getPensionContributions,
   recordPensionContribution,
   deletePensionContribution,
 } = await import('@/lib/services/pensionContributionService');

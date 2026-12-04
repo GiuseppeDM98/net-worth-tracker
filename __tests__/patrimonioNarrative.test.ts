@@ -319,6 +319,12 @@ describe('describeBondRow / describeManualValuation — the sub-line under a row
     expect(describeBondRow({ maturityDate: new Date('x'), hasCoupons: true }, null, now)).toBeNull();
   });
 
+  it('says the redemption is to be recorded once matured and still held', () => {
+    expect(describeBondRow({ maturityDate: new Date(Date.UTC(2026, 2, 4, 11)), hasCoupons: true, awaitsRedemption: true }, null, now)).toBe(
+      'scaduta il 04/03 · rimborso da registrare',
+    );
+  });
+
   it('dates a hand-typed value, and says nothing without a date', () => {
     expect(describeManualValuation(new Date(Date.UTC(2026, 7, 12, 11)), now)).toBe('valore a mano dal 12/08');
     expect(describeManualValuation(new Date(Date.UTC(2025, 11, 30, 11)), now)).toBe('valore a mano dal 30/12/2025');

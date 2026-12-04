@@ -129,7 +129,7 @@ export function BottomNavigation() {
                       COSTUME_PILL_RADIUS_CLASS,
                       isActive
                         ? 'text-sidebar-foreground'
-                        : 'text-sidebar-foreground/55 hover:text-sidebar-foreground costume-shell-quiet'
+                        : 'text-muted-foreground hover:text-sidebar-foreground costume-shell-quiet'
                     )}
                   >
                     {isActive && (
@@ -156,7 +156,7 @@ export function BottomNavigation() {
                   COSTUME_PILL_RADIUS_CLASS,
                   isAltroActive
                     ? 'text-sidebar-foreground'
-                    : 'text-sidebar-foreground/55 hover:text-sidebar-foreground costume-shell-quiet'
+                    : 'text-muted-foreground hover:text-sidebar-foreground costume-shell-quiet'
                 )}
               >
                 {isAltroActive && (

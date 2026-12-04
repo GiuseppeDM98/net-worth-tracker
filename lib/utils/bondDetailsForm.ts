@@ -29,6 +29,8 @@ export interface BondDetailsFormInput {
   bondLotStep?: number;
   bondCouponRateSchedule?: CouponRateTier[];
   bondFinalPremiumRate?: number;
+  /** Empty = everything held: no count is stored. */
+  bondFinalPremiumQuantity?: number;
   bondInflationIndexation?: BondInflationIndexation | typeof NO_INFLATION_INDEXATION;
   /** BTP€i: the coefficient the user reads today; stored as today's entry when it is news. */
   bondIndexationCoefficient?: number;
@@ -91,7 +93,12 @@ export function buildBondDetailsFromForm(
       ? { couponRateSchedule: data.bondCouponRateSchedule }
       : {}),
     ...(isFilledNumber(data.bondFinalPremiumRate) && data.bondFinalPremiumRate > 0
-      ? { finalPremiumRate: data.bondFinalPremiumRate }
+      ? {
+          finalPremiumRate: data.bondFinalPremiumRate,
+          ...(isFilledNumber(data.bondFinalPremiumQuantity) && data.bondFinalPremiumQuantity >= 0
+            ? { finalPremiumQuantity: data.bondFinalPremiumQuantity }
+            : {}),
+        }
       : {}),
     ...(indexation ? { inflationIndexation: indexation } : {}),
     // Preserve the announcements of the mechanism the bond keeps — they are managed from the

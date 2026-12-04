@@ -40,10 +40,10 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: vi.fn(async () => null), getDailySnapshotMonths: vi.fn(async () => []) }));
-vi.mock('@/lib/services/pensionContributionService', () => ({ getPensionContributions: vi.fn(async () => []) }));
+vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributions: vi.fn(async () => []) }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { getPensionContributions } from '@/lib/services/pensionContributionService';
+import { getPensionContributions } from '@/lib/services/pensionContributionReads';
 import { AndamentoTab } from '@/components/assets/AndamentoTab';
 
 type Row = MonthlySnapshot['byAsset'][number];

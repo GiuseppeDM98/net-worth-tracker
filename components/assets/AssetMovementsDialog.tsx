@@ -59,6 +59,7 @@ import { cn } from '@/lib/utils';
 import { Info, Pencil, Plus, Trash2, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import { toastAnnouncedDividends } from '@/components/assets/announcedDividendsToast';
+import { toastPremium } from '@/components/assets/premiumToast';
 import { useRestoredCopyReread } from '@/components/ui/row-actions-hold';
 import type { Asset } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
@@ -154,6 +155,7 @@ export function AssetMovementsDialog({ open, onClose, asset }: AssetMovementsDia
       const result = await deleteMutation.mutateAsync({ transactionId: transaction.id, expectedUpdatedAt: transaction.updatedAt });
       toast.success('Operazione eliminata');
       toastAnnouncedDividends(result.announcedDividends);
+      toastPremium(result.premium, { op: 'delete', wasOrIsTrade: transaction.type !== 'adjustment', asset });
     } catch (error) {
       toast.error(describeWriteError(error));
     }

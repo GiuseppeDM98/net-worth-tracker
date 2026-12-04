@@ -545,6 +545,7 @@ async function runPlan(document: AllocationAdviceDocument, onStage: (stage: Allo
     keepNames: document.answers.keepAssets,
     limits: settings?.idealAllocation?.instrumentLimits ?? [],
     userTargets: settings?.targets ?? null,
+    todayIso: getItalyDateIso(now),
     ...deps,
   });
   const accountId = resolveInvestmentAccountId(settings, assets);

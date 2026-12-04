@@ -586,6 +586,42 @@ describe('the cron reads the quantity held at the ex-date', () => {
     expect(result.processedDividends[0].amount).toBe(20);
   });
 
+  // Red when `runExpenseCreation` passes no fourth argument (the record stays on 1.000), and when the asset is read for a coupon.
+  it('cashes a final premium on the units it is owed on, and reads no asset for a coupon', async () => {
+    const maturityRecord = (dividendType: string) => ({
+      id: 'div-1',
+      data: () => ({
+        ...dueAutoDividend().data(), dividendType, assetTicker: 'BTP', assetName: 'BTP Alfa',
+        quantity: 1000, dividendPerShare: 0.01, grossAmount: 10, taxAmount: 1.25, netAmount: 8.75,
+      }),
+    });
+    const readAsset = vi.fn(() => makeDocRef({
+      exists: true,
+      data: () => ({ type: 'bond', quantity: 1000, bondDetails: { finalPremiumRate: 1, finalPremiumQuantity: 600, maturityDate: { toDate: () => at('2026-06-10') } } }),
+    }));
+    configureIncomeCategory();
+    collectionMocks['assets'] = { doc: readAsset };
+    givenLedger([trade('buy', at('2026-03-16'), 1000)]);
+    createExpenseFromDividendMock.mockResolvedValue('exp-1');
+    getDividendByIdMock.mockImplementation(async () => ({
+      ...maturityRecord('finalPremium').data(), id: 'div-1', userId: 'u1', ...updateDividendMock.mock.calls[0][1],
+    }));
+
+    collectionMocks['dividends'] = makeCollection(makeQuerySnapshot([maturityRecord('finalPremium')]));
+    await runExpenseCreation([makeUserDoc('u1')], todayStart, todayEnd, lookbackStart);
+    expect(readAsset).toHaveBeenCalledWith('a1');
+    expect(updateDividendMock.mock.calls[0][1]).toMatchObject({ quantity: 600, grossAmount: 6 });
+    expect(createExpenseFromDividendMock.mock.calls[0][0]).toMatchObject({ quantity: 600, netAmount: 5.25 });
+
+    readAsset.mockClear();
+    updateDividendMock.mockClear();
+    collectionMocks['dividends'] = makeCollection(makeQuerySnapshot([maturityRecord('coupon')]));
+    await runExpenseCreation([makeUserDoc('u1')], todayStart, todayEnd, lookbackStart);
+    expect(readAsset).not.toHaveBeenCalled();
+    expect(updateDividendMock).not.toHaveBeenCalled();
+    expect(createExpenseFromDividendMock.mock.calls[1][0]).toMatchObject({ quantity: 1000 });
+  });
+
   // Red when the step-over at quantity 0 becomes a `break`.
   it('steps over a past coupon date at quantity 0 and creates the first future one owed', async () => {
     collectionMocks['dividends'] = makeCollection(makeQuerySnapshot([couponOf(at('2025-12-15'))]));

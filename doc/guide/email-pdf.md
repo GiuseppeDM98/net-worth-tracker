@@ -23,6 +23,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   account) and told no one. Its words are named for what they are: the TWR «annualizzato», the ROI «sul capitale
   iniziale» (the note used to say «sul capitale versato», false), the CAGR beside the TWR and never as its annualised
   form; a «Capitale entrato nella base» row appears when the flows were measured.
+- **A yearly report opens on the previous December** (owner, 2026-12-04), as Rendimenti's «YTD»: the context carries the
+  whole history (`allSnapshots`) beside the period's rows (`snapshots`), and `preparePerformanceData` selects there — «YTD»
+  for the current year, a custom January → December for a past one. Until then January was the starting valuation and the
+  window one month shorter. Storico's year-over-year rows read the same history. `__tests__/pdfYearlyWindow.test.ts`.
 - **A verdict over tiles** (2026-09-01): the cover is the report's verdict, not a frontispiece, and every section is
   eyebrow · scope · reading · figures. Words from `lib/utils/pdfNarrative.ts`, chrome from
   `components/pdf/primitives/PDFTile.tsx` (`PDFPage`, `PDFSection`, `PDFMetrics`, `PDFRankedRows`, `PDFNarrative`,
@@ -288,12 +292,8 @@ PDF half seen from inside the section, this is the recipe for both surfaces.
 
 ## Per-page blind spots
 
-- **The YEARLY PDF of the current year measures one month less than Rendimenti's «YTD»** (seen 2026-10-04, driving the
-  export on the mirror; not changed): the dialog hands the report the year's snapshots only (`filterSnapshotsByTime`), so
-  January's snapshot is the starting valuation and the window is February → today, where the page reaches back to
-  December and measures from January. TWR, ROI and the two yields are annualised over 9 months against the page's 10; the
-  dividends received are the same. The TOTAL export has the page's whole-history window, and its twelve yield fields were
-  equal to the page's, field by field.
+- **Storico's growth in a yearly PDF is from the year's first snapshot** (2026-12-04): it describes the rows printed under it;
+  the year-over-year row below opens on the previous December, so the two figures differ by January's change.
 - **An email with an AI comment reads the cashflow twice** (2026-11-07): the bundle on its window and the CASHFLOW 12
   MESI block on the whole history — two queries apart, accepted for a cron that sends a handful. The block is read at
   the send, so on the 1st the new month's first day is already in it.

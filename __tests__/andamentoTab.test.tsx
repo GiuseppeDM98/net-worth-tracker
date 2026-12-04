@@ -22,7 +22,7 @@ const layout = vi.hoisted(() => ({ compact: false }));
 vi.mock('@/lib/hooks/useCompactLayout', () => ({ useCompactLayout: () => layout.compact }));
 const archive = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: archive.read, getDailySnapshotMonths: vi.fn(async () => []) }));
-vi.mock('@/lib/services/pensionContributionService', () => ({ getPensionContributions: vi.fn(async () => []) }));
+vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributions: vi.fn(async () => []) }));
 const navigation = vi.hoisted(() => ({ search: '', replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: navigation.replace }),

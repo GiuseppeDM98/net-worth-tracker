@@ -30,6 +30,7 @@ import { computePensionTaxRecap } from '@/lib/utils/pensionDeduction';
 import {
   derivePensionContributionsByYearAndNature,
   derivePensionDeductibleByYear,
+  isValueTypedAfter,
 } from '@/lib/utils/pensionContributions';
 import { groupFundsByFamilyMember } from '@/lib/utils/pensionFamilyMembers';
 import { getItalyMonth, getItalyYear } from '@/lib/utils/dateHelpers';
@@ -637,6 +638,10 @@ export interface LedgerRow {
   recordedInLaterMonth: boolean;
   /** Filed under a tax year other than the date's calendar year (a January payment for the year before). */
   isStraddling: boolean;
+  /** The fund's value held it before it was recorded: recording it moved nothing. */
+  alreadyInValue: boolean;
+  /** The fund's value was typed by hand after the recording: deleting or editing the row leaves it. */
+  valueTypedSince: boolean;
   notes: string | undefined;
 }
 
@@ -655,7 +660,7 @@ export function summarizeLedger(
   assets: Asset[],
   year: number
 ): LedgerSummary {
-  const fundNameById = new Map(funds.map((fund) => [fund.id, fund.name]));
+  const fundById = new Map(funds.map((fund) => [fund.id, fund]));
   const assetNameById = new Map(assets.map((asset) => [asset.id, asset.name]));
 
   const rows: LedgerRow[] = contributions
@@ -667,11 +672,13 @@ export function summarizeLedger(
       nature: c.source,
       amount: Math.abs(c.amount),
       fundId: c.assetId,
-      fundName: fundNameById.get(c.assetId) ?? '—',
+      fundName: fundById.get(c.assetId)?.name ?? '—',
       sourceAccountName: c.sourceCashAssetId ? (assetNameById.get(c.sourceCashAssetId) ?? null) : null,
       recordedOn: c.createdAt ?? c.date,
       recordedInLaterMonth: valueEffectMonth(c) > accountingMonthKey(c),
       isStraddling: c.date.getFullYear() !== c.taxYear,
+      alreadyInValue: c.alreadyInValue === true,
+      valueTypedSince: isValueTypedAfter(fundById.get(c.assetId), c.createdAt),
       notes: c.notes,
     }))
     .sort((a, b) => b.date.getTime() - a.date.getTime() || b.recordedOn.getTime() - a.recordedOn.getTime());

@@ -113,6 +113,14 @@
   what the lot allows (`toLot`: «…il piano ne vende 2000, quanto il suo taglio minimo permette.») or takes it out of the plan
   (`belowLot`). `buildAdvicePlan` returns the engine's `states`, from which the tick says when each bond is bought (only
   while the plan is not `blocked`).
+- **A bond's final premium** (owner, 2026-11-23; built 2026-12-04; doc/guide/cashflow-dividendi.md § Dividends and
+  Coupons): a held row of a EUR bond with entitled units carries «premio finale €10 a scadenza su 1000 quote, perso su
+  quelle vendute prima», after the lot and before «DA TENERE» (`held[ref].premium`, written by BOTH builders of the facts, which
+  take `todayIso`: from the maturity day on there is none, though the bond is still held).
+  The contract has one rule, identical for every user: do not sell those quotes before maturity when the allocation is
+  reached otherwise, say it in `departures`, and never count the premium among the reasons to buy more. The reconcile KEEPS
+  the sale and adds what it gives up (`premiumLost`: «Vendendo … perdi il premio finale su 300 quote: 3,00 € lordi a
+  scadenza.»), counted on the quantity left after the lot's correction; a row with no quantity sells everything.
 - **The contract** (`PLAN_CONTRACT`): one row per S key, N only when bought, M only when sold; the «buy» quotas sum to
   100 (the instrument's weight among what the plan buys — the unit of the per-instrument limits, so they apply as
   they are), «hold» and «sell» carry 0; the inflow within the

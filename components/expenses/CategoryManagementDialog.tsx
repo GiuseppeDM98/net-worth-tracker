@@ -29,9 +29,9 @@ import {
   getExpenseCountByCategoryId,
   getExpenseCountBySubCategoryId,
   reassignExpensesSubCategory,
-  moveExpensesFromSubCategory,
   TransferBoundaryError,
 } from '@/lib/services/expenseService';
+import { ExpensesRetypeNotice, loadExpensesRetype, useExpensesRetypeNotice, type RetypeNoticeState } from './ExpensesRetypeNotice';
 import { crossesTransferBoundary } from '@/lib/utils/expenseTypeTransition';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { CategoryDeleteConfirmDialog } from './CategoryDeleteConfirmDialog';
@@ -111,8 +111,9 @@ const SPENDING_ROLE_DESCRIPTIONS: Record<SpendingRole, string> = {
  * is read by Analisi from `expenses.categories` under the global 5-minute staleTime: without this,
  * a role set in Impostazioni reached the Flusso only minutes later (review of PR #400, F4). When the
  * write also rewrote the ROWS — a rename or a type change cascades into them
- * (`updateExpensesCategoryName` / `updateExpensesType`), a move or a reassignment re-points them —
- * every expense list goes too (`expenses.all` is the prefix of the per-month keys).
+ * (`updateExpensesCategoryName` / `retypeExpenses`), a move or a reassignment re-points them —
+ * every expense list goes too (`expenses.all` is the prefix of the per-month keys), and
+ * the assets and the Panoramica with it: a change of type moves the accounts and the loans too (2026-12-04).
  *
  * Called where the writes happen: this dialog (create, update, a subcategory's move or
  * reassignment — it is mounted by Impostazioni, ExpenseDialog, CategoryMoveDialog and
@@ -120,7 +121,10 @@ const SPENDING_ROLE_DESCRIPTIONS: Record<SpendingRole, string> = {
  */
 export function invalidateCategoryCaches(queryClient: QueryClient, ownerId: string, { rowsChanged }: { rowsChanged: boolean }): void {
   queryClient.invalidateQueries({ queryKey: queryKeys.expenses.categories(ownerId) });
-  if (rowsChanged) queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all(ownerId) });
+  if (!rowsChanged) return;
+  queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all(ownerId) });
+  queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
+  queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
 }
 
 // ---------------------------------------------------------------------------
@@ -149,6 +153,8 @@ interface FormBodyProps {
   category?: ExpenseCategory | null;
   /** Expenses linked to the category being edited; null = unknown (still loading). */
   linkedExpenseCount: number | null;
+  /** What the change of type moves, read before the save. */
+  retypeNotice: RetypeNoticeState;
   subCategories: ExpenseSubCategory[];
   newSubCategoryName: string;
   setNewSubCategoryName: (v: string) => void;
@@ -167,6 +173,7 @@ interface FormBodyProps {
 function CategoryFormBody({
   category,
   linkedExpenseCount,
+  retypeNotice,
   subCategories,
   newSubCategoryName,
   setNewSubCategoryName,
@@ -283,19 +290,7 @@ function CategoryFormBody({
         {errors.type && (
           <p className="text-xs text-destructive">{errors.type.message}</p>
         )}
-        {category && selectedType !== category.type && (() => {
-          const flipsSign = (category.type === 'income') !== (selectedType === 'income') &&
-            !crossesTransferBoundary(category.type, selectedType);
-          return flipsSign ? (
-            <p className="text-xs text-warning-foreground">
-              Attenzione: tutti gli importi cambieranno segno (da {EXPENSE_TYPE_LABELS[category.type]} a {EXPENSE_TYPE_LABELS[selectedType]}).
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Il tipo verrà aggiornato su tutte le transazioni associate.
-            </p>
-          );
-        })()}
+        {category && selectedType !== category.type && <ExpensesRetypeNotice notice={retypeNotice} />}
       </div>
 
       {/* ---- Ruolo 50/30/20 (opt-in) ---- */}
@@ -583,6 +578,11 @@ export function CategoryManagementDialog({
     defaultValues: { type: 'variable', color: '#3b82f6' },
   });
   const { handleSubmit, reset, formState: { isSubmitting } } = form;
+  const typeOnForm = useWatch({ control: form.control, name: 'type' });
+  const retypeNotice = useExpensesRetypeNotice(
+    open && category && ownerId && typeOnForm !== category.type ? { userId: ownerId, categoryId: category.id } : null,
+    typeOnForm,
+  );
 
   // The subcategory list and the new-subcategory draft follow the opened record: they are
   // adjusted during render when the record (or one of the initial values) changes, and the
@@ -744,10 +744,12 @@ export function CategoryManagementDialog({
       } else {
         newSubCategoryId = undefined;
       }
-      const movedCount = await moveExpensesFromSubCategory(
-        category.id, subCategoryToMove.id, category.type,
-        newCategoryId, newCategory.name, newCategory.type,
-        ownerId, newSubCategoryId, resolvedSubName
+      const { retypeExpenses } = await loadExpensesRetype();
+      const movedCount = await retypeExpenses(
+        { userId: ownerId, categoryId: category.id, subCategoryId: subCategoryToMove.id },
+        newCategory.type,
+        'expense_category_moved',
+        { categoryId: newCategoryId, categoryName: newCategory.name, subCategoryId: newSubCategoryId, subCategoryName: resolvedSubName }
       );
       const destLabel = resolvedSubName ? `${newCategory.name} \u2192 ${resolvedSubName}` : newCategory.name;
       toast.success(`${movedCount} ${movedCount === 1 ? 'transazione spostata' : 'transazioni spostate'} da "${category.name} \u2192 ${subCategoryToMove.name}" a "${destLabel}"`);
@@ -819,6 +821,7 @@ export function CategoryManagementDialog({
   const formBodyProps: FormBodyProps = {
     category,
     linkedExpenseCount,
+    retypeNotice,
     subCategories,
     newSubCategoryName,
     setNewSubCategoryName,
@@ -885,7 +888,7 @@ export function CategoryManagementDialog({
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               Annulla
             </Button>
-            <Button type="submit" form="category-form" disabled={isSubmitting}>
+            <Button type="submit" form="category-form" disabled={isSubmitting || retypeNotice.waiting}>
               {submitLabel}
             </Button>
           </>

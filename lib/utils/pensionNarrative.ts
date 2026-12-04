@@ -28,6 +28,7 @@ import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { PensionContributionNature } from '@/types/pension';
+import { ALREADY_IN_VALUE_LABEL } from '@/lib/utils/pensionContributionForm';
 import { hasPensionStrip, PENSION_SECTION_IDS, type FundTodaySummary, type LedgerRow, type LedgerSummary, type PensionMemberBlock, type VersatoSummary } from '@/lib/utils/pensionSummary';
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
@@ -391,7 +392,8 @@ function rendimentoClause(block: PensionMemberBlock, named: boolean): Narrative 
         prose(' ma risultano registrati '),
         amount(r.contributions.total),
         prose(' di versamenti, più della crescita stessa: o alcuni erano già inclusi nel valore che hai inserito a mano, o sono stati contati due volte. Non è un rendimento negativo, è un dato da sistemare'),
-        prose(block.hasConfiguredStart ? '.' : ': indica da quale mese il calcolo è affidabile nelle Impostazioni.'),
+        prose(`: apri quei versamenti e spunta «${ALREADY_IN_VALUE_LABEL}»`),
+        prose(block.hasConfiguredStart ? '.' : ', oppure indica da quale mese il calcolo è affidabile nelle Impostazioni.'),
       ];
       break;
     }
@@ -548,7 +550,7 @@ export function describeVersamentiAside(ledger: LedgerSummary): string {
 }
 
 export const VERSAMENTI_FOOTER: Narrative = [
-  prose('Eliminare un versamento annulla il suo effetto: il valore del fondo torna indietro e, per i volontari, il conto viene riaccreditato e il trasferimento rimosso. Un versamento di gennaio con competenza dell’anno prima resta sotto quell’anno.'),
+  prose('Correggere o eliminare un versamento sposta anche il valore del fondo e, per i volontari da un conto, il saldo del conto e il trasferimento. Se dopo averlo registrato hai aggiornato il valore a mano, quel valore resta. Un versamento di gennaio con competenza dell’anno prima resta sotto quell’anno.'),
 ];
 
 export const DETTAGLIO_DESCRIPTION = 'Da dove viene la crescita, euro per euro, e come aggiornare il valore del fondo';

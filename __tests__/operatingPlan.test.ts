@@ -347,3 +347,38 @@ describe('reconcileOperatingPlan — a single bond sells in lots', () => {
     expect(single.corrections).toEqual([]);
   });
 });
+
+// Owner, 2026-11-23: a sale that stays names the final premium it gives up. Mutation that turned it red: a sale with no
+// quantity leaving the loop before the premium is counted — the one that loses the most.
+describe('reconcileOperatingPlan — the final premium a sale gives up', () => {
+  const withPremium = (units: number, quantity: number, lotUnits?: number) => {
+    const base = facts({ S2: { quantity, premium: { units, perUnitEur: 0.01 } } });
+    const lot = lotUnits ? { minUnits: lotUnits, stepUnits: lotUnits, minNominal: lotUnits, stepNominal: lotUnits } : undefined;
+    base.instruments[1] = { ...base.instruments[1], name: 'BTP Prova', assetClass: 'bonds', ...(lot ? { lot } : {}) };
+    return base;
+  };
+  const reconcile = (extra: Partial<RawRow>, own = withPremium(600, 1000)) => {
+    const plan = reconcileOperatingPlan(raw([buy('S1', 100), sell('S2', extra), hold('S3')]), own);
+    return { row: rowOf(plan, 'S2'), corrections: plan.corrections.map((text) => text.replace(/\u00a0/g, ' ')) };
+  };
+  const lost = (units: number, euro: string) => `Vendendo BTP Prova perdi il premio finale su ${units} quote: ${euro} lordi a scadenza.`;
+
+  it('counts only the units sold beyond those without a premium, and leaves the quantity as asked', () => {
+    const partial = reconcile({ sellQuantity: 500 });
+    expect(partial.row).toMatchObject({ action: 'sell', sellQuantity: 500 });
+    expect(partial.corrections).toEqual([lost(100, '1,00 €')]);
+    expect(reconcile({ sellQuantity: 300 }).corrections).toEqual([]);
+  });
+
+  it('counts every entitled unit when the row names no quantity, the sale of the whole position', () => {
+    const whole = reconcile({});
+    expect(whole.row?.sellQuantity).toBeUndefined();
+    expect(whole.corrections).toEqual([lost(600, '6,00 €')]);
+  });
+
+  it('counts the quantity the lot left, not the one asked; a sale the lot removes loses nothing', () => {
+    const own = () => withPremium(5000, 5000, 1000);
+    expect(reconcile({ sellQuantity: 2500 }, own()).corrections).toEqual([expect.stringContaining('il piano ne vende 2000'), lost(2000, '20,00 €')]);
+    expect(reconcile({ sellQuantity: 800 }, own()).corrections).toEqual([expect.stringContaining('non entra nel piano')]);
+  });
+});

@@ -36,7 +36,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Timestamp } from 'firebase/firestore';
-import { useForm, useFieldArray, useWatch, type Control, type FieldErrors, type UseFormSetValue } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch, type Control, type FieldErrors, type UseFormRegisterReturn, type UseFormSetValue } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
@@ -434,6 +434,8 @@ const assetSchema = z.object({
   })).optional(),
   // Final premium at maturity (optional, e.g. BTP Valore 0.8%)
   bondFinalPremiumRate: z.number().min(0).max(100).optional().or(z.nan()),
+  // The units the premium is owed on (lib/utils/bondPremium.ts); empty = everything held
+  bondFinalPremiumQuantity: z.number().min(0, 'Le unità non possono essere negative').optional().or(z.nan()),
   // Inflation mechanism: `italia` (BTP Italia: coupon = fixed minimum + announced FOI inflation),
   // `euro` (BTP€i: coupon = real rate × indexation coefficient), `none`. The announced figures
   // themselves are managed from the Dividendi tab, not this form — except the BTP€i's coefficient
@@ -465,6 +467,12 @@ const assetSchema = z.object({
   }
   if (data.type !== 'cash' && data.quantity < 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'La quantità non può essere negativa', path: ['quantity'] });
+  }
+  // Only where the field is shown: a redeemed bond keeps its count at quantity 0, and its form must still save.
+  const entitledUnits = data.bondFinalPremiumQuantity;
+  const asksEntitledUnits = data.type === 'bond' && (data.bondFinalPremiumRate ?? 0) > 0 && data.quantity > 0;
+  if (asksEntitledUnits && entitledUnits !== undefined && entitledUnits > data.quantity + 1e-9) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Non può superare le unità possedute.', path: ['bondFinalPremiumQuantity'] });
   }
   // The typed quotas never exceed the quantity: a refusal in the reading line, never a save that
   // the row would then declare «da riassegnare» (lib/utils/assetSlice.ts).
@@ -558,6 +566,7 @@ const FIELD_LABELS: Partial<Record<keyof AssetFormValues, string>> = {
   bondMinimumLot: 'Taglio minimo',
   bondLotStep: 'Multipli di',
   bondFinalPremiumRate: 'Premio finale',
+  bondFinalPremiumQuantity: 'Unità con diritto al premio',
   bondIndexationCoefficient: 'Coefficiente di indicizzazione',
   bondCouponRateSchedule: 'Tasso variabile',
   ownerShares: 'Intestatari',
@@ -748,17 +757,19 @@ function CouponPreview({
   );
 }
 
-/** The final premium a bond pays at maturity, on the quantity typed so far. */
+/** The final premium a bond pays at maturity, on the entitled units when they are counted, on the quantity otherwise. */
 function FinalPremiumPreview({ control, currency }: { control: AssetFormControl; currency: string }) {
   const premRate = useWatch({ control, name: 'bondFinalPremiumRate' });
   const nominal = effectiveBondNominal(useWatch({ control, name: 'bondNominalValue' }));
   const qty = useWatch({ control, name: 'quantity' });
+  const counted = useWatch({ control, name: 'bondFinalPremiumQuantity' });
   if (premRate && !isNaN(premRate) && qty > 0) {
+    const entitled = counted === undefined || isNaN(counted) ? qty : counted;
     const perShare = (premRate / 100) * nominal;
-    const total = perShare * qty;
+    const total = perShare * entitled;
     return (
       <p className="text-xs text-primary font-medium">
-        → Premio stimato: {formatNumberIt(perShare, 4)} {currency}/unità × {formatNumberIt(qty, 0)} = {formatNumberIt(total)} {currency} alla scadenza
+        → Premio stimato: {formatNumberIt(perShare, 4)} {currency}/unità × {formatNumberIt(entitled, 0)} unità con diritto = {formatNumberIt(total)} {currency} alla scadenza
       </p>
     );
   }
@@ -766,6 +777,34 @@ function FinalPremiumPreview({ control, currency }: { control: AssetFormControl;
     <p className="text-xs text-muted-foreground">
       Bonus una-tantum pagato alla scadenza (es. 0.8% per BTP Valore)
     </p>
+  );
+}
+
+/**
+ * «Unità con diritto al premio»: how many of the units held the premium is owed on (owner, 2026-11-23).
+ * A leaf of its own because it watches the rate: without a premium there is nothing to count.
+ */
+function PremiumQuantityField({
+  control,
+  registration,
+  error,
+}: {
+  control: AssetFormControl;
+  registration: UseFormRegisterReturn<'bondFinalPremiumQuantity'>;
+  error: string | undefined;
+}) {
+  const premRate = useWatch({ control, name: 'bondFinalPremiumRate' });
+  if (!premRate || isNaN(premRate) || premRate <= 0) return null;
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="bondFinalPremiumQuantity">Unità con diritto al premio</Label>
+      <Input id="bondFinalPremiumQuantity" type="number" step="any" min="0" {...registration} />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <p className="text-xs text-muted-foreground">
+        Le unità comprate all&apos;emissione e mai vendute: il premio spetta solo a queste. Un acquisto successivo non le
+        aumenta. Vuoto = tutte le unità possedute.
+      </p>
+    </div>
   );
 }
 
@@ -1287,6 +1326,12 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         setValue('bondMaturityDate', toDateStr(bd.maturityDate));
         setValue('bondNominalValue', bd.nominalValue);
         setValue('bondFinalPremiumRate', bd.finalPremiumRate);
+        // Proposed on a held bond; a bond that holds nothing keeps what it stores, absent included, so
+        // a save of its form never writes a count of 0.
+        setValue(
+          'bondFinalPremiumQuantity',
+          asset.quantity > 0 ? Math.min(asset.quantity, bd.finalPremiumQuantity ?? asset.quantity) : bd.finalPremiumQuantity
+        );
         setValue('bondInflationIndexation', resolveInflationIndexation(bd) ?? NO_INFLATION_INDEXATION);
         setValue('bondIndexationCoefficient', latestIndexationCoefficient(bd.indexationCoefficients, new Date()) ?? undefined);
         replaceTiers(bd.couponRateSchedule && bd.couponRateSchedule.length > 0 ? bd.couponRateSchedule : []);
@@ -1325,6 +1370,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         bondLotStep: undefined,
         bondCouponRateSchedule: [],
         bondFinalPremiumRate: undefined,
+        bondFinalPremiumQuantity: undefined,
         bondInflationIndexation: NO_INFLATION_INDEXATION,
         bondIndexationCoefficient: undefined,
         pensionProvider: undefined,
@@ -2639,6 +2685,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
                       setValue('bondLotStep', undefined);
                       setValue('bondCouponRateSchedule', []);
                       setValue('bondFinalPremiumRate', undefined);
+                      setValue('bondFinalPremiumQuantity', undefined);
                       setValue('bondInflationIndexation', NO_INFLATION_INDEXATION);
                       setValue('bondIndexationCoefficient', undefined);
                       setShowStepUp(false);
@@ -2938,6 +2985,15 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
                     )}
                     <FinalPremiumPreview control={control} currency={watchCurrency} />
                   </div>
+
+                  {/* A new bond has no field: the position that opens is entitled whole */}
+                  {asset && asset.quantity > 0 && (
+                    <PremiumQuantityField
+                      control={control}
+                      registration={register('bondFinalPremiumQuantity', { valueAsNumber: true })}
+                      error={errors.bondFinalPremiumQuantity?.message}
+                    />
+                  )}
                 </div>
               )}
             </div>
