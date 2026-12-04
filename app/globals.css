@@ -96,12 +96,13 @@
   --warning-border: oklch(0.855 0.062 85);
   --positive: oklch(0.482 0.194 149.214);
   /* The AI accent (DESIGN.md § 5 «AI Surfaces»): 0.56 on white, 0.65 in the dark; the glow is read
-     from the accent, once — `.dark` sits on <html>, the same element, so it follows with no copy. */
+     from the accent, once — `.dark` and `data-theme` sit on <html>, the same element, so it follows with no copy.
+     Five theme blocks pitch its lightness again for their own card: 4,5:1 as text (themeContrast.test.ts, 2026-12-04). */
   --ai-accent: oklch(0.56 0.2 305);
   --ai-glow: color-mix(in oklch, var(--ai-accent) 40%, transparent);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.664 0 0);
   /* The light chart slots hold the DARK slots' hue bands since 2026-09-13 (blue · green · amber ·
      violet · coral · gold · petrol · rose), re-pitched in L and C for a white surface: the shadcn
      preset that stood here painted three oranges and two teals (Liquidità 10 ΔE00 from Immobili)
@@ -109,7 +110,7 @@
      slots, pinned by __tests__/chartPaletteDistinctness.test.ts. */
   --chart-1: oklch(0.500 0.200 262);
   --chart-2: oklch(0.600 0.125 172);
-  --chart-3: oklch(0.700 0.160 72);
+  --chart-3: oklch(0.672 0.160 72);
   --chart-4: oklch(0.480 0.210 298);
   --chart-5: oklch(0.620 0.200 16);
   --chart-6: oklch(0.600 0.118 100);
@@ -123,7 +124,7 @@
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: oklch(0.664 0 0);
   /* Analisi's 50/30/20 flow (settings.spendingRolesEnabled): Necessità, Desideri, Risparmi, «Da
      classificare» and «Coperto dal patrimonio». Declared ONCE, here, as aliases of what every theme
      already defines — the alias resolves on the root element, so each theme block's slots flow
@@ -162,7 +163,7 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-1: oklch(0.522 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
@@ -324,6 +325,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --warning-border: oklch(0.855 0.062 85);
   --border: oklch(0.6537 0.0197 205.2618);
   --input: oklch(0.6537 0.0197 205.2618);
+  --ai-accent: oklch(0.475 0.2 305);
   --ring: oklch(0.5924 0.2025 355.8943);
   --chart-1: oklch(0.6149 0.1394 244.9273);
   --chart-2: oklch(0.6000 0.1050 186.4000);
@@ -348,11 +350,11 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
 
 .dark[data-theme="retro-arcade"] {
   --background: oklch(0.2673 0.0486 219.8169);
-  --foreground: oklch(0.6979 0.0159 196.7940);
+  --foreground: oklch(0.7359 0.0159 196.7940);
   --card: oklch(0.3092 0.0518 219.6516);
-  --card-foreground: oklch(0.6979 0.0159 196.7940);
+  --card-foreground: oklch(0.7359 0.0159 196.7940);
   --popover: oklch(0.3092 0.0518 219.6516);
-  --popover-foreground: oklch(0.6979 0.0159 196.7940);
+  --popover-foreground: oklch(0.7359 0.0159 196.7940);
   --primary: oklch(0.5924 0.2025 355.8943);
   --primary-foreground: oklch(1.0000 0 0);
   --secondary: oklch(0.6437 0.1019 187.3840);
@@ -370,7 +372,8 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --warning-border: oklch(0.460 0.085 75);
   --border: oklch(0.5230 0.0283 219.1365);
   --input: oklch(0.5230 0.0283 219.1365);
-  --ring: oklch(0.5924 0.2025 355.8943);
+  --ai-accent: oklch(0.73 0.2 305);
+  --ring: oklch(0.6084 0.2025 355.8943);
   --chart-1: oklch(0.6149 0.1394 244.9273);
   --chart-2: oklch(0.8600 0.1480 186.7000);
   --chart-3: oklch(0.6070 0.2130 355.7000);
@@ -381,7 +384,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --chart-8: oklch(0.7410 0.2030 336.0000);
   --chart-9: oklch(0.8000 0.0900 270.0000);
   --sidebar: oklch(0.2673 0.0486 219.8169);
-  --sidebar-foreground: oklch(0.6979 0.0159 196.7940);
+  --sidebar-foreground: oklch(0.7359 0.0159 196.7940);
   --sidebar-primary: oklch(0.5924 0.2025 355.8943);
   --sidebar-primary-foreground: oklch(1.0000 0 0);
   /* Dark mode: original L=0.64 teal with white text only reaches ~3.3:1 — fail.
@@ -389,7 +392,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --sidebar-accent: oklch(0.50 0.14 187.38);
   --sidebar-accent-foreground: oklch(1.0000 0 0);
   --sidebar-border: oklch(0.5230 0.0283 219.1365);
-  --sidebar-ring: oklch(0.5924 0.2025 355.8943);
+  --sidebar-ring: oklch(0.6084 0.2025 355.8943);
 }
 
 /* Cyberpunk — neon pink / electric teal palette */
@@ -460,7 +463,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --input: oklch(0.3279 0.0832 280.7890);
   --ring: oklch(0.6726 0.2904 341.4084);
   --chart-1: oklch(0.6726 0.2904 341.4084);
-  --chart-2: oklch(0.5488 0.2944 299.0954);
+  --chart-2: oklch(0.5808 0.2944 299.0954);
   --chart-3: oklch(0.8442 0.1457 209.2851);
   --chart-4: oklch(0.8903 0.1739 171.2690);
   --chart-5: oklch(0.9168 0.1915 101.4070);
@@ -549,6 +552,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --warning-border: oklch(0.460 0.085 75);
   --border: oklch(0.3741 0.030 60.0000);
   --input: oklch(0.3741 0.030 60.0000);
+  --ai-accent: oklch(0.665 0.2 305);
   --ring: oklch(0.7049 0.1867 47.6044);
   --chart-1: oklch(0.7049 0.1867 47.6044);
   --chart-2: oklch(0.6120 0.1310 237.2000);
@@ -633,7 +637,8 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --warning-border: oklch(0.460 0.085 75);
   --border: oklch(0.3741 0.025 20.0000);
   --input: oklch(0.3741 0.025 20.0000);
-  --ring: oklch(0.5054 0.1905 27.5181);
+  --ai-accent: oklch(0.665 0.2 305);
+  --ring: oklch(0.5654 0.1905 27.5181);
   --chart-1: oklch(0.7106 0.1661 22.2162);
   --chart-2: oklch(0.6890 0.1450 254.8000);
   --chart-3: oklch(0.7280 0.1370 305.5000);
@@ -650,7 +655,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --sidebar-accent: oklch(0.5553 0.1455 48.9975);
   --sidebar-accent-foreground: oklch(0.9619 0.0580 95.6174);
   --sidebar-border: oklch(0.3741 0.025 20.0000);
-  --sidebar-ring: oklch(0.5054 0.1905 27.5181);
+  --sidebar-ring: oklch(0.5654 0.1905 27.5181);
 }
 
 /* Midnight Bloom — deep violet/purple palette */
@@ -720,7 +725,8 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --warning-border: oklch(0.460 0.085 75);
   --border: oklch(0.3867 0.025 270.0000);
   --input: oklch(0.3867 0.025 270.0000);
-  --ring: oklch(0.5676 0.2021 283.0838);
+  --ai-accent: oklch(0.75 0.2 305);
+  --ring: oklch(0.6056 0.2021 283.0838);
   --chart-1: oklch(0.6270 0.2020 283.1000);
   --chart-2: oklch(0.7780 0.1680 319.5000);
   --chart-3: oklch(0.6400 0.1980 26.8000);
@@ -737,7 +743,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --sidebar-accent: oklch(0.3390 0.1793 301.6848);
   --sidebar-accent-foreground: oklch(0.9219 0 0);
   --sidebar-border: oklch(0.3867 0.025 270.0000);
-  --sidebar-ring: oklch(0.5676 0.2021 283.0838);
+  --sidebar-ring: oklch(0.6056 0.2021 283.0838);
 }
 
 /* Egeo — marble, sea and gold (costume theme: DESIGN.md → The Costume Rule) */

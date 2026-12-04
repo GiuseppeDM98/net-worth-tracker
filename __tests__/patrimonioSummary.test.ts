@@ -428,6 +428,7 @@ describe('resolveBondRowFacts — the dates under a bond row', () => {
         assetClass: 'bonds',
         bondDetails: { couponRate: 3, couponFrequency: 'semiannual', issueDate: new Date(2024, 2, 4), maturityDate: new Date(2099, 2, 4) },
       }),
+      new Date(2026, 8, 14, 12),
     );
     expect(facts?.maturityDate).toEqual(new Date(2099, 2, 4));
     expect(facts?.hasCoupons).toBe(true);
@@ -437,9 +438,10 @@ describe('resolveBondRowFacts — the dates under a bond row', () => {
   it('has no coupon for a zero coupon and nothing for a non-bond', () => {
     const zero = resolveBondRowFacts(
       makeAsset({ type: 'bond', assetClass: 'bonds', bondDetails: { couponRate: 0, couponFrequency: 'annual', issueDate: new Date(2026, 0, 15), maturityDate: new Date(2027, 0, 15) } }),
+      new Date(2027, 0, 14, 12),
     );
-    expect(zero).toMatchObject({ hasCoupons: false, nextCoupon: null });
-    expect(resolveBondRowFacts(makeAsset())).toBeNull();
+    expect(zero).toMatchObject({ hasCoupons: false, nextCoupon: null, awaitsRedemption: false });
+    expect(resolveBondRowFacts(makeAsset(), new Date(2027, 0, 14, 12))).toBeNull();
   });
 });
 

@@ -17,6 +17,7 @@ import { hasMarketPrice } from '@/lib/utils/assetPricing';
 import { getItalyMonthYear, toDate } from '@/lib/utils/dateHelpers';
 import { getNextCouponDate, hasCouponPayments } from '@/lib/utils/couponUtils';
 import { narrativeToText, type Narrative, type PageVerdictModel } from '@/lib/utils/narrative';
+import { awaitsRedemption } from '@/lib/utils/bondRedemption';
 import { formatStripFigure, type StripFigure } from '@/lib/utils/verdictStrip';
 import { cachedFormatCurrencyEUR, formatPercentageIt, formatSignedEuro, formatSignedPercentIt, printedSign, withTypographicMinus } from '@/lib/utils/formatters';
 import { describeLeadingClass } from '@/lib/utils/overviewNarrative';
@@ -31,6 +32,8 @@ export interface BondRowFacts {
   hasCoupons: boolean;
   /** The next coupon date from the schedule; null for a zero coupon or a matured bond. */
   nextCoupon: Date | null;
+  /** Matured and still held: the row says its redemption is to be recorded (lib/utils/bondRedemption.ts). */
+  awaitsRedemption: boolean;
 }
 
 /**
@@ -38,7 +41,7 @@ export interface BondRowFacts {
  * already knows, read once for the table. Null for anything that is not a bond with details.
  * The dates come through `toDate` because a Firestore `Timestamp` survives in `bondDetails`.
  */
-export function resolveBondRowFacts(asset: Asset): BondRowFacts | null {
+export function resolveBondRowFacts(asset: Asset, now: Date): BondRowFacts | null {
   if (asset.type !== 'bond' || !asset.bondDetails) return null;
   const maturityDate = toDate(asset.bondDetails.maturityDate);
   if (Number.isNaN(maturityDate.getTime())) return null;
@@ -46,7 +49,7 @@ export function resolveBondRowFacts(asset: Asset): BondRowFacts | null {
   const nextCoupon = hasCoupons
     ? getNextCouponDate(toDate(asset.bondDetails.issueDate), asset.bondDetails.couponFrequency, maturityDate)
     : null;
-  return { maturityDate, hasCoupons, nextCoupon };
+  return { maturityDate, hasCoupons, nextCoupon, awaitsRedemption: awaitsRedemption(asset, now) };
 }
 
 // ─── Cash accounts ────────────────────────────────────────────────────────────

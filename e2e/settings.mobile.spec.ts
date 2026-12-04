@@ -106,6 +106,26 @@ test('«Ticker o ISIN» sta sulla seconda riga, largo e alto quanto un dito', as
   await expect(bar).toHaveCount(0);
 });
 
+// «Liquidità» with «fisso €» on (2026-12-04): the switch sat over the class's name. Seen red without `flex-wrap`.
+test("l'interruttore «fisso €» non copre il nome «Liquidità»", async ({ page }) => {
+  await openSettings(page, 'allocazione');
+  const toggle = page.locator('#cashFixedToggle');
+  await toggle.scrollIntoViewIfNeeded();
+  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+  const amount = page.getByRole('spinbutton', { name: 'Target Liquidità' });
+  const name = amount.locator('xpath=ancestor::div[contains(@class,"py-3")][1]').getByText('Liquidità', { exact: true });
+  // The name has room for its whole text: squeezed, its box shrank and the letters ran under the switch.
+  expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const label = (await page.locator('label[for="cashFixedToggle"]').boundingBox())!;
+  expect(label.x + label.width).toBeLessThanOrEqual((await amount.boundingBox())!.x);
+
+  const bar = page.getByRole('region', { name: 'Modifiche non salvate' });
+  if ((await bar.count()) > 0) await bar.getByRole('button', { name: 'Annulla modifiche' }).click();
+  await expect(bar).toHaveCount(0);
+});
+
 test('nessun tab scorre di lato', async ({ page }) => {
   for (const tab of ['allocazione', 'generale', 'spese', 'dividendi', 'condivisione', 'aspetto']) {
     await openSettings(page, tab);

@@ -58,12 +58,13 @@ import {
   getSettings,
 } from './assetAllocationService';
 import { getAllExpenses } from './expenseService';
-import { getPensionContributions } from './pensionContributionService';
+import { getPensionContributions } from './pensionContributionReads';
 import { getAssetTransactions } from './assetTransactionService';
 import { resolvePerformanceBase } from '@/lib/utils/performanceBase';
 import { describeMeasurementBase } from '@/lib/utils/performanceNarrative';
 import { getAnnualExpenses, getAnnualIncome, calculateFIREMetrics } from './fireService';
 import { filterExpensesByTime, DEFAULT_CASHFLOW_HISTORY_START_YEAR } from '@/lib/utils/pdfTimeFilters';
+import { endOfMonthBound } from '@/lib/utils/dateHelpers';
 import { calculatePerformanceForPeriod } from './performanceService';
 import { fetchPerformanceYields } from './performanceYieldsService';
 
@@ -103,7 +104,7 @@ export async function fetchPDFData(
 
     // History: uses existing snapshots
     if (sections.history) {
-      data.history = prepareHistoryData(context.snapshots);
+      data.history = prepareHistoryData(context.snapshots, context.allSnapshots);
     }
 
     // Cashflow: fetch expenses if not cached, then filter by timeFilter
@@ -148,7 +149,7 @@ export async function fetchPDFData(
     if (sections.performance) {
       data.performance = await preparePerformanceData(
         userId,
-        context.snapshots,
+        context.allSnapshots,
         context.assets,
         timeFilter,
         cachedExpenses ?? undefined,
@@ -306,9 +307,10 @@ function prepareAllocationData(
 }
 
 /**
- * Prepare historical data from snapshots
+ * Prepare historical data from the period's snapshots. The whole history serves the year-over-year rows
+ * alone: each year opens on the previous December, which a yearly report does not print.
  */
-function prepareHistoryData(snapshots: MonthlySnapshot[]): HistoryData {
+function prepareHistoryData(snapshots: MonthlySnapshot[], allSnapshots: MonthlySnapshot[]): HistoryData {
   if (snapshots.length === 0) {
     return {
       netWorthEvolution: [],
@@ -347,7 +349,8 @@ function prepareHistoryData(snapshots: MonthlySnapshot[]): HistoryData {
   }));
 
   // YoY comparison
-  const yoyComparison = calculateYoYComparison(sorted);
+  const printedYears = new Set(sorted.map((s) => s.year));
+  const yoyComparison = calculateYoYComparison(allSnapshots).filter((row) => printedYears.has(row.year));
 
   // Total growth calculation
   const totalGrowthAbsolute = latestSnapshot.totalNetWorth - oldestSnapshot.totalNetWorth;
@@ -565,7 +568,10 @@ async function prepareFireData(
  * from the page under the same title, and told no one which perimeter it meant.
  *
  * @param userId - User ID for fetching settings and dividends
- * @param snapshots - Monthly snapshots for performance calculation (already pre-filtered)
+ * A yearly report opens on the previous December, as «YTD» does (2026-12-04): until then it received the
+ * year's snapshots alone, January was the starting valuation and the window was one month shorter.
+ *
+ * @param allSnapshots - Every monthly snapshot of the account: the period is selected here
  * @param assets - Every asset of the account, to resolve the base
  * @param timeFilter - Time filter ('yearly' or 'total', monthly returns null)
  * @param cachedExpenses - Optional pre-fetched expenses to avoid duplicate queries
@@ -574,7 +580,7 @@ async function prepareFireData(
  */
 async function preparePerformanceData(
   userId: string,
-  snapshots: MonthlySnapshot[],
+  allSnapshots: MonthlySnapshot[],
   assets: Asset[],
   timeFilter: TimeFilter = 'total',
   cachedExpenses?: Expense[],
@@ -585,11 +591,12 @@ async function preparePerformanceData(
     return null;
   }
 
-  // Snapshots arrive pre-filtered from the dialog, so use 'ALL' to avoid
-  // double-filtering (YTD would filter to current year, breaking past-year exports)
+  // A past year is a custom period, January to December: the selection adds the month before by itself.
   const currentYear = new Date().getFullYear();
   const isPastYear = selectedYear != null && selectedYear < currentYear;
-  const timePeriod: TimePeriod = (timeFilter === 'yearly' && !isPastYear) ? 'YTD' : 'ALL';
+  const timePeriod: TimePeriod = timeFilter !== 'yearly' ? 'ALL' : isPastYear ? 'CUSTOM' : 'YTD';
+  const customStart = timePeriod === 'CUSTOM' ? new Date(selectedYear!, 0, 1) : undefined;
+  const customEnd = timePeriod === 'CUSTOM' ? endOfMonthBound(selectedYear!, 12) : undefined;
 
   try {
     // Settings (risk-free rate, dividend category, the three base toggles), the pension
@@ -600,7 +607,7 @@ async function preparePerformanceData(
     const [settings, contributions, trades] = await Promise.all([getSettings(userId), getPensionContributions(userId), getAssetTransactions(userId)]);
     const riskFreeRate = settings?.riskFreeRate ?? 2.5;
     const dividendCategoryId = settings?.dividendIncomeCategoryId;
-    const base = resolvePerformanceBase({ snapshots, assets, contributions, settings, trades });
+    const base = resolvePerformanceBase({ snapshots: allSnapshots, assets, contributions, settings, trades });
 
     // Calculate base performance metrics on the projected snapshots, both flow channels merged in
     const metrics = await calculatePerformanceForPeriod(
@@ -608,8 +615,8 @@ async function preparePerformanceData(
       base.snapshots,
       timePeriod,
       riskFreeRate,
-      undefined,
-      undefined,
+      customStart,
+      customEnd,
       cachedExpenses,
       dividendCategoryId,
       base.pensionFlows,

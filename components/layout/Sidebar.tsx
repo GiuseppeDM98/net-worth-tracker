@@ -134,7 +134,7 @@ export function AppSidebar() {
                     type="button"
                     onClick={toggleSidebar}
                     aria-label={state === 'expanded' ? 'Comprimi sidebar' : 'Espandi sidebar'}
-                    className="hidden desktop:flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/40 costume-shell-quiet hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:size-11"
+                    className="hidden desktop:flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground costume-shell-quiet hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:size-11"
                   >
                     {state === 'expanded'
                       ? <PanelLeftClose className="size-4" />
@@ -167,14 +167,14 @@ export function AppSidebar() {
           <div className="mx-3 border-t border-sidebar-border" />
 
           <SidebarGroup>
-            <SidebarGroupLabel className={cn(TILE_EYEBROW_CLASS, 'h-6 text-sidebar-foreground/60', 'costume-shell-eyebrow')}>Analisi</SidebarGroupLabel>
+            <SidebarGroupLabel className={cn(TILE_EYEBROW_CLASS, 'h-6 text-muted-foreground', 'costume-shell-eyebrow')}>Analisi</SidebarGroupLabel>
             <SidebarGroupContent>
               <NavItems items={analysisNav} />
             </SidebarGroupContent>
           </SidebarGroup>
 
           <SidebarGroup>
-            <SidebarGroupLabel className={cn(TILE_EYEBROW_CLASS, 'h-6 text-sidebar-foreground/60', 'costume-shell-eyebrow')}>Pianificazione</SidebarGroupLabel>
+            <SidebarGroupLabel className={cn(TILE_EYEBROW_CLASS, 'h-6 text-muted-foreground', 'costume-shell-eyebrow')}>Pianificazione</SidebarGroupLabel>
             <SidebarGroupContent>
               <NavItems items={planningNav} />
             </SidebarGroupContent>
@@ -219,8 +219,8 @@ export function AppSidebar() {
                               Vedi: {getAccountLabel(activeAccount)}
                             </span>
                           ) : (
-                            /* text-sidebar-foreground/50: footer sits on --sidebar, not --background */
-                            <span className="truncate text-[11px] text-sidebar-foreground/50 costume-shell-quiet">{user.email}</span>
+                            /* The muted ink is the one measured on --sidebar in every theme (themeContrast.test.ts) */
+                            <span className="truncate text-[11px] text-muted-foreground costume-shell-quiet">{user.email}</span>
                           )}
                         </div>
                       </>
@@ -237,7 +237,7 @@ export function AppSidebar() {
                         </div>
                       </>
                     )}
-                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-sidebar-foreground/50 costume-shell-quiet" />
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground costume-shell-quiet" />
                   </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" align="end" className="w-56">

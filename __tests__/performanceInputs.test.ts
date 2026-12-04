@@ -37,7 +37,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('@/lib/services/snapshotService', () => ({ getUserSnapshots: readers.getUserSnapshots }));
 vi.mock('@/lib/services/assetAllocationService', () => ({ getSettings: readers.getSettings }));
 vi.mock('@/lib/services/assetService', () => ({ getAllAssets: readers.getAllAssets }));
-vi.mock('@/lib/services/pensionContributionService', () => ({ getPensionContributions: readers.getPensionContributions }));
+vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributions: readers.getPensionContributions }));
 vi.mock('@/lib/services/assetTransactionService', () => ({ getAssetTransactions: readers.getAssetTransactions }));
 vi.mock('@/lib/services/expenseService', () => ({ getExpensesByDateRange: readers.getExpensesByDateRange }));
 

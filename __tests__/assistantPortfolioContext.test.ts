@@ -254,6 +254,23 @@ describe('buildAssistantPortfolioContext — holdings', () => {
   });
 });
 
+// Owner, 2026-11-23. Mutations that turned it red: the currency guard dropped; a row for a bond with no unit entitled.
+describe('buildAssistantPortfolioContext — a bond\'s final premium', () => {
+  const premiumOf = (overrides: Partial<Asset>, details: Partial<NonNullable<Asset['bondDetails']>>) =>
+    build({ assets: [{ ...BOND, ...overrides, bondDetails: { ...BOND.bondDetails!, ...details } }] }).holdings[0].finalPremium;
+
+  it('counts the entitled units, with the gross amount on a EUR bond alone; nothing with no rate, no unit entitled, or on another type', () => {
+    expect(premiumOf({}, { finalPremiumRate: 1, finalPremiumQuantity: 600 })).toEqual({ ratePct: 1, units: 600, grossEur: 6 });
+    expect(premiumOf({}, { finalPremiumRate: 1 })).toEqual({ ratePct: 1, units: 5000, grossEur: 50 });
+    expect(premiumOf({ currency: 'USD' }, { finalPremiumRate: 1 })).toEqual({ ratePct: 1, units: 5000 });
+    expect(premiumOf({}, {})).toBeUndefined();
+    expect(premiumOf({}, { finalPremiumRate: 1, finalPremiumQuantity: 0 })).toBeUndefined();
+    expect(premiumOf({ type: 'etf' }, { finalPremiumRate: 1 })).toBeUndefined();
+    // Matured and still held: nothing left to receive (owner, 2026-12-04).
+    expect(premiumOf({}, { finalPremiumRate: 1, maturityDate: new Date('2020-03-01T12:00:00') })).toBeUndefined();
+  });
+});
+
 describe('buildAssistantPortfolioContext — the goals\' hold on each holding', () => {
   it('says what share of a holding the goals take and the euro left free, FIRE › Obiettivi\'s arithmetic', () => {
     const { holdings, goalCoverage } = build();

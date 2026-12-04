@@ -38,6 +38,7 @@ import {
 } from '@/lib/utils/accumulationPlanUtils';
 import { validateDraftAgainstAssets, type DraftIssue } from '@/lib/utils/accumulationPlanSchema';
 import { reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrument, type RawOperatingPlan } from '@/lib/utils/operatingPlan';
+import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
 import { ACCUMULO_PLAN_NOTHING_TO_REVISE, ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
 import { bondUnitPriceEur } from '@/lib/utils/bondPricing';
@@ -382,6 +383,7 @@ export function buildAdvicePlan(input: AdvicePlanInput): AdvicePlanBuild {
     limits: input.limits,
     valueOf: deps.valueOf,
     priceOf: deps.priceOf,
+    todayIso: getItalyDateIso(today),
   });
   const byRef = new Map(facts.instruments.map((instrument) => [instrument.ref, instrument]));
 

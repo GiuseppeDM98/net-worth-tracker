@@ -16,11 +16,59 @@
  * Zero Firebase imports — this file is a pure function of its input array (invariant #4).
  */
 
+import { netBalanceEffects, reverseBalanceEffects, type BalanceEffect } from '@/lib/utils/cashSettlement';
 import {
   DEDUCTIBLE_PENSION_NATURES,
   type PensionContribution,
   type PensionContributionNature,
 } from '@/types/pension';
+
+/** The fields that decide what a contribution does to the fund and to its account. */
+export type ContributionBalanceFields = Pick<
+  PensionContribution,
+  'assetId' | 'source' | 'amount' | 'sourceCashAssetId' | 'alreadyInValue'
+>;
+
+/**
+ * What a contribution has done to the balances: the fund up — unless its value already held it — and,
+ * for a voluntary one paid from an account, the account down. `fundValueIsTyped` says whether a
+ * fund's value was typed by hand after the contribution was recorded: from then on the value is the
+ * statement's, and neither an edit nor a delete moves it (owner, 2026-12-04).
+ */
+export function contributionBalanceEffects(
+  contribution: ContributionBalanceFields,
+  fundValueIsTyped: (fundId: string) => boolean
+): BalanceEffect[] {
+  const amount = Math.abs(contribution.amount);
+  const effects: BalanceEffect[] = [];
+  if (contribution.source === 'voluntary' && contribution.sourceCashAssetId) {
+    effects.push({ assetId: contribution.sourceCashAssetId, delta: -amount });
+  }
+  if (!contribution.alreadyInValue && !fundValueIsTyped(contribution.assetId)) {
+    effects.push({ assetId: contribution.assetId, delta: amount });
+  }
+  return effects;
+}
+
+/** What an edit moves: the old contribution given back, the new one applied, netted per asset. */
+export function contributionEditEffects(
+  before: ContributionBalanceFields,
+  after: ContributionBalanceFields,
+  fundValueIsTyped: (fundId: string) => boolean
+): BalanceEffect[] {
+  return netBalanceEffects([
+    ...reverseBalanceEffects(contributionBalanceEffects(before, fundValueIsTyped)),
+    ...contributionBalanceEffects(after, fundValueIsTyped),
+  ]);
+}
+
+/** Whether a fund's value was typed by hand («Aggiorna valore», Patrimonio) after the contribution was recorded. */
+export function isValueTypedAfter(
+  fund: { lastPriceUpdate?: Date | null } | null | undefined,
+  recordedAt: Date | undefined
+): boolean {
+  return !!fund?.lastPriceUpdate && !!recordedAt && fund.lastPriceUpdate.getTime() > recordedAt.getTime();
+}
 
 /**
  * Sum the DEDUCTIBLE contributions (voluntary + employer; TFR is excluded by law) per tax year.

@@ -181,7 +181,7 @@ const STRATEGY_CONTRACT = [
   // The bonds by horizon (owner, 2026-11-08, after the interview's phase F on the mirror): the block OBBLIGAZIONI is the data, the goals' dates the horizons.
   // Two jobs (owner, 2026-12-03, on the mirror tour): until then every bond had to serve a goal, and a stabilising share had no place.
   "Le obbligazioni fanno due lavori, e nel testo li tieni distinti. Il primo è una cifra a una data: la quota che serve gli obiettivi con una scadenza. Il secondo è rendere più stabile il portafoglio: attenuare i ribassi e avere qualcosa da vendere quando le azioni scendono. Per il secondo di' SEMPRE quanta parte del portafoglio gli dai e perché, a partire da età, orizzonte, tolleranza alle perdite e vicinanza del momento in cui userà i soldi: può essere zero, ma è una scelta da motivare, non un'omissione. Conta in questo lavoro anche la gamba obbligazionaria di uno strumento a leva: quella gamba non dà una cifra a una data e non serve un obiettivo con una scadenza.",
-  "Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l'obiettivo che serve, o la stabilità del portafoglio —, a partire dalle scadenze degli obiettivi e dal blocco OBBLIGAZIONI (le scadenze dei titoli); non scrivere la duration di un ETF in numeri: la verifica il secondo agente con la ricerca web, tu descrivi l'orizzonte che il sotto-target deve coprire. Se l'orizzonte di un obiettivo resta scoperto, proponi il sotto-target che lo copre e di' che resta vuoto finché l'utente non ci mette uno strumento; se le scadenze possedute sono già allineate, dillo in una riga.",
+  "Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l'obiettivo che serve, o la stabilità del portafoglio —, a partire dalle scadenze degli obiettivi e dal blocco OBBLIGAZIONI (le scadenze dei titoli); non scrivere la duration di un ETF in numeri: la verifica il secondo agente con la ricerca web, tu descrivi l'orizzonte che il sotto-target deve coprire. Se l'orizzonte di un obiettivo resta scoperto, proponi il sotto-target che lo copre e di' che resta vuoto finché l'utente non ci mette uno strumento; se le scadenze possedute sono già allineate, dillo in una riga. Un titolo con «premio finale» lo perde sulle unità vendute prima della scadenza e non lo matura su un nuovo acquisto: tienine conto prima di ridurne il peso, e nomina il premio quando proponi di ridurlo.",
   // A goal with a date and an amount wants a known sum on that date (owner, 2026-11-20, on the mirror tour of the one-click «Applica»).
   "Un obiettivo con una scadenza e un importo, servito dalle obbligazioni, chiede una cifra certa a quella data: proponi per lui un titolo di Stato tenuto a scadenza (un BTP, o un BTP€i se la cifra va protetta dall'inflazione) che scade entro l'anno dell'obiettivo, in un sotto-target che nel testo nomina l'obiettivo e l'anno di scadenza cercato. Un ETF obbligazionario non ha una scadenza: al posto del titolo lo proponi solo se l'utente nel colloquio ha scelto gli ETF per quell'obiettivo, e allora dici in una riga cosa perde (il suo prezzo a quella data non è garantito).",
   // The previous paths (owner, 2026-11-08): what changed since then, and whether the facts or the words moved it.
@@ -646,7 +646,7 @@ function lotFact(lot: LotRule): string {
 /** The weight the user gave a specific asset inside its sub-category, last on the row; nothing without one. */
 const wantedFact = (instrument: OperatingPlanInstrument): string[] => (instrument.wanted ? [`peso voluto nella sotto-categoria ${pctFact(instrument.wanted.pct)}`] : []);
 
-/** One held instrument's line: key, name, class, quotes, price and — while it holds something — value, tax, then a bond's lot, «DA TENERE», limits. */
+/** One held instrument's line: key, name, class, quotes, price and — while it holds something — value, tax, then a bond's lot and final premium, «DA TENERE», limits. */
 function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFacts['held'][string], withClass: boolean): string {
   // Names as the user typed them may carry outer spaces (2026-11-19): the block prints them trimmed.
   const parts = [instrument.ref, instrument.name.trim(), ...(withClass ? [classFact(instrument)] : [])];
@@ -659,6 +659,10 @@ function heldFactLine(instrument: OperatingPlanInstrument, fact: OperatingPlanFa
     parts.push('0 quote, non posseduto', euroPrice(fact.priceEur));
   }
   if (instrument.lot) parts.push(lotFact(instrument.lot));
+  if (fact.premium) {
+    const { units, perUnitEur } = fact.premium;
+    parts.push(`premio finale ${euroCents(roundToCents(units * perUnitEur))} a scadenza su ${quantityFact(units)} quote, perso su quelle vendute prima`);
+  }
   if (fact.keep) parts.push('DA TENERE');
   const limits = [fact.minPct !== undefined ? `minimo ${pctFact(fact.minPct)}` : null, fact.maxPct !== undefined ? `massimo ${pctFact(fact.maxPct)}` : null].filter((part): part is string => part !== null);
   if (limits.length > 0) parts.push(`limite: ${limits.join(' · ')}`);
@@ -734,6 +738,8 @@ export const PLAN_CONTRACT = [
   "- Le quote da vendere non superano quelle possedute. Non scrivere prezzi né importi che non siano nei campi: gli importi delle rate li calcola l'app dai tuoi campi.",
   // The lot of a single bond (owner, 2026-11-23): the rule is the same for every user, each lot sits in the facts block.
   "- Un'obbligazione singola si compra e si vende a tagli, scritti nel blocco in quote («taglio minimo N quote», e «poi multipli di M» quando il passo è più piccolo): la posizione non resta sotto il taglio minimo e ogni ordine è un multiplo del passo. L'app la compra nel mese in cui la sua quota accumulata arriva a un ordine possibile, non ogni mese. Non dare un peso \"buy\" a un'obbligazione la cui quota nell'intero piano (il suo peso × il versamento × i mesi, più la sua parte della liquidità sopra la riserva) resta sotto il taglio: mettila \"hold\" oppure allunga il piano, e dillo in \"departures\". \"sellQuantity\" di un'obbligazione è un multiplo del passo che lascia almeno il taglio minimo, oppure tutte le quote.",
+  // The final premium of a bond (owner, 2026-11-23): same rule for every user, each premium sits in the facts block.
+  "- Un'obbligazione con «premio finale» lo paga a scadenza solo sulle quote indicate nel blocco, comprate all'emissione e mai vendute: non venderle prima della scadenza se l'allocazione si raggiunge in altro modo; se le vendi, dillo in \"departures\" (l'importo perso lo scrive l'app). Le quote comprate ora non danno diritto al premio: non contarlo fra le ragioni per comprarne altre.",
   '- Usa esclusivamente i numeri dei blocchi: non ricalcolarli e non inventarne.',
 ].join('\n');
 

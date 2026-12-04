@@ -24,36 +24,39 @@
  * captures market return) is a plain asset edit in Patrimonio via `updateAsset` — `pensionFund` is a
  * non-ledger type, so it keeps direct value editing like `cash`/`realestate`.
  *
- * Editing a contribution is out of scope for v1: delete and re-enter (the delete reverses the effect
- * exactly, so the round-trip is lossless).
+ * EDITING (`updatePensionContribution`, 2026-12-04) gives back what the old contribution did and applies
+ * the new one, netted in one transaction. A fund whose value was typed by hand after the contribution
+ * was recorded keeps that value, on an edit and on a delete alike: it is the statement's. So does a
+ * contribution the value already held (`alreadyInValue`): it never moved it.
  *
- * QUERY SHAPE — no composite index. Reads use equality filters only (`userId`, optionally `assetId`)
- * with NO `orderBy`; the ordering is applied in memory. A profile records ~12–24 contributions a
- * year, so sorting client-side is free, and it keeps `firestore.indexes.json` untouched. Same
- * reasoning as `getAssetTransactions` / `getUserSnapshotsAdmin`.
+ * The read is `pensionContributionReads.ts` (2026-12-04): nearly every page reads the contributions, one
+ * writes them, and this module belongs to Previdenza (`usePensionContributionMutations`).
  */
 
-import { collection, doc, getDocs, addDoc, deleteDoc, updateDoc, query, where, Timestamp } from 'firebase/firestore';
+import { collection, deleteField, doc, addDoc, deleteDoc, updateDoc, writeBatch, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
-import { toDate } from '@/lib/utils/dateHelpers';
 import { getAssetById, updateCashAssetBalance } from '@/lib/services/assetService';
 import {
+  applyBalanceEffects,
   reconcileTransferCreate,
   reconcileTransferDelete,
 } from '@/lib/services/cashBalanceReconciliation';
 import { createExpense, deleteExpense } from '@/lib/services/expenseService';
 import { ensureTransferCategory, getCategoryById } from '@/lib/services/expenseCategoryService';
+import { PENSION_CONTRIBUTIONS_COLLECTION } from '@/lib/services/pensionContributionReads';
+import { reverseBalanceEffects } from '@/lib/utils/cashSettlement';
+import { contributionEditEffects, isValueTypedAfter } from '@/lib/utils/pensionContributions';
 import {
   isDeductibleSource,
   type ContributionSource,
   type PensionContribution,
 } from '@/types/pension';
 
-export const PENSION_CONTRIBUTIONS_COLLECTION = 'pensionContributions';
 /** The fund's own document: the statement overwrite writes `quantity` there (price 1). */
 const ASSETS_COLLECTION = 'assets';
+const EXPENSES_COLLECTION = 'expenses';
 
 /** Fallback label for the transfer entry when the category document cannot be re-read. */
 const DEFAULT_TRANSFER_CATEGORY_NAME = 'Trasferimenti';
@@ -68,52 +71,6 @@ const DEFAULT_VOLUNTARY_TRANSFER_NOTE = 'Versamento volontario al fondo pensione
  * It is part of the checklist comment on `PensionContributionNature` in types/pension.ts.
  */
 const CONTRIBUTION_SOURCES: readonly ContributionSource[] = ['tfr', 'voluntary', 'employer'];
-
-// ---------------------------------------------------------------------------
-// Reads
-// ---------------------------------------------------------------------------
-
-/** Convert a Firestore contribution doc into the domain shape (Timestamp → Date at the boundary). */
-function docToPensionContribution(id: string, data: Record<string, unknown>): PensionContribution {
-  return {
-    id,
-    userId: data.userId as string,
-    assetId: data.assetId as string,
-    source: data.source as ContributionSource,
-    amount: data.amount as number,
-    date: toDate(data.date as never),
-    taxYear: data.taxYear as number,
-    deductible: data.deductible as boolean,
-    notes: data.notes as string | undefined,
-    linkedExpenseId: data.linkedExpenseId as string | undefined,
-    sourceCashAssetId: data.sourceCashAssetId as string | undefined,
-    createdAt: toDate(data.createdAt as never),
-  };
-}
-
-/**
- * All pension contributions for an owner, newest first, optionally scoped to one fund asset.
- *
- * Sorting happens in memory (see the module note on the query shape). Ties on `date` fall back to
- * `createdAt` so two contributions entered for the same day keep a stable, insertion-ordered display.
- */
-export async function getPensionContributions(
-  ownerId: string,
-  assetId?: string
-): Promise<PensionContribution[]> {
-  const constraints = [where('userId', '==', ownerId)];
-  if (assetId) constraints.push(where('assetId', '==', assetId));
-
-  const snapshot = await getDocs(
-    query(collection(db, PENSION_CONTRIBUTIONS_COLLECTION), ...constraints)
-  );
-
-  return snapshot.docs
-    .map((snap) => docToPensionContribution(snap.id, snap.data() as Record<string, unknown>))
-    .sort(
-      (a, b) => b.date.getTime() - a.date.getTime() || b.createdAt.getTime() - a.createdAt.getTime()
-    );
-}
 
 // ---------------------------------------------------------------------------
 // Writes
@@ -134,6 +91,8 @@ export interface PensionContributionInput {
    * actually leaves the user's account.
    */
   sourceCashAssetId?: string;
+  /** The fund's value already holds it: recorded without touching the value (types/pension.ts). */
+  alreadyInValue?: boolean;
 }
 
 /**
@@ -235,6 +194,7 @@ async function writePensionContribution(
     notes: input.notes,
     linkedExpenseId,
     sourceCashAssetId: input.source === 'voluntary' ? input.sourceCashAssetId : undefined,
+    alreadyInValue: input.alreadyInValue ? true : undefined,
     createdAt: Timestamp.now(),
   });
 
@@ -304,6 +264,14 @@ export async function recordPensionContribution(
   // multiplied by this contribution, not incremented.
   await assertFundValueLivesInQuantity(input.assetId);
 
+  if (input.alreadyInValue && !input.sourceCashAssetId) {
+    // The value already holds it: the record only, no balance moves.
+    return writePensionContribution(userId, input);
+  }
+
+  // The fund's leg of the transfer: none when the value already holds the contribution.
+  const creditedFundId = input.alreadyInValue ? undefined : input.assetId;
+
   if (input.source !== 'voluntary' || !input.sourceCashAssetId) {
     // TFR / employer, or a voluntary contribution withheld directly from payroll: the money never
     // transits the user's account — credit the fund standalone.
@@ -327,7 +295,7 @@ export async function recordPensionContribution(
     // Move the balances: account −amount, fund +amount (the fund credit IS the value increment).
     await reconcileTransferCreate({
       originId: input.sourceCashAssetId,
-      destId: input.assetId,
+      destId: creditedFundId,
       amount,
     });
   } catch (error) {
@@ -344,7 +312,7 @@ export async function recordPensionContribution(
     await compensate(async () => {
       await reconcileTransferDelete({
         originId: input.sourceCashAssetId,
-        destId: input.assetId,
+        destId: creditedFundId,
         amount,
       });
       await deleteExpense(transferExpenseId);
@@ -354,9 +322,96 @@ export async function recordPensionContribution(
 }
 
 /**
+ * Edit a recorded contribution in place: the balances move by the difference, the transfer entry of a
+ * voluntary one follows (updated, created or removed), and `createdAt` — the month its value moved —
+ * stays. Same guards as a new contribution.
+ *
+ * Order: the balances first (one transaction), then the record and its transfer entry in ONE batch; a
+ * failed batch gives the balances back, so a retry never moves them twice.
+ *
+ * @throws When the input is not valid, or the linked transfer entry no longer exists
+ */
+export async function updatePensionContribution(before: PensionContribution, input: PensionContributionInput): Promise<void> {
+  validatePensionContributionInput(input);
+  await assertFundValueLivesInQuantity(input.assetId);
+  const sourceCashAssetId = input.source === 'voluntary' ? input.sourceCashAssetId : undefined;
+  if (sourceCashAssetId) await assertVoluntarySourceIsCashAccount(sourceCashAssetId);
+
+  const after = { ...input, sourceCashAssetId, amount: Math.abs(input.amount) };
+  const typedFunds = await readFundsTypedAfter([before.assetId, after.assetId], before.createdAt);
+  const effects = contributionEditEffects(before, after, (fundId) => typedFunds.has(fundId));
+
+  const createdEntryId = sourceCashAssetId && !before.linkedExpenseId ? await createVoluntaryTransferEntry(before.userId, after) : undefined;
+  const removeCreatedEntry = async () => {
+    if (createdEntryId) await deleteExpense(createdEntryId);
+  };
+
+  try {
+    await applyBalanceEffects(effects);
+  } catch (error) {
+    await compensate(removeCreatedEntry, { step: 'edit transfer entry rollback', expenseId: createdEntryId });
+    throw error;
+  }
+
+  const batch = writeBatch(db);
+  if (before.linkedExpenseId) {
+    const entryRef = doc(db, EXPENSES_COLLECTION, before.linkedExpenseId);
+    if (sourceCashAssetId) {
+      batch.update(entryRef, {
+        amount: after.amount,
+        date: Timestamp.fromDate(after.date),
+        notes: after.notes ?? DEFAULT_VOLUNTARY_TRANSFER_NOTE,
+        linkedCashAssetId: sourceCashAssetId,
+        transferCashAssetId: after.assetId,
+        updatedAt: Timestamp.now(),
+      });
+    } else {
+      batch.delete(entryRef);
+    }
+  }
+  batch.update(doc(db, PENSION_CONTRIBUTIONS_COLLECTION, before.id), {
+    assetId: after.assetId,
+    source: after.source,
+    amount: after.amount,
+    date: Timestamp.fromDate(after.date),
+    taxYear: after.taxYear ?? after.date.getFullYear(),
+    deductible: isDeductibleSource(after.source),
+    notes: after.notes ?? deleteField(),
+    linkedExpenseId: (sourceCashAssetId ? (before.linkedExpenseId ?? createdEntryId) : undefined) ?? deleteField(),
+    sourceCashAssetId: sourceCashAssetId ?? deleteField(),
+    alreadyInValue: after.alreadyInValue ? true : deleteField(),
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    await compensate(async () => {
+      await applyBalanceEffects(reverseBalanceEffects(effects));
+      await removeCreatedEntry();
+    }, { step: 'edit balance rollback', contributionId: before.id });
+    throw error;
+  }
+  await invalidateDashboardOverviewSummary(before.userId, 'pension_contribution_updated');
+}
+
+/**
+ * The funds, among the given ones, whose value was typed by hand after `recordedAt`. A fund that is
+ * gone is not among them: its read is refused, and the balance helpers skip it anyway.
+ */
+async function readFundsTypedAfter(fundIds: string[], recordedAt: Date): Promise<Set<string>> {
+  const typed = new Set<string>();
+  for (const fundId of new Set(fundIds)) {
+    const fund = await getAssetById(fundId).catch(() => null);
+    if (isValueTypedAfter(fund, recordedAt)) typed.add(fundId);
+  }
+  return typed;
+}
+
+/**
  * Delete a pension contribution and REVERSE its value/transfer effect — the exact mirror of
  * `recordPensionContribution`, so the fund value and (for a voluntary contribution) the source
- * balance and its transfer entry return to where they were (invariant #5).
+ * balance and its transfer entry return to where they were (invariant #5). Two contributions leave
+ * the fund's value alone: one it already held, and one recorded before the value was typed by hand.
  *
  * The reversal is best-effort and must never block the record's removal: the fund or the transfer
  * entry may already have been deleted by hand, in which case there is nothing left to reverse and the
@@ -365,6 +420,8 @@ export async function recordPensionContribution(
  */
 export async function deletePensionContribution(contribution: PensionContribution): Promise<void> {
   const amount = Math.abs(contribution.amount);
+  const typedFunds = await readFundsTypedAfter([contribution.assetId], contribution.createdAt);
+  const debitedFundId = contribution.alreadyInValue || typedFunds.has(contribution.assetId) ? undefined : contribution.assetId;
 
   try {
     if (contribution.source === 'voluntary') {
@@ -373,15 +430,15 @@ export async function deletePensionContribution(contribution: PensionContributio
       // account still un-does the value effect.
       await reconcileTransferDelete({
         originId: contribution.sourceCashAssetId,
-        destId: contribution.assetId,
+        destId: debitedFundId,
         amount,
       });
       if (contribution.linkedExpenseId) {
         await deleteExpense(contribution.linkedExpenseId);
       }
-    } else {
+    } else if (debitedFundId) {
       // TFR / employer only credited the fund — debit it back.
-      await updateCashAssetBalance(contribution.assetId, -amount);
+      await updateCashAssetBalance(debitedFundId, -amount);
     }
   } catch (error) {
     console.warn('Pension contribution reversal failed; deleting the record anyway', {

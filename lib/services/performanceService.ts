@@ -24,7 +24,7 @@ import { getExpensesByDateRange } from './expenseService';
 import { getUserSnapshots } from './snapshotService';
 import { getSettings } from './assetAllocationService';
 import { getAllAssets } from './assetService';
-import { getPensionContributions } from './pensionContributionService';
+import { getPensionContributions } from './pensionContributionReads';
 import { getAssetTransactions } from './assetTransactionService';
 import { buildCashFlowMap, externalFlowOf, mergePensionFlows, mergePortfolioFlows, monthKey, monthKeyOf } from '@/lib/utils/cashFlowMap';
 import { removeUndefinedDeep } from '@/lib/utils/firestoreData';

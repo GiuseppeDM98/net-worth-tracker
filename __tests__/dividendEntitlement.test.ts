@@ -191,6 +191,33 @@ describe('reconcileAnnouncedDividend', () => {
   });
 });
 
+// A bond's final premium is owed on the units bought at issue (2026-11-23). Red when the cap applies to every type.
+describe('reconcileAnnouncedDividend with a count of the units a premium is owed on', () => {
+  const ASOF = '2026-06-10';
+  const MATURITY = noon('2032-03-15');
+  const ledger = [trade('buy', noon('2026-03-16'), 1000), trade('buy', noon('2026-06-01'), 500)];
+  const premium = announced({
+    dividendType: 'finalPremium', exDate: MATURITY, paymentDate: MATURITY,
+    quantity: 1000, dividendPerShare: 0.01, grossAmount: 10, taxAmount: 1.25,
+  });
+
+  it('caps the premium by the count, keeping its tax share, and deletes it at 0', () => {
+    expect(reconcileAnnouncedDividend(premium, ledger, ASOF, 1000)).toEqual({ kind: 'keep' });
+    const lowered = reconcileAnnouncedDividend(premium, ledger, ASOF, 600);
+    if (lowered.kind !== 'update') throw new Error('expected an update');
+    expect(lowered.quantity).toBe(600);
+    expect(lowered.grossAmount).toBeCloseTo(6, 9);
+    expect(lowered.taxAmount).toBeCloseTo(0.75, 9);
+    expect(reconcileAnnouncedDividend(premium, ledger, ASOF, 0)).toEqual({ kind: 'delete' });
+  });
+
+  it('follows the ledger with no count, and never caps a coupon', () => {
+    expect(reconcileAnnouncedDividend(premium, ledger, ASOF)).toMatchObject({ kind: 'update', quantity: 1500 });
+    const coupon = { ...premium, dividendType: 'coupon' as const };
+    expect(reconcileAnnouncedDividend(coupon, ledger, ASOF, 600)).toMatchObject({ kind: 'update', quantity: 1500 });
+  });
+});
+
 describe('describeAnnouncedDividendsOutcome', () => {
   // Red when the two singular forms are swapped.
   it('says nothing when nothing moved, and names what was recomputed and what was removed', () => {

@@ -33,3 +33,43 @@ export const THEME_MODES = COLOR_THEMES.flatMap((theme) =>
     header: themeBlockHeader(theme, mode),
   })),
 );
+
+export type Oklch = [L: number, C: number, H: number];
+type Rgb = [r: number, g: number, b: number];
+
+/** A token of a block, as authored; an `oklch()` with an alpha is read without it. */
+export function readOklch(body: string, name: string): Oklch {
+  const declaration = new RegExp(`--${name}:\\s*oklch\\(\\s*([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)`).exec(body);
+  if (!declaration) throw new Error(`--${name} is not an oklch() token in this block`);
+  return [Number(declaration[1]), Number(declaration[2]), Number(declaration[3])];
+}
+
+/** oklch → linear-light sRGB, clipped to gamut (Björn Ottosson's matrices). */
+function oklchToLinearSrgb([L, C, H]: Oklch): Rgb {
+  const h = (H * Math.PI) / 180;
+  const a = C * Math.cos(h);
+  const b = C * Math.sin(h);
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = L - 0.0894841775 * a - 1.291485548 * b;
+  const l = l_ ** 3;
+  const m = m_ ** 3;
+  const s = s_ ** 3;
+  const clip = (v: number) => Math.min(1, Math.max(0, v));
+  return [
+    clip(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    clip(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    clip(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ];
+}
+
+/** WCAG 2.x relative luminance, from LINEAR-light sRGB (the transfer function is already undone). */
+function relativeLuminance([r, g, b]: Rgb): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(fg: Oklch, bg: Oklch): number {
+  const a = relativeLuminance(oklchToLinearSrgb(fg));
+  const b = relativeLuminance(oklchToLinearSrgb(bg));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}

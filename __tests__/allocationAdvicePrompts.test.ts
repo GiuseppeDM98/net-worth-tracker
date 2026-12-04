@@ -739,6 +739,29 @@ describe('formatOperatingPlanFacts and buildPlanPrompt', () => {
     expect(lines).toContain('N1 · BTP Delta (IT0000000002) · Obbligazioni · taglio minimo 1000 quote · peso voluto nella sotto-categoria 50%');
   });
 
+  // Owner, 2026-11-23. Mutation that turned it red: the part pushed after «DA TENERE».
+  it("prints a bond's final premium after its lot and before «DA TENERE»", () => {
+    const own = facts();
+    own.instruments[0] = { ...own.instruments[0], name: 'BTP Prova', assetClass: 'bonds', subCategory: undefined, lot: { minUnits: 1000, stepUnits: 1000, minNominal: 1000, stepNominal: 1000 } };
+    own.held.S1 = { quantity: 5000, priceEur: 1, valueEur: 5000, keep: true, tax: { kind: 'exempt' }, premium: { units: 1250, perUnitEur: 0.01 } };
+    const lines = block({ facts: own }).split('\n');
+    expect(lines).toContain('S1 · BTP Prova · Obbligazioni · 5000 quote · €1,00 · €5.000 · esente · taglio minimo 1000 quote · premio finale €12,5 a scadenza su 1250 quote, perso su quelle vendute prima · DA TENERE');
+    expect(lines.filter((line) => line.includes('premio finale'))).toHaveLength(1);
+  });
+
+  // Mutation that turned it red: an amount interpolated into the contract.
+  it('both contracts carry the rule of the final premium, the same words for every user', () => {
+    expect(PLAN_CONTRACT).toContain("- Un'obbligazione con «premio finale» lo paga a scadenza solo sulle quote indicate nel blocco");
+    expect(PLAN_CONTRACT).not.toMatch(/premio finale»?[^.]*\d/);
+    const strategy = buildStrategyPrompt(ANSWERS, 'P').system;
+    expect(strategy).toContain('Un titolo con «premio finale» lo perde sulle unità vendute prima della scadenza e non lo matura su un nuovo acquisto');
+    const own = facts();
+    own.held.S1 = { ...own.held.S1, premium: { units: 600, perUnitEur: 0.01 } };
+    const system = (factsBlock: string) => buildPlanPrompt(ANSWERS, 'R', 'I', null, { factsBlock, cashflowBlock: '', accumulationPlan: '' }).system;
+    expect(block({ facts: own })).toContain('premio finale €6 a scadenza su 600 quote');
+    expect(system(block({ facts: own }))).toBe(system(block()));
+  });
+
   // Mutation: a lot interpolated into the contract (the system prompt would differ between users).
   it('the contract carries the rule of the lot, the same words for every user', () => {
     expect(PLAN_CONTRACT).toContain("- Un'obbligazione singola si compra e si vende a tagli, scritti nel blocco in quote");

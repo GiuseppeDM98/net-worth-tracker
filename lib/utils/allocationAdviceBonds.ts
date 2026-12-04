@@ -63,12 +63,14 @@ export function yearsBetweenIso(fromIso: string, toIso: string): number | null {
 }
 
 const eur = (value: number): string => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
+const eurCents = (value: number): string => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(value);
+const units = (value: number): string => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 6 }).format(value);
 const years = (value: number): string => `${formatNumberIt(value, 1)} anni`;
 const label = (row: AssistantHoldingRow): string => `${row.name}${row.ticker ? ` (${row.ticker})` : ''}`;
 
 /**
  * The block, as lines. Nothing held → one sentence; a single bond → its maturity and the years to
- * it (plus the coupon when the registry knows it); a fund → its value and role, never a duration.
+ * it (plus the coupon when the registry knows it, and the final premium not yet lost); a fund → its value and role, never a duration.
  */
 export function formatBondTermsBlock(input: BondTermsInput): string[] {
   const { singles, funds } = selectBondHoldings(input.holdings);
@@ -94,6 +96,12 @@ export function formatBondTermsBlock(input: BondTermsInput): string[] {
       if (coupon) {
         parts.push(coupon.annualRatePct !== null ? `cedola ${formatNumberIt(coupon.annualRatePct, 2)}% ${coupon.frequency}` : `cedola ${coupon.frequency}`);
         if (coupon.indexation) parts.push(coupon.indexation);
+      }
+      // Owed at maturity on the units bought at issue alone (owner, 2026-11-23): a sale gives it up, a purchase does not earn it.
+      const premium = row.finalPremium;
+      if (premium && row.maturityIso && row.maturityIso > input.todayIso) {
+        const gross = premium.grossEur !== undefined ? ` (${eurCents(premium.grossEur)} lordi)` : '';
+        parts.push(`premio finale ${formatNumberIt(premium.ratePct, 2)}% a scadenza su ${units(premium.units)} unità${gross}, perso sulle unità vendute prima, non dovuto su un nuovo acquisto`);
       }
       parts.push(`valore ${eur(row.valueEur)}`, ROLE_LABELS[row.role]);
       lines.push(`- ${label(row)}: ${parts.join(', ')}`);

@@ -12,6 +12,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const addDocMock = vi.fn();
 const deleteDocMock = vi.fn();
 const getDocsMock = vi.fn();
+const batchUpdateMock = vi.fn();
+const batchDeleteMock = vi.fn();
+const batchCommitMock = vi.fn();
 
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 
@@ -21,6 +24,8 @@ vi.mock('firebase/firestore', () => ({
   addDoc: (...args: unknown[]) => addDocMock(...args),
   deleteDoc: (...args: unknown[]) => deleteDocMock(...args),
   getDocs: (...args: unknown[]) => getDocsMock(...args),
+  writeBatch: () => ({ update: batchUpdateMock, delete: batchDeleteMock, commit: batchCommitMock }),
+  deleteField: () => 'DELETE_FIELD',
   query: (ref: unknown, ...constraints: unknown[]) => ({ ref, constraints }),
   where: (field: string, op: string, value: unknown) => ({ field, op, value }),
   Timestamp: {
@@ -39,7 +44,9 @@ vi.mock('@/lib/services/assetService', () => ({
 
 const reconcileTransferCreateMock = vi.fn();
 const reconcileTransferDeleteMock = vi.fn();
+const applyBalanceEffectsMock = vi.fn();
 vi.mock('@/lib/services/cashBalanceReconciliation', () => ({
+  applyBalanceEffects: (...args: unknown[]) => applyBalanceEffectsMock(...args),
   reconcileTransferCreate: (...args: unknown[]) => reconcileTransferCreateMock(...args),
   reconcileTransferDelete: (...args: unknown[]) => reconcileTransferDeleteMock(...args),
 }));
@@ -63,11 +70,11 @@ vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({
   invalidateDashboardOverviewSummary: (...args: unknown[]) => invalidateOverviewMock(...args),
 }));
 
+import { getPensionContributions, PENSION_CONTRIBUTIONS_COLLECTION } from '@/lib/services/pensionContributionReads';
 import {
-  getPensionContributions,
   recordPensionContribution,
   deletePensionContribution,
-  PENSION_CONTRIBUTIONS_COLLECTION,
+  updatePensionContribution,
 } from '@/lib/services/pensionContributionService';
 import type { PensionContribution } from '@/types/pension';
 
@@ -101,6 +108,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   addDocMock.mockResolvedValue({ id: 'new-contribution' });
   deleteDocMock.mockResolvedValue(undefined);
+  batchCommitMock.mockResolvedValue(undefined);
+  applyBalanceEffectsMock.mockResolvedValue(true);
   updateCashAssetBalanceMock.mockResolvedValue(undefined);
   reconcileTransferCreateMock.mockResolvedValue(true);
   reconcileTransferDeleteMock.mockResolvedValue(true);
@@ -115,6 +124,112 @@ beforeEach(() => {
       ? { id: FUND_ID, name: 'Fondo Pensione', type: 'pensionFund', quantity: 10_000, currentPrice: 1 }
       : { id: CASH_ID, assetClass: 'cash', type: 'cash' }
   );
+});
+
+/** The fund, its value typed by hand on the given day. */
+function stubFundTypedOn(day: Date) {
+  getAssetByIdMock.mockImplementation(async (assetId: string) =>
+    assetId === FUND_ID
+      ? { id: FUND_ID, name: 'Fondo Pensione', type: 'pensionFund', quantity: 10_000, currentPrice: 1, lastPriceUpdate: day }
+      : { id: CASH_ID, assetClass: 'cash', type: 'cash' }
+  );
+}
+
+const DAY_AFTER_RECORDING = new Date(2026, 6, 20);
+
+// ─── A contribution the value already held, and a value typed after the recording (2026-12-04) ───
+
+describe('a contribution the fund already held', () => {
+  it('is recorded without moving the fund or any account', async () => {
+    await recordPensionContribution(USER_ID, { assetId: FUND_ID, source: 'tfr', amount: 500, date: CONTRIBUTION_DATE, alreadyInValue: true });
+
+    expect(updateCashAssetBalanceMock).not.toHaveBeenCalled();
+    expect(reconcileTransferCreateMock).not.toHaveBeenCalled();
+    expect(lastWrittenPayload()).toMatchObject({ amount: 500, alreadyInValue: true });
+  });
+
+  it('gives nothing back when deleted', async () => {
+    await deletePensionContribution(makeStoredContribution({ alreadyInValue: true }));
+    expect(updateCashAssetBalanceMock).not.toHaveBeenCalled();
+    expect(deleteDocMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a fund whose value was typed after the recording', () => {
+  it('keeps its value when the contribution is deleted; the account is still credited back', async () => {
+    stubFundTypedOn(DAY_AFTER_RECORDING);
+
+    await deletePensionContribution(makeStoredContribution());
+    expect(updateCashAssetBalanceMock).not.toHaveBeenCalled();
+
+    await deletePensionContribution(makeStoredContribution({ source: 'voluntary', sourceCashAssetId: CASH_ID, linkedExpenseId: 'transfer-1' }));
+    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({ originId: CASH_ID, destId: undefined, amount: 1500 });
+  });
+});
+
+describe('updatePensionContribution', () => {
+  const asInput = (overrides: Record<string, unknown> = {}) => ({ assetId: FUND_ID, source: 'tfr' as const, amount: 1500, date: CONTRIBUTION_DATE, taxYear: 2026, ...overrides });
+  const voluntary = (overrides: Partial<PensionContribution> = {}) =>
+    makeStoredContribution({ source: 'voluntary', sourceCashAssetId: CASH_ID, linkedExpenseId: 'transfer-1', ...overrides });
+
+  it('moves the fund by the difference and keeps the month the value moved', async () => {
+    await updatePensionContribution(makeStoredContribution(), asInput({ amount: 1800 }));
+
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: FUND_ID, delta: 300 }]);
+    const written = batchUpdateMock.mock.calls[0][1] as Record<string, unknown>;
+    expect(written).toMatchObject({ amount: 1800, source: 'tfr', linkedExpenseId: 'DELETE_FIELD' });
+    expect(written).not.toHaveProperty('createdAt');
+  });
+
+  it('leaves the fund alone once its value was typed, and still moves the account', async () => {
+    stubFundTypedOn(DAY_AFTER_RECORDING);
+    await updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID, amount: 1600 }));
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: CASH_ID, delta: -100 }]);
+  });
+
+  it('gives the sum back to the fund when the box is ticked', async () => {
+    await updatePensionContribution(makeStoredContribution(), asInput({ alreadyInValue: true }));
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: FUND_ID, delta: -1500 }]);
+    expect(batchUpdateMock.mock.calls[0][1]).toMatchObject({ alreadyInValue: true });
+  });
+
+  it('updates the transfer of a voluntary contribution in the same batch', async () => {
+    await updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID, amount: 1600 }));
+
+    expect(batchUpdateMock.mock.calls[0]).toMatchObject([
+      { collectionName: 'expenses', id: 'transfer-1' },
+      { amount: 1600, linkedCashAssetId: CASH_ID, transferCashAssetId: FUND_ID },
+    ]);
+    expect(batchUpdateMock.mock.calls[1][1]).toMatchObject({ linkedExpenseId: 'transfer-1', sourceCashAssetId: CASH_ID });
+    expect(batchCommitMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the transfer when the contribution stops coming from an account', async () => {
+    await updatePensionContribution(voluntary(), asInput());
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: CASH_ID, delta: 1500 }]);
+    expect(batchDeleteMock.mock.calls[0][0]).toMatchObject({ collectionName: 'expenses', id: 'transfer-1' });
+  });
+
+  it('creates the transfer when it starts coming from one', async () => {
+    await updatePensionContribution(makeStoredContribution(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID }));
+    expect(createExpenseMock).toHaveBeenCalledTimes(1);
+    expect(batchUpdateMock.mock.calls[0][1]).toMatchObject({ linkedExpenseId: 'transfer-1', deductible: true });
+  });
+
+  it('gives the balances back when the batch fails', async () => {
+    batchCommitMock.mockRejectedValue(new Error('not-found'));
+    await expect(updatePensionContribution(makeStoredContribution(), asInput({ amount: 1800 }))).rejects.toThrow('not-found');
+    expect(applyBalanceEffectsMock.mock.calls[1][0]).toEqual([{ assetId: FUND_ID, delta: -300 }]);
+  });
+
+  it('refuses an account that is not cash before moving anything', async () => {
+    getAssetByIdMock.mockImplementation(async (assetId: string) =>
+      assetId === FUND_ID ? { id: FUND_ID, name: 'Fondo', type: 'pensionFund', currentPrice: 1 } : { id: CASH_ID, assetClass: 'equity', type: 'etf' }
+    );
+    await expect(updatePensionContribution(makeStoredContribution(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID }))).rejects.toThrow();
+    expect(applyBalanceEffectsMock).not.toHaveBeenCalled();
+    expect(createExpenseMock).not.toHaveBeenCalled();
+  });
 });
 
 // ─── getPensionContributions ─────────────────────────────────────────────────

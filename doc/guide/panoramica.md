@@ -114,7 +114,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   **`Δvalue − contributions registered since the previous snapshot`** (attributed by `valueEffectMonth`, exported from `pensionReturn.ts` for exactly this), from
   `pensionReturnStartMonth` (or the first recorded contribution) onwards and 0 before — the service reads
   `pensionContributions` only for a holder of a fund, by literal collection name because
-  `pensionContributionService` top-level-imports the client SDK. Known blind spot: cash and other price-1 assets never
+  `pensionContributionReads` top-level-imports the client SDK. Known blind spot: cash and other price-1 assets never
   show a market effect. **Real estate is measured gross of debt** (`quantity × byAsset.price`, never the net `totalValue`) — on the net value a mortgage
   instalment read as a gain such as "Immobili +1.000" with the house worth exactly the same.
 - **An in-flow `<svg>` with `height: 100%` inside an auto-height flex box resolves its height from its own

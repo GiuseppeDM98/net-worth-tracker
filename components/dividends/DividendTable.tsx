@@ -26,16 +26,11 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Dividend, DividendType } from '@/types/dividend';
-import { Timestamp } from 'firebase/firestore';
+import { Dividend } from '@/types/dividend';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Edit, Trash2, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { toast } from 'sonner';
-import { authenticatedFetch } from '@/lib/utils/authFetch';
-import { format } from 'date-fns';
-import { it } from 'date-fns/locale';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { formatNumber } from '@/lib/services/chartService';
 import { toDate } from '@/lib/utils/dateHelpers';
@@ -44,9 +39,8 @@ import { cn } from '@/lib/utils';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { accruedEditBlock, dividendRowTypeLabel, isTradeOwnedDividend } from '@/lib/utils/accruedRows';
 import { isPaid } from '@/lib/utils/dividendAnalytics';
-import { dividendTypeNoun } from '@/lib/utils/dividendiNarrative';
-import { describeDividendDeleteConsequence, describeWriteError } from '@/lib/utils/dialogNarrative';
 import { useArmedDelete } from '@/lib/hooks/useArmedDelete';
+import { deleteDividend, dividendDeleteConsequence, dividendRowName as rowName, formatDividendDay as formatDay } from './dividendDelete';
 
 const ITEMS_PER_PAGE = 50;
 
@@ -68,22 +62,6 @@ type SortColumn = 'exDate' | 'paymentDate' | 'totalNet';
 const CELL = 'py-2.5 text-[13px]';
 const NUM = 'text-right font-mono tabular-nums';
 const STATE_BADGE_CLASS = 'h-4 shrink-0 border-warning-border px-1.5 py-0 text-[10px] font-normal text-warning-foreground';
-
-/**
- * Throws the route's refusal as an Error. Outside the component: the React Compiler does not
- * compile a `throw` (nor a logical expression) inside a try.
- */
-async function throwDeleteFailure(response: Response): Promise<never> {
-  const error = await response.json().catch(() => ({}));
-  throw new Error(error.message || error.error || "Errore nell'eliminazione del dividendo");
-}
-
-const formatDay = (date: Date | string | Timestamp): string => format(toDate(date), 'dd/MM/yyyy', { locale: it });
-
-/** «la cedola di BTP Valore del 10/09/2026» — how a row names itself to an action. */
-function rowName(dividend: Dividend): string {
-  return `${dividendTypeNoun(dividend.dividendType as DividendType)} di ${dividend.assetTicker || dividend.assetName} del ${formatDay(dividend.paymentDate)}`;
-}
 
 /**
  * An amount with an optional EUR-conversion tooltip. Module level so it is not re-created on
@@ -219,13 +197,7 @@ function DesktopRow({ dividend, now, active, isDemo, busy, onEdit, onOpenDetails
     }
   }, [armed, announce, name]);
 
-  const consequence = armed
-    ? describeDividendDeleteConsequence({
-        what: dividendTypeNoun(dividend.dividendType as DividendType),
-        paymentDate: formatDay(dividend.paymentDate),
-        hasExpense: !!dividend.expenseId,
-      })
-    : null;
+  const consequence = armed ? dividendDeleteConsequence(dividend) : null;
   const disabled = isDemo || busy;
   // A bond's rateo (2026-12-01): tied to its trade it offers neither action; unlinked, only «Elimina».
   const editBlock = accruedEditBlock(dividend);
@@ -358,17 +330,8 @@ export function DividendTable({
   }, [dividends, now]);
 
   const executeDelete = async (dividend: Dividend) => {
-    try {
-      setDeletingId(dividend.id);
-      const response = await authenticatedFetch(`/api/dividends/${dividend.id}`, { method: 'DELETE' });
-      if (!response.ok) await throwDeleteFailure(response);
-      toast.success('Pagamento eliminato');
-      onRefresh();
-    } catch (error) {
-      console.error('Error deleting dividend:', error);
-      toast.error(describeWriteError(error));
-    }
-    // After the catch, not in a finally: the React Compiler does not compile a try/finally.
+    setDeletingId(dividend.id);
+    await deleteDividend(dividend.id, onRefresh);
     setDeletingId(null);
   };
 

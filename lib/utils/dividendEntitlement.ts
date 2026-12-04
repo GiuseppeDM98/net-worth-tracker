@@ -96,11 +96,15 @@ export type AnnouncedDividend = Pick<
  * bond's rateo (its trade's, not an announced payment), a hand-entered record, a cashed one, and one whose payment day is before `asOfIso` — the page
  * already shows it as received, and a share's dividend never gets an `expenseId` without an
  * income category (2026-11-23).
+ *
+ * @param premiumQuantity - The bond's STORED count of the units its final premium is owed on
+ *   (lib/utils/bondPremium.ts); caps a `finalPremium` record alone. Absent: everything held.
  */
 export function reconcileAnnouncedDividend(
   dividend: AnnouncedDividend,
   trades: AssetTransaction[],
   asOfIso: string,
+  premiumQuantity?: number,
 ): EntitlementVerdict {
   // A bond's accrued interest is its trade's, never an announced payment (2026-12-01): a rateo
   // written with no category is auto-generated with no expense, and would otherwise be deleted.
@@ -109,12 +113,16 @@ export function reconcileAnnouncedDividend(
   if (getItalyDateIso(dividend.paymentDate) < asOfIso) return { kind: 'keep' };
   const held = quantityHeldBefore(trades, dividend.exDate, entitlementBasisOf(dividend.dividendType));
   if (held === null) return { kind: 'keep' };
+  const owed =
+    dividend.dividendType === 'finalPremium' && premiumQuantity !== undefined
+      ? Math.min(held, Math.max(0, premiumQuantity))
+      : held;
   // Before the equality test: a record the old scrape wrote at quantity 0 must go, not stay.
-  if (held < EPSILON) return { kind: 'delete' };
-  if (Math.abs(held - dividend.quantity) < EPSILON) return { kind: 'keep' };
+  if (owed < EPSILON) return { kind: 'delete' };
+  if (Math.abs(owed - dividend.quantity) < EPSILON) return { kind: 'keep' };
   // The record's own tax share (26%, 12,5% for a BTP, a rate typed by hand): kept, not recomputed.
   const taxShare = dividend.grossAmount > 0 ? dividend.taxAmount / dividend.grossAmount : 0;
-  const grossAmount = dividend.dividendPerShare * held;
+  const grossAmount = dividend.dividendPerShare * owed;
   const taxAmount = grossAmount * taxShare;
   // The foreign part scales with the rest; a record without one stays without one.
   const foreignTaxAmount =
@@ -123,7 +131,7 @@ export function reconcileAnnouncedDividend(
       : dividend.grossAmount > 0
         ? grossAmount * (dividend.foreignTaxAmount / dividend.grossAmount)
         : 0;
-  return { kind: 'update', quantity: held, grossAmount, taxAmount, netAmount: grossAmount - taxAmount, foreignTaxAmount };
+  return { kind: 'update', quantity: owed, grossAmount, taxAmount, netAmount: grossAmount - taxAmount, foreignTaxAmount };
 }
 
 // The outcome and its sentence live in a light module the trade dialogs import alone.

@@ -37,7 +37,9 @@ import {
   resolveAllocationRoleWithin,
   type AllocatableHolding,
 } from '@/lib/utils/allocationUtils';
+import { outstandingPremiumOf, premiumPerUnit } from '@/lib/utils/bondPremium';
 import { costBasisPerUnitEur } from '@/lib/utils/costBasisEur';
+import { stripFloatNoise } from '@/lib/utils/floatNoise';
 import { hasMarketPrice } from '@/lib/utils/assetPricing';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { printInstrumentCode } from '@/lib/utils/instrumentCodes';
@@ -91,6 +93,8 @@ export interface AssistantHoldingRow {
   exposure?: { assetClass: string; pct: number }[];
   /** A bond's redemption date (`bondDetails.maturityDate`) as an ISO day; only on a `bond` with its details (2026-11-08). */
   maturityIso?: string;
+  /** A bond's final premium on the units still entitled to it (2026-11-23), `grossEur` on a EUR bond alone; absent from the maturity day on. */
+  finalPremium?: { ratePct: number; units: number; grossEur?: number };
   /** Created empty for a plan and never bought (`Asset.createdEmpty`, no ledger row, quantity 0): the prompt prints «0 quote, mai comprato» (2026-11-12). */
   neverBought?: true;
   /** The property a loan finances, by name; only on a loan. */
@@ -337,12 +341,22 @@ function assignedFractionOf(asset: Asset, assignments: readonly GoalAssetAssignm
   return total;
 }
 
+/** The premium a bond still owes at maturity: nothing on another type, with no rate, with no unit entitled, or once matured. */
+function finalPremiumOf(asset: Asset, todayIso: string): Pick<AssistantHoldingRow, 'finalPremium'> {
+  const outstanding = outstandingPremiumOf(asset, todayIso);
+  if (!outstanding) return {};
+  const { details, units } = outstanding;
+  const grossEur = asset.currency === 'EUR' ? { grossEur: stripFloatNoise(units * premiumPerUnit(details)) } : {};
+  return { finalPremium: { ratePct: details.finalPremiumRate ?? 0, units, ...grossEur } };
+}
+
 function buildHoldingRows(
   assets: Asset[],
   valueOf: (asset: Asset) => number,
   memberNames: ReadonlyMap<string, string>,
   goalAssignments: readonly GoalAssetAssignment[] | null,
-  tradedAssetIds: ReadonlySet<string>
+  tradedAssetIds: ReadonlySet<string>,
+  todayIso: string
 ): AssistantHoldingRow[] {
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const rows: AssistantHoldingRow[] = [];
@@ -375,6 +389,7 @@ function buildHoldingRows(
       ...(tickerOf(asset) ? { ticker: tickerOf(asset) } : {}),
       ...(profileTicker ? { profileTicker } : {}),
       ...(asset.type === 'bond' && asset.bondDetails ? { maturityIso: getItalyDateIso(toDate(asset.bondDetails.maturityDate)) } : {}),
+      ...finalPremiumOf(asset, todayIso),
       type: asset.type,
       assetClass: asset.assetClass,
       ...(asset.subCategory ? { subCategory: asset.subCategory } : {}),
@@ -755,7 +770,7 @@ export function buildAssistantPortfolioContext(input: BuildPortfolioContextInput
   const { assets, transactions, dividends, pensionContributions, expenses, targets, goalAssignments, familyMembers, ownerAge, assetValueOf: valueOf, now } = input;
   const memberNames = new Map(familyMembers.map((member) => [member.id, member.name]));
   const tradedAssetIds = new Set(transactions.map((transaction) => transaction.assetId));
-  const holdings = buildHoldingRows(assets, valueOf, memberNames, goalAssignments, tradedAssetIds);
+  const holdings = buildHoldingRows(assets, valueOf, memberNames, goalAssignments, tradedAssetIds, getItalyDateIso(now));
 
   return {
     holdings,

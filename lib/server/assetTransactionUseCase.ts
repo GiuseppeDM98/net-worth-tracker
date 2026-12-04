@@ -19,7 +19,9 @@ import { reconcileAnnouncedDividendsForAsset } from '@/lib/server/dividendEntitl
 import type { AnnouncedDividendsOutcome } from '@/lib/utils/dividendEntitlement';
 import { invalidateDashboardOverviewSummaryServer } from '@/lib/services/dashboardOverviewInvalidation.server';
 import { removeUndefinedDeep } from '@/lib/utils/firestoreData';
-import { toDate, getItalyDayBoundsUtc } from '@/lib/utils/dateHelpers';
+import { toDate, getItalyDateIso, getItalyDayBoundsUtc } from '@/lib/utils/dateHelpers';
+import { nextPremiumQuantity, premiumDetailsOf, premiumEntitledQuantity } from '@/lib/utils/bondPremium';
+import { stripFloatNoise } from '@/lib/utils/floatNoise';
 import { roundToCents } from '@/lib/utils/cents';
 import { normalizeExpenseFee, resolveExpenseFeeCategory, type ExpenseFeeCategory } from '@/lib/utils/expenseFee';
 import { buildTradeFeeExpenseDoc, describeTradeFeeNote, planTradeFee, tradeFeeOwner } from '@/lib/utils/tradeFeeExpense';
@@ -74,6 +76,10 @@ import type { Asset, AssetType } from '@/types/assets';
  * two rows of its own in the same transaction, `accrued_{tradeId}` in Dividendi and in Cashflow
  * (lib/utils/accruedInterest.ts): the bond, its currency and the dividend category are read there.
  *
+ * A BOND'S FINAL PREMIUM (2026-11-23) is owed on `bondDetails.finalPremiumQuantity` units: a trade
+ * stores the missing count and lowers a stored one, never raises it (lib/utils/bondPremium.ts),
+ * decided in the transaction on the asset it read and written by dotted path.
+ *
  * THE ANNOUNCED DIVIDENDS (2026-11-23) follow every committed trade: after the transaction, outside
  * it, the asset's automatic records still to be paid are re-read against the ledger
  * (reconcileAnnouncedSafely). Not serialized with the commit — two trades on one asset within the
@@ -124,6 +130,13 @@ export interface TradeMutationResult {
    */
   priceEur: number;
   feesEur: number;
+  /** The units a bond's final premium is owed on after this trade, and how many it lost: present only when they fell (2026-11-23). */
+  premium?: PremiumOutcome;
+}
+
+export interface PremiumOutcome {
+  entitled: number;
+  lost: number;
 }
 
 export type TradeFeeRowOutcome = 'written' | 'none' | 'refused';
@@ -779,6 +792,29 @@ interface CommitOutcome {
   derived: { quantity: number; averageCost: number | undefined; averageCostEur: number | undefined };
   realizedDelta?: number;
   feeRow: TradeFeeRowOutcome;
+  premium?: PremiumOutcome;
+}
+
+/**
+ * What a mutation does to the units a bond's final premium is owed on (2026-11-23): the count to
+ * store (undefined = leave the field alone) and, when the entitled units fell, what the answer says.
+ * `asset` is the document the transaction read: anything but a premium bond gets neither.
+ */
+function planPremium(
+  asset: Asset,
+  quantityAfter: number,
+  isNewTrade: boolean,
+  tradeDate: Date
+): { storedCount?: number; premium?: PremiumOutcome } {
+  const details = premiumDetailsOf(asset);
+  if (!details) return {};
+  const quantityBefore = asset.quantity ?? 0;
+  const storedCount = nextPremiumQuantity({
+    details, quantityBefore, quantityAfter, isNewTrade, tradeDayIso: getItalyDateIso(tradeDate),
+  });
+  if (storedCount === undefined) return {};
+  const lost = stripFloatNoise(premiumEntitledQuantity(quantityBefore, details) - storedCount);
+  return { storedCount, ...(lost > 1e-9 ? { premium: { entitled: storedCount, lost } } : {}) };
 }
 
 async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcome> {
@@ -880,6 +916,11 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
       realizedDelta = undefined;
     }
 
+    // The new date of a create or an edit, the stored one of a delete.
+    const { storedCount, premium } = planPremium(
+      assetSnap.data() as Asset, derived.quantity, plan.op === 'set', (tradeToWrite ?? stored!).date
+    );
+
     // ── WRITES ───────────────────────────────────────────────────────────────
     // w1: the trade doc.
     if (plan.op === 'set') {
@@ -895,6 +936,7 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
     // stored value survives. Written directly, NOT via updateAsset (whose undefined→deleteField()
     // for averageCost is exactly the trap we avoid). Same "leave untouched at qty 0" posture for
     // averageCostEur and fiscalAverageCostEur as for averageCost — see buildDerivedAssetFields.
+    // The premium's count goes by dotted path: the other bond fields are never rewritten.
     tx.update(
       assetRef,
       removeUndefinedDeep({
@@ -904,6 +946,7 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
         fiscalAverageCostEur: derived.fiscalAverageCostEur,
         updatedAt: new Date(),
         ...(derived.holdingStartDate !== undefined ? { holdingStartDate: derived.holdingStartDate } : {}),
+        ...(storedCount !== undefined ? { 'bondDetails.finalPremiumQuantity': storedCount } : {}),
       })
     );
 
@@ -969,6 +1012,7 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
       derived: { quantity: derived.quantity, averageCost: derived.averageCost, averageCostEur: derived.averageCostEur },
       realizedDelta,
       feeRow,
+      premium,
     };
   });
 
@@ -1006,6 +1050,7 @@ function buildResult(
     announcedDividends,
     priceEur: plan.newTransaction?.priceEur ?? 0,
     feesEur: plan.newTransaction?.fees ?? 0,
+    ...(commit.premium ? { premium: commit.premium } : {}),
   };
 }
 

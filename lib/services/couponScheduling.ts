@@ -19,11 +19,14 @@
  *
  * Nothing held, nothing owed (2026-11-23): at quantity 0 neither scheduler sends a request, so a
  * sold-out bond saved again never gets a coupon of 0,00 €.
+ *
+ * The premium is owed on the units bought at issue, not on everything held (2026-11-23,
+ * lib/utils/bondPremium.ts).
  */
 
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import { toDate } from '@/lib/utils/dateHelpers';
-import { stripFloatNoise } from '@/lib/utils/floatNoise';
+import { premiumEntitledQuantity, premiumPerUnit } from '@/lib/utils/bondPremium';
 import { buildCouponNote, getNextCouponDate, hasCouponPayments, resolveCoupon } from '@/lib/utils/couponUtils';
 import { Asset, BondDetails } from '@/types/assets';
 
@@ -107,6 +110,9 @@ export async function scheduleNextCoupon(params: ScheduleCouponParams): Promise<
 /**
  * Materializes (upserts) the final loyalty premium paid at maturity, if the bond
  * defines one and has not yet matured. No-op otherwise.
+ *
+ * With no entitled unit it still POSTs, at quantity 0: this is client code, and only the server can
+ * delete the pending premium a previous save left (it creates nothing at quantity 0).
  */
 export async function scheduleFinalPremium(params: ScheduleCouponParams): Promise<boolean> {
   const { assetId, bondDetails, quantity, currency, taxRate, userId } = params;
@@ -116,10 +122,10 @@ export async function scheduleFinalPremium(params: ScheduleCouponParams): Promis
   const maturityDate = toDate(bondDetails.maturityDate);
   if (maturityDate <= new Date()) return false;
 
-  const nominalValue = bondDetails.nominalValue ?? 1;
+  const entitled = premiumEntitledQuantity(quantity, bondDetails);
   const effectiveTaxRate = resolveCouponTaxRate(taxRate);
-  const premiumPerShare = stripFloatNoise((bondDetails.finalPremiumRate / 100) * nominalValue);
-  const premiumGross = premiumPerShare * quantity;
+  const premiumPerShare = premiumPerUnit(bondDetails);
+  const premiumGross = premiumPerShare * entitled;
   const premiumTax = premiumGross * (effectiveTaxRate / 100);
 
   const response = await authenticatedFetch('/api/dividends', {
@@ -132,7 +138,7 @@ export async function scheduleFinalPremium(params: ScheduleCouponParams): Promis
         exDate: maturityDate,
         paymentDate: maturityDate,
         dividendPerShare: premiumPerShare,
-        quantity,
+        quantity: entitled,
         grossAmount: premiumGross,
         taxAmount: premiumTax,
         netAmount: premiumGross - premiumTax,
@@ -144,7 +150,7 @@ export async function scheduleFinalPremium(params: ScheduleCouponParams): Promis
     }),
   });
 
-  return response.ok;
+  return response.ok && entitled > 0;
 }
 
 export interface OpenedPositionParams {

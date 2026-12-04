@@ -33,7 +33,7 @@ describe('colorToHex', () => {
   });
 
   it("reads the browser's own serialisation of a theme slot", () => {
-    // `--chart-3` is authored `oklch(0.700 0.160 72)`; Chrome's getComputedStyle hands it back as
+    // `--chart-3` was authored `oklch(0.700 0.160 72)` until 2026-12-04; Chrome's getComputedStyle hands it back as
     // `lab(64.8793% 25.0679 78.4211)` (AGENTS.md → Layout and Color Tokens, measured). #da8b00 was
     // derived OUTSIDE this module, by d3-color 3.1 (`d3.lab(64.8793, 25.0679, 78.4211).formatHex()`),
     // whose Lab is D50 with its own Bradford-adapted sRGB matrix — a third implementation, sharing

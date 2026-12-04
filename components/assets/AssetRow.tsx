@@ -11,6 +11,7 @@ import { formatCurrency, formatNumber, formatPercentage } from '@/lib/services/c
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { computeUnrealizedGain, resolveBondRowFacts } from '@/lib/utils/patrimonioSummary';
 import { describeBondRow, describeLoanRow, describeManualValuation } from '@/lib/utils/patrimonioNarrative';
+import { awaitsRedemption } from '@/lib/utils/bondRedemption';
 import { costBasisPerUnitEur, isEurNative } from '@/lib/utils/costBasisEur';
 import { hasMarketPrice } from '@/lib/utils/assetPricing';
 import { toDate } from '@/lib/utils/dateHelpers';
@@ -63,7 +64,7 @@ export function describeAssetRowSubLine(asset: Asset, now: Date, financedAssetNa
 
 /** The storage facts of the row (a bond's dates, a loan's property and TAN, a hand-valued holding's date), without the owner. */
 function describeAssetRowFacts(asset: Asset, now: Date, financedAssetName: string | null): string | null {
-  const bond = resolveBondRowFacts(asset);
+  const bond = resolveBondRowFacts(asset, now);
   if (bond) return describeBondRow(bond, bond.nextCoupon, now);
   if (isLoanAsset(asset)) return describeLoanRow(financedAssetName, asset.debtInterestRate);
   if (!hasMarketPrice(asset.type, asset.subCategory)) return describeManualValuation(toDate(asset.lastPriceUpdate), now);
@@ -309,6 +310,8 @@ export function AssetRow({
   const weight = totalValue > 0 ? (value / totalValue) * 100 : null;
   const panelId = `asset-row-${asset.id}`;
   const subLine = describeAssetRowSubLine(asset, now, financedAssetName, ownerLabel);
+  // A matured bond still held: the same button opens the form on its redemption.
+  const redemptionDue = awaitsRedemption(asset, now);
   const showTicker = !!asset.ticker && asset.type !== 'pensionFund';
   // The actions sit in a two-column grid; with an odd count the last one (Elimina) would be
   // alone in its row, so it takes the whole row instead of leaving a hole beside it.
@@ -458,10 +461,10 @@ export function AssetRow({
                     onClick={() => onRegisterTrade?.(asset)}
                     disabled={isDemo}
                     title={isDemo ? 'Non disponibile in modalità demo' : undefined}
-                    aria-label="Registra operazione"
+                    aria-label={redemptionDue ? 'Registra rimborso' : 'Registra operazione'}
                   >
                     <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-                    Operazione
+                    {redemptionDue ? 'Rimborso' : 'Operazione'}
                   </Button>
                   <Button type="button" variant="outline" className="h-11" onClick={() => onMovements?.(asset)} aria-label="Movimenti">
                     <ScrollText className="h-4 w-4" aria-hidden="true" />

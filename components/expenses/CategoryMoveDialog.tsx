@@ -17,8 +17,8 @@
  *
  * WARNING (Checklist Comment):
  * If you modify category move logic here, also update:
- * - lib/services/expenseService.ts (moveExpensesToCategory, moveExpensesFromSubCategory)
- * - app/dashboard/settings/page.tsx (category-level move handler)
+ * - lib/services/expenseRetypeService.ts (retypeExpenses)
+ * - components/settings/tabs/SpeseTab.tsx (category-level move handler)
  * - CategoryManagementDialog.tsx (subcategory-level move handler)
  *
  * @param open - Controls dialog visibility
@@ -54,6 +54,7 @@ import { Plus, Check } from 'lucide-react';
 import { CategoryManagementDialog } from './CategoryManagementDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { categoriesQueryOptions } from '@/lib/hooks/useExpenses';
+import { ExpensesRetypeNotice, useExpensesRetypeNotice } from './ExpensesRetypeNotice';
 import { crossesTransferBoundary } from '@/lib/utils/expenseTypeTransition';
 import { cn } from '@/lib/utils';
 
@@ -137,6 +138,13 @@ export function CategoryMoveDialog({
 
   // Get subcategories of selected destination category
   const selectedCategory = localCategories.find(cat => cat.id === selectedCategoryId);
+  const changesType = !!selectedCategory && selectedCategory.type !== sourceCategory.type;
+  const retypeNotice = useExpensesRetypeNotice(
+    open && changesType && ownerId
+      ? { userId: ownerId, categoryId: sourceCategory.id, subCategoryId: sourceSubCategory?.id }
+      : null,
+    selectedCategory?.type ?? sourceCategory.type,
+  );
   const availableSubCategories = useMemo(() => {
     if (!selectedCategory) return [];
     const subs = selectedCategory.subCategories || [];
@@ -264,7 +272,7 @@ export function CategoryMoveDialog({
             <Button
               type="button"
               onClick={handleConfirm}
-              disabled={!selectedCategoryId || isSubmitting || availableCategories.length === 0}
+              disabled={!selectedCategoryId || isSubmitting || availableCategories.length === 0 || retypeNotice.waiting}
             >
               {isSubmitting
                 ? 'Spostamento...'
@@ -407,11 +415,11 @@ export function CategoryMoveDialog({
           )}
 
           {/* Cross-type warning */}
-          {selectedCategoryId && selectedCategory && selectedCategory.type !== sourceCategory.type && (
-            <div className="p-3 bg-warning border border-warning-border rounded-lg text-sm text-warning-foreground">
-              Le transazioni cambieranno tipo da <strong>{EXPENSE_TYPE_LABELS[sourceCategory.type]}</strong> a{' '}
-              <strong>{EXPENSE_TYPE_LABELS[selectedCategory.type]}</strong>.
-            </div>
+          {changesType && (
+            <ExpensesRetypeNotice
+              notice={retypeNotice}
+              lead={`Da ${EXPENSE_TYPE_LABELS[sourceCategory.type]} a ${EXPENSE_TYPE_LABELS[selectedCategory.type]}.`}
+            />
           )}
         </div>
       </ResponsiveModal>

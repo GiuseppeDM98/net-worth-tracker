@@ -260,7 +260,8 @@ holds it): how it was learned is `git log`'s.
   read: if canAccess(resource.data.userId)` rejects a query that does not already filter on `userId` —
   `permission-denied` at ANY result size, and a batch built from the empty result silently does nothing
   (`deleteExpensesByImportBatch` is the correct shape). **Unit suites cannot see this**: only an emulator exercise driving
-  the CLIENT SDK evaluates the rules. **Max 3 `.where()` calls** on a chain that will be unit-tested; a 4th breaks the
+  the CLIENT SDK evaluates the rules. A `getDoc` of a document that does not exist is `permission-denied` too: in a write that
+  alone means «gone», any other failure stops the save (2026-12-04, `expenseRetypeService.test.ts`). **Max 3 `.where()` calls** on a chain that will be unit-tested; a 4th breaks the
   mock chain.
 
 ### Caching
@@ -448,7 +449,7 @@ file used to carry.
 ### Cashflow › Dividendi · Dividends and Coupons → `doc/guide/cashflow-dividendi.md`
 - RECEIVED AND ANNOUNCED ARE NEVER ONE FIGURE — kept apart everywhere; `summarizePayments` returns two halves, no sum.
 - ONE period axis (`resolvePeriodBounds`, upper bound = end of the period's unit, NOT today), the announced money ON it; filters narrow only the list. TWO POPULATIONS, NAMED: verdict and inventory read the REGISTRY (sold included); Affidabilità and Chi paga di più the HELD portfolio (`heldAssetIds`).
-- A PENDING RECORD FOLLOWS THE LEDGER (`dividendEntitlement.ts`): an auto record neither cashed nor paid is owed on the quantity held the day before its ex-date (a coupon by value date), reconciled after every trade's commit, never failing it, and on its payment day.
+- A PENDING RECORD FOLLOWS THE LEDGER (`dividendEntitlement.ts`): an auto record not cashed nor paid is owed on the quantity held before its ex-date (a coupon by value date; the final premium on the units bought at issue, `bondPremium.ts`), reconciled after every trade and on its payment day.
 - A coupon's expense is created only by the cron on payment date (idempotent via `expenseId`), crediting the instrument's account, else the default, ONLY when not an arrear (`dividendAccount.ts`) — one transaction.
 - A FOREIGN ISSUER (ISIN not `IT`) IS WITHHELD TWICE (`dividendFx.ts`): `foreignTaxAmount` beside `taxAmount`, still the TOTAL; non-EUR at the PAYMENT day's rate (25% guard), re-converted before cashing.
 - Two inflation mechanisms, ONE field (`resolveInflationIndexation`): BTP Italia ADDS the FOI rate, a BTP€i MULTIPLIES by the coefficient. A new `DividendType` fans out (the list: `types/dividend.ts`). `CouponFrequency 'maturity'`: ONE coupon with the redemption, `getPeriodsPerYear` 0, every divider asks `isSingleCouponAtMaturity` first, COMPOUNDED.
@@ -512,7 +513,7 @@ file used to carry.
 ### Allocazione › Consulente, il piano operativo → `doc/guide/consulente-piano.md`
 - Five stages (2026-11-19): after the review, «Piano» (Opus 5.5) writes ONE structured object on `document.operatingPlan` — inflow, months, one row per instrument addressed by a KEY the app printed (S held, N new, M money-market fund), sales with month, a review month — checked by ONE pure `reconcileOperatingPlan` whose every correction is a sentence. It never changes the document's `status`, `stage`, `error` or `updatedAt` (`keepUpdatedAt`) and never fails the run; «Scrivi il piano operativo» reruns it alone.
 - ONE «Applica» creates the plan of accumulation (2026-11-20): a fourth tick built by the pure `buildAdvicePlan` on today's portfolio as the click leaves it (roles applied, the targets `resolveEffectiveTargets` gives), `executeAdvicePlan` after targets, roles and goals. Only `ConsulentePlanTick.tsx` (a `lazyComponent`) may import the plan's builder and utils on the route, the executor only through `import()` (a test reads the sources).
-- Il resto — «Applica»'s writes and the click's states, the page, the blind spots — in the guide.
+- Il resto — «Applica»'s writes, the click's states, a bond's lot and premium, the page — in the guide.
 
 ### Allocazione › Consulente, gli strumenti scelti → `doc/guide/consulente-strumenti.md`
 - What the user pins on a LEAF of the targets (`instrument`, a specific asset) is never rewritten by a model nor by «Applica»: `buildTargetsFromProposal` takes the CURRENT targets, the pins travel in the user content (the systems stay identical), a guard restores a pinned sub-target after the review. `assetAllocationService` imports `instrumentCodes.ts` only, never `targetInstruments.ts` (every page's weight).

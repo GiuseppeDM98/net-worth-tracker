@@ -11,7 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/lib/services/expenseService', () => ({
   updateExpensesCategoryName: vi.fn(),
-  updateExpensesType: vi.fn(),
+  TransferBoundaryError: class TransferBoundaryError extends Error {},
 }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),

@@ -33,10 +33,7 @@ import {
   ExpenseCategory,
   ExpenseCategoryFormData,
 } from '@/types/expenses';
-import {
-  updateExpensesCategoryName,
-  updateExpensesType,
-} from './expenseService';
+import { TransferBoundaryError, updateExpensesCategoryName } from './expenseService';
 
 const CATEGORIES_COLLECTION = 'expenseCategories';
 
@@ -168,9 +165,11 @@ export async function updateCategory(
       await updateExpensesCategoryName(categoryId, updates.name, userId);
     }
 
-    // Cascade type change to all associated expenses, flipping signs when crossing income ↔ expense
+    // Cascade type change to all associated expenses, with the accounts and the loans they had
+    // moved (lib/utils/expenseRetype.ts). Loaded on the one save that needs it.
     if (updates.type && userId && oldCategory && oldCategory.type !== updates.type) {
-      await updateExpensesType(categoryId, oldCategory.type, updates.type, userId);
+      const { retypeExpenses } = await import('./expenseRetypeService');
+      await retypeExpenses({ userId, categoryId }, updates.type, 'expense_category_type_changed');
     }
 
     const categoryRef = doc(db, CATEGORIES_COLLECTION, categoryId);
@@ -189,6 +188,8 @@ export async function updateCategory(
 
     await updateDoc(categoryRef, cleanedUpdates);
   } catch (error) {
+    // The dialog prints its sentence as it is: it must not come out as a generic failure.
+    if (error instanceof TransferBoundaryError) throw error;
     console.error('Error updating expense category:', error);
     throw new Error('Failed to update expense category');
   }

@@ -57,6 +57,15 @@ describe('updateAsset — the debt fields of a property', () => {
     expect(written()).not.toHaveProperty('financedAssetId');
   });
 
+  it('should stamp the value of a pension fund as typed when it changes, and nothing else', async () => {
+    await updateAsset('fondo', { type: 'pensionFund', quantity: 12_000 });
+    expect(written()).toHaveProperty('lastPriceUpdate');
+    await updateAsset('fondo', { type: 'pensionFund', quantity: 1, name: 'Fondo Prova' });
+    expect(written()).not.toHaveProperty('lastPriceUpdate');
+    await updateAsset('conto', { type: 'cash', quantity: 12_000 });
+    expect(written()).not.toHaveProperty('lastPriceUpdate');
+  });
+
   it('should delete a loan\'s financed property when the form clears it («Nessun immobile»), and keep it for a partial caller', async () => {
     await updateAsset('mutuo', { financedAssetId: undefined });
     expect(written().financedAssetId).toBe(DELETE_SENTINEL);

@@ -68,6 +68,11 @@ export interface PensionContribution {
   linkedExpenseId?: string;
   /** Origin cash account for a voluntary contribution — persisted so deletion can reverse the transfer. */
   sourceCashAssetId?: string;
+  /**
+   * The fund's value already held this contribution when it was recorded (a past payment, entered
+   * late; owner, 2026-12-04): it never moved the value, and it counts in the month of its `date`.
+   */
+  alreadyInValue?: boolean;
   createdAt: Date;
 }
 

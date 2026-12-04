@@ -3,6 +3,7 @@
  * materialized summary AFTER their batch commits (2026-10-03). Since the summary stays fresh
  * for the whole Italian day, a rename, a type change, a reassign or a move that did not invalidate
  * left the Panoramica printing the old category names and the old month totals for hours.
+ * The type changes and the moves are held by `expenseRetypeService.test.ts` (2026-12-04).
  * `reassignExpensesSubCategory` is the one that does not: the payload never reads the subcategory.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -43,12 +44,9 @@ vi.mock('firebase/firestore', () => ({
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import {
   clearExpensesCategoryAssignment,
-  moveExpensesFromSubCategory,
-  moveExpensesToCategory,
   reassignExpensesCategory,
   reassignExpensesSubCategory,
   updateExpensesCategoryName,
-  updateExpensesType,
 } from '@/lib/services/expenseService';
 
 const oneRow = { empty: false, docs: [{ ref: { id: 'row-1' }, data: () => ({ amount: -40 }) }] };
@@ -62,11 +60,8 @@ describe('category rewrites of expense rows → the overview summary', () => {
 
   it.each([
     ['a rename', () => updateExpensesCategoryName('cat-1', 'Casa e bollette', 'owner'), 'expense_category_renamed'],
-    ['a type change', () => updateExpensesType('cat-1', 'variable', 'fixed', 'owner'), 'expense_category_type_changed'],
     ['a reassign on delete', () => reassignExpensesCategory('cat-1', 'cat-2', 'Svago', 'owner'), 'expense_category_reassigned'],
     ['a clear on delete', () => clearExpensesCategoryAssignment('cat-1', 'owner'), 'expense_category_cleared'],
-    ['a move of a category', () => moveExpensesToCategory('cat-1', 'variable', 'cat-2', 'Svago', 'income', 'owner'), 'expense_category_moved'],
-    ['a move of a subcategory', () => moveExpensesFromSubCategory('cat-1', 'sub-1', 'variable', 'cat-2', 'Svago', 'fixed', 'owner'), 'expense_category_moved'],
   ])('invalidates the owner\'s summary after %s commits', async (_case, run, reason) => {
     await run();
 

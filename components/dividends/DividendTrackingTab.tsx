@@ -55,6 +55,7 @@ import { Asset } from '@/types/assets';
 import { DividendDialog } from './DividendDialog';
 import { DividendTable } from './DividendTable';
 import { DividendCalendar } from './DividendCalendar';
+import { deleteDividend } from './dividendDelete';
 import { DividendRecordDetailsDialog } from './DividendRecordDetailsDialog';
 import { ProvisionalCouponBanner } from './ProvisionalCouponBanner';
 import { InflationRateDialog } from './InflationRateDialog';
@@ -959,6 +960,8 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
         dividend={detailDividend}
         onOpenChange={setDetailDialogOpen}
         onEdit={handleEdit}
+        onDelete={(dividend) => void deleteDividend(dividend.id, onRefresh)}
+        isDemo={isDemo}
         onSetInflationRate={(d) => {
           setInflationCoupon(d);
           setInflationDialogOpen(true);
