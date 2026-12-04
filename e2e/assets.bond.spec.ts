@@ -252,3 +252,53 @@ test('a bond with ONE coupon at maturity (BTP Valore Insieme) materialises it on
     if (plantedMeta) await metaRef.delete();
   }
 });
+
+// A bond's lot (2026-11-23). Seen red on 2026-12-03 with the two spreads of `buildBondDetailsFromForm` dropped.
+test('«Taglio minimo» and «Multipli di» are saved and shown again; a purchase off the lot warns and is saved', async ({ page }) => {
+  const db = await admin();
+  await removeBonds(db);
+  const metaRef = db.collection('assetTransactionsMeta').doc(UID);
+  const plantedMeta = !(await metaRef.get()).exists;
+  if (plantedMeta) {
+    const now = new Date();
+    await metaRef.set({ userId: UID, migratedAt: now, baselineDate: new Date(2025, 0, 1), migratedAssetCount: 0, createdAt: now, updatedAt: now });
+  }
+  await plantBtpEi(db);
+
+  try {
+    await openPatrimonio(page);
+    const row = page.getByRole('row').filter({ hasText: 'Ornitorinco' });
+    const dialog = page.getByRole('dialog');
+    await row.getByRole('button', { name: /^Modifica / }).click();
+    await expect(dialog.getByLabel('Taglio minimo')).toHaveValue('1000');
+    await expect(dialog.getByLabel('Multipli di')).toHaveValue('');
+    await dialog.getByLabel('Taglio minimo').fill('5000');
+    await dialog.getByLabel('Multipli di').fill('1000');
+    await dialog.getByRole('button', { name: 'Salva modifiche' }).click();
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    const stored = (await db.collection('assets').doc(ORNITORINCO_ID).get()).data()?.bondDetails;
+    expect(stored.minimumLot).toBe(5000);
+    expect(stored.lotStep).toBe(1000);
+
+    await openPatrimonio(page);
+    await row.getByRole('button', { name: /^Modifica / }).click();
+    await expect(dialog.getByLabel('Taglio minimo')).toHaveValue('5000');
+    await expect(dialog.getByLabel('Multipli di')).toHaveValue('1000');
+    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await expect(dialog).toBeHidden();
+
+    await row.getByRole('button', { name: /^Registra operazione su / }).click();
+    const warning = dialog.getByText('La quantità non è un multiplo di 1000 EUR di nominale', { exact: false });
+    await dialog.locator('#trade-quantity').fill('5000');
+    await expect(warning).toHaveCount(0);
+    await dialog.locator('#trade-quantity').fill('5500');
+    await expect(warning).toBeVisible();
+    await dialog.locator('#trade-price').fill('97');
+    await dialog.getByRole('button', { name: 'Registra operazione' }).click();
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    expect((await db.collection('assets').doc(ORNITORINCO_ID).get()).data()?.quantity).toBe(10500);
+  } finally {
+    await removeBonds(db);
+    if (plantedMeta) await metaRef.delete();
+  }
+});

@@ -214,7 +214,9 @@
   itself, in every worker's project, when the project's stamp is missing or names another month (`ensureBaseSeed`); a
   tour's base account seeded by hand still wants its re-seed after a month change. **The seed dates its three expenses `min(5, today)`**:
   on a fixed 5th, a re-seed in the first four days of a month writes FUTURE rows — FIRE says «servono spese
-  registrate», Coast loses its pace sentence, Storico's Driver has nothing to open (five specs red).
+  registrate», Coast loses its pace sentence, Storico's Driver has nothing to open (five specs red). **A row planted «today + N
+  days» crosses the year in December** (2026-12-04): Dividendi opens on «Anno» and hid a payment 28 days out, so
+  `e2e/assets.announced-dividends.spec.ts` reads it on «Storico» (`openDividendi`).
 - **What belongs here**: only what needs a real layout — the `desktop:` switch at 1440px, a collapsible, a state flash,
   computed font sizes, bounding boxes, overflow; the arithmetic stays with Vitest. **Two limits**: a race between
   concurrent queries is not reproducible locally (the Firestore Web SDK multiplexes every target onto ONE webchannel),

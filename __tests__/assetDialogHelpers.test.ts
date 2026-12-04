@@ -79,6 +79,17 @@ describe('buildBondDetailsFromForm', () => {
     expect('nominalValue' in (result ?? {})).toBe(false);
   });
 
+  // Seen red on 2026-12-03 with either spread dropped.
+  it('should carry the lot in its two fields, and store neither when the field is empty', () => {
+    const result = buildBondDetailsFromForm({ ...validData, bondMinimumLot: 5000, bondLotStep: 1000 }, true, false, undefined, TODAY);
+    expect(result?.minimumLot).toBe(5000);
+    expect(result?.lotStep).toBe(1000);
+    const empty = buildBondDetailsFromForm({ ...validData, bondMinimumLot: NaN, bondLotStep: NaN }, true, false, undefined, TODAY);
+    expect(empty).not.toBeUndefined();
+    expect('minimumLot' in (empty ?? {})).toBe(false);
+    expect('lotStep' in (empty ?? {})).toBe(false);
+  });
+
   it('should include step-up schedule when showStepUp is true', () => {
     const schedule: CouponRateTier[] = [
       { yearFrom: 1, yearTo: 2, rate: 2.5 },

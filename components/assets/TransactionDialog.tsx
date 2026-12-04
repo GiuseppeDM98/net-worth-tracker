@@ -56,6 +56,7 @@ import {
   toBorsaItalianaQuote,
   type BondQuoteBasis,
 } from '@/lib/utils/bondPricing';
+import { describeLotWarning, lotRuleOf } from '@/lib/utils/bondLot';
 import { latestIndexationCoefficient, resolveInflationIndexation } from '@/lib/utils/couponUtils';
 import { formatItalianDate, getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { useFxRate } from '@/lib/hooks/useFxRate';
@@ -446,6 +447,8 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
 
   const isAdjustment = type === 'adjustment';
   const heldQuantity = asset.quantity;
+  // A bond's lot warns and never blocks (owner, 2026-11-23); in an edit the held quantity already counts this trade.
+  const lotWarning = isEdit ? null : describeLotWarning({ type, quantity, heldQuantity, rule: lotRuleOf(asset), currency: asset.currency });
 
   // Native price the engine sees (bond BI quote → EUR-per-unit; everything else passthrough).
   const resolvedPricePerUnit = useMemo(() => {
@@ -934,6 +937,11 @@ export function TransactionDialog({ open, onClose, asset, transaction, prefill, 
             </p>
           )}
           {errors.quantity && <p className="text-sm text-destructive">{errors.quantity.message}</p>}
+          {lotWarning && (
+            <p role="status" className="text-sm text-warning-foreground">
+              {lotWarning}
+            </p>
+          )}
         </div>
 
         {/* Prezzo / Nuovo PMC */}

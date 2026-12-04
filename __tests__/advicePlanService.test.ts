@@ -90,6 +90,7 @@ function build(overrides: Partial<AdvicePlanBuild> = {}): AdvicePlanBuild {
     draft: DRAFT,
     firstIndex: 1,
     preview: {} as never,
+    states: [],
     issues: [],
     blocked: null,
     ...overrides,

@@ -36,7 +36,7 @@ vi.mock('@/lib/hooks/useMonthlySavingsMedian', () => ({ useMonthlySavingsMedian:
 vi.mock('@/lib/utils/planMonths', async (importOriginal) => ({ ...(await importOriginal<object>()), toMonthKey: () => state.month }));
 vi.mock('@/lib/utils/planPathNarrative', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  buildPlanPathSummary: () => ({ headline: [{ text: '12 rate' }], first: '', saleSteps: [], changes: [], sales: [], taxTotal: null, warnings: [], firstMonth: '2026-12', firstEur: 1500 }),
+  buildPlanPathSummary: () => ({ headline: [{ text: '12 rate' }], first: '', saleSteps: [], changes: [], sales: [], taxTotal: null, lotSchedules: [], warnings: [], firstMonth: '2026-12', firstEur: 1500 }),
 }));
 
 import type { Asset, AllocationResult } from '@/types/assets';

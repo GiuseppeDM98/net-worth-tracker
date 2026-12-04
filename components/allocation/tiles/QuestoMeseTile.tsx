@@ -36,6 +36,7 @@ import {
   recalibrateInstallment,
   recalibrationQuantities,
   resolvePositionStates,
+  summarizeLotPurchases,
   shouldProposeRecalibration,
 } from '@/lib/utils/accumulationPlanUtils';
 import type { LineMatch, LineUiState } from '@/lib/utils/accumulationPlanMatching';
@@ -106,6 +107,7 @@ import {
   monthLabelShort,
   describeMatchNote,
   describeMonthTileAside,
+  describeLotSchedules,
   describeUnpricedWarning,
   ACCUMULO_MANUAL_AMOUNT_LABEL,
   ACCUMULO_MANUAL_QUANTITY_LABEL,
@@ -459,6 +461,7 @@ export function QuestoMeseTile({
   // A position to buy whose instrument has no price receives nothing until it has one (an instrument the
   // Consulente's «Applica» created when no listing quoted it, or one a plan by hand left unpriced).
   const unpricedLabels = states.filter((state) => state.unpriced && state.targetPercentage > 0).map((state) => state.label);
+  const lotSchedules = describeLotSchedules(summarizeLotPurchases(states, plan.installments, currentIndex));
 
   if (done) {
     const { closed: closedCount, total: instalmentCount } = countPlanInstalments(plan);
@@ -711,6 +714,11 @@ export function QuestoMeseTile({
         )}
 
         {unpricedLabels.length > 0 && <p className="mt-2 text-[12px] text-warning-foreground">{describeUnpricedWarning(unpricedLabels)}</p>}
+        {lotSchedules.map((sentence) => (
+          <p key={sentence} className="mt-2 text-[12px] text-muted-foreground">
+            {sentence}
+          </p>
+        ))}
 
         <AdvisorNotes notes={plan.advisorNotes ?? []} />
 

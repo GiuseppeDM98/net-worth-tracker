@@ -736,3 +736,41 @@ describe('a revision: a sale ticked then made partial gives back the plan row (m
     expect(draft.answers.positions).toEqual(plan.positions);
   });
 });
+
+// Owner, 2026-11-23: the plan says when a single bond reaches its lot. Mutation that turns it red: the sentences in `warnings`.
+describe('the summary says when a bond bought in lots is bought', () => {
+  const btp = (quantity = 0) => asset('btp', 'BTP Alfa', { type: 'bond', assetClass: 'bonds', isin: 'IT0000000001', quantity, currentPrice: 0.99 });
+  const position = { id: 'p-btp', label: 'BTP Alfa', targetPercentage: 100, memberAssetIds: ['btp'], buyAssetId: 'btp' };
+
+  it('on a new plan', () => {
+    const ctx = context({ assets: [conto(0), btp()] });
+    const summary = buildPlanPathSummary(answers({ monthlyInflowEur: 400, months: 6, reserveEur: 0, positions: [position] }), ctx, TODAY);
+    const sentence = 'BTP Alfa si compra a tagli da 1000 di nominale: 2 acquisti da qui alla fine del piano, il prossimo a febbraio 2027.';
+    expect(summary.lotSchedules).toEqual([sentence]);
+    expect(summary.warnings).not.toContain(sentence);
+  });
+
+  it('on a revision, from its first month on', () => {
+    const base = activePlan();
+    const plan = activePlan({
+      liquidity: { sourceCashAssetIds: ['conto'], reserveEur: 0, monthlyInflowEur: 400 },
+      positions: [position],
+      disposals: [],
+      installments: base.installments.map((i) => ({ ...i, lines: i.lines.slice(0, 1).map((l) => ({ ...l, positionId: 'p-btp', assetId: 'btp' })) })),
+    });
+    const ctx = revisionContext(plan, { assets: [conto(0), btp()] });
+    const summary = buildPlanPathSummary(initialPlanPathDraft(ctx).answers, ctx, TODAY);
+    const sentence = 'BTP Alfa si compra a tagli da 1000 di nominale: 3 acquisti da qui alla fine del piano, il prossimo a febbraio 2027.';
+    expect(summary.lotSchedules).toEqual([sentence]);
+    expect(summary.warnings).not.toContain(sentence);
+  });
+
+  it('nothing on a plan of ETFs, nor on a refused revision', () => {
+    expect(buildPlanPathSummary(answers(), context(), TODAY).lotSchedules).toEqual([]);
+    const ctx = revisionContext(activePlan());
+    const refused = buildPlanPathSummary({ ...initialPlanPathDraft(ctx).answers, months: 57 }, ctx, TODAY);
+    expect(refused.first).toBeNull();
+    expect(refused.firstEur).toBe(0);
+    expect(refused.lotSchedules).toEqual([]);
+  });
+});

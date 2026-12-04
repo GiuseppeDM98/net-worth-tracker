@@ -24,6 +24,8 @@ import {
   describeMeasuredOn,
   describeAccumuloModalEyebrow,
   describeInsufficientLiquidityWarning,
+  describeLotSchedule,
+  describeLotSchedules,
   describeUnpricedWarning,
   monthLabelShort,
   monthLabelLong,
@@ -290,5 +292,46 @@ describe('describeSaleStep', () => {
     expect(describeSaleStep({ month: '2027-07', instalmentEur: 1800, names: ['Apple Inc.'] }).replace(/[  ]/g, ' ')).toBe(
       'Da luglio la rata sale a 1800 €: entra il ricavato di Apple Inc.'
     );
+  });
+});
+
+// Owner, 2026-11-23: a single bond is bought in lots, and the plan says when. Seen red on 2026-12-03 with
+// `> purchases.buyingMonths`, without the `bought` guard and without the `waits` one.
+describe('describeLotSchedule', () => {
+  const purchases = (overrides: Partial<Parameters<typeof describeLotSchedule>[0]> = {}) => ({
+    positionId: 'p', label: 'BTP Alfa', minNominal: 1000, stepNominal: 1000, months: [], buyingMonths: 6, bought: false, waits: true, ...overrides,
+  });
+
+  it('says a bond its share never reaches will not be bought', () => {
+    expect(describeLotSchedule(purchases())).toBe(
+      'BTP Alfa si compra a tagli da 1000 di nominale: la sua quota non ci arriva entro la fine del piano, non verrà comprato.'
+    );
+  });
+
+  it('is silent on a bond already bought, one only held, and a plan that never buys', () => {
+    expect(describeLotSchedule(purchases({ bought: true }))).toBeNull();
+    expect(describeLotSchedule(purchases({ waits: false }))).toBeNull();
+    expect(describeLotSchedule(purchases({ buyingMonths: 0 }))).toBeNull();
+  });
+
+  it('counts the purchases left and names the next month', () => {
+    expect(describeLotSchedule(purchases({ months: ['2027-04', '2027-06'] }))).toBe(
+      'BTP Alfa si compra a tagli da 1000 di nominale: 2 acquisti da qui alla fine del piano, il prossimo ad aprile 2027.'
+    );
+    expect(describeLotSchedule(purchases({ months: ['2027-03'] }))).toContain(': 1 acquisto da qui alla fine del piano, il prossimo a marzo 2027.');
+  });
+
+  it('is silent on a bond that buys in every buying month', () => {
+    expect(describeLotSchedule(purchases({ months: ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'] }))).toBeNull();
+  });
+
+  it('names a minimum that is not the step', () => {
+    expect(describeLotSchedule(purchases({ label: 'Obbligazione Beta', minNominal: 100000, months: ['2027-04'] }))).toBe(
+      'Obbligazione Beta si compra da 100.000 di nominale in su, a multipli di 1000: 1 acquisto da qui alla fine del piano, il prossimo ad aprile 2027.'
+    );
+  });
+
+  it('a plan with nothing to say has no sentence', () => {
+    expect(describeLotSchedules([purchases({ bought: true }), purchases()])).toHaveLength(1);
   });
 });

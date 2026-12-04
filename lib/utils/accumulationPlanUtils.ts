@@ -25,6 +25,8 @@ import type { ModelPortfolio } from '@/types/modelPortfolio';
 import { modelGroups } from '@/lib/utils/modelPortfolio';
 import { unitPriceEur } from './costBasisEur';
 import { addMonths } from './planMonths';
+import { isRegularLine } from './accumuloMonth';
+import { buyableUnits, lotRuleOf, nextOrderUnits, sellableUnits, type LotRule } from './bondLot';
 import { describeZeroQuantityChip, NEVER_BOUGHT_CHIP } from './zeroQuantityChip';
 
 // ---------------------------------------------------------------------------
@@ -69,6 +71,8 @@ export interface PositionState {
   buyAssetId: string;
   buyPriceEur: number;       // priceOf(buy asset)
   unpriced: boolean;         // buyPriceEur <= 0 or buy asset missing
+  /** The buy asset's lot (lib/utils/bondLot.ts) with the units it holds today; null unless a single bond. */
+  lot: (LotRule & { heldUnits: number }) | null;
 }
 
 /**
@@ -118,6 +122,7 @@ export function resolvePositionStates(
     }
     const buyAsset = assetsById.get(position.buyAssetId);
     const buyPriceEur = buyAsset ? deps.priceOf(buyAsset) : 0;
+    const rule = buyAsset ? lotRuleOf(buyAsset) : null;
     return {
       positionId: position.id,
       label: position.label,
@@ -126,6 +131,7 @@ export function resolvePositionStates(
       buyAssetId: position.buyAssetId,
       buyPriceEur,
       unpriced: !buyAsset || buyPriceEur <= 0,
+      lot: rule ? { ...rule, heldUnits: buyAsset!.quantity } : null,
     };
   });
 }
@@ -322,6 +328,12 @@ export interface ScheduleResult {
   residualEur: number;
 }
 
+/** The units `budget` buys of the position, `bought` being what the plan bought of it before: whole units — of a single bond, what its lot allows. */
+const affordableUnits = (budget: number, s: PositionState, bought: number): number =>
+  buyableUnits(budget / s.buyPriceEur, s.lot, (s.lot?.heldUnits ?? 0) + bought);
+/** The smallest order the position may still place, in units: one unit, or a bond's next lot. */
+const nextUnits = (s: PositionState, bought: number): number => nextOrderUnits(s.lot, (s.lot?.heldUnits ?? 0) + bought);
+
 export function scheduleInstallments(
   totals: Record<string, number>,
   states: PositionState[],
@@ -341,9 +353,11 @@ export function scheduleInstallments(
   const pricedStates = states.filter((s) => !s.unpriced);
   const carry: Record<string, number> = {};
   const spentByPosition: Record<string, number> = {};
+  const boughtUnits: Record<string, number> = {};
   for (const s of states) {
     carry[s.positionId] = 0;
     spentByPosition[s.positionId] = 0;
+    boughtUnits[s.positionId] = 0;
   }
 
   const installments: Installment[] = [];
@@ -363,7 +377,8 @@ export function scheduleInstallments(
       if (m <= refill) break;
       const total = totals[s.positionId] ?? 0;
       const budget = (share === null ? total / buyingMonths : total * share) + carry[s.positionId];
-      const q = Math.floor(budget / s.buyPriceEur + 1e-9);
+      const q = affordableUnits(budget, s, boughtUnits[s.positionId]);
+      boughtUnits[s.positionId] += q;
       const spend = q * s.buyPriceEur;
       carry[s.positionId] = budget - spend;
       if (q > 0) {
@@ -390,7 +405,8 @@ export function scheduleInstallments(
         swapResidualEur += swap.eur;
         continue;
       }
-      const q = Math.floor(swap.eur / s.buyPriceEur + 1e-9);
+      const q = affordableUnits(swap.eur, s, boughtUnits[s.positionId]);
+      boughtUnits[s.positionId] += q;
       swapResidualEur += swap.eur - q * s.buyPriceEur;
       if (q === 0) continue;
       const existing = lineByPosition[s.positionId];
@@ -421,15 +437,20 @@ export function scheduleInstallments(
         remainingDeficit[s.positionId] = (totals[s.positionId] ?? 0) - spentByPosition[s.positionId];
       }
 
+      const orderEur = (s: PositionState) => nextUnits(s, boughtUnits[s.positionId]) * s.buyPriceEur;
       for (;;) {
-        const candidates = pricedStates.filter(
-          (s) => remainingDeficit[s.positionId] > 1e-9 && s.buyPriceEur <= pool
-        );
+        const candidates = pricedStates.filter((s) => {
+          const lacking = remainingDeficit[s.positionId];
+          // A bond's order is taken from the pool only when at least half of it is still lacking (owner, 2026-11-23):
+          // one unit of anything else keeps the old rule, any deficit.
+          const enough = s.lot ? lacking >= orderEur(s) / 2 - 1e-9 : lacking > 1e-9;
+          return enough && orderEur(s) <= pool;
+        });
         if (candidates.length === 0) break;
         candidates.sort((a, b) => {
           const byDeficit = remainingDeficit[b.positionId] - remainingDeficit[a.positionId];
           if (byDeficit !== 0) return byDeficit;
-          const byPrice = a.buyPriceEur - b.buyPriceEur;
+          const byPrice = orderEur(a) - orderEur(b);
           if (byPrice !== 0) return byPrice;
           return a.positionId.localeCompare(b.positionId);
         });
@@ -447,11 +468,14 @@ export function scheduleInstallments(
           lines.push(line);
           lineByPosition[picked.positionId] = line;
         }
-        line.plannedQuantity += 1;
-        line.plannedAmountEur = roundToCents(line.plannedAmountEur + picked.buyPriceEur);
-        spentByPosition[picked.positionId] += picked.buyPriceEur;
-        pool -= picked.buyPriceEur;
-        remainingDeficit[picked.positionId] -= picked.buyPriceEur;
+        const units = nextUnits(picked, boughtUnits[picked.positionId]);
+        const eur = units * picked.buyPriceEur;
+        line.plannedQuantity += units;
+        line.plannedAmountEur = roundToCents(line.plannedAmountEur + eur);
+        spentByPosition[picked.positionId] += eur;
+        pool -= eur;
+        remainingDeficit[picked.positionId] -= eur;
+        boughtUnits[picked.positionId] += units;
       }
 
       residualEur = roundToCents(pool);
@@ -507,18 +531,26 @@ export function recalibrateInstallment(
   // With the budgets from `monthShares[0]` this ceiling never binds: it stays as a guard.
   const cashCeiling = Math.max(0, liquidity.availableNowEur + liquidity.dueProceedsEur + plan.liquidity.monthlyInflowEur - liquidity.shortfallEur);
 
+  const installment = plan.installments.find((i) => i.index === index);
   const budgets: Record<string, number> = {};
   const buyingMonths = monthsRemaining - liquidity.refillMonths;
   for (const s of pricedStates) {
-    budgets[s.positionId] = liquidity.monthShares
-      ? (totals[s.positionId] ?? 0) * liquidity.monthShares[0]
-      : buyingMonths > 0 && liquidity.refillMonths === 0 ? (totals[s.positionId] ?? 0) / buyingMonths : 0;
+    const total = totals[s.positionId] ?? 0;
+    // A bond's lot is bought with the months that waited for it (2026-11-23): what the calendar carried into
+    // this instalment is spent now, the rest is spread as ever. The carried cash is in the account, so `totals`
+    // already counts it: it leaves the split, it is never added on top.
+    const carryIn = s.lot ? Math.min(total, Math.max(0, installment?.carryInEur?.[s.positionId] ?? 0)) : 0;
+    const spread = liquidity.monthShares
+      ? (total - carryIn) * liquidity.monthShares[0]
+      : buyingMonths > 0 && liquidity.refillMonths === 0 ? (total - carryIn) / buyingMonths : 0;
+    // A month that refills the reserve buys nothing: the carry waits with the rest.
+    budgets[s.positionId] = spread + (liquidity.refillMonths === 0 ? carryIn : 0);
   }
 
   const floorQuantities = (): Record<string, number> => {
     const quantities: Record<string, number> = {};
     for (const s of pricedStates) {
-      quantities[s.positionId] = Math.floor(budgets[s.positionId] / s.buyPriceEur + 1e-9);
+      quantities[s.positionId] = affordableUnits(budgets[s.positionId], s, 0);
     }
     return quantities;
   };
@@ -537,11 +569,10 @@ export function recalibrateInstallment(
   for (const swap of liquidity.swaps) {
     if (swap.offset !== 0) continue;
     const s = pricedStates.find((state) => state.buyAssetId === swap.assetId);
-    if (s) quantities[s.positionId] += Math.floor(swap.eur / s.buyPriceEur + 1e-9);
+    if (s) quantities[s.positionId] += affordableUnits(swap.eur, s, quantities[s.positionId]);
   }
 
   const plannedByPosition: Record<string, number> = {};
-  const installment = plan.installments.find((i) => i.index === index);
   for (const line of installment?.lines ?? []) {
     plannedByPosition[line.positionId] = (plannedByPosition[line.positionId] ?? 0) + line.plannedQuantity;
   }
@@ -886,6 +917,44 @@ export function projectPlanOutcome(
     implicitClassPct,
     leverageRatio: totalMarket > 0 ? totalNotional / totalMarket : 1,
   };
+}
+
+/** One lot position's purchases from `fromIndex` on. */
+export interface LotPurchases {
+  positionId: string;
+  label: string;
+  minNominal: number;
+  stepNominal: number;
+  /** The months, ascending, of the instalments from `fromIndex` on with a regular line of the position still `planned`. */
+  months: MonthKey[];
+  /** The instalments from the later of `fromIndex` and the plan's first month with a regular line of ANY position, to the last; 0 in a plan that never buys. */
+  buyingMonths: number;
+  /** A line of the position that is not skipped and is not in `months`: an earlier month's, an executed one, a swap's. */
+  bought: boolean;
+  /** The plan sets money aside for it from `fromIndex` on (a carry): false for a bond it only holds (owner, 2026-12-03). */
+  waits: boolean;
+}
+
+/** The calendar of every position a lot binds, for the sentence that says when it buys (2026-11-23). */
+export function summarizeLotPurchases(states: readonly PositionState[], installments: readonly Installment[], fromIndex: number): LotPurchases[] {
+  const firstRegular = installments.find((installment) => installment.lines.some(isRegularLine))?.index;
+  const buyingMonths =
+    firstRegular === undefined ? 0 : installments.filter((installment) => installment.index >= Math.max(fromIndex, firstRegular)).length;
+  return states.flatMap((s) => {
+    if (!s.lot || s.unpriced || s.targetPercentage <= 0) return [];
+    const months: MonthKey[] = [];
+    let bought = false;
+    let waits = false;
+    for (const installment of installments) {
+      if (installment.index >= fromIndex && (installment.carryInEur?.[s.positionId] ?? 0) > 0) waits = true;
+      for (const line of installment.lines) {
+        if (line.positionId !== s.positionId || line.status === 'skipped') continue;
+        if (installment.index >= fromIndex && line.status === 'planned' && isRegularLine(line)) months.push(installment.month);
+        else bought = true;
+      }
+    }
+    return [{ positionId: s.positionId, label: s.label, minNominal: s.lot.minNominal, stepNominal: s.lot.stepNominal, months, buyingMonths, bought, waits }];
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1375,7 +1444,9 @@ export function seedDisposalsFromSale(
     }
     const price = deps.priceOf(asset);
     if (price <= 0) continue;
-    const quantity = Math.min(Math.floor(soldEur / price + 1e-9), Math.ceil(asset.quantity) - 1);
+    const whole = Math.min(Math.floor(soldEur / price + 1e-9), Math.ceil(asset.quantity) - 1);
+    const rule = lotRuleOf(asset);
+    const quantity = rule ? sellableUnits(whole, rule, asset.quantity) : whole;
     if (quantity <= 0) continue;
     disposals.push({ assetId: key, quantity, estimatedProceedsEur: roundToCents(quantity * price), status: 'planned' });
   }

@@ -396,7 +396,7 @@ The number is the order. A spec is implemented only when the ones it depends on 
 
 | Spec | Title | Size | Depends on | Model · effort | Status |
 |---|---|---|---|---|---|
-| [20](DATI-20-lotto-minimo-obbligazioni.md) | A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it | L | 06, 18, 19 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
+| [20](DATI-20-lotto-minimo-obbligazioni.md) | A single bond is bought and sold in lots: the plan waits for a whole lot, the Consulente knows it | L | 06, 18, 19 | Opus 5.5 · medium | implemented — open: `mobile:census` + `mobile:budget` from 2026-12-05, in develop; the PR to main did not wait for them (owner, 2026-12-04) |
 | [21](DATI-21-premio-finale-obbligazioni.md) | A bond's final premium is owed on the units bought at issue: the app counts them, the Consulente knows it | M | 04, 06, 18, 20 | Opus 5.5 · medium | read — riletta in modo adversariale il 2026-11-23: 22 rilievi, 1 decisione |
 
 Status values: `written` → `read` (after the adversarial reading) → `implemented` (in `develop`, awaiting its
@@ -689,7 +689,8 @@ the retirement (2026-11-28): every name and signature unchanged; the per-account
 - `carriesMix` (`lib/utils/proposalExposure.ts`) and `isIsinPricedBond` (`lib/utils/advicePlan.ts`), DATI-19's retirement
   (2026-12-03): a `new` instrument whose prefill is a `bond` is a single bond, never a fund. Read by 20.
 - `lib/utils/bondLot.ts` (`LotRule`, `lotRuleOf`, `sellableUnits`, `describeLotWarning`), `OperatingPlanInstrument.lot`
-  and the lot branch of the reconcile's sixth step (DATI-20) — read by 21, which writes that step whole.
+  and the lot branch of the reconcile's sixth step (DATI-20) — read by 21, which writes that step whole. As built
+  (2026-12-03): `LotPurchases` has one field more than the spec, `waits` (a bond the plan only holds says nothing).
 
 ## 8. The rules that bind every spec
 

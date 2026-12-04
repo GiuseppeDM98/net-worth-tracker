@@ -20,6 +20,7 @@ import { findAssetByIsin, withoutOtherIsins } from '@/lib/utils/instrumentMatch'
 import { isPlanBuyable, isPlanCashFund } from '@/lib/utils/accumulationPlanUtils';
 import { assetClassSequenceIndex, buildHoldings } from '@/lib/utils/allocationUtils';
 import { candidateSaleTaxPerEuro } from '@/lib/utils/saleTax';
+import { lotRuleOf } from '@/lib/utils/bondLot';
 
 export interface OperatingPlanFactsInput {
   assets: Asset[];
@@ -35,6 +36,12 @@ export interface OperatingPlanFactsInput {
 }
 
 const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** A single bond's lot (2026-11-23), today's: nothing on anything else. */
+function lotOf(asset: Parameters<typeof lotRuleOf>[0]): Pick<OperatingPlanInstrument, 'lot'> {
+  const lot = lotRuleOf(asset);
+  return lot ? { lot } : {};
+}
 
 /** Class sequence, then name, then id: the same portfolio always gets the same keys. */
 function byClassThenName(a: Asset, b: Asset): number {
@@ -69,6 +76,7 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
     assetClass: asset.assetClass,
     ...(asset.subCategory?.trim() ? { subCategory: asset.subCategory.trim() } : {}),
     assetId: asset.id,
+    ...lotOf(asset),
   });
 
   const allCandidates = (candidates?.sleeves ?? []).flatMap((sleeve) => sleeve.candidates);
@@ -89,6 +97,8 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
       prefill: row.prefill,
       symbols,
       ...wantedOf(row),
+      // A new bond is created on 1 € of nominal with no stored lot: the default applies.
+      ...lotOf({ type: row.prefill.type, assetClass: row.prefill.assetClass, isin: row.prefill.isin }),
     };
   });
 
@@ -173,6 +183,7 @@ export function refreshOperatingPlanFacts(input: RefreshOperatingPlanFactsInput)
     assetClass: asset.assetClass,
     ...(asset.subCategory?.trim() ? { subCategory: asset.subCategory.trim() } : {}),
     assetId: asset.id,
+    ...lotOf(asset),
   });
 
   const kept: OperatingPlanInstrument[] = [];

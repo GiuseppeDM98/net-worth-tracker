@@ -54,7 +54,7 @@
   import guard); E2E in `e2e/allocation.consulente{,.report,.plan}.spec.ts`, the fake stage in
   `e2e/consulenteInterview.ts` writing through `e2e/consulenteReport.ts`.
 - **Suites to run after a change here**: `operatingPlan`, `operatingPlanFacts`, `operatingPlanSchema`,
-  `allocationAdviceApply`, `allocationAdviceHandoff`, `targetInstruments`, `instrumentMatch`, `proposalExposure`,
+  `bondLot`, `allocationAdviceApply`, `allocationAdviceHandoff`, `targetInstruments`, `instrumentMatch`, `proposalExposure`,
   `allocationAdviceRun`, `allocationAdvicePrompts`, `allocationAdviceProposal`, `allocationAdviceDocument`,
   `allocationAdviceBook`, `allocationAdviceNarrative`, `advicePlanNarrative`, `allocationAdviceRoutes`, `accumulationPlanUtils`
   (`resolvePlanReserve`), `advicePlan`, `advicePlanService`, `accumulationPlanService`, `accumulationPlanSchema`,
@@ -105,6 +105,14 @@
   model portfolio nor its other criteria — owner, 2026-11-12 —, «Applica» only WRITES the model from the plan's weights). «0 quote, non posseduto» at zero shares
   (owner, 2026-11-19: an instrument sold down to 0 and chosen again was bought once, so not «mai comprato»). Never an
   id, a rate or a held ISIN.
+- **A single bond's lot** (owner, 2026-11-23; built 2026-12-03; doc/guide/accumulo.md § Rules): an S or N row of a single bond
+  carries «taglio minimo 1000 quote» («, poi multipli di …» when the step is smaller), in QUOTES, the unit `sellQuantity` is
+  written in (`OperatingPlanInstrument.lot`, read from today's asset at the click too; a new bond takes the default, 1.000 on
+  1 € of nominal). The contract has one rule, identical for every user: no «buy» weight to a bond whose share of the whole
+  plan stays under the lot — «hold», or a longer plan, said in `departures`. The reconcile brings a partial sale down to
+  what the lot allows (`toLot`: «…il piano ne vende 2000, quanto il suo taglio minimo permette.») or takes it out of the plan
+  (`belowLot`). `buildAdvicePlan` returns the engine's `states`, from which the tick says when each bond is bought (only
+  while the plan is not `blocked`).
 - **The contract** (`PLAN_CONTRACT`): one row per S key, N only when bought, M only when sold; the «buy» quotas sum to
   100 (the instrument's weight among what the plan buys — the unit of the per-instrument limits, so they apply as
   they are), «hold» and «sell» carry 0; the inflow within the
@@ -235,6 +243,8 @@
 
 ## Per-page blind spots
 
+- **The lot rule is in the plan stage alone** (2026-12-03): the strategy, the instruments search and the review do not read
+  it, so a report may name a bond the plan then holds or buys late; the tick's sentence says it.
 - **The instruments the user pins on the targets have their own list**: doc/guide/consulente-strumenti.md § Per-page blind spots.
 - **A plan stage that fails leaves the report `ready`** (by design, 2026-11-19): the document's status is the report's; the
   failure lives on `operatingPlan.status` and on «Applica»'s row only.

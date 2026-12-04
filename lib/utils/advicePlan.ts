@@ -34,6 +34,7 @@ import {
   toMonthKey,
   type AllocationCompare,
   type PlanDeps,
+  type PositionState,
 } from '@/lib/utils/accumulationPlanUtils';
 import { validateDraftAgainstAssets, type DraftIssue } from '@/lib/utils/accumulationPlanSchema';
 import { reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrument, type RawOperatingPlan } from '@/lib/utils/operatingPlan';
@@ -221,6 +222,8 @@ export interface AdvicePlanBuild {
   firstIndex: number;
   /** The engine's preview on the draft, the missing instruments as assets at 0 quotes with their price. */
   preview: ReturnType<typeof buildDraftPreview>;
+  /** The draft's positions on the map that holds the instruments still to create. */
+  states: PositionState[];
   issues: DraftIssue[];
   /** Why the plan cannot be created today, as one sentence; null = the tick can be on. */
   blocked: string | null;
@@ -298,6 +301,8 @@ function syntheticAsset(ref: string, formData: AssetFormData, today: Date): Asse
     userId: '',
     ticker: formData.ticker,
     name: formData.name,
+    // Its lot reads the ISIN (lib/utils/bondLot.ts): without it a new bond would be scheduled by the unit.
+    ...(formData.isin ? { isin: formData.isin } : {}),
     type: formData.type,
     assetClass: formData.assetClass,
     ...(formData.subCategory ? { subCategory: formData.subCategory } : {}),
@@ -363,6 +368,7 @@ export function buildAdvicePlan(input: AdvicePlanInput): AdvicePlanBuild {
       draft,
       firstIndex: 1,
       preview: buildDraftPreview({ draft, allAssets: assets, targets, band, compare, deps }),
+      states: [],
       issues: [],
       blocked: ACCUMULO_PLAN_NOTHING_TO_REVISE,
     };
@@ -495,5 +501,5 @@ export function buildAdvicePlan(input: AdvicePlanInput): AdvicePlanBuild {
           ? ADVICE_PLAN_COPY.nothingPriced
           : null;
 
-  return { action, reconciled, notes, toCreate, draft, firstIndex, preview, issues, blocked };
+  return { action, reconciled, notes, toCreate, draft, firstIndex, preview, states, issues, blocked };
 }
