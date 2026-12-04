@@ -22,7 +22,7 @@ weight, month by month, proposes the purchases and never writes a transaction on
   `disposals` (`seedDisposalsFromSale`, 2026-11-18): the whole position of an instrument out of the model or brought
   to 0% (`soldOutKeys`: never one merely out of the model, like a money-market fund — found at the tour), and then no
   position; whole shares
-  (never the last) of one kept, `estimatedProceedsEur` in cents; never the liquidity nor a property.
+  (never the last; of a single bond, what its lot allows) of one kept, `estimatedProceedsEur` in cents; never the liquidity nor a property.
 - **A money-market fund may be SOLD, never bought** (`isPlanCashFund`, owner 2026-11-18): a disposal, never a
   position. Its sale only moves cash onto the accounts, so the reserve rises by it (`planCashFundSaleEur` →
   `resolvePlanReserve(…, cashFundSoldEur)` → `resolveAccountReserveEur`): only the euros above the quota become the
@@ -74,8 +74,8 @@ weight, month by month, proposes the purchases and never writes a transaction on
   names the asset of a position the sale buys at once (`swapTargetOf`: open, a priced target that is a position's
   `buyAssetId`, never the sold asset — the schema's `swap_target` otherwise). Its proceeds stay out of the pool, the
   refill and `L` (`computeUsableLiquidity` → `swapProceedsEur`, `swaps`); `resolvePositionStates` counts them in the
-  bought position's value, so the rates do not buy it again. `scheduleInstallments(…, swaps)` buys `floor(proceeds ÷
-  price)` units in the sale's month, even a refill month: added to the position's rate line when it has one, else a
+  bought position's value, so the rates do not buy it again. `scheduleInstallments(…, swaps)` buys the whole
+  units the proceeds pay for (`affordableUnits`; of a single bond, what its lot allows) in the sale's month, even a refill month: added to the position's rate line when it has one, else a
   line `swap: true`; the cents left go to the residual. A target with no price sends the sale back to the pool. A month
   of swap lines alone is no instalment (`isRegularLine`, `locateOpenMonth` → `swap`): the aside reads «dicembre 2026 ·
   scambio, prima rata a febbraio 2028», the calendar «Scambio da fare»; sales that buy one instrument in one month are ONE purchase on their summed proceeds (`computeUsableLiquidity` merges them: the mirror had two lines and two orders); the verdict counts the rate as the months that buy (`countPlanInstalments`): before the start «N rate; a dicembre lo scambio: il ricavato delle vendite compra X», in the swap month «Scambio di dicembre: …» with «Prima rata a febbraio 2028, …», a month with nothing to buy beside late lines «Niente da comprare a gennaio, 1 in ritardo», a refill month «Rata k di n» on the NEXT rata (it read the month index over all the months before); the recalibration adds the swap's units to the
@@ -88,11 +88,13 @@ weight, month by month, proposes the purchases and never writes a transaction on
   the carry (the same `carryInEur` a share's cents use), the swap obeys the same rule. The last month's spending of the
   leftovers places a bond's order only when at least HALF of it is still lacking; any other instrument keeps the old rule,
   one unit on any deficit. The recalibration spends the carry that waited (`carryIn`) and takes it out of the split: the
-  cash is on the account, `totals` counts it already, so it is never added twice. «Con vendite mirate» sells whole steps
+  cash is on the account, `totals` counts it already, so it is never added twice. On the LAST instalment it hands out the
+  leftovers as the calendar does, for every instrument (`spendLeftovers`, ONE function for both; owner, 2026-12-04: with the
+  prices still it proposed 0 where the calendar buys a lot, and one unit less of a fund; `__tests__/accumulationPlanRevision.test.ts`). «Con vendite mirate» sells whole steps
   that leave the minimum (`sellableUnits`). **When it buys is said**: `summarizeLotPurchases` →
   `describeLotSchedule` («BTP X si compra a tagli da 1000 di nominale: 2 acquisti da qui alla fine del piano, il prossimo
-  a marzo 2027.», or «…non verrà comprato.») on four surfaces: the path's summary (creating and revising), «Questo mese» with a
-  draft and with an active plan, the tick of «Applica» — always as a reading, never a warning; silent when the bond buys every month. Two choices of the owner's (2026-12-03):
+  a marzo 2027.», or «…non verrà comprato.») on four surfaces: the path's summary (creating and revising), «Questo mese» with an
+  active plan (a draft says it on the path), the tick of «Applica» — always as a reading, never a warning; silent when the bond buys every month. Two choices of the owner's (2026-12-03):
   the nominal is printed as the app prints its amounts, four digits with no dot («1000»); a bond the plan only HOLDS —
   no money set aside for it (`LotPurchases.waits`) — gets no «non verrà comprato».
   The months one by one are in «Calendario»: a row opens on its purchases, and its chevron says so (owner, 2026-12-04).
@@ -282,6 +284,14 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
   bond that holds a single lot; a sale still to be made is not subtracted from the units held when the plan decides whether
   the minimum is reached; the sentences print the nominal without a currency; with a single month ahead nothing is carried
   yet, so a bond that month cannot buy gets no sentence.
+- **Before the last instalment a unit instrument's recalibration does not spend the carry** (2026-12-04, older than that day):
+  the calendar adds the cents left over month by month, the recalibration splits today's money evenly, so with the prices
+  still it can propose one unit less in a month whose extra unit the carry paid for. Only a lot position's carry is spent
+  in its month (owner, 2026-11-23: the others keep their arithmetic).
+- **The first screen was not re-measured after the lot's sentence in «Questo mese»** (owner, 2026-12-04): the census fixture refuses
+  the month's first four days. From 5 December `npm run mobile:census -- --email=census@example.com` and `npm run
+  mobile:budget` close it, compared with `develop` before the lot; its plan buys the BTP every month, and a bond that buys
+  every month prints no sentence, so no figure should move.
 - **The manual path does not offer the instruments pinned on the targets** (2026-12-02): only the Consulente's plan creates
   and buys them; a by-hand plan starts from the assets that exist.
 - **A sale in a later month makes the first instalments smaller** (2026-11-19): it is the plan not spending money it
