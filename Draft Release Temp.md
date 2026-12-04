@@ -26,6 +26,7 @@
 ## 🐛 Bug Fixes
 
 - **Allocazione — il Piano con la leva** — Fixed Ribilancia and Versa when the targets ask for leverage: they never buy for more than they sell or pay in, follow your subcategory weights, and buy a leveraged fund you created and have not bought yet. A class your targets do not name is no longer sold to pay for it.
+- **Allocazione › Accumulo — «Ricalibra» nell'ultimo mese** — Fixed the last month of a plan: with the prices unchanged «Ricalibra» could propose fewer units than the calendar, or none of a bond. It now spends what is left over as the calendar does.
 - **Consulente — niente strumenti doppi** — Fixed an instrument you already hold being proposed as one to create when the report wrote its name differently, and one with another ISIN being taken for yours because the name matched. A single bond is always created as a bond, priced by Borsa Italiana.
 
 - **Impostazioni — «Invia ora» sulle impostazioni salvate** — Fixed: «Invia ora il riepilogo…» appears for an email switched on and saved, and waits with «Salva prima le impostazioni» while a switch or a recipient has an unsaved change. Before, it appeared as soon as a switch was turned on, and sent to the recipients saved before.

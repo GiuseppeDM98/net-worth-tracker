@@ -63,8 +63,8 @@ should look like and the plan is how the monthly inflow gets closer.
   the run spent. The cap and a box clear the result; the snapshot keeps `taxCapEur` and `lockedKeys` (the ticks
   and the forced locks). At 390 the € difference column yields to «Tasse» (`TARGETED_DIFF_CLASS`), the rows are 44px,
   the mode pill is three cells. **«Crea un PAC con questi pesi»** seeds the sales (`seedDisposalsFromSale`): sold
-  whole only what the run brings to 0% — then no position —, every other sale in whole shares, a money-market fund
-  too (doc/guide/accumulo.md).
+  whole only what the run brings to 0% — then no position —, every other sale in whole shares (a single bond in
+  whole lots), a money-market fund too (doc/guide/accumulo.md).
 - **The model** lives in `modelPortfolios/{ownerUid}` (`types/modelPortfolio.ts`): weights per instrument (a group
   of equivalent instruments buys with its first member), an origin (`manual` | `optimizer`), the snapshot of the
   calculation it started from and its **fingerprint**. «Liquidità», a property, a money-market fund and a pension

@@ -334,6 +334,48 @@ const affordableUnits = (budget: number, s: PositionState, bought: number): numb
 /** The smallest order the position may still place, in units: one unit, or a bond's next lot. */
 const nextUnits = (s: PositionState, bought: number): number => nextOrderUnits(s.lot, (s.lot?.heldUnits ?? 0) + bought);
 
+/**
+ * The last instalment spends what the whole units left over: one order at a time, to the position that still lacks
+ * the most. ONE function for the calendar and for the recalibration of that month (2026-12-04: the recalibration
+ * had no such step, and with the prices still it proposed 0 where the calendar buys a bond's lot).
+ * `lacking` is in euro by position, `bought` the units already bought of it.
+ */
+function spendLeftovers(
+  poolEur: number,
+  states: readonly PositionState[],
+  lacking: Readonly<Record<string, number>>,
+  bought: Readonly<Record<string, number>>
+): { orders: Array<{ state: PositionState; units: number; eur: number }>; leftEur: number } {
+  let pool = poolEur;
+  const remaining = { ...lacking };
+  const units = { ...bought };
+  const orders: Array<{ state: PositionState; units: number; eur: number }> = [];
+  const orderEur = (s: PositionState) => nextUnits(s, units[s.positionId]) * s.buyPriceEur;
+  for (;;) {
+    const candidates = states.filter((s) => {
+      // A bond's order is taken from the pool only when at least half of it is still lacking (owner, 2026-11-23):
+      // one unit of anything else keeps the old rule, any deficit.
+      const enough = s.lot ? remaining[s.positionId] >= orderEur(s) / 2 - 1e-9 : remaining[s.positionId] > 1e-9;
+      return enough && orderEur(s) <= pool;
+    });
+    if (candidates.length === 0) break;
+    candidates.sort((a, b) => {
+      const byDeficit = remaining[b.positionId] - remaining[a.positionId];
+      if (byDeficit !== 0) return byDeficit;
+      const byPrice = orderEur(a) - orderEur(b);
+      if (byPrice !== 0) return byPrice;
+      return a.positionId.localeCompare(b.positionId);
+    });
+    const picked = candidates[0];
+    const order = { state: picked, units: nextUnits(picked, units[picked.positionId]), eur: orderEur(picked) };
+    orders.push(order);
+    pool -= order.eur;
+    remaining[picked.positionId] -= order.eur;
+    units[picked.positionId] += order.units;
+  }
+  return { orders, leftEur: pool };
+}
+
 export function scheduleInstallments(
   totals: Record<string, number>,
   states: PositionState[],
@@ -396,8 +438,8 @@ export function scheduleInstallments(
       }
     }
 
-    // The swaps of this month: the whole proceeds, in whole units, on the month's line of that instrument when
-    // it already buys (one line per position), else on a line of their own; the cents left are residual.
+    // The swaps of this month: the whole proceeds, in whole units (a single bond's, what its lot allows), on the
+    // month's line of that instrument when it already buys (one line per position), else on a line of their own; the cents left are residual.
     for (const swap of swaps) {
       if (swap.offset !== m - 1) continue;
       const s = pricedStates.find((state) => state.buyAssetId === swap.assetId);
@@ -431,54 +473,29 @@ export function scheduleInstallments(
       // plan's residual, so Σ lines + residual = Σ totals holds here too (owner, 2026-11-19).
       residualEur = roundToCents(Object.values(totals).reduce((sum, total) => sum + total, 0));
     } else if (m === months) {
-      let pool = Object.values(carry).reduce((sum, c) => sum + c, 0);
-      const remainingDeficit: Record<string, number> = {};
-      for (const s of pricedStates) {
-        remainingDeficit[s.positionId] = (totals[s.positionId] ?? 0) - spentByPosition[s.positionId];
-      }
-
-      const orderEur = (s: PositionState) => nextUnits(s, boughtUnits[s.positionId]) * s.buyPriceEur;
-      for (;;) {
-        const candidates = pricedStates.filter((s) => {
-          const lacking = remainingDeficit[s.positionId];
-          // A bond's order is taken from the pool only when at least half of it is still lacking (owner, 2026-11-23):
-          // one unit of anything else keeps the old rule, any deficit.
-          const enough = s.lot ? lacking >= orderEur(s) / 2 - 1e-9 : lacking > 1e-9;
-          return enough && orderEur(s) <= pool;
-        });
-        if (candidates.length === 0) break;
-        candidates.sort((a, b) => {
-          const byDeficit = remainingDeficit[b.positionId] - remainingDeficit[a.positionId];
-          if (byDeficit !== 0) return byDeficit;
-          const byPrice = orderEur(a) - orderEur(b);
-          if (byPrice !== 0) return byPrice;
-          return a.positionId.localeCompare(b.positionId);
-        });
-        const picked = candidates[0];
-        let line = lineByPosition[picked.positionId];
+      const pool = Object.values(carry).reduce((sum, c) => sum + c, 0);
+      const lacking: Record<string, number> = {};
+      for (const s of pricedStates) lacking[s.positionId] = (totals[s.positionId] ?? 0) - spentByPosition[s.positionId];
+      const { orders, leftEur } = spendLeftovers(pool, pricedStates, lacking, boughtUnits);
+      for (const { state, units, eur } of orders) {
+        let line = lineByPosition[state.positionId];
         if (!line) {
           line = {
-            positionId: picked.positionId,
-            assetId: picked.buyAssetId,
+            positionId: state.positionId,
+            assetId: state.buyAssetId,
             plannedQuantity: 0,
-            priceEurAtPlan: picked.buyPriceEur,
+            priceEurAtPlan: state.buyPriceEur,
             plannedAmountEur: 0,
             status: 'planned',
           };
           lines.push(line);
-          lineByPosition[picked.positionId] = line;
+          lineByPosition[state.positionId] = line;
         }
-        const units = nextUnits(picked, boughtUnits[picked.positionId]);
-        const eur = units * picked.buyPriceEur;
         line.plannedQuantity += units;
         line.plannedAmountEur = roundToCents(line.plannedAmountEur + eur);
-        spentByPosition[picked.positionId] += eur;
-        pool -= eur;
-        remainingDeficit[picked.positionId] -= eur;
-        boughtUnits[picked.positionId] += units;
       }
 
-      residualEur = roundToCents(pool);
+      residualEur = roundToCents(leftEur);
     }
 
     installments.push({ index: firstIndex + m - 1, month: addMonths(startMonth, m - 1), lines, carryInEur });
@@ -564,12 +581,20 @@ export function recalibrateInstallment(
     for (const key of Object.keys(budgets)) budgets[key] *= ratio;
     quantities = floorQuantities();
   }
+  const lacking: Record<string, number> = {};
+  for (const s of pricedStates) lacking[s.positionId] = budgets[s.positionId] - quantities[s.positionId] * s.buyPriceEur;
 
   // This month's swaps buy what the calendar planned for them, on top of the month's budget (2026-11-20).
   for (const swap of liquidity.swaps) {
     if (swap.offset !== 0) continue;
     const s = pricedStates.find((state) => state.buyAssetId === swap.assetId);
     if (s) quantities[s.positionId] += affordableUnits(swap.eur, s, quantities[s.positionId]);
+  }
+
+  // The last instalment hands out the leftovers as the calendar does, after the swaps as there.
+  if (monthsRemaining === 1 && liquidity.refillMonths === 0) {
+    const pool = Object.values(lacking).reduce((sum, eur) => sum + eur, 0);
+    for (const { state, units } of spendLeftovers(pool, pricedStates, lacking, quantities).orders) quantities[state.positionId] += units;
   }
 
   const plannedByPosition: Record<string, number> = {};
@@ -1424,9 +1449,9 @@ export function seedPositionsFromAssets(
 
 /**
  * The sales «Con vendite mirate» chose, as the fresh draft's disposals. A candidate the proposal brings to
- * 0% (`soldOutKeys`) is sold whole; any other sells `floor(€ / price)` shares, never all of them, and
- * nothing when that is 0 — being out of the model (a money-market fund no plan buys) is not being sold
- * out (collaudo 2026-11-18). Amounts in cents.
+ * 0% (`soldOutKeys`) is sold whole; any other sells `floor(€ / price)` shares — of a single bond, what
+ * its lot allows of them —, never all of them, and nothing when that is 0: being out of the model (a
+ * money-market fund no plan buys) is not being sold out (collaudo 2026-11-18). Amounts in cents.
  */
 export function seedDisposalsFromSale(
   sold: Array<{ key: string; soldEur: number }>,
