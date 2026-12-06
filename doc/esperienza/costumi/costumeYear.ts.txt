@@ -1,0 +1,44 @@
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+/** The months' short names a costume's piece prints, January first. */
+export const YEAR_MONTH_LABELS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'] as const;
+
+export interface CostumeYearMonth {
+  /** 1–12. */
+  month: number;
+  /** The month's closing total (its snapshot); the current month's is the live total. `null` without a snapshot, and for the months to come. */
+  value: number | null;
+  /** The total minus the one of the month right before it (last December's, for January). `null` when either is missing. */
+  change: number | null;
+  current: boolean;
+}
+
+export interface CostumeYear {
+  year: number;
+  /** 1–12. */
+  currentMonth: number;
+  /** Last December's closing total, the year's starting line. `null` without that snapshot. */
+  base: number | null;
+  /** Twelve, January first. */
+  months: CostumeYearMonth[];
+}
+
+/**
+ * The current year month by month, from the monthly points the Panoramica's payload already holds
+ * (`sparklineData`: every snapshot, then the current month at its live total). The pieces of several
+ * costumes draw the year; none reads the series itself. `null` on a payload without the series.
+ */
+export function selectCostumeYear(overview: DashboardOverviewPayload): CostumeYear | null {
+  const points = overview.sparklineData ?? [];
+  if (points.length === 0) return null;
+  const { year, month: currentMonth } = points[points.length - 1];
+  const totalOf = (y: number, m: number): number | null => points.find((point) => point.year === y && point.month === m)?.totalNetWorth ?? null;
+  const base = totalOf(year - 1, 12);
+  const months: CostumeYearMonth[] = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const value = month <= currentMonth ? totalOf(year, month) : null;
+    const before = month === 1 ? base : months[month - 2].value;
+    months.push({ month, value, change: value !== null && before !== null ? value - before : null, current: month === currentMonth });
+  }
+  return { year, currentMonth, base, months };
+}

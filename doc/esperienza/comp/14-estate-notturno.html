@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estate su Notturno</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+body{margin:0;background:oklch(0.2303 0.030 264.2926);color:oklch(0.9219 0 0);font-family:Geist,system-ui,sans-serif;--mut:oklch(0.761 0 0);--card:oklch(0.3210 0.030 268);--bd:oklch(0.3867 0.025 270);--orn:oklch(0.82 0.09 295);--eb:oklch(0.82 0.09 295);--pri:oklch(0.5676 0.2021 283.0838);--pos:oklch(0.80 0.15 160);--neg:oklch(0.7521 0.2078 25.3313);--track:oklch(0.3867 0.025 270)}
+a{color:inherit;text-decoration:none}a:hover{color:oklch(0.5676 0.2021 283.0838)}
+::selection{background:oklch(0.5676 0.2021 283.0838 / 55%)}
+.t{background:radial-gradient(190px 120px at 0 0, oklch(0.5676 0.2021 283.0838 / 30%), transparent 100%),var(--card);border:1px solid var(--bd);border-radius:18px 6px 18px 6px;padding:20px;box-sizing:border-box;min-width:0}
+.eb{font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;font-size:18px;letter-spacing:.005em;line-height:1.1;color:var(--eb);margin:0}
+.n{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.h{font-family:'Instrument Serif',serif;font-weight:400;letter-spacing:-.005em;}
+.m{color:var(--mut);font-size:13px;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid oklch(0.3867 0.025 270 / 85%);font-size:13px}
+.tip{background:oklch(0.36 0.035 270);box-shadow:0 0 0 1px oklch(0.5676 0.2021 283.0838 / 60%),0 0 24px oklch(0.5676 0.2021 283.0838 / 50%);border:1px solid var(--bd);border-radius:18px 6px 18px 6px;padding:9px 12px 8px;font-size:12px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:18px 6px 18px 6px;font-size:14px;min-height:28px}
+main{position:relative;padding-top:56px !important}
+.garland{position:absolute;top:0;left:0;color:oklch(0.9219 0 0)}
+.flag{transform-box:fill-box;transform-origin:50% 0;animation:flag 5s ease-in-out infinite}
+@keyframes flag{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@media (prefers-reduced-motion: reduce){.flag{animation:none}}
+.t{position:relative}
+.t::before{content:"";position:absolute;top:-19px;left:26px;width:35px;height:20px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2028%2016'%20fill%3D'none'%20stroke-linejoin%3D'round'%20stroke-linecap%3D'round'%3E%3Cpath%20d%3D'M2%2015C2%206.5%207.500%201%2014%201s12%205.500%2012%2014z'%20fill%3D'oklch(0.76%200.12%2035)'%20stroke%3D'oklch(0.55%200.14%2032)'%2F%3E%3Cpath%20d%3D'M14%2015V1.500M14%2015L8%203M14%2015l6-12M14%2015L3.500%208M14%2015l10.500-7'%20stroke%3D'oklch(0.55%200.14%2032)'%20stroke-width%3D'.9'%2F%3E%3C%2Fsvg%3E") 0 0/100% 100% no-repeat;pointer-events:none}
+.t:nth-of-type(3n+2)::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2028%2016'%20fill%3D'none'%20stroke-linejoin%3D'round'%20stroke-linecap%3D'round'%3E%3Cpath%20d%3D'M14%201l6.500%208h-13z'%20fill%3D'oklch(0.972%200.012%20235)'%20stroke%3D'oklch(0.6%200.05%20240)'%2F%3E%3Cpath%20d%3D'M2%209h24l-5%206.500H7z'%20fill%3D'oklch(0.972%200.012%20235)'%20stroke%3D'oklch(0.6%200.05%20240)'%2F%3E%3Cpath%20d%3D'M14%201v8'%20stroke%3D'oklch(0.6%200.05%20240)'%20stroke-width%3D'.9'%2F%3E%3C%2Fsvg%3E");left:auto;right:30px}
+.t:nth-of-type(3n)::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2028%2016'%20fill%3D'none'%20stroke-linejoin%3D'round'%20stroke-linecap%3D'round'%3E%3Cpath%20d%3D'M14%201.200l2.300%205.600%206-.400-4.200%204.300%202.900%205.300H7l2.900-5.300-4.200-4.300%206%20.400z'%20fill%3D'oklch(0.82%200.13%2072)'%20stroke%3D'oklch(0.6%200.13%2058)'%2F%3E%3Cpath%20d%3D'M14%205v.01M14%208.500v.01M11.500%2011v.01M16.500%2011v.01'%20stroke%3D'oklch(0.6%200.13%2058)'%20stroke-width%3D'1.300'%2F%3E%3C%2Fsvg%3E");left:44%}
+</style>
+</head>
+<body>
+<div style="display: flex; flex-wrap: wrap; min-height: 1120px; background: radial-gradient(circle at 86% -4%, oklch(0.5676 0.2021 283.0838 / 34%) 0, transparent 460px), radial-gradient(circle at 2% 102%, oklch(0.7780 0.1680 319.5 / 13%) 0, transparent 420px), oklch(0.2303 0.030 264.2926)">
+
+<nav aria-label="Navigazione" style="flex: 1 0 216px; max-width: 232px; box-sizing: border-box; padding: 20px 14px; background: oklch(0.2303 0.030 264.2926 / 70%); border-right: 1px solid var(--bd); display: flex; flex-direction: column; gap: 2px">
+<div class="h" style="font-size: 26px; padding: 4px 10px 16px">Net Worth Tracker</div>
+<a class="nav" href="#" style="background: oklch(0.3867 0.025 270); font-weight: 500"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M13 3.5A8 8 0 1 0 18.5 15.5A6.5 6.5 0 0 1 13 3.5Z"/><path d="M17.5 3L18.2 5.3L20.5 6L18.2 6.7L17.5 9L16.8 6.7L14.5 6L16.8 5.3Z" stroke="oklch(0.91 0.08 95)"/></svg>Panoramica</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 20V10L11 4L18 10V20ZM2.5 20H19.5"/><path d="M9 12H13V16H9Z" stroke="oklch(0.91 0.08 95)" fill="oklch(0.91 0.08 95)"/></svg>Patrimonio</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 13C5 11 7 15 9.5 13C12 11 14 15 16.5 13C18 12 19 12.3 19.5 13M2.5 17.5C5 15.5 7 19.5 9.5 17.5C12 15.5 14 19.5 16.5 17.5C18 16.5 19 16.8 19.5 17.5"/><circle cx="15" cy="5.5" r="2.6" stroke="oklch(0.91 0.08 95)"/></svg>Cashflow</a>
+<p class="eb" style="padding: 16px 10px 4px; font-size: 16px">Analisi</p>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 9C5 4.5 17 4.5 17 9V14C17 18.5 5 18.5 5 14ZM5 6L7 7.5M17 6L15 7.5M11 12L10 13.7H12Z"/><circle cx="8.3" cy="10" r="1.9" stroke="oklch(0.91 0.08 95)"/><circle cx="13.7" cy="10" r="1.9" stroke="oklch(0.91 0.08 95)"/></svg>Analisi</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 20C6 15.5 10 15 10 11C10 7.5 14 7.5 14 5.4M10 12.5C12.5 12.5 13.5 14 13.5 15.5C11 15.5 10 14 10 12.5ZM9.6 9C7.1 9 6.1 7.5 6.1 6C8.6 6 9.6 7.5 9.6 9Z"/><circle cx="14.5" cy="3.6" r="1.8" stroke="oklch(0.91 0.08 95)"/></svg>Rendimenti</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="4.5" cy="11" r="2.8"/><circle cx="11" cy="11" r="2.8"/><path d="M11 8.2A2.8 2.8 0 0 1 11 13.8Z" fill="oklch(0.82 0.09 295)"/><circle cx="17.5" cy="11" r="2.8" stroke="oklch(0.91 0.08 95)" fill="oklch(0.91 0.08 95)"/></svg>Storico</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M11 12C9 9 9 6 11 3C13 6 13 9 11 12ZM11 12C8 11.5 5.5 9.5 4.5 6.5C7.5 6.5 10 8.5 11 12ZM11 12C14 11.5 16.5 9.5 17.5 6.5C14.5 6.5 12 8.5 11 12ZM11 12V20M11 17C9 17 7.5 16 7 14.5M11 18.5C13 18.5 14.5 17.5 15 16"/></svg>Hall of Fame</a>
+<p class="eb" style="padding: 16px 10px 4px; font-size: 16px">Pianificazione</p>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M11 10.4C9.6 8.4 9.6 5.4 11 3.2C12.4 5.4 12.4 8.4 11 10.4Z" transform="rotate(0 11 11)" stroke="oklch(0.91 0.08 95)"/><path d="M11 10.4C9.6 8.4 9.6 5.4 11 3.2C12.4 5.4 12.4 8.4 11 10.4Z" transform="rotate(60 11 11)"/><path d="M11 10.4C9.6 8.4 9.6 5.4 11 3.2C12.4 5.4 12.4 8.4 11 10.4Z" transform="rotate(120 11 11)"/><path d="M11 10.4C9.6 8.4 9.6 5.4 11 3.2C12.4 5.4 12.4 8.4 11 10.4Z" transform="rotate(180 11 11)"/><path d="M11 10.4C9.6 8.4 9.6 5.4 11 3.2C12.4 5.4 12.4 8.4 11 10.4Z" transform="rotate(240 11 11)" stroke="oklch(0.91 0.08 95)"/><path d="M11 10.4C9.6 8.4 9.6 5.4 11 3.2C12.4 5.4 12.4 8.4 11 10.4Z" transform="rotate(300 11 11)"/><circle cx="11" cy="11" r="0.6"/></svg>Allocazione</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 6H14M7.5 8C5.5 10 5.5 15 7.5 17H14.5C16.5 15 16.5 10 14.5 8ZM11 3V6M9 17V19.5H13V17"/><path d="M11 14.5C9.8 13.3 10.2 11.8 11 10.5C11.8 11.8 12.2 13.3 11 14.5Z" stroke="oklch(0.91 0.08 95)"/></svg>FIRE e Simulazioni</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 12C4 17.5 18 17.5 18 12ZM3 12H19M2.5 19.5H19.5"/><path d="M7.5 12A2.2 2.8 0 0 1 11.9 12M11.4 12A2.2 2.8 0 0 1 15.8 12" stroke="oklch(0.91 0.08 95)"/></svg>Previdenza</a>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center"><div style="color: oklch(0.9219 0 0); display: flex"><svg width="132" height="148" viewBox="0 0 132 148" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g stroke="oklch(0.6400 0.1980 26.8)" stroke-width="1.6"><circle cx="24" cy="24" r="8" fill="oklch(0.6400 0.1980 26.8)" stroke="none"/><path d="M24 9.500v-4M24 42.500v-4M9.500 24h-4M42.500 24h-4M13.700 13.700l-2.800-2.800M37.100 37.100l-2.800-2.800M13.700 34.300l-2.800 2.800M37.100 10.900l-2.800 2.800"/></g>
+<path d="M12 134c14-9 34-11 52-7 16-5 36-3 56 7z" fill="oklch(0.89 0.055 85)" stroke="oklch(0.7 0.07 78)" stroke-width="1"/>
+<g transform="rotate(-11 70 128)">
+<path d="M70 62V130" opacity=".72"/>
+<path d="M70 62L30 62A40 40 0 0 1 41.7 33.7Z" fill="oklch(0.6270 0.2020 283.1)" stroke="none"/><path d="M70 62L41.7 33.7A40 40 0 0 1 70 22Z" fill="oklch(0.7730 0.1670 160.2)" stroke="none"/><path d="M70 62L70 22A40 40 0 0 1 98.3 33.7Z" fill="oklch(0.7780 0.1680 319.5)" stroke="none"/><path d="M70 62L98.3 33.7A40 40 0 0 1 110 62Z" fill="oklch(0.6870 0.1730 244.8)" stroke="none"/>
+<path d="M30 62A40 40 0 0 1 110 62Z" opacity=".72"/><path d="M70 22v-5" opacity=".72"/>
+</g>
+<g opacity=".55" stroke-width="1.3"><path d="M84 112q4.500-4.500 9 0t9 0 9 0 9 0"/><path d="M92 121q4.500-4.500 9 0t9 0 9 0"/></g>
+</svg></div></div>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M9.2 10.2C5.5 6.8 3.3 9.5 5 12.6C6 13.8 8 13 9.2 11.8M12.8 10.2C16.5 6.8 18.7 9.5 17 12.6C16 13.8 14 13 12.8 11.8M10 8L8.5 5M12 8L13.5 5M9.2 9.5C9.2 7.5 12.8 7.5 12.8 9.5V13.5H9.2Z"/><path d="M9.2 13.5C9.4 17.8 12.6 17.8 12.8 13.5Z" stroke="oklch(0.91 0.08 95)" fill="oklch(0.91 0.08 95)"/></svg>Assistente</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="7" cy="7" r="3.6"/><path d="M9.6 9.6L18.5 18.5M15.5 15.5L17.5 13.5M12.8 12.8L14.6 11"/></svg>Impostazioni</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 16px">
+<svg class="garland" width="1208" height="44" viewBox="0 0 1208 44" fill="none" aria-hidden="true"><g transform="rotate(14.7 16.9 6.3)"><path class="flag" style="animation-delay: 0s" d="M9.9 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 38.7 10.6)"><path class="flag" style="animation-delay: -3.5s" d="M31.7 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 60.4 12.0)"><path class="flag" style="animation-delay: -2s" d="M53.4 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 82.1 10.6)"><path class="flag" style="animation-delay: -0.5s" d="M75.1 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 103.9 6.3)"><path class="flag" style="animation-delay: -4s" d="M96.9 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 137.7 6.3)"><path class="flag" style="animation-delay: -2.5s" d="M130.7 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 159.5 10.6)"><path class="flag" style="animation-delay: -1s" d="M152.5 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 181.2 12.0)"><path class="flag" style="animation-delay: -4.5s" d="M174.2 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 202.9 10.6)"><path class="flag" style="animation-delay: -3s" d="M195.9 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 224.7 6.3)"><path class="flag" style="animation-delay: -1.5s" d="M217.7 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 258.5 6.3)"><path class="flag" style="animation-delay: 0s" d="M251.5 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 280.3 10.6)"><path class="flag" style="animation-delay: -3.5s" d="M273.3 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 302.0 12.0)"><path class="flag" style="animation-delay: -2s" d="M295.0 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 323.7 10.6)"><path class="flag" style="animation-delay: -0.5s" d="M316.7 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 345.5 6.3)"><path class="flag" style="animation-delay: -4s" d="M338.5 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 379.3 6.3)"><path class="flag" style="animation-delay: -2.5s" d="M372.3 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 401.1 10.6)"><path class="flag" style="animation-delay: -1s" d="M394.1 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 422.8 12.0)"><path class="flag" style="animation-delay: -4.5s" d="M415.8 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 444.5 10.6)"><path class="flag" style="animation-delay: -3s" d="M437.5 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 466.3 6.3)"><path class="flag" style="animation-delay: -1.5s" d="M459.3 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 500.1 6.3)"><path class="flag" style="animation-delay: 0s" d="M493.1 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 521.9 10.6)"><path class="flag" style="animation-delay: -3.5s" d="M514.9 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 543.6 12.0)"><path class="flag" style="animation-delay: -2s" d="M536.6 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 565.3 10.6)"><path class="flag" style="animation-delay: -0.5s" d="M558.3 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 587.1 6.3)"><path class="flag" style="animation-delay: -4s" d="M580.1 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 620.9 6.3)"><path class="flag" style="animation-delay: -2.5s" d="M613.9 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 642.7 10.6)"><path class="flag" style="animation-delay: -1s" d="M635.7 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 664.4 12.0)"><path class="flag" style="animation-delay: -4.5s" d="M657.4 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 686.1 10.6)"><path class="flag" style="animation-delay: -3s" d="M679.1 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 707.9 6.3)"><path class="flag" style="animation-delay: -1.5s" d="M700.9 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 741.7 6.3)"><path class="flag" style="animation-delay: 0s" d="M734.7 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 763.5 10.6)"><path class="flag" style="animation-delay: -3.5s" d="M756.5 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 785.2 12.0)"><path class="flag" style="animation-delay: -2s" d="M778.2 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 806.9 10.6)"><path class="flag" style="animation-delay: -0.5s" d="M799.9 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 828.7 6.3)"><path class="flag" style="animation-delay: -4s" d="M821.7 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 862.5 6.3)"><path class="flag" style="animation-delay: -2.5s" d="M855.5 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 884.3 10.6)"><path class="flag" style="animation-delay: -1s" d="M877.3 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 906.0 12.0)"><path class="flag" style="animation-delay: -4.5s" d="M899.0 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 927.7 10.6)"><path class="flag" style="animation-delay: -3s" d="M920.7 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 949.5 6.3)"><path class="flag" style="animation-delay: -1.5s" d="M942.5 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 983.3 6.3)"><path class="flag" style="animation-delay: 0s" d="M976.3 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 1005.1 10.6)"><path class="flag" style="animation-delay: -3.5s" d="M998.1 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 1026.8 12.0)"><path class="flag" style="animation-delay: -2s" d="M1019.8 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 1048.5 10.6)"><path class="flag" style="animation-delay: -0.5s" d="M1041.5 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 1070.3 6.3)"><path class="flag" style="animation-delay: -4s" d="M1063.3 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><g transform="rotate(14.7 1104.1 6.3)"><path class="flag" style="animation-delay: -2.5s" d="M1097.1 6.3h14l-7 16z" fill="oklch(0.6270 0.2020 283.1)"/></g><g transform="rotate(7.5 1125.9 10.6)"><path class="flag" style="animation-delay: -1s" d="M1118.9 10.6h14l-7 16z" fill="oklch(0.6400 0.1980 26.8)"/></g><g transform="rotate(0.0 1147.6 12.0)"><path class="flag" style="animation-delay: -4.5s" d="M1140.6 12.0h14l-7 16z" fill="oklch(0.7730 0.1670 160.2)"/></g><g transform="rotate(-7.5 1169.3 10.6)"><path class="flag" style="animation-delay: -3s" d="M1162.3 10.6h14l-7 16z" fill="oklch(0.7780 0.1680 319.5)"/></g><g transform="rotate(-14.7 1191.1 6.3)"><path class="flag" style="animation-delay: -1.5s" d="M1184.1 6.3h14l-7 16z" fill="oklch(0.6870 0.1730 244.8)"/></g><path d="M0.0 1Q60.4 23 120.8 1M120.8 1Q181.2 23 241.6 1M241.6 1Q302.0 23 362.4 1M362.4 1Q422.8 23 483.2 1M483.2 1Q543.6 23 604.0 1M604.0 1Q664.4 23 724.8 1M724.8 1Q785.2 23 845.6 1M845.6 1Q906.0 23 966.4 1M966.4 1Q1026.8 23 1087.2 1M1087.2 1Q1147.6 23 1208.0 1" stroke="currentColor" stroke-width="1.3" opacity=".6"/></svg>
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="oklch(0.82 0.09 295)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M13 3.5A8 8 0 1 0 18.5 15.5A6.5 6.5 0 0 1 13 3.5Z"/><path d="M17.5 3L18.2 5.3L20.5 6L18.2 6.7L17.5 9L16.8 6.7L14.5 6L16.8 5.3Z" stroke="oklch(0.91 0.08 95)"/></svg>
+<p class="eb" style="font-size: 20px">Panoramica</p>
+<span class="m" style="flex: 1">giovedì 27 agosto 2026 · aggiornata alle 09:12</span>
+<button type="button" style="font: 500 13px Geist, sans-serif; color: oklch(1 0 0); background: var(--pri); border: 0; border-radius: 18px 6px 18px 6px; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 0 20px oklch(0.5676 0.2021 283.0838 / 55%);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5V19M5 12H19"/></svg>Crea snapshot</button>
+</header>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; height: 1px; background: linear-gradient(90deg, transparent, oklch(0.82 0.09 295 / 60%))"></span><svg width="16" height="16" viewBox="0 0 22 22" fill="oklch(0.91 0.08 95)"><path d="M14.5 2.5A9 9 0 1 0 19.5 15.5A7.2 7.2 0 0 1 14.5 2.5Z"/></svg><span style="flex: 1; height: 1px; background: linear-gradient(270deg, transparent, oklch(0.82 0.09 295 / 60%))"></span></div>
+<section aria-label="La luna del mese" style="display: flex; align-items: center; gap: 24px">
+<svg viewBox="0 0 84 84" width="84" height="84" role="img" aria-label="La luna di agosto, illuminata al 40,3 per cento" style="flex: none; filter: drop-shadow(0 0 12px oklch(0.91 0.08 95 / 35%))">
+<circle cx="42" cy="42" r="34" fill="oklch(0.40 0.035 270)"/>
+<path d="M42 8A34 34 0 0 1 42 76A6.6 34 0 0 0 42 8Z" fill="oklch(0.91 0.08 95)"/>
+<g fill="oklch(0.80 0.07 95)"><circle cx="60" cy="30" r="3.4"/><circle cx="64" cy="50" r="2.2"/><circle cx="55" cy="62" r="2.8"/></g>
+<circle cx="42" cy="42" r="34" fill="none" stroke="oklch(0.91 0.08 95 / 45%)" stroke-width="1"/>
+</svg>
+<div>
+<p class="eb">La luna di agosto</p>
+<p style="margin: 6px 0 3px; font-size: 15px">Illuminata al <span class="n" style="font-weight: 500; color: var(--pos)">40,3%</span></p>
+<p class="m" style="margin: 0; max-width: 58ch">È la parte delle entrate che il mese ha messo da parte: <span class="n">1.200 €</span> su <span class="n">2.980 €</span>. Luna piena quando resta tutto, luna nuova quando non resta niente.</p>
+</div>
+</section>
+
+<section style="padding: 4px 0 4px; max-width: 900px">
+<h1 class="h" style="margin: 0 0 6px; font-size: 46px; line-height: 1.15; text-wrap: balance">Ad agosto il patrimonio è salito di <span class="n" style="font-size: 0.88em; text-transform: none; letter-spacing: 0; font-style: normal">3.180 €</span></h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--mut)">Dal mercato arrivano 2.360 €, dai versamenti 820 €. Le uscite del mese sono sotto luglio del 18,3%.</p>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px">
+
+<section class="t" style="grid-column: span 5; grid-row: span 2; display: flex; flex-direction: column; gap: 14px">
+<p class="eb">Patrimonio</p>
+<div class="n" style="font-size: 44px; font-weight: 500; letter-spacing: -0.02em">187.420 €</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span class="n" style="font-size: 12px; padding: 3px 8px; border: 1px solid var(--bd); border-radius: 999px; color: var(--pos)">mese +3.180 € · +1,73%</span>
+<span class="n" style="font-size: 12px; padding: 3px 8px; border: 1px solid var(--bd); border-radius: 999px; color: var(--pos)">anno +25.720 € · +15,91%</span>
+</div>
+<div style="position: relative">
+<svg viewBox="0 0 480 150" style="width: 100%; height: auto; display: block" role="img" aria-label="Patrimonio da settembre 2025 ad agosto 2026: da 152.300 a 187.420 euro">
+<g stroke="oklch(0.82 0.09 295 / 20%)" stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"><path d="M0 15H440M0 60H440M0 105H440"/></g>
+<defs><linearGradient id="bloomArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="oklch(0.6270 0.2020 283.1)" stop-opacity=".42"/><stop offset="1" stop-color="oklch(0.6270 0.2020 283.1)" stop-opacity="0"/></linearGradient><filter id="bloomGlow" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g class="n" font-size="10" fill="oklch(0.761 0 0)"><text x="446" y="18">185k</text><text x="446" y="63">170k</text><text x="446" y="108">155k</text></g>
+<path d="M0 113.1L40 102.3L80 107.7L120 84.9L160 79.8L200 66.3L240 71.4L280 52.2L320 40.8L360 33.3L400 17.3L440 7.7V128H0Z" fill="url(#bloomArea)"/>
+<path d="M0 113.1L40 102.3L80 107.7L120 84.9L160 79.8L200 66.3L240 71.4L280 52.2L320 40.8L360 33.3L400 17.3L440 7.7" fill="none" stroke="oklch(0.6270 0.2020 283.1)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" filter="url(#bloomGlow)"/>
+<path d="M0 128H440" stroke="oklch(0.82 0.09 295 / 55%)" stroke-width="1.2" stroke-linecap="round"/>
+<circle cx="440" cy="7.7" r="7.5" fill="oklch(0.91 0.08 95 / 22%)"/><circle cx="440" cy="7.7" r="3.8" fill="oklch(0.91 0.08 95)"/>
+<g class="n" font-size="10" fill="oklch(0.761 0 0)"><text x="0" y="144">set 25</text><text x="200" y="144">feb 26</text><text x="408" y="144">ago 26</text></g>
+</svg>
+<div class="tip" style="position: absolute; right: 9%; top: 26px">
+<div class="h" style="font-size: 13px; color: var(--eb)">agosto <span class="n">2026</span></div>
+<div class="n" style="font-size: 14px; font-weight: 500">187.420 €</div>
+</div>
+</div>
+<div>
+<div class="row"><span>Mercato del mese</span><span class="n" style="color: var(--pos)">+2.360 €</span></div>
+<div class="row"><span class="m">Azioni</span><span class="n" style="color: var(--pos)">+2.140 €</span></div>
+<div class="row"><span class="m">Criptovalute</span><span class="n" style="color: var(--pos)">+410 €</span></div>
+<div class="row"><span class="m">Obbligazioni</span><span class="n" style="color: var(--neg)">−190 €</span></div>
+</div>
+<p class="m" style="margin: 0">11 asset · profilo d'esempio</p>
+</section>
+
+<section class="t" style="grid-column: span 3">
+<p class="eb">Sintesi</p>
+<div style="margin-top: 10px">
+<div class="row" style="border-top: 0"><span>Liquidità</span><span class="n">22.678 €</span></div>
+<div class="row"><span>Investito</span><span class="n">164.742 €</span></div>
+<div class="row"><span>Da inizio anno</span><span class="n" style="color: var(--pos)">+15,91%</span></div>
+<div class="row"><span>Strumenti</span><span class="n">11</span></div>
+</div>
+</section>
+
+<section class="t" style="grid-column: span 4">
+<p class="eb">Cashflow · agosto</p>
+<div style="margin-top: 10px">
+<div class="row" style="border-top: 0"><span>Entrate</span><span class="n">2.980 €</span></div>
+<div class="row"><span>Uscite</span><span class="n">1.780 €</span></div>
+<div class="row"><span style="font-weight: 500">Risparmio</span><span class="n" style="color: var(--pos); font-weight: 500">+1.200 € · 40,3%</span></div>
+</div>
+<div style="margin-top: 10px; height: 8px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="width: 59.7%; height: 100%; background: oklch(0.6270 0.2020 283.1)"></div></div>
+<p class="m" style="margin: 8px 0 0">Uscite al 59,7% delle entrate; a luglio erano 2.180 €.</p>
+</section>
+
+<section class="t" style="grid-column: span 4">
+<p class="eb">Composizione</p>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 12px">
+<svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Sei classi: azioni 58,4%, obbligazioni 18,2%, liquidità 12,1%, immobili 6,9%, criptovalute 2,7%, materie prime 1,7%" style="flex: none"><g fill="none" stroke-width="13" transform="rotate(-90 56 56)">
+<circle cx="56" cy="56" r="42" stroke="oklch(0.6270 0.2020 283.1)" stroke-dasharray="152.1 263.9"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.7780 0.1680 319.5)" stroke-dasharray="46 263.9" stroke-dashoffset="-154.1"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.6400 0.1980 26.8)" stroke-dasharray="29.9 263.9" stroke-dashoffset="-202.1"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.6870 0.1730 244.8)" stroke-dasharray="16.2 263.9" stroke-dashoffset="-234"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.7730 0.1670 160.2)" stroke-dasharray="5.1 263.9" stroke-dashoffset="-252.2"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.8600 0.1750 90)" stroke-dasharray="2.6 263.9" stroke-dashoffset="-259.3"/>
+</g><path d="M61 41A16 16 0 1 0 71.5 62.5A12.8 12.8 0 0 1 61 41Z" fill="oklch(0.91 0.08 95 / 55%)"/></svg>
+<div style="flex: 1 1 150px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: oklch(0.6270 0.2020 283.1)"></span><span style="flex: 1">Azioni</span><span class="n">58,4%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: oklch(0.7780 0.1680 319.5)"></span><span style="flex: 1">Obbligazioni</span><span class="n">18,2%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: oklch(0.6400 0.1980 26.8)"></span><span style="flex: 1">Liquidità</span><span class="n">12,1%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: oklch(0.6870 0.1730 244.8)"></span><span style="flex: 1">Immobili</span><span class="n">6,9%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: oklch(0.7730 0.1670 160.2)"></span><span style="flex: 1">Criptovalute</span><span class="n">2,7%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: oklch(0.8600 0.1750 90)"></span><span style="flex: 1">Materie Prime</span><span class="n">1,7%</span></div>
+</div>
+</div>
+</section>
+
+<section class="t" style="grid-column: span 3">
+<p class="eb">Obiettivi</p>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px">
+<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>Fondo di emergenza</span><span class="n">82,7%</span></div>
+<div style="margin-top: 5px; height: 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="height: 100%; width: 82.7%; background: oklch(0.7780 0.1680 319.5)"></div></div>
+<div class="n m" style="font-size: 11px; margin-top: 3px">12.400 € di 15.000 €</div></div>
+<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>Casa</span><span class="n">39,4%</span></div>
+<div style="margin-top: 5px; height: 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="height: 100%; width: 39.4%; background: oklch(0.6870 0.1730 244.8)"></div></div>
+<div class="n m" style="font-size: 11px; margin-top: 3px">31.500 € di 80.000 €</div></div>
+<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>Viaggio in Giappone</span><span class="n">72,5%</span></div>
+<div style="margin-top: 5px; height: 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="height: 100%; width: 72.5%; background: oklch(0.8600 0.1750 90)"></div></div>
+<div class="n m" style="font-size: 11px; margin-top: 3px">4.350 € di 6.000 €</div></div>
+</div>
+</section>
+
+</div>
+</main>
+</div>
+</body>
+</html>

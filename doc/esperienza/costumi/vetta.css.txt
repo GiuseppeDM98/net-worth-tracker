@@ -1,0 +1,170 @@
+[data-theme="vetta"] {
+  --radius: 0.375rem;
+  --background: oklch(0.955 0.012 95);
+  --foreground: oklch(0.26 0.035 165);
+  --card: oklch(0.985 0.006 95);
+  --card-foreground: oklch(0.26 0.035 165);
+  --popover: oklch(0.985 0.006 95);
+  --popover-foreground: oklch(0.26 0.035 165);
+  --primary: oklch(0.36 0.07 165);
+  --primary-foreground: oklch(0.985 0.006 95);
+  --secondary: oklch(0.925 0.015 110);
+  --secondary-foreground: oklch(0.26 0.035 165);
+  --muted: oklch(0.925 0.015 110);
+  --muted-foreground: oklch(0.42 0.03 165);
+  --accent: oklch(0.895 0.03 130);
+  --accent-foreground: oklch(0.26 0.035 165);
+  --destructive: oklch(0.50 0.19 25);
+  --warning: oklch(0.986 0.022 90);
+  --warning-foreground: oklch(0.468 0.098 75);
+  --warning-border: oklch(0.855 0.062 85);
+  --positive: oklch(0.44 0.12 150);
+  --border: oklch(0.78 0.03 130);
+  --input: oklch(0.78 0.03 130);
+  --ring: oklch(0.36 0.07 165);
+  --chart-1: oklch(0.50 0.11 240);
+  --chart-2: oklch(0.50 0.10 160);
+  --chart-3: oklch(0.65 0.13 75);
+  --chart-4: oklch(0.45 0.09 300);
+  --chart-5: oklch(0.55 0.15 10);
+  --chart-6: oklch(0.60 0.08 205);
+  --chart-7: oklch(0.55 0.11 128);
+  --chart-8: oklch(0.59 0.13 330);
+  --chart-9: oklch(0.56 0.11 276);
+  --sidebar: oklch(0.94 0.015 100);
+  --sidebar-foreground: oklch(0.26 0.035 165);
+  --sidebar-primary: oklch(0.36 0.07 165);
+  --sidebar-primary-foreground: oklch(0.985 0.006 95);
+  --sidebar-accent: oklch(0.895 0.03 130);
+  --sidebar-accent-foreground: oklch(0.26 0.035 165);
+  --sidebar-border: oklch(0.78 0.03 130);
+  --sidebar-ring: oklch(0.36 0.07 165);
+}
+
+.dark[data-theme="vetta"] {
+  --background: oklch(0.19 0.03 215);
+  --foreground: oklch(0.94 0.012 95);
+  --card: oklch(0.24 0.03 215);
+  --card-foreground: oklch(0.94 0.012 95);
+  --popover: oklch(0.24 0.03 215);
+  --popover-foreground: oklch(0.94 0.012 95);
+  --primary: oklch(0.90 0.03 150);
+  --primary-foreground: oklch(0.20 0.03 215);
+  --secondary: oklch(0.29 0.03 215);
+  --secondary-foreground: oklch(0.94 0.012 95);
+  --muted: oklch(0.29 0.03 215);
+  --muted-foreground: oklch(0.78 0.025 200);
+  --accent: oklch(0.32 0.035 210);
+  --accent-foreground: oklch(0.94 0.012 95);
+  --destructive: oklch(0.72 0.16 28);
+  --warning: oklch(0.260 0.038 78);
+  --warning-foreground: oklch(0.854 0.090 82);
+  --warning-border: oklch(0.460 0.085 75);
+  --positive: oklch(0.78 0.14 150);
+  --border: oklch(0.42 0.035 200);
+  --input: oklch(0.42 0.035 200);
+  --ring: oklch(0.90 0.03 150);
+  --chart-1: oklch(0.70 0.11 232);
+  --chart-2: oklch(0.70 0.10 163);
+  --chart-3: oklch(0.84 0.13 81);
+  --chart-4: oklch(0.65 0.09 303);
+  --chart-5: oklch(0.75 0.14 16);
+  --chart-6: oklch(0.80 0.10 197);
+  --chart-7: oklch(0.75 0.11 123);
+  --chart-8: oklch(0.79 0.13 327);
+  --chart-9: oklch(0.76 0.11 271);
+  --sidebar: oklch(0.19 0.03 215);
+  --sidebar-foreground: oklch(0.94 0.012 95);
+  --sidebar-primary: oklch(0.90 0.03 150);
+  --sidebar-primary-foreground: oklch(0.20 0.03 215);
+  --sidebar-accent: oklch(0.32 0.035 210);
+  --sidebar-accent-foreground: oklch(0.94 0.012 95);
+  --sidebar-border: oklch(0.42 0.035 200);
+  --sidebar-ring: oklch(0.90 0.03 150);
+}
+
+/* The Vetta costume, worn only inside the dashboard and its dialogs. */
+[data-theme="vetta"] [data-costume-scope] {
+  --radius: 6px;
+  --radius-2xl: 6px;
+  /* Contour lines round a summit off the top-right corner: 1px every 38px. */
+  --costume-ground: repeating-radial-gradient(ellipse 70% 55% at 82% 4%, transparent 0 37px, oklch(0.55 0.06 140 / 26%) 37px 38px),
+    var(--background);
+  --costume-ornament: oklch(0.36 0.07 165);
+  /* A trail marker's tab on the tile's top edge: orange, white, orange. */
+  --costume-tile-image: linear-gradient(90deg,var(--costume-accent) 0 8px,oklch(1 0 0) 8px 16px,var(--costume-accent) 16px 24px);
+  --costume-tile-image-position: 20px top;
+  --costume-tile-image-size: 24px 4px;
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-barlow-semi-condensed), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-heading-weight: 600;
+  --costume-heading-tracking: -0.005em;
+  --costume-heading-case: none;
+  --costume-heading-size: 36px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.48 0.14 42);
+  --costume-eyebrow-weight: 600;
+  --costume-eyebrow-font: var(--font-barlow-condensed), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-eyebrow-size: 14px;
+  --costume-eyebrow-tracking: 0.09em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 20px;
+  /* A map's scale: a line, a long tick every 60px, a short one every 12px. */
+  --costume-header-band: linear-gradient(var(--costume-ornament), var(--costume-ornament)) left top / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--costume-ornament) 0 1px, transparent 1px 60px) left 1px / 100% 7px no-repeat,
+    repeating-linear-gradient(90deg, var(--costume-ornament) 0 1px, transparent 1px 12px) left 1px / 100% 4px no-repeat;
+  --costume-header-band-height: 8px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 6px;
+  --costume-control-chip-radius: 2px;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.60 0.17 45);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 24%, transparent);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: miter;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.11;
+  --costume-chart-area-bottom: 0.11;
+  --costume-chart-hero-width: 1.9;
+  /* Three contour lines inside the ring, fading inwards. */
+  --costume-ring-image: radial-gradient(closest-side, transparent calc(74% - 0.5px), color-mix(in oklch, var(--costume-ornament) 60%, transparent) calc(74% - 0.5px), color-mix(in oklch, var(--costume-ornament) 60%, transparent) calc(74% + 0.5px), transparent calc(74% + 0.5px)),
+    radial-gradient(closest-side, transparent calc(69% - 0.5px), color-mix(in oklch, var(--costume-ornament) 35%, transparent) calc(69% - 0.5px), color-mix(in oklch, var(--costume-ornament) 35%, transparent) calc(69% + 0.5px), transparent calc(69% + 0.5px)),
+    radial-gradient(closest-side, transparent calc(64% - 0.5px), color-mix(in oklch, var(--costume-ornament) 20%, transparent) calc(64% - 0.5px), color-mix(in oklch, var(--costume-ornament) 20%, transparent) calc(64% + 0.5px), transparent calc(64% + 0.5px));
+  --costume-tip-background: linear-gradient(90deg,var(--costume-accent) 0 8px,oklch(1 0 0) 8px 16px,var(--costume-accent) 16px 24px) 12px top / 24px 4px no-repeat,
+    var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 6px 16px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-icon-stroke: 2.3;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="vetta"] [data-costume-scope] {
+  --costume-ground: repeating-radial-gradient(ellipse 70% 55% at 82% 4%, transparent 0 37px, oklch(0.80 0.03 200 / 12%) 37px 38px),
+    var(--background);
+  --costume-ornament: oklch(0.86 0.03 150);
+  --costume-tile-image: linear-gradient(90deg,var(--costume-accent) 0 8px,var(--foreground) 8px 16px,var(--costume-accent) 16px 24px);
+  --costume-eyebrow-color: oklch(0.80 0.13 60);
+  --costume-accent: oklch(0.72 0.16 50);
+  --costume-tip-background: linear-gradient(90deg,var(--costume-accent) 0 8px,var(--foreground) 8px 16px,var(--costume-accent) 16px 24px) 12px top / 24px 4px no-repeat,
+    var(--card);
+}

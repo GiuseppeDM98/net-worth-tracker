@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erbario · Panoramica a 1440</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Cormorant+Garamond:ital,wght@1,500&family=Cormorant+SC:wght@500&display=swap">
+<style>
+body{margin:0;background:oklch(0.955 0.02 105);color:oklch(0.25 0.035 150);font-family:Geist,system-ui,sans-serif;--mut:oklch(0.40 0.035 150);--card:oklch(0.98 0.012 100);--bd:oklch(0.76 0.045 125);--orn:oklch(0.50 0.10 145);--eb:oklch(0.42 0.09 150);--pri:oklch(0.40 0.09 150);--pos:oklch(0.45 0.13 145);--neg:oklch(0.50 0.17 28);--track:oklch(0.925 0.025 110)}
+a{color:inherit;text-decoration:none}a:hover{color:oklch(0.40 0.09 150)}
+::selection{background:oklch(0.68 0.13 80 / 35%)}
+.t{background:var(--card);box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 5px oklch(0.50 0.10 145 / 55%);border:1px solid var(--bd);border-radius:3px;padding:20px;box-sizing:border-box;min-width:0}
+.eb{font-family:'Cormorant SC',serif;font-weight:500;font-size:15px;letter-spacing:.06em;color:var(--eb);margin:0}
+.n{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.h{font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:500;}
+.m{color:var(--mut);font-size:13px;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid oklch(0.76 0.045 125 / 60%);font-size:13px}
+.tip{background:oklch(0.98 0.012 100);box-shadow:inset 0 0 0 3px oklch(0.98 0.012 100),inset 0 0 0 4px oklch(0.50 0.10 145 / 55%),0 6px 16px oklch(0.25 0.035 150 / 14%);border:1px solid var(--bd);border-radius:3px;padding:9px 12px 8px;font-size:12px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:3px;font-size:14px;min-height:28px}
+</style>
+</head>
+<body>
+<div style="display: flex; flex-wrap: wrap; min-height: 1120px; background: radial-gradient(oklch(0.62 0.06 135 / 38%) 1px, transparent 1.3px) 0 0/22px 22px, oklch(0.955 0.02 105)">
+
+<nav aria-label="Navigazione" style="flex: 1 0 216px; max-width: 232px; box-sizing: border-box; padding: 20px 14px; background: oklch(0.94 0.025 108); border-right: 1px solid var(--bd); display: flex; flex-direction: column; gap: 2px">
+<div class="h" style="font-size: 23px; padding: 4px 10px 16px">Net Worth Tracker</div>
+<a class="nav" href="#" style="background: oklch(0.895 0.04 120); font-weight: 500"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 19V9L11 3L19 9V19ZM3 9H19M11 3V19M7 9V19M15 9V19"/></svg>Panoramica</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M11 20V12M8 20H14M7 12C4 12 3 9 5 7C5 4 8 2.5 11 4C14 2.5 17 4 17 7C19 9 18 12 15 12ZM11 16L13.5 13.5"/></svg>Patrimonio</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 9H13V18H4ZM13 11L19 7L20 9M4 12C1.5 12 1.5 16 4 16M7 9V7H10V9"/></svg>Cashflow</a>
+<p class="eb" style="padding: 16px 10px 4px; font-size: 11px">Analisi</p>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L19 19M6.5 11.5C6.5 8.5 8.5 7 11.5 7C11.5 10 10 11.5 6.5 11.5"/></svg>Analisi</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M11 20V9M11 13C7 13 5 11 5 8C9 8 11 10 11 13M11 9C11 6 13 4 17 4C17 7 15 9 11 9"/></svg>Rendimenti</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="5"/><circle cx="11" cy="11" r="2"/><path d="M12.5 9.5L16.5 5.5"/></svg>Storico</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="9" r="1.8"/><circle cx="11" cy="4.6" r="2.3"/><circle cx="15.2" cy="7.6" r="2.3"/><circle cx="13.6" cy="12.5" r="2.3"/><circle cx="8.4" cy="12.5" r="2.3"/><circle cx="6.8" cy="7.6" r="2.3"/><path d="M11 15V20"/></svg>Hall of Fame</a>
+<p class="eb" style="padding: 16px 10px 4px; font-size: 11px">Pianificazione</p>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 3H19V19H3ZM3 11H19M11 3V11M8 11V19M14 11V19"/></svg>Allocazione</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="11" r="4"/><path d="M11 2V4M11 18V20M2 11H4M18 11H20M4.6 4.6L6 6M16 16L17.4 17.4M4.6 17.4L6 16M16 6L17.4 4.6"/></svg>FIRE e Simulazioni</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 9C6 5 16 5 16 9ZM7 9C7 15 9 18 11 19.5C13 18 15 15 15 9M11 5.5V3"/></svg>Previdenza</a>
+<div style="flex: 1"></div>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 12C8 9 14 9 14 12C14 16 12 19 11 19C10 19 8 16 8 12ZM8.5 13H13.5M9.2 16H12.8M9 10C5 6 3 9 6 11.5M13 10C17 6 19 9 16 11.5M10 9L9 6M12 9L13 6"/></svg>Assistente</a>
+<a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M11 3V10M8 10H14M8 10C8 15 9.5 18 11 20C12.5 18 14 15 14 10"/></svg>Impostazioni</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="oklch(0.50 0.10 145)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 19V9L11 3L19 9V19ZM3 9H19M11 3V19M7 9V19M15 9V19"/></svg>
+<p class="eb" style="font-size: 13px">Panoramica</p>
+<span class="m" style="flex: 1">giovedì 27 agosto 2026 · aggiornata alle 09:12</span>
+<button type="button" style="font: 500 13px Geist, sans-serif; color: oklch(0.98 0.012 100); background: var(--pri); border: 0; border-radius: 3px; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; "><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6V18M6 12H18M11 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg>Crea snapshot</button>
+</header>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 10px; color: oklch(0.50 0.10 145)"><span style="flex: 1; height: 1px; background: currentColor; opacity: .6"></span><svg width="34" height="14" viewBox="0 0 34 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M1 7H33M17 7C13 7 10 5 10 1C14 1 17 3 17 7M17 7C21 7 24 9 24 13C20 13 17 11 17 7"/></svg><span style="flex: 1; height: 1px; background: currentColor; opacity: .6"></span></div>
+<section aria-label="La serra degli obiettivi" style="display: flex; flex-wrap: wrap; background: oklch(0.98 0.012 100 / 80%); border: 1px solid var(--bd); border-radius: 3px">
+<div style="flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; gap: 12px; padding: 8px 18px 10px"><svg width="40" height="56" viewBox="0 0 40 56" fill="none" stroke="oklch(0.50 0.10 145)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10 44H30M12 44L14 54H26L28 44M20 44V13M20 38C15 38 12 35 12 31C17 31 20 34 20 38M20 38C25 38 28 35 28 31C23 31 20 34 20 38M20 29C15 29 12 26 12 22C17 22 20 25 20 29M20 29C25 29 28 26 28 22C23 22 20 25 20 29M20 20C15 20 12 17 12 13C17 13 20 16 20 20M20 20C25 20 28 17 28 13C23 13 20 16 20 20"/><circle cx="20" cy="10" r="3" fill="oklch(0.68 0.13 80)" stroke="oklch(0.50 0.11 75)"/></svg><div style="min-width: 0; padding-bottom: 2px"><div class="h" style="font-size: 19px; line-height: 1.1">Fondo di emergenza</div><div class="n m" style="font-size: 12px">82,7%</div></div></div>
+<div style="flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; gap: 12px; padding: 8px 18px 10px"><svg width="40" height="56" viewBox="0 0 40 56" fill="none" stroke="oklch(0.50 0.10 145)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10 44H30M12 44L14 54H26L28 44M20 44V31M20 38C15 38 12 35 12 31C17 31 20 34 20 38M20 38C25 38 28 35 28 31C23 31 20 34 20 38"/></svg><div style="min-width: 0; padding-bottom: 2px"><div class="h" style="font-size: 19px; line-height: 1.1">Casa</div><div class="n m" style="font-size: 12px">39,4%</div></div></div>
+<div style="flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; gap: 12px; padding: 8px 18px 10px"><svg width="40" height="56" viewBox="0 0 40 56" fill="none" stroke="oklch(0.50 0.10 145)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10 44H30M12 44L14 54H26L28 44M20 44V22M20 38C15 38 12 35 12 31C17 31 20 34 20 38M20 38C25 38 28 35 28 31C23 31 20 34 20 38M20 29C15 29 12 26 12 22C17 22 20 25 20 29M20 29C25 29 28 26 28 22C23 22 20 25 20 29"/></svg><div style="min-width: 0; padding-bottom: 2px"><div class="h" style="font-size: 19px; line-height: 1.1">Viaggio in Giappone</div><div class="n m" style="font-size: 12px">72,5%</div></div></div>
+</section>
+
+<section style="padding: 4px 0 4px; max-width: 900px">
+<h1 class="h" style="margin: 0 0 6px; font-size: 40px; line-height: 1.15; text-wrap: balance">Ad agosto il patrimonio è salito di <span class="n" style="font-size: 0.88em; text-transform: none; letter-spacing: 0; font-style: normal">3.180 €</span></h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--mut)">Dal mercato arrivano 2.360 €, dai versamenti 820 €. Le uscite del mese sono sotto luglio del 18,3%.</p>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px">
+
+<section class="t" style="grid-column: span 5; grid-row: span 2; display: flex; flex-direction: column; gap: 14px">
+<p class="eb">Patrimonio</p>
+<div class="n" style="font-size: 44px; font-weight: 500; letter-spacing: -0.02em">187.420 €</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span class="n" style="font-size: 12px; padding: 3px 8px; border: 1px solid var(--bd); border-radius: 999px; color: var(--pos)">mese +3.180 € · +1,73%</span>
+<span class="n" style="font-size: 12px; padding: 3px 8px; border: 1px solid var(--bd); border-radius: 999px; color: var(--pos)">anno +25.720 € · +15,91%</span>
+</div>
+<div style="position: relative">
+<svg viewBox="0 0 480 150" style="width: 100%; height: auto; display: block" role="img" aria-label="Patrimonio da settembre 2025 ad agosto 2026: da 152.300 a 187.420 euro">
+<g stroke="oklch(0.50 0.10 145 / 55%)" stroke-width="1.2" stroke-dasharray="0.1 5" stroke-linecap="round"><path d="M0 15H440M0 60H440M0 105H440"/></g>
+
+<g class="n" font-size="10" fill="oklch(0.40 0.035 150)"><text x="446" y="18">185k</text><text x="446" y="63">170k</text><text x="446" y="108">155k</text></g>
+<path d="M0 113.1L40 102.3L80 107.7L120 84.9L160 79.8L200 66.3L240 71.4L280 52.2L320 40.8L360 33.3L400 17.3L440 7.7V128H0Z" fill="oklch(0.55 0.12 140 / 9%)"/>
+<path d="M0 113.1L40 102.3L80 107.7L120 84.9L160 79.8L200 66.3L240 71.4L280 52.2L320 40.8L360 33.3L400 17.3L440 7.7" fill="none" stroke="oklch(0.45 0.10 265)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 128H440" stroke="oklch(0.50 0.10 145)" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M440 7.7C440 2.7 443.5 0.9 448.5 0.9C448.5 5.9 445 7.7 440 7.7Z" fill="oklch(0.55 0.12 140 / 35%)" stroke="oklch(0.50 0.10 145)" stroke-width="1.3" stroke-linejoin="round"/><circle cx="440" cy="7.7" r="1.6" fill="oklch(0.50 0.10 145)"/>
+<g class="n" font-size="10" fill="oklch(0.40 0.035 150)"><text x="0" y="144">set 25</text><text x="200" y="144">feb 26</text><text x="408" y="144">ago 26</text></g>
+</svg>
+<div class="tip" style="position: absolute; right: 9%; top: 26px">
+<div class="h" style="font-size: 13px; color: var(--eb)">agosto 2026</div>
+<div class="n" style="font-size: 14px; font-weight: 500">187.420 €</div>
+</div>
+</div>
+<div>
+<div class="row"><span>Mercato del mese</span><span class="n" style="color: var(--pos)">+2.360 €</span></div>
+<div class="row"><span class="m">Azioni</span><span class="n" style="color: var(--pos)">+2.140 €</span></div>
+<div class="row"><span class="m">Criptovalute</span><span class="n" style="color: var(--pos)">+410 €</span></div>
+<div class="row"><span class="m">Obbligazioni</span><span class="n" style="color: var(--neg)">−190 €</span></div>
+</div>
+<p class="m" style="margin: 0">11 asset · profilo d'esempio</p>
+</section>
+
+<section class="t" style="grid-column: span 3">
+<p class="eb">Sintesi</p>
+<div style="margin-top: 10px">
+<div class="row" style="border-top: 0"><span>Liquidità</span><span class="n">22.678 €</span></div>
+<div class="row"><span>Investito</span><span class="n">164.742 €</span></div>
+<div class="row"><span>Da inizio anno</span><span class="n" style="color: var(--pos)">+15,91%</span></div>
+<div class="row"><span>Strumenti</span><span class="n">11</span></div>
+</div>
+</section>
+
+<section class="t" style="grid-column: span 4">
+<p class="eb">Cashflow · agosto</p>
+<div style="margin-top: 10px">
+<div class="row" style="border-top: 0"><span>Entrate</span><span class="n">2.980 €</span></div>
+<div class="row"><span>Uscite</span><span class="n">1.780 €</span></div>
+<div class="row"><span style="font-weight: 500">Risparmio</span><span class="n" style="color: var(--pos); font-weight: 500">+1.200 € · 40,3%</span></div>
+</div>
+<div style="margin-top: 10px; height: 8px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="width: 59.7%; height: 100%; background: oklch(0.45 0.10 265)"></div></div>
+<p class="m" style="margin: 8px 0 0">Uscite al 59,7% delle entrate; a luglio erano 2.180 €.</p>
+</section>
+
+<section class="t" style="grid-column: span 4">
+<p class="eb">Composizione</p>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 12px">
+<svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Sei classi: azioni 58,4%, obbligazioni 18,2%, liquidità 12,1%, immobili 6,9%, criptovalute 2,7%, materie prime 1,7%" style="flex: none"><g fill="none" stroke-width="13" transform="rotate(-90 56 56)">
+<circle cx="56" cy="56" r="42" stroke="oklch(0.45 0.10 265)" stroke-dasharray="152.1 263.9"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.55 0.12 140)" stroke-dasharray="46 263.9" stroke-dashoffset="-154.1"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.68 0.13 80)" stroke-dasharray="29.9 263.9" stroke-dashoffset="-202.1"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.52 0.15 10)" stroke-dasharray="16.2 263.9" stroke-dashoffset="-234"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.42 0.11 320)" stroke-dasharray="5.1 263.9" stroke-dashoffset="-252.2"/>
+<circle cx="56" cy="56" r="42" stroke="oklch(0.55 0.08 200)" stroke-dasharray="2.6 263.9" stroke-dashoffset="-259.3"/>
+</g><circle cx="56" cy="56" r="33" fill="none" stroke="oklch(0.50 0.10 145 / 70%)" stroke-width="1.2" stroke-dasharray="0.1 4.5" stroke-linecap="round"/></svg>
+<div style="flex: 1 1 150px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 999px; flex: none; background: oklch(0.45 0.10 265)"></span><span style="flex: 1">Azioni</span><span class="n">58,4%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 999px; flex: none; background: oklch(0.55 0.12 140)"></span><span style="flex: 1">Obbligazioni</span><span class="n">18,2%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 999px; flex: none; background: oklch(0.68 0.13 80)"></span><span style="flex: 1">Liquidità</span><span class="n">12,1%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 999px; flex: none; background: oklch(0.52 0.15 10)"></span><span style="flex: 1">Immobili</span><span class="n">6,9%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 999px; flex: none; background: oklch(0.42 0.11 320)"></span><span style="flex: 1">Criptovalute</span><span class="n">2,7%</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0"><span style="width: 10px; height: 10px; border-radius: 999px; flex: none; background: oklch(0.55 0.08 200)"></span><span style="flex: 1">Materie Prime</span><span class="n">1,7%</span></div>
+</div>
+</div>
+</section>
+
+<section class="t" style="grid-column: span 3">
+<p class="eb">Obiettivi</p>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px">
+<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>Fondo di emergenza</span><span class="n">82,7%</span></div>
+<div style="margin-top: 5px; height: 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="height: 100%; width: 82.7%; background: oklch(0.55 0.12 140)"></div></div>
+<div class="n m" style="font-size: 11px; margin-top: 3px">12.400 € di 15.000 €</div></div>
+<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>Casa</span><span class="n">39,4%</span></div>
+<div style="margin-top: 5px; height: 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="height: 100%; width: 39.4%; background: oklch(0.52 0.15 10)"></div></div>
+<div class="n m" style="font-size: 11px; margin-top: 3px">31.500 € di 80.000 €</div></div>
+<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>Viaggio in Giappone</span><span class="n">72,5%</span></div>
+<div style="margin-top: 5px; height: 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--track)"><div style="height: 100%; width: 72.5%; background: oklch(0.55 0.08 200)"></div></div>
+<div class="n m" style="font-size: 11px; margin-top: 3px">4.350 € di 6.000 €</div></div>
+</div>
+</section>
+
+</div>
+</main>
+</div>
+</body>
+</html>

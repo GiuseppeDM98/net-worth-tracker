@@ -1,0 +1,78 @@
+/* The Egeo costume, worn only inside the dashboard and its dialogs. */
+[data-theme="egeo"] [data-costume-scope] {
+  --radius: 0.3125rem;
+  --radius-2xl: 0.25rem;
+  --costume-ground: repeating-linear-gradient(92deg, oklch(0.925 0.035 85) 0 3px, oklch(0.915 0.038 82) 3px 4px,
+    oklch(0.93 0.033 88) 4px 9px);
+  --costume-ornament: oklch(0.62 0.11 80);
+  --costume-tile-image: linear-gradient(var(--costume-ornament),var(--costume-ornament));
+  --costume-tile-image-position: left top;
+  /* 4px: the tile's 1px border covers the top one, the cap shows 3px. */
+  --costume-tile-image-size: 100% 4px;
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-marcellus), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-heading-weight: 400;
+  --costume-heading-tracking: 0.01em;
+  --costume-heading-case: none;
+  --costume-heading-size: 34px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.47 0.10 70);
+  --costume-eyebrow-weight: 400;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 12px;
+  --costume-eyebrow-tracking: 0.08em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 19px;
+  --costume-header-band: repeating-linear-gradient(90deg, var(--costume-ornament) 0 9px, transparent 9px 15px);
+  --costume-header-band-height: 7px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: initial;
+  --costume-control-chip-radius: initial;
+  --costume-control-switch-on: var(--primary);
+  /* The AI accent reads 4,48:1 on 40 % of this theme's muted over the card: the generated sub-tiles sit on the card. */
+  --costume-page-generated-fill: var(--card);
+  /* Egeo has no second tone: its accent is the sea of the primary. */
+  --costume-accent: var(--primary);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 45%, transparent);
+  /* The frieze's step: 9 on, 6 off. */
+  --costume-chart-grid-dash: 9 6;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.09;
+  --costume-chart-area-bottom: 0.09;
+  --costume-chart-hero-width: 1.8;
+  /* A gold line inside the ring, at 69 % of the radius. */
+  --costume-ring-image: radial-gradient(closest-side, transparent calc(69% - 0.5px), var(--costume-ornament) calc(69% - 0.5px), var(--costume-ornament) calc(69% + 0.5px), transparent calc(69% + 0.5px));
+  /* The tooltip wears the tile's gold cap, 3px. */
+  --costume-tip-background: linear-gradient(var(--costume-ornament),var(--costume-ornament)) left top / 100% 3px no-repeat,
+    var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 6px 16px color-mix(in oklch, var(--foreground) 12%, transparent);
+  --costume-icon-stroke: 1.6;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="egeo"] [data-costume-scope] {
+  --costume-ground: var(--background);
+  --costume-ornament: oklch(0.72 0.11 82);
+  --costume-eyebrow-color: oklch(0.80 0.09 82);
+}

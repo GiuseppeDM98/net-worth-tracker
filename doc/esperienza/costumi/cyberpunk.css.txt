@@ -1,0 +1,88 @@
+/* The Neon costume, worn only inside the dashboard and its dialogs. */
+[data-theme="cyberpunk"] [data-costume-scope] {
+  --radius: 14px;
+  --radius-2xl: 14px;
+  /* A wall at night: a pink glow from the top left, a mint one from the bottom right, and the bricks. The bricks are a drawing, their stroke spelled out per face. */
+  --costume-ground: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='44'%3E%3Cpath d='M0 .5H56M0 22.5H56M.5 0V22M28.5 22V44' stroke='black' stroke-opacity='.04' fill='none'/%3E%3C/svg%3E"),
+    var(--background);
+  --costume-ornament: oklch(0.6726 0.2904 341.4084);
+  --costume-tile-image: none;
+  --costume-tile-image-position: 0 0;
+  --costume-tile-image-size: auto;
+  /* A sign switched on: a halo of the ornament round the tile and a fainter one inside it. */
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  /* The tube: the ornament at 55 %. The theme's `--border` stays the rule of rows and inputs. */
+  --costume-tile-border-color: color-mix(in oklch, var(--costume-ornament) 55%, transparent);
+  --costume-heading-font: var(--font-tilt-neon), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-heading-weight: 400;
+  --costume-heading-tracking: 0.005em;
+  --costume-heading-case: none;
+  --costume-heading-size: 38px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.48 0.205 341);
+  --costume-eyebrow-weight: 400;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 13px;
+  --costume-eyebrow-tracking: 0.13em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 21px;
+  /* A tube of 2px: pink, a break, a short stretch of mint, a break, pink. */
+  --costume-header-band: linear-gradient(90deg, var(--costume-ornament) 0 46%, transparent 46% 48%, var(--costume-accent) 48% 52%, transparent 52% 54%, var(--costume-ornament) 54%);
+  --costume-header-band-height: 2px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: initial;
+  --costume-control-chip-radius: initial;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.56 0.11 171);
+  --costume-chart-grid: color-mix(in oklch, var(--foreground) 9%, transparent);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  /* A halo of light round every recharts line. A function, never a reference. */
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.07;
+  --costume-chart-area-bottom: 0.07;
+  --costume-chart-hero-width: 2.4;
+  /* Two tubes: the accent at 71 % of the radius, the ornament at 65 %. */
+  --costume-ring-image: radial-gradient(closest-side, transparent calc(71% - 0.65px), var(--costume-accent) calc(71% - 0.65px), var(--costume-accent) calc(71% + 0.65px), transparent calc(71% + 0.65px)),
+    radial-gradient(closest-side, transparent calc(65% - 0.5px), color-mix(in oklch, var(--costume-ornament) 70%, transparent) calc(65% - 0.5px), color-mix(in oklch, var(--costume-ornament) 70%, transparent) calc(65% + 0.5px), transparent calc(65% + 0.5px));
+  --costume-tip-background: var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 6px 18px color-mix(in oklch, var(--costume-ornament) 25%, transparent);
+  --costume-icon-stroke: 1.9;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="cyberpunk"] [data-costume-scope] {
+  --costume-ground: radial-gradient(circle at 8% 0%, oklch(0.6726 0.2904 341.4084 / 16%) 0, transparent 520px),
+    radial-gradient(circle at 96% 100%, oklch(0.8903 0.1739 171.2690 / 8%) 0, transparent 520px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='44'%3E%3Cpath d='M0 .5H56M0 22.5H56M.5 0V22M28.5 22V44' stroke='white' stroke-opacity='.05' fill='none'/%3E%3C/svg%3E"),
+    var(--background);
+  --costume-tile-shadow: 0 0 22px color-mix(in oklch, var(--costume-ornament) 24%, transparent),inset 0 0 26px color-mix(in oklch, var(--costume-ornament) 7%, transparent);
+  --costume-heading-shadow: 0 0 16px color-mix(in oklch, var(--costume-ornament) 75%, transparent);
+  --costume-eyebrow-color: oklch(0.8903 0.1739 171.269);
+  --costume-eyebrow-shadow: 0 0 10px color-mix(in oklch, var(--costume-accent) 60%, transparent);
+  --costume-primary-glow: 0 0 20px color-mix(in oklch, var(--costume-ornament) 70%, transparent);
+  --costume-accent: oklch(0.8903 0.1739 171.269);
+  --costume-chart-line-filter: drop-shadow(0 0 4px color-mix(in oklch, var(--foreground) 45%, transparent));
+  --costume-tip-background: var(--muted);
+  --costume-tip-shadow: 0 0 18px color-mix(in oklch, var(--costume-ornament) 60%, transparent);
+}

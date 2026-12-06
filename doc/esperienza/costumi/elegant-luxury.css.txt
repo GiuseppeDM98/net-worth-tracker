@@ -1,0 +1,104 @@
+/* The Velluto costume, worn only inside the dashboard and its dialogs. */
+[data-theme="elegant-luxury"] [data-costume-scope] {
+  --radius: 6px;
+  --radius-2xl: 6px;
+  /* A theatre's wallpaper: a gold thread every 44px, a faint red stripe every other one. */
+  --costume-ground: repeating-linear-gradient(90deg, transparent 0 43px, oklch(0.76 0.105 85 / 26%) 43px 44px, oklch(0.4650 0.1470 24.9381 / 3%) 44px 87px, oklch(0.76 0.105 85 / 26%) 87px 88px),
+    var(--background);
+  --costume-ornament: oklch(0.465 0.147 24.9381);
+  /* A gilt frieze, 72px, in the middle of the top edge. */
+  --costume-tile-image: linear-gradient(oklch(0.76 0.105 85),oklch(0.76 0.105 85));
+  --costume-tile-image-position: center top;
+  --costume-tile-image-size: 72px 3px;
+  --costume-tile-shadow: 0 16px 30px -22px color-mix(in oklch, var(--primary) 45%, transparent);
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  /* The frame is the costume's gilt: the theme's `--border` is near white, and stays the rule of rows and inputs. */
+  --costume-tile-border-color: oklch(0.83 0.075 85);
+  --costume-heading-font: var(--font-bodoni-moda), Georgia, serif;
+  --costume-heading-weight: 500;
+  --costume-heading-tracking: -0.012em;
+  --costume-heading-case: none;
+  --costume-heading-size: 40px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.465 0.147 24.9381);
+  --costume-eyebrow-weight: 600;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 11.5px;
+  --costume-eyebrow-tracking: 0.18em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 21px;
+  /* A festoon: a gold line and its scallops, one every 24px. */
+  --costume-header-band: linear-gradient(oklch(0.76 0.105 85), oklch(0.76 0.105 85)) left top / 100% 1px no-repeat,
+    radial-gradient(circle at 50% 0, transparent 0 9.4px, oklch(0.76 0.105 85) 9.4px 10.6px, transparent 10.6px) center top / 24px 12px repeat-x;
+  --costume-header-band-height: 12px;
+  --costume-primary-glow: 0 0 0 1px var(--card), 0 0 0 2px oklch(0.76 0.105 85);
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 3px;
+  --costume-control-chip-radius: 3px;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.6 0.115 80);
+  --costume-chart-grid: oklch(0.76 0.105 85 / 45%);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.11;
+  --costume-chart-area-bottom: 0.11;
+  --costume-chart-hero-width: 1.7;
+  /* Twenty-four pearls inside the ring, at 69 % of its radius. */
+  --costume-ring-image: radial-gradient(circle at 84.5% 50%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 83.32% 58.93%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 79.88% 67.25%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 74.4% 74.4%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 67.25% 79.88%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 58.93% 83.32%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 50% 84.5%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 41.07% 83.32%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 32.75% 79.88%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 25.6% 74.4%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 20.12% 67.25%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 16.68% 58.93%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 15.5% 50%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 16.68% 41.07%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 20.12% 32.75%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 25.6% 25.6%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 32.75% 20.12%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 41.07% 16.68%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 50% 15.5%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 58.93% 16.68%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 67.25% 20.12%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 74.4% 25.6%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 79.88% 32.75%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px),
+    radial-gradient(circle at 83.32% 41.07%, oklch(0.76 0.105 85) 0 1.25px, transparent 1.75px);
+  --costume-tip-background: var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px oklch(0.76 0.105 85 / 70%), 0 12px 24px -8px color-mix(in oklch, var(--primary) 35%, transparent);
+  --costume-icon-stroke: 1.35;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="elegant-luxury"] [data-costume-scope] {
+  --costume-ground: repeating-linear-gradient(90deg, transparent 0 43px, oklch(0.76 0.105 85 / 16%) 43px 44px, oklch(0.76 0.105 85 / 3%) 44px 87px, oklch(0.76 0.105 85 / 16%) 87px 88px),
+    var(--background);
+  --costume-ornament: oklch(0.76 0.105 85);
+  --costume-tile-shadow: none;
+  --costume-tile-border-color: oklch(0.5 0.06 80);
+  --costume-eyebrow-color: oklch(0.8 0.1 85);
+  --costume-accent: oklch(0.7 0.15 25);
+}

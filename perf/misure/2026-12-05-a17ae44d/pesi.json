@@ -1,0 +1,1843 @@
+{
+  "meta": {
+    "at": "2026-12-05T12:06:36.294Z",
+    "commit": "a17ae44d",
+    "dist": ".next-perf",
+    "unit": "KB = 1024 bytes; gz = Node zlib gzipSync, as perf:budget"
+  },
+  "shared": {
+    "dashboardChunks": 23,
+    "dashboardGzKB": 538.5,
+    "everywhereChunks": 15,
+    "everywhereGzKB": 464.1
+  },
+  "surfaces": [
+    {
+      "surface": "landing",
+      "href": "/",
+      "status": 200,
+      "htmlKB": 14.4,
+      "htmlGzKB": 3.9,
+      "visibleTextChars": 46,
+      "js": {
+        "chunks": 21,
+        "rawKB": 1695.2,
+        "gzKB": 526.9
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "login",
+      "href": "/login",
+      "status": 200,
+      "htmlKB": 22.8,
+      "htmlGzKB": 6,
+      "visibleTextChars": 362,
+      "js": {
+        "chunks": 17,
+        "rawKB": 1560.2,
+        "gzKB": 479.1
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "register",
+      "href": "/register",
+      "status": 200,
+      "htmlKB": 26.6,
+      "htmlGzKB": 6.2,
+      "visibleTextChars": 423,
+      "js": {
+        "chunks": 17,
+        "rawKB": 1563.4,
+        "gzKB": 480.4
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "panoramica",
+      "href": "/dashboard",
+      "status": 200,
+      "htmlKB": 65.2,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 33,
+        "rawKB": 2031.8,
+        "gzKB": 639.7
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "patrimonio",
+      "href": "/dashboard/assets",
+      "status": 200,
+      "htmlKB": 67.5,
+      "htmlGzKB": 9.8,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 41,
+        "rawKB": 2431.7,
+        "gzKB": 765.4
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "cashflow",
+      "href": "/dashboard/cashflow",
+      "status": 200,
+      "htmlKB": 67.3,
+      "htmlGzKB": 9.8,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 41,
+        "rawKB": 2542.1,
+        "gzKB": 800.9
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "analisi",
+      "href": "/dashboard/analisi",
+      "status": 200,
+      "htmlKB": 65.6,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 33,
+        "rawKB": 2108.9,
+        "gzKB": 661.7
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "rendimenti",
+      "href": "/dashboard/performance",
+      "status": 200,
+      "htmlKB": 65.6,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 33,
+        "rawKB": 2107,
+        "gzKB": 661.7
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "storico",
+      "href": "/dashboard/history",
+      "status": 200,
+      "htmlKB": 66.3,
+      "htmlGzKB": 9.6,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 36,
+        "rawKB": 2532.3,
+        "gzKB": 784.3
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "hall-of-fame",
+      "href": "/dashboard/hall-of-fame",
+      "status": 200,
+      "htmlKB": 65.4,
+      "htmlGzKB": 9.4,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 32,
+        "rawKB": 2005.4,
+        "gzKB": 628.1
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "allocazione",
+      "href": "/dashboard/allocation",
+      "status": 200,
+      "htmlKB": 64.6,
+      "htmlGzKB": 9.3,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 29,
+        "rawKB": 1964.6,
+        "gzKB": 617.6
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "accumulo",
+      "href": "/dashboard/allocation?tab=accumulo",
+      "status": 200,
+      "htmlKB": 64.6,
+      "htmlGzKB": 9.3,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 29,
+        "rawKB": 1964.6,
+        "gzKB": 617.6
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "fire",
+      "href": "/dashboard/fire-simulations",
+      "status": 200,
+      "htmlKB": 65.9,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 34,
+        "rawKB": 2413.7,
+        "gzKB": 747.2
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "previdenza",
+      "href": "/dashboard/pension",
+      "status": 200,
+      "htmlKB": 64.9,
+      "htmlGzKB": 9.3,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 30,
+        "rawKB": 1946.8,
+        "gzKB": 609.1
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "impostazioni",
+      "href": "/dashboard/settings",
+      "status": 200,
+      "htmlKB": 66,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 35,
+        "rawKB": 2384.1,
+        "gzKB": 741.9
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "piano",
+      "href": "/dashboard/allocation/piano",
+      "status": 200,
+      "htmlKB": 66.5,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 36,
+        "rawKB": 2190.2,
+        "gzKB": 687
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "consulente",
+      "href": "/dashboard/allocation/consulente",
+      "status": 200,
+      "htmlKB": 65.5,
+      "htmlGzKB": 9.3,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 33,
+        "rawKB": 2295.5,
+        "gzKB": 714.6
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 0,
+        "rawKB": 0
+      }
+    },
+    {
+      "surface": "compravendita",
+      "href": "/dashboard/assets/compravendita",
+      "status": 200,
+      "htmlKB": 65.1,
+      "htmlGzKB": 9.4,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 30,
+        "rawKB": 1941.9,
+        "gzKB": 604.3
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "assistente",
+      "href": "/dashboard/assistant",
+      "status": 200,
+      "htmlKB": 66.5,
+      "htmlGzKB": 9.6,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 38,
+        "rawKB": 2438.4,
+        "gzKB": 764.8
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 220.2,
+        "gzKB": 38.5
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    }
+  ],
+  "libraries": {
+    "firebase/auth": [
+      {
+        "chunk": "0__jtjrs38m05.js",
+        "rawKB": 36.5,
+        "gzKB": 13.5,
+        "initialOn": [
+          "landing"
+        ]
+      },
+      {
+        "chunk": "1qtlbufpfqzyp.js",
+        "rawKB": 34.5,
+        "gzKB": 12.7,
+        "initialOn": [
+          "login"
+        ]
+      },
+      {
+        "chunk": "2ggvvft8t75s8.js",
+        "rawKB": 28.7,
+        "gzKB": 10.4,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "2kbznm404vb_q.js",
+        "rawKB": 653.3,
+        "gzKB": 192.7,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "35dxx8w7b2goi.js",
+        "rawKB": 27.3,
+        "gzKB": 10.4,
+        "initialOn": [
+          "register"
+        ]
+      }
+    ],
+    "firebase/firestore": [
+      {
+        "chunk": "2kbznm404vb_q.js",
+        "rawKB": 653.3,
+        "gzKB": 192.7,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      }
+    ],
+    "firebase/app": [],
+    "radix-ui": [
+      {
+        "chunk": "081vh6db4orim.js",
+        "rawKB": 23.1,
+        "gzKB": 7.1,
+        "initialOn": [
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "0xwmdx9kcy78y.js",
+        "rawKB": 41.6,
+        "gzKB": 14.6,
+        "initialOn": [
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "26acuzfsubqhw.js",
+        "rawKB": 20.1,
+        "gzKB": 7.1,
+        "initialOn": [
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "2fof81dag3-na.js",
+        "rawKB": 25.3,
+        "gzKB": 10,
+        "initialOn": [
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "43tdyf93h0awh.js",
+        "rawKB": 26.4,
+        "gzKB": 9,
+        "initialOn": [
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "storico",
+          "hall-of-fame",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      }
+    ],
+    "date-fns/locale it": [
+      {
+        "chunk": "05603n49bkuhr.js",
+        "rawKB": 33.6,
+        "gzKB": 9.8,
+        "initialOn": [
+          "landing",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "28cmjo3-puqrj.js",
+        "rawKB": 48.3,
+        "gzKB": 14.7,
+        "initialOn": []
+      }
+    ],
+    "papaparse": [
+      {
+        "chunk": "37b_hfg8lv6jv.js",
+        "rawKB": 187.2,
+        "gzKB": 58.4,
+        "initialOn": [
+          "impostazioni"
+        ]
+      }
+    ],
+    "framer-motion": [
+      {
+        "chunk": "19ulc3z0fs38l.js",
+        "rawKB": 123.2,
+        "gzKB": 41.2,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      }
+    ],
+    "recharts": [
+      {
+        "chunk": "1g-kn-xi8slf9.js",
+        "rawKB": 335.5,
+        "gzKB": 93.3,
+        "initialOn": [
+          "storico",
+          "fire"
+        ]
+      }
+    ],
+    "@tanstack/react-query": [
+      {
+        "chunk": "2ggvvft8t75s8.js",
+        "rawKB": 28.7,
+        "gzKB": 10.4,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      }
+    ],
+    "react-dom": [
+      {
+        "chunk": "2705xwnn2e-cz.js",
+        "rawKB": 224,
+        "gzKB": 70.1,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      }
+    ],
+    "zod": [
+      {
+        "chunk": "0k29aidzbbtb9.js",
+        "rawKB": 117.9,
+        "gzKB": 33.1,
+        "initialOn": [
+          "patrimonio",
+          "cashflow",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "37qu3j4u8a7sy.js",
+        "rawKB": 34.5,
+        "gzKB": 11.8,
+        "initialOn": [
+          "patrimonio",
+          "cashflow",
+          "impostazioni"
+        ]
+      }
+    ],
+    "lucide-react": [
+      {
+        "chunk": "2ggvvft8t75s8.js",
+        "rawKB": 28.7,
+        "gzKB": 10.4,
+        "initialOn": [
+          "landing",
+          "login",
+          "register",
+          "panoramica",
+          "patrimonio",
+          "cashflow",
+          "analisi",
+          "rendimenti",
+          "storico",
+          "hall-of-fame",
+          "allocazione",
+          "accumulo",
+          "fire",
+          "previdenza",
+          "impostazioni",
+          "piano",
+          "consulente",
+          "compravendita",
+          "assistente"
+        ]
+      }
+    ]
+  },
+  "initialChunks": [
+    {
+      "chunk": "2kbznm404vb_q.js",
+      "rawKB": 653.3,
+      "gzKB": 192.7,
+      "loadedBy": 19,
+      "libraries": [
+        "firebase/auth",
+        "firebase/firestore"
+      ]
+    },
+    {
+      "chunk": "1g-kn-xi8slf9.js",
+      "rawKB": 335.5,
+      "gzKB": 93.3,
+      "loadedBy": 2,
+      "libraries": [
+        "recharts"
+      ]
+    },
+    {
+      "chunk": "2705xwnn2e-cz.js",
+      "rawKB": 224,
+      "gzKB": 70.1,
+      "loadedBy": 19,
+      "libraries": [
+        "react-dom"
+      ]
+    },
+    {
+      "chunk": "37b_hfg8lv6jv.js",
+      "rawKB": 187.2,
+      "gzKB": 58.4,
+      "loadedBy": 1,
+      "libraries": [
+        "papaparse"
+      ]
+    },
+    {
+      "chunk": "0v4zhd0h6s9uk.js",
+      "rawKB": 161.5,
+      "gzKB": 53.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "35hh3420jolq_.js",
+      "rawKB": 143.4,
+      "gzKB": 49.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1f22mxmtkqbgl.js",
+      "rawKB": 156.7,
+      "gzKB": 43.4,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "3r8q3ppdbh4ee.js",
+      "rawKB": 125.2,
+      "gzKB": 42.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1wqk2y1awsu16.js",
+      "rawKB": 120.3,
+      "gzKB": 41.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "19ulc3z0fs38l.js",
+      "rawKB": 123.2,
+      "gzKB": 41.2,
+      "loadedBy": 19,
+      "libraries": [
+        "framer-motion"
+      ]
+    },
+    {
+      "chunk": "0ysjlc1p44wla.js",
+      "rawKB": 137.6,
+      "gzKB": 41.2,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "3p-25i1mrcw9a.js",
+      "rawKB": 117.1,
+      "gzKB": 39.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0cz1d0mv5g_q7.js",
+      "rawKB": 110,
+      "gzKB": 38.7,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "3bjg9q2qvcfij.js",
+      "rawKB": 104.8,
+      "gzKB": 36.7,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "2pxwc3fzyoy0i.js",
+      "rawKB": 106.6,
+      "gzKB": 34.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0k29aidzbbtb9.js",
+      "rawKB": 117.9,
+      "gzKB": 33.1,
+      "loadedBy": 6,
+      "libraries": [
+        "zod"
+      ]
+    },
+    {
+      "chunk": "22kn06zyxegmi.js",
+      "rawKB": 95.2,
+      "gzKB": 32.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3w63lfcmz8w1b.js",
+      "rawKB": 91.8,
+      "gzKB": 31.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "02bd_b07kvau5.js",
+      "rawKB": 70.6,
+      "gzKB": 24.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2fz4acptqo_0b.js",
+      "rawKB": 79.8,
+      "gzKB": 23.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1hkc_kxmbi8u5.js",
+      "rawKB": 63.6,
+      "gzKB": 22.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3e4w04rfuvugr.js",
+      "rawKB": 64.6,
+      "gzKB": 21.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3jkskctxsw6zd.js",
+      "rawKB": 69,
+      "gzKB": 21.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "213tc54o2af7k.js",
+      "rawKB": 60,
+      "gzKB": 20.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1b6f5g4q559ug.js",
+      "rawKB": 55.7,
+      "gzKB": 20.2,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "0mtsr3yxwoa6c.js",
+      "rawKB": 61.9,
+      "gzKB": 19.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "18ul8-l_axo24.js",
+      "rawKB": 51.7,
+      "gzKB": 19.1,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "15205p6bf27v-.js",
+      "rawKB": 51.9,
+      "gzKB": 18.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3-10pybupy4u7.js",
+      "rawKB": 51.5,
+      "gzKB": 17,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "0lo21bqiq3tme.js",
+      "rawKB": 51.1,
+      "gzKB": 16.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1h-r1jtq_dz9x.js",
+      "rawKB": 44.8,
+      "gzKB": 16.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1oh_lx4m1geqw.js",
+      "rawKB": 43.5,
+      "gzKB": 16.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2u3fkihf4ypul.js",
+      "rawKB": 55,
+      "gzKB": 16,
+      "loadedBy": 16,
+      "libraries": []
+    },
+    {
+      "chunk": "44movcpqgbdr2.js",
+      "rawKB": 41.6,
+      "gzKB": 15.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "20ca6y6j_3yxc.js",
+      "rawKB": 42.8,
+      "gzKB": 15,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0xwmdx9kcy78y.js",
+      "rawKB": 41.6,
+      "gzKB": 14.6,
+      "loadedBy": 16,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "0rdyu2dl9dp4o.js",
+      "rawKB": 39.9,
+      "gzKB": 14.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3fs8wk_eljxna.js",
+      "rawKB": 45.2,
+      "gzKB": 14.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1k4804g98-yn6.js",
+      "rawKB": 36.1,
+      "gzKB": 14.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1nk8v135i4sso.js",
+      "rawKB": 40,
+      "gzKB": 13.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0__jtjrs38m05.js",
+      "rawKB": 36.5,
+      "gzKB": 13.5,
+      "loadedBy": 1,
+      "libraries": [
+        "firebase/auth"
+      ]
+    },
+    {
+      "chunk": "0cakwlsih2u1l.js",
+      "rawKB": 38.1,
+      "gzKB": 13.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3-t6ej-pza-av.js",
+      "rawKB": 33.8,
+      "gzKB": 12.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1qtlbufpfqzyp.js",
+      "rawKB": 34.5,
+      "gzKB": 12.7,
+      "loadedBy": 1,
+      "libraries": [
+        "firebase/auth"
+      ]
+    },
+    {
+      "chunk": "0fiuug1u6fzqk.js",
+      "rawKB": 31.8,
+      "gzKB": 12.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1-q2whd6gyckc.js",
+      "rawKB": 34.5,
+      "gzKB": 12.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1nhmc6_yuuwc6.js",
+      "rawKB": 37.9,
+      "gzKB": 12.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1iz2gnoqusk1v.js",
+      "rawKB": 33.6,
+      "gzKB": 12.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "181llb8fvl1oj.js",
+      "rawKB": 33.1,
+      "gzKB": 12.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "11jfavv4zn6e4.js",
+      "rawKB": 33,
+      "gzKB": 12.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2g25-bulmucmf.js",
+      "rawKB": 32.1,
+      "gzKB": 12,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3pli-ogg3_i9g.js",
+      "rawKB": 33.6,
+      "gzKB": 11.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "238vgl0vuuae2.js",
+      "rawKB": 29.7,
+      "gzKB": 11.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "37qu3j4u8a7sy.js",
+      "rawKB": 34.5,
+      "gzKB": 11.8,
+      "loadedBy": 3,
+      "libraries": [
+        "zod"
+      ]
+    },
+    {
+      "chunk": "27alf-_ktfloc.js",
+      "rawKB": 31.9,
+      "gzKB": 11.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2fb2hhbt29dxp.js",
+      "rawKB": 32.1,
+      "gzKB": 11.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3-rsc6d_6t9ni.js",
+      "rawKB": 31.6,
+      "gzKB": 11.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3jessnrfccvtt.js",
+      "rawKB": 31.9,
+      "gzKB": 11.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0fllp1klh8ny6.js",
+      "rawKB": 31,
+      "gzKB": 11.1,
+      "loadedBy": 8,
+      "libraries": []
+    },
+    {
+      "chunk": "0xqvq3c_a0rau.js",
+      "rawKB": 31.5,
+      "gzKB": 11,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1__kwissq7-fo.js",
+      "rawKB": 36.6,
+      "gzKB": 10.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2g85jdzs4ts8o.js",
+      "rawKB": 28.1,
+      "gzKB": 10.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3-gpujrl75xgu.js",
+      "rawKB": 27.1,
+      "gzKB": 10.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3bpqcbo_5dt3e.js",
+      "rawKB": 29.5,
+      "gzKB": 10.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3bb_n5n3qr2kc.js",
+      "rawKB": 28.5,
+      "gzKB": 10.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3z2b13-6erpms.js",
+      "rawKB": 28.7,
+      "gzKB": 10.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3tqvk64nbg6nl.js",
+      "rawKB": 35.4,
+      "gzKB": 10.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0xg_7jx2eo5mr.js",
+      "rawKB": 29.7,
+      "gzKB": 10.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "30r4u8s54jiex.js",
+      "rawKB": 27.4,
+      "gzKB": 10.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2ggvvft8t75s8.js",
+      "rawKB": 28.7,
+      "gzKB": 10.4,
+      "loadedBy": 19,
+      "libraries": [
+        "firebase/auth",
+        "@tanstack/react-query",
+        "lucide-react"
+      ]
+    },
+    {
+      "chunk": "35dxx8w7b2goi.js",
+      "rawKB": 27.3,
+      "gzKB": 10.4,
+      "loadedBy": 1,
+      "libraries": [
+        "firebase/auth"
+      ]
+    },
+    {
+      "chunk": "0944yat6quqt7.js",
+      "rawKB": 40.7,
+      "gzKB": 10.3,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "205u7qc9xqixj.js",
+      "rawKB": 36.9,
+      "gzKB": 10.1,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "00rvm57vvehp1.js",
+      "rawKB": 27.4,
+      "gzKB": 10.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2fof81dag3-na.js",
+      "rawKB": 25.3,
+      "gzKB": 10,
+      "loadedBy": 16,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "05603n49bkuhr.js",
+      "rawKB": 33.6,
+      "gzKB": 9.8,
+      "loadedBy": 17,
+      "libraries": [
+        "date-fns/locale it"
+      ]
+    },
+    {
+      "chunk": "236veusrymsw5.js",
+      "rawKB": 28,
+      "gzKB": 9.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3t0usymffvmab.js",
+      "rawKB": 26.1,
+      "gzKB": 9.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3f3_mk1l-x1hz.js",
+      "rawKB": 25.9,
+      "gzKB": 9.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2tr88kf026wev.js",
+      "rawKB": 25,
+      "gzKB": 9.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3od0imalj57jb.js",
+      "rawKB": 25.3,
+      "gzKB": 9.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "30qfbj6lutga4.js",
+      "rawKB": 24.1,
+      "gzKB": 9.3,
+      "loadedBy": 16,
+      "libraries": []
+    },
+    {
+      "chunk": "0k__j9fxloi2z.js",
+      "rawKB": 32,
+      "gzKB": 9.3,
+      "loadedBy": 10,
+      "libraries": []
+    },
+    {
+      "chunk": "43k9ya7269k4r.js",
+      "rawKB": 24.3,
+      "gzKB": 9.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "43tdyf93h0awh.js",
+      "rawKB": 26.4,
+      "gzKB": 9,
+      "loadedBy": 10,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "18-368l6w0zwm.js",
+      "rawKB": 23.2,
+      "gzKB": 8.9,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "239nzf86f80ta.js",
+      "rawKB": 25.6,
+      "gzKB": 8.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "17i-x0332s9-z.js",
+      "rawKB": 23.5,
+      "gzKB": 8.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "22benme_dr3rz.js",
+      "rawKB": 23.8,
+      "gzKB": 8.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1-tdpt3ehxiod.js",
+      "rawKB": 22,
+      "gzKB": 8.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0n3mjs627ryyz.js",
+      "rawKB": 23.6,
+      "gzKB": 8.6,
+      "loadedBy": 13,
+      "libraries": []
+    },
+    {
+      "chunk": "09oix5d6aw6np.js",
+      "rawKB": 22.7,
+      "gzKB": 8.5,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "3w7_0qj3kh0_d.js",
+      "rawKB": 22.9,
+      "gzKB": 8.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3glk4edkxpbs4.js",
+      "rawKB": 27,
+      "gzKB": 8.5,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "2u5lt8_grd1qv.js",
+      "rawKB": 28.2,
+      "gzKB": 8.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3tpcxwsgy3bhf.js",
+      "rawKB": 25.6,
+      "gzKB": 8.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2cm6bg_aav-vd.js",
+      "rawKB": 20.7,
+      "gzKB": 8.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "30zjy2e8euxpf.js",
+      "rawKB": 21.4,
+      "gzKB": 8.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2nw9z-3rvg9i6.js",
+      "rawKB": 20.2,
+      "gzKB": 8.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "17fms_jsrb1ne.js",
+      "rawKB": 29.7,
+      "gzKB": 8,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "0ezuudy1-wr-k.js",
+      "rawKB": 21.3,
+      "gzKB": 7.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1qd2gjmu27p2l.js",
+      "rawKB": 21,
+      "gzKB": 7.9,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "36eyfucv9936a.js",
+      "rawKB": 21.1,
+      "gzKB": 7.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3t3wybbfqq783.js",
+      "rawKB": 20.3,
+      "gzKB": 7.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1_e2abyjvi59u.js",
+      "rawKB": 21,
+      "gzKB": 7.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0xtfbrk1pkkxj.js",
+      "rawKB": 19.1,
+      "gzKB": 7.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2nkn80dj5ehtc.js",
+      "rawKB": 22.2,
+      "gzKB": 7.2,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "33g19cxsq4ahx.js",
+      "rawKB": 18.6,
+      "gzKB": 7.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "34w4nyfix26vr.js",
+      "rawKB": 20.6,
+      "gzKB": 7.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3-d9fvgxjht49.js",
+      "rawKB": 21.9,
+      "gzKB": 7.1,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "26acuzfsubqhw.js",
+      "rawKB": 20.1,
+      "gzKB": 7.1,
+      "loadedBy": 16,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "081vh6db4orim.js",
+      "rawKB": 23.1,
+      "gzKB": 7.1,
+      "loadedBy": 16,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "1t2jttz0-5p7q.js",
+      "rawKB": 19.4,
+      "gzKB": 7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "40gbre25d-5y5.js",
+      "rawKB": 25.2,
+      "gzKB": 6.9,
+      "loadedBy": 10,
+      "libraries": []
+    },
+    {
+      "chunk": "1sxkrfnhk4zg5.js",
+      "rawKB": 19.4,
+      "gzKB": 6.9,
+      "loadedBy": 5,
+      "libraries": []
+    },
+    {
+      "chunk": "1k6-j6zr2dbqp.js",
+      "rawKB": 18.2,
+      "gzKB": 6.6,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "2blde6e0yeo3i.js",
+      "rawKB": 19.1,
+      "gzKB": 6.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2pe1a8utcz6_k.js",
+      "rawKB": 18.3,
+      "gzKB": 6.4,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "3p5d6rr0okigm.js",
+      "rawKB": 18,
+      "gzKB": 6.4,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "1bdl4-kk8-n5q.js",
+      "rawKB": 15.2,
+      "gzKB": 5.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0sm_qw-gjm5v9.js",
+      "rawKB": 11.7,
+      "gzKB": 4.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "turbopack-077hmtqrhcoji.js",
+      "rawKB": 10.9,
+      "gzKB": 4.3,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "30getrsh8qyka.js",
+      "rawKB": 13.1,
+      "gzKB": 3.6,
+      "loadedBy": 19,
+      "libraries": []
+    },
+    {
+      "chunk": "3yhnd0stn624q.js",
+      "rawKB": 12.3,
+      "gzKB": 2.7,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "14_-y8skuk_vj.js",
+      "rawKB": 11.9,
+      "gzKB": 2.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2be_fol9icx_j.js",
+      "rawKB": 4.8,
+      "gzKB": 2.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "057ircte6j5vj.js",
+      "rawKB": 6.2,
+      "gzKB": 2.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "261ke4s79l33g.js",
+      "rawKB": 0.7,
+      "gzKB": 0.5,
+      "loadedBy": 16,
+      "libraries": []
+    },
+    {
+      "chunk": "3kb2q2tu3cyku.js",
+      "rawKB": 0.9,
+      "gzKB": 0.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2o39ujwg1mh6f.js",
+      "rawKB": 0.9,
+      "gzKB": 0.4,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "3q7mzy786en1d.js",
+      "rawKB": 0.7,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1jhasjdq4v4i9.js",
+      "rawKB": 0.4,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3ayq7g6-1l-lf.js",
+      "rawKB": 0.7,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1pvalczk4ikxf.js",
+      "rawKB": 0.5,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0b4lt3jdsuegt.js",
+      "rawKB": 0.5,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0tmmdjs5q98rf.js",
+      "rawKB": 0.6,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0ekhqlj2zkdv_.js",
+      "rawKB": 0.2,
+      "gzKB": 0.2,
+      "loadedBy": 1,
+      "libraries": []
+    }
+  ],
+  "chunksOnDisk": 312
+}
