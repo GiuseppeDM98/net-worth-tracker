@@ -1,0 +1,34 @@
+import { goalsInProgress } from '@/lib/utils/overviewSummary';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+/** How many goals the greenhouse shows; the others are counted. */
+export const GREENHOUSE_POTS = 4;
+
+export interface Pot {
+  goalId: string;
+  name: string;
+  /** 0–100 (a goal at 100 or beyond is no longer in progress and never reaches the piece). */
+  progress: number;
+  /** Pairs of leaves: one under 50 %, two under 75 %, three from 75 %. */
+  pairs: 1 | 2 | 3;
+  /** A bud on the stem's top, from 75 %. */
+  bud: boolean;
+}
+
+export interface Greenhouse {
+  /** The first goals in the payload's order: priority first, then the furthest along. */
+  pots: Pot[];
+  /** The goals in progress beyond the pots. */
+  more: number;
+}
+
+/** The goals in progress as potted plants — `null` without one. */
+export function selectGreenhouse(overview: DashboardOverviewPayload): Greenhouse | null {
+  const goals = goalsInProgress(overview);
+  if (goals.length === 0) return null;
+  const pots = goals.slice(0, GREENHOUSE_POTS).map((goal): Pot => {
+    const progress = Math.max(0, goal.progressPercentage);
+    return { goalId: goal.goalId, name: goal.goalName, progress, pairs: progress < 50 ? 1 : progress < 75 ? 2 : 3, bud: progress >= 75 };
+  });
+  return { pots, more: goals.length - pots.length };
+}

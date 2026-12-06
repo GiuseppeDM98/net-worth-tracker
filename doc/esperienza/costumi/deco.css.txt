@@ -1,0 +1,195 @@
+[data-theme="deco"] {
+  --radius: 0rem;
+  --background: oklch(0.945 0.022 90);
+  --foreground: oklch(0.22 0.012 75);
+  --card: oklch(0.975 0.015 90);
+  --card-foreground: oklch(0.22 0.012 75);
+  --popover: oklch(0.975 0.015 90);
+  --popover-foreground: oklch(0.22 0.012 75);
+  --primary: oklch(0.22 0.012 75);
+  --primary-foreground: oklch(0.945 0.022 90);
+  --secondary: oklch(0.915 0.025 88);
+  --secondary-foreground: oklch(0.22 0.012 75);
+  --muted: oklch(0.915 0.025 88);
+  --muted-foreground: oklch(0.40 0.02 80);
+  --accent: oklch(0.885 0.035 86);
+  --accent-foreground: oklch(0.22 0.012 75);
+  --destructive: oklch(0.48 0.17 25);
+  --warning: oklch(0.986 0.022 90);
+  --warning-foreground: oklch(0.468 0.098 75);
+  --warning-border: oklch(0.855 0.062 85);
+  --positive: oklch(0.44 0.10 155);
+  --border: oklch(0.62 0.08 85);
+  --input: oklch(0.62 0.08 85);
+  --ring: oklch(0.22 0.012 75);
+  --chart-1: oklch(0.51 0.12 157);
+  --chart-2: oklch(0.43 0.08 235);
+  --chart-3: oklch(0.65 0.07 82);
+  --chart-4: oklch(0.46 0.14 32);
+  --chart-5: oklch(0.46 0.10 319);
+  --chart-6: oklch(0.60 0.02 243);
+  --chart-7: oklch(0.47 0.08 195);
+  --chart-8: oklch(0.51 0.13 6);
+  --chart-9: oklch(0.56 0.12 285);
+  --sidebar: oklch(0.93 0.025 90);
+  --sidebar-foreground: oklch(0.22 0.012 75);
+  --sidebar-primary: oklch(0.22 0.012 75);
+  --sidebar-primary-foreground: oklch(0.945 0.022 90);
+  --sidebar-accent: oklch(0.885 0.035 86);
+  --sidebar-accent-foreground: oklch(0.22 0.012 75);
+  --sidebar-border: oklch(0.62 0.08 85);
+  --sidebar-ring: oklch(0.22 0.012 75);
+}
+
+.dark[data-theme="deco"] {
+  --background: oklch(0.165 0.01 75);
+  --foreground: oklch(0.94 0.02 90);
+  --card: oklch(0.21 0.012 75);
+  --card-foreground: oklch(0.94 0.02 90);
+  --popover: oklch(0.21 0.012 75);
+  --popover-foreground: oklch(0.94 0.02 90);
+  --primary: oklch(0.78 0.11 85);
+  --primary-foreground: oklch(0.18 0.01 75);
+  --secondary: oklch(0.28 0.012 75);
+  --secondary-foreground: oklch(0.94 0.02 90);
+  --muted: oklch(0.28 0.012 75);
+  --muted-foreground: oklch(0.77 0.025 85);
+  --accent: oklch(0.27 0.03 85);
+  --accent-foreground: oklch(0.94 0.02 90);
+  --destructive: oklch(0.74 0.15 25);
+  --warning: oklch(0.260 0.038 78);
+  --warning-foreground: oklch(0.854 0.090 82);
+  --warning-border: oklch(0.460 0.085 75);
+  --positive: oklch(0.80 0.13 155);
+  --border: oklch(0.50 0.06 85);
+  --input: oklch(0.50 0.06 85);
+  --ring: oklch(0.78 0.11 85);
+  --chart-1: oklch(0.76 0.12 165);
+  --chart-2: oklch(0.68 0.11 235);
+  --chart-3: oklch(0.90 0.07 90);
+  --chart-4: oklch(0.69 0.15 30);
+  --chart-5: oklch(0.71 0.10 315);
+  --chart-6: oklch(0.85 0.02 240);
+  --chart-7: oklch(0.72 0.10 203);
+  --chart-8: oklch(0.76 0.13 3);
+  --chart-9: oklch(0.69 0.11 275);
+  --sidebar: oklch(0.14 0.01 75);
+  --sidebar-foreground: oklch(0.94 0.02 90);
+  --sidebar-primary: oklch(0.78 0.11 85);
+  --sidebar-primary-foreground: oklch(0.18 0.01 75);
+  --sidebar-accent: oklch(0.27 0.03 85);
+  --sidebar-accent-foreground: oklch(0.94 0.02 90);
+  --sidebar-border: oklch(0.50 0.06 85);
+  --sidebar-ring: oklch(0.78 0.11 85);
+}
+
+/* The Déco costume, worn only inside the dashboard and its dialogs. */
+[data-theme="deco"] [data-costume-scope] {
+  --radius: 0px;
+  --radius-2xl: 0px;
+  /* A sunburst from beyond the top right corner: a ray of 0.8° every 4°, the ornament at 5 %. */
+  --costume-ground: repeating-conic-gradient(from 180deg at 88% -6%, transparent 0 3.2deg, color-mix(in oklch, var(--costume-ornament) 5%, transparent) 3.2deg 4deg),
+    var(--background);
+  --costume-ornament: oklch(0.55 0.09 85);
+  /* The stepped frame: a hairline 5px inside the tile, its four corners stepping inward by 6px. Twelve layers, one per stretch. */
+  --costume-tile-image: linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 70%, transparent), color-mix(in oklch, var(--costume-ornament) 70%, transparent));
+  --costume-tile-image-position: center top 5px, center bottom 5px, left 5px center, right 5px center, left 11px top 5px, left 5px top 11px, left 11px bottom 5px, left 5px bottom 11px, right 11px top 5px, right 5px top 11px, right 11px bottom 5px, right 5px bottom 11px;
+  --costume-tile-image-size: calc(100% - 22px) 1px, calc(100% - 22px) 1px, 1px calc(100% - 22px), 1px calc(100% - 22px), 1px 7px, 7px 1px, 1px 7px, 7px 1px, 1px 7px, 7px 1px, 1px 7px, 7px 1px;
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-poiret-one), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-heading-weight: 400;
+  --costume-heading-tracking: 0.01em;
+  --costume-heading-case: none;
+  --costume-heading-size: 40px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.45 0.09 80);
+  --costume-eyebrow-weight: 600;
+  --costume-eyebrow-font: var(--font-josefin-sans), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-eyebrow-size: 12px;
+  --costume-eyebrow-tracking: 0.2em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 23px;
+  /* A half sunburst between two double rules. The sunburst is a drawing with its stroke spelled out, one per face. */
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='17' viewBox='0 0 44 17' fill='none' stroke='oklch(0.55 0.09 85)' stroke-width='1.1'%3E%3Cpath d='M16 16.5A6 6 0 0 1 28 16.5M30.0 16.5L37.0 16.5M28.9 12.5L35.0 9.0M26.0 9.6L29.5 3.5M22.0 8.5L22.0 1.5M18.0 9.6L14.5 3.5M15.1 12.5L9.0 9.0M14.0 16.5L7.0 16.5'/%3E%3C/svg%3E") center bottom / 44px 17px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) left bottom 5px / calc(50% - 32px) 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 50%, transparent), color-mix(in oklch, var(--costume-ornament) 50%, transparent)) left bottom / calc(50% - 32px) 1px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) right bottom 5px / calc(50% - 32px) 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 50%, transparent), color-mix(in oklch, var(--costume-ornament) 50%, transparent)) right bottom / calc(50% - 32px) 1px no-repeat;
+  --costume-header-band-height: 17px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 0px;
+  --costume-control-chip-radius: 0px;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.42 0.11 155);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 20%, transparent);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: butt;
+  --costume-chart-line-join: miter;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.08;
+  --costume-chart-area-bottom: 0.08;
+  --costume-chart-hero-width: 1.8;
+  /* Sixteen rays between 63 % and 75 % of the radius. A drawing with its stroke spelled out, one per face. */
+  --costume-ring-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='oklch(0.55 0.09 85)' stroke-opacity='.6' stroke-width='1.6'%3E%3Cpath d='M163.0 100.0L175.0 100.0M158.2 75.9L169.3 71.3M144.5 55.5L153.0 47.0M124.1 41.8L128.7 30.7M100.0 37.0L100.0 25.0M75.9 41.8L71.3 30.7M55.5 55.5L47.0 47.0M41.8 75.9L30.7 71.3M37.0 100.0L25.0 100.0M41.8 124.1L30.7 128.7M55.5 144.5L47.0 153.0M75.9 158.2L71.3 169.3M100.0 163.0L100.0 175.0M124.1 158.2L128.7 169.3M144.5 144.5L153.0 153.0M158.2 124.1L169.3 128.7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  --costume-tip-background: var(--card);
+  --costume-tip-border: initial;
+  /* A double frame: 3px of the card, then a hairline of the ornament. */
+  --costume-tip-shadow: 0 0 0 3px var(--card), 0 0 0 4px color-mix(in oklch, var(--costume-ornament) 70%, transparent), 0 10px 22px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-icon-stroke: 1.3;
+  --costume-icon-cap: butt;
+  --costume-icon-join: miter;
+}
+
+.dark[data-theme="deco"] [data-costume-scope] {
+  --costume-ornament: oklch(0.78 0.11 85);
+  --costume-tile-image: linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 45%, transparent), color-mix(in oklch, var(--costume-ornament) 45%, transparent));
+  --costume-eyebrow-color: oklch(0.78 0.11 85);
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='17' viewBox='0 0 44 17' fill='none' stroke='oklch(0.78 0.11 85)' stroke-width='1.1'%3E%3Cpath d='M16 16.5A6 6 0 0 1 28 16.5M30.0 16.5L37.0 16.5M28.9 12.5L35.0 9.0M26.0 9.6L29.5 3.5M22.0 8.5L22.0 1.5M18.0 9.6L14.5 3.5M15.1 12.5L9.0 9.0M14.0 16.5L7.0 16.5'/%3E%3C/svg%3E") center bottom / 44px 17px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) left bottom 5px / calc(50% - 32px) 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 50%, transparent), color-mix(in oklch, var(--costume-ornament) 50%, transparent)) left bottom / calc(50% - 32px) 1px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) right bottom 5px / calc(50% - 32px) 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 50%, transparent), color-mix(in oklch, var(--costume-ornament) 50%, transparent)) right bottom / calc(50% - 32px) 1px no-repeat;
+  --costume-accent: oklch(0.78 0.12 165);
+  --costume-ring-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='oklch(0.78 0.11 85)' stroke-opacity='.6' stroke-width='1.6'%3E%3Cpath d='M163.0 100.0L175.0 100.0M158.2 75.9L169.3 71.3M144.5 55.5L153.0 47.0M124.1 41.8L128.7 30.7M100.0 37.0L100.0 25.0M75.9 41.8L71.3 30.7M55.5 55.5L47.0 47.0M41.8 75.9L30.7 71.3M37.0 100.0L25.0 100.0M41.8 124.1L30.7 128.7M55.5 144.5L47.0 153.0M75.9 158.2L71.3 169.3M100.0 163.0L100.0 175.0M124.1 158.2L128.7 169.3M144.5 144.5L153.0 153.0M158.2 124.1L169.3 128.7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  --costume-tip-shadow: 0 0 0 3px var(--card), 0 0 0 4px color-mix(in oklch, var(--costume-ornament) 55%, transparent), 0 12px 24px oklch(0 0 0 / 45%);
+}

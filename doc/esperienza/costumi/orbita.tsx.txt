@@ -1,0 +1,181 @@
+/** Orbita's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { ResourceBar } from '@/components/dashboard/overview/ResourceBar';
+import { COSTUME_PAINT, paintAt, type CostumeParts } from '@/lib/constants/themeCostume';
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.6, strokeLinecap: 'square', strokeLinejoin: 'miter' },
+    /** The Panoramica's, and any page without its own. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <circle cx={11} cy={11} r={5} />
+          <ellipse cx={11} cy={11} rx={9.5} ry={3.2} transform="rotate(-24 11 11)" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+        </>
+      ),
+    },
+    pages: {
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={8} />
+            <path d="M11 3V8.5M11 13.5V19M3 11H8.5M13.5 11H19" />
+            <circle cx={11} cy={11} r={2.5} stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 7H18M15 4L18 7L15 10" />
+            <path d="M19 15H4M7 12L4 15L7 18" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={8} />
+            <path d="M11 3V5M11 17V19M3 11H5M17 11H19" />
+            <path d="M11 11L16.5 5.5" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 18C9 17 14 13 17 6M13 6H17V10" />
+            <circle cx={5.5} cy={8} r={1.2} stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 3A8 8 0 1 0 19 11" />
+            <circle cx={18.5} cy={4.5} r={1.3} />
+            <path d="M11 7A4 4 0 1 0 15 11" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 2L13 9L20 11L13 13L11 20L9 13L2 11L9 9Z" />
+            <circle cx={11} cy={11} r={1.1} stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 16L9 6L15 12L19 4" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+            <circle cx={4} cy={16} r={1.6} />
+            <circle cx={9} cy={6} r={1.6} />
+            <circle cx={15} cy={12} r={1.6} />
+            <circle cx={19} cy={4} r={1.6} />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 2L15 8V15H7V8ZM7 12L4 16H7M15 12L18 16H15" />
+            <path d="M9.5 17.5V20M12.5 17.5V20" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M7 3H15L19 7V15L15 19H7L3 15V7Z" />
+            <circle cx={11} cy={11} r={3} stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 8H14V14H8ZM2 9H6V13H2ZM16 9H20V13H16ZM6 11H8M14 11H16" />
+            <path d="M11 8V4M9 4H13" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={7.5} />
+            <path d="M11 1.5V3.5M20.5 11H18.5M1.5 11H3.5M4.3 4.3L5.7 5.7M17.7 4.3L16.3 5.7" />
+            <path d="M11 11L15 7" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** Crosshairs where a fine grid would cross, under the curve: 7px tall, 1.6 plot units wide. */
+    heroArea: ({ width, height }) => {
+      const marks: string[] = [];
+      for (const x of [0.25, 0.5, 0.75]) {
+        for (const y of [0.25, 0.5, 0.75]) {
+          const cx = width * x;
+          const cy = height * y;
+          marks.push('M' + (cx - 0.8) + ' ' + cy + 'H' + (cx + 0.8) + 'M' + cx + ' ' + (cy - 3.5) + 'V' + (cy + 3.5));
+        }
+      }
+      return <path d={marks.join('')} fill="none" stroke={paintAt(COSTUME_PAINT.ornament, 70)} strokeWidth={1} vectorEffect="non-scaling-stroke" />;
+    },
+    /** A square on the last point, two ticks beside it. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} fill="none" aria-hidden="true" focusable="false">
+        <path d="M4.5 4.5H11.5V11.5H4.5Z" fill={COSTUME_PAINT.background} stroke={COSTUME_PAINT.accent} strokeWidth={1.6} />
+        <path d="M0 8H2.5M13.5 8H16" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+      </svg>
+    ),
+  },
+  piece: ResourceBar,
+  empty: {
+    hand: { strokeWidth: 1.1, strokeLinecap: 'square' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <ellipse cx={11} cy={11} rx={9.5} ry={3.6} transform="rotate(-24 11 11)" strokeDasharray="1.5 1.8" />
+          <path d="M11 8.5V13.5M8.5 11H13.5" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 20',
+    width: 130,
+    height: 26,
+    hand: { strokeWidth: 1.4 },
+    base: (
+      <>
+        <path d="M2 2H18V18H2ZM22 2H38V18H22ZM42 2H58V18H42ZM62 2H78V18H62ZM82 2H98V18H82Z" stroke={paintAt(COSTUME_PAINT.ornament, 40)} />
+      </>
+    ),
+    steps: [
+      <path d="M2 2H18V18H2Z" fill={COSTUME_PAINT.ornament} />,
+      <path d="M22 2H38V18H22Z" fill={COSTUME_PAINT.ornament} />,
+      <path d="M42 2H58V18H42Z" fill={COSTUME_PAINT.ornament} />,
+      <path d="M62 2H78V18H62Z" fill={COSTUME_PAINT.ornament} />,
+      <path d="M82 2H98V18H82Z" fill={COSTUME_PAINT.ornament} />,
+    ],
+  },
+};
+
+export default parts;

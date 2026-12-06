@@ -1,0 +1,213 @@
+/** Erbario's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { HeadingText } from '@/components/ui/heading-text';
+import { formatPercentageIt } from '@/lib/utils/formatters';
+import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectGreenhouse } from './erbario.piece';
+
+/** The costume's heading face on a goal's name, at the piece's own size (`.costume-heading` would set the page heading's). */
+const NAME_FACE = { fontFamily: 'var(--costume-heading-font)', fontStyle: 'var(--costume-heading-style)', fontWeight: 'var(--costume-heading-weight)' } as const;
+/** A pair of leaves on the stem, at height `y`. */
+const leaves = (y: number) =>
+  'M20 ' + y + 'C15 ' + y + ' 12 ' + (y - 3) + ' 12 ' + (y - 7) + 'C17 ' + (y - 7) + ' 20 ' + (y - 4) + ' 20 ' + y +
+  'M20 ' + y + 'C25 ' + y + ' 28 ' + (y - 3) + ' 28 ' + (y - 7) + 'C23 ' + (y - 7) + ' 20 ' + (y - 4) + ' 20 ' + y;
+
+function Plant({ pairs, bud }: { pairs: 1 | 2 | 3; bud: boolean }) {
+  const top = 40 - pairs * 9;
+  const foliage = Array.from({ length: pairs }, (_, index) => leaves(38 - index * 9)).join('');
+  return (
+    <svg viewBox="0 0 40 56" width={40} height={56} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className="flex-none">
+      <path d={'M10 44H30M12 44L14 54H26L28 44M20 44V' + top + foliage} />
+      {bud && <circle cx={20} cy={top - 3} r={3} fill={paintAt(COSTUME_PAINT.accent, 55)} stroke={COSTUME_PAINT.accent} />}
+    </svg>
+  );
+}
+
+/** The greenhouse: a potted plant per goal in progress, taller the closer the goal. */
+function GreenhousePiece({ overview }: CostumePieceProps) {
+  const greenhouse = selectGreenhouse(overview);
+  if (!greenhouse) return null;
+  return (
+    <section aria-label="La serra degli obiettivi" className="flex h-full items-end rounded-[3px] border border-border bg-card/80">
+      <ul className="flex min-w-0 flex-1">
+        {greenhouse.pots.map((pot) => (
+          <li key={pot.goalId} className="flex min-w-0 flex-1 basis-0 items-end gap-3 px-[18px] pt-2 pb-2.5">
+            <Plant pairs={pot.pairs} bud={pot.bud} />
+            <div className="min-w-0 pb-0.5">
+              <div className="truncate text-[19px] leading-[1.1] text-foreground" style={NAME_FACE}>
+                <HeadingText text={pot.name} />
+              </div>
+              <div className="font-mono text-[12px] leading-4 text-muted-foreground">{formatPercentageIt(pot.progress, 1)}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {greenhouse.more > 0 && (
+        <p className="flex-none px-[18px] pb-3 text-[12px] leading-4 text-muted-foreground">
+          e <span className="font-mono">{greenhouse.more}</span> {greenhouse.more === 1 ? 'altro' : 'altri'}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    /** The Panoramica's, and any page without its own. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M3 19V9L11 3L19 9V19ZM3 9H19M11 3V19M7 9V19M15 9V19" />
+        </>
+      ),
+    },
+    pages: {
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 20V12M8 20H14M7 12C4 12 3 9 5 7C5 4 8 2.5 11 4C14 2.5 17 4 17 7C19 9 18 12 15 12ZM11 16L13.5 13.5" />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 9H13V18H4ZM13 11L19 7L20 9M4 12C1.5 12 1.5 16 4 16M7 9V7H10V9" />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={9} cy={9} r={6} />
+            <path d="M13.5 13.5L19 19M6.5 11.5C6.5 8.5 8.5 7 11.5 7C11.5 10 10 11.5 6.5 11.5" />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 20V9M11 13C7 13 5 11 5 8C9 8 11 10 11 13M11 9C11 6 13 4 17 4C17 7 15 9 11 9" />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={8} />
+            <circle cx={11} cy={11} r={5} />
+            <circle cx={11} cy={11} r={2} />
+            <path d="M12.5 9.5L16.5 5.5" />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={9} r={1.8} />
+            <circle cx={11} cy={4.6} r={2.3} />
+            <circle cx={15.2} cy={7.6} r={2.3} />
+            <circle cx={13.6} cy={12.5} r={2.3} />
+            <circle cx={8.4} cy={12.5} r={2.3} />
+            <circle cx={6.8} cy={7.6} r={2.3} />
+            <path d="M11 15V20" />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 3H19V19H3ZM3 11H19M11 3V11M8 11V19M14 11V19" />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={4} />
+            <path d="M11 2V4M11 18V20M2 11H4M18 11H20M4.6 4.6L6 6M16 16L17.4 17.4M4.6 17.4L6 16M16 6L17.4 4.6" />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 9C6 5 16 5 16 9ZM7 9C7 15 9 18 11 19.5C13 18 15 15 15 9M11 5.5V3" />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 12C8 9 14 9 14 12C14 16 12 19 11 19C10 19 8 16 8 12ZM8.5 13H13.5M9.2 16H12.8M9 10C5 6 3 9 6 11.5M13 10C17 6 19 9 16 11.5M10 9L9 6M12 9L13 6" />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 3V10M8 10H14M8 10C8 15 9.5 18 11 20C12.5 18 14 15 14 10" />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** The ground line, under the curve. */
+    heroArea: ({ width, height }) => (
+      <path d={'M0 ' + (height - 0.7) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    ),
+    /** A leaf on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} fill="none" aria-hidden="true" focusable="false">
+        <path d="M8 8C8 3 11 1.2 15.2 1.2C15.2 6.2 12.5 8 8 8Z" fill={paintAt(COSTUME_PAINT.ornament, 35)} stroke={COSTUME_PAINT.ornament} strokeWidth={1.3} strokeLinejoin="round" />
+        <circle cx={8} cy={8} r={1.6} fill={COSTUME_PAINT.ornament} />
+      </svg>
+    ),
+  },
+  piece: GreenhousePiece,
+  empty: {
+    hand: { strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M4.5 7.5H17.5V10.5H4.5ZM6 10.5L7.5 19H14.5L16 10.5" />
+          <path d="M19 17.5C19 16.4 20.5 16.4 20.5 17.5C20.5 18.6 19 18.6 19 17.5" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 23',
+    width: 130,
+    height: 30,
+    hand: { strokeWidth: 1.3, strokeLinecap: 'round' },
+    base: (
+      <>
+        <path d="M10 22V17M10 17C7.5 17 6 15.5 6 13.5C8.5 13.5 10 15 10 17M30 22V12M30 16C27 16 25.5 14.5 25.5 12C28.5 12 30 13.5 30 16M30 12C30 9.5 31.5 8 34.5 8C34.5 10.5 33 12 30 12M50 22V8M50 15C47 15 45.5 13.5 45.5 11C48.5 11 50 12.5 50 15M50 11C53 11 54.5 9.5 54.5 7C51.5 7 50 8.5 50 11M70 22V5M70 14C67 14 65.5 12.5 65.5 10C68.5 10 70 11.5 70 14M70 9C73 9 74.5 7.5 74.5 5C71.5 5 70 6.5 70 9M90 22V4M90 13C87 13 85.5 11.5 85.5 9C88.5 9 90 10.5 90 13M90 8C93 8 94.5 6.5 94.5 4C91.5 4 90 5.5 90 8M88 2.5A2 2 0 1 0 92 2.5A2 2 0 1 0 88 2.5M2 22H98" stroke={COSTUME_PAINT.border} />
+      </>
+    ),
+    steps: [
+      <path d="M10 22V17M10 17C7.5 17 6 15.5 6 13.5C8.5 13.5 10 15 10 17" />,
+      <path d="M30 22V12M30 16C27 16 25.5 14.5 25.5 12C28.5 12 30 13.5 30 16M30 12C30 9.5 31.5 8 34.5 8C34.5 10.5 33 12 30 12" />,
+      <path d="M50 22V8M50 15C47 15 45.5 13.5 45.5 11C48.5 11 50 12.5 50 15M50 11C53 11 54.5 9.5 54.5 7C51.5 7 50 8.5 50 11" />,
+      <path d="M70 22V5M70 14C67 14 65.5 12.5 65.5 10C68.5 10 70 11.5 70 14M70 9C73 9 74.5 7.5 74.5 5C71.5 5 70 6.5 70 9" />,
+      <><path d="M90 22V4M90 13C87 13 85.5 11.5 85.5 9C88.5 9 90 10.5 90 13M90 8C93 8 94.5 6.5 94.5 4C91.5 4 90 5.5 90 8" /><path d="M88 2.5A2 2 0 1 0 92 2.5A2 2 0 1 0 88 2.5" stroke={COSTUME_PAINT.accent} /></>,
+    ],
+  },
+};
+
+export default parts;

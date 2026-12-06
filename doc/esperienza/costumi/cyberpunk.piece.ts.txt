@@ -1,0 +1,44 @@
+import { MIN_DAILY_POINTS } from '@/lib/utils/dailySnapshot';
+
+/** The days of the trace, today included. */
+export const TRACE_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+const utcDay = (iso: string) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  return Date.UTC(year, month - 1, day);
+};
+
+/** x: the day's place in the ninety (0 is 89 days ago, 1 is today). y: its place between the lowest and the highest value drawn (0–1). */
+export interface TracePoint {
+  x: number;
+  y: number;
+}
+
+export type Trace =
+  /** Fewer archived days than a line needs: how many are held. */
+  | { status: 'short'; held: number }
+  | { status: 'ready'; points: TracePoint[]; first: number; last: number };
+
+/**
+ * The last ninety Italian days as a line. `days` are the archive's rows, ascending; the 89 days before today come
+ * from them, and today's point is always the live total (a row the archive already holds for today is not drawn:
+ * the piece ends where the hero does). A day the archive missed has no point: the line crosses it straight.
+ */
+export function selectTrace(days: ReadonlyArray<{ iso: string; netWorth: number }>, todayIso: string, liveTotal: number): Trace {
+  const today = utcDay(todayIso);
+  const held = days
+    .map((day) => ({ index: TRACE_DAYS - 1 - Math.round((today - utcDay(day.iso)) / DAY_MS), value: day.netWorth }))
+    .filter((day) => day.index >= 0 && day.index < TRACE_DAYS - 1);
+  if (held.length < MIN_DAILY_POINTS) return { status: 'short', held: held.length };
+  const series = [...held, { index: TRACE_DAYS - 1, value: liveTotal }];
+  const values = series.map((day) => day.value);
+  const low = Math.min(...values);
+  const span = Math.max(...values) - low;
+  return {
+    status: 'ready',
+    points: series.map((day) => ({ x: day.index / (TRACE_DAYS - 1), y: span === 0 ? 0.5 : (day.value - low) / span })),
+    first: series[0].value,
+    last: liveTotal,
+  };
+}

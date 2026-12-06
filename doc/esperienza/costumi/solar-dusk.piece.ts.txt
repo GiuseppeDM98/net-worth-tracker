@@ -1,0 +1,47 @@
+import { MONTH_NAMES } from '@/lib/constants/months';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+const DAY_MS = 86_400_000;
+
+export interface YearArc {
+  /** The share of the year behind at the end of today: the day of the year over the year's days, above 0 and up to 1. */
+  travelled: number;
+  /** The year's change, the hero's own figure; `null` without a baseline. */
+  change: { value: number; percentage: number } | null;
+  /** «Al 27 agosto il sole ha percorso il 65% del suo arco: all'orizzonte di dicembre mancano 126 giorni.» */
+  sentence: string;
+}
+
+/** «il 65%», «l'8%», «l'11%», «l'80%»: the article a percent takes when it is read aloud. */
+function withArticle(percent: number): string {
+  const elided = percent === 1 || percent === 8 || percent === 11 || (percent >= 80 && percent <= 89);
+  return (elided ? "l'" : 'il ') + percent + '%';
+}
+
+/** «Al 27 agosto», «All'8 marzo», «All'11 maggio», «Al 1º gennaio». */
+function onDay(day: number, month: number): string {
+  const name = MONTH_NAMES[month - 1].toLowerCase();
+  if (day === 1) return 'Al 1º ' + name;
+  return (day === 8 || day === 11 ? "All'" : 'Al ') + day + ' ' + name;
+}
+
+/**
+ * The year as one arc. The day is the Italian one, 'YYYY-MM-DD' (getItalyDateIso): the sun is at the day of the
+ * year over the year's days — 365 or 366 — and the percent is rounded down, so it reads 100 on 31 December only.
+ */
+export function selectYearArc(overview: DashboardOverviewPayload, todayIso: string): YearArc {
+  const [year, month, day] = todayIso.split('-').map(Number);
+  const yearStart = Date.UTC(year, 0, 1);
+  const daysInYear = (Date.UTC(year + 1, 0, 1) - yearStart) / DAY_MS;
+  const dayOfYear = (Date.UTC(year, month - 1, day) - yearStart) / DAY_MS + 1;
+  const daysLeft = daysInYear - dayOfYear;
+  const percent = Math.floor((dayOfYear / daysInYear) * 100);
+  const when = onDay(day, month);
+  let sentence = when + " il sole tocca l'orizzonte: l'arco dell'anno è compiuto.";
+  if (daysLeft > 0) {
+    const behind = percent === 0 ? 'il sole è appena sorto' : 'il sole ha percorso ' + withArticle(percent) + ' del suo arco';
+    const left = daysLeft === 1 ? 'manca 1 giorno' : 'mancano ' + daysLeft + ' giorni';
+    sentence = when + ' ' + behind + ": all'orizzonte di dicembre " + left + '.';
+  }
+  return { travelled: dayOfYear / daysInYear, change: overview.variations.yearly, sentence };
+}

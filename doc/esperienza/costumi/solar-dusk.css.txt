@@ -1,0 +1,87 @@
+/* The Tramonto costume, worn only inside the dashboard and its dialogs. */
+[data-theme="solar-dusk"] [data-costume-scope] {
+  --radius: 5px;
+  --radius-2xl: 5px;
+  /* The sun low at the top right, a disc 210px in radius, cut by the page's colour in stripes 7px high every 22px. */
+  --costume-ground: repeating-linear-gradient(180deg, transparent 0 15px, var(--background) 15px 22px),
+    radial-gradient(circle at 97% 0, oklch(0.74 0.15 60 / 18%) 0 210px, transparent 211px),
+    var(--background);
+  --costume-ornament: oklch(0.5553 0.1455 48.9975);
+  /* The dusk: a strip 3px high along the top edge, gold to orange to plum. */
+  --costume-tile-image: linear-gradient(90deg, oklch(0.78 0.14 75), oklch(0.64 0.17 40), oklch(0.5 0.11 345));
+  --costume-tile-image-position: left top;
+  --costume-tile-image-size: 100% 3px;
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-fraunces), Georgia, serif;
+  --costume-heading-weight: 500;
+  --costume-heading-tracking: -0.012em;
+  --costume-heading-case: none;
+  --costume-heading-size: 38px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.53 0.1405 48.9975);
+  --costume-eyebrow-weight: 600;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 12.5px;
+  --costume-eyebrow-tracking: 0.1em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 21px;
+  /* A line with a half sun in the middle. The half sun is a drawing with its strokes spelled out, one per face. */
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='14' viewBox='0 0 34 14' fill='none'%3E%3Cpath d='M5 13.5A12 12 0 0 1 29 13.5Z' fill='oklch(0.78 0.14 75)' fill-opacity='.55' stroke='oklch(0.5553 0.1455 48.9975)' stroke-width='1.2'/%3E%3Cpath d='M7.5 7H26.5M5.5 10.3H28.5' stroke='oklch(0.9885 0.0057 84.5659)' stroke-width='1.6'/%3E%3C/svg%3E") center bottom / 34px 14px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) left bottom / calc(50% - 27px) 1px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) right bottom / calc(50% - 27px) 1px no-repeat;
+  --costume-header-band-height: 14px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: initial;
+  --costume-control-chip-radius: initial;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.583 0.126 237.1);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 18%, transparent);
+  --costume-chart-grid-dash: 1 5;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  /* The area fades like the evening sky: 36 % under the curve, 5 % on the horizon. */
+  --costume-chart-area-top: 0.36;
+  --costume-chart-area-bottom: 0.05;
+  --costume-chart-hero-width: 2.1;
+  /* A corona: twenty-four rays between 63 % and 74 % of the radius. A drawing, its stroke spelled out per face. */
+  --costume-ring-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='oklch(0.5553 0.1455 48.9975)' stroke-opacity='.5' stroke-width='.8' stroke-linecap='round'%3E%3Cpath d='M81.5 50L87 50M80.4 58.2L85.7 59.6M77.3 65.8L82 68.5M72.3 72.3L76.2 76.2M65.8 77.3L68.5 82M58.2 80.4L59.6 85.7M50 81.5L50 87M41.8 80.4L40.4 85.7M34.3 77.3L31.5 82M27.7 72.3L23.8 76.2M22.7 65.8L18 68.5M19.6 58.2L14.3 59.6M18.5 50L13 50M19.6 41.8L14.3 40.4M22.7 34.3L18 31.5M27.7 27.7L23.8 23.8M34.2 22.7L31.5 18M41.8 19.6L40.4 14.3M50 18.5L50 13M58.2 19.6L59.6 14.3M65.8 22.7L68.5 18M72.3 27.7L76.2 23.8M77.3 34.2L82 31.5M80.4 41.8L85.7 40.4'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  --costume-tip-background: linear-gradient(90deg, oklch(0.78 0.14 75), oklch(0.64 0.17 40), oklch(0.5 0.11 345)) left top / 100% 3px no-repeat,
+    var(--background);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 8px 20px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-icon-stroke: 1.75;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="solar-dusk"] [data-costume-scope] {
+  --costume-ground: repeating-linear-gradient(180deg, transparent 0 15px, var(--background) 15px 22px),
+    radial-gradient(circle at 97% 0, oklch(0.74 0.15 60 / 8%) 0 210px, transparent 211px),
+    var(--background);
+  --costume-ornament: oklch(0.7049 0.1867 47.6044);
+  --costume-eyebrow-color: oklch(0.7049 0.1867 47.6044);
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='14' viewBox='0 0 34 14' fill='none'%3E%3Cpath d='M5 13.5A12 12 0 0 1 29 13.5Z' fill='oklch(0.78 0.14 75)' fill-opacity='.55' stroke='oklch(0.7049 0.1867 47.6044)' stroke-width='1.2'/%3E%3Cpath d='M7.5 7H26.5M5.5 10.3H28.5' stroke='oklch(0.2161 0.020 56.0434)' stroke-width='1.6'/%3E%3C/svg%3E") center bottom / 34px 14px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) left bottom / calc(50% - 27px) 1px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) right bottom / calc(50% - 27px) 1px no-repeat;
+  --costume-accent: oklch(0.6847 0.1479 237.3225);
+  --costume-ring-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='oklch(0.7049 0.1867 47.6044)' stroke-opacity='.5' stroke-width='.8' stroke-linecap='round'%3E%3Cpath d='M81.5 50L87 50M80.4 58.2L85.7 59.6M77.3 65.8L82 68.5M72.3 72.3L76.2 76.2M65.8 77.3L68.5 82M58.2 80.4L59.6 85.7M50 81.5L50 87M41.8 80.4L40.4 85.7M34.3 77.3L31.5 82M27.7 72.3L23.8 76.2M22.7 65.8L18 68.5M19.6 58.2L14.3 59.6M18.5 50L13 50M19.6 41.8L14.3 40.4M22.7 34.3L18 31.5M27.7 27.7L23.8 23.8M34.2 22.7L31.5 18M41.8 19.6L40.4 14.3M50 18.5L50 13M58.2 19.6L59.6 14.3M65.8 22.7L68.5 18M72.3 27.7L76.2 23.8M77.3 34.2L82 31.5M80.4 41.8L85.7 40.4'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
