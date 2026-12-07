@@ -134,9 +134,10 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: 2px;
   --costume-control-chip-radius: 0px;
+  --costume-control-button-radius: 14px 14px 2px 2px;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
-  --costume-accent: oklch(0.48 0.16 262);
+  --costume-accent: var(--primary);
   --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 14%, transparent);
   --costume-chart-grid-dash: none;
   --costume-chart-grid-width: 1px;
@@ -156,6 +157,7 @@
     var(--card);
   --costume-tip-border: initial;
   --costume-tip-shadow: 0 0 0 1px var(--border), 0 8px 18px oklch(0.22 0.02 265 / 22%);
+  --costume-piece-height: 100px;
   --costume-icon-stroke: 2.5;
   --costume-icon-cap: round;
   --costume-icon-join: round;
@@ -175,5 +177,4 @@
   --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 22 22' fill='oklch(0.84 0.13 76)' stroke='oklch(0.07 0.02 265)' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M7 7A4 4 0 0 1 15 7A4 4 0 0 1 15 15A4 4 0 0 1 7 15A4 4 0 0 1 7 7Z'/%3E%3C/svg%3E") center / 20px 20px no-repeat,
     linear-gradient(var(--border), var(--border)) left center / calc(50% - 20px) 2px no-repeat,
     linear-gradient(var(--border), var(--border)) right center / calc(50% - 20px) 2px no-repeat;
-  --costume-accent: oklch(0.82 0.14 80);
 }

@@ -63,7 +63,8 @@ writing it, except on 1–3 January) · 29 (no cron, no thread created by the se
 
 - (a) The review's system is its own static prompt (`BUDGET_REVIEW_SYSTEM`), as the spending review's is — not
   `ASSISTANT_SYSTEM_CORE` plus a contract.
-- (b) The model writes one optional sentence per proposal and nothing else; effort `medium`, 8.000 output tokens.
+- (b) The model writes one optional sentence per proposal and nothing else; effort `high`, Sonnet 5.5's default
+  (`aiModels.ts` WARNING, owner's decision of 2026-10-23: no effort sweep), 8.000 output tokens.
 - (c) The gate accepts a number when it equals one of the proposal's facts, exactly or rounded to the euro.
 - (d) The year is always the last closed one: a message naming another year is still answered on it, and the
   reading says which.
@@ -73,7 +74,9 @@ writing it, except on 1–3 January) · 29 (no cron, no thread created by the se
   review.
 - (h) The page shows a review conversation with the verdict and the first tile of a free question («Patrimonio
   oggi»).
-- (i) A new thread is titled «Revisione budget · 2026»; an existing thread keeps its title.
+- (i) A new thread is titled «Revisione budget · 2026»; an existing thread keeps its title and takes the mode and
+  the pinned year of its last answer, as with every other mode (its badge in Conversazioni reads «Budget» until a
+  later answer changes it).
 
 **Overturned:** the session's first sketch «system = core + contract» (by (a): cheaper, and the core's
 `goal-proposal` protocol has no place in a JSON answer).
@@ -179,6 +182,8 @@ export function allowedNumbersOf(proposal: BudgetReviewProposal, year: number): 
     if (line.previousFloor !== null) values.push(line.previousFloor);
     if (line.seasonalMonths !== null) values.push(line.seasonalMonths);
     for (const payoff of line.payoffs) values.push(payoff.amount);
+    // Two or more payoffs: the reason the model reads names their count and their total.
+    if (line.payoffs.length > 1) values.push(line.payoffs.length, line.payoffs.reduce((sum, payoff) => sum + payoff.amount, 0));
   } else {
     values.push(proposal.line.monthsWithSpend);
   }
@@ -348,7 +353,7 @@ export async function requestBudgetReviewComments(review: BudgetReview): Promise
         system: BUDGET_REVIEW_SYSTEM,
         thinking: { type: 'adaptive' },
         // A forced tool_choice is refused with adaptive thinking: the structured answer is the format.
-        output_config: { effort: 'medium', format: BUDGET_REVIEW_FORMAT },
+        output_config: { effort: 'high', format: BUDGET_REVIEW_FORMAT },
         messages: [{ role: 'user', content: formatBudgetReviewForPrompt(review) }],
       })
       .finalMessage();
@@ -418,7 +423,8 @@ export async function answerBudgetReview(
       if (process.env.NEXT_PUBLIC_DEMO_USER_ID && body.userId === process.env.NEXT_PUBLIC_DEMO_USER_ID) {
         return NextResponse.json({ error: 'In modalità demo la revisione dei budget non è disponibile.' }, { status: 403 });
       }
-      return budgetReviewResponse({ ownerUid: body.userId, prompt: body.prompt.trim(), now, todayIso, reading, existingThread });
+      // Awaited: a store failure before the stream reaches the POST's catch (its status, or the 500).
+      return await budgetReviewResponse({ ownerUid: body.userId, prompt: body.prompt.trim(), now, todayIso, reading, existingThread });
     }
 ```
 
@@ -483,20 +489,20 @@ its imports.
 
 | Site | Change |
 | --- | --- |
-| `lib/utils/assistantRoute.ts` | `ASSISTANT_MODES` gains `'budget_review'` after `'chat'`; `PERIOD_OF.budget_review = 'year'`; `checkRouteConsistency`: `if ((intent === 'register' \|\| intent === 'budget_review') && route.webSearch) return false;` and, before the last line, `if (intent === 'budget_review') return period.kind === 'year' && period.year === today.year - 1;`; `parseRouterToolInput`: after the Registra line, `if (intent === 'budget_review') period = { kind: 'year', year: today.year - 1 };` and `webSearch: intent !== 'register' && intent !== 'budget_review' && parsed.data.webSearch`; `routeToChooserDraft`: `kind` is `'question'` for `chat` and `budget_review`, `period` is `'none'` for `budget_review`; `chooserDraftToOverride` and `routeToSelection` unchanged (the generic branch gives `{ mode: 'budget_review', year }`) |
+| `lib/utils/assistantRoute.ts` | `ASSISTANT_MODES` gains `'budget_review'` after `'chat'`; `PERIOD_OF.budget_review = 'year'`; `checkRouteConsistency`: `if ((intent === 'register' \|\| intent === 'budget_review') && route.webSearch) return false;` and, before the last line, `if (intent === 'budget_review') return period.kind === 'year' && period.year === today.year - 1;`; `parseRouterToolInput`: the review's period is set BEFORE the period's fields are read — `if (intent === 'budget_review') period = { kind: 'year', year: today.year - 1 }; else if (periodKind === 'month') …` — so a review read with a missing or malformed year or month is still the review of the last closed year; and `webSearch: intent !== 'register' && intent !== 'budget_review' && parsed.data.webSearch`; `routeToChooserDraft`: `kind` is `'question'` for `chat` and `budget_review`, `period` is `'none'` for `budget_review`; `chooserDraftToOverride` and `routeToSelection` unchanged (the generic branch gives `{ mode: 'budget_review', year }`) |
 | `lib/server/assistant/router.ts` | `ASSISTANT_ROUTER_SYSTEM`, after the `history_analysis` intent: «- budget_review: chiede di rivedere, aggiornare o razionalizzare TUTTI i budget sulle spese dell'anno chiuso. «rivediamo i budget del 2026», «aggiorna i budget con le spese dell'anno scorso», «i miei budget sono ancora giusti?». periodKind year con l'anno scorso, webSearch false. Una domanda su un solo budget o su una proposta già fatta («perché alzi Alimentari?», «quanto mi resta nel budget?») è chat.»; the header comment says «one of today's seven modes» |
-| `lib/server/validation.ts` | nothing to write (`z.enum([...ASSISTANT_MODES, 'auto'])`, 247): covered by U4's schema case |
+| `lib/server/validation.ts` | the enum needs nothing (`z.enum([...ASSISTANT_MODES, 'auto'])`, 247; U4's schema case); the comment above it (236) reads «The mode is the app's seven, or `'auto'`» |
 | `app/api/ai/assistant/context/route.ts` | line 57: `if (mode === 'register' \|\| mode === 'budget_review')` with the body's sentence `mode === 'register' ? 'La modalità Registra non ha un contesto di periodo' : 'La revisione dei budget non ha un contesto di periodo'` |
-| `lib/services/assistantMonthContextService.ts` | no context builder: the mode has no bundle (a comment on the WARNING's line says so) |
+| `lib/services/assistantMonthContextService.ts` | nothing in the file: the mode has no bundle; the WARNING's line in `types/assistant.ts` becomes «- lib/services/assistantMonthContextService.ts (its context builder; `budget_review` has none)» |
 | `lib/server/assistant/prompts.ts` | `buildAssistantSystem(mode: Exclude<AssistantMode, 'register' \| 'budget_review'>)` (902); the record it reads, `PERIOD_LINES: Partial<Record<AssistantMode, string>>` (894–899), needs no change: being `Partial` it has no `budget_review` key |
-| `lib/server/assistant/anthropicStream.ts` | first statement of `buildPrompt`: `if (mode === 'budget_review') throw new Error('budget_review has its own pipeline (stream/route.ts › budgetReviewResponse)');` — never the chat builder |
-| `lib/server/assistant/webSearchPolicy.ts` | line 90: `if (mode === 'register' \|\| mode === 'budget_review') return false;` |
+| `lib/server/assistant/anthropicStream.ts` | first statement of `buildPrompt`: `if (mode === 'budget_review') throw new Error('budget_review has its own pipeline (stream/route.ts › budgetReviewResponse)');` — never the chat builder; `max_tokens`, `isStructuredAnalysis` and `buildMessagesArray` unchanged: `buildPrompt` throws before the request is built |
+| `lib/server/assistant/webSearchPolicy.ts` | line 90: `if (mode === 'register' \|\| mode === 'budget_review') return false;`; `STRUCTURED_ANALYSIS_MODES` unchanged: the line above returns first |
 | `lib/server/assistant/store.ts` | `getDefaultThreadTitle`: `if (mode === 'budget_review') return 'Revisione budget';`; `buildThreadTitleFromPrompt`, after the Registra branch: `if (mode === 'budget_review') return \`${getDefaultThreadTitle(mode)} · ${budgetReviewYear(getItalyDateIso(now))}\`;`; `appendAssistantMessage` stores `...(message.budgetReview ? { budgetReview: removeUndefinedDeep(message.budgetReview) } : {})`; `mapMessage` spreads `...readBudgetReview(data.budgetReview)`, a `safeParse` with `assistantBudgetReviewSchema` that returns `{}` on failure, as `readRouteReading` does |
 | `lib/utils/assistantPeriodOptions.ts` | `getActivePeriodLabel`: `if (mode === 'budget_review') return \`Revisione budget · ${selectedYear}\`;`; `getModeBadgeLabel`: `'Budget'` |
-| `lib/utils/assistantChatNarrative.ts` | `describeRoute`: `if (intent === 'budget_review' && period.kind === 'year') return \`revisione dei budget del ${period.year}\`;`; `buildWaitingPhrases`, before the `openedPeriod` line: `if (reading.route.intent === 'budget_review') return ['Apro i budget…', "Rileggo le spese dell'anno…", 'Preparo le proposte…'];` |
+| `lib/utils/assistantChatNarrative.ts` | `describeRoute`: `if (intent === 'budget_review' && period.kind === 'year') return \`revisione dei budget del ${period.year}\`;`; `buildWaitingPhrases`, right after the `searching` line and before the `computing` line: `if (reading?.route.intent === 'budget_review') return ['Apro i budget…', "Rileggo le spese dell'anno…", 'Preparo le proposte…'];` — the review's phrases hold through `computing` and `writing` |
 | `lib/hooks/useAssistantStreaming.ts` | the `done` handler (332–350) also sets `...(event.budgetReview ? { budgetReview: event.budgetReview } : {})` on the message; `buildStreamRequestBody` unchanged |
 | `lib/hooks/useAssistantPeriodContext.ts` | the closing comment (225) names the mode beside Registra: never enabled |
-| `components/assistant/AssistantPageClient.tsx` | `MODE_ORDER` gains `'budget_review'` between `'chat'` and `'register'`; `isNoContext = previewMode === 'chat' \|\| previewMode === 'budget_review'` (251); `modeToRoute`: `if (mode === 'budget_review') return undefined;` first |
+| `components/assistant/AssistantPageClient.tsx` | `MODE_ORDER` gains `'budget_review'` between `'chat'` and `'register'`; `isNoContext = previewMode === 'chat' \|\| previewMode === 'budget_review'` (251); `modeToRoute`: `if (mode === 'budget_review') return undefined;` first; `shouldFetchContext` unchanged: it lists the four analysis modes, so the review never fetches a bundle |
 | `lib/utils/assistantNarrative.ts` | `describeConversation`, after the Registra branch: for `mode === 'budget_review'` with messages, `[figure(String(messageCount)), prose(plural(messageCount, ' messaggio; ', ' messaggi; ')), prose("la revisione usa le spese dell'anno chiuso.")]` |
 
 ## 5. Constraints and traps
@@ -529,20 +535,20 @@ its imports.
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | budgetReviewAnswer (new) | `numbersIn('da 1.650,50 € a 460 € in 9 mesi su 12')` → 1650.5, 460, 9, 12; a comment citing the target, the median rounded to the euro and the year is kept; one citing a number not among the facts → null; «conviene ridurre» on a raise and «puoi alzare» on a cut → null; a line break, a backtick, 241 characters → null; a new-budget comment is never direction-checked | accept any number |
+| U1 | budgetReviewAnswer (new) | `numbersIn('da 1.650,50 € a 460 € in 9 mesi su 12')` → 1650.5, 460, 9, 12; a comment citing the target, the median rounded to the euro and the year is kept; one citing a number not among the facts → null; a comment citing the two payoffs' total of a change with two payoffs is kept; «conviene ridurre» on a raise and «puoi alzare» on a cut → null; a line break, a backtick, 241 characters → null; a new-budget comment is never direction-checked | accept any number |
 | U2 | budgetReviewAnswer | `buildBudgetReviewTable` on the ESP-05 fixture: a card per proposal in order, refs `b1…`, `change` cards with `itemId`, `currentAmount`, `direction`, `new` cards with `categoryId`; `move` and `reason` equal the C6 sentences; a kept comment is on its card, a dropped one and an unknown ref are nowhere; `comments: null` with cards adds `BUDGET_REVIEW_NO_COMMENT_LINE` last, with no card adds nothing; the result parses with `assistantBudgetReviewSchema` | read the comment without the gate |
 | U3 | budgetReviewAnswer | `formatBudgetReviewContent`: the verdict first, one paragraph per card («**Alimentari** — …»), the closing lines last, no fence; `formatBudgetReviewForPrompt`: every ref, move and reason, the months of a change, no item id and no ISO date | print the item id |
-| U4 | assistantRoute | `checkRouteConsistency`: `budget_review` with last year → true; with this year, with a month, with `webSearch: true` → false; `parseRouterToolInput` with intent `budget_review` and any period → `{ kind: 'year', year: today.year − 1 }`, `webSearch` false; `routeToSelection` → `{ mode: 'budget_review', year }`; `routeToChooserDraft` → `kind: 'question'`, `period: 'none'`; `assistantStreamRequestSchema` accepts the route as an override | let the router's year through |
+| U4 | assistantRoute | `checkRouteConsistency`: `budget_review` with last year → true; with this year, with a month, with `webSearch: true` → false; `parseRouterToolInput` with intent `budget_review` and any period — `periodKind: 'year'` with no `year` and `periodKind: 'month'` with no `month` included — → `{ kind: 'year', year: today.year − 1 }`, `webSearch` false; `routeToSelection` → `{ mode: 'budget_review', year }`; `routeToChooserDraft` → `kind: 'question'`, `period: 'none'`; `assistantStreamRequestSchema` accepts the route as an override | let the router's year through |
 | U5 | assistantRouter | the tool's enum holds `budget_review`; the system names the intent and «è chat» for a question on one budget | drop the intent's paragraph |
-| U6 | assistantThreadsStore | `buildThreadTitleFromPrompt('…', 'budget_review', <4 Jan 2027, 00:30 Europe/Rome>)` → «Revisione budget · 2026» under the three zones; a message appended with a table maps back with it; a stored table with a wrong shape maps back without it and with its content | read the year in the process zone |
-| U7 | assistantChatNarrative, assistantPeriodOptions, assistantNarrative | `describeRoute` → «revisione dei budget del 2026»; the three waiting phrases; «Revisione budget · 2026» and «Budget»; the conversation's sentence | fall through to the free question |
+| U6 | assistantThreadsStore | `buildThreadTitleFromPrompt('…', 'budget_review', <1 Jan 2027, 00:30 Europe/Rome>)` → «Revisione budget · 2026» under the three zones (in UTC the process year is still 2026, so the mutation reads «· 2025»); a message appended with a table maps back with it; a stored table with a wrong shape maps back without it and with its content | read the year in the process zone |
+| U7 | assistantChatNarrative, assistantPeriodOptions, assistantNarrative | `describeRoute` → «revisione dei budget del 2026»; the three waiting phrases under `computing` and under `writing`; «Revisione budget · 2026» and «Budget»; the conversation's sentence | fall through to the free question |
 | U8 | assistantWebSearchPolicy, anthropicStream | the policy is false whatever the prompt and the preferences; `streamAssistantResponse` called with mode `budget_review` never reaches `anthropic.beta.messages.stream` and ends on its error path (`__tests__/anthropicStream.test.ts`, with that file's existing mocks: `buildPrompt` is module-private and is reached only through it) | return the chat prompt |
-| S1 | budgetReviewComments (new; the SDK mocked) | the request: `BUDGET_REVIEW_MODEL`, the fallback beta, adaptive thinking, `effort: 'medium'`, the format, no tools; `readBudgetReviewComments`: `end_turn` with the format → the map, the first of a repeated ref; `max_tokens`, a refusal, a non-JSON text, a wrong shape → null; a thrown SDK error → null | read an answer stopped on `max_tokens` |
+| S1 | budgetReviewComments (new; the SDK mocked) | the request: `BUDGET_REVIEW_MODEL`, the fallback beta, adaptive thinking, `effort: 'high'`, the format, no tools; `readBudgetReviewComments`: `end_turn` with the format → the map, the first of a repeated ref; `max_tokens`, a refusal, a non-JSON text, a wrong shape → null; a thrown SDK error → null | read an answer stopped on `max_tokens` |
 | S2 | budgetReviewComments | `BUDGET_REVIEW_SYSTEM` holds no ISO date, no digit run of four, and equals itself across two imports with different fixtures | interpolate the year |
 | R1 | assistantRoutes (the stream route; store, turn and mark mocked) | an override `budget_review`: `streamAssistantResponse`, `readAssistantTurnData`, `getAssistantMemoryDocument` and the context builders are never called; the events are `meta`, `route`, `status`, `text`, `done` with `content` and `budgetReview`; the assistant message is appended with the table and the reading; `markBudgetReviewed` is called with the year; a failed mark still ends in `done` | build the tools' context first |
 | R2 | budgetReviewTurn (new; service and model mocked) | on `2027-01-02` → the too-early sentence, no table, `reviewedYear` null, neither the service nor the model called | compare with `'due'` |
-| R3 | budgetReviewTurn | a review with no proposal → no model call, the table with no card, `reviewedYear` set; with proposals → `computing` then `writing`, the model called once; the model returning null → the table holds the no-comment line | call the model with no proposal |
-| R4 | assistantRoutes | the demo uid → 403 with the Italian sentence, before any thread is created | check after `createAssistantThread` |
+| R3 | budgetReviewTurn | a review with no proposal → no model call, the table with no card, `reviewedYear` set; with proposals → `computing` then `writing`, the model called once; the model returning null → the table holds the no-comment line; `fetchBudgetReviewInput` rejecting → an `error` event, no model call, `reviewedYear` not written | call the model with no proposal; mark the year before the read |
+| R4 | assistantRoutes | the demo uid → 403 with the Italian sentence, before any thread is created; a `createAssistantThread` that throws an `AssistantStoreError(404)` answers 404, as in every other mode | check after `createAssistantThread`; drop the `await` on `budgetReviewResponse` |
 | R5 | assistantRoutes | a thread whose last answer was read as `budget_review`: the next message in mode `auto` calls `routeAssistantMessage` with `previous: null`; after an answer read as `month_analysis` the previous reading is passed as today | pass the previous reading whatever its intent |
 | T1 | useAssistantStreaming | a `done` event with `budgetReview` leaves it on the message | drop the spread |
 
@@ -550,7 +556,10 @@ its imports.
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx playwright
 test e2e/assistant` (the existing specs), `npm run perf:budget`. B. Desktop, emulators, a throwaway Playwright
-script (deleted in G) that stubs `**/api/ai/assistant/stream` with a recorded review stream — expected: the reading
+script (deleted in G) that plants, through the Admin SDK, the thread `{ mode: 'budget_review', title: 'Revisione
+budget · <anno>', pinnedYear: <anno> }` and its two messages (the answer with `budgetReview` and the reading) and
+stubs `**/api/ai/assistant/stream` with the recorded review stream on that thread (the title's computation is
+U6's) — expected: the reading
 line «Ho letto: revisione dei budget del <anno>», the three waiting phrases, the answer as paragraphs, the badge
 «Budget» in Conversazioni, the thread titled «Revisione budget · <anno>»; «cambia» opens on «Domanda». C. 390 px:
 the same answer, no horizontal overflow. D. Under the UI, without the model: a throwaway script calls
@@ -579,8 +588,10 @@ read and applied by hand in Cashflow › Budget. With the commit in `develop`, t
 - `doc/guide/email-pdf.md` — one line beside «Code computes, the model only proposes»: the budget review is the
   second surface with a code gate, and the first whose prose is checked.
 - AGENTS.md — the Assistente's stub in § 3 names the seventh mode.
+- `lib/constants/aiModels.ts` — the WARNING names the budget review among the Sonnet 5.5 calls (adaptive
+  thinking, `high`, a `json_schema` format, `stop_reason` read).
 - CLAUDE.md — «Latest» REPLACED whole and the Anthropic line of «Data & Integrations» (Sonnet 5.5 for the budget
-  review); under 20.000 characters. `Draft Release Temp.md` — the review, in the owner's words.
+  review); its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10). `Draft Release Temp.md` — the review, in the owner's words.
 - `doc/esperienza/README.md` § 6 — the row of 07 to `implemented`.
 
 ## 10. Declared out of scope
@@ -636,7 +647,8 @@ interattivo), dammelo una riga alla volta con l'esito atteso.
 
 Implementa la spec così com'è scritta, nell'ordine: i tipi (§ 4.1), lib/utils/budgetReviewAnswer.ts
 (§ 4.2, già scritto: copialo; U1–U3), il modello e la chiamata (§ 4.3, già scritti; S1, S2), il turno
-(§ 4.4; R2, R3), la route (§ 4.5; R1, R4), poi OGNI riga della tabella del § 4.6 (U4–U8, T1), i
+(§ 4.4; R2, R3), la route (§ 4.5 e la lettura precedente del § 5, «The router's previous turn»; R1, R4,
+R5), poi OGNI riga della tabella del § 4.6 (U4–U8, T1), i
 documenti del § 9 e la riga 07 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va
 visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso
 della macchina e sotto TZ=UTC.
@@ -647,7 +659,7 @@ produzione.
 
 Fermati e chiedimi se: ESP-05 o ESP-06 non sono in develop; `tsc` segnala un sito per-modalità che la
 tabella del § 4.6 non nomina (me lo mostri: decido io che cosa fa lì la revisione); l'SDK rifiuta
-`effort: 'medium'` o il formato su Sonnet 5.5 nei tipi; una frase italiana del § 4.6 ti sembra
+`effort: 'high'` o il formato su Sonnet 5.5 nei tipi; una frase italiana del § 4.6 ti sembra
 sgrammaticata in un caso (le parole sono mie).
 
 Collaudo: § 7 (A–E e G; F la faccio io dopo la PR). Nel riassunto finale riportami il testo che lo
@@ -657,5 +669,5 @@ dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — an L spec: a new mode across the Assistente's checklist, a model call
-with a code gate, a shared contract (C9) read by two later specs. Estimated size: L (four new files, about
-sixteen touched, 16 tests).
+with a code gate, a shared contract (C9) read by two later specs. Estimated size: L (three new modules and three
+new test files, sixteen touched, 16 tests).

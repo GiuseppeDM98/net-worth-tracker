@@ -51,7 +51,12 @@
 the page's data is in (`usePreloadWhenIdle(…, !waiting)`): a preload started during the Firestore wait competes
 with the first figures (AGENTS.md, 316–321).
 (c) `fallback={null}`: a dialog whose chunk has not arrived shows nothing until it does; the trigger stays
-pressed-looking for that instant only on a first visit over a slow link, before the idle preload.
+pressed-looking for that instant only on a first visit over a slow link, before the idle preload. A chunk that
+fails to load (a dropped link, a deploy that renamed the chunks while the tab was open) leaves the dialog absent
+and the trigger without effect until the page is reloaded — `lazyComponent` retries at the next mount only; the
+idle preload makes it rare, and `doc/guide/patrimonio.md` § Per-page blind spots records it. The preload runs on
+a failed read too (`!waiting` is true there): an error is rare and the cost is network on a page that stands
+still.
 (d) zod stays in the prefetch of other routes (Assistente and Piano import it): not this spec's.
 
 **Overturned.** Nothing.
@@ -90,11 +95,12 @@ export const ASSET_DIALOGS = [LazyAssetDialog, LazyTransactionDialog, LazyAssetM
   of `waiting` (642–645), before the early return, so the hook order never changes.
 - At 1011–1040 each `<XDialog …>` becomes `<LazyXDialog fallback={null} …>` with the same props and the same
   condition in front.
-- A type the page takes from a dialog's file stays an `import type` from that file.
+- The page imports no type from the five files today, and adds none.
 
 ### 4.3 The probe (`e2e/chunkProbe.ts`)
 
-Two entries in `CHUNK_SIGNATURES` and their exported constants:
+Two entries in `CHUNK_SIGNATURES` and their exported constants, `ASSET_DIALOG_SIGNATURE =
+CHUNK_SIGNATURES.assetDialog.text` and `TRANSACTION_DIALOG_SIGNATURE = CHUNK_SIGNATURES.transactionDialog.text`:
 
 ```ts
 /** Patrimonio's dialogs, loaded on demand since 2026-12 (components/assets/lazyAssetDialogs.tsx). */
@@ -112,9 +118,10 @@ transactionDialog: { text: 'Il rateo non può essere negativo', module: 'compone
 - **The hook before the early return** (`if (waiting)`), or React sees a different hook order between renders.
 - **`AssetDialog`'s exit and focus return are the page's** (`assetDialog.mounted`, `onExitComplete`,
   `returnFocusTo`, 1011–1021): unchanged.
-- **The other routes that import these dialogs statically** (Allocazione: `PortafoglioModelloTile.tsx:66`,
-  `QuestoMeseTile.tsx:68`) are not touched and do not change weight; Registra's proposal card already loads
-  `TransactionDialog` on demand (`TradeProposalCard.tsx:72-73`).
+- **The other importers of these dialogs** are not touched and do not change weight: Allocazione › Accumulo
+  (`PortafoglioModelloTile.tsx:66` → `AssetDialog`, `QuestoMeseTile.tsx:68` → `TransactionDialog`, both inside
+  the on-demand `AccumuloTab`); Registra's proposal card already loads `TransactionDialog` and `AssetDialog` on
+  demand (`TradeProposalCard.tsx:72-73`).
 - **`perf:budget -- --write` only lowers**, once, on the build that is committed; `perf:serve` is stopped by PID
   before every `perf:build`.
 - **No owner data. No dependency upgrade.**
@@ -124,24 +131,29 @@ transactionDialog: { text: 'Il rateo non può essere negativo', module: 'compone
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/lazyDialogs.test.ts` (new; `staticRouteTo` of `__tests__/staticImportGraph.ts`) | from `app/dashboard/assets/page.tsx` no static route reaches `components/assets/AssetDialog.tsx`, `TransactionDialog.tsx`, `AssetMovementsDialog.tsx`, `TaxCalculatorModal.tsx`, `CashAccountDialog.tsx` | import `AssetDialog` statically in the page |
-| U2 | `__tests__/chunkSignatures.test.ts` (unchanged code) | the two new entries: the text is in the named module and in no other module of ours | — |
-| X1 | `e2e/bundle.lazy.spec.ts` (one test added) | on `/dashboard/assets`: no script of the document at `DOMContentLoaded` carries `assetDialog`'s or `transactionDialog`'s signature; after the verdict is visible both arrive without a click (the idle preload); «Aggiungi asset» then opens the dialog on «Che cosa vuoi aggiungere?» (Passo 1 di 2) with the focus inside it | — |
+| U2 | `__tests__/chunkSignatures.test.ts` (unchanged code) | the two new entries: the text is in the named module and in no other module of ours | set `transactionDialog.text` to a string `TransactionDialog.tsx` does not carry |
+| X1 | `e2e/bundle.lazy.spec.ts` (one test added) | on `/dashboard/assets`: no script of the document at `DOMContentLoaded` carries `assetDialog`'s or `transactionDialog`'s signature; with `assetDialog`'s chunk held (`holdChunks`, navigation with `waitUntil: 'domcontentloaded'`) and the verdict visible, «Aggiungi asset» pressed → no dialog → released → the dialog opens once on «Che cosa vuoi aggiungere?» (Passo 1 di 2) with the focus inside it (`held()` > 0); in a second page without holding, both signatures arrive with no click (the idle preload) | call `usePreloadWhenIdle(ASSET_DIALOGS, false)` (the no-click arrival turns red); import `AssetDialog` statically (the `DOMContentLoaded` absence turns red) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
 `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the route at least 90 KB gz under the
 «before» taken on `develop` at the start of the session; no other route above its ceiling),
-`npm run perf:budget -- --dist=.next-perf --write`; emulators + `perf:serve` + `e2e:seed:census` +
-`misura.mjs --step=seed`, then
-`node perf/misure/2026-12-05-a17ae44d/misura.mjs --step=times --runs=3 --profiles=4g-lento --scenarios=primo --surfaces=patrimonio,panoramica --out=perf/misure/<date>-<commit> --label=esp-25`
+`npm run perf:budget -- --dist=.next-perf --write` (the diff of `perf/budget.json` is the `/dashboard/assets`
+entry alone, its `raisedBy` dropped with the lowering; any other line the write changed is put back by hand
+before the commit and named to the owner); emulators + `perf:serve` + `e2e:seed:census`;
+`perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder `perf/misure/<date>-<commit>/` (index
+§ 7, C27) and the copy run: `--step=seed`, then
+`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento --scenarios=primo --surfaces=patrimonio,panoramica --label=esp-25`
 (`panoramica` is the control), `--step=unseed`; a `README.md` in the new folder with the table of § 2.
-`mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/assets e2e/patrimonio e2e/bundle.lazy`,
-headless, in the app's Terminal panel. C. A throwaway Playwright script on the production build with the
+`mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/assets e2e/patrimonio e2e/bundle.lazy
+e2e/cashflow.mortgage`, headless, in the app's Terminal panel (`cashflow.mortgage` opens `AssetDialog` from a
+Patrimonio row). C. A throwaway Playwright script on the production build with the
 network throttled to the `4g-lento` profile: «Aggiungi asset» pressed the moment the verdict appears — the dialog
 opens when its chunk lands, once, with the focus in it; then each of the other four opened from its trigger,
 closed with Esc, the focus back on the trigger. D. Nothing to detect (no visual change). E. Keyboard: each
-trigger with Enter and Space; Esc closes; the focus returns. F. The owner, on his phone on the emulator build:
+trigger with Enter and Space; Esc closes; the focus returns. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1):
 add an asset, register a trade, open a cash account. G. Throwaway scripts deleted; emulators and servers
 stopped by PID.
 
@@ -157,9 +169,11 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   `usePreloadWhenIdle(ARRAY, <the page's data is in>)`; nothing but types is imported from the dialog's own
   file; held by `__tests__/lazyDialogs.test.ts`, `e2e/bundle.lazy.spec.ts` and the route's ceiling.
 - `doc/guide/patrimonio.md` § Files — `lazyAssetDialogs.tsx`; § Per-page blind spots — «a dialog opened in the
-  first instant of a first visit on a slow link appears when its code lands».
+  first instant of a first visit on a slow link appears when its code lands»; «a dialog whose code failed to
+  load opens only after a reload».
 - `doc/guide/dialog.md` — the rule, pointing at AGENTS.md.
-- `doc/guide/velocita.md` — a row in the table of the speed sessions, with the folder of the measure.
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)», with the
+  folder of the measure.
 - `doc/guide/e2e-playwright.md` — the new test of `bundle.lazy.spec.ts` and the two signatures.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 25 to `implemented`, with the measured after.
@@ -211,8 +225,8 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 e ESP-23 siano `implemented`
-nell'indice § 6; poi `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 e ESP-23 siano implementate e ritirate
+(le loro righe non sono più nell'indice § 6 e il ritiro è nel git log di develop); poi `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è
 il tuo «prima», tieni l'output. Due: di' che giorno del mese è oggi in Italia (il censimento gira dal
 5 al penultimo giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla,
 niente altro in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
@@ -220,7 +234,7 @@ niente altro in esecuzione, la catena staccata e seguita come dice WORKFLOW.md �
 Implementa la spec così com'è scritta, nell'ordine: il modulo dei cinque (§ 4.1), la pagina (§ 4.2),
 U1, le due firme (§ 4.3) e X1, poi la misura del § 7 A con `--write` una volta sola alla fine, i
 documenti del § 9 e la riga 25 di doc/esperienza/README.md § 6 a `implemented` con il dopo misurato.
-OGNI test Vitest del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è
+OGNI test nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è
 già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
@@ -232,7 +246,7 @@ ha aperto; una spec di e2e/assets o e2e/patrimonio diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — one page, a pattern the repo already has, a measure at the end.

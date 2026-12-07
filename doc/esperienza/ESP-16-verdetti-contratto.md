@@ -11,8 +11,7 @@
   reprint two or more of the strip's cells (DESIGN.md, The Binding-Clause Rule, 580; The First-Screen Rule, 574)
   is applied by hand, builder by builder (`leadLength: 0` in `lib/utils/overviewNarrative.ts ›
   buildOverviewVerdict`, 405; `lib/utils/andamentoNarrative.ts › buildAndamentoVerdict`, 39), and no length is
-  measured anywhere: Storico's first sentence is about 205 characters, Analisi's verdict is 390px tall at 390
-  (ESP-15 § 1).
+  measured anywhere: Storico's first sentence is about 205 characters, Analisi's verdict is 390px tall at 390.
 - **A binding clause cancels the cut.** `splitVerdict`: `if (rest.some((segment) => segment.binding)) return
   whole` (69). In a month with a taxed sale (`lib/utils/salesNarrative.ts`, 39), with a target no instrument
   reaches (`lib/utils/allocazioneNarrative.ts`, 252) and on Storico (`lib/utils/storicoNarrative.ts`, 160) the
@@ -86,6 +85,10 @@ clause itself waits behind «Il perché»; amends The Binding-Clause Rule).
 - (i) The registry is a Vitest file that reads the sources, as `__tests__/reactCompilerCoverage.test.ts` does;
   the three lists live in the test.
 - (j) Hall of Fame is the page wired here, as it was the sample page of the composition (doc/guide/hall-of-fame.md).
+- (k) On a page with no strip the check holds the 160 characters and nothing else: decision 18's «one sentence»
+  is written by the builders (ESP-18, ESP-19), not counted here — no code for a lead of several sentences.
+- (l) The binding line keeps its `mt-1.5` under the strip, whose own bottom margin ESP-15 removed: the height it
+  adds is measured by `verdictHeight` in the session that first writes a line (ESP-17).
 
 **Overturned**: none.
 
@@ -305,8 +308,11 @@ and the composed page's `<PageVerdict verdict={closedVerdict} … />` (483). The
 keeps `verdict`: no strip, no cut. `buildHallOfFameVerdict` changes in one return only (§ 4.7) — its lead is «In quel mese il
 patrimonio è salito di +8240 €, il +4,1% in un mese.» (`__tests__/hallOfFameNarrative.test.ts`, 116) and the three cells (`selectHallOfFameStrip`,
 `lib/utils/hallOfFameSummary.ts`, 439–471) print the running year, the income record and the saving record, so
-the lead stays on the fixtures; it goes, and the title stands alone, on an account whose record month IS its
-whole year and has no percentage.
+the lead stays on the fixtures; it goes on an account whose running year's growth equals the record month's and
+that has no percentage (the month before held no net worth). The builder then takes its cut branch (the
+«Quest'anno» cell and `hasYear` read the same `growthYears.current`): the title stands alone and the button reads
+«Il perché · l'anno in corso», though the rest also holds the record's sentence — the label that names both is
+ESP-20's `titleOnlyRestLabel`, which this page gains there.
 
 **The pattern ESP-17…20 repeat on every page**: the page composes once, in render, and every reader of the
 verdict BELOW `desktop:` reads the composed model — `PageVerdict`, a `hasRest` computed with `splitVerdict`, a
@@ -316,6 +322,12 @@ readers outside the page (`AIAnalysisDialog`, the email, the PDF) keep the build
 ### 4.5 The registry — `__tests__/closedVerdictRegistry.test.ts` (new; contract C24)
 
 ```ts
+/**
+ * Every exported `build*Verdict` under app/, components/ and lib/ is named once: checked (its test asserts the
+ * phone's closed contract), exempt (no composed page draws it) or pending. The scan reads the sources: a builder
+ * exported with `export const`, or re-exported under another name, is not found — the convention is
+ * `export function build<Page>Verdict`.
+ */
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -343,7 +355,7 @@ const CONTRACT_EXEMPT: Record<string, string> = {
   'lib/utils/pdfNarrative.ts#buildReportVerdict': 'the PDF: no strip, no disclosure',
 };
 
-/** Not yet checked: key → the spec of this series that checks it. Emptied, then deleted, by ESP-20. */
+/** Not yet decided: key → the spec of this series that checks or exempts it. Emptied, then deleted, by the last spec of the verdicts. */
 const CONTRACT_PENDING: Record<string, string> = {
   'lib/utils/overviewNarrative.ts#buildOverviewVerdict': 'ESP-17',
   'lib/utils/patrimonioNarrative.ts#buildPatrimonioVerdict': 'ESP-17',
@@ -369,7 +381,7 @@ const CONTRACT_PENDING: Record<string, string> = {
   'lib/utils/whatIfNarrative.ts#buildWhatIfVerdict': 'ESP-20',
 };
 
-/** How many builders may still be pending: each spec of the series lowers it (17 → 19, 18 → 15, 19 → 12, 20 → 0). */
+/** How many builders may still be pending: each spec that checks or exempts builders lowers it by their number; it goes with the list. */
 const PENDING_CEILING = 22;
 
 function listSources(dir: string): string[] {
@@ -452,7 +464,9 @@ Each change in the form «(amended <date of the session> — before: …; after:
 `buildHallOfFameVerdict`'s return without a second sentence (`lib/utils/hallOfFameNarrative.ts`, «Without a
 running year nor month…») becomes `return { headline, tone: 'positive', sentence, restLabel: 'il mese del record' };`
 — no `leadLength`: nothing is cut unless the page's strip sends the sentence behind the tap, and then the button
-reads «Il perché · il mese del record». `__tests__/hallOfFameNarrative.test.ts` (149–151): `leadLength` stays
+reads «Il perché · il mese del record». On today's page that composition never happens — when the strip prints
+the lead's only figure the builder has already taken its cut branch (§ 4.4) — so the label is the guard of
+adopted (h), not a case of § 7 C. `__tests__/hallOfFameNarrative.test.ts` (149–151): `leadLength` stays
 undefined, `restLabel` is «il mese del record», `splitVerdict(verdict).restLabel` stays `null`. U5 holds it.
 
 ## 5. Constraints and traps
@@ -482,24 +496,26 @@ undefined, `restLabel` is «il mese del record», `splitVerdict(verdict).restLab
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | closedVerdict (new) | `composeClosedVerdict`: a lead of 70 characters with «+4,2%» and a strip printing «+9840 €» only → the SAME object; the same lead with a strip printing both figures → `leadLength: 0`, the rest of the model equal; a lead of 161 characters with a new figure → `leadLength: 0`; 160 → kept; a lead whose only mono segment is «2026» → dropped; «3000 €» against a cell printing «3000,00 €» → dropped; «−120 €» against «+120 €»'s cell → dropped; an empty strip → the same object; `leadLength: 0` in → the same object; no `leadLength` and a long sentence → `leadLength: 0`; a binding segment in the lead and no line → the same object; with a line → `leadLength: 0`; a strip of `null` cells only → a lead with a figure is kept | make the comparison `<` instead of `<=` on 160; drop the year exclusion |
+| U1 | closedVerdict (new) | `composeClosedVerdict`: a lead of 70 characters with «+4,2%» and a strip printing «+9840 €» only → the SAME object; the same lead with a strip printing both figures → `leadLength: 0`, the rest of the model equal; a lead of 161 characters with a new figure → `leadLength: 0`; 160 → kept; a lead whose only mono segment is «2026» → dropped; «3000 €» against a cell printing «3000,00 €» → dropped; «−120 €» against «+120 €»'s cell → dropped; an empty strip → the same object; `leadLength: 0` in → the same object; no `leadLength` and a long sentence → `leadLength: 0`; a binding segment in the lead and no line → the same object; the same lead, whose only figure the strip prints, with a line → `leadLength: 0`; with a line and a new figure → the same object; a strip of `null` cells only → a lead with a figure is kept | make the comparison `<` instead of `<=` on 160; drop the year exclusion |
 | U2 | closedVerdict | `closedVerdictViolations`, one case per code: a binding segment past the cut and no line → `cut-cancelled`; a lead ending on «;» with a rest → `cut-off-boundary`; an uncut sentence of 200 characters and no strip → `lead-too-long`; a kept lead with no new figure (the binding case) → `lead-repeats-strip`; no strip, a lead in words only and a rest → `lead-without-figure`; no strip and `leadLength: 0` → `title-only-without-strip`; a rest and no label → `missing-rest-label`; a line of 91 characters, a line of three figures, a line with no binding segment in the sentence → the three `binding-line-*`; a model that respects everything → `[]`; a short uncut sentence with no figure and no strip → `[]` | remove the `hasRest` guard of `lead-without-figure` |
 | U3 | narrative | with a `bindingLine`, a binding segment past the cut keeps the cut and `splitVerdict(...).bindingLine` is the model's line; a binding segment before the cut → `bindingLine: null`; `bindingLine: []` reads as absent (the cut is cancelled); the existing «should cancel the cut when a binding clause sits past it» stays green; every whole answer carries `bindingLine: null` | return `whole` whenever a binding segment is behind |
 | D1 | pageVerdict (new, `.test.tsx`) | with a `restCollapse` and a model whose rest is binding and has a line: `[data-verdict-binding]` holds the line's text, sits after the strip's `ul` and before the scope, «Il perché» is a button and the rest is `data-state="closed"`; with `restCollapse.open` the line is still there; the binding segment in the lead → no `[data-verdict-binding]`; no `restCollapse` → none, one `<p>` with the whole sentence | render the line inside the rest's span |
 | R1 | emailHtml | `emailVerdict({ eyebrow, scope, verdict })` is the same string for a model and for the same model with `leadLength: 0`, `restLabel` and a `bindingLine` | interpolate `bindingLine` in the template |
 | U4 | closedVerdictRegistry (new) | § 4.5 | add `export function buildFooVerdict` to a file of `lib/utils`; move Hall of Fame's key to two lists; remove `closedVerdictViolations(` from its test |
-| U5 | hallOfFameNarrative | for the four recorded cases of the file (year and month, month only, year only, no second sentence) and a strip of three cells with other amounts: `composeClosedVerdict(verdict, strip)` is the SAME object and `closedVerdictViolations` is `[]`; with a strip whose «Quest'anno» is the record month's amount and a record with no percentage: `leadLength: 0`, `restLabel` «il mese del record» (§ 4.7) and `closedVerdictViolations` `[]` | drop `restLabel` from the builder's return |
+| U5 | hallOfFameNarrative | for every recorded case of the file — year and month, month only, year only, no second sentence, no percentage, the running month as the record, the worst month alone — and a strip of three cells with other amounts: `composeClosedVerdict(verdict, strip)` is the SAME object and `closedVerdictViolations` is `[]`; the input of the year-only case with no percentage and `currentYear.value` equal to the record month's, and the strip of `selectHallOfFameStrip` built on the same values: `leadLength: 0`, `restLabel` «l'anno in corso», `closedVerdictViolations` `[]`; the builder's return without a second sentence carries `restLabel` «il mese del record» (§ 4.7) | drop `restLabel` from the builder's return |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`;
 the build → serve → `npm run mobile:census -- --email=census@example.com` chain, then `npm run mobile:budget`
-green and `git diff --stat perf/mobile-budget.json` empty; the profile build and `npm run perf:census -- --mobile
+green and `git diff --stat perf/mobile-budget.json` empty; `npm run perf:budget` green (`perf:serve` stopped
+before `perf:build`) with `perf/budget.json` untouched; the profile build and `npm run perf:census -- --mobile
 --scenario=hall-of-fame` and `--scenario=hall-of-fame-perche`: the components per tap equal to the values ESP-15
 wrote in `doc/guide/velocita-census.md`. B. `npx playwright test e2e/mobile-composition.hof.mobile.spec.ts` (the `hof-mobile` project at 390;
 the tablet projects do not match the file), headless, in the app's Terminal panel. C. A throwaway Playwright script on the emulator: Hall of Fame
-at 390 with a throwaway account whose record month is its whole year (two snapshots, no percentage) — the title
-alone, «Il perché · il mese del record», the sentence behind it; and with the base account — the first sentence
+at 390 with a throwaway account whose running year's growth equals the record month's and that has no percentage
+(two snapshots in the running year, the first with a net worth of zero) — the title alone, «Il perché · l'anno in
+corso», the sentences behind it; and with the base account — the first sentence
 in view. D. The node check of § 4.6 prints `true true true true`. E. Keyboard and screen reader at 390: «Il
 perché» with Tab, Enter and Space; the button's name is «Il perché · …». F. The owner: nothing to judge on a
 screen in this spec (no page of his changes); he reads the amended rule in DESIGN.md and the registry's three
@@ -513,7 +529,9 @@ No rule, no index, no migration, no stored value. PR `develop` → `main` at the
 
 - DESIGN.md and `.impeccable/design.json` — § 4.6.
 - `doc/guide/hall-of-fame.md` § Composizione mobile — the line «`binding` clauses and the `scope`» (42): the page
-  composes the verdict (`composeClosedVerdict`), when the first sentence goes, «il mese del record»; the sample
+  composes the verdict (`composeClosedVerdict`); when the first sentence goes the button reads «Il perché · l'anno
+  in corso» (the builder's cut branch), «il mese del record» only where a strip sends the uncut sentence behind
+  the tap; the sample
   page of the contract.
 - `doc/guide/prima-schermata.md` — where it lists what counts as verdict: the binding line.
 - AGENTS.md § Shared Constants and Fixed Hooks — one entry: the closed verdict (`lib/utils/closedVerdict.ts`:
@@ -577,13 +595,14 @@ interattivo), dammelo una riga alla volta con l'esito atteso.
 
 Una cosa PRIMA di scrivere codice: di' che giorno del mese è oggi in Italia — il censimento gira solo
 dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e fermati.
-Controlla anche che ESP-15 sia `implemented` nell'indice § 6: questa spec parte dal suo codice.
+Controlla anche che ESP-15 sia stata implementata e ritirata: la sua riga non è più nell'indice § 6 e
+`stripCellSpans` esiste in lib/utils/verdictStrip.ts — questa spec parte dal suo codice.
 
 Implementa la spec così com'è scritta, nell'ordine: il modello (§ 4.2: `bindingLine`, `splitVerdict`,
 `OverviewVerdict`; U3), il puro (§ 4.1; U1, U2), il disegno (§ 4.3; D1), il test dell'email (R1), il
 registro (§ 4.5; U4), Hall of Fame (§ 4.4 e § 4.7; U5), poi DESIGN.md a mano con il suo sidecar
 (§ 4.6), i documenti del § 9 e la riga 16 di doc/esperienza/README.md § 6 a `implemented`. OGNI test
-Vitest del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4.1, del § 4.2 e
+nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4.1, del § 4.2 e
 del § 4.5 è già scritto nella spec: copialo, non riscriverlo. Le liste del registro si copiano come
 sono: se la scansione trova un `build*Verdict` che la spec non nomina, fermati. Le catene
 build → serve → censimento e la build di profilo si lanciano headless e staccate (WORKFLOW.md § 3),
@@ -607,4 +626,4 @@ A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 Model: **Opus 5.5**, effort **medium** — a shared contract (the model every page's verdict returns, the function
 twenty pages will call, a registry that fails the suite) and an amendment to two named rules of DESIGN.md; the
 code of the pure module, of the model and of the registry is written here, and every criterion is closed by a
-test. Estimated size: M (5 files of code, 7 tests, one census chain and one profile build, 5 documents).
+test. Estimated size: M (6 files of code, 7 tests, one census chain and one profile build, 7 documents).

@@ -1,7 +1,7 @@
 # ESP-31 — Patrimonio prints its verdict after two reads, the tiles after the other three
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-25 (the page's dialogs on demand: the
-> same file). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2 (Velocità), move 1
+> same file) and on ESP-17 (the same `PageVerdict`, drawn from `composeClosedVerdict`). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2 (Velocità), move 1
 > «the first screen waits only for what it shows». The «before» is the photograph
 > `perf/misure/2026-12-05-a17ae44d/` (`tempi-4g-lento.json`).
 
@@ -23,16 +23,21 @@
 
 | | Today | Expected | Bound |
 | --- | --- | --- | --- |
-| Patrimonio, first figure, `4g-lento`, first visit | 8594 ms | ≈ 7200 ms | at least 300 ms earlier, median of 3 |
-| The tiles | 8594 ms | unchanged (± the run's spread) | not later than 300 ms |
+| Patrimonio, first figure (`data`), `4g-lento`, first visit | 8594 ms | ≈ 7200 ms | at least 300 ms earlier, median of 3 |
+| The tiles (`skeletonGone`) | 8594 ms | unchanged (± the run's spread) | not later than 300 ms |
+
+Both are read from the tables `tempi-4g-lento-esp-31-prima.json` and `tempi-4g-lento-esp-31-dopo.json`, median of 3.
 
 1. With the assets and the overview read and any of the other three pending, the page shows the header, the tab
    bar and the verdict in its place on the stage, over the grid's skeleton. Proof: U1, X1.
-2. When the three land, the grid replaces the skeleton and the strip appears under the verdict; the verdict does
-   not move (`boundingBox()` equal before and after at 1440 and at 390). Proof: X1.
-3. No tile is ever drawn with a read still pending: no «registro non attivo», no empty Δ column. Proof: X1.
+2. When the three land, the grid replaces the skeleton and the strip appears; the verdict does not move: its
+   heading has the same `boundingBox()` before and after, and the section's `x`, `y` and `width` are unchanged, at
+   1440 and at 390 (at 390 the section grows by the strip, drawn inside it under the first sentence). Proof: X1.
+3. No tile is ever drawn with a read still pending: no «Il registro delle operazioni non è ancora attivo», no
+   «Lettura del registro…», no empty Δ column. Proof: X1.
 4. The overview failed or missing: the notice in the verdict's place, as today, once the assets are read.
-   Proof: U1.
+   Proof: X2 (`e2e/patrimonio.tablet.spec.ts` and `e2e/mobile-composition.patrimonio.mobile.spec.ts` both abort
+   the overview) and § 7 C.
 5. Andamento's gate is unchanged. Proof: `e2e/assets.andamento*.spec.ts`.
 6. The first figure is at least 300 ms earlier on `4g-lento`; if it is not, the change is not committed and the
    index records the move as «misurata, scartata» with the two numbers. Proof: phase A.
@@ -46,7 +51,8 @@
 pending state would be five new states to design and test for the same first figure.
 (b) The strip arrives with the tiles: its cells open sections that do not exist yet.
 (c) The threshold of the series (300 ms on `4g-lento`) decides whether this spec is kept: the photograph's
-analog (−1.4 s) is an upper bound, because the three slower reads still share the link.
+analog — Patrimonio printing as late after Auth as Hall of Fame, a page with one read: 2892 − 1482 = 1410 ms,
+so 5702 + 1482 ≈ 7200 ms — is an upper bound, because the three slower reads still share the link.
 
 **Overturned.** `doc/guide/patrimonio.md:121` — «Posizioni waits for every query its tiles read» becomes «the
 verdict waits for the assets and the overview; the grid for every query its tiles read».
@@ -91,7 +97,13 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
   The comment above them is rewritten to say the two stages. ESP-25's `usePreloadWhenIdle(ASSET_DIALOGS, …)`
   takes `!waiting && !gridPending`.
 - In the «posizioni» panel (the stage of 751–778): `PageVerdict` gets `strip={gridPending ? null : <VerdictStrip
-  … />}` and `restCollapse={gridPending ? undefined : sections.collapse(VERDICT_REST_SECTION)}`.
+  … />}`; `restCollapse={sections.collapse(VERDICT_REST_SECTION)}` is passed in BOTH stages — below `desktop:`
+  the lead, «Il perché», its closed rest and the binding line are the same before and after the grid lands; only
+  the strip waits. The `verdict` prop stays `composeClosedVerdict(verdict, strip)` in both stages: Patrimonio's
+  first sentence always stays, so the composed model does not depend on the cells.
+- In landscape (1024×768) the skeleton's block is one item of the stage, in the index column beside the verdict
+  (`COMPACT_GRID_WRAPPER_CLASS` is `contents` there); THE tile's place under the verdict stays empty until the
+  grid lands. § 7 C screenshots it.
 - The grid's wrapper (779 to its closing tag) is rendered only when `!gridPending`; in its place, while
   `gridPending`: `<div className={overviewUnavailable ? undefined : COMPACT_GRID_WRAPPER_CLASS}><TileGridSkeleton
   verdict={false} cells={SKELETON_CELLS} /></div>`.
@@ -115,35 +127,39 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/patrimonioStages.test.ts` (new) | the 32 combinations of the five flags: `loading` whenever assets or overview load; `verdict` when they are in and any other loads; `ready` only with all five in | return `'ready'` when only the snapshots load |
-| X1 | `e2e/patrimonio.stages.spec.ts` (new; a gate of its own, `page.route` on the Firestore channel modelled on `e2e/cashflow.reread-hold.spec.ts:49-54`, that holds only the requests of the snapshots, the ledger meta and the instalments — told apart by the collection path in the request's body — and lets the assets and the overview through) | held: the verdict's headline and a euro figure are visible, the grid's skeleton is `aria-busy`, no text «registro non attivo», no strip; released: the tiles, the strip at 390; the verdict's `boundingBox()` unchanged across the release at 1440 and at 390 | — |
+| X1 | `e2e/patrimonio.stages.spec.ts` (new; a gate of its own, `page.route` on the Firestore channel modelled on `e2e/cashflow.reread-hold.spec.ts:49-54`, that plants, data-only as `e2e/cashflow.mortgage.spec.ts` does, one `loan` asset and one linked instalment on the base account (deleted at the end — no seed writes a loan) and holds only the Firestore requests whose body names the instalments' query (`debtAssetId`): that read is sent only after the assets have answered, so it never shares a request with them; a held request that also names the `assets` collection fails the test with a message. The snapshots' and the ledger meta's stage are held by U1. The file runs in the `desktop` project; the 390 pass sets `page.setViewportSize({ width: 390, height: 844 })` before its `goto`, as `e2e/assets.andamento.spec.ts` does) | held: the verdict's headline and a euro figure are visible, the grid's skeleton is visible inside the «Posizioni» panel (`getByRole('status', { name: 'Caricamento' })`), `getByText('Il registro delle operazioni non è ancora attivo')` and `getByText('Lettura del registro…')` have count 0, no strip; released: the skeleton has count 0, the tiles, the strip at 390; the verdict's heading (`section[aria-label="Verdetto del portafoglio"] h2`) has the same `boundingBox()` across the release and the section's `x`, `y`, `width` are unchanged, at 1440 and at 390 | `const gridPending = false` (red on the skeleton and on «Lettura del registro…»); `const waiting = … : stage !== 'ready'`, today's gate (red on the verdict's heading while held) |
 | X2 | `e2e/assets*.spec.ts` (Andamento included), `e2e/patrimonio.tablet.spec.ts`, `e2e/mobile-composition.patrimonio*.spec.ts` (unchanged) | green | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached, on
 `develop` first and then on the branch, the same day, same machine: `npm run perf:build`, emulators +
-`perf:serve` + `e2e:seed:census` + `misura.mjs --step=seed`,
-`node perf/misure/2026-12-05-a17ae44d/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=patrimonio,panoramica --out=perf/misure/<date>-<commit> --label=esp-31-prima|esp-31-dopo`,
+`perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder
+`perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`,
+`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=patrimonio,panoramica --label=esp-31-prima|esp-31-dopo`,
 `--step=unseed`; criterion 6 on the two medians; a `README.md` with the table of § 2. `npm run perf:budget --
 --dist=.next-perf` (nothing to write). `mobile:census` + `mobile:budget` green. B. `npx playwright test
-e2e/assets e2e/patrimonio`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
+e2e/assets e2e/patrimonio e2e/mobile-composition.patrimonio`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
 `4g-lento` throttle: screenshots at the verdict and at the grid, at 390, 768, 1024 landscape and 1440 — the
 verdict in the same place; the overview's request failed (`route.abort`) → the notice, then the grid on the live
 assets. D. The impeccable detector on the intermediate stage at 390 and 1440. E. Keyboard: the tab order in the
 intermediate stage is header actions → tabs → verdict; a screen reader hears the verdict once (the section is
-not re-mounted when the grid lands). F. The owner on his phone, on the emulator build: Patrimonio opened cold.
+not re-mounted when the grid lands). F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): Patrimonio opened cold.
 G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
-No rule, no index, no migration. PR `develop` → `main` at the end of this spec — or no commit at all, if
-criterion 6 fails (then only the index's line and the measure's folder are committed, with the owner's OK).
+No rule, no index, no migration. PR `develop` → `main` at the end of this spec — or, if criterion 6
+fails, no code is committed: with the owner's OK one commit holds only the index's line («misurata, scartata») and
+the measure's folder.
 
 ## 9. Documentation
 
 - `doc/guide/patrimonio.md` (121) — the two stages, as in § 3 «Overturned»; § Files — `patrimonioStages.ts`.
 - `doc/guide/stati.md` — «loading» in two stages as a named case, with Patrimonio as its example.
-- `doc/guide/velocita.md` — the row. `doc/guide/e2e-playwright.md` — X1.
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)», with the
+  before → after of § 2 and the folder of the measure. `doc/guide/e2e-playwright.md` — X1.
 - CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 31 to `implemented` with the measured after, or to «misurata,
   scartata» with the two numbers.
@@ -195,7 +211,8 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 sia `implemented` nell'indice § 6. Due:
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 e ESP-17 siano implementate e ritirate (le loro righe non sono più nell'indice § 6 e
+app/dashboard/assets/page.tsx disegna `composeClosedVerdict`). Due:
 questa spec si tiene solo se la misura la giustifica (criterio 6): il «prima» lo misuri tu su
 develop lo stesso giorno, sulla stessa macchina, con lo script della fotografia. Di' che giorno del
 mese è oggi in Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la misura
@@ -206,18 +223,19 @@ Implementa la spec così com'è scritta, nell'ordine: la misura del «prima» su
 `lib/utils/patrimonioStages.ts` con U1 (§ 4.1), la pagina (§ 4.2), X1, la misura del «dopo»; se la
 prima cifra arriva almeno 300 ms prima su 4g-lento, i documenti del § 9 e la riga 31 di
 doc/esperienza/README.md § 6 a `implemented`; se no, fermati e chiedimi (criterio 6). OGNI test
-Vitest del § 6 va visto rosso con la sua mutazione prima di tenerlo.
+nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo.
 
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: la prima cifra su 4g-lento arriva meno di 300 ms prima (la mossa diventa
 «misurata, scartata»: decido io se committare solo la misura); il verdetto si sposta quando arriva
 la griglia, a qualunque larghezza; un riquadro si disegna con una lettura ancora in corso; una voce
-di perf/mobile-budget.json si muove; una spec di e2e/assets o e2e/patrimonio diventa rossa.
+di perf/mobile-budget.json si muove; una spec di e2e/assets, e2e/patrimonio o
+e2e/mobile-composition.patrimonio diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — the page's state rule changes, on the stage shared by

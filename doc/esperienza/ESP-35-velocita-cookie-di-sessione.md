@@ -11,7 +11,7 @@
   `Authorization` header (`lib/utils/authFetch.ts:19-21`), verified by `requireFirebaseAuth`
   (`lib/server/apiAuth.ts:25-46`). The SDK keeps its session in IndexedDB (`e2e/auth.setup.ts:37-40`); the
   document request carries nothing, so the HTML of a dashboard page can only be the shell and the wait «Verifica
-  dell'accesso» (`components/ProtectedRoute.tsx:47`).
+  dell'accesso» (`app/dashboard/layout.tsx:107`, the fallback `ProtectedRoute` renders).
 - **On a mid-range phone that wait is the code**: Auth resolves 4.6–6.0 s after navigation on `4g-lento`, and
   Panoramica's figure — whose answer the server already holds, 9.5–19.9 ms of server time — arrives at 5262 ms.
 - **There is no cookie, no `next/headers`, no `proxy.ts` in the repo.** `firebase-admin` 14 already has
@@ -24,12 +24,16 @@
    Secure, SameSite=Lax, Path=/, no Domain; 14 days for an account, 1 hour for the demo. Proof: U2, X1.
 2. The cookie is minted only from a valid, non-revoked ID token posted from the app's own origin. Proof: U2.
 3. It is renewed when less than half of its life is left, replaced when it names another uid, and removed when
-   the SDK's user goes away (the sign-out button, a session that ends by itself, another tab). Proof: U1, U4, X1.
+   the SDK's user goes away (the sign-out button, a session that ends by itself, another tab) and by a
+   document that opens signed out (a removal that failed offline is retried there). Proof: U1, U4, U7, X1.
 4. **No API route accepts it**: a request with the cookie and no Bearer token is a 401 on every private route.
    Proof: U3.
-5. Nothing is added to a page's first load beyond 0.3 KB gz; no page waits for the cookie. Proof: phase A.
-6. `NEXT_PUBLIC_SERVER_SESSION=false` at build switches the browser's half off. Proof: U4.
+5. Nothing is added to a page's first load beyond 0.3 KB gz; no page waits for the cookie. Proof: U6, phase A.
+6. `NEXT_PUBLIC_SERVER_SESSION=false` at build switches the mint off; the removal stays. Proof: U4.
 7. On a Vercel deploy the cookie verifies with the real signature. Proof: phase F.
+8. This spec moves no first figure by itself: it is ESP-36's precondition (index § 5), and the threshold of the
+   index § 8, rule 15, is read on ESP-36's after, measured there with `misura.mjs` (C27); here the bound is
+   criterion 5's weight only.
 
 ## 3. Decisions
 
@@ -46,7 +50,14 @@ per document, when idle. No companion cookie, nothing in `localStorage`.
 (d) No «recent sign-in» test at the mint: the SDK's own session, which never expires, is the long-lived
 credential already; the cookie adds the reading of one page's figures.
 (e) The revocation is checked at the mint and at the status read, not at a page render.
-(f) A build flag as the rollback, like the persisted cache's.
+(f) A build flag as the rollback, like the persisted cache's. It switches the mint off, never the removal: a
+cookie minted before the rollback still leaves at the sign-out.
+(g) A document that opens signed out sends one `DELETE` when idle: the browser cannot see an HttpOnly cookie, so
+it cannot know whether an earlier removal failed (offline). The cost is one idle request per signed-out
+document, answered with no Admin call.
+(h) The cookie's `name` claim is the one of the mint: a registration mints before `updateProfile` (`null`), a
+renamed user reads the old name until the renewal. Nothing is done about it here; it is a blind spot of
+doc/guide/server.md, and the page that greets by name (ESP-36) repaints with the SDK's name once Auth resolves.
 
 **Overturned.** Nothing.
 
@@ -179,9 +190,8 @@ export async function syncServerSession(user: { uid: string; getIdToken: () => P
   }
 }
 
-/** Remove the cookie: the SDK's user went away. Never throws. */
+/** Remove the cookie: no user in this document. Never throws; the flag does not switch it off. */
 export async function clearServerSession(): Promise<void> {
-  if (!isServerSessionEnabled()) return;
   try {
     await fetch(SESSION_URL, { method: 'DELETE', credentials: 'same-origin', keepalive: true });
   } catch (error) {
@@ -190,12 +200,23 @@ export async function clearServerSession(): Promise<void> {
 }
 ```
 
-In `AuthProvider` (226–254), a ref `hadUser` and, in the `onAuthStateChanged` callback:
+In `AuthProvider` (226–254), three refs — `hadUser`, `clearedAtBoot` (both `useRef(false)`) and `cancelIdle`
+(`useRef<(() => void) | null>(null)`, what `whenIdle` returns) — and, in the `onAuthStateChanged` callback:
 
 ```ts
 if (!firebaseUser) {
-  // The user of this document went away — «Esci» here or in another tab, a session ended by itself.
-  if (hadUser.current) void import('@/lib/utils/serverSessionClient').then((session) => session.clearServerSession());
+  // A sync scheduled for a user who went away never runs.
+  cancelIdle.current?.();
+  cancelIdle.current = null;
+  const clear = () => void import('@/lib/utils/serverSessionClient').then((session) => session.clearServerSession());
+  if (hadUser.current) {
+    // The user of this document went away — «Esci» here or in another tab, a session ended by itself.
+    clear();
+  } else if (!clearedAtBoot.current) {
+    // A document that opens signed out: a cookie an earlier sign-out could not remove (offline) goes now.
+    clearedAtBoot.current = true;
+    cancelIdle.current = whenIdle(clear);
+  }
   hadUser.current = false;
   setUser(null);
   setLoading(false);
@@ -203,12 +224,15 @@ if (!firebaseUser) {
 }
 hadUser.current = true;
 // …setUser, setLoading as today…
-whenIdle(() => void import('@/lib/utils/serverSessionClient').then((session) => session.syncServerSession(firebaseUser)));
+cancelIdle.current?.();
+cancelIdle.current = whenIdle(() => void import('@/lib/utils/serverSessionClient').then((session) => session.syncServerSession(firebaseUser)));
 ```
 
-`whenIdle(run)` is the scheduling of `usePreloadWhenIdle` (`components/ui/lazy-component.tsx:91-97`:
+The effect's cleanup calls `cancelIdle.current?.()` before `unsubscribe()`.
+
+`whenIdle(run): () => void` (the returned function cancels) is the scheduling of `usePreloadWhenIdle` (`components/ui/lazy-component.tsx:91-97`:
 `requestIdleCallback` with `timeout: 4000`, else `setTimeout` 1500) moved to `lib/utils/whenIdle.ts` and used by
-both. The module is reached only through `import()`: it is not in any first load. `signOut` (360–362) is
+both. `serverSessionClient.ts` is reached only through `import()`: it is not in any first load (U6). `signOut` (360–362) is
 untouched — the transition clears, wherever the sign-out came from (the path at 164 too).
 
 ### 4.5 Configuration
@@ -243,22 +267,27 @@ browser half off. Build-time.»
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/serverSession.test.ts` (new) | `isSameOriginRequest`: same host yes, another host, a missing `Origin`, a malformed one no, the port counts; `shouldMintSession`: no cookie, another uid, 6 days left of 14 yes, 8 days left no, 20 minutes left of the demo's hour yes; the two lifetimes; the flag off only on `'false'` | compare `hostname` in place of `host`; halve on `SESSION_LIFETIME_MS` instead of the cookie's own life |
-| U2 | `__tests__/sessionRoute.test.ts` (new; `@/lib/firebase/admin` mocked as in `apiAuthRoutes.test.ts:67-69`) | POST: no `Origin` → 403 with no Admin call; a foreign `Origin` → 403; no token → 400; `verifyIdToken` called with `(token, true)`, rejecting → 401 and no cookie; ok → 200, `Set-Cookie` with `__Host-nwt-session`, `HttpOnly`, `Secure`, `SameSite=lax`, `Path=/`, `Max-Age=1209600`, no `Domain`; the demo uid → `Max-Age=3600` and `expiresIn` 3 600 000. GET: no cookie → `{ session: null }` and no Admin call; valid → the uid, `verifySessionCookie` called with `(value, true)`; rejected → `null` and `Max-Age=0`. DELETE: foreign → 403; ok → `Max-Age=0`. Every answer `private, no-store` | drop the origin test; pass `false` to `verifyIdToken`; drop `httpOnly` |
-| U3 | `__tests__/apiAuthRoutes.test.ts` (case added) | `GET /api/dashboard/overview?userId=user-1` with a `cookie: __Host-nwt-session=…` header and no `Authorization` → 401, `verifySessionCookie` never called | read the cookie in `requireFirebaseAuth` |
-| U4 | `__tests__/serverSessionClient.test.ts` (new, `fetch` stubbed) | no session → one GET then one POST with the token; the same uid with 10 days left → the GET only; another uid → POST; the flag `'false'` → no request; a `fetch` that rejects → resolves, warns; `clearServerSession` → one DELETE | drop the uid comparison |
-| U5 | `__tests__/whenIdle.test.ts` (new, `dom`) | with `requestIdleCallback` the task runs from it, with `timeout: 4000`; without, after 1500 ms and not before; the returned function cancels it | run the task at once |
-| X1 | `e2e/auth.session.spec.ts` (new) | after the sign-in through the form, `context.cookies()` comes to hold `__Host-nwt-session` (`httpOnly`, `secure`, `sameSite: 'Lax'`); `document.cookie` does not show it; `GET /api/auth/session` names the uid; a POST with `Origin: https://example.org` → 403; «Esci» → the cookie is gone and `/dashboard` lands on `#email` | — |
+| U1 | `__tests__/serverSession.test.ts` (new) | `isSameOriginRequest`: same host yes, another host, a missing `Origin`, a malformed one no, the port counts; `shouldMintSession`: no cookie, another uid with 10 days left of 14 yes, 6 days left of 14 yes, 8 days left no, 20 minutes left of the demo's hour yes, 40 minutes left of the demo's hour no; the two lifetimes; the flag off only on `'false'` | compare `hostname` in place of `host`; halve on `SESSION_LIFETIME_MS` instead of the cookie's own life |
+| U2 | `__tests__/sessionRoute.test.ts` (new; `vi.mock('server-only', () => ({}))`, `@/lib/firebase/admin` mocked as in `apiAuthRoutes.test.ts:67-69`, `vi.stubEnv('NEXT_PUBLIC_DEMO_USER_ID', 'demo-user')`, every request with `host: localhost:3100` and the matching `origin`) | POST: no `Origin` → 403 with no Admin call; a foreign `Origin` → 403; no token → 400; `verifyIdToken` called with `(token, true)`, rejecting → 401 and no cookie; ok → 200, `Set-Cookie` with `__Host-nwt-session`, `HttpOnly`, `Secure`, `SameSite=lax`, `Path=/`, `Max-Age=1209600`, no `Domain`; the demo uid → `Max-Age=3600` and `expiresIn` 3 600 000. GET: no cookie → `{ session: null }` and no Admin call; valid → the uid, `verifySessionCookie` called with `(value, true)`; rejected → `null` and `Max-Age=0`. DELETE: foreign → 403; ok → `Max-Age=0`. Every answer `private, no-store` | drop the origin test; pass `false` to `verifyIdToken`; drop `httpOnly` |
+| U3 | `__tests__/apiAuthRoutes.test.ts` (case added; `verifySessionCookie: verifySessionCookieMock` added to the hoisted `adminAuth` mock) | the pair on `GET /api/dashboard/overview?userId=user-1`: with a valid Bearer token → 200 (the positive control); with a `cookie: __Host-nwt-session=…` header and no `Authorization` → 401, `verifySessionCookieMock` never called | read the cookie in `requireFirebaseAuth` |
+| U4 | `__tests__/serverSessionClient.test.ts` (new, `fetch` stubbed) | no session → one GET then one POST with the token; the same uid with 10 days left → the GET only; another uid with 10 days left → one GET then one POST; the flag `'false'` → `syncServerSession` sends no request, `clearServerSession` still sends its DELETE; a `fetch` that rejects → resolves, warns; `clearServerSession` → one DELETE | drop the uid comparison; put the flag test back in `clearServerSession` |
+| U5 | `__tests__/whenIdle.test.tsx` (new, `dom`: the extension picks the jsdom project) | with `requestIdleCallback` the task runs from it, with `timeout: 4000`; without, after 1500 ms and not before; the returned function cancels it | run the task at once |
+| U6 | `__tests__/firestoreOffTheRoot.test.ts` (case added, the walker of `__tests__/staticImportGraph.ts`) | `staticRouteTo('lib/utils/serverSessionClient.ts', 'app/layout.tsx')` is `null` (index § 7, C28) | import `syncServerSession` statically in `AuthContext` |
+| U7 | `__tests__/authSessionSync.test.tsx` (new, `dom`; `firebase/auth` mocked so the test holds the `onAuthStateChanged` callback, `@/lib/firebase/config` and `@/lib/utils/serverSessionClient` mocked, fake timers, `requestIdleCallback` absent) | a user, then no user within 1500 ms → `syncServerSession` never called, `clearServerSession` once; a provider whose first callback has no user → `clearServerSession` once after 1500 ms, not before, and not again at a second empty callback; a user after 1500 ms → `syncServerSession` once with that user | drop `cancelIdle.current?.()` from the empty branch; drop the `clearedAtBoot` branch |
+| X1 | `e2e/auth.session.spec.ts` (new; `test.use({ storageState: { cookies: [], origins: [] } })`, the base fixture user of `e2e/auth.setup.ts`) | a cookie `__Host-nwt-session` planted with `context.addCookies` is gone after `/login` is opened signed out; after the sign-in through the form, `context.cookies()` comes to hold `__Host-nwt-session` (`httpOnly`, `secure`, `sameSite: 'Lax'`); `document.cookie` does not show it; `GET /api/auth/session` names the uid; a POST with `Origin: https://example.org` → 403; «Esci» → the cookie is gone and `/dashboard` lands on `#email` | answer `DELETE` without clearing the cookie (the planted one and the one after «Esci» both stay) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
 `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — every route within 0.3 KB gz of its figure
-on `develop`, no ceiling raised; `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/auth
+on `develop`; a route that sat within those tenths of its ceiling follows doc/guide/velocita.md § Il ratchet e
+il tetto alzato (up to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that the
+session stops); `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/auth
 e2e/shell.boot e2e/freshness`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
-production build: the cookie's attributes as the browser stored them; a second context signs in as another
-fixture user in the same browser profile → the cookie names the second uid; the demo's cookie expires in an
-hour; with `NEXT_PUBLIC_SERVER_SESSION=false` built, no request to `/api/auth/session`. D. Nothing visual. E.
+production build: the cookie's attributes as the browser stored them; in the SAME context (two
+contexts do not share a cookie jar), «Esci», then a sign-in as another fixture user → the cookie names the
+second uid; a build with `NEXT_PUBLIC_DEMO_USER_ID` set to a fixture uid → that user's cookie expires in an
+hour; with `NEXT_PUBLIC_SERVER_SESSION=false` built, no `GET` and no `POST` to `/api/auth/session` (the `DELETE` of a signed-out document stays). D. Nothing visual. E.
 Nothing to operate. F. **On the Vercel preview of the branch, the demo account** (the preview holds no other;
 no model is involved): the owner opens the preview, «Prova la demo», and in the browser's tools reads the
 cookie and `GET /api/auth/session` → the demo's uid: the real signature path. G. Throwaway scripts deleted;
@@ -273,20 +302,23 @@ opening, with no sign-in asked. The rollback is `NEXT_PUBLIC_SERVER_SESSION=fals
 ## 9. Documentation
 
 - `doc/guide/server.md` § Server Layer and API Authorization — the session cookie: what mints it, what it is
-  for, what it never authorises; the emulators' blind spot.
+  for, what it never authorises; the emulators' blind spot; § Per-page blind spots: the `name` claim is the one
+  of the mint, «sign out everywhere» does not exist (a cookie lives until its expiry on a device that never
+  opens the app again), the Content-Security-Policy is Report-Only (`next.config.ts`).
 - AGENTS.md › Server Layer and API Authorization (295) — «A route handler authenticates with the Bearer token, never with the session
   cookie» and the three duties of a route that one day would.
 - `doc/guide/account-condiviso-demo.md` — the demo's hour. `doc/guide/e2e-playwright.md` — the cookie in a
   parked session, shared by the workers. `doc/guide/shell.md` — `whenIdle`.
-- SETUP.md, `.env.local.example` — the flag. CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
+- SETUP.md, `.env.local.example`, README.md (the env table, a row after `NEXT_PUBLIC_PERSIST_QUERIES`) — the
+  flag. CLAUDE.md — «Latest» replaced. DESIGN.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 35 to `implemented`.
 
 ## 10. Declared out of scope
 
 - Any page rendered with the user's figures (ESP-36).
 - A `proxy.ts`, a server redirect of a signed-out visitor («misurata, scartata»: index § 11, and § 3 (b)).
-- Cookie authentication for any API route; «sign out everywhere».
-- Enforcing the Content-Security-Policy (today Report-Only, `next.config.ts`).
+- Cookie authentication for any API route (never: decision 64); «sign out everywhere» and enforcing the
+  Content-Security-Policy (today Report-Only, `next.config.ts`) → `doc/guide/server.md` § Per-page blind spots.
 
 ## 11. The prompt that implements it
 
@@ -329,15 +361,16 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia `implemented` nell'indice § 6; poi
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia implementata e ritirata (la sua riga non è più
+nell'indice § 6 e il ritiro è nel git log di develop); poi
 `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il tuo «prima»,
 tieni l'output. Due: questa spec aggiunge una credenziale: rileggi il § 5 e il criterio 4 (nessuna
 route accetta il cookie) prima di toccare lib/server.
 
 Implementa la spec così com'è scritta, nell'ordine: il modulo puro con U1 (§ 4.1), il modulo server
-e la route con U2 e U3 (§§ 4.2, 4.3), `whenIdle` con U5 e la metà del browser con U4 (§ 4.4), la
+e la route con U2 e U3 (§§ 4.2, 4.3), `whenIdle` con U5 e la metà del browser con U4, U6 e U7 (§ 4.4), la
 configurazione (§ 4.5), X1; poi `perf:budget`, i documenti del § 9 (la regola in AGENTS.md) e la
-riga 35 di doc/esperienza/README.md § 6 a `implemented`. OGNI test Vitest del § 6 va visto rosso con
+riga 35 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con
 la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. La fase F la
 faccio io sull'anteprima di Vercel con l'account demo: dimmi «pronto» e che cosa devo leggere negli
 strumenti del browser.
@@ -346,15 +379,15 @@ Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: Chromium non conserva il cookie su http://localhost; l'emulatore di Auth
 rifiuta `createSessionCookie`; una route di /api risponde 200 con il solo cookie; il peso di una
-pagina si muove di più di 0,3 KB gz; per far passare un test serve leggere il cookie in
+pagina si muove di più di 0,3 KB gz, o un tetto dovrebbe salire di più di 1 KB gz; per far passare un test serve leggere il cookie in
 `requireFirebaseAuth`; il mint fallisce sull'anteprima con un errore di permessi; una spec di
 e2e/auth o e2e/shell.boot diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — a new credential beside the Bearer token: the security
 boundary is the spec.
-Estimated size: M (≈ 7 files of code, 5 Vitest files, 1 E2E spec, 6 guides).
+Estimated size: M (≈ 7 files of code, 7 Vitest files, 1 E2E spec, 6 guides).

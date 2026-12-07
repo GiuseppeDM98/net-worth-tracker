@@ -2,7 +2,7 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-16 (`composeClosedVerdict`,
 > `bindingLine`, the registry). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 5;
-> decisions 17, 19, 25.
+> decisions 17, 19, 25, 132.
 
 ## 1. The problem today (evidence on the code)
 
@@ -34,7 +34,8 @@ to `PageVerdict`. At 1440 every sentence is byte-identical to today's.
 1. `describeSalesBindingLine(sales, split)` answers a line exactly when `describeSales(sales, split)` holds a
    `binding` segment, and `null` otherwise; the line is at most 90 characters and two figures; `describeSales` is
    not edited. Proof: U1.
-2. `buildOverviewVerdict` answers `leadLength: 0` in every month, a `restLabel` that names the sale whenever a
+2. `buildOverviewVerdict` answers `leadLength: 0` in every month that has a monthly or a yearly variation — with
+   neither, the first sentence («Il patrimonio vale …») stays under the title (decision 132) —, a `restLabel` that names the sale whenever a
    sale clause exists, and the sale's `bindingLine`; the plain text of `sentence` is the same as before for every
    case of `__tests__/overviewNarrative.test.ts`. Proof: U2.
 3. `buildPatrimonioVerdict` keeps its cut and its `restLabel` and adds the sale's `bindingLine`. Proof: U3.
@@ -42,15 +43,18 @@ to `PageVerdict`. At 1440 every sentence is byte-identical to today's.
    named form passes 90 characters. `buildAllocazioneVerdict` cuts after the first sentence whenever anything
    follows it, always names the rest, and carries the line. Proof: U4.
 5. Below `desktop:` on the three pages: the title, the first sentence only where `composeClosedVerdict` keeps it,
-   the strip, the binding line, «Il perché · …» closed. Proof: X1, X2, phase C.
-6. The three builders are `CONTRACT_CHECKED`; `PENDING_CEILING` is 19. Proof: U5.
+   the strip, the binding line when a binding clause is behind the cut, «Il perché · …» closed wherever the
+   composed model has a rest. Proof: X1, X2, phase C.
+6. The three builders are `CONTRACT_CHECKED`; `PENDING_CEILING` is lowered by three. Proof: U5.
 7. `mobile:census` + `mobile:budget` close green; no `verdictHeight` of the three surfaces grows; what improves
    is tightened (decision 25). Proof: phase A.
 
 ## 3. Decisions
 
 **The owner's** (index § 3): 17 · 19 (the line, at most 90 characters and two figures, written by code) · 25 (the
-session tightens what improves and widens only `figuresAboveFold` / `figuresOutsideVerdict`).
+session tightens what improves and widens only `figuresAboveFold` / `figuresOutsideVerdict`) · 132 (the
+Panoramica with neither a monthly nor a yearly variation keeps its first sentence on a phone: its strip prints
+no euro of the month and no percentage of the year, and may be empty; in every other month the title alone).
 
 **Adopted, reversible** (declared in the index § 4):
 - (a) The sale's line is «Tasse sulla vendita: circa 4000 € · senza, il mese +4200 €» — «sulle vendite» with
@@ -110,21 +114,28 @@ touched.
 
 In the builder, from the comment «Where a phone cuts…» (459) to the return (503):
 
-- `const leadLength = taxIsTheStory ? sentence.length : 0;` goes, with its comment. The order of the clauses does
-  not change: `if (taxIsTheStory) sentence.push(...saleClause);` stays where it is.
+- Right after the first `sentence.push(prose('.'));` (the end of «Il patrimonio vale …»):
+  `const firstSentenceLength = sentence.length;`.
+- `const leadLength = taxIsTheStory ? sentence.length : 0;` becomes, with its comment rewritten,
+  `const leadLength = input.monthlyVariation || input.yearlyVariation ? 0 : firstSentenceLength;` (decision 132):
+  without either variation the strip prints no euro of the month and no percentage of the year
+  (`selectOverviewStrip` may be `[]`), so the first sentence — the total, which no cell prints — stays under the
+  title and the composer keeps it. The order of the clauses does not change:
+  `if (taxIsTheStory) sentence.push(...saleClause);` stays where it is.
 - The tail becomes:
 
 ```ts
-  // On a phone the verdict is its title in every month (The Binding-Clause Rule): the first
-  // sentence restates the strip's euro and percentage, and a taxed sale's clause waits behind
-  // «Il perché» while its line stands under the strip (`describeSalesBindingLine`).
+  // On a phone the verdict is its title in every month that has a variation (The Binding-Clause
+  // Rule): the first sentence restates the strip's euro and percentage, and a taxed sale's clause
+  // waits behind «Il perché» while its line stands under the strip (`describeSalesBindingLine`).
+  // With no variation at all the first sentence stays: nothing else prints the total.
   const restLabel = overviewRestLabel({
     savings: hasSavingsClause,
     market: driverClause !== null || hasMonthSplit,
     sale: saleClause.length > 0,
   });
   const bindingLine = describeSalesBindingLine(input.sales, split);
-  return { headline, tone, sentence, leadLength: 0, restLabel, ...(bindingLine ? { bindingLine } : {}) };
+  return { headline, tone, sentence, leadLength, restLabel, ...(bindingLine ? { bindingLine } : {}) };
 ```
 
 `overviewRestLabel` is unchanged (its comment's «(a sale clause past the cut)» becomes «(a sale clause)»).
@@ -137,7 +148,14 @@ On the page, after `const strip = selectOverviewStrip(overview);` (447):
 
 `hasRest` (453) reads `splitVerdict(closedVerdict)` and its comment becomes «No «Il perché» only when the sentence
 has nothing behind the title.»; `<OverviewVerdict verdict={closedVerdict} …>` (530–534;
-`components/dashboard/overview/OverviewVerdict.tsx` forwards it to `PageVerdict` and does not change).
+`components/dashboard/overview/OverviewVerdict.tsx` forwards it to `PageVerdict`; only its comment changes, below).
+The comments that described the cancelled cut are rewritten in the same commit: `OverviewVerdict.tsx`'s
+`OVERVIEW_VERDICT_ID` comment («Where a strip cell lands the focus when there is no «Il perché» to open: at 1440,
+where the page passes no `restCollapse`»), the `handleStripOpen` comment in `app/dashboard/page.tsx`, the
+`binding` comment in `lib/utils/salesNarrative.ts` («…so each of their segments is `binding`: past the cut they
+wait behind «Il perché» while `describeSalesBindingLine` stands under the strip»), and the falsification notes
+heading the rewritten tests in `e2e/overview.mobile.spec.ts`, `__tests__/overviewNarrative.test.ts` and
+`__tests__/allocazioneNarrative.test.ts`.
 `verdictNamesMarket(verdictInput)` (460) and the Assistente's `buildOverviewVerdict(overview)`
 (`lib/utils/assistantNarrative.ts`, 337) keep what they read.
 
@@ -241,7 +259,7 @@ verdict={closedVerdict} …>` (627); the empty-state `PageVerdict` (589) keeps `
   plain text with today's.
 - **The email shares `salesNarrative.ts`**: `describeSales` is not edited; the new function is imported by the
   two page builders only.
-- **React Compiler**: the three pages compose in render, with no `useMemo` (ESP-16 § 4.4).
+- **React Compiler**: the three pages compose in render, with no `useMemo`, as every caller of `composeClosedVerdict` does.
 - **The census** runs only from day 5 to the second-to-last day of the month; the chain starts detached,
   `perf:serve` stopped before `perf:build` (WORKFLOW.md § 3).
 - **No owner data**: the sale of the tests and of phase C is the fixtures' («Fenicottero ETF»,
@@ -252,12 +270,12 @@ verdict={closedVerdict} …>` (627); the empty-state `PageVerdict` (589) keeps `
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | salesNarrative | `describeSalesBindingLine`: the September sale with a split and a material tax → «Tasse sulla vendita: circa 4160 € · senza, il mese +…» with the same figure `describeSales` prints after «il mese avrebbe fatto»; no split → the first half only; an immaterial tax → the first half only; two instruments → «sulle vendite»; `taxIsWithheld` → no «circa»; a tax of 0 beside a gain → «circa 0 €»; a loss, a missing rate, `null` → `null`; a mixed sale with a net loss and a tax → a line. For every fixture of the file, with and without a split: the line is non-null exactly when `describeSales(...).some((s) => s.binding)`; every line is ≤ 90 characters and ≤ 2 figures (`isFigureSegment`) | return `null` when `realizedGain <= 0` without looking at `hasGainsAndLosses` |
-| U2 | overviewNarrative | the taxed story: `leadLength` 0, `splitVerdict` gives an empty lead, a rest holding «pagato circa», `restLabel` ending «e la vendita del mese», `bindingLine` «Tasse sulla vendita: circa … · senza, il mese …»; the taxed month that is not the story: the same, the rest non-empty; the case at 738–750 (nothing but the sale): `leadLength` 0 and `restLabel` «il patrimonio e la vendita del mese»; a month without a sale: no `bindingLine`; for the file's recorded cases and the strip of `selectOverviewStrip` on the matching overview fixture: `closedVerdictViolations(composeClosedVerdict(v, strip), strip)` is `[]`; the plain text of `sentence` in the taxed story is unchanged (the existing assertion on its order stays) | put `leadLength: taxIsTheStory ? … : 0` back |
+| U2 | overviewNarrative | the taxed story: `leadLength` 0, `splitVerdict` gives an empty lead, a rest holding «pagato circa», `restLabel` ending «e la vendita del mese», `bindingLine` «Tasse sulla vendita: circa … · senza, il mese …»; the taxed month that is not the story: the same, the rest non-empty; the case at 738–750 (nothing but the sale): `leadLength` 0 and `restLabel` «il patrimonio e la vendita del mese»; a month without a sale: no `bindingLine`; an input with neither `monthlyVariation` nor `yearlyVariation`: `leadLength` is the first sentence's length, `splitVerdict` gives «Il patrimonio vale … .» as the lead, and `composeClosedVerdict(v, [])` is the same object; for the file's recorded cases with a monthly variation, and a strip of one cell built inline from the case (`{ label: 'Questo mese', value: input.monthlyVariation.value, format: 'signed-currency', decimals: 2, opens: VERDICT_REST_SECTION }` — with `leadLength: 0` the contract does not depend on the cells' values): `closedVerdictViolations(composeClosedVerdict(v, strip), strip)` is `[]`; the plain text of `sentence` in the taxed story is unchanged (the existing assertion on its order stays) | put `leadLength: taxIsTheStory ? … : 0` back |
 | U3 | patrimonioNarrative | the taxed September (423–441, rewritten): the lead is the first sentence, the rest holds the sale, `bindingLine` is the sale's line, `restLabel` unchanged; no sale → no `bindingLine`; the contract `[]` on the recorded cases with a strip of two cells (G/P, Liquidità), the composed model being the SAME object | drop `bindingLine` from the return |
 | U4 | allocazioneNarrative | `describeOrphansBindingLine`: one → «Target non raggiungibile: Immobili → Prima casa (70%)»; two → «…: A (5%) e B (10%)»; three → «3 target non raggiungibili: valore tutto in asset esclusi»; one with a label of 80 characters → «1 target non raggiungibile: …»; none → `null`. The builder: the orphan case (824–832, rewritten) — the lead is the drift sentence, the rest holds the next money AND the orphan sentence, `bindingLine` set; orphans with no leverage and no next money → a cut, `restLabel` «il target non raggiungibile»; nothing after the first sentence (817–822, rewritten) → no `leadLength`, `restLabel` «gli scarti dal target»; in band → «le soglie»; the contract `[]` on the recorded cases with the strip of `selectAllocazioneStrip`; one class off target: the composed model has `leadLength: 0` (the lead's «3,3 pp» is the strip's) | compare `orphans.length > 3`; drop the `hasMore` cut |
-| U5 | closedVerdictRegistry | the three keys in `CONTRACT_CHECKED` with their test files, out of `CONTRACT_PENDING`; `PENDING_CEILING` 19 | — |
+| U5 | closedVerdictRegistry | the three keys in `CONTRACT_CHECKED` with their test files, out of `CONTRACT_PENDING`; `PENDING_CEILING` three lower than this session found it | — |
 | X1 | `e2e/overview.mobile.spec.ts` | the test at 174 rewritten: the headline names the tax; `[data-verdict-binding]` reads «Tasse sulla vendita: circa 20.000 € · senza, il mese +10.000 €»; «pagato circa 20.000 € di tasse» is hidden; «Il perché» is closed and, tapped, shows it. The test at 195 rewritten: «Il perché» exists, the line reads «Tasse sulla vendita: circa 10.000 € · senza, il mese +40.000 €», «Il patrimonio vale» is hidden, a tap on «Questo mese» opens the rest | — |
-| X2 | `e2e/allocation.mobile.spec.ts` | with the base account: the strip, «Il perché · …» present and closed; no `[data-verdict-binding]` (the base account has no orphan) | — |
+| X2 | `e2e/allocation.mobile.spec.ts` | with the base account: the strip; when the verdict holds more than its first sentence, «Il perché · …» present and closed; no `[data-verdict-binding]` (the base account has no orphan) | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -270,8 +288,9 @@ Playwright script on the emulator, at 390 and at 1440: the Panoramica with the t
 in a month with a taxed sale (a throwaway account with one sell in the ledger); Allocazione with a target on a
 class whose only asset is excluded — screenshots before and after side by side, the 1440 paragraphs compared as
 text (identical). D. `npx impeccable detect` on the three pages' verdict cells. E. Keyboard and screen reader at
-390: the line is read after the strip and before «Il perché»; nothing in it takes the focus. F. The owner, on his
-phone, on the emulator's fixtures: the Panoramica in a taxed month, Patrimonio in the same month, Allocazione
+390: the line is read after the strip and before «Il perché»; nothing in it takes the focus. F. The owner, in the
+390 × 844 window the session opens on the emulator's fixtures (WORKFLOW.md § 2; his phone cannot reach emulators
+bound to 127.0.0.1): the Panoramica in a taxed month, Patrimonio in the same month, Allocazione
 with a target out of reach — the line's words (adopted (a), (e)) are his to change. G. Throwaway scripts,
 accounts and screenshots deleted.
 
@@ -282,13 +301,15 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 ## 9. Documentation
 
 - `doc/guide/panoramica.md` § Composizione mobile — the line «`binding` clauses and the `scope`» (318): title
-  only in every month, the sale's line, `composeClosedVerdict` on the page.
+  only in every month with a variation, the first sentence kept with none (decision 132), the sale's line, `composeClosedVerdict` on the page.
 - `doc/guide/patrimonio.md` § Composizione mobile (414) — the sale behind «Il perché», its line.
 - `doc/guide/allocazione.md` § Composizione mobile (228) — the orphans' line, the `restLabel` of every case, the
   first sentence that goes when it repeats the strip.
 - `doc/guide/prima-schermata-misure.md` — the three surfaces' heights before and after; the fixture table
   rewritten from the JSON.
 - DESIGN.md — nothing (the rule is ESP-16's). CLAUDE.md — «Latest» replaced. README.md — nothing.
+- `Draft Release Temp.md` — one entry prepended: on a phone the tax on a sale (Panoramica, Patrimonio) and a
+  target out of reach (Allocazione) are one line under the figures, the full sentence behind «Il perché».
 - `doc/esperienza/README.md` § 6 — the row of 17 to `implemented`; § 7 — C25 as built.
 
 ## 10. Declared out of scope
@@ -344,12 +365,13 @@ Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Itali
 solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
 fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
 (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16 sia `implemented` nell'indice § 6.
+ESP-16 sia implementata e ritirata: la sua riga non è più nell'indice § 6, e
+`lib/utils/closedVerdict.ts` esporta `composeClosedVerdict` e `BINDING_LINE_MAX_CHARS`.
 
 Implementa la spec così com'è scritta, nell'ordine: la riga della vendita (§ 4.1; U1), la Panoramica
 (§ 4.2; U2, X1), Patrimonio (§ 4.3; U3), Allocazione (§ 4.4; U4, X2), il registro (U5), poi il
 censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, i documenti del § 9 e la riga 17 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test Vitest del § 6 va visto rosso con la sua
+doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con la sua
 mutazione prima di tenerlo. Il codice del § 4.1 e del § 4.4 è già scritto nella spec: copialo.
 `describeSales` e `describeMixedSales` non si toccano. Le suite E2E e la catena
 build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello Terminale

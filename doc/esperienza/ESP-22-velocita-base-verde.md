@@ -46,8 +46,9 @@ from the weight it found.
   when the census does not run: `doc/guide/patrimonio-andamento.md` (64) records the re-measure as owed.
   `cashflow-budget` @ 390 has already moved on unchanged code: the entry's own `raisedBy` and the fixture
   table (`doc/guide/prima-schermata-misure.md`, 198) record 1.81 → 1.83, put down to the change of reference
-  machine (2026-10-15); that it also moves with the day of the month is what § 4.4 has to show. The tab's code
-  was last touched by b54788f6 (2026-12-02).
+  machine (2026-10-15); that the code since b54788f6^ does not move it is what § 4.4 shows; its readings on
+  unchanged code on other days (1,81 · 1,83 · 1,86 · 1,84) are the day's drift. The tab's code was last touched
+  by b54788f6 (2026-12-02).
 
 ## 2. Goal and acceptance criteria
 
@@ -67,8 +68,9 @@ surfaces registered by hand with their reason, nothing tightened.
    register of widened entries; in the fixture table the row «Cashflow › Budget» rewritten from the file and
    a NEW row «Patrimonio › Andamento» added from it (the table has none today). Proof: phase A
    (`mobile:budget` green).
-5. No other ceiling and no other entry moves; no `--write`, no `--tighten`. Proof: phase A (`git diff --stat` on
-   the two JSON files: 4 routes, 4 surface × viewport entries).
+5. No other ceiling and no other entry moves; no `--write`, no `--tighten`. Proof: phase A
+   (`git diff perf/budget.json perf/mobile-budget.json`: 4 routes and 4 surface × viewport entries changed,
+   nothing else).
 
 ## 3. Decisions
 
@@ -95,13 +97,16 @@ are.
 ### 4.1 The order of the session
 
 1. From `develop`, clean tree: the session branch. `npm run perf:build`, then
-   `npm run perf:budget -- --dist=.next-perf` → the five reds of § 1 (±0.3 KB). Keep the output.
+   `npm run perf:budget -- --dist=.next-perf --top=40` → the five reds of § 1 (±0.3 KB). Keep the output.
+   Compravendita above 605 stops the session (decision 68 is for 605).
 2. `git switch --detach ea37046e` (the tree is clean: nothing to stash), `npm run perf:build`,
-   `npm run perf:budget -- --dist=.next-perf` → expected green on every route. Keep the output.
-   `git switch -` back to the session branch.
+   `npm run perf:budget -- --dist=.next-perf --top=40` → expected green on every route. Keep the output.
+   `git switch -` back to the session branch. This build and the one of § 4.4 step 2 use the branch's
+   `node_modules`: between b54788f6^ and a17ae44d `package.json` does not change and `package-lock.json` moves
+   development dependencies only.
 3. The cut of § 4.2, U1, then `perf:build` + `perf:budget`: `/dashboard/settings` ≤ 730.
 4. The ceilings of § 4.3, `perf:budget` green.
-5. The census chain of § 4.4 on `develop`'s code (the branch's build of step 4 serves it) and on b54788f6^,
+5. The census chain of § 4.4 on `develop`'s code (the branch's build of step 3 serves it) and on b54788f6^,
    then § 4.5, `mobile:budget` green.
 6. The documents of § 9.
 
@@ -151,27 +156,35 @@ are the photograph's and stand if the session reads the same.
 | Route | Ceiling | The new sentence (Italian, as the file is) |
 | --- | --- | --- |
 | `/dashboard/assets/compravendita` | 602 → 605 | «Compravendita con la data futura e la serie a fine mese (#672, 2026-12-04, doc/guide/compravendita.md): codice proprio della route — le righe in calendario, gli effetti in attesa sull'immobile, la spunta «L'ultimo giorno di ogni mese» — 601,5 → 604,3 KB gz, ea37046e contro develop @<sha>, stessa macchina (Windows, Node 24, perf:build), stesso giorno; tetto 602 → 605, OK del proprietario 2026-12-05 (doc/guide/velocita.md § Registro dei tetti alzati)» |
-| `/dashboard/allocation/piano` | 686 → 687 | «#672 (2026-12-04): `MoneyField`, l'importo scritto all'italiana nei percorsi guidati — 685,6 → 687,0 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 686 → 687, entro 1 KB, registrato il <data> dalla sessione della base verde (doc/esperienza/ESP-22)» |
-| `/dashboard/assets` | 765 → 766 | «#672 (2026-12-04): <il chunk che cresce fra i due output, con il modulo che porta> — 764,7 → 765,4 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 765 → 766, entro 1 KB, registrato il <data> (doc/esperienza/ESP-22)» |
-| `/login` | 479 → 480 | «#672 (2026-12-04): il condiviso cresce di <x> KB gz (538,<y> → 538,5) — <before> → 479,1 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 479 → 480, entro 1 KB, registrato il <data> (doc/esperienza/ESP-22)» |
+| `/dashboard/allocation/piano` | 686 → 687 | «#672 (2026-12-04): `MoneyField`, l'importo scritto all'italiana nei percorsi guidati — 685,6 → 687,0 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 686 → 687, entro 1 KB, registrato il <data> (doc/guide/velocita.md § Registro dei tetti alzati)» |
+| `/dashboard/assets` | 765 → 766 | «#672 (2026-12-04): <la causa letta come dice il paragrafo qui sotto> — 764,7 → 765,4 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 765 → 766, entro 1 KB, registrato il <data> (doc/guide/velocita.md § Registro dei tetti alzati)» |
+| `/login` | 479 → 480 | «#672 (2026-12-04): <la causa letta come dice il paragrafo qui sotto> — <before> → 479,1 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 479 → 480, entro 1 KB, registrato il <data> (doc/guide/velocita.md § Registro dei tetti alzati)» |
 
-The cause in the three sentences of Piano, Patrimonio and `/login` is read off the two outputs of § 4.1: the
-chunk list of `perf:budget -- --top=40` names the chunk that grew on each route, and
-`git diff ea37046e develop --stat -- components lib` names the module of #672 it carries. For Piano the
-photograph already names it (`MoneyField`); the other two sentences take the module the diff shows.
+The cause in the sentences of Patrimonio and `/login` is read off the two outputs of § 4.1 (both run with
+`--top=40`): the route's total and the «(condivisi)» row, parent against develop. If the shared row grows, the
+sentence says so with its two figures («il condiviso cresce di <x> KB gz (<a> → <b>)»); if it does not, the
+sentence reads «nessun codice nuovo sulla route: Turbopack ridivide i chunk» (the file's own form). The module
+of #672 named is one that `git diff ea37046e a17ae44d --stat -- components lib` shows AND that the route imports
+(a grep of its importers); a chunk is never named by its hash, which changes with its content. For Piano the
+diff already names it: `components/allocation/piano/PianoScreens.tsx` takes `MoneyField` from
+`components/ui/path-fields.tsx`, which since #672 imports `lib/utils/italianAmount.ts`.
 
 ### 4.4 The census, twice the same day
 
 The chain runs detached and is followed as WORKFLOW.md § 3 says; nothing else runs meanwhile.
 
-1. Emulators up; `npm run perf:serve` on the build of § 4.1 step 4; `npm run e2e:seed:census`;
+1. Emulators up; `npm run perf:serve` on the build of § 4.1 step 3; `npm run e2e:seed:census`;
    `npm run mobile:census -- --email=census@example.com`; `npm run mobile:budget` → the six reds of § 1, at the
    day's values. Keep the output.
 2. Stop `perf:serve` by PID. `git switch --detach b54788f6^`, `npm run perf:build`, `npm run perf:serve`, the
-   same census and `mobile:budget`: read `cashflow-budget` @ 390 `screens`. `git switch -`, stop `perf:serve`,
-   `npm run perf:build` again (the build of the branch must be the one left behind).
-3. The drift is shown when the two runs read the SAME `screens` on `cashflow-budget` @ 390: the code that last
-   changed the tab does not move it, the day does. The two values go in the register entry.
+   same census and `mobile:budget`: read `cashflow-budget` @ 390 `screens`. `git switch -`, `git stash pop`,
+   stop `perf:serve`, `npm run perf:build` again (the build of the branch must be the one left behind),
+   `npm run perf:serve`, then `npm run mobile:census -- --email=census@example.com` once more on the branch's
+   build: `.mobile-census/last-run.json` holds only the LAST run, and the `mobile:budget` of § 4.5 and of phase
+   A must read the branch's, not b54788f6^'s.
+3. The two runs read the SAME `screens` on `cashflow-budget` @ 390: the code that last changed the tab does not
+   move it; the spread across days is the entry's earlier readings, not this measure (the day-N / day-N+1 proof
+   of `doc/guide/prima-schermata.md` stays open). The two values go in the register entry.
 
 ### 4.5 The two surfaces (`perf/mobile-budget.json`, by hand)
 
@@ -183,7 +196,7 @@ il primo giorno che il fixture accetta; proprietario, 2026-12-05: le voci al mis
 
 `cashflow-budget` @ 390: `screens` 1.83 → 1.86. In front of its `raisedBy`:
 «<data>: la deriva del giorno del mese — <v1> su develop e <v2> su b54788f6^ lo stesso giorno, stessa macchina;
-la voce ha letto 1,81, 1,83 e 1,84 a codice fermo; proprietario, 2026-12-05: il tetto a 1,86».
+la voce ha letto 1,81, 1,83, 1,86 (2026-11-11) e 1,84 a codice fermo; proprietario, 2026-12-05: il tetto a 1,86».
 
 ## 5. Constraints and traps
 
@@ -202,16 +215,18 @@ la voce ha letto 1,81, 1,83 e 1,84 a codice fermo; proprietario, 2026-12-05: il 
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/compravenditaCategoryField.test.ts` (new; reads the two source files as text, the way `__tests__/vercelConfig.test.ts` reads its file) | `components/assets/compravendita/CategoryField.tsx` has no import specifier containing `realEstateOperationPlan`, `realEstateOperationNarrative` or `./fields`; `components/settings/RealEstateDefaultsTile.tsx` imports `CategoryField` from `@/components/assets/compravendita/CategoryField` and nothing from `compravendita/fields` | point `RealEstateDefaultsTile` back at `compravendita/fields` |
+| U1 | `__tests__/compravenditaCategoryField.test.ts` (new; reads the two source files as text, the way `__tests__/vercelConfig.test.ts` reads its file) | `components/assets/compravendita/CategoryField.tsx` has no import specifier containing `realEstateOperationPlan`, `realEstateOperationNarrative` or `./fields`; `components/settings/RealEstateDefaultsTile.tsx` imports `CategoryField` from `@/components/assets/compravendita/CategoryField` and nothing from `compravendita/fields` | (1) point `RealEstateDefaultsTile` back at `compravendita/fields`; (2) add `import { firstDateOf } from '@/lib/utils/realEstateOperationPlan';` to `CategoryField.tsx` — each turns it red on its own |
 
 The budgets are the tests of everything else: phase A.
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`;
-`perf:budget -- --dist=.next-perf` green; `mobile:budget` green; `git diff --stat` shows the two JSON files with
-4 routes and 4 entries changed and nothing else in them. B. `npx playwright test e2e/assets.compravendita e2e/settings`
-headless, in the app's Terminal panel (the picker in both places). C. A throwaway Playwright script on the
+`perf:budget -- --dist=.next-perf` green; `mobile:budget` green;
+`git diff perf/budget.json perf/mobile-budget.json` shows 4 routes and 4 entries changed and nothing else in
+them. B. `npx playwright test e2e/assets.compravendita e2e/settings` headless while working (the picker in both
+places), then `npm run test:e2e` whole, once, after the census of § 4.4 and before the commit is asked for
+(WORKFLOW.md § 3), in the app's Terminal panel. C. A throwaway Playwright script on the
 emulator: Impostazioni › the tile of Compravendita's defaults and one Compravendita screen with a category
 picker, a screenshot each, the picker opens and lists the categories. D. Nothing to detect (no visual change).
 E. Nothing new for the keyboard. F. The owner: none — say «pronto» with the two budget outputs. G. Throwaway
@@ -226,16 +241,21 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 
 - `doc/guide/velocita.md` § Registro dei tetti alzati — ONE row on top, dated the session's day, routes
   «/dashboard/assets/compravendita · /dashboard/allocation/piano · /dashboard/assets · /login», the four «da →
-  a» with the measured pairs, PR «La base verde (ESP-22)», and in «Perché»: #672 did not close on `perf:budget`;
+  a» with the measured pairs, PR «La base verde», and in «Perché»: #672 did not close on `perf:budget`;
   the parent green and `develop` red on the same machine the same day; Impostazioni cured without a raise
   (741,9 → the session's figure), with the import named.
+- `doc/guide/velocita.md` — a new section «## Le sessioni della velocità (2026-12)» after § Registro dei tetti
+  alzati: a table | data | sessione | superficie e profilo | prima → dopo (mediana di 3) | cartella della misura
+  |, with one row, the photograph (2026-12-05, «La fotografia», `perf/misure/2026-12-05-a17ae44d/`). ESP-23…36
+  add a row each. Nothing this session writes in the guide links to `doc/esperienza/`: the folder is deleted at
+  the series' last retirement.
 - `doc/guide/velocita.md`, the paragraph «Lasciati stare, senza una spec che li prenda» (52–56) — replaced by:
   «**Misurati il 2026-12-05** (`perf/misure/2026-12-05-a17ae44d/`, `composizione.txt`): il modulo di Firestore
   (103,5 KB gz, con `re2js` 41,2 che ne dipende) sta nel grafo del root layout per quattro catene di import e
-  `/login` non fa una sola richiesta a Firestore — lo toglie doc/esperienza/ESP-23; `radix-ui` è scosso bene
-  dall'albero (5,2 KB gz su `/login`, 25–36 sulle pagine, di circa 89 installati); `date-fns` con il locale
-  e `date-fns-tz` pesa 12,1 (il locale 4,4); papaparse 6,1. Le ultime tre sono misurate e scartate
-  (doc/esperienza/README.md § 11).»
+  `/login` non fa una sola richiesta a Firestore — lo toglie la sessione che porta Firestore fuori dal root
+  layout (§ Le sessioni della velocità); `radix-ui` è scosso bene dall'albero (5,2 KB gz su `/login`, 25–36
+  sulle pagine, di circa 89 installati); `date-fns` con il locale e `date-fns-tz` pesa 12,1 (il locale 4,4);
+  papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prende.»
 - `doc/guide/prima-schermata-misure.md` § Registro delle voci allargate — one entry on top, «**`<data>:
   Patrimonio › Andamento e Cashflow › Budget a 390`**», with the machine, the two commits of § 4.4, the values
   before → after of the six metrics and the two reasons; § Il fixture — the row «Cashflow › Budget»
@@ -243,7 +263,12 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   Andamento» added from it (first measure 2026-11-29, from the register's entry).
 - `doc/guide/patrimonio-andamento.md` (64) — the blind spot «was not re-measured» becomes «re-measured on
   <date>: 390 `screens` 1,26 → <v>, …», pointing at the register.
-- `doc/guide/compravendita.md` § Files — `CategoryField.tsx` beside `fields.tsx`.
+- `doc/guide/prima-schermata.md` § Per-page blind spots — «The daily archive's reads were not censused on the
+  day they shipped» becomes «censused on <date> on `develop` (no first screen moved by the archive: the register
+  entry of doc/guide/prima-schermata-misure.md)» when the census of § 4.4 step 1 reads red only the six lines of
+  § 1; a seventh red line is a stop of § 11.
+- `doc/guide/compravendita.md` § Files — `fields.tsx` (`DateField`, `SeriesStartField`) and `CategoryField.tsx`
+  (the picker, a module of its own because Impostazioni mounts it).
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md, AGENTS.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 22 to `implemented`.
 
@@ -255,6 +280,9 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - Making the Budget tab's first screen independent of the day of the month → not planned (decision 72 took the
   ceiling instead).
 - Tightening the entries that read below their ceiling → the reference machine's next `--tighten`.
+- Measuring an «after» with `perf/misure/2026-12-05-a17ae44d/misura.mjs` (C27) → not here: this spec moves no
+  weight for speed, its after is the two budgets; the script is the photograph's, taken in the planning session,
+  and ESP-23 is the first to read it.
 
 ## 11. The prompt that implements it
 
@@ -306,7 +334,8 @@ esecuzione, le porte libere, la catena staccata e seguita come dice WORKFLOW.md 
 Implementa la spec così com'è scritta, nell'ordine del § 4.1: la misura di develop e quella del
 genitore ea37046e PRIMA di ogni modifica; il taglio di CategoryField (§ 4.2; U1) e Impostazioni sotto
 730 senza alzare il tetto; i quattro tetti a mano (§ 4.3); il censimento due volte lo stesso giorno
-(§ 4.4) e le due superfici a mano (§ 4.5); i documenti del § 9 e la riga 22 di
+(§ 4.4), poi una terza corsa sulla build del branch (last-run.json tiene solo l'ultima: mobile:budget
+deve leggere quella del branch) e le due superfici a mano (§ 4.5); i documenti del § 9 e la riga 22 di
 doc/esperienza/README.md § 6 a `implemented`. U1 va visto rosso con la sua mutazione prima di tenerlo.
 Nessun `--write`, nessun `--tighten`. `perf:serve` si ferma per PID prima di ogni `perf:build`; alla
 fine `.next-perf` è la build piana del branch.
@@ -314,7 +343,7 @@ fine `.next-perf` è la build piana del branch.
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: il genitore ea37046e è rosso su una delle cinque route (è la macchina, non
-#672); dopo il taglio Impostazioni resta sopra 730; Piano, Patrimonio o /login passano solo con un
+#672); Compravendita legge più di 605; dopo il taglio Impostazioni resta sopra 730; Piano, Patrimonio o /login passano solo con un
 tetto più di 1 KB sopra quello di oggi; una route o una voce che il § 1 non nomina è rossa; le due
 corse del censimento leggono valori DIVERSI su cashflow-budget a 390 (allora è il codice, non il
 giorno); cashflow-budget a 390 legge più di 1,86; una voce di patrimonio-andamento legge più di quanto

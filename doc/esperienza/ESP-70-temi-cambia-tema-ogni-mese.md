@@ -2,8 +2,9 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on the twelve costume specs — ESP-44, 46, 48,
 > 50, 52, 54, 56, 58, 60, 62, 64 and 66: every month of the calendar wears a costume, and five of its names
-> (`vetta`, `erbario`, `vetrata`, `mastro`, `deco`) exist only after theirs — on ESP-39 (`loadCostume`) and on
-> ESP-68 (`italyMonthOf`, the switch that saves itself in Aspetto). Written on 2026-12-06; every `file:line` is
+> (`vetta`, `erbario`, `vetrata`, `mastro`, `deco`) exist only after theirs — on ESP-39 (`loadCostume`), on
+> ESP-23 (the preferences' service behind `import()`: `loadUserPreferences`) and on ESP-68 (`italyMonthOf`, the
+> switch that saves itself in Aspetto, the season's three fields of the context). Written on 2026-12-06; every `file:line` is
 > cited @ a17ae44d, and what an earlier spec creates is cited by its name. Decisions **93** (a switch per person,
 > off until they turn it on) and **108** (the calendar).
 
@@ -55,7 +56,11 @@
 - With the switch on, a swatch's second line reads its month («Marzo») in place of its description; Default keeps
   its description. It is the calendar's only display.
 - The month is the device's instant on the Italian clock, read by the same `Intl` formatter as the seasonal
-  layer's. A tab left open across the month's midnight changes theme at its next render or load.
+  layer's. A tab left open across the month's midnight changes theme at its next load — or at the next render of
+  the root provider, which a navigation does not cause: no listener on the tab's return, a blind spot of the
+  guide.
+- The switch's row and the months on the swatches are held at the tablet's two viewports too (X2b): «Tema
+  colori» spans two columns there.
 - In August and in December the seasonal layer lies over Orbita and Déco by itself: the two switches do not know
   of each other.
 - The words: «Cambia tema ogni mese»; the reading «{Tema} è il tema di {mese}: il primo del mese prossimo cambia
@@ -67,7 +72,7 @@
 
 ### 4.1 `lib/constants/colorTheme.ts` — the calendar, the key, the rule, the script
 
-`ITALY_MONTH` and `italyMonthOf` (ESP-68 § 4.1) move above `buildColorThemeInitScript`, unchanged. After
+`ITALY_MONTH` and `italyMonthOf` (the seasonal layer's, further down the same module) move above `buildColorThemeInitScript`, unchanged. After
 `COSTUME_THEMES`:
 
 ```ts
@@ -139,7 +144,7 @@ it is given.»
 
 ### 4.3 `contexts/ColorThemeContext.tsx` — the theme worn, the pick, the month
 
-The store's readers and writers become (the rest of the store, `loadCostume` included, is ESP-39's):
+The store's readers and writers become (the rest of the store, `loadCostume` included, does not change):
 
 ```ts
 /** The person's own pick: what the swatches write, and what is worn while the month does not choose. */
@@ -203,10 +208,14 @@ interface ColorThemeContextType {
   /** Picks a theme by hand — and turns «Cambia tema ogni mese» off: who picks means to see it. */
   setColorTheme: (theme: ColorTheme) => void;
   setMonthlyTheme: (on: boolean) => void;
+  // The seasonal layer's three fields, unchanged.
+  season: Season | null;
+  seasonEnabled: boolean;
+  setSeasonEnabled: (on: boolean) => void;
 }
 ```
 
-(defaults `'default'`, `'default'`, `null`, two no-ops). In the provider:
+(defaults `'default'`, `'default'`, `null`, two no-ops; the season's as they are). In the provider:
 
 ```ts
   const colorTheme = useSyncExternalStore(subscribe, readWornTheme, readServerTheme);
@@ -214,17 +223,16 @@ interface ColorThemeContextType {
   const themeMonth = useSyncExternalStore(subscribe, readThemeMonth, readServerThemeMonth);
 ```
 
-the Firestore sync (line 103) reads both fields, the switch first so the pick is applied once under it:
+Every call into `lib/services/userPreferencesService` stays behind `loadUserPreferences()`, the dynamic `import()` this file has since Firestore left the root: no static import comes back. The Firestore sync (line 103 @ a17ae44d), in the `.then((prefs) => …)` that receives the preferences, writes both keys and applies once — the theme worn is computed from the two together, so no intermediate theme is put on `<html>` or fetched:
 
 ```ts
-    getUserPreferences(uid).then((prefs) => {
-      if (typeof prefs.monthlyTheme === 'boolean') writeMonthlySwitch(prefs.monthlyTheme);
-      if (isColorTheme(prefs.colorTheme)) writePickedTheme(prefs.colorTheme);
+      if (typeof prefs.monthlyTheme === 'boolean') localStorage.setItem(MONTHLY_THEME_STORAGE_KEY, prefs.monthlyTheme ? 'on' : 'off');
+      if (isColorTheme(prefs.colorTheme)) localStorage.setItem(STORAGE_KEY, prefs.colorTheme);
+      applyStoredTheme();
       // … the seasonal layer's line, unchanged
-    });
 ```
 
-(the comment on the guard stays), and the two setters are
+(the comment on the guard stays, its «the acceptance `readStoredTheme` already has» now naming `readPickedTheme`), and the two setters are
 
 ```ts
   function setColorTheme(theme: ColorTheme) {
@@ -233,14 +241,16 @@ the Firestore sync (line 103) reads both fields, the switch first so the pick is
     writePickedTheme(theme);
     if (user) {
       // One write: the pick, and the switch it turned off.
-      setUserPreferences(user.uid, wasMonthly ? { colorTheme: theme, monthlyTheme: false } : { colorTheme: theme });
+      void loadUserPreferences().then(({ setUserPreferences }) =>
+        setUserPreferences(user.uid, wasMonthly ? { colorTheme: theme, monthlyTheme: false } : { colorTheme: theme }),
+      );
     }
   }
 
   function setMonthlyTheme(on: boolean) {
     writeMonthlySwitch(on);
     if (user) {
-      setUserPreferences(user.uid, { monthlyTheme: on });
+      void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { monthlyTheme: on }));
     }
   }
 ```
@@ -264,9 +274,11 @@ export function describeColorTheme(themeName: string, monthly?: { month: number;
 ### 4.5 `components/settings/tabs/AspettoTab.tsx` — inside «Tema colori»
 
 ```tsx
-  const { colorTheme, pickedTheme, themeMonth, setColorTheme, setMonthlyTheme } = useColorTheme();
+  const { colorTheme, pickedTheme, themeMonth, setColorTheme, setMonthlyTheme, season, seasonEnabled, setSeasonEnabled } = useColorTheme();
   const isMonthly = themeMonth !== null;
 ```
+
+(the season's three fields are the «Stagione» tile's, unchanged.)
 
 The tile's reading becomes
 
@@ -304,16 +316,18 @@ tile's foot (line 115)
 ```
 
 Imports: `MONTHLY_THEMES` and `type ColorTheme` from `@/lib/constants/colorTheme`, `MONTH_NAMES` from
-`@/lib/constants/months`, `Switch` from `@/components/ui/switch` (already there after ESP-68). `isActive` stays
-`colorTheme === id`: the swatch marked is the theme worn. The module's header comment gains «and the two switches
-(the month's theme, the seasonal layer)».
+`@/lib/constants/months`, `Switch` from `@/components/ui/switch` (already imported for the «Stagione» tile). `isActive` stays
+`colorTheme === id`: the swatch marked is the theme worn. The module's header comment: «the three choices save
+themselves» becomes «the four choices save themselves», its parenthesis naming «the theme, the month's switch and
+the seasonal layers' switch through `ColorThemeContext`, on the account».
 
 ### 4.6 The E2E helper — `e2e/monthlyTheme.ts` (new)
 
 `wearMonthlyTheme(page, uid, instant)`: reads `userPreferences/{uid}` on the emulator, PATCHes
 `monthlyTheme: true` with an `updateMask` (the pattern of `e2e/themeEgeo.ts:16-33`), calls
-`page.clock.setFixedTime(instant)` and returns a function that restores the document as it was; a spec calls it
-in `try`/`finally`.
+`page.clock.setFixedTime(instant)` and returns a function that puts back the `monthlyTheme` field as it was
+(absent → removed with an empty `fields` and the mask, the pattern of `patchColorTheme`); a spec calls it in
+`try`/`finally`.
 
 ## 5. Constraints and traps
 
@@ -336,25 +350,31 @@ in `try`/`finally`.
   decides its month.
 - **The first sync on a device** (a switch turned on elsewhere) changes the theme after hydration, once: the path
   the theme's own sync already has.
-- **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`).
+- **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`); in
+  demo the write lands on the demo account's one document, so a visitor who turns the switch on turns it on for
+  every demo visitor at their next sign-in — as the theme does today.
+- **The preferences' service stays behind `import()`** (`loadUserPreferences`): a static import puts Firestore
+  back in every route's first load; `__tests__/firestoreOffTheRoot.test.ts` holds it and is in § 7.A's Vitest
+  run. A test awaits the write (`vi.waitFor`): the service arrives by `import()`.
 
 ## 6. Tests per level (each with the mutation that proves it)
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/colorTheme.test.ts` (extended) | `MONTHLY_THEMES`: twelve entries, none twice, none `'default'`, every `COLOR_THEME_META[id].costume` non-null, as a set equal to `COSTUME_THEMES`; their names in order are Vetta, Velluto, Erbario, Vetrata, Gettone, Egeo, Tramonto, Orbita, Mastro, Notturno, Neon, Déco; `resolveColorTheme('egeo', null)` is `'egeo'`, `('egeo', 3)` `'erbario'`, `('default', 12)` `'deco'`; `monthlyThemeOf(italyMonthOf(d))` on `2026-02-28T22:59:00Z` is `'elegant-luxury'`, on `2026-02-28T23:00:00Z` `'erbario'`, on `2026-12-31T23:00:00Z` `'vetta'` | index the calendar by `month` |
-| U2 | `__tests__/colorTheme.test.ts` (extended; `runInitScript` takes a map of keys and a fixed `Date`; the call that is there today, line 81, `buildColorThemeInitScript(['a', 'b'], ['b'])`, gains `[]` as its third argument — the parameter is required) | the shipped script on 15 March: with `monthly-theme` `'on'` and the pick `'egeo'` it sets `data-theme="erbario"` and `data-costume`; with `'on'` and no pick the same; with `'off'`, with no key and with `'x'` it sets the pick, as today; on `2026-02-28T23:00:00Z` with `'on'` it sets `erbario`; a `getItem` that throws sets nothing; `buildColorThemeInitScript(['a', 'b'], ['b'], [])` with `'on'` sets nothing | drop the `-1` in the script |
-| U3 | `__tests__/monthlyThemeStore.test.tsx` (new, `dom`) | with the clock on 15 March (`vi.setSystemTime`), the pick `'egeo'` and the key `'on'`: the provider gives `colorTheme` `'erbario'`, `pickedTheme` `'egeo'`, `themeMonth` 3, the attribute `erbario`, and `loadCostume('erbario')` ran; `setMonthlyTheme(false)` writes `'off'`, wears `'egeo'` and calls `setUserPreferences(uid, { monthlyTheme: false })`; `setColorTheme('orbita')` while on: the key `'off'`, the pick and the attribute `orbita`, ONE call `setUserPreferences(uid, { colorTheme: 'orbita', monthlyTheme: false })`; while off: one call with `{ colorTheme: 'orbita' }` alone; a synced `monthlyTheme: true` writes `'on'` and wears the month's; a preference without the field leaves the key alone; with no key `themeMonth` is `null` on any date | remove the `localStorage.setItem(…, 'off')` from `setColorTheme` |
-| U4 | `__tests__/aspettoTab.test.tsx` (extended) | «Tema colori» holds a switch named «Cambia tema ogni mese» whose state is `themeMonth !== null`; a click calls `setMonthlyTheme(true)`; with `themeMonth` 3: the pressed swatch is Erbario's, each calendar swatch's second line is its month («Gennaio» … «Dicembre»), Default's is its description, the foot names «a mano»; with `null`: the descriptions and today's foot; a click on a swatch calls `setColorTheme` in both states | read `pickedTheme` in `isActive` |
+| U2 | `__tests__/colorTheme.test.ts` (extended; `runInitScript` takes a map of keys and a fixed `Date`; the call that is there today, line 81, `buildColorThemeInitScript(['a', 'b'], ['b'])`, gains `[]` as its third argument — the parameter is required; every existing `runInitScript(name)` becomes `runInitScript({ [COLOR_THEME_STORAGE_KEY]: name })`; the case `should read its own key only`, line 64, becomes `should read its two keys only`: `getItem` called twice, with `COLOR_THEME_STORAGE_KEY` and `MONTHLY_THEME_STORAGE_KEY`, and with no other key) | the shipped script on 15 March: with `monthly-theme` `'on'` and the pick `'egeo'` it sets `data-theme="erbario"` and `data-costume`; with `'on'` and no pick the same; with `'off'`, with no key and with `'x'` it sets the pick, as today; on `2026-02-28T23:00:00Z` with `'on'` it sets `erbario`; a `getItem` that throws sets nothing; `buildColorThemeInitScript(['a', 'b'], ['b'], [])` with `'on'` sets nothing | drop the `-1` in the script |
+| U3 | `__tests__/monthlyThemeStore.test.tsx` (new, `dom`) | with the clock on 15 March (`vi.setSystemTime`), the pick `'egeo'` and the key `'on'`: the provider gives `colorTheme` `'erbario'`, `pickedTheme` `'egeo'`, `themeMonth` 3, the attribute `erbario`, and Erbario's parts arrived (`vi.mock('@/components/costumes/erbario', () => ({ default: ERBARIO_PARTS }))`; a probe that reads `useCostumeParts()` inside a costume scope sees `ERBARIO_PARTS`, awaited with `vi.waitFor`); `setMonthlyTheme(false)` writes `'off'`, wears `'egeo'` and calls `setUserPreferences(uid, { monthlyTheme: false })` (every write awaited with `vi.waitFor`: the service arrives by `import()`); `setColorTheme('orbita')` while on: the key `'off'`, the pick and the attribute `orbita`, ONE call `setUserPreferences(uid, { colorTheme: 'orbita', monthlyTheme: false })`; while off: one call with `{ colorTheme: 'orbita' }` alone; a synced `monthlyTheme: true` writes `'on'` and wears the month's; a preference without the field leaves the key alone; with no key `themeMonth` is `null` on any date | remove the `localStorage.setItem(…, 'off')` from `setColorTheme` |
+| U4 | `__tests__/aspettoTab.test.tsx` (extended; the file renders the real provider: the state is the two keys in `localStorage` and `vi.setSystemTime` on 15 March) | «Tema colori» holds a switch named «Cambia tema ogni mese», checked with the key `'on'` and unchecked without it; a click on the unchecked switch writes `'on'`; with `'on'` and the pick `'egeo'`: the pressed swatch is Erbario's and Egeo's is not, each calendar swatch's second line is its month («Gennaio» … «Dicembre»), Default's is its description, the foot names «a mano»; without the key: the descriptions and today's foot; a click on a swatch stores the pick in both states and, with `'on'`, writes `'off'` | read `pickedTheme` in `isActive` |
 | U5 | `__tests__/settingsNarrative.test.ts` (extended) | `describeColorTheme('Egeo')` is today's sentence; `('Erbario', { month: 3, pickedName: 'Egeo' })` names «marzo» and «Il tuo, Egeo»; `('Erbario', { month: 3, pickedName: 'Erbario' })` has no second sentence | index `MONTH_NAMES` by `month` |
-| X1 | `e2e/theme.monthly.spec.ts` (new) | at 1440 × 1200, an account that picked Egeo, the switch worn, the clock on 15 March: `html[data-theme="erbario"][data-costume]` on the Panoramica; Aspetto: the switch on, Erbario's swatch pressed, the reading names «marzo» and «Egeo»; the clock on 15 April and a reload: `vetrata`; the mode set to dark before and after: the `dark` class unchanged; the switch turned off: `egeo` at once and after a reload; turned on again, then a click on Orbita's swatch: `orbita`, the switch off, and after a reload still `orbita` with the switch off (the account holds `monthlyTheme: false`) | wear `pickedTheme` in the provider (`readPickedTheme` as the worn snapshot) |
+| X1 | `e2e/theme.monthly.spec.ts` (new) | at 1440 × 1200, an account that picked Egeo (the base account, through `setAccountColorTheme('egeo')` of `e2e/themeEgeo.ts` in `beforeAll`, put back by `restoreColorTheme()` in `afterAll`; `wearMonthlyTheme`'s restore in `finally`), the switch worn, the clock on 15 March: `html[data-theme="erbario"][data-costume]` on the Panoramica; Aspetto: the switch on, Erbario's swatch pressed, the reading names «marzo» and «Egeo»; the clock on 15 April and a reload: `vetrata`; the mode set to dark before and after: the `dark` class unchanged; the switch turned off: `egeo` at once and after a reload; turned on again, then a click on Orbita's swatch: `orbita`, the switch off, and after a reload still `orbita` with the switch off (the account holds `monthlyTheme: false`) | wear `pickedTheme` in the provider (`readPickedTheme` as the worn snapshot) |
 | X2 | `e2e/theme.monthly.mobile.spec.ts` (new) | at 390 in Aspetto: the switch's row is at least 44px high, the swatches' months do not wrap or overflow, no horizontal overflow | drop `min-h-11` from the row |
+| X2b | `e2e/theme.monthly.tablet.spec.ts` (new) | on both tablet viewports in Aspetto, the switch worn: the switch's row is at least 44px high, each swatch's month is on one line, no horizontal overflow | give the swatch's second line a fixed width of 40px |
 | X3 | every existing suite, `npm run mobile:census`, `npm run mobile:budget` | green and unchanged: no fixture holds the switch | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — no route more than 0.3 KB gz of JavaScript
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.3 KB gz of JavaScript
 above the starting commit (before and after in the session's notes); `npm run mobile:census --
 --email=census@example.com` and `npm run mobile:budget`: green, with no entry moved. B. `npx playwright test
 e2e/theme e2e/settings e2e/shell.boot e2e/season`, headless, in the app's Terminal panel. C. **The year, in a
@@ -379,8 +399,11 @@ account until its person turns it on.
 - `doc/guide/temi.md` — line 18 names `writeStoredTheme`: it becomes `writePickedTheme` (which applies through `applyStoredTheme`); a new § «Il tema del mese»: the calendar, the key and the field, the theme worn against
   the pick (`colorTheme`, `pickedTheme`, `themeMonth`), the pick by hand that turns the switch off, the script;
   § Adding a theme gains «a costume theme takes a month, or the calendar's test is red»; § Files; «Suites to
-  run» gains `monthlyThemeStore`, `e2e/theme.monthly*`; blind spots: a tab open across the month's midnight, the
-  first sync on a device, Default in no month.
+  run» gains `monthlyThemeStore`, `e2e/theme.monthly*`; blind spots: a tab open across the month's midnight
+  keeps its theme until its next load, the first sync on a device, Default in no month, in demo the switch is one
+  for every visitor.
+- `Draft Release Temp.md` — prepended: «In Impostazioni › Aspetto c'è «Cambia tema ogni mese»: acceso, l'app
+  indossa ogni mese un tema diverso, da Vetta a gennaio a Déco a dicembre; scegliere un tema a mano lo spegne.»
 - `doc/guide/impostazioni.md` — Aspetto: the switch inside «Tema colori», the months on the swatches.
 - `doc/guide/e2e-playwright.md` — `wearMonthlyTheme`.
 - DESIGN.md — by hand, before and after shown in the PR: in The Costume Rule, one sentence — «A person may let
@@ -412,11 +435,12 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
   contesto: usalo per trovare la guida giusta
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme, § Lo strato di stagione),
-  doc/guide/impostazioni.md (Aspetto), doc/guide/velocita.md (§ Registro),
+- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-stagioni.md,
+  doc/guide/impostazioni.md (Aspetto), doc/guide/velocita.md (§ Il budget),
   doc/guide/e2e-playwright.md e DESIGN.md → The Costume Rule; apri `contexts/ColorThemeContext.tsx`
-  e `lib/constants/colorTheme.ts` come sono quel giorno (ESP-39 e ESP-68 li hanno già cambiati: la
-  spec cita il loro codice per nome)
+  e `lib/constants/colorTheme.ts` come sono quel giorno (le sessioni precedenti li hanno già cambiati:
+  le preferenze si caricano con `import()` dinamico, `loadCostume` passa da `createCostumeStore`, lo
+  strato di stagione ha i suoi tre campi; la spec cita il loro codice per nome)
 - Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
 
 Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
@@ -442,19 +466,21 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Tre cose PRIMA di scrivere codice. Uno: controlla nell'indice § 6 che le dodici spec dei costumi
-(ESP-44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66), ESP-39 e ESP-68 siano `implemented`: il
-calendario nomina dodici temi e ognuno deve avere il suo costume. Se ne manca una, fermati e
-dimmelo: non si mette un mese su un tema senza costume. Due: misura il punto di partenza — `npm run
-perf:build` e `npm run perf:budget -- --dist=.next-perf` sul commit di partenza — e tieni il file.
+Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
+implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop) e che
+`COSTUME_THEMES` abbia dodici nomi, ognuno col suo modulo in `components/costumes/`: il calendario nomina
+dodici temi e ognuno deve avere il suo costume. Se ne manca uno, fermati e dimmelo: non si mette un mese su
+un tema senza costume. Due: misura il punto di partenza — `npm run perf:build`, `npm run perf:serve` e `npm
+run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di partenza — e tieni il
+file.
 Tre: controlla che i nomi dei dodici temi nel registro siano quelli della decisione 108 (Vetta,
 Velluto, Erbario, Vetrata, Gettone, Egeo, Tramonto, Orbita, Mastro, Notturno, Neon, Déco): se uno è
 diverso, dimmelo prima di scrivere il test U1.
 
 Implementa la spec così com'è scritta, nell'ordine: il calendario, la chiave, la regola e lo script
 (§ 4.1) con U1 e U2; il campo della preferenza (§ 4.2); lo store — il tema indossato, la scelta, il
-mese (§ 4.3) con U3; la lettura (§ 4.4) con U5; Aspetto (§ 4.5) con U4; l'helper E2E (§ 4.6) con X1
-e X2; poi la corsa intera, il censimento e i budget (X3), la misura del § 7.A, l'anno in striscia e
+mese (§ 4.3) con U3; la lettura (§ 4.4) con U5; Aspetto (§ 4.5) con U4; l'helper E2E (§ 4.6) con X1,
+X2 e X2b; poi la corsa intera, il censimento e i budget (X3), la misura del § 7.A, l'anno in striscia e
 le tre mezzanotti del § 7.C, il primo paint del § 7.E, i documenti del § 9 (DESIGN.md a mano,
 prima/dopo) e la riga 70 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto
 rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso
@@ -471,10 +497,11 @@ Firestore; un mese del calendario cade su un tema senza costume.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
 Model: **Opus 5.5**, effort **medium** — it changes what the shared theme store means (the theme
 worn against the pick) under every reader, and the script that runs before the first paint.
-Estimated size: M (0 new source files, 5 touched, 1 new Vitest file and 3 extended, 2 new E2E files
+Estimated size: M (0 new source files, 5 touched, 1 new Vitest file and 3 extended, 3 new E2E files
 and a helper, 7 documents).

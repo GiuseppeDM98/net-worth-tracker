@@ -45,10 +45,11 @@ failed read.
    tab's autosave, and absent from `budgetHistory`. Proof: U2, H6, U3 (the record's shape is unchanged).
 5. `changedBudgetItemIds` names today's items whose amount differed in a recorded month of the year. Proof: U3.
 6. `readBudgetHistoryYear` returns the existing records of a year's twelve months, read with Admin. Proof: U4.
-7. `fetchBudgetReviewInput(ownerUid, year)` returns a `BudgetReviewInput` (ESP-05 § 4.3) with the rows of the year
+7. `fetchBudgetReviewInput(ownerUid, year)` returns a `BudgetReviewInput` (`lib/utils/budgetReview.ts`, contract C4) with the rows of the year
    and of the year before by the Italian calendar; a failed read of the history gives an empty set, never a
    failed review. `markBudgetReviewed` merges `reviewedYear` into `budgets/{ownerUid}`. Proof: U5.
-8. `e2e/cashflow.budget.spec.ts` and `e2e/mobile-composition.cashflow.mobile.spec.ts` stay green; Vitest is green
+8. `e2e/cashflow.budget.spec.ts`, `e2e/cashflow.budget.mobile.spec.ts` and
+   `e2e/mobile-composition.cashflow.mobile.spec.ts` stay green; Vitest is green
    under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`. Proof: the runs.
 
 ## 3. Decisions
@@ -65,7 +66,8 @@ failed read.
 - (c) A failed first read is a failed surface: the tab shows «I budget non sono stati letti: la pagina non può
   mostrarli né modificarli.» and the toast «Errore nel caricamento del budget» is removed.
 - (d) An item absent from a month's record (created later in the year) is NOT «changed»: only a different recorded
-  amount is.
+  amount or period is (100 € a month that became 100 € a year is not the budget the year was measured on:
+  decision 35's «il budget di oggi» covers it).
 - (e) `reviewedYear` is written by the SERVER when the review's answer is stored (ESP-07), with Admin and `merge`.
 - (f) The server's reader of the history is twelve `get()` in parallel, as the client's reader is.
 
@@ -222,7 +224,9 @@ very values it wrote — the reconciled `items` become the saved list, which is 
 
 ### 4.4 `components/cashflow/BudgetTab.tsx` — the failed read
 
-Before the existing `resolveSurfaceState` branch (282):
+The existing branch (282) becomes `if (resolveSurfaceState({ loading: loading || budget.loading, failed:
+loadFailed || budget.loadFailed }) === 'failed')` — `loading` still wins over `failed` (DESIGN.md → The
+Absence-Has-Three-Names Rule) — and inside it, before today's notice:
 
 ```tsx
   if (budget.loadFailed) {
@@ -245,7 +249,7 @@ Before the existing `resolveSurfaceState` branch (282):
 
 ```ts
 /**
- * Today's items whose amount, in a RECORDED month of `year`, was not today's — the yearly review then says
+ * Today's items whose amount or period, in a RECORDED month of `year`, was not today's — the yearly review then says
  * «il budget di oggi». A month with no record says nothing (the history begins on 2026-08-23); an item a
  * record does not hold was created later, which is not a change of amount.
  */
@@ -256,7 +260,7 @@ export function changedBudgetItemIds(records: readonly BudgetHistoryRecord[], it
     if (!record.month.startsWith(prefix)) continue;
     for (const item of items) {
       const then = record.items.find((candidate) => candidate.id === item.id);
-      if (then && roundToCents(then.amount) !== roundToCents(item.amount)) changed.add(item.id);
+      if (then && (then.period !== item.period || roundToCents(then.amount) !== roundToCents(item.amount))) changed.add(item.id);
     }
   }
   return changed;
@@ -364,14 +368,15 @@ A document with `reviewedYear` and no `items` is read as an empty list by all fo
 ## 6. Tests per level (each with the mutation that proves it)
 
 Unit (`__tests__/*.test.ts`) and dom (`__tests__/useBudgetConfig.test.tsx`, new, Testing Library under jsdom, a
-`QueryClientProvider` per test with `retry: false`, `@/lib/services/budgetService` mocked, fake timers for the
-800 ms).
+`QueryClientProvider` per test with `retry: false`, `@/lib/services/budgetService` mocked; real timers for the read and the seed, `vi.useFakeTimers()` only after
+the seed has settled and `await vi.advanceTimersByTimeAsync(800)` for the autosave, real timers restored in
+`afterEach` — `waitFor` under full fake timers can hang on React Query's notifications).
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | persistCache | `isPersistableQuery(queryKeys.budgetConfig.byOwner(OWNER), DEMO)` is false; the key equals `['budget-config', OWNER]` | add `['budget-config']` to the prefixes |
 | U2 | budgetService (new; `firebase/firestore` and `@/lib/firebase/config` mocked) | `saveBudgetConfig` with `reviewedYear: 2026` sends it in the `setDoc` payload, without it the key is absent; `getBudgetConfig` returns the number and returns `undefined` for a string | drop the payload line |
-| U3 | budgetHistory | `changedBudgetItemIds`: a 2026-09 record at 300 against today's 400 → the id; equal amounts → none; 400,004 against 400 → none; records of 2025-12 and 2027-01 → ignored; an item the record does not hold → none. `buildBudgetHistoryRecord` on a config with `reviewedYear` returns no such field | compare without the year's prefix |
+| U3 | budgetHistory | `changedBudgetItemIds`: a 2026-09 record at 300 against today's 400 → the id; equal amounts → none; a 2026-09 record at 100 monthly against today's 100 annual → the id; 400,004 against 400 → none; records of 2025-12 and 2027-01 → ignored; an item the record does not hold → none. `buildBudgetHistoryRecord` on a config with `reviewedYear` returns no such field | compare without the year's prefix; compare the amount alone |
 | U4 | budgetHistoryService | `readBudgetHistoryYear('u', 2026)` reads exactly `budgetHistory/u/months/2026-01` … `2026-12`, returns the existing ones January first, back-fills a legacy `monthlyAmount`, leaves `overallMonthlyAmount` absent when the record has none | start the months at index 0 |
 | U5 | budgetReviewService (new; the context service, the history service and `@/lib/firebase/admin` mocked) | `fetchExpenses` is asked from the Italian midnight of 1 January 2025 to the last millisecond of 31 December 2026; a rejected history gives an empty `changedItemIds` and the input all the same; a null config gives `config: null`; `markBudgetReviewed('u', 2026)` sets `budgets/u` with `{ userId: 'u', reviewedYear: 2026, updatedAt }` and `{ merge: true }` | read from 1 January of the year itself |
 | H1 | useBudgetConfig (new; dom) | `loading` until the read resolves, then the items, the ceiling and `reviewedYear` of the document; a null document seeds an empty form | return `loading: false` before the seed |
@@ -384,8 +389,10 @@ Unit (`__tests__/*.test.ts`) and dom (`__tests__/useBudgetConfig.test.tsx`, new,
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx playwright
-test e2e/cashflow.budget.spec.ts e2e/mobile-composition.cashflow.mobile.spec.ts`, `npm run perf:budget` (Cashflow's
-ceilings unchanged). B. Desktop, on the emulators, a throwaway Playwright script deleted in G — expected: (1) the
+test e2e/cashflow.budget.spec.ts e2e/cashflow.budget.mobile.spec.ts e2e/mobile-composition.cashflow.mobile.spec.ts`,
+`npm run perf:budget` (Cashflow's ceilings unchanged); `mobile:census` + `mobile:budget` are not owed and declared
+so: the Budget tab's first screen shows the same content after the same single read of `budgets/{ownerId}` (index
+§ 8 rule 8). B. Desktop, on the emulators, a throwaway Playwright script deleted in G — expected: (1) the
 Budget tab opens, an amount edited reads «Salvato», a reload shows it; (2) with `reviewedYear: 2026` planted on
 `budgets/{uid}` through the emulator's REST, an edit in the tab is saved and a REST GET still shows `reviewedYear:
 2026`; (3) with no `budgets` document the tab shows its empty state and «Aggiungi budget» creates the document.
@@ -407,9 +414,12 @@ With the commit in `develop`, the owner opens the PR `develop` → `main`.
   blind spots: two windows editing the budgets still overwrite each other (the last writer wins).
 - `doc/guide/revisione-budget.md` — new § I dati: `reviewedYear` and who writes it, `changedBudgetItemIds` and its
   two silences (no record, item created later), `fetchBudgetReviewInput`, the mirror with no history.
-- AGENTS.md § React Query (186–190) — `useBudgetConfigQuery` joins the list of hooks.
-- `doc/guide/cache-persistita.md` — nothing (the key is not persisted).
-- CLAUDE.md — «Latest» REPLACED whole; under 20.000 characters. `Draft Release Temp.md` — one line: a failed read
+- AGENTS.md § React Query (186–200) — `useBudgetConfigQuery` joins the list of hooks; beside «Every writer
+  invalidates…»: the Budget tab's autosave SETS `queryKeys.budgetConfig.byOwner` with what it wrote
+  (doc/guide/cashflow-budget.md).
+- `doc/guide/cache-persistita.md` § What is persisted — the out-by-design list gains «the budget configuration
+  (`['budget-config', ownerId]`: the Budget tab's form replaces the document whole)».
+- CLAUDE.md — «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10). `Draft Release Temp.md` — one line: a failed read
   of the budgets no longer opens an empty page.
 - `doc/esperienza/README.md` § 6 — the row of 06 to `implemented`.
 
@@ -472,7 +482,7 @@ prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macch
 
 Fermati e chiedimi se: ESP-05 non è in develop (mancano BudgetReviewInput o getItalyYearBoundsUtc);
 `query.isFetchedAfterMount` non si comporta come il § 4.3 assume sulla versione di React Query del
-repo (H2 lo dice); il lint segnala il seed in render; uno dei due spec Playwright del Budget diventa
+repo (H2 lo dice); il lint segnala il seed in render; uno dei tre spec Playwright del Budget diventa
 rosso.
 
 Collaudo: § 7 (A–E e G; F non è dovuta e la spec dice perché). Un branch, un commit, solo dopo il mio OK
@@ -482,5 +492,5 @@ develop → main (regola dell'indice § 8).
 
 Model: **Opus 5.5**, effort **medium** — an M spec that founds two shared contracts (C7, C8) and rewrites the
 loader of a form that replaces its document whole (a wrong seed erases the stored budgets). Estimated size: M
-(two new source files, three new test files — budgetService, budgetReviewService, useBudgetConfig — seven touched,
-11 tests).
+(two new source files, three new test files — budgetService, budgetReviewService, useBudgetConfig — eight source files and
+three test files touched, 11 tests).

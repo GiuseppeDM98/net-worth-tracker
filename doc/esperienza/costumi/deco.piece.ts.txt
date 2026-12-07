@@ -21,6 +21,8 @@ export interface MonthTape {
   monthName: string;
   /** In printing order; empty when the month has nothing to print. */
   items: TapeItem[];
+  /** True when the month's income and spending were not read (`expenseStats` is `null`: the read failed): the tape has no cashflow item to print. */
+  unread: boolean;
 }
 
 /**
@@ -41,5 +43,5 @@ export function selectMonthTape(overview: DashboardOverviewPayload): MonthTape {
     const saved = month.income - month.expenses;
     items.push({ key: 'cashflow', label: printedSign(saved, 0) < 0 ? 'Disavanzo' : 'Risparmio', moved: false, amount: Math.abs(saved) });
   }
-  return { monthName, items };
+  return { monthName, items, unread: month === undefined };
 }

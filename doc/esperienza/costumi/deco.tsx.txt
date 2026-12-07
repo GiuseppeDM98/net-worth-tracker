@@ -25,7 +25,9 @@ function MonthTapePiece({ overview }: CostumePieceProps) {
   if (tape.items.length === 0) {
     return (
       <section aria-label={'Il nastro di ' + tape.monthName} className="flex h-full items-center text-[13px] text-muted-foreground">
-        Il nastro di {tape.monthName} è ancora bianco: si stampa col primo movimento del mese.
+        {tape.unread
+          ? 'Il nastro di ' + tape.monthName + ' non si stampa: le entrate e le spese del mese non sono state lette.'
+          : 'Il nastro di ' + tape.monthName + ' è ancora bianco: si stampa col primo movimento del mese.'}
       </section>
     );
   }
@@ -53,7 +55,7 @@ function MonthTapePiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.3, strokeLinecap: 'butt', strokeLinejoin: 'miter' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -64,6 +66,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 18H20M11 10.5V4M5.7 12.7L2.5 9.5M16.3 12.7L19.5 9.5M8.1 11.1L6 6M13.9 11.1L16 6" />
+            <path d="M6 18A5 5 0 0 1 16 18" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -162,7 +173,7 @@ const parts: CostumeParts = {
     },
   },
   chart: {
-    /** Pinstripes in the curve's colour, one every 5 units, and the double rule at the base. */
+    /** Pinstripes in the curve's colour, one every 5 units, and the double rule at the base: the full brass rule above, the faint one under it. */
     heroArea: ({ width, height, color }) => (
       <>
         <path
@@ -172,8 +183,8 @@ const parts: CostumeParts = {
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
         />
-        <path d={'M0 ' + (height - 0.5) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
-        <path d={'M0 ' + (height - 4.5) + 'H' + width} fill="none" stroke={paintAt(COSTUME_PAINT.ornament, 55)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <path d={'M0 ' + (height - 4) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+        <path d={'M0 ' + (height - 0.5) + 'H' + width} fill="none" stroke={paintAt(COSTUME_PAINT.ornament, 55)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
       </>
     ),
     /** A four-pointed star on the last point. */
@@ -209,11 +220,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M41.0 27.0L26.0 27.0M41.5 23.9L27.4 18.8" />,
-      <path d="M43.1 21.2L31.6 11.6M45.5 19.2L38.0 6.2" />,
-      <path d="M48.4 18.1L45.8 3.4M51.6 18.1L54.2 3.4" />,
-      <path d="M54.5 19.2L62.0 6.2M56.9 21.2L68.4 11.6" />,
-      <path d="M58.5 23.9L72.6 18.8M59.0 27.0L74.0 27.0" />,
+      <path key="1" d="M41.0 27.0L26.0 27.0M41.5 23.9L27.4 18.8" />,
+      <path key="2" d="M43.1 21.2L31.6 11.6M45.5 19.2L38.0 6.2" />,
+      <path key="3" d="M48.4 18.1L45.8 3.4M51.6 18.1L54.2 3.4" />,
+      <path key="4" d="M54.5 19.2L62.0 6.2M56.9 21.2L68.4 11.6" />,
+      <path key="5" d="M58.5 23.9L72.6 18.8M59.0 27.0L74.0 27.0" />,
     ],
   },
 };

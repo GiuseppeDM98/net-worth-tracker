@@ -60,7 +60,13 @@ with the same three buttons) · 34 (the ceiling moves only as a consequence, and
 - (a) The cards are drawn from the table stored on the message, not from fenced blocks in its text.
 - (b) «Modifica» is a field on the card (`MoneyField`), not a dialog.
 - (c) The written amount is stored on the outcome (`AssistantProposalState.amount`).
-- (d) A card whose proposal no longer applies offers «Ignora» only.
+- (d) A card whose proposal no longer applies offers «Ignora» only; a refusal met at the click falls when a later
+  read of the configuration no longer gives it (the preview decides again).
+- (g) A written card that also lifted the «Tetto del mese» says only the budget after a reload: decision 34's
+  sentence is said before the click, and the ceiling is read in the Budget tab.
+- (h) A failed read of the configuration is a state of the card: its sentence, «Riprova», and «Conferma»
+  disabled until the read succeeds.
+- (i) The cards of a page write one at a time (a module-level chain): each write replaces the whole document.
 - (e) The card's Italian: eyebrow «L'Assistente propone», chip «Mensile» / «Annuale» / «Nuovo budget», the five
   sentences of § 4.2.
 - (f) No line «In modalità demo i budget non si salvano»: the Assistente is locked in the demo, the card is never
@@ -143,14 +149,18 @@ async function writeBudgetReviewCard(queryClient: QueryClient, ownerId: string, 
 
 - Reads: `useActiveAccount().ownerId`, `useDemoMode()`, `useQueryClient()`, `useMessageId()`,
   `useBudgetConfigQuery(ownerId)` (C7). State: `saving`, `editing` (boolean), `draft` (`number | null`, seeded with
-  `card.target` when «Modifica» opens), `refused` (a `BudgetReviewApplyResult` that is not `ok`, set by a refused
-  write).
+  `card.target` when «Modifica» opens), `refused` (`{ result, at }`: a `BudgetReviewApplyResult` that is not `ok`, set by a refused write, with the
+  `dataUpdatedAt` of the configuration read that write made — `queryClient.getQueryState(queryKeys.budgetConfig.
+  byOwner(ownerId))?.dataUpdatedAt`).
 - `key = proposalKey('budget', index)`; `persisted = proposals[key]`; `interrupted =
   messageId.startsWith('local-')`.
 - `amount = editing ? draft : card.target`. The preview, computed during render and only while no outcome is
-  persisted and the query has data: `preview = amount !== null && amount > 0 ?
-  applyBudgetReviewProposal(configQuery.data ?? null, toWrite(card, amount, 'preview')) : null`. The refusal shown
-  is `refused ?? (preview && preview.status !== 'ok' ? preview : null)`.
+  persisted and the query has data: `preview = persisted === undefined && configQuery.data !== undefined && amount
+  !== null && amount > 0 ? applyBudgetReviewProposal(configQuery.data, toWrite(card, amount, 'preview')) : null` —
+  `data` is `null` when the owner has no budget document, which IS data; `undefined` (loading, a failed read) is
+  no preview. The refusal shown is the click's while the configuration is the one it was computed on, the
+  preview's afterwards: `(refused && refused.at === configQuery.dataUpdatedAt ? refused.result : null) ??
+  (preview && preview.status !== 'ok' ? preview : null)`.
 - The frame is the goal card's (`motion.div` with `cardEnterVariants`, `data-generated`, `data-proposal={key}`,
   `cn('my-3 border p-4', COSTUME_GENERATED_FILL_CLASS, COSTUME_FRAME_RADIUS_CLASS, AI_GENERATED_SURFACE_CLASS)`).
 - Head: the eyebrow `cn(TILE_EYEBROW_CLASS, AI_GENERATED_EYEBROW_CLASS)` «L'Assistente propone»; the label at 15px
@@ -161,7 +171,7 @@ async function writeBudgetReviewCard(queryClient: QueryClient, ownerId: string, 
   text-muted-foreground`); when `preview?.status === 'ok' && preview.raisedOverallTo !== null`,
   `describeBudgetReviewCeiling(configQuery.data?.overallMonthlyAmount ?? 0, preview.raisedOverallTo)` (`mt-2
   text-[13px] leading-[1.45] text-foreground`).
-- While `editing`: `<MoneyField id={`budget-review-${index}`} label={card.period === 'monthly' ? 'Nuovo importo al
+- While `editing`: `<MoneyField id={`budget-review-${messageId}-${index}`} label={card.period === 'monthly' ? 'Nuovo importo al
   mese' : "Nuovo importo all'anno"} value={draft} onChange={setDraft} hint={draft === null || draft <= 0 ? 'Scrivi
   un importo maggiore di zero.' : null} />` (`components/ui/path-fields.tsx`, 77–91: it reads an amount typed the
   Italian way).
@@ -172,10 +182,14 @@ async function writeBudgetReviewCard(queryClient: QueryClient, ownerId: string, 
   3. `interrupted` → `PROPOSAL_INTERRUPTED_LINE`;
   4. a refusal → `describeBudgetReviewRefusal(refusal, card.period)` (`text-[13px] leading-[1.45]
      text-warning-foreground`) and «Ignora» alone;
-  5. else «Conferma» (primary; disabled while `saving`, in the demo, without `ownerId`, while the configuration is
+  5. the configuration's read failed (`configQuery.isError`) → no ceiling sentence; «I budget non sono stati
+     letti.» (`text-[13px] text-muted-foreground`) with a text button «Riprova» (`configQuery.refetch()`), then
+     the three buttons of the next point with «Conferma» disabled;
+  6. else «Conferma» (primary; disabled while `saving`, in the demo, without `ownerId`, while the configuration is
      loading, or when `amount` is null or not positive; `aria-label` «Conferma — non disponibile in modalità demo»
      in the demo), «Modifica» (`variant="outline"`; while `editing` it reads «Annulla» and closes the field), «Ignora»
-     (`variant="ghost"`, with `X`). Every button `size="sm"` and `className="h-11 desktop:h-9"`.
+     (`variant="ghost"`, with `X`); «Modifica» and «Ignora» are disabled while `saving`, as the goal card's
+     «Ignora». Every button `size="sm"` and `className="h-11 desktop:h-9"`.
 - `handleConfirm`:
 
 ```tsx
@@ -185,7 +199,7 @@ async function writeBudgetReviewCard(queryClient: QueryClient, ownerId: string, 
     const write = toWrite(card, written, crypto.randomUUID());
     setSaving(true);
     try {
-      const result = await writeBudgetReviewCard(queryClient, ownerId, write);
+      const result = await queueBudgetReviewWrite(queryClient, ownerId, write);
       settle(result, written, write, ownerId);
     } catch {
       toast.error('Impossibile salvare il budget');
@@ -197,11 +211,16 @@ async function writeBudgetReviewCard(queryClient: QueryClient, ownerId: string, 
   with `settle(result, written, write, ownerId: string)` a plain function declared above it in the component (it
   holds the branches, outside the `try`; it takes `ownerId` as a parameter because `useActiveAccount().ownerId` is
   `string | undefined` and the guard of `handleConfirm` does not narrow it there): a
-  result that is not `ok` → `setRefused(result)`; `ok` → `const outcome = { status: 'written' as const, writtenIds:
+  result that is not `ok` → `setRefused({ result, at })` with the `dataUpdatedAt` read as above; `ok` → `const outcome = { status: 'written' as const, writtenIds:
   [write.kind === 'change' ? write.itemId : write.newItemId], amount: written }`, `recordProposal(key, outcome)`,
   `setEditing(false)`, `toast.success(describeBudgetReviewWritten(card.kind, written, card.period))`, then
   `void patchMessageProposal({ ownerId, threadId, messageId, key, state: outcome }).then((saved) => { if (saved
   === false) toast.error(BUDGET_STATE_NOT_SAVED); })`.
+- The cards of a page write one at a time, beside `writeBudgetReviewCard`: `let budgetWriteChain: Promise<unknown>
+  = Promise.resolve();` at module level and `function queueBudgetReviewWrite(queryClient, ownerId, write) { const
+  next = budgetWriteChain.then(() => writeBudgetReviewCard(queryClient, ownerId, write)); budgetWriteChain =
+  next.catch(() => undefined); return next; }` — the second card re-reads the document the first one saved
+  (`saveBudgetConfig` replaces it whole).
 - `handleIgnore`: the goal card's (189–193), with this key.
 - `BUDGET_STATE_NOT_SAVED` joins `lib/utils/dialogNarrative.ts` beside `GOAL_STATE_NOT_SAVED` (1193): «Il budget è
   salvato, ma l'esito della proposta no: ricaricando la pagina la card tornerà con i suoi pulsanti.»
@@ -253,12 +272,12 @@ mocked; the card inside a `MessageIdProvider`).
 | U2 | assistantThreadsStore | a stored outcome with `amount: 450` maps back with it; one without maps back without the key | drop the spread |
 | R1 | assistantMessageRoute | the PATCH accepts `budget:0` with `status: 'written'`, `writtenIds` and `amount`; refuses `amount` with `ignored`, `amount: 0`, and `budgets:0` | leave the regex as it is |
 | D1 | assistantStreamingResponse | a `budget_review` answer with a table shows the verdict, two cards and the closing lines once the lazy chunk resolves, and no raw Markdown of them; the same mode with no table shows its text; a `chat` answer is untouched | render the Markdown beside the cards |
-| D2 | budgetReviewAnswer.dom | a `change` card: label, «Mensile», the move, the reason, the comment; with a configuration whose ceiling the change exceeds, the ceiling sentence with both amounts; a `new` card reads «Nuovo budget» | show the ceiling sentence whatever the preview |
+| D2 | budgetReviewAnswer.dom | a `change` card: label, «Mensile», the move, the reason, the comment; with a configuration whose ceiling the change exceeds, the ceiling sentence with both amounts; with one where it fits, and on an annual card, no ceiling sentence; the query still loading → no refusal and «Conferma» disabled; the query failed → «I budget non sono stati letti.», «Riprova», «Conferma» disabled; a `new` card reads «Nuovo budget» | show the ceiling sentence whatever the preview |
 | D3 | budgetReviewAnswer.dom | «Conferma»: `getBudgetConfig` is read again, `saveBudgetConfig` receives the items with the one amount changed and the settings `overallMonthlyAmount`, `alertsEnabled`, `alertThresholds`, `reviewedYear` of the document; the configuration's key is invalidated; `recordProposal('budget:0', { status: 'written', writtenIds: ['<item id>'], amount: 460 })`; the PATCH is sent | omit `reviewedYear` from the save |
 | D4 | budgetReviewAnswer.dom | «Modifica» shows the field seeded with the target; «450» typed then «Conferma» saves 450 and records `amount: 450`; the field emptied disables «Conferma» and shows the hint; «Annulla» restores the proposed amount | write `card.target` whatever was typed |
 | D5 | budgetReviewAnswer.dom | «Ignora» records `ignored`, sends the PATCH, never calls `saveBudgetConfig` | call the save |
-| D6 | budgetReviewAnswer.dom | a configuration without the item → the `gone` sentence and «Ignora» alone; the item at another amount → `changed`; a `new` card whose category has a budget → `exists`; an allocation already over the ceiling → `invalid-before`; a configuration that changes between the render and the click → the refusal after the click, no save | apply without re-reading |
-| D7 | budgetReviewAnswer.dom | a persisted `written` outcome with `amount: 450` reads «Budget portato a 450 € al mese» and no button; `ignored` reads «Proposta ignorata» | read `card.target` on a written card |
+| D6 | budgetReviewAnswer.dom | a configuration without the item → the `gone` sentence and «Ignora» alone; the item at another amount → `changed`; a `new` card whose category has a budget → `exists`; a monthly raise on an allocation already over the ceiling → `invalid-before`, a cut on the same allocation → the three buttons; two cards confirmed without awaiting the first → `saveBudgetConfig`'s second call holds both changes; a refusal after the click falls when the query's data change; a configuration that changes between the render and the click → the refusal after the click, no save | apply without re-reading; call `writeBudgetReviewCard` directly |
+| D7 | budgetReviewAnswer.dom | a card whose target is 460 with a persisted `written` outcome of `amount: 450` reads «Budget portato a 450 € al mese» and no button; `ignored` reads «Proposta ignorata» | read `card.target` on a written card |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -288,9 +307,9 @@ No rule, no index, no migration. `npm run perf:budget` green: the review's chunk
   configuration, the four refusals, the write (re-read, apply, save whole, invalidate), «Modifica», the outcome and
   its `amount`, the ceiling sentence; § Per-page blind spots: an old review's cards refuse by themselves once the
   amounts moved.
-- `doc/guide/assistente.md` — the fifth card and the one that is not a fenced block; the outcome key `budget:N`.
+- `doc/guide/assistente.md` — the sixth card (after goal, expense, trade, asset and question), the only one that is not a fenced block; the outcome key `budget:N`.
 - `doc/guide/cashflow-budget.md` — the second writer of `budgets/{ownerId}` and what it carries.
-- CLAUDE.md — «Latest» REPLACED whole; under 20.000 characters. `Draft Release Temp.md` — the cards, in the
+- CLAUDE.md — «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10). `Draft Release Temp.md` — the cards, in the
   owner's words.
 - `doc/esperienza/README.md` § 6 — the row of 08 to `implemented`.
 
@@ -364,4 +383,4 @@ develop, ricordami la PR develop → main (regola dell'indice § 8).
 
 Model: **Opus 5.5**, effort **medium** — an M spec, but a second writer of a document that is replaced whole (a
 wrong save erases budgets or settings) and an extension of two shared contracts (C6, C9). Estimated size: M (one
-new file, seven touched, 11 tests).
+new code file and one new test file, seven touched, 10 tests).

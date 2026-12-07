@@ -5,7 +5,7 @@ import { COSTUME_PAINT, paintAt, type CostumeParts } from '@/lib/constants/theme
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.6, strokeLinecap: 'square', strokeLinejoin: 'miter' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -16,6 +16,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={5} />
+            <ellipse cx={11} cy={11} rx={9.5} ry={3.2} transform="rotate(-24 11 11)" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -169,11 +178,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M2 2H18V18H2Z" fill={COSTUME_PAINT.ornament} />,
-      <path d="M22 2H38V18H22Z" fill={COSTUME_PAINT.ornament} />,
-      <path d="M42 2H58V18H42Z" fill={COSTUME_PAINT.ornament} />,
-      <path d="M62 2H78V18H62Z" fill={COSTUME_PAINT.ornament} />,
-      <path d="M82 2H98V18H82Z" fill={COSTUME_PAINT.ornament} />,
+      <path key="1" d="M2 2H18V18H2Z" fill={COSTUME_PAINT.ornament} />,
+      <path key="2" d="M22 2H38V18H22Z" fill={COSTUME_PAINT.ornament} />,
+      <path key="3" d="M42 2H58V18H42Z" fill={COSTUME_PAINT.ornament} />,
+      <path key="4" d="M62 2H78V18H62Z" fill={COSTUME_PAINT.ornament} />,
+      <path key="5" d="M82 2H98V18H82Z" fill={COSTUME_PAINT.ornament} />,
     ],
   },
 };

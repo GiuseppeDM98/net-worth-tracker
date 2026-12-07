@@ -60,6 +60,8 @@ function MonthMoonPiece({ overview }: CostumePieceProps) {
             <>
               Illuminata al <span className="font-mono font-medium text-positive">{formatPercentageIt(moon.lit * 100, 1)}</span>
             </>
+          ) : moon.kind === 'unread' ? (
+            'Luna coperta'
           ) : (
             'Luna nuova'
           )}
@@ -81,6 +83,7 @@ function MonthMoonPiece({ overview }: CostumePieceProps) {
             </>
           )}
           {moon.kind === 'blank' && 'Ancora nessun movimento nel mese: ' + UNLIT}
+          {moon.kind === 'unread' && 'Le entrate e le spese del mese non sono state lette: la luna torna quando si leggono.'}
         </p>
       </div>
     </section>
@@ -90,7 +93,7 @@ function MonthMoonPiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -101,6 +104,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M13 3.5A8 8 0 1 0 18.5 15.5A6.5 6.5 0 0 1 13 3.5Z" />
+            <path d="M17.5 3L18.2 5.3L20.5 6L18.2 6.7L17.5 9L16.8 6.7L14.5 6L16.8 5.3Z" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -144,7 +156,7 @@ const parts: CostumeParts = {
           <>
             <circle cx={4.5} cy={11} r={2.8} />
             <circle cx={11} cy={11} r={2.8} />
-            <path d="M11 8.2A2.8 2.8 0 0 1 11 13.8Z" />
+            <path d="M11 8.2A2.8 2.8 0 0 1 11 13.8Z" fill={COSTUME_PAINT.ornament} />
             <circle cx={17.5} cy={11} r={2.8} stroke={COSTUME_PAINT.accent} fill={COSTUME_PAINT.accent} />
           </>
         ),
@@ -246,11 +258,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M10 4A7 7 0 0 1 10 18A4.2 7 0 0 0 10 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
-      <path d="M30 4A7 7 0 0 1 30 18A1.4 7 0 0 0 30 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
-      <path d="M50 4A7 7 0 0 1 50 18A1.4 7 0 0 1 50 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
-      <path d="M70 4A7 7 0 0 1 70 18A4.2 7 0 0 1 70 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
-      <path d="M90 4A7 7 0 0 1 90 18A7.0 7 0 0 1 90 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
+      <path key="1" d="M10 4A7 7 0 0 1 10 18A4.2 7 0 0 0 10 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
+      <path key="2" d="M30 4A7 7 0 0 1 30 18A1.4 7 0 0 0 30 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
+      <path key="3" d="M50 4A7 7 0 0 1 50 18A1.4 7 0 0 1 50 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
+      <path key="4" d="M70 4A7 7 0 0 1 70 18A4.2 7 0 0 1 70 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
+      <path key="5" d="M90 4A7 7 0 0 1 90 18A7.0 7 0 0 1 90 4Z" fill={COSTUME_PAINT.accent} stroke="none" />,
     ],
   },
 };

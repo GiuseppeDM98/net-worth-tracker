@@ -52,7 +52,7 @@ function StallsPiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -63,6 +63,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M5 4C5 9.5 9.5 9 5.5 14.5V19M17 4C17 9.5 12.5 9 16.5 14.5V19M3 19H19" />
+            <path d="M2.5 4H19.5" stroke={COSTUME_PAINT.accent} strokeWidth={2} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -211,11 +220,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <><path d="M7 22A5 5 0 0 1 17 22Z" fill={COSTUME_PAINT.accent} /><path d="M12 13.5V10M6.5 15.5L4 13M17.5 15.5L20 13" stroke={COSTUME_PAINT.accent} /></>,
-      <><path d="M26 22A5 5 0 0 1 36 22Z" fill={COSTUME_PAINT.accent} /><path d="M31 13.5V10M25.5 15.5L23 13M36.5 15.5L39 13" stroke={COSTUME_PAINT.accent} /></>,
-      <><path d="M45 22A5 5 0 0 1 55 22Z" fill={COSTUME_PAINT.accent} /><path d="M50 13.5V10M44.5 15.5L42 13M55.5 15.5L58 13" stroke={COSTUME_PAINT.accent} /></>,
-      <><path d="M64 22A5 5 0 0 1 74 22Z" fill={COSTUME_PAINT.accent} /><path d="M69 13.5V10M63.5 15.5L61 13M74.5 15.5L77 13" stroke={COSTUME_PAINT.accent} /></>,
-      <><path d="M83 22A5 5 0 0 1 93 22Z" fill={COSTUME_PAINT.accent} /><path d="M88 13.5V10M82.5 15.5L80 13M93.5 15.5L96 13" stroke={COSTUME_PAINT.accent} /></>,
+      <g key="1"><path d="M7 22A5 5 0 0 1 17 22Z" fill={COSTUME_PAINT.accent} /><path d="M12 13.5V10M6.5 15.5L4 13M17.5 15.5L20 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="2"><path d="M26 22A5 5 0 0 1 36 22Z" fill={COSTUME_PAINT.accent} /><path d="M31 13.5V10M25.5 15.5L23 13M36.5 15.5L39 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="3"><path d="M45 22A5 5 0 0 1 55 22Z" fill={COSTUME_PAINT.accent} /><path d="M50 13.5V10M44.5 15.5L42 13M55.5 15.5L58 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="4"><path d="M64 22A5 5 0 0 1 74 22Z" fill={COSTUME_PAINT.accent} /><path d="M69 13.5V10M63.5 15.5L61 13M74.5 15.5L77 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="5"><path d="M83 22A5 5 0 0 1 93 22Z" fill={COSTUME_PAINT.accent} /><path d="M88 13.5V10M82.5 15.5L80 13M93.5 15.5L96 13" stroke={COSTUME_PAINT.accent} /></g>,
     ],
   },
 };

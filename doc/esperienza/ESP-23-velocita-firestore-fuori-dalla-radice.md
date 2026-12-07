@@ -224,6 +224,10 @@ export async function createUserRecord(uid: string, profile: { email: string | n
 - Imports: line 49 goes; line 50 becomes `import { auth } from '@/lib/firebase/auth';`; line 52 goes; line 53
   keeps `waitForAuthTokenRefresh` only. One module-level loader:
   `const loadUserRecords = () => import('@/lib/services/userRecordService');`
+- The first statement of `signUp` and of `signInWithGoogle` is `loadUserRecords().catch(() => undefined);`: the
+  chunk downloads while the whitelist check, the Auth round trips and the popup run, so the record is written
+  as soon as today's (the pages redirect as soon as `user` exists). The later `await loadUserRecords()` reads
+  the same module record; a chunk that failed is asked again there, inside the function's own `try`.
 - `completeDisplayName` (99–104): inside the same `try`,
   `userDocument = await (await loadUserRecords()).readUserDocumentName(firebaseUser.uid);` — a chunk that
   fails to load lands in the same `catch` and returns, as a failed read does.
@@ -239,16 +243,21 @@ export async function createUserRecord(uid: string, profile: { email: string | n
 
 ### 4.4 The two contexts
 
-`contexts/ActiveAccountContext.tsx`: line 28 goes; in the effect (143)
-`import('@/lib/services/accountAccessService').then(({ getSharedAccounts }) => getSharedAccounts(viewerId))`
+Each `import()` of this section and of § 4.6 lives in a module-level loader called inside the effect or the
+handler: an `import()` written inside a component makes the React Compiler skip it whole and turns
+`__tests__/reactCompilerCoverage.test.ts` red (AGENTS.md § React Compiler).
+
+`contexts/ActiveAccountContext.tsx`: line 28 goes; the module gains
+`const loadAccountAccess = () => import('@/lib/services/accountAccessService');` and the effect (143) reads
+`loadAccountAccess().then(({ getSharedAccounts }) => getSharedAccounts(viewerId))`
 in place of `getSharedAccounts(viewerId)` — the `.then`/`.catch` that follow are unchanged, so a chunk that
 fails to load falls back to the viewer's own account as a failed read does.
 
-`contexts/ColorThemeContext.tsx`: line 5 goes (the file uses neither name as a type); the effect
-(103) reads
+`contexts/ColorThemeContext.tsx`: line 5 goes (the file uses neither name as a type); the module gains
+`const loadUserPreferences = () => import('@/lib/services/userPreferencesService');` and the effect (103) reads
 
 ```ts
-void import('@/lib/services/userPreferencesService')
+void loadUserPreferences()
   .then(({ getUserPreferences }) => getUserPreferences(uid))
   .then((prefs) => {
     // [the comment of 104–107, verbatim]
@@ -257,7 +266,7 @@ void import('@/lib/services/userPreferencesService')
 ```
 
 and `setColorTheme` (115):
-`void import('@/lib/services/userPreferencesService').then(({ setUserPreferences }) => setUserPreferences(user.uid, { colorTheme: theme }));`
+`void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { colorTheme: theme }));`
 
 ### 4.5 The seven imports of `formatPercentage`
 
@@ -273,9 +282,11 @@ existing import from `formatters` where it has one). The output is the same func
   moved verbatim with the imports they use (`useMutation`, `useQueryClient`, `queryKeys`,
   `authenticatedFetch`); `useSnapshots.ts` keeps `useSnapshots` and `snapshotsQueryOptions`, and its header
   points at the new file. `app/dashboard/page.tsx` (15) and `__tests__/useSnapshots.test.tsx` (20) import from
-  the new module.
-- `app/dashboard/page.tsx`: line 10 goes; at 352
-  `await (await import('@/lib/services/hallOfFameService')).updateHallOfFame(ownerId);` inside the same
+  the new module; the test's header names `lib/hooks/useCreateSnapshot.ts`, and its mock of `snapshotService`
+  (18), which the new module does not import, goes.
+- `app/dashboard/page.tsx`: line 10 goes; the module gains
+  `const loadHallOfFame = () => import('@/lib/services/hallOfFameService');` and at 352
+  `await (await loadHallOfFame()).updateHallOfFame(ownerId);` inside the same
   non-critical `try`.
 
 ### 4.7 The two type imports
@@ -292,13 +303,16 @@ existing import from `formatters` where it has one). The output is the same func
   `firebase/firestore` on the six entries' static graph.
 - **`connectAuthEmulator` before Auth's first request, `connectFirestoreEmulator` before Firestore's**: each in
   its module's body, each with its own flag — the old single flag (`config.ts`, 69) would skip the second.
-- **A dynamic `import()` inside an effect or a handler, never at module level**: a module-level `import()`
-  starts the download at hydration.
+- **A dynamic `import()` sits in a module-level loader** (`const loadX = () => import(…)`) called inside an
+  effect or a handler: never a bare `import()` evaluated at module level (it starts the download at hydration),
+  never an `import()` written inside a component (the compiler skips the component).
 - **The React Compiler**: `registerGoogleUser` and `completeDisplayName` stay module-level functions.
 - **Turbopack may redistribute chunks**: a `/dashboard/*` route that rises above its ceiling with no code of its
   own is measured against `develop` on the same checkout the same day before anything is raised
   (`doc/guide/velocita.md` § Il ratchet).
-- **`perf:budget -- --write` only lowers**; it runs once, at the end, on the build that is committed.
+- **`perf:budget -- --write` only lowers**; it runs once, at the end, on the build that is committed, and only
+  the entries of § 2's table are kept from it: any other entry it lowered is restored by hand from `develop`
+  (index § 10: no `--write` outside the cells a spec names).
 - **The measure occupies the machine**: detached chain, nothing else running, `perf:serve` stopped by PID before
   every `perf:build`.
 - **No owner data. No dependency upgrade.**
@@ -307,12 +321,12 @@ existing import from `formatters` where it has one). The output is the same func
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/emulatorProject.test.ts` (extended) | with the flag on, `connectAuthEmulator` and `connectFirestoreEmulator` are each called once when `@/lib/firebase/config` is imported, and once still after a second import in the same realm (`vi.resetModules()` between the two, the `globalThis` flags kept); with the flag off, neither | one shared flag for the two connects, set by the auth module |
-| U2 | `__tests__/userRecordService.test.ts` (new; `firebase/firestore`, `@/lib/firebase/config`, `assetAllocationService` mocked) | `createUserRecord` writes `users/{uid}` with `email`, `displayName`, `createdAt` and THEN calls `setSettings(uid, { targets })` with `getDefaultTargets()`'s value; a `setSettings` that fails once is retried; `deleteOrphanUserRecord` deletes and returns `true` only when the document exists; `readUserDocumentName` returns `null` for a missing document | call `setSettings` before `setDoc` |
+| U1 | `__tests__/emulatorProject.test.ts` (extended) | with the flag on, `connectAuthEmulator` and `connectFirestoreEmulator` are each called once when `@/lib/firebase/config` is imported, and once still after a second import in the same realm (`vi.resetModules()` between the two, the `globalThis` flags kept); with the flag off, neither. The two connect spies are `vi.hoisted` and handed to the `firebase/auth` and `firebase/firestore` mocks; a `beforeEach` deletes `globalThis.__firebaseAuthEmulatorConnected` and `globalThis.__firebaseFirestoreEmulatorConnected` (the file's earlier cases with the flag on raise them) | one shared flag for the two connects, set by the auth module |
+| U2 | `__tests__/userRecordService.test.ts` (new; `firebase/firestore`, `@/lib/firebase/config`, `assetAllocationService` mocked) | `createUserRecord` writes `users/{uid}` with `email`, `displayName`, `createdAt` and THEN calls `setSettings(uid, { targets })` with `getDefaultTargets()`'s value; a `setSettings` that rejects once with `{ code: 'permission-denied' }` is called a second time and `createUserRecord` resolves (the real `retryFirestoreOperation` retries that code only and waits 200 ms: fake timers advance it); `deleteOrphanUserRecord` deletes and returns `true` only when the document exists; `readUserDocumentName` returns `null` for a missing document | call `setSettings` before `setDoc` |
 | U3 | `__tests__/firestoreOffTheRoot.test.ts` (new; the walker below, in `__tests__/staticImportGraph.ts`) | from each of `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx`, `app/register/page.tsx`, `app/dashboard/layout.tsx`, `app/dashboard/page.tsx` the static imports reach no `firebase/firestore`; from `app/dashboard/history/page.tsx` they DO (the walker is not blind); `lib/firebase/auth.ts` imports neither `firebase/firestore` nor `./config` | put the static import of `accountAccessService` back in `ActiveAccountContext` |
-| U4 | `__tests__/useSnapshots.test.tsx` (import path changed) | unchanged assertions on `useCreateSnapshot` | — |
+| U4 | `__tests__/useSnapshots.test.tsx` (import path changed, header pointed at `lib/hooks/useCreateSnapshot.ts`) | unchanged assertions on `useCreateSnapshot` | the invalidation of `queryKeys.dailySnapshots.all` removed from `lib/hooks/useCreateSnapshot.ts` |
 
-U3's walker — `__tests__/staticImportGraph.ts`, a helper module other specs of the series reuse (ESP-24); it follows `@/` and relative specifiers, skips `import type` and braces
+U3's walker — `__tests__/staticImportGraph.ts`, a helper module later specs reuse (ESP-24, ESP-25, ESP-29); it follows `@/` and relative specifiers, skips `import type` and braces
 whose every name is `type`, and does not follow `import()` — which is the point):
 
 ```ts
@@ -376,45 +390,55 @@ The test prints the chain in its failure message (`expect(staticRouteTo(…)).to
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
-`npm run build`. Then, detached: `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the
+`npm run build`. A trial `npm run perf:build` + `npm run perf:budget -- --dist=.next-perf --top=40` is run right
+after §§ 4.1–4.4, before the rest: a `/dashboard/*` route that rises by more than 1 KB gz there is a stop (the
+SDK now enters each page through its own services, and the bundler may split it otherwise). Then, detached: `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the
 table of § 2: stop on a route that lost less than § 2 criterion 4 says, or rose);
 `npm run perf:budget -- --dist=.next-perf --write`; emulators + `perf:serve` + `e2e:seed:census` +
-`node perf/misure/2026-12-05-a17ae44d/misura.mjs --step=seed`, then
-`node perf/misure/2026-12-05-a17ae44d/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=landing,login,register,panoramica,patrimonio --out=perf/misure/<date>-<commit> --label=esp-23`,
+`perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder `perf/misure/<date>-<commit>/` (index
+§ 7, C27) and the copy run: `node perf/misure/<date>-<commit>/misura.mjs --step=seed`, then
+`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=landing,login,register,panoramica,patrimonio --label=esp-23` (its folder is the default `--out`),
 `--step=unseed`; a `README.md` in the new folder with the before → after of § 2 (weights and times;
 `patrimonio` is the control: its Auth must not move by more than ±10%). `mobile:census` + `mobile:budget` green
-(no first screen changes). B. `npx playwright test e2e/overview e2e/panoramica.snapshot e2e/freshness
+(no first screen changes). B. `npx playwright test e2e/shell.boot e2e/overview e2e/panoramica.snapshot e2e/freshness
 e2e/theme.costume e2e/theme.egeo e2e/theme.orbita`, headless, in the app's Terminal panel. C. A throwaway
-Playwright script on the emulator: (1) sign up a new invented user at `/register` → through the Admin SDK,
+Playwright script on the emulator, the dev server of this check started with
+`NEXT_PUBLIC_REGISTRATIONS_ENABLED=true` and `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED=false` on its command
+line (through `cross-env`, for that process only; no `.env*` file is read or edited): (1) sign up a new invented user at `/register` → through the Admin SDK,
 `users/{uid}` exists with `email`, `displayName`, `createdAt` and `assetAllocationTargets/{uid}` holds the
-default targets; (2) sign in as the fixture user on `/login` with the network panel recorded: no request to
-`:8080` and no chunk containing `firestore` before the redirect; (3) on Panoramica: «Crea snapshot» ends with
+default targets; (2) open `/login` with the network panel recorded and sign in as the fixture user: until the press on
+«Accedi» there is no request to `:8080` and no loaded script whose body carries the Firestore SDK (a string only
+the SDK holds, such as `google.firestore.v1`); after the press the Firestore chunk, the theme read and the
+shared-accounts read arrive only once Auth has resolved, and the page ends on `/dashboard`; (3) on Panoramica: «Crea snapshot» ends with
 its success toast and the Hall of Fame document is rewritten; (4) a second invented user granted access to the
 first (planted through the Admin SDK as SETUP.md → Step 5b describes): the account switcher lists the shared
 account after sign-in, and a reload keeps the selection; (5) Impostazioni: choosing a theme writes
 `userPreferences/{uid}.colorTheme`, and a fresh browser context signed in as the same user ends on that theme.
 D. Nothing to detect (no visual change). E. Nothing new for the keyboard. F. The owner, on the emulator: sign
-in, change theme, «Crea snapshot»; Google sign-in cannot run on the emulator — he tries it on the preview of
-the PR (the demo account is the only one there: a Google sign-in with an address that is not allowed must end
-on the same refusal message as today). G. Throwaway scripts, users, grants and screenshots deleted; emulators
+in, change theme, «Crea snapshot». Google sign-in cannot run on the emulator, and the preview holds the demo
+account only: its proof, the refusal of an address that is not allowed included, is the production check of
+§ 8. G. Throwaway scripts, users, grants and screenshots deleted; emulators
 and servers stopped by PID.
 
 ## 8. Putting it into service
 
-No rule, no index, no migration. After the deploy the owner signs in once on production (email and Google) and
-changes theme once. PR `develop` → `main` at the end of this spec.
+No rule, no index, no migration. After the deploy the owner signs in once on production (email and Google),
+changes theme once, and tries a Google sign-in with an address that is not allowed: it ends on the same refusal
+message as before the deploy. PR `develop` → `main` at the end of this spec.
 
 ## 9. Documentation
 
 - `doc/guide/velocita.md` — the paragraph «Misurati il 2026-12-05» (written by ESP-22) says the Firestore module
-  is now off the root, with the before → after of § 2 and the folder of the new measure; a row in the table of
-  the speed sessions (the guide's «before/after of every speed session»).
+  is now off the root, with the before → after of § 2 and the folder of the new measure; a new section «### Le sessioni della velocità (prima → dopo)» right
+  after «### Registro dei tetti alzati»: a table `Data | Spec | Route | Prima → dopo (KB gz) | 4g-lento (ms) |
+  Misura`, created here with this spec's row (the routes and the times of § 2, the folder of the measure); the
+  later speed specs add their row on top.
 - `doc/guide/e2e-suite.md` (141) — the project a page reads is picked in `lib/firebase/auth.ts`, not in
   `config.ts`; the two modules, who imports which, the two emulator flags.
 - `doc/guide/temi.md` (192, 332) — the theme sync loads `userPreferencesService` on demand; the tests' three
   mocks are unchanged.
-- AGENTS.md § Commands/gotchas — one rule: «`firebase/firestore` never on the static graph of the root layout,
-  the public pages or Panoramica: `lib/firebase/auth.ts` for Auth, `import()` for a service the root needs
+- AGENTS.md § Dynamic Imports and Module Hygiene — one rule: «`firebase/firestore` never on the static graph of the root layout,
+  the public pages or Panoramica: `lib/firebase/auth.ts` for Auth, a module-level `import()` loader for a service the root needs
   (`__tests__/firestoreOffTheRoot.test.ts`); a test mocks `@/lib/firebase/config`, never
   `@/lib/firebase/auth` (`__tests__/firebaseAuthSetup.ts`)».
 - `doc/guide/e2e-emulatori.md` — the two flags, where the «Connected to LOCAL emulators» line now comes from.
@@ -473,7 +497,8 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia `implemented` nell'indice § 6 e che
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel
+git log di develop) e che
 `npm run perf:budget -- --dist=.next-perf` sia verde su develop dopo un `npm run perf:build` (è il tuo
 «prima»: tieni l'output). Due: la misura occupa la macchina — dimmi quando stai per lanciarla, niente
 altro in esecuzione, le porte libere, la catena staccata e seguita come dice WORKFLOW.md § 3.
@@ -482,14 +507,14 @@ Implementa la spec così com'è scritta, nell'ordine del § 4.8: i due moduli e 
 (tutta la suite Vitest verde prima di proseguire), il servizio del record utente e AuthContext, i due
 contesti, i sette import di formatPercentage, le due catene di Panoramica, i due import di tipo, U3,
 poi la misura del § 7 A, `--write` una volta sola alla fine, i documenti del § 9 e la riga 23 di
-doc/esperienza/README.md § 6 a `implemented` con il dopo misurato. OGNI test Vitest del § 6 va visto
+doc/esperienza/README.md § 6 a `implemented` con il dopo misurato. OGNI test nuovo del § 6 va visto
 rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. Gli
 utenti del collaudo sono inventati, sull'emulatore, mai dal mirror.
 
 Nessun modello si chiama in questa sessione.
 
-Fermati e chiedimi se: un file di test fra i 172 che mockano @/lib/firebase/config va cambiato
-(oltre a emulatorProject e compositionBar); U3 trova una catena che il § 1 non nomina; /login,
+Fermati e chiedimi se: un file di test fra i 172 che mockano @/lib/firebase/config va cambiato,
+o un test oltre a emulatorProject, compositionBar e useSnapshots; U3 trova una catena che il § 1 non nomina; /login,
 /register o la landing perdono meno di 140 KB gz, o Panoramica meno di 120; una route di
 /dashboard/* sale sopra il suo tetto; l'Auth di Patrimonio (il controllo) si muove di più del 10%;
 la registrazione sull'emulatore lascia un utente senza users/{uid} o senza i target di default; il
@@ -497,10 +522,10 @@ selettore dell'account condiviso non compare; serve un upgrade di dipendenza.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8) e il controllo del § 8
-in produzione.
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8) e il
+controllo del § 8 in produzione.
 ```
 
 Model: **Opus 5.5**, effort **medium** — performance and a shared contract (the Firebase module every service
 and 172 tests lean on), sign-up and Google registration moved behind `import()`. Estimated size: L (2 new
-modules, 1 new service, 14 files of code changed, 3 tests new or extended, one measure chain, 6 guides).
+modules, 1 new service, 16 files of code and `vitest.config.ts` changed, 3 tests new or extended, one measure chain, 6 guides).

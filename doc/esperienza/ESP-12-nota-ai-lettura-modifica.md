@@ -1,10 +1,11 @@
 # ESP-12 — The AI's note, read and changed: the client's read, edit · remove · restore, the shared reading and its dialog
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: ESP-10 (C12 the sentences), ESP-11 (C13
-> `MonthNote`, C14 the store). Feeds ESP-13 (Hall of Fame) and ESP-14 (Storico), which mount what this spec builds
+> `MonthNote`, C14 the store, and `describeMarketFact` / `describeMarketFactSource`, which ESP-11 adds to
+> `lib/utils/monthNoteNarrative.ts`). Feeds ESP-13 (Hall of Fame) and ESP-14 (Storico), which mount what this spec builds
 > and are independent of each other. Adds contracts C16 (`lib/utils/monthNoteView.ts`), C17
 > (`lib/hooks/useMonthNotes.ts`), C18 (`components/month-notes/MonthNoteDialog.tsx`). Written on 2026-12-05; every
-> `file:line` is cited @ a17ae44d. Owner's point 7; decisions 37, 38, 49, 50, 57.
+> `file:line` is cited @ a17ae44d. Owner's point 7; decisions 37, 38, 49, 50, 57, 126.
 
 ## 1. The problem today (evidence on the code)
 
@@ -38,21 +39,23 @@ does the three writes. Nothing is mounted on a page yet (ESP-13, ESP-14).
 1. `toMonthNoteView` prints, for an untouched `'ai'` note: the eyebrow «Scritta dall'AI» accented, the code's
    headline, detail and «Nello stesso mese», the model's text followed by «È il mese in cui …», and «Fonte:
    <dominio>» with its URL. Proof: U1.
-2. An edited note prints the user's text in place of the model's, the eyebrow «Scritta dall'AI, rivista da te»
+2. An edited note prints the user's text in place of the model's, the eyebrow «Scritta dall'AI, rivista»
    with no accent, and keeps the source line only while the text still contains the market sentence. Proof: U2.
 3. An `'app'` note prints «Rilevato dall'app», never accented, the code's lines alone; edited, «Rilevato
-   dall'app, con una tua nota». Proof: U3.
+   dall'app, con una nota». Proof: U3.
 4. A removed note has no view; the list is newest month first. Proof: U4.
 5. The notes are not read at all in demo or with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false`. Proof: U5, H1.
 6. `PATCH /api/month-notes/[period]` stores the text (1–600 characters, trimmed), who and when; `DELETE` marks
    the note removed; `POST` restores it; each: 401 without a token, 403 for a stranger and for the demo account,
-   400 for a bad period or body, 404 for a month with no note; a co-owner may do all three. Proof: R1–R4.
+   400 for a bad period or body, 404 for a month with no note, 403 with the AI switched off (decision 50); a
+   co-owner may do all three. Proof: R1–R4.
 7. The dialog reads a note (C16's view), edits it in place («Modifica» → a textarea seeded with the body →
-   «Salva»), removes it («Rimuovi» → closed, toast «Nota rimossa» with «Annulla» that restores it); a failed
-   write speaks in the dialog; the three controls wait while the notes reread an old copy. Proof: D1–D4.
-8. After a write the cache holds the new state with no refetch. Proof: H2.
+   «Salva»), removes it («Rimuovi» → closed, a toast «Nota rimossa» that stays ten seconds with «Annulla» that
+   restores it); a failed write speaks in the dialog; the three write controls — «Modifica», «Rimuovi», «Salva» —
+   wait while the notes reread an old copy. Proof: D1–D4.
+8. After a write the cache holds the new state at once, before the background reread that follows it. Proof: H2.
 9. DESIGN.md names the note among what the accent marks, and the «Fonte» line as the note's exception; the
-   sidecar's copy of the rule is identical. Proof: the node check of § 9.
+   sidecar's copy of the rule is identical. Proof: the node check of § 4.5.
 
 ## 3. Decisions
 
@@ -69,11 +72,22 @@ the owner's) · 49 (the code-only note carries no AI label) · 50 (demo, AI off:
 - (d) Removal is soft (`removedAt`, `removedBy`): the document stays, so the job never writes the month again and
   «Annulla» restores it; no confirmation step — the toast's «Annulla» is the way back.
 - (e) Last write wins inside a transaction: two co-owners saving the same note within seconds keep the later text.
-- (f) The eyebrows: «Scritta dall'AI» · «Scritta dall'AI, rivista da te» · «Rilevato dall'app» · «Rilevato
-  dall'app, con una tua nota».
+- (f) The eyebrows (decision 126): «Scritta dall'AI» · «Scritta dall'AI, rivista» · «Rilevato dall'app» ·
+  «Rilevato dall'app, con una nota» — the same words for every member of the account, because the note may have
+  been rewritten by another member (`editedBy` is stored, never printed).
 - (g) The key `['month-notes', ownerId]` is persisted (a new prefix, no cache-version bump).
 - (h) The source is a link to the stored URL (allowlisted at write, ESP-11), opened in a new tab.
 - (i) The owner or any member of the account may change a note; the route records the uid.
+- (j) The toast «Nota rimossa» stays 10 seconds (`duration: 10_000`): its «Annulla» is the only way back, and
+  sonner's default of four seconds is short for a screen reader.
+- (k) A note's accessible name follows who wrote it first, for good: «Nota dell'AI su …» for every `'ai'` note,
+  rewritten or not, «Nota dell'app su …» for an `'app'` one — the name never contradicts the eyebrow. The
+  accent and the icon still follow `accented`.
+- (l) With the AI switched off the route refuses its three writes with 403: decision 50's «nothing at all» holds
+  on the server too.
+- (m) A write patches the cached list and then invalidates its key: the patch shows at once, the reread behind
+  it brings what another member of the account wrote (AGENTS.md: every writer invalidates the key its readers
+  read).
 
 ## 4. Solution
 
@@ -98,6 +112,8 @@ export interface MonthNoteView {
   month: number;
   /** «Dicembre 2026». */
   period: string;
+  /** Who wrote the note first: it names the note for good, whoever rewrote it since. */
+  origin: MonthNote['origin'];
   eyebrow: string;
   /** The AI's accent: a model's untouched text only (DESIGN.md → The AI-Accent Rule). */
   accented: boolean;
@@ -117,8 +133,9 @@ export function isMonthNotesShown(isDemo: boolean, flag: string | undefined = pr
 
 function eyebrowOf(note: MonthNote): string {
   const edited = note.editedText !== undefined;
-  if (note.origin === 'ai') return edited ? "Scritta dall'AI, rivista da te" : "Scritta dall'AI";
-  return edited ? "Rilevato dall'app, con una tua nota" : "Rilevato dall'app";
+  // The same words for every member: the rewrite may be another member's (decision 126).
+  if (note.origin === 'ai') return edited ? "Scritta dall'AI, rivista" : "Scritta dall'AI";
+  return edited ? "Rilevato dall'app, con una nota" : "Rilevato dall'app";
 }
 
 /** The untouched body: the model's sentences, then the code-placed market sentence. */
@@ -145,6 +162,7 @@ export function toMonthNoteView(note: MonthNote): MonthNoteView | null {
     year: note.year,
     month: note.month,
     period: describeShockMonth(note.year, note.month),
+    origin: note.origin,
     eyebrow: eyebrowOf(note),
     accented: note.origin === 'ai' && note.editedText === undefined,
     headline,
@@ -168,9 +186,9 @@ export function monthNoteViewOf(views: readonly MonthNoteView[], year: number, m
   return views.find((view) => view.year === year && view.month === month) ?? null;
 }
 
-/** A note's accessible name on a surface: «Nota dell'AI su novembre 2024» while the text is the model's, «Nota dell'app su …» otherwise. */
-export function describeMonthNoteName(view: Pick<MonthNoteView, 'accented' | 'period'>): string {
-  return `Nota ${view.accented ? "dell'AI" : "dell'app"} su ${view.period.toLowerCase()}`;
+/** A note's accessible name on a surface: «Nota dell'AI su novembre 2024» for a note the model wrote, rewritten or not, «Nota dell'app su …» for the app's. */
+export function describeMonthNoteName(view: Pick<MonthNoteView, 'origin' | 'period'>): string {
+  return `Nota ${view.origin === 'ai' ? "dell'AI" : "dell'app"} su ${view.period.toLowerCase()}`;
 }
 
 /** The sub-eyebrow over a list of annotated months: «Mesi movimentati · 3». */
@@ -263,6 +281,8 @@ type Write<T> = (input: { ownerId: string; period: string; uid: string; body: T 
 async function handle<T extends { userId: string }>(request: NextRequest, context: Context, schema: z.ZodType<T>, write: Write<T>) {
   try {
     const decodedToken = await requireFirebaseAuth(request);
+    // Decision 50: with the AI off the notes do not exist — on the server too.
+    if (process.env.NEXT_PUBLIC_ASSISTANT_AI_ENABLED === 'false') return NextResponse.json({ error: 'Non disponibile' }, { status: 403 });
     const { period } = await context.params;
     if (!PERIOD.test(period)) return NextResponse.json({ error: 'Invalid period' }, { status: 400 });
     const parsed = parseOr400(schema, await request.json().catch(() => null));
@@ -317,7 +337,15 @@ async function send(method: 'PATCH' | 'DELETE' | 'POST', ownerId: string, period
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId: ownerId, ...body }),
   });
-  if (!response.ok) throw new Error(`month note ${method} failed: ${response.status}`);
+  if (response.ok) return;
+  // The status as the code `describeWriteError` reads: the dialog prints WRITE_ERROR_TEXT's sentence, no new words.
+  const code =
+    response.status === 404 ? 'not-found'
+    : response.status === 401 ? 'unauthenticated'
+    : response.status === 403 ? 'permission-denied'
+    : response.status === 400 ? 'invalid-argument'
+    : undefined;
+  throw Object.assign(new Error(`month note ${method} failed: ${response.status}`), { code });
 }
 
 export const saveMonthNoteEdit = (ownerId: string, periodKey: string, text: string) => send('PATCH', ownerId, periodKey, { text });
@@ -366,12 +394,16 @@ export interface MonthNoteActions {
   restore: (periodKey: string) => Promise<void>;
 }
 
-/** The three writes: the server first, then the cached list patched — no refetch. `uid` is the signed-in user. */
+/** The three writes: the server first, then the cached list patched and reread in the background. `uid` is the signed-in user. */
 export function useMonthNoteActions(ownerId: string | undefined, uid: string | undefined): MonthNoteActions {
   const queryClient = useQueryClient();
   return useMemo(() => {
-    const patch = (update: (notes: MonthNote[]) => MonthNote[]) =>
-      queryClient.setQueryData<MonthNote[]>(queryKeys.monthNotes.all(ownerId || ''), (previous) => (previous ? update(previous) : previous));
+    const patch = (update: (notes: MonthNote[]) => MonthNote[]) => {
+      const key = queryKeys.monthNotes.all(ownerId || '');
+      queryClient.setQueryData<MonthNote[]>(key, (previous) => (previous ? update(previous) : previous));
+      // The patch shows at once; the reread behind it brings what another member of the account wrote.
+      void queryClient.invalidateQueries({ queryKey: key });
+    };
     return {
       edit: async (periodKey, text) => {
         if (!ownerId || !uid) return;
@@ -405,9 +437,10 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
   className="whitespace-pre-line text-[13px] leading-[1.6] text-card-foreground">` when present; `view.source` as
   `<a href={url} target="_blank" rel="noopener noreferrer" className="self-start text-[11px] text-muted-foreground
   underline underline-offset-2 hover:text-foreground">{label}</a>`.
-- The wrapper carries `data-month-note={view.periodKey}`; when `view.accented` it is a generated sub-tile:
-  `rounded-[var(--costume-control-frame-radius,8px)] border p-3` + `AI_GENERATED_SURFACE_CLASS`; otherwise the same
-  box with `border-border`.
+- The wrapper carries `data-month-note={view.periodKey}`; when `view.accented` it is a generated sub-tile, built
+  as the Assistente's cards: `cn('border p-3', COSTUME_GENERATED_FILL_CLASS, COSTUME_FRAME_RADIUS_CLASS,
+  AI_GENERATED_SURFACE_CLASS)` (`lib/constants/themeCostume.ts`, `lib/constants/aiAccent.ts`); otherwise the same
+  box with `border-border` and no fill.
 
 `components/month-notes/MonthNoteDialog.tsx` (new) — one `ResponsiveModal`, two states:
 
@@ -421,28 +454,36 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
   titolo e le cifre restano dell'app: qui cambi il testo.»; the code's headline above as a `<p>` (not editable);
   a `<Textarea>` labelled «Testo della nota» seeded with `seed`, `maxLength={MONTH_NOTE_EDIT_MAX_CHARS}`, the
   counter `n / 600` in `text-[11px] text-muted-foreground tabular-nums`; footer «Annulla» (back to reading) and
-  «Salva» (primary), disabled when the trimmed text is empty or equals the seed, or while saving.
+  «Salva» (primary), disabled when the trimmed text is empty or equals the seed, while saving, or while
+  `useRowActionsHeld()`.
 - **Save**: `await actions.edit(view.periodKey, text)`; on success back to the reading state (the view now comes
   from the patched cache) and `toast.success('Nota salvata')`; on failure the modal's `reading` becomes
   `{ narrative: [{ text: describeWriteError(error) }], tone: 'negative' }` (`lib/utils/dialogNarrative.ts`, 124;
   the form's status line, as `SnapshotSearchDialog`, 167–169), the text kept.
 - **Remove**: `await actions.remove(view.periodKey)`; on success `onOpenChange(false)` and
-  `toast('Nota rimossa', { action: { label: 'Annulla', onClick: () => void actions.restore(periodKey).catch(() =>
-  toast.error('Non è stato possibile ripristinare la nota: riprova.')) } })`; on failure the error in the
-  dialog's status line.
-- The state resets to reading whenever `open` turns true or `view.periodKey` changes — set in the handlers that
-  open it and in `onOpenChange`, never in an effect and never by a ref written during render (React Compiler).
-- `view === null` renders nothing.
+  `toast('Nota rimossa', { duration: 10_000, action: { label: 'Annulla', onClick: () => void
+  actions.restore(periodKey).catch(() => toast.error('Non è stato possibile ripristinare la nota: riprova.')) } })`;
+  on failure the error in the dialog's status line. On success the dialog keeps rendering the view it was showing
+  — held in its own state, set in the «Rimuovi» handler before the `await` — until `onExitComplete`, so the modal
+  closes with its exit animation; the focus then goes to `returnFocusTo` when it is still connected, otherwise to
+  the host's notes block heading, which the host passes as `returnFocusTo` once the note is removed (ESP-13,
+  ESP-14).
+- The state resets to reading whenever `open` turns true or `view.periodKey` changes, settled DURING render as
+  every dialog does (AGENTS.md § React Compiler and the hooks rules, answer 3), before the early return:
+  `const [seen, setSeen] = useState({ open, periodKey: view?.periodKey }); if (seen.open !== open ||
+  seen.periodKey !== view?.periodKey) { setSeen({ open, periodKey: view?.periodKey }); setMode('reading');
+  setText(seed); setFailure(null); }` — never in an effect, never by a ref written during render.
+- With neither `view` nor a held view (the removal above) the dialog renders nothing.
 
 ### 4.5 DESIGN.md, by hand (never regenerated)
 
 - Line 584, the section's scope: after «… the cards in a message).» add: «It also governs the month note the app
-  writes unasked on a month that jolted (Hall of Fame, Storico; doc/guide/nota-ai.md): the one place outside
-  these two pages where a model's words appear.»
+  writes unasked on a month that jolted (Hall of Fame, Storico; doc/guide/nota-ai.md): the one surface outside
+  these two pages where a model's words carry the accent at rest.»
 - The AI-Accent Rule (586), inside «**What a model wrote** carries …», after «… the «Assistente» sub-eyebrow over
   a model's message (never «Tu»).» add: «A month note carries the border and the accented eyebrow «Scritta
   dall'AI» while its text is the model's; once the user rewrites it, it is the user's content — «Scritta dall'AI,
-  rivista da te», no accent — and a note the model's text failed («Rilevato dall'app») never takes it. Under its
+  rivista», no accent — and a note the model's text failed («Rilevato dall'app») never takes it. Under its
   market sentence a single quiet line «Fonte: <dominio>» links the source (`text-[11px]`, `--muted-foreground`):
   the note is read months later and has no sentence to cite the source in.»
 - In the same rule's «**Never accented**» list, after «the user's own content;» add «a month note's «Modifica»
@@ -474,20 +515,20 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | monthNoteView (new) | an `'ai'` note of the `market-fall` story with a text and a fact: every field of the view, the body «<testo> È il mese in cui <fatto>.», the source label and URL, `accented: true`; `monthNoteEditSeed` equals the body | join the body without the market sentence |
-| U2 | monthNoteView | edited keeping the market sentence → the user's text, the source kept, «Scritta dall'AI, rivista da te», `accented: false`; edited dropping it → `source: null` | keep the source whenever `marketFact` exists |
+| U2 | monthNoteView | edited keeping the market sentence → the user's text, the source kept, «Scritta dall'AI, rivista», `accented: false`, `origin: 'ai'`; edited dropping it → `source: null` | keep the source whenever `marketFact` exists |
 | U3 | monthNoteView | an `'app'` note → «Rilevato dall'app», `body: null`, not accented, seed `''`; edited → its eyebrow and the text | accent the `'app'` note |
 | U4 | monthNoteView | a removed note → null; `visibleMonthNotes` drops it and sorts newest first across years; `monthNoteViewOf` finds a month and misses another; `applyMonthNoteEdit`, `applyMonthNoteRemoval` (remove, then restore gives back a note with no `removedAt` key) leave the other months untouched | sort oldest first |
-| U5 | monthNoteView | `isMonthNotesShown`: demo → false; flag `'false'` → false; flag absent → true; `describeMonthNoteName`: accented → «Nota dell'AI su novembre 2024», otherwise «Nota dell'app su …»; `describeMonthNotesEyebrow(3)` → «Mesi movimentati · 3» | treat an absent flag as off |
+| U5 | monthNoteView | `isMonthNotesShown`: demo → false; flag `'false'` → false; flag absent → true; `describeMonthNoteName`: an `'ai'` note, rewritten or not → «Nota dell'AI su novembre 2024», an `'app'` note → «Nota dell'app su …»; `describeMonthNotesEyebrow(3)` → «Mesi movimentati · 3» | treat an absent flag as off |
 | R1 | monthNotesRoute (new; auth mocked as `__tests__/apiAuthRoutes.test.ts`) | PATCH by the owner → `editedText` trimmed, `editedBy`, `editedAt` written in a transaction; 401 with no token; 400 for «2026-13», an empty text, 601 characters | skip the trim |
-| R2 | monthNotesRoute | a member of the account may PATCH, DELETE, POST; a stranger → 403; the demo owner → 403 with nothing written | check the demo after the write |
+| R2 | monthNotesRoute | a member of the account may PATCH, DELETE, POST; a stranger → 403; the demo owner → 403 with nothing written; with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` the owner's PATCH, DELETE and POST → 403 with nothing written | check the demo after the write |
 | R3 | monthNotesRoute | DELETE sets `removedAt` and `removedBy`; POST deletes both fields; a month with no document → 404 on each | hard-delete the document |
 | R4 | monthNotesRoute | PATCH on a removed note → 404, nothing written | edit a removed note |
 | H1 | useMonthNotes (new, `.test.tsx`) | `shown: false` → the service never called, `views` empty; `shown: true` → the views of the fetched notes | read when not shown |
-| H2 | useMonthNotes | `edit` calls the service, then the cache holds `editedText` with no second read; `remove` then `restore` likewise; a rejected service leaves the cache untouched and rethrows | patch the cache before the server answers |
+| H2 | useMonthNotes | `edit` calls the service, then the cache holds `editedText` before any second read and the key is invalidated once; `remove` then `restore` likewise; a rejected service leaves the cache untouched and rethrows | patch the cache before the server answers |
 | D1 | monthNoteDialog (new, `.test.tsx`) | reading state: the modal's eyebrow «Hall of Fame · Dicembre 2026», the title, the note's eyebrow carrying `AI_GENERATED_EYEBROW_CLASS` only when accented, the headline, the body, the source link with `rel="noopener noreferrer"` | accent an edited note's eyebrow |
-| D2 | monthNoteDialog | «Modifica» → the textarea seeded, «Salva» disabled until the text changes and while empty; «Salva» calls `edit(periodKey, text)` and returns to reading; a rejected `edit` keeps the text and shows the error in the status line | enable «Salva» on an unchanged text |
-| D3 | monthNoteDialog | «Rimuovi» calls `remove`, closes, and the toast's «Annulla» calls `restore`; a rejected `remove` stays open with the error | close before the server answers |
-| D4 | monthNoteDialog | inside a held `RowActionsHold`, «Modifica» and «Rimuovi» are disabled, «Chiudi» is not | ignore the hold |
+| D2 | monthNoteDialog | «Modifica» → the textarea seeded, «Salva» disabled until the text changes and while empty; «Salva» calls `edit(periodKey, text)` and returns to reading; a rejected `edit` keeps the text and shows the error in the status line; a rejected `edit` with `code: 'not-found'` shows «Questo elemento non esiste più…» | enable «Salva» on an unchanged text |
+| D3 | monthNoteDialog | «Rimuovi» calls `remove`, closes, and the toast (called with `duration: 10_000`) holds «Annulla», which calls `restore`; after «Rimuovi», with the host's `view` already null, the modal is still mounted until its exit completes; a rejected `remove` stays open with the error | close before the server answers |
+| D4 | monthNoteDialog | inside a held `RowActionsHold`, «Modifica», «Rimuovi» and, in the editing state, «Salva» are disabled; «Chiudi» and «Annulla» are not | ignore the hold |
 | P1 | persistCache | `monthNotes.all` is persisted for an owner and never for the demo uid (the table `OWNER_KEYED_BUILDERS`, 104–129, gains `'monthNotes.all'` in alphabetical order, after `'hallOfFame.all'`) | — (red until the prefix is listed) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
@@ -511,15 +552,18 @@ until ESP-13. PR `develop` → `main` at the end of this spec.
 - `doc/guide/nota-ai.md` — § Leggere e cambiare una nota: the view (what is code, what is the model's, what the
   user rewrites), the four eyebrows and the accent, the source that follows its sentence, the soft removal and
   its undo, the route and who may call it, the query key and its persistence; blind spots: a co-owner's removal
-  shows after the reread; an edit never touches the headline; a removed month is never written again by the job.
+  shows after the reread; with the AI switched off the route refuses (the flag is read on the server in two
+  places, the cron and this route); a removed note comes back only from the toast, for ten seconds; an edit never touches the headline; a removed month is never written again by the job.
 - DESIGN.md and `.impeccable/design.json` — § 4.5.
 - `doc/guide/assistente.md` (488) and `doc/guide/assistente-risposta.md` (38) — after «never listed under the
   answer»: «(the month note is the one exception: a «Fonte: <dominio>» line under its market sentence,
   doc/guide/nota-ai.md)».
-- `doc/guide/server.md` — a new bullet in § Server Layer and API Authorization: «`PATCH`/`DELETE
-  /api/month-notes/[period]` write the month note for an account», owner-scoped through `assertCanAccessAccount`,
+- `doc/guide/server.md` — a new bullet in § Server Layer and API Authorization: «`PATCH`/`DELETE`/`POST
+  /api/month-notes/[period]` edit, remove and restore the month note for an account», owner-scoped through `assertCanAccessAccount`,
   the body parsed by its zod schema, the demo account refused; the route's file in the § Files line (7).
 - `doc/guide/cache-persistita.md` — the new persisted prefix.
+- AGENTS.md § React Query and Derived State — `useMonthNotes` in the list of one hook per collection, after
+  `useHallOfFame`.
 - `doc/guide/dialog.md` — the count of modals on `ResponsiveModal` (48 → 49) and the new one's name.
 - CLAUDE.md — «Latest» replaced; «Dialogs and forms: 49 modals».
 - `doc/esperienza/README.md` § 6 — the row of 12 to `implemented`.
@@ -596,4 +640,4 @@ A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 
 Model: **Opus 5.5**, effort **medium** — an M spec with a route that writes for an account (authorisation, the
 demo refusal), three shared contracts the two surfaces mount (C16–C18) and a hand amendment of DESIGN.md.
-Estimated size: M (7 new source files, 4 touched, 16 tests).
+Estimated size: M (6 new source files, 4 touched, 16 tests).

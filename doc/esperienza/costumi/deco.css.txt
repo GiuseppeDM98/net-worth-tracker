@@ -144,6 +144,7 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: 0px;
   --costume-control-chip-radius: 0px;
+  --costume-control-button-radius: initial;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
   --costume-accent: oklch(0.42 0.11 155);
@@ -164,6 +165,7 @@
   --costume-tip-border: initial;
   /* A double frame: 3px of the card, then a hairline of the ornament. */
   --costume-tip-shadow: 0 0 0 3px var(--card), 0 0 0 4px color-mix(in oklch, var(--costume-ornament) 70%, transparent), 0 10px 22px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-piece-height: 34px;
   --costume-icon-stroke: 1.3;
   --costume-icon-cap: butt;
   --costume-icon-join: miter;

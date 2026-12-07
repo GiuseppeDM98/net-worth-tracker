@@ -3,7 +3,8 @@
 > Series `doc/esperienza/` (index: [README.md](README.md)). The first spec of point 4 (the themes): every later
 > theme spec (40–70) reads what this one writes. Depends on ESP-22 (a green base). Written on 2026-12-05; every
 > `file:line` is cited @ a17ae44d. Decisions **76, 79, 80, 81, 92** (twelve costumes beside Default), **95, 100**
-> (emblems in two tones, with a filled pane) and the twelve approved comps in [`comp/`](comp/). No theme is added
+> (emblems in two tones, with a filled pane), **139** (a shape for the buttons and the sidebar's rows) and the
+> twelve approved comps in [`comp/`](comp/). No theme is added
 > here: Egeo and Orbita render as they do today.
 
 ## 1. The problem today (evidence on the code)
@@ -31,7 +32,7 @@
    the shared chunks. Proof: U2, X1, phase A (`perf:budget`: no route grows by more than 0.3 KB gz).
 2. The emblem's box is held from the first client render of a costume theme: the page's label does not move when
    the art arrives. Proof: U3, X1.
-3. The contract has the twenty properties of § 4.5, each with an «off» value, a gated rule and its line in the
+3. The contract has the twenty-one new properties of §§ 4.1 and 4.5, each with an «off» value, a gated rule (the button radius: a `var()` with today's value as its fallback) and its line in the
    print reset; Egeo and Orbita declare them at today's values and paint as today. Proof: U1, X2, phase C.
 4. An emblem is JSX whose paint is a scope token, never a literal; a second tone, `--costume-accent`, and a fill
    are available. Proof: U2, U4.
@@ -39,12 +40,14 @@
 
 ## 3. Decisions
 
-**Owner's.** 76, 79, 80, 81, 92, 95, 100; the comps approved whole (91, 95–105).
+**Owner's.** 76, 79, 80, 81, 92, 95, 100, 139; the comps approved whole (91, 95–105).
 
 **Adopted, reversible.**
 (a) One lazy module per costume, `components/costumes/<id>.tsx`, default-exporting its `CostumeParts`; the
 loaders and the store live in `contexts/ColorThemeContext.tsx`, the module every page already loads (a module of
-their own cut a shared chunk on 2026-11-21: +0,8 KB gz on every route).
+their own cut a shared chunk on 2026-11-21: +0,8 KB gz on every route). The provider is in the root layout: who
+wears a costume fetches its parts on the public pages too, where no emblem shows — the dashboard that follows
+finds them ready.
 (b) An emblem's art is JSX (`body`), its hand (width, caps, joins) the module's, its paint a scope token.
 (c) While the parts load the emblem's box is empty and already sized: nothing shifts, nothing is announced.
 (d) A failed fetch of the parts leaves the costume's CSS dress and an empty box; the next theme change or mount
@@ -55,16 +58,19 @@ frames and the census read it).
 (g) `--costume-accent` is the second tone of a costume's drawings (off: `var(--primary)`).
 (h) The initial is the heading's `::first-letter`; a headline that opens on a figure shows that digit as its
 initial, in Geist Mono (the rule sets no family).
+(i) The shape of a button and of a sidebar row is a property of the scope, `--costume-control-button-radius`
+(decision 139), read like the other three control radii: through a `var()` whose fallback is today's value.
 
 **Overturned.** `EmblemShape`, `EMBLEM_TONE_COLOR`, `THEME_EMBLEMS` and the three-argument `resolveEmblem` are
-deleted; `COSTUME_FACE` (`e2e/themeCostume.ts`) is deleted (X3 reads the face from the page).
+deleted; `COSTUME_FACE` (`e2e/themeCostume.ts`) is deleted (its ten assertions read the face from the page).
 
 ## 4. Solution
 
 ### 4.1 `lib/constants/themeCostume.ts`
 
-The list gains twenty names after `'--costume-tile-shadow'`, `'--costume-heading-size'`,
-`'--costume-eyebrow-weight'` and `'--costume-page-generated-fill'`, in this order (forty-three in all):
+The list gains twenty-one names after `'--costume-tile-shadow'`, `'--costume-heading-size'`,
+`'--costume-eyebrow-weight'`, `'--costume-control-chip-radius'` and `'--costume-page-generated-fill'`, in this
+order (forty-four in all):
 
 ```ts
   '--costume-tile-shadow',
@@ -90,11 +96,25 @@ The list gains twenty names after `'--costume-tile-shadow'`, `'--costume-heading
   '--costume-header-label-size',
   '--costume-shell-eyebrow-size',
   '--costume-wordmark-size',
-  // …band, glow, the four controls, the generated fill…
+  // …band, glow, the frame, pill and chip radii…
+  '--costume-control-button-radius',
+  // …the switch, the generated fill…
   '--costume-accent',
 ```
 
-The emblem types and the map (lines 64–187) are replaced by:
+Beside `COSTUME_PILL_RADIUS_CLASS`:
+
+```ts
+/** `rounded-md` unless a costume shapes its buttons and its sidebar rows (decision 139). Same computed value as today. */
+export const COSTUME_BUTTON_RADIUS_CLASS = 'rounded-[var(--costume-control-button-radius,calc(var(--radius)_-_2px))]';
+```
+
+`components/ui/button.tsx` reads it in place of `rounded-md` in its base class (8) and in the size variants that
+repeat it (25–29); `components/layout/Sidebar.tsx` in place of its four `rounded-md` (66, 126, 137, 233). A caller
+that passes a radius of its own (`rounded-full`) still wins through `cn()`.
+
+The emblem types and the map (lines 64–187) are replaced by what follows; the `import type { ColorTheme }` of
+line 7 leaves the file (nothing else read it) and the `react` import below takes its place at the top:
 
 ```ts
 import type { ReactNode, SVGProps } from 'react';
@@ -211,45 +231,55 @@ After `applyThemeAttribute`:
 // store live HERE for the reason `CostumeScopeContext` does: a module of their own in the shared graph cuts a
 // new shared chunk on every route.
 
+/** A store of lazily fetched parts over a set of loaders: each fetched once; a failed fetch is forgotten, so
+ *  the next call tries again. A factory, so a test builds one on loaders of its own. */
+export function createCostumeStore<T>(loaders: Partial<Record<ColorTheme, () => Promise<{ default: T }>>>) {
+  const loaded = new Map<ColorTheme, T>();
+  const pending = new Map<ColorTheme, Promise<void>>();
+  const listeners = new Set<() => void>();
+  return {
+    themes: Object.keys(loaders) as ColorTheme[],
+    get: (theme: ColorTheme): T | null => loaded.get(theme) ?? null,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    load(theme: ColorTheme): Promise<void> {
+      const loader = loaders[theme];
+      if (!loader || loaded.has(theme)) return Promise.resolve();
+      let fetching = pending.get(theme);
+      if (!fetching) {
+        fetching = loader().then(
+          (module) => {
+            loaded.set(theme, module.default);
+            listeners.forEach((listener) => listener());
+          },
+          () => {
+            pending.delete(theme);
+          },
+        );
+        pending.set(theme, fetching);
+      }
+      return fetching;
+    },
+  };
+}
+
 const COSTUME_LOADERS: Partial<Record<ColorTheme, () => Promise<{ default: CostumeParts }>>> = {
   egeo: () => import('@/components/costumes/egeo'),
   orbita: () => import('@/components/costumes/orbita'),
 };
 
-const loadedCostumes = new Map<ColorTheme, CostumeParts>();
-const pendingCostumes = new Map<ColorTheme, Promise<void>>();
-const costumeListeners = new Set<() => void>();
+const costumeStore = createCostumeStore(COSTUME_LOADERS);
 
-function subscribeCostumes(listener: () => void): () => void {
-  costumeListeners.add(listener);
-  return () => {
-    costumeListeners.delete(listener);
-  };
-}
-
-/** Fetches a costume's parts once. A failed fetch is forgotten, so the next call tries again: the CSS dress
- *  does not depend on it, and an ornament that is missing is not an error to show. */
-export function loadCostume(theme: ColorTheme): Promise<void> {
-  const loader = COSTUME_LOADERS[theme];
-  if (!loader || loadedCostumes.has(theme)) return Promise.resolve();
-  let pending = pendingCostumes.get(theme);
-  if (!pending) {
-    pending = loader().then(
-      (module) => {
-        loadedCostumes.set(theme, module.default);
-        costumeListeners.forEach((listener) => listener());
-      },
-      () => {
-        pendingCostumes.delete(theme);
-      },
-    );
-    pendingCostumes.set(theme, pending);
-  }
-  return pending;
-}
+/** Fetches a costume's parts once: the CSS dress does not depend on it, and an ornament that is missing is not
+ *  an error to show. */
+export const loadCostume = (theme: ColorTheme): Promise<void> => costumeStore.load(theme);
 
 /** The themes that have parts to fetch — the registry's costume themes, held equal by a test. */
-export const COSTUME_LOADER_THEMES = Object.keys(COSTUME_LOADERS) as ColorTheme[];
+export const COSTUME_LOADER_THEMES = costumeStore.themes;
 ```
 
 `writeStoredTheme` calls `void loadCostume(theme);` right after `applyThemeAttribute(theme)`; the provider's
@@ -270,8 +300,8 @@ export function useCostumeParts(): CostumeParts | null {
   const inScope = useCostumeScope();
   const { colorTheme } = useColorTheme();
   const parts = useSyncExternalStore(
-    subscribeCostumes,
-    () => loadedCostumes.get(colorTheme) ?? null,
+    costumeStore.subscribe,
+    () => costumeStore.get(colorTheme),
     () => null,
   );
   return inScope ? parts : null;
@@ -380,14 +410,19 @@ lines in place):
   text-shadow: var(--costume-eyebrow-shadow);
   font-synthesis: none;
 }
-/* After `.tile-eyebrow`: the page's label and the shell's group labels are eyebrows at a size of their own. */
+/* After `.tile-eyebrow`: the page's label and the shell's group labels are eyebrows at a size of their own, and
+   the resource bar's labels keep the tracking they have today. */
 [data-costume] [data-costume-scope] .costume-header-label { font-size: var(--costume-header-label-size); }
 [data-costume] [data-costume-scope] .costume-shell-eyebrow { font-size: var(--costume-shell-eyebrow-size); }
+[data-costume] [data-costume-scope] .costume-resource-label { letter-spacing: 0.12em; }
 ```
 
+`components/dashboard/overview/ResourceBar.tsx:24`: the `dt` gains the class `costume-resource-label` and loses
+the `tracking-[0.12em]` utility, which the unlayered `.tile-eyebrow` rule would now beat.
+
 and the wordmark's rule (1068) gains `font-size: var(--costume-wordmark-size); font-style:
-var(--costume-heading-style);`. The existing `.costume-shell-eyebrow { color: … }` rule (1063) stays; the new
-size line is a second declaration in it.
+var(--costume-heading-style);`. The existing `.costume-shell-eyebrow { color: … }` rule (1063) stays as it
+is; the size is the new rule of the block above, after `.tile-eyebrow`.
 
 **Egeo's and Orbita's light scope blocks** gain, each, today's values:
 
@@ -399,9 +434,9 @@ size line is a second declaration in it.
   --costume-heading-shadow: none;
   --costume-heading-initial-float: none;
   --costume-heading-initial-size: 1em;
-  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-leading: initial;
   --costume-heading-initial-padding: 0;
-  --costume-heading-initial-color: inherit;
+  --costume-heading-initial-color: initial;
   --costume-eyebrow-font: var(--costume-heading-font);
   --costume-eyebrow-size: 10px;
   --costume-eyebrow-tracking: 0.1em;
@@ -411,11 +446,17 @@ size line is a second declaration in it.
   --costume-header-label-size: 10px;
   --costume-shell-eyebrow-size: 10px;
   --costume-wordmark-size: 13px;
+  --costume-control-button-radius: initial;
   --costume-accent: var(--primary);            /* Egeo */
   --costume-accent: var(--costume-eyebrow-color); /* Orbita: the amber of its labels, the ring's tone today */
 ```
 
-**The print reset** (1084) gains the same twenty lines with `!important`, at their «off»: the list above with
+`--costume-heading-initial-leading` and `--costume-heading-initial-color` are `initial` when off, never `inherit`:
+a CSS-wide keyword in a custom property applies to the property itself, while `initial` makes it
+guaranteed-invalid, so the `::first-letter` declaration that reads it is `unset` — inherited, the letter's own
+line-height and colour.
+
+**The print reset** (1084) gains the same twenty-one lines with `!important`, at their «off»: the list above with
 `--costume-eyebrow-font: var(--font-geist-sans), system-ui, sans-serif` and `--costume-accent: var(--primary)`.
 
 **The «off» table** of the guide (§ 9) is the block above: what a palette theme paints.
@@ -427,12 +468,14 @@ size line is a second declaration in it.
   `NON_DEFAULT = COLOR_THEMES.find((theme) => theme !== DEFAULT_COLOR_THEME)!` in place of `'cyberpunk'`.
 - `__tests__/aspettoTab.test.tsx:42-46` — the count is `COLOR_THEMES.length`; the last swatch is read from the
   registry (`COLOR_THEMES.at(-1)`, its `name` and `description` from `COLOR_THEME_META`).
-- `e2e/themeCostume.ts` — `import { COSTUME_THEMES } from '../lib/constants/colorTheme'` (as
-  `e2e/themeNeutral.ts:27` imports it); `export const COSTUMES = COSTUME_THEMES`; `COSTUME_FACE` is replaced by
+- `e2e/themeCostume.ts` — `import { COSTUME_THEMES, type ColorTheme } from '../lib/constants/colorTheme'` (as
+  `e2e/themeNeutral.ts:27` imports it); `export const COSTUMES = COSTUME_THEMES; export type Costume =
+  ColorTheme;` (`COSTUME_THEMES` is a filtered `ColorTheme[]`: a narrower type cannot be derived from it);
+  `COSTUME_FACE` is replaced by
 
 ```ts
-/** The verdict headline's first family is a loaded face that is not Geist: the costume's own. */
-export async function expectHeadingFace(page: Page): Promise<void> {
+/** The costume's own face: the verdict headline's first family, a loaded face that is not Geist. */
+export async function costumeFaceOf(page: Page): Promise<string> {
   const face = await page.evaluate(async () => {
     await document.fonts.ready;
     const heading = document.querySelector('#page-main .costume-heading');
@@ -441,15 +484,30 @@ export async function expectHeadingFace(page: Page): Promise<void> {
   });
   expect(face.first).not.toMatch(/Geist/);
   expect(face.loaded, face.first).toBe(true);
+  return face.first;
+}
+
+/** A costume's row of a hand-keyed table of measures; a costume of the registry with no row is a red test. */
+export function rowOf<T>(table: Partial<Record<Costume, T>>, costume: Costume): T {
+  const row = table[costume];
+  if (row === undefined) throw new Error(`no row for ${costume}`);
+  return row;
 }
 ```
 
-  and its three callers (`grep -rn "COSTUME_FACE" e2e`) call it. The per-costume radius tables of
-  `e2e/theme.costume*.spec.ts` stay hand-keyed: they are measures, and each later theme spec adds its row.
+  Each of the ten assertions on `COSTUME_FACE` (`grep -rn "COSTUME_FACE" e2e`: five in `theme.costume.spec.ts`,
+  five in `theme.costume.mobile.spec.ts`; they read the sidebar's group label, a tile's eyebrow, a dialog's
+  title, not the verdict) compares its own element's first family with `await costumeFaceOf(page)`. The
+  per-costume tables of `e2e/theme.costume{,.mobile,.tablet}.spec.ts` stay hand-keyed — they are measures — and
+  become `Partial<Record<Costume, …>>` read through `rowOf`: each later theme spec adds its row, and a missing
+  one is a red test, not a `tsc` error.
 - `e2e/shellBoot.ts:15` — `const NON_DEFAULT_THEME = COLOR_THEMES.find((theme) => theme !== 'default')!;`
   (the same import). The helper asserts `data-theme` alone, so a costume theme serves it too.
-- `__tests__/costumeScope.test.tsx:7` — the stale header sentence («no theme has one yet») is rewritten: the
-  file stubs the registry so the mechanism is tested without a real costume.
+- `__tests__/costumeScope.test.tsx` — the stale header sentence (7, «no theme has one yet») is rewritten: the
+  file stubs the registry so the mechanism is tested without a real costume. Its
+  `vi.mock('@/lib/constants/themeCostume', …)` (31–41) is deleted: the stubbed costume theme has no loader, so it
+  draws its EMPTY box — the case of lines 91–110 asserts, in scope, a `span[aria-hidden="true"]` of 18px and no
+  `svg`, out of scope the `h1` alone. The art itself is U3's (Egeo and Orbita, the real modules).
 
 ## 5. Constraints and traps
 
@@ -458,15 +516,20 @@ export async function expectHeadingFace(page: Page): Promise<void> {
   is imported by `import()` only, and only from that file (U2 scans it).
 - **`getSnapshot` is keyed by the theme**: after a theme change the previous costume's parts are never drawn
   while the new ones load.
-- **`#page-main svg[aria-hidden="true"][width="22"]`** is how four tests find the desktop emblem
-  (`e2e/themeCostume.ts:31`, `e2e/theme.costume.spec.ts:323`, `__tests__/costumeScopeEgeo.test.tsx:57`,
-  `costumeScope.test.tsx:109`): the empty box is a `span`, never an `svg`, and they wait for the art
-  (`findBy…` in jsdom after the dynamic import resolves; `expect.poll` in Playwright).
+- **Every probe of the emblem waits for the art**: the empty box is a `span`, never an `svg`. `desktopEmblem`
+  (`e2e/themeCostume.ts:31`) first awaits `page.locator('#page-main svg[aria-hidden="true"][width="22"]')
+  .first().waitFor()`; `e2e/theme.egeo{,.mobile}.spec.ts` and `e2e/theme.orbita{,.mobile}.spec.ts`, which read the
+  eyebrow's or the `h1`'s previous sibling, wrap that read in `expect.poll(…).toEqual(…)`;
+  `e2e/theme.costume.spec.ts:323` (print) waits for the `svg` before `emulateMedia`; `e2e/theme.costume.hof.spec.ts`
+  reads through `desktopEmblem`. In jsdom, `__tests__/costumeScopeEgeo.test.tsx:57` uses `findBy…` after the
+  dynamic import resolves.
+- **The store never empties**: within one test file a costume fetched by a case stays fetched for the next.
 - **A test of the emblem mounts the real provider with the theme in `localStorage`** (doc/guide/temi.md): the
   parts arrive after `await` — `vi.mock('@/components/costumes/egeo', …)` is not needed, the real module loads.
 - **Unlayered beats every utility**: the new radius and border rules exclude what a utility must keep
   (`[data-generated]`; the drawer). `--costume-tile-radius` is read bare: every costume declares it.
-- **`::first-letter` at «off» is a no-op by value** (`float: none`, `1em`, `inherit`, `0`, `inherit`); X2 holds
+- **`::first-letter` at «off» is a no-op by value** (`float: none`, `1em`, an invalid `line-height`, `0`, an
+  invalid `color`: the two invalid declarations are `unset`); X2 holds
   the headline's box in Egeo and Orbita equal to today's.
 - **A new scope property goes in the print reset in the same commit** (U1 fails otherwise).
 - **A doc or a comment never quotes a Tailwind class with a placeholder in its value** (temi.md: every page a 500).
@@ -477,20 +540,24 @@ export async function expectHeadingFace(page: Page): Promise<void> {
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/themeCostume.test.ts` (extended) | the list has forty-three names in the order of § 4.1; every `COSTUME_THEMES` member declares all of them in its light scope block; the print block resets each, `!important`; every selector of the section starts with the gate; the radius rule names `[data-tile]` and the two dialog slots and not the drawer; the border rule excludes `[data-generated]` | drop `--costume-accent` from the print block; drop `:not([data-generated])` |
-| U2 | `__tests__/costumeParts.test.ts` (new) | `COSTUME_LOADER_THEMES` equals `COSTUME_THEMES`; each loader's default has a `fallback` with a `viewBox` and a `body`; `resolveEmblem(null, …)` is `null`, the page's art wins over the fallback; a source scan: no file under `components/costumes/` holds `oklch(`, `#` followed by three or six hex digits, or `rgb(`; no file but `contexts/ColorThemeContext.tsx` imports `components/costumes/` | add a costume to the registry without a loader; paint a path with a literal |
-| U3 | `__tests__/costumeScopeEgeo.test.tsx`, `costumeScopeOrbita.test.tsx` (rewritten on the new shape) | at mount, in scope, the header holds a 22px empty `span` and no `svg`; after the parts resolve the same place holds the temple's `svg` (Orbita: a circle in `var(--primary)`, an ellipse in `var(--costume-accent)`); twelve distinct arts in Egeo; outside the scope neither box nor art; in the default theme the `h1` alone | return `null` from `ThemeEmblem` while the parts load |
-| U4 | `__tests__/costumeScope.test.tsx` (extended) | `loadCostume` fetches once for two calls; a rejected loader is retried by the next call; `useCostumeParts` is `null` out of scope and after a change to a theme not yet loaded | keep the rejected promise in `pendingCostumes` |
-| U5 | `__tests__/colorTheme.test.ts`, `__tests__/aspettoTab.test.tsx` (rewritten as § 4.6) | the loops over the registry; a stubbed ninth theme needs no edit | — (seen green with a ninth name added to a stubbed registry) |
-| X1 | `e2e/theme.costume.spec.ts` (one test more) | Egeo at 1440 on `/dashboard`: the request for the costume's chunk is held (`page.route`); the label's left edge is read; released, the emblem's `svg` appears and the label's left edge is the same; in the default theme no request matches the costume chunks | remove `EmblemBox` |
-| X2 | `e2e/theme.egeo.spec.ts`, `e2e/theme.orbita.spec.ts` (extended) | the verdict headline's box, the first tile's radius, border width and colour, the eyebrow's size, tracking and case, the wordmark's size: each equal to the value recorded before this spec's CSS (written in the spec file as a table) | set `--costume-eyebrow-size: 11px` in Egeo |
-| X3 | `e2e/theme.costume{,.mobile,.tablet}.spec.ts`, `e2e/shell.boot*.spec.ts` | green on `COSTUMES` from the registry and on `expectHeadingFace` | name Geist in Egeo's `--costume-heading-font` |
+| U1 | `__tests__/themeCostume.test.ts` (extended; its `describe('resolveEmblem')`, 526–545, and the `resolveEmblem`, `ThemeEmblems` imports leave the file — the new `resolveEmblem(parts, page)` is U2's — and the header's «the emblem case with `resolveEmblem` ignoring `inScope`» is struck) | the list has forty-four names in the order of § 4.1; `COSTUME_BUTTON_RADIUS_CLASS` falls back on `calc(var(--radius)_-_2px)`; every `COSTUME_THEMES` member declares all of them in its light scope block; the print block resets each, `!important`; every selector of the section starts with the gate; the radius rule names `[data-tile]` and the two dialog slots and not the drawer; the border rule excludes `[data-generated]` | drop `--costume-accent` from the print block; drop `:not([data-generated])` |
+| U2 | `__tests__/costumeParts.test.ts` (new; it opens with the three mocks of temi.md — `@/lib/firebase/config`, `@/contexts/AuthContext`, `@/lib/services/userPreferencesService` — because `ColorThemeContext` imports them) | `[...COSTUME_LOADER_THEMES].sort()` equals `[...COSTUME_THEMES].sort()`; each costume's parts — `(await import(`../components/costumes/${theme}.tsx`)).default`, for every `COSTUME_LOADER_THEMES` member — have a `fallback` with a `viewBox` and a `body`; `chartPaint(3)` is `'var(--chart-3)'` and `paintAt(COSTUME_PAINT.accent, 40)` is `'color-mix(in oklch, var(--costume-accent) 40%, transparent)'`; `resolveEmblem(null, …)` is `null`, the page's art wins over the fallback; a source scan: no file under `components/costumes/` holds `oklch(`, `#` followed by three or six hex digits, or `rgb(`; no file but `contexts/ColorThemeContext.tsx` imports `components/costumes/` | add a costume to the registry without a loader; paint a path with a literal; swap the arguments of `color-mix` |
+| U3 | `__tests__/costumeScopeEgeo.test.tsx`, `costumeScopeOrbita.test.tsx` (rewritten on the new shape) | in the file's FIRST case (named «before the parts arrive»: the store never empties, so no later case can see it), in scope, the header holds a 22px empty `span` and no `svg`; every later case awaits the art (`findAllBy…`, `waitFor`): after the parts resolve the same place holds the temple's `svg` (Orbita: a circle in `var(--primary)`, an ellipse in `var(--costume-accent)`); twelve distinct arts in Egeo; outside the scope neither box nor art; in the default theme the `h1` alone | return `null` from `ThemeEmblem` while the parts load |
+| U4 | `__tests__/costumeScope.test.tsx` (extended) | a store built by `createCostumeStore` on `vi.fn` loaders: two `load` calls → one loader call; a loader rejected once → the next `load` calls it again; `get` is `null` before and the parts after, with one listener call; `useCostumeParts` is `null` out of scope and after a change to a theme not yet loaded | keep the rejected promise in `pending` |
+| U5 | `__tests__/colorTheme.test.ts`, `__tests__/aspettoTab.test.tsx` (rewritten as § 4.6) | the loops over the registry; a stubbed ninth theme needs no edit | set `orbita`'s `costume` to `null` in `COLOR_THEME_META` (the costume branch of `colorTheme.test.ts`'s loop goes red); render `AspettoTab`'s swatches from `COLOR_THEMES.slice(0, -1)` (the count of `aspettoTab.test.tsx` goes red) |
+| X1 | `e2e/theme.costume.spec.ts` (one test more) | Egeo at 1440 on `/dashboard`: the costume's chunk is recognised by its content, under `next dev` and under the production build alike — `page.route('**/_next/static/chunks/**/*.js', …)` fetches each response (`route.fetch()`) and holds the one whose body holds Egeo's temple, `M2 8 L11 2 L20 8`; the label's left edge is read; released, the emblem's `svg` appears and the label's left edge is the same; in the default theme no response body holds that string. One case more in `e2e/theme.costume.mobile.spec.ts`: at 390 the `h1`'s left edge is the same before and after the art | remove `EmblemBox` |
+| X2 | `e2e/theme.egeo.spec.ts`, `e2e/theme.orbita.spec.ts` (extended) | the verdict headline's box, the first tile's radius, border width and colour, the eyebrow's size, tracking and case, the wordmark's size: a primary button's and a sidebar row's radius: each equal to the value recorded before this spec's CSS (written in the spec file as a table) | set `--costume-eyebrow-size: 11px` in Egeo |
+| X3 | `e2e/theme.costume{,.mobile,.tablet}.spec.ts`, `e2e/theme.costume.hof.spec.ts`, `e2e/theme.egeo{,.mobile}.spec.ts`, `e2e/theme.orbita{,.mobile}.spec.ts`, `e2e/shell.boot*.spec.ts` | green on `COSTUMES` from the registry, on `costumeFaceOf` and `rowOf`, and on the probes that wait for the art (§ 5) | name Geist in Egeo's `--costume-heading-font` |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — no route more than 0.3 KB gz above its value
-on the starting commit, and the two costume modules listed as chunks no route loads first. B. `npx playwright
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf
+--serve-url=http://localhost:3200` — no route more than 0.3 KB gz above its value on the starting commit (a
+ceiling that would be crossed: doc/guide/velocita.md § Il ratchet e il tetto alzato), and the two costume
+modules are chunks no route loads first: the temple's `d` (`M2 8 L11 2 L20 8`) and the planet's `rotate(-24 11
+11)` are each found in exactly one file of `.next-perf/static/chunks/` (`grep -rl`), and neither file is among
+the initial chunks `perf:budget` reads for any route. B. `npx playwright
 test e2e/theme e2e/shell.boot e2e/settings`, headless, in the app's Terminal panel. C. A throwaway Playwright
 script on the fixtures: Panoramica, Storico, Cashflow and Impostazioni at 1440 and 390, Egeo and Orbita, light
 and dark, before (the starting commit) and after — the screenshots compared pixel by pixel: the only accepted
@@ -505,7 +572,10 @@ No rules, no index, no migration, no environment variable. The stored theme ids 
 
 ## 9. Documentation
 
-- `doc/guide/temi.md` § Il costume — the forty-three properties and their «off» (the table gains twenty rows);
+- `doc/guide/temi.md` § Il costume — the forty-four properties and their «off» (the table gains twenty-one
+  rows); the «Emblems» bullet (`THEME_EMBLEMS`, `resolveEmblem(theme, page, inScope)`, `EMBLEM_TONE_COLOR`) is
+  replaced, not extended, by the new one (the guide is split by the session index § 5 names after ESP-43:
+  decision 114);
   «A costume's parts on demand» (the module per costume, the loaders' home and why, the empty box, a failed
   fetch); the emblem as JSX and `COSTUME_PAINT`; «Egeo draws twelve emblems, Orbita one» points to
   `components/costumes/`; § Files and «Suites to run» gain `costumeParts.test.ts`. `AGENTS.md` § 3 stub — one line.
@@ -571,8 +641,9 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: misura il punto di partenza — `npm run perf:build` e `npm
-run perf:budget -- --dist=.next-perf` sul commit di partenza, e tieni il file: il § 7.A confronta
+Due cose PRIMA di scrivere codice. Uno: misura il punto di partenza — `npm run perf:build`, `npm run
+perf:serve` e `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di
+partenza, e tieni il file: il § 7.A confronta
 con quello. Due: fai gli screenshot «prima» del § 7.C (Egeo e Orbita, chiaro e scuro, 1440 e 390,
 sulle fixture) prima di toccare il CSS: questa spec non deve cambiare un pixel.
 
@@ -593,11 +664,12 @@ registro; DESIGN.md dice una cosa diversa da quella che il § 9 cita come «prim
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
-Model: **Opus 5.5**, effort **medium** — a shared contract (forty-three scope properties, the lazy
+Model: **Opus 5.5**, effort **medium** — a shared contract (forty-four scope properties, the lazy
 module per costume, the store) that eleven later specs build on, with a zero-pixel and a 0.3 KB
 bound.
-Estimated size: L (2 new source files, about 9 touched, 1 new Vitest file and 6 rewritten or
-extended, 3 E2E files, 3 documents).
+Estimated size: L (2 new source files, about 12 touched, 1 new Vitest file and 6 rewritten or
+extended, 9 E2E files, 4 documents).

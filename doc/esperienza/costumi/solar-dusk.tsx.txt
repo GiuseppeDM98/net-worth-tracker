@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
-import { formatSignedEuro, formatSignedPercentIt } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatSignedPercentIt } from '@/lib/utils/formatters';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { COSTUME_PAINT, chartPaint, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
 import { selectYearArc } from './solar-dusk.piece';
@@ -56,9 +56,10 @@ function YearArcPiece({ overview }: CostumePieceProps) {
       </svg>
       <div className="min-w-0">
         <p className={TILE_EYEBROW_CLASS}>{"L'arco dell'anno"}</p>
+        {/* The hero's year chip, figure for figure: «+» from zero up, the amount with its cents. */}
         {arc.change && (
           <p className="mt-[5px] text-[15px] leading-5">
-            <span className={cn('font-mono font-medium', signTextClass(arc.change.value))}>{formatSignedEuro(arc.change.value, true)}</span> da inizio anno ·{' '}
+            <span className={cn('font-mono font-medium', signTextClass(arc.change.value))}>{(arc.change.value >= 0 ? '+' : '−') + cachedFormatCurrencyEUR(Math.abs(arc.change.value))}</span> da inizio anno ·{' '}
             <span className={cn('font-mono', signTextClass(arc.change.value))}>{formatSignedPercentIt(arc.change.percentage, 2)}</span>
           </p>
         )}
@@ -71,7 +72,7 @@ function YearArcPiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -82,6 +83,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2.5 14H19.5M6 14A5 5 0 0 1 16 14M11 6V3.5M4.8 8L3.2 6.4M17.2 8L18.8 6.4" />
+            <path d="M5 17.2H17M8 20.2H14" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -224,11 +234,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M4 22A5 5 0 0 1 14 22Z" fill={chartPaint(3)} />,
-      <path d="M19.5 22A6.5 6.5 0 0 1 32.5 22Z" fill={chartPaint(3)} />,
-      <path d="M38 22A8 8 0 0 1 54 22Z" fill={chartPaint(3)} />,
-      <path d="M58.5 22A9.5 9.5 0 0 1 77.5 22Z" fill={chartPaint(3)} />,
-      <path d="M82 22A8 8 0 0 1 98 22Z" fill={chartPaint(3)} />,
+      <path key="1" d="M4 22A5 5 0 0 1 14 22Z" fill={chartPaint(3)} />,
+      <path key="2" d="M19.5 22A6.5 6.5 0 0 1 32.5 22Z" fill={chartPaint(3)} />,
+      <path key="3" d="M38 22A8 8 0 0 1 54 22Z" fill={chartPaint(3)} />,
+      <path key="4" d="M58.5 22A9.5 9.5 0 0 1 77.5 22Z" fill={chartPaint(3)} />,
+      <path key="5" d="M82 22A8 8 0 0 1 98 22Z" fill={chartPaint(3)} />,
     ],
   },
 };

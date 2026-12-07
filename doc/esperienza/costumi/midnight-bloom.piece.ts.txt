@@ -2,8 +2,8 @@ import { MONTH_NAMES } from '@/lib/constants/months';
 import { getItalyMonth } from '@/lib/utils/dateHelpers';
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
 
-/** saved: income above spending · spent: income, and spending at or above it · noIncome: spending only · blank: neither. */
-export type MoonKind = 'saved' | 'spent' | 'noIncome' | 'blank';
+/** saved: income above spending · spent: income, and spending at or above it · noIncome: spending only · blank: neither · unread: the month's cashflow could not be read (`expenseStats` is `null`: a failed read, never an empty month). */
+export type MoonKind = 'saved' | 'spent' | 'noIncome' | 'blank' | 'unread';
 
 export interface MonthMoon {
   /** «agosto»: the month the payload was computed in, by the Italian clock. */
@@ -24,6 +24,6 @@ export function selectMonthMoon(overview: DashboardOverviewPayload): MonthMoon {
   const income = month?.income ?? 0;
   const spending = month?.expenses ?? 0;
   const saved = Math.max(0, income - spending);
-  const kind: MoonKind = income <= 0 ? (spending > 0 ? 'noIncome' : 'blank') : saved > 0 ? 'saved' : 'spent';
+  const kind: MoonKind = !month ? 'unread' : income <= 0 ? (spending > 0 ? 'noIncome' : 'blank') : saved > 0 ? 'saved' : 'spent';
   return { monthName, kind, lit: kind === 'saved' ? Math.min(1, saved / income) : 0, income, spending, saved };
 }

@@ -47,9 +47,10 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: initial;
   --costume-control-chip-radius: initial;
+  --costume-control-button-radius: initial;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
-  --costume-accent: oklch(0.583 0.126 237.1);
+  --costume-accent: var(--chart-2);
   --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 18%, transparent);
   --costume-chart-grid-dash: 1 5;
   --costume-chart-grid-width: 1px;
@@ -68,6 +69,7 @@
     var(--background);
   --costume-tip-border: initial;
   --costume-tip-shadow: 0 8px 20px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-piece-height: 88px;
   --costume-icon-stroke: 1.75;
   --costume-icon-cap: round;
   --costume-icon-join: round;

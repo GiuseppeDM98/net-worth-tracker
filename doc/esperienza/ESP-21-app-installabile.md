@@ -251,6 +251,10 @@ service worker», that calls it; the mobile spec is untouched (the manifest does
 - **No JavaScript in the shell**: nothing registers `sw.js` — a registration would be a second cache that
   sign-out does not clear (doc/guide/cache-persistita.md). The entry that offers the install, with its
   `beforeinstallprompt` handler, is ESP-38's: nothing of it here.
+- **Chrome's own install bar, until ESP-38** (decision 134): between this deploy and ESP-38, Chrome on Android
+  may show its install bar by itself — nothing calls `preventDefault` on `beforeinstallprompt` yet. It is a
+  temporary exception to decision 75 the owner accepted, declared in `doc/guide/shell.md` § Per-page blind spots
+  as lasting until ESP-38; this spec adds no handler to silence it.
 - **`short_name` stays within twelve characters**: past that an Android launcher cuts the label (decision 73).
 - **`app/manifest.ts` exports its default only**: a metadata route file is not a module other code imports; the
   test imports the default.
@@ -271,22 +275,26 @@ service worker», that calls it; the mobile spec is untouched (the manifest does
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx knip`,
-`npx playwright test e2e/shell.boot`, `npm run perf:budget` (no raised ceiling), `npm run build` (the route
-`/manifest.webmanifest` is listed), `grep -rn "favicon/" app components lib public` empty. B. The icons, with a
+`npx playwright test e2e/shell.boot`, `npm run build` (the route `/manifest.webmanifest` is listed), then
+`npm run perf:budget` on that build (no raised ceiling), `grep -rn "favicon/" app components lib public` empty. B. The icons, with a
 throwaway Playwright script (deleted in G) that draws `icon-maskable-512.png` under a circular mask of radius 40%
 and under a rounded square, and `icon-512.png` on a white and on a dark ground, into scratch screenshots —
 expected: the whole plant and pot inside the circle, nothing clipped; the `any` icon readable on both grounds.
 C. On the production build (`npm run perf:build` + `perf:serve`, :3200) in Chrome's DevTools › Application ›
 Manifest: no error, no warning, «Installability» without issues; the three icons previewed. D. Under the UI:
 `curl -s localhost:3200/manifest.webmanifest` prints the JSON of § 4.1; `curl -sI` on each icon answers 200 with
-`image/png`. E. The installed window from Chrome on the desktop (the install button in the address bar): it opens
-on `/dashboard`, the title bar reads «Net Worth Tracker», a signed-out launch lands on `/login` inside the window,
-sign-in returns to `/dashboard`. F. The owner, on the Vercel preview of the branch (the manifest does not depend
-on the account): «Aggiungi al Dock» from Safari on the Mac and «Installa app» from Chrome on the Pixel — the icon,
-the name under it («Net Worth»), the window without the address bar and without the page's description, the
-launcher's maskable crop; then the same in production
-after the PR to `main`, with his account and Google sign-in. G. The scratch screenshots and the script of B are
-removed; an app installed from localhost in E is uninstalled.
+`image/png`. E. What the installed window launches, without installing: with the emulators up, the seed run and
+`npm run dev:emulator`, a throwaway Playwright script opens `/dashboard` signed out and lands on `/login`, signs in
+with the seed's user and lands on `/dashboard` (the `start_url`). The install itself and the standalone window
+are the owner's, in F. F. The owner, on the Vercel preview of the branch (the manifest does not depend
+on the account): the install button in Chrome's address bar on the desktop, «Aggiungi al Dock» from Safari on the
+Mac and «Installa app» from Chrome on the Pixel — the icon, the name under it («Net Worth»), the window without
+the address bar (a title bar, where the system draws one, reads the document's title, «Net Worth Tracker -
+Gestisci il tuo Patrimonio», which this spec does not change), the launcher's maskable crop; then the same in
+production after the PR to `main`, with his account and Google sign-in. If the preview's protection refuses the
+icons and the installed app shows a generic one, the install is still judged there and the icons in production.
+An iPhone is not among F's devices: its steps are ESP-38's. G. The scratch screenshots and the scripts of B and
+E are removed.
 
 ## 8. Putting it into service
 
@@ -306,16 +314,23 @@ is removed and installed again to take the new ones.
   a signed-out launch opens the shell and then `/login`; after login the app always goes to `/dashboard`, whatever
   page was asked; `AssistantLockedState` goes `router.back()`, which in a window just opened has nowhere to go; a
   `target="_blank"` link leaves the window for the system browser; an app installed before a change of name or
-  icon keeps the old ones.
+  icon keeps the old ones; until ESP-38, Chrome on Android may show its own install bar by itself (decision 134:
+  a temporary exception to «no banner that appears by itself»). § Files gains `app/manifest.ts`,
+  `scripts/buildAppIcons.mts` (`npm run icons:build`), `public/icons/` and `__tests__/appManifest.test.ts`; the
+  header's «When to open this guide» names the manifest and the icons.
+- AGENTS.md § Commands — `npm run icons:build` (run once, the PNGs are committed).
 - `doc/guide/temi.md` — beside line 427: the manifest's two colours are the default light background and do not
   follow the theme; the metas do.
 - DESIGN.md → The DOM-side hex inventory, amended BY HAND (never regenerated): one entry more —
   «`lib/utils/themeColor.ts` — `DEFAULT_THEME_COLORS`, the default theme's two backgrounds as `#rrggbb`: what the
   HTML's `theme-color` metas and the web manifest ship before any script runs, held equal to the tokens by
-  `__tests__/themeColor.test.ts`.»
+  `__tests__/themeColor.test.ts`.» The same entry goes, verbatim, into the inventory's body in
+  `.impeccable/design.json` › `narrative` (the sidecar's narrative is a verbatim mirror of DESIGN.md), checked
+  with a `node -e` that DESIGN.md's text includes the sidecar's entry.
 - README.md — «Installabile» among the features, in the user's words (how to add it to the Dock or the home
   screen); SETUP.md — nothing.
-- CLAUDE.md — «Latest» REPLACED whole; the Shell line names the manifest; under 20.000 characters.
+- CLAUDE.md — «Latest» REPLACED whole; the Shell line names the manifest; its length in characters, counted with
+  `node`, goes in the session's summary (index § 8, rule 10).
   `Draft Release Temp.md` — the installable app.
 - `doc/esperienza/README.md` § 6 — the row of 21 to `implemented`.
 
@@ -387,12 +402,12 @@ errore o un avviso (me lo mostri con il testo); l'icona maskable taglia il vaso 
 cerchio (me la mostri: la scala 0,88 è una scelta adottata); la console della shell stampa un avviso
 nuovo dopo i metadati.
 
-Collaudo: § 7 (A–E e G; F la faccio io sul Mac e sul Pixel quando mi dici «pronto», prima
+Collaudo: § 7 (A–E e G; F la faccio io su Chrome del computer, sul Mac e sul Pixel quando mi dici «pronto», prima
 sull'anteprima poi in produzione). Un branch, un commit, solo dopo il mio OK con il riassunto del
-diff. SESSION_NOTES.md non si committa. A commit in develop, ricordami la PR develop → main (regola
+diff. SESSION_NOTES.md non si committa. Dopo il commit in develop e la mia prova sull'anteprima, ricordami la PR develop → main (regola
 dell'indice § 8).
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — an S spec in one area (the shell), no shared contract, every criterion
-closed by a test or a named check. Estimated size: S (three new source files, three PNGs, six files touched, one
+closed by a test or a named check. Estimated size: S (three new source files, three PNGs, seven files touched, one
 folder deleted, 5 tests).

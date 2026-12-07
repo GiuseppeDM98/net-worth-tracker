@@ -39,18 +39,25 @@
 | Accumulo, second access, verdict − Auth, `4g-lento` | 994 ms | the tab's chunk from the HTTP cache: ≈ 300–500 ms | ≤ 600 ms |
 | Accumulo, second access, verdict − Auth, `4g-buono` | 548 ms | ≈ 150–300 ms | ≤ 350 ms |
 | The record after a simulated week of daily visits (keys under `performance/data` per owner) | one per cache key seen | 1 | 1 |
+| The path of the plan, second access, calm, `4g-lento` | the same day's `secondo` on `develop` | unchanged (the model's reread runs beside the plans') | ≤ that + 10% |
+
+Accumulo's two bounds are read on the same-day `develop` measure, not on the photograph: ≤ 600 / ≤ 350 ms, and in
+any case ≥ 300 ms earlier on `4g-lento`; a value above 600 ms that is still ≥ 300 ms earlier stops the session
+and is asked.
 
 1. The record is kept seven days; a query's copy older than seven days is neither written nor restored. Proof:
-   U1, U2, X2.
+   U1, U2 (not written), U5 (not restored: the prune in `deserialize`), X2 (the record's age in the browser).
 2. Of Rendimenti's metrics, only the newest key of an owner is written. Proof: U2.
 3. The model portfolio is persisted, per owner, never the demo's. Proof: U1, X1.
-4. While the model is a restored copy being reread, the tile's four actions are disabled; the path of the plan
+4. While the model is a restored copy being reread, the tile's actions are disabled (three with a model, the
+   fourth, «Usa i pesi del piano», without one); the path of the plan
    opens only on a model read after mount. Proof: U3, X1, X3.
 5. A copy six days old says its date in the header («Aggiornato il 29 novembre alle 18:42, sto rileggendo…») and
    falls silent when the reread lands. Proof: U4, X2.
 6. The bounds of the table; Accumulo's persistence is kept only if its verdict arrives ≥ 300 ms earlier on
-   `4g-lento` (otherwise § 4.3–4.5 are taken out, the rest stays, and the index § 6 says «misurata, scartata»
-   with the number). Proof: phase A.
+   `4g-lento` (otherwise the session stops and asks the owner; if he drops it, what leaves is the
+   `['model-portfolio']` prefix of § 4.1 with its U1 lines, § 4.3, § 4.4, U6, X1 and X3 — § 4.5 stays — and the
+   index § 6 says «misurata, scartata» with the number). Proof: phase A.
 
 ## 3. Decisions
 
@@ -148,7 +155,8 @@ yesterday, without the year — seven days never need one.
 
 ### 4.3 The model's hold — `components/allocation/AccumuloTab.tsx`, `tiles/PortafoglioModelloTile.tsx`
 
-- `AccumuloTab.tsx:262`: `<RowActionsHold queries={[plansQuery, modelQuery]}>`.
+- In `AccumuloTab.tsx` the model's tile is wrapped in its own `<RowActionsHold queries={[modelQuery]}>`; the
+  tab's hold above it (262) stays on the plans, so the plans' actions never wait for the model.
 - `PortafoglioModelloTile`: `const held = useRowActionsHeld();` (`@/components/ui/row-actions-hold`) and `|| held`
   in the `disabled` of the four buttons (299, 303, 307, 310).
 
@@ -167,9 +175,10 @@ export function useModelPortfolio(ownerId: string | undefined, options: { refetc
 }
 ```
 
-`PianoClient.tsx:87`: `useModelPortfolio(ownerId ?? undefined, { refetchOnMount: 'always' })`; line 97 becomes
-`const readsFresh = plansQuery.isFetchedAfterMount && modelQuery.isFetchedAfterMount;` and line 170 tests
-`!readsFresh`; the file's header (11) says «the plans and the model also fetched AFTER mount».
+`PianoClient.tsx:87`: `useModelPortfolio(ownerId ?? undefined, { refetchOnMount: 'always' })`; line 97 stays
+(`plansFresh`, still read by `activePlan`, 115); below it
+`const readsFresh = plansFresh && modelQuery.isFetchedAfterMount;`, and line 170 tests `!readsFresh` instead of
+`!plansFresh`; the file's header (11) says «the plans and the model also fetched AFTER mount».
 
 ### 4.5 The comments that say a day
 
@@ -182,8 +191,12 @@ export function useModelPortfolio(ownerId: string | undefined, options: { refetc
   (a string), subtracts `ms` from `timestamp` and from every `clientState.queries[i].state.dataUpdatedAt`, and
   writes it back; `0` queries or no record → it throws.
 - The measure's copy of `misura.mjs` (index § 7: the after is measured with the photograph's script) gains the
-  scenario `ritorno` and `--record-age-h=48`: the `secondo` tour (lines 571, 614), then the same twelve lines of
-  ageing inlined (a `.mjs` cannot import the helper), then the reload under the throttle.
+  scenario `ritorno` and `--record-age-h=48`: the `secondo` tour (lines 571, 614), after which the record is read once and
+  kept as text; before EACH surface's measured navigation the script writes that text back aged by
+  `--record-age-h` (the same twelve lines as `agePersistedRecord`, inlined: a `.mjs` cannot import the helper),
+  then reloads that surface under the throttle — the surfaces are measured in a row in one context, and a
+  reread would otherwise refresh the record for the next one. The copy is of the most recent `misura.mjs`
+  under `perf/misure/` (index § 7, C27).
 
 ## 5. Constraints and traps
 
@@ -209,29 +222,35 @@ export function useModelPortfolio(ownerId: string | undefined, options: { refetc
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/persistCache.test.ts` (extended) | `queryKeys.modelPortfolio.byOwner(OWNER)` is persistable, the demo's is not, the list's length equals the prefixes'; `'modelPortfolio.byOwner'` in `OWNER_KEYED_BUILDERS`; `PERSIST_CACHE_MAX_AGE_MS` is seven days; `PERSISTED_GC_TIME_MS` ≥ it and < 2 ** 31 | take the prefix out; set 30 days |
-| U2 | `__tests__/persistRetention.test.ts` (new) | `isWithinRetention`: seven days less a second yes, plus a second no, `0` no; `shouldPersistQuery`: an error no, the demo no, an old copy no; two `performance/data` keys of one owner → only the newer, two owners → one each; two `performance/yields` keys → both; `pruneExpiredQueries` on a client with a copy 6 days old and one 8 days old → the first only, `timestamp` and `buster` untouched | compare with `<` on the owner; filter on `timestamp` |
-| U3 | `__tests__/portafoglioModelloTile.test.tsx` (new, `dom`) | inside `RowActionsHold held` the four buttons are disabled; outside, «Modifica» is enabled with a model | drop `held` from one button |
-| U4 | `__tests__/statesNarrative.test.ts` (case added) | a copy six days old at 18:42 Rome reads «Aggiornato il 23 settembre alle 18:42, sto rileggendo…» | — (pins today's branch) |
+| U2 | `__tests__/persistRetention.test.ts` (new) | `isWithinRetention`: seven days less a second yes, plus a second no, `0` no; `shouldPersistQuery`: an error no, the demo no, an old copy no; two `performance/data` keys of one owner → only the newer, two owners → one each; two `performance/yields` keys → both; `pruneExpiredQueries` on a client with a copy 6 days old and one 8 days old → the first only, `timestamp` and `buster` untouched | drop the owner test (`other.queryKey[prefix.length] === owner`); compare `dataUpdatedAt` with `<`; prune on the record's `timestamp` instead of each query's `dataUpdatedAt` |
+| U3 | `__tests__/portafoglioModelloTile.test.tsx` (extended: a `describe` added, the existing mocks reused) | inside `<RowActionsHold held>`: with a model, «Ricalcola», «Modifica a mano» (`MODEL_ACTION_EDIT`) and «Aggiungi strumento da valutare» are disabled; without a model and with an active plan, «Usa i pesi del piano» is disabled; outside the hold, the same two fixtures have them enabled | drop `held` from one button |
+| U4 | `__tests__/statesNarrative.test.ts` (case added) | a copy six days old at 18:42 Rome reads «Aggiornato il 23 settembre alle 18:42, sto rileggendo…» | `describeFreshness` answers « ieri» for any day before today (the ` il ${day}` branch dropped) |
 | U5 | `__tests__/queryPersistence.test.ts` (case added) | the fixture client serialised, parsed through `deserializePersistedClient` at a `now` eight days later → no query; at a `now` one day later → all of them | drop the prune from `deserializePersistedClient` |
-| X1 | `e2e/accumulo.persisted.spec.ts` (new) | Accumulo opened, `readPersistedQuery(page, ['model-portfolio'])` not null; reload with the Firestore channel held (the gate of `e2e/cashflow.reread-hold.spec.ts:49-54`): the verdict's text is on screen, «Modifica» of the model is disabled; released → enabled | — |
-| X2 | `e2e/freshness.spec.ts` (two cases added) | the record aged 2 days → the reload paints the month with no page skeleton, the header has said «Aggiornato il», then is empty; aged 8 days → the page skeleton was seen and the record holds no key of before | — |
-| X3 | `e2e/accumulo.piano.spec.ts` (case added) | the model changed by an Admin write between two `goto` of the path: the wizard shows the new weights, never the restored ones | — |
+| U6 | `__tests__/pianoClient.test.tsx` (mock extended) | the model's mock carries `isFetchedAfterMount: state.modelFresh` (default `true`: without it every case of the file lands on the skeleton); a case: plans fresh, model restored (`modelFresh: false`) → the skeleton, never the wizard | test `plansFresh` alone at line 170 |
+| X1 | `e2e/accumulo.persisted.spec.ts` (new) | Accumulo opened, `readPersistedQuery(page, ['model-portfolio'])` not null; reload with the Firestore channel held (the gate of `e2e/cashflow.reread-hold.spec.ts:49-54`): the verdict's text is on screen, «Modifica a mano» of the model is disabled; released → enabled | take `['model-portfolio']` out of the persisted prefixes (the query read is null) |
+| X2 | `e2e/freshness.spec.ts` (two cases added) | the record aged 2 days → the reload paints the month with no page skeleton, the header has said «Aggiornato il», then is empty; aged 8 days → the page skeleton was seen and the record holds no key of before | `PERSIST_CACHE_MAX_AGE_MS` back to one day (the 2-day case sees the skeleton) |
+| X3 | `e2e/accumulo.piano.spec.ts` (case added) | the model changed by an Admin write between two `goto` of the path: the wizard shows the new weights, never the restored ones | drop `{ refetchOnMount: 'always' }` from the path's `useModelPortfolio` |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached, on
-`develop` first and on the branch after, the same day: emulators + `perf:serve` + `e2e:seed:census` +
+`develop` first and on the branch after, the same day: `npm run perf:build` (`perf:serve` stopped by PID first),
+emulators + `perf:serve` + `e2e:seed:census` +
 `--step=seed`, the measure's script `--step=times --runs=3 --profiles=4g-lento,4g-buono
 --scenarios=secondo,ritorno --record-age-h=48 --surfaces=storico,analisi,cashflow,panoramica,accumulo,piano
 --label=esp-34-prima|esp-34-dopo`, `--step=unseed`; the table of § 2 with the measured values and the record's
-KB in the folder's `README.md`. `npm run perf:budget -- --dist=.next-perf` unchanged; `mobile:census` +
+KB in the folder's `README.md`. `npm run perf:budget -- --dist=.next-perf` unchanged (the four new functions of `persistCache.ts` sit in the
+shared chunk: a route within a few tenths of its ceiling follows doc/guide/velocita.md § Il ratchet e il tetto
+alzato — up to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that the session
+stops); `mobile:census` +
 `mobile:budget` green. B. `npx playwright test e2e/freshness e2e/accumulo e2e/performance.degraded
 e2e/cashflow.reread-hold e2e/cashflow.mortgage e2e/assets.ledger-meta`, headless, in the app's Terminal panel.
 C. A throwaway Playwright script on the production build: a tour, the record aged 6 days, every page of the
 shell reloaded — a screenshot of each with its header sentence; the record's keys before and after a Rendimenti
 visit with a snapshot added (one `performance/data` key); aged 8 days → every page reads. D. Nothing visual
 changes: the detector on Accumulo only. E. Keyboard: the model's held buttons are skipped and come back. F. The
-owner, on the mirror, on his phone: the app closed on one day and opened two days later (the aged record is
+owner, in the 390 × 844 window the session opens on the mirror (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): the app closed on one day and opened two days later (the aged record is
 phase C's). G. Throwaway scripts deleted; processes stopped by PID; the mirror removed.
 
 ## 8. Putting it into service
@@ -246,7 +265,9 @@ No rules, no index, no migration, no flag (`NEXT_PUBLIC_PERSIST_QUERIES=false` r
   spots: a closed daily month is read again weekly; the Allocazione header says nothing of the tab's rereads.
 - `doc/guide/accumulo.md`, `doc/guide/ottimizzatore.md` — the model persisted, its actions held, the path reads it
   after mount. `doc/guide/stati.md` § The fourth reading — a copy up to a week old.
-- AGENTS.md § Caching — «seven days». `doc/guide/velocita.md` — the row and the scenario `ritorno`.
+- AGENTS.md § Caching — «seven days». `doc/guide/cashflow.md` (line 83) and `doc/guide/cashflow-tracciamento.md`
+  (line 32) — «in the last 24 hours» becomes «in the last seven days». `doc/guide/velocita.md` — a row on top of
+  the table «Le sessioni della velocità (prima → dopo)» and the scenario `ritorno`.
   `doc/guide/e2e-playwright.md` — `agePersistedRecord`.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 34 to `implemented`, with the measured afters.
@@ -314,23 +335,23 @@ l'invecchiamento del record nello script e in e2e/persistedCache.ts e la misura 
 la conservazione con U1, U2 e U5 (§ 4.1), U4 (§ 4.2), il modello persistito con il suo fermo e U3 (§
 4.3), il percorso del piano (§ 4.4), i commenti (§ 4.5), X1–X3; poi la misura del «dopo», i
 documenti del § 9 e la riga 34 di doc/esperienza/README.md § 6 a `implemented` con i dopo misurati.
-OGNI test Vitest del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è
+OGNI test nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è
 già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: il verdetto di Accumulo arriva meno di 300 ms prima su 4g-lento (criterio 6:
-decido io se togliere i §§ 4.3–4.5); un ritorno a 48 ore resta sopra il «secondo» + 20% su una
-superficie; il record dopo un giro pesa più del 10% in più di prima; una pagina mostra una copia più
+decido io se togliere il prefisso del modello (§ 4.1), i §§ 4.3–4.4, U6, X1 e X3); un ritorno a 48 ore resta sopra il «secondo» + 20% su una
+superficie; il percorso del piano peggiora di oltre il 10% su 4g-lento; il record dopo un giro pesa più del 10% in più di prima; una pagina mostra una copia più
 vecchia di sette giorni; il percorso del piano parte da un modello ripristinato; una voce di
 perf/mobile-budget.json si muove; una spec di e2e/freshness, e2e/accumulo o e2e/cashflow.reread-hold
 diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — the retention of the persisted cache is a contract every
 page reads through, and a write rule (the hold) is extended.
-Estimated size: M (≈ 9 files of code, 5 Vitest files, 3 E2E files, two measure chains, 6 guides).
+Estimated size: M (≈ 9 files of code, 6 Vitest files, 3 E2E files, two measure chains, 8 guides).

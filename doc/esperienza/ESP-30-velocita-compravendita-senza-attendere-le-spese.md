@@ -97,12 +97,13 @@ In the reducer's `case 'next'` (234), first line:
   if `screenNeedsExpenses(screen) && !context.expensesReady`, the wizard returns
   `<TileGridSkeleton cells={[{ span: 12, rows: 2 }]} />`. Never right after line 57: the two `useMemo` of 58 and
   66 would become conditional.
-- Line 122: `const waitingForExpenses = nextWaitsForExpenses(screen, context);` and the primary becomes
-  `{ label: waitingForExpenses ? 'Leggo i movimenti…' : 'Avanti', onClick: () => dispatch({ type: 'next',
-  context }), disabled: block !== null || waitingForExpenses }`.
-- `statusText` (119): `run.kind === 'failed' ? run.message : block ?? refusal ?? (waitingForExpenses ? 'Sto
+- Right after `const running = run.kind === 'running';` (117) and before `statusText`:
+  `const waitingForExpenses = nextWaitsForExpenses(screen, context);`.
+- `statusText` (118) becomes `run.kind === 'failed' ? run.message : block ?? refusal ?? (waitingForExpenses ? 'Sto
   leggendo i movimenti del conto: serve per sapere quali serie toccano questa casa.' : null)` — the card's
   status line is already a live region.
+- The primary (119–122) becomes `{ label: waitingForExpenses ? 'Leggo i movimenti…' : 'Avanti', onClick: () =>
+  dispatch({ type: 'next', context }), disabled: block !== null || waitingForExpenses }`.
 
 ## 5. Constraints and traps
 
@@ -111,9 +112,14 @@ In the reducer's `case 'next'` (234), first line:
 - **`prefillForProperty` runs on leaving «immobile»** (238–241) and reads the deposits: that is why the wait is
   on that button and not on the next screen.
 - **`initialAnswers(context)` reads no expense** — if a future default does, it belongs after «immobile».
-- **Every test fixture that builds a `RealEstatePlanContext` gains `expensesReady: true`**: `tsc` lists them.
-- **The copy is Italian and names what is being read** (DESIGN → The Absence-Has-Three-Names Rule: loading is
-  said, not drawn twice).
+- **The one test fixture that builds the context, `makeContext` (`__tests__/fixtures/realEstateOperation.ts`,
+  71–83), gains `expensesReady: true`**; every existing test reads it through `makeContext` or a spread of it.
+- **The copy is Italian and names what is being read.** The wait of a screen that cannot be drawn stays the
+  skeleton (DESIGN → The Absence-Has-Three-Names Rule: «a wait is a fourth state», `TileGridSkeleton`); a wait
+  that holds only the NEXT step is said on its control, as a row's write actions already wait on a read
+  (`components/ui/row-actions-hold.tsx`, doc/guide/stati.md). DESIGN.md is not amended.
+- **A failed expense read while the first two screens are being answered** replaces the card with the page's
+  notice, as any failed read of the path does today: the draft is stored in the browser and «Riprova» reads again.
 - **No owner data. No dependency upgrade.**
 
 ## 6. Tests per level (each with the mutation that proves it)
@@ -121,22 +127,28 @@ In the reducer's `case 'next'` (234), first line:
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/realEstateOperationDraft.test.ts` (cases added) | `screenNeedsExpenses`: false for «operazione» and «immobile», true for each of the other ten; the reducer's `next` from «immobile» with `expensesReady: false` returns the same draft (same reference), with `true` it advances and prefills; `next` from «operazione» advances either way | drop the guard from `case 'next'` |
-| U2 | `__tests__/compravenditaClient.test.tsx` (new, `dom`; the five hooks mocked) | four reads in and the expenses pending → the first question is rendered; on «immobile» the button reads «Leggo i movimenti…» and is disabled, then «Avanti» when the mock lands; a stored draft on «costi» → the skeleton, then the screen; the expenses failed → the page's notice | put `expensesQuery` back into `composeReadState` |
-| U3 | the existing tests of the plan and of the draft | green with `expensesReady: true` in their contexts | — |
+| U2 | `__tests__/compravenditaClient.test.tsx` (new, `dom`; `useAssets`, `useSettings`, `useExpenseCategories`, `useCostCenters`, `useExpenses`, `useAuth`, `useActiveAccount`, `useDemoMode` and `@/lib/services/realEstateOperationService` mocked with `vi.mock`, the modules of `lib/firebase/` stubbed as in `__tests__/accruedRowLocks.test.tsx`, the tree inside a `QueryClientProvider` — the wizard calls `useQueryClient`) | four reads in and the expenses pending → the first question is rendered; on «immobile» the button reads «Leggo i movimenti…» and is disabled, then «Avanti» when the mock lands; a stored draft on «costi» → the skeleton, then the screen; the expenses failed → the page's notice | put `expensesQuery` back into `composeReadState` |
+| U3 | the existing tests of the plan and of the draft | green with `expensesReady: true` in `makeContext` | `expensesReady: false` in `makeContext` (the draft's `next` from «immobile» no longer advances) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
 `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route above its ceiling; nothing to write),
-emulators + `perf:serve` + `e2e:seed:census` + `misura.mjs --step=seed`, then
-`node perf/misure/2026-12-05-a17ae44d/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=compravendita,patrimonio --out=perf/misure/<date>-<commit> --label=esp-30`
-(`patrimonio` is the control), `--step=unseed`; a `README.md` with the table of § 2. B. `npx playwright test
+emulators + `perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new
+folder `perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`, then
+`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=compravendita,patrimonio --label=esp-30`
+(`patrimonio` is the control); a `README.md` with the table of § 2. The volume stays seeded for C. B. `npx playwright test
 e2e/assets.compravendita`, headless, in the app's Terminal panel. C. A throwaway Playwright script, production build,
 the `4g-lento` throttle on the seeded volume: the first question answered and «immobile» reached before the
-expenses land (the button reads «Leggo i movimenti…», then «Avanti»: it never advances by itself); a sale at its rogito of a house with a recurring series: the screen «serie» lists it and the
-summary stops it; a purchase end to end; a draft left on «costi», the page reloaded. D. The impeccable detector
+expenses land (the button reads «Leggo i movimenti…», then «Avanti»: it never advances by itself); a sale at its rogito of the fixture's house, after the script has added through the Admin SDK on the emulator
+one monthly series linked to it (`recurringParentId`, `linkedCashAssetId` = the house, a round invented amount,
+occurrences from next month — the census fixture has no series): the screen «serie» lists it and the
+summary stops it; a purchase end to end; a draft left on «costi», the page reloaded; a screenshot at 390 and at
+768 with the button waiting (one line, the card does not move when «Avanti» comes back). Then
+`misura.mjs --step=unseed` and `npm run e2e:seed:census` again (C's runs write on the census fixture). D. The impeccable detector
 on the card with the waiting button. E. Keyboard: Enter on the disabled button does nothing; the status line is
-announced once. F. The owner on his phone, on the emulator build: a purchase to the summary. G. Throwaway
+announced once. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): a purchase to the summary. G. Throwaway
 scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
@@ -149,14 +161,17 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   third screen on;
   § Per-page blind spots — «Passo n di N» can gain a step on the first two screens; the button that waits.
 - `doc/guide/stati.md` — the path as an example of a wait said on the control.
-- `doc/guide/velocita.md` — the row. CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)»: the two rows
+  of § 2 before → after (median of three, `4g-lento` and `4g-buono`, `primo`), Patrimonio as the control, the
+  folder of the measure. CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 30 to `implemented`, with the measured after.
 
 ## 10. Declared out of scope
 
 - Reading the expenses by window on this path (the series to stop can be anywhere in the future, the deposits
   anywhere in the past).
-- Piano's and Consulente's gates (measured: 427–450 ms on a second access, no expense read).
+- Piano's and Consulente's gates (measured: the `load` event at 427 and 450 ms on a second access, `4g-lento` —
+  `tempi-4g-lento.json`; neither reads an expense).
 
 ## 11. The prompt that implements it
 
@@ -198,26 +213,27 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia `implemented` nell'indice § 6. Due:
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 e ESP-29 siano implementate e ritirate (le loro righe non sono più nell'indice § 6 e
+il ritiro è nel git log di develop). Due:
 ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla, niente altro in
 esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3; il «prima» è la fotografia
 (tempi-4g-lento.json, tempi-4g-buono.json), il «dopo» lo misuri tu con lo stesso script.
 
-Implementa la spec così com'è scritta, nell'ordine: il campo del contesto (§ 4.1) e le fixture che
-`tsc` elenca, le due funzioni e la guardia del reducer con U1 (§ 4.2), il client (§ 4.3), il wizard
+Implementa la spec così com'è scritta, nell'ordine: il campo del contesto (§ 4.1) e la fixture
+`makeContext`, le due funzioni e la guardia del reducer con U1 (§ 4.2), il client (§ 4.3), il wizard
 (§ 4.4), U2; poi la misura del § 7 A, i documenti del § 9 e la riga 30 di doc/esperienza/README.md §
-6 a `implemented` con il dopo misurato. OGNI test Vitest del § 6 va visto rosso con la sua mutazione
+6 a `implemented` con il dopo misurato. OGNI test nuovo del § 6 va visto rosso con la sua mutazione
 prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: trovi un quinto lettore di `context.expenses` che gira sulle prime due
 schermate; il piano o il riepilogo di una vendita al rogito cambiano rispetto a prima; il percorso
-su 4g-lento resta sopra 9500 ms; e2e/assets.compravendita.spec.ts diventa rossa.
+resta sopra 9500 ms su 4g-lento o sopra 3300 ms su 4g-buono; e2e/assets.compravendita.spec.ts diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — one path, one flag through a pure reducer, a measure at

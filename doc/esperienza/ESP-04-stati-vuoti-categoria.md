@@ -1,7 +1,8 @@
 # ESP-04 — The empty states name their next step, and the expense form keeps the category it has just created
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: ESP-02 (its throwaway-user E2E spec and
-> `doc/guide/primi-passi.md`, both extended here). Written on 2026-12-05; every `file:line` is cited @ a17ae44d
+> `doc/guide/primi-passi.md`, both extended here). It reads no shared contract: each empty branch already knows
+> its absence. Written on 2026-12-05; every `file:line` is cited @ a17ae44d
 > (the function's name is the anchor). Owner's point 1 («ogni stato vuoto porta il pulsante del passo che lo
 > riempie»); decisions 8, 15.
 
@@ -56,6 +57,14 @@ created).
 - (b) The links are `Button asChild variant="outline"` under the verdict, 44px below `desktop:` and 32px from it.
 - (c) The sentences that name the other page in words stay as they are.
 - (d) The selection happens only when the created category's type equals the form's current type.
+- (e) The empty sentence of both lists loses its invitation: «Nessun movimento registrato nel periodo.» — the
+  button carries the action, and «la prima voce» is false on an empty month of an old account.
+- (f) Rendimenti's link shows only when the ACCOUNT holds fewer than two snapshots; a short window on a full
+  account keeps «cambia periodo» and no link.
+- (g) On desktop, after a save from the empty period's button the focus falls on `body`: the button unmounts with
+  the empty state and the saved-row landing is the phone feed's (`focusRowRef`). It is the modal's known gap
+  (CLAUDE.md § Known Issues), declared in the guide's blind spots; a cancelled form returns the focus to the
+  button, still mounted.
 
 **Overturned:** none.
 
@@ -66,10 +75,15 @@ created).
 - Both lists gain `emptyAction?: ReactNode`, documented «the one action of an empty period, drawn only with no
   filter active (The Absence-Has-Three-Names Rule: the surface that owns the absence)», and pass
   `action={hasActiveFilters ? undefined : emptyAction}` to `EmptyState`.
-- `ExpenseTrackingTab` builds it once and hands it to its `TransactionFeed` (1063) and its `ExpenseTable` (1395):
+- The empty sentence becomes «Nessun movimento registrato nel periodo.» in its three places: `TransactionFeed`'s
+  `emptyHint` default (475), the tab's `emptyHint` (1084) and `ExpenseTable`'s literal (548).
+- A new client component `components/cashflow/EmptyPeriodAddButton.tsx` exports the button below;
+  `ExpenseTrackingTab` builds `const emptyAction = <EmptyPeriodAddButton isDemo={isDemo} />` once and hands it to
+  its `TransactionFeed` (1063) and its `ExpenseTable` (1395):
 
   ```tsx
-  const emptyAction = (
+  export function EmptyPeriodAddButton({ isDemo }: Readonly<{ isDemo: boolean }>) {
+    return (
     <Button
       type="button"
       variant="ghost"
@@ -80,7 +94,8 @@ created).
     >
       Aggiungi una voce
     </Button>
-  );
+    );
+  }
   ```
 
   The event is the one the header button and the FAB already fire; its handler (376–384) opens the dialog and
@@ -95,7 +110,9 @@ One shared class, exported from `components/ui/empty-state.tsx` beside the primi
 export const EMPTY_OWNER_LINK_CLASS = 'h-11 w-full justify-center desktop:h-8 desktop:w-auto desktop:px-2.5 desktop:text-xs';
 ```
 
-- Rendimenti, `hasInsufficientData` branch: after the `div` that holds the verdict and the axis,
+- Rendimenti, `hasInsufficientData` branch: after the `div` that holds the verdict and the axis, rendered only
+  when `cachedSnapshots.length < 2` (the account, not the window, lacks snapshots: the branch also serves a full
+  account on a window too short, whose sentence already says «cambia periodo»),
   `<div className="pt-3"><Button asChild variant="outline" className={EMPTY_OWNER_LINK_CLASS}><Link
   href="/dashboard/history">Apri lo Storico</Link></Button></div>`.
 - Hall of Fame, `!summary.hasRecords` branch: the same block after the verdict's `div`, before the phone's
@@ -176,13 +193,13 @@ text stays «Five». Nothing else changes; the file is never regenerated.
 
 | # | Level · file | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| D1 | dom · `__tests__/transactionFeedEmpty.test.tsx` (new) | no rows, no filters, an `emptyAction` → the button is rendered; filters active → not rendered; `ExpenseTable` the same; the tab's button dispatches `cashflow:add-expense` once; in demo it is disabled with the accessible name | pass `action` regardless of the filters |
-| D2 | dom · `__tests__/emptyOwnerLinks.test.ts` (new, source-reading as `themeCostume.test.ts` does) | each of the three page files holds exactly one `Apri lo Storico` / `Apri Patrimonio` link with the expected `href` and `EMPTY_OWNER_LINK_CLASS` | point Hall of Fame's link to `/dashboard` |
-| D3 | dom · `__tests__/expenseDialogCategory.test.tsx` (new; services mocked) | the nested dialog's `onSuccess({ id: 'c1', type: 'variable' })` on a form of type `variable` → `categoryId` is `c1`, `subCategoryId` empty, the list reloaded first; with `type: 'income'` on the same form → `categoryId` unchanged | select before the reload; drop the type check |
+| D1 | dom · `__tests__/transactionFeedEmpty.test.tsx` (new) | no rows, no filters, an `emptyAction` → the button is rendered; filters active → not rendered; `ExpenseTable` the same; both print «Nessun movimento registrato nel periodo.»; `EmptyPeriodAddButton` rendered alone dispatches `cashflow:add-expense` once on press; with `isDemo` it is disabled and named «Aggiungi una voce — non disponibile in modalità demo» | pass `action` regardless of the filters |
+| D2 | node · `__tests__/emptyOwnerLinks.test.ts` (new, source-reading as `themeCostume.test.ts` does) | each of the three page files holds exactly one `Apri lo Storico` / `Apri Patrimonio` link with the expected `href` and `EMPTY_OWNER_LINK_CLASS` | point Hall of Fame's link to `/dashboard` |
+| D3 | dom · `__tests__/expenseDialogCategory.test.tsx` (new; services mocked) | the nested dialog's `onSuccess({ id: 'c1', type: 'variable' })` on a form of type `variable` → `categoryId` is `c1`, `subCategoryId` empty — `QueryClient.invalidateQueries` is spied to return a promise the test resolves by hand: before it resolves `categoryId` is still empty, after it `categoryId` is `c1` (the mocked `useExpenseCategories` lists `c1` from then on); the nested dialog is mocked (`vi.mock('@/components/expenses/CategoryManagementDialog')`) to capture `onSuccess`; with `type: 'income'` on the same form → `categoryId` unchanged | select before the reload; drop the type check |
 | D4 | dom · `__tests__/categoryManagementDialog.test.tsx` (new; no test of this dialog exists @ a17ae44d) | create → `onSuccess` receives `{ id, type }` with the id `createCategory` returned; edit → `onSuccess` receives `undefined` | pass `created` on an edit |
-| P1 | e2e · `e2e/cashflow-empty.mobile.spec.ts` (new; `test@example.com` on a period with no rows — a year before the seed's first row, picked through the period picker) | at 390: the sentence and «Aggiungi una voce»; pressing it opens the add form; closing it without saving leaves no row; no horizontal scroll | dispatch another event name |
-| P2 | e2e · `e2e/primi-passi.spec.ts` (the throwaway user of ESP-02, which the series' order puts in `develop` before this spec) | the fresh user's Rendimenti and Hall of Fame show «Apri lo Storico» landing on `/dashboard/history`; Allocazione shows «Apri Patrimonio» landing on `/dashboard/assets` | render the link in the populated branch |
-| P3 | e2e · `e2e/cashflow-category.spec.ts` (new; `test@example.com`) | «Nuova Spesa» → type → «Aggiungi categoria» with the name «Prova categoria» → save → the form shows «Prova categoria» selected; the test deletes the category in `afterAll` | leave the selection out |
+| P1 | e2e · `e2e/cashflow-empty.mobile.spec.ts` (new; `test@example.com` on a period with no rows — a year before the seed's first row, picked through the period picker) | at 390: open «Il resto della pagina», then the Movimenti row (as `e2e/cashflow.mobile.spec.ts` does); inside it the sentence and «Aggiungi una voce»; pressing it opens the add form; closing it without saving leaves no row; no horizontal scroll | dispatch another event name |
+| P2 | e2e · `e2e/primi-passi.spec.ts` (a throwaway user of its own, created in the `beforeAll` of its own `test.describe` as ESP-02's P1 creates its user and deleted with its documents in `afterAll` — never the user the path's walk fills) | the fresh user's Rendimenti and Hall of Fame show «Apri lo Storico» landing on `/dashboard/history`; Allocazione shows «Apri Patrimonio» landing on `/dashboard/assets` | point Allocazione's link to `/dashboard/allocation` (the landing assertion turns red); the absence on a populated page is phase A's |
+| P3 | e2e · `e2e/cashflow-category.spec.ts` (new; `test@example.com`) | «Nuova Spesa» → type → «Aggiungi categoria» with the name «Prova categoria» → save → the form shows «Prova categoria» selected; the test deletes the category in `afterAll` through the Firestore emulator's REST API, in the worker's project | leave the selection out |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -190,7 +207,8 @@ Expected outcome declared first. Emulators; phases B–E by a throwaway Playwrig
 
 - A. Invariance: `test@example.com` — Tracciamento on the current month (rows present), Rendimenti, Hall of Fame and
   Allocazione are unchanged; a period with filters that match nothing shows the filter sentence and no button.
-- B. A throwaway user: Tracciamento's empty month shows the button at both widths; Rendimenti, Hall of Fame and
+- B. A throwaway user: Tracciamento's empty month shows the button at 1440, 390, 768×1024 and 1024×768 (on the
+  tablet, inside the Movimenti row opened in place); Rendimenti, Hall of Fame and
   Allocazione show their link.
 - C. The button opens the form; a category created inside it is selected on return; the expense saves with it.
 - D. Under the UI: the saved expense holds the new category's id and name; no document beside the category and the
@@ -213,12 +231,13 @@ With phases A–E closed and the commit in `develop`, the owner opens the PR `de
 - DESIGN.md — § 4.3, by hand.
 - `doc/guide/stati.md` — the corollary with its three pages and the class; the button on Tracciamento.
 - `doc/guide/cashflow-tracciamento.md` — the empty period's button (one event, two sources and now three), the
-  filtered-empty case without it.
+  filtered-empty case without it; § Per-page blind spots: on desktop a save from that button leaves the focus on
+  `body` (choice g).
 - `doc/guide/cashflow.md` — the form selects the category it created (the type condition).
 - `doc/guide/rendimenti.md`, `hall-of-fame.md`, `allocazione.md` — one line each: the link of the empty page.
 - `doc/guide/primi-passi.md` — § Stati vuoti: which surface carries what.
 - AGENTS.md § 3 — the stubs touched, at equal or shorter length.
-- CLAUDE.md — «Latest» REPLACED whole; under 20.000 characters. `Draft Release Temp.md` — the two user-facing
+- CLAUDE.md — «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10). `Draft Release Temp.md` — the two user-facing
   changes.
 - `doc/esperienza/README.md` § 6 — the row of 04 to `implemented`.
 
@@ -245,7 +264,8 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
   condivisi, regole della serie)
 - Leggi doc/guide/stati.md, doc/guide/cashflow.md, doc/guide/cashflow-tracciamento.md,
   doc/guide/rendimenti.md, doc/guide/hall-of-fame.md, doc/guide/allocazione.md, doc/guide/dialog.md,
-  doc/guide/account-condiviso-demo.md, doc/guide/e2e-emulatori.md e doc/guide/e2e-playwright.md PRIMA
+  doc/guide/account-condiviso-demo.md, doc/guide/primi-passi.md, doc/guide/e2e-emulatori.md e
+  doc/guide/e2e-playwright.md PRIMA
   di scrivere codice in quei domini
 - Tocca la UI: leggi DESIGN.md (The Absence-Has-Three-Names Rule, § EmptyState) e PRODUCT.md prima di
   disegnare. DESIGN.md è normativo e non si rigenera: l'unica modifica è la frase del § 4.3, a mano

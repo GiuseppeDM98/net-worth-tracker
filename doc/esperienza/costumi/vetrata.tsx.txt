@@ -2,7 +2,7 @@
 import { Fragment } from 'react';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import type { RosePane } from './vetrata.piece';
-import { COSTUME_PAINT, chartPaint, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { COSTUME_PAINT, HERO_POINT_MARKS_MAX, chartPaint, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
 import { selectYearRose } from './vetrata.piece';
 
 const HUB = 14;
@@ -23,11 +23,13 @@ const GLASS: Record<RosePane, readonly [string, string]> = {
   rise: [chartPaint(3), paintAt(chartPaint(3), 45)],
   fall: [chartPaint(2), paintAt(chartPaint(2), 45)],
   now: [COSTUME_PAINT.card, COSTUME_PAINT.card],
+  level: [COSTUME_PAINT.muted, paintAt(COSTUME_PAINT.muted, 45)],
   open: [COSTUME_PAINT.card, COSTUME_PAINT.card],
 };
 const KEYS = [
   { label: 'in salita', fill: chartPaint(3), frame: COSTUME_PAINT.border },
   { label: 'in discesa', fill: chartPaint(2), frame: COSTUME_PAINT.border },
+  { label: 'senza variazione', fill: COSTUME_PAINT.muted, frame: COSTUME_PAINT.border },
   { label: 'in corso', fill: COSTUME_PAINT.card, frame: COSTUME_PAINT.accent },
   { label: 'da chiudere', fill: COSTUME_PAINT.card, frame: COSTUME_PAINT.border },
 ];
@@ -78,7 +80,7 @@ function YearRosePiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -90,6 +92,16 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={8.5} />
+            <path d="M11 2.5V8M11 14V19.5M2.5 11H8M14 11H19.5M5 5L8.9 8.9M13.1 13.1L17 17M17 5L13.1 8.9M8.9 13.1L5 17" />
+            <circle cx={11} cy={11} r={3} fill={chartPaint(3)} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -197,7 +209,7 @@ const parts: CostumeParts = {
     /** The leads: one from each month's point down to the base, when the months are few enough to be panes. */
     heroArea: ({ width, height, points }) => (
       <>
-        {points.length <= 24 && (
+        {points.length <= HERO_POINT_MARKS_MAX && (
           <path d={points.map(([x, y]) => 'M' + x + ' ' + y + 'V' + height).join('')} fill="none" stroke={paintAt(COSTUME_PAINT.border, 55)} strokeWidth={1.1} vectorEffect="non-scaling-stroke" />
         )}
         <path d={'M0 ' + (height - 1.1) + 'H' + width} fill="none" stroke={COSTUME_PAINT.border} strokeWidth={2.2} vectorEffect="non-scaling-stroke" />
@@ -235,11 +247,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M3 24V11L10 3L17 11V24Z" fill={chartPaint(2)} />,
-      <path d="M23 24V11L30 3L37 11V24Z" fill={chartPaint(3)} />,
-      <path d="M43 24V11L50 3L57 11V24Z" fill={chartPaint(1)} />,
-      <path d="M63 24V11L70 3L77 11V24Z" fill={chartPaint(4)} />,
-      <path d="M83 24V11L90 3L97 11V24Z" fill={chartPaint(3)} />,
+      <path key="1" d="M3 24V11L10 3L17 11V24Z" fill={chartPaint(2)} />,
+      <path key="2" d="M23 24V11L30 3L37 11V24Z" fill={chartPaint(3)} />,
+      <path key="3" d="M43 24V11L50 3L57 11V24Z" fill={chartPaint(1)} />,
+      <path key="4" d="M63 24V11L70 3L77 11V24Z" fill={chartPaint(4)} />,
+      <path key="5" d="M83 24V11L90 3L97 11V24Z" fill={chartPaint(3)} />,
     ],
   },
 };

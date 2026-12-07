@@ -11,12 +11,12 @@ const euros = (amount: number) => formatCurrency(amount, 'EUR', 0);
 /** One cell of the board: its label, its value in Geist Mono, a note whose amount — when it has one — is mono too. */
 function Cell({ label, value, note, first }: { label: string; value: string; note: ScoreNote; first?: boolean }) {
   return (
-    <div className={cn('min-w-0 px-4 pt-2.5 pb-[11px]', !first && 'border-l-2 border-dashed border-background/30')}>
+    <div className={cn('min-w-0 px-4 pt-2.5 pb-[11px]', !first && 'border-l-2 border-dashed border-background/28')}>
       <dt className={TILE_EYEBROW_CLASS} style={{ color: COSTUME_PAINT.background, fontSize: 12, lineHeight: '16px' }}>
         {label}
       </dt>
       <dd className="mt-[3px] truncate font-mono text-[20px] font-medium leading-6">{value}</dd>
-      <dd className="mt-0.5 truncate text-[12px] leading-4 text-background/80">
+      <dd className="mt-0.5 truncate text-[12px] leading-4 text-background/82">
         {note.text}
         {note.amount !== undefined && <span className="font-mono"> {euros(note.amount)}</span>}
       </dd>
@@ -30,7 +30,7 @@ function ScoreboardPiece({ overview }: CostumePieceProps) {
   return (
     <section aria-label="Il tabellone" className="mr-[5px] h-[82px] bg-foreground text-background" style={{ boxShadow: '5px 5px 0 0 ' + COSTUME_PAINT.ornament }}>
       <dl className="grid h-full grid-cols-3">
-        <Cell first label="Punteggio" value={euros(board.score)} note={{ text: 'il patrimonio di oggi' }} />
+        <Cell first label="Punteggio" value={formatCurrency(board.score)} note={{ text: 'il patrimonio di oggi' }} />
         <Cell label="Record dell'anno" value={board.record === null ? '—' : euros(board.record)} note={board.recordNote} />
         <Cell label="Serie positiva" value={board.streak === 1 ? '1 mese' : board.streak + ' mesi'} note={board.streakNote} />
       </dl>
@@ -41,7 +41,7 @@ function ScoreboardPiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 2, strokeLinecap: 'butt', shapeRendering: 'crispEdges' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -52,6 +52,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M10 9H12M10 11H12M10 13H12M4 15H18M2 17H20M2 19H20" />
+            <path d="M8 1H14M6 3H16M6 5H16M8 7H14" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -159,7 +168,11 @@ const parts: CostumeParts = {
       <path d={'M0 ' + (height - 1) + 'H' + width} fill="none" stroke={COSTUME_PAINT.foreground} strokeWidth={2} vectorEffect="non-scaling-stroke" />
     ),
     /** A pixel on each month. */
-    heroPoint: (color) => <rect x={2.5} y={2.5} width={5} height={5} fill={color} shapeRendering="crispEdges" />,
+    heroPoint: (color) => (
+      <svg viewBox="0 0 10 10" width={10} height={10} aria-hidden="true" focusable="false">
+        <rect x={2.5} y={2.5} width={5} height={5} fill={color} shapeRendering="crispEdges" />
+      </svg>
+    ),
     /** A larger pixel, framed in ink, on the last point. */
     heroEnd: () => (
       <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" focusable="false">
@@ -191,11 +204,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M8 3H14M6 5H8M14 5H16M4 7H6M10 7H12M16 7H18M4 9H6M10 9H12M16 9H18M4 11H6M10 11H12M16 11H18M6 13H8M14 13H16M8 15H14" />,
-      <path d="M27 3H33M25 5H27M33 5H35M23 7H25M29 7H31M35 7H37M23 9H25M29 9H31M35 9H37M23 11H25M29 11H31M35 11H37M25 13H27M33 13H35M27 15H33" />,
-      <path d="M46 3H52M44 5H46M52 5H54M42 7H44M48 7H50M54 7H56M42 9H44M48 9H50M54 9H56M42 11H44M48 11H50M54 11H56M44 13H46M52 13H54M46 15H52" />,
-      <path d="M65 3H71M63 5H65M71 5H73M61 7H63M67 7H69M73 7H75M61 9H63M67 9H69M73 9H75M61 11H63M67 11H69M73 11H75M63 13H65M71 13H73M65 15H71" />,
-      <path d="M84 3H90M82 5H84M90 5H92M80 7H82M86 7H88M92 7H94M80 9H82M86 9H88M92 9H94M80 11H82M86 11H88M92 11H94M82 13H84M90 13H92M84 15H90" />,
+      <path key="1" d="M8 3H14M6 5H8M14 5H16M4 7H6M10 7H12M16 7H18M4 9H6M10 9H12M16 9H18M4 11H6M10 11H12M16 11H18M6 13H8M14 13H16M8 15H14" />,
+      <path key="2" d="M27 3H33M25 5H27M33 5H35M23 7H25M29 7H31M35 7H37M23 9H25M29 9H31M35 9H37M23 11H25M29 11H31M35 11H37M25 13H27M33 13H35M27 15H33" />,
+      <path key="3" d="M46 3H52M44 5H46M52 5H54M42 7H44M48 7H50M54 7H56M42 9H44M48 9H50M54 9H56M42 11H44M48 11H50M54 11H56M44 13H46M52 13H54M46 15H52" />,
+      <path key="4" d="M65 3H71M63 5H65M71 5H73M61 7H63M67 7H69M73 7H75M61 9H63M67 9H69M73 9H75M61 11H63M67 11H69M73 11H75M63 13H65M71 13H73M65 15H71" />,
+      <path key="5" d="M84 3H90M82 5H84M90 5H92M80 7H82M86 7H88M92 7H94M80 9H82M86 9H88M92 9H94M80 11H82M86 11H88M92 11H94M82 13H84M90 13H92M84 15H90" />,
     ],
   },
 };

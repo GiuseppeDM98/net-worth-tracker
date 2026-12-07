@@ -1,5 +1,4 @@
 /** Neon's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
-import { useState } from 'react';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDeferredDailySnapshots } from '@/lib/hooks/useDeferredDailySnapshots';
@@ -32,10 +31,11 @@ function TracePiece({ overview }: CostumePieceProps) {
   const { ownerId } = useActiveAccount();
   // Nothing is read below 1440px, where the slot is not shown.
   const wide = useMediaQuery(WIDE_QUERY);
-  // The Italian day, read once when the piece mounts.
-  const [todayIso] = useState(() => getItalyDateIso());
+  // The Italian day, read at every render as the archive's reader does (`useDailySnapshots`): past midnight the two keep the same today.
+  const todayIso = getItalyDateIso();
   const daily = useDeferredDailySnapshots(wide ? ownerId : undefined, SPARKLINE_DAILY_DAYS);
-  const trace = daily.result.data ? selectTrace(daily.result.data, todayIso, overview.metrics.totalValue) : null;
+  // A month that failed with no copy held leaves a hole in the window: no line on a part of it (`isError` can be true beside `data`).
+  const trace = daily.result.data && !daily.result.isError ? selectTrace(daily.result.data, todayIso, overview.metrics.totalValue) : null;
   const ready = trace?.status === 'ready' ? trace : null;
   const line = ready ? ready.points.map((point, index) => (index ? 'L' : 'M') + xOf(point).toFixed(1) + ' ' + yOf(point).toFixed(1)).join('') : null;
   const end = ready ? ready.points[ready.points.length - 1] : null;
@@ -100,7 +100,7 @@ function TracePiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', style: { filter: 'drop-shadow(0 0 3px ' + COSTUME_PAINT.ornament + ')' } },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -111,6 +111,15 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2.5 19.5H19.5M4 19.5V11H8V19.5M8 19.5V6H12.5V19.5M12.5 19.5V9.5H16V19.5M16 19.5V13H18.5V19.5" />
+            <circle cx={16.5} cy={4.8} r={1.8} stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -257,11 +266,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <rect x={8} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
-      <rect x={27} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
-      <rect x={46} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
-      <rect x={65} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
-      <rect x={84} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="1" x={8} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="2" x={27} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="3" x={46} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="4" x={65} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="5" x={84} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
     ],
   },
 };

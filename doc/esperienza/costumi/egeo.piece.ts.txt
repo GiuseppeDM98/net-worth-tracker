@@ -10,7 +10,7 @@ export interface Metope {
   label: string;
   mark: MetopeMark;
   current: boolean;
-  /** A month after the current one: drawn dimmed. */
+  /** A month after the current one: its empty box is dimmed, its name is not. */
   toCome: boolean;
   /** What the mark says, for who cannot see it: «in crescita», «in calo»… */
   words: string;
@@ -26,11 +26,13 @@ export function selectYearFrieze(overview: DashboardOverviewPayload): Metope[] {
   return YEAR_MONTH_LABELS.map((label, index) => {
     const month = index + 1;
     const stop = year?.months[index];
-    if (!year || !stop) return { month, label, mark: 'none', current: false, toCome: true, words: 'non ancora chiuso', title: label };
+    if (!year || !stop) return { month, label, mark: 'none', current: false, toCome: false, words: 'nessuno snapshot', title: label + ': nessuno snapshot' };
     const toCome = month > year.currentMonth;
     const mark: MetopeMark = stop.change === null ? 'none' : stop.change > 0 ? 'rise' : stop.change < 0 ? 'fall' : 'level';
-    const words =
+    const said =
       mark !== 'none' ? WORDS[mark] : toCome ? 'non ancora chiuso' : stop.value === null ? 'nessuno snapshot' : 'senza il mese prima a confronto';
-    return { month, label, mark, current: stop.current, toCome, words, title: label + ' ' + year.year + ': ' + words + (stop.current ? ', mese in corso' : '') };
+    // The reader hears what the hover says: the current month is named in both.
+    const words = said + (stop.current ? ', mese in corso' : '');
+    return { month, label, mark, current: stop.current, toCome, words, title: label + ' ' + year.year + ': ' + words };
   });
 }

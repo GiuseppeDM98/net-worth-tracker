@@ -1,7 +1,7 @@
 # ESP-32 — Storico answers from a page summary kept by the server (the shared contract «a page summary»)
 
-> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-29 (Storico's files: the plot on demand)
-> and ESP-22. Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2 (Velocità), move 2
+> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-29 (Storico's files: the plot on demand),
+> on ESP-14 and ESP-20 (the same page: the month notes, the composed verdict) and on ESP-22. Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2 (Velocità), move 2
 > «the server prepares what the first screen shows»; **decision 65** (a server summary only for Storico and
 > Analisi). It introduces the contract ESP-33 reuses (index § 7 «A page summary»). The «before» is the photograph
 > `perf/misure/2026-12-05-a17ae44d/` (`tempi-4g-lento.json`, `tempi-4g-buono.json`).
@@ -35,6 +35,12 @@
 | `4g-lento`, summary fresh | 19285 ms (Auth + 13461) | Auth + ≈ 400–1000 ms | ≤ Auth + 1500 ms |
 | `4g-lento`, summary stale (recompute) | — | Auth + ≈ 1500–3000 ms | ≤ Auth + 4000 ms |
 | `4g-buono`, summary fresh | 8330 ms (Auth + 6882) | Auth + ≈ 300–600 ms | ≤ Auth + 900 ms |
+| `4g-buono`, summary stale (recompute) | — | Auth + ≈ 800–1800 ms | no bound: measured and written in the README |
+| `4g-lento` / `4g-buono`, the page's own figures (`skeletonGone`) | 19285 / 8330 ms | unchanged | ≤ today + 300 ms |
+
+The first figure is the harness's `data` mark. The bounds hold with the shell's prefetch as it is today (it
+shares the link with the summary's request until ESP-37) and are judged on the emulators; production's
+`Server-Timing` is a reading without a threshold (§ 8).
 
 1. `lib/server/materializedSummary.ts` holds the stale rule and the write-after-response for any summary; the
    overview runs on it with its tests unchanged. Proof: U1, U2.
@@ -45,7 +51,7 @@
    own values replace them and are the same figures. Proof: U3, X1.
 4. With the reads already in the browser (a second access), the summary is not requested. Proof: X1.
 5. Every invalidation of the overview marks every page summary of the owner; the four writers of § 1 invalidate.
-   Proof: U6, U7.
+   Proof: U6, U7 (the dummy data's two writers included).
 6. The summary's collection is copied and removed by the mirror. Proof: U9.
 7. The bounds of the table. Proof: phase A.
 
@@ -274,7 +280,7 @@ export interface StoricoFirstScreenParts {
   lastDoublingEnd: DoublingMilestone['endDate'] | null;
   evolutionPoints: EvolutionPoint[];
   noteCount: number;
-  featuredDriverYear: { row: YearlyGrowthDriverRow; isRunning: boolean } | null;
+  featuredDriverYear: { row: YearlyGrowthDrivers; isRunning: boolean } | null;
 }
 
 export interface StoricoFirstScreenInputs {
@@ -338,10 +344,17 @@ export function composeStoricoFirstScreen(parts: StoricoFirstScreenParts): Stori
 }
 ```
 
-`DoublingMilestone` is `types/assets.ts:793`; `YearlyGrowthDriverRow` is
-`ReturnType<typeof buildYearlyGrowthDrivers>[number]`, declared in this file (what `selectDriverYears` and
-`resolveFeaturedDriverYear`, `lib/utils/storicoSummary.ts:300-305`, are generic over). `getItalyMonthYear` takes
+`DoublingMilestone` is `types/assets.ts:793`; `YearlyGrowthDrivers` is imported from `@/lib/utils/growthDrivers`
+(103: what `buildYearlyGrowthDrivers` returns; no alias is declared). `getItalyMonthYear` takes
 the date (`lib/utils/dateHelpers.ts:110`).
+
+**The composer now runs on the server (UTC) too**: `lib/utils/pensionReturn.ts › valueEffectMonth` (214–217) and
+`resolvePensionReturnStart` (336) read the month with `getItalyMonthYear(date)` in place of
+`getFullYear()`/`getMonth()` — a contribution dated at the Italian midnight of the 1st would fall in the month
+before on the server, and the summary's Driver cell would differ from the page's.
+`__tests__/pensionReturn.test.ts` gains the case (a date at 23:30 UTC of a month's last day → the NEXT month's
+key), red under `TZ=UTC` without the change. The Admin readers return rows in another order than the browser's:
+no function of the composer depends on it, and U3 composes twice with the contributions and the trades reversed.
 
 **The page calls `composeStoricoFirstScreen` too**: `verdict` (279), `strip` (405–413), the header's
 description (465) and Evoluzione's `aside`/`reading` (566–567) become fields of
@@ -413,22 +426,36 @@ history summary' }`. No fallback to the token's uid, ever.
   enabled: !!userId && enabled, staleTime: 60_000, retry: false, queryFn })`, the fetch through
   `authenticatedFetch('/api/history/summary?userId=…')` as `useDashboardOverview` does; a failed request is no
   error for the page (the skeleton stays until the reads land).
-- `components/ui/verdict-strip.tsx`: `onOpen` and `eyebrows` optional; without `onOpen` a cell is a `div` with
-  the same classes and no `active:`/focus styles.
+- `components/ui/verdict-strip.tsx`: `onOpen` optional (`eyebrows` already is); without `onOpen` a cell is a
+  `div` with the same classes, no `active:`/focus styles and no `sr-only` «, apre …» (it opens nothing).
 - `app/dashboard/history/page.tsx`:
   `const summaryQuery = useStoricoSummary(ownerId, loading);` after `composeReadState` (199–202);
   `reloadData` (213–225) also invalidates `queryKeys.history.summary(ownerId)`.
   The loading branch (489–496) becomes: with `summaryQuery.data` — the header with
   `description={summary.headerDescription}`, then the stage of the ready render (`STAGE_WRAPPER_CLASS`,
-  `STAGE_CLASS`, the verdict's cell) holding `<PageVerdict verdict={summary.verdict} ariaLabel="Verdetto sullo
-  storico" strip={<VerdictStrip figures={summary.strip} />} />`, and the grid wrappers
+  `STAGE_CLASS`, the verdict's cell) holding `<PageVerdict verdict={summaryClosedVerdict} ariaLabel="Verdetto sullo
+  storico" strip={<VerdictStrip figures={summary.strip} />} restCollapse={restCollapse} />` — the stage composes
+  as the ready render does, `const summaryClosedVerdict = composeClosedVerdict(summary.verdict, summary.strip);`,
+  and passes the controller's `sections.collapse(VERDICT_REST_SECTION)`, computed before the early returns:
+  below `desktop:` the lead stands alone over «Il perché» as in the ready render, and a rest opened during the
+  summary stage stays open when the reads land — and the grid wrappers
   (`COMPACT_GRID_WRAPPER_CLASS`, `COMPACT_GRID_CLASS` + `desktop:grid-rows-[1fr_auto]`) holding: the lead cell
-  of 561 with `<EvoluzioneTile id={STORICO_EVOLUZIONE_ID} liftedFigures={…as the ready render computes it from
-  summary.strip} {...summary.evoluzione} onAddNote={() => {}} disabled />` when `summary.evoluzione` is not
-  null; a cell `desktop:col-span-4 desktop:row-start-1` with `<TileGridSkeleton verdict={false} cells={[{ span:
+  of 561 with `<EvoluzioneTile id={STORICO_EVOLUZIONE_ID}
+  liftedFigures={[...liftedBlocks(summary.strip, STORICO_EVOLUZIONE_ID).filter(isEvoluzioneLiftedBlock),
+  ...(splitVerdict(summaryClosedVerdict).lead.length > 0 ? (['growth', 'cagr'] as const) : [])]}
+  {...summary.evoluzione} onAddNote={() => {}} disabled />` (the ready render's formula; no `monthNoteLegend`,
+  and the server's points carry no `monthNote`: the AI's month notes are a read of their own, `useMonthNotes`,
+  and arrive with the page, whose own call of `composeStoricoFirstScreen` keeps feeding
+  `withMonthNotes(withMonthDeltas(…), monthNoteViews)`); a cell `desktop:col-span-4 desktop:row-start-1` with `<TileGridSkeleton verdict={false} cells={[{ span:
   12, lines: 7 }, { span: 12, lines: 12 }]} />`; a cell `col-span-full` with `<TileGridSkeleton verdict={false}
   cells={[{ span: 8, lines: 9 }, { span: 12, lines: 6 }]} />`. Without `summaryQuery.data`: today's skeleton.
-  The stage's `ref` and the mobile sections are not mounted in this branch.
+  With `summary.evoluzione === null` (no snapshot) the summary stage is the page's empty branch: the header,
+  `<PageVerdict verdict={summary.verdict} ariaLabel="Verdetto sullo storico" />` and nothing else — no grid
+  wrappers, no skeleton cells.
+  The summary stage's `STAGE_CLASS` div takes `ref={stageRef}` (the callback ref re-attaches when the ready branch
+  mounts its own stage; one branch renders at a time) and its two skeleton cells sit inside a
+  `<div className={INDEX_CLASS}>`: in landscape the verdict and Evoluzione keep the left column and the skeleton
+  the index's place.
 
 ### 4.9 The invalidations that were missing
 
@@ -444,10 +471,15 @@ history summary' }`. No fallback to the token's uid, ever.
 
 ### 4.10 Tooling
 
-- `scripts/mirrorCollections.ts` (10): `'storicoSummaries'` joins `PER_USER_DOCS`.
+- `scripts/mirrorCollections.ts` (10): `'storicoSummaries'` joins `PER_USER_DOCS`; `scripts/mirrorProdAccount.mts`
+  (86) skips it beside `dashboardOverviewSummaries` (recomputed by the app, never copied from production);
+  `scripts/seedCensusE2E.mts` (77) adds it to its own `PER_USER_DOCS`, so every census seed deletes it.
 - The measure: `perf/misure/<date>-<commit>/misura.mjs` is a copy of the photograph's script whose seed and
   unseed (185, 202) also delete `storicoSummaries/{uid}`; a flag `--summary=fresh|stale` (default `stale`: the
-  document deleted before each run; `fresh`: one warm-up request before the timed run).
+  document deleted before each run; `fresh`: one warm-up request before the timed run); for `storico` the copy
+  keeps `ready: ['h1', 'data']` as the first figure, then also waits for `skeletonGone` (up to
+  `SETTLE_TIMEOUT_MS`) before reading the marks, so each run records both the summary's figure and the instant
+  the page's own reads land. The later speed sessions copy THIS script, the most recent one (index § 7, C27).
 
 ## 5. Constraints and traps
 
@@ -475,16 +507,16 @@ history summary' }`. No fallback to the token's uid, ever.
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/materializedSummary.test.ts` (new) | `isPageSummaryStale` on a kind with version 3 and TTL 1 h: no payload, another version, `invalidatedAt`, 23:50 yesterday asked at 00:10 (Rome), 61 minutes old → stale; 59 minutes old today → fresh. `persistPageSummaryAfterResponse`: `update` with `lastUpdateTime` when a read time is given, `create` otherwise, only inside `after()`; codes 6 and 9 → `console.info`, another error → `console.warn`. `markPageSummariesStale`: one merge-set per kind with that kind's version; the first kind failing does not stop the second | drop the day test |
-| U2 | `__tests__/dashboardOverviewService.test.ts`, `__tests__/apiAuthRoutes.test.ts` (unchanged) | green | — |
-| U3 | `__tests__/storicoFirstScreen.test.ts` (new) | on a fixture of 14 snapshots, 2 notes, expenses over two years, 3 trades: `composeStoricoFirstScreen(computeStoricoFirstScreenParts(f))` has `verdict` equal to `buildStoricoVerdict` on the same parts, a strip of two figures whose second label names the running year, `evoluzione.points.length` 14, `noteCount` 2; `JSON.parse(JSON.stringify(x))` equals `removeUndefinedDeep(x)`; no snapshot → `evoluzione` null, `strip` empty; `now` on 1 January 00:30 Rome picks the new year | read `new Date()` instead of `inputs.now` |
+| U2 | `__tests__/dashboardOverviewService.test.ts` (unchanged), the existing cases of `__tests__/apiAuthRoutes.test.ts` (unchanged; U5 adds its own) | green | — (the proof of § 4.3 is that no assertion changes) |
+| U3 | `__tests__/storicoFirstScreen.test.ts` (new) | on a fixture of 14 snapshots, 2 notes, expenses over two years, 3 trades: `composeStoricoFirstScreen(computeStoricoFirstScreenParts(f))` has `verdict` equal to `buildStoricoVerdict` on the same parts, a strip of two figures whose second label names the running year, `evoluzione.points.length` 14, `noteCount` 2; `JSON.parse(JSON.stringify(x))` equals `removeUndefinedDeep(x)`; the same result with the contributions and the trades in reverse order; no snapshot → `evoluzione` null, `strip` empty; `now` on 1 January 00:30 Rome picks the new year | read `new Date()` instead of `inputs.now` |
 | U4 | `__tests__/storicoSummaryService.test.ts` (new; Admin mocked as the overview's test does) | fresh → served with ONE read, `source` `materialized_summary`; stale → six reads in one round, `live_recompute`, the write only in `after()` with the read's `updateTime`; invalidated → recompute; a read failing → the request fails and nothing is written | serve a summary whose `invalidatedAt` is set |
-| U5 | `__tests__/apiAuthRoutes.test.ts` (cases added) | `GET /api/history/summary`: no header → 401 and no read; a token of another account → 403; the owner → 200, `Cache-Control: private, no-store`, `Server-Timing` | drop `assertCanAccessAccount` |
+| U5 | `__tests__/apiAuthRoutes.test.ts` (cases added) | `GET /api/history/summary`: no header → 401 and no read; a token of another account → 403; the owner → 200; a member listed in the owner's `account-access` → 200 on the owner's id; `Cache-Control: private, no-store`, `Server-Timing` | drop `assertCanAccessAccount` |
 | U6 | `__tests__/pageSummaryInvalidation.test.ts` (new) | `invalidateDashboardOverviewSummaryServer('u1', 'r')` writes `dashboardOverviewSummaries/u1` and `storicoSummaries/u1`, each with its own `sourceVersion` | remove the Storico kind from `PAGE_SUMMARY_KINDS` |
-| U7 | `__tests__/settingsRoundTrip.test.ts`, `__tests__/snapshotNoteInvalidation.test.ts` (new), `__tests__/dividendFinalPremiumInvalidation.test.ts` (new) | a settings write that changes `cashflowHistoryStartYear` calls the helper; a note written or removed calls it with `'snapshot_note_updated'`; the premium cleanup calls the server helper only when an expense was deleted | drop each call |
-| U8 | `__tests__/verdictStrip.test.tsx` (new, `dom`; `__tests__/verdictStrip.test.ts` unchanged) | without `onOpen` no `button` is rendered and the figures are; with it, today's buttons | always render buttons |
+| U7 | `__tests__/settingsRoundTrip.test.ts`, `__tests__/snapshotNoteInvalidation.test.ts` (new), `__tests__/dividendFinalPremiumInvalidation.test.ts` (new), `__tests__/dummyDataInvalidation.test.ts` (new) | `generateDummySnapshots` calls the client helper once after its write loop with `'dummy_snapshots_created'`, `deleteAllDummyData` once after its batches with `'dummy_data_deleted'`; a settings write that changes `cashflowHistoryStartYear` calls the helper; a note written or removed calls it with `'snapshot_note_updated'`; the premium cleanup calls the server helper only when an expense was deleted | drop each call |
+| U8 | `__tests__/verdictStripView.test.tsx` (cases added; the component's DOM test) | without `onOpen` no `button` is rendered, the figures are and no «, apre …» text is; with it, today's buttons | always render buttons |
 | U9 | `__tests__/mirrorCollections.test.ts` (case added) | every `collection` of `PAGE_SUMMARY_KINDS` is in `PER_USER_DOCS` | remove `'storicoSummaries'` |
-| X1 | `e2e/history.summary.spec.ts` (new) | cold (no persisted cache), the six Firestore reads held: the verdict's headline and Evoluzione's figure are on screen, at 390 the strip's figures are not buttons, the «Nota» action is disabled; the verdict's text is recorded; released → the same text, the strip's cells are buttons; warm (persisted cache): no request to `/api/history/summary` | — |
-| X2 | the same spec | a note saved, the persisted cache cleared, the page reloaded with the reads held → Evoluzione from the summary shows the «con nota» legend (the invalidation reached the summary) | — |
+| X1 | `e2e/history.summary.spec.ts` (new, 1440) and `e2e/history.summary.mobile.spec.ts` (new, 390); each test first deletes `storicoSummaries/{uid}` through the emulator's Admin REST (as `e2e/daily-snapshots.rules.spec.ts` deletes `dashboardOverviewSummaries/{uid}`), so the first request recomputes on the data the page reads | at 1440: cold (no persisted cache), the six Firestore reads held: the verdict's headline and Evoluzione's figure are on screen, the «Nota» action is disabled; the verdict's text is recorded; released → the same text; warm (persisted cache): no request to `/api/history/summary`. At 390: the same hold, the strip's figures are not buttons; released → they are | `useStoricoSummary(ownerId, false)` (the held stage shows the skeleton only); `onOpen` required again (buttons while held) |
+| X2 | `e2e/history.summary.spec.ts` | a note saved, the persisted cache cleared, the page reloaded with the reads held → Evoluzione from the summary shows the «con nota» legend (the invalidation reached the summary) | drop the helper's call from `updateSnapshotNote` |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -494,16 +526,17 @@ A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `--step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo,secondo --surfaces=storico,panoramica
 --summary=stale --label=esp-32-stale` and the same with `--summary=fresh --label=esp-32-fresh`, `--step=unseed`;
 the bounds of § 2; the `Server-Timing` of one recompute (db, compute) copied into the folder's `README.md` with
-the table. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/history e2e/overview
-e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A throwaway Playwright script, production build on
+the table. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/history
+e2e/mobile-composition.history e2e/overview e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A throwaway Playwright script, production build on
 the emulators, `4g-lento`: screenshots of the summary stage and of the settled page at 390, 768, 1024
 landscape, 1440 (Evoluzione in the same place); an expense added in Cashflow, Storico opened cold → the strip's
 «Risparmio» already counts it; the route called with no token, with another account's token (401, 403); an
 empty account (the verdict alone). D. The impeccable detector on the summary stage at 390 and 1440. E.
 Keyboard and screen reader: the verdict's section is re-mounted when the reads land — it has no live region, so
 nothing is spoken twice (the accessibility tree read before and after); the focus, if it was on the page's
-header actions, stays there. F. The owner, on his phone, on the mirror (`npm run mirror:seed -- <email>`, `mirror:remove` at the
-end): Storico cold, then after adding a movement. G. Throwaway scripts deleted; processes stopped by PID; the
+header actions, stays there. F. The owner, in the 390 × 844 window the session opens on the mirror
+(`npm run mirror:seed -- <email>`, `mirror:remove` at the end; WORKFLOW.md § 2: his phone cannot reach
+emulators bound to 127.0.0.1): Storico cold, then after adding a movement. G. Throwaway scripts deleted; processes stopped by PID; the
 mirror removed.
 
 ## 8. Putting it into service
@@ -523,7 +556,8 @@ document. PR `develop` → `main`; after the deploy the owner opens Storico once
   that do not invalidate (345–348) loses the final-premium cleanup and the dummy data: `migrateAssetLedger` and
   `deleteUpcomingCoupons` stay (two writers). The snapshot note and `cashflowHistoryStartYear` were never in it.
 - `doc/guide/server.md` — the route; `doc/guide/cache-persistita.md` — the summary is not persisted;
-  `doc/guide/e2e-emulatori.md` — the mirror's collection; `doc/guide/velocita.md` — the row.
+  `doc/guide/e2e-emulatori.md` — the mirror's collection; `doc/guide/velocita.md` — a row
+  on top of the table «Le sessioni della velocità (prima → dopo)».
 - SETUP.md — nothing (no env, no rules). CLAUDE.md — «Latest» replaced; Architecture Snapshot names the page
   summaries. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 32 to `implemented`, with the measured afters; § 7 — the contract
@@ -578,7 +612,9 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-29 sia `implemented` nell'indice § 6; poi
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-29, ESP-14 e ESP-20 siano implementate e ritirate (le loro
+righe non sono più nell'indice § 6; app/dashboard/history/page.tsx disegna `composeClosedVerdict` e
+`withMonthNotes`); poi
 `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il tuo «prima»,
 tieni l'output. Due: di' che giorno del mese è oggi in Italia (il censimento gira dal 5 al penultimo
 giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla, niente altro
@@ -591,7 +627,7 @@ lettori spostati (§ 4.4), il modulo puro della prima schermata con la pagina ch
 il servizio e la route (§§ 4.6, 4.7), la chiave, l'hook e lo stadio della pagina (§ 4.8), le
 invalidazioni mancanti (§ 4.9), il mirror e lo script della misura (§ 4.10); poi i test del § 6, la
 misura del § 7 A, i documenti del § 9 (il contratto «a page summary» in AGENTS.md) e la riga 32 di
-doc/esperienza/README.md § 6 a `implemented` con i dopo misurati. OGNI test Vitest del § 6 va visto
+doc/esperienza/README.md § 6 a `implemented` con i dopo misurati. OGNI test nuovo del § 6 va visto
 rosso con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
 riscriverlo. La fase F è sul mirror (`npm run mirror:seed`, `mirror:remove` alla fine): niente cifre
 mie in un file tracciato.
@@ -603,14 +639,14 @@ contiene un `undefined` o una data che non torna uguale dal JSON; una cifra del 
 da quella che la pagina mostra a letture arrivate, su qualunque fixture; uno dei limiti del § 2 non
 è rispettato; una voce di perf/mobile-budget.json si muove; trovi uno scrittore di ciò che la prima
 schermata di Storico legge che non passa dall'invalidazione e che la spec non elenca; una spec di
-e2e/history o e2e/overview diventa rossa.
+e2e/history, e2e/mobile-composition.history o e2e/overview diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — a shared server contract extracted from the overview's and
 reused, a new authorised route, invalidation across writers, performance bounds to hold.
-Estimated size: L (≈ 18 files of code, 9 Vitest files, 2 E2E tests, the measure chain with the
+Estimated size: L (≈ 21 files of code, 10 Vitest files, 3 E2E tests, the measure chain with the
 census, 7 guides).

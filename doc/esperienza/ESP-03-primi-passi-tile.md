@@ -2,12 +2,12 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: ESP-01 (contracts C1, C2), ESP-02 (the
 > route `/dashboard/primi-passi`, contract C3 `lib/utils/primiPassiNarrative.ts`). Written on 2026-12-05; every
-> `file:line` is cited @ a17ae44d (the function's name is the anchor). Owner's point 1; decisions 7, 9, 10, 16.
+> `file:line` is cited @ a17ae44d (the function's name is the anchor). Owner's point 1; decisions 7, 9, 10, 16, 118, 119, 120.
 
 ## 1. The problem today (evidence on the code)
 
 - **After ESP-01 and ESP-02 the Panoramica of a new account is honest and the path exists, but nothing links
-  them**: the route is reachable by URL only (ESP-02 § 8).
+  them**: the route is reachable by URL only: the path's session left it unlinked on purpose.
 - **The Panoramica's rows are a module-level list** — `app/dashboard/page.tsx › OVERVIEW_SECTIONS` (133–143),
   filtered by `resolveOverviewSections` (146–154) on what the payload holds; their ids live in
   `lib/utils/overviewSummary.ts › OVERVIEW_SECTION_IDS` (35–46), and two `Record<OverviewSectionId, …>` must name
@@ -30,19 +30,25 @@ While a step is open, the Panoramica shows a tile «Primi passi» with the three
 that opens the path; the viewer can hide it for good on every device; it ends by itself.
 
 1. The tile shows only when `shouldShowPrimiPassi` says so (contract C2): never in the demo, never while the flags
-   or the viewer's choice are unknown, never with every step done, never at ≥ 3 monthly snapshots. Proof: D1, U
-   tests of ESP-01 (U4).
-2. Below `desktop:` it is the FIRST closed row of the index, its closed aside «Prossimo: …» (decision 16), no answer
-   in the landscape index. Proof: U1, P2, P3.
-3. Below `desktop:` on an account with nothing at all (`passi.untouched`) the page is: the verdict with no strip and
-   no «Il perché», THE tile, «Primi passi» OPEN — no «Il resto della pagina», no other row (decision 7). Proof: D2
-   (`firstRun`), P2 (the screen).
+   or the viewer's choice are unknown, never with every step done, never at ≥ 3 monthly snapshots. Proof: D2, D4,
+   and ESP-01's U4.
+2. Below `desktop:` it is the FIRST closed row of the index, its closed aside «Prossimo: …» (decisions 16, 119), no
+   answer in the landscape index. Proof: U1, P2, P3.
+3. Below `desktop:`, while NO step is «Fatto» (decision 120: decision 7 to the letter — an instrument created and
+   never bought, or a first row deleted again, still reads the first-run screen), the page is: the verdict with
+   no strip and no «Il perché», THE tile, «Primi passi» OPEN — no «Il resto della pagina», no other row. Proof:
+   D2 (`firstRun`), P2 (390), P3 (768 and 1024×768).
 4. At 1440 the tile sits on the first grid row beside THE tile (seven columns), the rest of the grid one row lower,
    no empty cell beside THE tile. Proof: P1.
 5. The action reads «Comincia», «Continua» once a step is done, and opens `/dashboard/primi-passi`. Proof: U1, D1.
 6. «Nascondi» writes `primiPassiHidden: true` on the VIEWER's `userPreferences`, the tile leaves at once, the focus
-   lands on the verdict, and it does not come back on reload nor on another device (decision 9). Proof: H1, D3, P4.
-7. An account that existed before sees no tile and makes no extra Firestore read. Proof: D4.
+   lands on the verdict, and it does not come back on reload nor on another device (decision 9), on any account
+   that viewer sees (decision 118). Proof: H1, D3, P4 (the write, the focus, the reload); the toast of a failed
+   write: § 7 D.
+7. An account with every step done, or with three monthly snapshots or more, sees no tile and makes no extra
+   Firestore read (the preferences read is not even enabled); an older account with fewer than three snapshots
+   and a step open sees the tile like a new one. Proof: D4 (every step done), D2 (three snapshots → the service
+   never called).
 8. `mobile:census` and `mobile:budget` green with `perf/mobile-budget.json` untouched; `perf:budget` green. Proof:
    the three commands.
 
@@ -50,7 +56,9 @@ that opens the path; the viewer can hide it for good on every device; it ends by
 
 **The owner's (index § 3):** 7 (the empty account below desktop; the DESIGN sentence by hand) · 9 (one tap, every
 device, the viewer's own choice) · 10 (ends by itself at three monthly snapshots) · 16 (the closed row says
-«Prossimo: …»).
+«Prossimo: …») · 118 («Nascondi» is per person: one choice on the viewer's own document, for every account they
+see) · 119 (with instruments created and none bought the closed row reads «Prossimo: il primo acquisto», a fourth
+wording beside 16's three) · 120 (the first-run composition below desktop holds while no step is «Fatto»).
 
 **Adopted here, reversible (index § 4):**
 
@@ -64,7 +72,8 @@ device, the viewer's own choice) · 10 (ends by itself at three monthly snapshot
   `doc/guide/prima-schermata-misure.md`).
 - (f) A failed write of «Nascondi» is a toast; the tile stays.
 
-**Overturned:** the jury's `localStorage` dismissal (by decision 9).
+**Overturned:** the jury's `localStorage` dismissal (by decision 9); the jury's «own full-width row after THE
+tile» (by choice (a): in a sparse grid it leaves seven empty columns beside THE tile).
 
 ## 4. Solution
 
@@ -92,16 +101,19 @@ of persisted payloads names it. No `PERSIST_CACHE_VERSION` bump (a new key, no s
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
-import { getUserPreferences, setUserPreferences, type UserPreferences } from '@/lib/services/userPreferencesService';
+import type { UserPreferences } from '@/lib/services/userPreferencesService';
 
 /**
  * The signed-in user's own preferences document, by THEIR uid — never the owner's of a shared account.
  * `enabled` lets a reader skip the read when nothing on screen depends on it.
+ *
+ * The service is loaded with `import()`, never statically: it imports `firebase/firestore`, and this hook
+ * sits in the Panoramica's static graph.
  */
 export function useUserPreferences(userId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.userPreferences.byUser(userId ?? ''),
-    queryFn: () => getUserPreferences(userId as string),
+    queryFn: async () => (await import('@/lib/services/userPreferencesService')).getUserPreferences(userId as string),
     enabled: !!userId && enabled,
     staleTime: 5 * 60 * 1000,
   });
@@ -113,6 +125,7 @@ export function useHidePrimiPassi(userId: string | undefined) {
   return useMutation({
     mutationFn: async () => {
       if (!userId) throw new Error('No signed-in user');
+      const { setUserPreferences } = await import('@/lib/services/userPreferencesService');
       await setUserPreferences(userId, { primiPassiHidden: true });
     },
     onSuccess: () => {
@@ -126,7 +139,8 @@ export function useHidePrimiPassi(userId: string | undefined) {
 }
 ```
 
-`scripts/mirrorCollections.ts` and `scripts/seedCensusE2E.mts` already carry `userPreferences`: untouched.
+H1 and D2 mock the module with `vi.mock`, which also covers `import()`. `scripts/mirrorCollections.ts` and
+`scripts/seedCensusE2E.mts` already carry `userPreferences`: untouched.
 `firestore.rules`: untouched (no field list on the document).
 
 ### 4.2 The words — additions to `lib/utils/primiPassiNarrative.ts` (contract C3, written here)
@@ -146,9 +160,14 @@ const NEXT_OBJECT: Record<PrimoPassoId, string> = {
   snapshot: 'il primo snapshot',
 };
 
-/** The closed row's aside (The Closed-Row Rule: words, no count). Empty when nothing is left. */
+/**
+ * The closed row's aside (The Closed-Row Rule: words, no count). Empty when nothing is left. With
+ * instruments created and none bought the next thing is the purchase, not the instrument.
+ */
 export function describePrimiPassiAside(passi: PrimiPassi): string {
-  return passi.next ? `Prossimo: ${NEXT_OBJECT[passi.next]}` : '';
+  if (!passi.next) return '';
+  const createdNotBought = passi.next === 'strumento' && passi.steps[0].state === 'created-not-bought';
+  return `Prossimo: ${createdNotBought ? 'il primo acquisto' : NEXT_OBJECT[passi.next]}`;
 }
 
 function missingName(step: PrimoPasso): string {
@@ -220,7 +239,7 @@ page has nothing else to move: an account past its first steps never downloads i
     passi: PrimiPassi | null;
     /** The tile is on the page. */
     show: boolean;
-    /** The tile is on the page AND the account holds nothing at all: the first-run screen below `desktop:`. */
+    /** The tile is on the page AND no step is done yet: the first-run screen below `desktop:`. */
     firstRun: boolean;
     /** Resolves true when the choice was stored, false when the write failed. */
     hide(): Promise<boolean>;
@@ -250,17 +269,20 @@ page has nothing else to move: an account past its first steps never downloads i
       }
     };
 
-    return { passi, show, firstRun: show && passi !== null && passi.untouched, hide, hiding: mutation.isPending };
+    const noStepDone = passi !== null && passi.steps.every((step) => step.state !== 'done');
+    return { passi, show, firstRun: show && noStepDone, hide, hiding: mutation.isPending };
   }
   ```
 
   The page calls `usePrimiPassiTile(overview?.flags, user?.uid, isDemo)` — `user.uid` is the VIEWER, never
-  `ownerId`; `isDemo` from `useDemoMode()` — and reads `passi` from it (the `useMemo` of ESP-01 § 4.3 is replaced
+  `ownerId`; `isDemo` from `useDemoMode()` — and reads `passi` from it (the page's `useMemo` that builds `passi`, there since the signal's session, is replaced
   by the hook's `passi`; below, `primiPassi`, `showPrimiPassi` and `firstRun` are its `passi`, `show` and
   `firstRun`). A failed preferences read leaves `data` undefined: the tile stays hidden.
 - **The rows.** `OVERVIEW_SECTIONS` gains `{ id: OVERVIEW_SECTION_IDS.primiPassi, eyebrow: 'Primi passi' }` FIRST;
-  `resolveOverviewSections` takes `primiPassi: boolean` (the row present) and `firstRun: boolean`, and returns `[]`
-  when `firstRun` — so `useMobileSections` knows no row, `PageRest` is not rendered and the tile gets no
+  `resolveOverviewSections(present: { primiPassi: boolean; firstRun: boolean; costs: boolean; goals: boolean;
+  expenseStats: boolean; ownership: boolean })` returns `[]` when `present.firstRun` and keeps the «Primi passi»
+  row only when `present.primiPassi`; the page's `useMemo` passes `primiPassi: showPrimiPassi, firstRun` and lists
+  both in its dependencies — so `useMobileSections` knows no row, `PageRest` is not rendered and the tile gets no
   `collapse`. `const firstScreenOnly = firstRun && sections.compact;`.
 - **The first-run screen** (`firstScreenOnly`): `OverviewVerdict` receives no `strip` and no `restCollapse`;
   `PageRest` and every row cell but the tile's are not rendered (`{!firstScreenOnly && …}` around `PageRest` and
@@ -288,8 +310,12 @@ page has nothing else to move: an account past its first steps never downloads i
 
 - **DESIGN.md → The First-Screen Rule**, after «…no strip, no «Il resto della pagina» (The
   Absence-Has-Three-Names Rule)»: add by hand «— on the Panoramica that empty state is the «Primi passi» tile,
-  open after THE tile, until the first datum exists (2026-12)». Nothing else in DESIGN.md changes; the file is
-  never regenerated.
+  open after THE tile, until the first step is done (2026-12)».
+- **DESIGN.md → The Tile Grid Rule**, the Panoramica's spans, by hand: «Spans on the Panoramica: Patrimonio 5 (2
+  rows; 3 while «Primi passi» shows) · Primi passi 7 (row 1, only while a first step is open) · Sintesi 3 ·
+  Cashflow 4 / Composizione 3 · Costi 2 · Obiettivi 2 / Spese 4 · Entrate 4 · Asset principali 4 / Intestatari
+  12» (the last row is also corrected to what the code holds today: 4 · 4 · 4). Nothing else in DESIGN.md
+  changes; the file is never regenerated.
 - **PRODUCT.md:44** rewritten: «Onboarding is three first steps — an instrument, a Cashflow row, a snapshot —
   derived from the data and never stored: a «Primi passi» tile on the Panoramica until they are done (hidden with
   one tap, gone by itself after three monthly snapshots), a path of one question per screen that opens the
@@ -305,7 +331,8 @@ page has nothing else to move: an account past its first steps never downloads i
 - **The Absence-Has-Three-Names Rule**: unknown is not «to do». Here: an absent flag, an unread or failed
   preferences document and a restored payload without the flags all hide the tile.
 - **Shared account**: the steps are the OWNER's (the payload is read on `ownerId`), the choice to hide is the
-  VIEWER's (`user.uid`): a co-owner who hides it hides it for themself only.
+  VIEWER's (`user.uid`): a co-owner who hides it hides it for themself only, and on every account they see —
+  their own included (decision 118).
 - **Demo**: `useDemoMode()`; the preferences read is not even enabled.
 - **Persisted cache** (`doc/guide/cache-persistita.md`): a key under a persisted prefix carries a uid right after
   the prefix (`resolvePersistedOwner`) — `['user-preferences', uid]` does; `__tests__/persistCache.test.ts` lists
@@ -319,18 +346,18 @@ page has nothing else to move: an account past its first steps never downloads i
 
 | # | Level · file | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | unit · `__tests__/primiPassiNarrative.test.ts` | aside for each `next` («Prossimo: il primo strumento / la prima voce / il primo snapshot»), `''` when done; reading with three, two, one missing and with `created-not-bought` («il primo acquisto»); action «Comincia» at zero, «Continua» with one done | join the last name with a comma |
+| U1 | unit · `__tests__/primiPassiNarrative.test.ts` | aside for each `next` («Prossimo: il primo strumento / la prima voce / il primo snapshot»), «Prossimo: il primo acquisto» at `created-not-bought`, `''` when done; reading with three, two, one missing and with `created-not-bought` («il primo acquisto»); action «Comincia» at zero, «Continua» with one done | join the last name with a comma; read `NEXT_OBJECT` alone for the aside |
 | U2 | unit · `__tests__/overviewSummary.test.ts` | both records carry the new id: aside from the flags, `''` on a payload without them; closed answer `null` | read absent flags as zeros |
 | U3 | unit · `__tests__/persistCache.test.ts` | `['user-preferences', 'u1']` resolves owner `u1`; the demo uid is not persisted | drop the prefix |
 | H1 | hook · `__tests__/useUserPreferences.test.tsx` (new, `dom`) | disabled → the service is never called; enabled → `data`; `useHidePrimiPassi` writes `{ primiPassiHidden: true }` for the user and sets the cache only after the write resolves; a rejected write leaves the cache as it was | set the cache before the write |
 | D1 | dom · `__tests__/primiPassiTile.test.tsx` (new) | three items with label and state for a mixed `passi`; the link's `href` is `PRIMI_PASSI_ROUTE` and its label follows the progress; «Nascondi» calls `onHide`, disabled while `hiding` | hard-code «Comincia» |
-| D2 | hook · `__tests__/usePrimiPassiTile.test.tsx` (new, `dom`; the preferences service mocked) | untouched flags + preferences `{}` → `show` and `firstRun` true; one instrument held → `show` true, `firstRun` false; preferences still loading → `show` false; `primiPassiHidden: true` → `show` false; demo → `show` false and the service never called | read an unread document as «not hidden» |
+| D2 | hook · `__tests__/usePrimiPassiTile.test.tsx` (new, `dom`; the preferences service mocked) | untouched flags + preferences `{}` → `show` and `firstRun` true; an instrument created and never bought, nothing else → `firstRun` still true; one instrument held → `show` true, `firstRun` false; one step open with `snapshotCount` 3 → `show` false and the service never called; preferences still loading → `show` false; `primiPassiHidden: true` → `show` false; demo → `show` false and the service never called | read an unread document as «not hidden»; derive `firstRun` from `passi.untouched` |
 | D3 | hook · same | `hide()` writes on the uid passed as `viewerId` and resolves true, after which `show` is false; a rejected write resolves false and `show` stays true | resolve true on a rejection |
 | D4 | hook · same | complete flags (every step done) → the preferences service is never called | enable the read always |
-| P1 | e2e · `e2e/overview.spec.ts` (`patchOverview` with the three flags at zero) | at 1440: the tile's box is right of THE tile's and top-aligned with it; Sintesi's top is below the tile's bottom; no grid cell beside THE tile is empty (THE tile's bottom ≥ Composizione's bottom − 1) | give the cell `desktop:col-span-12` |
-| P2 | e2e · `e2e/overview.mobile.spec.ts` | at 390, untouched: no «Il resto della pagina», the tile open with «Comincia»; with `assetDocCount: 1, assetCount: 1`: the tile is the first closed row, aside «Prossimo: la prima voce»; no horizontal scroll | put the row after Sintesi |
-| P3 | e2e · `e2e/overview.tablet.spec.ts` | 768: the open first-run tile spans both columns; 1024×768: the row is the first of the index and shows its aside | drop `WIDE_CELL_CLASS` |
-| P4 | e2e · `e2e/primi-passi.spec.ts` (the throwaway user of ESP-02) | the fresh user's Panoramica shows the tile → «Comincia» lands on the path → back → «Nascondi» → the tile is gone → reload → still gone; `userPreferences/{uid}.primiPassiHidden` is true | write to `localStorage` instead |
+| P1 | e2e · `e2e/overview.spec.ts` (`patchOverview` with the untouched flags, written whole: `flags: { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false }` — `patchOverview` merges onto the real flags of `test@example.com`, whose steps are all done) | at 1440: the tile's box is right of THE tile's and top-aligned with it; Sintesi's top is below the tile's bottom; no grid cell beside THE tile is empty (THE tile's bottom ≥ Composizione's bottom − 1) | give the cell `desktop:col-span-12` |
+| P2 | e2e · `e2e/overview.mobile.spec.ts` | at 390, the untouched flags of P1: no «Il resto della pagina», the tile open with «Comincia»; with one instrument held (`flags: { assetCount: 1, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, snapshotCount: 0, hasExpenses: false }`): the tile is the first closed row, aside «Prossimo: la prima voce»; no horizontal scroll | put the row after Sintesi |
+| P3 | e2e · `e2e/overview.tablet.spec.ts` | 768, the untouched flags of P1: the open tile spans both columns; 1024×768, untouched: the index holds the open tile alone — no «Il resto della pagina», no other row — and the verdict has no strip; 1024×768, the one-instrument flags of P2: the row is the first of the index and shows its aside | drop `WIDE_CELL_CLASS`; render `PageRest` when `firstRun` |
+| P4 | e2e · `e2e/primi-passi.spec.ts` (a test of its own with a SECOND throwaway user, created as ESP-02's P1 creates its own — the Auth emulator's REST API, the two documents registration writes — and deleted with its documents in `afterAll`; never the user ESP-02's walk completes) | the fresh user's Panoramica shows the tile → «Comincia» lands on the path → back → «Nascondi» → the tile is gone and the focused element is the verdict's box (`#panoramica-verdetto`, `OVERVIEW_VERDICT_ID`) → reload → still gone; `userPreferences/{uid}.primiPassiHidden` is true | write to `localStorage` instead; drop the focus call |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -345,7 +372,9 @@ Expected outcome declared first. Emulators; phases B–E by a throwaway Playwrig
   the tile is the first closed row «Prossimo: la prima voce»; the action reads «Continua». After the expense and
   the snapshot: no tile.
 - D. Under the UI: «Nascondi» on a second fresh user writes `primiPassiHidden: true` on that user's
-  `userPreferences` and nothing else; `colorTheme`, if present, is intact (merge).
+  `userPreferences` and nothing else; `colorTheme`, if present, is intact (merge). The failed write: on a third
+  fresh user the script aborts the page's Firestore write requests with `page.route` for the click — the toast
+  «Errore nel nascondere i primi passi» shows and the tile stays (no test of § 6 covers the toast).
 - E. Negative: shared account — a co-owner of the second user's account (granted through the emulator) sees the
   tile again (their own choice is unset) while the owner does not; the demo uid sees none. A third fresh user with
   three monthly snapshots planted and no expense: no tile.
@@ -358,14 +387,16 @@ Expected outcome declared first. Emulators; phases B–E by a throwaway Playwrig
 No rule, no index, no migration. Measures: `npm run perf:budget` (`/dashboard` inside its ceiling: the tile is a
 lazy chunk; a raise of at most 1 KB gz with `raisedBy` and the register row), then `npm run mobile:census --
 --email=census@example.com` and `npm run mobile:budget` on the same :3200 build — expected unchanged, the fixture
-being a complete account. With phases A–E closed and the commit in `develop`, the owner opens the PR `develop` →
-`main`; phase F follows it.
+being a complete account. Phases A–E in the session, phase F by the owner on the emulators; once F is closed and
+the commit is in `develop`, the owner opens the PR `develop` → `main` (index § 8 rule 14).
 
 ## 9. Documentation
 
 - `doc/guide/primi-passi.md` — § La tile: when it shows (the four endings), the two compositions, the viewer's
   choice and where it is stored, § Per-page blind spots: a restored copy of the preferences can show the tile for
-  one read on a device where it was hidden elsewhere; hidden is for good; a co-owner's choice is their own; an
+  one read on a device where it was hidden elsewhere; hidden is for good; a co-owner's choice is their own and
+  holds on every account they see, their own included (decision 118); the tile's chunk is lazy, so its cell is
+  empty for one round trip; an
   account that follows its net worth alone loses the tile at the third snapshot; deleting the last expense of a
   young account brings the step back.
 - `doc/guide/panoramica.md` — the row in § Composizione mobile (first row, the first-run screen), the 1440 layout
@@ -373,11 +404,13 @@ being a complete account. With phases A–E closed and the commit in `develop`, 
 - `doc/guide/prima-schermata-misure.md` — the tile recorded as not measured (the fixture is complete), with the
   reason.
 - `doc/guide/cache-persistita.md` — the new persisted prefix.
+- `doc/guide/velocita.md` § Registro dei tetti alzati — the row of `/dashboard` only if its ceiling was raised
+  (with its `raisedBy`).
 - `doc/guide/account-condiviso-demo.md` — one line: the steps are the owner's, the choice to hide the viewer's.
 - DESIGN.md and PRODUCT.md — § 4.6, by hand.
 - AGENTS.md § 3 — the stubs touched, at equal or shorter length.
 - CLAUDE.md — a Key Features line «**Primi passi**: «cosa mi manca per cominciare?» … doc/guide/primi-passi.md»;
-  «Latest» REPLACED whole; under 20.000 characters.
+  «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10).
 - README.md — the feature in the list of what the user sees; `Draft Release Temp.md` — the entry for the whole
   feature (signal, path, tile).
 - `doc/esperienza/README.md` § 6 — the row of 03 to `implemented`.
@@ -454,4 +487,4 @@ committa. A commit in develop, ricordami la PR develop → main (regola dell'ind
 
 Model: **Opus 5.5**, effort **medium** — an M spec on a composed first screen (the mobile budget, the tablet
 stage, the desktop grid) with a persisted-cache key and the shared account's viewer/owner split. Estimated size: M
-(three new files, about ten touched, 13 tests).
+(three new files, about ten touched, 12 tests).

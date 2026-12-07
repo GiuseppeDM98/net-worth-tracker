@@ -1,7 +1,8 @@
 # ESP-68 — Temi: the seasonal layer, and «Natale»
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39 (the theme's module as the home of
-> an on-demand store, `chartPaint` in `lib/constants/themeCostume.ts`). Written on 2026-12-06; every `file:line`
+> an on-demand store, `chartPaint` in `lib/constants/themeCostume.ts`), on ESP-23 (the preferences' service behind
+> `import()`: `loadUserPreferences`) and on ESP-38 (the second script in `<head>`, Aspetto's «App» tile). Written on 2026-12-06; every `file:line`
 > is cited @ a17ae44d. Decisions **77**, **78**, **94** (a layer over every theme, switched on by the Italian
 > month, with a switch per person), **106** (the comp, whole: [comp/13-natale-default.html](comp/13-natale-default.html),
 > [comp/13-natale-notturno.html](comp/13-natale-notturno.html), [comp/13-natale-vetrata.html](comp/13-natale-vetrata.html),
@@ -74,6 +75,9 @@ chose it over the comp's full size (about 30px of the first screen) and over no 
 - The snow's white and its cold edge are the layer's only colours of its own; they are literals in
   `components/seasons/natale.tsx` and in the drift's data URI, which no scan of `components/costumes/` reads.
 - The switch's words: «Decorazioni di stagione»; the tile's label «Stagione».
+- A phone held sideways is 768px wide or more and takes the full string: decision 112 is written on the width, as every breakpoint of the shell is.
+- Under Vitest the layer is off too: the build's default is ON there (no emulator variable), so `__tests__/domSetup.ts` stores `'off'` under `seasonal-layer` before each test and the suites that render `ColorThemeProvider` read the same in every month; a test that wants the layer stores `'on'`.
+- The layer has a guide of its own, `doc/guide/temi-stagioni.md`: `temi.md` is at its ~500 lines since the costumes (decision 114 split it once already), and keeps a stub.
 
 **Overturned.** Nothing.
 
@@ -148,8 +152,8 @@ export function buildSeasonInitScript(seasonMonths: Readonly<Record<string, numb
 export const SEASON_INIT_SCRIPT = buildSeasonInitScript(SEASON_MONTH, SEASON_DEFAULT_ON);
 ```
 
-`app/layout.tsx`: a second `<script dangerouslySetInnerHTML={{ __html: SEASON_INIT_SCRIPT }} />` right after the
-theme's (line 112), in `<head>`; `suppressHydrationWarning` on `<html>` already covers the attribute.
+`app/layout.tsx`: a `<script dangerouslySetInnerHTML={{ __html: SEASON_INIT_SCRIPT }} />` right after the
+theme's (line 112 @ a17ae44d), in `<head>`, and before the capture of the install offer (`INSTALL_PROMPT_CAPTURE_SCRIPT`, there since the installable app): the order is theme, season, capture — the two the first paint reads, then the one that only listens. `suppressHydrationWarning` on `<html>` already covers the attribute.
 
 ### 4.2 `lib/constants/themeCostume.ts` — what a layer draws
 
@@ -175,7 +179,7 @@ seasonalLayer?: boolean;`.
 
 ### 4.4 `contexts/ColorThemeContext.tsx` — the switch, the season, the parts
 
-After the costume's on-demand store (ESP-39):
+After the costume's on-demand stores (the parts' and the icons', made by `createCostumeStore`, whose keys are `ColorTheme`: the season keeps a store of its own):
 
 ```ts
 // ─── The seasonal layer ──────────────────────────────────────────────────────
@@ -202,7 +206,14 @@ function readSeasonSwitch(): boolean {
   }
 }
 
-const readSeason = (): Season | null => (readSeasonSwitch() ? seasonOfMonth(italyMonthOf(new Date())) : null);
+/** The layer worn now: the rule U1 holds (`resolveSeason`), on the device's instant and key. */
+const readSeason = (): Season | null => {
+  try {
+    return resolveSeason(new Date(), localStorage.getItem(SEASON_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+};
 const readServerSeason = (): Season | null => null;
 const readServerSeasonSwitch = (): boolean => SEASON_DEFAULT_ON;
 
@@ -264,7 +275,7 @@ export const SEASON_LOADER_NAMES = Object.keys(SEASON_LOADERS) as Season[];
   }, [season]);
 ```
 
-the Firestore sync (line 103) gains, beside the theme's line,
+the Firestore sync (line 103 @ a17ae44d; it reads the service through `loadUserPreferences()` since Firestore left the root) gains, beside the theme's line,
 `if (typeof prefs.seasonalLayer === 'boolean') writeSeasonSwitch(prefs.seasonalLayer);` — a preference without
 the field leaves the device's key alone — and the provider declares
 
@@ -272,10 +283,13 @@ the field leaves the device's key alone — and the provider declares
   function setSeasonEnabled(on: boolean) {
     writeSeasonSwitch(on);
     if (user) {
-      setUserPreferences(user.uid, { seasonalLayer: on });
+      // The service arrives on demand, as for the theme's write: a static import puts Firestore back in the root.
+      void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { seasonalLayer: on }));
     }
   }
 ```
+
+(`loadUserPreferences` is the module's `() => import('@/lib/services/userPreferencesService')`, which the theme's sync and write already use.)
 
 After `useCostumeParts`:
 
@@ -415,8 +429,8 @@ After the costume section's closing banner (line 1102):
 
 ```css
 /* ─── Season layer (DESIGN.md → The Season Rule) ── */
-/* A layer over whatever theme is on, in its Italian month, for who keeps the switch on (doc/guide/temi.md
-   § Lo strato di stagione). `data-season` on <html> is its one gate: it declares no theme token and paints no
+/* A layer over whatever theme is on, in its Italian month, for who keeps the switch on
+   (doc/guide/temi-stagioni.md). `data-season` on <html> is its one gate: it declares no theme token and paints no
    surface. Three things: the string at the top of the page, one thing on the top edge of an open page tile, a
    drawing in the sidebar's empty stretch. Screen only; below 768px the string is two-thirds its size. */
 .season-top,
@@ -522,7 +536,7 @@ After the costume section's closing banner (line 1102):
       display: flex;
       flex: 1 1 0;
       min-height: 0;
-      align-items: flex-end;
+      align-items: center;
       justify-content: center;
       overflow: hidden;
       container-type: size;
@@ -559,7 +573,7 @@ export function describeSeasonLayer(enabled: boolean, season: Season | null): Na
 ```
 
 (`import type { Season } from '@/lib/constants/colorTheme'`; `prose` is the module's own helper.) In
-`components/settings/tabs/AspettoTab.tsx`, right after the «Tema colori» cell (it closes at line 118):
+`components/settings/tabs/AspettoTab.tsx`, after the «Tema colori» cell, the tab's last in the source (it closes at line 118 @ a17ae44d; since the «App» tile that cell sits on the right over two rows, so from `desktop:` «Stagione» falls in the left column under «Modalità» and «App»):
 
 ```tsx
       {/* Stagione — the seasonal layers' switch, synced on the account */}
@@ -578,14 +592,16 @@ export function describeSeasonLayer(enabled: boolean, season: Season | null): Na
 ```
 
 with `const { colorTheme, setColorTheme, season, seasonEnabled, setSeasonEnabled } = useColorTheme();` and
-`Switch` from `@/components/ui/switch`. Like the theme, the switch saves itself and marks no tab.
+`Switch` from `@/components/ui/switch`. Like the theme, the switch saves itself and marks no tab; the file's header says so: «both choices save themselves (the mode through next-themes, per device; the theme through `ColorThemeContext`, on the account)» becomes «the three choices save themselves (the mode through next-themes, per device; the theme and the seasonal layers' switch through `ColorThemeContext`, on the account)», the sentence on the «App» tile kept.
 
 ### 4.9 The E2E helper — `e2e/seasonLayer.ts` (new)
 
 `wearSeason(page, uid, instant)`: reads `userPreferences/{uid}` on the emulator, PATCHes `seasonalLayer: true`
-with an `updateMask` (the pattern of `e2e/themeEgeo.ts:16-33`), calls `page.clock.setFixedTime(instant)` (the
-call `e2e/mobile-composition.hof.mobile.spec.ts:50` already uses) and returns a function that puts the document
-back; a spec calls it in `try`/`finally`. The instant of the specs is `2026-12-15T12:00:00+01:00`.
+with an `updateMask` (the pattern of `e2e/themeEgeo.ts:16-33`), adds a `page.addInitScript` that writes `'on'`
+under `seasonal-layer` ONLY when the key is absent — so the `<head>` script reserves the string on the first
+paint of an emulator build, and a switch turned off in Aspetto survives X1's reload —, calls
+`page.clock.setFixedTime(instant)` (the call `e2e/mobile-composition.hof.mobile.spec.ts:50` already uses) and
+returns a function that puts the document back; a spec calls it in `try`/`finally`. The instant of the specs is `2026-12-15T12:00:00+01:00`.
 
 ## 5. Constraints and traps
 
@@ -614,8 +630,18 @@ back; a spec calls it in `try`/`finally`. The instant of the specs is `2026-12-1
   banner and reads none.
 - **Print**: everything but the two `display: none` and the keyframes is inside `@media screen`; the book's print
   shell (`app/globals.css:1237-1241`) needs no line.
-- **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`), and
-  a write the rules refuse leaves the device's key as the truth for that device.
+- **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`). A
+  co-owner writes their own `userPreferences/{uid}`; in demo the write is allowed (`isOwner`) and lands on the
+  demo account's one document, so a visitor who turns the switch off turns it off for every demo visitor at
+  their next sign-in — as the theme does today.
+- **The preferences' service stays behind `import()`** (`loadUserPreferences`): a static import of
+  `userPreferencesService` in the context puts Firestore back in every route's first load;
+  `__tests__/firestoreOffTheRoot.test.ts` holds it and is in § 7.A's Vitest run.
+- **Vitest is not an emulator build**: `SEASON_DEFAULT_ON` is `true` there, so `__tests__/domSetup.ts` stores
+  `'off'` under `seasonal-layer` before each test (§ 3); U3, U5 and U6 store `'on'` themselves where they want
+  the layer.
+- **`position: relative` on every open tile** moves the containing block of an `absolute` descendant that
+  today hangs from an ancestor outside the tile: § 7.C reads every composed page with the layer on and off.
 
 ## 6. Tests per level (each with the mutation that proves it)
 
@@ -624,26 +650,27 @@ back; a spec calls it in `try`/`finally`. The instant of the specs is `2026-12-1
 | U1 | `__tests__/season.test.ts` (new) | `italyMonthOf` equals `getItalyMonth` on `2026-11-30T23:30:00Z` (12), `2026-12-31T23:30:00Z` (1), `2026-07-31T22:30:00Z` (8), `2026-08-31T21:59:00Z` (8), `2026-03-15T12:00:00Z` (3); `seasonOfMonth(12)` is `'natale'`, every other month `null`; `isSeasonEnabled`: `'on'` true and `'off'` false under both defaults, `null` and `'x'` the default; `resolveSeason` in December: `'natale'` with `null` + default on, `null` with `'off'`, `null` with `null` + default off, `'natale'` with `'on'` + default off | read the month with `date.getUTCMonth() + 1` |
 | U2 | `__tests__/season.test.ts` | the script run in a VM (`runInNewContext`, as `__tests__/colorTheme.test.ts:31`) with a `Date` fixed on 15 December: sets `data-season="natale"` for a `null` key and default on, for `'on'` and default off; sets nothing for `'off'`, for a `null` key and default off, on 15 March, and when `localStorage.getItem` throws | drop `s!=='on'&&` from the script |
 | U3 | `__tests__/seasonLayer.test.tsx` (new, `dom`) | `SeasonTop` without parts: an empty `.season-top[aria-hidden="true"]`; with Natale's parts: thirty-two `.season-swag`, four `.season-bulb` each, the fills `var(--chart-1)`, `-3`, `-2`, `-5`, `-4` in that order along the string, no element with a `tabindex` or a role; `SeasonSide`: one `svg` of 132 × 148 with six baubles | read the slot as `BULB_SLOTS[place]` |
-| U4 | `__tests__/themeSeason.test.ts` (new) | the section between «Season layer» and «End of season layer»: every selector but the reset's starts with `html[data-season`; the only custom properties declared start with `--season-`; no `var(--costume-`; every `animation:` is inside `(prefers-reduced-motion: no-preference)`; every rule but the reset, the keyframes and the `@layer base` rule is inside `@media screen`; the tile rules name `#page-main` and `:not([data-state='closed'])`; the phone's height (23px) is two-thirds of the wide one (34px) to the pixel | move the bulb's `animation` out of the reduced-motion block |
-| U5 | `__tests__/aspettoTab.test.tsx` (extended) | the tile «Stagione»: a switch named «Decorazioni di stagione» whose state is the context's; a click calls `setSeasonEnabled(false)`; the three readings of `describeSeasonLayer` | pass `!seasonEnabled` to `checked` |
-| U6 | `__tests__/seasonStore.test.tsx` (new, `dom`) | with the clock on 15 December (`vi.setSystemTime`) and the key `'on'`: the provider gives `season` `'natale'`, sets the attribute and calls the loader once; `setSeasonEnabled(false)` writes `'off'`, removes the attribute and calls `setUserPreferences(uid, { seasonalLayer: false })`; a synced `seasonalLayer: true` writes `'on'`; a preference without the field leaves the key alone; on 15 March the season is `null` and no loader runs; `SEASON_LOADER_NAMES` equals `SEASONS` | write the preference without the key (`writeSeasonSwitch` removed from the setter) |
-| X1 | `e2e/season.natale.spec.ts` (new) | at 1440 × 1200 on 15 December with the layer worn: `html[data-season="natale"]`; `.season-top` 34px high at the top of `<main>` with at least nine swags shown; the first tile's `::before` has a background image and a top of −8px; a dialog opened from the page has no `::before` content; the fir is shown, and hidden at 1440 × 700; `layoutShiftSince` 0 while the layer's chunk is held and then released; under `emulateMedia({ media: 'print' })` the string is `display: none` and the tile's `::before` has no content; the switch turned off in Aspetto removes all three and a reload keeps them off; on 15 March nothing is there | remove `<SeasonTop />` from the layout |
-| X2 | `e2e/season.natale.mobile.spec.ts` (new) | at 390: `.season-top` 23px high; the page header's top is 11px lower than in the same page with the layer off; a closed row has no `::before` content and an opened one has; no `.season-side` is displayed; no horizontal overflow | set `--season-scale` to 1 below 768px |
-| X3 | `e2e/season.natale.tablet.spec.ts` (new) | on both tablet viewports: the string 34px high, no fir, no horizontal overflow | show `.season-side` from 768px |
+| U4 | `__tests__/themeSeason.test.ts` (new) | the section between «Season layer» and «End of season layer»: every style rule's selector but the reset's starts with `html[data-season` (the frames of `@keyframes season-bulb` are not style rules); the only custom properties declared start with `--season-`; no `var(--costume-`; every `animation:` is inside `(prefers-reduced-motion: no-preference)`; every rule but the reset, the keyframes and the `@layer base` rule is inside `@media screen`; the tile rules name `#page-main` and `:not([data-state='closed'])`; the phone's height (23px) is two-thirds of the wide one (34px) to the pixel | move the bulb's `animation` out of the reduced-motion block |
+| U5 | `__tests__/aspettoTab.test.tsx` (extended; the file renders the real provider) | the tile «Stagione»: a switch named «Decorazioni di stagione», unchecked with the key `'off'` and checked with `'on'`; a click on the checked switch writes `'off'` under `seasonal-layer` | pass `!seasonEnabled` to `checked` |
+| U5b | `__tests__/settingsNarrative.test.ts` (extended) | the three readings of `describeSeasonLayer`: off, on in December, on in any other month | drop the `'natale'` branch |
+| U6 | `__tests__/seasonStore.test.tsx` (new, `dom`) | with the clock on 15 December (`vi.setSystemTime`) and the key `'on'`: the provider gives `season` `'natale'`, sets the attribute and calls the loader once; `setSeasonEnabled(false)` writes `'off'`, removes the attribute and calls `setUserPreferences(uid, { seasonalLayer: false })` (awaited with `waitFor`: the service arrives by `import()`); a synced `seasonalLayer: true` writes `'on'`; a preference without the field leaves the key alone; on 15 March the season is `null` and no loader runs; `SEASON_LOADER_NAMES` equals `SEASONS` | write the preference without the key (`writeSeasonSwitch` removed from the setter) |
+| X1 | `e2e/season.natale.spec.ts` (new) | at 1440 × 1200 on 15 December with the layer worn: `html[data-season="natale"]`; `.season-top` 34px high at the top of `<main>` with at least nine swags shown; the first tile's `::before` has a background image and a top of −8px; a dialog opened from the page has no `::before` content; the fir is shown, and hidden at 1440 × 700; `layoutShiftSince` 0 while the layer's chunk — known by `CHUNK_SIGNATURES.seasonNatale`, new in `e2e/chunkProbe.ts` (the fir's path `M66 22L46 52h10L36 82h12L26 114h80L84 82h12L76 52h10z`, which no other source file holds; module `components/seasons/natale.tsx`; held by `__tests__/chunkSignatures.test.ts`) — is held and then released; under `emulateMedia({ media: 'print' })` the string is `display: none` and the tile's `::before` has no content; the switch turned off in Aspetto removes all three and a reload keeps them off; on 15 March nothing is there | remove `<SeasonTop />` from the layout |
+| X2 | `e2e/season.natale.mobile.spec.ts` (new) | at 390: `.season-top` 23px high; the page header's top is 11px lower than in the same page with the layer off; a closed row has no `::before` content and an opened one has; no `.season-side` is displayed; a bulb's box is 5 × 9px, to the rounded pixel (`--season-scale`); no horizontal overflow | set `--season-top-height` to 34px below 768px |
+| X3 | `e2e/season.natale.tablet.spec.ts` (new) | on both tablet viewports: the string 34px high, the page's content 30px lower than with the layer off, no horizontal overflow (the fir is not asserted: below 1440px the sidebar is a sheet the tablet does not open) | set `--season-top-height` to 23px from 768px |
 | X4 | every existing suite, `npm run mobile:census`, `npm run mobile:budget` | green and unchanged: on an emulator build no account wears the layer | — (the default under the emulators is what they prove) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — no route more than 0.4 KB gz of JavaScript
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.4 KB gz of JavaScript
 above the starting commit, the layer's module a chunk no route loads first, the root CSS larger by the section
-alone (before and after in the session's notes and in `doc/guide/velocita.md` § Registro); `npm run mobile:census
+alone (before and after in the session's notes and in `doc/guide/velocita.md` § Il budget); `npm run mobile:census
 -- --email=census@example.com` and `npm run mobile:budget`: green, with no entry moved. B. `npx playwright test
 e2e/season e2e/theme e2e/shell.boot e2e/settings e2e/overview`, headless, in the app's Terminal panel. C. **The
 comp, side by side**: a throwaway Playwright script on the fixtures, the clock on 15 December and the layer
 worn, opens the Panoramica at 1440 in Default and in every costume the repo has that day, light and dark, beside
 `comp/13-natale-default.html` (and `-notturno`, `-vetrata` where those costumes exist), then `comp/13-natale-tavola.html`
-card by card; then at 390 the first screen of every composed page with the layer on and off, side by side — the
+card by card; then every composed page at 1440 and at 390 with the layer on and off, side by side: an element that moved by more than the string's height is an `absolute` descendant that lost its containing block, and stops the session; at 390 the first screen of each — the
 list of pages whose first open tile ends below the fold with the layer on is shown to the owner as it is
 (decision 112 accepts the 11px). D. The impeccable detector on the Panoramica and on Impostazioni with the layer
 on. E. A print preview of the Panoramica and of the Consulente's book, an email preview, the PDF export, the
@@ -659,17 +686,26 @@ variable. Nobody's stored theme changes; a person who wants no layer turns the s
 
 ## 9. Documentation
 
-- `doc/guide/temi.md` — a new § «Lo strato di stagione»: the gate (`data-season`), the three places, the month
-  and the switch (the key, the field, the default and why it is off under the emulators), the module per season,
-  what a layer may never do; § Files; «Suites to run» gains `season`, `seasonLayer`, `seasonStore`,
-  `themeSeason`, `e2e/season.natale*`; blind spots: a tab open across the month's midnight, a page wider than
-  3 776px, a tile inside a box that clips its overflow shows the drift's lower edge only, the fir needs 164px of
-  empty sidebar.
+- `doc/guide/temi-stagioni.md` (new) — the seasonal layer: the gate (`data-season`), the three places, the month
+  and the switch (the key, the field, the default and why it is off under the emulators and under Vitest), the
+  module per season, what a layer may never do; § Files; «Suites to run»: `season`, `seasonLayer`, `seasonStore`,
+  `themeSeason`, `e2e/season.natale*`; § Per-page blind spots: a tab open across the month's midnight, a page
+  wider than 3 776px, a tile inside a box that clips its overflow shows the drift's lower edge only, the fir
+  needs 164px of empty sidebar, a phone held sideways takes the full string, in demo the switch is one for every
+  visitor, and a device that has never stored the switch wears the layer on its first paint in December even
+  when the account turned it off elsewhere — the string leaves, and the page rises by its height, when the
+  account's preference arrives after sign-in.
+- `doc/guide/temi.md` — a three-line stub § «Lo strato di stagione» that points to the new guide; AGENTS.md § 3
+  — the guide's stub line.
 - `doc/guide/shell.md` — `<main>`'s first child and the sidebar's last: what they are, that they are empty and
   hidden out of season.
 - `doc/guide/impostazioni.md` — Aspetto: a third control that saves itself and marks no tab.
-- `doc/guide/e2e-playwright.md` — «the layer is off on an emulator build»; `wearSeason`.
-- `doc/guide/velocita.md` § Registro — the root CSS before and after; a ceiling raised, if one is, with its row.
+- `doc/guide/e2e-playwright.md` — «the layer is off on an emulator build»; `wearSeason`; `CHUNK_SIGNATURES.seasonNatale`.
+- `Draft Release Temp.md` — prepended: «A dicembre la dashboard si veste di Natale: luci in cima alla pagina,
+  neve sulle tessere, un abete nella barra laterale; si spengono in Impostazioni › Aspetto, «Decorazioni di
+  stagione».»
+- `doc/guide/velocita.md` — § Il budget: one line with the root CSS's gz size before and after the section; §
+  Registro dei tetti alzati: a ceiling raised, if one is, with its row.
 - DESIGN.md — by hand, before and after shown in the PR. A new named rule after The Costume Rule: «**The Season
   Rule.** A season is a LAYER over whatever theme is on, in its Italian month, for who keeps the switch on: a
   string at the top of the page, one small thing on the top edge of an open page tile, a drawing in the
@@ -704,8 +740,9 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
 - Leggi doc/guide/temi.md (§ Il costume: lo strato NON è un costume, ma vive accanto alle sue
-  regole), doc/guide/shell.md, doc/guide/impostazioni.md (Aspetto: ciò che si salva da solo),
-  doc/guide/velocita.md (§ Registro), doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md e
+  regole; la guida dello strato, doc/guide/temi-stagioni.md, la crei tu: § 9), doc/guide/shell.md,
+  doc/guide/impostazioni.md (Aspetto: ciò che si salva da solo), doc/guide/velocita.md (§ Il budget,
+  § Registro dei tetti alzati), doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md e
   DESIGN.md → The Costume Rule; apri i quattro comp (doc/esperienza/comp/13-natale-default.html,
   -notturno, -vetrata, -tavola)
 - Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
@@ -733,11 +770,13 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Tre cose PRIMA di scrivere codice. Uno: controlla nell'indice § 6 che ESP-39 sia `implemented` (lo
-strato si appoggia al modulo a richiesta del costume e a `chartPaint`: se non lo è, fermati e
-dimmelo). Due: misura il punto di partenza — `npm run perf:build` e `npm run perf:budget --
---dist=.next-perf` sul commit di partenza, la dimensione gz del CSS radice, `npm run mobile:census
--- --email=census@example.com` e `npm run mobile:budget` — e tieni i file. Tre: la corsa E2E intera
+Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
+implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
+`chartPaint` sia esportata da `lib/constants/themeCostume.ts` e che `contexts/ColorThemeContext.tsx` carichi
+il servizio delle preferenze con `loadUserPreferences`: se manca qualcosa, fermati e dimmelo. Due: misura il
+punto di partenza — `npm run perf:build`, `npm run perf:serve` e `npm run perf:budget -- --dist=.next-perf
+--serve-url=http://localhost:3200` sul commit di partenza, la dimensione gz del CSS radice, `npm run
+mobile:census -- --email=census@example.com` e `npm run mobile:budget` — e tieni i file. Tre: la corsa E2E intera
 deve essere verde sul codice di partenza prima che tu tocchi `app/globals.css` o
 `app/dashboard/layout.tsx`.
 
@@ -745,7 +784,7 @@ Implementa la spec così com'è scritta, nell'ordine: le costanti e lo script (�
 tipo `SeasonParts` e il campo della preferenza (§ 4.2, § 4.3); lo store, l'interruttore e il
 caricatore (§ 4.4) con U6; i due componenti della shell e il loro posto (§ 4.5) e il modulo di
 Natale (§ 4.6) con U3; la sezione «Season layer» di `app/globals.css` (§ 4.7) con U4; la tessera
-«Stagione» di Aspetto (§ 4.8) con U5; l'helper E2E (§ 4.9) e X1, X2, X3; poi la corsa intera, il
+«Stagione» di Aspetto (§ 4.8) con U5 e U5b; l'helper E2E (§ 4.9) e X1, X2, X3; poi la corsa intera, il
 censimento e i budget (X4), la misura del § 7.A, il confronto coi comp del § 7.C, i documenti del §
 9 (DESIGN.md a mano, prima/dopo: The Season Rule col testo del § 9) e la riga 68 di
 doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
@@ -759,18 +798,20 @@ Fermati e chiedimi se: nasce un chunk condiviso nuovo, o una rotta cresce di pi�
 modulo di Natale entra nel primo caricamento di una rotta; una suite esistente, il censimento o un
 budget si muove (su una build degli emulatori lo strato deve essere spento: se si muove, il default
 non è quello della spec); `layoutShiftSince` è sopra 0 all'arrivo del modulo; una tessera perde la
-sua posizione (`sticky`, `absolute`) per via del `position: relative` dello strato; la neve finisce
+sua posizione (`sticky`, `absolute`) per via del `position: relative` dello strato, o un elemento assoluto
+dentro una tessera si sposta con lo strato acceso; la neve finisce
 sopra una parola o una cifra in una pagina; lo strato compare in una finestra di dialogo, in una
 stampa, in un'email, nella landing o nelle pagine d'accesso; il confronto coi comp mostra una
 differenza che non è tra le scelte adottate del § 3.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
 Model: **Opus 5.5**, effort **medium** — a new shared contract in the shell (a pre-paint attribute,
 a store, a lazy module, a section of the root CSS) that must leave every measure of the repo where
 it was.
-Estimated size: L (2 new source files, 9 touched, `app/globals.css` gains one section, 4 new Vitest
-files and 1 extended, 3 new E2E files and a helper, 9 documents).
+Estimated size: L (2 new source files, 10 touched (`__tests__/domSetup.ts` among them), `app/globals.css` gains one section, 4 new Vitest
+files and 2 extended, 3 new E2E files, a helper and a line in `e2e/chunkProbe.ts`, 11 documents).

@@ -52,8 +52,10 @@ rest behind «Il perché». At 1440 only punctuation changes, each change listed
    sempre». Proof: U5.
 7. At 1440 each sentence differs from today's only by the substitutions of § 4.2–4.4. Proof: U3, U4, U5 (the
    pinned strings rewritten), phase C.
-8. The four builders are `CONTRACT_CHECKED`; `PENDING_CEILING` is 15. Proof: U6.
-9. `mobile:census` + `mobile:budget` close green; no `verdictHeight` of the four surfaces grows. Proof: phase A.
+8. The four builders are `CONTRACT_CHECKED`; `PENDING_CEILING` is lowered by four. Proof: U6.
+9. `mobile:census` + `mobile:budget` close green; no `verdictHeight` of the three surfaces (`cashflow-budget`,
+   `cashflow-centri`, `cashflow-dividendi`, at 390, 768 and 1024) grows; a centre's detail is not a census surface
+   and is proven by X2. Proof: phase A.
 
 ## 3. Decisions
 
@@ -66,7 +68,9 @@ may change punctuation only: «; » / «, e » → «. » and a capital) · 25.
   stays depends on the strip and on 160 characters.
 - (b) Budget's line: «Contati anche 1200 € già in calendario, entro il 30»; when the calendar alone crosses the
   ceiling, «Lo superi il 28, con 1200 € già in calendario». No line without rows in the calendar.
-- (c) Budget's `restLabel`: «lo sforamento» over the ceiling, «il ritmo del mese» under it.
+- (c) Budget's `restLabel`: «lo sforamento» over the ceiling; under it «il ritmo del mese», and «il mese finora»
+  in the first three days, when the sentence says no projection exists yet («una proiezione arriva dal quarto
+  giorno»).
 - (d) Dividendi's labels: «il rendimento sul costo e il prossimo stacco», «il rendimento sul costo», «il prossimo
   stacco».
 - (e) The centres' labels: «il tetto» / «i tetti» (one / more ceilings behind the tap), with «e i centri fermi»
@@ -77,6 +81,14 @@ may change punctuation only: «; » / «, e » → «. » and a capital) · 25.
 - (g) The three stripless tabs do not call `composeClosedVerdict`: with no strip it answers the builder's model.
 - (h) A verdict that is one short sentence stays one sentence: the dormant centre's detail, the centre without a
   ceiling, Budget by categories in band, a period of Dividendi with nothing received.
+- (i) A centre's detail at risk whose first sentence passes 160 characters (five-digit amounts) keeps it whole on
+  a phone: decision 24 forbids other words, the contract is checked on the fixtures only,
+  and the case is a line of doc/guide/centri-di-costo.md § Per-page blind spots.
+- (j) «Supererai» announces what it does: «, apre il perché» when the sentence waits behind «Il perché», «, apre
+  il verdetto» when it only moves the focus; open or not, the focus lands on the verdict.
+- (k) On a tablet in landscape the closed row «Centri» keeps answering nothing (the owner's choice of 2026-10-16)
+  also when the cut sends the most expensive centre behind «Il perché · gli altri centri»: one tap away, and a
+  line of doc/guide/centri-di-costo.md § Per-page blind spots.
 
 **Overturned**: the tested decision of 2026-10-12 «a phone never cuts these verdicts» (the three tests of § 1),
 by decision 17. The sentence of `doc/guide/centri-di-costo.md` (172) «a cut here would need a `binding` on «con
@@ -129,7 +141,7 @@ leggere il mese nel suo insieme.')` becomes `prose(').')`, then
     const bindingLine = describeBudgetBindingLine(input.ceiling);
     return {
       ...ceilingVerdict(input.ceiling, input.now),
-      restLabel: input.ceiling.exceeded ? 'lo sforamento' : 'il ritmo del mese',
+      restLabel: input.ceiling.exceeded ? 'lo sforamento' : input.ceiling.projection === null ? 'il mese finora' : 'il ritmo del mese',
       ...(bindingLine ? { bindingLine } : {}),
     };
   }
@@ -151,8 +163,9 @@ The tab gains two imports — `composeClosedVerdict` from `@/lib/utils/closedVer
   const handleStripOpen = (section: string) => {
     if (section === VERDICT_REST_SECTION) {
       // «Supererai»: the day is in the sentence — behind «Il perché» when a phone holds it there.
+      // Open already or not, the focus lands on the verdict: a second tap is never a tap on nothing.
       if (restCollapse && hasRest) restCollapse.onOpenChange(true);
-      else document.getElementById(BUDGET_VERDICT_ID)?.focus({ preventScroll: true });
+      document.getElementById(BUDGET_VERDICT_ID)?.focus({ preventScroll: true });
       return;
     }
     sections.reveal(section);
@@ -160,7 +173,9 @@ The tab gains two imports — `composeClosedVerdict` from `@/lib/utils/closedVer
 ```
 
 and `<PageVerdict verdict={closedVerdict} … restCollapse={restCollapse} />` (368–373); the comments at 306–308
-and 366 say the new behaviour. `stripEyebrows[VERDICT_REST_SECTION]` stays «il verdetto».
+and 366 say the new behaviour. `stripEyebrows[VERDICT_REST_SECTION]` is «il perché» when `hasRest`, «il verdetto»
+otherwise (choice (j)). The comments of `BUDGET_REST_ID` and `selectBudgetStrip` (`lib/utils/budgetSummary.ts`) say
+that «Supererai» opens «Il perché» when the sentence waits there.
 
 ### 4.2 Dividendi — `lib/utils/dividendiNarrative.ts`
 
@@ -222,8 +237,10 @@ is NOT on the period axis» to the return:
 ```
 
 At 1440: «…da 7 strumenti; i 7 strumenti con costo medio…» → «…da 7 strumenti. I 7 strumenti con costo medio…»
-(«; l’unico» → «. L’unico»); nothing else. `components/dividends/DividendTrackingTab.tsx` is not edited: it
-already passes `restCollapse` (`DIVIDENDS_REST_ID`, 697).
+(«; l’unico» → «. L’unico»); nothing else. `components/dividends/DividendTrackingTab.tsx` changes in its comments only (it
+already passes `restCollapse`, `DIVIDENDS_REST_ID`, 697): its header (11) and the verdict's comment (689) say «one
+sentence with a figure, the rest behind «Il perché» below `desktop:`»; the comment of `DIVIDENDS_REST_ID`
+(`lib/utils/dividendAnalytics.ts`) says the same.
 
 ### 4.3 The list of the centres — `lib/utils/costCenterNarrative.ts › buildCostCentersVerdict`
 
@@ -345,8 +362,9 @@ function withLifetime(headline: string, tone: PageVerdictModel['tone'], body: Na
 `exceededVerdict`, `riskVerdict` and `holdingVerdict` return `withLifetime(headline, tone, body, center)`, `body`
 being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440: «; in tutto ti è costato» →
 «. In tutto ti è costato» in those three; the dormant centre and the centre without a ceiling are unchanged.
-`components/cashflow/CostCentersTab.tsx` and `CostCenterDetail.tsx` are not edited (they pass `restCollapse`: 325,
-322).
+`components/cashflow/CostCentersTab.tsx` and `CostCenterDetail.tsx` change in their comments only (they pass
+`restCollapse`: 325, 322): the header and the verdict's comment say «one sentence with a figure, the rest behind
+«Il perché» below `desktop:`».
 
 ## 5. Constraints and traps
 
@@ -360,8 +378,11 @@ being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440:
   substitutions listed; Budget changes nothing at 1440.
 - **Names are the reader's**: a centre's name, a ticker and a category are printed as typed.
 - **The email**: `lib/utils/emailNarrative.ts` and the spending review do not read these builders.
-- **Stripless tabs and the census**: the Budget of the census fixture has no ceiling (doc/guide/cashflow-budget.md,
-  § Per-page blind spots), so the census measures the categories' verdict; the ceiling's is proven by X1.
+- **The census**: the census fixture's Budget has a ceiling of 3000 €, already crossed on the 5th, with 300 €
+  still in the calendar (`scripts/seedCensusE2E.mts › seedBudget`, the row `census-tm-scheduled`): its sentence runs
+  past 160 characters, so on the census Budget is the title, the cells «Fine mese» and «Oltre», the line «Contati
+  anche 300 € già in calendario, entro il {last day}» and «Il perché · lo sforamento» closed — `verdictHeight` of
+  `cashflow-budget` is expected to fall. The categories' cut is proven by U1 and U2, «Supererai» by X1.
 - **The census** runs only from day 5 to the second-to-last day of the month; the chain starts detached.
 - **No owner data. No dependency upgrade.**
 
@@ -369,27 +390,28 @@ being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440:
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | budgetNarrative | «is never cut on a phone» (140) rewritten: with a ceiling, no `leadLength`, `restLabel` «il ritmo del mese» / «lo sforamento»; the three segments of the calendar's amount are `binding` in both branches and nowhere without rows in the calendar; `describeBudgetBindingLine`: «Contati anche 1200 € già in calendario, entro il 30», «Lo superi il 28, con 1200 € già in calendario», `null` with `scheduled: 0`; the line is non-null exactly when a segment is `binding`. Categories at risk: the lead ends «(+73 €).» (the fixture's Ristoranti), the rest is « Impostane uno…», `restLabel` «il tetto complessivo»; every pinned plain sentence of the file is unchanged | return a line when `scheduled` is 0 |
+| U1 | budgetNarrative | «is never cut on a phone» (140) rewritten: with a ceiling, no `leadLength`, `restLabel` «il ritmo del mese» / «lo sforamento» / «il mese finora» (the first three days, `projection: null`); the three segments of the calendar's amount are `binding` in both branches and nowhere without rows in the calendar; `describeBudgetBindingLine`: «Contati anche 1297 € già in calendario, entro il 30» (the September fixture under the ceiling), «Lo superi il 28, con 1200 € già in calendario» (the August fixture crossed by the calendar), `null` with `scheduled: 0`; the line is non-null exactly when a segment is `binding`. Categories at risk: the lead ends «(+73 €).» (the fixture's Ristoranti), the rest is « Impostane uno…», `restLabel` «il tetto complessivo»; every pinned plain sentence of the file is unchanged | return a line when `scheduled` is 0 |
 | U2 | budgetNarrative | the contract: with `selectBudgetStrip(ceiling)` — the sentence of 124 characters under the ceiling: the composed model is the SAME object; the 161 of «Lo superi il 28…»: `leadLength: 0`, the line set, `closedVerdictViolations` `[]`; under the ceiling with a calendar and a projection (over 160): `leadLength: 0`; without a ceiling (`[]`): the categories' cut, `[]` | drop `restLabel` from `buildBudgetVerdict` |
 | U3 | dividendiNarrative | the pinned sentence (175) with «. I 7 strumenti»; lead «Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti.»; the three `restLabel`s; one instrument → «. L’unico strumento…»; `coverage` 8 → «. Gli 8 strumenti…»; no yield and no next → no cut; below zero with a next payment → the cut before « Il prossimo stacco», `restLabel` «il prossimo stacco»; the three «nothing received» sentences unchanged; `closedVerdictViolations(v, [])` `[]` on the recorded cases; «is never cut» (181) rewritten | join the yield with «; » again |
 | U4 | costCenterNarrative | each of the five branches with a dormant centre: the lead (plain), the rest (plain), the `restLabel` — the pinned case (152) as in § 4.3; over-one-not-top → «gli altri centri»; two at risk → «i tetti»; only dormant → «i centri fermi»; a centre named «bici» (lowercase) opens its sentence as «bici è fermo da…»; no second fact → no cut; `closedVerdictViolations(v, [])` `[]`; «is never cut» (160) rewritten | capitalise every clause |
 | U5 | costCenterNarrative | the detail: exceeded, at risk, holding → the lead ends on the budget's fact, the rest is « In tutto ti è costato 5200 € da marzo 2023.», `restLabel` «il costo di sempre»; a centre with `total` 0 → no cut; dormant and no-ceiling details unchanged; the contract `[]` | return `lifetimeClause` joined with «; » |
-| U6 | closedVerdictRegistry | the four keys in `CONTRACT_CHECKED`; `PENDING_CEILING` 15 | — |
+| U6 | closedVerdictRegistry | the four keys in `CONTRACT_CHECKED`; `PENDING_CEILING` four lower than this session found it | — |
 | X1 | `e2e/mobile-composition.cashflow.mobile.spec.ts` | with the ceiling of 1000 € the file already plants (the cell «Oltre»): the sentence is in view whole and there is no «Il perché» (under 160 characters, figures the strip does not print). With an expense of 50.000 € planted on the month's last day and a ceiling of 40.000 € (skipped on the last day of a month, when no later date exists): the cell reads «Supererai», the verdict is the title, the two cells, `[data-verdict-binding]` «Lo superi il {last day}, con 50.000 € già in calendario» and «Il perché · lo sforamento» closed; a tap on «Supererai» opens it and the sentence «Lo superi il…» is visible | — |
-| X2 | `e2e/cashflow.dividendi.mobile.spec.ts`, `e2e/cashflow.centri.mobile.spec.ts` | one test added to each, at 390 on the file's account: the first sentence in view, «Il perché · …» closed and the rest hidden; a tap shows it; in the centres' file the same on the detail of a centre with a ceiling | — |
+| X2 | `e2e/cashflow.dividendi.mobile.spec.ts`, `e2e/cashflow.centri.mobile.spec.ts` | one test added to each, at 390. Dividendi: the test plants two coupons of «BTP Valore 2030» with the file's decoy note through the emulator's REST API — one paid on the 1st of the running month (received, inside the default «year» window on every day, January included) and one twenty days ahead (announced) — and removes them after; the first sentence «… hai incassato … netti … da 1 strumento.» in view, «Il perché · …il prossimo stacco» (the test reads the label by `/^Il perché · .*il prossimo stacco$/`: «il rendimento sul costo e il prossimo stacco» when the seed's BTP has a cost basis) closed and the rest hidden; a tap shows « Il prossimo stacco è BTP il …». Centri: the same on the file's account, and on the detail of Fenicottero (the fixture's ceiling); that part is skipped from 1 to 14 January, when its only booked row (15 January) is still ahead and the centre has no lifetime cost to put behind «Il perché» | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
-green; the four surfaces' `verdictHeight` before and after in `doc/guide/prima-schermata-misure.md`. B.
+green; the three surfaces' `verdictHeight` before and after in `doc/guide/prima-schermata-misure.md`. B.
 `npx playwright test e2e/cashflow e2e/mobile-composition.cashflow`, headless, in the app's Terminal panel. C. A
 throwaway Playwright script on the emulator at 390 and 1440: Budget under the ceiling, over it, over it by the
 calendar; Dividendi with and without a yield; the centres in the five branches (throwaway centres with invented
 names and ceilings) and a detail — screenshots side by side, the 1440 text compared with today's: the
 differences are the substitutions of § 4 and nothing else. D. `npx impeccable detect` on the three tabs. E.
 Keyboard and screen reader at 390 on the three tabs: «Il perché» with Tab, Enter and Space; «Supererai» announces
-what it opens. F. The owner, on his phone, on the emulator: the three tabs — the labels of adopted (c), (d), (e)
+what it opens. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): the three tabs — the labels of adopted (c), (d), (e)
 and Budget's line (b) are his to change; the new full stops at 1440. G. Throwaway scripts, centres and
 screenshots deleted.
 
@@ -399,13 +421,23 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 
 ## 9. Documentation
 
-- `doc/guide/cashflow-budget.md` § Composizione mobile — the lines «`binding` clauses and the `scope`» and «The
-  memory» (158–159 area): the composer, the line, «Supererai», the categories' cut.
-- `doc/guide/cashflow-dividendi.md` § Composizione mobile (417) — the cut, the labels, the full stop at 1440.
-- `doc/guide/centri-di-costo.md` § Composizione mobile (172) — the list's and the detail's cut, the labels, why
-  «con le spese già in calendario» is not `binding`.
-- `doc/guide/prima-schermata-misure.md` — the heights before and after; the fixture table from the JSON.
+- `doc/guide/cashflow-budget.md` § Composizione mobile — the bullets «The strip» (153), «`binding` clauses and the
+  `scope`», «The memory» and «The specs» (165): the composer, the line, «Supererai» and what it announces, the
+  categories' cut, X1.
+- `doc/guide/cashflow-dividendi.md` § Composizione mobile — the bullets «The strip» (413), «`binding` clauses and
+  the `scope`» (417) and «The memory»: the cut, the labels, the full stop at 1440.
+- `doc/guide/centri-di-costo.md` § Composizione mobile — the bullets «The strip» (168), «`binding` clauses and the
+  `scope`» (172) and «Two controllers, one memory per PAGE»: the list's and the detail's cut, the labels, why
+  «con le spese già in calendario» is not `binding`; § Per-page blind spots: the detail at risk past 160
+  characters stays whole (choice (i)); the landscape row «Centri» answers nothing also when the most expensive
+  centre is behind the tap (choice (k)).
+- `doc/guide/prima-schermata-misure.md` § L'altezza del verdetto — the three surfaces' rows (`cashflow-budget`,
+  `cashflow-centri`, `cashflow-dividendi`) gain this session's «prima» and «dopo» in px at 390, 768 and 1024, with
+  the date and the two commits; no new table; the fixture table from the JSON.
 - DESIGN.md — nothing. CLAUDE.md — «Latest» replaced. README.md — nothing.
+- `Draft Release Temp.md` — one entry prepended: on a phone Budget, Dividendi and Centri di Costo keep one
+  sentence under the title and the rest behind «Il perché»; at 1440 Dividendi and Centri di Costo split their
+  sentence on full stops.
 - `doc/esperienza/README.md` § 6 — the row of 18 to `implemented`.
 
 ## 10. Declared out of scope
@@ -461,12 +493,14 @@ Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Itali
 solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
 fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
 (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16 sia `implemented` nell'indice § 6.
+ESP-16 sia implementata e ritirata: la sua riga non è più nell'indice § 6, e
+`lib/utils/closedVerdict.ts` esporta `composeClosedVerdict`. `PENDING_CEILING` scende di quattro rispetto al
+valore che trovi: questa spec non dipende dall'ordine con ESP-17 e ESP-19.
 
 Implementa la spec così com'è scritta, nell'ordine: Budget (§ 4.1; U1, U2, X1), Dividendi (§ 4.2;
 U3), la lista dei centri (§ 4.3; U4), il dettaglio di un centro (§ 4.4; U5), il registro (U6), i due
 test E2E aggiunti (X2), poi il censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, i documenti del § 9 e la riga
-18 di doc/esperienza/README.md § 6 a `implemented`. OGNI test Vitest del § 6 va visto rosso con la sua
+18 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con la sua
 mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. A 1440 cambia SOLO la
 punteggiatura elencata nel § 4 (decisione 24): nessuna parola, nessuna cifra, nessun ordine. Le suite
 E2E e la catena build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel
