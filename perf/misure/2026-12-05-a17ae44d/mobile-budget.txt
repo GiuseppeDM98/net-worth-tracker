@@ -1,0 +1,82 @@
+
+> net-worth-tracker@0.1.0 mobile:budget
+> tsx scripts/mobileBudget.mts
+
+[mobile:budget] corsa di census@example.com del 2026-12-05T12:08:39.400Z (63 misure) · budget perf/mobile-budget.json (account census@example.com, misurato il 2026-10-16)
+
+superficie | viewport | screens | tessere (inizio/intere) | cifre (piega/fuori verdetto) | riga chiusa | overflowX | esito | obiettivo
+panoramica | 390 | 1.82 | 1/1 | 5/5 | false | false | ok | non ancora (riga chiusa sotto la pill)
+patrimonio | 390 | 1.86 | 1/0 | 7/3 | false | false | ok | non ancora (riga chiusa sotto la pill)
+patrimonio-andamento | 390 | 1.4 | 1/0 | 4/2 | null | false | ROSSO | non ancora (nessuna riga chiusa)
+cashflow-tracciamento | 390 | 1.7 | 1/0 | 13/7 | false | false | ok | non ancora (7 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+cashflow-budget | 390 | 1.84 | 1/0 | 15/9 | false | false | ROSSO | non ancora (9 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+cashflow-centri | 390 | 1.56 | 1/0 | 10/5 | false | false | ok | non ancora (riga chiusa sotto la pill)
+cashflow-divisione | 390 | 1.66 | 1/0 | 16/7 | false | false | ok | non ancora (7 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+cashflow-dividendi | 390 | 1.61 | 2/1 | 6/4 | false | false | ok | non ancora (riga chiusa sotto la pill)
+analisi | 390 | 2.11 | 1/0 | 8/4 | false | false | ok | non ancora (riga chiusa sotto la pill)
+rendimenti | 390 | 1.79 | 1/1 | 5/5 | false | false | ok | non ancora (riga chiusa sotto la pill)
+storico | 390 | 1.88 | 1/0 | 12/7 | false | false | ok | non ancora (7 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+allocazione | 390 | 1.7 | 1/1 | 17/16 | false | false | ok | non ancora (16 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+allocazione-accumulo | 390 | 1.71 | 1/0 | 11/7 | false | false | ok | non ancora (7 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+previdenza | 390 | 1.96 | 1/0 | 9/9 | false | false | ok | non ancora (9 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+fire-calcolatore | 390 | 1.77 | 1/0 | 13/10 | false | false | ok | non ancora (10 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+fire-coast | 390 | 1.77 | 1/0 | 17/12 | false | false | ok | non ancora (12 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+fire-what-if | 390 | 1.73 | 1/0 | 15/5 | false | false | ok | non ancora (riga chiusa sotto la pill)
+fire-monte-carlo | 390 | 1.83 | 1/0 | 5/2 | false | false | ok | non ancora (riga chiusa sotto la pill)
+fire-obiettivi | 390 | 1.31 | 4/4 | 9/9 | true | false | ok | non ancora (9 cifre fuori dal verdetto (≤ 5))
+hall-of-fame | 390 | 1.8 | 1/0 | 19/15 | false | false | ok | non ancora (15 cifre fuori dal verdetto (≤ 5) · riga chiusa sotto la pill)
+impostazioni | 390 | 2.25 | 2/1 | 2/2 | null | false | ok | —
+panoramica | 768 | 1.17 | 9/7 | 5/5 | true | false | ok | sì
+patrimonio | 768 | 1.21 | 7/5 | 7/4 | true | false | ok | sì
+patrimonio-andamento | 768 | 1.05 | 1/1 | 9/9 | null | false | ROSSO | non ancora (oltre il misurato registrato: screens, figuresAboveFold, figuresOutsideVerdict)
+cashflow-tracciamento | 768 | 1.2 | 5/3 | 15/9 | false | false | ok | sì
+cashflow-budget | 768 | 1.3 | 5/5 | 15/9 | false | false | ok | sì
+cashflow-centri | 768 | 1.13 | 3/3 | 10/5 | true | false | ok | sì
+cashflow-divisione | 768 | 1.2 | 4/3 | 19/11 | false | false | ok | sì
+cashflow-dividendi | 768 | 1.16 | 6/6 | 6/4 | true | false | ok | sì
+analisi | 768 | 1.27 | 5/3 | 14/11 | false | false | ok | sì
+rendimenti | 768 | 1.16 | 7/7 | 5/5 | true | false | ok | sì
+storico | 768 | 1.24 | 5/5 | 12/8 | true | false | ok | sì
+allocazione | 768 | 1.17 | 5/5 | 18/16 | true | false | ok | sì
+allocazione-accumulo | 768 | 1.27 | 3/1 | 13/10 | false | false | ok | sì
+previdenza | 768 | 1.24 | 5/3 | 11/11 | false | false | ok | sì
+fire-calcolatore | 768 | 1.22 | 4/4 | 18/11 | true | false | ok | sì
+fire-coast | 768 | 1.2 | 3/3 | 22/14 | true | false | ok | sì
+fire-what-if | 768 | 1.26 | 3/1 | 21/13 | false | false | ok | sì
+fire-monte-carlo | 768 | 1.17 | 4/4 | 6/3 | true | false | ok | sì
+fire-obiettivi | 768 | 1 | 4/4 | 9/9 | true | false | ok | sì
+hall-of-fame | 768 | 1.23 | 5/5 | 19/17 | true | false | ok | sì
+impostazioni | 768 | 1.5 | 3/2 | 4/4 | null | false | ok | —
+panoramica | 1024 | 1 | 9/9 | 10/10 | true | false | ok | sì
+patrimonio | 1024 | 1.08 | 7/6 | 11/8 | true | false | ok | sì
+patrimonio-andamento | 1024 | 1.17 | 1/0 | 5/5 | null | false | ROSSO | non ancora (oltre il misurato registrato: screens)
+cashflow-tracciamento | 1024 | 1.14 | 5/4 | 16/9 | true | false | ok | sì
+cashflow-budget | 1024 | 1.17 | 5/4 | 17/11 | true | false | ok | sì
+cashflow-centri | 1024 | 1.06 | 3/2 | 11/6 | true | false | ok | sì
+cashflow-divisione | 1024 | 1.12 | 4/3 | 20/12 | true | false | ok | sì
+cashflow-dividendi | 1024 | 1.08 | 6/6 | 8/6 | true | false | ok | sì
+analisi | 1024 | 1.43 | 5/4 | 14/10 | true | false | ok | sì
+rendimenti | 1024 | 1.08 | 7/7 | 10/10 | true | false | ok | sì
+storico | 1024 | 1.23 | 5/5 | 16/12 | true | false | ok | sì
+allocazione | 1024 | 1.21 | 5/5 | 19/18 | true | false | ok | sì
+allocazione-accumulo | 1024 | 1.27 | 4/3 | 11/8 | true | false | ok | sì
+previdenza | 1024 | 1.2 | 5/4 | 14/14 | true | false | ok | sì
+fire-calcolatore | 1024 | 1.2 | 4/3 | 15/12 | true | false | ok | sì
+fire-coast | 1024 | 1.24 | 3/2 | 18/14 | true | false | ok | sì
+fire-what-if | 1024 | 1.25 | 4/3 | 18/10 | true | false | ok | sì
+fire-monte-carlo | 1024 | 1.09 | 4/4 | 8/5 | true | false | ok | sì
+fire-obiettivi | 1024 | 1.08 | 4/4 | 11/11 | true | false | ok | sì
+hall-of-fame | 1024 | 1.21 | 5/4 | 22/20 | true | false | ok | sì
+impostazioni | 1024 | 1.75 | 3/2 | 4/4 | null | false | ok | —
+
+Durata della corsa: 1.9 min
+
+[mobile:budget] ROSSO:
+  - patrimonio-andamento @ 390: screens 1.4 oltre il tetto 1.26
+  - patrimonio-andamento @ 768: screens 1.05 oltre il tetto 1
+  - patrimonio-andamento @ 768: figuresAboveFold 9 oltre il tetto 8
+  - patrimonio-andamento @ 768: figuresOutsideVerdict 9 oltre il tetto 8
+  - patrimonio-andamento @ 1024: screens 1.17 oltre il tetto 1.09
+  - cashflow-budget @ 390: screens 1.84 oltre il tetto 1.83
+  Una voce si allarga solo a mano, con l'OK del proprietario: «raisedBy»: «<data>: perché» sulla voce
+  (superficie × viewport) e una riga nel registro di doc/guide/prima-schermata-misure.md, nello stesso commit.

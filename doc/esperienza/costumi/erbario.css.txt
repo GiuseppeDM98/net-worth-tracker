@@ -1,0 +1,169 @@
+[data-theme="erbario"] {
+  --radius: 0.1875rem;
+  --background: oklch(0.955 0.02 105);
+  --foreground: oklch(0.25 0.035 150);
+  --card: oklch(0.98 0.012 100);
+  --card-foreground: oklch(0.25 0.035 150);
+  --popover: oklch(0.98 0.012 100);
+  --popover-foreground: oklch(0.25 0.035 150);
+  --primary: oklch(0.40 0.09 150);
+  --primary-foreground: oklch(0.98 0.012 100);
+  --secondary: oklch(0.925 0.025 110);
+  --secondary-foreground: oklch(0.25 0.035 150);
+  --muted: oklch(0.925 0.025 110);
+  --muted-foreground: oklch(0.40 0.035 150);
+  --accent: oklch(0.895 0.04 120);
+  --accent-foreground: oklch(0.25 0.035 150);
+  --destructive: oklch(0.50 0.17 28);
+  --warning: oklch(0.986 0.022 90);
+  --warning-foreground: oklch(0.468 0.098 75);
+  --warning-border: oklch(0.855 0.062 85);
+  --positive: oklch(0.45 0.13 145);
+  --border: oklch(0.76 0.045 125);
+  --input: oklch(0.76 0.045 125);
+  --ring: oklch(0.40 0.09 150);
+  --chart-1: oklch(0.45 0.10 265);
+  --chart-2: oklch(0.55 0.12 140);
+  --chart-3: oklch(0.65 0.13 80);
+  --chart-4: oklch(0.52 0.15 10);
+  --chart-5: oklch(0.42 0.11 320);
+  --chart-6: oklch(0.55 0.08 200);
+  --chart-7: oklch(0.55 0.10 56);
+  --chart-8: oklch(0.59 0.13 339);
+  --chart-9: oklch(0.56 0.11 295);
+  --sidebar: oklch(0.94 0.025 108);
+  --sidebar-foreground: oklch(0.25 0.035 150);
+  --sidebar-primary: oklch(0.40 0.09 150);
+  --sidebar-primary-foreground: oklch(0.98 0.012 100);
+  --sidebar-accent: oklch(0.895 0.04 120);
+  --sidebar-accent-foreground: oklch(0.25 0.035 150);
+  --sidebar-border: oklch(0.76 0.045 125);
+  --sidebar-ring: oklch(0.40 0.09 150);
+}
+
+.dark[data-theme="erbario"] {
+  --background: oklch(0.19 0.03 160);
+  --foreground: oklch(0.93 0.02 110);
+  --card: oklch(0.24 0.035 160);
+  --card-foreground: oklch(0.93 0.02 110);
+  --popover: oklch(0.24 0.035 160);
+  --popover-foreground: oklch(0.93 0.02 110);
+  --primary: oklch(0.80 0.11 135);
+  --primary-foreground: oklch(0.20 0.03 160);
+  --secondary: oklch(0.29 0.035 160);
+  --secondary-foreground: oklch(0.93 0.02 110);
+  --muted: oklch(0.29 0.035 160);
+  --muted-foreground: oklch(0.77 0.03 140);
+  --accent: oklch(0.32 0.04 155);
+  --accent-foreground: oklch(0.93 0.02 110);
+  --destructive: oklch(0.72 0.16 30);
+  --warning: oklch(0.260 0.038 78);
+  --warning-foreground: oklch(0.854 0.090 82);
+  --warning-border: oklch(0.460 0.085 75);
+  --positive: oklch(0.78 0.14 148);
+  --border: oklch(0.42 0.05 150);
+  --input: oklch(0.42 0.05 150);
+  --ring: oklch(0.80 0.11 135);
+  --chart-1: oklch(0.65 0.10 265);
+  --chart-2: oklch(0.75 0.12 140);
+  --chart-3: oklch(0.84 0.13 80);
+  --chart-4: oklch(0.72 0.15 10);
+  --chart-5: oklch(0.62 0.11 320);
+  --chart-6: oklch(0.75 0.08 200);
+  --chart-7: oklch(0.75 0.10 56);
+  --chart-8: oklch(0.79 0.13 339);
+  --chart-9: oklch(0.76 0.11 295);
+  --sidebar: oklch(0.19 0.03 160);
+  --sidebar-foreground: oklch(0.93 0.02 110);
+  --sidebar-primary: oklch(0.80 0.11 135);
+  --sidebar-primary-foreground: oklch(0.20 0.03 160);
+  --sidebar-accent: oklch(0.32 0.04 155);
+  --sidebar-accent-foreground: oklch(0.93 0.02 110);
+  --sidebar-border: oklch(0.42 0.05 150);
+  --sidebar-ring: oklch(0.80 0.11 135);
+}
+
+/* The Erbario costume, worn only inside the dashboard and its dialogs. */
+[data-theme="erbario"] [data-costume-scope] {
+  --radius: 3px;
+  --radius-2xl: 3px;
+  /* A pressing paper's dots: one every 22px. */
+  --costume-ground: radial-gradient(oklch(0.62 0.06 135 / 38%) 1px, transparent 1.3px) 0 0/22px 22px,
+    var(--background);
+  --costume-ornament: oklch(0.50 0.10 145);
+  --costume-tile-image: none;
+  --costume-tile-image-position: 0 0;
+  --costume-tile-image-size: auto;
+  /* A specimen plate: a hairline 4px inside the tile's edge. */
+  --costume-tile-shadow: inset 0 0 0 4px var(--card),inset 0 0 0 5px color-mix(in oklch, var(--costume-ornament) 55%, transparent);
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-cormorant-garamond), Georgia, serif;
+  --costume-heading-weight: 500;
+  --costume-heading-tracking: 0em;
+  --costume-heading-case: none;
+  --costume-heading-size: 40px;
+  --costume-heading-style: italic;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.42 0.09 150);
+  --costume-eyebrow-weight: 500;
+  --costume-eyebrow-font: var(--font-cormorant-sc), Georgia, serif;
+  --costume-eyebrow-size: 15px;
+  --costume-eyebrow-tracking: 0.06em;
+  --costume-eyebrow-case: none;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 23px;
+  /* A line, a sprig, a line. The sprig is a drawing: its stroke is the ornament, spelled out (a data URI reads no property). */
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='14' viewBox='0 0 34 14' fill='none' stroke='oklch(0.50 0.10 145)' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M1 7H33M17 7C13 7 10 5 10 1C14 1 17 3 17 7M17 7C21 7 24 9 24 13C20 13 17 11 17 7'/%3E%3C/svg%3E") center / 34px 14px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 60%, transparent), color-mix(in oklch, var(--costume-ornament) 60%, transparent)) left center / calc(50% - 27px) 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 60%, transparent), color-mix(in oklch, var(--costume-ornament) 60%, transparent)) right center / calc(50% - 27px) 1px no-repeat;
+  --costume-header-band-height: 14px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: initial;
+  --costume-control-chip-radius: initial;
+  --costume-control-button-radius: initial;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.50 0.11 75);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 55%, transparent);
+  /* Dots: 1.2px on, 3.9 off (the grid has no round cap). */
+  --costume-chart-grid-dash: 1.2 3.9;
+  --costume-chart-grid-width: 1.2px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.09;
+  --costume-chart-area-bottom: 0.09;
+  --costume-chart-hero-width: 1.7;
+  --costume-ring-image: radial-gradient(closest-side, transparent calc(69% - 0.6px), color-mix(in oklch, var(--costume-ornament) 70%, transparent) calc(69% - 0.6px), color-mix(in oklch, var(--costume-ornament) 70%, transparent) calc(69% + 0.6px), transparent calc(69% + 0.6px));
+  --costume-tip-background: var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: inset 0 0 0 3px var(--card),inset 0 0 0 4px color-mix(in oklch, var(--costume-ornament) 55%, transparent),0 6px 16px color-mix(in oklch, var(--foreground) 14%, transparent);
+  --costume-piece-height: initial;
+  --costume-icon-stroke: 1.4;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="erbario"] [data-costume-scope] {
+  --costume-ground: radial-gradient(oklch(0.72 0.09 140 / 22%) 1px, transparent 1.3px) 0 0/22px 22px,
+    var(--background);
+  --costume-ornament: oklch(0.72 0.09 140);
+  --costume-eyebrow-color: oklch(0.80 0.10 135);
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='14' viewBox='0 0 34 14' fill='none' stroke='oklch(0.72 0.09 140)' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M1 7H33M17 7C13 7 10 5 10 1C14 1 17 3 17 7M17 7C21 7 24 9 24 13C20 13 17 11 17 7'/%3E%3C/svg%3E") center / 34px 14px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 60%, transparent), color-mix(in oklch, var(--costume-ornament) 60%, transparent)) left center / calc(50% - 27px) 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--costume-ornament) 60%, transparent), color-mix(in oklch, var(--costume-ornament) 60%, transparent)) right center / calc(50% - 27px) 1px no-repeat;
+  --costume-accent: oklch(0.80 0.12 80);
+}

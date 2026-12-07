@@ -11,7 +11,7 @@
  * The ALLOWLIST is the safety: only the owner's own collections, read through the hooks of
  * AGENTS.md § React Query and Derived State, are persisted. What stays out: the assistant's threads
  * and contexts (they change on every message), the benchmark/FX/ECB series (a server cache already
- * holds them), the Esposizione's Yahoo profiles (same), the budget history — and EVERYTHING of
+ * holds them; the BTP's yield is the exception, below), the Esposizione's Yahoo profiles (same), the budget history — and EVERYTHING of
  * the demo account, whose data is shared by every visitor and must not land in a visitor's browser
  * (`isDemoUid`). Rendimenti's two payloads are IN since 2026-10-04 (the owner's decision): the
  * metrics also live in `performance-cache/{uid}` on Firestore, but that is a round trip — with only
@@ -91,6 +91,9 @@ export const PERSISTED_QUERY_PREFIXES: readonly (readonly string[])[] = [
   ['performance', 'yields'],
   // The daily archive, a query per month: a closed month is read once and kept (2026-11-23).
   ['daily-snapshots'],
+  // The BTP's monthly yield (2026-12-07): an INPUT of Rendimenti's cache key, so the restored metrics
+  // are found only if it is restored beside them — the one public series in the list.
+  ['btp-yield'],
 ];
 
 function matchesPrefix(queryKey: readonly unknown[], prefix: readonly string[]): boolean {

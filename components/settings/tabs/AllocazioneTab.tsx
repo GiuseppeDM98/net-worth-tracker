@@ -14,15 +14,18 @@
  */
 
 import { useEffect } from 'react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tile, TILE_CELL_CLASS, TILE_FOOTER_ACTION_CLASS } from '@/components/ui/tile';
 import { TileMethodNote } from '@/components/ui/tile-method-note';
 import { cn } from '@/lib/utils';
-import { formatNumber } from '@/lib/services/chartService';
+import { formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { isTargetTotalValid } from '@/lib/utils/allocationTargetValidation';
-import { describeAllocationTotal, describeAutoCalc, describeClassTargets } from '@/lib/utils/settingsNarrative';
+import { describeAllocationTotal, describeAutoCalc, describeBtpNow, describeClassTargets, describeRiskFreeMode } from '@/lib/utils/settingsNarrative';
+import { riskFreeForFormula, type RiskFreeMode, type RiskFreeMonth } from '@/lib/utils/riskFreeRate';
 import {
   findSliceTargetProblem,
   resolveFormulaSplit,
@@ -38,6 +41,13 @@ import { IdealAllocationSummary } from '@/components/settings/IdealAllocationSum
 import { DeclarationRow, INTERACTIVE_CONTROL_CLASS, pctLabel, SettingsTabPanel } from './shared';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
+// A Select, the page's control for every choice — not a segmented pill: on this route the pill was
+// 1,2 KB gz of its own and regrouped the shared chunks of four other pages (doc/guide/impostazioni.md).
+const RISK_FREE_MODES: ReadonlyArray<{ value: RiskFreeMode; label: string }> = [
+  { value: 'btp10y', label: 'BTP a 10 anni' },
+  { value: 'custom', label: 'Un mio valore' },
+];
+
 export interface AllocazioneTabProps {
   slice: AllocazioneSlice;
   onChange: (patch: Partial<Omit<AllocazioneSlice, 'classes'>>) => void;
@@ -47,10 +57,19 @@ export interface AllocazioneTabProps {
   onFocusConsumed: () => void;
   /** The model portfolio's criteria — read-only here, edited in Allocazione › Accumulo. */
   idealAllocation: IdealAllocationSettings;
+  /**
+   * The last published month of the ten-year BTP's yield (lib/hooks/useBtpYield.ts): `undefined`
+   * while it is not read, `null` when it cannot be read or the series is empty.
+   */
+  latestBtp: RiskFreeMonth | null | undefined;
 }
 
-export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, onFocusConsumed, idealAllocation }: AllocazioneTabProps) {
-  const { userAge, riskFreeRate, autoCalculate, cashUseFixedAmount, cashFixedAmount, classes } = slice;
+export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, onFocusConsumed, idealAllocation, latestBtp }: AllocazioneTabProps) {
+  const { userAge, riskFreeRate, riskFreeMode, autoCalculate, cashUseFixedAmount, cashFixedAmount, classes } = slice;
+  // On the BTP the formula's rate never moves by itself (owner, 2026-12-07): «Aggiorna» copies the
+  // last published yield into the draft, and only «Salva» writes the targets it settles.
+  const btpForFormula = latestBtp ? riskFreeForFormula(latestBtp) : undefined;
+  const btpNow = describeBtpNow(latestBtp);
 
   // The pending focus, consumed after the commit that opened the group and showed the tab (an
   // animation frame later, so the scroll lands on the field's final position). The dispatch
@@ -174,37 +193,72 @@ export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, o
                 className={cn('w-24 shrink-0 text-right font-mono', INTERACTIVE_CONTROL_CLASS)}
               />
             </div>
-            <div className="flex items-center justify-between gap-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
               <div className="min-w-0">
-                <Label htmlFor="riskFreeRate" className="text-[13px] font-medium">Risk-free rate</Label>
-                <p className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
-                  Il rendimento del{' '}
-                  <a
-                    href="https://www.investing.com/rates-bonds/italy-10-year-bond-yield"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={TILE_FOOTER_ACTION_CLASS}
-                  >
-                    BTP 10 anni
-                  </a>
-                  ; vale anche per Sharpe e Sortino
-                </p>
+                <p className="text-[13px] font-medium">Risk-free di riferimento</p>
+                <p className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">{describeRiskFreeMode(riskFreeMode)}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Input
-                  id="riskFreeRate"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  value={riskFreeRate || ''}
-                  onChange={(e) => onChange({ riskFreeRate: e.target.value ? parseFloat(e.target.value) : undefined })}
-                  placeholder="tasso"
-                  className={cn('w-24 text-right font-mono', INTERACTIVE_CONTROL_CLASS)}
-                />
-                <span className="text-sm text-muted-foreground">%</span>
-              </div>
+              <Select value={riskFreeMode} onValueChange={(mode) => onChange({ riskFreeMode: mode === 'custom' ? 'custom' : 'btp10y' })}>
+                <SelectTrigger className={cn('w-44', INTERACTIVE_CONTROL_CLASS)} aria-label="Risk-free di riferimento">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RISK_FREE_MODES.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+            {riskFreeMode === 'custom' ? (
+              <div className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <Label htmlFor="riskFreeRate" className="text-[13px] font-medium">Risk-free rate</Label>
+                  <p className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">Vale per Sharpe, Sortino e la formula qui sotto</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Input
+                    id="riskFreeRate"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={riskFreeRate || ''}
+                    onChange={(e) => onChange({ riskFreeRate: e.target.value ? parseFloat(e.target.value) : undefined })}
+                    placeholder="tasso"
+                    className={cn('w-24 text-right font-mono', INTERACTIVE_CONTROL_CLASS)}
+                  />
+                  <span className="text-sm text-muted-foreground">%</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium">Risk-free della formula</p>
+                  <p className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
+                    {btpNow ?? 'Resta fermo finché non lo aggiorni'}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <span id="riskFreeFormulaRate" className={cn('font-mono text-[13px] font-semibold tabular-nums', riskFreeRate === undefined && 'text-muted-foreground')}>
+                    {riskFreeRate === undefined ? '—' : formatPercentage(riskFreeRate, 2)}
+                  </span>
+                  {btpForFormula !== undefined && btpForFormula !== riskFreeRate && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={INTERACTIVE_CONTROL_CLASS}
+                      onClick={() => onChange({ riskFreeRate: btpForFormula })}
+                      aria-label={`Aggiorna il risk-free della formula al ${formatPercentage(btpForFormula, 2)}`}
+                    >
+                      Aggiorna
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">
                 <Label htmlFor="autoCalculate" className="text-[13px] font-medium">Calcolo automatico</Label>

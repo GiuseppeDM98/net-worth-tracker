@@ -1,0 +1,47 @@
+import { MONTH_NAMES } from '@/lib/constants/months';
+import { getItalyMonth } from '@/lib/utils/dateHelpers';
+import { printedSign } from '@/lib/utils/formatters';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+/** How many classes the tape names before the two flows. */
+export const TAPE_MOVERS_MAX = 3;
+
+export interface TapeItem {
+  /** The item's identity on the tape: «mover:equity», «pension», «cashflow». */
+  key: string;
+  label: string;
+  /** True for a class the market moved: its amount is signed and wears an arrow. */
+  moved: boolean;
+  /** Euros: signed for a mover, never below zero for a flow. */
+  amount: number;
+}
+
+export interface MonthTape {
+  /** «agosto»: the month the payload was computed in, by the Italian clock. */
+  monthName: string;
+  /** In printing order; empty when the month has nothing to print. */
+  items: TapeItem[];
+  /** True when the month's income and spending were not read (`expenseStats` is `null`: the read failed): the tape has no cashflow item to print. */
+  unread: boolean;
+}
+
+/**
+ * The month as a ticker tape: the classes the market moved most (the Panoramica's «Mercato:» digest, already
+ * largest first and without what prints as nothing), then what was paid into the pension fund, then the
+ * month's cashflow — «Risparmio» when income covers spending, «Disavanzo» when it does not.
+ */
+export function selectMonthTape(overview: DashboardOverviewPayload): MonthTape {
+  const monthName = MONTH_NAMES[getItalyMonth(overview.freshness.computedAt) - 1].toLowerCase();
+  const items: TapeItem[] = (overview.topMovers ?? [])
+    .filter((mover) => printedSign(mover.delta, 0) !== 0)
+    .slice(0, TAPE_MOVERS_MAX)
+    .map((mover) => ({ key: 'mover:' + mover.assetClass, label: mover.label, moved: true, amount: mover.delta }));
+  const paidIn = overview.monthFlows?.pensionPaidIn ?? 0;
+  if (printedSign(paidIn, 0) > 0) items.push({ key: 'pension', label: 'Fondo pensione', moved: false, amount: paidIn });
+  const month = overview.expenseStats?.currentMonth;
+  if (month && (month.income !== 0 || month.expenses !== 0)) {
+    const saved = month.income - month.expenses;
+    items.push({ key: 'cashflow', label: printedSign(saved, 0) < 0 ? 'Disavanzo' : 'Risparmio', moved: false, amount: Math.abs(saved) });
+  }
+  return { monthName, items, unread: month === undefined };
+}

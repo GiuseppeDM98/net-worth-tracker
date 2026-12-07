@@ -22,7 +22,11 @@
 - **A tile's footer is ONE line; the method goes behind «Come si calcola»** (`components/ui/tile-method-note.tsx`,
   2026-09-20): help printed on every tile at all times stops being read, and an 11px footnote at full tile width runs to
   95–130 characters a line (the detector's `line-length`); the line that stays says what the figures ARE, the trigger
-  is named after its subject. **A list that must add up adds up ON SCREEN**: round every row to the printed unit and
+  is named after its subject. **The card never runs past the screen** (2026-12-07): it takes at most the room on its
+  side of the trigger (`--radix-popover-content-available-height`, 8px from the edge) and scrolls inside itself — a
+  finger on a floating card does not scroll the page under it, so on a phone the lines past the edge were out of reach
+  (Rischio's note with the BTP's series is about 500px; held by `e2e/mobile-composition.performance.degraded.mobile.spec.ts`).
+  **A list that must add up adds up ON SCREEN**: round every row to the printed unit and
   give the drift to the row that is a remainder by definition.
 - **A tile stretched beside a taller neighbour is cured in the GRID, never in the tile** (2026-09-20, Rendimenti:
   moving eight method footers behind «Come si calcola» made the voids BIGGER, Benchmark ~170 → ~215px, Plusvalenze ~280

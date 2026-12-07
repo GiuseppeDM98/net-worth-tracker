@@ -30,6 +30,7 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { BTP_YIELD_CACHE_COLLECTION, BTP_YIELD_CACHE_DOC, btpYieldFixtureDocument } from './btpYieldFixture';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   console.error(
@@ -521,8 +522,18 @@ async function seedPerformanceScenario(): Promise<void> {
   console.info('  → scenario «performance»: il fondo pensione dentro la base di Rendimenti, da giugno');
 }
 
+/**
+ * The ten-year BTP's yield (`scripts/btpYieldFixture.ts`), written by EVERY scenario: this script
+ * is the one the Playwright global setup runs on each invocation and each worker's project, and
+ * Rendimenti reads the series whichever account is signed in.
+ */
+async function seedBtpYield(): Promise<void> {
+  await db.collection(BTP_YIELD_CACHE_COLLECTION).doc(BTP_YIELD_CACHE_DOC).set(btpYieldFixtureDocument(now));
+}
+
 async function main(): Promise<void> {
   const scenario = (process.argv[2] ?? 'default') as Scenario;
+  await seedBtpYield();
 
   if (scenario === 'performance') {
     console.info(`\nSeeding scenario «performance» into ${PROJECT_ID} (emulator)…\n`);

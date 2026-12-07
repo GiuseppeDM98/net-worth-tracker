@@ -1,0 +1,33 @@
+import { selectCostumeYear } from '@/lib/utils/costumeYear';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+/** One stop of the year's profile: 0 is last December (the base camp), 1…12 the year's months. */
+export interface ProfileStop {
+  index: number;
+  value: number;
+}
+
+export interface YearProfile {
+  year: number;
+  /** The stops that have a value, in order; the last is the current month. A month without a snapshot is skipped. */
+  stops: ProfileStop[];
+  /** The first stop. */
+  base: ProfileStop;
+  /** The highest stop; the earliest on a tie. */
+  peak: ProfileStop;
+  min: number;
+  max: number;
+}
+
+/** The year as a profile — `null` under two stops: one point is no profile. */
+export function selectYearProfile(overview: DashboardOverviewPayload): YearProfile | null {
+  const year = selectCostumeYear(overview);
+  if (!year) return null;
+  const stops: ProfileStop[] = [];
+  if (year.base !== null) stops.push({ index: 0, value: year.base });
+  for (const month of year.months) if (month.value !== null) stops.push({ index: month.month, value: month.value });
+  if (stops.length < 2) return null;
+  const values = stops.map((stop) => stop.value);
+  const peak = stops.reduce((best, stop) => (stop.value > best.value ? stop : best), stops[0]);
+  return { year: year.year, stops, base: stops[0], peak, min: Math.min(...values), max: Math.max(...values) };
+}

@@ -1,0 +1,236 @@
+/** Mastro's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { cn } from '@/lib/utils';
+import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import type { AccountRow } from './mastro.piece';
+import { COSTUME_PAINT, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectMonthAccount } from './mastro.piece';
+
+const INK_RULE = { borderColor: COSTUME_PAINT.ornament } as const;
+const ROW = 'flex items-baseline justify-between gap-4 py-[7px]';
+/** Whole euros, as the cashflow tile prints the month's amounts. */
+const euros = (amount: number) => cachedFormatCurrencyEUR(amount, true);
+
+/** One side of the account: its title, its rows, the stroke that closes an empty line, the total between its rules. */
+function Side({ title, rows, total, stem }: { title: string; rows: AccountRow[]; total: number; stem?: boolean }) {
+  return (
+    <div className={cn('min-w-0 px-[18px] pt-2.5 pb-3', stem && 'border-r')} style={stem ? INK_RULE : undefined}>
+      <p className={TILE_EYEBROW_CLASS} style={{ lineHeight: '18px' }}>
+        {title}
+      </p>
+      <dl className="text-[13px] leading-5">
+        {rows.map((row, index) => (
+          <div key={row.label} className={cn(ROW, index > 0 && 'border-t border-border/60')}>
+            <dt className="truncate">{row.label}</dt>
+            <dd className="font-mono">{euros(row.amount)}</dd>
+          </div>
+        ))}
+      </dl>
+      {/* The stroke that closes an empty line: decoration, between the rows and the total. */}
+      {rows.length === 1 && (
+        <div aria-hidden="true" className="border-t border-border/60 py-2">
+          <svg viewBox="0 0 200 18" preserveAspectRatio="none" className="block h-[18px] w-full" fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1} focusable="false">
+            <path d="M4 16L196 2" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      )}
+      <dl className="text-[13px] leading-5">
+        <div className={cn(ROW, 'border-t border-b-[3px] border-double')} style={INK_RULE}>
+          <dt className="text-muted-foreground">Totale</dt>
+          <dd className="font-mono">{euros(total)}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+/** The month's account: spending and saving on one side, income on the other, closed on the same total. */
+function MonthAccountPiece({ overview }: CostumePieceProps) {
+  const account = selectMonthAccount(overview);
+  if (account.unread || account.blank) {
+    return (
+      <section aria-label="Il conto del mese" className="flex h-full items-center text-[13px] text-muted-foreground">
+        {account.unread
+          ? 'Il conto di ' + account.monthName + ' non si apre: le entrate e le spese del mese non sono state lette.'
+          : 'Il conto di ' + account.monthName + ' si apre con la prima entrata o la prima spesa del mese.'}
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Il conto del mese" className="grid h-full grid-cols-2 border border-border bg-card/80">
+      <Side stem title="Dare" rows={account.debit} total={account.total} />
+      <Side title="Avere" rows={account.credit} total={account.total} />
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2 5C5 4 8 4 11 6C14 4 17 4 20 5V18C17 17 14 17 11 19C8 17 5 17 2 18ZM11 6V19" />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 5C5 4 8 4 11 6C14 4 17 4 20 5V18C17 17 14 17 11 19C8 17 5 17 2 18ZM11 6V19" />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 9H19V18H3ZM3 9C3 5.5 6 4 11 4S19 5.5 19 9M11 12V14.5M7 9V18M15 9V18" />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 3H18V19H4ZM4 8.5H18M4 14H18" />
+            <circle cx={8} cy={8.5} r={1.4} />
+            <circle cx={11.5} cy={8.5} r={1.4} />
+            <circle cx={14} cy={14} r={1.4} />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={4} r={1.6} />
+            <path d="M10.4 5.5L5 19M11.6 5.5L17 19M7.5 13H14.5" />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 14H19L17 18H5ZM11 14V3M11 4C14 6 16 8.5 17 11.5H11M11 6C9 7.5 7.5 9.5 7 11.5H11" />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 3H16M6 19H16M7 3C7 8 15 14 15 19M15 3C15 8 7 14 7 19" />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={8} r={5} />
+            <path d="M8 12L6 19L9 17.5L10 19.5L11 13M14 12L16 19L13 17.5L12 19.5" />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 18H19M4 18V14H8V18M9 18V9H13V18M14 18V5H18V18M4 16H8M9 12H13M9 15H13M14 8H18M14 11H18M14 14H18" />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M9 19V10H13V19M7 19H15M11 10V8M11 3C13 5 12.5 7 11 8C9.5 7 9 5 11 3" />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={6.5} cy={11} r={3.5} />
+            <path d="M10 11H19M16 11V14M19 11V15" />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M19 3C12 4 7 9 5 17L3 19M5 17C9 16 14 13 16 8M9 12L14 7" />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 19H16L17 11H5ZM8 11V8H14V11M11 8C11 6 12 4.5 14 3" />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** The ledger's double rule, under the curve. */
+    heroArea: ({ width, height }) => (
+      <path d={'M0 ' + (height - 0.5) + 'H' + width + 'M0 ' + (height - 3.5) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+    ),
+    /** A dot of ink on each month: paper inside, the curve's colour round it. */
+    heroPoint: (color) => (
+      <svg viewBox="0 0 10 10" width={10} height={10} aria-hidden="true" focusable="false">
+        <circle cx={5} cy={5} r={1.8} fill={COSTUME_PAINT.card} stroke={color} strokeWidth={1.2} />
+      </svg>
+    ),
+    /** A ringed dot on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" focusable="false">
+        <circle cx={8} cy={8} r={4} fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.ornament} strokeWidth={1.6} />
+        <circle cx={8} cy={8} r={1.2} fill={COSTUME_PAINT.ornament} />
+      </svg>
+    ),
+  },
+  piece: MonthAccountPiece,
+  empty: {
+    hand: { strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2 7C5 6 8 6 11 8C14 6 17 6 20 7V19C17 18 14 18 11 20C8 18 5 18 2 19ZM11 8V20" />
+          <path d="M20 2C16 3 13.5 5.5 12.5 9.5M12.5 9.5C15 9 17.5 7 18.5 4.5" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 20',
+    width: 130,
+    height: 26,
+    hand: { strokeWidth: 1.3, strokeLinecap: 'round' },
+    base: (
+      <>
+        <path d="M2 14C4 4 7 4 8 10C9 16 12 16 13 10C14 4 17 4 18 10C19 16 22 16 23 10C24 4 27 4 28 10C29 16 32 16 33 10C34 4 37 4 38 10C39 16 42 16 43 10C44 4 47 4 48 10C49 16 52 16 53 10C54 4 57 4 58 10C59 16 62 16 63 10C64 4 67 4 68 10C69 16 72 16 73 10C74 4 77 4 78 10C79 16 82 16 83 10C84 4 87 4 88 10C89 16 92 16 93 10C94 4 97 4 98 10" stroke={COSTUME_PAINT.border} />
+      </>
+    ),
+    steps: [
+      <path key="1" d="M2 14C4 4 7 4 8 10C9 16 12 16 13 10C14 4 17 4 18 10" />,
+      <path key="2" d="M18 10C19 16 22 16 23 10C24 4 27 4 28 10C29 16 32 16 33 10C34 4 37 4 38 10" />,
+      <path key="3" d="M38 10C39 16 42 16 43 10C44 4 47 4 48 10C49 16 52 16 53 10C54 4 57 4 58 10" />,
+      <path key="4" d="M58 10C59 16 62 16 63 10C64 4 67 4 68 10C69 16 72 16 73 10C74 4 77 4 78 10" />,
+      <path key="5" d="M78 10C79 16 82 16 83 10C84 4 87 4 88 10C89 16 92 16 93 10C94 4 97 4 98 10" />,
+    ],
+  },
+};
+
+export default parts;

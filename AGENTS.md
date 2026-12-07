@@ -268,10 +268,10 @@ holds it): how it was learned is `git log`'s.
 
 ### Caching
 - **A per-user pre-computed cache keys EVERY determining input** (`performance-cache/{userId}`: a hash of the whole
-  snapshot series, the base signature, the risk-free rate, the dividend category; a 6h TTL covers what the key cannot;
+  snapshot series, the base signature, the risk-free reference (`riskFreeSignature`), the dividend category; a 6h TTL covers what the key cannot;
   reads/writes `try/catch` fire-and-forget; `Date` ↔ `Timestamp` field-by-field, never JSON). **A figure whose inputs
   the key does not cover stays OUT of the document** (2026-10-04, Rendimenti's dividend yields —
-  doc/guide/rendimenti.md). **A changed FORMULA is the one input no signature sees — bump `CACHE_MATH_VERSION`** (`v8`);
+  doc/guide/rendimenti.md). **A changed FORMULA is the one input no signature sees — bump `CACHE_MATH_VERSION`** (`v9`);
   verifying by hand, press **Aggiorna** (`forceRefresh`) first; a new optional field needs no bump if paired with
   `?force=true`; wire «Aggiorna» to `refresh()`, never to a bare `refetch()`.
 - **Global shared cache** (benchmark, FX, ECB): natural key as doc id, no `userId`, `read: isAuthenticated(); write:
@@ -478,7 +478,7 @@ file used to carry.
 - **The flows follow the base** (2026-09-07): with anything out of it, the months with `byAsset` on both snapshots neutralise the MEASURED boundary flows (`lib/utils/portfolioFlows.ts`); the ledger speaks for an instrument only once the base has SEEN it (2026-09-13).
 - The first snapshot of a period is the starting valuation, never a measured month; the page must NEVER re-derive the window from `new Date()` (`metrics.nominalPeriodStart`).
 - No silent filters inside a metric (`null` with a reason); the attribution (`performanceAttribution.ts`) is EURO and reconciled to the TWR numerator.
-- Il resto — the mobile composition (§ Composizione mobile), `buildCacheKey`, the flow channels and the entry month, `performanceExcludesCash`, the hero below a YEAR and `resolveCompanionReturnChip`, Contributi's ONE answer (`summarizeCapitalEntered`; a migration baseline is never a purchase), the heatmap read by keyboard and tap, the residual guard (`RESIDUAL_ALERT_SHARE`), EUR benchmarks, drawdown, IRR signs, the verdict-over-tiles rules, daily risk — in `doc/guide/rendimenti.md`.
+- Il resto — the mobile composition (§ Composizione mobile), `buildCacheKey`, the flow channels and the entry month, `performanceExcludesCash`, the hero below a YEAR and `resolveCompanionReturnChip`, Contributi's ONE answer (`summarizeCapitalEntered`; a migration baseline is never a purchase), the heatmap read by keyboard and tap, the residual guard (`RESIDUAL_ALERT_SHARE`), EUR benchmarks, drawdown, IRR signs, the verdict-over-tiles rules, daily risk, the risk-free rate of a period (the ten-year BTP's average over the measured months, or the account's fixed value; a new reader of Sharpe takes a `RiskFreeReference`, never a bare settings field) — in `doc/guide/rendimenti.md`.
 
 ### Allocazione → `doc/guide/allocazione.md`
 - `Asset.allocationRole` is ONE field, THREE values: `tradable` (default), `frozen` (in the denominator, never in the plans), `excluded` (out of the page entirely); no role is ever inferred at read time — save a LOAN's, which is DERIVED from the asset it finances (`resolveAllocationRoleWithin`, 2026-10-17; a personal loan is in the base) so every class and group sums NET of its debts, a class below zero declared, never clamped. THE RULE: partition upstream of `compareAllocations`, never downstream (filtering the output breaks `targetValue = target% × totalValue` and the Σ(current − target) = 0 invariant), and do NOT push the filter into `calculateCurrentAllocation` (it also serves `/api/portfolio/snapshot`).

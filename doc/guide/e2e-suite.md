@@ -241,6 +241,14 @@ whole run AT ONE WORKER, on the Windows machine (8 logical cores, 31,5 GB, Playw
   or on another worker's port (a `dev:e2e`, the owner's other app) stops the run with Playwright's «already used» instead of being tested. The
   eleven chunk tests were rewritten on signatures that survive minification (doc/guide/e2e-playwright.md § What a page DOWNLOADS), green on
   both servers and each seen red with its mutation on both. `shell.boot`'s hydration checks pass on the build.
+  **A third way a build is stale, which neither guard sees: Turbopack's persistent cache** (2026-12-07,
+  `.next-e2e-build/cache/turbopack`). A build made that day from a tree whose `app/globals.css` was three days old
+  came out with the stylesheet of BEFORE that change — the stamp was the tree's, the CSS was not: `theme.neutral`
+  «retro-arcade·dark» red on desktop and mobile, at the retry too, green alone on `next dev`, and `perf:build` of the
+  same tree carried the right CSS (the two chunks differed in 38 declarations). Told apart by reading the built
+  stylesheet, never the test: `--foreground` of `.dark[data-theme=retro-arcade]` in `.next-e2e-build/static/chunks/*.css`
+  against `app/globals.css`. Cure: delete `.next-e2e-build/cache/turbopack`, `node scripts/e2eBuild.mjs --force`, the
+  whole run again. A red on computed styles that no file of the session explains is checked there first.
 - **The measures of 2026-11-13 that still hold**: the first visit of each page costs `next dev` 20,6 s in a whole run (49
   paths, 1236 requests; `.next-e2e/dev/cache` is Turbopack's persistent cache, 1,3 GB) — gone on the build; the six logins
   are slower on `next dev` (15,9 s against 3,7 that day); before lever 2, `global-setup`'s eight seeds were ~5 s each in

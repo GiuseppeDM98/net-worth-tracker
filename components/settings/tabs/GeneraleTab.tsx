@@ -265,7 +265,7 @@ export function GeneraleTab({
           </div>
           <div className="mt-auto border-t border-border pt-3 text-[11px] leading-[1.45] text-muted-foreground">
             Le metriche si ricalcolano alla prossima visita di Rendimenti; il risk-free di Sharpe e Sortino
-            si imposta in{' '}
+            (il BTP a 10 anni, o un tuo valore) si sceglie in{' '}
             <button type="button" onClick={onGoToAllocazione} className={TILE_FOOTER_ACTION_CLASS}>
               Allocazione
             </button>

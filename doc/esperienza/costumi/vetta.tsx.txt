@@ -1,0 +1,247 @@
+/** Vetta's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { MONTH_NAMES } from '@/lib/constants/months';
+import { cn } from '@/lib/utils';
+import { YEAR_MONTH_LABELS } from '@/lib/utils/costumeYear';
+import { formatCurrency } from '@/lib/utils/formatters';
+import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectYearProfile } from './vetta.piece';
+
+/** Last December, then the year's twelve months. */
+const STOP_LABELS = ['dic', ...YEAR_MONTH_LABELS];
+/** A stop's month in full, for the reader: stop 0 is last December. */
+const stopName = (index: number) => MONTH_NAMES[(index + 11) % 12].toLowerCase();
+/** The plot's box in its own units: one stop every 100 across, pixels down (the svg is 66px high and stretched across). */
+const PLOT = { width: 1200, height: 66, top: 12, bottom: 56, ground: 64 };
+const PIECE_CLASS = 'h-full rounded-[6px] border border-border bg-card/82 px-[18px] pt-2.5 pb-2';
+const LABEL_CLASS = 'absolute rounded-sm bg-card/80 px-1 font-mono text-[11px] leading-[14px] text-foreground';
+
+/** The year as an altimetric profile: last December is the base camp, the highest month carries the flag. */
+function YearProfilePiece({ overview }: CostumePieceProps) {
+  const profile = selectYearProfile(overview);
+  if (!profile) {
+    return (
+      <section aria-label="Il profilo dell'anno" className={cn(PIECE_CLASS, 'flex items-center text-[13px] text-muted-foreground')}>
+        Il profilo dell&apos;anno parte dal secondo mese con uno snapshot.
+      </section>
+    );
+  }
+  const x = (index: number) => index * 100;
+  const span = profile.max - profile.min;
+  const y = (value: number) => (span === 0 ? (PLOT.top + PLOT.bottom) / 2 : PLOT.bottom - ((value - profile.min) / span) * (PLOT.bottom - PLOT.top));
+  const curve = profile.stops.map((stop, i) => (i === 0 ? 'M' : 'L') + x(stop.index) + ' ' + y(stop.value).toFixed(1)).join('');
+  const first = profile.stops[0];
+  const last = profile.stops[profile.stops.length - 1];
+  const baseY = y(profile.base.value);
+  const peakX = x(profile.peak.index);
+  const peakY = y(profile.peak.value);
+  const base = formatCurrency(profile.base.value, 'EUR', 0);
+  const peak = formatCurrency(profile.peak.value, 'EUR', 0);
+  const samePoint = profile.peak.index === profile.base.index;
+  // The peak's label goes left of its flag in the last third; the base's goes right when the peak sits at the start.
+  const peakOnLeft = profile.peak.index > 8;
+  const baseOnRight = !samePoint && profile.peak.index <= 3;
+  return (
+    <section aria-label="Il profilo dell'anno" className={PIECE_CLASS}>
+      <div className="relative" role="img" aria-label={'Il patrimonio nel ' + profile.year + ', mese per mese: dal campo base di ' + stopName(profile.base.index) + ', ' + base + ', alla vetta di ' + stopName(profile.peak.index) + ', ' + peak}>
+        <svg viewBox={'0 0 ' + PLOT.width + ' ' + PLOT.height} preserveAspectRatio="none" className="block w-full" style={{ height: PLOT.height }} fill="none" aria-hidden="true" focusable="false">
+          <path d={'M0 ' + baseY.toFixed(1) + 'H' + PLOT.width} stroke={paintAt(COSTUME_PAINT.ornament, 60)} strokeDasharray="2 5" vectorEffect="non-scaling-stroke" />
+          <path d={curve + 'V' + PLOT.ground + 'H' + x(first.index) + 'Z'} fill={paintAt(COSTUME_PAINT.ornament, 13)} />
+          <path d={curve} stroke={COSTUME_PAINT.ornament} strokeWidth={1.8} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={'M' + x(first.index) + ' ' + PLOT.ground + 'H' + x(last.index)} stroke={COSTUME_PAINT.ornament} vectorEffect="non-scaling-stroke" />
+          <path d={'M' + x(last.index) + ' ' + PLOT.ground + 'H' + PLOT.width} stroke={COSTUME_PAINT.border} strokeWidth={1.4} strokeDasharray="1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={'M' + peakX + ' ' + peakY.toFixed(1) + 'V1'} stroke={COSTUME_PAINT.ornament} strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
+          <path d={'M' + peakX + ' 1L' + (peakX + 12) + ' 4.5L' + peakX + ' 8Z'} fill={COSTUME_PAINT.accent} />
+        </svg>
+        {!samePoint && (
+          <span className={LABEL_CLASS} style={{ top: Math.max(0, baseY - 17), ...(baseOnRight ? { right: 6 } : { left: 6 }) }}>
+            campo base {base}
+          </span>
+        )}
+        <span className={cn(LABEL_CLASS, 'top-0')} style={peakOnLeft ? { right: 'calc(' + (100 - peakX / 12) + '% + 6px)' } : { left: 'calc(' + peakX / 12 + '% + 20px)' }}>
+          {samePoint ? 'campo base e vetta dell\'anno ' : 'vetta dell\'anno '}
+          {peak}
+        </span>
+      </div>
+      <div className="relative mt-1 h-3.5 font-mono text-[10.5px] leading-[14px] text-muted-foreground" aria-hidden="true">
+        {STOP_LABELS.map((label, index) => (
+          <span key={index} className={cn('absolute top-0', index > 0 && index < 12 && '-translate-x-1/2', index === 12 && '-translate-x-full')} style={{ left: (index / 12) * 100 + '%' }}>
+            {label}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2 19L8 9L12 14.5L15 10.5L20 19Z" />
+          <path d="M8 9V3L12 4.5L8 6" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 19L8 9L12 14.5L15 10.5L20 19Z" />
+            <path d="M8 9V3L12 4.5L8 6" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 19V11.5M18 19V11.5M2 12.5L11 4L20 12.5M3 19H19M9 19V14H13V19M14.5 7V4.5H16.5V9" />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M5 3C9 6 3 9 7 12C11 15 5 17 8 20M11 3C15 6 9 9 13 12C17 15 11 17 14 20" />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={8} />
+            <path d="M11 5L13 11L11 17L9 11Z" />
+            <path d="M11 5L13 11H9Z" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 19L9 15.5L6 12L13 9L10 6L17 3.5M13.5 3H17.5V7" />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 11C3 5.5 7.5 3 12 3C16.5 3 19 7 19 11C19 16 15.5 19 11 19C6 19 3 16 3 11ZM7 11C7 8 9 7 11.5 7C14 7 15 9 15 11C15 13.5 13.5 15 11 15C8.5 15 7 13.5 7 11Z" />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 2V14M7 6H15M3 20L8 14H14L19 20" />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 5L8 3L14 5L19 3V17L14 19L8 17L3 19ZM8 3V17M14 5V19" />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 19.5L18 16M4 16L18 19.5" />
+            <path d="M11 3.5C13.5 6.5 15 8.5 13.5 11.5C12.5 13.5 9.5 13.5 8.5 11.5C7.5 9.5 9 7 11 3.5" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 9.5C6 5.5 16 5.5 16 9.5V19H6ZM8.5 6.5C8.5 3 13.5 3 13.5 6.5M6 13H16M9 13V16H13V13" />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 9H9V17H4ZM13 9H18V17H13ZM9 12H13M5.5 9V6H7.5V9M14.5 9V6H16.5V9" />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 5.5V20M9.5 20H12.5M5 8C8 5 13.5 4.5 18 5L15 8.5" />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** The scale's ticks on the left edge and the ground line, under the curve. */
+    heroArea: ({ width, height }) => (
+      <>
+        <path d={[0.25, 0.5, 0.75].map((share) => 'M0 ' + height * share + 'H1.2').join('')} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <path d={'M0 ' + (height - 0.7) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
+      </>
+    ),
+    /** The trail's flag on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} fill="none" aria-hidden="true" focusable="false">
+        <path d="M8 8V0.9" stroke={COSTUME_PAINT.ornament} strokeWidth={1.3} />
+        <path d="M8 0.9L16 3.2L8 5.5Z" fill={COSTUME_PAINT.accent} />
+        <circle cx={8} cy={8} r={2} fill={COSTUME_PAINT.ornament} />
+      </svg>
+    ),
+  },
+  piece: YearProfilePiece,
+  empty: {
+    hand: { strokeWidth: 1.1, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M9 21V4M4 6H14L17.5 9L14 12H4ZM6 21H12" />
+          <path d="M9 15V18" stroke={COSTUME_PAINT.accent} strokeWidth={2.2} strokeLinecap="butt" />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 23',
+    width: 130,
+    height: 30,
+    hand: { strokeWidth: 1.4, strokeLinecap: 'round' },
+    base: (
+      <>
+        <path d="M6 19L26 14L46 16L66 9L88 5" stroke={COSTUME_PAINT.border} strokeDasharray="1 5" />
+        <circle cx={6} cy={19} r={2.6} fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.border} />
+        <circle cx={26} cy={14} r={2.6} fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.border} />
+        <circle cx={46} cy={16} r={2.6} fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.border} />
+        <circle cx={66} cy={9} r={2.6} fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.border} />
+        <path d="M88 5V0.6M88 0.6L95 2.6L88 4.6Z" fill={COSTUME_PAINT.border} stroke={COSTUME_PAINT.border} />
+      </>
+    ),
+    steps: [
+      <circle key="1" cx={6} cy={19} r={2.6} fill={COSTUME_PAINT.ornament} />,
+      <g key="2"><path d="M6 19L26 14" /><circle cx={6} cy={19} r={2.6} fill={COSTUME_PAINT.ornament} /><circle cx={26} cy={14} r={2.6} fill={COSTUME_PAINT.ornament} /></g>,
+      <g key="3"><path d="M26 14L46 16" /><circle cx={26} cy={14} r={2.6} fill={COSTUME_PAINT.ornament} /><circle cx={46} cy={16} r={2.6} fill={COSTUME_PAINT.card} /></g>,
+      <g key="4"><path d="M46 16L66 9" /><circle cx={46} cy={16} r={2.6} fill={COSTUME_PAINT.ornament} /><circle cx={66} cy={9} r={2.6} fill={COSTUME_PAINT.card} /></g>,
+      <g key="5"><path d="M66 9L88 5V0.6" /><circle cx={66} cy={9} r={2.6} fill={COSTUME_PAINT.ornament} /><path d="M88 0.6L95 2.6L88 4.6Z" fill={COSTUME_PAINT.accent} stroke={COSTUME_PAINT.accent} /></g>,
+    ],
+  },
+};
+
+export default parts;

@@ -274,7 +274,11 @@ describe('the HTML', () => {
     expect(html).toContain("14,50 € al mese · 174 € l'anno");
     expect(html).not.toContain('Fenicottero');
     expect(html).not.toContain('Pangolino');
-    expect(html).toContain('In tutto: 114,50 € al mese, 1374 € in un anno.');
+    // The total is the line of figures, what it would have changed the sentence under it: two elements.
+    expect(html).toContain('>In tutto: 114,50 € al mese, 1374 € in un anno, il 15% delle spese di ottobre.<div ');
+    expect(html).toContain(
+      '>Con questi tagli avresti messo da parte 1829,50 € invece di 1715 €, il 7% in più: il tasso di risparmio sarebbe salito dal 68,6% al 73,2%.</div>',
+    );
     expect(html).toContain("Tagli proposti dall'AI");
     expect(html).toContain('Generato da Assistente AI');
   });

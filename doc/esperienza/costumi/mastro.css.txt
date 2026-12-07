@@ -1,0 +1,168 @@
+[data-theme="mastro"] {
+  --radius: 0.125rem;
+  --background: oklch(0.945 0.025 85);
+  --foreground: oklch(0.26 0.03 55);
+  --card: oklch(0.97 0.018 88);
+  --card-foreground: oklch(0.26 0.03 55);
+  --popover: oklch(0.97 0.018 88);
+  --popover-foreground: oklch(0.26 0.03 55);
+  --primary: oklch(0.32 0.05 50);
+  --primary-foreground: oklch(0.97 0.018 88);
+  --secondary: oklch(0.915 0.03 82);
+  --secondary-foreground: oklch(0.26 0.03 55);
+  --muted: oklch(0.915 0.03 82);
+  --muted-foreground: oklch(0.40 0.035 55);
+  --accent: oklch(0.885 0.04 80);
+  --accent-foreground: oklch(0.26 0.03 55);
+  --destructive: oklch(0.47 0.17 28);
+  --warning: oklch(0.986 0.022 90);
+  --warning-foreground: oklch(0.468 0.098 75);
+  --warning-border: oklch(0.855 0.062 85);
+  --positive: oklch(0.42 0.10 145);
+  --border: oklch(0.72 0.045 70);
+  --input: oklch(0.72 0.045 70);
+  --ring: oklch(0.32 0.05 50);
+  --chart-1: oklch(0.42 0.09 260);
+  --chart-2: oklch(0.52 0.09 170);
+  --chart-3: oklch(0.60 0.11 75);
+  --chart-4: oklch(0.42 0.11 330);
+  --chart-5: oklch(0.55 0.10 115);
+  --chart-6: oklch(0.54 0.07 215);
+  --chart-7: oklch(0.62 0.10 192);
+  --chart-8: oklch(0.59 0.13 2);
+  --chart-9: oklch(0.52 0.11 298);
+  --sidebar: oklch(0.93 0.03 84);
+  --sidebar-foreground: oklch(0.26 0.03 55);
+  --sidebar-primary: oklch(0.32 0.05 50);
+  --sidebar-primary-foreground: oklch(0.97 0.018 88);
+  --sidebar-accent: oklch(0.885 0.04 80);
+  --sidebar-accent-foreground: oklch(0.26 0.03 55);
+  --sidebar-border: oklch(0.72 0.045 70);
+  --sidebar-ring: oklch(0.32 0.05 50);
+}
+
+.dark[data-theme="mastro"] {
+  --background: oklch(0.20 0.02 55);
+  --foreground: oklch(0.92 0.03 85);
+  --card: oklch(0.25 0.025 55);
+  --card-foreground: oklch(0.92 0.03 85);
+  --popover: oklch(0.25 0.025 55);
+  --popover-foreground: oklch(0.92 0.03 85);
+  --primary: oklch(0.82 0.08 80);
+  --primary-foreground: oklch(0.22 0.02 55);
+  --secondary: oklch(0.30 0.025 55);
+  --secondary-foreground: oklch(0.92 0.03 85);
+  --muted: oklch(0.30 0.025 55);
+  --muted-foreground: oklch(0.78 0.03 75);
+  --accent: oklch(0.33 0.03 60);
+  --accent-foreground: oklch(0.92 0.03 85);
+  --destructive: oklch(0.72 0.16 30);
+  --warning: oklch(0.260 0.038 78);
+  --warning-foreground: oklch(0.854 0.090 82);
+  --warning-border: oklch(0.460 0.085 75);
+  --positive: oklch(0.76 0.13 145);
+  --border: oklch(0.45 0.04 65);
+  --input: oklch(0.45 0.04 65);
+  --ring: oklch(0.82 0.08 80);
+  --chart-1: oklch(0.62 0.09 256);
+  --chart-2: oklch(0.72 0.09 162);
+  --chart-3: oklch(0.80 0.11 79);
+  --chart-4: oklch(0.62 0.11 337);
+  --chart-5: oklch(0.75 0.10 119);
+  --chart-6: oklch(0.74 0.07 222);
+  --chart-7: oklch(0.82 0.10 192);
+  --chart-8: oklch(0.79 0.13 2);
+  --chart-9: oklch(0.72 0.11 290);
+  --sidebar: oklch(0.20 0.02 55);
+  --sidebar-foreground: oklch(0.92 0.03 85);
+  --sidebar-primary: oklch(0.82 0.08 80);
+  --sidebar-primary-foreground: oklch(0.22 0.02 55);
+  --sidebar-accent: oklch(0.33 0.03 60);
+  --sidebar-accent-foreground: oklch(0.92 0.03 85);
+  --sidebar-border: oklch(0.45 0.04 65);
+  --sidebar-ring: oklch(0.82 0.08 80);
+}
+
+/* The Mastro costume, worn only inside the dashboard and its dialogs. */
+[data-theme="mastro"] [data-costume-scope] {
+  --radius: 2px;
+  --radius-2xl: 2px;
+  /* A ledger's ruling: a line every 28px. */
+  --costume-ground: repeating-linear-gradient(0deg, transparent 0 27px, color-mix(in oklch, var(--border) 28%, transparent) 27px 28px),
+    var(--background);
+  --costume-ornament: oklch(0.36 0.04 55);
+  /* A ledger page: a double rule along the top edge and the margin's red line 11px from the left. */
+  --costume-tile-image: linear-gradient(var(--costume-ornament), var(--costume-ornament)), linear-gradient(var(--costume-ornament), var(--costume-ornament)), linear-gradient(color-mix(in oklch, var(--costume-accent) 50%, transparent), color-mix(in oklch, var(--costume-accent) 50%, transparent));
+  --costume-tile-image-position: left top, left 3px, 11px top;
+  --costume-tile-image-size: 100% 1px, 100% 1px, 1px 100%;
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-im-fell-english), Georgia, serif;
+  --costume-heading-weight: 400;
+  --costume-heading-tracking: 0em;
+  --costume-heading-case: none;
+  --costume-heading-size: 36px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: left;
+  --costume-heading-initial-size: 2.5em;
+  --costume-heading-initial-leading: 0.8;
+  --costume-heading-initial-padding: 5px 8px 0 0;
+  --costume-heading-initial-color: var(--costume-accent);
+  --costume-eyebrow-color: oklch(0.40 0.07 55);
+  --costume-eyebrow-weight: 400;
+  --costume-eyebrow-font: var(--font-im-fell-english-sc), Georgia, serif;
+  --costume-eyebrow-size: 14px;
+  --costume-eyebrow-tracking: 0.05em;
+  --costume-eyebrow-case: none;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 21px;
+  /* A double rule, 4px. */
+  --costume-header-band: linear-gradient(var(--costume-ornament), var(--costume-ornament)) left top / 100% 1px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) left bottom / 100% 1px no-repeat;
+  --costume-header-band-height: 4px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 0px;
+  --costume-control-chip-radius: 2px;
+  --costume-control-button-radius: 2px;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.50 0.16 28);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 26%, transparent);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: var(--costume-ornament);
+  --costume-chart-bar-stroke-width: 1px;
+  --costume-chart-area-top: 0.08;
+  --costume-chart-area-bottom: 0.08;
+  --costume-chart-hero-width: 1.6;
+  /* Two hairlines, at 68 % and 71 % of the radius. */
+  --costume-ring-image: radial-gradient(closest-side, transparent calc(71% - 0.5px), var(--costume-ornament) calc(71% - 0.5px), var(--costume-ornament) calc(71% + 0.5px), transparent calc(71% + 0.5px)),
+    radial-gradient(closest-side, transparent calc(68% - 0.5px), var(--costume-ornament) calc(68% - 0.5px), var(--costume-ornament) calc(68% + 0.5px), transparent calc(68% + 0.5px));
+  /* A slip of paper with the double rule. */
+  --costume-tip-background: linear-gradient(var(--costume-ornament), var(--costume-ornament)) left top / 100% 1px no-repeat,
+    linear-gradient(var(--costume-ornament), var(--costume-ornament)) left 3px / 100% 1px no-repeat,
+    var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 4px 12px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-piece-height: 149px;
+  --costume-icon-stroke: 1.4;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="mastro"] [data-costume-scope] {
+  --costume-ornament: oklch(0.78 0.05 75);
+  --costume-eyebrow-color: oklch(0.80 0.07 75);
+  --costume-accent: oklch(0.68 0.15 30);
+  --costume-tip-shadow: 0 4px 12px oklch(0 0 0 / 40%);
+}

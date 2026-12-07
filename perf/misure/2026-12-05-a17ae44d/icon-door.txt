@@ -1,0 +1,23 @@
+# The icon door in its real shape — probe of 2026-12-05 @ a17ae44d, undone (scratch script, never committed).
+# One client module per icon + a re-export barrel + package.json sideEffects:false; the wrapper reads a costume's glyph
+# through a hook of ColorThemeContext (no set loaded). Base: budget.txt beside this file.
+
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 23 | 1747.3 | 539.9 | - | 539 | ROSSO
+/ | 21 | 1697.4 | 528 | 0 | 527 | ROSSO
+/dashboard | 33 | 2034.8 | 641.2 | 265 | 641 | ROSSO
+/dashboard/allocation | 29 | 1967.8 | 619.2 | 265 | 618 | ROSSO
+/dashboard/allocation/piano | 36 | 2193.3 | 688.5 | 265 | 686 | ROSSO
+/dashboard/analisi | 33 | 2112.1 | 663.3 | 265 | 664 | ok
+/dashboard/assets | 41 | 2435.6 | 767.1 | 265 | 765 | ROSSO
+/dashboard/assets/compravendita | 30 | 1945 | 605.9 | 265 | 602 | ROSSO
+/dashboard/assistant | 38 | 2442.1 | 766.6 | 265 | 765 | ROSSO
+/dashboard/cashflow | 41 | 2546.3 | 802.9 | 265 | 803 | ok
+/dashboard/fire-simulations | 34 | 2417 | 748.8 | 265 | 748 | ROSSO
+/dashboard/hall-of-fame | 32 | 2008.6 | 629.7 | 265 | 629 | ROSSO
+/dashboard/history | 36 | 2535.8 | 785.9 | 265 | 788 | ok
+/dashboard/pension | 30 | 1949.9 | 610.6 | 265 | 621 | ok
+/dashboard/performance | 33 | 2110.2 | 663.3 | 265 | 666 | ok
+/dashboard/settings | 35 | 2387.7 | 743.8 | 265 | 730 | ROSSO
+/login | 17 | 1562.2 | 480.2 | 328 | 479 | ROSSO
+/register | 17 | 1565.5 | 481.5 | 397 | 481 | ROSSO

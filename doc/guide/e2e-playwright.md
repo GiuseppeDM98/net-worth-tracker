@@ -407,6 +407,10 @@
   esbuild wraps a `const read = () => …` declared inside the evaluated function with its `__name` helper, which the
   page does not have — `context.addInitScript('window.__name = (fn) => fn')` before the first page, or no named
   function inside the callback. A spec run by Playwright's own transform is not touched.
+- **«The closed row» is `h3 > button[aria-expanded="false"]`, never any `button[aria-expanded="false"]`** (2026-12-07):
+  from `desktop:` a tile's «Come si calcola» is a popover trigger with the same attribute, so a probe that «opens the
+  row if it is closed» pressed it, and its own click on «Come si calcola» then CLOSED the note — read as a note that
+  shuts by itself 200 ms after opening. The census's definition of a closed row is the selector to copy.
 - **`browser.newContext()` inside a test inherits the project's `use`, `storageState` included** (2026-11-15): an
   «anonymous» context opened that way is logged in, and `/` redirects to the Panoramica. A context for the landing
   passes `storageState: { cookies: [], origins: [] }`. A `tile.screenshot()` taken as soon as the tile is visible can

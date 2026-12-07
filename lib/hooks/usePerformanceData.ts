@@ -24,6 +24,7 @@ import { pensionContributionsQueryOptions, usePensionContributions } from '@/lib
 import { assetTransactionsQueryOptions, useAssetTransactions } from '@/lib/hooks/useAssetTransactions';
 // The Admin-SDK dividendService is server-only: a client page reads the registry through this hook's reader.
 import { dividendReceiptsQueryOptions, useDividendReceipts } from '@/lib/hooks/useDividendReceipts';
+import { btpYieldQueryOptions, useBtpYield } from '@/lib/hooks/useBtpYield';
 import { resolvePerformanceSetup, resolveYieldPeriods, type PerformanceInputs } from '@/lib/services/performanceService';
 import {
   buildPerformanceQueries,
@@ -34,6 +35,7 @@ import {
 import { queryKeys } from '@/lib/query/queryKeys';
 import { composeReadState } from '@/lib/utils/readState';
 import type { PerformanceYieldPeriod } from '@/lib/utils/dividendYield';
+import { resolveRiskFreeMode, type RiskFreeMonth } from '@/lib/utils/riskFreeRate';
 
 const NO_PERIODS: PerformanceYieldPeriod[] = [];
 
@@ -44,6 +46,15 @@ function refetchYields(queryClient: QueryClient, ownerId: string, periods: Perfo
         console.warn('Dividend yields not refreshed:', error);
       })
     : undefined;
+}
+
+// The BTP series read anew for a refresh. A failed read is the fallback (`null`, the fixed rate),
+// never a failed refresh. Module-level for the same reason as `refetchYields`.
+function refetchBtpYield(queryClient: QueryClient, ownerId: string): Promise<RiskFreeMonth[] | null> {
+  return queryClient.fetchQuery({ ...btpYieldQueryOptions(ownerId), staleTime: 0 }).catch((error) => {
+    console.warn('BTP yield not refreshed:', error);
+    return null;
+  });
 }
 
 /**
@@ -70,10 +81,23 @@ export function usePerformanceData(ownerId: string | undefined) {
   const contributions = contributionsQuery.data;
   const trades = tradesQuery.data;
 
+  // The risk-free reference (lib/utils/riskFreeRate.ts). On the BTP the series is an input like the
+  // collections — the cache key names it, so the metrics wait for it — but a read that FAILS is the
+  // fallback to the fixed rate, declared on the Rischio tile, never a failed page. An account on a
+  // fixed value does not ask for it.
+  const usesBtp = settings !== undefined && resolveRiskFreeMode(settings) === 'btp10y';
+  const btpQuery = useBtpYield(ownerId, usesBtp);
+  const btpSeries = btpQuery.data;
+  const riskFreeSettled = settings !== undefined && (!usesBtp || btpSeries !== undefined || btpQuery.isError);
+  const riskFreeSeries = usesBtp && btpSeries ? btpSeries : null;
+
   // The settings document may not exist (`null`): only `undefined` means «not read yet».
   const inputs = useMemo<PerformanceInputs | null>(
-    () => (snapshots && assets && settings !== undefined && contributions && trades ? { snapshots, assets, settings, contributions, trades } : null),
-    [snapshots, assets, settings, contributions, trades],
+    () =>
+      snapshots && assets && settings !== undefined && contributions && trades && riskFreeSettled
+        ? { snapshots, assets, settings, contributions, trades, riskFreeSeries }
+        : null,
+    [snapshots, assets, settings, contributions, trades, riskFreeSettled, riskFreeSeries],
   );
   // The SAME resolution the service runs: the base the page's charts read and the key its payload is named by.
   const setup = useMemo(() => (inputs ? resolvePerformanceSetup(inputs) : null), [inputs]);
@@ -119,6 +143,8 @@ export function usePerformanceData(ownerId: string | undefined) {
       // Invalidated FIRST, so `fetchQuery` reads anew instead of answering from the cache; the
       // hooks above are the same entries and receive the same fresh lists.
       await Promise.all(stageOne.map((options) => queryClient.invalidateQueries({ queryKey: options.queryKey })));
+      // Beside the collections, not after them; it settles on its own (a failure is `null`).
+      const seriesRead = refetchBtpYield(queryClient, ownerId);
       const [freshSnapshots, freshAssets, freshSettings, freshContributions, freshTrades] = await Promise.all([
         queryClient.fetchQuery(stageOne[0]),
         queryClient.fetchQuery(stageOne[1]),
@@ -133,6 +159,7 @@ export function usePerformanceData(ownerId: string | undefined) {
         settings: freshSettings,
         contributions: freshContributions,
         trades: freshTrades,
+        riskFreeSeries: await seriesRead,
       };
       const freshSetup = resolvePerformanceSetup(freshInputs);
       const freshPeriods = resolveYieldPeriods(freshSetup.base.snapshots, now);
@@ -157,6 +184,8 @@ export function usePerformanceData(ownerId: string | undefined) {
     performanceData,
     /** The resolved base (projected snapshots, exclusions, pension entry, both flow channels). */
     base: setup?.base ?? null,
+    /** What each period's risk-free rate is resolved from — a custom range reads it too. */
+    riskFree: setup?.riskFree ?? null,
     assets,
     contributions,
     dividends: dividendsQuery.data,
@@ -168,6 +197,6 @@ export function usePerformanceData(ownerId: string | undefined) {
     isRecomputing: dataQuery.isPlaceholderData,
     refresh,
     /** For `useFreshness`: every query whose figure is on the page. */
-    freshnessQueries: [...inputQueries, dataQuery, yieldsQuery] as const,
+    freshnessQueries: [...inputQueries, btpQuery, dataQuery, yieldsQuery] as const,
   };
 }

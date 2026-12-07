@@ -1,0 +1,67 @@
+import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+export const STALL_SEATS = 100;
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+/** A chart slot, 1–9. */
+export type StallSlot = (typeof SLOTS)[number];
+
+/** «58 alle azioni»: a class after its count. One without a phrase of its own reads «a» + its label. */
+const PHRASES: Record<string, string> = {
+  equity: 'alle azioni',
+  bonds: 'alle obbligazioni',
+  crypto: 'alle criptovalute',
+  realestate: 'agli immobili',
+  cash: 'alla liquidità',
+  commodity: 'alle materie prime',
+  trendFollowing: 'al trend following',
+  carry: 'al carry',
+};
+
+export interface StallRow {
+  assetClass: string;
+  phrase: string;
+  slot: StallSlot;
+  /** 1–100: a class whose largest-remainder share comes to zero seats has none and is not a row. */
+  seats: number;
+}
+
+export interface Stalls {
+  /** Largest class first. */
+  rows: StallRow[];
+  /** The hundred seats in order, front row first: each holds its class's chart slot. */
+  seats: StallSlot[];
+}
+
+/**
+ * A hundred seats shared among the asset classes by largest remainders, so they always add up to a hundred.
+ * Only the classes worth more than zero take part (a class its debts outweigh has no seat), and the shares
+ * are of their sum. `null` when no class is worth anything.
+ */
+export function selectStalls(overview: DashboardOverviewPayload): Stalls | null {
+  const classes = overview.charts.assetClassData.filter((entry) => entry.value > 0);
+  const total = classes.reduce((sum, entry) => sum + entry.value, 0);
+  if (total <= 0) return null;
+  const shares = classes.map((entry, order) => {
+    const exact = (entry.value / total) * STALL_SEATS;
+    return { entry, order, seats: Math.floor(exact), rest: exact - Math.floor(exact) };
+  });
+  let left = STALL_SEATS - shares.reduce((sum, share) => sum + share.seats, 0);
+  for (const share of [...shares].sort((a, b) => b.rest - a.rest || a.order - b.order)) {
+    if (left <= 0) break;
+    share.seats += 1;
+    left -= 1;
+  }
+  const rows = shares
+    .filter((share) => share.seats > 0)
+    .map(({ entry, seats }): StallRow => {
+      const assetClass = entry.assetClass ?? '';
+      return {
+        assetClass,
+        phrase: PHRASES[assetClass] ?? 'a ' + entry.name.toLowerCase(),
+        slot: SLOTS[ASSET_CLASS_CHART_INDEX[assetClass] ?? 8] ?? 9,
+        seats,
+      };
+    });
+  return { rows, seats: rows.flatMap((row) => Array<StallSlot>(row.seats).fill(row.slot)) };
+}

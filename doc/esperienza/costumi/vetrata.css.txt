@@ -1,0 +1,180 @@
+[data-theme="vetrata"] {
+  --radius: 0.5rem;
+  --background: oklch(0.945 0.008 85);
+  --foreground: oklch(0.22 0.02 265);
+  --card: oklch(0.985 0.008 90);
+  --card-foreground: oklch(0.22 0.02 265);
+  --popover: oklch(0.985 0.008 90);
+  --popover-foreground: oklch(0.22 0.02 265);
+  --primary: oklch(0.48 0.16 262);
+  --primary-foreground: oklch(0.985 0.008 90);
+  --secondary: oklch(0.93 0.01 265);
+  --secondary-foreground: oklch(0.22 0.02 265);
+  --muted: oklch(0.93 0.01 265);
+  --muted-foreground: oklch(0.41 0.02 265);
+  --accent: oklch(0.90 0.075 85);
+  --accent-foreground: oklch(0.22 0.02 265);
+  --destructive: oklch(0.50 0.20 25);
+  --warning: oklch(0.986 0.022 90);
+  --warning-foreground: oklch(0.468 0.098 75);
+  --warning-border: oklch(0.855 0.062 85);
+  --positive: oklch(0.45 0.11 155);
+  --border: oklch(0.22 0.02 265);
+  --input: oklch(0.22 0.02 265);
+  --ring: oklch(0.48 0.16 262);
+  --chart-1: oklch(0.48 0.16 262);
+  --chart-2: oklch(0.56 0.20 25);
+  --chart-3: oklch(0.65 0.13 80);
+  --chart-4: oklch(0.58 0.14 155);
+  --chart-5: oklch(0.50 0.15 310);
+  --chart-6: oklch(0.64 0.10 200);
+  --chart-7: oklch(0.55 0.10 116);
+  --chart-8: oklch(0.59 0.13 340);
+  --chart-9: oklch(0.56 0.08 286);
+  --sidebar: oklch(0.925 0.01 85);
+  --sidebar-foreground: oklch(0.22 0.02 265);
+  --sidebar-primary: oklch(0.48 0.16 262);
+  --sidebar-primary-foreground: oklch(0.985 0.008 90);
+  --sidebar-accent: oklch(0.90 0.075 85);
+  --sidebar-accent-foreground: oklch(0.22 0.02 265);
+  --sidebar-border: oklch(0.22 0.02 265);
+  --sidebar-ring: oklch(0.48 0.16 262);
+}
+
+.dark[data-theme="vetrata"] {
+  --background: oklch(0.16 0.025 265);
+  --foreground: oklch(0.95 0.012 90);
+  --card: oklch(0.23 0.055 265);
+  --card-foreground: oklch(0.95 0.012 90);
+  --popover: oklch(0.23 0.055 265);
+  --popover-foreground: oklch(0.95 0.012 90);
+  --primary: oklch(0.82 0.14 80);
+  --primary-foreground: oklch(0.18 0.025 265);
+  --secondary: oklch(0.29 0.05 265);
+  --secondary-foreground: oklch(0.95 0.012 90);
+  --muted: oklch(0.29 0.05 265);
+  --muted-foreground: oklch(0.81 0.03 265);
+  --accent: oklch(0.33 0.06 265);
+  --accent-foreground: oklch(0.95 0.012 90);
+  --destructive: oklch(0.72 0.15 25);
+  --warning: oklch(0.260 0.038 78);
+  --warning-foreground: oklch(0.854 0.090 82);
+  --warning-border: oklch(0.460 0.085 75);
+  --positive: oklch(0.78 0.14 155);
+  --border: oklch(0.07 0.02 265);
+  --input: oklch(0.07 0.02 265);
+  --ring: oklch(0.82 0.14 80);
+  --chart-1: oklch(0.68 0.16 254);
+  --chart-2: oklch(0.70 0.17 24);
+  --chart-3: oklch(0.84 0.13 76);
+  --chart-4: oklch(0.78 0.14 159);
+  --chart-5: oklch(0.69 0.15 318);
+  --chart-6: oklch(0.84 0.10 200);
+  --chart-7: oklch(0.75 0.10 124);
+  --chart-8: oklch(0.79 0.13 346);
+  --chart-9: oklch(0.70 0.08 284);
+  --sidebar: oklch(0.16 0.025 265);
+  --sidebar-foreground: oklch(0.95 0.012 90);
+  --sidebar-primary: oklch(0.82 0.14 80);
+  --sidebar-primary-foreground: oklch(0.18 0.025 265);
+  --sidebar-accent: oklch(0.33 0.06 265);
+  --sidebar-accent-foreground: oklch(0.95 0.012 90);
+  --sidebar-border: oklch(0.07 0.02 265);
+  --sidebar-ring: oklch(0.82 0.14 80);
+}
+
+/* The Vetrata costume, worn only inside the dashboard and its dialogs. */
+[data-theme="vetrata"] [data-costume-scope] {
+  --radius: 2px;
+  --radius-2xl: 2px;
+  /* A lattice of lozenges on the stone: two families of lines at 60°, one every 40px. */
+  --costume-ground: repeating-linear-gradient(60deg, transparent 0 39px, oklch(0.22 0.02 265 / 9%) 39px 40px),
+    repeating-linear-gradient(-60deg, transparent 0 39px, oklch(0.22 0.02 265 / 9%) 39px 40px),
+    var(--background);
+  --costume-ornament: oklch(0.22 0.02 265);
+  /* A strip of glass on the tile's top edge — the chart's first four colours, cut unevenly — and the lead under it. */
+  --costume-tile-image: repeating-linear-gradient(90deg, var(--chart-1) 0px 38px, var(--border) 38px 40px, var(--chart-2) 40px 60px, var(--border) 60px 62px, var(--chart-3) 62px 74px, var(--border) 74px 76px, var(--chart-1) 76px 122px, var(--border) 122px 124px, var(--chart-4) 124px 140px, var(--border) 140px 142px, var(--chart-2) 142px 172px, var(--border) 172px 174px, var(--chart-1) 174px 198px, var(--border) 198px 200px, var(--chart-3) 200px 214px, var(--border) 214px 216px, var(--chart-1) 216px 250px, var(--border) 250px 252px, var(--chart-2) 252px 266px, var(--border) 266px 268px),
+    linear-gradient(var(--border), var(--border));
+  --costume-tile-image-position: left top, left 7px;
+  --costume-tile-image-size: 100% 7px, 100% 2px;
+  /* The lead round the pane: 1.5px outside the 1px border. */
+  --costume-tile-shadow: 0 0 0 1.5px var(--border);
+  --costume-tile-radius: 14px 14px 2px 2px;
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-texturina), Georgia, serif;
+  --costume-heading-weight: 600;
+  --costume-heading-tracking: -0.005em;
+  --costume-heading-case: none;
+  --costume-heading-size: 38px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.42 0.15 262);
+  --costume-eyebrow-weight: 600;
+  --costume-eyebrow-font: var(--font-cinzel), Georgia, serif;
+  --costume-eyebrow-size: 12px;
+  --costume-eyebrow-tracking: 0.14em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 19px;
+  /* A lead line, an amber quatrefoil in the middle, a lead line. The quatrefoil is a drawing with its colours spelled out, one per face. */
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 22 22' fill='oklch(0.80 0.14 80)' stroke='oklch(0.22 0.02 265)' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M7 7A4 4 0 0 1 15 7A4 4 0 0 1 15 15A4 4 0 0 1 7 15A4 4 0 0 1 7 7Z'/%3E%3C/svg%3E") center / 20px 20px no-repeat,
+    linear-gradient(var(--border), var(--border)) left center / calc(50% - 20px) 2px no-repeat,
+    linear-gradient(var(--border), var(--border)) right center / calc(50% - 20px) 2px no-repeat;
+  --costume-header-band-height: 20px;
+  --costume-primary-glow: 0 0 0 1.5px var(--border);
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 2px;
+  --costume-control-chip-radius: 0px;
+  --costume-control-button-radius: 14px 14px 2px 2px;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: var(--primary);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 14%, transparent);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: var(--border);
+  --costume-chart-bar-stroke-width: 1.6px;
+  --costume-chart-area-top: 0.26;
+  --costume-chart-area-bottom: 0.26;
+  --costume-chart-hero-width: 2.4;
+  /* Two circles of lead: one hugging the arcs, one round the figure. */
+  --costume-ring-image: radial-gradient(closest-side, transparent calc(76% - 0.9px), var(--border) calc(76% - 0.9px), var(--border) calc(76% + 0.9px), transparent calc(76% + 0.9px)),
+    radial-gradient(closest-side, transparent calc(62% - 0.9px), var(--border) calc(62% - 0.9px), var(--border) calc(62% + 0.9px), transparent calc(62% + 0.9px));
+  --costume-tip-background: repeating-linear-gradient(90deg, var(--chart-1) 0px 38px, var(--border) 38px 40px, var(--chart-2) 40px 60px, var(--border) 60px 62px, var(--chart-3) 62px 74px, var(--border) 74px 76px, var(--chart-1) 76px 122px, var(--border) 122px 124px, var(--chart-4) 124px 140px, var(--border) 140px 142px, var(--chart-2) 142px 172px, var(--border) 172px 174px, var(--chart-1) 174px 198px, var(--border) 198px 200px, var(--chart-3) 200px 214px, var(--border) 214px 216px, var(--chart-1) 216px 250px, var(--border) 250px 252px, var(--chart-2) 252px 266px, var(--border) 266px 268px) left top / 100% 4px no-repeat,
+    linear-gradient(var(--border), var(--border)) left 4px / 100% 2px no-repeat,
+    var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 0 0 1px var(--border), 0 8px 18px oklch(0.22 0.02 265 / 22%);
+  --costume-piece-height: 100px;
+  --costume-icon-stroke: 2.5;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="vetrata"] [data-costume-scope] {
+  --costume-ground: repeating-linear-gradient(60deg, transparent 0 39px, oklch(0.80 0.04 265 / 8%) 39px 40px),
+    repeating-linear-gradient(-60deg, transparent 0 39px, oklch(0.80 0.04 265 / 8%) 39px 40px),
+    var(--background);
+  --costume-ornament: oklch(0.8 0.04 265);
+  --costume-tile-image: repeating-linear-gradient(90deg, var(--chart-1) 0px 38px, var(--border) 38px 40px, var(--chart-2) 40px 60px, var(--border) 60px 62px, var(--chart-3) 62px 74px, var(--border) 74px 76px, var(--chart-1) 76px 122px, var(--border) 122px 124px, var(--chart-4) 124px 140px, var(--border) 140px 142px, var(--chart-2) 142px 172px, var(--border) 172px 174px, var(--chart-1) 174px 198px, var(--border) 198px 200px, var(--chart-3) 200px 214px, var(--border) 214px 216px, var(--chart-1) 216px 250px, var(--border) 250px 252px, var(--chart-2) 252px 266px, var(--border) 266px 268px),
+    linear-gradient(var(--border), var(--border)),
+    radial-gradient(120% 90% at 50% 0%, oklch(0.31 0.08 265), var(--card));
+  --costume-tile-image-position: left top, left 7px, 0 0;
+  --costume-tile-image-size: 100% 7px, 100% 2px, 100% 100%;
+  --costume-eyebrow-color: oklch(0.85 0.12 85);
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 22 22' fill='oklch(0.84 0.13 76)' stroke='oklch(0.07 0.02 265)' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M7 7A4 4 0 0 1 15 7A4 4 0 0 1 15 15A4 4 0 0 1 7 15A4 4 0 0 1 7 7Z'/%3E%3C/svg%3E") center / 20px 20px no-repeat,
+    linear-gradient(var(--border), var(--border)) left center / calc(50% - 20px) 2px no-repeat,
+    linear-gradient(var(--border), var(--border)) right center / calc(50% - 20px) 2px no-repeat;
+}

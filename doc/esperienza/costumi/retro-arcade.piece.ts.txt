@@ -1,0 +1,69 @@
+import { MONTH_NAMES } from '@/lib/constants/months';
+import { selectCostumeYear } from '@/lib/utils/costumeYear';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+/** A cell's note: words, and an amount when the words end on one («battuto ad agosto: era» + 184.240 €). */
+export interface ScoreNote {
+  text: string;
+  amount?: number;
+}
+
+export interface Scoreboard {
+  /** The net worth today. */
+  score: number;
+  /** The highest month of the year, the current one at its live total; `null` without the monthly series. */
+  record: number | null;
+  recordNote: ScoreNote;
+  /** The months in a row that closed higher than the one before, the current one counted only while it is above. */
+  streak: number;
+  streakNote: ScoreNote;
+}
+
+const monthName = (month: number) => MONTH_NAMES[month - 1].toLowerCase();
+/** «ad agosto», «a maggio». */
+const inMonth = (month: number) => (/^[aeiou]/.test(monthName(month)) ? 'ad ' : 'a ') + monthName(month);
+
+/** The year's record against today: beaten this month, equalled, still standing, or the year's first recorded month. */
+function recordOf(overview: DashboardOverviewPayload): Pick<Scoreboard, 'record' | 'recordNote'> {
+  const year = selectCostumeYear(overview);
+  const current = year?.months.find((month) => month.current);
+  if (!year || !current || current.value === null) return { record: null, recordNote: { text: 'si segna dal primo mese registrato' } };
+  const today = current.value;
+  let best: { month: number; value: number } | null = null;
+  for (const month of year.months) {
+    if (month.current || month.value === null) continue;
+    if (best === null || month.value > best.value) best = { month: month.month, value: month.value };
+  }
+  if (best === null) return { record: today, recordNote: { text: current.month === 1 ? "il primo mese dell'anno" : "il primo mese registrato quest'anno" } };
+  if (today === best.value) return { record: today, recordNote: { text: 'pari ' + inMonth(best.month) } };
+  if (today > best.value) return { record: today, recordNote: { text: 'battuto ' + inMonth(current.month) + ': era', amount: best.value } };
+  return { record: best.value, recordNote: { text: 'segnato ' + inMonth(best.month) + ': mancano', amount: best.value - today } };
+}
+
+/** The run of rising months that reaches today, on the whole monthly series (a run crosses the new year). */
+function streakOf(overview: DashboardOverviewPayload): Pick<Scoreboard, 'streak' | 'streakNote'> {
+  const points = overview.sparklineData ?? [];
+  /** The point is the month right after the point before it. */
+  const follows = (index: number) => index >= 1 && points[index - 1].year * 12 + points[index - 1].month + 1 === points[index].year * 12 + points[index].month;
+  const rises = (index: number) => follows(index) && points[index].totalNetWorth > points[index - 1].totalNetWorth;
+  // The current month counts only while it is above the month right before it; still below, it does not break a run of closed months. A missing month right before it ends the run.
+  let index = points.length - 1;
+  if (!rises(index)) {
+    if (!follows(index)) return { streak: 0, streakNote: { text: 'si riparte dal prossimo mese in salita' } };
+    index -= 1;
+  }
+  let streak = 0;
+  while (rises(index)) {
+    streak += 1;
+    index -= 1;
+  }
+  if (streak === 0) return { streak, streakNote: { text: 'si riparte dal prossimo mese in salita' } };
+  const since = points[index + 1];
+  const thisYear = points[points.length - 1].year;
+  return { streak, streakNote: { text: 'in salita da ' + monthName(since.month) + (since.year === thisYear ? '' : ' ' + since.year) } };
+}
+
+/** The three cells of the board. */
+export function selectScoreboard(overview: DashboardOverviewPayload): Scoreboard {
+  return { score: overview.metrics.totalValue, ...recordOf(overview), ...streakOf(overview) };
+}

@@ -1,0 +1,93 @@
+/* The Orbita costume, worn only inside the dashboard and its dialogs. */
+[data-theme="orbita"] [data-costume-scope] {
+  --radius: 0px;
+  --radius-2xl: 0px;
+  --costume-ground: var(--background);
+  --costume-ornament: oklch(0.48 0.10 235);
+  /* Console corner marks: two strokes top-left, two bottom-right. */
+  --costume-tile-image: linear-gradient(var(--costume-ornament),var(--costume-ornament)),
+    linear-gradient(var(--costume-ornament),var(--costume-ornament)),
+    linear-gradient(var(--costume-ornament),var(--costume-ornament)),
+    linear-gradient(var(--costume-ornament),var(--costume-ornament));
+  --costume-tile-image-position: left top, left top, right bottom, right bottom;
+  --costume-tile-image-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+  --costume-tile-shadow: none;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-chakra-petch), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-heading-weight: 600;
+  --costume-heading-tracking: 0.02em;
+  --costume-heading-case: uppercase;
+  --costume-heading-size: 28px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.50 0.115 60);
+  --costume-eyebrow-weight: 500;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 12px;
+  --costume-eyebrow-tracking: 0.08em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 16px;
+  --costume-header-band: none;
+  --costume-header-band-height: 0px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 0px;
+  --costume-control-chip-radius: 0px;
+  --costume-control-button-radius: initial;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: initial;
+  --costume-accent: var(--costume-eyebrow-color);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 20%, transparent);
+  --costume-chart-grid-dash: none;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: square;
+  --costume-chart-line-join: miter;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.12;
+  --costume-chart-area-bottom: 0.12;
+  --costume-chart-hero-width: 1.8;
+  /* A sighting circle at 69 % of the radius and four amber ticks across it. */
+  --costume-ring-image: linear-gradient(var(--costume-accent), var(--costume-accent)) center 13.7% / 1.5px 5% no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) center 86.3% / 1.5px 5% no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 13.7% center / 5% 1.5px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 86.3% center / 5% 1.5px no-repeat,
+    radial-gradient(closest-side, transparent calc(69% - 0.5px), color-mix(in oklch, var(--costume-ornament) 50%, transparent) calc(69% - 0.5px), color-mix(in oklch, var(--costume-ornament) 50%, transparent) calc(69% + 0.5px), transparent calc(69% + 0.5px));
+  /* The tooltip wears the tile's corner marks. */
+  --costume-tip-background: linear-gradient(var(--costume-ornament),var(--costume-ornament)) left top / 14px 2px no-repeat,
+    linear-gradient(var(--costume-ornament),var(--costume-ornament)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--costume-ornament),var(--costume-ornament)) right bottom / 14px 2px no-repeat,
+    linear-gradient(var(--costume-ornament),var(--costume-ornament)) right bottom / 2px 14px no-repeat,
+    var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 6px 20px color-mix(in oklch, var(--costume-ornament) 22%, transparent);
+  --costume-piece-height: 58px;
+  --costume-icon-stroke: 1.8;
+  --costume-icon-cap: square;
+  --costume-icon-join: miter;
+}
+
+.dark[data-theme="orbita"] [data-costume-scope] {
+  --costume-ground: radial-gradient(1px 1px at 12% 18%, oklch(0.95 0.02 230 / 70%) 50%, transparent 51%),
+    radial-gradient(1px 1px at 34% 62%, oklch(0.95 0.02 230 / 55%) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 58% 9%, oklch(0.9 0.06 215 / 70%) 50%, transparent 51%),
+    radial-gradient(1px 1px at 77% 41%, oklch(0.95 0.02 230 / 60%) 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 83%, oklch(0.95 0.02 230 / 55%) 50%, transparent 51%),
+    radial-gradient(900px 500px at 85% -10%, oklch(0.26 0.08 265 / 70%), transparent 70%),
+    var(--background);
+  --costume-ornament: oklch(0.78 0.12 215);
+  --costume-eyebrow-color: oklch(0.80 0.14 75);
+  --costume-primary-glow: 0 6px 20px color-mix(in oklch, var(--costume-ornament) 35%, transparent);
+}

@@ -47,6 +47,8 @@ describe('isPersistableQuery', () => {
       queryKeys.performance.yields(OWNER, 'ytd:2026-01-01T00:00:00.000Z:2026-10-04:9'),
       // A month of the daily archive: a closed one is read once and kept (2026-11-23).
       queryKeys.dailySnapshots.month(OWNER, '2026-11'),
+      // The BTP's yield: an input of Rendimenti's cache key, restored beside its metrics (2026-12-07).
+      queryKeys.riskFree.btpYield(OWNER),
     ];
     for (const key of persisted) expect(isPersistableQuery(key, DEMO), key.join('/')).toBe(true);
     expect(persisted).toHaveLength(PERSISTED_QUERY_PREFIXES.length);
@@ -123,6 +125,7 @@ describe('every key builder under a persisted prefix', () => {
     'pensionContributions.byAsset',
     'performance.data',
     'performance.yields',
+    'riskFree.btpYield',
     'settings.all',
     'snapshots.all',
     'snapshots.range',

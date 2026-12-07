@@ -1,0 +1,278 @@
+/** Neon's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { useActiveAccount } from '@/contexts/ActiveAccountContext';
+import { useDeferredDailySnapshots } from '@/lib/hooks/useDeferredDailySnapshots';
+import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
+import { cn } from '@/lib/utils';
+import { MIN_DAILY_POINTS } from '@/lib/utils/dailySnapshot';
+import { getItalyDateIso } from '@/lib/utils/dateHelpers';
+import { formatCurrency } from '@/lib/utils/formatters';
+import { SPARKLINE_DAILY_DAYS } from '@/lib/utils/sparklinePeriod';
+import type { TracePoint } from './cyberpunk.piece';
+import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectTrace } from './cyberpunk.piece';
+
+/** Tailwind's `desktop:`, where the piece's slot is shown. False on the server and while the page hydrates. */
+const WIDE_QUERY = '(width >= 1440px)';
+const W = 1104;
+const H = 62;
+const PAD = 32;
+const TOP = 8;
+const BOTTOM = 54;
+const xOf = (point: TracePoint) => PAD + point.x * (W - 2 * PAD);
+const yOf = (point: TracePoint) => BOTTOM - point.y * (BOTTOM - TOP);
+/** A line every seven days, back from today. */
+const WEEKS = Array.from({ length: 13 }, (_, k) => 'M' + (W - PAD - (k * 7 * (W - 2 * PAD)) / 89).toFixed(1) + ' 4V58').join('');
+const NOTE = 'absolute inset-0 flex items-center px-4 text-[13px] text-muted-foreground';
+const LABEL = 'absolute font-mono text-[10.5px] leading-4 text-muted-foreground';
+
+/** The trace: the net worth day by day over the last ninety days, ending on today's total. */
+function TracePiece({ overview }: CostumePieceProps) {
+  const { ownerId } = useActiveAccount();
+  // Nothing is read below 1440px, where the slot is not shown.
+  const wide = useMediaQuery(WIDE_QUERY);
+  // The Italian day, read at every render as the archive's reader does (`useDailySnapshots`): past midnight the two keep the same today.
+  const todayIso = getItalyDateIso();
+  const daily = useDeferredDailySnapshots(wide ? ownerId : undefined, SPARKLINE_DAILY_DAYS);
+  // A month that failed with no copy held leaves a hole in the window: no line on a part of it (`isError` can be true beside `data`).
+  const trace = daily.result.data && !daily.result.isError ? selectTrace(daily.result.data, todayIso, overview.metrics.totalValue) : null;
+  const ready = trace?.status === 'ready' ? trace : null;
+  const line = ready ? ready.points.map((point, index) => (index ? 'L' : 'M') + xOf(point).toFixed(1) + ' ' + yOf(point).toFixed(1)).join('') : null;
+  const end = ready ? ready.points[ready.points.length - 1] : null;
+  return (
+    <section aria-label="Il tracciato degli ultimi novanta giorni" className="flex h-full items-center gap-4">
+      <p className={cn(TILE_EYEBROW_CLASS, 'flex-none')} style={{ fontSize: 12, lineHeight: '16px' }}>
+        Il tracciato
+        <br />
+        90 giorni
+      </p>
+      <div className="relative h-16 min-w-0 flex-1 overflow-hidden rounded-[14px] border bg-muted/85" style={{ borderColor: paintAt(COSTUME_PAINT.ornament, 55) }}>
+        <svg
+          viewBox="0 0 1104 62"
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full"
+          fill="none"
+          role={ready ? 'img' : undefined}
+          aria-hidden={ready ? undefined : true}
+          aria-label={ready ? 'Il patrimonio giorno per giorno: da ' + formatCurrency(ready.first, 'EUR', 0) + ' a ' + formatCurrency(ready.last, 'EUR', 0) : undefined}
+          focusable="false"
+        >
+          <path d={WEEKS} stroke={paintAt(COSTUME_PAINT.foreground, 7)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          {line && (
+            <>
+              <path
+                d={line}
+                stroke={COSTUME_PAINT.accent}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+                style={{ filter: 'drop-shadow(0 0 5px ' + COSTUME_PAINT.accent + ')' }}
+              />
+              <path d={line} stroke={paintAt(COSTUME_PAINT.primaryForeground, 85)} strokeWidth={0.7} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </>
+          )}
+        </svg>
+        {end && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{ left: (xOf(end) / W) * 100 + '%', top: (yOf(end) / H) * 100 + '%', background: COSTUME_PAINT.ornament, boxShadow: '0 0 6px ' + COSTUME_PAINT.ornament }}
+            />
+            <span className={cn(LABEL, 'left-3 top-1')}>90 giorni fa</span>
+            <span className={cn(LABEL, 'bottom-1 right-3')}>oggi</span>
+          </>
+        )}
+        {trace?.status === 'short' && (
+          <p className={NOTE}>
+            Il tracciato si accende con&nbsp;<span className="font-mono">{MIN_DAILY_POINTS}</span>&nbsp;giorni di archivio: finora ne ha&nbsp;
+            <span className="font-mono">{trace.held}</span>.
+          </p>
+        )}
+        {daily.result.isError && <p className={NOTE}>{"L'archivio dei giorni non risponde: il tracciato torna alla prossima lettura."}</p>}
+      </div>
+      {daily.reader}
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', style: { filter: 'drop-shadow(0 0 3px ' + COSTUME_PAINT.ornament + ')' } },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2.5 19.5H19.5M4 19.5V11H8V19.5M8 19.5V6H12.5V19.5M12.5 19.5V9.5H16V19.5M16 19.5V13H18.5V19.5" />
+          <circle cx={16.5} cy={4.8} r={1.8} stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2.5 19.5H19.5M4 19.5V11H8V19.5M8 19.5V6H12.5V19.5M12.5 19.5V9.5H16V19.5M16 19.5V13H18.5V19.5" />
+            <circle cx={16.5} cy={4.8} r={1.8} stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 4.5H18V17.5H4ZM6.5 17.5V19.5M15.5 17.5V19.5" />
+            <circle cx={11} cy={11} r={3} stroke={COSTUME_PAINT.accent} />
+            <path d="M11 8V9.6" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 8H17M14 5L17 8L14 11" />
+            <path d="M18 15H5M8 12L5 15L8 18" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4.5 19V12M8 19V6M11.5 19V10" />
+            <path d="M15 19V4M18.5 19V13" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 16L8.5 10.5L12 14L19 5.5M14 5H19.5V10.5" />
+            <path d="M3 20H19" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 6.5L4 11L11 15.5Z" />
+            <path d="M19 6.5L12 11L19 15.5Z" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 2.5L13.5 8.2L19.7 8.8L15 12.9L16.4 19L11 15.8L5.6 19L7 12.9L2.3 8.8L8.5 8.2Z" />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M10 4.5A7.5 7.5 0 1 0 17.5 12H10Z" />
+            <path d="M13 2A7 7 0 0 1 20 9H13Z" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 2.5C14 6 16.5 8.5 16.5 12.5C16.5 16 14 19.5 11 19.5C8 19.5 5.5 16 5.5 12.5C5.5 10.5 6.5 9 8 7.5C8 9.5 9 10.5 10 10.5C10 7.5 10 5 11 2.5Z" />
+            <path d="M11 19.5C9.5 19.5 8.7 18 9.2 16.5C9.7 15.3 11 14.5 11 13.3C12.2 14.5 13.2 15.5 12.8 17C12.5 18.5 12 19.5 11 19.5Z" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 11A8 8 0 0 1 19 11ZM11 3V2" />
+            <path d="M11 11V17.5C11 19.8 7.8 19.8 7.8 17.5" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 4.5H18V14.5H10L6 18.5V14.5H4Z" />
+            <path d="M8 9.5V9.6M11 9.5V9.6M14 9.5V9.6" stroke={COSTUME_PAINT.accent} strokeWidth={2.2} />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3.5 6H18.5M3.5 11H18.5M3.5 16H18.5" />
+            <g stroke={COSTUME_PAINT.accent} fill={COSTUME_PAINT.card}>
+              <circle cx={8} cy={6} r={1.9} />
+              <circle cx={14} cy={11} r={1.9} />
+              <circle cx={10} cy={16} r={1.9} />
+            </g>
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** A tube at the base, under the curve. */
+    heroArea: ({ width, height }) => (
+      <path d={'M0 ' + (height - 0.7) + 'H' + width} fill="none" stroke={COSTUME_PAINT.accent} strokeWidth={1.3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    ),
+    /** A lit point on the last one. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" focusable="false" style={{ overflow: 'visible', filter: 'drop-shadow(0 0 5px ' + COSTUME_PAINT.ornament + ')' }}>
+        <circle cx={8} cy={8} r={4} fill={COSTUME_PAINT.primaryForeground} stroke={COSTUME_PAINT.ornament} strokeWidth={2} />
+      </svg>
+    ),
+  },
+  piece: TracePiece,
+  empty: {
+    hand: { strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M3.5 4H18.5V13H3.5ZM7 8.5H9.5M12.5 8.5H15" stroke={paintAt(COSTUME_PAINT.muted, 70)} strokeDasharray="1.4 2.4" />
+          <path d="M14.5 13C14.5 17.5 8.5 15 8.5 19" stroke={COSTUME_PAINT.ornament} style={{ filter: 'drop-shadow(0 0 3px ' + COSTUME_PAINT.ornament + ')' }} />
+          <path d="M6.8 19H10.2V21H6.8Z" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 26',
+    width: 150,
+    height: 39,
+    hand: { strokeWidth: 1.7 },
+    base: (
+      <>
+        <rect x={8} y={5} width={12} height={16} rx={3} stroke={paintAt(COSTUME_PAINT.muted, 45)} />
+        <rect x={27} y={5} width={12} height={16} rx={3} stroke={paintAt(COSTUME_PAINT.muted, 45)} />
+        <rect x={46} y={5} width={12} height={16} rx={3} stroke={paintAt(COSTUME_PAINT.muted, 45)} />
+        <rect x={65} y={5} width={12} height={16} rx={3} stroke={paintAt(COSTUME_PAINT.muted, 45)} />
+        <rect x={84} y={5} width={12} height={16} rx={3} stroke={paintAt(COSTUME_PAINT.muted, 45)} />
+      </>
+    ),
+    steps: [
+      <rect key="1" x={8} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="2" x={27} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="3" x={46} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="4" x={65} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+      <rect key="5" x={84} y={5} width={12} height={16} rx={3} style={{ filter: 'drop-shadow(0 0 4px ' + COSTUME_PAINT.ornament + ')' }} />,
+    ],
+  },
+};
+
+export default parts;

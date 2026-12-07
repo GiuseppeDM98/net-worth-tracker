@@ -75,9 +75,32 @@ test('età e risk-free stanno nella tessera della formula, non in un altro tab',
 
   const autoCalc = page.locator('section[aria-label="Auto-calcolo Azioni / Obbligazioni"]');
   await expect(autoCalc.locator('#userAge')).toBeVisible();
-  await expect(autoCalc.locator('#riskFreeRate')).toBeVisible();
-  // The seed has an age and no rate: the reading names the ONE missing input, here.
+  // The risk-free reference (2026-12-07): an account that never chose is on the BTP — no field, the
+  // formula's rate standing (the seed has an age and no rate: a dash), the BTP of now beside it
+  // (the emulators' series, scripts/btpYieldFixture.ts: December is 4,40%).
+  const reference = autoCalc.getByRole('combobox', { name: 'Risk-free di riferimento' });
+  await expect(reference).toHaveText('BTP a 10 anni');
+  await expect(autoCalc.locator('#riskFreeRate')).toHaveCount(0);
+  await expect(autoCalc.locator('#riskFreeFormulaRate')).toHaveText('—');
+  await expect(autoCalc).toContainText(`BTP ora 4,40% (dicembre ${new Date().getFullYear()})`, { timeout: 30_000 });
+  // The reading names the ONE missing input, here.
   await expect(autoCalc).toContainText('manca il risk-free rate, qui sotto');
+
+  // «Aggiorna» copies the yield into the DRAFT: the reading computes on it, the tab is dirty,
+  // nothing is written until «Salva» (not pressed: the base account is shared).
+  const before = await settingsUpdateTime();
+  await autoCalc.getByRole('button', { name: 'Aggiorna il risk-free della formula al 4,40%' }).click();
+  await expect(autoCalc.locator('#riskFreeFormulaRate')).toHaveText('4,40%');
+  await expect(autoCalc).toContainText('4,4% le Azioni andrebbero al');
+  await expect(autoCalc.getByRole('button', { name: /^Aggiorna il risk-free/ })).toHaveCount(0);
+  await expect(unsavedBar(page)).toContainText('Modifiche non salvate in Allocazione');
+
+  // «Un mio valore» brings the field back, holding the rate just taken.
+  await reference.click();
+  await page.getByRole('option', { name: 'Un mio valore' }).click();
+  await expect(autoCalc.locator('#riskFreeRate')).toHaveValue('4.4');
+  await expect(autoCalc).toContainText('Sharpe e Sortino leggono il tuo valore, lo stesso per ogni periodo');
+  expect(await settingsUpdateTime()).toBe(before);
 
   await visibleTab(page, 'Preferenze').click();
   await expect(page.locator('section[aria-label="Calcolo dei rendimenti"]')).toBeVisible();

@@ -1,0 +1,44 @@
+import { MONTH_NAMES } from '@/lib/constants/months';
+import { getItalyMonth } from '@/lib/utils/dateHelpers';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
+
+export interface AccountRow {
+  label: string;
+  /** Whole euros, never below zero. */
+  amount: number;
+}
+
+export interface MonthAccount {
+  /** «agosto»: the month the payload was computed in, by the Italian clock. */
+  monthName: string;
+  /** The month's cashflow could not be read (the payload's `expenseStats` is `null`: a failed read, never an empty month). */
+  unread: boolean;
+  /** No income and no spending recorded in the month: the account is not drawn. */
+  blank: boolean;
+  /** Dare: the month's spending, then — when income is higher — the saving that balances the account. */
+  debit: AccountRow[];
+  /** Avere: the month's income, then — when spending is higher — the shortfall that balances it. */
+  credit: AccountRow[];
+  /** The total both sides close on: the larger of income and spending. */
+  total: number;
+}
+
+/**
+ * The month's cashflow as a ledger account. The two sides always close on the same total: the difference
+ * between income and spending is entered on the lighter side — «Risparmio, a pareggio» under the spending,
+ * «Disavanzo, a pareggio» under the income — and a month in balance has one row a side.
+ */
+export function selectMonthAccount(overview: DashboardOverviewPayload): MonthAccount {
+  const monthName = MONTH_NAMES[getItalyMonth(overview.freshness.computedAt) - 1].toLowerCase();
+  const month = overview.expenseStats?.currentMonth;
+  // Whole euros, as the cashflow tile prints the two amounts; the balance is the difference of what is printed, so each side adds up to its total.
+  const income = Math.round(month?.income ?? 0);
+  const spending = Math.round(month?.expenses ?? 0);
+  const balance = income - spending;
+  const debit: AccountRow[] = [{ label: 'Uscite di ' + monthName, amount: spending }];
+  const credit: AccountRow[] = [{ label: 'Entrate di ' + monthName, amount: income }];
+  if (balance > 0) debit.push({ label: 'Risparmio, a pareggio', amount: balance });
+  if (balance < 0) credit.push({ label: 'Disavanzo, a pareggio', amount: -balance });
+  const blank = month !== undefined && month.income === 0 && month.expenses === 0;
+  return { monthName, unread: month === undefined, blank, debit, credit, total: Math.max(income, spending) };
+}

@@ -1,0 +1,92 @@
+/* The Notturno costume, worn only inside the dashboard and its dialogs. */
+[data-theme="midnight-bloom"] [data-costume-scope] {
+  --radius: 6px;
+  --radius-2xl: 6px;
+  /* Two glows in the dark: the violet from the top right, a fainter pink from the bottom left. */
+  --costume-ground: radial-gradient(circle at 86% -4%, oklch(0.5676 0.2021 283.0838 / 14%) 0, transparent 460px),
+    var(--background);
+  --costume-ornament: oklch(0.5676 0.2021 283.0838);
+  /* A glow in the tile's top-left corner, 190 × 120px. */
+  --costume-tile-image: radial-gradient(190px 120px at 0 0, oklch(0.5676 0.2021 283.0838 / 14%), transparent 100%);
+  --costume-tile-image-position: 0 0;
+  --costume-tile-image-size: auto;
+  --costume-tile-shadow: none;
+  /* A petal: two corners at 18px, two at 6px. */
+  --costume-tile-radius: 18px 6px 18px 6px;
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-font: var(--font-instrument-serif), Georgia, serif;
+  --costume-heading-weight: 400;
+  --costume-heading-tracking: -0.005em;
+  --costume-heading-case: none;
+  --costume-heading-size: 46px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.513 0.2021 283.0838);
+  --costume-eyebrow-weight: 400;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 18px;
+  --costume-eyebrow-tracking: 0.005em;
+  --costume-eyebrow-case: none;
+  --costume-eyebrow-style: italic;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 20px;
+  --costume-shell-eyebrow-size: 16px;
+  --costume-wordmark-size: 26px;
+  /* Two lines that fade towards the edges and a crescent between them. The crescent is a drawing with its fill spelled out, one per face. */
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 22 22' fill='oklch(0.6 0.11 85)'%3E%3Cpath d='M14.5 2.5A9 9 0 1 0 19.5 15.5A7.2 7.2 0 0 1 14.5 2.5Z'/%3E%3C/svg%3E") center / 16px 16px no-repeat,
+    linear-gradient(90deg, transparent, color-mix(in oklch, var(--costume-ornament) 60%, transparent)) left center / calc(50% - 20px) 1px no-repeat,
+    linear-gradient(270deg, transparent, color-mix(in oklch, var(--costume-ornament) 60%, transparent)) right center / calc(50% - 20px) 1px no-repeat;
+  --costume-header-band-height: 16px;
+  --costume-primary-glow: none;
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: initial;
+  --costume-control-chip-radius: initial;
+  --costume-control-button-radius: 18px 6px 18px 6px;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: oklch(0.6 0.11 85);
+  --costume-chart-grid: color-mix(in oklch, var(--costume-ornament) 20%, transparent);
+  --costume-chart-grid-dash: 1 5;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: round;
+  --costume-chart-line-join: round;
+  /* A halo of the ornament round every recharts line. A function, never a reference. */
+  --costume-chart-line-filter: drop-shadow(0 0 3px color-mix(in oklch, var(--costume-ornament) 55%, transparent));
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  /* The area fades into the dark: 42 % under the curve, nothing at the base. */
+  --costume-chart-area-top: 0.42;
+  --costume-chart-area-bottom: 0;
+  --costume-chart-hero-width: 2.1;
+  /* An orbit at 69 % of the radius, the accent at 45 %, and a full moon on it at twelve o'clock. */
+  --costume-ring-image: radial-gradient(circle at 50% 15.5%, var(--costume-accent) 0 2.5px, transparent 3px),
+    radial-gradient(closest-side, transparent calc(69% - 0.5px), color-mix(in oklch, var(--costume-accent) 45%, transparent) calc(69% - 0.5px), color-mix(in oklch, var(--costume-accent) 45%, transparent) calc(69% + 0.5px), transparent calc(69% + 0.5px));
+  --costume-tip-background: var(--card);
+  --costume-tip-border: initial;
+  --costume-tip-shadow: 0 0 0 1px color-mix(in oklch, var(--primary) 45%, transparent), 0 8px 24px color-mix(in oklch, var(--primary) 22%, transparent);
+  --costume-piece-height: 92px;
+  --costume-icon-stroke: 1.6;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
+}
+
+.dark[data-theme="midnight-bloom"] [data-costume-scope] {
+  --costume-ground: radial-gradient(circle at 86% -4%, oklch(0.5676 0.2021 283.0838 / 34%) 0, transparent 460px),
+    radial-gradient(circle at 2% 102%, oklch(0.7780 0.1680 319.5 / 13%) 0, transparent 420px),
+    var(--background);
+  --costume-ornament: oklch(0.82 0.09 295);
+  --costume-tile-image: radial-gradient(190px 120px at 0 0, oklch(0.5676 0.2021 283.0838 / 24%), transparent 100%);
+  --costume-eyebrow-color: oklch(0.82 0.09 295);
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 22 22' fill='oklch(0.91 0.08 95)'%3E%3Cpath d='M14.5 2.5A9 9 0 1 0 19.5 15.5A7.2 7.2 0 0 1 14.5 2.5Z'/%3E%3C/svg%3E") center / 16px 16px no-repeat,
+    linear-gradient(90deg, transparent, color-mix(in oklch, var(--costume-ornament) 60%, transparent)) left center / calc(50% - 20px) 1px no-repeat,
+    linear-gradient(270deg, transparent, color-mix(in oklch, var(--costume-ornament) 60%, transparent)) right center / calc(50% - 20px) 1px no-repeat;
+  --costume-primary-glow: 0 0 20px color-mix(in oklch, var(--primary) 55%, transparent);
+  --costume-accent: oklch(0.91 0.08 95);
+  --costume-tip-shadow: 0 0 0 1px color-mix(in oklch, var(--primary) 60%, transparent),0 0 24px color-mix(in oklch, var(--primary) 50%, transparent);
+}

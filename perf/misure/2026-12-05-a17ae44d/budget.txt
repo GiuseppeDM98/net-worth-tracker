@@ -1,0 +1,79 @@
+
+> net-worth-tracker@0.1.0 perf:budget
+> tsx scripts/perfBudget.mts --dist=.next-perf --top=40
+
+[perf:budget] build .next-perf (BUILD_ID of 05/12/2026, 13:05:44)
+
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 23 | 1744.4 | 538.5 | - | 539 | ok
+/ | 21 | 1695.2 | 526.9 | 0 | 527 | ok
+/dashboard | 33 | 2031.8 | 639.7 | 265 | 641 | ok
+/dashboard/allocation | 29 | 1964.6 | 617.6 | 265 | 618 | ok
+/dashboard/allocation/piano | 36 | 2190.2 | 687 | 265 | 686 | ROSSO
+/dashboard/analisi | 33 | 2108.9 | 661.7 | 265 | 664 | ok
+/dashboard/assets | 41 | 2431.7 | 765.4 | 265 | 765 | ROSSO
+/dashboard/assets/compravendita | 30 | 1941.9 | 604.3 | 265 | 602 | ROSSO
+/dashboard/assistant | 38 | 2438.4 | 764.8 | 265 | 765 | ok
+/dashboard/cashflow | 41 | 2542.1 | 800.9 | 265 | 803 | ok
+/dashboard/fire-simulations | 34 | 2413.7 | 747.2 | 265 | 748 | ok
+/dashboard/hall-of-fame | 32 | 2005.4 | 628.1 | 265 | 629 | ok
+/dashboard/history | 36 | 2532.3 | 784.3 | 265 | 788 | ok
+/dashboard/pension | 30 | 1946.8 | 609.1 | 265 | 621 | ok
+/dashboard/performance | 33 | 2107 | 661.7 | 265 | 666 | ok
+/dashboard/settings | 35 | 2384.1 | 741.9 | 265 | 730 | ROSSO
+/login | 17 | 1560.2 | 479.1 | 328 | 479 | ROSSO
+/register | 17 | 1563.4 | 480.4 | 397 | 481 | ok
+
+I 40 chunk iniziali più grandi (gz KB · raw KB · route):
+  2kbznm404vb_q.js · 192.7 · 653.3 · tutte
+  1g-kn-xi8slf9.js · 93.3 · 335.5 · /dashboard/fire-simulations, /dashboard/history
+  2705xwnn2e-cz.js · 70.1 · 224 · tutte
+  37b_hfg8lv6jv.js · 58.4 · 187.2 · /dashboard/settings
+  0v4zhd0h6s9uk.js · 53.6 · 161.5 · /dashboard/history
+  35hh3420jolq_.js · 49.3 · 143.4 · /dashboard/assistant
+  1f22mxmtkqbgl.js · 43.4 · 156.7 · tutte
+  3r8q3ppdbh4ee.js · 42.3 · 125.2 · /dashboard/performance
+  1wqk2y1awsu16.js · 41.8 · 120.3 · /dashboard/cashflow
+  0ysjlc1p44wla.js · 41.2 · 137.6 · /dashboard/assistant
+  19ulc3z0fs38l.js · 41.2 · 123.2 · tutte
+  3p-25i1mrcw9a.js · 39.9 · 117.1 · /dashboard/analisi
+  0cz1d0mv5g_q7.js · 38.7 · 110 · tutte
+  3bjg9q2qvcfij.js · 36.7 · 104.8 · /dashboard/allocation
+  0k29aidzbbtb9.js · 33.1 · 117.9 · 5 route
+  22kn06zyxegmi.js · 32.2 · 95.2 · /dashboard/assets
+  3w63lfcmz8w1b.js · 31.1 · 91.8 · /dashboard/fire-simulations
+  02bd_b07kvau5.js · 24.4 · 70.6 · /dashboard/settings
+  2fz4acptqo_0b.js · 23.2 · 79.8 · /dashboard/assets
+  1hkc_kxmbi8u5.js · 22.1 · 63.6 · /dashboard/hall-of-fame
+  3e4w04rfuvugr.js · 21.4 · 64.6 · /dashboard/assets/compravendita
+  3jkskctxsw6zd.js · 21.3 · 69 · /dashboard/cashflow
+  213tc54o2af7k.js · 20.9 · 60 · /dashboard/pension
+  1b6f5g4q559ug.js · 20.2 · 55.7 · /dashboard/cashflow, /dashboard/settings
+  0mtsr3yxwoa6c.js · 19.8 · 61.9 · /dashboard/cashflow
+  18ul8-l_axo24.js · 19.1 · 51.7 · /dashboard/allocation
+  15205p6bf27v-.js · 18.2 · 51.9 · /dashboard/assets
+  3-10pybupy4u7.js · 17 · 51.5 · /dashboard/fire-simulations, /dashboard/history
+  0lo21bqiq3tme.js · 16.6 · 51.1 · /dashboard/allocation/piano
+  1h-r1jtq_dz9x.js · 16.1 · 44.8 · /dashboard/pension
+  2u3fkihf4ypul.js · 16 · 55 · 14 route
+  44movcpqgbdr2.js · 15.1 · 41.6 · /dashboard
+  20ca6y6j_3yxc.js · 15 · 42.8 · /dashboard/cashflow
+  0rdyu2dl9dp4o.js · 14.6 · 39.9 · /dashboard/allocation/piano
+  0xwmdx9kcy78y.js · 14.6 · 41.6 · 14 route
+  3fs8wk_eljxna.js · 14.5 · 45.2 · /dashboard/analisi
+  1nk8v135i4sso.js · 13.8 · 40 · /dashboard/cashflow
+  0__jtjrs38m05.js · 13.5 · 36.5 · /
+  0cakwlsih2u1l.js · 13.4 · 38.1 · /dashboard/fire-simulations
+  3-t6ej-pza-av.js · 12.8 · 33.8 · /dashboard/allocation/piano
+
+Copie delle librerie (chunk che le contengono, iniziali e pigri · massimo):
+  recharts · 1 · 1
+
+[perf:budget] ROSSO:
+  - /dashboard/allocation/piano: 687 KB gz oltre il tetto di 686 KB
+  - /dashboard/assets: 765.4 KB gz oltre il tetto di 765 KB
+  - /dashboard/assets/compravendita: 604.3 KB gz oltre il tetto di 602 KB
+  - /dashboard/settings: 741.9 KB gz oltre il tetto di 730 KB
+  - /login: 479.1 KB gz oltre il tetto di 479 KB
+  Una route che cresce per una funzione nuova ALZA il suo tetto in questo commit, con «raisedBy»
+  («#NNN: perché») e la riga nel registro di doc/guide/velocita.md § Il ratchet e il tetto alzato.

@@ -9,6 +9,9 @@
 import { NO_SUBCATEGORY_KEY, type Expense } from '@/types/expenses';
 import { roundToCents } from '@/lib/utils/cents';
 import { foldName, listRows, totalsBy, type QueryClock, type RowLine } from '@/lib/utils/assistantExpenseQueries';
+import { formatPercentageIt } from '@/lib/utils/formatters';
+import { articleForPercent, atThePercent, fromThePercent } from '@/lib/utils/patrimonioNarrative';
+import { meaningfulSavingsRate } from '@/lib/utils/savingsRate';
 
 export const REVIEW_HISTORY_MONTHS = 12;
 export const REVIEW_MIN_HISTORY_MONTHS = 3;
@@ -51,6 +54,11 @@ export interface SpendingReview {
   fromIso: string;
   toIso: string;
   total: number;
+  /**
+   * The month's income, every row of type income — a refund included, as on Cashflow, where it cancels
+   * the purchase it pays back. What the cuts' closing line measures the saving against.
+   */
+  income: number;
   rows: number;
   historyMonths: number;
   typicalTotal: number | null;
@@ -95,6 +103,7 @@ export function buildSpendingReview(expenses: readonly Expense[], year: number, 
     totalsBy(expenses, { ...monthQuery, types: ['debt'] }, 'category', clock).groups.map((group) => [group.key, group.rows] as const),
   );
   const byType = totalsBy(expenses, monthQuery, 'type', clock).groups.map(({ label, total }) => ({ label, total }));
+  const income = totalsBy(expenses, { kind: 'income', fromIso: current.fromIso, toIso: current.toIso }, 'type', clock).total;
 
   // The history: the months before this one, from the first that holds a row, at most twelve.
   const window = { fromIso: monthBounds(index - REVIEW_HISTORY_MONTHS).fromIso, toIso: monthBounds(index - 1).toIso };
@@ -155,6 +164,7 @@ export function buildSpendingReview(expenses: readonly Expense[], year: number, 
     fromIso: current.fromIso,
     toIso: current.toIso,
     total: byCategory.total,
+    income,
     rows: byCategory.rows,
     historyMonths,
     typicalTotal,
@@ -242,6 +252,67 @@ export function keepValidCuts(cuts: readonly SpendingCut[], review: SpendingRevi
     if (kept.length === REVIEW_CUTS_MAX) break;
   }
   return kept;
+}
+
+/** Under this many euro saved a month has no «in più»: the share would be a number of four digits about nothing. */
+export const REVIEW_SAVED_MIN_EUR = 1;
+
+export interface CutsClosing {
+  /** «In tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre.» */
+  total: string;
+  /** «Con questi tagli …» — what the sum would have changed in the month; `null` without income. */
+  effect: string | null;
+}
+
+/** A whole percentage from one up («il 9%»), one decimal below it («lo 0,4%»): a share, not a rate. */
+function shareDecimals(value: number): number {
+  return Math.abs(value) >= 1 ? 0 : 1;
+}
+
+/**
+ * The closing line under the cuts, by code (owner, 2026-12-07): their sum a month and a year, its share
+ * of the month's spending, then what the month would have put aside with them — the euro, how much more
+ * that is, the savings rate before and after. Without income the line stops at the share. A month that
+ * saved nothing has no «in più» and no rate (the app's rule on a savings rate, lib/utils/savingsRate.ts):
+ * it says where the month would have closed.
+ *
+ * Two parts, because the email sets them in two faces: `total` is a line of figures, `effect` a
+ * sentence — a whole paragraph in the numeric face was six bold lines at 390.
+ */
+export function describeCutsClosing(
+  review: SpendingReview,
+  cuts: readonly SpendingCut[],
+  monthName: string,
+  formatEur: (value: number) => string,
+): CutsClosing {
+  const sum = roundToCents(cuts.reduce((total, line) => total + line.monthlySaving, 0));
+  const head = `In tutto: ${formatEur(sum)} al mese, ${formatEur(roundToCents(sum * 12))} in un anno`;
+  if (!(review.total > 0)) return { total: `${head}.`, effect: null };
+
+  const share = (sum / review.total) * 100;
+  const shareDigits = shareDecimals(share);
+  const first = `${head}, ${articleForPercent(share, shareDigits)}${formatPercentageIt(share, shareDigits)} delle spese di ${monthName}.`;
+  if (!(review.income > 0)) return { total: first, effect: null };
+
+  const saved = roundToCents(review.income - review.total);
+  const withCuts = roundToCents(saved + sum);
+  if (saved < REVIEW_SAVED_MIN_EUR) {
+    const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatEur(Math.abs(value))}`;
+    return { total: first, effect: `Con questi tagli ${monthName} si sarebbe chiuso a ${signed(withCuts)} invece di ${signed(saved)}.` };
+  }
+
+  const more = (sum / saved) * 100;
+  const moreDigits = shareDecimals(more);
+  const second = `Con questi tagli avresti messo da parte ${formatEur(withCuts)} invece di ${formatEur(saved)}, `
+    + `${articleForPercent(more, moreDigits)}${formatPercentageIt(more, moreDigits)} in più`;
+  const before = meaningfulSavingsRate(review.income, review.total);
+  const after = meaningfulSavingsRate(review.income, review.total - sum);
+  if (before === null || after === null) return { total: first, effect: `${second}.` };
+  return {
+    total: first,
+    effect: `${second}: il tasso di risparmio sarebbe salito `
+      + `${fromThePercent(before, 1)}${formatPercentageIt(before, 1)} ${atThePercent(after, 1)}${formatPercentageIt(after, 1)}.`,
+  };
 }
 
 /** The verdict's sentence, by code. */

@@ -1,0 +1,232 @@
+/** Velluto's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { Fragment } from 'react';
+import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { COSTUME_PAINT, chartPaint, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectStalls } from './elegant-luxury.piece';
+
+const SEAT = 9.5;
+/** A seat's place: five rows of twenty, an aisle after the tenth, each row bowed towards the stage. */
+function seatAt(index: number) {
+  const column = index % 20;
+  const x = 16 + column * 13.2 + (column >= 10 ? 10 : 0);
+  const y = 21 + Math.floor(index / 20) * 13.5 - 0.0005 * (x + SEAT / 2 - 151) ** 2;
+  return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+}
+
+/** The stalls: a hundred seats, one per hundredth of the net worth, in its class's colour. */
+function StallsPiece({ overview }: CostumePieceProps) {
+  const stalls = selectStalls(overview);
+  if (!stalls) {
+    return (
+      <section aria-label="La platea" className="flex h-full items-center text-[13px] text-muted-foreground">
+        La platea si riempie col primo asset registrato.
+      </section>
+    );
+  }
+  const counts = stalls.rows.map((row) => row.seats + ' ' + row.phrase).join(', ');
+  return (
+    <section aria-label="La platea" className="flex h-full items-center gap-7">
+      <svg viewBox="0 0 302 92" width={302} height={92} role="img" aria-label={'Cento poltrone: ' + counts} className="flex-none" focusable="false">
+        <path d="M8 2.5C90 13 212 13 294 2.5" fill="none" stroke={COSTUME_PAINT.accent} strokeWidth={2} strokeLinecap="round" />
+        {stalls.seats.map((slot, index) => (
+          <rect key={index} {...seatAt(index)} width={SEAT} height={SEAT} rx={3} fill={chartPaint(slot)} />
+        ))}
+      </svg>
+      <div className="min-w-0">
+        <p className={TILE_EYEBROW_CLASS}>La platea</p>
+        <p className="mt-1.5 max-w-[62ch] text-[13px] leading-5 text-muted-foreground">
+          Cento poltrone, una per ogni centesimo del patrimonio:{' '}
+          {stalls.rows.map((row, index) => (
+            <Fragment key={row.assetClass}>
+              {index > 0 && ', '}
+              <span className="font-mono text-foreground">{row.seats}</span> {row.phrase}
+            </Fragment>
+          ))}
+          .
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M5 4C5 9.5 9.5 9 5.5 14.5V19M17 4C17 9.5 12.5 9 16.5 14.5V19M3 19H19" />
+          <path d="M2.5 4H19.5" stroke={COSTUME_PAINT.accent} strokeWidth={2} />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M5 4C5 9.5 9.5 9 5.5 14.5V19M17 4C17 9.5 12.5 9 16.5 14.5V19M3 19H19" />
+            <path d="M2.5 4H19.5" stroke={COSTUME_PAINT.accent} strokeWidth={2} />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 11H18V19H4ZM4 11L6 6.5H16L18 11M11 11V13" />
+            <circle cx={11} cy={14.6} r={1.6} stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 6.5H19V9.8A1.7 1.7 0 0 0 19 13.2V16.5H3V13.2A1.7 1.7 0 0 0 3 9.8Z" />
+            <path d="M13.5 6.5V16.5" stroke={COSTUME_PAINT.accent} strokeDasharray="1.2 2.2" />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={6.5} cy={9} r={3.6} />
+            <circle cx={15.5} cy={9} r={3.6} />
+            <path d="M10.1 9H11.9" />
+            <path d="M16.5 12.5L18.5 20" stroke={COSTUME_PAINT.accent} strokeWidth={1.8} />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2.5 7H19.5M2.5 11H19.5M2.5 15H19.5" />
+            <g fill={COSTUME_PAINT.accent} stroke={COSTUME_PAINT.accent}>
+              <circle cx={5.5} cy={15} r={1.6} />
+              <circle cx={11} cy={11} r={1.6} />
+              <circle cx={16.5} cy={7} r={1.6} />
+            </g>
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 3H14L17 19.5H5ZM7 12.5H15M4 19.5H18" />
+            <path d="M11 16L14.5 5.5" stroke={COSTUME_PAINT.accent} strokeWidth={1.8} />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={8} r={5} />
+            <path d="M8.2 12.2L6.5 20L9.8 17.8L11 20L12.2 17.8L15.5 20L13.8 12.2" />
+            <circle cx={11} cy={8} r={2} stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 7C6 12 16 12 19 7M4.5 11.5C7 15.5 15 15.5 17.5 11.5M6.5 16C8.5 19 13.5 19 15.5 16" />
+            <path d="M5 3.5H17" stroke={COSTUME_PAINT.accent} strokeWidth={2} />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 20V10.5M6 10.5V12.5C6 15 16 15 16 12.5V10.5M6.5 20H15.5M4.8 10.5H7.2M9.8 10.5H12.2M14.8 10.5H17.2M6 10.5V8.5M11 10.5V8.5M16 10.5V8.5" />
+            <path d="M6 7C5.2 6 5.4 5 6 4C6.6 5 6.8 6 6 7ZM11 7C10.2 6 10.4 5 11 4C11.6 5 11.8 6 11 7ZM16 7C15.2 6 15.4 5 16 4C16.6 5 16.8 6 16 7Z" stroke={COSTUME_PAINT.accent} fill={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={13} r={6.5} />
+            <path d="M11 6.5V4M9.3 4H12.7" />
+            <path d="M11 9.5V13L13.4 14.6" stroke={COSTUME_PAINT.accent} strokeWidth={1.8} />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 17C3 9.5 6.5 5 11 5C15.5 5 19 9.5 19 17ZM11 17V5M11 17L5.8 8M11 17L16.2 8M11 17L3.6 12.5M11 17L18.4 12.5" />
+            <path d="M2 20H20" stroke={COSTUME_PAINT.accent} strokeWidth={2} />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 3V10C8 12.5 14 12.5 14 10V3M11 12V20" />
+            <path d="M4.8 4.5V8.5M17.2 4.5V8.5" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** The stage's edge: a base line under the curve. */
+    heroArea: ({ width, height }) => (
+      <path d={'M0 ' + (height - 0.65) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.3} vectorEffect="non-scaling-stroke" />
+    ),
+    /** A pearl on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} fill="none" aria-hidden="true" focusable="false">
+        <circle cx={8} cy={8} r={3.8} fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.accent} strokeWidth={1.7} />
+        <circle cx={6.9} cy={6.9} r={1} fill={COSTUME_PAINT.accent} />
+      </svg>
+    ),
+  },
+  piece: StallsPiece,
+  empty: {
+    hand: { strokeWidth: 1.15, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M4 3.5C4 8.5 7.5 8 4.5 13V19.5M18 3.5C18 8.5 14.5 8 17.5 13V19.5M2 19.5H20" />
+          <path d="M1.5 3.5H20.5" stroke={COSTUME_PAINT.accent} strokeWidth={1.8} />
+          <path d="M11 19.5V13.5M9 19.5H13M8 13.5L9 10H13L14 13.5Z" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 26',
+    width: 176,
+    height: 46,
+    hand: { strokeWidth: 1.1, strokeLinecap: 'round' },
+    base: (
+      <>
+        <path d="M7 22A5 5 0 0 1 17 22ZM26 22A5 5 0 0 1 36 22ZM45 22A5 5 0 0 1 55 22ZM64 22A5 5 0 0 1 74 22ZM83 22A5 5 0 0 1 93 22Z" stroke={paintAt(COSTUME_PAINT.ornament, 35)} />
+        <path d="M3 22H97" />
+      </>
+    ),
+    steps: [
+      <g key="1"><path d="M7 22A5 5 0 0 1 17 22Z" fill={COSTUME_PAINT.accent} /><path d="M12 13.5V10M6.5 15.5L4 13M17.5 15.5L20 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="2"><path d="M26 22A5 5 0 0 1 36 22Z" fill={COSTUME_PAINT.accent} /><path d="M31 13.5V10M25.5 15.5L23 13M36.5 15.5L39 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="3"><path d="M45 22A5 5 0 0 1 55 22Z" fill={COSTUME_PAINT.accent} /><path d="M50 13.5V10M44.5 15.5L42 13M55.5 15.5L58 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="4"><path d="M64 22A5 5 0 0 1 74 22Z" fill={COSTUME_PAINT.accent} /><path d="M69 13.5V10M63.5 15.5L61 13M74.5 15.5L77 13" stroke={COSTUME_PAINT.accent} /></g>,
+      <g key="5"><path d="M83 22A5 5 0 0 1 93 22Z" fill={COSTUME_PAINT.accent} /><path d="M88 13.5V10M82.5 15.5L80 13M93.5 15.5L96 13" stroke={COSTUME_PAINT.accent} /></g>,
+    ],
+  },
+};
+
+export default parts;

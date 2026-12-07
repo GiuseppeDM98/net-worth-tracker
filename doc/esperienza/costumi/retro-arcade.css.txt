@@ -1,0 +1,97 @@
+/* The Gettone costume, worn only inside the dashboard and its dialogs. */
+[data-theme="retro-arcade"] [data-costume-scope] {
+  --radius: 0px;
+  --radius-2xl: 0px;
+  /* A checkerboard of 14px squares, the ink at 4.5 %. */
+  --costume-ground: repeating-conic-gradient(oklch(0.3092 0.0518 219.6516 / 4.5%) 0 25%, transparent 0 50%) 0 0/28px 28px,
+    var(--background);
+  --costume-ornament: oklch(0.5924 0.2025 355.8943);
+  --costume-tile-image: none;
+  --costume-tile-image-position: 0 0;
+  --costume-tile-image-size: auto;
+  /* A solid step, 5px down and right: the cabinet's edge. */
+  --costume-tile-shadow: 5px 5px 0 0 var(--foreground);
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  /* The frame is the ink: the theme's `--border` is a mid grey, and stays the rule of rows and inputs. */
+  --costume-tile-border-color: var(--foreground);
+  --costume-heading-font: var(--font-pixelify-sans), var(--font-geist-sans), system-ui, sans-serif;
+  --costume-heading-weight: 600;
+  --costume-heading-tracking: 0.005em;
+  --costume-heading-case: none;
+  --costume-heading-size: 34px;
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: inherit;
+  --costume-eyebrow-color: oklch(0.49 0.2 356);
+  --costume-eyebrow-weight: 600;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 13.5px;
+  --costume-eyebrow-tracking: 0.08em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 13px;
+  --costume-shell-eyebrow-size: 11px;
+  --costume-wordmark-size: 20px;
+  /* A row of 8px dashes with a token in the middle. The token is a drawing with its stroke spelled out, one per face. */
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' viewBox='0 0 21 21' fill='none' stroke='oklch(0.5924 0.2025 355.8943)' stroke-width='3' shape-rendering='crispEdges'%3E%3Cpath d='M6 1.5H15M3 4.5H6M15 4.5H18M0 7.5H3M9 7.5H12M18 7.5H21M0 10.5H3M9 10.5H12M18 10.5H21M0 13.5H3M9 13.5H12M18 13.5H21M3 16.5H6M15 16.5H18M6 19.5H15'/%3E%3C/svg%3E") center / 21px 21px no-repeat,
+    repeating-linear-gradient(90deg, var(--foreground) 0 8px, transparent 8px 16px) left center / calc(50% - 20px) 4px no-repeat,
+    repeating-linear-gradient(270deg, var(--foreground) 0 8px, transparent 8px 16px) right center / calc(50% - 20px) 4px no-repeat;
+  --costume-header-band-height: 21px;
+  --costume-primary-glow: 0 0 0 2px var(--foreground), 4px 4px 0 2px var(--foreground);
+  --costume-control-frame-radius: var(--radius-2xl);
+  --costume-control-pill-radius: 0px;
+  --costume-control-chip-radius: 0px;
+  --costume-control-button-radius: initial;
+  --costume-control-switch-on: var(--primary);
+  --costume-page-generated-fill: var(--card);
+  --costume-accent: var(--accent);
+  --costume-chart-grid: color-mix(in oklch, var(--foreground) 30%, transparent);
+  --costume-chart-grid-dash: 2 8;
+  --costume-chart-grid-width: 2px;
+  --costume-chart-line-cap: square;
+  --costume-chart-line-join: miter;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: var(--foreground);
+  --costume-chart-bar-stroke-width: 2px;
+  --costume-chart-area-top: 0.21;
+  --costume-chart-area-bottom: 0.21;
+  --costume-chart-hero-width: 2.4;
+  /* Twelve pixels on a circle: a token's rim, at 69 % of the radius. */
+  --costume-ring-image: linear-gradient(var(--costume-accent), var(--costume-accent)) 84.5% 50% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 79.88% 67.25% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 67.25% 79.88% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 50% 84.5% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 32.75% 79.88% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 20.12% 67.25% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 15.5% 50% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 20.12% 32.75% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 32.75% 20.12% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 50% 15.5% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 67.25% 20.12% / 4px 4px no-repeat,
+    linear-gradient(var(--costume-accent), var(--costume-accent)) 79.88% 32.75% / 4px 4px no-repeat;
+  --costume-tip-background: var(--background);
+  --costume-tip-border: 1px solid var(--foreground);
+  --costume-tip-shadow: 0 0 0 1px var(--foreground),3px 3px 0 1px var(--foreground);
+  --costume-piece-height: 87px;
+  --costume-icon-stroke: 2.2;
+  --costume-icon-cap: square;
+  --costume-icon-join: miter;
+}
+
+.dark[data-theme="retro-arcade"] [data-costume-scope] {
+  --costume-ground: repeating-conic-gradient(oklch(0.86 0.0159 196.794 / 4%) 0 25%, transparent 0 50%) 0 0/28px 28px,
+    var(--background);
+  --costume-ornament: oklch(0.607 0.2025 355.8943);
+  --costume-tile-shadow: none;
+  --costume-eyebrow-color: oklch(0.86 0.171 104);
+  --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' viewBox='0 0 21 21' fill='none' stroke='oklch(0.607 0.2025 355.8943)' stroke-width='3' shape-rendering='crispEdges'%3E%3Cpath d='M6 1.5H15M3 4.5H6M15 4.5H18M0 7.5H3M9 7.5H12M18 7.5H21M0 10.5H3M9 10.5H12M18 10.5H21M0 13.5H3M9 13.5H12M18 13.5H21M3 16.5H6M15 16.5H18M6 19.5H15'/%3E%3C/svg%3E") center / 21px 21px no-repeat,
+    repeating-linear-gradient(90deg, var(--foreground) 0 8px, transparent 8px 16px) left center / calc(50% - 20px) 4px no-repeat,
+    repeating-linear-gradient(270deg, var(--foreground) 0 8px, transparent 8px 16px) right center / calc(50% - 20px) 4px no-repeat;
+  --costume-accent: var(--chart-6);
+}

@@ -3,7 +3,7 @@
  * cuts proposed by the model.
  *
  * Code computes everything the email states as a fact — the verdict, the tiles, the budget lines
- * over their ceiling, the closing total — from the review of lib/utils/spendingReview.ts. The model
+ * over their ceiling, the cuts' closing line with its three percentages — from the review of lib/utils/spendingReview.ts. The model
  * receives that review and every row of the month in ONE request (no tool loop) and answers with
  * cuts as structured data; `keepValidCuts` drops any cut that names a category the month lacks, a
  * category made of instalments only, or a saving above what the category spent. Its section comes
@@ -28,6 +28,7 @@ import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { roundToCents } from '@/lib/utils/cents';
 import {
   buildSpendingReview,
+  describeCutsClosing,
   describeReviewVerdict,
   keepValidCuts,
   REVIEW_MIN_HISTORY_MONTHS,
@@ -386,7 +387,7 @@ export function generateSpendingReviewHtml(review: SpendingReview, overBudget: O
   );
 
   if (cuts.length > 0) {
-    const sum = roundToCents(cuts.reduce((total, line) => total + line.monthlySaving, 0));
+    const closing = describeCutsClosing(review, cuts, monthName(month), formatEur);
     tiles.push(
       emailTile({
         eyebrow: "Tagli proposti dall'AI",
@@ -398,7 +399,8 @@ export function generateSpendingReviewHtml(review: SpendingReview, overBudget: O
             figure: `${formatEur(line.monthlySaving)} al mese · ${formatEur(roundToCents(line.monthlySaving * 12))} l'anno`,
             lines: [line.why, line.how],
           })),
-          `In tutto: ${formatEur(sum)} al mese, ${formatEur(roundToCents(sum * 12))} in un anno.`,
+          closing.total,
+          closing.effect ?? undefined,
         ),
         footer: AI_FOOTER,
         muted: true,

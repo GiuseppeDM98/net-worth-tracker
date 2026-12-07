@@ -38,6 +38,20 @@ function seedPerformanceScenario(): void {
   runSeedSync('scripts/seedPensionE2E.mts', ['performance'], 'Seed dello scenario «performance» fallito');
 }
 
+/**
+ * The risk-free reference on the settings document, the way Impostazioni would save it: «Un mio
+ * valore» at `rate`, or — with `null` — the two fields removed, i.e. the BTP of an account that never chose.
+ */
+async function setFixedRiskFree(rate: number | null): Promise<void> {
+  const mask = 'updateMask.fieldPaths=riskFreeMode&updateMask.fieldPaths=riskFreeRate';
+  const response = await fetch(`${FIRESTORE}/assetAllocationTargets/${UID}?${mask}`, {
+    method: 'PATCH',
+    headers: OWNER_HEADERS,
+    body: JSON.stringify({ fields: rate === null ? {} : { riskFreeMode: { stringValue: 'custom' }, riskFreeRate: { doubleValue: rate } } }),
+  });
+  if (!response.ok) throw new Error(`PATCH settings failed: ${response.status}`);
+}
+
 /** Flip «Includi i fondi pensione» on the settings document, the way Impostazioni would save it. */
 async function setPensionToggle(on: boolean): Promise<void> {
   const response = await fetch(`${FIRESTORE}/assetAllocationTargets/${UID}?updateMask.fieldPaths=performanceIncludesPensionFunds`, {
@@ -438,4 +452,34 @@ test('Rischio: the block «Sui giorni» says the archive has no days yet', async
   );
   // The monthly rows are still there, before the block.
   await expect(rischio.getByText('Max drawdown')).toBeVisible();
+});
+
+// The risk-free rate of the period (2026-12-07). The scenario measures giugno, luglio and agosto, and the
+// emulators' BTP (scripts/btpYieldFixture.ts) is 3,2%, 3,4% and 3,6% there: the average is 3,40%, neither the
+// starting month's (maggio, 3,0%) nor today's. Then the account chooses «Un mio valore» and the same page reads
+// the fixed rate. What only a browser proves: the route, the hook's gate, the cache key that names the series.
+test('Rischio: Sharpe and Sortino read the BTP of the period, or the fixed value the account chose', async ({ page }) => {
+  await setPensionToggle(false);
+  await setFixedRiskFree(null);
+  await gotoPerformance(page);
+  const rischio = page.getByRole('region', { name: 'Rischio', exact: true });
+  await expect(rischio).toContainText('BTP medio 3,40%', { timeout: 30_000 });
+
+  await rischio.getByRole('button', { name: 'Come si calcola: Rischio' }).click();
+  const note = page.getByRole('dialog');
+  await expect(note).toContainText('il rendimento medio del BTP a 10 anni nei mesi misurati');
+  await expect(note.locator('[data-risk-free-trend]')).toContainText('3,20% – 3,60%');
+  await expect(note.locator('[data-risk-free-trend] title')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+
+  await setFixedRiskFree(2);
+  try {
+    await gotoPerformance(page);
+    await expect(rischio).toContainText('RF 2,0%', { timeout: 30_000 });
+    await expect(rischio).not.toContainText('BTP');
+    await rischio.getByRole('button', { name: 'Come si calcola: Rischio' }).click();
+    await expect(page.getByRole('dialog').locator('[data-risk-free-trend]')).toHaveCount(0);
+  } finally {
+    await setFixedRiskFree(null);
+  }
 });

@@ -1,0 +1,2100 @@
+{
+  "label": "2026-12-05",
+  "at": "2026-12-05T13:01:40.216Z",
+  "base": "http://localhost:3200",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "runs": [
+    {
+      "scenario": "settings",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 1,
+      "renderedPerUnit": 32.1,
+      "renderMsPerUnit": 0.64,
+      "layoutPerUnit": 2.3,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 32,
+      "layoutMs": 5,
+      "recalcStyleMs": 5,
+      "taskMs": 98,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          30
+        ],
+        [
+          "ForwardRef",
+          22
+        ],
+        [
+          "Primitive.div",
+          20
+        ],
+        [
+          "TabsContent",
+          20
+        ],
+        [
+          "NarrativeText",
+          20
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "SettingsPage",
+          10
+        ],
+        [
+          "PageContainer",
+          10
+        ],
+        [
+          "PageHeader",
+          10
+        ],
+        [
+          "PageTabs",
+          10
+        ],
+        [
+          "Tabs",
+          10
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 20,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 22,
+        "Settings": 2,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "GeneraleTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 10,
+        "Tile": 30,
+        "NarrativeText": 20,
+        "NarrativeSegments": 20,
+        "Input": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "settings",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 1,
+      "renderedPerUnit": 32.1,
+      "renderMsPerUnit": 0.81,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.3,
+      "scriptMs": 33,
+      "layoutMs": 5,
+      "recalcStyleMs": 5,
+      "taskMs": 91,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          30
+        ],
+        [
+          "ForwardRef",
+          22
+        ],
+        [
+          "Primitive.div",
+          20
+        ],
+        [
+          "TabsContent",
+          20
+        ],
+        [
+          "NarrativeText",
+          20
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "SettingsPage",
+          10
+        ],
+        [
+          "PageContainer",
+          10
+        ],
+        [
+          "PageHeader",
+          10
+        ],
+        [
+          "PageTabs",
+          10
+        ],
+        [
+          "Tabs",
+          10
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 20,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 22,
+        "Settings": 2,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "GeneraleTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 10,
+        "Tile": 30,
+        "NarrativeText": 20,
+        "NarrativeSegments": 20,
+        "Input": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "settings",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 1,
+      "renderedPerUnit": 32.1,
+      "renderMsPerUnit": 0.6,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.3,
+      "scriptMs": 33,
+      "layoutMs": 5,
+      "recalcStyleMs": 6,
+      "taskMs": 99,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          30
+        ],
+        [
+          "ForwardRef",
+          22
+        ],
+        [
+          "Primitive.div",
+          20
+        ],
+        [
+          "TabsContent",
+          20
+        ],
+        [
+          "NarrativeText",
+          20
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "SettingsPage",
+          10
+        ],
+        [
+          "PageContainer",
+          10
+        ],
+        [
+          "PageHeader",
+          10
+        ],
+        [
+          "PageTabs",
+          10
+        ],
+        [
+          "Tabs",
+          10
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 20,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 22,
+        "Settings": 2,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "GeneraleTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 10,
+        "Tile": 30,
+        "NarrativeText": 20,
+        "NarrativeSegments": 20,
+        "Input": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "settings",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 1,
+      "renderedPerUnit": 32.1,
+      "renderMsPerUnit": 0.64,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.3,
+      "scriptMs": 32,
+      "layoutMs": 5,
+      "recalcStyleMs": 4,
+      "taskMs": 92,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          30
+        ],
+        [
+          "ForwardRef",
+          22
+        ],
+        [
+          "Primitive.div",
+          20
+        ],
+        [
+          "TabsContent",
+          20
+        ],
+        [
+          "NarrativeText",
+          20
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "SettingsPage",
+          10
+        ],
+        [
+          "PageContainer",
+          10
+        ],
+        [
+          "PageHeader",
+          10
+        ],
+        [
+          "PageTabs",
+          10
+        ],
+        [
+          "Tabs",
+          10
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 20,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 22,
+        "Settings": 2,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "GeneraleTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 10,
+        "Tile": 30,
+        "NarrativeText": 20,
+        "NarrativeSegments": 20,
+        "Input": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "settings",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 1,
+      "renderedPerUnit": 32.1,
+      "renderMsPerUnit": 0.59,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.3,
+      "scriptMs": 30,
+      "layoutMs": 5,
+      "recalcStyleMs": 5,
+      "taskMs": 92,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          30
+        ],
+        [
+          "ForwardRef",
+          22
+        ],
+        [
+          "Primitive.div",
+          20
+        ],
+        [
+          "TabsContent",
+          20
+        ],
+        [
+          "NarrativeText",
+          20
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "SettingsPage",
+          10
+        ],
+        [
+          "PageContainer",
+          10
+        ],
+        [
+          "PageHeader",
+          10
+        ],
+        [
+          "PageTabs",
+          10
+        ],
+        [
+          "Tabs",
+          10
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 20,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 22,
+        "Settings": 2,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "GeneraleTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 10,
+        "Tile": 30,
+        "NarrativeText": 20,
+        "NarrativeSegments": 20,
+        "Input": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "allocation",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 116.1,
+      "renderMsPerUnit": 1.06,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 45,
+      "layoutMs": 7,
+      "recalcStyleMs": 5,
+      "taskMs": 105,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Primitive.div",
+          180
+        ],
+        [
+          "ForwardRef",
+          102
+        ],
+        [
+          "Presence",
+          90
+        ],
+        [
+          "AllocationClassEditor",
+          80
+        ],
+        [
+          "Input",
+          80
+        ],
+        [
+          "Collapsible",
+          80
+        ],
+        [
+          "CollapsibleProvider",
+          80
+        ],
+        [
+          "CollapsibleContent",
+          80
+        ],
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          40
+        ],
+        [
+          "NarrativeText",
+          40
+        ],
+        [
+          "NarrativeSegments",
+          40
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 180,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 102,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Settings": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "AllocazioneTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 90,
+        "Tile": 40,
+        "NarrativeText": 40,
+        "NarrativeSegments": 40,
+        "AllocationClassEditor": 80,
+        "Input": 80,
+        "Collapsible": 80,
+        "CollapsibleProvider": 80,
+        "CollapsibleContent": 80,
+        "Switch": 20,
+        "SwitchProvider": 10,
+        "Primitive.button": 10,
+        "Label1": 10,
+        "Label": 10,
+        "Primitive.label": 10,
+        "IdealAllocationSummary": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "allocation",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 116.1,
+      "renderMsPerUnit": 1.1,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 44,
+      "layoutMs": 7,
+      "recalcStyleMs": 5,
+      "taskMs": 104,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Primitive.div",
+          180
+        ],
+        [
+          "ForwardRef",
+          102
+        ],
+        [
+          "Presence",
+          90
+        ],
+        [
+          "AllocationClassEditor",
+          80
+        ],
+        [
+          "Input",
+          80
+        ],
+        [
+          "Collapsible",
+          80
+        ],
+        [
+          "CollapsibleProvider",
+          80
+        ],
+        [
+          "CollapsibleContent",
+          80
+        ],
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          40
+        ],
+        [
+          "NarrativeText",
+          40
+        ],
+        [
+          "NarrativeSegments",
+          40
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 180,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 102,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Settings": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "AllocazioneTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 90,
+        "Tile": 40,
+        "NarrativeText": 40,
+        "NarrativeSegments": 40,
+        "AllocationClassEditor": 80,
+        "Input": 80,
+        "Collapsible": 80,
+        "CollapsibleProvider": 80,
+        "CollapsibleContent": 80,
+        "Switch": 20,
+        "SwitchProvider": 10,
+        "Primitive.button": 10,
+        "Label1": 10,
+        "Label": 10,
+        "Primitive.label": 10,
+        "IdealAllocationSummary": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "allocation",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 116.1,
+      "renderMsPerUnit": 1.12,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 46,
+      "layoutMs": 8,
+      "recalcStyleMs": 5,
+      "taskMs": 111,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Primitive.div",
+          180
+        ],
+        [
+          "ForwardRef",
+          102
+        ],
+        [
+          "Presence",
+          90
+        ],
+        [
+          "AllocationClassEditor",
+          80
+        ],
+        [
+          "Input",
+          80
+        ],
+        [
+          "Collapsible",
+          80
+        ],
+        [
+          "CollapsibleProvider",
+          80
+        ],
+        [
+          "CollapsibleContent",
+          80
+        ],
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          40
+        ],
+        [
+          "NarrativeText",
+          40
+        ],
+        [
+          "NarrativeSegments",
+          40
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 180,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 102,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Settings": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "AllocazioneTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 90,
+        "Tile": 40,
+        "NarrativeText": 40,
+        "NarrativeSegments": 40,
+        "AllocationClassEditor": 80,
+        "Input": 80,
+        "Collapsible": 80,
+        "CollapsibleProvider": 80,
+        "CollapsibleContent": 80,
+        "Switch": 20,
+        "SwitchProvider": 10,
+        "Primitive.button": 10,
+        "Label1": 10,
+        "Label": 10,
+        "Primitive.label": 10,
+        "IdealAllocationSummary": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "allocation",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 116.1,
+      "renderMsPerUnit": 1.1,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 47,
+      "layoutMs": 7,
+      "recalcStyleMs": 6,
+      "taskMs": 112,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Primitive.div",
+          180
+        ],
+        [
+          "ForwardRef",
+          102
+        ],
+        [
+          "Presence",
+          90
+        ],
+        [
+          "AllocationClassEditor",
+          80
+        ],
+        [
+          "Input",
+          80
+        ],
+        [
+          "Collapsible",
+          80
+        ],
+        [
+          "CollapsibleProvider",
+          80
+        ],
+        [
+          "CollapsibleContent",
+          80
+        ],
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          40
+        ],
+        [
+          "NarrativeText",
+          40
+        ],
+        [
+          "NarrativeSegments",
+          40
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 180,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 102,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Settings": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "AllocazioneTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 90,
+        "Tile": 40,
+        "NarrativeText": 40,
+        "NarrativeSegments": 40,
+        "AllocationClassEditor": 80,
+        "Input": 80,
+        "Collapsible": 80,
+        "CollapsibleProvider": 80,
+        "CollapsibleContent": 80,
+        "Switch": 20,
+        "SwitchProvider": 10,
+        "Primitive.button": 10,
+        "Label1": 10,
+        "Label": 10,
+        "Primitive.label": 10,
+        "IdealAllocationSummary": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "allocation",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 116.1,
+      "renderMsPerUnit": 1.19,
+      "layoutPerUnit": 2.3,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 45,
+      "layoutMs": 7,
+      "recalcStyleMs": 6,
+      "taskMs": 106,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Primitive.div",
+          180
+        ],
+        [
+          "ForwardRef",
+          102
+        ],
+        [
+          "Presence",
+          90
+        ],
+        [
+          "AllocationClassEditor",
+          80
+        ],
+        [
+          "Input",
+          80
+        ],
+        [
+          "Collapsible",
+          80
+        ],
+        [
+          "CollapsibleProvider",
+          80
+        ],
+        [
+          "CollapsibleContent",
+          80
+        ],
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          40
+        ],
+        [
+          "NarrativeText",
+          40
+        ],
+        [
+          "NarrativeSegments",
+          40
+        ]
+      ],
+      "byName": {
+        "SettingsPage": 10,
+        "PageContainer": 10,
+        "PageHeader": 10,
+        "Button": 40,
+        "PageTabs": 10,
+        "Tabs": 10,
+        "TabsProvider": 10,
+        "Primitive.div": 180,
+        "PageTabBar": 1,
+        "motion.button": 6,
+        "MeasureLayout": 8,
+        "MeasureLayoutWithContext": 8,
+        "ChartPie": 2,
+        "ForwardRef": 102,
+        "UnsavedDot": 2,
+        "motion.div": 2,
+        "Settings": 2,
+        "Receipt": 2,
+        "Coins": 2,
+        "Users": 2,
+        "Palette": 2,
+        "AllocazioneTab": 10,
+        "SettingsTabPanel": 10,
+        "TabsContent": 20,
+        "Presence": 90,
+        "Tile": 40,
+        "NarrativeText": 40,
+        "NarrativeSegments": 40,
+        "AllocationClassEditor": 80,
+        "Input": 80,
+        "Collapsible": 80,
+        "CollapsibleProvider": 80,
+        "CollapsibleContent": 80,
+        "Switch": 20,
+        "SwitchProvider": 10,
+        "Primitive.button": 10,
+        "Label1": 10,
+        "Label": 10,
+        "Primitive.label": 10,
+        "IdealAllocationSummary": 10,
+        "Save": 10
+      }
+    },
+    {
+      "scenario": "expense",
+      "ok": false,
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('radio', { name: /^Spesa variabile/ })\u001b[22m\n"
+    },
+    {
+      "scenario": "expense",
+      "ok": false,
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('radio', { name: /^Spesa variabile/ })\u001b[22m\n"
+    },
+    {
+      "scenario": "expense",
+      "ok": false,
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('radio', { name: /^Spesa variabile/ })\u001b[22m\n"
+    },
+    {
+      "scenario": "expense",
+      "ok": false,
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('radio', { name: /^Spesa variabile/ })\u001b[22m\n"
+    },
+    {
+      "scenario": "expense",
+      "ok": false,
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('radio', { name: /^Spesa variabile/ })\u001b[22m\n"
+    },
+    {
+      "scenario": "tabs",
+      "ok": true,
+      "units": 4,
+      "commitsPerUnit": 2.3,
+      "renderedPerUnit": 190.3,
+      "renderMsPerUnit": 2.28,
+      "layoutPerUnit": 4.8,
+      "recalcStylePerUnit": 43.3,
+      "scriptMs": 71,
+      "layoutMs": 7,
+      "recalcStyleMs": 53,
+      "taskMs": 247,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "SceneLink",
+          108
+        ],
+        [
+          "ForwardRef",
+          54
+        ],
+        [
+          "MeasureLayout",
+          28
+        ],
+        [
+          "MeasureLayoutWithContext",
+          28
+        ],
+        [
+          "motion.button",
+          24
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "Button",
+          16
+        ],
+        [
+          "motion.div",
+          16
+        ],
+        [
+          "TabsContent",
+          16
+        ],
+        [
+          "Presence",
+          16
+        ],
+        [
+          "NarrativeText",
+          16
+        ],
+        [
+          "ErrorBoundary",
+          16
+        ]
+      ],
+      "byName": {
+        "CashflowPageClient": 8,
+        "PageContainer": 8,
+        "RowActionsHold": 8,
+        "PageHeader": 8,
+        "Button": 16,
+        "Plus": 10,
+        "ForwardRef": 54,
+        "PageTabs": 4,
+        "Tabs": 4,
+        "TabsProvider": 4,
+        "Primitive.div": 12,
+        "PageTabBar": 4,
+        "motion.button": 24,
+        "MeasureLayout": 28,
+        "MeasureLayoutWithContext": 28,
+        "ArrowRightLeft": 8,
+        "Coins": 8,
+        "Target": 8,
+        "motion.div": 16,
+        "Layers": 8,
+        "Users": 8,
+        "TabsContent": 16,
+        "Presence": 16,
+        "ExpenseTrackingTab": 4,
+        "CashflowPeriodoTile": 4,
+        "Tile": 12,
+        "NarrativeText": 16,
+        "NarrativeSegments": 20,
+        "RowAnswers": 8,
+        "PageRest": 8,
+        "MovimentiTile": 4,
+        "ExpenseDialog": 4,
+        "ResponsiveModal": 4,
+        "Dialog": 8,
+        "DialogProvider": 4,
+        "DialogContent": 4,
+        "DialogPortal": 8,
+        "DialogPortalProvider": 4,
+        "Lazy": 4,
+        "BudgetTab": 4,
+        "PageVerdict": 4,
+        "VerdictStrip": 4,
+        "AnnualiTile": 4,
+        "Router": 4,
+        "HistoryUpdater": 4,
+        "RootErrorBoundary": 4,
+        "ErrorBoundary": 16,
+        "ErrorBoundaryHandler": 4,
+        "RedirectBoundary": 16,
+        "RedirectErrorBoundary": 16,
+        "Head": 4,
+        "__next_root_layout_boundary__": 4,
+        "OuterLayoutRouter": 12,
+        "RenderFromTemplateContext": 12,
+        "ScrollHandler": 12,
+        "InnerScrollHandler": 12,
+        "LoadingBoundary": 12,
+        "HTTPAccessFallbackBoundary": 12,
+        "HTTPAccessFallbackErrorBoundary": 4,
+        "InnerLayoutRouter": 12,
+        "AppSidebar": 4,
+        "SceneLink": 108,
+        "ProtectedRoute": 4,
+        "AddExpenseFab": 4,
+        "?": 5,
+        "PresenceChild": 4,
+        "PopChild": 4,
+        "PopChildMeasure": 4,
+        "SecondaryMenuDrawer": 4,
+        "AppRouterAnnouncer": 4,
+        "Slot.Slot": 4,
+        "Slot.SlotClone": 4,
+        "LinkComponent": 4,
+        "MessageSquarePlus": 4
+      }
+    },
+    {
+      "scenario": "tabs",
+      "ok": true,
+      "units": 4,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 190,
+      "renderMsPerUnit": 2.33,
+      "layoutPerUnit": 4.8,
+      "recalcStylePerUnit": 42.8,
+      "scriptMs": 70,
+      "layoutMs": 7,
+      "recalcStyleMs": 53,
+      "taskMs": 245,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "SceneLink",
+          108
+        ],
+        [
+          "ForwardRef",
+          54
+        ],
+        [
+          "MeasureLayout",
+          28
+        ],
+        [
+          "MeasureLayoutWithContext",
+          28
+        ],
+        [
+          "motion.button",
+          24
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "Button",
+          16
+        ],
+        [
+          "motion.div",
+          16
+        ],
+        [
+          "TabsContent",
+          16
+        ],
+        [
+          "Presence",
+          16
+        ],
+        [
+          "NarrativeText",
+          16
+        ],
+        [
+          "ErrorBoundary",
+          16
+        ]
+      ],
+      "byName": {
+        "CashflowPageClient": 8,
+        "PageContainer": 8,
+        "RowActionsHold": 8,
+        "PageHeader": 8,
+        "Button": 16,
+        "Plus": 10,
+        "ForwardRef": 54,
+        "PageTabs": 4,
+        "Tabs": 4,
+        "TabsProvider": 4,
+        "Primitive.div": 12,
+        "PageTabBar": 4,
+        "motion.button": 24,
+        "MeasureLayout": 28,
+        "MeasureLayoutWithContext": 28,
+        "ArrowRightLeft": 8,
+        "Coins": 8,
+        "Target": 8,
+        "motion.div": 16,
+        "Layers": 8,
+        "Users": 8,
+        "TabsContent": 16,
+        "Presence": 16,
+        "ExpenseTrackingTab": 4,
+        "CashflowPeriodoTile": 4,
+        "Tile": 12,
+        "NarrativeText": 16,
+        "NarrativeSegments": 20,
+        "RowAnswers": 8,
+        "PageRest": 8,
+        "MovimentiTile": 4,
+        "ExpenseDialog": 4,
+        "ResponsiveModal": 4,
+        "Dialog": 8,
+        "DialogProvider": 4,
+        "DialogContent": 4,
+        "DialogPortal": 8,
+        "DialogPortalProvider": 4,
+        "Lazy": 4,
+        "BudgetTab": 4,
+        "PageVerdict": 4,
+        "VerdictStrip": 4,
+        "AnnualiTile": 4,
+        "Router": 4,
+        "HistoryUpdater": 4,
+        "RootErrorBoundary": 4,
+        "ErrorBoundary": 16,
+        "ErrorBoundaryHandler": 4,
+        "RedirectBoundary": 16,
+        "RedirectErrorBoundary": 16,
+        "Head": 4,
+        "__next_root_layout_boundary__": 4,
+        "OuterLayoutRouter": 12,
+        "RenderFromTemplateContext": 12,
+        "ScrollHandler": 12,
+        "InnerScrollHandler": 12,
+        "LoadingBoundary": 12,
+        "HTTPAccessFallbackBoundary": 12,
+        "HTTPAccessFallbackErrorBoundary": 4,
+        "InnerLayoutRouter": 12,
+        "AppSidebar": 4,
+        "SceneLink": 108,
+        "ProtectedRoute": 4,
+        "AddExpenseFab": 4,
+        "?": 4,
+        "PresenceChild": 4,
+        "PopChild": 4,
+        "PopChildMeasure": 4,
+        "SecondaryMenuDrawer": 4,
+        "AppRouterAnnouncer": 4,
+        "Slot.Slot": 4,
+        "Slot.SlotClone": 4,
+        "LinkComponent": 4,
+        "MessageSquarePlus": 4
+      }
+    },
+    {
+      "scenario": "tabs",
+      "ok": true,
+      "units": 4,
+      "commitsPerUnit": 2.3,
+      "renderedPerUnit": 190.3,
+      "renderMsPerUnit": 2.15,
+      "layoutPerUnit": 4.8,
+      "recalcStylePerUnit": 43.3,
+      "scriptMs": 69,
+      "layoutMs": 7,
+      "recalcStyleMs": 52,
+      "taskMs": 240,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "SceneLink",
+          108
+        ],
+        [
+          "ForwardRef",
+          54
+        ],
+        [
+          "MeasureLayout",
+          28
+        ],
+        [
+          "MeasureLayoutWithContext",
+          28
+        ],
+        [
+          "motion.button",
+          24
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "Button",
+          16
+        ],
+        [
+          "motion.div",
+          16
+        ],
+        [
+          "TabsContent",
+          16
+        ],
+        [
+          "Presence",
+          16
+        ],
+        [
+          "NarrativeText",
+          16
+        ],
+        [
+          "ErrorBoundary",
+          16
+        ]
+      ],
+      "byName": {
+        "CashflowPageClient": 8,
+        "PageContainer": 8,
+        "RowActionsHold": 8,
+        "PageHeader": 8,
+        "Button": 16,
+        "Plus": 10,
+        "ForwardRef": 54,
+        "PageTabs": 4,
+        "Tabs": 4,
+        "TabsProvider": 4,
+        "Primitive.div": 12,
+        "PageTabBar": 4,
+        "motion.button": 24,
+        "MeasureLayout": 28,
+        "MeasureLayoutWithContext": 28,
+        "ArrowRightLeft": 8,
+        "Coins": 8,
+        "Target": 8,
+        "motion.div": 16,
+        "Layers": 8,
+        "Users": 8,
+        "TabsContent": 16,
+        "Presence": 16,
+        "ExpenseTrackingTab": 4,
+        "CashflowPeriodoTile": 4,
+        "Tile": 12,
+        "NarrativeText": 16,
+        "NarrativeSegments": 20,
+        "RowAnswers": 8,
+        "PageRest": 8,
+        "MovimentiTile": 4,
+        "ExpenseDialog": 4,
+        "ResponsiveModal": 4,
+        "Dialog": 8,
+        "DialogProvider": 4,
+        "DialogContent": 4,
+        "DialogPortal": 8,
+        "DialogPortalProvider": 4,
+        "Lazy": 4,
+        "BudgetTab": 4,
+        "PageVerdict": 4,
+        "VerdictStrip": 4,
+        "AnnualiTile": 4,
+        "Router": 4,
+        "HistoryUpdater": 4,
+        "RootErrorBoundary": 4,
+        "ErrorBoundary": 16,
+        "ErrorBoundaryHandler": 4,
+        "RedirectBoundary": 16,
+        "RedirectErrorBoundary": 16,
+        "Head": 4,
+        "__next_root_layout_boundary__": 4,
+        "OuterLayoutRouter": 12,
+        "RenderFromTemplateContext": 12,
+        "ScrollHandler": 12,
+        "InnerScrollHandler": 12,
+        "LoadingBoundary": 12,
+        "HTTPAccessFallbackBoundary": 12,
+        "HTTPAccessFallbackErrorBoundary": 4,
+        "InnerLayoutRouter": 12,
+        "AppSidebar": 4,
+        "SceneLink": 108,
+        "ProtectedRoute": 4,
+        "AddExpenseFab": 4,
+        "?": 5,
+        "PresenceChild": 4,
+        "PopChild": 4,
+        "PopChildMeasure": 4,
+        "SecondaryMenuDrawer": 4,
+        "AppRouterAnnouncer": 4,
+        "Slot.Slot": 4,
+        "Slot.SlotClone": 4,
+        "LinkComponent": 4,
+        "MessageSquarePlus": 4
+      }
+    },
+    {
+      "scenario": "tabs",
+      "ok": true,
+      "units": 4,
+      "commitsPerUnit": 2.5,
+      "renderedPerUnit": 190.5,
+      "renderMsPerUnit": 2.2,
+      "layoutPerUnit": 4.8,
+      "recalcStylePerUnit": 43.5,
+      "scriptMs": 71,
+      "layoutMs": 7,
+      "recalcStyleMs": 53,
+      "taskMs": 244,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "SceneLink",
+          108
+        ],
+        [
+          "ForwardRef",
+          54
+        ],
+        [
+          "MeasureLayout",
+          28
+        ],
+        [
+          "MeasureLayoutWithContext",
+          28
+        ],
+        [
+          "motion.button",
+          24
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "Button",
+          16
+        ],
+        [
+          "motion.div",
+          16
+        ],
+        [
+          "TabsContent",
+          16
+        ],
+        [
+          "Presence",
+          16
+        ],
+        [
+          "NarrativeText",
+          16
+        ],
+        [
+          "ErrorBoundary",
+          16
+        ]
+      ],
+      "byName": {
+        "CashflowPageClient": 8,
+        "PageContainer": 8,
+        "RowActionsHold": 8,
+        "PageHeader": 8,
+        "Button": 16,
+        "Plus": 10,
+        "ForwardRef": 54,
+        "PageTabs": 4,
+        "Tabs": 4,
+        "TabsProvider": 4,
+        "Primitive.div": 12,
+        "PageTabBar": 4,
+        "motion.button": 24,
+        "MeasureLayout": 28,
+        "MeasureLayoutWithContext": 28,
+        "ArrowRightLeft": 8,
+        "Coins": 8,
+        "Target": 8,
+        "motion.div": 16,
+        "Layers": 8,
+        "Users": 8,
+        "TabsContent": 16,
+        "Presence": 16,
+        "ExpenseTrackingTab": 4,
+        "CashflowPeriodoTile": 4,
+        "Tile": 12,
+        "NarrativeText": 16,
+        "NarrativeSegments": 20,
+        "RowAnswers": 8,
+        "PageRest": 8,
+        "MovimentiTile": 4,
+        "ExpenseDialog": 4,
+        "ResponsiveModal": 4,
+        "Dialog": 8,
+        "DialogProvider": 4,
+        "DialogContent": 4,
+        "DialogPortal": 8,
+        "DialogPortalProvider": 4,
+        "Lazy": 4,
+        "BudgetTab": 4,
+        "PageVerdict": 4,
+        "VerdictStrip": 4,
+        "AnnualiTile": 4,
+        "Router": 4,
+        "HistoryUpdater": 4,
+        "RootErrorBoundary": 4,
+        "ErrorBoundary": 16,
+        "ErrorBoundaryHandler": 4,
+        "RedirectBoundary": 16,
+        "RedirectErrorBoundary": 16,
+        "Head": 4,
+        "__next_root_layout_boundary__": 4,
+        "OuterLayoutRouter": 12,
+        "RenderFromTemplateContext": 12,
+        "ScrollHandler": 12,
+        "InnerScrollHandler": 12,
+        "LoadingBoundary": 12,
+        "HTTPAccessFallbackBoundary": 12,
+        "HTTPAccessFallbackErrorBoundary": 4,
+        "InnerLayoutRouter": 12,
+        "AppSidebar": 4,
+        "SceneLink": 108,
+        "ProtectedRoute": 4,
+        "AddExpenseFab": 4,
+        "?": 6,
+        "PresenceChild": 4,
+        "PopChild": 4,
+        "PopChildMeasure": 4,
+        "SecondaryMenuDrawer": 4,
+        "AppRouterAnnouncer": 4,
+        "Slot.Slot": 4,
+        "Slot.SlotClone": 4,
+        "LinkComponent": 4,
+        "MessageSquarePlus": 4
+      }
+    },
+    {
+      "scenario": "tabs",
+      "ok": true,
+      "units": 4,
+      "commitsPerUnit": 2.3,
+      "renderedPerUnit": 190.3,
+      "renderMsPerUnit": 2.25,
+      "layoutPerUnit": 4.8,
+      "recalcStylePerUnit": 43,
+      "scriptMs": 70,
+      "layoutMs": 7,
+      "recalcStyleMs": 55,
+      "taskMs": 246,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "SceneLink",
+          108
+        ],
+        [
+          "ForwardRef",
+          54
+        ],
+        [
+          "MeasureLayout",
+          28
+        ],
+        [
+          "MeasureLayoutWithContext",
+          28
+        ],
+        [
+          "motion.button",
+          24
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "Button",
+          16
+        ],
+        [
+          "motion.div",
+          16
+        ],
+        [
+          "TabsContent",
+          16
+        ],
+        [
+          "Presence",
+          16
+        ],
+        [
+          "NarrativeText",
+          16
+        ],
+        [
+          "ErrorBoundary",
+          16
+        ]
+      ],
+      "byName": {
+        "CashflowPageClient": 8,
+        "PageContainer": 8,
+        "RowActionsHold": 8,
+        "PageHeader": 8,
+        "Button": 16,
+        "Plus": 10,
+        "ForwardRef": 54,
+        "PageTabs": 4,
+        "Tabs": 4,
+        "TabsProvider": 4,
+        "Primitive.div": 12,
+        "PageTabBar": 4,
+        "motion.button": 24,
+        "MeasureLayout": 28,
+        "MeasureLayoutWithContext": 28,
+        "ArrowRightLeft": 8,
+        "Coins": 8,
+        "Target": 8,
+        "motion.div": 16,
+        "Layers": 8,
+        "Users": 8,
+        "TabsContent": 16,
+        "Presence": 16,
+        "ExpenseTrackingTab": 4,
+        "CashflowPeriodoTile": 4,
+        "Tile": 12,
+        "NarrativeText": 16,
+        "NarrativeSegments": 20,
+        "RowAnswers": 8,
+        "PageRest": 8,
+        "MovimentiTile": 4,
+        "ExpenseDialog": 4,
+        "ResponsiveModal": 4,
+        "Dialog": 8,
+        "DialogProvider": 4,
+        "DialogContent": 4,
+        "DialogPortal": 8,
+        "DialogPortalProvider": 4,
+        "Lazy": 4,
+        "BudgetTab": 4,
+        "PageVerdict": 4,
+        "VerdictStrip": 4,
+        "AnnualiTile": 4,
+        "Router": 4,
+        "HistoryUpdater": 4,
+        "RootErrorBoundary": 4,
+        "ErrorBoundary": 16,
+        "ErrorBoundaryHandler": 4,
+        "RedirectBoundary": 16,
+        "RedirectErrorBoundary": 16,
+        "Head": 4,
+        "__next_root_layout_boundary__": 4,
+        "OuterLayoutRouter": 12,
+        "RenderFromTemplateContext": 12,
+        "ScrollHandler": 12,
+        "InnerScrollHandler": 12,
+        "LoadingBoundary": 12,
+        "HTTPAccessFallbackBoundary": 12,
+        "HTTPAccessFallbackErrorBoundary": 4,
+        "InnerLayoutRouter": 12,
+        "AppSidebar": 4,
+        "SceneLink": 108,
+        "ProtectedRoute": 4,
+        "AddExpenseFab": 4,
+        "?": 5,
+        "PresenceChild": 4,
+        "PopChild": 4,
+        "PopChildMeasure": 4,
+        "SecondaryMenuDrawer": 4,
+        "AppRouterAnnouncer": 4,
+        "Slot.Slot": 4,
+        "Slot.SlotClone": 4,
+        "LinkComponent": 4,
+        "MessageSquarePlus": 4
+      }
+    },
+    {
+      "scenario": "asset",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 0,
+      "renderedPerUnit": 0,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": 1.1,
+      "recalcStylePerUnit": 1.7,
+      "scriptMs": 9,
+      "layoutMs": 3,
+      "recalcStyleMs": 2,
+      "taskMs": 53,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [],
+      "byName": {}
+    },
+    {
+      "scenario": "asset",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 0,
+      "renderedPerUnit": 0,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": 1.1,
+      "recalcStylePerUnit": 1.5,
+      "scriptMs": 7,
+      "layoutMs": 3,
+      "recalcStyleMs": 2,
+      "taskMs": 41,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [],
+      "byName": {}
+    },
+    {
+      "scenario": "asset",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 0,
+      "renderedPerUnit": 0,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": 1.1,
+      "recalcStylePerUnit": 1.7,
+      "scriptMs": 8,
+      "layoutMs": 3,
+      "recalcStyleMs": 2,
+      "taskMs": 48,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [],
+      "byName": {}
+    },
+    {
+      "scenario": "asset",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 0,
+      "renderedPerUnit": 0,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": 1.1,
+      "recalcStylePerUnit": 1.6,
+      "scriptMs": 7,
+      "layoutMs": 3,
+      "recalcStyleMs": 2,
+      "taskMs": 45,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [],
+      "byName": {}
+    },
+    {
+      "scenario": "asset",
+      "ok": true,
+      "units": 10,
+      "commitsPerUnit": 0,
+      "renderedPerUnit": 0,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": 1.1,
+      "recalcStylePerUnit": 1.6,
+      "scriptMs": 10,
+      "layoutMs": 3,
+      "recalcStyleMs": 2,
+      "taskMs": 56,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [],
+      "byName": {}
+    }
+  ],
+  "table": [
+    {
+      "scenario": "settings",
+      "runs": 5,
+      "commitsPerUnit": 1,
+      "renderedPerUnit": 32.1,
+      "renderMsPerUnit": 0.64,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.3,
+      "scriptMs": 32,
+      "layoutMs": 5,
+      "recalcStyleMs": 5,
+      "taskMs": 92,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          30
+        ],
+        [
+          "ForwardRef",
+          22
+        ],
+        [
+          "Primitive.div",
+          20
+        ],
+        [
+          "TabsContent",
+          20
+        ],
+        [
+          "NarrativeText",
+          20
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "SettingsPage",
+          10
+        ],
+        [
+          "PageContainer",
+          10
+        ],
+        [
+          "PageHeader",
+          10
+        ],
+        [
+          "PageTabs",
+          10
+        ],
+        [
+          "Tabs",
+          10
+        ]
+      ]
+    },
+    {
+      "scenario": "allocation",
+      "runs": 5,
+      "commitsPerUnit": 2,
+      "renderedPerUnit": 116.1,
+      "renderMsPerUnit": 1.1,
+      "layoutPerUnit": 2.5,
+      "recalcStylePerUnit": 3.4,
+      "scriptMs": 45,
+      "layoutMs": 7,
+      "recalcStyleMs": 5,
+      "taskMs": 106,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "Primitive.div",
+          180
+        ],
+        [
+          "ForwardRef",
+          102
+        ],
+        [
+          "Presence",
+          90
+        ],
+        [
+          "AllocationClassEditor",
+          80
+        ],
+        [
+          "Input",
+          80
+        ],
+        [
+          "Collapsible",
+          80
+        ],
+        [
+          "CollapsibleProvider",
+          80
+        ],
+        [
+          "CollapsibleContent",
+          80
+        ],
+        [
+          "Button",
+          40
+        ],
+        [
+          "Tile",
+          40
+        ],
+        [
+          "NarrativeText",
+          40
+        ],
+        [
+          "NarrativeSegments",
+          40
+        ]
+      ]
+    },
+    {
+      "scenario": "expense",
+      "runs": 0,
+      "commitsPerUnit": null,
+      "renderedPerUnit": null,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": null,
+      "recalcStylePerUnit": null,
+      "scriptMs": null,
+      "layoutMs": null,
+      "recalcStyleMs": null,
+      "taskMs": null,
+      "longTasks": null,
+      "longTaskMs": null,
+      "topNames": []
+    },
+    {
+      "scenario": "tabs",
+      "runs": 5,
+      "commitsPerUnit": 2.3,
+      "renderedPerUnit": 190.3,
+      "renderMsPerUnit": 2.25,
+      "layoutPerUnit": 4.8,
+      "recalcStylePerUnit": 43.3,
+      "scriptMs": 70,
+      "layoutMs": 7,
+      "recalcStyleMs": 53,
+      "taskMs": 245,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": [
+        [
+          "SceneLink",
+          108
+        ],
+        [
+          "ForwardRef",
+          54
+        ],
+        [
+          "MeasureLayout",
+          28
+        ],
+        [
+          "MeasureLayoutWithContext",
+          28
+        ],
+        [
+          "motion.button",
+          24
+        ],
+        [
+          "NarrativeSegments",
+          20
+        ],
+        [
+          "Button",
+          16
+        ],
+        [
+          "motion.div",
+          16
+        ],
+        [
+          "TabsContent",
+          16
+        ],
+        [
+          "Presence",
+          16
+        ],
+        [
+          "NarrativeText",
+          16
+        ],
+        [
+          "ErrorBoundary",
+          16
+        ]
+      ]
+    },
+    {
+      "scenario": "asset",
+      "runs": 5,
+      "commitsPerUnit": 0,
+      "renderedPerUnit": 0,
+      "renderMsPerUnit": null,
+      "layoutPerUnit": 1.1,
+      "recalcStylePerUnit": 1.6,
+      "scriptMs": 8,
+      "layoutMs": 3,
+      "recalcStyleMs": 2,
+      "taskMs": 48,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "topNames": []
+    }
+  ]
+}

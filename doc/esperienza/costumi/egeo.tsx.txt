@@ -1,0 +1,199 @@
+/** Egeo's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { cn } from '@/lib/utils';
+import { COSTUME_PAINT, chartPaint, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectYearFrieze } from './egeo.piece';
+
+const LAUREL = 'M6 19 C9 15 11 10 12 3 M9 15 C7 15 5 13 5 11 C7 11 9 13 9 15 M11 10 C9 9 8 7 9 5 C11 6 11 8 11 10';
+const WAVE = 'M2 12 C4 9 6 9 7 12 C8 15 10 15 11 12 C12 9 14 9 15 12 C16 15 18 15 20 12';
+const LEVEL = 'M5 11 H17';
+
+/** The year as a frieze under the Panoramica's header: one metope a month, no figure. */
+function YearFriezePiece({ overview }: CostumePieceProps) {
+  const metopes = selectYearFrieze(overview);
+  return (
+    <ol aria-label="L'anno, mese per mese" className="grid h-full list-none grid-cols-12 border-y-2 bg-card/70" style={{ borderColor: COSTUME_PAINT.ornament }}>
+      {metopes.map((metope, index) => (
+        <li
+          key={metope.month}
+          title={metope.title}
+          className={cn('flex flex-col items-center gap-1 pt-2 pb-[7px]', index > 0 && 'border-l border-border')}
+          style={metope.current ? { background: paintAt(chartPaint(4), 22), boxShadow: 'inset 0 0 0 1px ' + COSTUME_PAINT.primary } : undefined}
+        >
+          {/* An inline size: the costume's eyebrow rule is unlayered and beats a utility. */}
+          <span className={TILE_EYEBROW_CLASS} style={{ fontSize: 10, lineHeight: '13px' }}>
+            {metope.label}
+          </span>
+          {/* A month to come: its empty box is dimmed, its name stays at full opacity (the eyebrow's contrast). */}
+          <svg viewBox="0 0 22 22" width={22} height={22} fill="none" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className={metope.toCome ? 'opacity-55' : undefined}>
+            {metope.mark === 'rise' && <path d={LAUREL} stroke={COSTUME_PAINT.ornament} />}
+            {metope.mark === 'fall' && <path d={WAVE} stroke={COSTUME_PAINT.muted} />}
+            {metope.mark === 'level' && <path d={LEVEL} stroke={COSTUME_PAINT.muted} />}
+          </svg>
+          <span className="sr-only">{metope.words}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2 8 L11 2 L20 8 M4 8 V18 M8 8 V18 M14 8 V18 M18 8 V18 M2 20 H20" />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 8 L11 2 L20 8 M4 8 V18 M8 8 V18 M14 8 V18 M18 8 V18 M2 20 H20" />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 2 H14 M9 2 V5 M13 2 V5 M9 5 C4 7 4 14 8 18 H14 C18 14 18 7 13 5 M9 20 H13 M10 18 V20 M12 18 V20 M9 3.5 C6 4 5.5 7 7 9 M13 3.5 C16 4 16.5 7 15 9" />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 9 C4 6 6 6 7 9 C8 12 10 12 11 9 C12 6 14 6 15 9 C16 12 18 12 20 9 M2 15 C4 12 6 12 7 15 C8 18 10 18 11 15 C12 12 14 12 15 15 C16 18 18 18 20 15" />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 3 V19 M7 19 H15 M4 6 H18 M4 6 L2 12 H6 Z M18 6 L16 12 H20 Z" />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 19 C9 15 11 10 12 3 M9 15 C7 15 5 13 5 11 C7 11 9 13 9 15 M11 10 C9 9 8 7 9 5 C11 6 11 8 11 10" />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M5 4 H15 C17 4 17 7 15 7 H5 M5 4 C3 4 3 7 5 7 M7 7 V18 M13 7 V18 M5 18 H15 C17 18 17 21 15 21 H5 C3 21 3 18 5 18" />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M7 19 C2 15 2 7 7 3 M15 19 C20 15 20 7 15 3 M5 15 L3 14 M4 11 L2 10 M5 7 L3 6 M17 15 L19 14 M18 11 L20 10 M17 7 L19 6" />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 19 V3 H19 V15 H7 V7 H15 V11 H11" />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 3 C14 7 16 10 14 13 C16 12 17 14 16 16 C15 19 7 19 6 16 C5 13 8 9 11 3 M9 20 H13" />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={11} r={8} />
+            <circle cx={11} cy={11} r={3} />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 12 H14 C16 12 18 11 20 9 C19 13 17 17 11 17 C7 17 4 15 3 12 Z M11 12 C11 10 12 9 11 7" />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 4 H16 M6 4 C4 4 4 7 6 7 M16 4 C18 4 18 7 16 7 M6 7 H16 M8 7 V18 M11 7 V18 M14 7 V18 M6 18 H16 M5 20 H17" />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** The gold base line, under the curve. */
+    heroArea: ({ width, height }) => (
+      <path d={'M0 ' + (height - 0.8) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+    ),
+    /** A rhombus on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} fill="none" aria-hidden="true" focusable="false">
+        <path d="M8 3L13 8L8 13L3 8Z" fill={COSTUME_PAINT.card} stroke={COSTUME_PAINT.ornament} strokeWidth={1.6} />
+      </svg>
+    ),
+  },
+  piece: YearFriezePiece,
+  empty: {
+    hand: { strokeWidth: 1.1, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <g transform="rotate(72 11 11) translate(0 -1)">
+            <path d="M8 2 H14 M9 2 V5 M13 2 V5 M9 5 C4 7 4 14 8 18 H14 C18 14 18 7 13 5 M9 3.5 C6 4 5.5 7 7 9 M13 3.5 C16 4 16.5 7 15 9" />
+          </g>
+          <path d="M1 20.5 H21" />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 20',
+    width: 130,
+    height: 26,
+    hand: { strokeWidth: 1.6, strokeLinejoin: 'miter' },
+    base: (
+      <>
+        <path d="M2 18V2H18V14H6V6H14V10H10M22 18V2H38V14H26V6H34V10H30M42 18V2H58V14H46V6H54V10H50M62 18V2H78V14H66V6H74V10H70M82 18V2H98V14H86V6H94V10H90" stroke={COSTUME_PAINT.border} />
+      </>
+    ),
+    steps: [
+      <path key="1" d="M2 18V2H18V14H6V6H14V10H10" />,
+      <path key="2" d="M22 18V2H38V14H26V6H34V10H30" />,
+      <path key="3" d="M42 18V2H58V14H46V6H54V10H50" />,
+      <path key="4" d="M62 18V2H78V14H66V6H74V10H70" />,
+      <path key="5" d="M82 18V2H98V14H86V6H94V10H90" />,
+    ],
+  },
+};
+
+export default parts;

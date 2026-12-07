@@ -1,0 +1,216 @@
+/** Gettone's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { cn } from '@/lib/utils';
+import { formatCurrency } from '@/lib/utils/formatters';
+import type { ScoreNote } from './retro-arcade.piece';
+import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectScoreboard } from './retro-arcade.piece';
+
+const euros = (amount: number) => formatCurrency(amount, 'EUR', 0);
+
+/** One cell of the board: its label, its value in Geist Mono, a note whose amount — when it has one — is mono too. */
+function Cell({ label, value, note, first }: { label: string; value: string; note: ScoreNote; first?: boolean }) {
+  return (
+    <div className={cn('min-w-0 px-4 pt-2.5 pb-[11px]', !first && 'border-l-2 border-dashed border-background/28')}>
+      <dt className={TILE_EYEBROW_CLASS} style={{ color: COSTUME_PAINT.background, fontSize: 12, lineHeight: '16px' }}>
+        {label}
+      </dt>
+      <dd className="mt-[3px] truncate font-mono text-[20px] font-medium leading-6">{value}</dd>
+      <dd className="mt-0.5 truncate text-[12px] leading-4 text-background/82">
+        {note.text}
+        {note.amount !== undefined && <span className="font-mono"> {euros(note.amount)}</span>}
+      </dd>
+    </div>
+  );
+}
+
+/** The scoreboard: today's total, the year's record, the months in a row that closed higher. */
+function ScoreboardPiece({ overview }: CostumePieceProps) {
+  const board = selectScoreboard(overview);
+  return (
+    <section aria-label="Il tabellone" className="mr-[5px] h-[82px] bg-foreground text-background" style={{ boxShadow: '5px 5px 0 0 ' + COSTUME_PAINT.ornament }}>
+      <dl className="grid h-full grid-cols-3">
+        <Cell first label="Punteggio" value={formatCurrency(board.score)} note={{ text: 'il patrimonio di oggi' }} />
+        <Cell label="Record dell'anno" value={board.record === null ? '—' : euros(board.record)} note={board.recordNote} />
+        <Cell label="Serie positiva" value={board.streak === 1 ? '1 mese' : board.streak + ' mesi'} note={board.streakNote} />
+      </dl>
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 2, strokeLinecap: 'butt', shapeRendering: 'crispEdges' },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M10 9H12M10 11H12M10 13H12M4 15H18M2 17H20M2 19H20" />
+          <path d="M8 1H14M6 3H16M6 5H16M8 7H14" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M10 9H12M10 11H12M10 13H12M4 15H18M2 17H20M2 19H20" />
+            <path d="M8 1H14M6 3H16M6 5H16M8 7H14" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M4 3H18M2 5H4M18 5H20M2 7H4M18 7H20M2 9H10M12 9H20M2 11H4M18 11H20M2 13H4M18 13H20M2 15H4M18 15H20M2 17H20" />
+            <path d="M10 9H12M8 11H14M10 13H12" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M12 3H14M12 5H16M2 7H18M12 9H16M12 11H14" />
+            <path d="M8 13H10M6 15H10M4 17H20M6 19H10M8 21H10" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M16 3H20M16 5H20M10 7H14M16 7H20M10 9H14M16 9H20M10 11H14M16 11H20M10 13H14M16 13H20M10 15H14M16 15H20M10 17H14M16 17H20M2 19H20" />
+            <path d="M4 11H8M4 13H8M4 15H8M4 17H8" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 9H12M6 11H12M4 13H12M2 15H12M2 17H12M2 19H12" />
+            <path d="M12 1H20M14 3H20M12 5H16M18 5H20M10 7H14" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 1H20M4 3H6M16 3H18M4 5H6M16 5H18M6 7H8M14 7H16M8 9H10M12 9H14M10 11H12M8 13H10M12 13H14M6 15H8M14 15H16M4 17H6M16 17H18M4 19H6M16 19H18M2 21H20" />
+            <path d="M6 5H16M8 7H14M10 9H12M10 15H12M8 17H14M6 19H16" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 1H20M2 3H4M6 3H16M18 3H20M2 5H4M6 5H16M18 5H20M4 7H8M14 7H18M6 9H16M8 11H14M10 13H12M10 15H12M8 17H14M6 19H16" />
+            <path d="M8 7H14" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 3H10M2 5H10M2 7H10M2 9H10M12 11H20M12 13H20M12 15H20M12 17H20" />
+            <path d="M12 3H20M12 5H20M12 7H20M2 13H8M2 15H8M2 17H8" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M10 1H12M8 3H12M8 5H14M6 7H14M16 7H18M4 9H14M16 9H20M4 11H10M12 11H20M2 13H8M14 13H20M2 15H6M16 15H20M2 17H6M16 17H20M4 19H8M14 19H18M6 21H16" />
+            <path d="M10 11H12M8 13H14M6 15H16M6 17H16M8 19H14" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 1H18M2 3H4M6 3H14M16 3H20M2 5H4M6 5H14M18 5H20M2 7H4M6 7H14M18 7H20M2 9H4M18 9H20M2 11H4M18 11H20M2 13H4M18 13H20M2 15H4M18 15H20M2 17H4M18 17H20M2 19H20" />
+            <path d="M6 11H16M6 13H8M14 13H16M6 15H8M14 15H16M6 17H8M14 17H16" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M10 1H12M10 3H12M2 5H20M2 7H4M18 7H20M2 9H4M18 9H20M2 11H4M18 11H20M2 13H4M18 13H20M2 15H4M8 15H14M18 15H20M2 17H4M18 17H20M2 19H20" />
+            <path d="M6 9H10M12 9H16M6 11H10M12 11H16" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M8 3H14M8 5H10M12 5H14M8 7H14M2 9H20M2 11H4M6 11H16M18 11H20M2 13H20M8 15H14M8 17H10M12 17H14M8 19H14" />
+            <path d="M10 5H12M4 11H6M16 11H18M10 17H12" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** The floor: a base line in the ink, under the curve. */
+    heroArea: ({ width, height }) => (
+      <path d={'M0 ' + (height - 1) + 'H' + width} fill="none" stroke={COSTUME_PAINT.foreground} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+    ),
+    /** A pixel on each month. */
+    heroPoint: (color) => (
+      <svg viewBox="0 0 10 10" width={10} height={10} aria-hidden="true" focusable="false">
+        <rect x={2.5} y={2.5} width={5} height={5} fill={color} shapeRendering="crispEdges" />
+      </svg>
+    ),
+    /** A larger pixel, framed in ink, on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" focusable="false">
+        <rect x={3.5} y={3.5} width={9} height={9} fill={COSTUME_PAINT.ornament} stroke={COSTUME_PAINT.foreground} strokeWidth={2} shapeRendering="crispEdges" />
+      </svg>
+    ),
+  },
+  piece: ScoreboardPiece,
+  empty: {
+    hand: { strokeWidth: 2, shapeRendering: 'crispEdges' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2 13H20M2 15H4M18 15H20M2 17H4M8 17H14M18 17H20M2 19H4M18 19H20M2 21H20" />
+          <path d="M8 1H14M6 3H8M14 3H16M6 5H8M10 5H12M14 5H16M6 7H8M14 7H16M8 9H14" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 18',
+    width: 150,
+    height: 27,
+    hand: { strokeWidth: 2, shapeRendering: 'crispEdges' },
+    base: (
+      <>
+        <path d="M8 3H14M6 5H8M14 5H16M4 7H6M10 7H12M16 7H18M4 9H6M10 9H12M16 9H18M4 11H6M10 11H12M16 11H18M6 13H8M14 13H16M8 15H14M27 3H33M25 5H27M33 5H35M23 7H25M29 7H31M35 7H37M23 9H25M29 9H31M35 9H37M23 11H25M29 11H31M35 11H37M25 13H27M33 13H35M27 15H33M46 3H52M44 5H46M52 5H54M42 7H44M48 7H50M54 7H56M42 9H44M48 9H50M54 9H56M42 11H44M48 11H50M54 11H56M44 13H46M52 13H54M46 15H52M65 3H71M63 5H65M71 5H73M61 7H63M67 7H69M73 7H75M61 9H63M67 9H69M73 9H75M61 11H63M67 11H69M73 11H75M63 13H65M71 13H73M65 15H71M84 3H90M82 5H84M90 5H92M80 7H82M86 7H88M92 7H94M80 9H82M86 9H88M92 9H94M80 11H82M86 11H88M92 11H94M82 13H84M90 13H92M84 15H90" stroke={paintAt(COSTUME_PAINT.foreground, 30)} />
+      </>
+    ),
+    steps: [
+      <path key="1" d="M8 3H14M6 5H8M14 5H16M4 7H6M10 7H12M16 7H18M4 9H6M10 9H12M16 9H18M4 11H6M10 11H12M16 11H18M6 13H8M14 13H16M8 15H14" />,
+      <path key="2" d="M27 3H33M25 5H27M33 5H35M23 7H25M29 7H31M35 7H37M23 9H25M29 9H31M35 9H37M23 11H25M29 11H31M35 11H37M25 13H27M33 13H35M27 15H33" />,
+      <path key="3" d="M46 3H52M44 5H46M52 5H54M42 7H44M48 7H50M54 7H56M42 9H44M48 9H50M54 9H56M42 11H44M48 11H50M54 11H56M44 13H46M52 13H54M46 15H52" />,
+      <path key="4" d="M65 3H71M63 5H65M71 5H73M61 7H63M67 7H69M73 7H75M61 9H63M67 9H69M73 9H75M61 11H63M67 11H69M73 11H75M63 13H65M71 13H73M65 15H71" />,
+      <path key="5" d="M84 3H90M82 5H84M90 5H92M80 7H82M86 7H88M92 7H94M80 9H82M86 9H88M92 9H94M80 11H82M86 11H88M92 11H94M82 13H84M90 13H92M84 15H90" />,
+    ],
+  },
+};
+
+export default parts;

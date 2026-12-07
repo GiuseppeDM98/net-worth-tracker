@@ -1040,3 +1040,25 @@ describe('describeColorTheme', () => {
     expect(plain(describeColorTheme('Solar Dusk'))).toBe('Solar Dusk attivo, sincronizzato su tutti i dispositivi.');
   });
 });
+
+// The risk-free reference (owner, 2026-12-07): what the choice does on Rendimenti, and the BTP of now.
+import { describeBtpNow, describeRiskFreeMode } from '@/lib/utils/settingsNarrative';
+
+describe('the risk-free reference of Auto-calcolo', () => {
+  const text = (value: string | null) => (value ?? '').replace(/[\u00a0\u202f]/g, ' ');
+
+  it('says what each mode measures downstream', () => {
+    expect(describeRiskFreeMode('btp10y')).toBe('Sharpe e Sortino di ogni periodo leggono il rendimento medio del BTP in quei mesi');
+    expect(describeRiskFreeMode('custom')).toBe('Sharpe e Sortino leggono il tuo valore, lo stesso per ogni periodo');
+  });
+
+  it('names the last published yield with its month, at two decimals', () => {
+    expect(text(describeBtpNow({ year: 2026, month: 10, rate: 4.684 }))).toBe('BTP ora 4,68% (ottobre 2026)');
+    expect(text(describeBtpNow({ year: 2027, month: 1, rate: 4 }))).toBe('BTP ora 4,00% (gennaio 2027)');
+  });
+
+  it('says a series that cannot be read, and nothing of one not read yet', () => {
+    expect(describeBtpNow(null)).toBe('Il rendimento del BTP non è leggibile ora: la formula resta sul valore salvato');
+    expect(describeBtpNow(undefined)).toBeNull();
+  });
+});

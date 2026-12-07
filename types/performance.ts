@@ -1,4 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
+import type { RiskFreeSource } from '@/lib/utils/riskFreeRate';
 
 // Time period types
 export type TimePeriod =
@@ -130,7 +131,14 @@ export interface PerformanceMetrics {
   recoveryPeriod?: string; // Trough to recovery range (e.g., "04/25 - 12/25" or "04/25 - Presente")
 
   // Supporting data
-  riskFreeRate: number; // From user settings
+  // The rate THIS period's Sharpe and Sortino read (lib/utils/riskFreeRate.ts): the ten-year BTP
+  // averaged over the months the period measures, or the account's fixed value.
+  riskFreeRate: number;
+  // Where that rate came from; `fallback` = the BTP could not be read, the fixed value stood in.
+  // Absent on a payload computed before 2026-12-07 (a restored copy): read as a fixed value.
+  riskFreeSource?: RiskFreeSource;
+  // Months of the period after the BTP's last published month, read at that month's yield.
+  riskFreeCarriedMonths?: number;
   dividendCategoryId?: string; // Category ID for dividend income (from settings)
   totalContributions: number; // Sum of positive net cash flows
   totalWithdrawals: number; // Sum of negative net cash flows

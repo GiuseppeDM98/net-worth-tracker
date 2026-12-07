@@ -20,6 +20,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { INSTRUMENT_PROFILE_CACHE_COLLECTION, instrumentProfileFixtureDocuments } from './instrumentProfileFixtures';
+import { BTP_YIELD_CACHE_COLLECTION, BTP_YIELD_CACHE_DOC, btpYieldFixtureDocument } from './btpYieldFixture';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   console.error(
@@ -312,6 +313,16 @@ async function seedInstrumentProfiles(): Promise<void> {
   console.info(`  ✓ ${documents.length} instrument profiles (${documents.map((fixture) => fixture.ticker).join(', ')})`);
 }
 
+/**
+ * The ten-year BTP's yield, the default risk-free rate of Rendimenti: the document the snapshot
+ * cron writes in production, with invented yields (`scripts/btpYieldFixture.ts`).
+ */
+async function seedBtpYield(): Promise<void> {
+  const document = btpYieldFixtureDocument(now);
+  await db.collection(BTP_YIELD_CACHE_COLLECTION).doc(BTP_YIELD_CACHE_DOC).set(document);
+  console.info(`  ✓ BTP yield (${document.monthlyRates.length} months)`);
+}
+
 async function main(): Promise<void> {
   console.info(`\nSeeding emulator (project ${PROJECT_ID}) …`);
   await seedAuthUser();
@@ -320,6 +331,7 @@ async function main(): Promise<void> {
   await seedCategoriesAndExpenses();
   await seedSnapshots();
   await seedInstrumentProfiles();
+  await seedBtpYield();
   console.info('\n✅ Seed complete.');
   console.info('   Login:  ' + TEST_EMAIL + '  /  ' + TEST_PASSWORD);
   console.info('   Open the app with `npm run dev:emulator`, then log in with the above.');

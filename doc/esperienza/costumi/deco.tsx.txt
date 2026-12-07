@@ -1,0 +1,232 @@
+/** Déco's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
+import { useId } from 'react';
+import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { cn } from '@/lib/utils';
+import { formatCurrency, formatSignedEuro } from '@/lib/utils/formatters';
+import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
+import { selectMonthTape } from './deco.piece';
+
+/** A tape's two notched ends. */
+const NOTCHED = 'polygon(0 0, 100% 0, calc(100% - 9px) 25%, 100% 50%, calc(100% - 9px) 75%, 100% 100%, 0 100%, 9px 75%, 0 50%, 9px 25%)';
+
+/** The arrow beside a class the market moved, in the tape's one ink. */
+function Arrow({ up }: { up: boolean }) {
+  return (
+    <svg viewBox="0 0 10 10" width={9} height={9} className="mr-[5px] ml-[7px] flex-none" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d={up ? 'M5 1L9.5 9H0.5Z' : 'M5 9L9.5 1H0.5Z'} />
+    </svg>
+  );
+}
+
+/** The month on a ticker tape: what the market moved, what went into the pension fund, what was saved. */
+function MonthTapePiece({ overview }: CostumePieceProps) {
+  const labelId = useId();
+  const tape = selectMonthTape(overview);
+  if (tape.items.length === 0) {
+    return (
+      <section aria-label={'Il nastro di ' + tape.monthName} className="flex h-full items-center text-[13px] text-muted-foreground">
+        {tape.unread
+          ? 'Il nastro di ' + tape.monthName + ' non si stampa: le entrate e le spese del mese non sono state lette.'
+          : 'Il nastro di ' + tape.monthName + ' è ancora bianco: si stampa col primo movimento del mese.'}
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby={labelId} className="flex h-full items-center gap-4">
+      <p id={labelId} className={cn(TILE_EYEBROW_CLASS, 'flex-none')} style={{ fontSize: 11 }}>
+        Il nastro di {tape.monthName}
+      </p>
+      <ul
+        className="m-0 flex h-full min-w-0 flex-1 list-none items-center justify-between gap-[18px] overflow-hidden px-[30px] font-mono text-xs font-medium tracking-[0.07em] whitespace-nowrap uppercase"
+        style={{ background: COSTUME_PAINT.foreground, color: COSTUME_PAINT.background, clipPath: NOTCHED }}
+      >
+        {tape.items.map((item) => (
+          <li key={item.key} className="flex items-center">
+            {item.label}
+            {item.moved ? <Arrow up={item.amount > 0} /> : <span className="w-[7px] flex-none" />}
+            {item.moved ? formatSignedEuro(item.amount, true) : formatCurrency(item.amount, 'EUR', 0)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const parts: CostumeParts = {
+  emblems: {
+    hand: { strokeWidth: 1.3, strokeLinecap: 'butt', strokeLinejoin: 'miter' },
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
+    fallback: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M2 18H20M11 10.5V4M5.7 12.7L2.5 9.5M16.3 12.7L19.5 9.5M8.1 11.1L6 6M13.9 11.1L16 6" />
+          <path d="M6 18A5 5 0 0 1 16 18" stroke={COSTUME_PAINT.accent} />
+        </>
+      ),
+    },
+    pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 18H20M11 10.5V4M5.7 12.7L2.5 9.5M16.3 12.7L19.5 9.5M8.1 11.1L6 6M13.9 11.1L16 6" />
+            <path d="M6 18A5 5 0 0 1 16 18" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      patrimonio: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 1.5V5M9 5H13V9H15.5V14H18V20H4V14H6.5V9H9ZM9.5 12.5V17M12.5 12.5V17" />
+          </>
+        ),
+      },
+      cashflow: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 16V6M11 6C9 2.5 5 4 5 8.5M11 6C13 2.5 17 4 17 8.5M11 10C8 7.5 3 9.5 3 13M11 10C14 7.5 19 9.5 19 13M3 16H19L17 20H5Z" />
+          </>
+        ),
+      },
+      analisi: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M11 19L3 8A13.6 13.6 0 0 1 19 8ZM11 19L6.8 6.1M11 19V5.4M11 19L15.2 6.1" />
+          </>
+        ),
+      },
+      rendimenti: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2.5 19H7V15H11V11H15V7H19" />
+            <path d="M16.5 4.5L19 2L21.5 4.5M19 2V7" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      storico: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={8.5} r={5.5} />
+            <path d="M6.5 15.5H15.5V17.5H18V20H4V17.5H6.5Z" />
+            <path d="M11 5.5V8.5L13 10" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      'hall-of-fame': {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6.5 3H15.5V8.5A4.5 4.5 0 0 1 6.5 8.5ZM6.5 5H4V6.5A2.5 2.5 0 0 0 6.5 9M15.5 5H18V6.5A2.5 2.5 0 0 1 15.5 9M11 13V17M8.5 17H13.5V20H8.5ZM6.5 20H15.5" />
+          </>
+        ),
+      },
+      allocazione: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M6 4H16L20 9L11 20L2 9ZM2 9H20M8 9L11 20L14 9M6 4L8 9L11 4L14 9L16 4" />
+          </>
+        ),
+      },
+      fire: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M7.5 11H14.5M8.5 11L10 20H12L13.5 11M9 14H13" />
+            <path d="M11 9C8.5 7.5 9 5 11 2.5C13 5 13.5 7.5 11 9Z" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      previdenza: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M5.5 11V8A3 3 0 0 1 8.5 5H13.5A3 3 0 0 1 16.5 8V11M3 11H6.5V15H15.5V11H19V18H3ZM5.5 18V20M16.5 18V20" />
+          </>
+        ),
+      },
+      assistente: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <circle cx={11} cy={8} r={6} />
+            <path d="M11 2V5.4M11 10.6V14M5 8H8.4M13.6 8H17M11 14V18M7 20H15L13.5 18H8.5Z" />
+            <circle cx={11} cy={8} r={2.6} stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+      impostazioni: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 15A8 8 0 0 1 19 15ZM11 7V8.8M5.3 9.3L6.6 10.6M16.7 9.3L15.4 10.6M5 18.5H17" />
+            <path d="M11 15L14.5 10" stroke={COSTUME_PAINT.accent} />
+          </>
+        ),
+      },
+    },
+  },
+  chart: {
+    /** Pinstripes in the curve's colour, one every 5 units, and the double rule at the base: the full brass rule above, the faint one under it. */
+    heroArea: ({ width, height, color }) => (
+      <>
+        <path
+          d={Array.from({ length: Math.ceil(width / 5) }, (_, index) => 'M' + (index * 5 + 0.5) + ' 0V' + height).join('')}
+          fill="none"
+          stroke={paintAt(color, 34)}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path d={'M0 ' + (height - 4) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+        <path d={'M0 ' + (height - 0.5) + 'H' + width} fill="none" stroke={paintAt(COSTUME_PAINT.ornament, 55)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      </>
+    ),
+    /** A four-pointed star on the last point. */
+    heroEnd: () => (
+      <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" focusable="false">
+        <path d="M8 2L9.7 6.3L14 8L9.7 9.7L8 14L6.3 9.7L2 8L6.3 6.3Z" fill={COSTUME_PAINT.ornament} />
+      </svg>
+    ),
+  },
+  piece: MonthTapePiece,
+  empty: {
+    hand: { strokeWidth: 1.1, strokeLinecap: 'butt', strokeLinejoin: 'miter' },
+    art: {
+      viewBox: '0 0 22 22',
+      body: (
+        <>
+          <path d="M5.5 16V9.5A5.5 5.5 0 0 1 16.5 9.5V16M3.5 16H18.5V19.5H3.5Z" />
+          <circle cx={11} cy={10.5} r={2} />
+          <path d="M13 10.5H16.5C19 10.5 20 12 21 15" stroke={COSTUME_PAINT.accent} strokeWidth={1.6} />
+        </>
+      ),
+    },
+  },
+  wait: {
+    viewBox: '0 0 100 29',
+    width: 130,
+    height: 38,
+    hand: { strokeWidth: 1.6, strokeLinecap: 'butt' },
+    base: (
+      <>
+        <path d="M41 27.5A9 9 0 0 1 59 27.5M22 27.5H78" strokeWidth={1.2} />
+        <path d="M41.0 27.0L26.0 27.0M41.5 23.9L27.4 18.8M43.1 21.2L31.6 11.6M45.5 19.2L38.0 6.2M48.4 18.1L45.8 3.4M51.6 18.1L54.2 3.4M54.5 19.2L62.0 6.2M56.9 21.2L68.4 11.6M58.5 23.9L72.6 18.8M59.0 27.0L74.0 27.0" stroke={COSTUME_PAINT.border} />
+      </>
+    ),
+    steps: [
+      <path key="1" d="M41.0 27.0L26.0 27.0M41.5 23.9L27.4 18.8" />,
+      <path key="2" d="M43.1 21.2L31.6 11.6M45.5 19.2L38.0 6.2" />,
+      <path key="3" d="M48.4 18.1L45.8 3.4M51.6 18.1L54.2 3.4" />,
+      <path key="4" d="M54.5 19.2L62.0 6.2M56.9 21.2L68.4 11.6" />,
+      <path key="5" d="M58.5 23.9L72.6 18.8M59.0 27.0L74.0 27.0" />,
+    ],
+  },
+};
+
+export default parts;

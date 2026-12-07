@@ -36,6 +36,7 @@ import type {
   SubCategoryTarget,
 } from '@/types/assets';
 import { DEFAULT_IDEAL_ALLOCATION } from '@/lib/constants/idealAllocation';
+import { resolveRiskFreeMode, type RiskFreeMode } from '@/lib/utils/riskFreeRate';
 import { hasInstrumentField, normalizeInstrumentCode } from '@/lib/utils/instrumentCodes';
 import {
   dropUnnamedSubTargets,
@@ -144,7 +145,13 @@ export interface AssetClassDraft {
 
 export interface AllocazioneSlice {
   userAge: number | undefined;
+  /**
+   * The fixed rate: the one the formula reads in EITHER mode — on the BTP it moves only when the
+   * reader presses «Aggiorna», never by itself (owner, 2026-12-07) — and what «Un mio valore»
+   * measures the returns against.
+   */
   riskFreeRate: number | undefined;
+  riskFreeMode: RiskFreeMode;
   autoCalculate: boolean;
   cashUseFixedAmount: boolean;
   cashFixedAmount: number;
@@ -397,6 +404,7 @@ export function sliceSettings(
   const allocazione = settleAutoCalculatedPair({
     userAge: data.userAge,
     riskFreeRate: data.riskFreeRate,
+    riskFreeMode: resolveRiskFreeMode(data),
     // The explicit flag when saved; otherwise the presence of both inputs, for accounts that
     // never toggled the switch (the old form's backward-compat rule).
     autoCalculate: data.autoCalculateEquityBonds ?? (data.userAge !== undefined && data.riskFreeRate !== undefined),
@@ -549,6 +557,8 @@ export function composeSettingsDocument(
   const document: AssetAllocationSettings = {
     userAge: cleaned.userAge,
     riskFreeRate: cleaned.riskFreeRate,
+    // Stored explicitly: absent it reads as the BTP, the default of an account that never chose.
+    riskFreeMode: cleaned.riskFreeMode,
     // Stored explicitly so disabling it survives a reload (derived from age+rate it could not be turned off).
     autoCalculateEquityBonds: cleaned.autoCalculate,
     includePrimaryResidenceInFIRE: generale.includePrimaryResidenceInFIRE,
@@ -625,6 +635,7 @@ function snapshotSlice(tab: WritableTabId, slices: SettingsSlices): string {
       return JSON.stringify({
         userAge: slice.userAge ?? null,
         riskFreeRate: slice.riskFreeRate ?? null,
+        riskFreeMode: slice.riskFreeMode,
         autoCalculate: slice.autoCalculate,
         cashUseFixedAmount: slice.cashUseFixedAmount,
         cashFixedAmount: roundToTwoDecimals(slice.cashFixedAmount),
