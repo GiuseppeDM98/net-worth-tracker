@@ -76,6 +76,10 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 115. (2026-12-06) A guide that the series takes past 500 lines is split by a session of its own, named in § 5:
     `doc/guide/assistente.md` after ESP-09, `doc/guide/prima-schermata-misure.md` after ESP-20 (and `temi.md`
     after ESP-43: decision 114).
+146. (2026-12-07, with the retirement prompt) A spec measured and discarded WHOLE (rule 15 of § 8) is retired by
+    the next session at reduced signals: the commit with its «misurata, scartata» row and the measure's folder is in
+    `develop` and in `main`; no closing proof, no check in production; its two numbers become a row of § 11's
+    table, then the spec is deleted and its row leaves § 6.
 
 **Point 1 — Primi passi** (ESP-01…04)
 5. The path is made of DOORS on the existing dialogs: one question per screen, a button that opens the owning
@@ -639,9 +643,9 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 `SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 22, poi 01–21, poi 23–71`
 
 The adversarial reading of the specs together (prompt 07) passed on 2026-12-06: 896 findings accepted on the 71
-specs and 33 decisions of the owner (113–145), each written into its spec and into § 3. The next step is prompt 08
-(`08_CREA_RITIRO_SPEC`), in a session of its own, which writes `doc/esperienza/PROMPT-RITIRO.md`; then ESP-22 is
-implemented. A retirement removes its number from the line above; the last one deletes the line with the folder.
+specs and 33 decisions of the owner (113–145), each written into its spec and into § 3. Prompt 08
+(`08_CREA_RITIRO_SPEC`) ran on 2026-12-07, in a session of its own, and wrote [PROMPT-RITIRO.md](PROMPT-RITIRO.md)
+(decision 146); the next step is ESP-22. A retirement removes its number from the line above; the last one deletes the line with the folder.
 
 ## 10. What NOT to do (decided on 2026-12-05)
 
