@@ -1,17 +1,18 @@
 import { MONTH_NAMES } from '@/lib/constants/months';
-import { roundToCents } from '@/lib/utils/cents';
 import { getItalyMonth } from '@/lib/utils/dateHelpers';
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
 
 export interface AccountRow {
   label: string;
-  /** Euros and cents, never below zero. */
+  /** Whole euros, never below zero. */
   amount: number;
 }
 
 export interface MonthAccount {
   /** «agosto»: the month the payload was computed in, by the Italian clock. */
   monthName: string;
+  /** The month's cashflow could not be read (the payload's `expenseStats` is `null`: a failed read, never an empty month). */
+  unread: boolean;
   /** No income and no spending recorded in the month: the account is not drawn. */
   blank: boolean;
   /** Dare: the month's spending, then — when income is higher — the saving that balances the account. */
@@ -30,12 +31,14 @@ export interface MonthAccount {
 export function selectMonthAccount(overview: DashboardOverviewPayload): MonthAccount {
   const monthName = MONTH_NAMES[getItalyMonth(overview.freshness.computedAt) - 1].toLowerCase();
   const month = overview.expenseStats?.currentMonth;
-  const income = roundToCents(month?.income ?? 0);
-  const spending = roundToCents(month?.expenses ?? 0);
-  const balance = roundToCents(income - spending);
+  // Whole euros, as the cashflow tile prints the two amounts; the balance is the difference of what is printed, so each side adds up to its total.
+  const income = Math.round(month?.income ?? 0);
+  const spending = Math.round(month?.expenses ?? 0);
+  const balance = income - spending;
   const debit: AccountRow[] = [{ label: 'Uscite di ' + monthName, amount: spending }];
   const credit: AccountRow[] = [{ label: 'Entrate di ' + monthName, amount: income }];
   if (balance > 0) debit.push({ label: 'Risparmio, a pareggio', amount: balance });
   if (balance < 0) credit.push({ label: 'Disavanzo, a pareggio', amount: -balance });
-  return { monthName, blank: income === 0 && spending === 0, debit, credit, total: Math.max(income, spending) };
+  const blank = month !== undefined && month.income === 0 && month.expenses === 0;
+  return { monthName, unread: month === undefined, blank, debit, credit, total: Math.max(income, spending) };
 }

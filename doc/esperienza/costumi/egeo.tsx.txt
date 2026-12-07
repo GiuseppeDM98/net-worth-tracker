@@ -17,14 +17,15 @@ function YearFriezePiece({ overview }: CostumePieceProps) {
         <li
           key={metope.month}
           title={metope.title}
-          className={cn('flex flex-col items-center gap-1 pt-2 pb-[7px]', index > 0 && 'border-l border-border', metope.toCome && 'opacity-55')}
+          className={cn('flex flex-col items-center gap-1 pt-2 pb-[7px]', index > 0 && 'border-l border-border')}
           style={metope.current ? { background: paintAt(chartPaint(4), 22), boxShadow: 'inset 0 0 0 1px ' + COSTUME_PAINT.primary } : undefined}
         >
           {/* An inline size: the costume's eyebrow rule is unlayered and beats a utility. */}
           <span className={TILE_EYEBROW_CLASS} style={{ fontSize: 10, lineHeight: '13px' }}>
             {metope.label}
           </span>
-          <svg viewBox="0 0 22 22" width={22} height={22} fill="none" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          {/* A month to come: its empty box is dimmed, its name stays at full opacity (the eyebrow's contrast). */}
+          <svg viewBox="0 0 22 22" width={22} height={22} fill="none" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className={metope.toCome ? 'opacity-55' : undefined}>
             {metope.mark === 'rise' && <path d={LAUREL} stroke={COSTUME_PAINT.ornament} />}
             {metope.mark === 'fall' && <path d={WAVE} stroke={COSTUME_PAINT.muted} />}
             {metope.mark === 'level' && <path d={LEVEL} stroke={COSTUME_PAINT.muted} />}
@@ -39,7 +40,7 @@ function YearFriezePiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -49,6 +50,14 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 8 L11 2 L20 8 M4 8 V18 M8 8 V18 M14 8 V18 M18 8 V18 M2 20 H20" />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -178,11 +187,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M2 18V2H18V14H6V6H14V10H10" />,
-      <path d="M22 18V2H38V14H26V6H34V10H30" />,
-      <path d="M42 18V2H58V14H46V6H54V10H50" />,
-      <path d="M62 18V2H78V14H66V6H74V10H70" />,
-      <path d="M82 18V2H98V14H86V6H94V10H90" />,
+      <path key="1" d="M2 18V2H18V14H6V6H14V10H10" />,
+      <path key="2" d="M22 18V2H38V14H26V6H34V10H30" />,
+      <path key="3" d="M42 18V2H58V14H46V6H54V10H50" />,
+      <path key="4" d="M62 18V2H78V14H66V6H74V10H70" />,
+      <path key="5" d="M82 18V2H98V14H86V6H94V10H90" />,
     ],
   },
 };

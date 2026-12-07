@@ -89,7 +89,13 @@ not add up and where to look, never why).
   at least 25% of the jolt.
 - (f) At most three jolts a month; the largest is the note's subject.
 - (g) A month before `cashflowHistoryStartYear` has no spending, income or unexplained jolt.
-- (h) The pure `median` moves to `lib/utils/median.ts` (guarded on an empty list) and `spendingReview.ts` imports it.
+- (h) The pure `median` moves to `lib/utils/median.ts` (guarded on an empty list); `spendingReview.ts` and
+  `budgetReview.ts` import it (the latter as `roundToCents(median(months))`).
+- (i) A property that went to zero is `sold` only when at least one transfer left it, in the month or in the
+  history the input holds; typed to zero with no transfer out it is not measured and its move stays in the
+  unexplained part (decision 53: the sale price only when the rows give it).
+- (j) A row of the previous snapshot with a value other than zero and no asset today blocks the property and the
+  unexplained jolts: its type is unknown, and a property sold and then deleted would read as unexplained.
 
 **Overturned while writing** (my own earlier plan): the unexplained part is not the Driver's `other` — `other`
 holds a sale's payoff with the opposite sign of `debtRepaid` — but `debtRepaid + other` net of the instalments'
@@ -131,7 +137,8 @@ export function median(values: readonly number[]): number {
 }
 ```
 
-`lib/utils/spendingReview.ts` deletes its private `median` (81–85) and imports this one; its tests stay green.
+`lib/utils/spendingReview.ts` deletes its private `median` (81–85) and imports this one; `lib/utils/budgetReview.ts`
+(ESP-05) deletes its own and calls `roundToCents(median(months))` where it called it. Their tests stay green.
 
 ```ts
 // lib/utils/monthShock.ts
@@ -153,6 +160,7 @@ import { isLoanRowOf } from '@/lib/utils/marketEffect';
 import { readScheduledEffects } from '@/lib/utils/scheduledAssetEffects';
 import { getItalyMonth, getItalyYear } from '@/lib/utils/dateHelpers';
 import { roundToCents } from '@/lib/utils/cents';
+import { sideAmount } from '@/lib/utils/expenseGrouping';
 import { median } from '@/lib/utils/median';
 
 export const SHOCK_MARKET_MIN_SHARE = 0.07;
@@ -265,8 +273,13 @@ type SnapshotRow = MonthlySnapshot['byAsset'][number];
 interface MonthTotals {
   spending: number;
   income: number;
-  hasRows: boolean;
+  /** The month holds a `fixed` or `variable` row: the spending history starts at the first such month. */
+  hasSpending: boolean;
+  /** The month holds an `income` row: the income history starts at the first such month. */
+  hasIncome: boolean;
 }
+type FlowKind = 'spending' | 'income';
+const EMPTY_MONTH: MonthTotals = { spending: 0, income: 0, hasSpending: false, hasIncome: false };
 
 const monthIndexOf = (year: number, month: number) => year * 12 + (month - 1);
 const indexOfRow = (row: Pick<Expense, 'date'>) => monthIndexOf(getItalyYear(row.date), getItalyMonth(row.date));
@@ -278,29 +291,39 @@ function totalsByMonth(expenses: readonly Expense[]): Map<number, MonthTotals> {
   for (const row of expenses) {
     if (row.type === 'transfer') continue;
     const index = indexOfRow(row);
-    const entry = totals.get(index) ?? { spending: 0, income: 0, hasRows: false };
-    if (row.type === 'fixed' || row.type === 'variable') entry.spending += Math.abs(row.amount);
-    if (row.type === 'income') entry.income += row.amount;
-    entry.hasRows = true;
+    const entry = totals.get(index) ?? { ...EMPTY_MONTH };
+    if (row.type === 'fixed' || row.type === 'variable') {
+      entry.spending += Math.abs(row.amount);
+      entry.hasSpending = true;
+    }
+    if (row.type === 'income') {
+      entry.income += row.amount;
+      entry.hasIncome = true;
+    }
     totals.set(index, entry);
   }
   return totals;
 }
 
-/** The twelve months before `index`, from the first that holds a row; months before the floor year are out. */
-function historyOf(totals: ReadonlyMap<number, MonthTotals>, index: number, floorYear: number | undefined): MonthTotals[] {
+/**
+ * The twelve months before `index`, from the first that holds a row of the flow's own kind (as
+ * `buildSpendingReview` does: a month of income alone is no month of spending at zero); months before the
+ * floor year are out.
+ */
+function historyOf(totals: ReadonlyMap<number, MonthTotals>, index: number, floorYear: number | undefined, kind: FlowKind): MonthTotals[] {
   const months: MonthTotals[] = [];
   for (let i = index - SHOCK_HISTORY_MONTHS; i < index; i++) {
     if (floorYear !== undefined && Math.floor(i / 12) < floorYear) continue;
-    months.push(totals.get(i) ?? { spending: 0, income: 0, hasRows: false });
+    months.push(totals.get(i) ?? EMPTY_MONTH);
   }
-  const first = months.findIndex((entry) => entry.hasRows);
+  const first = months.findIndex((entry) => (kind === 'spending' ? entry.hasSpending : entry.hasIncome));
   return first === -1 ? [] : months.slice(first);
 }
 
+/** Each category by what its rows bring to the side (`sideAmount`): an income below zero lowers its category. */
 function topCategories(rows: readonly Expense[], jolt: number): MonthShockDetail[] {
   const byCategory = new Map<string, number>();
-  for (const row of rows) byCategory.set(row.categoryName, (byCategory.get(row.categoryName) ?? 0) + Math.abs(row.amount));
+  for (const row of rows) byCategory.set(row.categoryName, (byCategory.get(row.categoryName) ?? 0) + sideAmount(row));
   return [...byCategory.entries()]
     .map(([label, amount]) => ({ label, amount: roundToCents(amount) }))
     .filter((detail) => detail.amount >= SHOCK_DETAIL_MIN_SHARE * jolt)
@@ -308,7 +331,7 @@ function topCategories(rows: readonly Expense[], jolt: number): MonthShockDetail
     .slice(0, 3);
 }
 
-function detectFlowShock(kind: 'spending' | 'income', rows: readonly Expense[], total: number, history: readonly MonthTotals[], floorEur: number): FlowShock | null {
+function detectFlowShock(kind: FlowKind, rows: readonly Expense[], total: number, history: readonly MonthTotals[], floorEur: number): FlowShock | null {
   if (history.length < SHOCK_MIN_HISTORY_MONTHS) return null;
   const typical = roundToCents(median(history.map((entry) => (kind === 'spending' ? entry.spending : entry.income))));
   const amount = roundToCents(total - typical);
@@ -350,18 +373,21 @@ interface PropertyMeasure {
 
 /**
  * Each property's move beyond its transfers and its instalments' principal. `blocked` = the month cannot be
- * read for properties at all (a legacy debt, an effect still waiting, a loan row with no asset today): then
+ * read for properties at all (a legacy debt, an effect still waiting, a loan row with no asset today, a row of
+ * the previous snapshot worth something whose asset is gone — its type is unknown): then
  * neither a property jolt nor an unexplained one is told.
  */
 function measureProperties(input: MonthShockInput, monthRows: readonly Expense[], historyRows: readonly Expense[], monthEndIso: string): { blocked: boolean; measures: PropertyMeasure[] } {
   const properties = input.assets.filter((asset) => asset.type === 'realestate');
   const loans = input.assets.filter(isLoanAsset);
   const loanIds = new Set(loans.map((loan) => loan.id));
+  const assetIds = new Set(input.assets.map((asset) => asset.id));
   const isLoanRow = isLoanRowOf(loanIds, new Set(properties.map((property) => property.id)));
   const blocked =
     properties.some((property) => (property.outstandingDebt ?? 0) > 0) ||
     properties.some((property) => readScheduledEffects(property.scheduledEffects).some((effect) => effect.dateIso <= monthEndIso)) ||
-    [...input.previous.byAsset, ...input.current.byAsset].some((row) => isLoanRow(row) && !loanIds.has(row.assetId));
+    [...input.previous.byAsset, ...input.current.byAsset].some((row) => isLoanRow(row) && !loanIds.has(row.assetId)) ||
+    input.previous.byAsset.some((row) => row.totalValue !== 0 && !assetIds.has(row.assetId));
   if (blocked) return { blocked, measures: [] };
 
   const previousById = new Map(input.previous.byAsset.map((row) => [row.assetId, row]));
@@ -385,8 +411,12 @@ function measureProperties(input: MonthShockInput, monthRows: readonly Expense[]
       sum(transfers.filter((row) => row.linkedCashAssetId === property.id).map((row) => Math.abs(row.amount)));
     const principal = sum(monthRows.filter((row) => row.type === 'debt' && row.debtAssetId !== undefined && financingIds.has(row.debtAssetId)).map((row) => row.debtPrincipalRepaid ?? 0));
     const residual = roundToCents(grossCurrent - debtCurrent - (grossPrevious - debtPrevious) - transfersIn - principal);
+    const leftOf = (rows: readonly Expense[]) => sum(rows.filter((row) => row.type === 'transfer' && row.linkedCashAssetId === property.id).map((row) => Math.abs(row.amount)));
     const sold = grossCurrent === 0;
-    const leftEarlier = sold ? sum(historyRows.filter((row) => row.type === 'transfer' && row.linkedCashAssetId === property.id).map((row) => Math.abs(row.amount))) : 0;
+    // Typed to zero with no transfer out, in the month or in the history: the rows give no sale price
+    // (decision 53). Not measured: its move stays in `unexplained`.
+    if (sold && leftOf(monthRows) === 0 && leftOf(historyRows) === 0) continue;
+    const leftEarlier = sold ? leftOf(historyRows) : 0;
     measures.push({ assetId: property.id, name: property.name, residual, registered: roundToCents(grossPrevious + leftEarlier), sold, scale: Math.max(grossPrevious, grossCurrent) });
   }
   return { blocked, measures };
@@ -435,12 +465,12 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
 
   if (tracked) {
     const totals = totalsByMonth(input.expenses);
-    const history = historyOf(totals, index, input.cashflowHistoryStartYear);
-    const month = totals.get(index) ?? { spending: 0, income: 0, hasRows: false };
+    const historyFor = (kind: FlowKind) => historyOf(totals, index, input.cashflowHistoryStartYear, kind);
+    const month = totals.get(index) ?? EMPTY_MONTH;
     const floorEur = Math.max(SHOCK_FLOW_MIN_EUR, share);
-    const spending = detectFlowShock('spending', monthRows.filter((row) => row.type === 'fixed' || row.type === 'variable'), month.spending, history, floorEur);
+    const spending = detectFlowShock('spending', monthRows.filter((row) => row.type === 'fixed' || row.type === 'variable'), month.spending, historyFor('spending'), floorEur);
     if (spending) shocks.push(spending);
-    const income = detectFlowShock('income', monthRows.filter((row) => row.type === 'income'), month.income, history, floorEur);
+    const income = detectFlowShock('income', monthRows.filter((row) => row.type === 'income'), month.income, historyFor('income'), floorEur);
     if (income) shocks.push(income);
   }
 
@@ -542,25 +572,29 @@ returns a complete `MonthShockInput` whose `drivers` and `marketByAsset` come fr
 (`createGrowthDriverMeter({ expenses, transactions: [], assets, pension: { contributions: [], startMonth: null },
 today })`). The household of every story: an account, two ETFs worth 120.000 € together, a home of 130.000 € with
 a mortgage of 50.000 €, a previous net worth of 300.000 €, twelve months of history at 2.500 € of spending and
-3.000 € of income. The stories:
+3.000 € of income. Every story is the month of December 2026 (previous snapshot November 2026, history December
+2025 – November 2026) and the meter's `today` is 5 January 2027 at noon, so the whole month is closed for it.
+The stories:
 
 | Story | What happens in the month | Expected |
 | --- | --- | --- |
 | `ordinary` | 2.600 € spent, 3.000 € earned, the ETFs +1% | no jolt |
 | `market-fall` | the two ETFs −8% (−9.600 €) | `market`, amount −9.600, share −0,08, both movers |
 | `market-near` | the two ETFs +6% | no jolt |
-| `market-hand-priced` | an asset with `autoUpdatePrice: false` −50% (−20.000 €), the ETFs flat | no `market` jolt |
-| `market-unmeasured` | `market-fall` with `previous.byAsset` empty | no `market`, no `property`, no `unexplained` |
-| `deed` | 12.500 € spent (Notaio 4.000, Agenzia 3.500, Banca 2.500, the rest ordinary) | `spending`, total 12.500, typical 2.500, amount 10.000, three rows |
+| `market-hand-priced` | an asset with `autoUpdatePrice: false` worth 100.000 €, added to the household, −50% (−50.000 €), the ETFs flat | no `market` jolt (without the `requiresManualPricing` filter its −50.000 € enters the market and fires) |
+| `market-unmeasured` | `market-fall` with `previous.byAsset` emptied AFTER the build, `previous.totalNetWorth` kept at 300.000 | `skipped` null; no `market`, no `property`, no `unexplained` |
+| `deed` | 12.500 € spent (Notaio 4.000, Agenzia 3.500, Banca 2.500, the ordinary 2.500 split over two categories of 1.250 € each) | `spending`, total 12.500, typical 2.500, amount 10.000, three rows: Notaio, Agenzia, Banca |
 | `cash-payoff` | a `debt` row of 20.000 € with `isDebtPayoff` and `debtPrincipalRepaid: 20000`, spending ordinary | no jolt; `parts.unexplained` 0 |
 | `short-history` | `deed` with two months of history | no `spending` |
 | `inheritance` | an `income` row of 14.000 € beside the 3.000 € | `income`, total 17.000, typical 3.000, amount 14.000 |
 | `sale` | the home sold at 145.000 €: +15.000 on the property, the mortgage and the home −50.000 with no row, a transfer of 95.000 € out of the property | `property`, `sold`, amount +15.000, registered 130.000, salePrice 145.000; `parts.unexplained` 0 |
 | `sale-after-deposit` | a deposit of 10.000 € left the home two months before; the month holds the rest of `sale` | `property`, registered 130.000, salePrice 145.000, amount +15.000 |
 | `revaluation` | the home's `quantity` 130.000 → 145.000 with no row | `property`, `revalued`, amount +15.000, salePrice null |
-| `purchase` | a second property: 50.000 € transferred in, a mortgage of 110.000 € born (100.000 on the property, 10.000 on the account, no row) | no `property`, no `unexplained`; `parts.unexplained` 0 |
+| `purchase` | a second property: a deposit of 10.000 € transferred into it the month before (so it is in the previous snapshot at 10.000 €); in the month 40.000 € transferred in and a mortgage of 110.000 € born (100.000 on the property, 10.000 on the account, no row) | no `property`, no `unexplained`; `parts.unexplained` 0 (without the «loan born this month» test the property reads −10.000 € and fires) |
 | `pending-effect` | `revaluation` with a `scheduledEffects` entry dated the 20th of the month still on the home | no `property`, no `unexplained` |
 | `deleted-loan` | `sale` with the mortgage's asset missing from `assets` | no `property`, no `unexplained` |
+| `deleted-property` | `sale` with the home's asset missing from `assets` | no `property`, no `unexplained` |
+| `zeroed-home` | the home's `quantity` typed to 0 with no transfer out, the mortgage untouched | no `property`; `unexplained`, amount −130.000 |
 | `typed-balance` | the account 16.000 € higher than its rows explain | `unexplained`, amount +16.000, where `accounts` |
 | `small-account` | a previous net worth of 15.000 €, the market −8% (−400 €) | no jolt |
 | `two-jolts` | `deed` and `market-fall` together | `spending` first (10.000), `market` second (9.600) |
@@ -590,29 +624,30 @@ a mortgage of 50.000 €, a previous net worth of 300.000 €, twelve months of 
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | growthDrivers | `marketByAsset` on a measured pair: one entry per non-loan asset, their sum equal to `measure(...).market`; null when either `byAsset` is empty | return the map for an unmeasured pair |
+| U1 | growthDrivers | `marketByAsset` on a measured pair: one entry per asset `measure` measured (no loan; a pension fund only from `startMonth` on), their sum equal to `measure(...).market`; null when either `byAsset` is empty | return the map for an unmeasured pair |
 | U2 | monthShock (new) | `market-fall` → the `market` jolt with its figures and both movers; `market-near` → none; `small-account` → none (the euro floor) | `SHOCK_MARKET_MIN_SHARE` 0,05 |
-| U3 | monthShock | `market-hand-priced` → no market jolt and a base without the hand-priced asset; `market-unmeasured` → no market jolt | drop the `requiresManualPricing` filter |
-| U4 | monthShock | `deed` → the `spending` jolt (12.500 / 2.500 / 10.000) and its three categories in order; `ordinary` → none; a month at 7.000 € on a typical 4.000 € (excess 3.000) → none; a month at 9.000 € on a typical 5.000 € (not double) → none | drop the «at least double» test |
-| U5 | monthShock | `cash-payoff` → no jolt; `short-history` → no `spending`; a history whose first two months are empty and the next three hold rows → the median of the three | count `debt` rows as spending |
+| U3 | monthShock | `market-hand-priced` → no market jolt; `market-unmeasured` → no market jolt | drop the `requiresManualPricing` filter |
+| U4 | monthShock | `deed` → the `spending` jolt (12.500 / 2.500 / 10.000) and its three categories in order; `ordinary` → none; a month at 7.000 € on a typical 4.000 € (excess 3.000) → none; a month at 16.000 € on a typical 10.000 € (excess 6.000, above the floor, not double) → none | drop the «at least double» test |
+| U5 | monthShock | `cash-payoff` → no jolt; `short-history` → no `spending`; a history whose first two months are empty and the next three hold rows → the median of the three; a history whose first nine months hold income alone and the last three spending → the spending's typical month is the median of the three, the income's of the twelve | count `debt` rows as spending |
 | U6 | monthShock | `inheritance` → the `income` jolt; a transfer of 95.000 € into an account in the same month adds nothing | count transfers as income |
-| U7 | monthShock | `sale` → `sold`, +15.000, 130.000, 145.000; `sale-after-deposit` → registered 130.000 and salePrice 145.000; `revaluation` → `revalued`, salePrice null; a revaluation of 4.000 € → none | drop `leftEarlier` |
+| U7 | monthShock | `sale` → `sold`, +15.000, 130.000, 145.000; `sale-after-deposit` → registered 130.000 and salePrice 145.000; `revaluation` → `revalued`, salePrice null; a revaluation of 4.000 € → none; `zeroed-home` → no property jolt, its −130.000 in `unexplained` | drop `leftEarlier` |
 | U8 | monthShock | `purchase` → no property jolt; a property absent from the previous snapshot → not measured | drop the «loan born this month» test |
-| U9 | monthShock | `pending-effect` and `deleted-loan` → no `property` and no `unexplained`; a property with `outstandingDebt` → the same | return the measures when blocked |
-| U10 | monthShock | `typed-balance` → `unexplained`, +16.000, `accounts`; the same at 14.000 € (under 5% of 300.000) → none; with `cashflowHistoryStartYear` after the month → none | use `drivers.other` alone |
+| U9 | monthShock | `pending-effect`, `deleted-loan` and `deleted-property` → no `property` and no `unexplained`; a property with `outstandingDebt` → the same | return the measures when blocked |
+| U10 | monthShock | `typed-balance` → `unexplained`, +16.000, `accounts`; the same at 14.000 € (under 5% of 300.000) → none; with `cashflowHistoryStartYear` after the month → none; `sale` → no `unexplained` (its `other` is −35.000) | use `drivers.other` alone |
 | U11 | monthShock | on EVERY story: `savings + market − taxes + pension + debtPrincipal + properties + unexplained` equals `netWorth.delta` within a cent; `sale`, `cash-payoff` and `purchase` have `unexplained` 0 | subtract `debtPrincipal` twice |
 | U12 | monthShock | a previous net worth of 0 → `no-base`; a dummy snapshot → `dummy`; snapshots two months apart → `gap`; each with no jolt | read a dummy month |
 | U13 | monthShock | `two-jolts` → `spending` then `market`; four jolts in a month → the three largest | sort ascending |
-| U14 | monthNoteNarrative (new) | the headline of `deed` is «Dicembre 2026: spese per 12.500 €, 10.000 € più di un mese tipico (2.500 €).»; of `market-fall` «…: i mercati hanno tolto 9.600 € agli investimenti (−8,0%).»; of `sale` «…: Casa venduta a 145.000 €, 15.000 € sopra il valore registrato (130.000 €).»; the detail of each kind; `describeShockAlso` of `two-jolts`; null headline for `ordinary` | print `shock.total` where the excess goes |
-| U15 | median (new), spendingReview | odd, even, one value, empty → 0; the spending review's existing tests untouched and green | return the lower middle on an even list |
+| U14 | monthNoteNarrative (new) | the headline of `deed` is «Dicembre 2026: spese per 12.500 €, 10.000 € più di un mese tipico (2500 €).»; of `market-fall` «…: i mercati hanno tolto 9600 € agli investimenti (−8,0%).»; of `sale` «…: Casa venduta a 145.000 €, 15.000 € sopra il valore registrato (130.000 €).»; the detail of each kind; `describeShockAlso` of `two-jolts`; null headline for `ordinary`. it-IT does not group four digits and puts U+00A0 before «€»: each expected string is compared after replacing U+00A0 and U+202F with a space | print `shock.total` where the excess goes |
+| U15 | median (new), spendingReview, budgetReview | odd, even, one value, empty → 0; the spending review's and the budget review's existing tests untouched and green | return the lower middle on an even list |
+| U16 | negativeIncome | `detectMonthShocks` on `inheritance` with the 14.000 € as two rows of one category, 15.000 € received and an accrued interest paid of −1.000 €: the category's row reads 14.000 | sum `Math.abs(row.amount)` in `topCategories` |
 
 The property's name in the fixture is «Casa».
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx knip` (the
-two new modules have no caller until ESP-11: `monthShock.ts` and `monthNoteNarrative.ts` are listed as unused
-exports — expected, named in the commit message). B–E: nothing on screen changes; B is the reading of the
+two new modules have no caller until ESP-11: any knip finding on `monthShock.ts` and `monthNoteNarrative.ts` is
+expected and named in the commit message). B–E: nothing on screen changes; B is the reading of the
 fixture's table against the rule with the owner's four examples (the −7% market, the deed, the home sold at
 145.000 €, an ordinary month). F. The owner reads the Italian sentences of U14 — the words are his. G. Nothing
 planted.
@@ -628,11 +663,14 @@ rule nothing calls yet.
   gates (`skipped`, `blocked`, `tracked`), the details, what each sentence prints; § Per-page blind spots: a
   deposit older than twelve months shortens the registered value and the sale price of a sold property, never the
   difference; an instrument bought in the month is in the market and not in its base; a property typed in by hand
-  reads as unexplained, not as a revaluation; an asset deleted since is outside the market jolt. A stub in
+  reads as unexplained, not as a revaluation; a property typed to zero with no transfer out reads as unexplained,
+  not as a sale; an asset deleted since is outside the market jolt, and while a row of the previous snapshot
+  worth something has no asset the month tells neither a property nor an unexplained jolt. A stub in
   AGENTS.md § 3.
 - `doc/guide/storico.md` — the Driver's meter returns `marketByAsset`.
-- `doc/guide/email-pdf.md` — the spending review's median is the shared one.
-- CLAUDE.md — «Latest» REPLACED whole; under 20.000 characters.
+- `doc/guide/email-pdf.md` — the spending review's median is the shared one; `doc/guide/cashflow-budget.md` — the
+  budget review's too.
+- CLAUDE.md — «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10).
 - `doc/esperienza/README.md` § 6 — the row of 10 to `implemented`.
 
 ## 10. Declared out of scope
@@ -705,4 +743,4 @@ committa. A commit in develop, ricordami la PR develop → main (regola dell'ind
 
 Model: **Opus 5.5**, effort **medium** — an M spec, but two shared contracts every later spec of the note reads
 (C11, C12), a change to the Driver's meter, and an identity over money that a wrong sign breaks silently.
-Estimated size: M (four new source files, one fixture, two touched, 15 tests).
+Estimated size: M (four new source files, one fixture, three touched, 16 tests).

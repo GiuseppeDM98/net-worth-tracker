@@ -131,6 +131,7 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: 6px;
   --costume-control-chip-radius: 2px;
+  --costume-control-button-radius: initial;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
   --costume-accent: oklch(0.60 0.17 45);
@@ -153,6 +154,7 @@
     var(--card);
   --costume-tip-border: initial;
   --costume-tip-shadow: 0 6px 16px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-piece-height: 104px;
   --costume-icon-stroke: 2.3;
   --costume-icon-cap: round;
   --costume-icon-join: round;

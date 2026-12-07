@@ -48,11 +48,15 @@ proposal to a fresh configuration.
    `countsTowardBudget`. Proof: U7.
 6. Up to three NEW budgets are proposed, for spending categories with no budget of their own nor of a
    sub-category, above 100 € in the year, the largest first; monthly when the category has spending in at least 75%
-   of the months, annual otherwise (decisions 32, 33). Proof: U8.
-7. «il budget di oggi» is said when the item's amount changed during the year (decision 35). Proof: U9.
+   of the months, annual otherwise (decisions 32, 33). A budget «per tipo» that covers the category does not
+   block the proposal (decision 121); a `debt` category never gets one (decision 122). Proof: U8.
+7. «il budget di oggi» is said when the item's amount or period changed during the year (decision 35; the period
+   by ESP-06's choice (d)). Proof: U9.
 8. Applying a proposal re-checks the configuration: a budget gone, an amount changed meanwhile, a category that got
-   a budget meanwhile and an allocation already invalid are four refusals; a valid raise beyond the «Tetto del
-   mese» lifts the ceiling to the new sum rounded up to 10 € and reports it (decision 34). Proof: U10, U11.
+   a budget meanwhile are three refusals; on an allocation already over the «Tetto del mese» only what adds to the
+   month is refused — a monthly raise, a new monthly budget — while a cut and an annual change pass and leave the
+   ceiling alone (decision 123); a valid raise beyond the «Tetto del mese» lifts the ceiling to the new sum
+   rounded up to 10 € and reports it (decision 34). Proof: U10, U11.
 9. Every suite is green under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`, with rows on 31 December and 1
    January. Proof: the three runs.
 10. The two wrong sentences of § 1 are corrected. Proof: the diff.
@@ -61,7 +65,9 @@ proposal to a fresh configuration.
 
 **The owner's (index § 3):** 27 (coverage, thresholds, the six-month floor) · 30 (the year-before guard) · 31 (no
 spending: a line) · 32 (new budgets: three at most, above 100 €) · 33 (their period) · 34 (the ceiling only as a
-consequence) · 35 («il budget di oggi») · 36 (the seasonal sentence).
+consequence) · 35 («il budget di oggi») · 36 (the seasonal sentence) · 121 (a «per tipo» budget does not block a
+new budget for a category it covers) · 122 (`debt` categories get no new-budget proposal: an instalment is not a
+spending to contain) · 123 (over the ceiling only monthly raises and new monthly budgets are refused).
 
 **Adopted here, reversible (index § 4):**
 
@@ -72,13 +78,15 @@ consequence) · 35 («il budget di oggi») · 36 (the seasonal sentence).
   `lib/utils/spendingReview.ts` for monthly items; 100 € and the same share for annual items; steps 10 € and 50 €.
 - (d) An annual budget is cut only on a full year (twelve counted months); it can be raised on a partial one.
 - (e) «Seasonal»: a monthly budget exceeded in two to four months that hold at least 60% of the year's spending; and
-  a monthly budget whose coverage amount is zero (spending in fewer than a quarter of the months) is kept and gets
-  the same sentence.
+  a monthly budget whose coverage amount is zero (spending in at most a quarter of the months) is kept and gets
+  the same sentence; a seasonal budget kept «in linea» gets it in the closing lines.
 - (f) Income targets are not reviewed (one line says so); a budget whose category no longer exists is counted in one
   line and never touched; `reconcileBudgetItems` is never called.
 - (g) At most twenty proposals per review, changes first in the configuration's order, then the new budgets; the
   rest is counted.
 - (h) `BudgetItemDialog` keeps its own headroom check: the applier is a separate function.
+- (i) The proposals beyond the twentieth are counted in one closing line that promises no follow-up: the next
+  review, run after these are answered, finds them.
 
 **Overturned:** the first jury's «no new budgets» (by decision 32); its «|change| ≥ 15% of a typical month» is
 replaced by the coverage rule (decision 27).
@@ -115,7 +123,7 @@ it). Nothing else changes in the module.
  */
 
 import type { BudgetConfig, BudgetItem, BudgetPeriod } from '@/types/budget';
-import type { Expense, ExpenseCategory } from '@/types/expenses';
+import { EXPENSE_TYPE_LABELS, type Expense, type ExpenseCategory } from '@/types/expenses';
 import { budgetItemLabel, expenseMatchesItem, getMonthlyActualsForItem } from '@/lib/utils/budgetUtils';
 import { REVIEW_RISE_MIN_EUR, REVIEW_RISE_MIN_SHARE } from '@/lib/utils/spendingReview';
 import { roundToCents } from '@/lib/utils/cents';
@@ -220,7 +228,8 @@ export interface BudgetReviewInput {
   changedItemIds: ReadonlySet<string>;
 }
 
-const ceilToStep = (value: number, step: number): number => Math.ceil(roundToCents(value) / step - 1e-9) * step;
+// Math.max: Math.ceil(-1e-9) is -0, and a test's `toBe(0)` (Object.is) refuses it.
+const ceilToStep = (value: number, step: number): number => Math.max(0, Math.ceil(roundToCents(value) / step - 1e-9) * step);
 const sum = (values: readonly number[]): number => roundToCents(values.reduce((total, value) => total + value, 0));
 
 function median(values: readonly number[]): number {
@@ -315,7 +324,8 @@ function reviewItem(item: BudgetItem, year: number, view: YearView, all: readonl
 
   return {
     itemId: item.id,
-    label: budgetItemLabel(item),
+    // A type-scope item has no category name: `budgetItemLabel` would print the id («variable»).
+    label: item.scope === 'type' && item.expenseType ? EXPENSE_TYPE_LABELS[item.expenseType] : budgetItemLabel(item),
     period: item.period,
     current: item.amount,
     currentIsTodays: changed,
@@ -345,7 +355,9 @@ function newBudgetLines(input: BudgetReviewInput, view: YearView): BudgetReviewN
   const items = input.config?.items ?? [];
   const lines: BudgetReviewNewLine[] = [];
   for (const category of input.categories) {
-    if (category.type === 'income' || category.type === 'transfer') continue;
+    // A debt category is an instalment, not a spending to contain (owner, 2026-12-06).
+    if (category.type === 'income' || category.type === 'transfer' || category.type === 'debt') continue;
+    // A type-scope budget that covers the category does not block the proposal (owner, 2026-12-06).
     if (items.some((item) => item.scope !== 'type' && item.categoryId === category.id)) continue;
     const probe: BudgetItem = { id: `new:${category.id}`, kind: 'expense', scope: 'category', period: 'monthly', categoryId: category.id, categoryName: category.name, amount: 0, order: 0 };
     const months = getMonthlyActualsForItem(probe, view.rows as Expense[], input.year).slice(12 - view.counted).map(roundToCents);
@@ -353,7 +365,9 @@ function newBudgetLines(input: BudgetReviewInput, view: YearView): BudgetReviewN
     if (total < BUDGET_REVIEW_NEW_MIN_YEAR_EUR) continue;
     const monthsWithSpend = months.filter((value) => value > 0).length;
     const monthlyTarget = coverageAmount(months);
-    if (monthlyTarget > 0) {
+    // The PERIOD follows the months with spending, not the amount: `coverageAmount` is already above zero with
+    // spending in four months of twelve, and a budget for those is annual.
+    if (monthsWithSpend >= Math.ceil(BUDGET_REVIEW_COVERAGE * view.counted - 1e-9)) {
       lines.push({ categoryId: category.id, categoryName: category.name, period: 'monthly', target: monthlyTarget, counted: view.counted, total, monthsWithSpend, median: median(months), coveredAtTarget: months.filter((value) => value <= monthlyTarget).length });
     } else if (view.counted === 12) {
       lines.push({ categoryId: category.id, categoryName: category.name, period: 'annual', target: ceilToStep(total, BUDGET_REVIEW_ANNUAL_STEP), counted: 12, total, monthsWithSpend, median: median(months), coveredAtTarget: null });
@@ -448,7 +462,10 @@ export type BudgetReviewApplyResult =
   | { status: 'changed'; currentAmount: number }
   /** The category got a budget after the review. */
   | { status: 'exists' }
-  /** The monthly budgets already exceeded the ceiling before this change: the Budget tab must be fixed first. */
+  /**
+   * The monthly budgets already exceeded the ceiling before this change AND the change adds to the month (a
+   * monthly raise, a new monthly budget): the Budget tab must be fixed first. A cut and an annual change pass.
+   */
   | { status: 'invalid-before' };
 
 /** The ceiling a set of items needs: null when it fits (or no ceiling is set), else the monthly sum rounded up to 10 €. */
@@ -460,7 +477,7 @@ export function ceilingNeededFor(items: BudgetItem[], overallMonthlyAmount: numb
 export function applyBudgetReviewProposal(config: Pick<BudgetConfig, 'items' | 'overallMonthlyAmount'> | null, write: BudgetReviewWrite): BudgetReviewApplyResult {
   const items = config?.items ?? [];
   const overall = config?.overallMonthlyAmount;
-  if (!validateBudgetAllocation(items, overall).valid) return { status: 'invalid-before' };
+  const before = validateBudgetAllocation(items, overall);
 
   let next: BudgetItem[];
   if (write.kind === 'change') {
@@ -474,6 +491,14 @@ export function applyBudgetReviewProposal(config: Pick<BudgetConfig, 'items' | '
       .filter((candidate) => candidate.kind === 'expense' && candidate.period === write.period)
       .reduce((max, candidate) => Math.max(max, candidate.order), -1);
     next = [...items, { id: write.newItemId, kind: 'expense', scope: 'category', period: write.period, categoryId: write.categoryId, categoryName: write.categoryName, amount: roundToCents(write.amount), order: maxOrder + 1 }];
+  }
+
+  if (!before.valid) {
+    // Already over the ceiling: what adds to the month is refused, what does not passes and never moves the
+    // ceiling (a cut helps the user back under it).
+    const after = validateBudgetAllocation(next, overall);
+    if (roundToCents(after.allocated) > roundToCents(before.allocated)) return { status: 'invalid-before' };
+    return { status: 'ok', items: next, overallMonthlyAmount: overall, raisedOverallTo: null };
   }
 
   const raisedOverallTo = ceilingNeededFor(next, overall);
@@ -522,7 +547,8 @@ export function describeBudgetReviewReason(proposal: Extract<BudgetReviewProposa
       : `Nel ${year} hai speso ${euro(line.total)} su ${euro(line.current)}.`;
     return `${spent}${before}${held}${payoffClause(line)}`;
   }
-  const over = line.overMonths === 0 ? `Nel ${year} non hai mai superato ${current}` : `Nel ${year} hai superato ${current} in ${monthsOf(line.overMonths, line.counted)}`;
+  // The apposition closes with a comma only when the sentence goes on: «…, il budget di oggi; un mese tipico».
+  const over = line.overMonths === 0 ? `Nel ${year} non hai mai superato ${euro(line.current)}${line.currentIsTodays ? ', il budget di oggi' : ''}` : `Nel ${year} hai superato ${current} in ${monthsOf(line.overMonths, line.counted)}`;
   return `${over}; un mese tipico (la mediana) è stato ${euro(line.median)}. Con ${euro(target)} saresti rimasto dentro in ${monthsOf(line.coveredAtTarget ?? 0, line.counted)}.${held}${seasonal}${payoffClause(line)}`;
 }
 
@@ -540,8 +566,10 @@ export function describeBudgetReviewCeiling(from: number, to: number): string {
 
 /** The opening sentence, by code. */
 export function describeBudgetReviewVerdict(review: BudgetReview): string {
-  const raise = review.proposals.filter((p) => p.kind === 'change' && p.direction === 'raise').length;
-  const lower = review.proposals.filter((p) => p.kind === 'change' && p.direction === 'lower').length;
+  // Counted on the LINES, not on the proposals: the proposals stop at the twentieth, and a budget beyond it
+  // that would change is not one that «resta com'è».
+  const raise = review.lines.filter((line) => line.outcome.kind === 'proposal' && line.outcome.direction === 'raise').length;
+  const lower = review.lines.filter((line) => line.outcome.kind === 'proposal' && line.outcome.direction === 'lower').length;
   const added = review.proposals.filter((p) => p.kind === 'new').length;
   if (review.counted === 0) return `Nel ${review.year} non c'è nessun movimento registrato: non ho nulla su cui rivedere i budget.`;
   if (review.counted < 6) return `Il ${review.year} ha solo ${review.counted} ${review.counted === 1 ? 'mese registrato' : 'mesi registrati'}: troppo pochi per proporre un importo.`;
@@ -560,7 +588,8 @@ export function describeBudgetReviewVerdict(review: BudgetReview): string {
 /** The closing lines, by code, in a fixed order; an empty group gives no line. */
 export function describeBudgetReviewClosing(review: BudgetReview): string[] {
   const names = (predicate: (line: BudgetReviewLine) => boolean) => review.lines.filter(predicate).map((line) => line.label);
-  const inLine = names((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'in-line');
+  const inLine = names((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'in-line' && line.seasonalMonths === null);
+  const inLineSeasonal = review.lines.filter((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'in-line' && line.seasonalMonths !== null);
   const held = names((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'held');
   const sparse = review.lines.filter((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'sparse');
   const idle = names((line) => line.outcome.kind === 'no-spend');
@@ -568,11 +597,12 @@ export function describeBudgetReviewClosing(review: BudgetReview): string[] {
     ...(inLine.length > 0 ? [`In linea con il ${review.year}: ${listNames(inLine)}.`] : []),
     ...(held.length > 0 ? [`Fermi dove sono per quanto speso nel ${review.year - 1}: ${listNames(held)}.`] : []),
     ...sparse.map((line) => `${line.label} ha spese in ${monthsOf(line.seasonalMonths ?? 0, line.counted)}: un budget annuale lo seguirebbe meglio.`),
+    ...inLineSeasonal.map((line) => `${line.label} è in linea, ma le spese sono concentrate in ${line.seasonalMonths} mesi: un budget annuale lo seguirebbe meglio.`),
     ...(idle.length > 0 ? [`Senza spese nel ${review.year}: ${listNames(idle)}. Restano nella scheda Budget: la revisione non toglie nulla.`] : []),
-    ...(review.overflow > 0 ? [`Altri ${review.overflow} budget cambierebbero: chiedimi di continuare dopo aver risposto a questi.`] : []),
+    ...(review.overflow > 0 ? [`Altri ${review.overflow} budget cambierebbero: li trovi rivedendo i budget dopo aver confermato questi.`] : []),
     ...(review.incomeTargets > 0 ? ['Gli obiettivi di entrata non sono rivisti.'] : []),
     ...(review.orphans > 0 ? [`${review.orphans === 1 ? 'Un budget punta' : `${review.orphans} budget puntano`} a una categoria che non esiste più: ${review.orphans === 1 ? 'lo' : 'li'} trovi nella scheda Budget.`] : []),
-    'I nuovi importi valgono da adesso; dicembre è già stato misurato sui vecchi.',
+    ...(review.proposals.length > 0 ? ['I nuovi importi valgono da adesso; dicembre è già stato misurato sui vecchi.'] : []),
   ];
 }
 
@@ -587,9 +617,11 @@ the year, «Nel 2026 hai speso 1640 € su 2400 €, il budget di oggi.»
 
 ### 4.6 The fixture — `__tests__/fixtures/budgetReviewYear.ts` (new)
 
-A builder `reviewYear({ year, items, categories, months })` that returns `{ config, categories, expenses }`:
-`months` maps a category id (or an expense type) to twelve amounts; each non-zero amount becomes ONE row dated the
-15th of its month at 12:00 Europe/Rome (built with `fromZonedTime`), negative, of the category's type. Helpers
+A builder `reviewYear({ year, items, categories, months, previousMonths? })` that returns `{ config, categories,
+expenses }`: `months` and `previousMonths` map a category id to twelve amounts of `year` and of `year − 1`; each
+non-zero amount becomes ONE row dated the 15th of its month at 12:00 Europe/Rome (built with `fromZonedTime`),
+negative, of the category's type and with its id (a type-scope budget is measured on the rows of its type's
+categories). Helpers
 `payoff(categoryId, dateIso, amount)` (`isDebtPayoff: true`), `outside(categoryId, dateIso, amount)`
 (`excludeFromBudget: true`) and `edge(categoryId, 'YYYY-12-31' | 'YYYY-01-01', amount)` (23:30 and 00:30 Europe/Rome:
 the rows on which the Italian and the UTC year differ). Invented names only: «Alimentari», «Vacanze», «Palestra»,
@@ -626,21 +658,22 @@ the rows on which the Italian and the UTC year differ). Invented names only: «A
 
 ## 6. Tests per level (each with the mutation that proves it)
 
-All unit, in `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts` and
-`__tests__/budgetNarrative.test.ts`, on the fixture of § 4.6, run under the three zones.
+All unit, in `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts` (new),
+`__tests__/budgetNarrative.test.ts` and `__tests__/dateHelpers.test.ts`, on the fixture of § 4.6 where they need
+rows, run under the three zones.
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | budgetReview | twelve months 300…420 with nine at or under 372 → `coverageAmount` 380; current 300 → raise to 380, `coveredAtTarget` 9, `overMonths` as counted | take the median instead of the ninth month |
 | U2 | budgetReview | current 370 against a 380 target → keep `in-line` (10 € is under both thresholds); current 200 against 230 → raise (30 € ≥ 20 and ≥ 15%); current 1000 against 1100 → keep (100 € < 15%) | require only one of the two thresholds |
-| U3 | budgetReview | annual 2400 with a 1640 total, twelve months → lower to 1650; total 2480 → keep (80 € < 100); eight counted months and a 3000 total → raise; eight counted months and a 1000 total → keep (no cut on a partial year) | cut on a partial year |
+| U3 | budgetReview | annual 2400 with a 1640 total, twelve months → lower to 1650; total 2480 → keep (target 2500: 100 € < 360 €, 15% of 2400); eight counted months and a 3000 total → raise; eight counted months and a 1000 total → keep (no cut on a partial year) | cut on a partial year |
 | U4 | budgetReview | monthly 400, year asks 300, the year before asks 380 → keep `held`; the year before asks 340 → lower to 340 with `heldByPreviousYear`; the year before with five counted months → no guard, lower to 300 | drop the guard |
 | U5 | budgetReview | five counted months → every line `too-short`, no proposal, no new budget; a budget with no row → `no-spend` | lower the floor to 3 |
-| U6 | budgetReview | monthly 100 exceeded in three months that hold 70% of the year → `seasonalMonths` 3; spending in two months only → `keep`/`sparse` with `seasonalMonths` 2 | count the seasonal months without the share test |
+| U6 | budgetReview | monthly 100 exceeded in three months that hold 70% of the year → `seasonalMonths` 3; exceeded in three months that hold 40% of the year → `seasonalMonths` null; spending in two months only → `keep`/`sparse` with `seasonalMonths` 2 | count the seasonal months without the share test |
 | U7 | budgetReview | a payoff of 12.000 in March is out of `months` and in `payoffs` with its date; an `excludeFromBudget` row and a transfer are out of both; the 31 December 23:30 row belongs to the year, the 1 January 00:30 row to the next | measure with the payoff in |
-| U8 | budgetReview | five unbudgeted spending categories → three proposals, largest total first; one with spending in ten months → monthly at its coverage amount; one in three months → annual at the total rounded up to 50; a category with a SUB-category budget, an income category and a category under 100 € → none; ten counted months and a sparse category → none | let a sub-category budget pass |
-| U9 | budgetNarrative | the monthly reason with and without «il budget di oggi», with one payoff and with two, with the held clause, with the seasonal sentence; both annual strings; the new-budget reasons; the verdict in each of its six branches; the closing lines' order and each absent group | drop the payoff clause |
-| U10 | budgetReviewApply | change on a fresh config → `ok` with the one amount changed and every other field intact; the item missing → `gone`; its amount moved → `changed` with the amount; a new budget when the category has one → `exists`; a config already over its ceiling → `invalid-before` | compare amounts without rounding |
+| U8 | budgetReview | five unbudgeted spending categories → three proposals, largest total first; one with spending in ten months → monthly at its coverage amount; one in six months of twelve → annual at the total rounded up to 50; one in three months → annual; a category with a SUB-category budget, an income category, a `debt` category and a category under 100 € → none; a category covered by a type-scope budget → proposed; ten counted months and a sparse category → none | let a sub-category budget pass; choose the period from `monthlyTarget > 0`; let a `debt` category in |
+| U9 | budgetNarrative | the monthly reason with and without «il budget di oggi» (pinned: «non hai mai superato … , il budget di oggi; un mese tipico», no comma before the semicolon), a type-scope line whose label reads «Spese Non Necessarie», the closing line of a seasonal budget kept in line, the last closing line absent on a review with no proposal, the verdict of twenty-five changes counting all twenty-five; with one payoff and with two, with the held clause, with the seasonal sentence; both annual strings; the new-budget reasons; the verdict in each of its six branches; the closing lines' order and each absent group | drop the payoff clause |
+| U10 | budgetReviewApply | change on a fresh config → `ok` with the one amount changed and every other field intact; the item missing → `gone`; its amount moved → `changed` with the amount; a new budget when the category has one → `exists`; a stored amount of 0.3 against an `expectedAmount` of 0.1 + 0.2 → `ok` (the same cents); on a config already over its ceiling: a monthly raise and a new monthly budget → `invalid-before`, a monthly cut and an annual change → `ok` with the ceiling untouched and `raisedOverallTo` null | compare amounts without rounding; refuse everything on an invalid config |
 | U11 | budgetReviewApply | a raise that fits → `raisedOverallTo` null and the ceiling untouched; a raise beyond it → the monthly sum rounded up to 10 €, returned in both fields; an annual change never moves the ceiling; no ceiling set → null | count annual items in the sum |
 | U12 | budgetReview | `budgetReviewWindow`: 1–3 January `closed`, 4 January and 28 February `due`, 1 March and 31 December `open`; `isBudgetReviewInvited` false once `reviewedYear` is the closed year; `budgetReviewYear('2027-01-04')` 2026 | make 3 January `due` |
 | U13 | dateHelpers | `getItalyYearBoundsUtc(2026)` equals the Italian midnight of 1 January and the last millisecond of 31 December under the three zones | build the bounds in the process zone |
@@ -650,7 +683,9 @@ All unit, in `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test
 No surface changes: phases B, C, E and F are not owed and are declared so. A. Invariance: `npx tsc --noEmit`, the
 whole Vitest suite under the three zones, `npm run perf:budget` (Cashflow's ceilings unchanged: the narrative
 gained strings, the tab no module). D. Under the UI: a throwaway script (deleted in G) runs `buildBudgetReview` on
-the census seed's configuration and rows read from the emulator and prints the verdict, each proposal's move and
+the § 4.6 fixture's year (a raise, a lower held by the year before, a payoff, a seasonal budget, a new budget)
+and on the census seed's configuration and rows read from the emulator (its three budgets have no row in the
+closed year: three «Senza spese» lines are expected), and prints for both the verdict, each proposal's move and
 reason, and the closing lines — the owner reads the Italian in the session's summary.
 
 ## 8. Putting it into service
@@ -662,11 +697,13 @@ commit in `develop`, the owner opens the PR `develop` → `main`.
 
 - `doc/guide/revisione-budget.md` (new) — § La regola: the window, the counted months, the coverage amount, the
   thresholds, the guard, the six-month floor, the payoffs, the new budgets, the seasonal sentence, the applier's
-  refusals and the ceiling; § Files; § Per-page blind spots: type-scope after a retype, a year with rows only in
-  the year before the previous one counts from its first month.
+  refusals and the ceiling; § Files; § Per-page blind spots: type-scope after a retype; the year-before guard counts the previous
+  year's months without the rows of two years before (the read holds two years), so on an older account a
+  previous year whose first row falls in March counts ten months and the annual guard, which asks twelve, does
+  not hold that year.
 - `doc/guide/cashflow-budget.md` — the corrected blind spot (§ 4.7) and a pointer to the new guide.
 - AGENTS.md § 3 — the new guide's stub.
-- CLAUDE.md — «Latest» REPLACED whole; under 20.000 characters. `Draft Release Temp.md` — nothing (no user-facing
+- CLAUDE.md — «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10). `Draft Release Temp.md` — nothing (no user-facing
   change).
 - `doc/esperienza/README.md` § 6 — the row of 05 to `implemented`.
 

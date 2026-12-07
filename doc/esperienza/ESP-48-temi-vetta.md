@@ -1,7 +1,7 @@
 # ESP-48 — Temi: Vetta, the costume whole
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39, ESP-40, ESP-41, ESP-42 and ESP-44 (the
-> contract: sixty-one scope properties, a lazy module per costume, the piece's slot, the two drawings, the hand of
+> contract: sixty-three scope properties, a lazy module per costume, the piece's slot, the two drawings, the hand of
 > the icons). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Decision **98**: the comp is
 > approved whole — [comp/05-vetta-panoramica.html](comp/05-vetta-panoramica.html) and [comp/05-vetta-tavola.html](comp/05-vetta-tavola.html), light first, then «Di notte al rifugio» (dark). The code of § 4 is in three files of
 > this dossier, generated from the comp's own data and checked against it: [costumi/vetta.css.txt](costumi/vetta.css.txt),
@@ -11,12 +11,12 @@
 ## 1. The problem today (evidence on the code)
 
 - **There is no theme `vetta`.** `COLOR_THEMES` holds eight ids (`lib/constants/colorTheme.ts:17-26`) and `app/globals.css` no block for it. Decisions 76 and 89 add «Vetta»; decision 98 approves its comp whole.
-- **Its colours are new too**: a theme's palette is some forty-five tokens a face, the nine chart slots included, and every one is held by a gate (contrast, distance between the chart colours: `doc/guide/temi.md` § Adding a theme).
+- **Its colours are new too**: a theme's palette is forty tokens in light (`--radius` included) and thirty-nine in dark, the nine chart slots included, and every one is held by a gate (contrast, distance between the chart colours: `doc/guide/temi.md` § Adding a theme).
 
 ## 2. Goal and acceptance criteria
 
 1. `vetta` wears the comp's costume in both faces, inside the dashboard and its dialogs: contour lines on the ground, the trail marker's tab on every tile, dialog and tooltip, Barlow Semi Condensed on headings and Barlow Condensed on labels, a full round stroke on every icon, the charts with a flag on the last point. Proof: X1, § 7.C.
-2. Its two scope blocks declare the sixty-one properties and every gate that measures a theme is green on it.
+2. Its two scope blocks declare the sixty-three properties and every gate that measures a theme is green on it.
    Proof: U1, U5.
 3. On the Panoramica at ≥ 1440 it draws its piece, «Il profilo dell'anno»: the year as an altimetric profile, from the base camp of last December to the current month, a flag on the highest month. Below `desktop:` nothing of
    it exists. Proof: U3, U4, X1.
@@ -29,17 +29,20 @@
 ## 3. Decisions
 
 **Owner's.** 98 (the comp, whole); 83 and 88 (the charts in the costume, the drawings beside
-the words); the Costume Rule's five limits, kept.
+the words); the Costume Rule's five limits, kept, and widened by **136** (2026-12-06): a piece may print the year's monthly totals where its approved comp prints them, in whole euros — here last December's total and the year's highest month; a figure a tile prints keeps the tile's rounding.
 
 **Adopted, reversible.**
 - The accent is the marker's orange at L 0.60 (the comp's 0.62 reads 2.87:1 on the sidebar's active row; the navigation's emblems wear it there).
 - The scale's ticks are drawn under the hero curve only, on its left edge (the comp draws them on the plot's edge): `heroArea` is clipped to the area.
-- Bars carry no dark ridge (the comp's card shows one): a bar's stroke goes all the way round.
+- Bars carry no dark ridge (the comp's card shows one): the dress of a bar is an outline all the way round, never its top alone, and Vetta draws none (`--costume-chart-bar-stroke: none`).
+- The comp's solid ground line is drawn under the hero curve only (`heroArea`): the bars keep the chart's own axis, the contract gives a chart no base line.
 - The dark ground keeps the contour lines in a pale blue at 12 % (the comp's second card shows the tile only, its note says «il cielo sopra il rifugio, la neve ai tratti»).
-- The piece's labels sit on a veil of the card (80 %), so a label never reads through the profile's line.
+- The piece's labels sit on a veil of the card (80 %), so a label never reads through the profile's line; the piece's own ground is the card at 82 %, the comp's.
+- With one stop only — a first month, or a January whose December has no snapshot — the piece says «Il profilo dell'anno parte dal secondo mese con uno snapshot.»: one sentence, true in both cases. Without a December the base camp is the first month with a total.
+- The profile's name for a reader carries the two months, as the comp's does: «…dal campo base di dicembre, …, alla vetta di agosto, …».
 - `--costume-page-generated-fill` is `var(--card)`: the one fill the AI accent is measured on in a costume (K7).
 - The ring's ornament sits at 64–74 % of the ring's radius: the comp draws it inside its own, smaller ring; here the free band is 61–77 % (the figure inside, the arcs outside).
-- The comp's values are taken as written (sizes in px, colours in oklch); where a colour of the dress equals a token of the theme it is written as that token, so the other face follows without a second declaration.
+- The comp's values are taken as written (sizes in px, colours in oklch); where a colour of the dress equals a token of the theme it is written as that token, so the other face follows without a second declaration — except `--costume-ornament`, written as its oklch literal in each face: the contrast gates (`__tests__/themeCostumeContrast.test.ts`) read it as one.
 
 **Overturned.** Nothing.
 
@@ -50,7 +53,7 @@ the words); the Costume Rule's five limits, kept.
 `COLOR_THEMES` gains `'vetta'` (at the end of the list); `COLOR_THEME_META` gains
 
 ```ts
-  vetta: { name: 'Vetta', description: 'Carta topografica e segnavia', costume: { piece: { height: 94 }, emptyArt: true, waitArt: true } },
+  vetta: { name: 'Vetta', description: 'Carta topografica e segnavia', costume: { piece: { height: 104 }, emptyArt: true, waitArt: true } },
 ```
 
 `contexts/ColorThemeContext.tsx` — the parts' loaders gain `vetta: () => import('@/components/costumes/vetta'),`. `app/layout.tsx`: the import from `next/font/google` gains `Barlow_Semi_Condensed`, `Barlow_Condensed`, and
@@ -71,7 +74,7 @@ New. The two palette blocks open [costumi/vetta.css.txt](costumi/vetta.css.txt):
 
 ### 4.3 The scope blocks — [costumi/vetta.css.txt](costumi/vetta.css.txt)
 
-The file's four blocks go after the last costume theme's and before the banner «Theme costume» (`app/globals.css:999`). What the sixty-one values draw:
+The file's four blocks go after the last costume theme's and before the banner «Theme costume» (`app/globals.css:999`). What the sixty-three values draw:
 
 | Part | The dress |
 | --- | --- |
@@ -86,65 +89,68 @@ The file's four blocks go after the last costume theme's and before the banner �
 | Tooltip | the card with the marker's tab 12px in, and a 16px shadow of the foreground at 16 % |
 | Icons' hand | stroke 2.3, round caps, round joins |
 
-The light block holds all sixty-one; the dark block only what differs (the list's rule, `lib/constants/themeCostume.ts`).
+The light block holds all sixty-three; the dark block only what differs (the list's rule, `lib/constants/themeCostume.ts`).
 
 ### 4.4 The module — [costumi/vetta.tsx.txt](costumi/vetta.tsx.txt) → `components/costumes/vetta.tsx`
 
-Copied as it is. It holds: the twelve page emblems (the peak with its flag on the Panoramica and as the fallback, then hut, stream, compass, rising trail, contour lines, summit cross, folded map, campfire, rucksack, binoculars, ice axe — the second tone is the marker's orange); the hero curve's parts (the scale's ticks on the left edge under the curve, and a flag on the last point); the
-drawing beside an absence (a trail sign with no words on it, an orange band on its post); the wait's five steps (a path of five stages that fill one after another, the last one the flag); the piece's component. Every paint
+Copied as it is. It holds: the twelve page emblems (the peak with its flag as the fallback and, the same art, as `pages.panoramica`, then hut, stream, compass, rising trail, contour lines, summit cross, folded map, campfire, rucksack, binoculars, ice axe — the second tone is the marker's orange); the hero curve's parts (the scale's ticks on the left edge and the ground line under the curve, and a flag on the last point); the
+drawing beside an absence (a trail sign with no words on it, an orange band on its post); the wait's five steps (a path of five stages that fill one after another — the stage just reached is a ring, the ones behind it are full —, the last one the flag); the piece's component. Every paint
 is a token of `COSTUME_PAINT`, `chartPaint` or `paintAt`: no literal colour.
 
 ### 4.5 The piece — «Il profilo dell'anno»
 
-What it reads: the monthly points of the payload (`sparklineData`) through `selectCostumeYear` (`lib/utils/costumeYear.ts`, ESP-44) — last December's snapshot, then one stop per month of the current year, the current month at its live value. What it draws: the profile from the first stop to the current month over a solid ground line, the months to come as a dotted one; a dashed level at the base camp's height; a flag on the highest stop. It prints two figures: «campo base 161.700 €» and «vetta dell'anno 187.420 €» (whole euros). The words:
+What it reads: the monthly points of the payload (`sparklineData`) through `selectCostumeYear` (`lib/utils/costumeYear.ts`) — last December's snapshot, then one stop per month of the current year, the current month at its live value. What it draws: the profile from the first stop to the current month over a solid ground line, the months to come as a dotted one; a dashed level at the base camp's height; a flag on the highest stop. It prints two figures: «campo base 161.700 €» and «vetta dell'anno 187.420 €» (whole euros). The words:
 
 | Case | What it shows |
 | --- | --- |
 | two stops or more | the profile, «campo base {amount}», «vetta dell'anno {amount}» |
 | the highest stop IS the first (a year that only fell) | one label: «campo base e vetta dell'anno {amount}» |
-| fewer than two stops (a first month) | the frame and «Il profilo dell'anno si disegna dal secondo mese registrato.» |
+| no December snapshot | the profile from the first month with a total; «campo base {amount}» is that month's total |
+| fewer than two stops (a first month; a January without its December) | the frame and «Il profilo dell'anno parte dal secondo mese con uno snapshot.» |
+| a payload without `sparklineData` (an old cached document) | the frame and the same sentence: the slot never collapses |
 
-The plot is an svg stretched across the piece (`preserveAspectRatio="none"`, non-scaling strokes, 56px high so a unit down is a pixel); the labels and the thirteen month names are HTML over it, so no text is ever stretched. The slot: 1 + 10 + 56 + 4 + 14 + 8 + 1 = 94.
+The plot is an svg stretched across the piece (`preserveAspectRatio="none"`, non-scaling strokes, 66px high so a unit down is a pixel, as the comp's 84-unit drawing at 1440 is: the ground at 64, the profile between 12 and 56); the labels and the thirteen month names are HTML over it, so no text is ever stretched. The slot: 1 + 10 + 66 + 4 + 14 + 8 + 1 = 104.
 
 The pure selector is [costumi/vetta.piece.ts.txt](costumi/vetta.piece.ts.txt) → `components/costumes/vetta.piece.ts`; the
-component (in the module) only draws its model. The slot is 94px high (`COLOR_THEME_META`).
+component (in the module) only draws its model. The slot is 104px high (`COLOR_THEME_META`, and the scope's `--costume-piece-height`: `__tests__/costumeParts.test.ts` holds them equal).
 
 ### 4.6 What else moves
 
 - **The theme's id.** `COLOR_THEMES` gains `'vetta'` at the end of the list; the init script's lists, Aspetto's swatches and the validation of a stored theme derive from the registry and need no line of their own.
-- **The counts in the words.** README.md:138 («Eight selectable color themes») and `doc/guide/temi.md:136` name the themes: each gains this one (§ 9).
+- **The counts in the words.** README.md:138 («Eight selectable color themes» → nine), `doc/guide/temi.md:3` and `:9` («sixteen theme blocks», «eight themes» → eighteen, nine), `doc/guide/temi.md:136` and CLAUDE.md's Themes line name or count the themes: each gains this one (§ 9).
 
 ## 5. Constraints and traps
 
 - **The labels of this series never enter the code** (index rule 2).
-- **No literal colour under `components/costumes/`** (ESP-39's scan): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
+- **No literal colour under `components/costumes/`** (the scan of `__tests__/costumeParts.test.ts`): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
 - **Every figure stays Geist Mono**, a digit inside a heading included (`.costume-figure`, `components/ui/heading-text.tsx`); a piece prints its figures in `font-mono`, outside any heading.
 - **The faces are `preload: false`** and named only by the scope's properties: a `className` that names one elsewhere fetches it for every theme.
 - **The print reset wins**: on paper the costume is the default one; nothing here adds a rule outside the gated section.
-- **`selectCostumeYear` is ESP-44's** (`lib/utils/costumeYear.ts`): this spec runs after it. A month with no snapshot is `null` there, never zero.
+- **`selectCostumeYear` (`lib/utils/costumeYear.ts`) is already in the code**: Egeo's session wrote it. A month with no snapshot is `null` there, never zero.
 - **The plot is stretched**: nothing with a shape of its own (a circle, a text) goes inside the svg; the flag is a triangle 12 units wide on a 1200-unit plot and stays a flag at every width.
-- **The 14px eyebrows are 4px taller than Default's**: a tile's header grows; the costume suites' no-overflow guards run at 390 and on both tablet viewports.
+- **The 14px eyebrows are 6px taller than Default's** (14px on the inherited 1.5 line, 21px for 15px): a tile's header grows; the costume suites' no-overflow guards run at 390 and on both tablet viewports.
 - **White is a literal in the light tab** (`oklch(1 0 0)`): the dark block declares its own tile image with `var(--foreground)`.
 
 ## 6. Tests per level (each with the mutation that proves it)
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/themeCostume.test.ts` (its loop over `COSTUME_THEMES`) | `vetta`'s light scope block declares the sixty-one properties in the list's order; its selectors are the two of § 4.3 | delete `--costume-icon-join` from the block |
+| U1 | `__tests__/themeCostume.test.ts` (its loop over `COSTUME_THEMES`) | `vetta`'s light scope block (`[data-theme="vetta"] [data-costume-scope]`) declares every one of the sixty-three properties | delete `--costume-icon-join` from the block |
 | U2 | `__tests__/costumeParts.test.ts` (its loops) | the module's `piece`, `empty`, `wait` agree with the registry; the wait has five steps within `WAIT_ART_BOX`; no file of `components/costumes/` holds a literal colour | set `waitArt: false` in the registry |
-| U3 | `__tests__/costumePieceVetta.test.ts` (new) | a fixture of December + eight months: nine stops, `base` the December, `peak` the highest and the earliest on a tie; a month without a snapshot is skipped, not zero; no December: the first stop is the first month; one stop: `null` | take the LAST stop on a tie (`>=`) |
-| U4 | `__tests__/costumeVetta.test.tsx` (new, `dom`) | the module renders: twelve emblems, each an `svg` child with no `oklch(` in its markup; the piece, given the fixture payload, is a `section` named «Il profilo dell'anno» printing «campo base» and «vetta dell'anno» once each, thirteen month names; with one stop, the sentence; the absence's art and the wait's five steps render | return `null` from the piece when its model is complete |
-| U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast}.test.ts` (their loops) | green on `vetta`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent | set the light `--costume-eyebrow-color` to `oklch(0.62 0.14 42)` |
+| U3 | `__tests__/costumePieceVetta.test.ts` (new) | a fixture of December + eight months: nine stops, `base` the December, `peak` the highest and the earliest on a tie; a month without a snapshot is skipped, not zero; no December: the first stop is the first month; one stop: `null`; a payload without `sparklineData`: `null` | take the LAST stop on a tie (`>=`) |
+| U4 | `__tests__/costumeVetta.test.tsx` (new, `dom`) | the module renders: twelve emblems, each an `svg` child with no `oklch(` in its markup; the piece, given a payload built in the test (the shape of `makeOverview` in `__tests__/overviewSummary.test.ts`), is a `section` named «Il profilo dell'anno» printing «campo base» and «vetta dell'anno» once each, thirteen month names, and its `role="img"` named with the base's and the peak's months; with one stop, the sentence; the absence's art and the wait's five steps render | return `null` from `YearProfilePiece` |
+| U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast,chartColorsContext}.test.ts` (their loops) | green on `vetta`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent | set the light `--costume-eyebrow-color` to `oklch(0.62 0.14 42)` |
 | U6 | `__tests__/colorTheme.test.ts`, `__tests__/aspettoTab.test.tsx` (their loops) | the registry has `vetta` named «Vetta»; `isColorTheme('vetta')` is true; the init script accepts it; Aspetto lists its swatch | rename the id |
-| X1 | `e2e/theme.vetta.spec.ts`, `theme.vetta.mobile.spec.ts`, `theme.vetta.tablet.spec.ts` (new) | at 1440, light and dark: the first tile's tab (its `background-image` holds three stops) and 6px radius; a tile eyebrow at 14px in Barlow Condensed, the verdict heading in Barlow Semi Condensed; the header band 8px high; the sidebar's twelve emblems; the hero's end mark; a ring's `::before` background not `none`; an icon's computed `stroke-width` 2.3 × its box / 24; the piece in its slot, 94px, and `layoutShiftSince` 0 with the module's chunk held; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | drop `--costume-eyebrow-font` back to the heading face |
-| X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry) | green with `vetta` among the costumes: the face, the scope, the portalled surfaces, the boot without a flash | — (the loops name no theme) |
+| X1 | `e2e/theme.vetta.spec.ts`, `theme.vetta.mobile.spec.ts`, `theme.vetta.tablet.spec.ts` (new) | at 1440, light and dark: the first tile's tab (its `background-image` holds three stops) and 6px radius; a tile eyebrow at 14px in Barlow Condensed, the verdict heading in Barlow Semi Condensed; the header band 8px high; an emblem in every link of the sidebar and on «Impostazioni» in the account menu (as many as the navigation shows: the Assistente's link follows its flag), each an `svg` without the `lucide` class; the hero's end mark; a ring's `::before` background not `none`; an icon's computed `stroke-width` `2.3px` (the hand's stroke, in the units of lucide's 24 grid, whatever the icon's box); after `document.fonts.ready` a `Barlow Semi Condensed` and a `Barlow Condensed` face are `loaded` on `/dashboard` in `vetta`, and none of either family in Default; the piece in its slot, 104px, and `layoutShiftSince` 0 with the module's chunk held; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | drop `--costume-eyebrow-font` back to the heading face |
+| X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry; the hand-keyed tables read through `rowOf` — `RADII`, `EMBLEM`, `FRAME_RADIUS`, `HEADLINE_SIZE`, the mobile `FRAME` and `DRAWER_RADIUS`, the tablet's `RAIL`, `TAB` and `FRAME` — gain this costume's row, its values the scope block's, measured on the page in this session) | green with `vetta` among the costumes: the face, the scope, the portalled surfaces, the wait's drawing, the boot without a flash | leave this costume's row out of `RADII` (`rowOf` throws on the loop's turn for it) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — no route more than 0.3 KB gz above the starting
-commit; the costume's module is a chunk no route loads first; the root CSS grows by this costume's blocks only
-(its size before and after goes in the session's notes and in `doc/guide/velocita.md`). `npm run mobile:census --
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`
+— no route more than 0.3 KB gz above the starting commit (the estimate; a ceiling that would be crossed follows
+doc/guide/velocita.md § Il ratchet e il tetto alzato); the costume's module is a chunk no route loads first; the root CSS grows by this costume's blocks only
+(its size before and after goes in the session's notes and in `doc/guide/velocita.md` § Il budget). `npm run mobile:census --
 --email=census@example.com` and `npm run mobile:budget`: green (the census runs in the default theme). B. `npx
 playwright test e2e/theme e2e/shell.boot e2e/settings e2e/overview`, headless, in the app's Terminal panel. C. **The
 comp, side by side**: a throwaway Playwright script on the fixtures opens the Panoramica at 1440 in `vetta`, light and
@@ -154,8 +160,8 @@ empty tile, the loading skeleton, a dialog, a dropdown, the drawer at 390. The c
 is either one of § 3's adopted choices or a defect to fix; the list is shown to the owner. D. The impeccable
 detector on the Panoramica and on Impostazioni in `vetta`, both faces. E. A print preview of the Panoramica and of the
 Consulente's book, an email preview and the PDF export from `vetta`: the default costume. F. **The owner, in production
-after the PR to `main`**: picks «Vetta» in Impostazioni › Aspetto on his desktop and on his phone — the Panoramica
-with its piece, a second page, a dialog — in both faces. G. Throwaway scripts deleted; processes stopped by PID.
+after the PR to `main`**: picks «Vetta» in Impostazioni › Aspetto on his desktop — the Panoramica
+with its piece (it exists from 1440 up) — and on his phone, where no piece is drawn: a second page and a dialog on each, in both faces. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -163,17 +169,20 @@ No rules, no index, no migration, no environment variable.
 
 ## 9. Documentation
 
-- `doc/guide/temi.md` — § Il costume gains «Vetta»: its ground, frame, faces, band, charts' dress, piece, drawings; its blind spots (the ticks live under the curve only; the piece prints two amounts the tiles do not (last December's total, the year's highest month); a first month shows a sentence, not a profile); § Files gains `components/costumes/vetta.tsx` and `vetta.piece.ts`; «Suites to run» gains `costumeVetta`, `costumePieceVetta`, `e2e/theme.vetta*`.
+- `doc/guide/temi-costumi.md` (the costumes' guide since the split of `temi.md`, decision 114) gains «Vetta»: its ground, frame, faces, band, charts' dress, piece, drawings; its blind spots (the ticks live under the curve only; the piece prints two amounts the tiles do not (last December's total, the year's highest month); a first month shows a sentence, not a profile); § Files gains `components/costumes/vetta.tsx` and `vetta.piece.ts`; «Suites to run» gains `costumeVetta`, `costumePieceVetta`, `e2e/theme.vetta*`.
 - `doc/guide/panoramica.md` — «The costume's piece»: one line for «Il profilo dell'anno» and the data it reads.
-- DESIGN.md → The Costume Rule — by hand, before and after shown in the PR: the costumes' list gains «Vetta» with its world in one line; line 146's comment on the radii gains this theme's.
-- README.md — the themes' list: «Vetta» added.
-- CLAUDE.md — «Latest» replaced; the Themes line.
+- DESIGN.md — by hand, before and after shown in the PR: the sentence that names the themes (line 258 @ a17ae44d: the palette themes, then «Egeo and Orbita are costume themes»; The Costume Rule itself names no costume) gains «Vetta» with its world in one line; line 146's comment on the radii gains this theme's. The Costume Rule (363) is widened as decision 136 says: «a piece of its own, drawn from figures its tiles print, each with the tile's rounding» gains «, or from the year's own monthly totals where the costume's approved comp prints them, in whole euros».
+- README.md — the themes' list: «Vetta» added, the count «Eight» → «Nine».
+- `doc/guide/temi.md` — the opening note and § Files: «sixteen theme blocks» → «eighteen», «eight themes» → «nine»; the list of themes (line 136 @ a17ae44d) gains Vetta.
+- `doc/guide/velocita.md` — § Il budget: one line with the root CSS's gz size before and after this costume's blocks (no ceiling moves: `perf:budget` counts JavaScript only).
+- `Draft Release Temp.md` — prepended: one line for the user on the theme as it looks now (its name, its world, its piece on the Panoramica).
+- CLAUDE.md — «Latest» replaced; the Themes line: «sixteen theme blocks» → «eighteen», Vetta named among the costumes.
 - `doc/esperienza/README.md` § 6 — the row of 48 to `implemented`.
 
 ## 10. Declared out of scope
 
 - Vetta's drawn interface icons (ESP-49): until then every icon is lucide's in Vetta's hand.
-- The seasonal layers, «Cambia tema ogni mese» and the README's screenshots: their own specs.
+- The seasonal layers (ESP-68, ESP-69), «Cambia tema ogni mese» (ESP-70) and the README's screenshots (ESP-71): their own specs.
 - A ridge on bars.
 - A hover on the profile: the piece opens nothing.
 
@@ -190,8 +199,9 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
   contesto: usalo per trovare la guida giusta
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/panoramica.md (il payload che
-  il pezzo legge), doc/guide/velocita.md (§ Registro: dove va la misura del CSS radice),
+- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-costumi.md (dove scrive
+  ogni costume), doc/guide/panoramica.md (il payload che
+  il pezzo legge), doc/guide/velocita.md (§ Il budget: dove va la misura del CSS radice),
   doc/guide/e2e-playwright.md e DESIGN.md → The Costume Rule; apri i due comp
   (doc/esperienza/comp/05-vetta-panoramica.html e 05-vetta-tavola.html) e i file del dossier
   doc/esperienza/costumi/vetta.*.txt
@@ -220,10 +230,13 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Tre cose PRIMA di scrivere codice. Uno: controlla nell'indice § 6 che ESP-39, ESP-40, ESP-41 e
-ESP-42, e ESP-44 (`selectCostumeYear`) siano `implemented` (il costume si appoggia al loro
-contratto: se non lo sono, fermati e dimmelo). Due: misura il punto di partenza — `npm run
-perf:build` e `npm run perf:budget -- --dist=.next-perf` sul commit di partenza, e la dimensione gz
+Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
+implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
+il contratto dei costumi sia nel codice (`COSTUME_SCOPE_PROPERTIES` ha sessantatré nomi; `CostumePieceSlot`,
+`CostumeWait`, `NavGlyph`, la porta components/icons/ e `selectCostumeYear` in lib/utils/costumeYear.ts
+esistono) e che doc/guide/temi-costumi.md esista: se manca qualcosa, fermati e dimmelo. Due: misura il
+punto di partenza — `npm run perf:build`, `npm run perf:serve` e `npm run perf:budget -- --dist=.next-perf
+--serve-url=http://localhost:3200` sul commit di partenza, e la dimensione gz
 del CSS radice — e tieni il file. Tre: la corsa E2E intera deve essere verde sul codice di partenza
 prima che tu tocchi `app/globals.css`.
 
@@ -249,10 +262,11 @@ scaricata fuori dal suo tema; il pezzo sposta il layout (`layoutShiftSince` sopr
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
-Model: **Opus 5.5**, effort **medium** — a costume lands on a shared contract (the scope's sixty-one
+Model: **Opus 5.5**, effort **medium** — a costume lands on a shared contract (the scope's sixty-three
 properties, the gates, the first-load budget) and closes on a side-by-side reading of its comp.
 Estimated size: M (the code is written in the dossier: `app/globals.css` gains four blocks, 2 new
-source files, 3 touched, 2 new Vitest files, 3 new E2E files, 6 documents).
+source files, 3 touched, 2 new Vitest files, 3 new E2E files, 8 documents).

@@ -1,13 +1,13 @@
 # ESP-20 — The last twelve verdicts pass the contract; the registry stops waiting
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-16 (`composeClosedVerdict`,
-> `closedVerdictViolations`, the registry) and on ESP-17, ESP-18, ESP-19 `implemented` (the pending list at 12).
+> `closedVerdictViolations`, the registry) and on ESP-17, ESP-18, ESP-19 implemented and retired (the pending list at 12).
 > Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 5; decisions 17, 24, 25.
 
 ## 1. The problem today (evidence on the code)
 
-After ESP-19 twelve builders are still in `CONTRACT_PENDING` (`__tests__/closedVerdictRegistry.test.ts`, ESP-16
-§ 4.5), and their pages still draw the builder's own cut. Read against decision 17 (the first sentence stays only
+After ESP-19 twelve builders are still in `CONTRACT_PENDING` (`__tests__/closedVerdictRegistry.test.ts`),
+and their pages still draw the builder's own cut. Read against decision 17 (the first sentence stays only
 if it carries a figure the strip does not print and fits 160 characters):
 
 - **A strip can send the sentence behind a tap nobody named.** `composeClosedVerdict` answers `leadLength: 0`
@@ -28,13 +28,13 @@ if it carries a figure the strip does not print and fits 160 characters):
   (`lib/utils/cashflowNarrative.ts` 489).
 - **Storico's first sentence is 205 characters and cannot be dropped**: it holds the binding segment
   « l'anno, versamenti inclusi» (`lib/utils/storicoNarrative.ts` › `growthParenthesis`, 153–163) and the model has
-  no binding line, so the composer keeps it (ESP-16, adopted (d)) and `closedVerdictViolations` answers
+  no binding line, so the composer keeps it (`composeClosedVerdict` never drops a lead that holds a `binding` segment) and `closedVerdictViolations` answers
   `lead-too-long` (`buildStoricoVerdict`, 195–210: the cut sits after the best month and the last doubling).
 - **Readers of «the first sentence» read the builder's model**: `components/cashflow/AnalisiTab.tsx` (840,
   `collectPrintedFigures(splitVerdict(verdict).lead, strip)`), `app/dashboard/history/page.tsx` (416, the
   `'growth'` and `'cagr'` lifts «the first sentence restates»; 418, `hasRest`).
-- **Two guards read the builder's model**: the `hasRest` ESP-15 gave `components/allocation/AccumuloTab.tsx` and
-  `components/assets/AndamentoTab.tsx` (its § 4.4) reads `splitVerdict(verdict)`.
+- **Two guards read the builder's model**: the `hasRest` of `components/allocation/AccumuloTab.tsx` and of
+  `components/assets/AndamentoTab.tsx` (the guard of the strip's label, since 2026-12) reads `splitVerdict(verdict)`.
 - **The registry only counts down**: `CONTRACT_PENDING` and `PENDING_CEILING` let a builder wait; nothing holds
   a page that draws a strip and forgets the composer.
 
@@ -52,7 +52,7 @@ strip decided, and the registry has two lists.
    only by «: il mese migliore» → «. Il mese migliore» (or «: l'ultimo raddoppio» → «. L'ultimo raddoppio»).
    Proof: U12, X2.
 4. At 1440 every other sentence of the twelve builders is byte-identical to today's. Proof: the pinned plain
-   sentences of the eleven test files stay as they are (U2–U11); § 7 C.
+   sentences of the ten test files of U2–U11 stay as they are; § 7 C.
 5. Each of the eleven pages draws `composeClosedVerdict(verdict, strip)` below `desktop:`, and every reader of the
    first sentence reads the composed model (Analisi's `printedFigures`, Storico's `hasRest` and lifts, Accumulo's
    and Andamento's `hasRest`). Proof: U13 (the wiring scan), X1, X2, X3.
@@ -77,12 +77,14 @@ and widens only `figuresAboveFold` and `figuresOutsideVerdict`).
   del periodo», «le entrate del periodo»; Andamento «il migliore e il peggiore» / «il migliore», «dove
   guardare», «il peso di oggi» / «il peso a fine {anno}»; Tracciamento «le cifre e dove chiude il periodo»;
   Divisione «il conto e quanto resta a ciascuno», «il conto», «il periodo»; Rendimenti «rendimento, drawdown e
-  mesi positivi», «quando si misura»; Storico «la crescita», «le tappe», «l'ultimo anno».
+  mesi positivi», «quando si misura»; Storico «la crescita», «le tappe», «l'ultimo anno»; Hall of Fame «il record
+  e l'anno in corso», «il record e il mese in corso», «il record, l'anno e il mese in corso» (§ 4.1).
 - (d) Storico's cut moves to the parenthesis; the principle of decision 24 covers its full stop (the index § 4
   lists it beside Obiettivi's).
 - (e) The composer acts on a measured absence too — Rendimenti without a measurable return, Divisione with
   nothing to split, Andamento with no price: the title alone, the sentence behind a named «Il perché». Only a
-  page that passes no strip keeps its sentence whole (ESP-16, adopted (g)).
+  page that passes no strip keeps its sentence whole (`composeClosedVerdict` with no cell answers the SAME
+  object).
 - (f) The closed rows' answers of the landscape index are unchanged: Divisione's Quota and What If's «Prima e
   dopo» keep their scope (`null`), the Calcolatore's Base keeps its window.
 - (g) Analisi's `trio` lift is unchanged: when the first sentence is dropped, the spending it printed is the
@@ -91,7 +93,8 @@ and widens only `figuresAboveFold` and `figuresOutsideVerdict`).
 - (i) The wiring is held by a source scan in the registry (the form of `__tests__/reactCompilerCoverage.test.ts`).
 
 **Overturned**: «the lead is the whole first sentence, best month included» (`__tests__/storicoNarrative.test.ts`
-670–678); `cutAtFirstSentence` answering `{}` (`__tests__/fireNarrative.test.ts` 673–681); the comment «The
+670–678); `cutAtFirstSentence` answering `{}` (`__tests__/fireNarrative.test.ts` 673–681); «a verdict without the last year
+is never cut» (`__tests__/storicoNarrative.test.ts` 688–691); the comment «The
 sentence reprints the strip's two cells» (`andamentoNarrative.ts`, 68).
 
 ## 4. Solution
@@ -129,6 +132,14 @@ export function restLabelOf(parts: readonly (string | null | false | undefined)[
 ```
 
 `splitVerdict`, `PageVerdict`, the email and the PDF never read `titleOnlyRestLabel`.
+
+Hall of Fame, wired since the contract was written, gains the label on its cut return
+(`lib/utils/hallOfFameNarrative.ts`, 210–211): `titleOnlyRestLabel: hasYear && hasMonth ? "il record, l'anno e il
+mese in corso" : hasYear ? "il record e l'anno in corso" : 'il record e il mese in corso'`. It is read on an
+account whose running year's growth prints the same text as the record month's and whose record has no
+percentage: the strip's «Quest'anno» cell sends the whole sentence behind the tap, and the button names both
+halves instead of the running year alone. The return without a second sentence keeps `restLabel: 'il mese del
+record'` and gains nothing.
 
 ### 4.2 The four FIRE tabs — `lib/utils/fireNarrative.ts`
 
@@ -194,7 +205,8 @@ and the active return (839):
 
 (`restLabelOf` from `@/lib/utils/closedVerdict`). The other states pass no strip (`selectAccumuloStrip` answers
 `[]` outside `'active'`, `accumuloSummary.ts` 214) and do not change. The lead is dropped when the plan's total
-prints the same text as the instalment or as the invested amount.
+prints the same text as the instalment, or as the invested amount while the strip prints «Investito» (a
+non-empty trajectory).
 
 ### 4.4 Analisi — `lib/utils/analisiNarrative.ts`
 
@@ -235,7 +247,8 @@ const SPLIT_PERIOD_LABEL = 'il periodo';
 
 - 281: the return gains `titleOnlyRestLabel: SPLIT_PERIOD_LABEL`.
 - 313: `if (rest.length === 0) return { headline, tone, sentence, titleOnlyRestLabel: SPLIT_ACCOUNT_LABEL };`
-- 314: the return gains `titleOnlyRestLabel: restLabelOf([SPLIT_ACCOUNT_LABEL, SPLIT_REST_LABEL]) ?? undefined`.
+- 314: the return gains `titleOnlyRestLabel: restLabelOf([SPLIT_ACCOUNT_LABEL, SPLIT_REST_LABEL]) ?? undefined`
+  (`restLabelOf` imported from `@/lib/utils/closedVerdict`).
 - 290–292 (the basis unavailable) has no strip (`expenseSplitSummary.ts` 92) and does not change.
 
 ### 4.8 Rendimenti — `lib/utils/performanceNarrative.ts`
@@ -269,6 +282,7 @@ The branch with a model (410) is already title only and named.
   const pacePart = paceSentence(pace);
   const rest: Narrative = [...(milestones.length > 0 ? [prose(' '), ...joinClauses(milestones, ', '), prose('.')] : []), ...pacePart];
 
+  // restLabelOf: imported from '@/lib/utils/closedVerdict'.
   const titleOnlyRestLabel =
     restLabelOf([STORICO_GROWTH_LABEL, milestones.length > 0 && STORICO_MILESTONES_LABEL, pacePart.length > 0 && STORICO_REST_LABEL]) ?? undefined;
   if (rest.length === 0) return { headline, tone, sentence, titleOnlyRestLabel };
@@ -353,7 +367,7 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
   binding line is written; a lead with it is never dropped. No other of the twelve builders marks a segment
   `binding`: on the FIRE tabs the lock is the `scope` line, on Rendimenti the measured base is.
 - **The First-Screen Rule**: an empty state passes no strip and keeps its sentence whole; the tests pass the
-  contract the recorded cases only (ESP-16, adopted (g)).
+  contract the recorded cases only (the contract is checked on a page WITH data).
 - **The Lifted-Figure Rule**: here it means two readers. Analisi's `trio` lift hides «Spese» and its delta
   because the first sentence prints them: the composer drops that sentence only when it has no printed pacing
   AND the spending's text is the text of «Entrate» or of «Risparmio» without its sign — the figure is still on
@@ -380,14 +394,15 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 | U3 | coastFireView | reached with the lock and `selectCoastStrip`: composed `leadLength` 0, `restLabel` «i numeri e il fondo pensione»; not reached with pace and lock (690–700): «i numeri, il ritmo e il fondo pensione»; at the target age: the SAME object; the contract on the five data cases; the pinned plain sentences (251–301) unchanged | spread `fireRestLabel(…)` in place of `cutAtFirstSentence(…)` |
 | U4 | monteCarloNarrative | the run with scenarios and lock (314–324) and `selectMonteCarloStrip`: composed `restLabel` «i numeri, orso, toro e il fondo pensione»; a run of 1.000 simulations: the SAME object; the contract on both | — (U2's) |
 | U5 | whatIfNarrative | the job-loss case (483–495) and `selectWhatIfStrip`: composed `leadLength` 0, «i numeri e il Coast FIRE»; without Coast and bridge: «i numeri»; the cashflow-change case (156 characters): the SAME object; the contract on the three | — (U2's) |
-| U6 | accumuloSummary | active with a re-entry (246–252): `titleOnlyRestLabel` «quanto hai investito e il rientro nella banda»; without: «quanto hai investito»; a plan whose total equals the invested amount: composed `leadLength` 0; the contract on the active cases; `leadLength` of 254–263 and 343–348 unchanged | write the label only when `input.reentry` |
+| U6 | accumuloSummary | active with a re-entry (246–252): `titleOnlyRestLabel` «quanto hai investito e il rientro nella banda»; without: «quanto hai investito»; a plan whose total equals the invested amount, with `selectAccumuloStrip` fed a non-empty trajectory (the «Investito» cell drawn): composed `leadLength` 0; the same plan with an empty trajectory: the SAME object; the contract on the active cases; `leadLength` of 254–263 and 343–348 unchanged | write the label only when `input.reentry` |
 | U7 | analisiNarrative | no spending with `selectAnalisiStrip`: composed `leadLength` 0, «le entrate del periodo»; the main case (752–758): the SAME object; no income and no pacing (the spending is «Risparmio» without its sign): composed `leadLength` 0, «le spese del periodo»; the contract on the recorded cases; 766–769 unchanged | drop the label from the return at 307 |
 | U8 | andamentoNarrative | priced with a worst: `restLabel` «il migliore e il peggiore»; one priced instrument: «il migliore»; no price with rows: composed `leadLength` 0, «dove guardare»; classes: «il peso di oggi», «il peso a fine 2025»; two months missing: `sentence` `[]`; the contract on the priced, the no-price and the measured-class cases | drop `restLabel` from the return at 64–70 |
 | U9 | cashflowNarrative | calendar and a lived part (382–390) with `selectTracciamentoStrip`: the SAME object; the same case with a comparison that takes the lead over 160 characters: composed `leadLength` 0, «le cifre e dove chiude il periodo»; the contract on the three data returns; 362–380 unchanged | drop the label at 489 |
 | U10 | expenseSplitNarrative | two people (370–377) with `selectSplitStrip`: the SAME object; four people with long names (a lead over 160): composed `leadLength` 0, «il conto e quanto resta a ciascuno»; nothing to split with a computed basis: composed `leadLength` 0, «il periodo»; the contract on the three; 379–391 unchanged | drop the label at 281 |
 | U11 | performanceNarrative | without a model and without a Sharpe ratio, with `selectPerformanceStrip`: composed `leadLength` 0, «rendimento, drawdown e mesi positivi»; with a Sharpe ratio (299–311): the SAME object; no measurable return: composed `leadLength` 0, «quando si misura»; with a model (290–297): the SAME object; the contract on the four | drop the label at 430 |
-| U12 | storicoNarrative | the full case (670–678 rewritten): the lead is «Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi).», the rest opens « Il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022.», `restLabel` «le tappe e l'ultimo anno»; only a doubling: the rest opens « L'ultimo raddoppio»; no milestone and a pace: «l'ultimo anno»; no milestone and no pace: no `leadLength`, `titleOnlyRestLabel` «la crescita»; the binding segment is inside the lead (680–686 unchanged); with `selectStoricoStrip`: the SAME object on the full case and the contract on every case with two snapshots or more; the plain sentences of 111–164 rewritten with «. Il mese migliore» / «. L'ultimo raddoppio» and nothing else | push the milestones before `leadLength` again |
+| U12 | storicoNarrative | the full case (670–678 rewritten): the lead is «Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi).», the rest opens « Il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022.», `restLabel` «le tappe e l'ultimo anno»; only a doubling: the rest opens « L'ultimo raddoppio»; no milestone and a pace: «l'ultimo anno»; no milestone and no pace: no `leadLength`, `titleOnlyRestLabel` «la crescita»; the binding segment is inside the lead (680–686 unchanged); the test at 688–691 rewritten: FULL without a pace has `leadLength` equal to the growth sentence's length and `restLabel` «le tappe», and only without a milestone and without a pace is `leadLength` undefined; with `selectStoricoStrip`: the SAME object on the full case and the contract on every case with two snapshots or more; the plain sentences of 111–164 rewritten with «. Il mese migliore» / «. L'ultimo raddoppio» and nothing else | push the milestones before `leadLength` again |
 | U13 | closedVerdictRegistry | the twelve keys in `CONTRACT_CHECKED`; no `CONTRACT_PENDING`; the wiring scan (§ 4.11) | remove `composeClosedVerdict(` from `MonteCarloTab.tsx`; add `export function buildFooVerdict` to a file of `lib/utils` |
+| U14 | hallOfFameNarrative | the three cut cases: `titleOnlyRestLabel` «il record, l'anno e il mese in corso», «il record e l'anno in corso», «il record e il mese in corso», `restLabel` unchanged; the return without a second sentence has no `titleOnlyRestLabel`; a record without a percentage whose value prints as the running year's, composed with `selectHallOfFameStrip`'s cells: `leadLength` 0, `restLabel` «il record e l'anno in corso» | return `restLabel` as the title-only label |
 | X1 | `e2e/coast.mobile.spec.ts` | one test added, on the file's account at 390: «al numero Coast FIRE di oggi» is hidden, a button whose name starts «Il perché · i numeri» is closed, a tap shows the sentence | — |
 | X2 | `e2e/mobile-composition.history.mobile.spec.ts` | one test added at 390: «versamenti inclusi» in view, «Il mese migliore» hidden until the button whose name starts «Il perché · le tappe» is tapped; the test at 66–72 unchanged. No E2E file asserts the sentence at 1440 today: U12 holds its text, § 7 C its drawing | — |
 | X3 | `e2e/assets.andamento.mobile.spec.ts` | one test added at 390: the button «Il perché · il migliore e il peggiore» is closed; the «Migliore» cell opens it | — |
@@ -397,14 +412,17 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
 green; in `doc/guide/prima-schermata-misure.md` the closing table of the series — the 21 surfaces at 390, 768
-and 1024, `verdictHeight` before ESP-15's drawing (its recorded first measure) and today, every row ≤. B.
+and 1024, `verdictHeight` before the drawing of 2026-12 (its recorded first measure) and today, every row ≤. It
+REPLACES the section «L'altezza del verdetto» and its rows written by the sessions in between: one table, not
+two, and the file stays under 500 lines (the session that splits it follows this one, index § 5). B.
 `npx playwright test e2e/coast e2e/fire e2e/history e2e/mobile-composition e2e/assets e2e/accumulo e2e/analisi
 e2e/cashflow e2e/performance`, headless, in the app's Terminal panel; then the full run, green. C. A throwaway
 Playwright script on the emulator at 390 and 1440 over the eleven pages: screenshots side by side; at 1440 the
 verdict's text of each page compared with `develop`'s — identical on ten, Storico's by its full stop only. D.
 `npx impeccable detect` on the eleven pages. E. Keyboard and screen reader at 390: each new or renamed «Il
 perché» with Tab, Enter and Space. F. The
-owner, on his phone, on the emulator: Coast, Monte Carlo and What If (title only), Storico (the new cut),
+owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): Coast, Monte Carlo and What If (title only), Storico (the new cut),
 Andamento in both views; every label of adopted (b) and (c) is his to change. G. Throwaway scripts, users and
 screenshots deleted.
 
@@ -425,11 +443,13 @@ series (ESP-15…20).
 - `doc/guide/storico.md` — the per-page blind spot «the best month and the last doubling open with a full stop
   and wait behind «Il perché» on a phone; the two chips come back when the strip sends the growth there too».
 - `doc/guide/prima-schermata.md` — a page that draws a strip composes (`composeClosedVerdict`), held by the
-  registry; `doc/guide/prima-schermata-misure.md` — the closing table of § 7 A; the fixture table from the JSON.
+  registry; `doc/guide/prima-schermata-misure.md` — the closing table of § 7 A in the place of the section
+  «L'altezza del verdetto»; the fixture table from the JSON.
+- `doc/guide/hall-of-fame.md` — § Composizione mobile: the three title-only labels of § 4.1 and when they are read.
 - AGENTS.md — the registry's rule in its final form: a new `build*Verdict` enters `CONTRACT_CHECKED` with its
   test or `CONTRACT_EXEMPT` with its reason; `titleOnlyRestLabel` beside `restLabel` in the verdict's contract.
-- DESIGN.md — nothing. CLAUDE.md — «Latest» replaced; the verdict's line under Key Files names
-  `lib/utils/closedVerdict.ts`. README.md — nothing.
+- DESIGN.md — nothing. CLAUDE.md — «Latest» replaced; Key Files unchanged (`lib/utils/closedVerdict.ts` is
+  already under Tile primitives). README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 20 to `implemented`; § 7 — C26 as built.
 
 ## 10. Declared out of scope
@@ -489,14 +509,15 @@ Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Itali
 solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
 fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
 (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16, ESP-17, ESP-18 e ESP-19 siano `implemented` nell'indice § 6 e che `CONTRACT_PENDING` abbia
-dodici chiavi.
+ESP-16, ESP-17, ESP-18 e ESP-19 siano implementate e ritirate (la loro riga non è più nell'indice § 6 e il
+ritiro è nel git log di develop) e che `CONTRACT_PENDING` in __tests__/closedVerdictRegistry.test.ts abbia
+dodici chiavi, tutte di questa spec.
 
 Implementa la spec così com'è scritta, nell'ordine: il contratto (§ 4.1; U1), i quattro tab di FIRE
 (§ 4.2; U2–U5), Accumulo, Analisi, Andamento, Tracciamento, Divisione, Rendimenti (§ 4.3–4.8; U6–U11),
 Storico (§ 4.9; U12), le undici pagine (§ 4.10), il registro (§ 4.11; U13), i tre E2E, poi il
 censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, la tabella di chiusura, i documenti del § 9 e la riga
-20 di doc/esperienza/README.md § 6 a `implemented`. OGNI test Vitest del § 6 va visto rosso con la
+20 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con la
 sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. I dati degli E2E
 sono quelli dei file che tocchi, mai dal mirror. Le suite E2E e la catena build → serve → censimento
 si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello Terminale dell'app; `perf:serve` si
@@ -519,5 +540,5 @@ A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 
 Model: **Opus 5.5**, effort **medium** — eleven areas, an extension of a shared contract, the registry made
 enforcing, one reversal of a tested cut and the closing measure of the series on the first-screen budget; the
-builders' code is written here. Estimated size: L (22 files of code, 13 tests, 3 E2E files, one census chain, 14
+builders' code is written here. Estimated size: L (22 files of code, 14 tests, 3 E2E files, one census chain, 17
 documents).

@@ -10,8 +10,10 @@
 - **Tracciamento, the default tab, carries three dialogs in the page's first load.**
   `components/cashflow/ExpenseTrackingTab.tsx` imports `ExpenseDialog` (72), `SeriesDeleteDialog` (76) and
   `LinkSeriesDialog` (77) statically; `ExpenseDialog` brings `CategoryManagementDialog` with it
-  (`components/expenses/ExpenseDialog.tsx:73`). Together 89.4 KB gz of `/dashboard/cashflow`'s 800.9, the
-  heaviest route of the app.
+  (`components/expenses/ExpenseDialog.tsx:73`). Together 89.4 KB gz of `/dashboard/cashflow`'s 800.9 — the
+  modules of the first load that only these four reach, computed in the planning session on the analyzer's export
+  and scaled as `composizione.json` scales the route (no file of the photograph carries the figure: the proof of
+  the after is the route's weight read by `perf:budget`) — on the heaviest route of the app.
 - **Unlike Patrimonio's, they are mounted while closed**: `<ExpenseDialog open={dialogOpen} …>` (1010–1016),
   `<SeriesDeleteDialog request={seriesRequest} …>` (1019–1034), `<LinkSeriesDialog request={linkRequest} …>`
   behind `ownerId &&` (1037–1048). A `lazyComponent` mounted closed downloads its chunk at once
@@ -29,7 +31,9 @@
 | --- | --- | --- |
 | `/dashboard/cashflow` initial JS (KB gz) | 800.9 | ≈ 712 |
 | Ceiling | 803 | ≈ 726 after `--write` |
-| Hydrated / Auth, `4g-lento` | 6012 ms | ≈ 5420 ms |
+| Hydrated / Auth, `4g-lento` (first) | 6012 ms | ≈ 5420 ms, an estimate (the transfer of 89 KB gz at 1.6 Mbps plus its parse under the slowed CPU); the bound is ≤ 5700 ms |
+| Ready, `4g-lento` (first) | 10770 ms | not above 10770 ms |
+| JS KB transferred until ready, `4g-lento` | 1114 | ≈ 1025 |
 
 1. From `app/dashboard/cashflow/page.tsx` no static route reaches `ExpenseDialog.tsx`,
    `SeriesDeleteDialog.tsx`, `LinkSeriesDialog.tsx`, `CategoryManagementDialog.tsx`. Proof: U1.
@@ -37,7 +41,9 @@
    and its state between two openings are what they are today. Proof: U2, phase C.
 3. The three chunks are not in the first JavaScript, arrive while idle after the data, and «Nuova Spesa»
    pressed before that still opens the dialog. Proof: X1.
-4. The route loses at least 75 KB gz; the ceiling drops with `--write`. Proof: phase A.
+4. The route loses at least 75 KB gz; its ceiling drops with `--write`, no other entry moves. Proof: phase A.
+5. On `4g-lento`, scenario `primo`, median of three (C27), Cashflow's auth is at most 5700 ms and its ready is
+   not above today's 10770 ms. Proof: phase A, the README of the after folder.
 
 ## 3. Decisions
 
@@ -50,7 +56,7 @@ for the life of the host. It is the recipe for every dialog that today is mounte
 (c) `ExpenseTable`'s own `SeriesDeleteDialog` goes through the same lazy module.
 (d) `components/cashflow/CostCenterDetail.tsx:111` keeps its static `ExpenseDialog`: it lives in a tab that is
 already a chunk on demand.
-(e) `MobileFiltersDrawer` stays static: it owns its trigger (2.7 KB gz).
+(e) `MobileFiltersDrawer` stays static: it owns its trigger (2.7 KB gz, from the same computation as § 1's).
 
 **Overturned.** Nothing.
 
@@ -63,6 +69,8 @@ line 30. `SeriesDeleteDialog.tsx` imports the two types from it; `ExpenseTrackin
 `TransactionFeed.tsx:41`, `ExpenseTable.tsx:67` and `LinkSeriesDialog.tsx:36` (`SeriesDeleteMode`) change path.
 
 ### 4.2 `components/ui/lazy-component.tsx`
+
+Add `useState` to the file's `react` import (line 24), then:
 
 ```ts
 /**
@@ -107,7 +115,8 @@ export const EXPENSE_DIALOGS = [LazyExpenseDialog, LazySeriesDeleteDialog, LazyL
   `const expenseDialogMounted = useOpenedOnce(dialogOpen);`,
   `const seriesDialogMounted = useOpenedOnce(seriesRequest !== null);`,
   `const linkDialogMounted = useOpenedOnce(linkRequest !== null);`, and
-  `usePreloadWhenIdle(EXPENSE_DIALOGS, !loading);` — all above the first early return (1052).
+  `usePreloadWhenIdle(EXPENSE_DIALOGS, !loading && !loadFailed);` (the parent's own rule,
+  `CashflowPageClient.tsx:191`) — all above the first early return (1052).
 - In `dialogs` (1007–1049): `{expenseDialogMounted && <LazyExpenseDialog fallback={null} open={dialogOpen} … />}`,
   `{seriesDialogMounted && <LazySeriesDeleteDialog fallback={null} request={seriesRequest} … />}`,
   `{ownerId && linkDialogMounted && <LazyLinkSeriesDialog fallback={null} request={linkRequest} … />}` — same
@@ -138,32 +147,41 @@ linkSeriesDialog: { text: 'Movimenti · Serie', module: 'components/expenses/Lin
 - **The focus return on a phone goes to the saved row** (`returnFocusTo={savedRowRef}`, 1015): unchanged.
 - **Assistente's proposal card imports only types from `ExpenseDialog`** (`ExpenseProposalCard.tsx:43`): it does
   not change.
-- **`--write` once, on the committed build; `perf:serve` stopped by PID before each `perf:build`.**
+- **`--write` once, on the committed build, and only the `/dashboard/cashflow` entry is kept from it** (index
+  § 10: any other line the write changed is put back by hand and named to the owner); **`perf:serve` stopped by
+  PID before each `perf:build`.**
 - **No owner data. No dependency upgrade.**
 
 ## 6. Tests per level (each with the mutation that proves it)
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/lazyDialogs.test.ts` (cases added) | from `app/dashboard/cashflow/page.tsx` no static route reaches the four files of criterion 1 | import `resolveSeriesDeleteMode` from `SeriesDeleteDialog` again in `TransactionFeed.tsx` |
+| U1 | `__tests__/lazyDialogs.test.ts` (cases added) | from `app/dashboard/cashflow/page.tsx` no static route reaches the four files of criterion 1 | put `import { SeriesDeleteDialog } from '@/components/expenses/SeriesDeleteDialog'` back in `ExpenseTable.tsx` and render it in place of `LazySeriesDeleteDialog` |
 | U2 | `__tests__/useOpenedOnce.test.tsx` (new, `dom` project) | `false` before the first opening; `true` on the render that opens (no frame in between: read in the same `render`); still `true` after it closes; a host born open returns `true` | return `open` alone |
 | U3 | `__tests__/seriesDelete.test.ts` (new: the function has no test today) | an instalment row with its parent → `'installment'`; a recurring row with its parent → `'recurring'`; a row flagged but with no parent id → `null`; a plain row → `null`; a row that is both → `'installment'` | swap the two `if`s |
-| U4 | `__tests__/chunkSignatures.test.ts` (unchanged code) | the three entries | — |
-| X1 | `e2e/bundle.lazy.spec.ts` (one test added) | on `/dashboard/cashflow`: none of the three signatures in the scripts at `DOMContentLoaded`; with the chunks held (`holdChunks`) and the rows on screen, «Nuova Spesa» pressed → released → the dialog opens once, focus inside; without holding, the three arrive with no click | — |
+| U4 | `__tests__/chunkSignatures.test.ts` (unchanged code) | the three entries | set `expenseDialog.text` to a string `ExpenseDialog.tsx` does not carry |
+| X1 | `e2e/bundle.lazy.spec.ts` (one test added) | on `/dashboard/cashflow`: none of the three signatures in the scripts at `DOMContentLoaded`; with `expenseDialog`'s chunk held (`holdChunks`, `held()` > 0) and Tracciamento's verdict on screen (it is there with or without rows), «Nuova Spesa» pressed → no dialog while held → released → the dialog opens once, focus inside; without holding, the three arrive with no click | put the static `import { ExpenseDialog }` back in `ExpenseTrackingTab.tsx` (the absence at `DOMContentLoaded` turns red) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
 `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the route ≥ 75 KB gz under the
-session's «before»; no route above its ceiling), `--write`; then
-`node perf/misure/2026-12-05-a17ae44d/misura.mjs --step=times --runs=3 --profiles=4g-lento --scenarios=primo --surfaces=cashflow,panoramica --out=perf/misure/<date>-<commit> --label=esp-26`
-between `--step=seed` and `--step=unseed`, a `README.md` in the folder with the table of § 2;
+session's «before»; no route above its ceiling), `npm run perf:budget -- --dist=.next-perf --write` (once, on that
+same `.next-perf` build); then emulators + `perf:serve` + `e2e:seed:census`,
+`perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder `perf/misure/<date>-<commit>/` (index § 7,
+C27) and the copy run:
+`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento --scenarios=primo --surfaces=cashflow,panoramica --label=esp-26`
+between `--step=seed` and `--step=unseed`, a `README.md` in the folder with the table of § 2 and a control row
+for Panoramica (today auth 4879 ms, ready 5262 ms on `4g-lento` first), which this spec does not touch: if it
+moves by more than 150 ms the session's two measures are not comparable and the chain is run again;
 `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/cashflow e2e/bundle.lazy`,
 headless, in the app's Terminal panel. C. A throwaway Playwright script, production build: the first opening of
 the session is an EDIT of a row (the fields carry the row); then new expense → save → the focus on the saved
-row at 390; a recurring row deleted from the feed and from the table («Solo questa o tutta la serie?»);
+row at 390; a recurring row deleted from the feed and from the table (the dialog «Elimina una voce o la serie», «Solo
+questa»);
 «Collega la serie a un conto»; each closed with Esc, reopened, the exit animation seen (a screenshot mid-exit).
-D. Nothing to detect. E. Keyboard on the three. F. The owner on his phone: add an expense, edit it, delete one
+D. Nothing to detect. E. Keyboard on the three. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): add an expense, edit it, delete one
 row of a series. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
@@ -172,11 +190,12 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 
 ## 9. Documentation
 
-- AGENTS.md § «A dialog on demand» (ESP-25) — one sentence: a dialog that was mounted closed is rendered behind
+- AGENTS.md § «A dialog on demand» — one sentence: a dialog that was mounted closed is rendered behind
   `useOpenedOnce`.
 - `doc/guide/cashflow-tracciamento.md` § Files — `lazyExpenseDialogs.tsx`, `lib/utils/seriesDelete.ts`;
   § Per-page blind spots — the first opening on a slow link.
-- `doc/guide/dialog.md` — `useOpenedOnce`. `doc/guide/velocita.md` — the row. `doc/guide/e2e-playwright.md` —
+- `doc/guide/dialog.md` — `useOpenedOnce`. `doc/guide/velocita.md` — a row on top of the table «Le sessioni della
+  velocità (prima → dopo)». `doc/guide/e2e-playwright.md` —
   the test and the three signatures.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 26 to `implemented`, with the measured after.
@@ -228,7 +247,8 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 sia `implemented` nell'indice § 6; poi
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 sia implementata e ritirata (la sua riga non è più
+nell'indice § 6, e `components/assets/lazyAssetDialogs.tsx` e `__tests__/lazyDialogs.test.ts` sono nel codice); poi
 `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il tuo «prima»,
 tieni l'output. Due: di' che giorno del mese è oggi in Italia (il censimento gira dal 5 al penultimo
 giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla, niente altro
@@ -238,21 +258,22 @@ Implementa la spec così com'è scritta, nell'ordine: lib/utils/seriesDelete.ts 
 useOpenedOnce con U2 (§ 4.2), il modulo dei tre (§ 4.3), la tab e la tabella (§§ 4.4–4.5), U1, le
 tre firme e X1 (§ 4.6), poi la misura del § 7 A con `--write` una volta sola alla fine, i documenti
 del § 9 e la riga 26 di doc/esperienza/README.md § 6 a `implemented` con il dopo misurato. OGNI test
-Vitest del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto
+nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto
 nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: U1 trova un altro import di valore da uno dei quattro file sul grafo della
 pagina; ExpenseDialog aperto per la prima volta in modifica non porta i valori della riga; la route
-perde meno di 75 KB gz; un'altra route sale sopra il suo tetto; il fuoco a 390 non torna sulla riga
+perde meno di 75 KB gz; un'altra route sale sopra il suo tetto; l'auth di Cashflow su 4g-lento resta sopra
+5700 ms o il suo ready supera 10770 ms; il fuoco a 390 non torna sulla riga
 salvata; una spec di e2e/cashflow diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — one tab and its table, a pure helper moved, one small
 hook, a measure at the end.
-Estimated size: M (6 files of code, 3 Vitest files, 1 E2E test, one measure chain, 5 guides).
+Estimated size: M (9 files of code — 2 new —, 3 Vitest files, 1 E2E test, one measure chain, 5 guides).

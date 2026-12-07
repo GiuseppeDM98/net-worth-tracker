@@ -42,6 +42,7 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: initial;
   --costume-control-chip-radius: initial;
+  --costume-control-button-radius: initial;
   --costume-control-switch-on: var(--primary);
   /* The AI accent reads 4,48:1 on 40 % of this theme's muted over the card: the generated sub-tiles sit on the card. */
   --costume-page-generated-fill: var(--card);
@@ -66,6 +67,7 @@
     var(--card);
   --costume-tip-border: initial;
   --costume-tip-shadow: 0 6px 16px color-mix(in oklch, var(--foreground) 12%, transparent);
+  --costume-piece-height: 58px;
   --costume-icon-stroke: 1.6;
   --costume-icon-cap: round;
   --costume-icon-join: round;

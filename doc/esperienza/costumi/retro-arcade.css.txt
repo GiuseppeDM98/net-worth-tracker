@@ -47,9 +47,10 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: 0px;
   --costume-control-chip-radius: 0px;
+  --costume-control-button-radius: initial;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
-  --costume-accent: oklch(0.5808 0.1732 39.5003);
+  --costume-accent: var(--accent);
   --costume-chart-grid: color-mix(in oklch, var(--foreground) 30%, transparent);
   --costume-chart-grid-dash: 2 8;
   --costume-chart-grid-width: 2px;
@@ -75,8 +76,9 @@
     linear-gradient(var(--costume-accent), var(--costume-accent)) 67.25% 20.12% / 4px 4px no-repeat,
     linear-gradient(var(--costume-accent), var(--costume-accent)) 79.88% 32.75% / 4px 4px no-repeat;
   --costume-tip-background: var(--background);
-  --costume-tip-border: initial;
+  --costume-tip-border: 1px solid var(--foreground);
   --costume-tip-shadow: 0 0 0 1px var(--foreground),3px 3px 0 1px var(--foreground);
+  --costume-piece-height: 87px;
   --costume-icon-stroke: 2.2;
   --costume-icon-cap: square;
   --costume-icon-join: miter;
@@ -91,5 +93,5 @@
   --costume-header-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' viewBox='0 0 21 21' fill='none' stroke='oklch(0.607 0.2025 355.8943)' stroke-width='3' shape-rendering='crispEdges'%3E%3Cpath d='M6 1.5H15M3 4.5H6M15 4.5H18M0 7.5H3M9 7.5H12M18 7.5H21M0 10.5H3M9 10.5H12M18 10.5H21M0 13.5H3M9 13.5H12M18 13.5H21M3 16.5H6M15 16.5H18M6 19.5H15'/%3E%3C/svg%3E") center / 21px 21px no-repeat,
     repeating-linear-gradient(90deg, var(--foreground) 0 8px, transparent 8px 16px) left center / calc(50% - 20px) 4px no-repeat,
     repeating-linear-gradient(270deg, var(--foreground) 0 8px, transparent 8px 16px) right center / calc(50% - 20px) 4px no-repeat;
-  --costume-accent: oklch(0.86 0.171 104);
+  --costume-accent: var(--chart-6);
 }

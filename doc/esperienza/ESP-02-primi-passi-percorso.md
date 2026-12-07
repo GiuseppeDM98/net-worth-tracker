@@ -1,7 +1,7 @@
 # ESP-02 — «Primi passi», the path: one question per screen, each opening the dialog that already writes the answer
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: ESP-01 (contract C1: `flags.assetDocCount`,
-> `snapshotCount`, `hasExpenses`; contract C2: `lib/utils/primiPassi.ts › resolvePrimiPassi`). Feeds ESP-03 (the
+> `instrumentDocCount`, `instrumentHeldCount`, `snapshotCount`, `hasExpenses`; contract C2: `lib/utils/primiPassi.ts › resolvePrimiPassi`). Feeds ESP-03 (the
 > tile's action opens this route) through contract C3 (`lib/utils/primiPassiNarrative.ts`). Written on 2026-12-05;
 > every `file:line` is cited @ a17ae44d (a line number is a hint, the function's name is the anchor). Owner's
 > point 1; decisions 5, 6, 11, 12, 14.
@@ -28,8 +28,9 @@
   il primo acquisto.» and calls `onRegisterTrade` (1679–1681, 1701), «only wired where a TransactionDialog host
   exists» (prop comment, 516–520).
 - **`AssetDialog`'s classic create invalidates nothing on the client** (1683–1686): the host owes the refresh.
-- **The cron's hour is 18:00 UTC** (`vercel.json`, `0 18 * * *`): «stasera» is true before 19:00 CET / 20:00 CEST
-  and false after.
+- **The cron's hour is 18:00 UTC** (`vercel.json`, `0 18 * * *`): Vercel fires a daily cron anywhere inside
+  its hour (`__tests__/vercelConfig.test.ts`, 54–55), so «stasera» is true before 20:00 CET / 21:00 CEST and
+  false after.
 
 ## 2. Goal and acceptance criteria
 
@@ -68,7 +69,8 @@ allocation is not one) · 11 («Creato, non ancora comprato») · 12 (the snapsh
 
 **Adopted here, reversible (index § 4):**
 
-- (a) `PathCard` unchanged: «Ricomincia» stays and returns to the first step not done.
+- (a) `PathCard` unchanged but for an optional `primary.ref` (§ 4.3): «Ricomincia» stays and returns to the first
+  step not done.
 - (b) One primary per card: the door while the step is open, «Avanti» once it is done. A ghost «Più tardi» moves to
   the next open step without doing the current one.
 - (c) The snapshot screen has no choice list: one primary «Salva lo snapshot» and the time-aware help line.
@@ -154,7 +156,7 @@ export const PRIMI_PASSI_TITLE = 'Primi passi';
 export const PRIMI_PASSI_DESCRIPTION = 'Tre cose per cominciare: uno strumento, una voce, uno snapshot.';
 export const PRIMI_PASSI_DEMO = 'I primi passi non servono nell\'account demo: qui i dati ci sono già.';
 
-/** The step's name as a row of the tile and as the object of «Prossimo: …». */
+/** The step's name as a row of the tile and of the path. */
 export const PRIMO_PASSO_LABEL: Record<PrimoPassoId, string> = {
   strumento: 'Il primo strumento',
   voce: 'La prima voce del Cashflow',
@@ -192,12 +194,13 @@ export function describePrimoPassoDoor(id: PrimoPassoId, state: PrimoPassoState)
 export const SNAPSHOT_CRON_UTC_HOUR = 18;
 
 /**
- * «stasera» while the next nightly run falls on today's Italian date, «domani sera» once it has passed:
- * 18:00 UTC is 19:00 in winter and 20:00 in summer, and after midnight in Italy the UTC day is still
- * yesterday's — so the run's Italian DATE is compared, never the UTC hour alone.
+ * «stasera» while the next nightly run falls on today's Italian date, «domani sera» once it has passed.
+ * The run may fall anywhere inside its hour, so «stasera» holds until the hour is OVER: 19:00 UTC is 20:00
+ * in winter and 21:00 in summer, and after midnight in Italy the UTC day is still yesterday's — so the
+ * run's Italian DATE is compared, never the UTC hour alone.
  */
 export function describeSnapshotWait(now: Date): string {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), SNAPSHOT_CRON_UTC_HOUR));
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), SNAPSHOT_CRON_UTC_HOUR + 1));
   if (now.getTime() >= next.getTime()) next.setUTCDate(next.getUTCDate() + 1);
   const when = getItalyDateIso(next) === getItalyDateIso(now) ? 'stasera' : 'domani sera';
   return `Se non lo fai tu, ne viene salvato uno da solo ${when}.`;
@@ -267,10 +270,14 @@ narrative module imports no service.
   passi.next`. When that is `null` (every step done and nothing chosen) the done card renders. «Indietro» sets the
   previous id (disabled on `strumento`); «Avanti» (primary of a done step) and «Più tardi» set the next id in
   order, or clear `chosen` after `snapshot` (the done card when everything is done, otherwise back to
-  `passi.next`); «Ricomincia» clears `chosen`.
+  `passi.next`); «Ricomincia» clears `chosen`. A door pins its screen: `openDoor` calls `setChosen(id)` before
+  opening, so once the refreshed payload marks the step done the same screen reads «Fatto.» with «Avanti»; the
+  snapshot's success, after `refresh()`, calls `setChosen(null)`, so the done card follows when every step is
+  done (otherwise the first step still open).
 - **The card.** `<PathCard step={{ index, total: 3, theme: PRIMO_PASSO_THEME[id] }}
   question={PRIMO_PASSO_QUESTION[id]} help={describePrimoPassoHelp(id, state, now, emptyAsset?.name ?? null)}
-  back={…} restart={…} status={…} primary={…}>` with, as children, the ghost button `PRIMI_PASSI_LATER` (class
+  back={{ onClick: previous, disabled: id === 'strumento' }}
+  restart={{ onConfirm: () => setChosen(null), disabled: chosen === null }} status={…} primary={…}>` with, as children, the ghost button `PRIMI_PASSI_LATER` (class
   `PATH_BUTTON_CLASS`, `variant="ghost"`) only while the step is not done.
 - **The primary.** Step done → `{ label: 'Avanti', onClick: next, disabled: false }`. Step open → `{ label:
   describePrimoPassoDoor(id, state), onClick: openDoor, disabled }` where `disabled` is `ledgerSettling` on
@@ -282,11 +289,18 @@ narrative module imports no service.
   otherwise `null`.
 - **The doors.**
   - `strumento`, state `todo`: `AssetDialog` in create mode (`open`, `onClose`, `onRegisterTrade={setTradeAsset}`,
-    `returnFocusTo` = the primary's ref, `onExitComplete`).
-  - `strumento`, state `created-not-bought`: `emptyAsset` is the most recently created asset at quantity 0
-    (`createdAt` descending). A ledger type (`isLedgerAssetType(emptyAsset.type)`, `types/assetTransactions.ts`,
+    `returnFocusTo={primaryRef}`, `onExitComplete`). `components/ui/path-card.tsx`'s `primary` gains an optional
+    `ref?: React.Ref<HTMLButtonElement>` passed to its Button (additive: the other paths pass none); the same
+    `primaryRef` is the `returnFocusTo` of `TransactionDialog` and of `ExpenseDialog`.
+  - `strumento`, state `created-not-bought`: `emptyAsset` is the most recently created asset (`createdAt`
+    descending) among the ones with `createdEmpty: true` at quantity 0 that are not a `loan` — the definition of
+    «mai comprato»; an instrument sold out, a property whose purchase is dated ahead and a loan born at zero are
+    never it. A ledger type (`isLedgerAssetType(emptyAsset.type)`, `types/assetTransactions.ts`,
     21) opens `TransactionDialog` on it (`open`, `onClose`, `asset={emptyAsset}`, no `prefill`); any other type
     opens `AssetDialog` in edit mode on it (`asset={emptyAsset}`). The door's label is the same in both cases.
+    When the list holds no such asset (the assets read and the summary disagree for a moment, or every
+    instrument at zero was held once), the screen behaves as at `todo`: the label, the help line and the door
+    are the ones of creation (`describePrimoPassoDoor` and `describePrimoPassoHelp` receive `'todo'`).
   - a trade asked by `AssetDialog` (`onRegisterTrade`): `TransactionDialog` on that asset.
   - `voce`: `ExpenseDialog` (`open`, `onClose`, no `expense`, no `initialValues`, `returnFocusTo`).
   - `snapshot`: no dialog. `useCreateSnapshot(ownerId).mutateAsync({})`, then `updateHallOfFame(ownerId)` inside
@@ -362,26 +376,27 @@ a composed page.
 
 | # | Level · file | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | unit · `__tests__/primiPassiNarrative.test.ts` (new) | `describeSnapshotWait`: 2026-01-15 12:00 Rome → «stasera»; 18:59 Rome → «stasera»; 19:00 Rome → «domani sera»; 2026-01-16 00:30 Rome → «stasera»; 2026-07-15 19:30 Rome → «stasera»; 20:00 Rome → «domani sera». Fixtures built as UTC instants, green under the three zones | compare `now.getUTCHours() < 18` alone (the 00:30 case turns red) |
-| U2 | unit · same | `usesStartingTargets`: `getDefaultTargets()` → true; equity 70 / bonds 30 → false; a class added at 5 → false; null → false; sub-category changes only → true | compare the whole object with `JSON.stringify` |
+| U1 | unit · `__tests__/primiPassiNarrative.test.ts` (new) | `describeSnapshotWait`: 2026-01-15 12:00 Rome → «stasera»; 18:59 Rome → «stasera»; 19:00 Rome → «stasera»; 19:59 Rome → «stasera»; 20:00 Rome → «domani sera»; 2026-01-16 00:30 Rome → «stasera»; 2026-07-15 20:30 Rome → «stasera»; 21:00 Rome → «domani sera». Fixtures built as UTC instants, green under the three zones | compare `now.getUTCHours() < 19` alone (the 00:30 case turns red); compare with the START of the hour (the 19:00 case turns red) |
+| U2 | unit · same (`getDefaultTargets` imported from the service with `@/lib/firebase/config`, `@/lib/services/dashboardOverviewInvalidation` and `@/lib/services/assetService` mocked, as `__tests__/effectiveTargets.test.ts` does) | `usesStartingTargets`: `getDefaultTargets()` → true; equity 70 / bonds 30 → false; a class added at 5 → false; null → false; sub-category changes only → true | compare the whole object with `JSON.stringify` |
 | U3 | unit · same | `describePrimoPassoDoor` and `describePrimoPassoHelp` for every id × state; the `created-not-bought` help names the asset; a done step reads «Fatto.» | return the create label at `created-not-bought` |
 | U4 | unit · `__tests__/vercelConfig.test.ts` | the snapshot cron's schedule equals the constant | change the constant to 0 |
 | H1 | hook · `__tests__/useEnsureAssetLedger.test.tsx` (new, `dom` project) | meta `null` → `migrateAssetLedger` called once for the owner, `settling` true, then false after the invalidated read returns a meta; meta present → never called; a rejected migration → `settling` false; a second owner re-arms | drop the `attemptedRef` guard (two calls); keep `settling` true after a rejection |
 | D1 | dom · `__tests__/primiPassiWizard.test.tsx` (new; dialogs and hooks mocked) | untouched account → screen 1, eyebrow «Passo 1 di 3 · lo strumento», primary «Aggiungi il primo strumento», «Indietro» disabled; instrument done, no expense → opens on screen 2 | open always on screen 1 |
-| D2 | dom · same | pressing the door of screen 1 mounts `AssetDialog` with no `asset`; its `onRegisterTrade(asset)` mounts `TransactionDialog` with that asset | forget `onRegisterTrade` |
-| D3 | dom · same | `created-not-bought` with an ETF at quantity 0 → primary «Registra il primo acquisto» mounts `TransactionDialog`; with a cash account at 0 → `AssetDialog` receives `asset` | always open the create dialog |
+| D2 | dom · same | pressing the door of screen 1 mounts `AssetDialog` with no `asset`; its `onRegisterTrade(asset)` mounts `TransactionDialog` with that asset; after the dialog closes on a done step the screen stays on step 1, reads «Fatto.» and the primary is «Avanti» | forget `onRegisterTrade`; drop the `setChosen(id)` of `openDoor` |
+| D3 | dom · same | `created-not-bought` with an ETF at quantity 0 → primary «Registra il primo acquisto» mounts `TransactionDialog`; with a cash account at 0 → `AssetDialog` receives `asset`; `created-not-bought` with no `createdEmpty` asset at 0 in `assets` (an ETF sold out, a loan at 0) → the creation label and `AssetDialog` with no `asset` | always open the create dialog; pick any asset at quantity 0 |
 | D4 | dom · same | `ledgerSettling` → the door disabled and the status «Preparo il registro delle operazioni…» with `role="status"`; not settling → enabled, no status | ignore `ledgerSettling` |
 | D5 | dom · same | screen 3 at `after-instrument` → primary disabled, status «Prima serve il primo strumento.»; at `todo` → pressing calls the snapshot mutation once, then `updateHallOfFame`; a rejected mutation → the failure status and the primary enabled again | enable the primary at `after-instrument` |
 | D6 | dom · same | every step done → `PathDoneCard` with the headline, the two links, and the 60/40 line only with the starting targets | show the line always |
 | D7 | dom · same | each dialog's `onClose` invalidates the four keys of the owner | invalidate `assets.all` alone |
 | D8 | dom · `__tests__/primiPassiClient.test.tsx` (new) | demo → the `EmptyState`, no primary, `useEnsureAssetLedger` called with `undefined`; flags without `hasExpenses` → the `ErrorNotice` with «Nulla è stato scritto.» | render the wizard on a null `passi` |
-| P1 | e2e · `e2e/primi-passi.spec.ts` (new; empty `storageState`; a throwaway user created through the Auth emulator's REST API in the worker's project, deleted with its documents in `afterAll`) | sign in → `/dashboard/primi-passi` opens on step 1 → create «Conto Prova» (type «Conto corrente», 1.000 €) → the screen reads «Fatto.» → «Avanti» → add an expense of 10 € creating the category «Prova» → «Avanti» → «Salva lo snapshot» → the done card with the 60/40 line | skip the refresh on close (the screen stays «Da fare») |
+| P1 | e2e · `e2e/primi-passi.spec.ts` (new; empty `storageState`; a throwaway user created through the Auth emulator's REST API — Auth is shared across workers; before it signs in, the spec writes through the Admin SDK in the worker's project (`FIRESTORE_DOCUMENTS`) the two documents registration writes, `users/{uid}` with `email`, `displayName`, `createdAt` and the settings with `targets: getDefaultTargets()`, as `contexts/AuthContext.tsx › signUp` does; the account and every document of the user deleted in `afterAll`) | sign in → `/dashboard/primi-passi` opens on step 1 → create «Conto Prova» (type «Liquidità», 1.000 €) → the screen reads «Fatto.» → «Avanti» → add an expense of 10 € creating the category «Prova» → «Avanti» → «Salva lo snapshot» → the done card with the 60/40 line | skip the refresh on close (the screen stays «Da fare») |
 | P2 | e2e · `e2e/primi-passi.mobile.spec.ts` (new; `patchOverview` drives the flags) | at 390: each of the three screens and the done card has no horizontal scroll; the footer buttons are ≥ 44px high | give the card a fixed width |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 Expected outcome declared first. On the emulators, phases B–E by a throwaway Playwright script at 1440 and 390 on
-a throwaway user (created through the Auth emulator's REST API):
+a throwaway user (created through the Auth emulator's REST API, with the two documents registration writes, as
+in P1):
 
 - A. Invariance: `test@example.com` on Patrimonio — the instruments' table, «Registra operazione» and a new
   ledger instrument behave as before (the migration effect moved, nothing else). On `/dashboard/primi-passi` the
@@ -395,8 +410,9 @@ a throwaway user (created through the Auth emulator's REST API):
   script prints the hour and the sentence.
 - D. Under the UI: after the walk the user holds exactly one asset, one trade, one expense, one category, one
   monthly snapshot; nothing was written by the path's own code (no new collection, no document keyed to the path).
-- E. Negative: with `NEXT_PUBLIC_DEMO_USER_ID` set to the throwaway user's uid in the script's server, the route
-  shows the demo's `EmptyState` and the ledger meta of a third fresh user is NOT created by visiting it as demo.
+- E. Negative: a third throwaway user, created fresh for this phase; the script's server started with
+  `NEXT_PUBLIC_DEMO_USER_ID` set to that user's uid; signed in as that user, the route shows the demo's
+  `EmptyState`, and that user's `assetTransactionsMeta` document is NOT created.
 - F. The owner, on the emulators with the credentials the script hands over: walks the three screens at 1440 and
   at 390 and reads the copy of § 4.2. On production his own account lands on the done card: expected.
 - G. The throwaway users and their documents deleted; the script deleted; the env var restored.
@@ -414,16 +430,18 @@ With phases A–E closed and the commit in `develop`, the owner opens the PR `de
 - `doc/guide/primi-passi.md` (new) — the question, the three steps and their rule (pointer to
   `lib/utils/primiPassi.ts`), the path's screens and doors, the ledger wait, the refresh on close, the snapshot
   line's clock, § Files, § Per-page blind spots: a co-owner walks the owner's steps; closing the trade form
-  without saving leaves «Creato, non ancora comprato»; the route has no phone composition by design; the path
+  without saving leaves «Creato, non ancora comprato»; with every instrument at zero and none of them «mai
+  comprato» (sold out, a purchase dated ahead) screen 1 offers creation; the route has no phone composition by design; the path
   writes nothing by itself; the test snapshot generator (dev only) refreshes nothing.
 - AGENTS.md § 3 — the stub of the new guide; the stub of `patrimonio.md` at equal or shorter length (the hook).
-- `doc/guide/patrimonio.md` / `registro-operazioni.md` — one line: the ledger meta is ensured by
-  `useEnsureAssetLedger`, from Patrimonio and from the path.
-- `doc/guide/velocita.md` — the new route in the list of static paths with a ceiling; § Registro only if a ceiling
-  was raised.
+- `doc/guide/patrimonio.md` and `doc/guide/registro-operazioni.md` — one line in each: the ledger meta is
+  ensured by `useEnsureAssetLedger`, from Patrimonio and from the path.
+- `doc/guide/velocita.md` § Registro dei tetti alzati — one row for the new route `/dashboard/primi-passi` with
+  its measure and ceiling, as the plan's path (2026-11-20) and Compravendita (2026-11-03) got theirs; a second
+  row only if another ceiling was raised.
 - `doc/guide/temi.md` § Il costume — the path takes the Panoramica's emblem.
 - CLAUDE.md — the «Latest» entry REPLACED whole; a Key Features line for «Primi passi» is added by ESP-03, not
-  here; under 20.000 characters.
+  here; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10).
 - `Draft Release Temp.md` — nothing: the path is not linked yet (ESP-03 writes the entry for the whole feature).
 - `doc/esperienza/README.md` § 6 — the row of 02 to `implemented`.
 
@@ -488,7 +506,8 @@ documenti del § 9 e la riga 02 di doc/esperienza/README.md § 6 a `implemented`
 visto rosso con la sua mutazione prima di tenerlo.
 
 Fermati e chiedimi se: ESP-01 non è in develop come lo descrive la sua spec (mancano
-flags.assetDocCount / snapshotCount / hasExpenses o lib/utils/primiPassi.ts con resolvePrimiPassi);
+flags.assetDocCount / instrumentDocCount / instrumentHeldCount / snapshotCount / hasExpenses o
+lib/utils/primiPassi.ts con resolvePrimiPassi);
 PathCard o PathDoneCard non hanno più le props del § 1; AssetDialog, TransactionDialog o
 ExpenseDialog chiedono un contesto che solo la loro pagina fornisce (un provider, un evento) e non
 si montano da un'altra route; il tetto misurato di /dashboard/primi-passi supera 610 KB gz; un altro

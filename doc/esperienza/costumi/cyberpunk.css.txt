@@ -45,6 +45,7 @@
   --costume-control-frame-radius: var(--radius-2xl);
   --costume-control-pill-radius: initial;
   --costume-control-chip-radius: initial;
+  --costume-control-button-radius: var(--radius-2xl);
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
   --costume-accent: oklch(0.56 0.11 171);
@@ -64,8 +65,9 @@
   --costume-ring-image: radial-gradient(closest-side, transparent calc(71% - 0.65px), var(--costume-accent) calc(71% - 0.65px), var(--costume-accent) calc(71% + 0.65px), transparent calc(71% + 0.65px)),
     radial-gradient(closest-side, transparent calc(65% - 0.5px), color-mix(in oklch, var(--costume-ornament) 70%, transparent) calc(65% - 0.5px), color-mix(in oklch, var(--costume-ornament) 70%, transparent) calc(65% + 0.5px), transparent calc(65% + 0.5px));
   --costume-tip-background: var(--card);
-  --costume-tip-border: initial;
+  --costume-tip-border: 1px solid var(--costume-tile-border-color);
   --costume-tip-shadow: 0 6px 18px color-mix(in oklch, var(--costume-ornament) 25%, transparent);
+  --costume-piece-height: 64px;
   --costume-icon-stroke: 1.9;
   --costume-icon-cap: round;
   --costume-icon-join: round;
@@ -81,7 +83,7 @@
   --costume-eyebrow-color: oklch(0.8903 0.1739 171.269);
   --costume-eyebrow-shadow: 0 0 10px color-mix(in oklch, var(--costume-accent) 60%, transparent);
   --costume-primary-glow: 0 0 20px color-mix(in oklch, var(--costume-ornament) 70%, transparent);
-  --costume-accent: oklch(0.8903 0.1739 171.269);
+  --costume-accent: var(--accent);
   --costume-chart-line-filter: drop-shadow(0 0 4px color-mix(in oklch, var(--foreground) 45%, transparent));
   --costume-tip-background: var(--muted);
   --costume-tip-shadow: 0 0 18px color-mix(in oklch, var(--costume-ornament) 60%, transparent);

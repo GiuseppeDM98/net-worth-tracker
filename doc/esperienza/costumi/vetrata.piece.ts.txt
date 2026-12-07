@@ -2,8 +2,8 @@ import { MONTH_NAMES } from '@/lib/constants/months';
 import { selectCostumeYear } from '@/lib/utils/costumeYear';
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
 
-/** A month's glass: closed higher, closed lower, the current month, clear (to come, level, or without a snapshot). */
-export type RosePane = 'rise' | 'fall' | 'now' | 'open';
+/** A month's glass: closed higher, closed lower, the current month, grey (closed level, or with no change to read: without a snapshot, or right after one), clear (still to come). */
+export type RosePane = 'rise' | 'fall' | 'now' | 'level' | 'open';
 
 export interface YearRose {
   year: number;
@@ -11,17 +11,18 @@ export interface YearRose {
   panes: RosePane[];
   /** 0–11. */
   currentIndex: number;
-  /** «sei mesi chiusi in salita, uno in discesa, agosto in corso». */
+  /** «sei mesi chiusi in salita, uno in discesa, uno senza variazione, novembre in corso». */
   summary: string;
 }
 
 const COUNT_WORDS = ['nessuno', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici'];
 
-/** The year in words: the closed months that rose, the ones that fell, the month in progress (1–12). */
-export function describeYearRose(rises: number, falls: number, currentMonth: number): string {
+/** The year in words: the closed months that rose, the ones that fell, the ones with no change to show, the month in progress (1–12). */
+export function describeYearRose(rises: number, falls: number, levels: number, currentMonth: number): string {
   const parts: string[] = [];
   if (rises > 0) parts.push(rises === 1 ? 'un mese chiuso in salita' : COUNT_WORDS[rises] + ' mesi chiusi in salita');
   if (falls > 0) parts.push(rises > 0 ? COUNT_WORDS[falls] + ' in discesa' : falls === 1 ? 'un mese chiuso in discesa' : COUNT_WORDS[falls] + ' mesi chiusi in discesa');
+  if (levels > 0) parts.push(rises > 0 || falls > 0 ? COUNT_WORDS[levels] + ' senza variazione' : levels === 1 ? 'un mese senza variazione' : COUNT_WORDS[levels] + ' mesi senza variazione');
   parts.push(MONTH_NAMES[currentMonth - 1].toLowerCase() + ' in corso');
   return parts.join(', ');
 }
@@ -32,9 +33,10 @@ export function selectYearRose(overview: DashboardOverviewPayload): YearRose | n
   if (!year) return null;
   const panes = year.months.map((month): RosePane => {
     if (month.current) return 'now';
-    if (month.change === null || month.change === 0) return 'open';
+    if (month.month > year.currentMonth) return 'open';
+    if (month.change === null || month.change === 0) return 'level';
     return month.change > 0 ? 'rise' : 'fall';
   });
   const count = (state: RosePane) => panes.filter((pane) => pane === state).length;
-  return { year: year.year, panes, currentIndex: year.currentMonth - 1, summary: describeYearRose(count('rise'), count('fall'), year.currentMonth) };
+  return { year: year.year, panes, currentIndex: year.currentMonth - 1, summary: describeYearRose(count('rise'), count('fall'), count('level'), year.currentMonth) };
 }

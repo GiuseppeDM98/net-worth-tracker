@@ -4,7 +4,7 @@
 > sentences, the meter's `marketByAsset`) and ESP-06 (the export of `fetchExpenses`). Feeds ESP-12 (edit, remove,
 > restore), ESP-13 and ESP-14 (the surfaces). Adds contracts C13 (`types/monthNote.ts`), C14
 > (`lib/server/monthNoteStore.ts`), C15 (`lib/utils/monthNoteText.ts`). Written on 2026-12-05; every `file:line`
-> is cited @ a17ae44d (the function's name is the anchor). Owner's point 7; decisions 37, 49, 50, 56, 57, 58, 60.
+> is cited @ a17ae44d (the function's name is the anchor). Owner's point 7; decisions 37, 49, 50, 56, 57, 58, 60, 125.
 
 ## 1. The problem today (evidence on the code)
 
@@ -74,7 +74,9 @@ around a fact found on the web, with its source. A command writes the note of on
 7. A missing snapshot of either month writes nothing and frees the month. Proof: S5, R3.
 8. One account's failure never stops the others; the run stops claiming after 200 seconds and says how many
    accounts it left. Proof: R4.
-9. `POST /api/cron/month-notes` with the secret writes the note of one closed month of one account: a dry run by
+9. `POST /api/cron/month-notes` exists on a development server only (decision 125: with `NODE_ENV` other than
+   `development` it answers 404 before the secret is read — online the route has its cron's GET and nothing
+   else). There, with the secret, it writes the note of one closed month of one account: a dry run by
    default (the jolts and the headline, no model, no write), refuses a month that is not closed, the demo account
    and — without `replace` — a month that already has a note. Proof: R5.
 10. A client reads its own account's notes and writes none. Proof: the rules block and `__tests__/mirrorCollections.test.ts` green; phase B.
@@ -97,7 +99,8 @@ market note) · 60 (a manual `npm run` command for one closed month: a probe tha
 - (c) «Once per month» is the existing ledger `emailDeliveries` with the kind `month-note` — claimed, confirmed,
   released as an email — not a status inside the note: a quiet month leaves a ledger row and no note document.
 - (d) Model: Sonnet 5.5 (`MONTH_NOTE_MODEL`), adaptive thinking, `effort: 'high'` as the other Sonnet surfaces,
-  `max_tokens` 4.000, plain text, `.finalMessage()`, the server-side fallback beta.
+  `max_tokens` 16.000 (thinking and text together, the monthly email's budget), plain text, `.finalMessage()`,
+  the server-side fallback beta.
 - (e) Two calls: the prose (no tools), then — market months only — the fact (web search). The fact is searched
   once per run and month and direction, shared by every account of the run.
 - (f) One attempt a day, three days; the third day's failure writes the `'app'` note.
@@ -201,7 +204,8 @@ import type { MonthShockResult } from '@/lib/utils/monthShock';
 import { describeShockAlso, describeShockDetail, describeShockHeadline } from '@/lib/utils/monthNoteNarrative';
 
 export const MONTH_NOTE_MAX_CHARS = 400;
-export const MONTH_NOTE_MAX_TOKENS = 4000;
+/** Thinking and text together, as the monthly email and the spending review. */
+export const MONTH_NOTE_MAX_TOKENS = 16000;
 export const MARKET_FACT_MIN_CHARS = 15;
 export const MARKET_FACT_MAX_CHARS = 110;
 export const MARKET_FACT_MAX_SEARCHES = 2;
@@ -215,8 +219,9 @@ export const MONTH_NOTE_WORLD_WORDS = /\b(dazi|guerr\w*|inflazion\w*|recession\w
 
 const MARKUP = /[*_#`\[\]<>]|https?:|www\./i;
 const ABOUT_THE_READER = /\b(tu|tuo|tua|tuoi|tue|portafoglio|patrimonio|investiment\w*|risparmi\w*)\b/i;
-const RISING_WORDS = /\b(sal[ie]\w*|rialz\w*|record|guadagn\w*|rimbalz\w*|cresc\w*)\b/i;
-const FALLING_WORDS = /\b(sces\w*|scend\w*|croll\w*|cal[oia]\w*|ribass\w*|pers\w*|perd\w*|cadut\w*)\b/i;
+// «salienti» and «persone» are no direction: the two verbs are matched by their forms, not by their stem.
+const RISING_WORDS = /\b(sal(?:e|it|ir|gon|end)\w*|rialz\w*|record|guadagn\w*|rimbalz\w*|cresc\w*)\b/i;
+const FALLING_WORDS = /\b(sces\w*|scend\w*|croll\w*|cal[oia]\w*|ribass\w*|pers[aoie]|perd\w*|cadut\w*)\b/i;
 
 export const MONTH_NOTE_SYSTEM = `Scrivi una nota breve su un mese del patrimonio di una famiglia italiana, per chi la rileggerà tra anni. Ricevi i fatti del mese, già misurati dall'app.
 
@@ -316,7 +321,7 @@ export const MONTH_NOTE_MODEL = 'claude-sonnet-5-5';
 ### 4.2 Server — the reader
 
 `lib/services/assistantMonthContextService.ts`: `export` on `fetchSnapshots`, `fetchAssets`,
-`fetchPortfolioDocuments` (and on `fetchExpenses` if ESP-06 has not landed); `fetchSettings` returns one more
+`fetchPortfolioDocuments` (`fetchExpenses` is exported by ESP-06, `fetchSettings` already is); `fetchSettings` returns one more
 field, `pensionReturnStartMonth: data.pensionReturnStartMonth` (its comment: the Driver's pension start, Storico's).
 
 ```ts
@@ -402,6 +407,7 @@ export async function requestMonthNoteProse(result: MonthShockResult): Promise<{
     const message = await anthropic.beta.messages
       .stream({ ...REQUEST_BASE, system: MONTH_NOTE_SYSTEM, messages: [{ role: 'user', content: formatMonthShockForPrompt(result) }] })
       .finalMessage();
+    console.info(`[month-note] usage: ${message.usage.input_tokens} in, ${message.usage.output_tokens} out, ${message.usage.server_tool_use?.web_search_requests ?? 0} searches`);
     const text = readMonthNoteProse(readCompleteEmailComment(message, MONTH_NOTE_MODEL, 'month-note'));
     if (text === null) console.warn('[month-note] prose rejected by the checks');
     return text === null ? null : { text, model: message.model };
@@ -411,9 +417,9 @@ export async function requestMonthNoteProse(result: MonthShockResult): Promise<{
   }
 }
 
-/** The first citation of the answer that comes from an allowlisted domain. */
-function firstNewsCitation(message: BetaMessage): { url: string; domain: string } | null {
-  for (const block of message.content) {
+/** The first citation of the answer's blocks that comes from an allowlisted domain. */
+function firstNewsCitation(blocks: BetaMessage['content']): { url: string; domain: string } | null {
+  for (const block of blocks) {
     if (block.type !== 'text') continue;
     for (const citation of block.citations ?? []) {
       if (citation.type !== 'web_search_result_location') continue;
@@ -427,9 +433,12 @@ function firstNewsCitation(message: BetaMessage): { url: string; domain: string 
 /** The answer of the fact call as a stored fact, or null: only `end_turn`, a valid clause AND an allowlisted citation. */
 export function readMarketFact(message: BetaMessage, direction: 'down' | 'up'): MonthNoteMarketFact | null {
   if (message.stop_reason !== 'end_turn') return null;
-  const raw = message.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
+  // The model may write before it searches («Cerco notizie…»): the answer is what follows the last search result.
+  const lastResult = message.content.map((block) => block.type).lastIndexOf('web_search_tool_result');
+  const answer = message.content.slice(lastResult + 1);
+  const raw = answer.map((block) => (block.type === 'text' ? block.text : '')).join('');
   const text = readMarketFactText(raw, direction);
-  const source = firstNewsCitation(message);
+  const source = firstNewsCitation(answer);
   return text !== null && source ? { text, sourceUrl: source.url, sourceDomain: source.domain } : null;
 }
 
@@ -447,6 +456,7 @@ export async function requestMarketFact(year: number, month: number, direction: 
         messages: [{ role: 'user', content: formatMarketFactRequest(year, month, direction) }],
       })
       .finalMessage();
+    console.info(`[month-note] usage: ${message.usage.input_tokens} in, ${message.usage.output_tokens} out, ${message.usage.server_tool_use?.web_search_requests ?? 0} searches`);
     const fact = readMarketFact(message, direction);
     console.info(`[month-note] market fact ${year}-${month}: ${fact ? `kept (${fact.sourceDomain})` : `dropped (stop_reason ${message.stop_reason})`}`);
     return fact;
@@ -582,7 +592,8 @@ import { getItalyDateIso } from '@/lib/utils/dateHelpers';
  * GET /api/cron/month-notes — daily at 21:00 UTC. On the first three Italian days of a month it reads the month
  * just closed for every account and writes the AI's note when the month had a jolt (the rule of `lib/utils/monthShock.ts`), once: the
  * ledger is `emailDeliveries`, kind `month-note`. Nothing with the AI off, nothing for the demo account.
- * POST — the manual command (`npm run month-note`): one closed month of one account, a dry run by default.
+ * POST — the manual command (`npm run month-note`): one closed month of one account, a dry run by default. It
+ * exists on a development server only (decision 125): a deployment answers 404 before the secret is read.
  * Both require CRON_SECRET via the Authorization header.
  */
 export const maxDuration = 300;
@@ -624,6 +635,7 @@ export async function GET(request: NextRequest) {
     notes[await writeDueNote(userDoc.id, due, now, marketFact)] += 1;
   }
   if (notes.left > 0) console.warn(`[cron] month-notes: ${notes.left} accounts left for the next run (${due.periodKey})`);
+  console.info(`[cron] month-notes ${due.periodKey}: notes`, notes);
   return NextResponse.json({ success: true, notes });
 }
 
@@ -665,6 +677,8 @@ const manualSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Decision 125: no deployment answers the manual command — one surface less for anyone holding a URL.
+  if (process.env.NODE_ENV !== 'development') return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (!isAuthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const parsed = parseOr400(manualSchema, await request.json().catch(() => null));
   if (!parsed.ok) return parsed.response;
@@ -708,18 +722,21 @@ export async function POST(request: NextRequest) {
 `"month-note": "tsx scripts/monthNote.mts"`. Usage (its header):
 
 ```
-npm run month-note -- <email> <yyyy-mm>                       # dry run against http://localhost:3000: the jolts and the headline
+npm run month-note -- <email> <yyyy-mm>                       # dry run against the local server: the jolts and the headline
 npm run month-note -- <email> <yyyy-mm> --yes                 # SPENDS: calls the model (and the web for a market month), writes the note
 npm run month-note -- <email> <yyyy-mm> --yes --replace       # writes it again over an existing note
-npm run month-note -- <email> <yyyy-mm> --url=https://<host>  # another deployment (production: the owner types his host)
+npm run month-note -- <email> <yyyy-mm> --port=3100           # the local server's port, 3000 when absent
 ```
 
 It loads `.env.local` through `@next/env` (as `scripts/consulenteReset.mts › admin`, 44–65), reads `CRON_SECRET`
-(missing → an error naming it), prints `target: <origin of the URL>` and `month: <yyyy-mm>` before the request,
-sends `POST <url>/api/cron/month-notes` with `Authorization: Bearer <CRON_SECRET>` and the JSON body
-`{ email, period, dryRun: !yes, replace }`, prints the answer's `outcome`, `headline`, each jolt on a line, `text`
+(missing → an error naming it), prints `target: http://localhost:<port>` and `month: <yyyy-mm>` before the
+request, sends `POST http://localhost:<port>/api/cron/month-notes` with `Authorization: Bearer <CRON_SECRET>` and the JSON body
+`{ email, period, dryRun: !yes, replace }`, prints the answer's `outcome`, `headline`, each jolt on a line as `<kind> <amount>` followed by its JSON
+(`JSON.stringify(shock)`), `text`
 and `marketFact`, and after a dry run the line «dry run: no model called, nothing written. Re-run with --yes (a
-probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. It imports no module of `lib/`.
+probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. It imports no module of `lib/`. The command has no
+`--url` and no other host than `localhost` (decision 125): the route's POST answers only a development server
+(`npm run dev`, `npm run dev:emulator`), so a 404 means the target is a build.
 
 ### 4.7 Rules, mirror, the four places
 
@@ -736,8 +753,9 @@ probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. I
 - `vercel.json`: a fifth entry `{ "path": "/api/cron/month-notes", "schedule": "0 21 * * *" }`;
   `__tests__/vercelConfig.test.ts`: the list of five (its title: «the five crons … the month notes an hour after
   the review»), `'month-notes'` in the `maxDuration` `it.each` (73), the header's «four» → «five».
-- README.md § Deployment (after 341), SETUP.md § Step 5 (the JSON at 591 and the list at 602), DOCKER.md § Cron
-  Jobs (the description 157, the table 172, the crontab 189, the crond 208): the fifth cron, «the AI's note on the
+- README.md § Deployment (335 and 337: «four» → «five», and «the month notes» in 335's list; the new line after
+  341), SETUP.md § Step 5 (the JSON at 591 and the list at 602), DOCKER.md § Cron Jobs (151 «four» → «five», the
+  description 157, the table 172, the crontab 189, the crond 208): the fifth cron, «the AI's note on the
   month just closed, when it had a jolt; needs `ANTHROPIC_API_KEY`».
 
 ## 5. Constraints and traps
@@ -767,20 +785,27 @@ probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. I
 | --- | --- | --- | --- |
 | U1 | monthNoteSchedule (new) | days 1–3 → the closed month, `isLastAttempt` on day 3 only; day 4 → null; 2 January → December of the year before; `isClosedMonth`: last month true, the running month false, «2026-13» false | `isLastAttempt` on day 2 |
 | U2 | monthNoteText (new) | `readMonthNoteProse`: a clean text kept with its whitespace folded; rejected: empty, 401 characters, «il 3% in più», «**forte**», «vedi https://…», «colpa dei dazi», «la BCE» | drop the digit test |
-| U3 | monthNoteText | `readMarketFactText`: «le borse sono scese dopo l'annuncio di nuovi dazi americani.» kept without its full stop for `down`, rejected for `up`; rejected: `NESSUNO`, 14 and 111 characters, a digit, «il tuo portafoglio»; `newsDomainOf`: `https://www.reuters.com/x` → `reuters.com`, `https://it.reuters.com/x` → `reuters.com`, `https://notreuters.com/x` → null, `reuters.com.evil.io` → null, a non-URL → null | match the domain with `includes` |
-| U4 | monthNoteText | `formatMonthShockForPrompt` of ESP-10's `deed` and `two-jolts` stories: the month, the headline, the detail, «Nello stesso mese», the seven parts; `formatMarketFactRequest(2027, 2, 'down')` names «dal 1 al 28 febbraio 2027» and «scesi»; `describeMarketFact`, `describeMarketFactSource` | print `parts.taxes` unsigned-positive |
+| U3 | monthNoteText | `readMarketFactText`: «le borse sono scese dopo l'annuncio di nuovi dazi americani.» kept without its full stop for `down`, rejected for `up`; rejected: `NESSUNO`, 14 and 111 characters, a digit, «il tuo portafoglio»; a clause holding «persone» kept for `up` and one holding «salienti» kept for `down`, «le borse hanno perso terreno per i timori sui dazi» rejected for `up`; `newsDomainOf`: `https://www.reuters.com/x` → `reuters.com`, `https://it.reuters.com/x` → `reuters.com`, `https://notreuters.com/x` → null, `reuters.com.evil.io` → null, a non-URL → null | match the domain with `includes` |
+| U4 | monthNoteText | `formatMonthShockForPrompt` of ESP-10's `deed` and `two-jolts` stories: the month, the headline, the detail, «Nello stesso mese», the seven parts; `formatMarketFactRequest(2027, 2, 'down')` names «dal 1 al 28 febbraio 2027» and «scesi». In `__tests__/monthNoteNarrative.test.ts` (ESP-10's file): `describeMarketFact`, `describeMarketFactSource` | print `parts.taxes` unsigned-positive |
 | U5 | assistantMonthContextService | `fetchSettings` returns the stored `pensionReturnStartMonth` | drop the field |
-| M1 | monthNoteModel (new; SDK mocked as `__tests__/spendingReviewEmailService.test.ts`, 22–37) | prose: the request carries `MONTH_NOTE_MODEL`, the beta, `fallbacks`, no tools, the system and the user turn; a clean `end_turn` → `{ text, model }`; `refusal`, `max_tokens`, a text with a digit, a throw → null. Fact: the request carries ONE tool with `allowed_domains` equal to the allowlist and `max_uses` 2; text blocks with a `web_search_result_location` citation on `reuters.com` → the fact; the same with a citation on another host → null; no citation → null; `pause_turn` → null; a throw → null | read the citation of any host |
+| M1 | monthNoteModel (new; SDK mocked as `__tests__/spendingReviewEmailService.test.ts`, 22–37) | prose: the request carries `MONTH_NOTE_MODEL`, the beta, `fallbacks`, no tools, the system and the user turn; a clean `end_turn` → `{ text, model }`; `refusal`, `max_tokens`, a text with a digit, a throw → null. Fact: the request carries ONE tool with `allowed_domains` equal to the allowlist and `max_uses` 2; text blocks with a `web_search_result_location` citation on `reuters.com` → the fact; the same with a citation on another host → null; no citation → null; `pause_turn` → null; a throw → null; a text block BEFORE the last `web_search_tool_result` («Cerco notizie…») is not read, nor is its citation; each answer logs one `[month-note] usage:` line | read the citation of any host |
 | S1 | monthNoteService (new; the reader and the model mocked) | `quiet` for a month with no jolt: no model call, no write | call the model before the jolt test |
 | S2 | monthNoteService | a `deed` month → `written`, the stored note has `origin: 'ai'`, the facts, the text, `marketFact: null`, `model`; the market lookup is never called | search the web for a spending month |
 | S3 | monthNoteService | the prose null: `isLastAttempt: false` → `retry`, nothing written; `true` → `written-app`, `origin: 'app'`, `text: null`, `model: null`, no market lookup even for a market month | write the `'app'` note on the first day |
 | S4 | monthNoteService | a `market-fall` month → the lookup called once with (`year`, `month`, `'down'`) and its fact stored; `createMarketFactLookup` asks the model once for two accounts of the same month and direction, twice for two directions | key the cache by month alone |
-| S5 | monthNoteService, monthNoteReader (new; `__tests__/fixtures/fakeAdminDb.ts`) | the reader returns null without the previous snapshot; reads the expenses from the first day of the month twelve before to the month's end; passes the stored pension start to the meter; `no-snapshot` from the service; `dryRun` → `dry`, no model, no write | read the month's expenses alone |
+| S5 | monthNoteService, monthNoteReader (new; `server-only`, `@/lib/firebase/config` and `@/lib/services/assistantMonthContextService` mocked — the five fetchers answer invented fixtures and record their arguments; `fakeAdminDb` has no `where`, `orderBy` nor subcollection, so it is not used here) | the reader returns null without the previous snapshot; reads the expenses from the first day of the month twelve before to the month's end; passes the stored pension start to the meter; `no-snapshot` from the service; `dryRun` → `dry`, no model, no write | read the month's expenses alone |
 | R1 | cronMonthNotes (new; as `__tests__/cronSpendingReview.test.ts`) | 401 without the secret; day 4 → zero reads; `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` → zero reads; no key → zero reads; the demo uid counted `skipped`, never claimed | read the users before the gate |
 | R2 | cronMonthNotes | `written` → claimed with `month-note` and confirmed; `quiet` → confirmed; a second run → `skipped` (the claim refuses) | release a quiet month |
 | R3 | cronMonthNotes | `retry` and `no-snapshot` → released, counted `skipped`; `isLastAttempt` passed true on day 3 only | confirm a `retry` |
 | R4 | cronMonthNotes | one account's throw → released, `errors`, the next account still served; past 200 s (a faked clock) the remaining accounts are `left` and never claimed | stop the loop on a throw |
-| R5 | cronMonthNotes | POST: 401; a bad body 400; the running month 400; an unknown email 404; the demo 403; an existing note without `replace` 409; a dry run answers the headline and writes nothing; `dryRun: false` writes and records the ledger with `manual` | consult the ledger in POST |
+| R5 | cronMonthNotes | POST with `NODE_ENV` as Vitest leaves it (`test`) and again stubbed to `production`: 404 with the right secret, nothing read. With `vi.stubEnv('NODE_ENV', 'development')`: 401; a bad body 400; the running month 400; an unknown email 404; the demo 403; an existing note without `replace` 409; a dry run answers the headline and writes nothing; `dryRun: false` writes and records the ledger with `manual`; with a `sent` ledger row already on the period (the cron confirmed a quiet month), `dryRun: false` still writes the note and the row gains `manual: true`; `dryRun: false` with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false`, and again with no `ANTHROPIC_API_KEY` → 409, no user resolved, nothing written; a dry run with the AI off still answers the headline | consult the ledger in POST; drop the AI gate of POST; drop the development gate |
+
+Every test that imports a `lib/server/monthNote*.ts` module mocks `server-only` and `@/lib/firebase/config` as
+`__tests__/cronSpendingReview.test.ts` does (16–17); R1–R5 mock `@/lib/server/monthNoteService` and
+`@/lib/server/monthNoteStore` (`readMonthNote`) and keep the REAL ledger on `fakeAdminDb`.
+
+| # | File | Asserts | Mutation that must turn it red |
+| --- | --- | --- | --- |
 | V1 | vercelConfig, mirrorCollections | five crons, `month-notes` at `0 21 * * *` with 300 s; `monthNotes` walked by the mirror | — (the existing tests turn red until the lists are updated) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
@@ -789,11 +814,15 @@ A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones,
 B. On the emulators (`dev:emulator` on :3000, a throwaway seed with ESP-10's `deed` household written through the
 Admin SDK — invented figures): `npm run month-note -- <fixture email> <yyyy-mm>` prints the dry run with the
 headline of the deed; a client read of `monthNotes/{uid}/months/{yyyy-mm}` as another account is denied, as the
-owner allowed, a client write denied (a throwaway script on the rules emulator). C. The cron by hand on the
-emulators with the model STUBBED at the SDK boundary (an env-free throwaway script that calls `writeMonthNoteFor`
-with mocked `monthNoteModel`): the document's shape read back. D. `GET /api/cron/month-notes` with the secret on a
+owner allowed, a client write denied (a throwaway script on the rules emulator). C. The writing by hand on the
+emulators with NO model: a throwaway `scripts/<x>.tmp.mts` run with `npx tsx --conditions=react-server`, the
+emulator env of `dev:emulator` (Admin and client, doc/guide/e2e-emulatori.md) and `ANTHROPIC_API_KEY` unset, calls
+`writeMonthNoteFor(uid, period, now, { isLastAttempt: true, marketFact: async () => null })` on the `deed`
+household: the prose call fails, the `'app'` note is written, and the document is read back (`origin: 'app'`,
+`facts`, `text: null`, `writtenAt` a Timestamp). The `'ai'` shape is S2's. D. `GET /api/cron/month-notes` with the secret on a
 day after the third → `{ written: 0, … }` and no read in the emulator's log. E. Nothing on screen (no surface yet).
-**F — probes that SPEND, each only on the owner's yes**: (1) on the mirror (WORKFLOW.md § 3), `npm run month-note
+**F — probes that SPEND, each only on the owner's yes, on the local server alone (decision 125)**: (1) on the
+mirror (WORKFLOW.md § 3), `npm run month-note
 -- <his email> <a closed month he names> --yes`: one prose call, an estimate of 0,02–0,04 $; (2) the same on a
 month whose largest jolt is the market, if his history has one: the prose call plus the fact call with two
 searches, about 0,10 $ in all (decision 58). The `usage` of each answer is logged
@@ -801,9 +830,7 @@ searches, about 0,10 $ in all (decision 58). The `usage` of each answer is logge
 doc/guide/nota-ai.md with its date. He reads the two notes: the words are his to judge. G. The throwaway seed and
 scripts deleted, `npm run mirror:remove`.
 
-The `usage` log line is part of this spec: `requestMonthNoteProse` and `requestMarketFact` print
-`message.usage.input_tokens`, `message.usage.output_tokens` and
-`message.usage.server_tool_use?.web_search_requests ?? 0` after each answer.
+The `usage` log line is part of this spec (§ 4.3, the `console.info` after each `.finalMessage()`; M1).
 
 ## 8. Putting it into service
 
@@ -813,7 +840,8 @@ The `usage` log line is part of this spec: `requestMonthNoteProse` and `requestM
   Self-hosters add the fifth line by hand (DOCKER.md).
 - No migration, no index (the documents are read by path).
 - PR `develop` → `main` at the end of this spec (index § 8): from then the production cron runs; the first
-  result is a line of the function's log, `notes: { written, quiet, … }`.
+  result is the line `[cron] month-notes <yyyy-mm>: notes { written, quiet, skipped, errors, left }` of the
+  function's log. No command reaches production (decision 125): there a note is written by the cron alone.
 
 ## 9. Documentation
 
@@ -822,16 +850,22 @@ The `usage` log line is part of this spec: `requestMonthNoteProse` and `requestM
   shared market fact, the 200 s budget, the store and its type, the manual command, the cost per note (estimate
   until F writes the measured one); § Per-page blind spots: a quiet month leaves a ledger row and no document; an
   account left out for three days has no note; a month whose snapshot is written after the third has no note
-  (the command writes it); the fact is the same for every account of a run; a market month with no allowlisted
-  source has no market sentence.
-- `doc/guide/server.md` — «Five crons», the month notes' line; «A new cron is written in four places» unchanged;
+  (the command writes it, from a development server alone — decision 125); the fact is the same for every
+  account of a run; a market month with no allowlisted source has no market sentence; a later correction of the
+  month's snapshot or rows leaves the note as written (ESP-12's «Modifica» and «Rimuovi» change it;
+  `npm run month-note -- … --yes --replace` writes it again, on a local server).
+- `doc/guide/server.md` — «Five crons», the month notes' line, `month-notes` in the cron routes' list of § Files
+  (7), the POST that answers a development server only; «A new cron is written in four places» unchanged;
   the ledger serves a non-email kind; the server reads `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` in ONE place, this cron.
 - `doc/guide/email-pdf.md` — the ledger's kinds list gains `month-note`.
-- `doc/guide/assistente.md` (324) and AGENTS.md (544) — the exception sentence of § 5; AGENTS.md § 3 stub.
+- `doc/guide/assistente.md` (324) and AGENTS.md (544) — the exception sentence of § 5; AGENTS.md § 3 — the
+  nota-ai stub written by ESP-10 gains one clause: the `month-notes` cron, the store
+  `monthNotes/{uid}/months/{yyyy-mm}`, `npm run month-note`.
 - `doc/guide/storico.md` — `fetchSettings` returns the pension start: the server's Driver equals Storico's.
 - `doc/guide/impostazioni.md` § Settings — the eighth place gains the field.
 - `lib/constants/aiModels.ts` header — the fourth prose surface and its `end_turn` branch.
-- README.md § AI (the note in one sentence: what it is, when it is written, that it can be removed), CLAUDE.md
+- README.md § Key Features › Historical Analysis (a bullet beside the «AI Assistant» one of Performance Analytics:
+  the note in one sentence — what it is, when it is written, that it can be removed), CLAUDE.md
   («Latest» replaced; Data & Integrations: Sonnet 5.5 also for the month note), SETUP.md, DOCKER.md (§ 4.7).
 - `doc/esperienza/README.md` § 6 — the row of 11 to `implemented`.
 
@@ -844,7 +878,7 @@ The `usage` log line is part of this spec: `requestMonthNoteProse` and `requestM
 - A per-account switch, a «Rigenera» button → not planned (decision (g); the command with `--replace` is the
   owner's regeneration).
 - Notes for the months already closed → not planned as a batch (the command, one month at a time, on his yes).
-- A DESIGN.md amendment → ESP-13 (the first surface that shows the accent outside the AI Surfaces).
+- A DESIGN.md amendment → ESP-12 (the dialog that first carries the accent outside the AI Surfaces).
 
 ## 11. The prompt that implements it
 
@@ -900,10 +934,11 @@ test, lo stub nel collaudo C): nessuna chiamata vera prima della fase F. Le sond
 SPENDONO (circa 0,03 $ una nota, circa 0,10 $ una nota di mercato con la ricerca web): ognuna parte
 solo col mio sì, e mi dici prima quale mese e quanto costa.
 
-Fermati e chiedimi se: `web_search_20260209` rifiuta `allowed_domains` nei tipi dell'SDK installato o
-la sonda F risponde 400 su un dominio della lista (mi mostri l'errore: la lista è una scelta
-reversibile, la cambio io); il registro emailDeliveries ha un vincolo sul `kind` che rifiuta `month-note`;
-una frase dei due prompt o di «È il mese in cui …» ti sembra sbagliata (le parole sono mie).
+Fermati e chiedimi se: la sonda F risponde 400 su un dominio della lista (mi mostri l'errore: la lista
+è una scelta reversibile, la cambio io); una frase dei due prompt o di «È il mese in cui …» ti sembra
+sbagliata (le parole sono mie). (I tipi dell'SDK 0.115.0 accettano `allowed_domains`; il `kind` del
+registro è una stringa libera.) Il comando `npm run month-note` parla solo con il server locale
+(decisione 125): non aggiungere `--url` né un altro host.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto», una sonda
 alla volta). Messa in servizio: § 8 (le regole Firestore le pubblico io, una riga). Un branch, un
@@ -913,4 +948,4 @@ develop, ricordami la PR develop → main (regola dell'indice § 8).
 
 Model: **Opus 5.5**, effort **medium** — an L spec: a new cron, a new store with its rules, three shared
 contracts (C13–C15), a model surface with web search and untrusted output, and a written exception to a repo
-rule. Estimated size: L (11 new source files, 8 touched, 5 documents of deployment, 16 tests).
+rule. Estimated size: L (9 new source files and 6 new test files, 8 touched, 5 documents of deployment, 17 tests).

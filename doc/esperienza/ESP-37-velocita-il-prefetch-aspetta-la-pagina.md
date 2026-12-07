@@ -13,30 +13,38 @@
   AGENTS.md:323-325).
 - **On a slow link that download shares the line with the page's own reads.** Measured at 390 on `4g-lento`,
   where the links in view are the three of the bottom pill: with the prefetch off the first figure arrives
-  1046 ms earlier on Cashflow, 2216 on Storico, 2285 on FIRE, 2379 on Compravendita, 2481 on Previdenza, 2607 on
+  1046 ms earlier on Cashflow, 2216 on Storico, 2285 on FIRE, 2379 on Compravendita (its `calm`: the path's first
+  screen has no figure), 2481 on Previdenza, 2607 on
   Rendimenti; 210–580 KB of other routes' code are not transferred before it; Auth does not move.
 - **The probe is not a design**: with the prefetch off for good, the next page pays its code at the tap.
 
 ## 2. Goal and acceptance criteria
 
-| `4g-lento`, 390, first access — first figure | Today (A) | Probe (B) | Bound |
+| `4g-lento`, 390, first access — first figure (Compravendita: `calm`) | A @ a17ae44d | Probe B @ a17ae44d | Bound |
 | --- | --- | --- | --- |
-| Cashflow | 10304 ms | 9258 | ≤ 9560 |
-| Rendimenti | 9863 | 7256 | ≤ 7560 |
-| Storico | 18142 | 15926 | ≤ 16230 |
-| FIRE | 13223 | 10938 | ≤ 11240 |
-| Previdenza | 8713 | 6232 | ≤ 6530 |
-| Compravendita | 14798 | 12419 | ≤ 12720 |
-| A tap on a pill link 5 s after the figures → the next page's first figure | measured in § 7 A | — | ≤ today + 10% |
+| Cashflow | 10304 ms | 9258 | ≤ the day's B + 300 ms |
+| Rendimenti | 9863 | 7256 | ≤ the day's B + 300 ms |
+| Storico | 18142 | 15926 | ≤ the day's B + 300 ms |
+| FIRE | 13223 | 10938 | ≤ the day's B + 300 ms |
+| Previdenza | 8713 | 6232 | ≤ the day's B + 300 ms |
+| Compravendita | 14798 | 12419 | ≤ the day's B + 300 ms |
+| Accumulo (`?tab=accumulo`), the verdict | measured in § 7 A | — | ≤ the day's before + 300 ms |
+| A tap on a pill link 5 s after the figures → the next page's first figure (scenario `navigazione`) | measured in § 7 A | — | ≤ the day's before + 10% |
 
-1. No route is prefetched before the page has been quiet — signed in, the cache restored, no query fetching —
-   for one second. Proof: U1, U2, X1.
+The two columns @ a17ae44d are the evidence the move was planned on, not the bound: the specs implemented before
+this one move these very surfaces. The bound is read on the day (criterion 5).
+
+1. No route is prefetched for being in view before the page has been quiet — signed in, the cache restored, no
+   query fetching — for one second (an intent, criterion 3, is the exception). Proof: U1, U2, X1.
 2. From then on Next prefetches the links in view exactly as today, for the rest of the document's life.
    Proof: U2, X1.
 3. A pointer entering a link, a touch starting on it or the keyboard focusing it prefetches that route at
    once, ready or not. Proof: U2.
 4. A page that never falls quiet is ready all the same after twenty seconds. Proof: U1.
-5. The bounds of the table (each within 300 ms of the probe). Proof: phase A.
+5. The bounds are re-based on the day: on `develop`, before any change, the before (A) and the probe B (the one
+   token `prefetch={false}` on `SceneLink`'s `<Link>`, built with `perf:build`, taken out with the inverse edit
+   after the run) are measured with the same command; each surface's after is within 300 ms of that day's B.
+   Proof: phase A.
 
 ## 3. Decisions
 
@@ -149,7 +157,10 @@ The component's comment says what it now holds. Next's link registers itself aga
   the prefetch waits for them as well — the code is in the HTTP cache then, and nothing is lost.
 - **A lazy tab between two reads** (Allocazione › Accumulo: the tab's chunk, then its queries) can leave more
   than a second of quiet on a slow link: the prefetch starts and shares the line with that tab's reads. Not
-  closed here; the measure of § 7 A includes `accumulo` and says how much.
+  closed here; the measure of § 7 A includes `accumulo`, the table's row bounds it (≤ the day's before + 300
+  ms on the verdict), and the measured delay is written in doc/guide/accumulo.md § Per-page blind spots.
+- **Panoramica is a dynamic route** (the page with its figures in the HTML): what Next prefetches for it is its
+  `loading.tsx` boundary; a tap before ready waits for the server, as any tap before a prefetch does.
 - **In development Next never prefetches**: every proof is on the production build.
 - **The store is module state**: one per document, `false` on the server; a test resets it.
 - **`router.prefetch` on intent** asks for what Next would have asked: no new request once ready.
@@ -161,21 +172,28 @@ The component's comment says what it now holds. Next's link registers itself aga
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
+| U0 | `__tests__/shellPrefetch.test.ts` (new) | `markShellPrefetchReady()` notifies each listener once and never again; an unsubscribed listener is not called; `resetShellPrefetchForTests()` returns to not ready | drop the `if (ready) return;` guard |
 | U1 | `__tests__/shellPrefetchGate.test.tsx` (new, `dom`, fake timers; Auth, `useIsRestoring` and `useIsFetching` mocked) | not ready while Auth loads, while restoring, while a query fetches; ready 1000 ms after the quiet begins, not at 999; a fetch that starts at 600 ms begins the second again; never quiet → ready at 20 000 ms from the gate; ready stays ready | start the quiet second while restoring |
 | U2 | `__tests__/sceneLink.test.tsx` (new, `dom`; `next/link` stubbed to record its props, `useRouter` mocked) | before ready the link gets `prefetch={false}`; after `markShellPrefetchReady()` it gets `undefined`; a caller's `prefetch={false}` stays `false`; before ready a pointer enter, a touch start and a focus each call `router.prefetch(href)`, after ready none does; the caller's own handlers still run | pass `prefetch` through unchanged |
-| X1 | `e2e/shell.prefetch.spec.ts` (new; production build, every Firestore request held at the gate of `e2e/cashflow.reread-hold.spec.ts:49-54`) | on Cashflow, while the reads are held, no request carries the header `next-router-prefetch` nor an `_rsc` of another route; released, within 5 s there is one for each link in view | — |
+| X1 | `e2e/shell.prefetch.spec.ts` (new; production build only — it opens with `test.skip(!E2E_ON_BUILD, 'next dev never prefetches')`, the flag of `e2e/emulator.ts:35`; every Firestore request held at the gate of `e2e/cashflow.reread-hold.spec.ts:49-54`) | on Cashflow, while the reads are held — watched for 10 s, under the gate's 20 s ceiling — no request carries the header `next-router-prefetch` nor an `_rsc` of another route; released, within 5 s there is one for each link in view | `SceneLink` passes `prefetch` through unchanged (a `next-router-prefetch` request inside the held window) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route moves more than 0.5 KB gz), emulators
-+ `perf:serve` + `e2e:seed:census` + `--step=seed`, then the measure's script, on `develop` first and on the
-branch after: `--step=times --runs=3 --profiles=4g-lento --scenarios=primo
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf
+--serve-url=http://localhost:3200` (the estimate: no route moves more than 0.5 KB gz; a ceiling that would be
+crossed follows doc/guide/velocita.md § Il ratchet e il tetto alzato — up to 1 KB gz it rises with its
+`raisedBy` and the register's row, beyond that the session stops), emulators + `e2e:seed:census` +
+`--step=seed`, then the measure's script — the most recent `misura.mjs` under `perf/misure/`, copied (index §
+7, C27) — on `develop` first, on the probe build of criterion 5 (`--label=esp-37-sonda`) and on the branch
+after: `--step=times --runs=3 --profiles=4g-lento --scenarios=primo
 --surfaces=fire,cashflow,rendimenti,previdenza,storico,compravendita,accumulo --label=esp-37-prima|esp-37-dopo`
 and the scenario added to the copy, `--scenarios=navigazione` (signed in on Panoramica at 390, the figures
-settled, five seconds, a tap on the pill's Cashflow link: from the tap to Cashflow's first figure); the table
+settled, five seconds, a tap on the pill's Cashflow link: from the tap to Cashflow's first figure; it starts cold, as `primo` does — a
+new context, IndexedDB cleared, the HTTP cache empty — on the before and on the after); the table
 of § 2 in the folder's `README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/shell
-e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
+e2e/bundle.lazy` (X1 skips itself on `next dev`), then `npm run test:e2e -- e2e/shell.prefetch` for X1 on the
+production build, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
 production build at 390 and 1440, `4g-lento`: the list of requests with their times — none for another route
 before the first figure, the routes in view after it; a tap on a link before ready still lands. D. Nothing
 visual. E. Keyboard: Tab onto a sidebar link before ready prefetches it. F. The owner on his phone, after the
@@ -187,17 +205,22 @@ No rules, no index, no migration, no flag. PR `develop` → `main`.
 
 ## 9. Documentation
 
-- `doc/guide/velocita.md` § Il prefetch dei link della shell — the prefetch waits for the page: the signal, the
-  second, the ceiling, the A/B's table; the row.
+- `doc/guide/velocita.md`, the paragraph «Il prefetch dei link della shell» (in § Baseline in vigore) —
+  rewritten: the prefetch waits for the page: the signal, the second, the ceiling, the A/B's table; a row on top
+  of the table «Le sessioni della velocità (prima → dopo)». `doc/guide/accumulo.md` § Per-page blind spots — the
+  lazy tab's quiet gap, with the measured delay.
 - AGENTS.md (323–325) — «Next prefetches every shell link's route, client chunks included» gains «once the page
   has been quiet for a second (`ShellPrefetchGate`)».
-- `doc/guide/shell.md` — `SceneLink` and the gate in § Files.
+- `doc/guide/shell.md` — § Navigation: a `SceneLink` holds Next's prefetch at `false` until `ShellPrefetchGate`
+  marks the page quiet, and prefetches on intent before; § Files: `components/layout/ShellPrefetchGate.tsx`,
+  `lib/utils/shellPrefetch.ts`.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 37 to `implemented`, with the measured afters.
 
 ## 10. Declared out of scope
 
-- Prefetching by the page's own declaration, or a lazy tab's quiet gap (§ 5).
+- Prefetching by the page's own declaration. A lazy tab's quiet gap (§ 5): measured in § 7 A on `accumulo`; its
+  heir is doc/guide/accumulo.md § Per-page blind spots.
 - Links outside the shell (a tile's link to another page keeps Next's default).
 
 ## 11. The prompt that implements it
@@ -213,7 +236,7 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
   contesto: usalo per trovare la guida giusta
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
-- Leggi doc/guide/velocita.md (§ Il prefetch dei link della shell), doc/guide/shell.md,
+- Leggi doc/guide/velocita.md (il paragrafo «Il prefetch dei link della shell»), doc/guide/shell.md,
   doc/guide/e2e-playwright.md e il README di perf/misure/2026-12-05-a17ae44d/ (§ The A/B on the
   links' prefetch) PRIMA di scrivere codice in quei domini
 - Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
@@ -241,30 +264,32 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: la misura del «prima» si prende su develop lo stesso giorno,
-sulla stessa macchina, con lo script della fotografia copiato nella cartella nuova e lo scenario
-`navigazione` aggiunto (§ 7 A). Due: ricordati che la misura occupa la macchina: dimmi quando stai
+Due cose PRIMA di scrivere codice. Uno: la misura del «prima» e quella della sonda B (criterio 5) si
+prendono su develop lo stesso giorno, sulla stessa macchina, con la `misura.mjs` più recente copiata nella
+cartella nuova e lo scenario `navigazione` aggiunto (§ 7 A). Due: ricordati che la misura occupa la macchina: dimmi quando stai
 per lanciarla, niente altro in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
 
 Implementa la spec così com'è scritta, nell'ordine: lo scenario `navigazione` nello script e la
-misura del «prima», il modulo (§ 4.1), il componente nel layout con U1 (§ 4.2), `SceneLink` con U2
+misura del «prima» e della sonda, il modulo con U0 (§ 4.1), il componente nel layout con U1 (§ 4.2), `SceneLink` con U2
 (§ 4.3), X1; poi la misura del «dopo», i documenti del § 9 e la riga 37 di doc/esperienza/README.md
-§ 6 a `implemented` con i dopo misurati. OGNI test Vitest del § 6 va visto rosso con la sua
+§ 6 a `implemented` con i dopo misurati. OGNI test nuovo del § 6 (X1 compreso, sulla build) va visto rosso con la sua
 mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
-Fermati e chiedimi se: una superficie della tabella del § 2 resta a più di 300 ms dalla sonda B; il
-tocco su un link cinque secondi dopo le cifre costa più del 10% in più di oggi; dopo il segnale Next
-non prefetcha i link in vista; un link della shell non naviga più come scena; su Accumulo il
-prefetch parte prima del verdetto e lo ritarda di più di 300 ms; una spec di e2e/shell o
+Fermati e chiedimi se: una superficie della tabella del § 2 resta a più di 300 ms dalla sonda B del giorno; il
+tocco su un link cinque secondi dopo le cifre costa più del 10% in più del prima del giorno; un tetto di
+perf/budget.json dovrebbe salire di più di 1 KB gz; dopo il segnale Next
+non prefetcha i link in vista; un link della shell non naviga più come scena; il verdetto di
+Accumulo arriva più di 300 ms dopo il prima del giorno; una spec di e2e/shell o
 e2e/bundle.lazy diventa rossa.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — one small store, one component, one link, a measure
 before and after.
-Estimated size: S (4 files of code, 2 Vitest files, 1 E2E spec, two measure chains, 3 guides).
+Estimated size: S (4 files of code, 3 Vitest files, 1 E2E spec, three measure chains, 4 guides).

@@ -2,7 +2,8 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). The LAST spec of the series: it photographs the pages
 > as the series leaves them. Depends on the twelve costume specs (ESP-44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64,
-> 66) for the themes' showcase; the main set needs none. Written on 2026-12-06; every `file:line` is cited @
+> 66) for the themes' showcase, and on ESP-70 for the captions' months (`MONTHLY_THEMES`); the main set needs
+> none. Written on 2026-12-06; every `file:line` is cited @
 > a17ae44d. Decisions **44** (all eleven redone, captions rewritten), **45** (new: Previdenza, Patrimonio,
 > Accumulo; Assistente and Consulente with fixed fake texts, no model call), **46** (the main set in Default, plus
 > one Panoramica per costume), **47** (1440, and the first screen at 390 for the composed pages), **48**
@@ -50,7 +51,7 @@
   (`npm run e2e:seed:showcase`): the census account cannot change (its budget has zero tolerance) and its nouns
   are decoys. The household is invented — «Anna e Marco» — and every figure is round (§ 4.2).
 - **The build and the server are the census's**: `npm run perf:build`, served on :3200 against the emulators. A
-  production build has no development badge; an emulator build keeps the seasonal layers off (ESP-68).
+  production build has no development badge; an emulator build keeps the seasonal layers off (`SEASON_DEFAULT_ON`).
 - **WebP through Chromium's own encoder** (`Page.captureScreenshot` over a CDP session, `format: 'webp'`,
   `quality: 82`): no new dependency. Device scale 1 at 1440, 2 at 390.
 - **One image is one viewport**: the page scrolled to a named tile where the subject is a tile, never a full-page
@@ -59,19 +60,29 @@
   and neither the Sankey nor the Scheda shows it.
 - **The phone set is one first screen per composed PAGE** of the subjects: Panoramica, Patrimonio,
   Allocazione, Analisi, Dividendi, Rendimenti, Storico, FIRE, Previdenza, Hall of Fame.
-- **File names are the product's labels**, kebab-case: `<nome>-light.webp`, `<nome>-dark.webp`,
-  `<nome>-390-light.webp`, `temi/<tema>-light.webp`. The eleven PNGs are deleted.
+- **File names**, kebab-case: `<nome>-light.webp`, `<nome>-dark.webp`, `<nome>-390-light.webp`, with `<nome>` the
+  product's label; a theme's picture is `temi/<id>-light.webp`, `<id>` its stored id in `COSTUME_THEMES`
+  (`solar-dusk` for Tramonto). The eleven PNGs are deleted.
 - **The README's block is generated** (`npm run screenshots -- --readme`) between two marker comments; captions
   live in the manifest, in English like the README.
-- **The script refuses to run before the 10th of the month**: the month's rows sit between the 2nd and the 9th,
-  and a picture of an empty month shows nothing.
-- **Optional features are off** in the fixture (Centri di Costo, Divisione, the 50/30/20 roles): the pictures
-  show what a new account sees.
+- **The script refuses to run before the 10th of the month, and in January**: the month's rows sit between the
+  2nd and the 9th, and a picture of an empty month shows nothing; in January the calendar year is nine days of
+  rows, and Analisi, its Sankey and the year's return would be all but empty.
+- **Optional features are off** in the fixture (Centri di Costo, Divisione, the 50/30/20 roles, the goal-driven
+  targets); Obiettivi is on, with its one goal: the pictures show what a new account sees once it has set a goal.
+- **FIRE has its three settings**, invented and round as the census's are: age 40, a withdrawal rate of 4%,
+  planned yearly expenses of 40 000 € — without them the calculator's verdict has no scenario to show.
+- **The pension fund's payments are `pensionContributions` documents alone**, as the census writes them: no
+  transfer row in Cashflow for the voluntary share.
+- **The fixture's password is the census's** (`test1234`): an account that exists on the emulators only.
+- **Every date of the story is relative to the run** — the coupons and the goal's deadline too — so the
+  calendar's month is never empty and the goal's state does not change from a run to the next.
 - **The Assistente's question is one whose answer does not depend on the day**: «Quanto pesa la casa sul
   patrimonio?».
-- **The showcase's captions name the theme and its month** («Vetta — January», decision 108), whether or not
-  «Cambia tema ogni mese» exists that day.
-- **No daily archive in the fixture**: the Panoramica's line is monthly.
+- **The showcase's captions name the theme and its month** («Vetta — January», decision 108), as «Cambia tema
+  ogni mese» wears them: the month is read from `MONTHLY_THEMES`.
+- **A daily archive of ninety days**, ending yesterday: Neon's piece reads it (twenty days at least, or it says
+  how many it has) and its comp draws the lit line; the Panoramica's «3M» is daily with it.
 
 **Overturned.** Nothing.
 
@@ -98,8 +109,8 @@ Two household members, **Anna** and **Marco**; every asset names one.
 | Conto corrente | cash | — | 14 000 € | Anna |
 | Conto deposito | cash | 3% a year | 25 000 € | Marco |
 | ETF azionario globale (`VWCE.DE`) | equity | 700 units at 120 € | 84 000 € | Anna |
-| BTP 2035 | bonds | 30 000 € nominal at 100, coupon 3.5%, paid in February and August | 30 000 € | Marco |
-| Oro fisico (ETC) | commodities | manual price | 5 500 € | Anna |
+| BTP 2035 | bonds | 30 000 € nominal at 100, coupon 3.5%, paid every six months (the last on the 5th of the running month) | 30 000 € | Marco |
+| Oro fisico (ETC) | commodities | type `commodity`, no ticker, `autoUpdatePrice: false` (a ticker would send the Esposizione's profile route to Yahoo: only `VWCE.DE` and `FONDOPENSIONE` are profiled by `e2e:seed:profiles`) | 5 500 € | Anna |
 | Fondo pensione (`FONDOPENSIONE`) | pension fund | — | 32 000 € | Anna |
 | Casa | real estate | — | 260 000 € | Anna |
 | Mutuo | loan on Casa | instalment 650 € a month | −120 000 € | Anna |
@@ -108,11 +119,16 @@ Derived, exported and tested: investable **190 500 €** (ETF + BTP + cash + oro
 its mortgage **140 000 €**, net worth **330 500 €**, the house's share **42%**.
 
 - **History**: 36 monthly snapshots ending last month. Snapshot `k` (0 the oldest) has a net worth of
-  `250 000 + 2 300 × k + 6 000 × sin(0.9 × k)`, rounded to the hundred; the last is set to 330 500. The house
-  stays 260 000, the mortgage falls by 500 a month to 120 000, and the rest is split among the other assets in
-  today's proportions.
-- **Ledger**: the ETF's last 12 months are 12 purchases of 10 units on the 5th, at prices rising from 109 to 120;
-  the BTP was bought whole 30 months ago.
+  `250 000 + 2 300 × k + 6 000 × sin(0.9 × k)`, rounded to the hundred; the last is set to 329 300 — today's
+  330 500 less one month's saving, 1 200, so the running month is not a measured zero. The house stays 260 000,
+  the mortgage falls by 500 a month to 120 000, and the rest is split among the other assets in today's
+  proportions.
+- **Daily archive**: ninety days ending yesterday (`dailySnapshots/showcase-user/months/{YYYY-MM}`, the rows as
+  `lib/utils/dailySnapshot.ts` shapes them), each day's total on the straight line from the monthly snapshot
+  that precedes the window to today's 330 500, by class in today's proportions.
+- **Ledger**: the ETF's last 12 months are 12 purchases of 3 units on the 5th, at prices rising from 109 to 120
+  (about 350 € each, the plan's ETF share); the other 664 units and the BTP were bought whole 30 months ago. The
+  plan of accumulation is active since the first of those twelve months.
 - **Cashflow**, 24 whole months and the running one. Income, on the 2nd: «Stipendio Anna» 2 400 €, «Stipendio
   Marco» 2 100 €. «Spese Necessarie», 2 400 € a month: Mutuo 650 (the instalment that repays the loan), Spesa
   600, Asilo 500, Bollette 300, Trasporti 350. «Spese Non Necessarie», 900 €: Ristoranti 250, Tempo libero 200,
@@ -120,36 +136,50 @@ its mortgage **140 000 €**, net worth **330 500 €**, the house's share **42%
   between the 2nd and the 9th. A month keeps 1 200 € of 4 500: 26.7%, under the 30% that would raise
   `SavingsRateBadge` over the phone's first screen.
 - **Budget**: ceilings on Spesa (650), Ristoranti (250), Viaggi (5 000 a year), Trasporti (350).
-- **Dividendi**: the BTP's coupons — 525 € each, the past ones received (net 459.38 € after 12.5%), the next one
-  announced.
+- **Dividendi**: the BTP's coupons, 525 € each, dated relative to the run like every other row: one received on
+  the 5th of the running month (net 459.38 € after 12.5%), the earlier ones every six months back from it, the
+  next one announced six months ahead; the calendar opens on the running month and shows the received coupon.
 - **Previdenza**: Anna pays 200 € a month, the employer 100 €, the TFR 150 €, for the same 36 months.
 - **Allocazione**: targets equity 60, bonds 20, cash 15, commodities 5, each naming its instrument; one active
   plan of accumulation of 500 € a month (ETF 350, BTP in lots 150) with its lock.
-- **FIRE › Obiettivi**: one goal, «Anticipo seconda casa», 60 000 € by 31 December 2031.
+- **FIRE › Obiettivi**: one goal, «Anticipo seconda casa», 60 000 € due on 31 December five years after the
+  run's year, as the census dates its goal; `goalBasedInvestingEnabled: true` in
+  `assetAllocationTargets/showcase-user` (as the census fixture has it), the goal-driven targets off.
+- **FIRE**: `userAge` 40, `withdrawalRate` 4, `plannedAnnualExpenses` 40 000, in the same document.
+- **The account**: `vetrina@example.com`, uid `showcase-user`, password `test1234`, display name «Anna».
 - **Hall of Fame**: not written by the seed; the run calls `POST /api/hall-of-fame/recalculate`, as the census
   does.
-- **Impostazioni**: every option in its default; `userPreferences/showcase-user` holds no field until the run
-  writes the theme.
+- **Impostazioni**: every other option in its default; `userPreferences/showcase-user` holds no field until the
+  run writes the theme.
 
 ### 4.3 The two fixed texts (in `scripts/showcaseStory.ts`, stored by the seed)
 
-**Assistente** — one thread «Quanto pesa la casa sul patrimonio?» in `assistantThreads`, with one exchange in its
-`messages`, shaped as `plantExchange` writes it (`e2e/assistantRegister.ts:323`: the reading and the follow-ups
-included). The question is the title; the answer:
+**Assistente** — one thread in `assistantThreads` whose `title` is the question, «Quanto pesa la casa sul
+patrimonio?», and whose `mode` is `'chat'`, with one exchange in its `messages`, shaped as `plantExchange` writes
+it (`e2e/assistantRegister.ts:323`) with the reading `{ route: { intent: 'chat', period: { kind: 'none' },
+webSearch: false, confidence: 0.9 }, source: 'router' }` (the `FREE_READING` of `e2e/assistant.chat.spec.ts`) —
+the helper's default thread is a Registra one, whose follow-ups are dropped — and the two follow-ups stored on
+the assistant's message. The answer:
 
 ```text
 **La casa pesa il 42% del patrimonio netto: 140.000 € su 330.500 €.**
 
-Vale 260.000 € e porta un mutuo residuo di 120.000 €. Senza la casa, il patrimonio investibile è di 190.500 €: 84.000 € in azioni, 30.000 € in obbligazioni, 39.000 € di liquidità, 32.000 € nel fondo pensione e 5.500 € in oro.
+Vale 260.000 € e porta un mutuo residuo di 120.000 €. Senza la casa, il patrimonio investibile è di 190.500 €: 84.000 € in azioni, 30.000 € in obbligazioni, 39.000 € di liquidità, 32.000 € nel fondo pensione e 5500 € in oro.
 
 Il peso scende da solo: ogni rata riduce il mutuo e il piano di accumulo aggiunge 500 € al mese alla parte investita.
 ```
 
 Follow-ups: «E se i tassi salgono?», «Quanto manca all'obiettivo?».
 
-**Consulente** — one document `allocationAdvice/showcase-user` in the status `applied`, shaped as `plant('applied',
-'headings')` writes it (`e2e/consulenteReport.ts:125`), with the proposal's classes equal to the story's targets
-and this report:
+**Consulente** — one document `allocationAdvice/showcase-user` in the status `applied`, with the fields
+`plant('applied', 'headings')` writes (`e2e/consulenteReport.ts:125`) and every text of theirs replaced by the
+story's — the helper's own are decoys («Fondo fenicottero», «ETF ornitorinco», a crypto share the story does not
+have): `proposal.classes` equal to the story's targets, `proposal.summary` the report's § 1 sentence,
+`proposal.goals` the one goal «Anticipo seconda casa» assigned half to Conto deposito and half to BTP 2035,
+`proposal.risks` the report's § 7 first sentence, `reviewByIso` twelve months after the run, `strategy.markdown`
+and `instruments.markdown` one sentence each taken from the report's §§ 2 and 3, `instruments.candidates` the
+story's three instruments, `interview` and `revisionInterview` `{ rounds: [], skipped: true }`, `revisions: []`;
+U4 checks every figure of these texts against the story. And this report:
 
 ```text
 ## 1. In una frase
@@ -159,7 +189,7 @@ Azioni 60%, obbligazioni 20%, liquidità 15%, oro 5%. Oggi le azioni sono al 53%
 ## 3. Gli strumenti
 Un solo ETF azionario globale ad accumulazione copre le azioni; il BTP 2035 resta fino a scadenza; l'oro sta in un ETC fisico.
 ## 4. Gli obiettivi
-«Anticipo seconda casa», 60.000 € entro il 2031: metà sul conto deposito, metà sul BTP.
+«Anticipo seconda casa», 60.000 € in cinque anni: metà sul conto deposito, metà sul BTP.
 ## 5. Casa, fondi pensione e illiquidi
 La casa e il fondo pensione restano fuori dai pesi: contano nel patrimonio, non nel piano.
 ## 6. Cosa fare adesso
@@ -173,6 +203,9 @@ Un calo del 30% delle azioni toglie circa 25.000 €: è il prezzo dell'orizzont
 ### 4.4 The manifest (`scripts/screenshotsManifest.ts`)
 
 ```ts
+/** The README's sections, in order. */
+export type ShotGroup = 'Dashboard & Portfolio' | 'Cashflow' | 'Performance & History' | 'FIRE & Previdenza' | 'Hall of Fame & Assistente';
+
 export interface Shot {
   /** The file's stem and the product's label, kebab-case. */
   name: string;
@@ -184,8 +217,10 @@ export interface Shot {
   tile?: string;
   /** What else the run does before the picture — one of the named steps of scripts/screenshots.mts. */
   step?: 'open-dettaglio' | 'open-scheda' | 'calendar-view' | 'open-thread' | 'open-report';
-  /** Also taken at 390 × 844: the first screen, with no `tile` and no `step`. */
+  /** Also taken at 390 × 844: the first screen of the route and its `tab`, with no `tile` and no `step`. */
   phone: boolean;
+  /** The README's section. */
+  group: ShotGroup;
   /** The README's caption, in English: what the page answers. No figure. */
   caption: string;
 }
@@ -215,8 +250,9 @@ export interface Shot {
 
 The eleven subjects of today, the five new ones and Analisi itself; `dividendi-calendario` stands for Dividendi at 390 (its first
 screen, no step). `THEME_SHOTS` is derived: one per entry of `COSTUME_THEMES`, `name` `temi/<id>`, the route
-`/dashboard`, the caption `<theme's name> — <its month in English>` from `THEME_MONTHS`, a literal table of the
-twelve ids in the calendar of decision 108.
+`/dashboard`, the caption `<COLOR_THEME_META[id].name> — <its month in English>`, the month read from
+`MONTHLY_THEMES` (`lib/constants/colorTheme.ts`, the calendar of decision 108) and named by a literal table of
+the twelve English month names.
 
 ### 4.5 The run (`scripts/screenshots.mts`)
 
@@ -224,7 +260,7 @@ twelve ids in the calendar of decision 108.
 run, in order:
 
 1. **Refuses** unless `FIRESTORE_EMULATOR_HOST` is set, the base is `http://localhost:3200`, the Italian day of
-   the month is 10 or later, and the server answers. It takes no `--email` and no `--base`.
+   the month is 10 or later, the Italian month is not January, and the server answers. It takes no `--email` and no `--base`.
 2. **Seeds**: `e2e:seed:showcase`, `e2e:seed:profiles` (the census's two lines, `scripts/mobileCensus.mjs:396-399`),
    then signs in as the fixture (`login`, `:287`) and calls `POST /api/hall-of-fame/recalculate` (`:271-285`).
 3. **A warm-up lap** opens every route once, so the first visit's writes (the ledger's baselines) are done.
@@ -305,9 +341,13 @@ jump while the images load.
 - **Scale 2 at 390 gives a 780 × 1688 file**: the README prints it at 195 × 422.
 - **Every rerun adds about the folder's weight to the repository's history**: redo the images when pages change,
   with `--only=<name>` where one page did; the PR states the folder's weight before and after.
-- **The emulator build keeps the seasonal layers off** (ESP-68): a picture taken in December wears no lights.
-  **The month's theme is off on every build while the preference is absent** (ESP-70): the showcase account never
-  sets it, so a page wears Default, or the theme the showcase writes.
+- **The emulator build keeps the seasonal layers off** (`SEASON_DEFAULT_ON`): a picture taken in December wears
+  no lights. **The month's theme is off on every build while the preference is absent** (`monthlyTheme`): the
+  showcase account never sets it, so a page wears Default, or the theme the showcase writes.
+- **The gold has no ticker**: an instrument with a market price and a ticker is asked to Yahoo by the
+  Esposizione's profile route, and the run's gate is red on `source=yahoo`.
+- **`plantExchange` and `plant` are models, not calls**: their defaults write a Registra thread and decoy nouns
+  (§ 4.3); the seed writes its own documents in their shape.
 - **The fixed texts are words of the product's voice shown as samples**: both captions say «a fixed sample,
   written by hand». They are never passed off as a model's answer.
 - **`scripts/showcaseStory.ts` imports nothing from Firebase**: the manifest's test and the story's test run in
@@ -317,10 +357,10 @@ jump while the images load.
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/screenshotsManifest.test.ts` (new) | `SHOTS`: seventeen rows — names unique and kebab-case, every route starts with `/dashboard`, ten rows are `phone` and none of them has a `step` that the phone shot would need (the phone shot ignores `tile` and `step`), every caption is 30–160 characters with no digit before «€» and no «€»; `THEME_SHOTS` has one row per `COSTUME_THEMES` entry and `THEME_MONTHS` names each of them once; the source of `scripts/screenshots.mts` holds no `--email`, no `--base` and the literal `vetrina@example.com` once | add `--email` to the script's arguments |
+| U1 | `__tests__/screenshotsManifest.test.ts` (new) | `SHOTS`: seventeen rows — names unique and kebab-case, every route starts with `/dashboard`, every `group` is one of the five; the `phone` rows are exactly `panoramica`, `patrimonio`, `allocazione`, `analisi`, `dividendi-calendario`, `rendimenti`, `storico`, `fire-calcolatore`, `previdenza`, `hall-of-fame` (the phone shot takes the route and the `tab`, never `tile` nor `step`); every caption is 30–160 characters with no «€»; `THEME_SHOTS` has one row per `COSTUME_THEMES` entry, each caption ending with the English name of the month `MONTHLY_THEMES` gives its id, no month twice; the source of `scripts/screenshots.mts` holds no `--email`, no `--base` and the literal `vetrina@example.com` once | add `--email` to the script's arguments |
 | U2 | `__tests__/screenshotsManifest.test.ts` | `doc/screenshots/` holds exactly the files the manifest names — `<name>-light.webp` and `-dark.webp` for every shot, `<name>-390-…` for the ten, `temi/<id>-…` for the themes — and no other file; each starts with `RIFF` and holds `WEBP` at byte 8; none is over 200 KB; the total is at most 8 MB | leave one `.png` in the folder |
 | U3 | `__tests__/screenshotsManifest.test.ts` | the README's text between the two markers equals `renderReadmeBlock()`; every `src` and `srcset` of the block is a file of the folder; every `<img>` has `alt`, `width` and `height`; every `<picture>` has one dark `<source>` | edit a caption in README.md by hand |
-| U4 | `__tests__/showcaseStory.test.ts` (new) | the story's totals: investable 190 500, the house net 140 000, net worth 330 500, the share 42; a month's income 4 500 and spending 3 300, its savings rate under 0.30; the targets sum to 100; the last snapshot is 330 500 and no snapshot is negative; every euro figure of the Assistente's answer and of the report's sections is one of the story's (`260.000`, `120.000`, `140.000`, `330.500`, `190.500`, `84.000`, `30.000`, `39.000`, `32.000`, `5.500`, `500`, `350`, `150`, `60.000`, `25.000`) and the report's two percentages of today (53, 25) are the story's weights rounded | set the ETF to 800 units |
+| U4 | `__tests__/showcaseStory.test.ts` (new) | the story's totals: investable 190 500, the house net 140 000, net worth 330 500, the share 42; a month's income 4 500 and spending 3 300, its savings rate under 0.30; the targets sum to 100; the last snapshot is 329 300 and no snapshot is negative; the twelve purchases of the plan's year are 3 units each and their sum with the earlier 664 is 700; every euro figure of the Assistente's answer, of the report's sections and of the Consulente document's other texts is one of the story's (`260.000`, `120.000`, `140.000`, `330.500`, `190.500`, `84.000`, `30.000`, `39.000`, `32.000`, `5500`, `500`, `350`, `150`, `60.000`, `25.000`) and the report's two percentages of today (53, 25) are the story's weights rounded | set the ETF to 800 units |
 
 The run is the browser's proof: its gates (§ 4.5, step 7) are red on a model call, a network quote, a console
 error or a missing subject. No Playwright spec is added to the suite: the suite does not write tracked files.
@@ -412,13 +452,13 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Tre cose PRIMA di scrivere codice. Uno: controlla nell'indice § 6 che le dodici spec dei costumi
-(ESP-44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66) siano `implemented` e che non resti nessuna
-spec della serie ancora da implementare che cambi una pagina: questa è l'ULTIMA, fotografa le pagine
-come la serie le lascia. Se ne manca una, dimmelo: decido io se fare intanto il solo insieme
-principale. Due: controlla che sull'emulatore non ci sia il mirror del mio account (`npm run
-mirror:remove` se c'è, dopo il mio sì). Tre: guarda il giorno del mese: prima del 10 lo script si
-rifiuta, e la corsa del § 7.B si fa dal 10 in poi.
+Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
+implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
+nell'indice § 6 non resti nessun'altra spec e che `COSTUME_THEMES` e `MONTHLY_THEMES` abbiano dodici nomi:
+questa è l'ULTIMA, fotografa le pagine come la serie le lascia. Se manca qualcosa, dimmelo: decido io se
+fare intanto il solo insieme principale. Due: controlla che sull'emulatore non ci sia il mirror del mio account (`npm run
+mirror:remove` se c'è, dopo il mio sì). Tre: guarda il giorno del mese: prima del 10, e per tutto
+gennaio, lo script si rifiuta, e la corsa del § 7.B si fa dal 10 in poi.
 
 Implementa la spec così com'è scritta, nell'ordine: la storia e i due testi fissi (§ 4.2, § 4.3) con
 U4; il seed (§ 4.1) e una visita a mano delle tredici rotte del manifesto (diciassette soggetti) sull'account `vetrina@example.com` —

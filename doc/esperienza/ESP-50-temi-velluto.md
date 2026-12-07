@@ -1,7 +1,7 @@
 # ESP-50 — Temi: Velluto, the costume whole
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39, ESP-40, ESP-41 and ESP-42 (the
-> contract: sixty-one scope properties, a lazy module per costume, the piece's slot, the two drawings, the hand of
+> contract: sixty-three scope properties, a lazy module per costume, the piece's slot, the two drawings, the hand of
 > the icons). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Decision **102**: the comp is
 > approved whole — [comp/09-velluto-panoramica.html](comp/09-velluto-panoramica.html) and [comp/09-velluto-tavola.html](comp/09-velluto-tavola.html), light first, then «A luci spente» (dark). The code of § 4 is in three files of
 > this dossier, generated from the comp's own data and checked against it: [costumi/elegant-luxury.css.txt](costumi/elegant-luxury.css.txt),
@@ -17,7 +17,7 @@
 ## 2. Goal and acceptance criteria
 
 1. `elegant-luxury` wears the comp's costume in both faces, inside the dashboard and its dialogs: the striped wallpaper on the ground, a gilt frame with its frieze on every tile and dialog, Bodoni Moda on headings and labels, a thin round stroke on every icon, the charts on a gold-thread grid with a pearl on the last point. Proof: X1, § 7.C.
-2. Its two scope blocks declare the sixty-one properties and every gate that measures a theme is green on it.
+2. Its two scope blocks declare the sixty-three properties and every gate that measures a theme is green on it.
    Proof: U1, U5.
 3. On the Panoramica at ≥ 1440 it draws its piece, «La platea»: one hundred seats, one per hundredth of the net worth, each in its asset class's colour, and the count per class in words. Below `desktop:` nothing of
    it exists. Proof: U3, U4, X1.
@@ -31,19 +31,21 @@
 ## 3. Decisions
 
 **Owner's.** 102 (the comp, whole); 79 and 90 (a palette theme becomes a costume, with an Italian name and its id); 111 (the smallest re-pitch of the palette the costume gates ask); 83 and 88 (the charts in the costume, the drawings beside
-the words); the Costume Rule's five limits, kept.
+the words); the Costume Rule's five limits, kept; **137** (2026-12-06): the seats, like the Composizione's ring, are coloured by CLASS, the app's map — the comp colours them by position in the list: a difference from the comp, declared; **144** (2026-12-06): the dark `--sidebar-accent` changes in lightness only, and `--sidebar-accent-foreground` stays what it is.
 
 **Adopted, reversible.**
 - `--costume-ornament` is the emblems' first tone — the theme's red in light, gold in dark — and `--costume-accent` the second: gilt in light, a lighter red in dark. The comp's brighter gold (`oklch(0.76 0.105 85)`) is a literal of the dress (ground, frieze, band, pearls, grid, tooltip): it is the same in both faces.
 - In the drawings (the stage line of the piece, the pearl, the footlights) the comp's bright gold is the accent: a drawing has no literal.
 - The frame of a tile is `--costume-tile-border-color`; the theme's `--border` stays what it is for rows, inputs and chips.
-- Bars carry no gold cap (the comp gilds their top): a bar's stroke goes all the way round.
+- Bars carry no gold cap (the comp gilds their top): the cap becomes the bar's outline, the dress a bar has — `--costume-chart-bar-stroke: oklch(0.76 0.105 85)`, 1px.
+- The tooltip's border is the tile's gilt frame (`--costume-tip-border: 1px solid var(--costume-tile-border-color)`), as the comp draws it.
+- Bodoni Moda is loaded with its optical-size axis (the whole weight range in one file): the 40px heading takes its display cut and the 11.5px eyebrow its text cut, as in the comp.
 - The dark ground keeps the wallpaper with the thread at 16 % (the comp's second card shows a tile only).
 - The pearls are twenty-four dots drawn as gradients, one layer each: a ring's ornament is an image.
 - The band is 12px with its line inside (the comp: 12px under a 1px line).
 - `--costume-page-generated-fill` is `var(--card)`: the one fill the AI accent is measured on in a costume (K7).
 - The ring's ornament sits at 69 % of the ring's radius: the comp draws it inside its own, smaller ring; here the free band is 61–77 % (the figure inside, the arcs outside).
-- The comp's values are taken as written (sizes in px, colours in oklch); where a colour of the dress equals a token of the theme it is written as that token, so the other face follows without a second declaration.
+- The comp's values are taken as written (sizes in px, colours in oklch); where a colour of the dress equals a token of the theme it is written as that token, so the other face follows without a second declaration — except `--costume-ornament`, and `--costume-eyebrow-color`, written as oklch literals in each face (the light ones equal `--primary`): the contrast gates (`__tests__/themeCostumeContrast.test.ts`) read them as such.
 
 **Overturned.** Nothing.
 
@@ -61,7 +63,7 @@ the words); the Costume Rule's five limits, kept.
 
 ```ts
 // The Velluto costume's face, a playbill's: named only by `--costume-heading-font` (doc/guide/temi.md § Il costume).
-const bodoniModa = Bodoni_Moda({ weight: ['500', '600'], subsets: ['latin'], variable: '--font-bodoni-moda', preload: false });
+const bodoniModa = Bodoni_Moda({ axes: ['opsz'], subsets: ['latin'], variable: '--font-bodoni-moda', preload: false });
 ```
 
 with `bodoniModa.variable` added to the `<html>` class list beside the other faces. Bodoni Moda: OFL, Indestructible Type; served by `next/font` from the app's own origin, no new dependency.
@@ -73,14 +75,13 @@ The two blocks of `app/globals.css` (577–659) keep every token and every chart
 | Face | Token | Today | Becomes | Why |
 | --- | --- | --- | --- | --- |
 | dark | `--primary` | `oklch(0.5054 0.1905 27.5181)` | `oklch(0.565 0.1905 27.5181)` | the ON track at 3:1 on the card (K5) |
-| dark | `--sidebar-accent` | `oklch(0.5553 0.1455 48.9975)` | `oklch(0.30 0.025 20)` | the active row as the comp draws it: a quiet tint the nav's glyph reads on (K8) |
-| dark | `--sidebar-accent-foreground` | `oklch(0.9619 0.0580 95.6174)` | `oklch(0.9699 0.0013 106.4238)` | the active row's ink: the sidebar's |
+| dark | `--sidebar-accent` | `oklch(0.5553 0.1455 48.9975)` | `oklch(0.42 0.1455 48.9975)` | the lightness that brings the navigation's second tone (`--costume-accent`, `oklch(0.7 0.15 25)`) to 3:1 on the active row (K8): 3.12:1 at 0.42, 3.00 at 0.43, 1.76 today — hue and chroma kept (decision 144) |
 
-A row whose «Today» is a dash is a new line in the block: the theme inherited the token from Default, and a theme that declares it in one face declares it in the other (its light block is read in dark too, above Default's dark one). Measured on 2026-12-05 with these values written into the file, and the file restored: the six suites that measure a theme green, elegant-luxury among the costumes (`themeCostumeContrast`, `chartPaletteDistinctness`, `mutedForegroundContrast`, `actionColorContrast`, `themeContrast`, `chartColorsContext` — 729 tests). The costume's own tones live in the scope only (`--costume-ornament`, `--costume-eyebrow-color`, `--costume-accent`).
+The first row was measured on 2026-12-05 with its value written into the file, and the file restored. The second is computed on 2026-12-06 (WCAG contrast, sRGB): U5 measures it with the gate, and a K8 still red at 0.42 stops the session (§ 11) — the value is the owner's to move. The costume's own tones live in the scope only (`--costume-ornament`, `--costume-eyebrow-color`, `--costume-accent`).
 
 ### 4.3 The scope blocks — [costumi/elegant-luxury.css.txt](costumi/elegant-luxury.css.txt)
 
-The file's two blocks go right after the theme's two palette blocks, under the comment they open with. What the sixty-one values draw:
+The file's two blocks go right after the theme's two palette blocks, under the comment they open with. What the sixty-three values draw:
 
 | Part | The dress |
 | --- | --- |
@@ -90,34 +91,34 @@ The file's two blocks go right after the theme's two palette blocks, under the c
 | Eyebrows | Bodoni Moda 600, uppercase, +0.18em, 11.5px — the theme's red in light, gold in dark; the page label 13px, the shell's group labels 11px |
 | Band | a festoon, 12px: a gold line and its scallops, one every 24px |
 | Controls | frame 6px, pill 3px, chip 3px; a primary button wears a gold thread round it |
-| Charts | grid: solid, 1px, gold at 45 %; lines round-capped, round-joined; the hero curve 1.7 wide over a flat 11 % area; bars without a stroke |
+| Charts | grid: solid, 1px, gold at 45 %; lines round-capped, round-joined; the hero curve 1.7 wide over a flat 11 % area; bars outlined in gold, 1px |
 | Ring | twenty-four gold pearls of 2.5px at 69 % of the radius |
-| Tooltip | the card inside a gold thread 3px in, and a shadow of the primary |
+| Tooltip | the card inside a gold thread 3px in, the tile's gilt border, and a shadow of the primary |
 | Icons' hand | stroke 1.35, round caps, round joins |
 
-The light block holds all sixty-one; the dark block only what differs (the list's rule, `lib/constants/themeCostume.ts`).
+The light block holds all sixty-three; the dark block only what differs (the list's rule, `lib/constants/themeCostume.ts`).
 
 ### 4.4 The module — [costumi/elegant-luxury.tsx.txt](costumi/elegant-luxury.tsx.txt) → `components/costumes/elegant-luxury.tsx`
 
-Copied as it is. It holds: the twelve page emblems (the curtain on the Panoramica and as the fallback, then casket, ticket, opera glasses, rising notes, metronome, rosette, stalls, candelabrum, pocket watch, prompter's box, tuning fork — the second tone is the gilt); the hero curve's parts (a base line in the ornament under the curve, and a pearl on the last point); the
+Copied as it is. It holds: the twelve page emblems (the curtain as the fallback and, the same art, as `pages.panoramica`, then casket, ticket, opera glasses, rising notes, metronome, rosette, stalls, candelabrum, pocket watch, prompter's box, tuning fork — the second tone is the gilt); the hero curve's parts (a base line in the ornament under the curve, and a pearl on the last point); the
 drawing beside an absence (the curtain open on a music stand with nothing on it); the wait's five steps (five footlights on the stage's edge that light one after another); the piece's component. Every paint
 is a token of `COSTUME_PAINT`, `chartPaint` or `paintAt`: no literal colour.
 
 ### 4.5 The piece — «La platea»
 
-What it reads: `overview.charts.assetClassData` — the Composizione tile's own rows (`prepareAssetClassDistributionData`, `lib/services/chartService.ts:42`: one per class, largest first, each with its raw `assetClass`). What it draws: a hundred seats in five rows of twenty, an aisle in the middle, bowed towards a gilt stage line; each seat takes its class's chart colour (`ASSET_CLASS_CHART_INDEX` + 1, the slot the ring of the Composizione uses; a class without an index takes slot 9). Beside it the label «La platea» and one sentence, the counts in Geist Mono:
+What it reads: `overview.charts.assetClassData` — the Composizione tile's own rows (`prepareAssetClassDistributionData`, `lib/services/chartService.ts:42`: one per class, largest first, each with its raw `assetClass`). What it draws: a hundred seats in five rows of twenty, an aisle in the middle, bowed towards a gilt stage line; each seat takes its class's chart colour (`ASSET_CLASS_CHART_INDEX` + 1, the slot the ring of the Composizione uses; a class without an index — none of today's eight — takes slot 9 here, where the ring falls back to slot 1). Beside it the label «La platea» and one sentence, the counts in Geist Mono:
 
 | Case | What it shows |
 | --- | --- |
 | one class or more worth something | the hundred seats and «Cento poltrone, una per ogni centesimo del patrimonio: 58 alle azioni, 18 alle obbligazioni, 12 alla liquidità, 7 agli immobili, 3 alle criptovalute, 2 alle materie prime.» |
 | a class whose largest-remainder share comes to zero seats | it has no seat and is not named |
 | a class its debts outweigh (value ≤ 0) | it takes no part: the shares are of the classes worth more than zero |
-| nothing held | «La platea si riempie col primo asset registrato.» |
+| nothing held | no slot (`hasCostumePiece` is false): nothing is drawn; the component's own sentence, «La platea si riempie col primo asset registrato.», answers only a `null` model, which the slot never hands it |
 
 The seats are shared by largest remainders (whole parts first, then one seat each to the largest fractions, the larger class first on a tie): they always add up to a hundred, where rounding each share would give 99 or 101. The class's words («alle azioni», «agli immobili»…) are a table in the selector, by the raw class; a class the table does not know reads «a» and its label in lower case. The svg's name carries the same counts for a screen reader. The slot: the svg's 92px.
 
 The pure selector is [costumi/elegant-luxury.piece.ts.txt](costumi/elegant-luxury.piece.ts.txt) → `components/costumes/elegant-luxury.piece.ts`; the
-component (in the module) only draws its model. The slot is 92px high (`COLOR_THEME_META`).
+component (in the module) only draws its model. The slot is 92px high (`COLOR_THEME_META`, and the scope's `--costume-piece-height`: `__tests__/costumeParts.test.ts` holds them equal).
 
 ### 4.6 What else moves
 
@@ -128,12 +129,12 @@ component (in the module) only draws its model. The slot is 92px high (`COLOR_TH
 ## 5. Constraints and traps
 
 - **The labels of this series never enter the code** (index rule 2).
-- **No literal colour under `components/costumes/`** (ESP-39's scan): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
+- **No literal colour under `components/costumes/`** (the scan of `__tests__/costumeParts.test.ts`): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
 - **Every figure stays Geist Mono**, a digit inside a heading included (`.costume-figure`, `components/ui/heading-text.tsx`); a piece prints its figures in `font-mono`, outside any heading.
 - **The faces are `preload: false`** and named only by the scope's properties: a `className` that names one elsewhere fetches it for every theme.
 - **The print reset wins**: on paper the costume is the default one; nothing here adds a rule outside the gated section.
 - **§ 4.2's tokens are the palette's, not the costume's**: they are edited in the theme's two palette blocks and nowhere else; no other token of those blocks is touched, and no value is «improved» beyond the table (decision 111 is the smallest re-pitch).
-- **The module never names `COSTUME_PAINT.primary`**: this theme's dark `--primary` reads under 3:1 on the sidebar's active row, and K8 measures `--primary` there only for a module that paints with it (ESP-42). The drawings' first tone is the ornament.
+- **The module never names `COSTUME_PAINT.primary`**: this theme's dark `--primary` reads under 3:1 on the sidebar's active row, and K8 measures `--primary` there only for a module that paints with it (`__tests__/themeCostumeContrast.test.ts`). The drawings' first tone is the ornament.
 - **The hundred seats must add up**: never round a share on its own. The selector is the only place that counts.
 - **A seat's colour is the class's chart slot**, the one `ASSET_CLASS_CHART_INDEX` gives the Composizione's ring: never the position in the list.
 - **Bodoni Moda's hairlines are thin at 11.5px**: the eyebrow is weight 600 and the gate measures its ink at 4.5:1; do not lighten either.
@@ -143,33 +144,34 @@ component (in the module) only draws its model. The slot is 92px high (`COLOR_TH
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/themeCostume.test.ts` (its loop over `COSTUME_THEMES`) | `elegant-luxury`'s light scope block declares the sixty-one properties in the list's order; its selectors are the two of § 4.3 | delete `--costume-icon-join` from the block |
+| U1 | `__tests__/themeCostume.test.ts` (its loop over `COSTUME_THEMES`) | `elegant-luxury`'s light scope block (`[data-theme="elegant-luxury"] [data-costume-scope]`) declares every one of the sixty-three properties | delete `--costume-icon-join` from the block |
 | U2 | `__tests__/costumeParts.test.ts` (its loops) | the module's `piece`, `empty`, `wait` agree with the registry; the wait has five steps within `WAIT_ART_BOX`; no file of `components/costumes/` holds a literal colour | set `waitArt: false` in the registry |
-| U3 | `__tests__/costumePieceElegantLuxury.test.ts` (new) | six classes at 57.6 / 18.4 / 12.3 / 6.9 / 2.9 / 1.9 % give 58, 18, 12, 7, 3, 2 and a hundred slots in that order; three classes at a third each give 34, 33, 33 (the first on the tie); a class at 0.3 % has no row; a class with a negative value takes no part and the others still fill a hundred; no class: `null`; an unknown class reads «a …» and takes slot 9 | round each share (`Math.round`) instead of sharing the remainders |
-| U4 | `__tests__/costumeElegantLuxury.test.tsx` (new, `dom`) | the module renders: twelve emblems, each an `svg` child with no `oklch(` in its markup; the piece, given the fixture payload, is a `section` named «La platea» with one hundred `rect`, the sentence with a count per class in `font-mono`; with no class, the sentence «La platea si riempie…»; the absence's art and the wait's five steps render | return `null` from the piece when its model is complete |
-| U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast}.test.ts` (their loops) | green on `elegant-luxury`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent | put the dark `--primary` back to `oklch(0.5054 0.1905 27.5181)` (K5: the ON track under 3:1 on the card) |
+| U3 | `__tests__/costumePieceElegantLuxury.test.ts` (new) | six classes at 57.6 / 18.4 / 12.3 / 6.9 / 2.9 / 1.9 % give 58, 18, 12, 7, 3, 2 and a hundred slots in that order; three classes at a third each give 34, 33, 33 (the first on the tie); two classes at 59.7 and 40 % and a third at 0.3 % give 60 and 40 and no row for the third; a class with a negative value takes no part and the others still fill a hundred; no class: `null`; an unknown class reads «a …» and takes slot 9 | round each share (`Math.round`) instead of sharing the remainders |
+| U4 | `__tests__/costumeElegantLuxury.test.tsx` (new, `dom`) | the module renders: twelve emblems, each an `svg` child with no `oklch(` in its markup; the piece, given a payload built in the test (the shape of `makeOverview` in `__tests__/overviewSummary.test.ts`), is a `section` named «La platea» with one hundred `rect`, the sentence with a count per class in `font-mono`; with a `null` model, the sentence «La platea si riempie…»; the absence's art and the wait's five steps render | return `null` from the piece's component |
+| U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast,chartColorsContext}.test.ts` (their loops) | green on `elegant-luxury`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent | put the dark `--primary` back to `oklch(0.5054 0.1905 27.5181)` (K5: the ON track under 3:1 on the card) |
 | U6 | `__tests__/colorTheme.test.ts`, `__tests__/aspettoTab.test.tsx` (their loops) | the registry names `elegant-luxury` «Velluto» with a costume; a stored `elegant-luxury` still resolves to it; no test names «Elegant Luxury» | rename the id |
 | U7 | `e2e/themeNeutral.baseline.json`, `e2e/themeNeutral.ts` | the keys `elegant-luxury·light` and `elegant-luxury·dark` are deleted from every page of both viewports of the baseline (the neutrality suite reads the palette themes from the registry and no longer visits `elegant-luxury`); the new test «the baseline holds the palette themes and no other» (§ 4, The neutrality baseline) is green on both viewports | leave one `elegant-luxury·dark` key in the file |
-| X1 | `e2e/theme.elegant-luxury.spec.ts`, `theme.elegant-luxury.mobile.spec.ts`, `theme.elegant-luxury.tablet.spec.ts` (new) | at 1440, light and dark: the first tile's frieze (a `background-image`), its gilt `border-color` and 6px radius; a tile eyebrow at 11.5px in Bodoni Moda, the verdict heading in Bodoni Moda; the header band 12px high; the sidebar's twelve emblems; the hero's end mark; a ring's `::before` background not `none`; an icon's computed `stroke-width` 1.35 × its box / 24; the piece in its slot, 92px, and `layoutShiftSince` 0 with the module's chunk held; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | drop `--costume-tile-border-color` back to `var(--border)` |
-| X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry) | green with `elegant-luxury` among the costumes: the face, the scope, the portalled surfaces, the boot without a flash | — (the loops name no theme) |
+| X1 | `e2e/theme.elegant-luxury.spec.ts`, `theme.elegant-luxury.mobile.spec.ts`, `theme.elegant-luxury.tablet.spec.ts` (new) | at 1440, light and dark: the first tile's frieze (a `background-image`), its gilt `border-color` and 6px radius; a tile eyebrow at 11.5px in Bodoni Moda, the verdict heading in Bodoni Moda; the header band 12px high; an emblem in every link of the sidebar and on «Impostazioni» in the account menu (as many as the navigation shows: the Assistente's link follows its flag), each an `svg` without the `lucide` class; the hero's end mark; a ring's `::before` background not `none`; an icon's computed `stroke-width` `1.35px` (the hand's stroke, in the units of lucide's 24 grid, whatever the icon's box); the piece in its slot, 92px, and `layoutShiftSince` 0 with the module's chunk held; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | drop `--costume-tile-border-color` back to `var(--border)` |
+| X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry; the hand-keyed tables read through `rowOf` — `RADII`, `EMBLEM`, `FRAME_RADIUS`, `HEADLINE_SIZE`, the mobile `FRAME` and `DRAWER_RADIUS`, the tablet's `RAIL`, `TAB` and `FRAME` — gain this costume's row, its values the scope block's, measured on the page in this session) | green with `elegant-luxury` among the costumes: the face, the scope, the portalled surfaces, the wait's drawing, the boot without a flash | leave this costume's row out of `RADII` (`rowOf` throws on the loop's turn for it) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — no route more than 0.3 KB gz above the starting
-commit; the costume's module is a chunk no route loads first; the root CSS grows by this costume's blocks only
-(its size before and after goes in the session's notes and in `doc/guide/velocita.md`). `npm run mobile:census --
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`
+— no route more than 0.3 KB gz above the starting commit (the estimate; a ceiling that would be crossed follows
+doc/guide/velocita.md § Il ratchet e il tetto alzato); the costume's module is a chunk no route loads first; the root CSS grows by this costume's blocks only
+(its size before and after goes in the session's notes and in `doc/guide/velocita.md` § Il budget). `npm run mobile:census --
 --email=census@example.com` and `npm run mobile:budget`: green (the census runs in the default theme). B. `npx
 playwright test e2e/theme e2e/shell.boot e2e/settings e2e/overview`, headless, in the app's Terminal panel. C. **The
 comp, side by side**: a throwaway Playwright script on the fixtures opens the Panoramica at 1440 in `elegant-luxury`, light and
 dark, and `comp/09-velluto-panoramica.html` beside it; then, card by card, `comp/09-velluto-tavola.html` against the app — the emblems in the sidebar and
 beside each page's name, a chart of every family (the hero curve, a line, a bar, a ring) with its tooltip open, an
-empty tile, the loading skeleton, a dialog, a dropdown, the drawer at 390. The piece is checked on the fixtures' account (its counts against the Composizione tile's percentages) and on an empty one (the sentence). Each difference from the comp
+empty tile, the loading skeleton, a dialog, a dropdown, the drawer at 390. The piece is checked on the fixtures' account (its counts against the Composizione tile's percentages); on an empty account the Panoramica has no slot at all. Each difference from the comp
 is either one of § 3's adopted choices or a defect to fix; the list is shown to the owner. D. The impeccable
 detector on the Panoramica and on Impostazioni in `elegant-luxury`, both faces. E. A print preview of the Panoramica and of the
 Consulente's book, an email preview and the PDF export from `elegant-luxury`: the default costume. F. **The owner, in production
-after the PR to `main`**: picks «Velluto» in Impostazioni › Aspetto on his desktop and on his phone — the Panoramica
-with its piece, a second page, a dialog — in both faces. G. Throwaway scripts deleted; processes stopped by PID.
+after the PR to `main`**: picks «Velluto» in Impostazioni › Aspetto on his desktop — the Panoramica
+with its piece (it exists from 1440 up) — and on his phone, where no piece is drawn: a second page and a dialog on each, in both faces. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -177,18 +179,22 @@ No rules, no index, no migration, no environment variable. The stored id `elegan
 
 ## 9. Documentation
 
-- `doc/guide/temi.md` — § Il costume gains «Velluto»: its ground, frame, faces, band, charts' dress, piece, drawings; its blind spots (the seats are hundredths by largest remainders, so a count can differ by one from the Composizione's rounded percentage; a class whose largest-remainder share comes to zero seats is not named; the gold of the dress is a literal and does not follow the palette); § Files gains `components/costumes/elegant-luxury.tsx` and `elegant-luxury.piece.ts`; «Suites to run» gains `costumeElegantLuxury`, `costumePieceElegantLuxury`, `e2e/theme.elegant-luxury*`.
+- `doc/guide/temi-costumi.md` (the costumes' guide since the split of `temi.md`, decision 114) gains «Velluto»: its ground, frame, faces, band, charts' dress, piece, drawings; its blind spots (the seats are hundredths of the classes worth more than zero, by largest remainders: a count can differ by one from the Composizione's rounded percentage, and by more when a class its debts outweigh lowers the total the Composizione divides by; a class whose largest-remainder share comes to zero seats is not named; the seats are coloured by class, where the comp colours them by position; the gold of the dress is a literal and does not follow the palette); § Files gains `components/costumes/elegant-luxury.tsx` and `elegant-luxury.piece.ts`; «Suites to run» gains `costumeElegantLuxury`, `costumePieceElegantLuxury`, `e2e/theme.elegant-luxury*`.
 - `doc/guide/panoramica.md` — «The costume's piece»: one line for «La platea» and the data it reads.
-- DESIGN.md → The Costume Rule — by hand, before and after shown in the PR: the costumes' list gains «Velluto» with its world in one line; line 258's list of palette themes loses «Elegant Luxury»; line 146's comment on the radii gains this theme's.
+- DESIGN.md — by hand, before and after shown in the PR: the sentence that names the themes (line 258 @ a17ae44d: the palette themes, then «Egeo and Orbita are costume themes»; The Costume Rule itself names no costume) gains «Velluto» with its world in one line; in the same sentence the palette themes' count drops by one and their list loses «Elegant Luxury»; line 146's comment on the radii gains this theme's.
 - README.md — the themes' list: «Elegant Luxury» → «Velluto».
-- CLAUDE.md — «Latest» replaced; the Themes line.
+- The old name, wherever the documents write it: «Elegant Luxury» → «Velluto» in DESIGN.md (by hand, before and after shown in the PR), in `doc/guide/temi.md` and in the guides that name the theme; `.impeccable/design.json`'s copies follow DESIGN.md (script-checked, never rewritten whole). At the end `grep -rn "Elegant Luxury" DESIGN.md README.md doc/guide .impeccable/design.json` finds the old name only in a sentence that tells the renaming.
+- `doc/guide/velocita.md` — § Il budget: one line with the root CSS's gz size before and after this costume's blocks (no ceiling moves: `perf:budget` counts JavaScript only).
+- `Draft Release Temp.md` — prepended: one line for the user on the theme as it looks now (its name, its world, its piece on the Panoramica).
+- CLAUDE.md — «Latest» replaced; the Themes line: Velluto named among the costumes.
+- `e2e/themeNeutral.ts`, `e2e/theme.neutral.spec.ts` — their header comments count the palette themes from the registry («every palette theme × two modes»), no number written.
 - `doc/esperienza/README.md` § 6 — the row of 50 to `implemented`.
 
 ## 10. Declared out of scope
 
 - Velluto's drawn interface icons (ESP-51): until then every icon is lucide's in Velluto's hand.
-- The seasonal layers, «Cambia tema ogni mese» and the README's screenshots: their own specs.
-- A gold cap on bars.
+- The seasonal layers (ESP-68, ESP-69), «Cambia tema ogni mese» (ESP-70) and the README's screenshots (ESP-71): their own specs.
+- A gold cap on the bars' top alone.
 - A hover on a seat: the piece opens nothing.
 
 ## 11. The prompt that implements it
@@ -204,8 +210,9 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
   contesto: usalo per trovare la guida giusta
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/panoramica.md (il payload che
-  il pezzo legge), doc/guide/velocita.md (§ Registro: dove va la misura del CSS radice),
+- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-costumi.md (dove scrive
+  ogni costume), doc/guide/panoramica.md (il payload che
+  il pezzo legge), doc/guide/velocita.md (§ Il budget: dove va la misura del CSS radice),
   doc/guide/e2e-playwright.md e DESIGN.md → The Costume Rule; apri i due comp
   (doc/esperienza/comp/09-velluto-panoramica.html e 09-velluto-tavola.html) e i file del dossier
   doc/esperienza/costumi/elegant-luxury.*.txt
@@ -234,10 +241,13 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Tre cose PRIMA di scrivere codice. Uno: controlla nell'indice § 6 che ESP-39, ESP-40, ESP-41 e
-ESP-42 siano `implemented` (il costume si appoggia al loro contratto: se non lo sono, fermati e
-dimmelo). Due: misura il punto di partenza — `npm run perf:build` e `npm run perf:budget --
---dist=.next-perf` sul commit di partenza, e la dimensione gz del CSS radice — e tieni il file. Tre:
+Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
+implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
+il contratto dei costumi sia nel codice (`COSTUME_SCOPE_PROPERTIES` ha sessantatré nomi; `CostumePieceSlot`,
+`CostumeWait`, `NavGlyph` e la porta components/icons/ esistono) e che doc/guide/temi-costumi.md esista: se
+manca qualcosa, fermati e dimmelo. Due: misura il punto di partenza — `npm run perf:build`, `npm run
+perf:serve` e `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di
+partenza, e la dimensione gz del CSS radice — e tieni il file. Tre:
 la corsa E2E intera deve essere verde sul codice di partenza prima che tu tocchi `app/globals.css`.
 
 Implementa la spec così com'è scritta, nell'ordine: il registro, i caricatori e le facce (§ 4.1); la
@@ -264,11 +274,12 @@ pixel; la corsa E2E intera diventa rossa su una spec che era verde in partenza.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
-Model: **Opus 5.5**, effort **medium** — a costume lands on a shared contract (the scope's sixty-one
+Model: **Opus 5.5**, effort **medium** — a costume lands on a shared contract (the scope's sixty-three
 properties, the gates, the first-load budget) and closes on a side-by-side reading of its comp.
 Estimated size: M (the code is written in the dossier: `app/globals.css` gains two blocks and moves
 a few tokens, 2 new source files, 3 touched, 2 new Vitest files and the neutrality baseline, 3 new
-E2E files, 6 documents).
+E2E files, 9 documents).

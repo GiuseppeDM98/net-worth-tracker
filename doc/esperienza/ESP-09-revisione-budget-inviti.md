@@ -3,7 +3,7 @@
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: ESP-05 (C4, C6), ESP-06 (C7), ESP-07 (C9),
 > ESP-08 (the card its E2E confirms). Closes the budget review (owner's point 6). Extends contract C6 (two sentences
 > in `lib/utils/budgetNarrative.ts`); adds contract C10 (`lib/utils/budgetReviewInvite.ts`). Written on 2026-12-05;
-> every `file:line` is cited @ a17ae44d (the function's name is the anchor). Decisions 28, 29.
+> every `file:line` is cited @ a17ae44d (the function's name is the anchor). Decisions 28, 29, 124.
 
 ## 1. The problem today (evidence on the code)
 
@@ -68,7 +68,8 @@ in the yearly email — and ONE tap starts the review. Once the server has marke
 
 **The owner's** (index § 3): 28 (the invites are a tile on the Budget tab, a card in the Assistente and a line in
 the yearly email; from 4 January to the end of February) · 29 (no cron, no thread created by the server: the review
-starts from a tap).
+starts from a tap) · 124 («at the bottom» of 28 is the bottom of the tiles: the invite sits after the grid and
+BEFORE the Impostazioni block, which is configuration, not content).
 
 **Adopted, reversible** (declared in the index § 4):
 - (a) The invites need at least one expense budget: without one a review has nothing to propose against, and
@@ -81,7 +82,15 @@ starts from a tap).
   writes the composer, a button named «Inizia la revisione» sends. DESIGN.md's sentence is amended by hand (§ 9).
 - (e) The email's line is a tile of its own («Revisione dei budget», scope the year) after the budget tile's slot,
   its sentence in `budgetNarrative.ts`; the email carries no link beyond its existing button to the app.
-- (f) The Budget tab's tile wears no AI accent: it is an invitation written by code, not a generated surface.
+- (f) Neither invite is a generated surface (an invitation written by code: no `AI_GENERATED_SURFACE_CLASS`), but
+  «Inizia la revisione» asks a model in both places — the card's button sends the message, the tile's link opens
+  the Assistente and sends it at once — so both take `AI_CONTROL_ACCENT_CLASS` on hover and focus only, as
+  «Rileggi» does (DESIGN.md → The AI-Accent Rule).
+- (h) An expense budget of 0 € is no budget to review: the invites ask for one above zero, as the review and
+  every summary do.
+- (i) Every fixture that plants an expense budget and is not a test of the invites writes `reviewedYear` of the
+  closed year (the census seed, the two Budget suites): between 4 January and the end of February a real clock
+  would otherwise grow the tile under them.
 - (g) The E2E freezes the browser on 15 January 2026 — a past window, as
   `e2e/mobile-composition.hof.mobile.spec.ts` freezes a past day — so the reviewed year there is 2025.
 
@@ -96,6 +105,7 @@ starts from a tap).
 import type { AssistantRouteOverride } from '@/types/assistant';
 import type { BudgetItem } from '@/types/budget';
 import { budgetReviewWindow, budgetReviewYear, isBudgetReviewInvited } from '@/lib/utils/budgetReview';
+import { normalizeBudgetItem } from '@/lib/utils/budgetUtils';
 
 /** The link that starts a review: the Assistente reads the parameter once and sends. */
 export const BUDGET_REVIEW_PARAM = 'revisione';
@@ -114,15 +124,15 @@ export function budgetReviewRoute(year: number): AssistantRouteOverride {
 }
 
 /** A spending limit among the items: an income target alone is nothing to review. */
-export function hasExpenseBudget(items: readonly Pick<BudgetItem, 'kind'>[] | null | undefined): boolean {
-  return (items ?? []).some((item) => item.kind === 'expense');
+export function hasExpenseBudget(items: readonly Pick<BudgetItem, 'kind' | 'amount'>[] | null | undefined): boolean {
+  return (items ?? []).some((item) => item.kind === 'expense' && item.amount > 0);
 }
 
 export interface BudgetReviewInviteInput {
   /** The Italian day, `YYYY-MM-DD`. */
   todayIso: string;
   /** The configuration's items; null or undefined while it is not read. */
-  items: readonly Pick<BudgetItem, 'kind'>[] | null | undefined;
+  items: readonly Pick<BudgetItem, 'kind' | 'amount'>[] | null | undefined;
   reviewedYear: number | undefined;
   /** The Assistente is reachable: configured, outside the demo, its flag not off. */
   assistantShown: boolean;
@@ -143,12 +153,13 @@ export function resolveBudgetReviewInvite(input: BudgetReviewInviteInput): { yea
 
 /**
  * The yearly email's invite, from the raw `budgets/{uid}` document: `year` (the email's, the closed one) when an
- * expense budget exists and the year is not reviewed, else undefined. The email leaves on 1–3 January, before
- * the window opens: the window is in its sentence, not in this test.
+ * expense budget exists and the year is not reviewed, else undefined. The cron sends it on 1–3 January,
+ * «Invia ora» on any day: `readBudgetReviewInviteYear` drops the line outside 1 January – end of February.
+ * The items are raw: `normalizeBudgetItem` gives a historical item without `kind` its `'expense'`.
  */
 export function budgetReviewEmailYear(data: Record<string, unknown> | undefined, year: number): number | undefined {
   if (!data) return undefined;
-  const items = Array.isArray(data.items) ? (data.items as Pick<BudgetItem, 'kind'>[]) : [];
+  const items = Array.isArray(data.items) ? (data.items as Array<BudgetItem & { monthlyAmount?: number }>).map(normalizeBudgetItem) : [];
   if (!hasExpenseBudget(items)) return undefined;
   return data.reviewedYear === year ? undefined : year;
 }
@@ -200,6 +211,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Tile } from '@/components/ui/tile';
+import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';
+import { cn } from '@/lib/utils';
 import { describeBudgetReviewInvite } from '@/lib/utils/budgetNarrative';
 import { BUDGET_REVIEW_HREF, isBudgetReviewSnoozed, snoozeBudgetReview } from '@/lib/utils/budgetReviewInvite';
 
@@ -226,7 +239,7 @@ export function BudgetReviewInvite({ ownerId, year }: { ownerId: string; year: n
       ariaLabel="Revisione dei budget"
     >
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button asChild className="h-11 desktop:h-9">
+        <Button asChild className={cn('h-11 border border-transparent desktop:h-9', AI_CONTROL_ACCENT_CLASS)}>
           <Link href={BUDGET_REVIEW_HREF}>Inizia la revisione</Link>
         </Button>
         <Button variant="ghost" className="h-11 desktop:h-9" onClick={handleSnooze}>
@@ -270,6 +283,7 @@ so on a phone it sits below «Il resto della pagina», where the settings alread
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';
 import { cn } from '@/lib/utils';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 import { describeBudgetReviewInvite } from '@/lib/utils/budgetNarrative';
@@ -283,7 +297,7 @@ export function BudgetReviewInviteCard({ year, onStart, disabled }: { year: numb
       className={cn('mb-3 flex flex-wrap items-center justify-between gap-3 border border-border bg-muted/40 p-3', COSTUME_FRAME_RADIUS_CLASS)}
     >
       <p className="min-w-0 flex-1 basis-56 text-[13px] text-foreground">{describeBudgetReviewInvite(year)}</p>
-      <Button className="h-11 desktop:h-9" onClick={onStart} disabled={disabled}>
+      <Button className={cn('h-11 border border-transparent desktop:h-9', AI_CONTROL_ACCENT_CLASS)} onClick={onStart} disabled={disabled}>
         Inizia la revisione
       </Button>
     </div>
@@ -299,7 +313,10 @@ and before the rows or their skeleton:
 {reviewInvite && <BudgetReviewInviteCard year={reviewInvite.year} onStart={reviewInvite.onStart} disabled={isStreaming} />}
 ```
 
-**`components/assistant/AssistantPageClient.tsx`**:
+**`components/assistant/AssistantPageClient.tsx`** — the first block goes right after `today` (159): `todayIso`,
+`reviewRequested`, `reviewWindowOpen` and `useBudgetConfigQuery` are hooks and sit above the early return at
+`if (loadingThreads)` (541); `startBudgetReview` after `handleReread` (447), the parameter's effect after the
+`?mode=registra` effect, both above that return:
 
 ```ts
 // The yearly budget review. The Italian day, stable for the session like `today`.
@@ -365,12 +382,12 @@ function refreshBudgetConfigAfterReview(queryClient: QueryClient, ownerId: strin
 ```
 
 Call: `refreshBudgetConfigAfterReview(queryClient, ownerId, event.budgetReview);` — a table is present exactly
-when the server marked the year (ESP-07 § 4.4: no table on 1–3 January, a table with no card when nothing is
+when the server marked the year (the Assistente's review mode: no table on 1–3 January, a table with no card when nothing is
 proposed), and the mark is awaited before `done` is sent.
 
 ### 4.6 The yearly email — `lib/server/monthlyEmailService.ts`
 
-- `MonthlyEmailData` (133) gains `/** The closed year a budget review is invited for — yearly email only (ESP-09). */
+- `MonthlyEmailData` (133) gains `/** The closed year a budget review is invited for — yearly email only. */
   budgetReviewYear?: number;`
 - A reader beside `buildBudgetAlertsForMonth` (871):
 
@@ -378,6 +395,9 @@ proposed), and the mark is awaited before `done` is sent.
 /** The yearly email's invite to the budget review: a year or nothing. Never blocks the email. */
 async function readBudgetReviewInviteYear(userId: string, year: number): Promise<number | undefined> {
   if (process.env.NEXT_PUBLIC_ASSISTANT_AI_ENABLED === 'false' || !process.env.ANTHROPIC_API_KEY) return undefined;
+  // «Invia ora» sends the closed year on any day: the line only while its invite can still show.
+  const todayIso = getItalyDateIso(new Date());
+  if (budgetReviewWindow(todayIso) === 'open' || closedBudgetYear(todayIso) !== year) return undefined;
   try {
     const snap = await adminDb.collection('budgets').doc(userId).get();
     return budgetReviewEmailYear(snap.data(), year);
@@ -388,6 +408,8 @@ async function readBudgetReviewInviteYear(userId: string, year: number): Promise
 }
 ```
 
+  with `import { budgetReviewWindow, budgetReviewYear as closedBudgetYear } from '@/lib/utils/budgetReview';` (the
+  alias: `buildPeriodEmailData` holds a local `budgetReviewYear`).
 - In `buildPeriodEmailData`, after `budgetAlerts` (1043–1046):
   `const budgetReviewYear = periodType === 'yearly' ? await readBudgetReviewInviteYear(userId, year) : undefined;`
   and `budgetReviewYear,` in the returned object beside `budgetAlerts` (1078). `year` is the email's year — the
@@ -418,16 +440,26 @@ comment's prompt (`buildEmailAiPrompt`) does not receive the field; the PDF expo
 - `modeOf(reading)` already returns the reading's intent: a `FakeReading` with `intent: 'budget_review'` is stored
   as that mode.
 
+### 4.8 The fixtures that plant a budget
+
+`scripts/seedCensusE2E.mts › seedBudget` writes `reviewedYear: Number(getItalyDateIso(now).slice(0, 4)) - 1` beside
+the items: the census measures the first screen, and the yearly invite, never on it, stays out of every run (§ 2
+criterion 9 by construction). The plants of `budgets/test-user-1` in `e2e/cashflow.budget.spec.ts`,
+`e2e/cashflow.budget.mobile.spec.ts` and `e2e/mobile-composition.cashflow.mobile.spec.ts` gain the same field,
+computed the same way: with the real clock those suites would grow the tile between 4 January and the end of
+February. X1–X3 plant without it.
+
 ## 5. Constraints and traps
 
 - **The First-Screen Rule / Small-Screen Composition** (DESIGN.md): what a composed page shows first does not
   change. Here it means: the invite is not a section, it sits after the rest; `npm run mobile:census` and
-  `npm run mobile:budget` close green on `cashflow` › `budget`. If the run falls between 4 January and the end of
-  February and the census account has an expense budget, the tile is in the DOM below the fold: an entry that
-  flips is a stop (§ 11).
+  `npm run mobile:budget` close green on `cashflow` › `budget`. The census account is seeded as reviewed (§ 4.8):
+  no run, in any month, measures the tile.
 - **The Off-Axis Tile Rule**: the tab's axis is the month, the tile's window the closed year — its aside says
   «anno 2026».
-- **The AI-Accent Rule**: neither invite is a generated surface; no `AI_GENERATED_SURFACE_CLASS`, no accent.
+- **The AI-Accent Rule**: neither invite is a generated surface (no `AI_GENERATED_SURFACE_CLASS`); «Inizia la
+  revisione» asks a model in both places and takes `AI_CONTROL_ACCENT_CLASS` on hover and focus only, as
+  «Rileggi» does (`import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';`).
 - **The Conversation-Is-Content Rule**: the Assistente's card is a muted block inside the «Conversazione» tile
   (`bg-muted/40`, the frame's radius), never `bg-card`.
 - **A component never calls a read service** (AGENTS.md § React Query): the Assistente reads
@@ -450,22 +482,24 @@ comment's prompt (`buildEmailAiPrompt`) does not receive the field; the PDF expo
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | budgetReviewInvite (new) | `resolveBudgetReviewInvite`: on `2027-01-04` and `2027-02-28` with an expense budget, no `reviewedYear`, the Assistente shown → `{ year: 2026 }`; null on `2027-01-03`, on `2027-03-01`, with `reviewedYear: 2026`, with income targets only, with `items` null, with `assistantShown: false`; `isBudgetReviewReadDue`: true on `2027-01-04` with the Assistente shown, false on `2027-03-01`, on `2027-01-03`, and with `assistantShown: false`; `budgetReviewEmailYear`: 2026 for a document with an expense item, undefined when `reviewedYear` is 2026, when the items are income only, when the document is undefined | drop the `hasExpenseBudget` test |
+| U1 | budgetReviewInvite (new) | `resolveBudgetReviewInvite`: on `2027-01-04` and `2027-02-28` with an expense budget, no `reviewedYear`, the Assistente shown → `{ year: 2026 }`; null on `2027-01-03`, on `2027-03-01`, with `reviewedYear: 2026`, with income targets only, with an expense item of 0 € alone, with `items` null, with `assistantShown: false`; `isBudgetReviewReadDue`: true on `2027-01-04` with the Assistente shown, false on `2027-03-01`, on `2027-01-03`, and with `assistantShown: false`; `budgetReviewEmailYear`: 2026 for a document with an expense item, undefined when `reviewedYear` is 2026, when the items are income only, when the document is undefined | drop the `hasExpenseBudget` test |
 | U2 | budgetReviewInvite | `budgetReviewPrompt(2026)` and `budgetReviewRoute(2026)` exact; with a stubbed `localStorage`: not snoozed → `snoozeBudgetReview` → snoozed for that owner and year, not for another year nor another owner; with `localStorage` throwing: `isBudgetReviewSnoozed` false, `snoozeBudgetReview` does not throw | key without the year |
 | U3 | budgetNarrative | the two sentences with the year | swap the two |
 | D1 | budgetReviewInvite.dom (new, `.test.tsx`) | the tile: the eyebrow, «anno 2026», the sentence, a link named «Inizia la revisione» with `href` `/dashboard/assistant?revisione=budget`; «Non ora» removes the tile and writes the key; mounted with the key already set → nothing rendered | initialise `snoozed` to false whatever the storage |
 | D2 | budgetReviewInviteCard.dom (new) | the card: the sentence, the button; a click calls `onStart` once; `disabled` disables the button | call `onStart` on mount |
 | H1 | useAssistantStreaming | a `done` with `budgetReview` invalidates `['budget-config', ownerId]`; a `done` without leaves it | invalidate whatever the event |
-| E1 | monthlyEmailService | `buildPeriodEmailData` yearly: `budgetReviewYear` is the year when `budgets/{uid}` holds an expense item; undefined with `reviewedYear` equal to the year, with the flag `'false'`, without the key, when the read throws (and the data still returns); monthly: the budgets document is not read for it and the field is undefined | read it for a monthly email |
+| E1 | monthlyEmailService | `buildPeriodEmailData` yearly: `budgetReviewYear` is the year when `budgets/{uid}` holds an expense item; undefined with `reviewedYear` equal to the year, with the flag `'false'`, without the key, when the read throws (and the data still returns); a document whose expense item has no `kind` → the year; a yearly email built on 15 March (clock mocked) → undefined; monthly: `budgetReviewYear` is undefined and `budgets/{uid}` is read once (the alerts' read) and the field is undefined | read it for a monthly email |
 | E2 | monthlyEmailService (`generateEmailHtml`) | a yearly email with `budgetReviewYear: 2026` holds «Revisione dei budget» and the sentence once; without the field, and a monthly email with it, do not | drop the `periodType` test in the tile builder |
 | X1 | `e2e/assistant.budget-review.spec.ts` (new) | clock at `2026-01-15T12:00:00+01:00`; `budgets/test-user-1` planted with two expense items and a ceiling; Cashflow › Budget shows the tile; «Inizia la revisione» → the Assistente, the URL without `revisione`, ONE request with prompt «Rivediamo i budget del 2025.» and `route.intent` `budget_review`, `route.period` `{ kind: 'year', year: 2025 }`; the fake marks `reviewedYear: 2025` and answers with a table of two cards; the cards are on screen; «Conferma» on the first → `budgets/test-user-1` holds the new amount and `reviewedYear: 2025`; a reload sends no second request; «Nuova conversazione» shows no invite card; Cashflow › Budget shows no tile | send from the effect without removing the parameter |
 | X2 | same file | same plant; «Non ora» hides the tile, a reload keeps it hidden; the Assistente's empty chat shows the invite card; a suggestion pressed sends no request; the card's button sends one request with the same prompt and route | make the snooze hide the Assistente's card |
-| X3 | same file | clock at `2026-03-15T12:00:00+01:00`, same plant: no tile on Cashflow › Budget, no card in the Assistente's empty chat | drop the window from `isBudgetReviewInvited`'s caller |
+| X3 | same file | clock at `2026-03-15T12:00:00+01:00`, same plant: no tile on Cashflow › Budget, no card in the Assistente's empty chat | in `resolveBudgetReviewInvite` replace `isBudgetReviewInvited(input.todayIso, input.reviewedYear)` with `input.reviewedYear !== budgetReviewYear(input.todayIso)` |
 | X4 | `e2e/assistant.budget-review.mobile.spec.ts` (new) | 390, clock and plant of X1: the first screen of Cashflow › Budget holds no «Revisione dei budget»; scrolled to, the tile has no horizontal overflow and its buttons are 44 px tall; a tap on «Inizia la revisione» sends the one request; the cards do not overflow | make the tile a section row |
 
-The E2E specs plant and delete `budgets/test-user-1` and the thread `e2e-reg-thread` in `beforeEach`/`afterEach`
-through the helpers of `e2e/assistantRegister.ts` (`admin()`); the table of the fake answer names the two planted
-items by id, so ESP-08's cards accept them.
+The E2E specs call `plantFixture()` in `beforeAll` and `removeFixture()` in `afterAll`, and plant and delete
+`budgets/test-user-1` and the thread `e2e-reg-thread` in `beforeEach`/`afterEach` through `admin()`
+(`e2e/assistantRegister.ts`); the two expense items are category budgets on `FOOD_ID` and `HEALTH_ID` (monthly,
+400 and 100 €) — `useBudgetConfig` drops an item whose category does not exist — so the Budget tab keeps them and
+ESP-08's cards accept the table that names them by id.
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -482,7 +516,7 @@ written by the card alone. E. Demo: no tile, no card, `?revisione=budget` sends 
 (`NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false`): no tile. The yearly email rendered by `generateEmailHtml` on the
 fixture data into a scratch file: the tile after the comparison, read in a browser at 390 and at 600. F. The owner, on the mirror (`npm run mirror:seed`), with the machine's date inside the
 window or — outside it — by writing «rivediamo i budget» in the Assistente: this step CALLS THE MODEL (one Sonnet
-5.5 request, 0,06–0,09 $, ESP-07 § 3 and § 7 F) and starts only on the owner's yes. G. The planted documents, the scratch
+5.5 request, 0,06–0,09 $) and starts only on the owner's yes. G. The planted documents, the scratch
 email and the scripts are removed; `npm run mirror:remove`.
 
 ## 8. Putting it into service
@@ -500,15 +534,20 @@ are small and static (no new chunk: `BudgetReviewInvite` travels with the lazy B
   its sentence names the day; § Per-page blind spots: «Non ora» is per browser; the email's line can reach an
   account that reviews by hand on 4 January before reading it.
 - `doc/guide/cashflow-budget.md` — the tile after the grid, why it is not a section.
-- `doc/guide/assistente.md` — the card of the empty chat, `?revisione=budget` beside `?mode=registra`.
+- `doc/guide/assistente.md` — one line beside `?mode=registra`: «`?revisione=budget` sends the yearly review once;
+  the empty chat's invite card above the suggestions (doc/guide/revisione-budget.md § Gli inviti)»; the detail
+  lives in `revisione-budget.md` (the guide is at 488 lines: its split is the session after this spec, index § 5).
+- DESIGN.md → The AI-Accent Rule, by hand: «Inizia la revisione» joins the list of controls that ask a model, and
+  «The Assistente page» reads «… beyond the hover of «Invia messaggio», of «Rileggi», of «Rigenera», of «Inizia
+  la revisione» and of the suggestion rows».
 - `doc/guide/email-pdf.md` — the yearly email's tile and its three conditions.
-- `doc/guide/e2e-playwright.md` — `FakeAnswer.budgetReview` / `beforeAnswer`, the frozen clock in a past window.
+- `doc/guide/e2e-playwright.md` — `FakeAnswer.budgetReview` / `beforeAnswer`, the frozen clock in a past window,
+  the fixtures seeded as reviewed (§ 4.8).
 - DESIGN.md, the paragraph «The Assistente page», amended BY HAND (never regenerated): «An empty chat offers four
   written suggestions built from what the account holds; pressing one writes it in the composer and sends nothing.
   From 4 January to the end of February, an account whose budgets are not yet reviewed on the closed year also
   finds one invite above them, and its button — «Inizia la revisione» — sends.»
-- CLAUDE.md — «Latest» REPLACED whole; the Cashflow › Budget and Assistente lines name the review; under 20.000
-  characters. README.md — the yearly review in the user's words. `Draft Release Temp.md` — the invites.
+- CLAUDE.md — «Latest» REPLACED whole; the Cashflow › Budget and Assistente lines name the review; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10). README.md — the yearly review in the user's words. `Draft Release Temp.md` — the invites.
 - `doc/esperienza/README.md` § 6 — the row of 09 to `implemented`.
 
 ## 10. Declared out of scope
@@ -574,7 +613,7 @@ stream finto. La fase F chiama Sonnet 5.5 una volta (0,06–0,09 $): parte solo 
 
 Fermati e chiedimi se: ESP-05, ESP-06, ESP-07 o ESP-08 non sono in develop; mobile:census o
 mobile:budget cambiano una voce di Cashflow › Budget (me la mostri con il numero: la tile resta fuori
-dalle sezioni); l'orologio fermo dell'E2E fa perdere la sessione di Firebase Auth (me lo mostri con
+dalle sezioni e il seed del censimento è già «rivisto», § 4.8); l'orologio fermo dell'E2E fa perdere la sessione di Firebase Auth (me lo mostri con
 l'errore); perf:budget alza un tetto; una frase italiana degli inviti ti sembra sbagliata in un caso
 (le parole sono mie).
 

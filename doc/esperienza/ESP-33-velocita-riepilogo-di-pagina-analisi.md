@@ -2,14 +2,14 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-32 (the contract «a page summary»:
 > `lib/server/materializedSummary.ts`, `PAGE_SUMMARY_KINDS`, the invalidation that reaches every kind,
-> `VerdictStrip` without `onOpen`). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2
+> `VerdictStrip` without `onOpen`) and on ESP-20 (the tab draws `composeClosedVerdict`). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2
 > (Velocità), move 2; **decision 65**. The «before» is the photograph `perf/misure/2026-12-05-a17ae44d/`
 > (`tempi-4g-lento.json`, `tempi-4g-buono.json`).
 
 ## 1. The problem today (evidence on the code)
 
 - **Analisi prints its first figure 16822 ms after navigation on `4g-lento`**, 11806 ms after Auth (5016); on
-  `4g-buono` 6545 (5111 after Auth); 3556 ms of long tasks.
+  `4g-buono` 6545 (5111 after Auth); 3556 ms of long tasks on `4g-lento`, 3458 on `4g-buono` (medians of 3).
 - **It waits for every expense ever recorded** (`app/dashboard/analisi/page.tsx:38`, gate 70) — the owner's
   decision of 2026-09-30 for the Scheda, the Confronto, the Dettaglio and the search
   (doc/guide/cashflow-analisi.md:21-26) — **while the default view reads two calendar years**: the period is
@@ -32,6 +32,11 @@
 | `4g-lento`, summary fresh | 16822 ms (Auth + 11806) | Auth + ≈ 400–1000 ms | ≤ Auth + 1500 ms |
 | `4g-lento`, summary stale (recompute) | — | Auth + ≈ 800–1800 ms | ≤ Auth + 2500 ms |
 | `4g-buono`, summary fresh | 6545 ms (Auth + 5111) | Auth + ≈ 300–600 ms | ≤ Auth + 900 ms |
+
+«Auth + N» is read as in the photograph: the median of `data` minus the median of `auth` over the three runs
+(each a column median, `med` in `misura.mjs`); the after folder's README also lists the three per-run gaps and
+the duration of the summary's request alone (`api[].ms`), and a bound holds only if both readings are within
+it. The bounds hold with the shell's prefetch and the page's own reads sharing the link.
 
 1. The period's figures and the verdict come from ONE pure function, `computeAnalisiFigures`, that the tab and
    the server both call; the tab's output is unchanged for the four period modes. Proof: U1, the existing tests,
@@ -130,8 +135,9 @@ nowDate, historyStartYear]);` and the names it used are destructured from it; wh
 export interface AnalisiFirstScreen {
   /** The Italian year the summary is about; the tab uses it only on that year's «Anno corrente». */
   year: number;
-  /** Whether the two years hold a row: without one the page keeps its skeleton (it cannot tell an empty account). */
+  /** Whether the default period (this Italian year, from the floor) holds a row: without one the page keeps its skeleton (it cannot tell an empty account). */
   hasRows: boolean;
+  /** The COMPOSED model (`composeClosedVerdict(figures.verdict, strip)`): what the tab's ready render passes to `PageVerdict`. */
   verdict: PageVerdictModel;
   strip: StripFigure[];
   /** `describeAnalisiScope(…)`: the calendar line under the strip. */
@@ -155,11 +161,12 @@ export function defaultAnalisiPeriod(today: MonthRef): AnalisiPeriod {
 export function toRanking(slices: CategorySlice[]) { /* verbatim */ }
 
 export function composeAnalisiFirstScreen(figures: AnalisiFigures, period: AnalisiPeriod, today: MonthRef, historyStartYear: number): AnalisiFirstScreen {
+  const strip = selectAnalisiStrip(figures.totals, { notStarted: describeAnalisiSubject(period, today, historyStartYear).future });
   return {
     year: today.year,
     hasRows: figures.periodExpenses.length > 0,
-    verdict: figures.verdict,
-    strip: selectAnalisiStrip(figures.totals, { notStarted: describeAnalisiSubject(period, today, historyStartYear).future }),
+    verdict: composeClosedVerdict(figures.verdict, strip),
+    strip,
     scope: describeAnalisiScope({ scheduled: figures.scheduled, period, today }),
     classifica: {
       eyebrow: `Dove vanno i soldi · ${resolvePeriodLabel(period)}`,
@@ -179,21 +186,25 @@ The tab's own `strip` (836), `scheduledScope` (837) and the tile's props (878–
 ### 4.3 The server
 
 - `lib/services/pageSummaryKinds.ts`: `ANALISI_SUMMARY_SOURCE_VERSION = 1`; `ANALISI_SUMMARY_KIND = { collection:
-  'analisiSummaries', sourceVersion: 1, ttlMs: DASHBOARD_OVERVIEW_SUMMARY_TTL_MS, label: 'analisiSummaryService'
+  'analisiSummaries', sourceVersion: ANALISI_SUMMARY_SOURCE_VERSION, ttlMs: DASHBOARD_OVERVIEW_SUMMARY_TTL_MS, label: 'analisiSummaryService'
   }`; it joins `PAGE_SUMMARY_KINDS`.
-- `lib/server/pageSummaryReads.ts`: `getExpensesBetween(userId, start, end)` — the query of `getExpensesForMonth`
-  with the two bounds as parameters (the overview's function calls it with its month range).
+- `lib/server/pageSummaryReads.ts`: `getExpensesBetween(userId: string, start: Date, end: Date):
+  Promise<Expense[]>`, new here (index § 7, C32) — the query and the row mapper of `getExpensesForMonth` with the
+  two bounds as parameters; `getExpensesForMonth` (`dashboardOverviewService.ts`) calls it with
+  `getMonthDateRangeInItaly`'s range.
+- `lib/utils/analisiFirstScreen.ts` exports `analisiSummaryWindow(now: Date): { start: Date; end: Date }` —
+  1 January 00:00 of `today.year - 1` to 31 December 23:59:59.999 of `today.year`, Italian calendar, through
+  `fromZonedTime(…, ITALY_TIMEZONE)` as `getMonthDateRangeInItaly` builds its own (82–91).
 - `lib/services/analisiSummaryService.ts` (new): `getAnalisiSummary(userId, { now, timing })`, the shape of
-  `getStoricoSummary` (ESP-32 § 4.6): fresh → served; otherwise ONE round —
-  `getSettingsForUser(userId)` and `getExpensesBetween(userId, start, end)` with `start` = 1 January 00:00 of
-  `today.year - 1` and `end` = 31 December 23:59:59.999 of `today.year`, both through `fromZonedTime(…,
-  ITALY_TIMEZONE)` as `getMonthDateRangeInItaly` builds its own (82–91) — then
+  `getStoricoSummary` (`lib/services/storicoSummaryService.ts`): fresh → served; otherwise ONE round —
+  `getSettingsForUser(userId)` and `getExpensesBetween(userId, start, end)` with the bounds of
+  `analisiSummaryWindow(now)` — then
   `const today = getItalyMonthYear(now); const period = defaultAnalisiPeriod(today); const historyStartYear =
   settings?.cashflowHistoryStartYear ?? today.year - 1;`
   `composeAnalisiFirstScreen(computeAnalisiFigures({ expenses, period, today, dayOfMonth:
   getItalyDate(now).getDate(), now, historyStartYear }), period, today, historyStartYear)`, persisted with
   `removeUndefinedDeep`, `debug: { expenseCount }`.
-- `app/api/analisi/summary/route.ts` (new): ESP-32 § 4.7 for this service; 500 `{ error: 'Failed to fetch
+- `app/api/analisi/summary/route.ts` (new): `app/api/history/summary/route.ts` for this service; 500 `{ error: 'Failed to fetch
   analisi summary' }`.
 
 ### 4.4 The browser
@@ -207,14 +218,30 @@ The tab's own `strip` (836), `scheduledScope` (837) and the tile's props (878–
   loading branch — it is no hook and reads `periodMode`, `selectedYear`, `selectedMonth`, `pastYears` and the
   handlers, all declared before 800. The loading branch (800–807) then first tests
   `firstScreen && firstScreen.hasRows && firstScreen.year === today.year && periodMode === 'current' &&
-  selectedMonth === null && focus === null`. When true it returns the header and the ready render's stage:
+  selectedMonth === null && focus === null && !hasUrlFocus && pendingTarget === null`, where
+  `const [hasUrlFocus] = useState(() => readFocusFromSearchParams(searchParams) !== null);` is declared beside
+  `initialFocusRef` (570) — a focus in the URL is restored only once the rows land (571–589), so during the
+  load `focus` is null even on a bookmarked Scheda, and a ref is not read during render — and
+  `const [pendingTarget, setPendingTarget] = useState<EntitySearchTarget | null>(null);` holds a category
+  chosen in the summary stage. When true it returns the header and the ready render's stage:
   `PageVerdict verdict={firstScreen.verdict} ariaLabel="Verdetto del periodo" axis={periodControls}
-  strip={<VerdictStrip figures={firstScreen.strip} />} scope={…the NarrativeText of 867 on firstScreen.scope}`,
+  strip={<VerdictStrip figures={firstScreen.strip} />} restCollapse={sections.collapse(VERDICT_REST_SECTION)}
+  scope={…the NarrativeText of 867 on firstScreen.scope}` (the same `restCollapse` as the ready render: below
+  `desktop:` the verdict does not change form when the rows land),
   the desktop copy of `periodControls` (871), then the grid wrappers with the lead cell (877) holding
   `<ClassificaTile id={ANALISI_CLASSIFICA_ID} ariaLabel="Dove vanno i soldi" {...firstScreen.classifica}
-  ringSize={sections.compact ? 120 : 150} activeKey={null} activeSubKey={null} onSelect={handleEntitySelect}
-  />` and two skeleton cells — `desktop:col-span-5` with `cells={[{ span: 12, lines: 10 }]}` and `col-span-full`
-  with `cells={SKELETON_CELLS.slice(2)}`. Otherwise today's skeleton.
+  ringSize={sections.compact ? 120 : 150} activeKey={null} activeSubKey={null} onSelect={setPendingTarget}
+  />` and two skeleton cells — `desktop:col-span-5` with `<TileGridSkeleton verdict={false} cells={[{ span: 12,
+  lines: 10 }]} />` and `col-span-full` with `<TileGridSkeleton verdict={false} cells={SKELETON_CELLS.slice(2)}
+  />`, the first carrying the ready render's tablet classes (`INDEX_CLASS`) and the stage its `ref={stageRef}`,
+  so in landscape the tile keeps its column. Otherwise today's skeleton.
+- A category tapped in the summary stage: `pendingTarget` set, the stage gives way to today's skeleton, and an
+  effect in the form of the URL focus's (571–589) replays it once the rows are in —
+  `useEffect(() => { if (loading || !pendingTarget) return; handleEntitySelect(pendingTarget);
+  setPendingTarget(null); }, [loading, pendingTarget, handleEntitySelect]);` — so the label resolves on the
+  loaded rows and the landing finds the Scheda.
+- The tab's ready render passes `firstScreen.verdict` where it passes `closedVerdict` today, and
+  `collectPrintedFigures(splitVerdict(firstScreen.verdict).lead, strip)` at 840.
 
 ### 4.5 The missing invalidation
 
@@ -223,19 +250,26 @@ The tab's own `strip` (836), `scheduledScope` (837) and the tile's props (878–
 
 ### 4.6 Tooling
 
-`scripts/mirrorCollections.ts`: `'analisiSummaries'` in `PER_USER_DOCS`. The measure's copy of `misura.mjs`
-(ESP-32 § 4.10) deletes it too.
+`scripts/mirrorCollections.ts`: `'analisiSummaries'` in `PER_USER_DOCS`; `scripts/mirrorProdAccount.mts` (86)
+skips it like `dashboardOverviewSummaries` (recomputed by the app); `scripts/seedCensusE2E.mts` (77) clears it
+with the other per-user documents. The measure copies the most recent `misura.mjs` under `perf/misure/` (the one
+with `--summary=`; index § 7, C27) into its new folder; the copy deletes `analisiSummaries/{uid}` too.
 
 ## 5. Constraints and traps
 
-- **ESP-32's constraints hold word for word**: the route's authorisation, `private, no-store`, plain JSON
+- **The page summary's constraints hold word for word** (AGENTS.md, «a page summary»): the route's authorisation, `private, no-store`, plain JSON
   without `undefined`, one `now` per request, a version bump on any change of the payload or of the verdict's
   words, a new writer owes the invalidation.
 - **The move of § 4.1 is verbatim**: a memo body is not rewritten while it is moved; `e2e/analisi.spec.ts:61-89`
   pins the default verdict's text and the Periodo's figures, `__tests__/analisiSummary.test.ts` and
   `analisiNarrative.test.ts` the pure layer.
-- **One memo instead of twenty**: every figure now recomputes when the period changes — they all did already
-  (each read `periodExpenses`); `nowDate` and `calendar` are constant for the mount.
+- **One memo instead of twenty**: every figure now recomputes when the period changes — all but `baseExpenses`
+  already did; `baseExpenses` now changes identity with the period too, and `availableYears`, `pastYears`,
+  `spendingPoints` and `handleEntitySelect` recompute with it (cheap; no output changes). `nowDate` and
+  `calendar` are constant for the mount.
+- **`gotoAnalisi` (`e2e/analisi.spec.ts:55`) waits for the region «Periodo» too**: the region «Verdetto del
+  periodo» now exists in the summary stage, and a test that measures the layout at once must read the settled
+  page.
 - **`?year=` below the floor is corrected during render once the rows land** (447–454): untouched, and it is
   never the default period.
 - **The summary stage keeps the tab's hooks**: the branch sits where the loading branch is, after every hook.
@@ -249,12 +283,12 @@ The tab's own `strip` (836), `scheduledScope` (837) and the tile's props (878–
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/analisiFigures.test.ts` (new) | on a fixture of two years (invented, round figures): the default period's `totals`, `pacing.expenses.delta`, the first `expenseSlices` row, `anomalies` of a month 60% above its six-month mean, `verdict.headline`; `mode: 'ytd'` cuts at today's month; `mode: 'history'` has no pacing; a floor above last year → `comparisonYear` null; rows dated after `now` are in `scheduled` and in the totals | read `baseExpenses` instead of `input.expenses` for the anomalies |
-| U2 | `__tests__/analisiFirstScreen.test.ts` (new) | `composeAnalisiFirstScreen` on the same fixture: the strip equals `selectAnalisiStrip` on the same totals, the eyebrow names the year, `hasRows` false on an empty window; JSON round trip equals `removeUndefinedDeep`; **the window is enough**: the first screen computed from the rows of the two years equals the one computed from the same rows plus five older years | start the window at 1 January of THIS year |
+| U1 | `__tests__/analisiFigures.test.ts` (new) | on a fixture of two years (invented, round figures): the default period's `totals`, `pacing.expenses.delta`, the first `expenseSlices` row, `anomalies` of a month 60% above its six-month mean, `verdict.headline`; `mode: 'ytd'` cuts at today's month; `mode: 'history'` has no pacing; a floor above last year → `comparisonYear` null; rows dated after `now` are in `scheduled` and in the totals; with `historyStartYear` = today's year and `today` = March, a March 60% above the mean of the six months before (four of them in last year) is in `anomalies` — the floor never cuts the anomalies' baseline | read `baseExpenses` instead of `input.expenses` for the anomalies (two reference months remain, under `ANOMALY_MIN_MONTHS_WITH_DATA`: the anomaly disappears) |
+| U2 | `__tests__/analisiFirstScreen.test.ts` (new) | `composeAnalisiFirstScreen` on the same fixture: the strip equals `selectAnalisiStrip` on the same totals, `verdict` equals `composeClosedVerdict(buildAnalisiVerdict(…), strip)`, the eyebrow names the year, `hasRows` false on an empty window; JSON round trip equals `removeUndefinedDeep`; **the window is enough**: the first screen computed from the rows `analisiSummaryWindow(now)` keeps equals the one computed from the same rows plus five older years | start the window at 1 January of `today.year` in `analisiSummaryWindow` |
 | U3 | `__tests__/analisiSummaryService.test.ts` (new) | fresh → one read; stale → settings + ONE ranged query whose bounds are 1 Jan (year−1) 00:00 and 31 Dec (year) 23:59:59.999 Rome, asked at 00:30 Rome of 1 January; the write only in `after()` | use `new Date()` in place of `now` |
 | U4 | `__tests__/apiAuthRoutes.test.ts` (cases added) | `GET /api/analisi/summary`: 401, 403, 200 with the two headers | drop `assertCanAccessAccount` |
 | U5 | `__tests__/expenseCategoryRewriteInvalidation.test.ts` (case added), `__tests__/pageSummaryInvalidation.test.ts` (extended), `__tests__/mirrorCollections.test.ts` (unchanged code) | `reassignExpensesSubCategory` with a row moved calls the helper, with none does not; the server helper writes three collections | drop the call |
-| X1 | `e2e/analisi.summary.spec.ts` (new; the Analisi fixture, cold, the Firestore reads held) | the default verdict's text of `e2e/analisi.spec.ts:61-89` and the ring of «Dove vanno i soldi» are on screen, the strip's figures are not buttons; «Storico» chosen → the skeleton; back to «Anno corrente» → the summary again; released → the same verdict text, the strip's cells are buttons; warm → no request to `/api/analisi/summary`; `?focusCat=…` cold → the skeleton, never the summary | — |
+| X1 | two files of the Analisi fixture, cold, the Firestore reads held, `analisiSummaries/{uid}` deleted through the emulator's Admin REST before each test — the names end as the projects' `testMatch` wants (`/analisi\.spec\.ts/`, `/analisi\.mobile\.spec\.ts/`; the `desktop` project ignores `/analisi\./`): `e2e/summary.analisi.spec.ts` (project `analisi`, 1440) and `e2e/summary.analisi.mobile.spec.ts` (project `analisi-mobile`, 390) | at 1440: the default verdict's text of `e2e/analisi.spec.ts:61-89` and the ring of «Dove vanno i soldi» are on screen; «Storico» chosen → the skeleton; back to «Anno corrente» → the summary again; a category tapped → the skeleton, and released → its Scheda; released → the same verdict text; warm → no request to `/api/analisi/summary`; `?focusCat=…` cold → the skeleton, never the summary. At 390: the strip's figures are not buttons in the summary stage; released → they are | `useAnalisiSummary(ownerId, false)` (the held stage is the skeleton); drop `!hasUrlFocus` from the stage's test (`?focusCat=` cold shows the summary) |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -264,13 +298,14 @@ A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 --scenarios=primo,secondo --surfaces=analisi,panoramica --summary=stale --label=esp-33-stale` and
 `--summary=fresh --label=esp-33-fresh`, `--step=unseed`; the bounds of § 2 and one recompute's `Server-Timing` in
 the folder's `README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/analisi
-e2e/classifica e2e/mobile-composition.analisi e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A
+e2e/summary.analisi e2e/classifica e2e/mobile-composition.analisi e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A
 throwaway Playwright script, production build on the emulators, `4g-lento`: screenshots of the summary stage
 and of the settled page at 390, 768, 1024 landscape, 1440 (the verdict and the tile in the same place); a row
 added in Cashflow, Analisi opened cold → the tile counts it; a category tapped in the summary stage → the
 skeleton, then its Scheda; the two refusals of the route. D. The impeccable detector on the summary stage. E.
 Keyboard: the period control is reachable in the summary stage and a change is not lost when the rows land. F.
-The owner on his phone, on the mirror: Analisi cold. G. Throwaway scripts deleted; processes stopped by PID;
+The owner, in the 390 × 844 window the session opens on the mirror (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1): Analisi cold. G. Throwaway scripts deleted; processes stopped by PID;
 the mirror removed.
 
 ## 8. Putting it into service
@@ -286,7 +321,11 @@ migration. PR `develop` → `main`; the owner opens Analisi once on production a
 - `doc/guide/cashflow.md` § Expenses by window — the server reads Analisi's default view by window; the page
   still reads the collection.
 - AGENTS.md — the third kind in the contract's list. `doc/guide/server.md` — the route.
-  `doc/guide/e2e-emulatori.md` — the mirror's collection. `doc/guide/velocita.md` — the row.
+  `doc/guide/e2e-emulatori.md` — the mirror's collection. `doc/guide/velocita.md` — a row on top of the table «Le
+  sessioni della velocità (prima → dopo)».
+- `doc/guide/cache-persistita.md` — `queryKeys.analisi.summary` is not persisted, beside Storico's. In
+  `app/dashboard/analisi/page.tsx` the comment of the floor reads «last year in the Italian calendar (Cashflow
+  still reads the browser's clock)».
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 33 to `implemented`, with the measured afters.
 
@@ -310,8 +349,8 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
 - Leggi doc/guide/cashflow-analisi.md e doc/guide/cashflow.md (per intero), doc/guide/server.md,
-  doc/guide/velocita.md, doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md, la spec ESP-32
-  (il contratto su cui questa poggia) e il README di perf/misure/2026-12-05-a17ae44d/ PRIMA di
+  doc/guide/velocita.md, doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md, AGENTS.md § «a page
+  summary» e doc/guide/storico.md (il contratto su cui questa poggia) e il README di perf/misure/2026-12-05-a17ae44d/ PRIMA di
   scrivere codice in quei domini
 - Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
 
@@ -338,8 +377,9 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-32 sia `implemented` nell'indice § 6 e che
-`lib/server/materializedSummary.ts` esista con `PAGE_SUMMARY_KINDS`. Due: di' che giorno del mese è
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-32 e ESP-20 siano implementate e ritirate (le loro
+righe non sono più nell'indice § 6) e che `lib/server/materializedSummary.ts` esista con `PAGE_SUMMARY_KINDS` e
+`lib/server/pageSummaryReads.ts` con `getAllExpensesForUser`. Due: di' che giorno del mese è
 oggi in Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la misura occupa la
 macchina: dimmi quando stai per lanciarla, niente altro in esecuzione, la catena staccata e seguita
 come dice WORKFLOW.md § 3.
@@ -350,7 +390,7 @@ Implementa la spec così com'è scritta, un pezzo alla volta, con `npx tsc --noE
 `lib/utils/analisiFirstScreen.ts` con U2 (§ 4.2), il tipo, il lettore a finestra, il servizio e la
 route (§ 4.3), la chiave, l'hook, la pagina e lo stadio del tab (§ 4.4), l'invalidazione (§ 4.5), il
 mirror e lo script (§ 4.6); poi X1, la misura del § 7 A, i documenti del § 9 e la riga 33 di
-doc/esperienza/README.md § 6 a `implemented` con i dopo misurati. OGNI test Vitest del § 6 va visto
+doc/esperienza/README.md § 6 a `implemented` con i dopo misurati. OGNI test nuovo del § 6 va visto
 rosso con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
 riscriverlo. La fase F è sul mirror: niente cifre mie in un file tracciato.
 
@@ -360,14 +400,15 @@ Fermati e chiedimi se: il testo del verdetto o una cifra del Periodo cambiano do
 del § 4.1; una cifra del riepilogo è diversa da quella del tab a righe arrivate; la finestra dei due
 anni non basta a una cifra della vista predefinita (U2 rosso senza mutazione); uno dei limiti del §
 2 non è rispettato; una voce di perf/mobile-budget.json si muove; la query a intervallo chiede un
-indice che non c'è; una spec di e2e/analisi o e2e/classifica diventa rossa.
+indice che non c'è; una spec di e2e/analisi o e2e/classifica diventa rossa (di
+e2e/analisi.spec.ts si tocca solo `gotoAnalisi`, § 5).
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — twenty memos moved into one pure function shared with the
 server, a second kind on the page-summary contract, performance bounds to hold.
-Estimated size: L (≈ 12 files of code, 5 Vitest files, 1 E2E spec, the measure chain with the
+Estimated size: L (≈ 14 files of code, 5 Vitest files, 2 E2E specs, the measure chain with the
 census, 6 guides).

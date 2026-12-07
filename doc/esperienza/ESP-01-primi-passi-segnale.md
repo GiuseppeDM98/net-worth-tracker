@@ -1,9 +1,10 @@
 # ESP-01 — «Primi passi», the signal: the overview payload knows what a new account still lacks, and the Panoramica says «nothing recorded» instead of zeros
 
-> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: nothing. Feeds ESP-02 (the path), ESP-03
-> (the tile) and ESP-04 (the empty states' actions) through contracts C1 and C2 of the index § 7. Written on
-> 2026-12-05; every `file:line` is cited @ a17ae44d (a line number is a hint, the function's name is the anchor).
-> Owner's point 1; decisions 6, 7, 11, 12, 13.
+> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on: ESP-22 implemented (the green base:
+> `perf:budget` and `mobile:budget` green on `develop`, index § 5); no contract. Feeds ESP-02 (the path) and
+> ESP-03 (the tile) through contracts C1 and C2 of the index § 7; ESP-04 (the empty states' actions) follows
+> ESP-02 and reads neither. Written on 2026-12-05; every `file:line` is cited @ a17ae44d (a line number is a
+> hint, the function's name is the anchor). Owner's point 1; decisions 6, 7, 9, 10, 11, 12, 13, 117.
 
 ## 1. The problem today (evidence on the code)
 
@@ -37,21 +38,22 @@ The overview payload carries the three facts the first steps are derived from; a
 state of each step; on an account with no instrument the Panoramica's verdict, its Patrimonio tile and its Cashflow
 tile say «nothing recorded». No tile «Primi passi» yet (ESP-03), no path (ESP-02).
 
-1. `flags.assetDocCount`, `flags.snapshotCount` and `flags.hasExpenses` exist, all optional. `hasExpenses` is absent
-   when its probe failed. Proof: S1, S2.
+1. `flags.assetDocCount`, `flags.instrumentDocCount`, `flags.instrumentHeldCount`, `flags.snapshotCount` and
+   `flags.hasExpenses` exist, all optional. `hasExpenses` is absent when its probe failed. Proof: S1, S2.
 2. `DASHBOARD_OVERVIEW_SOURCE_VERSION` is 28; the tests read the constant and follow with no edit. Proof: S3 (a pin
    on the value).
 3. `resolvePrimiPassi` gives the state of the three steps, in the order instrument · first cashflow row · snapshot
    (decision 6), and `null` when any optional flag is absent. Proof: U1–U4.
-4. On an account with no asset document the verdict reads «Non hai ancora registrato nessuno strumento.» and never
-   prints `0,00 €`; a savings clause, when one exists, still follows. Proof: U5.
+4. On an account with no asset document and no snapshot the verdict reads «Non hai ancora registrato nessuno
+   strumento.» and never prints `0,00 €`; a savings clause, when one exists, still follows. An account that
+   deleted every instrument keeps its history and today's verdict. Proof: U2, U3, U5.
 5. On the same account the Patrimonio tile of the Panoramica reads «Nessuno strumento registrato.» with no figure,
    chip, curve or count line. The landing and Patrimonio's own page are unchanged. Proof: D1, P1.
 6. With `hasExpenses === false` the Cashflow tile reads «Nessun movimento registrato.» with no figure and no
    action; with `hasExpenses` absent (older summary, failed probe) today's tile renders. Proof: P1, P2.
 7. An account with an instrument created and never bought (asset documents, all at quantity 0) keeps today's
    verdict and tile: its zero is measured. Proof: U5, P3.
-8. A payload restored from IndexedDB without the three flags renders exactly as before this change. Proof: P2.
+8. A payload restored from IndexedDB without the new flags renders exactly as before this change. Proof: P2.
 9. `mobile:census` + `mobile:budget` green with `perf/mobile-budget.json` untouched; `perf:budget` green. Proof:
    the three commands (§ 8).
 
@@ -59,10 +61,13 @@ tile say «nothing recorded». No tile «Primi passi» yet (ESP-03), no path (ES
 
 **The owner's (index § 3):** 6 (three basic steps: instrument, first cashflow row, snapshot; the target allocation
 is not a step) · 7 (an empty account reads an honest verdict and «Nessuno strumento registrato.»; the part of 7
-that replaces strip, «Il resto della pagina» and rows below desktop belongs to ESP-03) · 11 (the instrument step is
-done with a position at quantity > 0; instruments all at zero read «Creato, non ancora comprato») · 12 (the
-snapshot step is done when a snapshot exists AND the instrument step is done) · 13 (Cashflow tile: «Nessun
-movimento registrato.»; unknown keeps today's tile).
+that replaces strip, «Il resto della pagina» and rows below desktop belongs to ESP-03) · 9 and 10 (the rule only:
+`shouldShowPrimiPassi` reads the viewer's choice and ends at `PRIMI_PASSI_AUTO_END_SNAPSHOTS`; their wiring is
+ESP-03's) · 11 (the instrument step is done with a held position; instruments all at zero read «Creato, non
+ancora comprato») · 117 (a `loan` is never the first instrument: it counts neither as created nor as held; a
+`cash` account at a quantity other than 0, a current account in the red included, is held) · 12 (the snapshot
+step is done when a snapshot exists AND the instrument step is done) · 13 (Cashflow tile: «Nessun movimento
+registrato.»; unknown keeps today's tile).
 
 **Adopted here, reversible (index § 4):**
 
@@ -80,6 +85,12 @@ movimento registrato.»; unknown keeps today's tile).
   per vedere la composizione.»): they are text, not actions, and below desktop ESP-03 removes their rows on an
   empty account.
 - (g) Nothing is seeded at signup.
+- (h) On a shared account the co-owner reads the same second-person headline, as every other sentence of the
+  verdict («Hai messo da parte…»).
+- (i) «Nothing recorded» needs no asset document AND no snapshot: an account that deleted every instrument keeps
+  its history, so its zero is measured.
+- (j) An account holding only a `loan` is not «nothing recorded» (its net worth is a measured negative) and its
+  instrument step is `todo`.
 
 **Overturned:** none.
 
@@ -95,6 +106,16 @@ movimento registrato.»; unknown keeps today's tile).
      * held). Absent on a summary computed before source version 28: unknown, never 0.
      */
     assetDocCount?: number;
+    /**
+     * The asset documents that are not a `loan`: a debt is never the account's first instrument. Absent on an
+     * older summary.
+     */
+    instrumentDocCount?: number;
+    /**
+     * Of those, the ones at a quantity other than 0 — `!== 0`, not `> 0`: a current account in the red is held.
+     * Absent on an older summary.
+     */
+    instrumentHeldCount?: number;
     /** The monthly snapshots stored, the current month's and the test ones included. Absent on an older summary. */
     snapshotCount?: number;
     /**
@@ -119,7 +140,10 @@ async function hasAnyExpense(userId: string): Promise<boolean> {
 - `OverviewInputs` (548) gains `anyExpenseRead: PromiseSettledResult<boolean>`; `readOverviewInputs` adds
   `hasAnyExpense(userId)` as the FOURTH entry of its `Promise.allSettled` (same round trip, never in series) and
   returns it. Its docblock names the fourth settled read and what its failure costs (the flag is left out).
-- `buildLiveOverviewPayload › flags` (459) adds `assetDocCount: assets.length` and `snapshotCount: snapshots.length`.
+- `buildLiveOverviewPayload › flags` (459) adds `assetDocCount: assets.length`, `snapshotCount: snapshots.length`
+  and, from `const instruments = assets.filter((asset) => asset.type !== LOAN_ASSET_TYPE)` (`types/assets.ts`),
+  `instrumentDocCount: instruments.length` and
+  `instrumentHeldCount: instruments.filter((asset) => asset.quantity !== 0).length`. `assetCount` is untouched.
 - `recomputeDashboardOverview`, after the `expenseStats` block (672–679):
 
 ```ts
@@ -138,17 +162,21 @@ async function hasAnyExpense(userId: string): Promise<boolean> {
 ```
 
 - `dashboardOverviewConstants.ts`: `DASHBOARD_OVERVIEW_SOURCE_VERSION = 28`, with its comment in the file's form
-  («Bumped from 27→28: flags.assetDocCount / snapshotCount / hasExpenses (<date>) — the first steps of a new
-  account are derived from them; a stored summary would read unknown until its next recompute»). No test
-  literal changes: the suites import the constant (`__tests__/apiAuthRoutes.test.ts`,
-  `__tests__/dashboardOverviewService.test.ts`); the two old fixtures (`sourceVersion: 1`, `sourceVersion: 19`)
+  («Bumped from 27→28: flags.assetDocCount / instrumentDocCount / instrumentHeldCount / snapshotCount /
+  hasExpenses (<date>) — the first steps of a new account are derived from them; a stored summary would read
+  unknown until its next recompute»). No test literal changes: the suites import the constant
+  (`__tests__/apiAuthRoutes.test.ts`, `__tests__/dashboardOverviewService.test.ts`); the two old fixtures
+  (`sourceVersion: 1` in `dashboardOverviewService.test.ts`, `sourceVersion: 19` in `overviewSummary.test.ts`)
   stay as they are.
 
-No new invalidation: the writers that create or delete a row already invalidate the summary whatever the row's
-date (`lib/services/expenseService.ts`, sixteen `invalidateDashboardOverviewSummary` calls: `expense_created`,
-`expense_deleted`, `expense_updated`, …), `createAsset` does (`asset_created`), and the snapshot route's client
-mutation invalidates `dashboard.overview` (`useCreateSnapshot`). The dev-only dummy generators
-(`lib/services/dummySnapshotGenerator.ts`, `dummyDataService.ts`) invalidate nothing: a declared blind spot.
+No new invalidation: every writer that creates or deletes a row through the app already invalidates the summary
+whatever the row's date (`lib/services/expenseService.ts`, sixteen `invalidateDashboardOverviewSummary` calls:
+`expense_created`, `expense_deleted`, `expense_updated`, …), `createAsset` does (`asset_created`), and the
+snapshot route's client mutation invalidates `dashboard.overview` (`useCreateSnapshot`). Two exceptions stay as
+declared blind spots: `lib/services/dividendService.ts › deleteUpcomingFinalPremiumForAsset` deletes the row
+linked to an upcoming final premium with no invalidation (such a row exists only for a premium dated today or
+earlier; ESP-32 adds the invalidation), and the dev-only dummy generators
+(`lib/services/dummySnapshotGenerator.ts`, `dummyDataService.ts`) invalidate nothing.
 
 ### 4.2 The rule — `lib/utils/primiPassi.ts` (new, written here; contract C2)
 
@@ -170,9 +198,15 @@ export type PrimoPassoId = 'strumento' | 'voce' | 'snapshot';
  */
 export type PrimoPassoState = 'done' | 'todo' | 'created-not-bought' | 'after-instrument';
 
+/**
+ * A loan is not an instrument here: `instrumentDocCount` and `instrumentHeldCount` leave it out, so an
+ * account that recorded only a mortgage still has its first instrument to add. `assetDocCount` counts it:
+ * that account's net worth is a measured negative, not «nothing recorded».
+ */
 export interface PrimiPassiFlags {
-  assetCount: number;
   assetDocCount?: number;
+  instrumentDocCount?: number;
+  instrumentHeldCount?: number;
   snapshotCount?: number;
   hasExpenses?: boolean;
 }
@@ -187,10 +221,11 @@ export interface PrimiPassi {
   steps: readonly [PrimoPasso, PrimoPasso, PrimoPasso];
   /** The first step not done, in order; null when every step is done. */
   next: PrimoPassoId | null;
-  /** No asset document at all: the account's net worth is «nothing recorded», not zero. */
+  /**
+   * No asset document and no snapshot: the account's net worth was never recorded, not zero. An account that
+   * deleted every instrument keeps its history, so it keeps today's verdict (a measured zero).
+   */
   nothingRecorded: boolean;
-  /** No asset document, no cashflow row, no snapshot: the account is as signup left it. */
-  untouched: boolean;
 }
 
 /** The tile ends by itself once the account holds this many monthly snapshots, whatever is left to do. */
@@ -198,10 +233,19 @@ export const PRIMI_PASSI_AUTO_END_SNAPSHOTS = 3;
 
 export function resolvePrimiPassi(flags: PrimiPassiFlags | null | undefined): PrimiPassi | null {
   if (!flags) return null;
-  const { assetCount, assetDocCount, snapshotCount, hasExpenses } = flags;
-  if (assetDocCount === undefined || snapshotCount === undefined || hasExpenses === undefined) return null;
+  const { assetDocCount, instrumentDocCount, instrumentHeldCount, snapshotCount, hasExpenses } = flags;
+  if (
+    assetDocCount === undefined ||
+    instrumentDocCount === undefined ||
+    instrumentHeldCount === undefined ||
+    snapshotCount === undefined ||
+    hasExpenses === undefined
+  ) {
+    return null;
+  }
 
-  const strumento: PrimoPassoState = assetCount > 0 ? 'done' : assetDocCount > 0 ? 'created-not-bought' : 'todo';
+  const strumento: PrimoPassoState =
+    instrumentHeldCount > 0 ? 'done' : instrumentDocCount > 0 ? 'created-not-bought' : 'todo';
   const voce: PrimoPassoState = hasExpenses ? 'done' : 'todo';
   const snapshot: PrimoPassoState =
     strumento !== 'done' ? 'after-instrument' : snapshotCount > 0 ? 'done' : 'todo';
@@ -216,8 +260,7 @@ export function resolvePrimiPassi(flags: PrimiPassiFlags | null | undefined): Pr
   return {
     steps,
     next,
-    nothingRecorded: assetDocCount === 0,
-    untouched: assetDocCount === 0 && !hasExpenses && snapshotCount === 0,
+    nothingRecorded: assetDocCount === 0 && snapshotCount === 0,
   };
 }
 
@@ -281,6 +324,10 @@ finora» has a value whenever the month has cashflow — the same figure `descri
 `verdictInput` passes `nothingRecorded: primiPassi?.nothingRecorded ?? false`; `PatrimonioTile` receives
 `nothingRecorded={primiPassi?.nothingRecorded ?? false}`.
 
+`lib/utils/assistantNarrative.ts › toNoContextVerdictInput` (313) passes the same field —
+`nothingRecorded: resolvePrimiPassi(overview.flags)?.nothingRecorded ?? false` — so the Assistente's free question
+with no period keeps reading the Panoramica's verdict verbatim («come va?» has one answer per account): U7.
+
 ### 4.4 The Patrimonio tile — `components/dashboard/overview/PatrimonioTile.tsx`
 
 New prop:
@@ -327,12 +374,18 @@ The branch at 589–608 becomes three-way; `CashflowTile` itself is untouched:
 «Nessun dato questo mese.» keeps its words (its rewording as a failed read is not this spec's: § 10). The desktop
 span of «Asset principali» (`expenseStats ? 4 : 12`, 708) keeps reading `expenseStats`.
 
+On the same gate the Cashflow row's two closed readings follow the tile (`lib/utils/overviewSummary.ts`): with
+`overview.flags.hasExpenses === false`, `describeOverviewAsides` returns «nessun movimento registrato» for
+`OVERVIEW_SECTION_IDS.cashflow` (a null `expenseStats` keeps «nessun dato questo mese», every other word is
+unchanged) and `describeOverviewClosedAnswers` returns `null` for the Cashflow row (no «a fine mese ~0 €»). Both
+take the flag as a new optional argument the page passes; absent, today's words. Proof: U6.
+
 ### 4.6 Comments and guide lines corrected in this commit
 
 - `doc/guide/panoramica.md:343` and `app/dashboard/page.tsx:601-602` (rewritten by § 4.5): `expenseStats: null`
   is a failed read; an empty month is zeros; «no row ever» is `flags.hasExpenses === false`.
   `lib/utils/overviewSummary.ts › describeOverviewAsides` (188) gains a comment saying the same above its Cashflow
-  entry; its words do not change.
+  entry; its words change only for `hasExpenses === false` (§ 4.5).
 - `app/api/portfolio/snapshot/route.ts:184` and `app/api/cron/daily-dividend-processing/route.ts:17`: 18:00 UTC
   (19:00 CET / 20:00 CEST), as `vercel.json` says.
 - `lib/hooks/useSnapshots.ts:67`: the docblock names the four keys `useCreateSnapshot` invalidates.
@@ -372,18 +425,24 @@ span of «Asset principali» (`expenseStats ? 4 : 12`, 708) keeps reading `expen
 
 | # | Level · file | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | unit · `__tests__/primiPassi.test.ts` (new) | `resolvePrimiPassi`: `null`/`undefined` flags → null; each of the three optional flags absent in turn → null | read an absent flag as `0`/`false` |
-| U2 | unit · same | all zero and `hasExpenses: false` → states `todo`, `todo`, `after-instrument`; `next` `'strumento'`; `nothingRecorded` and `untouched` true | make the snapshot `todo` when the instrument is not done |
-| U3 | unit · same | `assetCount 0, assetDocCount 2` → `created-not-bought`, snapshot `after-instrument` even with `snapshotCount 1`, `nothingRecorded` false; `assetCount 1, snapshotCount 0, hasExpenses true` → `done`, `done`, `todo`, `next` `'snapshot'`; everything done → `next` null | count `assetDocCount` as held; accept a snapshot before the instrument |
+| U1 | unit · `__tests__/primiPassi.test.ts` (new) | `resolvePrimiPassi`: `null`/`undefined` flags → null; each of the five flags absent in turn → null | read an absent flag as `0`/`false` |
+| U2 | unit · same | all zero and `hasExpenses: false` → states `todo`, `todo`, `after-instrument`; `next` `'strumento'`; `nothingRecorded` true; `assetDocCount 0, snapshotCount 2` → `nothingRecorded` false | make the snapshot `todo` when the instrument is not done; derive `nothingRecorded` from `assetDocCount` alone |
+| U3 | unit · same | `instrumentHeldCount 0, instrumentDocCount 2, assetDocCount 2` → `created-not-bought`, snapshot `after-instrument` even with `snapshotCount 1`, `nothingRecorded` false; a loan alone (`assetDocCount 1, instrumentDocCount 0, instrumentHeldCount 0`) → `todo`, `nothingRecorded` false; `instrumentHeldCount 1, snapshotCount 0, hasExpenses true` → `done`, `done`, `todo`, `next` `'snapshot'`; everything done → `next` null | count `instrumentDocCount` as held; read `assetDocCount` for the instrument step; accept a snapshot before the instrument |
 | U4 | unit · same | `shouldShowPrimiPassi`: demo → false; `passi` null → false; `hidden` undefined → false; `hidden` true → false; every step done → false; one step open with `snapshotCount` 2 → true, with 3 → false | drop the `hidden !== false` test; `<=` instead of `<` |
 | U5 | unit · `__tests__/overviewNarrative.test.ts` | `nothingRecorded: true` → the headline constant, tone neutral, a sentence with no figure segment and no «0,00»; with a lived cashflow the savings clause follows; `nothingRecorded` absent at total 0 → «Il patrimonio vale 0,00 €.» as today | drop the early return; return without the savings clause |
-| S1 | server · `__tests__/dashboardOverviewService.test.ts` | a recompute with two asset docs (one at quantity 0), three snapshots and the probe answering true → `flags.assetCount 1`, `assetDocCount 2`, `snapshotCount 3`, `hasExpenses true`; the probe answering empty → `false` | `assets.filter(q > 0).length` for `assetDocCount` |
-| S2 | server · same | the probe rejecting → the payload has NO `hasExpenses` key (`'hasExpenses' in flags` false), the stored summary neither, the route still answers | write `false` on a rejection |
+| U6 | unit · `__tests__/overviewSummary.test.ts` | `hasExpenses: false` → the Cashflow aside «nessun movimento registrato» and a null closed answer; the argument absent → today's words | read the gate from `expenseStats` |
+| U7 | unit · `__tests__/assistantNarrative.test.ts` | the flags of an empty account (`assetDocCount 0, snapshotCount 0`) → the no-context verdict's headline is `NOTHING_RECORDED_HEADLINE` | drop the field from `toNoContextVerdictInput` |
+| S1 | server · `__tests__/dashboardOverviewService.test.ts` (the `expenses` branch of the `adminDb` mock gains `where(...).limit(1).get` on a mock of its own, `expensesProbeGetMock`, beside today's three-`where` chain) | a recompute with four asset docs (an ETF at quantity 0, an ETF held, a `cash` account at −200, a `loan`), three snapshots and the probe answering true → `flags.assetCount 2`, `assetDocCount 4`, `instrumentDocCount 3`, `instrumentHeldCount 2`, `snapshotCount 3`, `hasExpenses true`; the probe answering empty → `false` | `assets.filter(q > 0).length` for `assetDocCount`; `quantity > 0` for `instrumentHeldCount`; count the loan |
+| S2 | server · same | the probe rejecting (`expensesProbeGetMock` rejects) → the payload has NO `hasExpenses` key (`'hasExpenses' in flags` false), the stored summary neither, the route still answers | write `false` on a rejection |
 | S3 | server · `__tests__/dashboardOverviewService.test.ts` | a pin: `DASHBOARD_OVERVIEW_SOURCE_VERSION` is 28, and a stored summary at 27 is recomputed | leave the constant at 27 |
 | D1 | dom · `__tests__/patrimonioTileNothingRecorded.test.tsx` (new) | `nothingRecorded` → the sentence, the eyebrow and the `id`; no text matching `/€/`, no «asset in portafoglio», no «Andamento»; without the prop at total 0 → today's «Aggiungi asset per iniziare» | render the hero under the sentence |
-| P1 | e2e · `e2e/overview.spec.ts` (new test «account senza strumenti», `patchOverview`: totals 0, `flags` `{ assetCount: 0, assetDocCount: 0, snapshotCount: 0, hasExpenses: false }`, variations null) | the verdict's headline; the Patrimonio tile's sentence; the Cashflow tile's «Nessun movimento registrato.»; no «0,00 €» inside those three | pass `nothingRecorded` to the verdict only |
-| P2 | e2e · same file (test «payload senza i nuovi flag») | the same patch WITHOUT the three flags → «Il patrimonio vale 0,00 €.», the three zeros of the Cashflow tile | read an absent `hasExpenses` as false |
-| P3 | e2e · same file (test «creato, mai comprato») | `assetCount 0, assetDocCount 1` → today's verdict and tile (0,00 €) | derive `nothingRecorded` from `assetCount` |
+| P1 | e2e · `e2e/overview.spec.ts` (new test «account senza strumenti», the scenario below with `flags` `{ assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false }`) | the verdict's headline; the Patrimonio tile's sentence; the Cashflow tile's «Nessun movimento registrato.»; no «0,00 €» inside those three | pass `nothingRecorded` to the verdict only |
+| P2 | e2e · same file (test «payload senza i nuovi flag»: the same scenario through a `dropFlags` option added to `patchOverview` (`e2e/overviewFixture.ts`) that DELETES the five flags from the patched `flags` — `patchOverview` spreads the real body's flags, which carry them after this spec) | «Il patrimonio vale 0,00 €.», the three zeros of the Cashflow tile | read an absent `hasExpenses` as false |
+| P3 | e2e · same file (test «creato, mai comprato») | the same scenario with `flags: { assetCount: 0, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false }` → today's verdict and Patrimonio tile (0,00 €) | derive `nothingRecorded` from `instrumentHeldCount` |
+
+The scenario of P1–P3, stated once: `patchOverview(page, { metrics: { totalValue: 0 }, variations: { monthly: null,
+yearly: null }, expenseStats: <the `BASE_EXPENSE_STATS` shape with every amount at 0 and both category lists
+empty>, flags: … })`.
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -393,14 +452,15 @@ emulator's REST API (the pattern of `e2e/daily-snapshots.rules.spec.ts`, 74–83
 page:
 
 - A. Invariance: `test@example.com` — the Panoramica reads as before (verdict, tiles, strip), in both widths.
-- B. The throwaway user, just created: `GET /api/dashboard/overview` answers `assetDocCount 0`, `snapshotCount 0`,
-  `hasExpenses false`.
+- B. The throwaway user, just created: `GET /api/dashboard/overview` answers `assetDocCount 0`,
+  `instrumentDocCount 0`, `instrumentHeldCount 0`, `snapshotCount 0`, `hasExpenses false`.
 - C. The same user on the Panoramica: the headline «Non hai ancora registrato nessuno strumento.», the tile
   «Nessuno strumento registrato.», the Cashflow tile «Nessun movimento registrato.»; no `0,00 €` in the three.
   Then the script adds one expense through the app: the Cashflow tile shows its figures. Then one instrument
-  created empty (Accumulo's «Nuovo asset» flow, quantity 0): the verdict returns to «Il patrimonio vale 0,00 €.»
+  created empty (the path `/dashboard/allocation/piano`, whose «Nuovo strumento…» opens `AssetDialog` with
+  `createEmpty`: quantity 0, `createdEmpty: true`): the verdict returns to «Il patrimonio vale 0,00 €.»
   (measured zero). Then one held instrument: the usual page.
-- D. Under the UI: the stored summary document of the throwaway user carries `sourceVersion: 28` and the three
+- D. Under the UI: the stored summary document of the throwaway user carries `sourceVersion: 28` and the five
   flags. The failed probe cannot be produced on the emulators: it is S2's alone, and the script does not try.
 - E. Negative: another user's overview is refused as before (`apiAuthRoutes` covers it; no new route).
 - F. The owner, on the emulators with the throwaway user's credentials handed by the script (WORKFLOW.md § 3,
@@ -414,20 +474,25 @@ No rule, no index (an equality filter with `limit(1)` needs none), no backfill: 
 stale by its version and recomputes on its next read. Measure: `npm run perf:budget` (`/dashboard` inside its
 ceiling), then `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` on the same :3200
 build — expected unchanged, the census account is populated; the census refuses days 1–4 and the last day of the
-month. With phases A–E closed and the commit in `develop`, the owner opens the PR `develop` → `main` (index § 8);
-phase F follows it.
+month. Phases A–E in the session, phase F by the owner on the emulators; once F is closed and the commit is in
+`develop`, the owner opens the PR `develop` → `main` (index § 8 rule 14); his look at production follows the
+merge.
 
 ## 9. Documentation
 
-- `doc/guide/panoramica.md` — § the payload: the three flags, who writes them, «absent = unknown»; § Per-page blind
-  spots: line 343 corrected (§ 4.6); new lines: a test snapshot counts in `snapshotCount`; deleting the last row
+- `doc/guide/panoramica.md` — § The materialized summary: the five flags, the fourth settled read that writes
+  `hasExpenses`, «absent = unknown», source version 28; § Per-page blind spots: line 343 corrected (§ 4.6); the
+  line that lists the coupon cleanup among the writers that delete rows corrected (since 2026-11-24 only the
+  final-premium cleanup deletes one); new lines: a test snapshot counts in `snapshotCount`; deleting the last row
   sends `hasExpenses` back to false; the dummy generator (dev only) invalidates nothing; an instrument created and
-  never bought keeps the measured zero. § Files: `lib/utils/primiPassi.ts`.
+  never bought keeps the measured zero; a loan is never the first instrument and a current account in the red is
+  held (decision 117); an account that deleted every instrument keeps today's verdict. § Files:
+  `lib/utils/primiPassi.ts`.
 - `doc/guide/stati.md` — one line under «nothing recorded»: the Panoramica's three sentences and their gate.
 - AGENTS.md § 3 — the stubs of the guides touched rewritten at equal or shorter length.
 - CLAUDE.md — the Panoramica line unchanged; the «Latest» entry REPLACED whole (the date, this spec in one
-  sentence, «Open: doc/esperienza/ (README § 6)», «Next: the retirement of ESP-01»); under 20.000 characters,
-  counted with `node`.
+  sentence, «Open: doc/esperienza/ (README § 6)», «Next: the retirement of ESP-01»); its length in characters,
+  counted with `node`, goes in the session's summary (index § 8 rule 10).
 - `Draft Release Temp.md` — one entry prepended in `## 🔧 Improvements`, in the file's form: «**Panoramica — un
   account nuovo non legge più zeri** — Without an instrument the Panoramica says «Non hai ancora registrato nessuno
   strumento.» and the Cashflow tile «Nessun movimento registrato.» instead of 0,00 €.»
@@ -436,8 +501,8 @@ phase F follows it.
 
 ## 10. Declared out of scope
 
-- The tile «Primi passi», its dismissal, its end after three snapshots, the phone composition of an untouched
-  account → ESP-03.
+- The tile «Primi passi», the storage and the button of its dismissal, the wiring of its end after three
+  snapshots (the rule is written here, § 4.2), the phone composition of an untouched account → ESP-03.
 - The path `/dashboard/primi-passi` → ESP-02.
 - Buttons and links on the empty states of Tracciamento, Rendimenti, Hall of Fame and Allocazione → ESP-04.
 - «Nessun dato questo mese.» reworded as a failed read (`describeReadFailure`) → not planned; the branch and its
@@ -493,22 +558,24 @@ interattivo), dammelo una riga alla volta con l'esito atteso.
 
 Implementa la spec così com'è scritta, nell'ordine: il tipo e il servizio del payload con la versione
 28 (§ 4.1; S1–S3), lib/utils/primiPassi.ts (§ 4.2, il codice è già scritto:
-copialo; U1–U4), il verdetto (§ 4.3; U5), la tessera Patrimonio (§ 4.4; D1), la tessera Cashflow
-(§ 4.5), i commenti e le righe di guida del § 4.6, i tre test e2e (P1–P3), perf:budget, mobile:census
+copialo; U1–U4), il verdetto e quello dell'Assistente (§ 4.3; U5, U7), la tessera Patrimonio (§ 4.4;
+D1), la tessera Cashflow e le due letture chiuse della sua riga (§ 4.5; U6), i commenti e le righe di guida del § 4.6, i tre test e2e (P1–P3), perf:budget, mobile:census
 e mobile:budget, i documenti del § 9 e la riga 01 di doc/esperienza/README.md § 6 a `implemented`.
 OGNI test del § 6 va visto rosso con la sua mutazione prima di tenerlo.
 
 Fermati e chiedimi se: readOverviewInputs non ha più la forma descritta al § 4.1 (un Promise.all con
 un Promise.allSettled di tre letture); un writer di `expenses` non invalida il riepilogo della
-Panoramica; describeSavedSoFar non esiste più in overviewNarrative.ts; mobile:budget diventa rosso
+Panoramica, oltre ai due già dichiarati al § 4.1 (la pulizia del premio finale di dividendService e i
+generatori dummy); describeSavedSoFar non esiste più in overviewNarrative.ts; mobile:budget diventa rosso
 (l'account del censimento è popolato: qui non deve cambiare nulla); un tetto di perf:budget si
 alzerebbe di più di 1 KB gz.
 
 Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori, con l'utente usa e getta; la fase F è
 mia. Un branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si
-committa. A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+committa. Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola
+dell'indice § 8).
 ```
 
 Model: **Opus 5.5**, effort **medium** — an M spec, but it lays a shared contract (the payload's flags and
-`primiPassi.ts`, read by ESP-02, ESP-03 and ESP-04) and bumps the summary's source version. Estimated size: M (one
-new module, about ten files touched, 12 tests).
+`primiPassi.ts`, read by ESP-02 and ESP-03) and bumps the summary's source version. Estimated size: M (one
+new module, about twelve files touched, 14 tests).

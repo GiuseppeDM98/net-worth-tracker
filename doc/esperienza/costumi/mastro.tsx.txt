@@ -1,13 +1,15 @@
 /** Mastro's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
-import { formatCurrency } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import type { AccountRow } from './mastro.piece';
 import { COSTUME_PAINT, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
 import { selectMonthAccount } from './mastro.piece';
 
 const INK_RULE = { borderColor: COSTUME_PAINT.ornament } as const;
-const ROW = 'flex items-baseline justify-between gap-4 py-[3px]';
+const ROW = 'flex items-baseline justify-between gap-4 py-[7px]';
+/** Whole euros, as the cashflow tile prints the month's amounts. */
+const euros = (amount: number) => cachedFormatCurrencyEUR(amount, true);
 
 /** One side of the account: its title, its rows, the stroke that closes an empty line, the total between its rules. */
 function Side({ title, rows, total, stem }: { title: string; rows: AccountRow[]; total: number; stem?: boolean }) {
@@ -20,19 +22,22 @@ function Side({ title, rows, total, stem }: { title: string; rows: AccountRow[];
         {rows.map((row, index) => (
           <div key={row.label} className={cn(ROW, index > 0 && 'border-t border-border/60')}>
             <dt className="truncate">{row.label}</dt>
-            <dd className="font-mono">{formatCurrency(row.amount)}</dd>
+            <dd className="font-mono">{euros(row.amount)}</dd>
           </div>
         ))}
-        {rows.length === 1 && (
-          <div aria-hidden="true" className="border-t border-border/60 py-1">
-            <svg viewBox="0 0 200 18" preserveAspectRatio="none" className="block h-[18px] w-full" fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1} focusable="false">
-              <path d="M4 16L196 2" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </div>
-        )}
+      </dl>
+      {/* The stroke that closes an empty line: decoration, between the rows and the total. */}
+      {rows.length === 1 && (
+        <div aria-hidden="true" className="border-t border-border/60 py-2">
+          <svg viewBox="0 0 200 18" preserveAspectRatio="none" className="block h-[18px] w-full" fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1} focusable="false">
+            <path d="M4 16L196 2" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      )}
+      <dl className="text-[13px] leading-5">
         <div className={cn(ROW, 'border-t border-b-[3px] border-double')} style={INK_RULE}>
           <dt className="text-muted-foreground">Totale</dt>
-          <dd className="font-mono">{formatCurrency(total)}</dd>
+          <dd className="font-mono">{euros(total)}</dd>
         </div>
       </dl>
     </div>
@@ -42,10 +47,12 @@ function Side({ title, rows, total, stem }: { title: string; rows: AccountRow[];
 /** The month's account: spending and saving on one side, income on the other, closed on the same total. */
 function MonthAccountPiece({ overview }: CostumePieceProps) {
   const account = selectMonthAccount(overview);
-  if (account.blank) {
+  if (account.unread || account.blank) {
     return (
       <section aria-label="Il conto del mese" className="flex h-full items-center text-[13px] text-muted-foreground">
-        Il conto di {account.monthName} si apre con la prima entrata o la prima spesa del mese.
+        {account.unread
+          ? 'Il conto di ' + account.monthName + ' non si apre: le entrate e le spese del mese non sono state lette.'
+          : 'Il conto di ' + account.monthName + ' si apre con la prima entrata o la prima spesa del mese.'}
       </section>
     );
   }
@@ -60,7 +67,7 @@ function MonthAccountPiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -70,6 +77,14 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M2 5C5 4 8 4 11 6C14 4 17 4 20 5V18C17 17 14 17 11 19C8 17 5 17 2 18ZM11 6V19" />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -172,7 +187,11 @@ const parts: CostumeParts = {
       <path d={'M0 ' + (height - 0.5) + 'H' + width + 'M0 ' + (height - 3.5) + 'H' + width} fill="none" stroke={COSTUME_PAINT.ornament} strokeWidth={1} vectorEffect="non-scaling-stroke" />
     ),
     /** A dot of ink on each month: paper inside, the curve's colour round it. */
-    heroPoint: (color) => <circle cx={5} cy={5} r={1.8} fill={COSTUME_PAINT.card} stroke={color} strokeWidth={1.2} />,
+    heroPoint: (color) => (
+      <svg viewBox="0 0 10 10" width={10} height={10} aria-hidden="true" focusable="false">
+        <circle cx={5} cy={5} r={1.8} fill={COSTUME_PAINT.card} stroke={color} strokeWidth={1.2} />
+      </svg>
+    ),
     /** A ringed dot on the last point. */
     heroEnd: () => (
       <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" focusable="false">
@@ -205,11 +224,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M2 14C4 4 7 4 8 10C9 16 12 16 13 10C14 4 17 4 18 10" />,
-      <path d="M18 10C19 16 22 16 23 10C24 4 27 4 28 10C29 16 32 16 33 10C34 4 37 4 38 10" />,
-      <path d="M38 10C39 16 42 16 43 10C44 4 47 4 48 10C49 16 52 16 53 10C54 4 57 4 58 10" />,
-      <path d="M58 10C59 16 62 16 63 10C64 4 67 4 68 10C69 16 72 16 73 10C74 4 77 4 78 10" />,
-      <path d="M78 10C79 16 82 16 83 10C84 4 87 4 88 10C89 16 92 16 93 10C94 4 97 4 98 10" />,
+      <path key="1" d="M2 14C4 4 7 4 8 10C9 16 12 16 13 10C14 4 17 4 18 10" />,
+      <path key="2" d="M18 10C19 16 22 16 23 10C24 4 27 4 28 10C29 16 32 16 33 10C34 4 37 4 38 10" />,
+      <path key="3" d="M38 10C39 16 42 16 43 10C44 4 47 4 48 10C49 16 52 16 53 10C54 4 57 4 58 10" />,
+      <path key="4" d="M58 10C59 16 62 16 63 10C64 4 67 4 68 10C69 16 72 16 73 10C74 4 77 4 78 10" />,
+      <path key="5" d="M78 10C79 16 82 16 83 10C84 4 87 4 88 10C89 16 92 16 93 10C94 4 97 4 98 10" />,
     ],
   },
 };

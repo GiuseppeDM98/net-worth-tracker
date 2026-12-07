@@ -2,7 +2,7 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on nothing; ESP-16…20 depend on it (the
 > height recorded here is the ceiling their cuts are measured against). Written on 2026-12-05; every `file:line`
-> is cited @ a17ae44d. Owner's point 5; decisions 20, 21, 22, 23, 25.
+> is cited @ a17ae44d. Owner's point 5; decisions 20, 21, 22, 23, 25, 131.
 
 ## 1. The problem today (evidence on the code)
 
@@ -48,8 +48,9 @@ nothing is redrawn.
 
 1. Below `tablet:` the strip is a twelve-column grid and each cell takes the span `stripCellSpans` gives it;
    from `tablet:` every cell shares one row as today. Proof: U1, U2, D1, X1.
-2. Below `tablet:` a figure is 18px, 16px in a cell of 100px or less; from `tablet:` 22px (18px in a cell of 110px
-   or less) as today. No figure is wider than its cell at 390 and at 360. Proof: X1.
+2. Below `tablet:` a figure is 18px, 16px in a cell narrower than 100px; from `tablet:` 22px (18px in a cell
+   narrower than 110px) as today. No figure and no label is wider than its cell at 390 and at 360 — 360px is the
+   narrowest phone the app declares (decision 131). Proof: D1, X1.
 3. Below `tablet:` the strip has no bottom margin; from `tablet:` it keeps its 8px. Proof: D1.
 4. «Il perché» opens for the visit: a tap writes nothing to `localStorage`, a reload finds it closed, an id
    remembered before this spec is ignored at read and removed at the first write of a row. Proof: U3, H1, X2.
@@ -73,7 +74,8 @@ nothing is redrawn.
 thirds and quarters, figures 18px, 16px on a narrow cell) · 22 (the caption at 13px, the margin under the strip
 removed, the sentence's leading stays 1,6) · 23 («Il perché» for the visit only) · 25 (a session tightens freely
 and widens only `figuresAboveFold` / `figuresOutsideVerdict`, with `raisedBy` and a register line; any other
-worsening stops it).
+worsening stops it) · 131 (360px is the declared minimum width: written in DESIGN.md and in the guide; nothing
+is computed or tested below it).
 
 **Adopted, reversible** (declared in the index § 4):
 - (a) The verdict's height is a zero-tolerance ceiling of `mobile:budget`, recorded at today's values before the
@@ -89,6 +91,16 @@ worsening stops it).
 - (g) The guard of criterion 5 moves the focus to the verdict (`acc-verdetto`, `and-verdetto`), as the Panoramica
   does.
 - (h) A surface without a verdict records `verdictHeight: 0`.
+- (j) This session records the new metric and tightens nothing it did not move (§ 4.7): `--tighten` rewrites
+  every metric that reads better, so after it every other metric is put back to its value in HEAD — a `screens`
+  that oscillates (decision 72, `cashflow-budget` @ 390) would be red at the next run.
+- (k) `verdictHeight` stays at zero tolerance although a verdict names months and years and can grow a line on
+  another day with the code unchanged. A later session that reads it red on a surface its diff does not touch
+  proves it on the starting code the same day (the stash proof of doc/guide/prima-schermata.md for a value that
+  flips), widens the entry with `raisedBy` naming the day and its register line, and goes on: it is the one
+  widening outside decision 25's two metrics, and only with that proof.
+- (l) A cell's label breaks inside its cell (`[overflow-wrap:anywhere]`): a one-word label wider than a quarter
+  never widens the cell; the span stays computed on the figure or the reason.
 - (i) The new re-render scenario has no threshold, like the others: it is read by hand; 20 per tap is its
   ceiling, widened only with a line in `doc/guide/velocita-census.md`.
 
@@ -194,7 +206,7 @@ export function VerdictStrip({ figures, onOpen, eyebrows }: VerdictStripProps) {
               onClick={() => onOpen(figure.opens)}
               className="flex h-full min-h-11 w-full flex-col items-start justify-end gap-0.5 rounded-lg py-1 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className={TILE_SUB_EYEBROW_CLASS}>{figure.label}</span>
+              <span className={cn(TILE_SUB_EYEBROW_CLASS, 'max-w-full [overflow-wrap:anywhere]')}>{figure.label}</span>
               {segment ? (
                 <span className="leading-none tabular-nums max-tablet:text-[18px] max-tablet:@max-[100px]:text-[16px] tablet:text-[22px] tablet:@max-[110px]:text-[18px]">
                   <NarrativeSegments segments={[segment]} />
@@ -230,7 +242,7 @@ export function nextSectionsForAll(known: readonly string[], open: boolean): str
 ```
 
 `ResolveOpenSectionsInput.known`'s comment becomes «Every row of the page; the verdict's rest is not among them
-(ESP-15)». `resolveOpenSections` itself is unchanged: an id it does not know — a `perche` remembered before this
+(it opens for the visit, since 2026-12)». `resolveOpenSections` itself is unchanged: an id it does not know — a `perche` remembered before this
 spec — is already dropped (68: `chosen.filter((id) => known.includes(id))`).
 
 `useMobileSections.ts`:
@@ -279,9 +291,9 @@ open.has(id))`. The file's header comment and `MobileSections.collapse`'s doc sa
 ### 4.4 The two guards — `components/allocation/AccumuloTab.tsx`, `components/assets/AndamentoTab.tsx`
 
 AccumuloTab: `const hasRest = splitVerdict(verdict).rest.length > 0;` beside `restCollapse` (205; `verdict` is the
-memo at 188). AndamentoTab: `verdict` exists only after the early returns (339), so the line goes right after it,
-`handleStripOpen` (278–284) moves below that line, and `splitVerdict` is imported from `@/lib/utils/narrative`. In
-both, in `handleStripOpen`:
+memo at 188). AndamentoTab: `verdict` exists only after the early returns (339), so the line goes right after it and
+`handleStripOpen` (278–284) moves below that line. In both files `splitVerdict` is imported from
+`@/lib/utils/narrative` (neither imports that module today). In both, in `handleStripOpen`:
 
 ```ts
     if (section === VERDICT_REST_SECTION) {
@@ -308,7 +320,7 @@ both, in `handleStripOpen`:
   export const CEILING_METRICS = ['screens', 'figuresAboveFold', 'figuresOutsideVerdict', 'verdictHeight'] as const;
 
   // MobileMetrics, after figuresOutsideVerdict:
-    /** The verdict's box in px with «Il perché» closed; 0 where the surface has no verdict. A ceiling since ESP-15. */
+    /** The verdict's box in px with «Il perché» closed; 0 where the surface has no verdict. A ceiling since 2026-12. */
     verdictHeight: number;
 
   // MobileViolation gains:
@@ -370,10 +382,13 @@ The order is the proof of criterion 7, on ONE machine in ONE day, between the 5t
 the month (`mobileCensus.mjs`, 388–395):
 
 1. Implement § 4.5 only. `perf:build`, `perf:serve`, `npm run mobile:census -- --email=census@example.com`,
-   `npm run mobile:budget -- --tighten`: the 63 entries take `verdictHeight` at today's drawing and no other
-   metric moves. Copy `.mobile-census/last-run.json` to the scratch folder: it is the «prima» column.
-2. Implement § 4.1–4.4. Stop `perf:serve`, rebuild, serve, census again, `--tighten`. Every `verdictHeight` is ≤
-   its «prima». An entry that would widen on `figuresAboveFold` or `figuresOutsideVerdict` (THE tile rose) is
+   `npm run mobile:budget -- --tighten`, then restore by hand every metric other than `verdictHeight` to its
+   value in HEAD (`git diff perf/mobile-budget.json` shows only `verdictHeight` added on the 63 entries): this
+   session records the new metric and tightens nothing else. Copy `.mobile-census/last-run.json` to the scratch folder: it is the «prima» column.
+2. Implement § 4.1–4.4. Stop `perf:serve`, rebuild, serve, census again, `--tighten`, then restore by hand every
+   metric other than `verdictHeight`, `figuresAboveFold`, `figuresOutsideVerdict`, `tilesAboveFold` and
+   `tilesFullyAboveFold` on the surfaces whose verdict moved (`cashflow-budget` @ 390 `screens` stays 1.86).
+   Every `verdictHeight` is ≤ its «prima». An entry that would widen on `figuresAboveFold` or `figuresOutsideVerdict` (THE tile rose) is
    widened by hand with `raisedBy: "<date>: ESP-15, …"` chained to the reasons it had, and gets its line in the
    register; any other red is a stop.
 3. `npm run mobile:budget` and `npm run perf:budget` green.
@@ -382,9 +397,10 @@ the month (`mobileCensus.mjs`, 388–395):
    `npm run perf:census -- --mobile --runs=3 --email=census@example.com --scenario=hall-of-fame,hall-of-fame-perche`:
    read `byName` for both scenarios.
 
-`doc/guide/prima-schermata-misure.md` gains, above the register, «## L'altezza del verdetto (ESP-15)»: one table
-per viewport, a row per surface, the columns «prima» and «dopo» in px, the date, the two commits and the machine
-as the register's lines name it (never the owner's own name for it).
+`doc/guide/prima-schermata-misure.md` gains, above the register, «## L'altezza del verdetto»: ONE table, a row
+per surface, the columns «390 prima / dopo», «768 prima / dopo», «1024 prima / dopo» in px, and under it one line
+with the date, the two commits and the machine as the register's lines name it (never the owner's own name for
+it).
 
 ### 4.8 DESIGN.md, by hand (never regenerated)
 
@@ -393,14 +409,17 @@ bullet does (451).
 
 - **Page Verdict bullet** (514): «`strip` (`VerdictStrip`, at most four cells, a long cell on a row of its own
   below `tablet:`)» → «`strip` (`VerdictStrip`, at most four cells; below `tablet:` packed in halves, thirds and
-  quarters of a row by what each cell prints — `stripCellSpans` —, figures at 18px, 16px in a cell of 100px or
-  less; amended <date> — before: a value over nine characters took a row of its own and figures were 22px)». The
+  quarters of a row by what each cell prints — `stripCellSpans` —, figures at 18px, 16px in a cell narrower than
+  100px; the spans are computed for a 360px phone, the narrowest the app declares; amended <date> — before: a value over nine characters took a row of its own and figures were 22px)». The
   same in the sidecar's `components[0].description`.
 - **Small-Screen Composition diagram** (563): `[strip — ≤ 4 cells, 44px each]                one row from tablet:`
   → `[strip — ≤ 4 cells, 44px each]                packed below tablet:, one row from it`.
 - **The Closed-Row Rule** (578), after «…absent or unreadable storage means the page's defaults.»: «The verdict's
   «Il perché» is not a row of that memory (amended <date> — before: it was remembered as the row `perche`): it
   opens for the visit and the next one finds it closed.» The same in the sidecar's `narrative.rules[30].body`.
+- **Small-Screen Composition**, its opening paragraph, one sentence added (decision 131): «The narrowest phone the
+  app is composed for is 360px wide: below it nothing is promised.» The same sentence in
+  `doc/guide/prima-schermata.md` (§ 9).
 - The check (texts patched with the Edit tool, never inside a shell string):
   `node -e "const md=require('fs').readFileSync('DESIGN.md','utf8');const j=require('./.impeccable/design.json');console.log(md.includes(j.narrative.rules[30].body), md.includes(j.components[0].description.slice(-200)), md.includes('stripCellSpans'))"`
   prints `true true true`.
@@ -433,16 +452,16 @@ bullet does (451).
 | --- | --- | --- | --- |
 | U1 | verdictStrip | `minStripSpan`: a figure of 7 glyphs → quarter, 8–9 → third, 10–14 → half, 15 → full, the space before «€» not counted; a reason of 18 / 24 / 44 / 45 characters → quarter / third / half / full | count the space |
 | U2 | verdictStrip | `stripCellSpans`: [«+3000,00 €», «+12,34%», «45%»] → three thirds; [«+9183,42 €», «12,3%»] → two halves; [«+123.456,78 €», «+12,34%», «45%»] → half, quarter, quarter in that order; four of ≤ 7 glyphs → quarters; needs (4, 3, 3, 3) → four halves; a full among four keeps its row; one cell → full; none → `[]` | drop the two-and-two rule |
-| U3 | mobileSections | `nextSectionsForAll(known, true)` is the rows, `false` is `[]`; `resolveOpenSections` with `stored: ['perche', 'hof-anni']` and `known` without the rest opens `hof-anni` only | — (in `__tests__/mobileSections.test.ts` the three tests of `describe('nextSectionsForAll')` (93–111), all on the four-argument signature § 4.3 removes, are replaced by the two cases above; «should remember the verdict rest as a row» (75–77) is deleted; `KNOWN` (26) loses `VERDICT_REST_SECTION`; the header comment's sentence on `restId` (6–7) goes) |
+| U3 | mobileSections | `nextSectionsForAll(known, true)` is the rows, `false` is `[]`; `resolveOpenSections` with `stored: ['perche', 'hof-anni']` and `known` without the rest opens `hof-anni` only | `resolveOpenSections` without the `known.includes` filter (the stored `perche` opens); `nextSectionsForAll` returning `[...known, VERDICT_REST_SECTION]` when `open`. (In `__tests__/mobileSections.test.ts` the three tests of `describe('nextSectionsForAll')` (93–111), all on the four-argument signature § 4.3 removes, are replaced by the two cases above; «should remember the verdict rest as a row» (75–77) is deleted; `KNOWN` (26) loses `VERDICT_REST_SECTION`; the header comment's sentence on `restId` (6–7) goes) |
 | U4 | mobileBudget | a `verdictHeight` one px over its entry → `over-ceiling`; equal → green | take the metric out of `CEILING_METRICS` |
 | U5 | mobileBudget | an entry without `verdictHeight` → `metric-not-recorded`; against a HEAD entry without it, recording it is no `widened-without-reason`; raising it later without `raisedBy` is | compare `undefined` as a number |
 | U6 | mobileBudget | `tightenBudget`: an entry without the value takes the measure; a lower measure lowers it; a higher one leaves it | `Math.max` |
-| D1 | verdictStripView (new, `.test.tsx`) | three cells render `data-span` from `stripCellSpans`, the matching `max-tablet:col-span-*`, the `ul` with `max-tablet:mb-0` and `max-tablet:grid-cols-12`, the button with `justify-end`; a `null` cell prints its reason; a click calls `onOpen` with `opens` | hard-code `col-span-6` |
+| D1 | verdictStripView (new, `.test.tsx`) | three cells render `data-span` from `stripCellSpans`, the matching `max-tablet:col-span-*`, the `ul` with `max-tablet:mb-0` and `max-tablet:grid-cols-12`, the button with `justify-end`, the label with `[overflow-wrap:anywhere]`; a `null` cell prints its reason; a click calls `onOpen` with `opens` | hard-code `col-span-6` |
 | H1 | useMobileSections (new, `.test.tsx`; `useCompactLayout` mocked true) | opening the rest: `collapse(restId).open` true, `localStorage` untouched, a row's `collapse` the SAME object as before; a remount finds it closed; storage `["perche","row-a"]` → rest closed, `row-a` open; toggling `row-b` writes `["row-a","row-b"]`; `setAll(true)` writes the rows only | put `restId` back in `known` |
-| D2 | accumuloTab (`.test.tsx`; the hooks mocked) | a verdict with no rest: the cell that opens «Il perché» calls no `onOpenChange` and focuses `#acc-verdetto`; with a rest it opens | remove `hasRest` |
+| D2 | accumuloTab (new, `.test.tsx`; the data hooks mocked as `__tests__/andamentoTab.test.tsx` does, `useCompactLayout` true, and `describeAccumuloVerdict` / `selectAccumuloStrip` mocked to return a verdict with no rest and one cell opening `VERDICT_REST_SECTION`) | the cell calls no `onOpenChange` and focuses `#acc-verdetto`; with a rest it opens | remove `hasRest` |
 | D3 | andamentoTab (`.test.tsx`) | the same on `#and-verdetto` | remove `hasRest` |
-| X1 | `e2e/verdict-strip.mobile.spec.ts` (new) | Panoramica, Patrimonio, Previdenza, Hall of Fame and Monte Carlo of the base account at 390, then with the viewport set to 360×780: every `li` of the strip has `scrollWidth <= clientWidth`; a figure's `font-size` is 18px, or 16px where the `li` is ≤ 100px wide; Patrimonio's two cells share one `top` | — |
-| X1t | `e2e/verdict-strip.tablet.spec.ts` (new) | at 768 and 1024 the cells share one `top` and a figure is 22px | — |
+| X1 | `e2e/verdict-strip.mobile.spec.ts` (new) | Panoramica, Patrimonio, Previdenza and Monte Carlo of the base account at 390, then with the viewport set to 360×780: every `li` of the strip has `scrollWidth <= clientWidth`; a figure's `font-size` is 18px, or 16px where the `li` is under 100px wide; Patrimonio's two cells share one `top`. Hall of Fame's strip is checked the same way in `e2e/mobile-composition.hof.mobile.spec.ts` (project `hof-mobile`, after «Aggiorna i record») | — |
+| X1t | `e2e/verdict-strip.tablet.spec.ts` (new) | Panoramica, Patrimonio, Previdenza and Monte Carlo of the base account, at 768×1024 and 1024×768: the strip's cells share one `top` and every figure is 22px | — |
 | X2 | `e2e/mobile-composition.hof.mobile.spec.ts` | the test «is remembered across a reload» is rewritten: after the tap the panel is open and `localStorage` holds no `perche`; after the reload «Il perché» is `aria-expanded="false"`; with `["perche","hof-anni"]` planted before the load, Anni is open and «Il perché» closed | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
@@ -454,7 +473,8 @@ B. The whole E2E suite, headless, in the app's Terminal panel (`npm run test:e2e
 composed page. C. A throwaway Playwright script: the first screen at 390 and at 360 of the 21 surfaces, before and
 after, side by side, on the census fixture; `npx impeccable detect` on `verdict-strip.tsx`. D. The node check of
 § 4.8 prints `true true true`. E. Reduced motion and keyboard: «Il perché» and each cell with Tab, Enter and
-Space at 390; a screen reader's name for a cell is unchanged («…, apre Anni»). F. The owner, on his phone:
+Space at 390; a screen reader's name for a cell is unchanged («…, apre Anni»). F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
+phone cannot reach emulators bound to 127.0.0.1):
 Panoramica, Patrimonio, Previdenza and two pages he picks — the packed strip, the smaller figures, «Il perché»
 closed again after leaving the page; and the table of § 4.7. G. Throwaway scripts, screenshots and the copied
 run deleted.
@@ -467,18 +487,22 @@ first write. PR `develop` → `main` at the end of this spec.
 ## 9. Documentation
 
 - `doc/guide/prima-schermata.md` — `verdictHeight` among the metrics (the table, its direction, zero tolerance,
-  `metric-not-recorded`); the sentence at 93–94 no longer calls the height non-binding.
-- `doc/guide/prima-schermata-misure.md` — «L'altezza del verdetto (ESP-15)» (§ 4.7); the fixture table rewritten
+  `metric-not-recorded`); the sentence at 93–94 no longer calls the height non-binding; the rule of choice (k)
+  (a `verdictHeight` red on an untouched surface: the stash proof, then `raisedBy`); the sentence on the 360px
+  minimum (decision 131).
+- `doc/guide/prima-schermata-misure.md` — «L'altezza del verdetto» (§ 4.7); the fixture table rewritten
   from the JSON; a register line per widened entry, the newest first.
 - `doc/guide/velocita-census.md` — the scenario, its contract, its measure (medians of 3) beside Hall of Fame's.
 - `doc/guide/hall-of-fame.md` § Composizione mobile — the strip's packing (the sample page), «The memory» line,
   the second scenario.
 - «The memory» line of `allocazione.md` (231), `cashflow-analisi.md` (273), `cashflow-budget.md` (158),
   `cashflow-dividendi.md` (420), `cashflow-divisione.md` (165), `cashflow-tracciamento.md` (260),
-  `centri-di-costo.md` (176), `fire.md` (294), `panoramica.md` (323, and 315: the strip no longer on two lines),
+  `centri-di-costo.md` (176), `fire.md` (294), `fire-coast.md` (106), `fire-monte-carlo.md` (74),
+  `fire-what-if.md` (58), `panoramica.md` (323, and 315: the strip no longer on two lines),
   `patrimonio.md` (416), `previdenza.md` (228), `rendimenti.md` (282), `storico.md` (155): «Il perché» is the
   visit's, never the memory's.
 - `doc/guide/allocazione.md` and `doc/guide/patrimonio-andamento.md` — the guard and the verdict's id.
+- AGENTS.md — nothing (it does not describe the rest's memory).
 - DESIGN.md and `.impeccable/design.json` — § 4.8.
 - AGENTS.md — where it describes `useMobileSections`, the rest as the visit's state.
 - CLAUDE.md — «Latest» replaced. README.md — nothing (no user-visible feature named there changes).
@@ -547,7 +571,7 @@ D1), «Il perché» per la visita (§ 4.3; U3, H1), le due guardie (§ 4.4; D2, 
 E2E (X1, X1t, X2); poi la SECONDA misura, la tabella, il registro, mobile:budget e perf:budget verdi,
 la build di profilo (`--profile --no-mangling`) e i due scenari letti in byName; infine DESIGN.md a mano con il suo sidecar
 (§ 4.8), i documenti del § 9 e la riga 15 di doc/esperienza/README.md § 6 a `implemented`. OGNI test
-Vitest del § 6 va visto rosso con la sua mutazione prima di tenerlo. Le suite E2E e le catene
+nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Le suite E2E e le catene
 build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello Terminale
 dell'app; `perf:serve` si ferma prima di ogni `perf:build`. DESIGN.md non si rigenera: si modifica a
 mano nei punti del § 4.8.
@@ -571,4 +595,4 @@ A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 Model: **Opus 5.5**, effort **medium** — an L spec that changes two shared contracts (the strip every composed
 page draws, the controller every page holds) and a budget every later session closes on, with a performance
 proof of its own; no taste call is left to the session (the owner judges the drawing in phase F). Estimated
-size: L (11 files of code, 13 tests, two full censuses and a profile build, about 16 guides touched by one line).
+size: L (11 files of code, 13 tests, two full censuses and a profile build, about 19 guides touched by one line).

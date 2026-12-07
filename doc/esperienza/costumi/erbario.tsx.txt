@@ -1,6 +1,5 @@
 /** Erbario's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
 import { HeadingText } from '@/components/ui/heading-text';
-import { formatPercentageIt } from '@/lib/utils/formatters';
 import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
 import { selectGreenhouse } from './erbario.piece';
 
@@ -36,7 +35,7 @@ function GreenhousePiece({ overview }: CostumePieceProps) {
               <div className="truncate text-[19px] leading-[1.1] text-foreground" style={NAME_FACE}>
                 <HeadingText text={pot.name} />
               </div>
-              <div className="font-mono text-[12px] leading-4 text-muted-foreground">{formatPercentageIt(pot.progress, 1)}</div>
+              <div className="font-mono text-[12px] leading-4 text-muted-foreground">{Math.round(pot.progress)}%</div>
             </div>
           </li>
         ))}
@@ -53,7 +52,7 @@ function GreenhousePiece({ overview }: CostumePieceProps) {
 const parts: CostumeParts = {
   emblems: {
     hand: { strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
-    /** The Panoramica's, and any page without its own. */
+    /** Any page without its own; the Panoramica's art is named in `pages` too, which the navigation reads. */
     fallback: {
       viewBox: '0 0 22 22',
       body: (
@@ -63,6 +62,14 @@ const parts: CostumeParts = {
       ),
     },
     pages: {
+      panoramica: {
+        viewBox: '0 0 22 22',
+        body: (
+          <>
+            <path d="M3 19V9L11 3L19 9V19ZM3 9H19M11 3V19M7 9V19M15 9V19" />
+          </>
+        ),
+      },
       patrimonio: {
         viewBox: '0 0 22 22',
         body: (
@@ -201,11 +208,11 @@ const parts: CostumeParts = {
       </>
     ),
     steps: [
-      <path d="M10 22V17M10 17C7.5 17 6 15.5 6 13.5C8.5 13.5 10 15 10 17" />,
-      <path d="M30 22V12M30 16C27 16 25.5 14.5 25.5 12C28.5 12 30 13.5 30 16M30 12C30 9.5 31.5 8 34.5 8C34.5 10.5 33 12 30 12" />,
-      <path d="M50 22V8M50 15C47 15 45.5 13.5 45.5 11C48.5 11 50 12.5 50 15M50 11C53 11 54.5 9.5 54.5 7C51.5 7 50 8.5 50 11" />,
-      <path d="M70 22V5M70 14C67 14 65.5 12.5 65.5 10C68.5 10 70 11.5 70 14M70 9C73 9 74.5 7.5 74.5 5C71.5 5 70 6.5 70 9" />,
-      <><path d="M90 22V4M90 13C87 13 85.5 11.5 85.5 9C88.5 9 90 10.5 90 13M90 8C93 8 94.5 6.5 94.5 4C91.5 4 90 5.5 90 8" /><path d="M88 2.5A2 2 0 1 0 92 2.5A2 2 0 1 0 88 2.5" stroke={COSTUME_PAINT.accent} /></>,
+      <path key="1" d="M10 22V17M10 17C7.5 17 6 15.5 6 13.5C8.5 13.5 10 15 10 17" />,
+      <path key="2" d="M30 22V12M30 16C27 16 25.5 14.5 25.5 12C28.5 12 30 13.5 30 16M30 12C30 9.5 31.5 8 34.5 8C34.5 10.5 33 12 30 12" />,
+      <path key="3" d="M50 22V8M50 15C47 15 45.5 13.5 45.5 11C48.5 11 50 12.5 50 15M50 11C53 11 54.5 9.5 54.5 7C51.5 7 50 8.5 50 11" />,
+      <path key="4" d="M70 22V5M70 14C67 14 65.5 12.5 65.5 10C68.5 10 70 11.5 70 14M70 9C73 9 74.5 7.5 74.5 5C71.5 5 70 6.5 70 9" />,
+      <g key="5"><path d="M90 22V4M90 13C87 13 85.5 11.5 85.5 9C88.5 9 90 10.5 90 13M90 8C93 8 94.5 6.5 94.5 4C91.5 4 90 5.5 90 8" /><path d="M88 2.5A2 2 0 1 0 92 2.5A2 2 0 1 0 88 2.5" stroke={COSTUME_PAINT.accent} /></g>,
     ],
   },
 };

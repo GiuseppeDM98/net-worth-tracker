@@ -128,8 +128,9 @@
   --costume-header-band-height: 4px;
   --costume-primary-glow: none;
   --costume-control-frame-radius: var(--radius-2xl);
-  --costume-control-pill-radius: 2px;
-  --costume-control-chip-radius: 0px;
+  --costume-control-pill-radius: 0px;
+  --costume-control-chip-radius: 2px;
+  --costume-control-button-radius: 2px;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: var(--card);
   --costume-accent: oklch(0.50 0.16 28);
@@ -153,6 +154,7 @@
     var(--card);
   --costume-tip-border: initial;
   --costume-tip-shadow: 0 4px 12px color-mix(in oklch, var(--foreground) 16%, transparent);
+  --costume-piece-height: 149px;
   --costume-icon-stroke: 1.4;
   --costume-icon-cap: round;
   --costume-icon-join: round;
@@ -162,4 +164,5 @@
   --costume-ornament: oklch(0.78 0.05 75);
   --costume-eyebrow-color: oklch(0.80 0.07 75);
   --costume-accent: oklch(0.68 0.15 30);
+  --costume-tip-shadow: 0 4px 12px oklch(0 0 0 / 40%);
 }

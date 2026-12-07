@@ -2,7 +2,7 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-68 (the seasonal layer: the gate
 > `data-season`, the switch, the module per season, the section «Season layer» of `app/globals.css`). Written on
-> 2026-12-06; every `file:line` is cited @ a17ae44d, and what ESP-68 creates is cited by its name. Decisions
+> 2026-12-06; every `file:line` is cited @ a17ae44d, and what the layer's first session created is cited by its name in the code. Decisions
 > **77**, **78**, **94** (August only, from its first day to its last, Italian clock), **107** (the comp, whole:
 > [comp/14-estate-default.html](comp/14-estate-default.html), [comp/14-estate-notturno.html](comp/14-estate-notturno.html),
 > [comp/14-estate-vetrata.html](comp/14-estate-vetrata.html), [comp/14-estate-tavola.html](comp/14-estate-tavola.html))
@@ -11,9 +11,9 @@
 ## 1. The problem today (evidence on the code, after ESP-68)
 
 - **The mechanism knows one season.** `SEASONS` is `['natale']` and `SEASON_MONTH` `{ natale: 12 }`
-  (`lib/constants/colorTheme.ts`, ESP-68 § 4.1); `SEASON_LOADERS` has one line (`contexts/ColorThemeContext.tsx`,
-  ESP-68 § 4.4); the section «Season layer» gives a height and a tile ornament to `html[data-season='natale']`
-  only (ESP-68 § 4.7).
+  (`lib/constants/colorTheme.ts` § The seasonal layer); `SEASON_LOADERS` has one line
+  (`contexts/ColorThemeContext.tsx` § The seasonal layer); the section «Season layer» of `app/globals.css` gives
+  a height and a tile ornament to `html[data-season='natale']` only.
 - **The shell needs nothing more.** `SeasonTop` and `SeasonSide` (`components/layout/SeasonLayer.tsx`) draw
   whatever `SeasonParts` the month's module exports; the switch, its sync and the pre-paint script read the
   registry. A second season is a name, a month, a module and its rules.
@@ -28,8 +28,9 @@
    whatever theme is on: a string of pennants at the top of the page in the theme's chart colours; one thing left
    on the top edge of every open page tile — in turn a shell, a paper boat, a starfish; a parasol in the
    sidebar's empty stretch. Proof: X1, § 7.C.
-2. Colours, faces, charts, figures and words do not change, and December's layer is what it was: the specs of
-   ESP-68 pass as they are. Proof: U3, X1, the suites of ESP-68.
+2. Colours, faces, charts, figures and words do not change, and December's layer is what it was: its E2E specs
+   (`e2e/season.natale*`) pass as they are; of its Vitest assertions two change — `seasonOfMonth`'s «every other
+   month `null`» (now ten months, U1) and the third reading of `describeSeasonLayer` (U4). Proof: U3, X1, X4.
 3. Below 768px the string is 29px high — the page's content starts 17px lower than without the layer — the things
    on the tiles are two-thirds their size, and neither the parasol nor a closed row's thing exists. Proof: X2.
 4. The pennants sway by a rotation of five degrees at most, each at its own pace, and hang still under reduced
@@ -44,12 +45,17 @@
 
 **Adopted, reversible.**
 - The string is 44px high from 768px (the comp: 56px to the content, 44 + 12) and 29px below (two-thirds, to the
-  pixel); the grid of swags, its three limits and its negative margins are ESP-68's, unchanged.
-- A pennant's tilt is fixed: the cord's slope where it hangs on a swag 137px wide — the middle of the widths the
-  grid gives (118–157px) — so it hangs square to its cord within two degrees at either end.
-- The three things take their turn by the place of the tile's cell among its siblings
-  (`:nth-child(3n + 2) >` the boat, `:nth-child(3n) >` the starfish, the shell otherwise): the comp counts the
-  tiles, which the page's cells do not give. A tile alone in its parent wears the shell.
+  pixel); the grid of swags, its three limits and its negative margins are the mechanism's, unchanged.
+- A pennant's tilt is fixed: the cord's slope where it hangs on a swag 137px wide — near the widest the grid
+  gives from 768px (118–138px; a phone's swags are the same shape at two-thirds) — so it hangs square to its
+  cord within two degrees at the narrowest.
+- The three things take their turn by the place of the tile's cell among the cells of its parent that hold a
+  tile (`:nth-child(3n + 2 of :has(> [data-tile])) >` the boat, `:nth-child(3n of :has(> [data-tile])) >` the
+  starfish, the shell otherwise): a sibling that is no cell — `PageRest`'s two nodes in the Panoramica's index
+  — is not counted, so a page's first three tiles read shell, boat, starfish, as the comp's do. The thing a
+  tile wears is decided by its cell's place: the first cell of a parent wears the shell.
+- The reading names the shell alone («una conchiglia sulle tessere»), the comp's own words, though three things
+  take their turn.
 - A thing rests ON the tile's top edge and stands 19px above it: over the 12px between two tiles and at most
   7px of the padding of the tile above, which is 20px and empty. Below 768px it follows the string's scale
   (23 × 13px, 13px above the edge).
@@ -59,8 +65,8 @@
 - The reading's words: «Estate è accesa fino al 31 agosto: bandierine in cima alla pagina e una conchiglia sulle
   tessere.»; with no layer on, «Accese: ad agosto e a dicembre arrivano da sole le decorazioni di stagione.»
 
-**Overturned.** ESP-68's third reading («Accese: a dicembre arrivano da sole le decorazioni di Natale.») is
-replaced by the one above.
+**Overturned.** The third reading of `describeSeasonLayer` («Accese: a dicembre arrivano da sole le decorazioni
+di Natale.») is replaced by the one above.
 
 ## 4. Solution
 
@@ -92,8 +98,8 @@ const SAND_EDGE = 'oklch(0.7 0.07 78)';
 
 /**
  * The five pennants of a swag: where each hangs along the cord, the chart slot it takes, and its tilt — the
- * cord's slope there on a swag 137px wide, the middle of the widths the grid gives, so a pennant hangs square to
- * its cord.
+ * cord's slope there on a swag 137px wide, near the widest the grid gives, so a pennant hangs square to its
+ * cord within two degrees at the narrowest.
  */
 const PENNANTS = [
   { at: 0.14, slot: 1, tilt: 13 },
@@ -221,7 +227,8 @@ and after Natale's drift:
 
 ```css
   /* Estate: one thing left on the top edge of an open page tile — a shell, a paper boat, a starfish in turn,
-     by the place of the tile's cell. It stands over the gap between two tiles, never over a word. */
+     by the place of the tile's cell among the cells that hold a tile. It stands over the gap between two
+     tiles, never over a word. */
   html[data-season='estate'] #page-main [data-tile]:not([data-state='closed'])::before {
     content: '';
     position: absolute;
@@ -232,12 +239,12 @@ and after Natale's drift:
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 16' fill='none' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M2 15C2 6.5 7.5 1 14 1s12 5.5 12 14z' fill='oklch(0.76 0.12 35)' stroke='oklch(0.55 0.14 32)'/%3E%3Cpath d='M14 15V1.5M14 15L8 3M14 15l6-12M14 15L3.5 8M14 15l10.5-7' stroke='oklch(0.55 0.14 32)' stroke-width='.9'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
     pointer-events: none;
   }
-  html[data-season='estate'] #page-main :nth-child(3n + 2) > [data-tile]:not([data-state='closed'])::before {
+  html[data-season='estate'] #page-main :nth-child(3n + 2 of :has(> [data-tile])) > [data-tile]:not([data-state='closed'])::before {
     left: auto;
     right: 30px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 16' fill='none' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M14 1l6.5 8h-13z' fill='oklch(0.972 0.012 235)' stroke='oklch(0.6 0.05 240)'/%3E%3Cpath d='M2 9h24l-5 6.5H7z' fill='oklch(0.972 0.012 235)' stroke='oklch(0.6 0.05 240)'/%3E%3Cpath d='M14 1v8' stroke='oklch(0.6 0.05 240)' stroke-width='.9'/%3E%3C/svg%3E");
   }
-  html[data-season='estate'] #page-main :nth-child(3n) > [data-tile]:not([data-state='closed'])::before {
+  html[data-season='estate'] #page-main :nth-child(3n of :has(> [data-tile])) > [data-tile]:not([data-state='closed'])::before {
     left: 44%;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 16' fill='none' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M14 1.2l2.3 5.6 6-.4-4.2 4.3 2.9 5.3H7l2.9-5.3-4.2-4.3 6 .4z' fill='oklch(0.82 0.13 72)' stroke='oklch(0.6 0.13 58)'/%3E%3Cpath d='M14 5v.01M14 8.5v.01M11.5 11v.01M16.5 11v.01' stroke='oklch(0.6 0.13 58)' stroke-width='1.3'/%3E%3C/svg%3E");
   }
@@ -265,27 +272,32 @@ export function describeSeasonLayer(enabled: boolean, season: Season | null): Na
 
 ### 4.6 The E2E specs
 
-`wearSeason` (`e2e/seasonLayer.ts`, ESP-68 § 4.9) takes the instant: the summer's specs pass
-`2026-08-15T12:00:00+02:00`. No helper changes.
+`wearSeason` (`e2e/seasonLayer.ts`) takes the instant: the summer's specs pass
+`2026-08-15T12:00:00+02:00`. No helper changes. `CHUNK_SIGNATURES` (`e2e/chunkProbe.ts`) gains `seasonEstate`:
+the sand's `oklch(0.89 0.055 85)`, which no other source file and no CSS holds, module
+`components/seasons/estate.tsx`, held by `__tests__/chunkSignatures.test.ts` — beside December's
+`seasonNatale`.
 
 ## 5. Constraints and traps
 
 - **The labels of this series never enter the code** (index rule 2).
-- **Everything of ESP-68 § 5 holds**: no theme token, `#page-main` on every tile rule, `:not([data-state='closed'])`,
-  screen only, hidden swags are `display: none`.
+- **Everything the layer's guide forbids holds** (`doc/guide/temi-stagioni.md`): no theme token, `#page-main` on
+  every tile rule, `:not([data-state='closed'])`, screen only, hidden swags are `display: none`.
 - **A pennant has three turns and one origin.** `translate` centres it on its point of the cord, the inline
   `rotate` tilts it, the keyframes' `transform` sways it — applied in that order, all around
   `transform-origin: 50% 0`. An animation on `rotate` would overwrite the tilt; a `transform` in the inline style
   would be overwritten by the keyframes.
 - **The cord is the swag's last child**: drawn after the pennants, as the comp draws it.
-- **The three turns are `3n + 2`, `3n` and the rest**, on the CELL (`:nth-child(…) >`), never on the tile: every
-  tile is its cell's only `section`.
+- **The three turns are `3n + 2`, `3n` and the rest**, on the CELL (`:nth-child(… of :has(> [data-tile])) >`),
+  never on the tile: the `of` clause keeps the count on the cells that hold a tile. Where tiles are siblings in
+  one box with no cell (the Assistente's companion column, `components/assistant/AssistantPageClient.tsx`) they
+  all wear the thing of that box's place — accepted, a blind spot of the guide.
 - **A thing stands 19px above its tile**: where a page puts less than 12px between a tile and what is above it,
   the thing lies over that neighbour's last pixels. § 7.C looks at every page for a thing over a word or a
   figure; one that is, is shown to the owner — it is not moved by a rule for that page.
 - **The data URIs encode only `<` and `>`**, are wrapped in double quotes and use single quotes inside: no `#`
   (the colours are `oklch()`), no double quote. Copy them whole.
-- **`SEASON_LOADER_NAMES` must equal `SEASONS`** (ESP-68's U6): a season without a loader is a type error first
+- **`SEASON_LOADER_NAMES` must equal `SEASONS`** (`__tests__/seasonStore.test.tsx`): a season without a loader is a type error first
   (`Record<Season, …>`).
 - **August's theme of the month** (ESP-70) is Orbita, whose piece is a bar inside the Panoramica: the string is
   `<main>`'s first child, above the page, and the two never share a row.
@@ -294,22 +306,22 @@ export function describeSeasonLayer(enabled: boolean, season: Season | null): Na
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/season.test.ts` (extended) | `seasonOfMonth(8)` is `'estate'`, `(12)` `'natale'`, the other ten months `null`; `resolveSeason` is `'estate'` on `2026-07-31T22:30:00Z` and on `2026-08-31T21:59:00Z`, `null` on `2026-07-31T21:59:00Z` and on `2026-08-31T22:00:00Z` (key `'on'`); the `<head>` script in the VM sets `data-season="estate"` with the `Date` fixed on 15 August and nothing on 15 September | `estate: 7` in `SEASON_MONTH` |
+| U1 | `__tests__/season.test.ts` (extended; December's «every other month `null`» becomes «the other ten months `null`») | `seasonOfMonth(8)` is `'estate'`, `(12)` `'natale'`, the other ten months `null`; `resolveSeason` is `'estate'` on `2026-07-31T22:30:00Z` and on `2026-08-31T21:59:00Z`, `null` on `2026-07-31T21:59:00Z` and on `2026-08-31T22:00:00Z` (key `'on'`); the `<head>` script in the VM sets `data-season="estate"` with the `Date` fixed on 15 August and nothing on 15 September | `estate: 7` in `SEASON_MONTH` |
 | U2 | `__tests__/seasonLayer.test.tsx` (extended) | `SeasonTop` with the summer's parts: thirty-two `.season-swag`, five `.season-pennant` each, the fills `var(--chart-1)`, `-3`, `-5`, `-2`, `-4` and the inline `rotate` `13deg`, `6.6deg`, `0deg`, `-6.6deg`, `-13deg` in that order; the cord is each swag's last child; no element with a `tabindex` or a role; `SeasonSide`: one `svg` of 132 × 148 with four slices filled `var(--chart-1)`, `-5`, `-2`, `-4` and a sun filled `var(--chart-3)` | negate `tilt` in the inline style |
-| U3 | `__tests__/themeSeason.test.ts` (extended) | in the section «Season layer»: the summer's phone height (29px) is two-thirds of the wide one (44px) to the pixel; `season-pennant` moves `transform` only, by `rotate()` of 5deg at most; no keyframes of the section move anything but `opacity` or a `rotate()`; the pennant's `animation` is inside `(prefers-reduced-motion: no-preference)`; the three summer tile rules name `#page-main` and `:not([data-state='closed'])`, the second and the third through `:nth-child(3n + 2) >` and `:nth-child(3n) >`; every `url(` of the section holds no `#` and no `"` inside its quotes; Natale's heights are still 23px and 34px and its drift's rule still names `natale` | move the pennant's `animation` out of the reduced-motion block |
-| U4 | `__tests__/settingsNarrative.test.ts` (extended) | the four readings of `describeSeasonLayer`: off; on in December; on in August («Estate è accesa fino al 31 agosto…»); on in any other month («ad agosto e a dicembre») | drop the `'estate'` branch |
+| U3 | `__tests__/themeSeason.test.ts` (extended) | in the section «Season layer»: the summer's phone height (29px) is two-thirds of the wide one (44px) to the pixel; `season-pennant` moves `transform` only, by `rotate()` of 5deg at most; no keyframes of the section move anything but `opacity` or a `rotate()`; the pennant's `animation` is inside `(prefers-reduced-motion: no-preference)`; the three summer tile rules name `#page-main` and `:not([data-state='closed'])`, the second and the third through `:nth-child(3n + 2 of :has(> [data-tile])) >` and `:nth-child(3n of :has(> [data-tile])) >`; every `url(` of the section holds no `#` and no `"` inside its quotes; Natale's heights are still 23px and 34px and its drift's rule still names `natale` | move the pennant's `animation` out of the reduced-motion block |
+| U4 | `__tests__/settingsNarrative.test.ts` (extended; December's third reading is replaced) | the four readings of `describeSeasonLayer`: off; on in December; on in August («Estate è accesa fino al 31 agosto…»); on in any other month («ad agosto e a dicembre») | drop the `'estate'` branch |
 | U5 | `__tests__/seasonStore.test.tsx` (extended) | with the clock on 15 August and the key `'on'`: `season` is `'estate'`, the attribute is `estate`, the summer's loader ran once and December's never; `SEASON_LOADER_NAMES` equals `SEASONS` | point the `estate` loader at `@/components/seasons/natale` |
-| X1 | `e2e/season.estate.spec.ts` (new) | at 1440 × 1200 on 15 August with the layer worn: `html[data-season="estate"]`; `.season-top` 44px high at the top of `<main>` with at least nine swags shown; on the Panoramica the `::before` of three tiles in cells 1, 2 and 3 of one grid have three different background images, each 35 × 20px with a top of −19px; a dialog opened from the page has no `::before` content; the parasol is shown, and hidden at 1440 × 700; `layoutShiftSince` 0 while the layer's chunk is held and then released; no request for December's chunk; under `emulateMedia({ media: 'print' })` the string is `display: none`; with `reducedMotion: 'reduce'` a pennant's computed `animation-name` is `none`; the switch turned off removes all three; on 15 September nothing is there | drop the `:nth-child(3n)` rule |
+| X1 | `e2e/season.estate.spec.ts` (new) | at 1440 × 1200 on 15 August with the layer worn: `html[data-season="estate"]`; `.season-top` 44px high at the top of `<main>` with at least nine swags shown; on the Panoramica the `::before` of Sintesi, Cashflow and Composizione — the index's first three cells that hold a tile — have three different background images (shell, boat, starfish), each 35 × 20px with a top of −19px; a dialog opened from the page has no `::before` content; the parasol is shown, and hidden at 1440 × 700; `layoutShiftSince` 0 while the layer's chunk (`CHUNK_SIGNATURES.seasonEstate`) is held and then released; no request for December's chunk (`seasonNatale`); under `emulateMedia({ media: 'print' })` the string is `display: none`; with `reducedMotion: 'reduce'` a pennant's computed `animation-name` is `none`; the switch turned off removes all three; on 15 September nothing is there | drop the `:nth-child(3n of …)` rule |
 | X2 | `e2e/season.estate.mobile.spec.ts` (new) | at 390: `.season-top` 29px high; the page header's top is 17px lower than in the same page with the layer off; an opened row's thing is 23 × 13px (to the rounded pixel) and a closed row has none; no `.season-side` is displayed; no horizontal overflow | set `--season-top-height` to 44px below 768px |
-| X3 | `e2e/season.estate.tablet.spec.ts` (new) | on both tablet viewports: the string 44px high, no parasol, no horizontal overflow | set the summer's wide height to 34px |
-| X4 | the suites of ESP-68 (`e2e/season.natale*`), every existing suite, `npm run mobile:census`, `npm run mobile:budget` | green and unchanged | — |
+| X3 | `e2e/season.estate.tablet.spec.ts` (new) | on both tablet viewports: the string 44px high, the page's content 40px lower than with the layer off, no horizontal overflow (the parasol is not asserted: below 1440px the sidebar is a sheet the tablet does not open) | set the summer's wide height to 34px |
+| X4 | December's suites (`e2e/season.natale*`), every existing suite, `npm run mobile:census`, `npm run mobile:budget` | green and unchanged | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — no route more than 0.1 KB gz of JavaScript
+`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.1 KB gz of JavaScript
 above the starting commit, the summer's module a chunk no route loads first, the root CSS larger by this spec's
-rules alone (before and after in the session's notes and in `doc/guide/velocita.md` § Registro);
+rules alone (before and after in the session's notes and in `doc/guide/velocita.md` § Il budget);
 `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget`: green, with no entry moved.
 B. `npx playwright test e2e/season e2e/theme e2e/shell.boot e2e/settings e2e/overview`, headless, in the app's
 Terminal panel. C. **The comp, side by side**: a throwaway Playwright script on the fixtures, the clock on 15
@@ -328,17 +340,22 @@ deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
-No rules, no index, no migration, no environment variable, no new stored field: the switch of ESP-68 governs
-both layers.
+No rules, no index, no migration, no environment variable, no new stored field: the one switch governs both
+layers.
 
 ## 9. Documentation
 
-- `doc/guide/temi.md` § Lo strato di stagione — «Estate»: its month, its three things, the pennant's three turns
-  and one origin, the turn of the things by the cell's place, the heights (44px, 29px); § Files gains
-  `components/seasons/estate.tsx`; «Suites to run» gains `e2e/season.estate*`; blind spots: a pennant's tilt is
-  fixed (two degrees off its cord at the grid's extremes), a tile with less than 12px above it carries its thing
-  over its neighbour's last pixels.
-- `doc/guide/velocita.md` § Registro — the root CSS before and after.
+- `doc/guide/temi-stagioni.md` (the seasonal layer's guide) — «Estate»: its month, its three things, the
+  pennant's three turns and one origin, the turn of the things by the cell's place, the heights (44px, 29px); §
+  Files gains `components/seasons/estate.tsx`; «Suites to run» gains `e2e/season.estate*`; blind spots: a
+  pennant's tilt is fixed (two degrees off its cord at the grid's narrowest), a tile with less than 12px above it
+  carries its thing over its neighbour's last pixels, tiles that are siblings with no cell wear one thing, the
+  reading names the shell alone.
+- `doc/guide/velocita.md` — § Il budget: one line with the root CSS's gz size before and after.
+- `doc/guide/e2e-playwright.md` — `CHUNK_SIGNATURES.seasonEstate` beside the other signatures.
+- `Draft Release Temp.md` — prepended: «Ad agosto la dashboard si veste d'estate: bandierine in cima alla
+  pagina, una conchiglia, una barchetta o una stella marina sulle tessere, un ombrellone nella barra laterale;
+  si spengono in Impostazioni › Aspetto.»
 - DESIGN.md — by hand, before and after shown in the PR: in The Season Rule, «a colour of their own only for
   what has one in the world (snow)» becomes «(snow, sand, a shell, a paper boat, a starfish)», and «a string at
   the top of the page» gains «— lights in December, pennants in August —».
@@ -367,10 +384,12 @@ Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo d
   contesto: usalo per trovare la guida giusta
 - Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
   condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Lo strato di stagione, scritto da ESP-68), doc/guide/velocita.md (§
-  Registro), doc/guide/e2e-playwright.md (`wearSeason`) e DESIGN.md → The Season Rule; apri i
-  quattro comp (doc/esperienza/comp/14-estate-default.html, -notturno, -vetrata, -tavola) e rileggi
-  ESP-68 §§ 4.4–4.7: questa spec aggiunge una stagione al suo meccanismo e non ne cambia nulla
+- Leggi doc/guide/temi-stagioni.md (lo strato di stagione), doc/guide/velocita.md (§ Il budget),
+  doc/guide/e2e-playwright.md (`wearSeason`, `CHUNK_SIGNATURES`) e DESIGN.md → The Season Rule; apri i
+  quattro comp (doc/esperienza/comp/14-estate-default.html, -notturno, -vetrata, -tavola) e rileggi il
+  codice dello strato (`contexts/ColorThemeContext.tsx` § The seasonal layer,
+  `components/seasons/natale.tsx`, la sezione «Season layer» di `app/globals.css`): questa spec aggiunge
+  una stagione al suo meccanismo e non ne cambia nulla
 - Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
 
 Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
@@ -396,16 +415,19 @@ per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, ne
 nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
 interattivo), dammelo una riga alla volta con l'esito atteso.
 
-Tre cose PRIMA di scrivere codice. Uno: controlla nell'indice § 6 che ESP-68 sia `implemented` (se
-non lo è, fermati e dimmelo). Due: misura il punto di partenza — `npm run perf:build` e `npm run
-perf:budget -- --dist=.next-perf` sul commit di partenza, e la dimensione gz del CSS radice — e
+Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
+implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop) e che
+`components/seasons/natale.tsx`, `components/layout/SeasonLayer.tsx` e la sezione «Season layer» di
+`app/globals.css` esistano: se manca qualcosa, fermati e dimmelo. Due: misura il punto di partenza — `npm
+run perf:build`, `npm run perf:serve` e `npm run perf:budget -- --dist=.next-perf
+--serve-url=http://localhost:3200` sul commit di partenza, e la dimensione gz del CSS radice — e
 tieni il file; fai uno screenshot della Panoramica a 1440 con l'orologio al 15 dicembre e lo strato
 acceso: è il Natale di partenza, che alla fine deve essere identico. Tre: le suite
 `e2e/season.natale*` devono essere verdi sul codice di partenza.
 
 Implementa la spec così com'è scritta, nell'ordine: il nome e il mese (§ 4.1) con U1; il caricatore
 (§ 4.2) e il modulo (§ 4.3) con U2 e U5; le regole nella sezione «Season layer» (§ 4.4) con U3; la
-lettura di Aspetto (§ 4.5) con U4; X1, X2, X3; poi le suite di ESP-68, la corsa intera, il
+lettura di Aspetto (§ 4.5) con U4; la firma del chunk (§ 4.6) e X1, X2, X3; poi le suite di Natale, la corsa intera, il
 censimento e i budget (X4), la misura del § 7.A, il giro di TUTTE le pagine del § 7.C (l'elenco
 delle cose finite sopra una parola me lo mostri com'è, con gli screenshot), i documenti del § 9
 (DESIGN.md a mano, prima/dopo) e la riga 69 di doc/esperienza/README.md § 6 a `implemented`. OGNI
@@ -424,10 +446,11 @@ screenshot di partenza.
 
 Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
+Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
+produzione, dopo il merge.
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — one more season on a mechanism that exists: a name, a
 module, its rules, written in the dossier.
 Estimated size: M (1 new source file, 4 touched, `app/globals.css` gains seven rules and a keyframes,
-5 Vitest files extended, 3 new E2E files, 6 documents).
+5 Vitest files extended, 3 new E2E files and a line in `e2e/chunkProbe.ts`, 7 documents).
