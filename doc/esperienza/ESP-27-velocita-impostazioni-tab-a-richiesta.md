@@ -25,8 +25,8 @@
 
 | | Today | Expected |
 | --- | --- | --- |
-| `/dashboard/settings` initial JS (KB gz) | 741.9 (≈ 730 after ESP-22) | ≈ 589 |
-| Ceiling | 730 | ≈ 601 after `--write` |
+| `/dashboard/settings` initial JS (KB gz) | 741.9 in the photograph, 743.3 since 2026-12-07 (decision 147; ≈ 731 after ESP-22) | ≈ 590 |
+| Ceiling | 732 | ≈ 602 after `--write` |
 | Hydrated, `4g-lento` | 5480 ms | ≈ 4470 ms |
 
 1. From the page no static route reaches the five tab files. Proof: U1.

@@ -314,4 +314,38 @@ test.describe('Rendimenti, composed for a phone', () => {
     expect(measurement.offenders, `elements past main's right edge (${measurement.clientWidth}px)`).toEqual([]);
     expect(measurement.scrollWidth).toBe(measurement.clientWidth);
   });
+
+  // A method note taller than the room on either side of its link is cut to that room and scrolls inside
+  // itself (2026-12-07). Rischio's, with the BTP's series, is about 500px: with the link mid-screen it ran
+  // past the edge, and a finger on a floating card does not scroll the page under it — the last lines were
+  // out of reach.
+  test('«Come si calcola» of Rischio stays inside the screen with its link mid-page, and scrolls to its last line', async ({ page }) => {
+    await stubBenchmarks(page);
+    await openPerformance(page);
+    await trigger(page, 'rend-rischio').click();
+    const link = page.getByRole('button', { name: 'Come si calcola: Rischio' });
+    await expect(link).toBeVisible();
+    await atRest(page);
+    await link.evaluate((el) => {
+      const main = el.closest('main');
+      if (!main) throw new Error('no <main> in the dashboard shell');
+      main.scrollTop += el.getBoundingClientRect().top - window.innerHeight / 2;
+    });
+
+    await link.click();
+    const note = page.getByRole('dialog');
+    await expect(note.locator('[data-risk-free-trend]')).toBeVisible();
+    await atRest(page);
+    const box = await note.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, viewport: window.innerHeight, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight };
+    });
+    // The premise: the note IS taller than the room it was given — otherwise this proves nothing.
+    expect(box.scrollHeight, JSON.stringify(box)).toBeGreaterThan(box.clientHeight);
+    expect(box.top, JSON.stringify(box)).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, JSON.stringify(box)).toBeLessThanOrEqual(box.viewport);
+
+    await note.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(note.getByText(/^Sui giorni: /)).toBeInViewport({ ratio: 1 });
+  });
 });

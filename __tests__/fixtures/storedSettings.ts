@@ -37,6 +37,7 @@ export const STORED_SETTINGS = {
   expenseSplitEnabled: true,
   spendingRolesEnabled: true,
   spendingReviewEmailEnabled: true,
+  riskFreeMode: 'custom' as const,
   idealAllocation: STORED_IDEAL_ALLOCATION,
   dividendCashAssetId: 'cash-1',
   investmentCashAssetId: 'cash-invest',
@@ -57,6 +58,7 @@ export const STORED_SETTINGS = {
 export const FULL_PAGE_SETTINGS: AssetAllocationSettings = {
   userAge: 41,
   riskFreeRate: 3.25,
+  riskFreeMode: 'custom',
   autoCalculateEquityBonds: false,
   includePrimaryResidenceInFIRE: true,
   goalBasedInvestingEnabled: true,

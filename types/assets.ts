@@ -1,5 +1,6 @@
 import type { PensionFundDetails } from './pension';
 import type { RealEstateCostDefault } from './realEstateOperation';
+import type { RiskFreeMode } from '@/lib/utils/riskFreeRate';
 
 /** One asset moved by a scheduled effect (lib/utils/scheduledAssetEffects.ts). */
 export interface ScheduledAssetDelta {
@@ -472,7 +473,11 @@ export interface IdealAllocationSettings {
 export interface AssetAllocationSettings {
   idealAllocation?: IdealAllocationSettings; // the model portfolio's criteria (weight optimizer)
   userAge?: number;
+  // The fixed risk-free rate: what «Un mio valore» measures against, the rate the Auto-calcolo formula
+  // reads in either mode, and the fallback when the BTP series cannot be read (lib/utils/riskFreeRate.ts).
   riskFreeRate?: number;
+  // Which risk-free Rendimenti measures against; absent = 'btp10y', the ten-year BTP of each period.
+  riskFreeMode?: RiskFreeMode;
   withdrawalRate?: number; // Safe withdrawal rate for FIRE calculations (e.g., 4.0 for 4%)
   plannedAnnualExpenses?: number; // Planned annual expenses for FIRE projections
   coastFireRetirementAge?: number; // Target age at which Coast FIRE should mature into the full FIRE number

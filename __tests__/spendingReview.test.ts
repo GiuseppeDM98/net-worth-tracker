@@ -20,6 +20,7 @@ import type { Expense } from '@/types/expenses';
 import { queryClockOf } from '@/lib/utils/assistantExpenseQueries';
 import {
   buildSpendingReview,
+  describeCutsClosing,
   describeReviewVerdict,
   keepValidCuts,
   type SpendingCut,
@@ -318,5 +319,65 @@ describe('what comes back is never a cut', () => {
     const review = buildSpendingReview(altroMonth(), 2026, 10, CLOCK);
     expect(review.categories.find((line) => line.category === 'Altro')!.refunded).toBe(40);
     expect(review.refunds).toEqual([]);
+  });
+});
+
+// The line under the cuts (owner, 2026-12-07): the sum, its share of the month's spending, and what the
+// month would have put aside — never a percentage of a saving that is not there.
+describe('the closing line under the cuts', () => {
+  const salary = (amount: number) => spend('2026-10-07', 'Stipendio', amount, { type: 'income', amount });
+  const reviewOf = (spending: number, income: number | null) =>
+    buildSpendingReview([spend('2026-10-05', 'Svago', spending), ...(income === null ? [] : [salary(income)])], 2026, 10, CLOCK);
+  /** The two parts as the one sentence a reader meets. */
+  const closingOf = (review: ReturnType<typeof reviewOf>, cuts: Parameters<typeof describeCutsClosing>[1]) => {
+    const { total, effect } = describeCutsClosing(review, cuts, 'ottobre', eur);
+    return effect === null ? total : `${total} ${effect}`;
+  };
+
+  it('a month that saved: the share of the spending, the euro, how much more, the rate before and after', () => {
+    const review = reviewOf(2000, 3200);
+    expect(review.income).toBe(3200);
+    expect(closingOf(review, [cut('Svago', 100), cut('Svago', 80)])).toBe(
+      'In tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre. '
+      + 'Con questi tagli avresti messo da parte 1380 € invece di 1200 €, il 15% in più: '
+      + 'il tasso di risparmio sarebbe salito dal 37,5% al 43,1%.',
+    );
+  });
+
+  it('without income the line stops at the share of the spending', () => {
+    expect(closingOf(reviewOf(2000, null), [cut('Svago', 180)])).toBe(
+      'In tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre.',
+    );
+  });
+
+  it('a month closed in deficit says where it would have closed, with no percentage of a saving', () => {
+    expect(closingOf(reviewOf(2000, 1700), [cut('Svago', 180)])).toBe(
+      'In tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre. '
+      + 'Con questi tagli ottobre si sarebbe chiuso a −120 € invece di −300 €.',
+    );
+    expect(closingOf(reviewOf(2000, 1900), [cut('Svago', 180)])).toContain('si sarebbe chiuso a +80 € invece di −100 €.');
+  });
+
+  it('a month that saved less than one euro is read as one that saved nothing', () => {
+    const line = closingOf(reviewOf(2000, 2000.4), [cut('Svago', 180)]);
+    expect(line).toContain('si sarebbe chiuso a +180.4 € invece di +0.4 €.');
+    expect(line).not.toContain('in più');
+  });
+
+  it('the articles follow the figures as printed: «l\'8%», «lo 0,4%», «dall\'8,0% all\'11,0%»', () => {
+    // 160 of 2000 is 8%; 2000 spent of 2174 earned leaves 174, the 8,0%: with 65,14 more, the 11,0%.
+    expect(closingOf(reviewOf(2000, 3200), [cut('Svago', 160)])).toContain(", l'8% delle spese di ottobre.");
+    expect(closingOf(reviewOf(2000, 3200), [cut('Svago', 8)])).toContain(', lo 0,4% delle spese di ottobre.');
+    expect(closingOf(reviewOf(2000, 2174), [cut('Svago', 65.14)])).toContain(
+      "il tasso di risparmio sarebbe salito dall'8,0% all'11,0%.",
+    );
+  });
+
+  it('comes in two parts — the figures, then the sentence — and without income there is no sentence', () => {
+    expect(describeCutsClosing(reviewOf(2000, 1700), [cut('Svago', 180)], 'ottobre', eur)).toEqual({
+      total: 'In tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre.',
+      effect: 'Con questi tagli ottobre si sarebbe chiuso a −120 € invece di −300 €.',
+    });
+    expect(describeCutsClosing(reviewOf(2000, null), [cut('Svago', 180)], 'ottobre', eur).effect).toBeNull();
   });
 });

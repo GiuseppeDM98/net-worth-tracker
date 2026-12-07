@@ -709,34 +709,34 @@
     },
     "impostazioni": {
       "390": {
-        "screens": 2.25,
+        "screens": 2.38,
         "tilesAboveFold": 2,
         "tilesFullyAboveFold": 1,
-        "figuresAboveFold": 2,
+        "figuresAboveFold": 3,
         "figuresOutsideVerdict": 2,
         "firstClosedRowAbovePill": null,
         "overflowX": false,
-        "raisedBy": "2026-11-17: la tessera in sola lettura «Criteri del modello» in fondo alla scheda Allocazione (il portafoglio modello, branch feat/portafoglio-modello; proprietario, 2026-11-17: registrata come misurata), la prima schermata identica; 2026-10-10: pill a 44 px"
+        "raisedBy": "2026-12-07: screens 2,25 → 2,38, figuresAboveFold 2 → 3 — «Risk-free di riferimento» nella tessera dell'Auto-calcolo (la scheda Allocazione, la prima della pagina: la scelta fra «BTP a 10 anni» e «Un mio valore» con la sua frase, e la riga «Risk-free della formula» che stampa l'ultimo rendimento del BTP — la cifra in più sopra la piega: a 390 dietro la pill, contata sopra la piega e non fuori dal verdetto), la causa nominata dal lavoro e riregistrata come misurata (doc/guide/prima-schermata.md, la regola del confronto con develop); la fotografia di develop @a17ae44d contro il branch, stessa macchina; 2026-11-17: la tessera in sola lettura «Criteri del modello» in fondo alla scheda Allocazione (il portafoglio modello, branch feat/portafoglio-modello; proprietario, 2026-11-17: registrata come misurata), la prima schermata identica; 2026-10-10: pill a 44 px"
       },
       "768": {
-        "screens": 1.5,
+        "screens": 1.61,
         "tilesAboveFold": 3,
         "tilesFullyAboveFold": 2,
-        "figuresAboveFold": 4,
-        "figuresOutsideVerdict": 4,
+        "figuresAboveFold": 5,
+        "figuresOutsideVerdict": 5,
         "firstClosedRowAbovePill": null,
         "overflowX": false,
-        "raisedBy": "2026-11-17: la tessera in sola lettura «Criteri del modello» in fondo alla scheda Allocazione (il portafoglio modello, branch feat/portafoglio-modello; proprietario, 2026-11-17: registrata come misurata), la prima schermata identica; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-07: screens 1,5 → 1,61, figuresAboveFold 4 → 5, figuresOutsideVerdict 4 → 5 — «Risk-free di riferimento» nella tessera dell'Auto-calcolo (la scheda Allocazione, la prima della pagina: la scelta fra «BTP a 10 anni» e «Un mio valore» con la sua frase, e la riga «Risk-free della formula» che stampa l'ultimo rendimento del BTP — la cifra in più sopra la piega: a 390 dietro la pill, contata sopra la piega e non fuori dal verdetto), la causa nominata dal lavoro e riregistrata come misurata (doc/guide/prima-schermata.md, la regola del confronto con develop); la fotografia di develop @a17ae44d contro il branch, stessa macchina; 2026-11-17: la tessera in sola lettura «Criteri del modello» in fondo alla scheda Allocazione (il portafoglio modello, branch feat/portafoglio-modello; proprietario, 2026-11-17: registrata come misurata), la prima schermata identica; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; la pill a 44 px dal 2026-10-10"
       },
       "1024": {
-        "screens": 1.75,
+        "screens": 1.86,
         "tilesAboveFold": 3,
         "tilesFullyAboveFold": 2,
-        "figuresAboveFold": 4,
-        "figuresOutsideVerdict": 4,
+        "figuresAboveFold": 5,
+        "figuresOutsideVerdict": 5,
         "firstClosedRowAbovePill": null,
         "overflowX": false,
-        "raisedBy": "2026-11-17: la tessera in sola lettura «Criteri del modello» in fondo alla scheda Allocazione (il portafoglio modello, branch feat/portafoglio-modello; proprietario, 2026-11-17: registrata come misurata), la prima schermata identica; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-07: screens 1,75 → 1,86, figuresAboveFold 4 → 5, figuresOutsideVerdict 4 → 5 — «Risk-free di riferimento» nella tessera dell'Auto-calcolo (la scheda Allocazione, la prima della pagina: la scelta fra «BTP a 10 anni» e «Un mio valore» con la sua frase, e la riga «Risk-free della formula» che stampa l'ultimo rendimento del BTP — la cifra in più sopra la piega: a 390 dietro la pill, contata sopra la piega e non fuori dal verdetto), la causa nominata dal lavoro e riregistrata come misurata (doc/guide/prima-schermata.md, la regola del confronto con develop); la fotografia di develop @a17ae44d contro il branch, stessa macchina; 2026-11-17: la tessera in sola lettura «Criteri del modello» in fondo alla scheda Allocazione (il portafoglio modello, branch feat/portafoglio-modello; proprietario, 2026-11-17: registrata come misurata), la prima schermata identica; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; la pill a 44 px dal 2026-10-10"
       }
     },
     "allocazione-accumulo": {

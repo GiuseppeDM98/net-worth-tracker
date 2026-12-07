@@ -145,6 +145,8 @@ import { computeInvestedCapital, aggregateRealizedByYear } from '@/lib/utils/ass
 import { getItalyDateIso, getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { useDeferredDailySnapshots } from '@/lib/hooks/useDeferredDailySnapshots';
 import { dailyRiskDays } from '@/lib/utils/dailyRisk';
+import { fixedRiskFree, riskFreeMonthsInWindow } from '@/lib/utils/riskFreeRate';
+import type { RiskFreeTrendPoint } from '@/components/performance/RiskFreeTrend';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { CustomDateRangeDialog } from '@/components/performance/CustomDateRangeDialog';
 import type { AIAnalysisDialogProps } from '@/components/performance/AIAnalysisDialog';
@@ -197,6 +199,7 @@ const NO_ASSETS: Asset[] = [];
 const NO_CONTRIBUTIONS: PensionContribution[] = [];
 const NO_DIVIDENDS: DividendReceipt[] = [];
 const NO_TRADES: AssetTransaction[] = [];
+const NO_RISK_FREE_MONTHS: RiskFreeTrendPoint[] = [];
 
 /**
  * The rows below `desktop:`, in the DOM's order (The Closed-Row Rule): every tile but Rendimento,
@@ -442,12 +445,14 @@ export default function PerformancePage() {
     // Read before the try, which may hold no `?.`/`??` under the React Compiler.
     const pensionFlows = base?.pensionFlows ?? [];
     const portfolioFlows = base?.portfolioFlows ?? [];
+    // The account's reference, so the range is measured against the risk-free rate of ITS months.
+    const riskFree = loaded.riskFree ?? fixedRiskFree(performanceData.ytd.riskFreeRate);
     try {
       const measured = await calculatePerformanceForPeriod(
         ownerId,
         cachedSnapshots,
         'CUSTOM',
-        performanceData.ytd.riskFreeRate,
+        riskFree,
         startDate,
         endDate,
         undefined,
@@ -546,6 +551,20 @@ export default function PerformancePage() {
   const sortinoRatio = useMemo(
     () => (metrics ? computeSortinoRatio(heatmapData, metrics.timeWeightedReturn, metrics.riskFreeRate) : null),
     [metrics, heatmapData],
+  );
+  // The BTP over the months the period measures — the series its «BTP medio» averages, drawn in the
+  // Rischio tile's «Come si calcola». Empty on a fixed value and on the fallback: nothing was averaged.
+  const riskFreeSeries = loaded.riskFree?.series ?? null;
+  const riskFreeTrend = useMemo(
+    () =>
+      metrics && metrics.riskFreeSource === 'btp10y' && !metrics.hasInsufficientData
+        ? riskFreeMonthsInWindow(
+            riskFreeSeries,
+            { year: metrics.startDate.getFullYear(), month: metrics.startDate.getMonth() + 1 },
+            { year: metrics.endDate.getFullYear(), month: metrics.endDate.getMonth() + 1 },
+          )
+        : NO_RISK_FREE_MONTHS,
+    [metrics, riskFreeSeries],
   );
 
   // Da dove viene il rendimento: the market gain of the SAME window and base, instrument by
@@ -1040,6 +1059,9 @@ export default function PerformancePage() {
               reading={describeRisk({ volatility: metrics.volatility, sharpeRatio: metrics.sharpeRatio, monthsMeasured: consistency.totalMonths })}
               monthsMeasured={consistency.totalMonths}
               riskFreeRate={metrics.riskFreeRate}
+              riskFreeSource={metrics.riskFreeSource}
+              riskFreeCarriedMonths={metrics.riskFreeCarriedMonths}
+              riskFreeTrend={riskFreeTrend}
               volatility={metrics.volatility}
               sharpeRatio={metrics.sharpeRatio}
               sortinoRatio={sortinoRatio}

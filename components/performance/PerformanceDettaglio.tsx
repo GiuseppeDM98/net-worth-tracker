@@ -494,7 +494,8 @@ export function PerformanceDettaglio({ metrics, periodAside, drawdown, rollingCa
                 <div>
                   <p className="mb-1 font-semibold text-foreground">Rischio</p>
                   Volatilità = deviazione standard dei rendimenti mensili × √12, senza filtri, con un pavimento di 3 mesi. Sharpe e Sortino
-                  usano il TWR annualizzato meno il tasso privo di rischio delle Impostazioni; il Sortino conta solo i mesi negativi. Il
+                  usano il TWR annualizzato meno il tasso privo di rischio del periodo — il BTP a 10 anni medio di quei mesi, o il valore fisso
+                  scelto nelle Impostazioni; il Sortino conta solo i mesi negativi. Il
                   drawdown è misurato sull&apos;indice TWR, quindi non dipende da quanto capitale è entrato.
                 </div>
                 <div>

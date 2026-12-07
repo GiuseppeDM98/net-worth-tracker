@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { updateHallOfFame } from '@/lib/services/hallOfFameService.server';
 import { refreshEcbRatesIfStale } from '@/lib/server/ecbRatesService';
+import { refreshBtpYieldIfStale } from '@/lib/server/btpYieldService';
 import { evaluateActiveGoals } from '@/lib/server/assistant/goalEvaluationService';
 import { captureBudgetHistory } from '@/lib/server/budgetHistoryService';
 import { verifyCronSecret } from '@/lib/server/apiAuth';
@@ -136,6 +137,15 @@ export async function GET(request: NextRequest) {
       console.log('[cron] ECB rate cache refreshed');
     } catch (ecbError) {
       console.error('[cron] ECB rate cache refresh failed (non-blocking):', ecbError);
+    }
+
+    // The ten-year BTP yield, the default risk-free of Rendimenti — non-blocking like the rate above:
+    // a portal that does not answer leaves yesterday's series in place.
+    try {
+      const outcome = await refreshBtpYieldIfStale();
+      console.log(`[cron] BTP yield cache: ${outcome}`);
+    } catch (btpError) {
+      console.error('[cron] BTP yield refresh failed (non-blocking):', btpError);
     }
 
     // The goals and the budget history (phases 7 and 8) read the same instant.

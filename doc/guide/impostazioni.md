@@ -14,7 +14,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **The page has NO verdict and must not grow one.** A configuration page measures nothing, so there is no question for
   a sentence to answer; what it keeps is the CADENCE — compact header + `PageTabBar`, then a 12-column grid where every
   group of settings is a `Tile`: eyebrow = the group, ONE reading line stating the current state in words, controls
-  below. `settingsNarrative.ts` therefore exports 23 `describe*` functions (counted 2026-09-27, `describeSpendingRolesSetting` the newest) and NO `build*Verdict`.
+  below. `settingsNarrative.ts` therefore exports 30 `describe*` functions (counted 2026-12-07, `describeRiskFreeMode` and `describeBtpNow` the newest) and NO `build*Verdict`.
 - **A reading declares the effect DOWNSTREAM, not the control under it.** «Base gestita: fondi pensione e asset esclusi
   restano fuori» beats «due interruttori»: the reader is deciding, and a setting they cannot place is one they will not
   trust. The Narrative Honesty Rule holds — a missing input drops its clause and says what stalls without it («senza il
@@ -84,8 +84,23 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   validated is the tree written. `validateSpecificAssets` (English messages, straight into a toast) was deleted from
   the service.
 - **Età and risk-free rate live in the Auto-calcolo tile** (Allocazione, since 2026-09-22), beside the switch they
-  unlock; the risk-free rate also feeds Sharpe/Sortino and the tile says so, and Calcolo dei rendimenti points back
-  to it. Their dirty snapshot is therefore the allocation one.
+  unlock, and Calcolo dei rendimenti points back to it. Their dirty snapshot is therefore the allocation one.
+- **«Risk-free di riferimento» is one choice with two readers** (owner, 2026-12-07; `riskFreeMode`, `AllocazioneSlice`):
+  «BTP a 10 anni» — the default, also for an account that already stored a rate — or «Un mio valore», in a `Select`
+  like every choice of the page (a `SegmentedPill`, measured: +1,2 KB gz on this route, where nothing else uses it,
+  and the shared chunks regrouped — Assistente over its ceiling, Cashflow and Analisi +0,9). What it decides
+  is on Rendimenti (Sharpe and Sortino of each period on the BTP's average over those months, or on the fixed value:
+  doc/guide/rendimenti.md § the risk-free rate of a period) and the reading under the label says so
+  (`describeRiskFreeMode`). **The formula never follows the BTP by itself**: on the BTP the row «Risk-free della
+  formula» shows the stored `riskFreeRate` (`#riskFreeFormulaRate`, a dash without one) beside «BTP ora 4,40%
+  (dicembre 2026)» (`describeBtpNow`) and the button «Aggiorna», which copies the last published yield at two
+  decimals (`riskFreeForFormula`) into the DRAFT — the targets move only on «Salva», and saving another setting never
+  moves them. The button leaves when the two figures agree. On «Un mio valore» the field `#riskFreeRate` is back and
+  holds the same stored rate. `latestBtp` has three states — `undefined` not read yet (no line), `null` unreadable or
+  empty («Il rendimento del BTP non è leggibile ora: la formula resta sul valore salvato», no button), a month —
+  and the page never waits for it (`useBtpYield`, not a gate). `riskFreeMode` is written only when defined and never
+  deleted: `composeSettingsDocument` always writes it, so the first «Salva» of an account that never chose stores
+  `'btp10y'` explicitly. The link to investing.com is gone with the field's old caption.
 - **A failed read on this page is never an empty list.** The members (`AccountSharingSection`), the categories and
   the cash accounts each keep `loading`/`failed` and branch through `resolveSurfaceState`: Condivisione, Categorie,
   Conti di default and Entrate da dividendi give way to an `ErrorNotice` with «Riprova», and the Cashflow reading

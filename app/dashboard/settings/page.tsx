@@ -58,6 +58,8 @@ import type { Asset, AssetClass } from '@/types/assets';
 import type { ExpenseCategory } from '@/types/expenses';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { settingsQueryOptions, useSettings } from '@/lib/hooks/useSettings';
+import { useBtpYield } from '@/lib/hooks/useBtpYield';
+import { latestRiskFreeMonth } from '@/lib/utils/riskFreeRate';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { useExpenseCategories } from '@/lib/hooks/useExpenses';
 import { useFreshness } from '@/lib/hooks/useFreshness';
@@ -136,6 +138,10 @@ export default function SettingsPage() {
   const settingsQuery = useSettings(ownerId);
   const settingsDocument = settingsQuery.data; // undefined = not read yet; null = no document
   const freshness = useFreshness([settingsQuery, categoriesQuery, accountsQuery]);
+  // The BTP's last published yield, for Allocazione › Auto-calcolo: what «Aggiorna» copies into the
+  // draft. Not a gate — the page never waits for it, and a failed read is `null` (the tile says so).
+  const btpQuery = useBtpYield(ownerId);
+  const latestBtp = btpQuery.data ? latestRiskFreeMonth(btpQuery.data) : btpQuery.isError ? null : undefined;
 
   // Tab navigation — lazy-loading pattern (same as Assets/Cashflow pages). Allocazione is always
   // mounted (the default), the others once opened; `aria-controls` may only name a panel that exists.
@@ -411,6 +417,7 @@ export default function SettingsPage() {
           pendingFocus={draft.pendingFocus}
           onFocusConsumed={consumeFocus}
           idealAllocation={declarations.idealAllocation}
+          latestBtp={latestBtp}
         />
 
         {mountedTabs.has('spese') && (

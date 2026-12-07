@@ -44,7 +44,7 @@ const WRITTEN_KEYS = [
   'dividendIncomeSubCategoryId', 'expenseSplitEnabled', 'familyMembers', 'goalBasedInvestingEnabled',
   'goalDrivenAllocationEnabled', 'includePrimaryResidenceInFIRE', 'laborIncomeCategoryIds', 'monthlyEmailEnabled',
   'monthlyEmailRecipients', 'pensionReturnStartMonth', 'performanceExcludesCash', 'performanceIncludesExcludedAssets',
-  'performanceIncludesPensionFunds', 'plannedAnnualExpenses', 'realEstateCostCategories', 'riskFreeRate',
+  'performanceIncludesPensionFunds', 'plannedAnnualExpenses', 'realEstateCostCategories', 'riskFreeMode', 'riskFreeRate',
   'spendingReviewEmailEnabled', 'spendingRolesEnabled', 'stampDutyEnabled', 'stampDutyRate', 'targets',
   'transferFeeCategoryId', 'transferFeeSubCategoryId', 'userAge', 'withdrawalRate',
   'yearlyEmailEnabled',
@@ -432,5 +432,35 @@ describe('module hygiene of the model portfolio', () => {
   it('runGuarded lives once, in lib/utils/runGuarded.ts', () => {
     expect(source('components/settings/tabs/shared.tsx')).not.toContain('async function runGuarded');
     expect(source('lib/utils/runGuarded.ts')).toContain('export async function runGuarded');
+  });
+});
+
+// The risk-free reference (owner, 2026-12-07): the BTP for an account that never chose, the choice a dirty edit.
+describe('the risk-free reference in the draft', () => {
+  it('an account that never chose reads the BTP, and «Salva» writes the mode explicitly', () => {
+    const { riskFreeMode: _mode, ...never } = FULL_PAGE_SETTINGS;
+    void _mode;
+    const slices = sliceSettings(never, DEFAULT_TARGETS);
+
+    expect(slices.allocazione.riskFreeMode).toBe('btp10y');
+    expect(composeOk(slices, never).document.riskFreeMode).toBe('btp10y');
+    // The stored rate is kept beside it: the formula's, and the fallback of the BTP.
+    expect(slices.allocazione.riskFreeRate).toBe(3.25);
+  });
+
+  it('changing the mode makes Allocazione dirty and moves no target', () => {
+    const loaded = settingsDraftReducer(createSettingsDraft(), { type: 'reset', document: { ...FULL_PAGE_SETTINGS, autoCalculateEquityBonds: true }, fallbackTargets: DEFAULT_TARGETS });
+    const switched = settingsDraftReducer(loaded, { type: 'allocazione/set', patch: { riskFreeMode: 'btp10y' } });
+
+    expect(isSliceDirty('allocazione', switched.slices, switched.saved)).toBe(true);
+    expect(switched.slices.allocazione.classes).toEqual(loaded.slices.allocazione.classes);
+  });
+
+  it('a new rate — what «Aggiorna» dispatches — settles the pair in the draft', () => {
+    const loaded = settingsDraftReducer(createSettingsDraft(), { type: 'reset', document: { ...FULL_PAGE_SETTINGS, autoCalculateEquityBonds: true }, fallbackTargets: DEFAULT_TARGETS });
+    const updated = settingsDraftReducer(loaded, { type: 'allocazione/set', patch: { riskFreeRate: 4.25 } });
+
+    // One point of rate is five points of Azioni.
+    expect(updated.slices.allocazione.classes.equity.targetPercentage).toBeCloseTo(loaded.slices.allocazione.classes.equity.targetPercentage - 5, 6);
   });
 });

@@ -140,6 +140,7 @@ async function getSettingsForUser(userId: string): Promise<AssetAllocationSettin
   return {
     userAge: data.userAge,
     riskFreeRate: data.riskFreeRate,
+    riskFreeMode: data.riskFreeMode,
     withdrawalRate: data.withdrawalRate,
     plannedAnnualExpenses: data.plannedAnnualExpenses,
     coastFireRetirementAge: data.coastFireRetirementAge,

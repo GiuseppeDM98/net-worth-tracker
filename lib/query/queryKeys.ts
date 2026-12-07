@@ -45,6 +45,15 @@ export const queryKeys = {
     yields: (userId: string, periodsSignature: string) => ['performance', 'yields', userId, periodsSignature] as const,
   },
 
+  // The ten-year BTP's monthly yield, the default risk-free rate (2026-12-07). Public data, yet
+  // keyed by the OWNER whose page reads it: Rendimenti's persisted metrics are named by a cache key
+  // that includes this series, so it must be restored with them — and a persisted prefix carries the
+  // uid right after it (lib/constants/persistCache.ts). Without it a reload would wait on the route
+  // under figures it already holds.
+  riskFree: {
+    btpYield: (userId: string) => ['btp-yield', userId] as const,
+  },
+
   // Hall of Fame — the pre-computed rankings document (hall-of-fame/{uid}).
   hallOfFame: {
     all: (userId: string) => ['hall-of-fame', userId] as const,

@@ -48,3 +48,9 @@ export interface EcbRatesResponse {
   monthlyRates: EcbMonthlyRate[];
   cachedAt: string; // ISO string
 }
+
+// Monthly yield of the ten-year BTP (annual %), as stored by the snapshot cron; empty before its first run
+export interface BtpYieldResponse {
+  monthlyRates: Array<{ year: number; month: number; rate: number }>;
+  cachedAt: string | null; // ISO string
+}
