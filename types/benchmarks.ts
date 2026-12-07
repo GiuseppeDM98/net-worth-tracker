@@ -37,18 +37,6 @@ export interface FxRatesResponse {
   cachedAt: string; // ISO string
 }
 
-// Monthly ECB deposit facility rate (annual %)
-export interface EcbMonthlyRate {
-  year: number;
-  month: number; // 1-12
-  rate: number;  // annual %, e.g. 4.0
-}
-
-export interface EcbRatesResponse {
-  monthlyRates: EcbMonthlyRate[];
-  cachedAt: string; // ISO string
-}
-
 // Monthly yield of the ten-year BTP (annual %), as stored by the snapshot cron; empty before its first run
 export interface BtpYieldResponse {
   monthlyRates: Array<{ year: number; month: number; rate: number }>;

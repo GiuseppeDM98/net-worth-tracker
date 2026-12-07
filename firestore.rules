@@ -294,8 +294,9 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Collezione ecb-rate-cache - tassi BCE deposit facility mensili (dato globale)
-    // Document ID == "deposit-rate"; nessun campo userId.
+    // Collezione ecb-rate-cache - rendimento mensile del BTP a 10 anni (dato globale)
+    // Document ID == "italy-10y"; nessun campo userId. («deposit-rate», il tasso sui depositi BCE,
+    // non è più letto né scritto dal 2026-12-07.)
     // Leggibile da qualsiasi utente autenticato; scrivibile solo via Admin SDK (write: false).
     match /ecb-rate-cache/{docId} {
       allow read: if isAuthenticated();

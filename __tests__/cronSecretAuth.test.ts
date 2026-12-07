@@ -43,10 +43,6 @@ vi.mock('@/lib/server/monthlyEmailService', () => ({
   buildAndSendForPeriod: vi.fn(),
 }));
 
-vi.mock('@/lib/server/ecbRatesService', () => ({
-  refreshEcbRatesIfStale: vi.fn(),
-}));
-
 vi.mock('@/lib/server/btpYieldService', () => ({
   refreshBtpYieldIfStale: vi.fn(),
 }));

@@ -116,7 +116,6 @@ export const queryKeys = {
   benchmarks: {
     returns: (benchmarkId: string) => ['benchmarks', 'returns', benchmarkId] as const,
     fxRates: () => ['benchmarks', 'fx-rates'] as const,
-    ecbRates: () => ['benchmarks', 'ecb-rates'] as const,
   },
 
   // The ECB rate of one currency on one trade day (2026-11-23): a public figure, not the owner's, so

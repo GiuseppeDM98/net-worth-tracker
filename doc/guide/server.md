@@ -83,10 +83,9 @@
 
 ## Per-page blind spots
 
-- **The snapshot cron also refreshes the two shared rate caches, and neither can fail it** (2026-12-07): after the
-  snapshots, `refreshEcbRatesIfStale` (the ECB deposit rate, FRED) and `refreshBtpYieldIfStale` (the ten-year BTP's
-  monthly yield, the ECB Data Portal, no key — doc/guide/rendimenti.md § the risk-free rate of a period), each in its
-  own `try/catch` with a log line. No fifth cron: the series moves once a month. `GET /api/benchmarks/btp-yield`
+- **The snapshot cron also refreshes the shared rate cache, and it cannot fail it** (2026-12-07): after the
+  snapshots, `refreshBtpYieldIfStale` (the ten-year BTP's monthly yield, the ECB Data Portal, no key —
+  doc/guide/rendimenti.md § the risk-free rate of a period), in its own `try/catch` with a log line. No fifth cron: the series moves once a month. `GET /api/benchmarks/btp-yield`
   reads `ecb-rate-cache/italy-10y` for any signed-in user and never calls the portal; the collection's rule
   (`read: isAuthenticated(); write: false`) already covered the document.
 - **The emails' cron walks the accounts one after the other** (2026-11-28): inside 300 s, for the accounts there are;
