@@ -33,6 +33,7 @@
 
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { PeriodMonth, TimePeriod } from '@/types/performance';
+import type { RiskFreeSource } from '@/lib/utils/riskFreeRate';
 import type { PerformanceBaseResolution } from '@/lib/utils/performanceBase';
 import { RESIDUAL_ALERT_SHARE, type ResidualMonth, type ReturnAttribution } from '@/lib/utils/performanceAttribution';
 import type {
@@ -1071,5 +1072,60 @@ export function describePerformanceClosedAnswers(input: PerformanceClosedAnswers
     [PERFORMANCE_SECTION_IDS.rischio]: rischioAnswer(input.volatility),
     [PERFORMANCE_SECTION_IDS.consistenza]: consistenzaAnswer(input.consistency),
     [PERFORMANCE_SECTION_IDS.plusvalenze]: plusvalenzeAnswer(input.realizedState, input.realizedSummary),
+  };
+}
+
+/** The Rischio tile's words about the risk-free rate its ratios read (lib/utils/riskFreeRate.ts). */
+export interface RiskFreeBasis {
+  /** Before the rate in the aside: «BTP medio 4,10%», «RF 2,5%». */
+  asideLabel: string;
+  /** Decimals of the rate in the aside: a yield is quoted to two, the fixed value keeps its one. */
+  asideDecimals: number;
+  /** After the rate, when the reference could not be read. */
+  asideNote: string | null;
+  /** The sentence of «Come si calcola». */
+  method: string;
+  /** The months of the period the series has not published yet, in words; `null` without any. */
+  carried: string | null;
+}
+
+/**
+ * Which risk-free rate the period's Sharpe and Sortino read, said three ways: the BTP averaged
+ * over the measured months, the account's fixed value, or that value because the BTP could not be
+ * read — declared, never a silent default. An absent source is a payload computed before the BTP
+ * existed (a restored copy): the fixed value, as it was.
+ */
+export function describeRiskFreeBasis(source: RiskFreeSource | undefined, carriedMonths = 0): RiskFreeBasis {
+  if (source === 'btp10y') {
+    return {
+      asideLabel: 'BTP medio',
+      asideDecimals: 2,
+      asideNote: null,
+      method:
+        'Sharpe e Sortino usano il tasso privo di rischio del periodo: il rendimento medio del BTP a 10 anni nei mesi misurati (serie mensile della BCE); il Sortino conta solo i mesi negativi.',
+      carried:
+        carriedMonths <= 0
+          ? null
+          : carriedMonths === 1
+            ? "L'ultimo mese non è ancora pubblicato: vale l'ultimo rendimento noto."
+            : `Gli ultimi ${carriedMonths} mesi non sono ancora pubblicati: valgono l'ultimo rendimento noto.`,
+    };
+  }
+  if (source === 'fallback') {
+    return {
+      asideLabel: 'RF',
+      asideDecimals: 1,
+      asideNote: 'BTP non letto',
+      method:
+        'Il rendimento del BTP non è stato letto: Sharpe e Sortino usano il valore fisso delle Impostazioni (RF); il Sortino conta solo i mesi negativi.',
+      carried: null,
+    };
+  }
+  return {
+    asideLabel: 'RF',
+    asideDecimals: 1,
+    asideNote: null,
+    method: 'Sharpe e Sortino usano il tasso privo di rischio (RF) delle Impostazioni; il Sortino conta solo i mesi negativi.',
+    carried: null,
   };
 }

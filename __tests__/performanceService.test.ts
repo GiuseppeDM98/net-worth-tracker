@@ -29,6 +29,7 @@ import {
   preparePerformanceChartData,
 } from '@/lib/services/performanceService'
 import { calculateYocMetrics, calculateCurrentYieldMetrics } from '@/lib/utils/dividendYield'
+import { buildRiskFreeReference, fixedRiskFree, type RiskFreeMonth } from '@/lib/utils/riskFreeRate'
 import { MonthlySnapshot } from '@/types/assets'
 import { CashFlowData, TimePeriod, PensionBoundaryFlow, PortfolioBoundaryFlow } from '@/types/performance'
 import { Expense, ExpenseType } from '@/types/expenses'
@@ -1116,7 +1117,7 @@ describe('buildCacheKey', () => {
   const baseline = {
     snapshots,
     base: { options: {}, pensionEntryMonth: null, pensionFlows: [] as PensionBoundaryFlow[], portfolioFlows: [] as PortfolioBoundaryFlow[] },
-    riskFreeRate: 2.5,
+    riskFree: fixedRiskFree(2.5),
     dividendCategoryId: 'div-cat',
   }
 
@@ -1129,8 +1130,8 @@ describe('buildCacheKey', () => {
     // l'utente continua a leggere numeri pre-fix per 6 ore. Il test è qui perché il bump è manuale
     // e va ricordato — se questa asserzione fallisce dopo un cambio di matematica, è corretto
     // aggiornarla; se fallisce senza, qualcuno ha rotto il prefisso.
-    expect(buildCacheKey(baseline).startsWith('v8-')).toBe(true)
-    expect(buildCacheKey({ ...baseline, snapshots: [] }).startsWith('v8-')).toBe(true)
+    expect(buildCacheKey(baseline).startsWith('v9-')).toBe(true)
+    expect(buildCacheKey({ ...baseline, snapshots: [] }).startsWith('v9-')).toBe(true)
   })
 
   it('ignores the order snapshots arrive in', () => {
@@ -1168,11 +1169,11 @@ describe('buildCacheKey', () => {
 
   it('changes when the risk-free rate changes (A9)', () => {
     // Muove ogni Sharpe e il verdetto dell hero: prima restava stantio fino a 6 ore.
-    expect(buildCacheKey({ ...baseline, riskFreeRate: 3.94 })).not.toBe(buildCacheKey(baseline))
+    expect(buildCacheKey({ ...baseline, riskFree: fixedRiskFree(3.94) })).not.toBe(buildCacheKey(baseline))
   })
 
   it('distinguishes a 0% risk-free rate from the 2.5% default', () => {
-    expect(buildCacheKey({ ...baseline, riskFreeRate: 0 })).not.toBe(buildCacheKey(baseline))
+    expect(buildCacheKey({ ...baseline, riskFree: fixedRiskFree(0) })).not.toBe(buildCacheKey(baseline))
   })
 
   it('changes when the dividend income category changes (A9)', () => {
@@ -1206,7 +1207,7 @@ describe('buildCacheKey', () => {
     const empty = buildCacheKey({ ...baseline, snapshots: [] })
     expect(empty).not.toBe(buildCacheKey(baseline))
     expect(empty).toBe(buildCacheKey({ ...baseline, snapshots: [] }))
-    expect(buildCacheKey({ ...baseline, snapshots: [], riskFreeRate: 0 })).not.toBe(empty)
+    expect(buildCacheKey({ ...baseline, snapshots: [], riskFree: fixedRiskFree(0) })).not.toBe(empty)
   })
 
   it('ignores sub-euro noise in snapshot values', () => {
@@ -1374,5 +1375,99 @@ describe('calculatePerformanceForPeriod with measured boundary flows', () => {
 
     expect(rolling).toHaveLength(1)
     expect(rolling[0].cagr).toBeNull()
+  })
+})
+
+// ─── Il risk-free del periodo: il BTP medio dei mesi misurati (owner, 2026-12-07) ───
+
+describe('the risk-free rate of a period', () => {
+  // Maggio è la valutazione di partenza: i mesi misurati sono giugno → settembre, quattro rendimenti.
+  const snapshots = [
+    makeSnapshot(2026, 5, 100000),
+    makeSnapshot(2026, 6, 101000),
+    makeSnapshot(2026, 7, 103000),
+    makeSnapshot(2026, 8, 104000),
+    makeSnapshot(2026, 9, 107000),
+  ]
+  const window = [new Date(2026, 5, 1), new Date(2026, 8, 30, 23, 59, 59)] as const
+  // Giugno 3, luglio 4, agosto 4, settembre 5: la media del periodo è 4, l'ultimo mese 5.
+  const series: RiskFreeMonth[] = [
+    { year: 2026, month: 5, rate: 9 },
+    { year: 2026, month: 6, rate: 3 },
+    { year: 2026, month: 7, rate: 4 },
+    { year: 2026, month: 8, rate: 4 },
+    { year: 2026, month: 9, rate: 5 },
+  ]
+  const periodOf = (riskFree: Parameters<typeof calculatePerformanceForPeriod>[3], snaps = snapshots) =>
+    calculatePerformanceForPeriod('u', snaps, 'CUSTOM', riskFree, window[0], window[1], [])
+
+  it('reads the BTP averaged over the measured months — not the starting month, not the last one', async () => {
+    const onBtp = await periodOf(buildRiskFreeReference({}, series))
+    const onFour = await periodOf(4)
+    const onFive = await periodOf(5)
+
+    expect(onBtp.riskFreeRate).toBe(4)
+    expect(onBtp.riskFreeSource).toBe('btp10y')
+    expect(onBtp.riskFreeCarriedMonths).toBe(0)
+    expect(onBtp.sharpeRatio).not.toBeNull()
+    expect(onBtp.sharpeRatio).toBe(onFour.sharpeRatio)
+    expect(onBtp.sharpeRatio).not.toBe(onFive.sharpeRatio)
+  })
+
+  it('counts the months the series has not published yet, read at its last yield', async () => {
+    // The series stops in July at 4: August and September are carried → (3 + 4 + 4 + 4) / 4.
+    const m = await periodOf(buildRiskFreeReference({}, series.slice(0, 3)))
+
+    expect(m.riskFreeRate).toBe(3.75)
+    expect(m.riskFreeCarriedMonths).toBe(2)
+  })
+
+  it('falls back to the fixed rate when the series was not read, and says so', async () => {
+    const m = await periodOf(buildRiskFreeReference({ riskFreeRate: 1.5 }, null))
+
+    expect(m.riskFreeRate).toBe(1.5)
+    expect(m.riskFreeSource).toBe('fallback')
+  })
+
+  it('on «Un mio valore» reads the fixed rate whatever the series holds, as a bare number does', async () => {
+    const custom = await periodOf(buildRiskFreeReference({ riskFreeMode: 'custom', riskFreeRate: 2 }, series))
+    const bare = await periodOf(2)
+
+    expect(custom.riskFreeRate).toBe(2)
+    expect(custom.riskFreeSource).toBe('custom')
+    expect(bare.riskFreeSource).toBe('custom')
+    expect(custom.sharpeRatio).toBe(bare.sharpeRatio)
+  })
+
+  it('a period with nothing to measure carries the fixed rate, never an average of no months', async () => {
+    const m = await periodOf(buildRiskFreeReference({ riskFreeRate: 1.5 }, series), snapshots.slice(0, 1))
+
+    expect(m.hasInsufficientData).toBe(true)
+    expect(m.riskFreeRate).toBe(1.5)
+    expect(m.riskFreeSource).toBe('fallback')
+  })
+
+  it('each rolling window reads the rate of ITS months', async () => {
+    // Two windows of three months: giugno → agosto (3, 4, 4) and luglio → settembre (4, 4, 5).
+    const onBtp = await calculateRollingPeriods('u', snapshots, 3, buildRiskFreeReference({}, series), undefined, [])
+    const first = await calculateRollingPeriods('u', snapshots, 3, 11 / 3, undefined, [])
+    const second = await calculateRollingPeriods('u', snapshots, 3, 13 / 3, undefined, [])
+
+    expect(onBtp).toHaveLength(2)
+    expect(onBtp[0].sharpeRatio).not.toBeNull()
+    expect(onBtp[0].sharpeRatio).toBeCloseTo(first[0].sharpeRatio!, 10)
+    expect(onBtp[1].sharpeRatio).toBeCloseTo(second[1].sharpeRatio!, 10)
+    expect(onBtp[1].sharpeRatio).not.toBeCloseTo(first[1].sharpeRatio!, 6)
+  })
+
+  it('the cache key moves with the series and with the mode, not with a fixed rate the BTP does not read', () => {
+    const base = { options: {}, pensionEntryMonth: null, pensionFlows: [] as PensionBoundaryFlow[], portfolioFlows: [] as PortfolioBoundaryFlow[] }
+    const keyOf = (riskFree: ReturnType<typeof buildRiskFreeReference>) => buildCacheKey({ snapshots, base, riskFree })
+    const onBtp = keyOf(buildRiskFreeReference({}, series))
+
+    expect(keyOf(buildRiskFreeReference({}, [...series, { year: 2026, month: 10, rate: 5 }]))).not.toBe(onBtp)
+    expect(keyOf(buildRiskFreeReference({ riskFreeMode: 'custom' }, series))).not.toBe(onBtp)
+    expect(keyOf(buildRiskFreeReference({}, null))).not.toBe(onBtp)
+    expect(keyOf(buildRiskFreeReference({ riskFreeRate: 9 }, series))).toBe(onBtp)
   })
 })

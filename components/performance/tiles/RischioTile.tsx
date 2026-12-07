@@ -3,7 +3,9 @@
 import type { ReactNode } from 'react';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { DrawdownStory } from '@/lib/utils/performanceSummary';
-import type { DailyRiskReading } from '@/lib/utils/performanceNarrative';
+import { describeRiskFreeBasis, type DailyRiskReading } from '@/lib/utils/performanceNarrative';
+import type { RiskFreeSource } from '@/lib/utils/riskFreeRate';
+import { RiskFreeTrend, type RiskFreeTrendPoint } from '@/components/performance/RiskFreeTrend';
 import { formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { cn } from '@/lib/utils';
@@ -20,6 +22,12 @@ interface RischioTileProps {
   /** Months of return in the window and the risk-free rate the ratios use — the aside. */
   monthsMeasured: number;
   riskFreeRate: number;
+  /** Where that rate came from (`PerformanceMetrics.riskFreeSource`); absent = a fixed value. */
+  riskFreeSource?: RiskFreeSource;
+  /** Months of the period past the BTP's last published one (`riskFreeCarriedMonths`). */
+  riskFreeCarriedMonths?: number;
+  /** The BTP over the measured months, for «Come si calcola»; empty off the BTP. */
+  riskFreeTrend?: ReadonlyArray<RiskFreeTrendPoint>;
   volatility: number | null;
   sharpeRatio: number | null;
   sortinoRatio: number | null;
@@ -62,7 +70,23 @@ function Value({ value, className }: { value: string | null; className?: string 
  * sign colour a Sharpe of 0,20 was green under a reading that said the risk is poorly paid — the
  * judgement belongs to the reading, which knows the thresholds. Max drawdown IS a loss and stays red.
  */
-export function RischioTile({ collapse, asideWhenClosed, reading, monthsMeasured, riskFreeRate, volatility, sharpeRatio, sortinoRatio, drawdown, daily, className }: RischioTileProps) {
+export function RischioTile({
+  collapse,
+  asideWhenClosed,
+  reading,
+  monthsMeasured,
+  riskFreeRate,
+  riskFreeSource,
+  riskFreeCarriedMonths,
+  riskFreeTrend,
+  volatility,
+  sharpeRatio,
+  sortinoRatio,
+  drawdown,
+  daily,
+  className,
+}: RischioTileProps) {
+  const riskFree = describeRiskFreeBasis(riskFreeSource, riskFreeCarriedMonths);
   const duration = drawdown
     ? drawdown.recovery
       ? `${monthShort(drawdown.peak)} – ${monthShort(drawdown.recovery)}`
@@ -76,8 +100,9 @@ export function RischioTile({ collapse, asideWhenClosed, reading, monthsMeasured
       asideWhenClosed={asideWhenClosed}
       aside={
         <span>
-          <span className="font-mono tabular-nums">{monthsMeasured}</span> {monthsMeasured === 1 ? 'mese' : 'mesi'} · RF{' '}
-          <span className="font-mono tabular-nums">{formatPercentage(riskFreeRate, 1)}</span>
+          <span className="font-mono tabular-nums">{monthsMeasured}</span> {monthsMeasured === 1 ? 'mese' : 'mesi'} · {riskFree.asideLabel}{' '}
+          <span className="font-mono tabular-nums">{formatPercentage(riskFreeRate, riskFree.asideDecimals)}</span>
+          {riskFree.asideNote && ` · ${riskFree.asideNote}`}
         </span>
       }
       reading={reading}
@@ -109,7 +134,9 @@ export function RischioTile({ collapse, asideWhenClosed, reading, monthsMeasured
       <TileMethodNote subject="Rischio" summary="Misurato sui rendimenti mensili.">
         <span className="block">Volatilità = deviazione standard dei rendimenti mensili × √12, senza filtri sugli estremi.</span>
         <span className="block">Volatilità, Sharpe e Sortino chiedono almeno 3 mesi misurati: sotto, la riga resta vuota.</span>
-        <span className="block">Sharpe e Sortino usano il tasso privo di rischio (RF) delle Impostazioni; il Sortino conta solo i mesi negativi.</span>
+        <span className="block">{riskFree.method}</span>
+        {riskFreeTrend && riskFreeTrend.length > 0 && <RiskFreeTrend months={riskFreeTrend} />}
+        {riskFree.carried && <span className="block">{riskFree.carried}</span>}
         <span className="block">Il drawdown è misurato sull&apos;indice TWR: un versamento non lo sposta.</span>
         {daily && (
           <span className="block">

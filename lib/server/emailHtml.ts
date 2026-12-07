@@ -570,11 +570,12 @@ export interface EmailCard {
 }
 
 /**
- * A heading, then cards stacked under 1px rules, then an optional closing line — the spending
+ * A heading, then cards stacked under 1px rules, then an optional closing line — a line of figures
+ * in the numeric face, and under it an optional note in the body face (a sentence) — the spending
  * review's cuts (2026-11-29). A card is a table row, not a box: on the tile's `--muted` fill a
  * second fill would not read, and a rule survives Outlook. Every string is escaped here.
  */
-export function emailCards(heading: string, cards: EmailCard[], closing?: string): string {
+export function emailCards(heading: string, cards: EmailCard[], closing?: string, closingNote?: string): string {
   const rows = cards
     .map(
       (card) => `                <tr>
@@ -586,8 +587,11 @@ ${card.lines.map((line) => `                    <p style="margin:6px 0 0;font-si
                 </tr>`,
     )
     .join('\n');
+  const note = closingNote
+    ? `<div style="margin-top:6px;font-family:${EMAIL_SANS_STACK};font-variant-numeric:normal;font-size:13px;font-weight:400;line-height:1.45;">${escapeHtml(closingNote)}</div>`
+    : '';
   const closingRow = closing
-    ? `\n                <tr><td style="padding:12px 0 0;border-top:1px solid ${PRINT_COLORS.border};${MONO}font-size:13px;font-weight:600;color:${PRINT_COLORS.foreground};">${escapeHtml(closing)}</td></tr>`
+    ? `\n                <tr><td style="padding:12px 0 0;border-top:1px solid ${PRINT_COLORS.border};${MONO}font-size:13px;font-weight:600;line-height:1.45;color:${PRINT_COLORS.foreground};">${escapeHtml(closing)}${note}</td></tr>`
     : '';
   return `            <p style="margin:10px 0 0;font-size:15px;font-weight:600;color:${PRINT_COLORS.foreground};">${escapeHtml(heading)}</p>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse;">

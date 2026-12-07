@@ -27,6 +27,7 @@ import type { CategoryClassificationCounts } from '@/lib/utils/spendingRoles';
 import type { AssetClass, IdealAllocationSettings, ObjectivePriority } from '@/types/assets';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import type { TargetProblem } from '@/lib/utils/allocationTargetValidation';
+import type { RiskFreeMode, RiskFreeMonth } from '@/lib/utils/riskFreeRate';
 import { INSTRUMENT_CODE_INVALID } from '@/lib/utils/instrumentCodes';
 
 // ─── Segment helpers ──────────────────────────────────────────────────────────
@@ -476,6 +477,27 @@ export function describeAutoCalc(input: AutoCalcInput): Narrative {
     return [prose(`Attivo, ma manca ${missing}, qui sotto: finché non c'è, i target restano quelli scritti a mano.`)];
   }
   return [prose(`Spento: i target sono manuali; per usare la formula manca ${missing}, qui sotto.`)];
+}
+
+/**
+ * «Risk-free di riferimento» — what the choice does DOWNSTREAM, on Rendimenti (owner, 2026-12-07):
+ * the BTP is read period by period, a value of one's own is the same for every period.
+ */
+export function describeRiskFreeMode(mode: RiskFreeMode): string {
+  return mode === 'custom'
+    ? 'Sharpe e Sortino leggono il tuo valore, lo stesso per ogni periodo'
+    : 'Sharpe e Sortino di ogni periodo leggono il rendimento medio del BTP in quei mesi';
+}
+
+/**
+ * The line under «Risk-free della formula» on the BTP: the last published yield with its month —
+ * the figure «Aggiorna» would copy. `undefined` = not read yet (no line: a state that does not
+ * exist yet has no reading), `null` = the series could not be read or holds no month.
+ */
+export function describeBtpNow(latest: RiskFreeMonth | null | undefined): string | null {
+  if (latest === undefined) return null;
+  if (latest === null) return 'Il rendimento del BTP non è leggibile ora: la formula resta sul valore salvato';
+  return `BTP ora ${formatPercentage(latest.rate, 2)} (${MONTH_NAMES[latest.month - 1].toLowerCase()} ${latest.year})`;
 }
 
 const classLabel = (assetClass: AssetClass): string => ASSET_CLASS_LABELS[assetClass] ?? assetClass;

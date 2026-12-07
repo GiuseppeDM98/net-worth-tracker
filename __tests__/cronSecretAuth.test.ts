@@ -47,6 +47,10 @@ vi.mock('@/lib/server/ecbRatesService', () => ({
   refreshEcbRatesIfStale: vi.fn(),
 }));
 
+vi.mock('@/lib/server/btpYieldService', () => ({
+  refreshBtpYieldIfStale: vi.fn(),
+}));
+
 function makeRequest(url: string, authHeader?: string): NextRequest {
   return new NextRequest(url, {
     headers: authHeader ? { authorization: authHeader } : {},

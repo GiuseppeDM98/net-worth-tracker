@@ -129,6 +129,7 @@ export async function getSettings(
     return {
       userAge: data.userAge,
       riskFreeRate: data.riskFreeRate,
+      riskFreeMode: data.riskFreeMode,
       withdrawalRate: data.withdrawalRate,
       plannedAnnualExpenses: data.plannedAnnualExpenses,
       coastFireRetirementAge: data.coastFireRetirementAge,
@@ -238,6 +239,9 @@ export async function setSettings(
         } else {
           delete docData.riskFreeRate;
         }
+      }
+      if (settings.riskFreeMode !== undefined) {
+        docData.riskFreeMode = settings.riskFreeMode;
       }
       if (settings.withdrawalRate !== undefined) {
         docData.withdrawalRate = settings.withdrawalRate;
@@ -457,6 +461,9 @@ export async function setSettings(
       if ('riskFreeRate' in settings) {
         docData.riskFreeRate =
           settings.riskFreeRate !== undefined ? settings.riskFreeRate : deleteField();
+      }
+      if (settings.riskFreeMode !== undefined) {
+        docData.riskFreeMode = settings.riskFreeMode;
       }
       if (settings.withdrawalRate !== undefined) {
         docData.withdrawalRate = settings.withdrawalRate;

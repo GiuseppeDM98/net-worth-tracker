@@ -33,6 +33,16 @@ import { buildTwrIndex, computeDrawdownSeries, findMaxDrawdown } from '@/lib/uti
 import { isTradeFeeRow } from '@/lib/utils/tradeFeeExpense';
 import { resolvePerformanceBase, type PerformanceBaseResolution } from '@/lib/utils/performanceBase';
 import type { PerformanceYieldPeriod } from '@/lib/utils/dividendYield';
+import {
+  buildRiskFreeReference,
+  fixedRiskFree,
+  resolvePeriodRiskFree,
+  resolveUnmeasuredRiskFree,
+  riskFreeSignature,
+  type RiskFreeMonth,
+  type RiskFreeReference,
+} from '@/lib/utils/riskFreeRate';
+import { fetchBtpYieldSeries } from './btpYieldReads';
 import type { FlowSource, PensionBoundaryFlow, PortfolioBoundaryFlow } from '@/types/performance';
 
 const PERFORMANCE_CACHE_COLLECTION = 'performance-cache';
@@ -54,9 +64,11 @@ const PERFORMANCE_CACHE_COLLECTION = 'performance-cache';
  * (`CashFlowData.portfolioFlow`), a non-positive starting value yields no return instead of a
  * flipped sign, a rolling CAGR that cannot be measured is null, the unread 36-month series is gone;
  * v8 = an instrument the snapshots meet for the first time enters at its value even when the
- * ledger covers it from an older trade date (`portfolioFlows.ts` § THE ENTRY MONTH).
+ * ledger covers it from an older trade date (`portfolioFlows.ts` § THE ENTRY MONTH); v9 = each
+ * period's Sharpe reads the risk-free rate of ITS months — the ten-year BTP averaged over them, or
+ * the account's fixed value (`lib/utils/riskFreeRate.ts`) — and the payload says which.
  */
-const CACHE_MATH_VERSION = 'v8';
+const CACHE_MATH_VERSION = 'v9';
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -903,6 +915,9 @@ export function resolveYieldPeriods(snapshots: MonthlySnapshot[], now: Date): Pe
 /**
  * Calculate performance metrics for a specific time period
  *
+ * @param riskFree - The account's risk-free reference (`buildRiskFreeReference`): the period's
+ *   Sharpe reads the rate it resolves to over the measured months, and the payload carries that
+ *   rate and its source. A bare number is one fixed rate for any period.
  * @param preFetchedExpenses - Optional pre-fetched expenses array to avoid redundant Firestore queries
  * @param dividendCategoryId - Category ID for dividend income (from user settings)
  * @param pensionFlows - The pension funds' boundary flows from `resolvePerformanceBase` (any
@@ -916,7 +931,7 @@ export async function calculatePerformanceForPeriod(
   userId: string,
   allSnapshots: MonthlySnapshot[],
   timePeriod: TimePeriod,
-  riskFreeRate: number,
+  riskFree: number | RiskFreeReference,
   customStartDate?: Date,
   customEndDate?: Date,
   preFetchedExpenses?: Expense[],
@@ -937,6 +952,9 @@ export async function calculatePerformanceForPeriod(
     now
   );
   const nominalPeriodStart = resolveNominalPeriodStart(timePeriod, customStartDate, now);
+  const riskFreeReference = typeof riskFree === 'number' ? fixedRiskFree(riskFree) : riskFree;
+  // Without a measurable span there are no months to average the reference over.
+  const unmeasuredRiskFree = resolveUnmeasuredRiskFree(riskFreeReference);
 
   // Base metrics object (in case of errors)
   const baseMetrics: PerformanceMetrics = {
@@ -960,7 +978,9 @@ export async function calculatePerformanceForPeriod(
     maxDrawdownDate: undefined,
     drawdownPeriod: undefined,
     recoveryPeriod: undefined,
-    riskFreeRate,
+    riskFreeRate: unmeasuredRiskFree.rate,
+    riskFreeSource: unmeasuredRiskFree.source,
+    riskFreeCarriedMonths: 0,
     dividendCategoryId,
     totalContributions: 0,
     totalWithdrawals: 0,
@@ -1025,6 +1045,14 @@ export async function calculatePerformanceForPeriod(
     baseMetrics.errorMessage = 'Insufficient data: period shorter than one month';
     return baseMetrics;
   }
+
+  // The risk-free rate of THIS period: the reference over the months the returns are linked across
+  // — the same span as above, so a year's Sharpe is read against that year's yield.
+  const periodRiskFree = resolvePeriodRiskFree(
+    riskFreeReference,
+    { year: startDate.getFullYear(), month: startDate.getMonth() + 1 },
+    { year: endSnapshot.year, month: endSnapshot.month },
+  );
 
   // Get cash flows for period - use pre-fetched if available, otherwise fetch — then the pension
   // funds' boundary flows, on their own channel, so the series every formula reads is complete.
@@ -1116,7 +1144,7 @@ export async function calculatePerformanceForPeriod(
   const recoveryTimeResult = calculateRecoveryTime(sortedSnapshots, cashFlows);
 
   const sharpeRatio = timeWeightedReturn !== null && volatility !== null
-    ? calculateSharpeRatio(timeWeightedReturn, riskFreeRate, volatility)
+    ? calculateSharpeRatio(timeWeightedReturn, periodRiskFree.rate, volatility)
     : null;
 
   // The yields need the Admin SDK: the client merges them in from POST /api/performance/yields
@@ -1160,7 +1188,9 @@ export async function calculatePerformanceForPeriod(
     maxDrawdownDate: maxDrawdownResult.troughDate ?? undefined,
     drawdownPeriod: drawdownDurationResult.period ?? undefined,
     recoveryPeriod: recoveryTimeResult.period ?? undefined,
-    riskFreeRate,
+    riskFreeRate: periodRiskFree.rate,
+    riskFreeSource: periodRiskFree.source,
+    riskFreeCarriedMonths: periodRiskFree.carriedMonths,
     dividendCategoryId, // Store for reuse in custom date ranges
     totalContributions,
     totalWithdrawals,
@@ -1335,7 +1365,9 @@ function hashTokens(tokens: string[]): string {
  *    metrics after a historical snapshot was fixed;
  *  - the base composition (pension funds / excluded assets), which rewrites every metric while the
  *    snapshots stay untouched;
- *  - the risk-free rate, which moves every Sharpe ratio and the hero verdict built on it;
+ *  - the risk-free reference, which moves every Sharpe ratio and the hero verdict built on it —
+ *    its mode, the fixed rate where it is read, and the BTP series by `riskFreeSignature` (a new
+ *    month, or a revised one, is a new key);
  *  - the dividend income category, which decides what counts as a contribution instead of a
  *    portfolio return — it reclassifies cash flows, so it changes ROI, CAGR, TWR and IRR too;
  *  - `CACHE_MATH_VERSION`, the manual lever for when the MATH changes but the inputs do not — the
@@ -1354,10 +1386,10 @@ function hashTokens(tokens: string[]): string {
 export function buildCacheKey(inputs: {
   snapshots: MonthlySnapshot[];
   base: Pick<PerformanceBaseResolution, 'options' | 'pensionEntryMonth' | 'pensionFlows' | 'portfolioFlows'>;
-  riskFreeRate: number;
+  riskFree: RiskFreeReference;
   dividendCategoryId?: string;
 }): string {
-  const { snapshots, base, riskFreeRate, dividendCategoryId } = inputs;
+  const { snapshots, base, riskFree, dividendCategoryId } = inputs;
 
   // The three toggles, the month the funds enter, and every boundary flow of both channels (a
   // contribution recorded today, or a trade recorded in the ledger, rewrites the flows while the
@@ -1366,7 +1398,7 @@ export function buildCacheKey(inputs: {
   const flowsSignature = base.pensionFlows.map((flow) => `${flow.month}${flow.kind[0]}${Math.round(flow.amount)}`).join(',') || 'none';
   const measuredSignature = hashTokens(base.portfolioFlows.map((flow) => `${flow.month}:${Math.round(flow.amount)}${flow.source[0]}`));
   const baseSignature = `p${base.options.includePensionFunds ? 1 : 0}e${base.options.includeExcludedAssets ? 1 : 0}c${base.options.excludeCash ? 1 : 0}-pe${base.pensionEntryMonth ?? 'none'}-pf${flowsSignature}-mf${base.portfolioFlows.length}${measuredSignature}`;
-  const settingsSignature = `r${riskFreeRate}d${dividendCategoryId ?? 'none'}`;
+  const settingsSignature = `r${riskFreeSignature(riskFree)}d${dividendCategoryId ?? 'none'}`;
 
   if (snapshots.length === 0) return `${CACHE_MATH_VERSION}-0-${baseSignature}-${settingsSignature}`;
 
@@ -1387,7 +1419,8 @@ export function buildCacheKey(inputs: {
 
 /**
  * What the metrics are computed from, besides the expenses: the five collections
- * `resolvePerformanceBase` reads. The settings are `null` when the document does not exist yet.
+ * `resolvePerformanceBase` reads, and the BTP series the risk-free reference averages. The
+ * settings are `null` when the document does not exist yet.
  */
 export interface PerformanceInputs {
   snapshots: MonthlySnapshot[];
@@ -1395,6 +1428,12 @@ export interface PerformanceInputs {
   assets: Asset[];
   contributions: PensionContribution[];
   trades: AssetTransaction[];
+  /**
+   * The ten-year BTP's monthly yield (lib/hooks/useBtpYield.ts). `null` or absent when it was not
+   * read — a failed read, an account on a fixed value: the reference then falls back to the fixed
+   * rate, and the payload says so (`riskFreeSource`).
+   */
+  riskFreeSeries?: readonly RiskFreeMonth[] | null;
 }
 
 /**
@@ -1404,20 +1443,23 @@ export interface PerformanceInputs {
  * isError branch), never an empty one silently measured from the quantities alone.
  */
 async function readPerformanceInputs(userId: string): Promise<PerformanceInputs> {
-  const [snapshots, settings, assets, contributions, trades] = await Promise.all([
+  const [snapshots, settings, assets, contributions, trades, riskFreeSeries] = await Promise.all([
     getUserSnapshots(userId),
     getSettings(userId),
     getAllAssets(userId),
     getPensionContributions(userId),
     getAssetTransactions(userId),
+    // Guarded, unlike the ledger: a series that cannot be read is the declared fallback, not a failed load.
+    fetchBtpYieldSeries().catch(() => null),
   ]);
-  return { snapshots, settings, assets, contributions, trades };
+  return { snapshots, settings, assets, contributions, trades, riskFreeSeries };
 }
 
 /** What the inputs decide before any metric is computed: the base, the two settings, the cache key. */
 export interface PerformanceSetup {
   base: PerformanceBaseResolution;
-  riskFreeRate: number;
+  /** What each period's risk-free rate is resolved from (lib/utils/riskFreeRate.ts). */
+  riskFree: RiskFreeReference;
   dividendCategoryId: string | undefined;
   /** `buildCacheKey` over the above: equal keys mean equal pre-computed metrics. */
   cacheKey: string;
@@ -1441,13 +1483,11 @@ export function resolvePerformanceSetup(inputs: PerformanceInputs): PerformanceS
   const { snapshots, assets, contributions, settings, trades } = inputs;
   const base = resolvePerformanceBase({ snapshots, assets, contributions, settings, trades });
 
-  // `??`, not `||`: a deliberate 0% risk-free rate is a legitimate setting (it makes Sharpe the raw
-  // return over volatility) and must not be silently replaced by the 2.5% default.
-  const riskFreeRate = settings?.riskFreeRate ?? 2.5;
+  const riskFree = buildRiskFreeReference(settings, inputs.riskFreeSeries);
   const dividendCategoryId = settings?.dividendIncomeCategoryId;
 
-  const cacheKey = buildCacheKey({ snapshots: base.snapshots, base, riskFreeRate, dividendCategoryId });
-  return { base, riskFreeRate, dividendCategoryId, cacheKey };
+  const cacheKey = buildCacheKey({ snapshots: base.snapshots, base, riskFree, dividendCategoryId });
+  return { base, riskFree, dividendCategoryId, cacheKey };
 }
 
 /**
@@ -1471,7 +1511,7 @@ export async function getAllPerformanceData(userId: string, forceRefresh = false
   // ==== STEP 1: The inputs — the caller's, or read here in parallel ====
   const resolvedInputs = inputs ?? (await readPerformanceInputs(userId));
 
-  const { base, riskFreeRate, dividendCategoryId, cacheKey } = resolvePerformanceSetup(resolvedInputs);
+  const { base, riskFree, dividendCategoryId, cacheKey } = resolvePerformanceSetup(resolvedInputs);
   const { snapshots, pensionFlows, portfolioFlows } = base;
 
   // ==== STEP 2: Check cache before fetching expenses ====
@@ -1508,11 +1548,11 @@ export async function getAllPerformanceData(userId: string, forceRefresh = false
 
   // ==== STEP 4: Calculate metrics for all time periods ====
   const periodOf = (period: TimePeriod) =>
-    calculatePerformanceForPeriod(userId, snapshots, period, riskFreeRate, undefined, undefined, allExpenses, dividendCategoryId, pensionFlows, portfolioFlows);
+    calculatePerformanceForPeriod(userId, snapshots, period, riskFree, undefined, undefined, allExpenses, dividendCategoryId, pensionFlows, portfolioFlows);
   const [ytd, oneYear, threeYear, fiveYear, allTime] = await Promise.all([periodOf('YTD'), periodOf('1Y'), periodOf('3Y'), periodOf('5Y'), periodOf('ALL')]);
 
   // ==== STEP 5: Calculate the rolling 12-month windows (reuse allExpenses — no extra Firestore queries) ====
-  const rolling12M = await calculateRollingPeriods(userId, snapshots, 12, riskFreeRate, dividendCategoryId, allExpenses, pensionFlows, portfolioFlows);
+  const rolling12M = await calculateRollingPeriods(userId, snapshots, 12, riskFree, dividendCategoryId, allExpenses, pensionFlows, portfolioFlows);
 
   const result: PerformanceData = {
     ytd,
@@ -1553,7 +1593,8 @@ export async function getAllPerformanceData(userId: string, forceRefresh = false
  * @param userId - User ID for data fetching
  * @param allSnapshots - All snapshots
  * @param windowMonths - Size of the rolling window in months
- * @param riskFreeRate - Risk-free rate for Sharpe ratio calculation
+ * @param riskFree - The risk-free reference: each window's Sharpe reads the rate of ITS twelve
+ *   months (see calculatePerformanceForPeriod); a bare number is one fixed rate for every window
  * @param dividendCategoryId - Category ID for dividend income (from user settings)
  * @param pensionFlows - The pension funds' boundary flows (see calculatePerformanceForPeriod)
  * @param portfolioFlows - The measured boundary flows (see calculatePerformanceForPeriod): a window
@@ -1565,7 +1606,7 @@ export async function calculateRollingPeriods(
   userId: string,
   allSnapshots: MonthlySnapshot[],
   windowMonths: number,
-  riskFreeRate: number,
+  riskFree: number | RiskFreeReference,
   dividendCategoryId?: string,
   prefetchedExpenses?: Expense[],
   pensionFlows: PensionBoundaryFlow[] = [],
@@ -1590,6 +1631,7 @@ export async function calculateRollingPeriods(
   const allExpenses = prefetchedExpenses ?? await getExpensesByDateRange(userId, overallStartDate, overallEndDate);
 
   const rollingPeriods: RollingPeriodPerformance[] = [];
+  const riskFreeReference = typeof riskFree === 'number' ? fixedRiskFree(riskFree) : riskFree;
 
   for (let i = windowMonths; i < sortedSnapshots.length; i++) {
     const endSnapshot = sortedSnapshots[i];
@@ -1626,8 +1668,13 @@ export async function calculateRollingPeriods(
     // built on one basis while its CAGR sits on another is two answers to one question.
     const volatility = calculateVolatility(windowSnapshots, cashFlows);
     const twr = calculateTimeWeightedReturn(windowSnapshots, cashFlows, windowMonths);
+    const windowRiskFree = resolvePeriodRiskFree(
+      riskFreeReference,
+      { year: periodStartDate.getFullYear(), month: periodStartDate.getMonth() + 1 },
+      { year: endSnapshot.year, month: endSnapshot.month },
+    );
     const sharpeRatio = twr !== null && volatility !== null
-      ? calculateSharpeRatio(twr, riskFreeRate, volatility)
+      ? calculateSharpeRatio(twr, windowRiskFree.rate, volatility)
       : null;
 
     rollingPeriods.push({

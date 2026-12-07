@@ -925,3 +925,37 @@ describe('describePerformanceClosedAnswers', () => {
     expect(describePerformanceClosedAnswers({ ...input, realizedSummary: null })[PERFORMANCE_SECTION_IDS.plusvalenze]).toBeNull();
   });
 });
+
+// The risk-free rate the ratios read (owner, 2026-12-07): the BTP of the period, the fixed value, the declared fallback.
+import { describeRiskFreeBasis } from '@/lib/utils/performanceNarrative';
+
+describe('describeRiskFreeBasis', () => {
+  it('on the BTP: «BTP medio» at two decimals, the months not published counted in words', () => {
+    const basis = describeRiskFreeBasis('btp10y', 0);
+    expect(basis.asideLabel).toBe('BTP medio');
+    expect(basis.asideDecimals).toBe(2);
+    expect(basis.asideNote).toBeNull();
+    expect(basis.method).toContain('il rendimento medio del BTP a 10 anni nei mesi misurati');
+    expect(basis.carried).toBeNull();
+    expect(describeRiskFreeBasis('btp10y', 1).carried).toBe("L'ultimo mese non è ancora pubblicato: vale l'ultimo rendimento noto.");
+    expect(describeRiskFreeBasis('btp10y', 2).carried).toBe("Gli ultimi 2 mesi non sono ancora pubblicati: valgono l'ultimo rendimento noto.");
+  });
+
+  it('on the fallback: the fixed value, declared in the aside and in the method', () => {
+    const basis = describeRiskFreeBasis('fallback', 3);
+    expect(basis.asideLabel).toBe('RF');
+    expect(basis.asideNote).toBe('BTP non letto');
+    expect(basis.method).toMatch(/^Il rendimento del BTP non è stato letto/);
+    expect(basis.carried).toBeNull();
+  });
+
+  it('on a fixed value, or with no source named: «RF» and no note', () => {
+    for (const source of ['custom', undefined] as const) {
+      const basis = describeRiskFreeBasis(source);
+      expect(basis.asideLabel).toBe('RF');
+      expect(basis.asideDecimals).toBe(1);
+      expect(basis.asideNote).toBeNull();
+      expect(basis.method).toBe('Sharpe e Sortino usano il tasso privo di rischio (RF) delle Impostazioni; il Sortino conta solo i mesi negativi.');
+    }
+  });
+});

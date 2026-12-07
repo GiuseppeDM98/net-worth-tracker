@@ -67,6 +67,8 @@ import { filterExpensesByTime, DEFAULT_CASHFLOW_HISTORY_START_YEAR } from '@/lib
 import { endOfMonthBound } from '@/lib/utils/dateHelpers';
 import { calculatePerformanceForPeriod } from './performanceService';
 import { fetchPerformanceYields } from './performanceYieldsService';
+import { fetchBtpYieldSeries } from './btpYieldReads';
+import { buildRiskFreeReference } from '@/lib/utils/riskFreeRate';
 
 // Cached expenses to avoid duplicate fetching
 let cachedExpenses: Expense[] | null = null;
@@ -604,8 +606,15 @@ async function preparePerformanceData(
     // the measured boundary flows prefer — the SAME inputs the page and the service give the base,
     // or the report prints a different TWR under the same title (the owner's own export showed
     // 26,05% against the page's 27,08% while the ledger was left out, 2026-09-07).
-    const [settings, contributions, trades] = await Promise.all([getSettings(userId), getPensionContributions(userId), getAssetTransactions(userId)]);
-    const riskFreeRate = settings?.riskFreeRate ?? 2.5;
+    // The BTP series beside them: the report's Sharpe reads the same reference as the page's. A series
+    // that cannot be read is the fixed rate (lib/utils/riskFreeRate.ts), as on the page.
+    const [settings, contributions, trades, riskFreeSeries] = await Promise.all([
+      getSettings(userId),
+      getPensionContributions(userId),
+      getAssetTransactions(userId),
+      fetchBtpYieldSeries().catch(() => null),
+    ]);
+    const riskFree = buildRiskFreeReference(settings, riskFreeSeries);
     const dividendCategoryId = settings?.dividendIncomeCategoryId;
     const base = resolvePerformanceBase({ snapshots: allSnapshots, assets, contributions, settings, trades });
 
@@ -614,7 +623,7 @@ async function preparePerformanceData(
       userId,
       base.snapshots,
       timePeriod,
-      riskFreeRate,
+      riskFree,
       customStart,
       customEnd,
       cachedExpenses,

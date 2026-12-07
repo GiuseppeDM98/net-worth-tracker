@@ -65,7 +65,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 **The series**
 1. The series is `doc/esperienza/`, `ESP-NN`, in the form of `doc/dati/`.
 2. `websocket-driver` `<0.8.3` (two high) is registered in `doc/guide/dipendenze.md`; its cure is a later session's,
-   with a waiver. No upgrade here.
+   with a waiver. No upgrade here. (Cured on 2026-12-07, 0.8.3: the audit reads 32 again.)
 3. The series reaches `main` spec by spec (PR `develop` → `main` after each spec's guided tour).
 4. No progress bar on GitHub: no milestone, no issue, no badge, no «Closes #N»; the progress is § 6 of this file.
 59. Order: Primi passi → the budget review → the AI's note → the short verdicts → the installable app → Velocità →
@@ -208,6 +208,11 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 71. The A/B of the shell's prefetch was taken in the planning session (`ab-prefetch/` in the photograph).
 72. `cashflow-budget` @ 390 `screens` widens 1.83 → 1.86, the highest value read on unchanged code (overturns the
     second half of 69).
+147. (2026-12-07, with a session outside the series, run before ESP-22) Impostazioni's weight ceiling goes 730 →
+    732: the risk-free reference of Rendimenti («Risk-free di riferimento», Allocazione) is 1.3 KB gz of the
+    route's own code, the method note that scrolls inside itself 0.1 in the shared chunk (741.9 → 743.3). ESP-22 still cures the import and closes on ≤ 732 with the ceiling untouched;
+    ESP-27 starts from 743.3. No other spec changes: the spending review's closing line and the ECB series ride
+    the snapshot cron (no fifth cron before ESP-11).
 145. (2026-12-06) A click on «Panoramica» inside the app stays immediate, as today: the page from the browser's
     copy, the server's answer bringing the figures up to date in silence. Only a document load waits for the HTML.
 

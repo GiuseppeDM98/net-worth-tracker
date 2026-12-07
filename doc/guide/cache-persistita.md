@@ -21,7 +21,7 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
 - ONLY the keys of `PERSISTED_QUERY_PREFIXES` — the thirteen owner collections read through the hooks of
   AGENTS.md § React Query and Derived State, plus the ledger's meta document Patrimonio gates its trades on — only
   successful reads, and NEVER the demo uid (`isDemoUid`, `lib/utils/demoAccount.ts`, the ONE rule `useDemoMode` reads
-  too); out by design: the assistant, benchmarks/FX/ECB, the Esposizione's profiles, the budget history. Since
+  too); out by design: the assistant, benchmarks/FX/the ECB deposit rate, the Esposizione's profiles, the budget history. Since
   2026-10-04 also Rendimenti's two COMPUTED payloads, `['performance', 'data', uid, cacheKey]` and
   `['performance', 'yields', uid, windows]` (the owner's decision): the metrics also live in `performance-cache/{uid}`,
   but that is a round trip, and with only the collections restored the reload painted a skeleton under «Aggiornato
@@ -36,6 +36,12 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   global five minutes. A restored query keeps its `dataUpdatedAt`, which is what the rule reads: a copy taken on the
   20th is read again after the month closes, a copy taken after it never is — within the 24 hours of `maxAge`. A new
   prefix renames nothing, so no `PERSIST_CACHE_VERSION` bump.
+
+- **The ten-year BTP's yield** (2026-12-07): `['btp-yield', ownerId]` is persisted, though the series is public and
+  the same for everybody. It is an INPUT of Rendimenti's cache key (doc/guide/rendimenti.md § the risk-free rate of a
+  period): with the metrics restored and the series not, a reload would wait on the route under figures already on
+  screen. Keyed by the owner so the one rule holds — a persisted key carries the owner right after its prefix
+  (`OWNER_KEYED_BUILDERS` in `__tests__/persistCache.test.ts`) — and the demo uid stays out like every other.
 
 ### Retention: `maxAge` and `gcTime`
 

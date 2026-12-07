@@ -154,6 +154,13 @@ export function atThePercent(value: number, decimals = 1): string {
   return startsWithVowel(leading) ? "all'" : 'al ';
 }
 
+/** The articulated preposition "dal" before a percentage: "dal 37,5%", "dall'8%", "dallo 0,5%". */
+export function fromThePercent(value: number, decimals = 1): string {
+  const leading = printedInteger(value, decimals);
+  if (leading === 0) return 'dallo ';
+  return startsWithVowel(leading) ? "dall'" : 'dal ';
+}
+
 function pluralize(count: number, singular: string, plural: string): string {
   return count === 1 ? singular : plural;
 }

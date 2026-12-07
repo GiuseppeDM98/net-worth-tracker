@@ -23,6 +23,11 @@ interface TileMethodNoteProps {
  *
  * The trigger is a text action at the footer's size with the footer action's target (32px on a
  * pointer, 44px on touch), named after its subject because a page carries several.
+ *
+ * The card never runs past the screen: it takes at most the room Radix measures on its side of the
+ * trigger and scrolls inside itself. A finger on a floating card does not scroll the page under
+ * it, so on a phone the lines past the edge were out of reach (Rischio's note with the BTP's
+ * series is about 500px, 2026-12-07).
  */
 export function TileMethodNote({ summary, subject, children, className }: Readonly<TileMethodNoteProps>) {
   return (
@@ -33,7 +38,11 @@ export function TileMethodNote({ summary, subject, children, className }: Readon
         <PopoverTrigger className={cn(TILE_FOOTER_ACTION_CLASS, 'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')} aria-label={`Come si calcola: ${subject}`}>
           Come si calcola
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] text-[13px] leading-[1.5]">
+        <PopoverContent
+          align="start"
+          collisionPadding={8}
+          className="max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain text-[13px] leading-[1.5]"
+        >
           <span className="block font-semibold text-foreground">{subject}</span>
           <span className="mt-1.5 flex flex-col gap-2 text-muted-foreground">{children}</span>
         </PopoverContent>

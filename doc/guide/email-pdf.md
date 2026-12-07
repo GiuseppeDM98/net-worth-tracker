@@ -216,7 +216,16 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
   against its own average (matched by ID: a rename keeps the history), what rose, what is new, the subcategories with
   four rows or more («Voci che si ripetono»), the largest rows, the committed total (rows of a series or an
   instalment plan, whatever their type). The verdict (`describeReviewVerdict`), every tile and the cuts' closing
-  line («In tutto: X al mese, Y in un anno.») are code; the model writes only the cut cards.
+  line are code; the model writes only the cut cards.
+- **The cuts close on what their sum weighs** (owner, 2026-12-07; `describeCutsClosing`, two parts): `total`, «In
+  tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre.» — the sum against the month's spending — and
+  `effect`, «Con questi tagli avresti messo da parte 1380 € invece di 1200 €, il 15% in più: il tasso di risparmio
+  sarebbe salito dal 37,5% al 43,1%.» — against the month's income (`SpendingReview.income`, `totalsBy` kind
+  `income`). Without income there is no `effect`; a month that saved less than one euro (`REVIEW_SAVED_MIN_EUR`) has
+  no «in più» and no rate — a percentage of a saving that is not there — and says where it would have closed («si
+  sarebbe chiuso a −120 € invece di −300 €»); the rate obeys the app's rule (`meaningfulSavingsRate`). The email sets
+  `total` in the numeric face and `effect` as prose under it (`emailCards`' `closingNote`): the whole paragraph in
+  mono bold was six lines at 390.
 - **The thresholds**: a category «risen» needs BOTH +20 € and +15% over its average (`REVIEW_RISE_MIN_EUR`,
   `REVIEW_RISE_MIN_SHARE`) — the euro alone flags a 2% drift on the rent, the share alone flags 3 € on 10 €; «new»
   is a category absent from the history (one rounding to 0,00 is not); with fewer than three months of history
