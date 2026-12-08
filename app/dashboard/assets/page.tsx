@@ -65,7 +65,7 @@ import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
 import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
-import { buildPatrimonioVerdict, describeLastPriceUpdate, formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
+import { buildPatrimonioVerdict, describeLastPriceUpdate, describePriceUpdateResult, formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
 import {
@@ -210,11 +210,6 @@ function resolvePatrimonioSections(input: {
   ];
 }
 
-// Module-level so the page's try block holds no conditional: keeps it compilable by the React Compiler.
-function describePriceUpdate(data: { updated: number; failed: unknown[] }): string {
-  return `Aggiornati ${data.updated} prezzi${data.failed.length > 0 ? `, ${data.failed.length} falliti` : ''}`;
-}
-
 export default function AssetsPage() {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
@@ -254,7 +249,8 @@ export default function AssetsPage() {
   const ledgerMigrationAttemptedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!ownerId || isLedgerMetaLoading) return;
+    // Never for the demo: the route refuses it (assertNotDemo), and its ledger is the seed's.
+    if (!ownerId || isDemo || isLedgerMetaLoading) return;
     if (ledgerMeta !== null) return;
     if (ledgerMigrationAttemptedRef.current === ownerId) return;
     ledgerMigrationAttemptedRef.current = ownerId;
@@ -267,7 +263,7 @@ export default function AssetsPage() {
       .catch((error) => {
         console.error('[AssetsPage] Ledger migration failed:', error);
       });
-  }, [ownerId, isLedgerMetaLoading, ledgerMeta, queryClient]);
+  }, [ownerId, isDemo, isLedgerMetaLoading, ledgerMeta, queryClient]);
 
   // ─── averageCostEur backfill trigger ──────────────────────────────────────────
   // One-shot, post-migration: projects the EUR-side PMC onto ledger assets written before the
@@ -532,7 +528,7 @@ export default function AssetsPage() {
       });
       const data = await response.json();
       if (response.ok) {
-        toast.success(describePriceUpdate(data));
+        toast.success(describePriceUpdateResult(data));
         invalidatePortfolio();
         queryClient.invalidateQueries({ queryKey: queryKeys.snapshots.all(ownerId) });
       } else {

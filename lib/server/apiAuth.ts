@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { DecodedIdToken } from 'firebase-admin/auth';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
 import { ACCOUNT_ACCESS_COLLECTION } from '@/types/account';
+import { isDemoUid } from '@/lib/utils/demoAccount';
 
 class ApiAuthError extends Error {
   status: number;
@@ -91,6 +92,40 @@ export async function assertCanAccessAccount(
       403,
       'Authenticated user does not have access to requested account'
     );
+  }
+}
+
+/** The body of the 403 a write or a model call answers on the demo account. */
+export const DEMO_REFUSAL_MESSAGE = 'Non disponibile in demo';
+
+/**
+ * Whether the caller signed in as the shared demo account: the custom claim `demo` on its token (the
+ * one `firestore.rules` reads, set once on the demo user by the seed script) or the uid of
+ * `NEXT_PUBLIC_DEMO_USER_ID`. Either is enough — the claim reaches a token at its next refresh, the
+ * uid is there from the first request.
+ */
+export function isDemoToken(decodedToken: DecodedIdToken): boolean {
+  return decodedToken.demo === true || isDemoUid(decodedToken.uid);
+}
+
+/**
+ * Refuse a WRITE or a MODEL CALL on the demo account (2026-12-07).
+ *
+ * The demo's password is in the public bundle, so a gate in the client stops nobody: until this
+ * guard a visitor could rewrite the demo's ledger through the Admin routes, or spend the model's
+ * credits with the demo's token. Every mutating handler of `app/api` calls it after its access check
+ * (`__tests__/demoGuard.test.ts` is the map, with the short list of the ones that stay open).
+ *
+ * It is NOT part of `assertCanAccessAccount`: the demo reads like any account, and the read routes
+ * that persist a server-owned summary (the overview) must keep answering it.
+ *
+ * @param ownerUserId - the account acted upon, when the route has one: a member acting on the demo
+ *   account is refused like the demo itself
+ * @throws ApiAuthError(403) with `DEMO_REFUSAL_MESSAGE`
+ */
+export function assertNotDemo(decodedToken: DecodedIdToken, ownerUserId?: string | null): void {
+  if (isDemoToken(decodedToken) || isDemoUid(ownerUserId)) {
+    throw new ApiAuthError(403, DEMO_REFUSAL_MESSAGE);
   }
 }
 

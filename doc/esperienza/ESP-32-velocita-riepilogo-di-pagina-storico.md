@@ -61,7 +61,7 @@ shares the link with the summary's request until ESP-37) and are judged on the e
 
 **Adopted, reversible.**
 (a) **One summary document per page and owner**, a collection per page (`storicoSummaries/{uid}`), Admin only:
-no rules block (the catch-all of `firestore.rules:343-346` denies it), no index (read by id).
+no rules block (the catch-all of `firestore.rules:364-366` denies it), no index (read by id).
 (b) **The payload is what the page's own pure builders return** for the verdict, the strip and THE tile — the
 server calls the same functions on the same rows; no figure is computed twice in two ways.
 (c) **The page uses the summary only while its own reads are loading**; it is not persisted and never replaces
@@ -473,7 +473,10 @@ history summary' }`. No fallback to the token's uid, ever.
 
 - `scripts/mirrorCollections.ts` (10): `'storicoSummaries'` joins `PER_USER_DOCS`; `scripts/mirrorProdAccount.mts`
   (86) skips it beside `dashboardOverviewSummaries` (recomputed by the app, never copied from production);
-  `scripts/seedCensusE2E.mts` (77) adds it to its own `PER_USER_DOCS`, so every census seed deletes it.
+  `scripts/seedCensusE2E.mts` (77) adds it to its own `PER_USER_DOCS`, so every census seed deletes it;
+  `scripts/seedDemoAccount.mts` (since 2026-12-07) deletes every per-account document of the lists of
+  `scripts/mirrorCollections.ts` for the demo uid, so the `PER_USER_DOCS` entry above is what clears the demo's
+  summary at each reseed — no line of its own.
 - The measure: `perf/misure/<date>-<commit>/misura.mjs` is a copy of the photograph's script whose seed and
   unseed (185, 202) also delete `storicoSummaries/{uid}`; a flag `--summary=fresh|stale` (default `stale`: the
   document deleted before each run; `fresh`: one warm-up request before the timed run); for `storico` the copy
@@ -494,8 +497,13 @@ history summary' }`. No fallback to the token's uid, ever.
   cell change: a stored summary would carry the old ones for up to a day.
 - **The summary can be one write behind** only if a writer does not invalidate: a new writer of a snapshot, an
   expense, a trade, a contribution or the two settings owes the helper in the same commit (AGENTS.md:281-284).
+  The rename of a sub-category propagated to the instruments at «Salva» (`lib/services/subCategoryRenameService.ts
+  › applySubCategoryRenames`, since 2026-12-07) already calls `invalidateDashboardOverviewSummary` (reason
+  `'sub_category_renamed'`), so it marks every page summary once § 4.3's helper does.
 - **Demo and the shared account**: the route serves whoever `assertCanAccessAccount` admits; the demo account
-  reads like any other (it writes nothing).
+  reads like any other — a GET, so no `assertNotDemo` (`lib/server/apiAuth.ts`, the guard of the mutating and
+  model-call routes since 2026-12-07); it writes nothing (the rules and that guard refuse it), the summary is
+  written by the Admin SDK as the overview's is.
 - **The overview's tests are the proof of § 4.3**: not one assertion of
   `__tests__/dashboardOverviewService.test.ts` changes.
 - **A change to what a composed page shows first** (the summary stage): the settled first screen is the same;

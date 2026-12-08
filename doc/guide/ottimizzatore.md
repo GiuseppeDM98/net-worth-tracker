@@ -8,6 +8,16 @@ should look like and the plan is how the monthly inflow gets closer.
 
 ## Rules
 
+- **A fixed cash reserve is carved out of the base first** (2026-12-07, `investableShare`, `classTargetFraction`): with
+  «Liquidità» as a fixed amount, every other class objective, every factor row and the leverage row are read on the base
+  NET of the reserve — `max(0, B − Σ fixedAmount) / B` — exactly as `toLegacyAllocationResult` reads the targets on
+  Allocazione. Before, the classes' percentages were taken on the whole base and the optimizer asked for more than
+  Allocazione's own target. The leverage row counts the reserve at 1: `1 − investable + targetLeverageRatio × investable`.
+- **The 2% floor never empties a sleeve the criteria ask for** (2026-12-07, `keepOneCarrierPerSleeve` in
+  `applyMinWeightHeuristic`): a factor row with a target above zero lists its `carriers` (`ObjectiveRow.carriers`), and
+  when every carrier with a weight is under the floor the largest one stays. A carrier already at zero does not count as
+  «the sleeve is alive»; of two small instruments on one sleeve the smaller still goes.
+
 - **The criteria («Criteri del modello»)** are `AssetAllocationSettings.idealAllocation` (`IdealAllocationSettings`):
   `enabled`, a priority per objective (`ObjectivePriority`), class objectives, leverage, factor objectives, instrument
   limits and groups. They are edited on Allocazione › Accumulo (`ObiettiviDialog`, «Prova» runs the optimizer on

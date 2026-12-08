@@ -241,11 +241,49 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - What the Consulente does with it: doc/guide/consulente-strumenti.md. It weighs nothing: the model is not «superato» by it
   (doc/guide/ottimizzatore.md).
 
+## Allocazione — the conversion to exposure, the rename, two refusals (2026-12-07)
+
+- **«Converti in esposizione»** (`lib/utils/targetsExposure.ts` `readTargetsAsExposure`,
+  `components/settings/allocation/TargetsExposureNote.tsx` — a lazy chunk —, the sentences in `lib/utils/targetsExposureNarrative.ts`, which only the note imports: in
+  `settingsNarrative.ts` they rode on the page's first load). The
+  targets are EXPOSURE (owner, 2026-12-03); a plan typed as MONEY — classes summing 100 but for a fixed cash — whose
+  pinned, HELD instrument carries a mix or a leverage reads wrong on Allocazione. The note appears on SAVED targets of that
+  shape, says the leverage the plan implies and rewrites the FORM (classes and sub-targets, a new sub-row for a leg that
+  lands in another class, named by the leg's sub-category); it never saves — «Salva» does. Built on the Consulente's own
+  `computeProposalExposure` / `buildAppliedTargets`. Hidden while the formula is on or the tab is dirty.
+  **Two plans it refuses to convert**, with a sentence in place of the button (`TargetsExposureReading.obstacle`,
+  `describeTargetsExposureObstacle`; review of 2026-12-07; the first is `findAppliedTargetsObstacle` of
+  `proposalExposure.ts`, the rule the Consulente's «Applica» reads too): `unnamed-leg` — a recorded leg with NO sub-category lands in
+  a class the targets divide, and the conversion would name a sleeve after the fund's own that no instrument carries (0 €
+  held, «compra» for ever, money sent to it by «Versa»): the cure is in Patrimonio, name the leg (the Consulente's
+  «Applica» names it itself, since the same day; this note rewrites a FORM and writes no asset, so it keeps refusing); `below-100` — a leg in a
+  cash held as a fixed amount has no percentage to land on, the classes would sum under 100 and «Salva» would refuse them.
+- **A renamed sub-category reaches the instruments at «Salva»** (owner, 2026-12-07): `SubTargetDraft.savedName` (set at
+  read and at `saved`, outside the dirty check) tells a rename from a new row; `lib/utils/subCategoryRename.ts` finds
+  them, plans the writes and writes the sentence (pure, tested); `lib/services/subCategoryRenameService.ts` rewrites
+  `subCategory` and `composition[].subCategory` of the owner's instruments in one batch and marks the overview summary
+  stale. The page fetches the service when a save carries a rename (`loadSubCategoryService`, a module-scope loader as
+  in `ConsulenteReport`): a chunk that fails to load is the rename failing. The toast says how many: «"World" ora è "Globale" anche su 3 strumenti.». A failure leaves the targets saved and
+  says so. Nothing was added to `setSettings`: signup writes as before. The batch itself is
+  `applyAssetSubCategoryPatches(ownerId, plan, reason)` — the server's copy of the assets, the patches a pure `plan`
+  returns, one batch, the overview marked stale — which the Consulente's «Applica» uses to name a held fund's leg
+  (doc/guide/consulente-strumenti.md); `applySubCategoryRenames` is that function with the rename's own plan.
+- **Two refusals** (`allocationTargetValidation.ts`, the sentences in `describeTargetProblem`): a negative figure
+  (`negative-target`, before the total), and one ticker or ISIN on two rows (`instrument-duplicate`: the second row, the
+  first named, the field revealed).
+
 ## Composizione mobile
 
 No composition, by design: a configuration page has no verdict and no question to answer first (DESIGN.md → The Declaration-Tile Rule), and every tile is a form the reader came to edit — a closed row would hide the control they came for. Below `desktop:` each tab keeps its grid in one column, two from `tablet:`; no strip, no closed row, no `mobile-sections:` key. `mobile:census` measures it as `target: false` (`perf/mobile-budget.json`), its screens a ceiling and not a goal.
 
 ## Per-page blind spots
+
+- **«Converti in esposizione» cannot tell a converted plan when its fund has no leverage** (2026-12-07): the note reads
+  «money» from the classes summing 100. A 60/40 fund with leverage 1 moves weight between classes and leaves the total at
+  100, so after a conversion and a save the note is still there, and a second press converts again. With a leveraged fund
+  the total goes above 100 and the note goes.
+- **A rename is told by `savedName`, so a row deleted and typed again under another name is a NEW row**: nothing is
+  propagated, and the instruments under the old name read as rows without a target on Allocazione until they are renamed too.
 
 - **Impostazioni**: `e2e/settings{,.mobile}.spec.ts` since 2026-09-22 — their tests do not WRITE (they edit and «Annulla», or press «Salva» on a tree the validation refuses, and compare the settings document's `updateTime`), except «Email periodiche» in `settings.spec.ts` (2026-11-28), which saves «Annuale», reads the field on the emulator and puts the whole document back in a `finally`, and «Ticker o ISIN» (2026-12-02), which does the same with a code; `settings.roles.spec.ts` and `settings.draft.spec.ts` (2026-10-08) DO write, and restore the whole document in `afterAll`; the dialogs opened from here take the 2026-08-31 modal vocabulary; «Parametri del piano» and «Assistente» are READ-ONLY and list only the fields already saved — the assistant's mirror loses on read, so a never-synced preference makes the tile say where the truth lives instead of printing a default; the colour theme and the light/dark mode save themselves, outside the page's Salva, and mark no tab; the Costi tile shows the rate and the checking subcategory only with the duty on; the category count ignores types outside the four listed (transfers); the Allocazione panel's CONTENT unmounts on another tab (Radix keeps only the panel `div`), which is why an Auto-calcolo field is not in the DOM while Preferenze is open; the page never says WHOSE settings «Salva» writes when a co-owner is viewing another account (the readings no longer say «Hai …», but the header does not name the account); the tab pill measured 38×32 on touch until 2026-10-10, when `PageTabBar` grew to 44×44 (doc/guide/shell.md § Navigation; the switches got their 44×44 target on 2026-10-08). **Since 2026-10-08 a reload paints the form from the persisted document at once** (the skeleton was the page's until then, ~244 ms on the mirror, and its cells `[5], [7], [12×8]` did not match the tab's tiles): the header's line dates the settings document too while the fresh read is in flight, and that read RE-SEEDS the draft only while no tab is dirty — so an edit typed before the fresh document lands is kept, and a co-owner's change made meanwhile shows at the next «Salva» or «Annulla», not before. The skeleton remains for an account never read on this device. A view's own component stays mounted while its tab is inactive (only the panel's children unmount), so a `useState` at a view's ROOT would survive a tab change — which is why the rule says a view holds no FORM state at all, not «no state that would be lost»: `e2e/settings.draft.spec.ts` plants its falsification inside the panel. The dev-only snapshot tools (`NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS`) sit at the end of Preferenze as a full-width grid cell, inside the tab's panel.
 - **«Sincronizza» (Dividendi) skips a bond's rateo** (2026-12-01): its Cashflow row is written with its trade, or

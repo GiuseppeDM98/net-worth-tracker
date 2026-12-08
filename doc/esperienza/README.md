@@ -208,6 +208,13 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 71. The A/B of the shell's prefetch was taken in the planning session (`ab-prefetch/` in the photograph).
 72. `cashflow-budget` @ 390 `screens` widens 1.83 → 1.86, the highest value read on unchanged code (overturns the
     second half of 69).
+148. (2026-12-07, with a second session outside the series, run before ESP-22: the allocation as exposure and the
+    demo) Three ceilings of routes ALREADY red on `develop` go up by that session's own growth, and the routes
+    stay red: Impostazioni 732 → 736 (743.2 → 746.5, the owner's OK), Patrimonio 765 → 767 (765.5 → 767.1, the
+    owner's OK), Piano 686 → 687 (687.0 → 687.6, within 1 KB). Compravendita reads 604.8 (decision 68's 605
+    still holds) and `/login` 479.3. ESP-22 cures the import and closes on Impostazioni ≤ 736 with the ceiling
+    untouched; its «first integer that passes» is 688 for Piano and 768 for Patrimonio; ESP-27 starts from 746.5.
+    The measures are cold builds of both sides (`doc/guide/velocita.md` § Registro, the row of 2026-12-07).
 147. (2026-12-07, with a session outside the series, run before ESP-22) Impostazioni's weight ceiling goes 730 →
     732: the risk-free reference of Rendimenti («Risk-free di riferimento», Allocazione) is 1.3 KB gz of the
     route's own code, the method note that scrolls inside itself 0.1 in the shared chunk (741.9 → 743.3). ESP-22 still cures the import and closes on ≤ 732 with the ceiling untouched;

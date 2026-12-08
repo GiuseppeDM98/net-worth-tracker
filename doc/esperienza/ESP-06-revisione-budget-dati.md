@@ -359,7 +359,7 @@ A document with `reviewedYear` and no `items` is read as an empty list by all fo
 - **Persisted cache** (`lib/constants/persistCache.ts`): the key is outside `PERSISTED_QUERY_PREFIXES`; no bump of
   `PERSIST_CACHE_VERSION`.
 - **Demo**: `disabled` keeps the demo from saving, as today; the read is the demo account's own.
-- **Shared account**: `userId` is the owner's id (`CashflowPageClient.tsx`, 478); `firestore.rules` (243–253) asks
+- **Shared account**: `userId` is the owner's id (`CashflowPageClient.tsx`, 478); `firestore.rules` (262–272) asks
   `request.resource.data.userId == userId`, which every payload here carries.
 - **Mirror**: `budgetHistory` is in `TOUR_ONLY_DOCS` (`scripts/mirrorCollections.ts`, 19): a tour on the mirror has
   no history, so no «il budget di oggi».

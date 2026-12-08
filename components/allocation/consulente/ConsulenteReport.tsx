@@ -42,11 +42,11 @@ import { ConsulenteBook } from './ConsulenteBook';
 import type { ApplyState, PlanRow } from './ConsulenteBookPages';
 import type { BookPageId } from '@/lib/utils/allocationAdviceBook';
 import { buildTargetsFromProposal, currentAllocationOnBase, planGoalDocument, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
-import { buildAppliedTargets, computeProposalExposure } from '@/lib/utils/proposalExposure';
+import { computeProposalExposure, planAppliedTargets, planLegNames } from '@/lib/utils/proposalExposure';
 import { preserveUserInstruments } from '@/lib/utils/targetInstruments';
 import { RUN_STALE_AFTER_MS, runStageStates } from '@/lib/utils/allocationAdviceDocument';
 import { removedGoalIds } from '@/lib/utils/allocationAdviceDraft';
-import { ADVICE_PLAN_TICK_COPY, buildConsulenteVerdict, buildProposalRows, describeAdvicePlanFailure, describeApplySummary, describeRunHeadline } from '@/lib/utils/allocationAdviceNarrative';
+import { ADVICE_PLAN_TICK_COPY, APPLY_PATRIMONIO_CHANGED, buildConsulenteVerdict, buildProposalRows, describeAdvicePlanFailure, describeAppliedLegNames, describeApplySummary, describeRunHeadline } from '@/lib/utils/allocationAdviceNarrative';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { formatDate } from '@/lib/utils/formatters';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
@@ -65,9 +65,14 @@ interface ConsulenteReportProps {
   onRedo: () => void;
 }
 
+/** The click found a leg it was about to name changed on the server (`planLegNames`): nothing was written. */
+class PatrimonioChanged extends Error {}
+
 // At module scope: the React Compiler does not lower an `import()` inside a component. The plan's
 // tick and its executor carry the builder and the plan's services: neither is in the route's first load.
 const loadAdvicePlanService = () => import('@/lib/services/advicePlanService');
+// The writer of the legs' names: asked only by a click that has a leg to name.
+const loadSubCategoryService = () => import('@/lib/services/subCategoryRenameService');
 const LazyPlanTick = lazyComponent(() => import('./ConsulentePlanTick').then((module) => module.ConsulentePlanTick));
 
 const planDeps = { valueOf: calculateAssetValue, priceOf: unitPriceEur };
@@ -152,8 +157,6 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
   const goalsCount = goalPlan ? goalPlan.created.length + goalPlan.updated.length + goalPlan.removed.length : 0;
   const rolesCount = applyRoles ? roles.changes.length : 0;
   const planTicked = document.status === 'ready' && applyPlan && planReady !== null;
-  const applySummary = describeApplySummary({ targets: applyTargets, roles: rolesCount, goals: applyGoals ? goalsCount : 0, plan: planTicked ? planReady.build.action : null });
-  const canApply = document.status === 'ready' && !revising && proposal !== null && (applyTargets || rolesCount > 0 || (applyGoals && goalsCount > 0) || planTicked);
 
   // What the plan is built on: the portfolio and the targets AS THE CLICK LEAVES THEM — the ticked
   // roles applied, the proposal's targets, the goals it writes (none of them is in the cache yet).
@@ -169,21 +172,33 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
     () => (proposal ? computeProposalExposure(proposal, { candidates, assets, userTargets: settings?.targets ?? null }) : null),
     [proposal, candidates, assets, settings?.targets]
   );
+  // What the tick «I target» writes (2026-12-07): the targets as exposure, and the sub-category each held
+  // fund's nameless leg takes in Patrimonio, so that the row the targets give it has its holder.
+  const appliedPlan = useMemo(
+    () => (proposal ? planAppliedTargets(proposal, { candidates, assets, userTargets: settings?.targets ?? null }) : null),
+    [proposal, candidates, assets, settings?.targets]
+  );
+  const applySummary = describeApplySummary({ targets: applyTargets, roles: rolesCount, goals: applyGoals ? goalsCount : 0, plan: planTicked ? planReady.build.action : null });
+  const canApply = document.status === 'ready' && !revising && proposal !== null && (applyTargets || rolesCount > 0 || (applyGoals && goalsCount > 0) || planTicked);
   const goalsAfter = document.status === 'ready' && applyGoals && goalPlan?.document ? goalPlan.document : goalData;
   const planAssets = useMemo(() => {
-    if (document.status !== 'ready' || !applyRoles || roles.changes.length === 0) return assets;
-    const to = new Map(roles.changes.map((change) => [change.assetId, change.to]));
+    if (document.status !== 'ready') return assets;
+    const roleOf = new Map((applyRoles ? roles.changes : []).map((change) => [change.assetId, change.to]));
+    // The legs the click names: the plan is built on the instruments as it leaves them, like the roles.
+    const legsOf = new Map((applyTargets && appliedPlan ? planLegNames(assets, appliedPlan.renames).patches : []).map(({ assetId, ...fields }) => [assetId, fields]));
+    if (roleOf.size === 0 && legsOf.size === 0) return assets;
     return assets.map((asset) => {
-      const role = to.get(asset.id);
-      return role ? { ...asset, allocationRole: role } : asset;
+      const role = roleOf.get(asset.id);
+      const legs = legsOf.get(asset.id);
+      return role || legs ? { ...asset, ...(legs ?? {}), ...(role ? { allocationRole: role } : {}) } : asset;
     });
-  }, [document.status, applyRoles, roles.changes, assets]);
+  }, [document.status, applyRoles, roles.changes, applyTargets, appliedPlan, assets]);
   const planTargets = useMemo(
     () =>
-      document.status === 'ready' && proposal
-        ? resolveEffectiveTargets({ ...(settings ?? {}), targets: buildAppliedTargets(proposal, { candidates, assets, userTargets: settings?.targets ?? null }) } as AssetAllocationSettings, goalsAfter, planAssets).targets
+      document.status === 'ready' && appliedPlan
+        ? resolveEffectiveTargets({ ...(settings ?? {}), targets: appliedPlan.targets } as AssetAllocationSettings, goalsAfter, planAssets).targets
         : resolveEffectiveTargets(settings, goalData, planAssets).targets,
-    [document.status, proposal, candidates, assets, settings, goalsAfter, goalData, planAssets]
+    [document.status, appliedPlan, settings, goalsAfter, goalData, planAssets]
   );
   const recordedPlanId = document.status === 'applied' ? (document.applied?.planId ?? null) : null;
   const tickMode: 'tick' | 'button' | null =
@@ -283,7 +298,23 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
         // Read again, as Impostazioni's «Salva» does: the write replaces the whole targets document, and a
         // settings query still pending or stale would drop the user's specific assets and codes (2026-12-02).
         const current = await getSettings(ownerId);
-        await setSettings(ownerId, { targets: buildAppliedTargets(proposal, { candidates, assets, userTargets: current?.targets ?? null }) });
+        const plan = planAppliedTargets(proposal, { candidates, assets, userTargets: current?.targets ?? null });
+        // The legs BEFORE the targets (2026-12-07): a failure between the two leaves a named leg with no row —
+        // Allocazione says it «senza target» and the next click writes the row; the other order would leave a
+        // row nothing holds, «compra» for ever. Read on the server's copy: a leg changed since refuses the click.
+        if (plan.renames.length > 0) {
+          const service = await loadSubCategoryService();
+          await service.applyAssetSubCategoryPatches(
+            ownerId,
+            (fresh) => {
+              const legs = planLegNames(fresh, plan.renames);
+              if (legs.changed) throw new PatrimonioChanged();
+              return legs.patches;
+            },
+            'advice_leg_named'
+          );
+        }
+        await setSettings(ownerId, { targets: plan.targets });
         written.targetsWritten = true;
       }
       if (applyRoles) {
@@ -308,7 +339,18 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
     };
     await save()
       .then(() => setApplyState({ phase: 'done' }))
-      .catch((error: unknown) => setApplyState({ phase: 'error', message: describeWriteError(error) }));
+      .catch(async (error: unknown) => {
+        const changed = error instanceof PatrimonioChanged;
+        // The page reads the instruments and the targets again: the lines under «I target» say what the
+        // next click writes.
+        if (changed) {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId) }),
+          ]).catch(() => undefined);
+        }
+        setApplyState({ phase: 'error', message: changed ? APPLY_PATRIMONIO_CHANGED : describeWriteError(error) });
+      });
   };
 
   if (document.status === 'running') {
@@ -349,6 +391,7 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
         applySummary,
         keptTargets,
         exposure,
+        legNames: appliedPlan ? describeAppliedLegNames(appliedPlan.renames) : [],
         applyTargets,
         setApplyTargets,
         applyRoles,

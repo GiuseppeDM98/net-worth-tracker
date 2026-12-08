@@ -400,13 +400,59 @@ test('a fund with leverage: the report says the exposure, the click writes it in
   expect(created).toHaveLength(1);
   expect(created[0]).toMatchObject({ type: 'etf', subCategory: 'Efficiente', ...mix });
 
-  // The Piano of Allocazione buys it with the money of what it sells (2026-12-03). Mutation that turns it red:
+  // The Piano of Allocazione buys it, and names the leverage the orders reach (2026-12-03; since 2026-12-08 the
+  // amounts are the class plan's and nothing is sold to pay for it). Mutation that turns it red:
   // the page's gate back to `hasLeveragedExposure` alone — the class plan names no leverage.
   await page.goto('/dashboard/allocation');
   await expect(page.getByText(/compra .*la leva risultante è 1,\d+×/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/parte di un ordine da/).first()).toBeVisible();
   // The targets do not name real estate: the house is not what pays for it.
   await expect(page.getByRole('list', { name: 'Operazioni del ribilanciamento' })).not.toContainText('Immobili');
+});
+
+// A fund ALREADY HELD whose bond leg has no sub-category, and a proposal that divides Obbligazioni (owner, 2026-12-07):
+// the page says before the click which name the leg takes, the click writes it on the instrument and the same row in
+// the targets. Mutations that turn it red: the service not called in `save` (the leg stays nameless, the row holds 0 €);
+// the row named after the sleeve instead of the fund's ticker.
+test('a held fund whose leg has no name: «Applica» names the leg in Patrimonio and writes the same row in the targets', async ({ page }) => {
+  const HELD_ID = 'e2e-ornitorinco-9060';
+  const HELD_NAME = 'ETF ornitorinco 90/60';
+  const { db } = await admin();
+  const heldRef = db.collection('assets').doc(HELD_ID);
+  const base = (await db.collection('assets').doc('seed-vwce').get()).data()!;
+  await heldRef.set({
+    ...base, ticker: 'ORNI.MI', name: HELD_NAME, isin: 'IE00TEST0017', quantity: 10, averageCost: 100, currentPrice: 100, subCategory: 'Efficiente',
+    leverageRatio: 1.5, composition: [{ assetClass: 'equity', percentage: 60, subCategory: 'Efficiente' }, { assetClass: 'bonds', percentage: 40 }],
+  });
+  try {
+    await plant('ready', 'headings');
+    const advice = db.collection('allocationAdvice').doc(UID);
+    const report = (await advice.get()).get('report');
+    report.proposal.classes = [
+      { assetClass: 'equity', targetPercentage: 70, rationale: 'Orizzonte lungo.', subTargets: [{ name: 'World', targetPercentage: 80 }, { name: 'Efficiente', targetPercentage: 20, instrument: `${HELD_NAME} (IE00TEST0017)` }] },
+      { assetClass: 'bonds', targetPercentage: 30, rationale: 'La parte che frena.', subTargets: [{ name: 'Breve', targetPercentage: 100 }] },
+    ];
+    await advice.update({ 'report.proposal': report.proposal });
+
+    const card = await openApply(page);
+    await expect(card.locator('[data-leg-name]')).toHaveText(`In Patrimonio la parte in Obbligazioni di «${HELD_NAME}» prende la sottocategoria «ORNI», la stessa riga dei target.`);
+    await expect(card.locator('#apply-targets')).toBeEnabled();
+    await card.getByRole('button', { name: 'Applica alle impostazioni' }).click();
+    await expect.poll(async () => (await advice.get()).get('status'), { timeout: 30_000 }).toBe('applied');
+
+    // The leg alone took the name: the rest of the instrument is as it was.
+    const written = (await heldRef.get()).data()!;
+    expect(written.composition).toEqual([{ assetClass: 'equity', percentage: 60, subCategory: 'Efficiente' }, { assetClass: 'bonds', percentage: 40, subCategory: 'ORNI' }]);
+    expect(written).toMatchObject({ ticker: 'ORNI.MI', isin: 'IE00TEST0017', subCategory: 'Efficiente', leverageRatio: 1.5, quantity: 10, averageCost: 100 });
+    // 14 of 100 in the fund: 12,6 of equities and 8,4 of bonds, on the row the leg now carries.
+    const targets = (await db.collection('assetAllocationTargets').doc(UID).get()).get('targets');
+    expect(targets.bonds.subCategoryConfig.categories).toEqual(['Breve', 'ORNI']);
+    expect(targets.bonds.targetPercentage).toBe(38.4);
+    expect(targets.bonds.subTargets.ORNI).toBeCloseTo(21.87, 1);
+    expect(targets.bonds.subTargets.Breve + targets.bonds.subTargets.ORNI).toBeCloseTo(100, 9);
+  } finally {
+    await heldRef.delete();
+  }
 });
 
 // The instruments the user chose in Impostazioni (2026-12-02): «Single Stock» holds Apple, owned, and «Alfa», with a

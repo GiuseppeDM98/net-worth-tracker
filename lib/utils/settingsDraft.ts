@@ -129,6 +129,12 @@ export interface SubTargetDraft {
   instrument: string;
   /** UI only — the asset list open under this row. Never written, never part of the dirty check. */
   expanded: boolean;
+  /**
+   * The name this row was READ (or last written) with; absent on a row added in this draft. Never
+   * written and never part of the dirty check: it is how «Salva» tells a renamed row from a new one,
+   * so the instruments filed under the old name follow it (`lib/utils/subCategoryRename.ts`).
+   */
+  savedName?: string;
 }
 
 export interface AssetClassDraft {
@@ -259,9 +265,10 @@ function toSubTargetDrafts(subTargets: AssetAllocationTarget[string]['subTargets
   if (!subTargets) return [];
   return Object.entries(subTargets).map(([name, value]) =>
     typeof value === 'number'
-      ? { name, percentage: value, specificAssetsEnabled: false, specificAssets: [], instrument: '', expanded: false }
+      ? { name, percentage: value, specificAssetsEnabled: false, specificAssets: [], instrument: '', expanded: false, savedName: name }
       : {
           name,
+          savedName: name,
           percentage: value.targetPercentage,
           specificAssetsEnabled: value.specificAssetsEnabled || false,
           specificAssets: (value.specificAssets || []).map((asset) => ({
@@ -376,6 +383,10 @@ export function toClassTargetDrafts(slice: AllocazioneSlice): ClassTargetDraft[]
     subCategoryEnabled: slice.classes[assetClass]?.subCategoryEnabled ?? false,
     subTargets: slice.classes[assetClass]?.subTargets ?? [],
     instrument: slice.classes[assetClass]?.instrument ?? '',
+    // A fixed-amount cash keeps a stale percentage beside it: the amount is its target, not that.
+    ...(assetClass === 'cash' && slice.cashUseFixedAmount
+      ? { fixedAmount: slice.cashFixedAmount }
+      : { percentage: slice.classes[assetClass]?.targetPercentage ?? 0 }),
   }));
 }
 
@@ -483,12 +494,22 @@ export function cleanAllocazioneSlice(slice: AllocazioneSlice): AllocazioneSlice
   for (const assetClass of SETTINGS_CLASS_ORDER) {
     const draft = slice.classes[assetClass];
     if (!draft?.subCategoryEnabled) continue;
-    const kept = draft.subTargets.filter((target) => target.name.trim() !== '');
-    if (kept.length === draft.subTargets.length) continue;
+    // The name is written TRIMMED (2026-12-07): the engine reads an instrument's sub-category trimmed,
+    // so a target saved as «World » matched nothing and its sleeve read empty.
+    const named = draft.subTargets.filter((target) => target.name.trim() !== '');
+    const kept = named.some((target) => target.name !== target.name.trim())
+      ? named.map((target) => (target.name === target.name.trim() ? target : { ...target, name: target.name.trim() }))
+      : named;
+    if (kept.length === draft.subTargets.length && kept === named) continue;
     changed = true;
     classes[assetClass] = { ...draft, subTargets: kept, categories: kept.map((target) => target.name) };
   }
   return changed ? { ...slice, classes } : slice;
+}
+
+/** The targets «Salva» would write from the slice as it stands (unnamed rows dropped, names trimmed). */
+export function composeSliceTargets(slice: AllocazioneSlice): AssetAllocationTarget {
+  return composeTargets(cleanAllocazioneSlice(slice));
 }
 
 /** The targets map from the (cleaned) allocation slice — both saved shapes, as before. */
@@ -706,7 +727,16 @@ export function revealTargetProblem(
     );
     return { slice, fieldId: targetFieldId.classPct(editable ?? SETTINGS_CLASS_ORDER[0]) };
   }
-  if (problem.kind === 'instrument-invalid') return revealInvalidInstrument(problem, slice);
+  if (problem.kind === 'instrument-invalid' || problem.kind === 'instrument-duplicate') return revealInstrumentField(problem, slice);
+  if (problem.kind === 'negative-target') {
+    // The class's own field holds its percentage, or the fixed amount while the cash is one.
+    if (problem.subIndex === undefined) return { slice, fieldId: targetFieldId.classPct(problem.assetClass) };
+    const draft = slice.classes[problem.assetClass];
+    return {
+      slice: { ...slice, classes: { ...slice.classes, [problem.assetClass]: { ...draft, expanded: true } } },
+      fieldId: targetFieldId.subPct(problem.assetClass, problem.subIndex),
+    };
+  }
 
   const { assetClass } = problem;
   const draft = slice.classes[assetClass];
@@ -737,9 +767,9 @@ export function revealTargetProblem(
   };
 }
 
-/** The leaf whose «Ticker o ISIN» does not read as a code: its class opened, its asset list too. */
-function revealInvalidInstrument(
-  { assetClass, subIndex, assetIndex }: Extract<TargetProblem, { kind: 'instrument-invalid' }>,
+/** The leaf whose «Ticker o ISIN» does not read as a code, or repeats another leaf's: its class opened, its asset list too. */
+function revealInstrumentField(
+  { assetClass, subIndex, assetIndex }: Extract<TargetProblem, { kind: 'instrument-invalid' | 'instrument-duplicate' }>,
   slice: AllocazioneSlice
 ): { slice: AllocazioneSlice; fieldId: string } {
   const draft = slice.classes[assetClass];
@@ -787,6 +817,17 @@ export function createSettingsDraft(): SettingsDraft {
   return { slices, saved: slices, loaded: false, pendingFocus: null };
 }
 
+/** The slice with every sub-category row's `savedName` set to the name it carries. */
+function rebaseSubTargetNames(slice: AllocazioneSlice): AllocazioneSlice {
+  const classes = { ...slice.classes };
+  for (const assetClass of SETTINGS_CLASS_ORDER) {
+    const draft = slice.classes[assetClass];
+    if (!draft || draft.subTargets.every((row) => row.savedName === row.name)) continue;
+    classes[assetClass] = { ...draft, subTargets: draft.subTargets.map((row) => ({ ...row, savedName: row.name })) };
+  }
+  return { ...slice, classes };
+}
+
 function withAllocazione(state: SettingsDraft, slice: AllocazioneSlice): SettingsDraft {
   const settled = settleAutoCalculatedPair(slice);
   return settled === state.slices.allocazione ? state : { ...state, slices: { ...state.slices, allocazione: settled } };
@@ -801,8 +842,9 @@ export function settingsDraftReducer(state: SettingsDraft, action: SettingsDraft
     }
     case 'saved': {
       // The baseline is what was WRITTEN (the cleaned tree), so a dropped empty row does not
-      // leave Allocazione marked as unsaved.
-      const slices = { ...state.slices, allocazione: action.cleaned };
+      // leave Allocazione marked as unsaved. Every row is now known by the name just written: a
+      // rename already followed by its instruments is not found again at the next «Salva».
+      const slices = { ...state.slices, allocazione: rebaseSubTargetNames(action.cleaned) };
       return { ...state, slices, saved: slices };
     }
     case 'generale/set':

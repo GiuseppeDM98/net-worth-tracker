@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { updateUserAssetPrices } from '@/lib/helpers/priceUpdater';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
     const { userId } = body;
 
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     // Update prices using the shared helper function
     const result = await updateUserAssetPrices(userId);

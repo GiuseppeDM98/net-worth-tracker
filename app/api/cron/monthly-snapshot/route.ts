@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { updateHallOfFame } from '@/lib/services/hallOfFameService.server';
-import { refreshEcbRatesIfStale } from '@/lib/server/ecbRatesService';
 import { refreshBtpYieldIfStale } from '@/lib/server/btpYieldService';
 import { evaluateActiveGoals } from '@/lib/server/assistant/goalEvaluationService';
 import { captureBudgetHistory } from '@/lib/server/budgetHistoryService';
@@ -131,16 +130,8 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Refresh ECB rate cache if stale — non-blocking so the cron never fails because of this
-    try {
-      await refreshEcbRatesIfStale();
-      console.log('[cron] ECB rate cache refreshed');
-    } catch (ecbError) {
-      console.error('[cron] ECB rate cache refresh failed (non-blocking):', ecbError);
-    }
-
-    // The ten-year BTP yield, the default risk-free of Rendimenti — non-blocking like the rate above:
-    // a portal that does not answer leaves yesterday's series in place.
+    // The ten-year BTP yield, the default risk-free of Rendimenti — non-blocking, so the cron never fails
+    // because of this: a portal that does not answer leaves yesterday's series in place.
     try {
       const outcome = await refreshBtpYieldIfStale();
       console.log(`[cron] BTP yield cache: ${outcome}`);

@@ -246,13 +246,18 @@ The tab's own `strip` (836), `scheduledScope` (837) and the tile's props (878–
 ### 4.5 The missing invalidation
 
 `reassignExpensesSubCategory` (`expenseService.ts:1185-1234`): after `batch.commit()`, when `count > 0`,
-`await invalidateDashboardOverviewSummary(userId, 'expenses_subcategory_reassigned');`.
+`await invalidateDashboardOverviewSummary(userId, 'expenses_subcategory_reassigned');`. (The rename of an
+ALLOCATION sub-category propagated to the instruments — `lib/services/subCategoryRenameService.ts ›
+applySubCategoryRenames`, since 2026-12-07 — is not this writer and needs nothing here: it already calls
+`invalidateDashboardOverviewSummary`, reason `'sub_category_renamed'`.)
 
 ### 4.6 Tooling
 
 `scripts/mirrorCollections.ts`: `'analisiSummaries'` in `PER_USER_DOCS`; `scripts/mirrorProdAccount.mts` (86)
 skips it like `dashboardOverviewSummaries` (recomputed by the app); `scripts/seedCensusE2E.mts` (77) clears it
-with the other per-user documents. The measure copies the most recent `misura.mjs` under `perf/misure/` (the one
+with the other per-user documents; `scripts/seedDemoAccount.mts` (since 2026-12-07) clears it for the demo uid
+through the same `PER_USER_DOCS` entry (it deletes every per-account document of `scripts/mirrorCollections.ts`'s
+lists but `users`, `userPreferences`, `account-access`). The measure copies the most recent `misura.mjs` under `perf/misure/` (the one
 with `--summary=`; index § 7, C27) into its new folder; the copy deletes `analisiSummaries/{uid}` too.
 
 ## 5. Constraints and traps

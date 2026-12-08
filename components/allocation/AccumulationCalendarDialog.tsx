@@ -44,6 +44,7 @@ import {
   formatSignedPp,
   monthLabelLong,
 } from '@/lib/utils/accumulationNarrative';
+import { describeInstalmentCarry, planCarryPositionKinds } from '@/lib/utils/accumulationCalendarNarrative';
 
 interface AccumulationCalendarDialogProps {
   open: boolean;
@@ -98,6 +99,8 @@ export function AccumulationCalendarDialog({ open, onClose, plan, ownerId, allAs
   );
 
   const measurementInput = { allAssets, targets, compare: compareAllocations, today: new Date() };
+  // What each carried position waits for — a lot, a unit, or an instrument no longer known (the open month's sentence).
+  const carryKinds = planCarryPositionKinds(plan, allAssets);
 
   const setStatus = async (index: number, positionId: string, status: 'skipped' | 'planned') => {
     setWriteError(null);
@@ -148,6 +151,8 @@ export function AccumulationCalendarDialog({ open, onClose, plan, ownerId, allAs
           {plan.installments.map((installment) => {
             const point = trajectory.find((p) => p.index === installment.index);
             const isOpen = expandedIndex === installment.index;
+            // Why this instalment is under or over the monthly amount (2026-12-08): read only for the open month.
+            const carrySentence = isOpen ? describeInstalmentCarry(plan, installment.index, carryKinds) : null;
             return (
               <li key={installment.index} className="py-2.5">
                 <button
@@ -183,6 +188,8 @@ export function AccumulationCalendarDialog({ open, onClose, plan, ownerId, allAs
                     ))}
                   </div>
                 )}
+
+                {carrySentence && <p className="mt-2.5 text-[12px] text-muted-foreground">{carrySentence}</p>}
 
                 {isOpen && (
                   <ul className="mt-2.5 space-y-2 border-t border-border pt-2.5">

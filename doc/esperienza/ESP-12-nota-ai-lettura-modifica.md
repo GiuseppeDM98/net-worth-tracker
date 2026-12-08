@@ -13,10 +13,14 @@
   no hook, no key in `lib/query/queryKeys.ts`, no prefix in `lib/constants/persistCache.ts ›
   PERSISTED_QUERY_PREFIXES` (70–94).
 - **The store is write-denied to the client** (ESP-11's rule): changing a note needs a route. A route that writes
-  for an account checks the caller with `lib/server/apiAuth.ts › requireFirebaseAuth` (25) and
-  `assertCanAccessAccount` (64: the owner or a member), answers through `getApiAuthErrorResponse` (115)
-  (`app/api/goals/route.ts`, POST); the demo account is refused inline
-  (`app/api/user/monthly-email/send/route.ts`, 42).
+  for an account checks the caller with `lib/server/apiAuth.ts › requireFirebaseAuth` (26) and
+  `assertCanAccessAccount` (65: the owner or a member), answers through `getApiAuthErrorResponse` (150)
+  (`app/api/goals/route.ts`, POST); the demo account is refused by a SEPARATE assertion right after the access
+  check, `assertNotDemo(decodedToken, ownerUserId?)` (126; since 2026-12-07: the token's claim `demo` or the demo
+  uid, on the caller or on the account acted upon → 403 `{ error: 'Non disponibile in demo' }`), called by every
+  mutating handler of `app/api` (the map: `__tests__/demoGuard.test.ts`; e.g.
+  `app/api/user/monthly-email/send/route.ts`, 44) — never inside `assertCanAccessAccount`, whose reads the demo
+  keeps.
 - **The two existing note dialogs are the user's own notes** and have no place for a code headline, a model's
   text or a source: `components/hall-of-fame/HallOfFameNoteViewDialog.tsx` (title «La tua nota», «Modifica» held
   by `useRowActionsHeld`, 64) and `components/history/SnapshotSearchDialog.tsx` (a 500-character textarea).
@@ -46,7 +50,8 @@ does the three writes. Nothing is mounted on a page yet (ESP-13, ESP-14).
 4. A removed note has no view; the list is newest month first. Proof: U4.
 5. The notes are not read at all in demo or with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false`. Proof: U5, H1.
 6. `PATCH /api/month-notes/[period]` stores the text (1–600 characters, trimmed), who and when; `DELETE` marks
-   the note removed; `POST` restores it; each: 401 without a token, 403 for a stranger and for the demo account,
+   the note removed; `POST` restores it; each: 401 without a token, 403 for a stranger, 403 `{ error: 'Non
+   disponibile in demo' }` for the demo account (S1's `assertNotDemo`),
    400 for a bad period or body, 404 for a month with no note, 403 with the AI switched off (decision 50); a
    co-owner may do all three. Proof: R1–R4.
 7. The dialog reads a note (C16's view), edits it in place («Modifica» → a textarea seeded with the body →
@@ -261,7 +266,7 @@ export async function restoreMonthNote(userId: string, periodKey: string): Promi
 ```ts
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { assertCanAccessAccount, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
+import { assertCanAccessAccount, assertNotDemo, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
 import { parseOr400 } from '@/lib/server/validation';
 import { MonthNoteNotFoundError, editMonthNote, removeMonthNote, restoreMonthNote } from '@/lib/server/monthNoteStore';
 import { MONTH_NOTE_EDIT_MAX_CHARS } from '@/lib/utils/monthNoteView';
@@ -289,7 +294,8 @@ async function handle<T extends { userId: string }>(request: NextRequest, contex
     if (!parsed.ok) return parsed.response;
     const ownerId = parsed.data.userId;
     await assertCanAccessAccount(decodedToken, ownerId);
-    if (ownerId === process.env.NEXT_PUBLIC_DEMO_USER_ID) return NextResponse.json({ error: 'Non disponibile in demo' }, { status: 403 });
+    // The demo's 403 (the claim or the uid, caller or account): the repo-wide guard, never an inline check.
+    assertNotDemo(decodedToken, ownerId);
     await write({ ownerId, period, uid: decodedToken.uid, body: parsed.data });
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -507,7 +513,8 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
   device stays visible until the query rereads (the existing rule of every persisted key; a blind spot of the guide).
 - **A failed write never speaks in a toast alone** (`describeWriteError`): save and remove fail in the dialog;
   only the UNDO's failure, which has no dialog left, is a toast.
-- **The demo account**: nothing is read (`isMonthNotesShown`), and the route refuses it.
+- **The demo account**: nothing is read (`isMonthNotesShown`), and the route refuses it (`assertNotDemo`, 403 `{
+  error: 'Non disponibile in demo' }`; the route joins the mutating handlers of `__tests__/demoGuard.test.ts`).
 - **No owner data**: the dom tests' notes are built from ESP-10's fixture stories.
 
 ## 6. Tests per level (each with the mutation that proves it)
@@ -520,7 +527,7 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
 | U4 | monthNoteView | a removed note → null; `visibleMonthNotes` drops it and sorts newest first across years; `monthNoteViewOf` finds a month and misses another; `applyMonthNoteEdit`, `applyMonthNoteRemoval` (remove, then restore gives back a note with no `removedAt` key) leave the other months untouched | sort oldest first |
 | U5 | monthNoteView | `isMonthNotesShown`: demo → false; flag `'false'` → false; flag absent → true; `describeMonthNoteName`: an `'ai'` note, rewritten or not → «Nota dell'AI su novembre 2024», an `'app'` note → «Nota dell'app su …»; `describeMonthNotesEyebrow(3)` → «Mesi movimentati · 3» | treat an absent flag as off |
 | R1 | monthNotesRoute (new; auth mocked as `__tests__/apiAuthRoutes.test.ts`) | PATCH by the owner → `editedText` trimmed, `editedBy`, `editedAt` written in a transaction; 401 with no token; 400 for «2026-13», an empty text, 601 characters | skip the trim |
-| R2 | monthNotesRoute | a member of the account may PATCH, DELETE, POST; a stranger → 403; the demo owner → 403 with nothing written; with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` the owner's PATCH, DELETE and POST → 403 with nothing written | check the demo after the write |
+| R2 | monthNotesRoute | a member of the account may PATCH, DELETE, POST; a stranger → 403; the demo owner → 403 `{ error: 'Non disponibile in demo' }` with nothing written; with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` the owner's PATCH, DELETE and POST → 403 with nothing written | remove the `assertNotDemo` call from the route |
 | R3 | monthNotesRoute | DELETE sets `removedAt` and `removedBy`; POST deletes both fields; a month with no document → 404 on each | hard-delete the document |
 | R4 | monthNotesRoute | PATCH on a removed note → 404, nothing written | edit a removed note |
 | H1 | useMonthNotes (new, `.test.tsx`) | `shown: false` → the service never called, `views` empty; `shown: true` → the views of the fetched notes | read when not shown |
@@ -560,7 +567,8 @@ until ESP-13. PR `develop` → `main` at the end of this spec.
   doc/guide/nota-ai.md)».
 - `doc/guide/server.md` — a new bullet in § Server Layer and API Authorization: «`PATCH`/`DELETE`/`POST
   /api/month-notes/[period]` edit, remove and restore the month note for an account», owner-scoped through `assertCanAccessAccount`,
-  the body parsed by its zod schema, the demo account refused; the route's file in the § Files line (7).
+  the body parsed by its zod schema, the demo account refused by `assertNotDemo` (a separate assertion after the
+  access check, not part of `assertCanAccessAccount`); the route's file in the § Files line (7).
 - `doc/guide/cache-persistita.md` — the new persisted prefix.
 - AGENTS.md § React Query and Derived State — `useMonthNotes` in the list of one hook per collection, after
   `useHallOfFame`.

@@ -57,6 +57,11 @@ export interface InstallmentLine {
   executedAmountEur?: number;   // Σ quantity × priceEur of linked buys, fees excluded
   /** The purchase of a swap (`PlanDisposal.reinvestAssetId`): a month with only these lines is no instalment. */
   swap?: true;
+  /**
+   * The month this line is in was rewritten by a recalibration (`applyRecalibration`, 2026-12-08), on every line it
+   * leaves: the month no longer matches the schedule's carry (`Installment.carryInEur`). Absent on older plans.
+   */
+  recalibrated?: true;
 }
 
 /** What Allocazione measured when an installment was closed. */

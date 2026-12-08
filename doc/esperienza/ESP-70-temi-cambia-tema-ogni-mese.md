@@ -11,7 +11,7 @@
 ## 1. The problem today (evidence on the code)
 
 - **The theme is one stored name.** `readStoredTheme` reads `color-theme` and nothing else
-  (`contexts/ColorThemeContext.tsx:64-72`); the provider's `colorTheme` is that name (`:88`), and the script in
+  (`contexts/ColorThemeContext.tsx:65-73`); the provider's `colorTheme` is that name (`:89`), and the script in
   `<head>` puts that name on `<html>` (`lib/constants/colorTheme.ts:80-92`).
 - **Every reader of the theme reads the context's `colorTheme`**: the browser bar's colour
   (`components/providers/ThemeColorSync.tsx:21`), the costume's parts (`components/ui/theme-costume.tsx:53`,
@@ -19,7 +19,7 @@
   A theme decided by the month has one place to enter: the store.
 - **The person's preferences are merged field by field** (`setDoc(ref, prefs, { merge: true })`,
   `lib/services/userPreferencesService.ts:22-28`) and the owner of `userPreferences/{uid}` may write any field
-  (`firestore.rules:257-261`).
+  (`firestore.rules:276-280`; never the demo, refused by `ownerCanWrite` since 2026-12-07).
 - **Aspetto's «Tema colori» is a grid of swatches that save themselves** (`AspettoTab.tsx:76-118`): the active
   one is the context's `colorTheme` (`:81`), a click calls `setColorTheme` (`:86`), the reading is
   `describeColorTheme(name)` (`lib/utils/settingsNarrative.ts:949-951`).
@@ -239,7 +239,8 @@ Every call into `lib/services/userPreferencesService` stays behind `loadUserPref
     const wasMonthly = readThemeMonth() !== null;
     if (wasMonthly) localStorage.setItem(MONTHLY_THEME_STORAGE_KEY, 'off');
     writePickedTheme(theme);
-    if (user) {
+    // The demo writes nothing (the gate `setColorTheme` has since 2026-12-07; the rules refuse it): its choice stays on the device.
+    if (user && !isDemoUid(user.uid)) {
       // One write: the pick, and the switch it turned off.
       void loadUserPreferences().then(({ setUserPreferences }) =>
         setUserPreferences(user.uid, wasMonthly ? { colorTheme: theme, monthlyTheme: false } : { colorTheme: theme }),
@@ -249,7 +250,7 @@ Every call into `lib/services/userPreferencesService` stays behind `loadUserPref
 
   function setMonthlyTheme(on: boolean) {
     writeMonthlySwitch(on);
-    if (user) {
+    if (user && !isDemoUid(user.uid)) {
       void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { monthlyTheme: on }));
     }
   }
@@ -350,9 +351,10 @@ the seasonal layers' switch through `ColorThemeContext`, on the account».
   decides its month.
 - **The first sync on a device** (a switch turned on elsewhere) changes the theme after hydration, once: the path
   the theme's own sync already has.
-- **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`); in
-  demo the write lands on the demo account's one document, so a visitor who turns the switch on turns it on for
-  every demo visitor at their next sign-in — as the theme does today.
+- **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`), one
+  `userPreferences` call per gesture for a non-demo viewer; in demo the setters write nothing (`isDemoUid`, as
+  `setColorTheme` since 2026-12-07; the rules refuse the demo's write through `ownerCanWrite`), so the switch and
+  the pick stay on the visitor's device and never reach the next visitor.
 - **The preferences' service stays behind `import()`** (`loadUserPreferences`): a static import puts Firestore
   back in every route's first load; `__tests__/firestoreOffTheRoot.test.ts` holds it and is in § 7.A's Vitest
   run. A test awaits the write (`vi.waitFor`): the service arrives by `import()`.
@@ -400,8 +402,8 @@ account until its person turns it on.
   the pick (`colorTheme`, `pickedTheme`, `themeMonth`), the pick by hand that turns the switch off, the script;
   § Adding a theme gains «a costume theme takes a month, or the calendar's test is red»; § Files; «Suites to
   run» gains `monthlyThemeStore`, `e2e/theme.monthly*`; blind spots: a tab open across the month's midnight
-  keeps its theme until its next load, the first sync on a device, Default in no month, in demo the switch is one
-  for every visitor.
+  keeps its theme until its next load, the first sync on a device, Default in no month, in demo the switch is per
+  device (nothing is written for the demo).
 - `Draft Release Temp.md` — prepended: «In Impostazioni › Aspetto c'è «Cambia tema ogni mese»: acceso, l'app
   indossa ogni mese un tema diverso, da Vetta a gennaio a Déco a dicembre; scegliere un tema a mano lo spegne.»
 - `doc/guide/impostazioni.md` — Aspetto: the switch inside «Tema colori», the months on the swatches.

@@ -54,9 +54,10 @@ import {
   type SpeseSlice,
 } from '@/lib/utils/settingsDraft';
 import { narrativeToText } from '@/lib/utils/narrative';
-import type { Asset, AssetClass } from '@/types/assets';
+import type { Asset, AssetAllocationTarget, AssetClass } from '@/types/assets';
 import type { ExpenseCategory } from '@/types/expenses';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { describeSubCategoryRename, findSubCategoryRenames } from '@/lib/utils/subCategoryRename';
 import { settingsQueryOptions, useSettings } from '@/lib/hooks/useSettings';
 import { useBtpYield } from '@/lib/hooks/useBtpYield';
 import { latestRiskFreeMonth } from '@/lib/utils/riskFreeRate';
@@ -80,8 +81,18 @@ import { DividendiTab } from '@/components/settings/tabs/DividendiTab';
 import { GeneraleTab } from '@/components/settings/tabs/GeneraleTab';
 import { SpeseTab } from '@/components/settings/tabs/SpeseTab';
 import { runGuarded, SETTINGS_TABS_LAYOUT_ID } from '@/components/settings/tabs/shared';
+import { lazyComponent } from '@/components/ui/lazy-component';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 import { cn } from '@/lib/utils';
+
+// The write that follows a rename at «Salva»: fetched when a save carries one (a module-scope loader,
+// as the React Compiler wants a dynamic import). A chunk that fails to load is the rename failing.
+const loadSubCategoryService = () => import('@/lib/services/subCategoryRenameService');
+
+// «Soldi o esposizione»: a chunk of its own — the conversion reads the Consulente's proposal module.
+const TargetsExposureNote = lazyComponent(() =>
+  import('@/components/settings/allocation/TargetsExposureNote').then((module) => module.TargetsExposureNote)
+);
 
 // Module-level tab definitions drive both the mobile pill and the desktop underline tabs.
 const SETTINGS_TABS: TabDef[] = [
@@ -258,11 +269,34 @@ export default function SettingsPage() {
       const composed = composeSettingsDocument(draft.slices, current);
       if (!composed.ok) return; // the same tree was just validated
 
+      // Read BEFORE the baseline moves: after `saved` every row is known by its new name.
+      const renames = findSubCategoryRenames(composed.cleaned);
+
       await setSettings(ownerId, composed.document);
       toast.success('Impostazioni salvate');
       // The baseline is what was WRITTEN (the cleaned tree), so a dropped empty row does not
       // leave the tab marked as unsaved.
       dispatch({ type: 'saved', cleaned: composed.cleaned });
+
+      // A renamed sub-category is followed by the instruments filed under its old name: the targets
+      // are keyed by name, and without this the sleeve reads empty on Allocazione. A failure here
+      // leaves the targets saved — said in its own words, never as «salvataggio fallito»; the
+      // instruments then show on Allocazione as a row «senza target» under the old name.
+      if (renames.length > 0) {
+        try {
+          const { applySubCategoryRenames } = await loadSubCategoryService();
+          const moved = await applySubCategoryRenames(ownerId, renames);
+          const sentence = describeSubCategoryRename(renames, moved);
+          if (sentence) {
+            toast.info(sentence);
+            queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
+            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
+          }
+        } catch (renameError) {
+          console.error('Error renaming the sub-category on the instruments:', renameError);
+          toast.error('I target sono salvati, ma gli strumenti hanno ancora il vecchio nome della sottocategoria: cambialo da Patrimonio.');
+        }
+      }
       // Other consumers (AssetDialog's family-member Select, PensionOverview) read settings via
       // React Query with a 5-minute staleTime — without this, a just-added member wouldn't be
       // selectable there until that cache naturally expired.
@@ -273,6 +307,12 @@ export default function SettingsPage() {
     }, () => {
       setSaving(false);
     });
+  };
+
+  // «Converti in esposizione»: the same plan with every class as exposure, into the form — «Salva» writes it.
+  const convertTargetsToExposure = (targets: AssetAllocationTarget) => {
+    dispatch({ type: 'allocazione/replaceTargets', targets });
+    toast.info('Target riscritti come esposizione: controllali e premi «Salva».');
   };
 
   // «Ripristina default»: the FACTORY targets, a different act from «Annulla modifiche».
@@ -418,6 +458,13 @@ export default function SettingsPage() {
           onFocusConsumed={consumeFocus}
           idealAllocation={declarations.idealAllocation}
           latestBtp={latestBtp}
+          // Offered on the targets as SAVED: over an edit in progress it would replace the rows the
+          // reader is typing (and lose the rename a row carries until «Salva»).
+          exposureNote={
+            draft.loaded && !isSliceDirty('allocazione', draft.slices, draft.saved) && allAssets.length > 0 ? (
+              <TargetsExposureNote fallback={null} slice={allocazione} assets={allAssets} onConvert={convertTargetsToExposure} />
+            ) : null
+          }
         />
 
         {mountedTabs.has('spese') && (

@@ -1149,6 +1149,16 @@ function buildWithdrawalHoldingNodes(
  * carries a 0 target for it: that zero is a display convention ("no target declared"), and
  * reading it as a real one would drain the unclassified holdings before anything else.
  */
+/**
+ * The target a sub-category DECLARES, or undefined when it declares none: the residual bucket and a
+ * row Allocazione marks `untargeted` (a sleeve held under a name no target carries) show a zero that
+ * means «no target», never «0%».
+ */
+function declaredSubTarget(row: AllocationData | undefined, subCategory: string): number | undefined {
+  if (!row || row.untargeted || subCategory === NO_SUBCATEGORY_LABEL) return undefined;
+  return row.targetPercentage;
+}
+
 function buildWithdrawalSubCategoryNodes(
   assetClass: string,
   classHoldings: AllocatableHolding[],
@@ -1180,9 +1190,7 @@ function buildWithdrawalSubCategoryNodes(
     currentValue: bucket.currentValue,
     capacity: bucket.capacity,
     targetPercentage:
-      (bucket.key === NO_SUBCATEGORY_LABEL
-        ? undefined
-        : bySubCategory[`${assetClass}:${bucket.key}`]?.targetPercentage) ??
+      declaredSubTarget(bySubCategory[`${assetClass}:${bucket.key}`], bucket.key) ??
       (bucketTotal > 0 ? (bucket.currentValue / bucketTotal) * 100 : 0),
   }));
 
@@ -1382,10 +1390,11 @@ function buildContributionSubCategoryNodes(
   // renormalizes onto the sleeves you CAN buy — which is precisely how the plan compensates for
   // a frozen asset. An unfunded target (nothing behind it at all) stays: buying into it is
   // exactly what a contribution is for.
-  const subEntries = Object.entries(subs).filter(([subCategory]) => {
+  const subEntries = Object.entries(subs).filter(([subCategory, data]) => {
     // The residual bucket is a statement about what is unclassified, never a destination: new
-    // money goes into a sleeve you chose, not into the absence of one.
-    if (subCategory === NO_SUBCATEGORY_LABEL) return false;
+    // money goes into a sleeve you chose, not into the absence of one. The same for a sleeve held
+    // under a name the targets do not carry.
+    if (subCategory === NO_SUBCATEGORY_LABEL || data.untargeted) return false;
     const bucket = holdings.filter(
       (holding) => holding.assetClass === assetClass && holding.subCategory === subCategory
     );

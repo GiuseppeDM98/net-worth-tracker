@@ -41,7 +41,7 @@ vi.mock('@/lib/services/assetTransactionService', () => ({ deleteAllAssetTransac
 vi.mock('@/lib/services/assetAllocationService', () => ({ addSubCategory: vi.fn() }));
 vi.mock('@/lib/services/couponScheduling', () => ({ scheduleNextCoupon: vi.fn(), scheduleFinalPremium: vi.fn() }));
 vi.mock('@/lib/utils/authFetch', () => ({
-  authenticatedFetch: async () => ({ ok: true, json: async () => ({ price: 50, currency: quote.currency, currentPriceEur: 45 }) }),
+  authenticatedFetch: async () => ({ ok: true, json: async () => ({ price: 50, currency: quote.currency, currentPriceEur: 45, quotedAt: '2026-12-04T16:35:00.000Z' }) }),
 }));
 vi.mock('sonner', () => ({ toast: toastMock }));
 
@@ -131,6 +131,39 @@ describe('AssetDialog — the currency', () => {
     expect(data.currency).toBe('CHF');
   });
 
+  // The price the quote gave is in ITS currency (2026-12-07): stored under the owner's it would read
+  // 50 USD as 50 CHF, and the daily job will refuse the quote for as long as the two differ.
+  it('says so when the owner’s currency is not the quote’s, and takes no price from it', async () => {
+    renderDialog({ initialType: 'stock' });
+    await pickCurrency('CHF');
+    await typeTicker('ORNI');
+    fireEvent.change(document.getElementById('name') as HTMLInputElement, { target: { value: 'Ornitorinco Inc' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Crea/ }));
+    await waitFor(() => expect(writes.createAsset).toHaveBeenCalledTimes(1));
+    expect(toastMock.warning).toHaveBeenCalledWith(
+      'ORNI quota in USD, lo strumento è in CHF: il prezzo non si aggiorna finché il ticker non è quello della linea in CHF.',
+    );
+    const [, data, stamp] = writes.createAsset.mock.calls[0] as unknown as [string, Record<string, unknown>, unknown];
+    expect(data.currentPrice).toBe(0);
+    expect(data.currentPriceEur).toBeUndefined();
+    // The new row says why it is worth nothing from its first render, not from the night's job.
+    expect(stamp).toEqual({ kind: 'refused', quoted: 'USD' });
+  });
+
+  it('says nothing when the two agree', async () => {
+    quote.currency = 'CHF';
+    renderDialog({ initialType: 'stock' });
+    await pickCurrency('CHF');
+    await typeTicker('ORNI');
+    fireEvent.change(document.getElementById('name') as HTMLInputElement, { target: { value: 'Ornitorinco Inc' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Crea/ }));
+    await waitFor(() => expect(writes.createAsset).toHaveBeenCalledTimes(1));
+    expect(toastMock.warning).not.toHaveBeenCalled();
+    const [, data, stamp] = writes.createAsset.mock.calls[0] as unknown as [string, Record<string, unknown>, unknown];
+    expect(data.currentPrice).toBe(50);
+    expect(stamp).toEqual({ kind: 'taken', quotedAt: new Date('2026-12-04T16:35:00.000Z') });
+  });
+
   it('has no select on a cash account, which is saved in euro', async () => {
     const account = {
       id: 'cash-usd', userId: 'owner-1', ticker: '', name: 'Conto Ornitorinco', type: 'cash', assetClass: 'cash', currency: 'USD',
@@ -155,5 +188,79 @@ describe('AssetDialog — the currency', () => {
     const select = await currencySelect();
     expect((select as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('La valuta non cambia: le operazioni sono registrate in USD.')).toBeTruthy();
+  });
+
+  // The row's warning reads two fields only the daily job wrote (review of 2026-12-07): a ticker
+  // corrected here went on saying «quota in EUR» until the night's run.
+  describe('the quote taken at «Salva» is stamped on the instrument', () => {
+    const marked = {
+      id: 'a-1', userId: 'owner-1', ticker: 'ORNI', name: 'Ornitorinco Inc', type: 'stock', assetClass: 'equity', currency: 'USD',
+      quantity: 10, currentPrice: 50, averageCost: 45, createdAt: at('2026-11-10'), updatedAt: at('2026-11-10'),
+      lastPriceUpdate: at('2026-11-10'), quoteCurrencyMismatch: 'EUR',
+    } as unknown as Asset;
+
+    // An edit opens with the price in its field, and a price typed there is not fetched: emptied, the save asks the market.
+    const emptyPrice = () => fireEvent.change(document.getElementById('manualPrice') as HTMLInputElement, { target: { value: '' } });
+
+    it('a quote in the instrument’s currency clears the mark and stores the market’s time', async () => {
+      renderDialog({ asset: marked });
+      await currencySelect();
+      emptyPrice();
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(writes.updateAssetMetadata).toHaveBeenCalledTimes(1));
+      const [, data, stamp] = writes.updateAssetMetadata.mock.calls[0] as unknown as [string, Record<string, unknown>, unknown];
+      expect(data.currentPrice).toBe(50);
+      expect(stamp).toEqual({ kind: 'taken', quotedAt: new Date('2026-12-04T16:35:00.000Z') });
+    });
+
+    it('a quote in another currency is marked at once, and no price is taken', async () => {
+      quote.currency = 'EUR';
+      renderDialog({ asset: { ...marked, quoteCurrencyMismatch: undefined } as unknown as Asset });
+      await currencySelect();
+      emptyPrice();
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(writes.updateAssetMetadata).toHaveBeenCalledTimes(1));
+      const [, data, stamp] = writes.updateAssetMetadata.mock.calls[0] as unknown as [string, Record<string, unknown>, unknown];
+      expect(data.currentPrice).toBe(50);
+      expect(stamp).toEqual({ kind: 'refused', quoted: 'EUR' });
+    });
+
+    // Borsa Italiana quotes a bond in % of par and labels it EUR: no currency to differ from a bond in dollars.
+    it('a bond priced on Borsa Italiana takes its quote whatever its currency', async () => {
+      quote.currency = 'EUR';
+      const bond = {
+        ...marked, id: 'b-1', ticker: 'BOND-X', isin: 'XS0000000001', name: 'Bond Ornitorinco', type: 'bond', assetClass: 'bonds',
+        quantity: 1000, currentPrice: 0.98, averageCost: 0.97,
+      } as unknown as Asset;
+      renderDialog({ asset: bond });
+      await currencySelect();
+      emptyPrice();
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(writes.updateAssetMetadata).toHaveBeenCalledTimes(1));
+      const [, data, stamp] = writes.updateAssetMetadata.mock.calls[0] as unknown as [string, Record<string, unknown>, { kind: string; quotedAt: Date }];
+      expect(toastMock.warning).not.toHaveBeenCalled();
+      expect(data.currentPrice).toBeCloseTo(0.5, 6);
+      expect(stamp.kind).toBe('taken');
+      expect(stamp.quotedAt).toBeInstanceOf(Date);
+    });
+
+    it('a ticker corrected with the price left in its field drops the mark: it was the old ticker’s', async () => {
+      renderDialog({ asset: marked });
+      await currencySelect();
+      fireEvent.change(document.getElementById('ticker') as HTMLInputElement, { target: { value: 'ORNI.N' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(writes.updateAssetMetadata).toHaveBeenCalledTimes(1));
+      const [, , stamp] = writes.updateAssetMetadata.mock.calls[0] as unknown as [string, Record<string, unknown>, unknown];
+      expect(stamp).toEqual({ kind: 'retargeted' });
+    });
+
+    it('a save that touches neither the code nor the price says nothing of the quote', async () => {
+      renderDialog({ asset: marked });
+      await currencySelect();
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(writes.updateAssetMetadata).toHaveBeenCalledTimes(1));
+      const [, , stamp] = writes.updateAssetMetadata.mock.calls[0] as unknown as [string, Record<string, unknown>, unknown];
+      expect(stamp).toBeNull();
+    });
   });
 });

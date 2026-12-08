@@ -17,6 +17,7 @@ import { computeDividendTaxes } from '@/lib/utils/dividendFx';
 import { getAssetTransactionsForAssetAdmin } from '@/lib/server/assetAdminRepository';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -36,6 +37,7 @@ export async function POST(request: NextRequest) {
     };
 
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     // Validate required fields
     if (!userId || !assetId) {

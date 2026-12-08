@@ -21,6 +21,7 @@ import { costBasisPerUnitEur, fiscalCostPerUnitEur, unitPriceEur } from '@/lib/u
 import { CHECKING_ACCOUNT_STAMP_DUTY_EUR, CHECKING_ACCOUNT_STAMP_DUTY_THRESHOLD_EUR } from '@/lib/constants/stampDuty';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { AllocationRole, Asset, AssetFormData, BondDetails, isLoanAsset } from '@/types/assets';
+import { quoteStampFields, type QuoteStamp } from '@/lib/utils/quoteStamp';
 import type { ScheduledAssetEffect } from '@/lib/utils/scheduledAssetEffects';
 
 const ASSETS_COLLECTION = 'assets';
@@ -66,6 +67,7 @@ export async function getAllAssets(userId: string): Promise<Asset[]> {
       id: doc.id,
       ...doc.data(),
       lastPriceUpdate: doc.data().lastPriceUpdate?.toDate() || new Date(),
+      lastQuoteAt: doc.data().lastQuoteAt?.toDate(),
       createdAt: doc.data().createdAt?.toDate() || new Date(),
       updatedAt: doc.data().updatedAt?.toDate() || new Date(),
       holdingStartDate: doc.data().holdingStartDate?.toDate(),
@@ -109,6 +111,7 @@ export async function getAssetById(assetId: string): Promise<Asset | null> {
       id: assetDoc.id,
       ...assetDoc.data(),
       lastPriceUpdate: assetDoc.data().lastPriceUpdate?.toDate() || new Date(),
+      lastQuoteAt: assetDoc.data().lastQuoteAt?.toDate(),
       createdAt: assetDoc.data().createdAt?.toDate() || new Date(),
       updatedAt: assetDoc.data().updatedAt?.toDate() || new Date(),
       holdingStartDate: assetDoc.data().holdingStartDate?.toDate(),
@@ -132,7 +135,9 @@ export async function getAssetById(assetId: string): Promise<Asset | null> {
  */
 export async function createAsset(
   userId: string,
-  assetData: AssetFormData
+  assetData: AssetFormData,
+  /** The quote the form fetched for this create: a refused one marks the new row from its first render. */
+  quoteStamp?: QuoteStamp | null
 ): Promise<string> {
   // Before the try: a refusal is a sentence for the form, and the catch below wraps what it meets.
   const assetId = assetData.isin?.trim()
@@ -154,6 +159,8 @@ export async function createAsset(
       // rebought. Stamp the start of the new holding so YOC ignores the previous holding's
       // dividends. A genuinely new instrument (assetId === null) leaves this undefined (stripped).
       holdingStartDate: assetId ? now : undefined,
+      // Nothing to remove on a new document: an absent field is stripped with the other undefineds.
+      ...quoteStampFields(quoteStamp, undefined),
     });
 
     if (assetId) {
@@ -300,7 +307,9 @@ export type AssetMetadataFormData = Omit<AssetFormData, 'quantity' | 'averageCos
  */
 export async function updateAssetMetadata(
   assetId: string,
-  updates: Partial<AssetMetadataFormData>
+  updates: Partial<AssetMetadataFormData>,
+  /** The quote the form fetched for this save, when it fetched one (lib/utils/quoteStamp.ts). */
+  quoteStamp?: QuoteStamp | null
 ): Promise<void> {
   try {
     const assetRef = doc(db, ASSETS_COLLECTION, assetId);
@@ -335,6 +344,7 @@ export async function updateAssetMetadata(
     if ('ownerShares' in updates && updates.ownerShares === undefined) {
       cleanedUpdates.ownerShares = deleteField();
     }
+    Object.assign(cleanedUpdates, quoteStampFields(quoteStamp, deleteField()));
 
     await updateDoc(assetRef, cleanedUpdates);
 

@@ -39,10 +39,11 @@ import {
 import { validateDraftAgainstAssets, type DraftIssue } from '@/lib/utils/accumulationPlanSchema';
 import { reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrument, type RawOperatingPlan } from '@/lib/utils/operatingPlan';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
-import { refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
+import { findPrefillCandidate, refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
 import { ACCUMULO_PLAN_NOTHING_TO_REVISE, ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
 import { bondUnitPriceEur } from '@/lib/utils/bondPricing';
-import { carriesMix } from '@/lib/utils/proposalExposure';
+import type { InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
+import { carriesMix, fundLegName } from '@/lib/utils/proposalExposure';
 import { instrumentTypeFromQuote } from '@/lib/utils/targetInstruments';
 import { LEDGER_TYPE_CLASS } from '@/lib/utils/tradeProposal';
 
@@ -118,8 +119,22 @@ export function isEuroIndexedBondName(name: string): boolean {
 export const isIsinPricedBond = (prefill: AssetPrefill | undefined): boolean =>
   prefill?.type === 'bond' && !!prefill.isin?.trim() && !carriesMix(prefill);
 
-/** The form data of an instrument the plan creates: 0 quotes, `createdEmpty`, priced or not. */
-export function newInstrumentFormData(instrument: OperatingPlanInstrument, pricing: NewInstrumentPricing): AssetFormData {
+/**
+ * Today's name for a created fund's leg in ANOTHER class: `fundLegName` of the search's candidate, the object the
+ * targets' row is named from (`planAppliedTargets`). Undefined when the instrument has no legs or no candidate.
+ */
+export function foreignLegNameOf(prefill: AssetPrefill, candidates: InstrumentCandidates | null | undefined): string | undefined {
+  if (!prefill.composition) return undefined;
+  const candidate = findPrefillCandidate(prefill, candidates);
+  return candidate ? fundLegName(candidate) : undefined;
+}
+
+/**
+ * The form data of an instrument the plan creates: 0 quotes, `createdEmpty`, priced or not. `foreignLegName`
+ * (review of 2026-12-07): the name its legs in another class take in place of the stored one — a plan written
+ * before the leg took its fund's ticker carries the old name, and «Applica» writes the row under today's.
+ */
+export function newInstrumentFormData(instrument: OperatingPlanInstrument, pricing: NewInstrumentPricing, foreignLegName?: string): AssetFormData {
   const prefill = instrument.prefill!;
   const priced = pricing.kind === 'priced' ? pricing.quote : null;
   const bondPrice = pricing.kind === 'bond' ? bondUnitPriceEur(pricing) : null;
@@ -134,7 +149,9 @@ export function newInstrumentFormData(instrument: OperatingPlanInstrument, prici
     ticker: priced ? priced.symbol : prefill.pinnedTicker ? prefill.ticker : fallbackTicker(prefill),
     isin: prefill.isin,
     type,
-    ...(prefill.composition ? { composition: prefill.composition } : {}),
+    ...(prefill.composition
+      ? { composition: prefill.composition.map((leg) => (foreignLegName && leg.assetClass !== prefill.assetClass && leg.subCategory?.trim() ? { ...leg, subCategory: foreignLegName } : leg)) }
+      : {}),
     ...(prefill.leverageRatio ? { leverageRatio: prefill.leverageRatio } : {}),
     assetClass: prefill.assetClass,
     subCategory: prefill.subCategory || undefined,
@@ -198,6 +215,8 @@ export interface AdvicePlanInput {
   openPlan: AccumulationPlan | null;
   /** By the `ref` of each `new` instrument. */
   pricing: Record<string, NewInstrumentPricing>;
+  /** The search's candidates (`document.instruments.candidates`): where a created fund's leg takes its name. */
+  candidates?: InstrumentCandidates | null;
   /** The Consulente's route has no band control: `DEFAULT_REBALANCE_BAND`. */
   band: RebalanceBand;
   compare: AllocationCompare;
@@ -423,7 +442,7 @@ export function buildAdvicePlan(input: AdvicePlanInput): AdvicePlanBuild {
     const instrument = reconciledByRef.get(row.ref);
     if (instrument?.kind !== 'new' || row.action !== 'buy') continue;
     const pricing = input.pricing[row.ref] ?? { kind: 'unpriced', reason: 'no-symbol' };
-    toCreate.push({ ref: row.ref, formData: newInstrumentFormData(instrument, pricing), pricing });
+    toCreate.push({ ref: row.ref, formData: newInstrumentFormData(instrument, pricing, instrument.prefill ? foreignLegNameOf(instrument.prefill, input.candidates) : undefined), pricing });
   }
 
   const allAssets = [...assets, ...toCreate.map((item) => syntheticAsset(item.ref, item.formData, today))];

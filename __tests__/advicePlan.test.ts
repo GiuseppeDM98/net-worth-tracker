@@ -305,6 +305,28 @@ describe('newInstrumentFormData and resolveNewInstrumentPricing', () => {
     expect(resolveNewInstrumentPricing({ ...noIsin, symbols: [] }, [], now)).toEqual({ kind: 'unpriced', reason: 'no-symbol' });
   });
 
+  // Review of 2026-12-07: a plan stored before the leg took its fund's ticker carries the OLD name on the leg in
+  // another class, and «Applica» writes the row under today's. Mutation that turns it red: the stored legs as they are.
+  it("a fund's leg in another class takes today's name, whatever the stored plan says", () => {
+    const legs = [{ assetClass: 'equity' as const, percentage: 60, subCategory: 'Efficiente' }, { assetClass: 'bonds' as const, percentage: 40, subCategory: 'Efficiente' }];
+    const fund: OperatingPlanInstrument = { ...instrument, prefill: { ...PREFILL, subCategory: 'Efficiente', leverageRatio: 1.5, composition: legs } };
+    expect(newInstrumentFormData(fund, PRICED, 'NEW1').composition).toEqual([legs[0], { ...legs[1], subCategory: 'NEW1' }]);
+    expect(newInstrumentFormData(fund, PRICED).composition).toEqual(legs);
+    // A leg in a class with no sub-categories carries none, and takes none.
+    const flat: OperatingPlanInstrument = { ...fund, prefill: { ...fund.prefill!, composition: [legs[0], { assetClass: 'bonds', percentage: 40 }] } };
+    expect(newInstrumentFormData(flat, PRICED, 'NEW1').composition![1]).toEqual({ assetClass: 'bonds', percentage: 40 });
+
+    // The click finds the name on the search's candidate, the object the targets' row is named from.
+    const plan = storedPlan();
+    const stored = { ...plan, instruments: plan.instruments.map((item) => (item.ref === 'N1' ? { ...item, prefill: fund.prefill } : item)) };
+    const candidates = { sleeves: [{ assetClass: 'equity' as const, subTarget: 'Efficiente', candidates: [{ name: 'ETF Nuovo', isin: 'IE000NEW0001', ticker: 'NEW1.MI', exchange: 'XMIL', note: '' }] }] };
+    expect(buildAdvicePlan(input({ plan: stored, candidates })).toCreate[0].formData.composition![1].subCategory).toBe('NEW1');
+    expect(buildAdvicePlan(input({ plan: stored })).toCreate[0].formData.composition![1].subCategory).toBe('Efficiente');
+    // The same ISIN under another sleeve with another listing's ticker: the fund's own sleeve is where its row was named.
+    const elsewhere = { assetClass: 'bonds' as const, subTarget: 'Breve', candidates: [{ name: 'ETF Nuovo', isin: 'IE000NEW0001', ticker: 'ALT1.L', exchange: 'XLON', note: '' }] };
+    expect(buildAdvicePlan(input({ plan: stored, candidates: { sleeves: [elsewhere, ...candidates.sleeves] } })).toCreate[0].formData.composition![1].subCategory).toBe('NEW1');
+  });
+
   // 2026-11-23. Mutations that turned it red: the prefill's type always; `fallbackTicker` for a pinned one.
   describe("an instrument of the user's", () => {
     const beta: OperatingPlanInstrument = {

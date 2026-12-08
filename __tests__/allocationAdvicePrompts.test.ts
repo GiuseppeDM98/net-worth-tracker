@@ -182,6 +182,19 @@ describe('the three prompts', () => {
     expect(a.userContent).toContain('--- RISPOSTE DEL PERCORSO ---');
   });
 
+  // Found on the real run of 2026-12-07: with no figure to read, the strategy and the report quoted the ceiling
+  // of before 2026 («deduzione fino a €5.164»). The figure is a rule of the core, from `pensionDeduction.ts`.
+  // 2026-12-08 review: «non un'altra» forbade the higher ceiling of the first years' extra deduction
+  // (`getPensionExtraDeductionCap`), which no block of the Consulente prints: named, never quantified.
+  it('gives every agent the pension deduction ceiling the app uses', () => {
+    const rule = "- La deduzione dei contributi a un fondo pensione ha un tetto ordinario di €5.300 l'anno dal 2026 (€5.164,57 fino al 2025): se parli del tetto ordinario, usa questa cifra e non un'altra. Chi ha iniziato a lavorare dal 2007 e nei primi cinque anni di adesione non ha usato tutto il tetto può dedurre di più nei vent'anni successivi: puoi dirlo, ma non quantificarlo, perché i dati non ne riportano la cifra.";
+    for (const system of [buildStrategyPrompt(ANSWERS, 'DATI').system, buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null).system]) {
+      expect(system).toContain(rule);
+      expect(system).not.toContain("ha un tetto di €5.300");
+      expect(system).not.toContain("se ne parli, usa questa cifra e non un'altra.");
+    }
+  });
+
   it('hands the instrument search every sleeve with its share, the exchange and the policy', () => {
     const prompt = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI');
     expect(prompt.userContent).toContain('equity (Azioni) › All World: 100% della classe | strumento indicato dalla strategia: ETF Mondo');
@@ -629,12 +642,13 @@ describe('the PIANO DI ACCUMULO block', () => {
 
   it('the strategy\'s section 5 and the review\'s section 6 carry the path in words, from the cashflow, with no table', () => {
     const strategy = buildStrategyPrompt(ANSWERS, 'DATI').system;
-    expect(strategy).toContain("5. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, e in quanto tempo all'incirca, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI (senza quel blocco non stimare né il tempo né la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.");
+    // 2026-12-08: the time to reach the targets left the strategy (the duration is the operating plan's, the rule below).
+    expect(strategy).toContain("5. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI (senza quel blocco non stimare la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli. Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.");
     expect(strategy).toContain('poi come arrivarci');
     expect(strategy).toContain('con la rata mensile come ordine di grandezza');
     const review = buildReviewPrompt(ANSWERS, 'S', 'I', null).system;
-    expect(review).toContain("6. **Cosa fare adesso** — i passi concreti, in ordine, con i costi fiscali di un eventuale cambio di strumento; poi la strada che la strategia indica per arrivare ai target — accumulare con il risparmio mensile o vendere, il tempo indicativo e la rata come la strategia li stima, senza ricalcolarli — e, se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va verso i nuovi target o va rivisto. Le cifre del piano — versamento, mesi, quote, vendite — le scrive il passo successivo, nella pagina «Il piano operativo»: qui ragiona a parole, niente tabelle di rate né quote per strumento.");
-    expect(review).toContain('senza ricalcolarli');
+    expect(review).toContain("6. **Cosa fare adesso** — i passi concreti, in ordine, con i costi fiscali di un eventuale cambio di strumento; poi la strada che la strategia indica per arrivare ai target — accumulare con il risparmio mensile o vendere, e la rata come la strategia la stima, senza ricalcolarla — e, se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va verso i nuovi target o va rivisto. Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli. Le cifre del piano — versamento, mesi, quote, vendite — le scrive il passo successivo, nella pagina «Il piano operativo»: qui ragiona a parole, niente tabelle di rate né quote per strumento.");
+    expect(review).toContain('senza ricalcolarla');
     expect(review).not.toContain("Il piano esatto lo calcola l'app");
   });
 
@@ -864,11 +878,20 @@ describe("the user's instruments in the contracts and the prompts", () => {
 
     const instruments = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI', PINS).system;
     expect(instruments).toContain('"name" è il nome vero dello strumento, mai il codice.');
-    expect(instruments).toContain("quelli con un ticker non li cerchi: il ticker fissa già listino e valuta; quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.");
+    // 2026-12-08 review: the bare «non li cerchi:» read as no search at all, beside the search order that asks for a
+    // pin's mix, leverage and duration first. The ticker settles the listing only.
+    expect(instruments).toContain("quelli con un ticker non li cerchi per la quotazione: il ticker fissa già listino e valuta (la composizione, la leva o la duration le cerchi come sotto); quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.");
+    expect(instruments).not.toContain('non li cerchi: il ticker');
     expect(instruments).toBe(buildInstrumentsPrompt(other, { ...PROPOSAL, classes: [] }, 'X').system);
 
     const review = buildReviewPrompt(ANSWERS, 'S', 'I', null, { userPins: PINS }).system;
     expect(review).toContain("restano con il nome ESATTO che hanno nella strategia: non li rinomini, non li togli e non ne cambi lo strumento; nella sezione «Gli strumenti» li presenti come scelte dell'utente.");
+    // 2026-12-08 review: the instruments agent omits a code the data do not carry (a held pin); the report never
+    // writes one from memory, and a sub-target with specific assets has no "instrument", as in the strategy.
+    expect(review).toContain("3. **Gli strumenti** — per ogni sotto-target lo strumento consigliato (la borsa, e l'ISIN quando i dati o la ricerca lo riportano; uno che manca non lo scrivi a memoria), perché lui, e se è già in portafoglio;");
+    expect(review).toContain('in ogni sotto-target "instrument" nomina lo strumento scelto (il nome, e l\'ISIN quando i dati o la ricerca lo riportano; uno che manca non lo scrivi a memoria), salvo un sotto-target con asset specifici, che come nella strategia non scrive "instrument";');
+    expect(review).not.toContain('(ISIN e borsa)');
+    expect(review).not.toContain('(nome e ISIN)');
     expect(review).toBe(buildReviewPrompt(other, 'S2', 'I2', { sleeves: [] }).system);
     expect(review).not.toContain('La revisione su richiesta');
 
@@ -917,5 +940,62 @@ describe("the user's instruments in the contracts and the prompts", () => {
     expect(lines).toContain('N1 · Beta · Azioni › Tematici · peso voluto nella sotto-categoria 12,5%');
     expect(lines.slice(-2)).toEqual(['Fuori dal piano (asset specifici non posseduti, senza ticker né ISIN):', 'Gamma']);
     for (const none of [own([], false), own(undefined, false)]) expect(block(none)).not.toMatch(/Fuori dal piano|peso voluto/);
+  });
+});
+
+// ── Three limits seen on the real run of 2026-12-07 (every sub-target pinned and held, one a leveraged 90/60 fund) ──
+describe('the limits of the real run of 2026-12-07', () => {
+  const systems = () => ({
+    strategy: buildStrategyPrompt(ANSWERS, 'DATI').system,
+    interview: buildInterviewPrompt(ANSWERS, 'DATI', { cashflowBlock: 'X', priorPlan: null, previousRounds: [], roundNumber: 1 }).system,
+    instruments: buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system,
+    review: buildReviewPrompt(ANSWERS, 'S', 'I', null).system,
+    revision: buildRevisionPrompt(ANSWERS, 'S', 'I', null, 'R', ['x']).system,
+    plan: buildPlanPrompt(ANSWERS, 'R', 'I', null, { factsBlock: 'F', cashflowBlock: '', accumulationPlan: '' }).system,
+  });
+
+  // The search ran out on re-confirming twenty pinned, held ISINs before the 90/60 of the leveraged fund.
+  // Mutation that turns it red: the old «verifica prima gli strumenti che l'utente NON possiede ancora» put back.
+  it('the instruments contract spends a limited search budget in order: the mix of a leveraged fund, then what is not held or not pinned, the pinned held ones last', () => {
+    const rule = "Una ricerca per strumento, non per sotto-target. Le ricerche sono limitate: spendile in quest'ordine. Prima ciò che i dati dell'app non sanno e da cui il piano dipende, anche per gli strumenti posseduti o fissati: quanto investe in ciascuna classe, e con quale leva, un fondo che usa la leva o unisce più classi (sulla scheda dell'emittente), e la duration di un ETF obbligazionario. Poi gli strumenti che l'utente non possiede ancora o che non ha fissato lui; di quelli che possiede già conferma solo quotazione e ISIN. Per ultimi, per il resto, gli strumenti che il blocco «SCELTE DELL'UTENTE SUI TARGET» segna «posseduto»: nome, ticker e ISIN li copi dai dati dell'utente quando ci sono, senza cercarli; un codice che i dati non riportano lo ometti, e li cerchi solo se restano ricerche.";
+    const all = systems();
+    expect(all.instruments).toContain(rule);
+    // 2026-12-08 review: the data often carries no ISIN for a held pin (the pins print a code only when typed, the
+    // holdings name and ticker), and the mix of a pinned leveraged fund and a held ETF's duration are never pushed last.
+    expect(all.instruments).not.toContain('nome e ISIN vengono dai dati');
+    expect(all.instruments).toContain('vale anche per gli ETF già posseduti');
+    expect(all.instruments).not.toContain("verifica prima gli strumenti che l'utente NON possiede ancora");
+    expect(all.instruments).not.toContain('per primi la quotazione');
+    for (const name of ['strategy', 'interview', 'review', 'revision', 'plan'] as const) expect(all[name], name).not.toContain('Le ricerche sono limitate');
+  });
+
+  // «Nel colloquio hai chiarito tre cose:» followed by four bullets. Mutation that turns it red: the line out of the core.
+  it('every agent is told that a list is never announced with a count', () => {
+    const rule = "Un elenco non si annuncia con il numero delle sue voci, né in lettere né in cifre (mai «tre cose:» o «3 punti:»): l'elenco parla da sé.";
+    for (const [name, system] of Object.entries(systems())) {
+      expect(system, name).toContain(rule);
+      expect(system.split(rule), name).toHaveLength(2);
+    }
+  });
+
+  // «le classi arrivano a target in circa 4-6 mesi» beside an operating plan of 12. Mutation that turns it red: the
+  // sentence out of section 5 or 6, or the strategy's «in quanto tempo all'incirca» put back.
+  it('the strategy, the review and the revision leave the duration to the operating plan; the plan writes it and does not count it as a departure', () => {
+    const rule = "Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli.";
+    const all = systems();
+    for (const name of ['strategy', 'review', 'revision'] as const) expect(all[name], name).toContain(rule);
+    for (const name of ['interview', 'instruments', 'plan'] as const) expect(all[name], name).not.toContain(rule);
+    // 2026-12-08 review: the running plan's «mese 3 di 12» is the block's, and sections 5/6 judge it.
+    for (const name of ['strategy', 'review', 'revision'] as const) expect(all[name], name).not.toContain('Non stimare né riportare');
+    expect(all.strategy).not.toContain("in quanto tempo all'incirca");
+    expect(all.strategy).not.toContain('né il tempo né la rata');
+    expect(all.review).not.toContain('il tempo indicativo');
+    // What they may still say: the instalment's order of magnitude from the cashflow, reached by accumulating.
+    expect(all.strategy).toContain('con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI');
+    // Review of 2026-12-08: a report stored before DURATION_IS_THE_PLANS still writes a duration, and its plan can
+    // still be written — the rule is on what the report says, not on what today's contract makes it say.
+    expect(PLAN_CONTRACT).toContain('in "summary" scrivi perché dura così: se il report non stima una durata, la durata non è uno scarto da scrivere in "departures"; se ne scrive una e la tua è diversa, dillo lì),');
+    expect(PLAN_CONTRACT).not.toContain('il report non la stima, quindi');
+    expect(PLAN_CONTRACT).toContain('"departures": [ string ] (dove il piano si discosta dal report o dalla strategia');
   });
 });

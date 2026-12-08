@@ -6,6 +6,7 @@ import { formatTimePeriodLabel } from '@/lib/utils/formatters';
 import { PerformanceMetrics, TimePeriod } from '@/types/performance';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -260,6 +261,7 @@ export async function POST(request: NextRequest) {
     const { userId, metrics: performanceMetrics, timePeriod } = requestBody;
 
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     const rateLimitResult = checkRateLimit(
       `${userId}:analyze`,

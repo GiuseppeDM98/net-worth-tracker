@@ -16,7 +16,7 @@ import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils
 import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
 import { planConsulenteHandoff } from '@/lib/utils/allocationAdviceHandoff';
 import { findAssetByName } from '@/lib/utils/allocationAdviceApply';
-import { findAssetByIsin, withoutOtherIsins } from '@/lib/utils/instrumentMatch';
+import { findAssetByIsin, withoutOtherIsins, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
 import { isPlanBuyable, isPlanCashFund } from '@/lib/utils/accumulationPlanUtils';
 import { assetClassSequenceIndex, buildHoldings } from '@/lib/utils/allocationUtils';
 import { candidateSaleTaxPerEuro } from '@/lib/utils/saleTax';
@@ -58,6 +58,24 @@ function byClassThenName(a: Asset, b: Asset): number {
 }
 
 /**
+ * The search's candidate behind an instrument to create: by ISIN, else by name — in the prefill's OWN sleeve first,
+ * where the report and the hand-off read it (review of 2026-12-07: one ISIN may sit under two sleeves with two
+ * listings' tickers), then anywhere.
+ */
+export function findPrefillCandidate(
+  prefill: Pick<AssetPrefill, 'name' | 'isin' | 'assetClass' | 'subCategory'>,
+  candidates: InstrumentCandidates | null | undefined
+): InstrumentCandidate | null {
+  const sleeves = candidates?.sleeves ?? [];
+  const ofClass = sleeves.filter((sleeve) => sleeve.assetClass === prefill.assetClass);
+  const own = prefill.subCategory?.trim() ? ofClass.find((sleeve) => norm(sleeve.subTarget) === norm(prefill.subCategory!)) : ofClass[0];
+  const isin = prefill.isin?.trim().toUpperCase();
+  const pick = (list: readonly InstrumentCandidate[]) =>
+    list.find((item) => !!isin && (item.isin ?? '').trim().toUpperCase() === isin) ?? list.find((item) => norm(item.name) === norm(prefill.name));
+  return pick(own?.candidates ?? []) ?? pick(sleeves.flatMap((sleeve) => sleeve.candidates)) ?? null;
+}
+
+/**
  * S — every asset a plan may buy with a value, created empty for a plan, or matched by the report
  * (an instrument sold down to 0 that the report chooses again is matched, never created); M — every
  * money-market fund with a value; N — what the hand-off would create, with the candidate's Yahoo
@@ -88,11 +106,8 @@ export function buildOperatingPlanFacts(input: OperatingPlanFactsInput): Operati
     ...lotOf(asset),
   });
 
-  const allCandidates = (candidates?.sleeves ?? []).flatMap((sleeve) => sleeve.candidates);
   const newInstruments: OperatingPlanInstrument[] = handoff.toCreate.map((row, index) => {
-    const isin = row.prefill.isin?.trim().toUpperCase();
-    const candidate = allCandidates.find((c) => !!isin && (c.isin ?? '').trim().toUpperCase() === isin)
-      ?? allCandidates.find((c) => norm(c.name) === norm(row.prefill.name));
+    const candidate = findPrefillCandidate(row.prefill, candidates);
     // The user's ticker fixes listing and currency: never a candidate's symbol in its place (2026-11-23).
     const symbols = !row.prefill.pinnedTicker && candidate?.yahooSymbols && candidate.yahooSymbols.length > 0
       ? candidate.yahooSymbols

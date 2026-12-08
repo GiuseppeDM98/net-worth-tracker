@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { assertCanAccessAccount, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
+import { assertCanAccessAccount, assertNotDemo, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
 import { parseOr400 } from '@/lib/server/validation';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { allocationAdviceAnswersSchema, interviewSchema, type AllocationAdviceAnswers, type AllocationAdviceInterview } from '@/lib/utils/allocationAdviceProposal';
@@ -58,6 +58,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => ({}))) as { userId?: unknown; stage?: unknown; answers?: unknown; request?: unknown; interview?: unknown; revision?: unknown };
     const ownerId = typeof body.userId === 'string' ? body.userId : null;
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     // No stage is the first one (an older client); a stage outside the run's stages, the revise and the interview is a bad request.
     const stage: AllocationAdviceRunStage | 'interview' | null =

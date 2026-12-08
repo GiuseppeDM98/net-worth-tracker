@@ -176,7 +176,10 @@ snapshot route's client mutation invalidates `dashboard.overview` (`useCreateSna
 declared blind spots: `lib/services/dividendService.ts › deleteUpcomingFinalPremiumForAsset` deletes the row
 linked to an upcoming final premium with no invalidation (such a row exists only for a premium dated today or
 earlier; ESP-32 adds the invalidation), and the dev-only dummy generators
-(`lib/services/dummySnapshotGenerator.ts`, `dummyDataService.ts`) invalidate nothing.
+(`lib/services/dummySnapshotGenerator.ts`, `dummyDataService.ts`) invalidate nothing. The demo's seed
+(`scripts/seedDemoAccount.mts`, since 2026-12-07) writes outside the app and needs no invalidation: it deletes
+`dashboardOverviewSummaries/{demoUid}` with the rest of the lists of `scripts/mirrorCollections.ts`, and the app
+recomputes it.
 
 ### 4.2 The rule — `lib/utils/primiPassi.ts` (new, written here; contract C2)
 

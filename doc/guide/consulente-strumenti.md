@@ -19,7 +19,8 @@
   sentence (`describeDroppedInstruments`), the prompts' block (`formatUserPinsForPrompt`).
 - `lib/utils/instrumentMatch.ts` — the instrument a report names against the candidates and the assets
   (`splitNamed`, `splitInstrumentList`, `matchNamedInstrument`): ONE rule for the hand-off and the exposure.
-- `lib/utils/proposalExposure.ts` — money → exposure (`computeProposalExposure`, `buildAppliedTargets`, `exposureToAssetFields`).
+- `lib/utils/proposalExposure.ts` — money → exposure (`computeProposalExposure`, `planAppliedTargets` with its
+  `LegRename`s, `buildAppliedTargets`, `planLegNames`, `fundLegName`, `exposureToAssetFields`).
 - The field in Impostazioni: doc/guide/impostazioni.md § The «Ticker o ISIN» of a leaf.
 - **Suites to run after a change here**: `__tests__/targetInstruments.test.ts`, `subTargetEditor.test.tsx`, `assistantTargetsBlock.test.ts`, `instrumentMatch.test.ts`,
   `proposalExposure.test.ts`, and the
@@ -75,6 +76,11 @@
 
 ## Money and exposure — a fund with leverage (owner, 2026-12-03)
 
+- **The owner types the same thing the Consulente writes** (2026-12-07): the instrument form takes a composite ETF's legs
+  as exposure per 100 € (90 + 60) and stores `composition` 60/40 × `leverageRatio` 1,5 — the document «Applica» creates
+  (`lib/utils/compositionExposure.ts`, doc/guide/patrimonio.md § Two-Step Create Dialogs). And a plan typed by hand as
+  money is converted by Impostazioni's «Converti in esposizione» through this section's own functions
+  (`computeProposalExposure`, `buildAppliedTargets`; doc/guide/impostazioni.md).
 - **Two measures, never compared as one.** The proposal splits MONEY (its classes sum to 100); Allocazione and its targets read
   EXPOSURE (`expandAssetExposure`: composition × `leverageRatio` over the market base). 100 € of a fund that invests 90 in
   equities and 60 in bond futures are 90 and 60: composition 60/40, leverage 1,5. The invariant, held by
@@ -85,8 +91,39 @@
   will count it so, and the report says it (`unrecorded`).
 - **`buildAppliedTargets` is `buildTargetsFromProposal` read as exposure**; with plain instruments it returns the SAME document. Above
   100 the sum is a target leverage (`deriveTargetLeverageRatio`). A leg in another class is a sub-category of that class, named
-  as the instrument's own without its code, when the class has sub-categories; a recorded leg goes where the user filed it.
+  by `fundLegName` (below) when the class has sub-categories; a recorded leg goes where the user filed it.
   Pins stay on their level, never on the leg.
+- **A fund's leg in another class is named by the fund's TICKER** (`fundLegName`, owner, 2026-12-07: «NTSG», not a
+  description): the stem of `displayTicker`, else of `ticker`, before the first dot, space or hyphen
+  («NTSG-ETFP.MI» is «NTSG»), upper case; the name without its code when there is no ticker or the stem is an ISIN. One rule for a fund the Consulente CREATES
+  (`exposureToAssetFields` gives the new leg that name) and for one already HELD.
+- **«Applica» names a HELD fund's leg in Patrimonio, then writes the targets** (owner, 2026-12-07, in place of the
+  block of the same morning). A held fund whose leg in another, divided class carries NO sub-category would get a row
+  nothing carries (0 € held, «compra» for ever, money sent to it by «Versa»). `planAppliedTargets` returns the targets
+  AND the `LegRename`s (`assetId`, `legIndex` — null for a leveraged asset with no composition, which takes
+  `subCategory` on the asset itself —, the class, the name); the page says each one under the tick «I target»
+  (`describeAppliedLegNames`, `data-leg-name`: «In Patrimonio la parte in Obbligazioni di «X» prende la sottocategoria
+  «ORNI», la stessa riga dei target.»). The click re-plans on the settings it has just read and writes the LEGS FIRST
+  (`applyAssetSubCategoryPatches` of `subCategoryRenameService`, on the server's copy of the assets, reason
+  `advice_leg_named`), then the targets: a failure in between leaves a named leg with no row, which the next «Applica»
+  reads as already named. `planLegNames` on the fresh assets: a leg already named as wanted is no patch; a leg named
+  otherwise meanwhile, moved to another class or gone means `changed` — nothing is written (`PatrimonioChanged`,
+  `APPLY_PATRIMONIO_CHANGED`), assets and settings are re-read. A rename is planned only for what the targets WRITE: not
+  for a leg in a class the proposal does not divide, one with a name of its own, a sleeve at 0% (the fund is being sold)
+  or a leg in a fixed reserve. Two funds on one sleeve take two rows, one per ticker. **Every copy of the instrument
+  is named** (`copiesOf`: the same ISIN, else the same ticker — one row per holder or per broker): the report finds
+  one of them, the row counts them all; a copy already named gives the others its name as it is spelled, whichever
+  copy the report found (`legsOfHeld`). The invariant above holds after
+  the naming, and a second «Applica» plans no rename (`__tests__/proposalExposure.test.ts`,
+  `e2e/allocation.consulente.plan.spec.ts`). Impostazioni's «Converti in esposizione» writes no asset and keeps
+  refusing (`findAppliedTargetsObstacle` = the first rename; `unnamed-leg` of `lib/utils/targetsExposure.ts`).
+  **A fund the plan CREATES takes the name at the click, not from the stored plan** (`foreignLegNameOf` in
+  `buildAdvicePlan`, on `document.instruments.candidates`; the candidate by `findPrefillCandidate`, the fund's own
+  sleeve first — one ISIN may sit under two sleeves with two listings' tickers): an operating plan written before this rule carries the
+  old name on the leg, and the row would be written under today's. **Blind spot, older than this rule**: a held
+  instrument the proposal files under a sub-category of its OWN class that Patrimonio does not record there (a plain
+  ETF with no sub-category, a fund's own-class leg with none) is not moved by «Applica» — its row reads 0 € until the
+  user files it.
 - **What carries a mix is created as a fund** (`carriesMix`, owner, 2026-12-03): type `etf` with its `composition` and
   `leverageRatio`, whatever its level (a specific asset of Azioni or Obbligazioni, an Italian ISIN) and its quote say, because
   the targets already count that exposure; never priced as a bond, also from a plan stored before (`isIsinPricedBond`).

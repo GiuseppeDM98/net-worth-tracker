@@ -228,7 +228,7 @@ ORDINE DI LAVORO
    il documento che li numera: `grep -rn -E "decision[s]? [0-9]+|decisione [0-9]+|README
    § ?[0-9]|ESP-[0-9]{2} § [0-9]+|criterion [0-9]+" scripts lib __tests__ e2e components
    app types contexts` (il 2026-12-07 due righe, entrambe di prima della serie —
-   `lib/services/assetService.ts:950` e `components/assets/AssetDialog.tsx:2016` — da non
+   `lib/services/assetService.ts:950` e `components/assets/AssetDialog.tsx:2043` — da non
    toccare) e lo stesso su CLAUDE.md, AGENTS.md, WORKFLOW.md, DESIGN.md, README.md e
    doc/guide/ (una riga, `doc/guide/patrimonio-strumenti.md:47`, «owner's decision
    2026-09-27»: una data, non un numero, da non toccare); le scelte di § 4 con `grep -rn

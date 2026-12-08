@@ -11,8 +11,9 @@
 import type { Asset, AssetAllocationTarget, AssetClass, AssetComposition, AssetPrefill, SubCategoryTarget } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import { buildTargetsFromProposal } from '@/lib/utils/allocationAdviceApply';
-import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
+import { isIsin } from '@/lib/utils/instrumentCodes';
 import { matchNamedInstrument, splitInstrumentList, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
+import type { SubCategoryRenamePatch } from '@/lib/utils/subCategoryRename';
 import { findLeafAsset, isPinnedLeaf, listTargetLeaves, nameWithoutCode } from '@/lib/utils/targetInstruments';
 
 /** Percent of the money put in the instrument, by class: { equity: 90, bonds: 60 }. */
@@ -35,18 +36,30 @@ export function usableExposure(mix: ExposureMix | undefined, own: AssetClass): E
   return plain ? null : Object.fromEntries(entries);
 }
 
-/** The sub-category a leg takes in ANOTHER class: the instrument's own, without the code in its parentheses. */
-const legName = (subTarget: string, own: string) => nameWithoutCode(subTarget) || (ASSET_CLASS_LABELS[own] ?? own);
+/**
+ * The sub-category a fund's leg takes in ANOTHER class when it carries none (owner, 2026-12-07): the fund's
+ * ticker without its exchange or its listing's segment («NTSG.MI» and «NTSG-ETFP.MI» → «NTSG»; the alias the user
+ * gave it first), else its name without
+ * the code in its parentheses — a row that says at once what it is. ONE rule for a fund already held
+ * (`readProposal`, and the leg «Applica» names in Patrimonio) and for one the Consulente creates
+ * (`exposureToAssetFields`): the targets' row and the leg that carries it agree by construction.
+ */
+export function fundLegName(fund: { ticker?: string | null; displayTicker?: string | null; name: string }): string {
+  const stem = (fund.displayTicker?.trim() || fund.ticker?.trim() || '').split(/[.\s-]/)[0].toUpperCase();
+  return /^[A-Z0-9][A-Z0-9-]{0,11}$/.test(stem) && !isIsin(stem) ? stem : nameWithoutCode(fund.name);
+}
 
 /**
  * What the asset form would hold for this mix: {equity: 90, bonds: 60} → 60/40 with leverage 1,5. The legs' shares
  * sum to 100 at two decimals. `hasSleeves` says which classes have sub-categories in the proposal: a leg in a class
- * without them carries none.
+ * without them carries none; in one with them, a leg outside the fund's own class takes `otherLegName`
+ * (`fundLegName` of the candidate — the very name `buildAppliedTargets` gives its row).
  */
 export function exposureToAssetFields(
   mix: ExposureMix,
   own: AssetClass,
   subCategory: string,
+  otherLegName: string,
   hasSleeves: (assetClass: AssetClass) => boolean
 ): { composition?: AssetComposition[]; leverageRatio?: number } {
   const entries = entriesOf(mix);
@@ -55,7 +68,7 @@ export function exposureToAssetFields(
   const out: { composition?: AssetComposition[]; leverageRatio?: number } = leverage > 1 ? { leverageRatio: leverage } : {};
   if (entries.length === 1 && entries[0][0] === own) return out;
   const composition = entries.map(([assetClass, pct]): AssetComposition => {
-    const sub = assetClass === own ? subCategory : hasSleeves(assetClass) ? legName(subCategory, own) : '';
+    const sub = assetClass === own ? subCategory : hasSleeves(assetClass) ? otherLegName : '';
     return { assetClass, percentage: round2((pct / total) * 100), ...(sub ? { subCategory: sub } : {}) };
   });
   const residue = round2(100 - composition.reduce((sum, leg) => sum + leg.percentage, 0));
@@ -67,15 +80,72 @@ export function exposureToAssetFields(
 export const carriesMix = (fields: Pick<AssetPrefill, 'composition' | 'leverageRatio'>): boolean =>
   fields.composition !== undefined || fields.leverageRatio !== undefined;
 
-interface Leg { assetClass: AssetClass; subCategory?: string; pct: number }
+/** A HELD instrument's leg that carries no sub-category; `legIndex` null: the instrument has no composition, the leg is itself. */
+interface NamelessLeg {
+  assetId: string;
+  assetName: string;
+  legIndex: number | null;
+}
+
+interface Leg {
+  assetClass: AssetClass;
+  subCategory?: string;
+  pct: number;
+  /** With no `subCategory`: the name the leg takes in a class that is not its instrument's (`fundLegName`). */
+  fallbackName?: string;
+  /**
+   * The held legs with NO sub-category this was read from — what «Applica» names in Patrimonio
+   * (`planAppliedTargets`). Beside a `subCategory` when another copy of the instrument, or another leg merged
+   * into this one, already carries the name.
+   */
+  nameless?: NamelessLeg[];
+}
 
 /** The legs of an asset as Allocazione reads it (`expandAssetExposure`), in percent of its value; null when plain. */
 function legsOfAsset(asset: Asset): Leg[] | null {
   const leverage = asset.leverageRatio ?? 1;
+  const unnamed = (subCategory: string | undefined, legIndex: number | null) =>
+    subCategory?.trim() ? {} : { fallbackName: fundLegName(asset), nameless: [{ assetId: asset.id, assetName: asset.name, legIndex }] };
   if (!asset.composition || asset.composition.length === 0) {
-    return leverage > 1 ? [{ assetClass: asset.assetClass, subCategory: asset.subCategory, pct: 100 * leverage }] : null;
+    if (!(leverage > 1)) return null;
+    return [{ assetClass: asset.assetClass, subCategory: asset.subCategory, pct: 100 * leverage, ...unnamed(asset.subCategory, null) }];
   }
-  return asset.composition.map((leg) => ({ assetClass: leg.assetClass, subCategory: leg.subCategory, pct: leg.percentage * leverage }));
+  return asset.composition.map((leg, index) => ({
+    assetClass: leg.assetClass,
+    subCategory: leg.subCategory,
+    pct: leg.percentage * leverage,
+    ...unnamed(leg.subCategory, index),
+  }));
+}
+
+/**
+ * The other rows of Patrimonio that are the SAME instrument — one per holder, or per broker: the same ISIN, else
+ * (neither has one) the same ticker. The report finds one of them; the targets' row counts them all.
+ */
+function copiesOf(asset: Asset, assets: readonly Asset[]): Asset[] {
+  const isinOf = (item: Asset) => (item.isin ?? '').replace(/\s+/g, '').toUpperCase();
+  const tickerOf = (item: Asset) => (item.ticker ?? '').trim().toUpperCase();
+  const [isin, ticker] = [isinOf(asset), tickerOf(asset)];
+  return assets.filter((other) => other.id !== asset.id && (isin !== '' ? isinOf(other) === isin : isinOf(other) === '' && ticker !== '' && tickerOf(other) === ticker));
+}
+
+/**
+ * `legsOfAsset`, with the instrument's other copies read beside it: their nameless legs join its own, and a
+ * name one of them already carries becomes the leg's — one row for all of them, whichever copy the report found.
+ */
+function legsOfHeld(asset: Asset, assets: readonly Asset[]): Leg[] | null {
+  const legs = legsOfAsset(asset);
+  if (!legs) return null;
+  for (const copy of copiesOf(asset, assets)) {
+    const theirs = legsOfAsset(copy);
+    if (!theirs || theirs.length !== legs.length) continue;
+    theirs.forEach((leg, index) => {
+      if (leg.assetClass !== legs[index].assetClass) return;
+      if (leg.nameless) legs[index] = { ...legs[index], nameless: [...(legs[index].nameless ?? []), ...leg.nameless] };
+      else if (!legs[index].subCategory?.trim() && leg.subCategory?.trim()) legs[index] = { ...legs[index], subCategory: leg.subCategory };
+    });
+  }
+  return legs;
 }
 
 export interface ExposureSources {
@@ -136,17 +206,25 @@ function readProposal(proposal: AllocationAdviceProposal, sources: ExposureSourc
 
       const legs = new Map<string, Leg>();
       const add = (leg: Leg) => {
-        const key = `${leg.assetClass}|${norm(leg.subCategory ?? '')}`;
+        // A nameless leg in ANOTHER class is its fund's own row: two funds on one sleeve never share a name.
+        const name = leg.subCategory?.trim() || (leg.assetClass === cls.assetClass ? '' : leg.fallbackName ?? '');
+        const key = `${leg.assetClass}|${norm(name)}`;
         const found = legs.get(key);
-        if (found) found.pct += leg.pct;
-        else legs.set(key, { ...leg });
+        if (found) {
+          found.pct += leg.pct;
+          if (leg.nameless) found.nameless = [...(found.nameless ?? []), ...leg.nameless];
+          // The name one of them carries is the row's: the nameless ones beside it take it as it is spelled.
+          if (!found.subCategory?.trim() && leg.subCategory?.trim()) found.subCategory = leg.subCategory;
+        } else legs.set(key, { ...leg });
       };
       let special = false;
       for (const part of parts) {
         const found = usableExposure(part.candidate?.exposure, cls.assetClass);
-        const recorded = part.asset ? legsOfAsset(part.asset) : null;
+        const recorded = part.asset ? legsOfHeld(part.asset, assets) : null;
+        // A mix exists only on a candidate: the fund the Consulente creates takes its name from the same object.
+        const created = part.candidate ? fundLegName(part.candidate) : undefined;
         const own: Leg[] = recorded
-          ?? (!part.asset && found ? entriesOf(found).map(([assetClass, pct]) => ({ assetClass, pct })) : null)
+          ?? (!part.asset && found ? entriesOf(found).map(([assetClass, pct]) => ({ assetClass, pct, fallbackName: created })) : null)
           ?? [{ assetClass: cls.assetClass, pct: 100 }];
         for (const leg of own) add({ ...leg, pct: leg.pct * part.share });
         if (recorded || found) {
@@ -186,14 +264,38 @@ export function computeProposalExposure(proposal: AllocationAdviceProposal, sour
 }
 
 /**
- * The targets «Applica» writes: `buildTargetsFromProposal` read as exposure. A leg in another class becomes a
- * sub-category of that class under the instrument's own name, when the class has sub-categories; the user's specific
- * assets and codes stay where they are. With plain instruments only, the same document as before.
+ * One HELD instrument's leg with no sub-category, and the name it takes (2026-12-07). `legIndex` is the leg's
+ * place in `composition`; null when the instrument has none and the leg is the instrument's own `subCategory`.
  */
-export function buildAppliedTargets(proposal: AllocationAdviceProposal, sources: ExposureSources): AssetAllocationTarget {
+export interface LegRename {
+  assetId: string;
+  assetName: string;
+  legIndex: number | null;
+  assetClass: AssetClass;
+  subCategory: string;
+}
+
+/**
+ * What the tick «I target» writes: the targets, and the legs it names in Patrimonio so that each new row has its
+ * holder.
+ *
+ * `targets` is `buildTargetsFromProposal` read as exposure. A leg in another class becomes a sub-category of
+ * that class when the class has sub-categories: under the name the leg carries, else under its fund's
+ * (`fundLegName`). The user's specific assets and codes stay where they are. With plain instruments only, the
+ * same document as before.
+ *
+ * `renames` (owner, 2026-12-07) is every HELD leg that carries NO sub-category and lands on a row the targets
+ * write — a leg that carries money (a sleeve at 0% leaves no row) into another class they rewrite (divided,
+ * and not a fixed reserve) —, on every copy of the instrument Patrimonio holds (`copiesOf`). The row is named
+ * after the fund, or as a copy already named spells it, and nothing in Patrimonio carries that name: left
+ * alone it would read 0 € held, «compra» for ever, with «Versa» and the plan of accumulation sending money to
+ * it. «Applica» writes the name on the leg (`planLegNames`), the legs BEFORE the targets. Once written the leg
+ * carries the row's name, so the same proposal gives the same targets and nothing left to name.
+ */
+export function planAppliedTargets(proposal: AllocationAdviceProposal, sources: ExposureSources): { targets: AssetAllocationTarget; renames: LegRename[] } {
   const base = buildTargetsFromProposal(proposal, sources.userTargets);
   const { allotted } = readProposal(proposal, sources);
-  if (!allotted.some((item) => item.legs !== null)) return base;
+  if (!allotted.some((item) => item.legs !== null)) return { targets: base, renames: [] };
 
   const sleeved = (assetClass: string) => Object.keys(base[assetClass]?.subTargets ?? {}).length > 0;
   // The proposal's own sub-categories first, in its order.
@@ -201,17 +303,26 @@ export function buildAppliedTargets(proposal: AllocationAdviceProposal, sources:
   for (const { assetClass, subTarget } of allotted) {
     if (sleeved(assetClass)) totals.set(assetClass, (totals.get(assetClass) ?? new Map<string, number>()).set(subTarget, 0));
   }
-  const add = (assetClass: AssetClass, subCategory: string, pct: number) => {
+  /** Adds to the row and returns the name it is kept under: a row of the same name in another case is the same row. */
+  const add = (assetClass: AssetClass, subCategory: string, pct: number): string => {
     const subs = totals.get(assetClass) ?? new Map<string, number>();
     const key = [...subs.keys()].find((name) => norm(name) === norm(subCategory)) ?? subCategory;
     subs.set(key, (subs.get(key) ?? 0) + pct);
     totals.set(assetClass, subs);
+    return key;
   };
+  const renames = new Map<string, LegRename>();
   for (const item of allotted) {
     for (const leg of item.legs ?? [{ assetClass: item.assetClass, pct: 100 } as Leg]) {
       const own = leg.assetClass === item.assetClass;
-      const sub = !sleeved(leg.assetClass) ? '' : leg.subCategory?.trim() || (own ? item.subTarget : legName(item.subTarget, item.assetClass));
-      add(leg.assetClass, sub, (item.moneyPct * leg.pct) / 100);
+      const carried = leg.subCategory?.trim();
+      const sub = !sleeved(leg.assetClass) ? '' : carried || (own ? item.subTarget : leg.fallbackName ?? nameWithoutCode(item.subTarget));
+      const pct = (item.moneyPct * leg.pct) / 100;
+      const row = add(leg.assetClass, sub, pct);
+      // The rows a fixed reserve keeps are not rewritten below: nothing to name there.
+      // A leg with a name of its own has nothing nameless beside it, unless another copy of its instrument has.
+      if (own || row === '' || !(pct > 0) || base[leg.assetClass]?.useFixedAmount) continue;
+      for (const held of leg.nameless ?? []) renames.set(`${held.assetId}|${held.legIndex}`, { ...held, assetClass: leg.assetClass, subCategory: row });
     }
   }
 
@@ -239,5 +350,58 @@ export function buildAppliedTargets(proposal: AllocationAdviceProposal, sources:
     });
     targets[assetClass] = { ...before, targetPercentage: round2(total), subCategoryConfig: { enabled: true, categories: names }, subTargets };
   }
-  return targets;
+  return { targets, renames: [...renames.values()] };
+}
+
+/** The targets «Applica» writes (`planAppliedTargets`), for the readers that write no instrument. */
+export function buildAppliedTargets(proposal: AllocationAdviceProposal, sources: ExposureSources): AssetAllocationTarget {
+  return planAppliedTargets(proposal, sources).targets;
+}
+
+/** Why the applied targets must not be written as they are: the class the nameless leg lands in, and whose leg it is. */
+export interface AppliedTargetsObstacle {
+  assetClass: AssetClass;
+  instrument: string;
+}
+
+/**
+ * The first leg `planAppliedTargets` would have to name, as a REFUSAL: for a reader that writes targets and
+ * never an instrument — Impostazioni's «Converti in esposizione», whose targets are then saved by the page's
+ * own «Salva» (review of 2026-12-07). There the cure is the user's, in Patrimonio: name the leg. Null when
+ * there is none. («Applica» names the leg itself and has no obstacle.)
+ */
+export function findAppliedTargetsObstacle(proposal: AllocationAdviceProposal, sources: ExposureSources): AppliedTargetsObstacle | null {
+  const [first] = planAppliedTargets(proposal, sources).renames;
+  return first ? { assetClass: first.assetClass, instrument: first.assetName } : null;
+}
+
+/**
+ * The renames as the patches of their instruments, read on the assets AS THE SERVER HOLDS THEM at the click.
+ * A leg that already carries the wanted name needs nothing (the same click again). One that carries ANOTHER
+ * name, sits elsewhere or is gone says Patrimonio changed since the page read it: `changed`, and the caller
+ * writes nothing — the targets it is about to write were computed on the old reading.
+ */
+export function planLegNames(
+  assets: ReadonlyArray<Pick<Asset, 'id' | 'assetClass' | 'subCategory' | 'composition'>>,
+  renames: readonly LegRename[]
+): { patches: SubCategoryRenamePatch[]; changed: boolean } {
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  const patches = new Map<string, SubCategoryRenamePatch>();
+  let changed = false;
+  for (const rename of renames) {
+    const asset = byId.get(rename.assetId);
+    const composite = (asset?.composition?.length ?? 0) > 0;
+    const leg = rename.legIndex === null ? (composite ? undefined : asset) : asset?.composition?.[rename.legIndex];
+    const current = leg && leg.assetClass === rename.assetClass ? leg.subCategory?.trim() ?? '' : null;
+    if (!asset || current === null || (current !== '' && current !== rename.subCategory)) {
+      changed = true;
+      continue;
+    }
+    if (current === rename.subCategory) continue;
+    const patch = patches.get(asset.id) ?? { assetId: asset.id };
+    if (rename.legIndex === null) patch.subCategory = rename.subCategory;
+    else patch.composition = (patch.composition ?? asset.composition!).map((item, index) => (index === rename.legIndex ? { ...item, subCategory: rename.subCategory } : item));
+    patches.set(asset.id, patch);
+  }
+  return changed ? { patches: [], changed } : { patches: [...patches.values()], changed };
 }

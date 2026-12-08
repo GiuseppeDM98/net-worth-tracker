@@ -26,8 +26,20 @@ vi.mock('firebase/firestore', () => ({
   deleteField: vi.fn(),
 }));
 
-import { compareAllocations, deriveTargetLeverageRatio } from '@/lib/services/assetAllocationService';
+import { compareAllocations, deriveTargetLeverageRatio, getDefaultTargets } from '@/lib/services/assetAllocationService';
 import { applyRebalanceBand } from '@/lib/utils/allocationUtils';
+import { findSliceTargetProblem, sliceSettings } from '@/lib/utils/settingsDraft';
+import { findSubCategoryRenames } from '@/lib/utils/subCategoryRename';
+
+describe('getDefaultTargets — what a new account starts from', () => {
+  // The registration writes them with no form in between: they must pass the rules «Salva» enforces
+  // (a code on one row only, since 2026-12-07) and carry no rename for the first «Salva» to propagate.
+  it('passes the validation of Impostazioni and renames nothing', () => {
+    const slice = sliceSettings(null, getDefaultTargets()).allocazione;
+    expect(findSliceTargetProblem(slice)).toBeNull();
+    expect(findSubCategoryRenames(slice)).toEqual([]);
+  });
+});
 
 let assetSeq = 0;
 function makeAsset(overrides: Partial<Asset> = {}): Asset {
@@ -287,5 +299,110 @@ describe('compareAllocations — the residual sleeve of an unclassified holding'
     ];
     const result = compareAllocations(classified, withSubTargets());
     expect(result.bySubCategory['equity:Senza sottocategoria']).toBeUndefined();
+  });
+
+  it('marks the residual row as untargeted, so no consumer reads its zero as a target', () => {
+    expect(compareAllocations(holdings(), withSubTargets()).bySubCategory['equity:Senza sottocategoria'].untargeted).toBe(true);
+  });
+});
+
+describe('compareAllocations — a held sub-category the targets do not name (2026-12-07)', () => {
+  // A sleeve renamed in Impostazioni, a typo, a different case: the instrument keeps its old
+  // sub-category, the class total counts it, and until this row its euros were on no line.
+  const targetsOf = (): AssetAllocationTarget => ({
+    equity: { targetPercentage: 100, subTargets: { World: 70, Emergenti: 30 } },
+  });
+  const held = () => [
+    makeAsset({ assetClass: 'equity', subCategory: 'World', quantity: 70, currentPrice: 1000 }),
+    makeAsset({ assetClass: 'equity', subCategory: 'Tematici', quantity: 20, currentPrice: 1000 }),
+    makeAsset({ assetClass: 'equity', subCategory: 'emergenti', quantity: 10, currentPrice: 1000 }),
+  ];
+
+  it('states it as a row of its own name, with no target and no verdict', () => {
+    const row = compareAllocations(held(), targetsOf()).bySubCategory['equity:Tematici'];
+    expect(row).toMatchObject({ currentValue: 20000, targetPercentage: 0, targetValue: 0, difference: 0, differenceValue: 0, action: 'OK', untargeted: true });
+    expect(row.currentPercentage).toBeCloseTo(20, 6);
+  });
+
+  it('shows a name that differs from a target only by its case beside the target it misses', () => {
+    const result = compareAllocations(held(), targetsOf());
+    expect(result.bySubCategory['equity:emergenti']).toMatchObject({ currentValue: 10000, untargeted: true });
+    expect(result.bySubCategory['equity:Emergenti']).toMatchObject({ currentValue: 0, targetPercentage: 30 });
+    expect(result.bySubCategory['equity:Emergenti'].untargeted).toBeUndefined();
+  });
+
+  it('puts every euro of the class on a row', () => {
+    const result = compareAllocations(held(), targetsOf());
+    const rows = Object.values(result.bySubCategory);
+    expect(rows.reduce((sum, row) => sum + row.currentValue, 0)).toBe(result.byAssetClass.equity.currentValue);
+    expect(rows.reduce((sum, row) => sum + row.currentPercentage, 0)).toBeCloseTo(100, 6);
+  });
+
+  it('keeps the flag through the band', () => {
+    const banded = applyRebalanceBand(compareAllocations(held(), targetsOf()), { type: 'fixed', pp: 5 });
+    expect(banded.bySubCategory['equity:Tematici']).toMatchObject({ untargeted: true, action: 'OK' });
+  });
+
+  it('adds no row to a class whose targets have no sub-categories', () => {
+    const result = compareAllocations(held(), targets({ equity: 100 }));
+    expect(result.bySubCategory).toEqual({});
+  });
+});
+
+describe('compareAllocations — a sleeve’s chip and its euro gap sit on one base (2026-12-07)', () => {
+  // The euro gap of a sleeve is measured against its share of the class's TARGET. Its chip used to come
+  // from its share of the class as HELD: with the class off target the two disagreed — «COMPRA · 0 €»,
+  // «OK · +12.000 €». The drift that decides the chip is now that same gap, in points of the class's target.
+  const twoSleeves = (): AssetAllocationTarget => ({
+    equity: { targetPercentage: 60, subTargets: { World: 50, Emergenti: 50 } },
+    bonds: { targetPercentage: 40 },
+  });
+  const portfolio = (world: number, emerging: number, bonds: number) => [
+    makeAsset({ assetClass: 'equity', subCategory: 'World', quantity: world, currentPrice: 1000 }),
+    makeAsset({ assetClass: 'equity', subCategory: 'Emergenti', quantity: emerging, currentPrice: 1000 }),
+    makeAsset({ assetClass: 'bonds', type: 'bond', quantity: bonds, currentPrice: 1000 }),
+  ];
+
+  it('reads COMPRA on a sleeve at its share of a class that is short', () => {
+    // Azioni 40k against 60k: World holds half of the class, as asked, and is 10k short of its 30k.
+    const world = compareAllocations(portfolio(20, 20, 60), twoSleeves()).bySubCategory['equity:World'];
+    expect(world.currentPercentage).toBeCloseTo(50, 6); // still its share of the class held
+    expect(world.differenceValue).toBe(-10000);
+    expect(world.difference).toBeCloseTo((-10000 / 60000) * 100, 6);
+    expect(world.action).toBe('COMPRA');
+  });
+
+  it('reads VENDI on a sleeve at its share of a class that is long', () => {
+    const world = compareAllocations(portfolio(40, 40, 20), twoSleeves()).bySubCategory['equity:World'];
+    expect(world.differenceValue).toBe(10000);
+    expect(world.action).toBe('VENDI');
+  });
+
+  it('is the difference of the two shares when the class sits on its target', () => {
+    // Azioni 60k on 60k: World 36k is 60% against 50%.
+    const world = compareAllocations(portfolio(36, 24, 40), twoSleeves()).bySubCategory['equity:World'];
+    expect(world.difference).toBeCloseTo(10, 6);
+    expect(world.differenceValue).toBe(6000);
+  });
+
+  it('never puts a chip against the sign of the euros, before or after a band', () => {
+    for (const [world, emerging, bonds] of [[20, 20, 60], [40, 40, 20], [36, 24, 40], [10, 50, 40], [0, 0, 100], [50, 0, 50]]) {
+      const plain = compareAllocations(portfolio(world, emerging, bonds), twoSleeves());
+      for (const result of [plain, applyRebalanceBand(plain, { type: 'fixed', pp: 1 }), applyRebalanceBand(plain, { type: 'rule525' })]) {
+        for (const row of Object.values(result.bySubCategory)) {
+          if (row.action === 'COMPRA') expect(row.differenceValue).toBeLessThan(0);
+          if (row.action === 'VENDI') expect(row.differenceValue).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('falls back on the share of the class held when the class has no target value', () => {
+    const zeroClass: AssetAllocationTarget = {
+      equity: { targetPercentage: 0, subTargets: { World: 50, Emergenti: 50 } },
+      bonds: { targetPercentage: 100 },
+    };
+    const world = compareAllocations(portfolio(30, 10, 60), zeroClass).bySubCategory['equity:World'];
+    expect(world.difference).toBeCloseTo(25, 6); // 75% of the class held against 50%
   });
 });

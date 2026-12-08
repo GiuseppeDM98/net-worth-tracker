@@ -9,9 +9,8 @@ import type { RiskFreeMonth } from '@/lib/utils/riskFreeRate';
  *
  * The source is the ECB Data Portal — the long-term interest rate for convergence purposes, Italy,
  * a monthly average published one to two months behind, history from 1991. No key. It is public
- * data shared by every account: one document, `ecb-rate-cache/italy-10y`, beside the deposit
- * facility rate (ecbRatesService.ts) and under the same Firestore rule (signed-in read, no client
- * write).
+ * data shared by every account: one document, `ecb-rate-cache/italy-10y`, under the collection's
+ * Firestore rule (signed-in read, no client write).
  *
  * Only the snapshot cron calls the ECB (`refreshBtpYieldIfStale`); the route a page reads
  * (`/api/benchmarks/btp-yield`) reads the document and nothing else, so a user's request never
