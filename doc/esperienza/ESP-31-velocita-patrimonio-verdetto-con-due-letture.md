@@ -8,12 +8,14 @@
 ## 1. The problem today (evidence on the code)
 
 - **«Posizioni» waits for five reads before it prints anything**: assets, the overview, the snapshots, the
-  ledger's meta, the loans' instalments (`app/dashboard/assets/page.tsx:642-645`). The instalments are a
-  waterfall: their read needs the debts' ids, which come from the assets (385–389).
+  ledger's meta, the loans' instalments (`app/dashboard/assets/page.tsx:638-641`). The instalments are a
+  waterfall: their read needs the debts' ids, which come from the assets (381–385). The stale-price sub-line of an
+  instrument's row (`lib/utils/quoteFreshness.ts › resolveQuoteWarning`, since 2026-12-07) is not a sixth read:
+  `Asset.lastQuoteAt` rides on the asset document.
 - **The verdict and the strip read two of the five.** `buildPatrimonioVerdict` takes the overview and counts
-  derived from the assets (464–482); the strip is `selectPatrimonioStrip({ gains, cash })` (679), both from the
-  assets (430, 432). The snapshots feed the Δ columns (434), the meta the trade affordances (253), the
-  instalments the «Mutuo» tiles (391–428).
+  derived from the assets (460–478); the strip is `selectPatrimonioStrip({ gains, cash })` (675), both from the
+  assets (426, 428). The snapshots feed the Δ columns (430), the meta the trade affordances (248), the
+  instalments the «Mutuo» tiles (387–424).
 - On `4g-lento` the first figure is printed 8594 ms after navigation, 2892 ms after Auth (5702). The overview's
   own page prints 383 ms after Auth; a page with one read (Hall of Fame) 1482 ms.
 - `doc/guide/patrimonio.md` (121) states the rule being changed: «Posizioni waits for every query its tiles
@@ -86,7 +88,7 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 
 ### 4.2 `app/dashboard/assets/page.tsx`
 
-- 642–645:
+- 638–641:
 
 ```ts
   const stage = resolvePatrimonioStage({ loadingAssets, loadingOverview, loadingSnapshots, loadingLedgerMeta: isLedgerMetaLoading, loadingMortgage });
@@ -96,7 +98,7 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 
   The comment above them is rewritten to say the two stages. ESP-25's `usePreloadWhenIdle(ASSET_DIALOGS, …)`
   takes `!waiting && !gridPending`.
-- In the «posizioni» panel (the stage of 751–778): `PageVerdict` gets `strip={gridPending ? null : <VerdictStrip
+- In the «posizioni» panel (the stage of 747–774): `PageVerdict` gets `strip={gridPending ? null : <VerdictStrip
   … />}`; `restCollapse={sections.collapse(VERDICT_REST_SECTION)}` is passed in BOTH stages — below `desktop:`
   the lead, «Il perché», its closed rest and the binding line are the same before and after the grid lands; only
   the strip waits. The `verdict` prop stays `composeClosedVerdict(verdict, strip)` in both stages: Patrimonio's
@@ -104,7 +106,7 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 - In landscape (1024×768) the skeleton's block is one item of the stage, in the index column beside the verdict
   (`COMPACT_GRID_WRAPPER_CLASS` is `contents` there); THE tile's place under the verdict stays empty until the
   grid lands. § 7 C screenshots it.
-- The grid's wrapper (779 to its closing tag) is rendered only when `!gridPending`; in its place, while
+- The grid's wrapper (775 to its closing tag) is rendered only when `!gridPending`; in its place, while
   `gridPending`: `<div className={overviewUnavailable ? undefined : COMPACT_GRID_WRAPPER_CLASS}><TileGridSkeleton
   verdict={false} cells={SKELETON_CELLS} /></div>`.
 - `headerActions` (the page's «Aggiungi» and the others): unchanged — they need the assets only.

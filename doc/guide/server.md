@@ -7,6 +7,13 @@
 - **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review}/route.ts`, `/api/portfolio/snapshot`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
 
 ## Server Layer and API Authorization
+- **A route that writes, or calls the model, refuses the demo with `assertNotDemo(decodedToken, ownerUserId?)`**
+  (2026-12-07), on the line after its access check — never inside `assertCanAccessAccount`, whose body the read routes
+  share: the demo READS like any account. 403 `{ error: 'Non disponibile in demo' }`. `__tests__/demoGuard.test.ts` lists
+  every exported `POST`/`PUT`/`PATCH`/`DELETE` of `app/api` and fails on one that neither calls it nor is named in
+  `DEMO_OPEN` with its reason; a route mock of `@/lib/server/apiAuth` must export `assertNotDemo` too. A branch
+  authenticated by `CRON_SECRET` has no token and no guard (`/api/portfolio/snapshot`). The whole rule:
+  doc/guide/account-condiviso-demo.md § Demo Mode.
 - Route = auth → validate → fetch → ownership check → delegate → return; no Firestore queries or business logic in the
   handler body. Firestore rules do not protect Admin SDK calls, so enforce record-level ownership after loading the doc.
 - **Owner-scoped routes authorize with `assertCanAccessAccount(decodedToken, ownerUserId)`**, never a fallback to

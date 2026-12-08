@@ -882,3 +882,136 @@ describe('roundWeights — Σ = 100 inside the bounds', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// A fixed cash reserve (2026-12-07)
+// ---------------------------------------------------------------------------
+
+describe('optimizeWeights — a fixed cash reserve', () => {
+  // Allocazione carves the reserve out of the base before it applies the percentages
+  // (`toLegacyAllocationResult`: targetBase = base − reserve). Read on the WHOLE base the classes
+  // asked for 100% + the reserve: 109 on a budget of 100, every class a «conflitto».
+  const targets: AssetAllocationTarget = {
+    equity: { targetPercentage: 60 },
+    bonds: { targetPercentage: 40 },
+    // The stale percentage a fixed cash keeps beside its amount.
+    cash: { targetPercentage: 5, useFixedAmount: true, fixedAmount: 30000 },
+  };
+  const candidates = () => [
+    candidate({ key: 'eq', exposurePerEuro: { equity: 1 } }),
+    candidate({ key: 'bd', exposurePerEuro: { bonds: 1 } }),
+    candidate({ key: LIQUIDITY_CANDIDATE_KEY, exposurePerEuro: { cash: 1 } }),
+  ];
+  const run = (overrides: Partial<OptimizerInput> = {}) =>
+    optimizeWeights(
+      makeInput({ candidates: candidates(), targets, baseEur: 300000, settings: makeSettings({ classPriority: 'essential', leveragePriority: 'high' }), ...overrides }),
+    );
+
+  it('reads every other class on the base net of the reserve, as Allocazione does', () => {
+    const result = run();
+    expect(result.status).toBe('ok');
+    const targetOf = (id: string) => result.objectives.find((objective) => objective.id === id)?.targetValue;
+    // 60% of the 270.000 that are not the reserve = 162.000 = 54% of the base.
+    expect(targetOf('class:equity')).toBeCloseTo(54, 6);
+    expect(targetOf('class:bonds')).toBeCloseTo(36, 6);
+    expect(targetOf('class:cash')).toBeCloseTo(10, 6);
+  });
+
+  it('reaches every class and keeps the reserve whole, with no conflict', () => {
+    const result = run();
+    expect(pctOf(result, 'eq')).toBeCloseTo(54, 5);
+    expect(pctOf(result, 'bd')).toBeCloseTo(36, 5);
+    expect(pctOf(result, LIQUIDITY_CANDIDATE_KEY)).toBeCloseTo(10, 5);
+    expect(result.conflicts).toEqual([]);
+  });
+
+  it('asks the leverage of the invested part only: the reserve is at 1', () => {
+    // Targets as exposure, 90 + 60 = 1,5× of what is invested.
+    const levered: AssetAllocationTarget = { ...targets, equity: { targetPercentage: 90 }, bonds: { targetPercentage: 60 } };
+    const result = run({ targets: levered, targetLeverageRatio: 1.5, candidates: [...candidates(), candidate({ key: 'mix', exposurePerEuro: { equity: 0.9, bonds: 0.6 } })] });
+    // 10% reserve at 1 + 90% invested at 1,5 = 1,45 on the whole base.
+    expect(result.objectives.find((objective) => objective.id === 'leverage')?.targetValue).toBeCloseTo(1.45, 6);
+  });
+
+  it('changes nothing without a reserve', () => {
+    const plain: AssetAllocationTarget = { equity: { targetPercentage: 60 }, bonds: { targetPercentage: 40 } };
+    const result = run({ targets: plain });
+    expect(result.objectives.find((objective) => objective.id === 'class:equity')?.targetValue).toBeCloseTo(60, 6);
+    expect(result.objectives.find((objective) => objective.id === 'leverage')?.targetValue).toBeCloseTo(1, 6);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The 2% floor and a targeted sleeve (2026-12-07)
+// ---------------------------------------------------------------------------
+
+describe('optimizeWeights — the 2% floor never empties a sleeve the targets ask for', () => {
+  // Materie Prime 10% of the portfolio, split 10 / 10 / 15 / 65: three sleeves of 1%, 1% and 1,5%.
+  // The floor (a weight under 2% is dropped) zeroed the three and gave the whole class to the fourth.
+  const targets: AssetAllocationTarget = {
+    equity: { targetPercentage: 90 },
+    commodity: {
+      targetPercentage: 10,
+      subCategoryConfig: { enabled: true, categories: ['Agricoli', 'Energia', 'Industriali', 'Preziosi'] },
+      subTargets: { Agricoli: 10, Energia: 10, Industriali: 15, Preziosi: 65 },
+    },
+  };
+  const sleeve = (key: string, sub: string) => candidate({ key, exposurePerEuro: { commodity: 1 }, factorPerEuro: { commodity: { [sub]: 1 } } });
+  const settings = makeSettings({ classPriority: 'essential', leveragePriority: 'off', factorObjectives: [{ assetClass: 'commodity', priority: 'high' }] });
+
+  it('keeps the only instrument of each sleeve', () => {
+    const result = optimizeWeights(
+      makeInput({
+        candidates: [
+          candidate({ key: 'eq', exposurePerEuro: { equity: 1 } }),
+          sleeve('agri', 'Agricoli'),
+          sleeve('ener', 'Energia'),
+          sleeve('indu', 'Industriali'),
+          sleeve('prez', 'Preziosi'),
+        ],
+        targets,
+        settings,
+      }),
+    );
+    expect(result.status).toBe('ok');
+    expect(pctOf(result, 'agri')).toBeCloseTo(1, 1);
+    expect(pctOf(result, 'ener')).toBeCloseTo(1, 1);
+    expect(pctOf(result, 'indu')).toBeCloseTo(1.5, 1);
+    expect(pctOf(result, 'prez')).toBeCloseTo(6.5, 1);
+  });
+
+  it('still drops the smaller of two instruments on one sleeve, never both', () => {
+    const result = optimizeWeights(
+      makeInput({
+        candidates: [
+          candidate({ key: 'eq', exposurePerEuro: { equity: 1 } }),
+          { ...sleeve('agri-a', 'Agricoli'), currentValueEur: 30 },
+          { ...sleeve('agri-b', 'Agricoli'), currentValueEur: 10 },
+          sleeve('ener', 'Energia'),
+          sleeve('indu', 'Industriali'),
+          sleeve('prez', 'Preziosi'),
+        ],
+        targets,
+        settings,
+      }),
+    );
+    expect(pctOf(result, 'agri-a') + pctOf(result, 'agri-b')).toBeCloseTo(1, 1);
+    expect(pctOf(result, 'agri-b')).toBe(0);
+  });
+
+  it('keeps the floor where the targets ask for no sleeve', () => {
+    // No factor objective on the class: the split inside it is nobody's target.
+    const result = optimizeWeights(
+      makeInput({
+        candidates: [
+          candidate({ key: 'eq', exposurePerEuro: { equity: 1 } }),
+          { ...sleeve('agri', 'Agricoli'), currentValueEur: 10 },
+          { ...sleeve('prez', 'Preziosi'), currentValueEur: 990 },
+        ],
+        targets,
+        settings: makeSettings({ classPriority: 'essential', leveragePriority: 'off' }),
+      }),
+    );
+    for (const weight of result.weights) expect(weight.proposedPct === 0 || weight.proposedPct >= 2 - 1e-6).toBe(true);
+  });
+});

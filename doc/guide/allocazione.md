@@ -111,6 +111,154 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   date — the page does not read the ledger) when the targets want every class it enters and it carries leverage or reaches a
   leaf nothing held reaches. Never a sold-out position; never, in Ribilancia and Versa, an asset of a class the targets do not name (on the base fixture
   the engine sold the house to buy the fund), as on the class plan: a class at 0% is named. A withdrawal sells any held one.
+- **A fund of several classes WITHOUT leverage moves whole too** (owner, 2026-12-07: «non posso ribilanciare solo la
+  parte obbligazionaria»). `buildHoldings` gives one holding per leg, so the class plan could sell a 60/40 fund's bonds
+  and buy its equities: an order no broker fills. `planEngineFor` (the page's ONE gate) answers `'leverage'`
+  (`needsLeverageEngine`), else `'composite'` when a tradable, HELD asset that is not a pension fund records two legs or
+  more, else `null` (the class plan). `'composite'` is the instrument engine with `LeveragePlanInputs.leverageInPlay:
+  false`, and `buildPlanView` changes five things on it: **Ribilancia takes its AMOUNTS from the class plan**
+  (`classPlanMoves` → `WholeInstrumentOptions.classMoves`, 2026-12-07, found on the guided tour): each class goes where
+  `buildRebalancePlan` takes it — the gap of a class outside the band, a sale capped at what can be traded — and the
+  engine only chooses the whole instruments; the budget is what those moves leave unmatched (a purchase no sale pays
+  for stays a purchase, as on the class plan), counted on the moves a candidate can carry, and the percentages are read
+  on today's total. Left to itself the engine's rebalance is net-zero among the candidates: on an account whose
+  surplus sits where no order reaches (a class with no target, a house) it SOLD the class a little under its target to
+  feed the one far under. **The class plan also decides WHICH WAY** (review of 2026-12-07): the moves enter the solve
+  as points to reach, and a fund that is the only way to a class the plan buys AND to one it sells was bought as a
+  trade-off — the class the plan sells grew. `planInstrumentRebalance` now reads the result: a class that ends on the
+  wrong side of where it is closes that side of the instruments that took it there and of every instrument of the same exposure per euro (a
+  `byValue` twin whose share the dust rule folded away would keep the group open; no more purchases of them, or no
+  more sales) and the plan is solved again, the budget brought back to what the instruments left can carry. Such a fund
+  alone in both classes stays where it is, and the plan names it (2026-12-08: `LeverageAwarePlan.heldBack` — a held
+  fund the loop closed a side of, left with no order, that enters a class to buy and one to sell — carried by
+  `PlanView.heldBack` and read by `describeHeldBack`: «Nessun ordine: SOLO contiene sia le azioni, che il piano
+  comprerebbe, sia le obbligazioni, che venderebbe, e si compra o si vende solo intero.», or «SOLO resta fermo: …»
+  after the orders and their tax clause; on both routes); with a plain instrument beside it that carries the sale, it
+  is still bought. **No leverage aim and no leverage wording**
+  (`resultingLeverageRatio: null`; the footer is `describePlanFooter(mode, 'whole')`: «un fondo che investe in più
+  classi si compra o si vende intero, mai una sua parte», and for Ribilancia «con le vendite limitate a ciò che puoi
+  negoziare», never «a saldo cassa nullo»); **the band is the class plan's** — a class whose action is
+  `OK` is `inBand`: its row is an interval between where it is and its target, never a reason to trade, and a Ribilancia
+  with every class in band is `{ moves: [], trades: null }` without running the engine; **`byValue`** — instruments
+  with ONE leaf (a row the TARGETS weigh: a sub-category with a weight, a class they do not divide, or everything a
+  divided class leaves without one — never the asset's own label) and the same exposure per euro are solved as one group and the order shared by what is held (4.000 € on
+  a 8.000 € ETF, 1.000 € on a 2.000 € one), where the leverage route splits in equal parts; the tree is the same
+  (`groupFlowTrades` / `groupRebalanceTrades`: each leg under its class, «parte di un ordine da X € di MIX»). What the
+  route does NOT do, as with leverage: follow the specific assets' weights, draw the sub-category level, say
+  `overTarget` / `limitedByFrozen`; its class split is least squares, not «in proportion to the deficit», and a
+  Ribilancia may give the fund a small whole order beside the plain ones. Like the leverage route, and unlike the class plan, it BUYS an instrument created and never bought when
+  it reaches a row nothing held reaches (the footer says «o non ancora comprati»). A pension fund's legs and a composite
+  never held do not switch planner. Held by `allocazioneSummary.test.ts` (§ a fund of several classes WITHOUT leverage moves
+  whole) and `leverageAwareAllocationUtils.test.ts` (`planEngineFor`, the band, `byValue`, `classMoves`).
+- **With leverage Ribilancia follows the class plan too** (owner, 2026-12-08: «perché non risolviamo anche i limiti
+  già noti?»; two adversarial reviews the same day shaped what follows). Until then the leverage route was a trade at
+  zero net cash toward the exact percentages: no band, no cap on a sale, and on an account whose surplus no order
+  reaches it sold a class under its target to feed one further under (tour of 2026-12-07, a 90/60 fund).
+  `buildPlanView` now hands the engine the same `inBand` and `classMoves` as on the composite route, and the
+  direction rule and `heldBack` apply. What is its own:
+  - **The moves are euros of EXPOSURE**: the class plan's cap on a sale is the exposure the tradable instruments
+    carry (`tradableNotionalByClass`: 10.000 € of a 2× take 20.000 away), not `tradableByClass`.
+  - **No budget** (`WholeInstrumentOptions.outsideCash`): the moves' sum is not what the orders cost — a euro of a 2×
+    carries two — so the solve runs on the box alone and the net cash is its result. A swap of a 1× for a 2× still
+    pays for a purchase at zero net cash where it can. It takes up to 4.000 steps, not 300: the valley between a 1×
+    and a 2× of one class is long and flat (~15 ms on 26 instruments).
+  - **The leverage row aims the BORROWED exposure** (coefficient `leverage − 1`, against the target's on today's
+    capital): a plain instrument has a zero there and no say alone; the row chooses between an instrument with
+    leverage and one without (equity 4.000 € over with the exposure above the targets': 3.000 € of the 2× sold,
+    2.000 € of the 1× bought back). **A class in line is not untouchable**: the band holds it anywhere between where
+    it is and its target, so its leveraged instrument may move it INSIDE that interval when the leverage asks (a 2×
+    of bonds bought 732 €, bonds 30,0% → 31,5% against 32), and its 1× may be swapped for its 2× with the class
+    where it was (VWCE 40.000 € sold for LEV 20.000 €). It never leaves the interval: both reviews found the
+    stronger claim written here, and false.
+  - **The amounts stay the class plan's**: after the solve a second descent runs on the class rows alone — the
+    leverage row, at a tenth of a class's weight, had pulled a class ~2% off where the leverage cannot reach its aim
+    — and every order keeps the SIDE the first pass gave it (`sameSideUnless`): started again on the whole box, a
+    sale the leverage had asked of a class in line came back as a purchase, a 2× bought where the targets ask for
+    LESS leverage. The amounts come before the side: a class still off its move after that pass (by more than a
+    hundredth of it, `CLASS_MOVE_TOLERANCE`) gets its instruments back, free to change side — a class whose ONE
+    instrument is a 2× the leverage had sold 488 € lost its purchase of 1.000 € whole, with nothing saying so.
+  - **The plan is read at constant capital** (`planTrades`; `LeverageAwarePlan.liquidityUsed`,
+    `liquidityAvailable`, `newMoney`): the money no sale pays for comes from the liquidity the plan may draw — what
+    the `cash` class the targets name holds ABOVE ITS TARGET (the owner on the guided tour of 2026-12-08: a fixed
+    reserve of 15.000 €, the account sold down to it by the class plan, and «usando 2918 € della tua liquidità»
+    beside a row that left the reserve whole — the liquidity pays down to its target, never under it, and a class
+    in line under its target pays nothing), as far as the ACCOUNTS THE ORDERS REACH hold it (`isAccount` among the
+    candidates), which moves by it. A frozen account counts in the class and pays for nothing (fourth review of
+    2026-12-08: 5.000 € of purchases drawn from an account the plan may not trade — a term deposit is the case —
+    and that the class plan wanted larger, its move on the class dropped for want of a candidate), and what the
+    orders take from it is the ACCOUNTS' own orders (`accountOrders`), never the cash leg of a fund — cash of the
+    class, no money to draw (fifth review: a 60/40 equity-cash fund bought beside an account sold whole gave the
+    account back); money the plan
+    itself ADDS to an account is never taken from it, and a liquidity the class plan BUYS pays for nothing (the
+    purchases are then new money: the class would end under where it started). Only beyond that the money comes
+    from outside, which raises the capital; what a sale frees with nothing to buy stays in the liquidity. The
+    leverage, the capital and `classesAfter` are all read on that (the solve's leverage row measures the same
+    thing: with new money the borrowed exposure sits on a larger capital, and the leverage reached reads under
+    the target — 1,03× for 1,05× where 68.000 € arrive on 100.000). The reading
+    names it beside the leverage, above a hundredth of the largest order: «…; la leva risultante è 1,05×, usando
+    2.000 € della tua liquidità» / «…usando 2.000 € della tua liquidità e 13.000 € di nuova» / «…, contando 15.000 €
+    di nuova liquidità» / «…, con 7.500 € che restano in liquidità». Where the withholding is estimated it is
+    counted in that money by the reading (`describePlan`: off what a sale frees, on top of what the purchases ask —
+    from the liquidity as far as `liquidityAvailable`, the engine's own ceiling carried on the view, from outside
+    beyond it: «usando 1.000 € della tua liquidità e 200 € di nuova» where 1.000 are held and the tax asks 300 more
+    than the 900 the orders took), so the money clause and «incassi X € netti» after it name one figure, never a
+    liquidity the allocation does not hold; the engine's leverage and percentages stay gross of tax, as the footer
+    says. The two readings tried before: liquidity whatever was held (1,14× printed over 285.000 € of purchases on 8.000 of cash) and new money always (the
+    leverage on a larger capital than the classes' percentages beside it). Without a cash class among the targets
+    there is no liquidity to read: the money is new.
+  - **Every class in band is still no order** — the amounts are the class plan's, and it has none — but not
+    necessarily the leverage in line: each class may sit a band off its target and the gaps add up. The view then
+    carries `leverageLeft` (past the verdict's hundredth, `LEVERAGE_IN_LINE`): «Nessuna operazione: ogni classe è in
+    linea entro la soglia del ±2%. La leva resta 1,14× contro un target di 1,18×: gli scarti che la soglia lascia
+    stare si sommano.» **One target leverage on the page**: `effectiveTargetLeverage(byAssetClass)`, the sum of the
+    EFFECTIVE targets, read by the verdict, the Piano and the engine — `deriveTargetLeverageRatio` (the Settings'
+    sum, a fixed-amount cash target left out) stays the gate's (`planEngineFor`, `leverageInPlay`) and the
+    Criteri's figure.
+  - **«Per rientrare nella soglia» is a promise, kept only when it is true** (both routes of the engine): the view
+    carries `classesAfter` — every class the targets name after the orders, a 0% included, in percent of the capital
+    the orders leave (with leverage the engine's `resultingMarketTotal`; with a fund of several classes and no
+    leverage today's, the class plan's yardstick) — and `describePlan` tests them with the reader's band, on the
+    tenths the sentence prints («al 42% contro il 40%» with ±2 would contradict itself; a few hundredths past the
+    edge do not break the promise), read off the formatter itself (`printedTenths` parses what
+    `formatPercentage` prints — the automatic split writes targets with hundredths, and two arithmetics tried
+    the same day each disagreed with it on a figure ending in 5: `Math.round(x * 10)` reads 33,05 as 33,1 where
+    «33,0%» is printed, `toFixed` reads 17,95 as 17,9 where «18,0%» is; a share under zero — the liquidity net
+    of a loan — is tested and printed with its sign: «al −1,5% contro l'1%»). A fund of
+    two classes sold for one takes the other through its target (NTSG 30.000 € with 40/40/40: bonds 45% → 31%), a
+    sale stops at what can be traded, new money dilutes every class: the
+    reading then opens «Per avvicinarti al target:» and closes «Restano fuori soglia le azioni, al 46,2% contro il
+    40%, e le obbligazioni, al 30,8% contro il 40%.» Closing the fund's sale instead leaves the plan with no order
+    at all (tried by the first review's verifier). The tile's rows keep drawing the drift, current → target
+    (`MoveRow`): where the class lands is the reading's.
+  - **Opposite orders that undo each other are netted in two steps** (`netOpposingTrades`): inside one leaf, then
+    between the leaves of one class among the instruments of one exposure per euro — the sub-categories decide
+    through which instruments a class moves and never swap two of them on their own — except for the part that makes
+    room for what ANOTHER instrument brings into the leaf (a 1× of «World» sold because the 2× the leverage wants is
+    «World» too, the euros going to «EM»: netted by class, as before, that plan left «World» at 70.000 € against
+    52.500). **And orders of the same side follow the weights** (`steerToWeights`, every route of the engine): the
+    solve sizes the split among the sub-categories on the class's NET move, and when the leverage sells the class's
+    2× while the class buys (or buys it while it sells) the plain instruments move more than the net — 6.000 €
+    bought back into «World», 7.000 over its weight once the 2× had left it, with «EM» 7.000 short. Among the
+    instruments of one class and one exposure per euro, the orders that take a sub-category further from its weight
+    move to one of the same side that it brings closer, as far as it has room and the bounds allow (by the orders
+    already there, else by what each holds); no order changes side, no class and no leverage moves.
+  - Still open: the plain instruments of one leaf share in equal parts (`byValue` is the composite route's).
+    Footer: «…entro la soglia, con le vendite limitate a ciò che puoi negoziare, per riportare l'esposizione nozionale
+    di ogni classe verso il target; tra uno strumento con leva e uno senza sceglie quello che riporta la leva verso
+    il target», never «a saldo cassa nullo»; no order with classes off the band reads «Nessuna operazione sugli
+    strumenti che puoi negoziare avvicina le classi al target» on both routes. Held by
+    `leverageAwareAllocationUtils.test.ts` (§ outsideCash) and `allocazioneSummary.test.ts` (§ Ribilancia with
+    leverage follows the class plan), the readings by `allocazioneNarrative.test.ts`.
+- **The solver's residue is not an order** (owner, 2026-12-07, on the demo's Piano: «vendi 7 € di IWMO.MI … 1 € di
+  AIGA.MI» beside an order of 4.738 €). The solve stops near its optimum, never on it. `settleDustTrades` (in
+  `planTrades`, so on BOTH routes of the instrument engine and in the three modes) drops an amount under
+  `DUST_ORDER_SHARE` (0,5%) of the plan's largest order — and under 50 cents, always — and hands the euros it
+  carried to an order of the SAME exposure per euro when there is one (`exposureSignature`: no class then moves by
+  what was dropped — 40 € of a bond fund handed to a 2× equity fund moved the equity by 80 €), else to the largest
+  order of their own side, or takes them off the largest of the other when that sale would pass what is held: the plan
+  still sums to its budget. With no order able to take them — Preleva of everything that can be sold: each sale at its
+  bound, nothing bought — the amounts stay orders (review of 2026-12-07: the plan sold 30 € less than it said). A Versa of 100 € keeps its 40 € order: the floor is a share of
+  the plan's own largest. Held by `leverageAwareAllocationUtils.test.ts` § settleDustTrades.
 - **The engine reads the sub-categories too** (2026-12-03), by the class plan's rule: a purchase fills what is under its weight,
   a sale drains what is above it (what has no target is all above), and **a gap between two sub-categories is
   never a reason to trade**. Each is a row with an INTERVAL (from the class plan's split to its full weight), a tenth of a
@@ -212,6 +360,26 @@ shared cache the client never reads holds nothing of the user's — stays there.
   are two MODULES of one per-ticker document (`fund` / `stock`), each with its own `fetchedAt`, and the client key is the
   signature of ticker+module pairs — never one key that encodes both.
 
+## What the targets do not name, and what a chip reads (2026-12-07)
+
+- **A sub-category held under a name no target carries has a row of its own**: `AllocationData.untargeted` marks the
+  class's residual row and every sleeve HELD under a name the targets do not have (an exact match: «bitcoin» shows beside
+  «Bitcoin»); `AllocationBreakdown` lists them after the targeted ones in `AllocationRow`'s `untargeted` variant (share and value,
+  no target, no chip). Until then that money was in the class's total and in no row. A contribution never lands on one; a withdrawal takes from it pro-rata
+  (`declaredSubTarget`). The cure is in Impostazioni: name it, or rename the target — the rename reaches the instruments
+  at «Salva» (doc/guide/impostazioni.md).
+- **A sleeve's chip follows its euro gap**: its `difference` — what the chip and `applyRebalanceBand` read — is the gap in
+  euro expressed in points of the class's TARGET value (`toLegacyAllocationResult`), while `currentPercentage` stays its
+  share of the class HELD. Before, the chip compared two shares of two different bases, and a sleeve could read COMPRA
+  with a positive euro gap whenever its class was off target. A class with no target value falls back on the shares.
+- **The targets are refused when they cannot be read**: `negative-target` (a class %, a sub %, the fixed cash — checked
+  BEFORE the total, or −10 and 110 passed as 100) and `instrument-duplicate` (the same ticker or ISIN on two leaves of the
+  whole tree: the SECOND row is refused and names the first, `revealInstrumentField` opens it). Sub-category names are
+  written trimmed. `getDefaultTargets()` passes the validation, held by a case of `compareAllocations.test.ts`.
+- **Targets are EXPOSURE, and Impostazioni can convert a plan written as money** («Converti in esposizione»,
+  doc/guide/impostazioni.md): a fund pinned on a row that invests 90 + 60 per 100 € makes the classes sum more than 100.
+  The market split of the snapshots and of Panoramica stays MONEY (`calculateCurrentAllocation`).
+
 ## Le tinte d'azione sono TESTO, non slot di grafico
 - **`useActionColors` clamps into a measured band** (`ACTION_LIGHT_MAX_L` 0,46 · `ACTION_DARK_MIN_L` 0,80 · `ACTION_CHIP_FILL_PCT` 8, in `allocationUtils.ts`): COMPRA/VENDI/OK come from `--chart-3/5/2`, which are pitched at ~3:1 against a plot area, and this page prints them as a 10px chip label, an 18px plan amount and a 13px gap column — all text, none of it WCAG «large», so the floor is 4,5:1. `__tests__/actionColorContrast.test.ts` holds all sixteen theme blocks to it on `--card` AND on the chip's own fill (the harder surface: a `color-mix` of the text's own hue always pulls the background towards the text — at 14% the same clamp gave 4,06:1, at 8% it gives 4,64:1).
 - **The old clamp was DEAD CODE, and that is the trap to remember** (2026-09-21): it matched `/oklch\(/` on `getComputedStyle().getPropertyValue('--chart-3')`, and **the browser answers in CSS `lab()`** — `oklch(0.700 0.160 72)` comes back as `lab(64.8793% 25.0679 78.4211)`. The regex never matched, the function returned its input, and the page shipped the raw slots as text at 2,39–4,02:1 while the hook's docstring claimed to «guarantee contrast in both modes». The parse now lives in `lib/utils/actionColor.ts` (`parseToOklch`, Lab D50 → XYZ → Bradford → OKLab), the TEST calls that function rather than a copy of the rule, and three real browser serialisations are pinned in it.
@@ -238,6 +406,6 @@ Composed on 2026-10-15 (its spec, retired on 2026-10-16, is in `git log -- doc/m
 - **The specs**: `e2e/allocation.mobile.spec.ts` (`mobile`, base account: the two cells, the lifted KPI's branch (never taken on the base fixture: the render test above holds the hiding), the DOM order with `#alloc-piano-panel` empty and `inert`, the cell opening the Piano with the focus, zero requests to `/api/portfolio/instrument-profiles` while closed, the failed row with its one live node through `page.route(…, abort)`, the memory across a reload, no `order-*`, no overflow), `e2e/allocation.spec.ts` (1440: no `-trigger`, the strip hidden, «. Con 1000 €», the KPI whole — seen red on 2026-10-16 with `useCompactLayout` forced true —, the two columns ending on one line in the three modes and with the amount cleared (seen red with `desktop:self-start` back on the Piano's cell, 2026-11-12)). In Vitest the strip and the rows are `__tests__/allocazioneSummary.test.ts`'s, the closed rows' answers `__tests__/allocazioneNarrative.test.ts`'s, the lifted KPI `__tests__/bilanciamentoTileLifted.test.ts`'s; the first screen is the `allocazione` surface of `perf/mobile-budget.json` (`npm run mobile:budget`).
 
 ## Per-page blind spots
-- **The leverage engine buys instruments, not empty sub-categories** (2026-12-03): a class or a sub-category with a target and no instrument, held or created, gets nothing and its euros go elsewhere, where the class plan names the sub-category alone. Targets above 100 with no leveraged instrument created keep the class plan, which buys more than it sells. The specific assets' weights do not reach it, and two instruments of one leaf split an order in equal parts (five accounts, five equal deposits).
+- **The leverage engine buys instruments, not empty sub-categories** (2026-12-03): a class or a sub-category with a target and no instrument, held or created, gets nothing and its euros go elsewhere, where the class plan names the sub-category alone. Targets above 100 with no leveraged instrument created keep the class plan, which buys more than it sells. The specific assets' weights do not reach it, and two instruments of one leaf split an order in equal parts (five accounts, five equal deposits). With new money a reserve left whole in euros reads under its PERCENT target on the larger capital, and «Restano fuori soglia» may list it (2026-12-08, read and left: the figure is true); the tile's rows still draw today → target, not what the orders leave.
 - **A loan in the allocation** (2026-10-17): the Dettaglio's frozen and excluded lists print a loan's share of ITS group as a negative percentage (e.g. «−60%» for a mortgage over the net excluded figure) — honest, a share of a net total; the base E2E fixture holds no loan, so the netting is Vitest's alone (`compareAllocations.test.ts`) and seen on the mirror; a mortgage whose property was deleted sits in the base as negative Immobili (nothing left to follow); a loan still stored `allocationRole: 'excluded'` by the old form or the migration reads nothing from it.
 - **Allocazione**: `e2e/allocation.spec.ts` since 2026-09-21 (roving focus, the row's own figures, the sub-category base, the rebalance's descent, no sideways scroll) — it does NOT cover a loan (`loan`, since 2026-10-10: out of the allocation through `allocationRole: 'excluded'`, held by `__tests__/loanAssets.test.ts`; the base fixture holds none), nor the withholding, whose figure depends on cost bases the base fixture does not carry, nor the leverage engine, since the base fixture holds no leveraged asset (its tree is pinned by Vitest, `buildPlanView under leverage`; the Piano with a fund still to be bought by `allocation.consulente.plan.spec.ts`); Esposizione reads `/api/portfolio/instrument-profiles` on mount at 1440 and on the row's first opening below it (Yahoo only for a ticker whose cached answer aged out: 30 days useful, 24 hours empty — a «non letto» heals by itself within a day, or at once with «Aggiorna») and truncates names at 128 px; the base seed's house has no `allocationRole`, so it is `tradable` and lands among the «strumenti non quotati, senza titoli per natura» with the cash account and the pension fund (a fixture truth, the same the Per classe rows show); a holding of a European listing (`ASML.AS`) does not merge with Yahoo's `ASML` inside a fund — no ticker alias by decision (owner, 2026-09-27; the same decision rules out a Paesi or Valute view, which Yahoo does not publish while justETF scraping is excluded since 2026-05-14, any curated table of instruments, and any normalisation of Yahoo's issuer names); an issuer can sit on two rows when Yahoo spells its family two ways; a class held WITHOUT a target never enters `byAssetClass` (`compareAllocations` iterates the targets), so the score charges it as drift — the Bilanciamento reading names it, the verdict lists only targeted classes; a Ribilancia is «a saldo zero» only when the in-band classes carry no gap; «Modifica target» points to Impostazioni even with goal-derived targets; theoretical specific-asset targets are rows without a tick; `BandToggle` snaps 2 or 5 typed in the custom field back to the preset.

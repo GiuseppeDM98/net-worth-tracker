@@ -33,6 +33,8 @@ import {
   planInstrumentContribution,
   planInstrumentRebalance,
   planInstrumentWithdrawal,
+  tradableNotionalByClass,
+  type HeldBackInstrument,
   type InstrumentTrade,
   type LeverageAwarePlan,
   type LeveragePlanInputs,
@@ -360,9 +362,34 @@ export interface PlanInputs {
   holdings: AllocatableHolding[];
   /** Euro a plan may actually sell per class (`sumTradableByClass`). */
   tradableByClass: Record<string, number>;
-  /** Present only when `needsLeverageEngine` says so: the instrument engine takes over. */
+  /**
+   * Present only when `planEngineFor` says so: the instrument engine takes over — for leverage, or
+   * (`leverageInPlay: false`) for a fund of several classes that must move whole.
+   */
   leverage?: LeveragePlanInputs;
   labels?: Record<string, string>;
+}
+
+/** A class after a plan's orders (`PlanView.classesAfter`). */
+export interface ClassAfterPlan {
+  assetClass: string;
+  label: string;
+  percentage: number;
+  targetPercentage: number;
+}
+
+/** The leverage and its target read as one: the verdict's threshold (`leverageClause`), the Piano's too. */
+export const LEVERAGE_IN_LINE = 0.01;
+
+/**
+ * The leverage the targets add up to — the EFFECTIVE ones, on the capital the current leverage is measured on: a
+ * cash target that is a fixed amount keeps a stale percentage in Settings (`deriveTargetLeverageRatio` leaves it
+ * out: 80 + 40 reads 1,20× where 72 + 36 + 10 of the whole capital is 1,18×). The ONE figure the verdict, the
+ * Bilanciamento tile and the Piano read the leverage against (review of 2026-12-08: the verdict said «in linea
+ * col target» over a Piano that said «La leva resta 1,20× contro un target di 1,18×»).
+ */
+export function effectiveTargetLeverage(byAssetClass: Record<string, Pick<AllocationData, 'targetPercentage'>>): number {
+  return Object.values(byAssetClass).reduce((sum, data) => sum + data.targetPercentage, 0) / 100;
 }
 
 export type PlanView =
@@ -380,6 +407,32 @@ export type PlanView =
        */
       trades: InstrumentTrade[] | null;
       resultingLeverageRatio: number | null;
+      /** The held funds the engine leaves where they are, each with the class to buy and the class to sell that hold it (2026-12-08). */
+      heldBack?: HeldBackInstrument[];
+      /**
+       * Every class in line and the leverage off its target by more than the verdict's own hundredth
+       * (`LEVERAGE_IN_LINE`): the band leaves each class's gap alone, and the gaps add up. No order follows
+       * — the amounts are the class plan's — but the reading says it, beside a verdict that does (2026-12-08).
+       */
+      leverageLeft?: { current: number; target: number };
+      /**
+       * Where the engine's orders leave each class the targets name (a 0% included: «al 70% contro lo 0%» is a
+       * class off its band), in percent of the capital they leave. The reading tests them with the band: a
+       * fund of several classes can take one through its target, a sale stops at what can be traded, new money
+       * dilutes every class (2026-12-08). With leverage the capital is the engine's
+       * `resultingMarketTotal` — today's, plus the money that can only come from outside — and the `cash` class
+       * has moved by `liquidityUsed`; with a fund of several classes and no leverage it is today's, the class
+       * plan's own yardstick.
+       */
+      classesAfter?: ClassAfterPlan[];
+      /**
+       * With leverage: euros the orders take from the liquidity held (negative: leave in it), the liquidity the
+       * plan may draw in all — the reading stops the withholding at it — and the euros from outside
+       * (`LeverageAwarePlan`).
+       */
+      liquidityUsed?: number;
+      liquidityAvailable?: number;
+      newMoney?: number;
     }
   | {
       mode: 'contribute';
@@ -655,24 +708,82 @@ function groupRebalanceTrades(plan: LeverageAwarePlan, inputs: PlanInputs, label
   return moves.filter((move) => move.amount >= MIN_VISIBLE_AMOUNT).sort(byAmountDesc);
 }
 
+/**
+ * What the class plan moves, signed euros per class (a purchase positive): each gap outside the band, a sale
+ * capped at what can be traded. Handed to the engine — for a fund of several classes without leverage and, since
+ * 2026-12-08, with leverage too — so that it chooses the instruments and never the amounts
+ * (`WholeInstrumentOptions.classMoves`). With leverage the gaps are euros of exposure, and so is the cap: what
+ * the tradable instruments carry (`tradableNotionalByClass`), not what they are worth.
+ */
+function classPlanMoves(inputs: PlanInputs, labels: Record<string, string>, tradableByClass = inputs.tradableByClass): Record<string, number> {
+  const moves: Record<string, number> = {};
+  for (const move of buildRebalancePlan(inputs.byAssetClass, tradableByClass, labels)) {
+    moves[move.assetClass] = move.action === 'COMPRA' ? move.amount : -move.amount;
+  }
+  return moves;
+}
+
 /** The plan the Piano tile shows for a mode and an amount, from the same inputs the page holds. */
 export function buildPlanView(mode: PlanMode, amount: number, inputs: PlanInputs): PlanView {
   const labels = inputs.labels ?? ASSET_CLASS_LABELS;
   const { leverage } = inputs;
   const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+  // The engine asked for a fund of several classes WITHOUT leverage (2026-12-07) keeps the class plan's habits:
+  // no leverage is aimed at or named, a leaf's euros are shared by what each instrument holds, and Ribilancia
+  // leaves alone what the band calls in line.
+  const wholeOnly = leverage?.leverageInPlay === false;
+  const leverageAim = wholeOnly ? undefined : leverage?.targetLeverageRatio;
+  const engineOptions = wholeOnly ? { byValue: true } : {};
 
   if (mode === 'rebalance') {
     if (leverage) {
+      const inBand = new Set(Object.entries(inputs.byAssetClass).filter(([, data]) => data.action === 'OK').map(([assetClass]) => assetClass));
+      // Every class in line: the class plan's answer, in its own shape — no order. With leverage too
+      // (2026-12-08): the amounts are the class plan's, and it has none. The leverage is the classes' sum and
+      // each may sit a band off its target: what that leaves is told, never traded.
+      if (inBand.size === Object.keys(inputs.byAssetClass).length) {
+        const current = leverage.currentMarketTotal > 0 ? leverage.currentNotionalTotal / leverage.currentMarketTotal : 1;
+        const leverageLeft = !wholeOnly && Math.abs(current - leverage.targetLeverageRatio) > LEVERAGE_IN_LINE;
+        return {
+          mode, moves: [], trades: null, resultingLeverageRatio: null,
+          ...(leverageLeft ? { leverageLeft: { current, target: leverage.targetLeverageRatio } } : {}),
+        };
+      }
+      // The class plan decides how much and which way, the engine with which instruments. With leverage its
+      // moves are exposure — a sale is capped at the exposure the tradable instruments carry — and what the
+      // orders cost is the engine's to find (`outsideCash`).
+      const classMoves = wholeOnly
+        ? classPlanMoves(inputs, labels)
+        : classPlanMoves(inputs, labels, tradableNotionalByClass(leverage.tradableAssets));
       const plan = planInstrumentRebalance(
         leverage.tradableAssets,
         leverage.currentNotionalByAssetClass,
         leverage.currentNotionalTotal,
         leverage.currentMarketTotal,
         leverage.targetPercentageByAssetClass,
-        leverage.targetLeverageRatio,
+        leverageAim,
         inputs.bySubCategory,
+        { ...engineOptions, inBand, classMoves, outsideCash: !wholeOnly },
       );
-      return { mode, moves: groupRebalanceTrades(plan, inputs, labels), trades: plan.trades, resultingLeverageRatio: plan.resultingLeverageRatio };
+      // The capital the classes are read on after the orders: with leverage the engine's own (the liquidity
+      // above its target pays first, what comes from outside raises it); without, today's — the class plan's yardstick.
+      const capitalAfter = wholeOnly ? leverage.currentMarketTotal : plan.resultingMarketTotal;
+      return {
+        mode,
+        moves: groupRebalanceTrades(plan, inputs, labels),
+        trades: plan.trades,
+        resultingLeverageRatio: wholeOnly ? null : plan.resultingLeverageRatio,
+        ...(plan.heldBack ? { heldBack: plan.heldBack } : {}),
+        // Every class the targets name: one they do not is never in `byAssetClass` (the verdict's «è in classi
+        // senza target»), and a 0% the plan cannot sell down is a class off its band like any other.
+        classesAfter: Object.entries(inputs.byAssetClass).map(([assetClass, data]) => ({
+          assetClass,
+          label: labels[assetClass] ?? assetClass,
+          percentage: capitalAfter > 0 ? ((plan.resultingNotionalByAssetClass[assetClass] ?? 0) / capitalAfter) * 100 : 0,
+          targetPercentage: data.targetPercentage,
+        })),
+        ...(wholeOnly ? {} : { liquidityUsed: plan.liquidityUsed ?? 0, liquidityAvailable: plan.liquidityAvailable ?? 0, newMoney: plan.newMoney ?? 0 }),
+      };
     }
     return {
       mode,
@@ -698,8 +809,9 @@ export function buildPlanView(mode: PlanMode, amount: number, inputs: PlanInputs
         leverage.currentMarketTotal,
         leverage.targetPercentageByAssetClass,
         safeAmount,
-        leverage.targetLeverageRatio,
+        leverageAim,
         inputs.bySubCategory,
+        engineOptions,
       );
       return { mode, amount: safeAmount, nodes: groupFlowTrades(plan, inputs, labels), trades: plan.trades, overTarget: [] };
     }
@@ -729,8 +841,9 @@ export function buildPlanView(mode: PlanMode, amount: number, inputs: PlanInputs
         leverage.currentMarketTotal,
         leverage.targetPercentageByAssetClass,
         Math.min(gross, tradableTotal),
-        leverage.targetLeverageRatio,
+        leverageAim,
         inputs.bySubCategory,
+        engineOptions,
       );
       return { nodes: groupFlowTrades(plan, inputs, labels), trades: plan.trades };
     });

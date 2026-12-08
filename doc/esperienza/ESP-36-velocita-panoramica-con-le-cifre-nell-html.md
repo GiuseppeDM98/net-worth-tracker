@@ -182,8 +182,9 @@ decodes the value once), so `parseActiveAccount` receives the serialized form on
 ### 4.3 The server — `lib/server/apiAuth.ts`, `lib/server/panoramicaSeed.ts` (new, `server-only`)
 
 - `apiAuth.ts`: `export async function canAccessAccount(uid: string, ownerUserId: string): Promise<boolean>` — the
-  body of `assertCanAccessAccount` from the owner test to `isMember` (72–88); `assertCanAccessAccount` keeps its
-  400 and throws its 403 on `false`.
+  body of `assertCanAccessAccount` from the owner test to `isMember` (73–88); `assertCanAccessAccount` keeps its
+  400 and throws its 403 on `false`. (The demo's `assertNotDemo`, 126–130, is a separate assertion of the
+  mutating routes and stays out of both: the seed is a read, and the demo is rendered like any account, (f).)
 
 ```ts
 export async function readPanoramicaSeed(): Promise<PanoramicaSeed | null> {
@@ -436,7 +437,9 @@ server answers); a grant written with the Admin SDK: the delegate's HTML holds t
 grant is removed; the browser offline, «Esci», online again: the HTML has no figure. D. The impeccable detector
 on the stage at the four widths. E. Keyboard: before Auth the stage holds no control that does nothing — the
 strip's cells are text. F. **The owner, on the Vercel preview with the demo account**, then after the merge
-with his own: the figures are on screen before the menu answers; in the browser's tools the document's «waiting
+with his own: the figures are on screen before the menu answers (the reseeded demo — `npm run demo:seed`, since
+2026-12-07 — holds thirteen monthly snapshots and a year of cashflow, so its stage shows a monthly and a yearly
+change, on invented figures; a check of exact figures is made on his own account); in the browser's tools the document's «waiting
 for server response», warm and after fifteen idle minutes, written in the measure's `README.md`. G. Throwaway
 scripts deleted; processes stopped by PID; the grant removed.
 

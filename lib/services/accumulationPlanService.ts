@@ -410,7 +410,10 @@ export async function setDisposal(
   });
 }
 
-/** Replace the `planned` lines of an installment with `recalibrateInstallment`'s suggestion; `executed` lines are untouched. */
+/**
+ * Replace the `planned` lines of an installment with `recalibrateInstallment`'s suggestion; `executed` lines keep
+ * their figures. Every line the month keeps is marked `recalibrated`: the schedule's carry no longer describes it.
+ */
 export async function applyRecalibration(
   planId: string,
   index: number,
@@ -425,7 +428,9 @@ export async function applyRecalibration(
     const installment = plan.installments.find((i) => i.index === index);
     if (!installment) throw userFacingError('Rata non trovata.');
 
-    const executedLines = installment.lines.filter((line) => line.status === 'executed');
+    const executedLines = installment.lines
+      .filter((line) => line.status === 'executed')
+      .map((line) => ({ ...line, recalibrated: true as const }));
     const suggestedLines: InstallmentLine[] = lines
       .filter((line) => line.suggestedQuantity > 0)
       .map((line) => ({
@@ -435,6 +440,7 @@ export async function applyRecalibration(
         priceEurAtPlan: line.priceEur,
         plannedAmountEur: line.suggestedAmountEur,
         status: 'planned' as const,
+        recalibrated: true as const,
         // A swap's own line stays one: the month keeps reading «scambio» (2026-11-20).
         ...(installment.lines.some((saved) => saved.positionId === line.positionId && saved.swap) ? { swap: true as const } : {}),
       }));

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
 import { migrateAssetLedger } from '@/lib/server/assetTransactionUseCase';
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => ({}))) as { userId?: unknown };
     const ownerId = typeof body.userId === 'string' ? body.userId : null;
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const result = await migrateAssetLedger(ownerId as string);
     return NextResponse.json(result);

@@ -189,7 +189,7 @@
   that refills the reserve first names it: «fino a 2027-10 ricostituiscono solo la riserva (11 mesi senza acquisti),
   prima rata 800 € a 2027-11» (`OpenPlanForAdvice.firstBuy`; owner, 2026-11-20, on the mirror tour of the click: the
   Consulente had read «prima rata di 0 €» and the held positions' end weights as buys). Sections 5 and 6 of the contracts carry the path in words: what to accumulate or
-  sell, an indicative time, the monthly instalment as an order of magnitude, and with an active plan whether it goes
+  sell, the monthly instalment as an order of magnitude (no duration of the new path since 2026-12-08: the operating plan's, below; a running plan's months stay quotable), and with an active plan whether it goes
   toward the targets — never a table, never the plan's figures recomputed; the review names «Crea un piano di
   accumulo verso questa allocazione» (owner, 2026-11-12).
 - **The ULTIMI 30 GIORNI block** (2026-11-30): `buildConsulenteContext` reads the daily archive's last 30
@@ -335,6 +335,34 @@
 - **The review date** (`reviewByIso`) lives in the document, not in the settings: the Allocazione page prints it in
   its header (`describeReviewBy` → `describeAllocazioneHeader.reviewBy`) only when the plan has been applied — no
   sixth place in the FIVE places.
+- **The one figure of the tax law the agents volunteer is the app's** (real run of 2026-12-07 on the emulators: the
+  strategy and the report wrote «deduzione fino a €5.164», the ceiling of before 2026). `CONSULENTE_CORE` carries the
+  rule with both figures from `lib/utils/pensionDeduction.ts` (€5.300 from 2026, €5.164,57 through 2025), so every
+  agent reads it; held by `allocationAdvicePrompts.test.ts`. It is the ORDINARY ceiling, and «non un'altra» binds only
+  it (2026-12-08 review): the extra deduction of the first years (`getPensionExtraDeductionCap`, a worker of first
+  employment from 2007 recovers in the next twenty years the ceiling left unused in the first five) is named but
+  never quantified, because no block the agents read prints it. Three more limits of the same run, ruled on 2026-12-08
+  (held by the same file, § «the limits of the real run of 2026-12-07»): **the search budget has an order** — with every
+  sub-target pinned and held the instruments agent had spent its searches (`max_uses` 20) re-confirming the pinned
+  ISINs and ran out before the 90/60 of the leveraged fund; `INSTRUMENTS_CONTRACT` now spends them first on what the
+  app's data cannot know, held or pinned instruments included (the mix and leverage of a multi-class or leveraged
+  fund, on the issuer's page, and a bond ETF's duration), then on what the user does not hold or did not pin, and
+  last, for everything else, on the instruments the pins block marks «posseduto»: their name, ticker and ISIN are
+  copied from the user's data when there, without a search, and a code the data do not carry is omitted (the pins
+  block prints a code only when the user typed one, the holdings block name and ticker, never an ISIN; `isin` is
+  optional in the candidates' schema), searched only if searches remain; a pin with a ticker is not searched for its
+  LISTING only (the ticker fixes market and currency), its mix, leverage and duration still are; and the report
+  (`REVIEW_CONTRACT`, section 3 and each sub-target's `"instrument"`) writes an ISIN only when the data or the search
+  carry one, never from memory, and a sub-target with specific assets writes no `"instrument"`, as the strategy
+  already asked; **a list is never announced with a count** («hai chiarito tre
+  cose» over four bullets) — a line of `CONSULENTE_CORE`, so every agent reads it; **the duration is the operating
+  plan's** — the report's «a target in circa 4-6 mesi» sat beside a plan of 12 months: sections 5 (strategy) and 6
+  (review, and so the revision) carry `DURATION_IS_THE_PLANS` (no estimate of the months to the NEW targets nor of the
+  accumulation's length toward them; the duration is on the page «Il piano operativo»; a plan already running keeps
+  its months and instalments quotable, the PIANO DI ACCUMULO block's «mese k di n», which the same sections judge), keeping the instalment as an order of
+  magnitude from CASHFLOW 12 MESI and accumulating-vs-selling; `PLAN_CONTRACT`'s `months` reads what the report says: with no duration
+  in it (every report since 2026-12-08) the plan's months are never a `departures` line; a report stored before, which
+  still estimates one, gets the difference named there — «Scrivi il piano operativo» runs on the stored report.
 - **The prompts** (`lib/server/allocationAdvice/prompts.ts`): `system` identical for every user (role, rules on the
   data, answer contract, the block's schema), everything of the user's in `userContent` (`formatAnswersForPrompt`,
   the data block, the other agent's result). The user's answers WIN over the model's preference (a chosen role

@@ -12,12 +12,13 @@
 ## 1. The problem today (evidence on the code)
 
 - **Nothing in the app follows the calendar.** A theme is what the person picked and nothing else:
-  `contexts/ColorThemeContext.tsx:64-83` reads and writes one key, `COLOR_THEME_STORAGE_KEY`, and the script in
+  `contexts/ColorThemeContext.tsx:65-84` reads and writes one key, `COLOR_THEME_STORAGE_KEY`, and the script in
   `<head>` (`lib/constants/colorTheme.ts:80-92`, inlined at `app/layout.tsx:112`) sets `data-theme` and
   `data-costume` only.
 - **The person's preferences hold one field.** `UserPreferences` is `{ colorTheme? }`
-  (`lib/services/userPreferencesService.ts:11-13`); `firestore.rules:257-261` lets the owner of
-  `userPreferences/{uid}` write any field, so a second one needs no rule.
+  (`lib/services/userPreferencesService.ts:11-13`); `firestore.rules:276-280` lets the owner of
+  `userPreferences/{uid}` write any field, so a second one needs no rule (never the demo: `ownerCanWrite` refuses
+  its token's claim `demo` since 2026-12-07).
 - **The shell has the three places and none is drawn on.** `<main id="page-main">` is the page's scroller, with
   16px of padding and 20px from `desktop:` (`app/dashboard/layout.tsx:90-97`); every page tile is a
   `section[data-tile]` (`components/ui/tile.tsx:193`, `:282`), and a closed row of a phone's composition is the
@@ -71,7 +72,7 @@ chose it over the comp's full size (about 30px of the first screen) and over no 
   in the icon rail, not when the navigation fills the column, never below 1440px.
 - The season's constants live in `lib/constants/colorTheme.ts`, not in a module of their own: the root layout and
   the client store already share that module, and a new one shared by both risks a new shared chunk (the lesson
-  of `CostumeScopeContext`, `contexts/ColorThemeContext.tsx:130-135`).
+  of `CostumeScopeContext`, `contexts/ColorThemeContext.tsx:133-138`).
 - The snow's white and its cold edge are the layer's only colours of its own; they are literals in
   `components/seasons/natale.tsx` and in the drift's data URI, which no scan of `components/costumes/` reads.
 - The switch's words: «Decorazioni di stagione»; the tile's label «Stagione».
@@ -282,7 +283,8 @@ the field leaves the device's key alone — and the provider declares
 ```ts
   function setSeasonEnabled(on: boolean) {
     writeSeasonSwitch(on);
-    if (user) {
+    // The demo's switch stays on this device, as its theme does: the rules refuse its write (since 2026-12-07).
+    if (user && !isDemoUid(user.uid)) {
       // The service arrives on demand, as for the theme's write: a static import puts Firestore back in the root.
       void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { seasonalLayer: on }));
     }
@@ -631,9 +633,9 @@ returns a function that puts the document back; a spec calls it in `try`/`finall
 - **Print**: everything but the two `display: none` and the keyframes is inside `@media screen`; the book's print
   shell (`app/globals.css:1237-1241`) needs no line.
 - **The demo account and a shared account** follow the theme's path: the switch is the viewer's (`user.uid`). A
-  co-owner writes their own `userPreferences/{uid}`; in demo the write is allowed (`isOwner`) and lands on the
-  demo account's one document, so a visitor who turns the switch off turns it off for every demo visitor at
-  their next sign-in — as the theme does today.
+  co-owner writes their own `userPreferences/{uid}`, one call per gesture; in demo the setter writes nothing
+  (`isDemoUid`, as `setColorTheme` since 2026-12-07; the rules refuse the demo's write through `ownerCanWrite`),
+  so the switch stays on the visitor's device and one visitor's choice never reaches the next.
 - **The preferences' service stays behind `import()`** (`loadUserPreferences`): a static import of
   `userPreferencesService` in the context puts Firestore back in every route's first load;
   `__tests__/firestoreOffTheRoot.test.ts` holds it and is in § 7.A's Vitest run.
@@ -691,8 +693,8 @@ variable. Nobody's stored theme changes; a person who wants no layer turns the s
   module per season, what a layer may never do; § Files; «Suites to run»: `season`, `seasonLayer`, `seasonStore`,
   `themeSeason`, `e2e/season.natale*`; § Per-page blind spots: a tab open across the month's midnight, a page
   wider than 3 776px, a tile inside a box that clips its overflow shows the drift's lower edge only, the fir
-  needs 164px of empty sidebar, a phone held sideways takes the full string, in demo the switch is one for every
-  visitor, and a device that has never stored the switch wears the layer on its first paint in December even
+  needs 164px of empty sidebar, a phone held sideways takes the full string, in demo the switch is per device
+  (nothing is written for the demo), and a device that has never stored the switch wears the layer on its first paint in December even
   when the account turned it off elsewhere — the string leaves, and the page rises by its height, when the
   account's preference arrives after sign-in.
 - `doc/guide/temi.md` — a three-line stub § «Lo strato di stagione» that points to the new guide; AGENTS.md § 3

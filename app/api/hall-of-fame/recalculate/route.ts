@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { updateHallOfFame } from '@/lib/services/hallOfFameService.server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
     const { userId } = body;
 
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     // Recalculate Hall of Fame
     await updateHallOfFame(userId);

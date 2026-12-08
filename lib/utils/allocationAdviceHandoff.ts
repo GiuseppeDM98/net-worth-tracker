@@ -20,8 +20,8 @@
 import type { Asset, AssetAllocationTarget, AssetClass, AssetPrefill } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import { printInstrumentCode } from '@/lib/utils/instrumentCodes';
-import { matchNamedInstrument, splitInstrumentList } from '@/lib/utils/instrumentMatch';
-import { carriesMix, exposureToAssetFields, usableExposure, type ExposureMix } from '@/lib/utils/proposalExposure';
+import { matchNamedInstrument, splitInstrumentList, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
+import { carriesMix, exposureToAssetFields, fundLegName, usableExposure } from '@/lib/utils/proposalExposure';
 import { findLeafAsset, isPinnedLeaf, listTargetLeaves, typeOfLeaf } from '@/lib/utils/targetInstruments';
 import { buildTargetsFromProposal, findAssetByName } from './allocationAdviceApply';
 import { isPlanBuyable } from './accumulationPlanUtils';
@@ -50,9 +50,12 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
   // No name is read here: `preserveUserInstruments` already wrote in the field the ISIN of a kept name.
   const leaves = listTargetLeaves(buildTargetsFromProposal(proposal, userTargets));
   // A fund that spans several classes or uses leverage is created with its composition (owner, 2026-12-03).
-  const mixFields = (exposure: ExposureMix | undefined, own: AssetClass, subCategory: string) => {
-    const mix = usableExposure(exposure, own);
-    return mix ? exposureToAssetFields(mix, own, subCategory, (other) => (proposal.classes.find((c) => c.assetClass === other)?.subTargets.length ?? 0) > 0) : {};
+  // Its leg in another class takes the fund's name (`fundLegName`): the row «Applica» writes for it on the targets.
+  const mixFields = (candidate: InstrumentCandidate | null | undefined, own: AssetClass, subCategory: string) => {
+    const mix = usableExposure(candidate?.exposure, own);
+    return mix && candidate
+      ? exposureToAssetFields(mix, own, subCategory, fundLegName(candidate), (other) => (proposal.classes.find((c) => c.assetClass === other)?.subTargets.length ?? 0) > 0)
+      : {};
   };
   const place = (row: HandoffRow, asset: Asset, wantedPct?: number) => {
     if (!isPlanBuyable(asset, assets)) { out.notBuyable.push({ ...row, assetId: asset.id, name: asset.name }); return; }
@@ -96,7 +99,7 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
           const sameCode = (prefill: AssetPrefill) =>
             (!!code.isin && (prefill.isin ?? '').toUpperCase() === code.isin) || (!!code.ticker && prefill.pinnedTicker === true && prefill.ticker.toUpperCase() === code.ticker);
           if (out.toCreate.some((c) => norm(c.name) === norm(name) || sameCode(c.prefill))) continue;
-          const mix = mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '');
+          const mix = mixFields(candidate, cls.assetClass, hasSubs ? sub.name : '');
           out.toCreate.push({ ...row, name, ...(wantedPct !== undefined ? { wantedPct } : {}), prefill: {
             name, ticker: code.ticker ?? candidate?.ticker ?? '', isin: code.isin ?? candidate?.isin,
             type: carriesMix(mix) ? 'etf' : typeOfLeaf(leaf), assetClass: cls.assetClass, subCategory: hasSubs ? sub.name : '',
@@ -119,7 +122,7 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
         const ticker = candidate?.ticker ?? named.ticker ?? '';
         const isin = candidate ? candidate.isin : named.isin; // one source: never a name with another's ISIN
         // A government or euro bond is quoted by Borsa Italiana through its ISIN: no ticker needed.
-        const mix = mixFields(candidate?.exposure, cls.assetClass, hasSubs ? sub.name : '');
+        const mix = mixFields(candidate, cls.assetClass, hasSubs ? sub.name : '');
         const type = carriesMix(mix) ? 'etf' : cls.assetClass === 'crypto' ? 'crypto'
           : cls.assetClass === 'bonds' && !ticker && /^(IT|XS)/.test(isin ?? '') ? 'bond' : 'etf';
         out.toCreate.push({ ...row, name, prefill: { name, ticker, isin, type,

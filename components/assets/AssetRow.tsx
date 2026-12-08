@@ -10,7 +10,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { computeUnrealizedGain, resolveBondRowFacts } from '@/lib/utils/patrimonioSummary';
-import { describeBondRow, describeLoanRow, describeManualValuation } from '@/lib/utils/patrimonioNarrative';
+import { describeBondRow, describeLoanRow, describeManualValuation, describeQuoteWarning } from '@/lib/utils/patrimonioNarrative';
+import { resolveQuoteWarning } from '@/lib/utils/quoteFreshness';
 import { awaitsRedemption } from '@/lib/utils/bondRedemption';
 import { costBasisPerUnitEur, isEurNative } from '@/lib/utils/costBasisEur';
 import { hasMarketPrice } from '@/lib/utils/assetPricing';
@@ -52,7 +53,9 @@ export function formatDeltaPercent(delta: number | null): string {
  * The sub-line under an instrument's name, shared by the desktop table and the mobile row:
  * a bond says when it matures and when its next coupon falls; a loan what it finances and its
  * TAN (`financedAssetName` resolved by the caller, who holds the assets); a hand-valued holding
- * when its value was last typed. Null for a quoted instrument, whose ticker is enough.
+ * when its value was last typed. Null for a quoted instrument, whose ticker is enough — unless its
+ * price is not the market's of these days (2026-12-07): «prezzo fermo dal 01/10», or the currency its
+ * ticker quotes in against the one of its operations.
  */
 export function describeAssetRowSubLine(asset: Asset, now: Date, financedAssetName: string | null = null, ownerLabel: string | null = null): string | null {
   const facts = describeAssetRowFacts(asset, now, financedAssetName);
@@ -64,11 +67,13 @@ export function describeAssetRowSubLine(asset: Asset, now: Date, financedAssetNa
 
 /** The storage facts of the row (a bond's dates, a loan's property and TAN, a hand-valued holding's date), without the owner. */
 function describeAssetRowFacts(asset: Asset, now: Date, financedAssetName: string | null): string | null {
+  const quoteWarning = resolveQuoteWarning(asset, now);
+  const priceStill = quoteWarning ? describeQuoteWarning(quoteWarning, now) : null;
   const bond = resolveBondRowFacts(asset, now);
-  if (bond) return describeBondRow(bond, bond.nextCoupon, now);
+  if (bond) return [describeBondRow(bond, bond.nextCoupon, now), priceStill].filter((part): part is string => part !== null).join(' · ') || null;
   if (isLoanAsset(asset)) return describeLoanRow(financedAssetName, asset.debtInterestRate);
   if (!hasMarketPrice(asset.type, asset.subCategory)) return describeManualValuation(toDate(asset.lastPriceUpdate), now);
-  return null;
+  return priceStill;
 }
 
 /**

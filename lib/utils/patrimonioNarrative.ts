@@ -20,6 +20,7 @@ import { cachedFormatCurrencyEUR, isPrintedZero } from '@/lib/utils/formatters';
 import { formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { getItalyDate } from '@/lib/utils/dateHelpers';
+import type { QuoteWarning } from '@/lib/utils/quoteFreshness';
 import { resolveDeclineCause, resolveTaxedGrowth, type PeriodSalesSummary } from '@/lib/utils/periodSales';
 import {
   declineHeadlineTail,
@@ -481,6 +482,47 @@ export function describeBondRow(
 export function describeManualValuation(lastUpdate: Date | null | undefined, now: Date): string | null {
   if (!(lastUpdate instanceof Date) || Number.isNaN(lastUpdate.getTime())) return null;
   return `valore a mano dal ${shortDate(lastUpdate, now)}`;
+}
+
+/**
+ * «prezzo fermo dal 01/10» — what a QUOTED row adds to its sub-line when its price is not the
+ * market's of these days (`lib/utils/quoteFreshness.ts`, 2026-12-07): the header's «prezzi aggiornati
+ * oggi» is the freshest quote of the account and hides it. A quote in another currency says why
+ * instead of since when: the cure is the ticker, in the instrument's form.
+ */
+export function describeQuoteWarning(warning: QuoteWarning, now: Date): string {
+  if (warning.kind === 'currency') return `prezzo fermo: il ticker quota in ${warning.quoted}, le operazioni sono in ${warning.stored}`;
+  return `prezzo fermo dal ${shortDate(warning.since, now)}`;
+}
+
+/** The tickers a toast names before it counts the rest. */
+const PRICE_UPDATE_NAMED_TICKERS = 4;
+
+/**
+ * The toast of «Aggiorna prezzi»: how many prices moved and WHICH tickers got none — «2 falliti»
+ * sent the reader to guess which. A quote refused for its currency carries its reason. A ticker is
+ * named once (two lots of it fail together) and an instrument with no ticker is counted, not printed
+ * as an empty name between two commas.
+ */
+export function describePriceUpdateResult(result: {
+  updated: number;
+  failed: readonly string[];
+  currencyMismatch?: ReadonlyArray<{ ticker: string; stored: string; quoted: string }>;
+}): string {
+  const count =
+    result.updated === 0 ? 'Nessun prezzo aggiornato.' : result.updated === 1 ? 'Aggiornato 1 prezzo.' : `Aggiornati ${result.updated} prezzi.`;
+  if (result.failed.length === 0) return count;
+
+  const tickers = [...new Set(result.failed.map((ticker) => ticker.trim()).filter(Boolean))];
+  const unnamed = result.failed.filter((ticker) => !ticker.trim()).length;
+  const reasonOf = new Map((result.currencyMismatch ?? []).map((row) => [row.ticker, ` (quota in ${row.quoted}, le operazioni sono in ${row.stored})`]));
+  const named = tickers.slice(0, PRICE_UPDATE_NAMED_TICKERS).map((ticker) => `${ticker}${reasonOf.get(ticker) ?? ''}`);
+  const rest = tickers.length - named.length;
+  const parts = [
+    ...(named.length > 0 ? [`${named.join(', ')}${rest > 0 ? ` e altri ${rest}` : ''}`] : []),
+    ...(unnamed > 0 ? [unnamed === 1 ? '1 strumento senza ticker' : `${unnamed} strumenti senza ticker`] : []),
+  ];
+  return `${count} Senza prezzo nuovo: ${parts.join(rest > 0 ? ', ' : ' e ')}.`;
 }
 
 /**

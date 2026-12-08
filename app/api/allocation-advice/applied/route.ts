@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { assertCanAccessAccount, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
+import { assertCanAccessAccount, assertNotDemo, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
 import { parseOr400 } from '@/lib/server/validation';
 import { getAllocationAdviceAdmin, patchAllocationAdviceAdmin } from '@/lib/server/allocationAdvice/store';
 
@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => ({}))) as { userId?: unknown; applied?: unknown };
     const ownerId = typeof body.userId === 'string' ? body.userId : null;
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const parsed = parseOr400(appliedSchema, body.applied);
     if (!parsed.ok) return parsed.response;

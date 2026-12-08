@@ -191,20 +191,28 @@ export function drawSeries(
 
 /**
  * The axis: a year's twelve months when the monthly points all sit in one year, else the points' own
- * span; the ticks are the first day of each month, thinned when a long history would crowd them.
+ * span; the ticks are thinned when a long history would crowd them.
+ *
+ * WHERE a tick sits follows the grain (2026-12-07). A monthly point is its month's LAST day, so a
+ * monthly line's ticks are the month ends, each named by its month: the tick under a point says that
+ * point's month. On the month starts, August's point (31 August) stood on «set» (1 September) and the
+ * owner read «Ago» hovering September. A daily line keeps the month starts — the days after a tick
+ * are that month's.
  */
-function axisOf(data: ReadonlyArray<LinePoint & { time: number }>, grain: LineGrain): { domain: [number, number]; ticks: number[]; format: (time: number) => string } {
+export function lineAxis(data: ReadonlyArray<LinePoint & { time: number }>, grain: LineGrain): { domain: [number, number]; ticks: number[]; format: (time: number) => string } {
   const first = data[0].time;
   const last = data[data.length - 1].time;
   const firstYear = new Date(first).getUTCFullYear();
   const wholeYear = grain === 'monthly' && firstYear === new Date(last).getUTCFullYear();
   const domain: [number, number] = wholeYear ? [Date.UTC(firstYear, 0, 1, 12), Date.UTC(firstYear, 11, 31, 12)] : [first, last];
+  const monthly = grain === 'monthly';
   const months: number[] = [];
   const cursor = new Date(domain[0]);
   let year = cursor.getUTCFullYear();
-  let month = cursor.getUTCDate() === 1 ? cursor.getUTCMonth() : cursor.getUTCMonth() + 1;
+  let month = monthly || cursor.getUTCDate() === 1 ? cursor.getUTCMonth() : cursor.getUTCMonth() + 1;
   for (;;) {
-    const time = Date.UTC(year, month, 1, 12);
+    // Day 0 of the next month is this month's last day.
+    const time = monthly ? Date.UTC(year, month + 1, 0, 12) : Date.UTC(year, month, 1, 12);
     if (time > domain[1]) break;
     months.push(time);
     month += 1;
@@ -221,7 +229,7 @@ function axisOf(data: ReadonlyArray<LinePoint & { time: number }>, grain: LineGr
   const format = (time: number) => {
     const date = new Date(time);
     const name = MONTH_ABBR[date.getUTCMonth()].toLowerCase();
-    if (date.getUTCDate() !== 1) return `${date.getUTCDate()} ${name}`;
+    if (!monthly && date.getUTCDate() !== 1) return `${date.getUTCDate()} ${name}`;
     return multiYear ? `${name} ${String(date.getUTCFullYear()).slice(2)}` : name;
   };
   return { domain, ticks, format };
@@ -238,7 +246,7 @@ export function AndamentoLine({ label, title, points, grain, caption, unit, note
     grain === 'daily' && drawn.length > 2
       ? `${drawn.length} giorni, dal ${drawn[0].month} (${read(drawn[0].point as number)}) al ${drawn[drawn.length - 1].month} (${read(drawn[drawn.length - 1].point as number)})`
       : drawn.map((entry) => `${entry.month} ${read(entry.point as number)}${entry.trades ? ` (${entry.trades})` : ''}`).join(', ');
-  const axis = data.length > 0 ? axisOf(data, grain) : null;
+  const axis = data.length > 0 ? lineAxis(data, grain) : null;
 
   return (
     <div className="flex flex-col gap-1.5">

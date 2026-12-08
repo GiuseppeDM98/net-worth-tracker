@@ -164,6 +164,25 @@ describe('composeSettingsDocument — the first broken rule, with its tab', () =
     expect(result.cleaned.classes.equity.categories).toEqual(['World', 'Small Cap']);
     expect(cleanAllocazioneSlice(result.cleaned)).toBe(result.cleaned);
   });
+
+  // 2026-12-07: the engine reads an instrument's sub-category trimmed; a target saved as «World » matched nothing.
+  it('writes a subcategory name without the spaces around it, and refuses a negative fixed cash', () => {
+    const slices = sliceSettings(FULL_PAGE_SETTINGS, DEFAULT_TARGETS);
+    const equity = slices.allocazione.classes.equity;
+    equity.subTargets = equity.subTargets.map((row, index) => (index === 0 ? { ...row, name: ' World ' } : row));
+
+    const result = composeOk(slices);
+    expect(Object.keys(result.document.targets.equity.subTargets ?? {})).toEqual(Object.keys(FULL_PAGE_SETTINGS.targets.equity.subTargets ?? {}));
+    expect(result.cleaned.classes.equity.subTargets[0].name).toBe('World');
+    expect(result.cleaned.classes.equity.categories).toEqual(['World', 'Small Cap']);
+
+    const negative = sliceSettings(FULL_PAGE_SETTINGS, DEFAULT_TARGETS);
+    negative.allocazione.cashUseFixedAmount = true;
+    negative.allocazione.cashFixedAmount = -500;
+    const refused = composeSettingsDocument(negative, null);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.problem).toEqual({ kind: 'negative-target', assetClass: 'cash', fixedAmount: true });
+  });
 });
 
 describe('isSliceDirty — the dot on the tab', () => {
@@ -329,11 +348,12 @@ describe('the user’s «Ticker o ISIN» on a leaf of the targets', () => {
   it('is written upper-cased on a leaf, a number where there is none', () => {
     const rows = read().allocazione.classes.equity.subTargets;
     const { targets } = composeOk(
-      withClass(read(), 'equity', { subTargets: [rows[0], { ...rows[1], instrument: '' }, { ...rows[2], instrument: ' alfa.mi ' }] })
+      withClass(read(), 'equity', { subTargets: [rows[0], { ...rows[1], instrument: '' }, { ...rows[2], instrument: ' gamma.mi ' }] })
     ).document;
 
     expect(targets.equity.subTargets?.['Small Cap']).toBe(30);
-    expect(targets.equity.subTargets?.Tematici).toEqual({ targetPercentage: 10, instrument: 'ALFA.MI' });
+    // Not «alfa.mi»: a specific asset of the fixture holds it, and one code sits on one row (2026-12-07).
+    expect(targets.equity.subTargets?.Tematici).toEqual({ targetPercentage: 10, instrument: 'GAMMA.MI' });
   });
 
   it('is not written on a level that is not a leaf, nor on Liquidità', () => {
@@ -376,10 +396,37 @@ describe('the user’s «Ticker o ISIN» on a leaf of the targets', () => {
     expect(asset.fieldId).toBe('target-equity-sub-0-asset-1-instrument');
     expect(asset.slice.classes.equity).toMatchObject({ expanded: true, subTargets: [{ expanded: true }, {}, {}] });
   });
+
+  // 2026-12-07. Red with the duplicate left to the generic branch (it focused the asset's NAME).
+  it('refuses the same code on two leaves and takes the reader to the second field', () => {
+    const rows = read().allocazione.classes.equity.subTargets;
+    const [first, second] = rows[0].specificAssets;
+    const twice = withClass(read(), 'equity', {
+      subTargets: [{ ...rows[0], specificAssets: [{ ...first, instrument: 'IE00TEST0025' }, { ...second, instrument: 'ie00test0025' }] }, rows[1], rows[2]],
+    });
+    const result = composeSettingsDocument(twice, coded);
+    expect(result).toMatchObject({ ok: false, problem: { kind: 'instrument-duplicate', assetClass: 'equity', subIndex: 0, assetIndex: 1, code: 'IE00TEST0025' } });
+
+    const reveal = revealTargetProblem(
+      { kind: 'instrument-duplicate', assetClass: 'equity', subIndex: 0, assetIndex: 1, code: 'IE00TEST0025', first: { assetClass: 'equity', subName: rows[0].name, assetName: first.name } },
+      read().allocazione
+    );
+    expect(reveal.fieldId).toBe('target-equity-sub-0-asset-1-instrument');
+    expect(reveal.slice.classes.equity).toMatchObject({ expanded: true, subTargets: [{ expanded: true }, {}, {}] });
+  });
 });
 
 describe('revealTargetProblem — where «Salva» takes the reader', () => {
   const slice = sliceSettings(FULL_PAGE_SETTINGS, DEFAULT_TARGETS).allocazione;
+
+  // 2026-12-07
+  it('points at the percentage of a negative target: the field of the class, or of the row', () => {
+    expect(revealTargetProblem({ kind: 'negative-target', assetClass: 'bonds' }, slice).fieldId).toBe('bonds');
+    expect(revealTargetProblem({ kind: 'negative-target', assetClass: 'cash', fixedAmount: true }, slice).fieldId).toBe('cash');
+    const { slice: opened, fieldId } = revealTargetProblem({ kind: 'negative-target', assetClass: 'equity', subIndex: 1 }, slice);
+    expect(fieldId).toBe('target-equity-sub-1-pct');
+    expect(opened.classes.equity.expanded).toBe(true);
+  });
 
   it('opens the class and points at the first row as shown for a group that does not add up', () => {
     const { slice: opened, fieldId } = revealTargetProblem({ kind: 'sub-total', assetClass: 'equity', total: 90 }, slice);

@@ -3,6 +3,7 @@ import { syncDividendExpenses } from '@/lib/services/dividendIncomeService';
 import { Dividend } from '@/types/dividend';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
     const { userId, dividends, categoryId, categoryName, subCategoryId, subCategoryName } = body;
 
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     if (!dividends || !categoryId || !categoryName) {
       return NextResponse.json(

@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase/admin';
 import {
   getMultipleQuotes,
@@ -8,6 +9,7 @@ import { getBondPriceByIsin } from '@/lib/services/borsaItalianaBondScraperServi
 import { convertToEur } from '@/lib/services/currencyConversionService';
 import { resolveBondPrice } from '@/lib/utils/bondPricing';
 import { latestIndexationCoefficient, resolveInflationIndexation } from '@/lib/utils/couponUtils';
+import { quoteCurrencyDiffers } from '@/lib/utils/quoteFreshness';
 import { Asset } from '@/types/assets';
 
 /**
@@ -25,10 +27,28 @@ function bondQuoteToEurPerUnit(bond: Asset, quote: number, now: Date): number {
   return resolveBondPrice(quote, { nominalValue: bondDetails?.nominalValue, indexationCoefficient }, true);
 }
 
+/** An instrument the job left as it was: its quote is in another currency than its operations. */
+export interface QuoteCurrencyMismatch {
+  ticker: string;
+  stored: string;
+  quoted: string;
+}
+
 export interface PriceUpdateResult {
   updated: number;
+  /** Every ticker left without a fresh price, the mismatched ones included. */
   failed: string[];
+  currencyMismatch: QuoteCurrencyMismatch[];
   message: string;
+}
+
+/**
+ * The market's time of a quote for the Asset document (`lastQuoteAt`), or the sentinel that removes
+ * the field when the source gives none: a price of unknown age never keeps an older price's time.
+ */
+function quoteTimeField(quotedAt: string | undefined): Date | FieldValue {
+  const time = quotedAt ? new Date(quotedAt) : null;
+  return time && !Number.isNaN(time.getTime()) ? time : FieldValue.delete();
 }
 
 /**
@@ -54,6 +74,7 @@ export async function updateUserAssetPrices(
       return {
         updated: 0,
         failed: [],
+        currencyMismatch: [],
         message: 'No assets found',
       };
     }
@@ -83,6 +104,7 @@ export async function updateUserAssetPrices(
       return {
         updated: 0,
         failed: [],
+        currencyMismatch: [],
         message: 'No assets require price updates',
       };
     }
@@ -106,6 +128,7 @@ export async function updateUserAssetPrices(
     // Track results
     const updated: string[] = [];
     const failed: string[] = [];
+    const currencyMismatch: QuoteCurrencyMismatch[] = [];
 
     // Process bonds via Borsa Italiana scraper (with Yahoo Finance fallback)
     for (const bond of bondsWithIsin) {
@@ -121,9 +144,14 @@ export async function updateUserAssetPrices(
           const adjustedPrice = bondQuoteToEurPerUnit(bond, bondPrice.price, new Date());
 
           const assetRef = adminDb.collection('assets').doc(bond.id);
+          // Borsa Italiana's page carries no time this scraper reads: the quote's time is the read's.
           await assetRef.update({
             currentPrice: adjustedPrice,
             lastPriceUpdate: new Date(),
+            lastQuoteAt: new Date(),
+            // A quote in % of par has no currency to differ: a mark left on the bond (by the form
+            // before 2026-12-07's second review) goes with the first price written.
+            quoteCurrencyMismatch: FieldValue.delete(),
             updatedAt: new Date(),
           });
           updated.push(`${bond.ticker} (BI-${bondPrice.priceType})`);
@@ -141,6 +169,8 @@ export async function updateUserAssetPrices(
             await assetRef.update({
               currentPrice: adjustedPrice,
               lastPriceUpdate: new Date(),
+              lastQuoteAt: quoteTimeField(quote.quotedAt),
+              quoteCurrencyMismatch: FieldValue.delete(),
               updatedAt: new Date(),
             });
             updated.push(`${bond.ticker} (YF-fallback)`);
@@ -173,9 +203,9 @@ export async function updateUserAssetPrices(
         try {
           const assetRef = adminDb.collection('assets').doc(asset.id);
 
-          // Build the update payload. Always write price and currency from Yahoo.
-          // For non-EUR assets, also convert to EUR so that calculateAssetValue()
-          // can return a correct EUR total without async FX calls at read time.
+          // Build the update payload: the price from Yahoo, in the instrument's own currency (see
+          // below). For non-EUR assets, also convert to EUR so that calculateAssetValue() can return a
+          // correct EUR total without async FX calls at read time.
 
           // Yahoo Finance returns LSE prices in GBp (pence), not GBP (pounds).
           // Normalize to GBP by dividing by 100 so the FX conversion and stored
@@ -184,10 +214,27 @@ export async function updateUserAssetPrices(
           const normalizedPrice = isGBp ? quote.price / 100 : quote.price;
           const normalizedCurrency = isGBp ? 'GBP' : quote.currency;
 
+          // An instrument's currency never changes here (2026-12-07): it is the owner's pick or the
+          // one its operations are recorded in, and a trade's euro side is read through it — a quote
+          // in another currency (the same fund's line on another exchange, typed as ticker) would
+          // re-read every later purchase at the wrong rate. No price is written either (it would sit
+          // under the wrong currency): the instrument is marked and named, and its row on Patrimonio
+          // says why the price stands still. The currency is changed in the form, which takes the
+          // quote's on a save wherever it is not locked. A document with no currency takes the quote's.
+          if (quoteCurrencyDiffers(asset.currency, normalizedCurrency)) {
+            await assetRef.update({ quoteCurrencyMismatch: normalizedCurrency.toUpperCase(), updatedAt: new Date() });
+            failed.push(asset.ticker);
+            currencyMismatch.push({ ticker: asset.ticker, stored: asset.currency.toUpperCase(), quoted: normalizedCurrency.toUpperCase() });
+            console.warn(`[Price Update] ${asset.ticker}: quoted in ${normalizedCurrency}, recorded in ${asset.currency} — price not written`);
+            continue;
+          }
+
           const updatePayload: Record<string, unknown> = {
             currentPrice: normalizedPrice,
             currency: normalizedCurrency,
             lastPriceUpdate: new Date(),
+            lastQuoteAt: quoteTimeField(quote.quotedAt),
+            quoteCurrencyMismatch: FieldValue.delete(),
             updatedAt: new Date(),
           };
 
@@ -217,6 +264,7 @@ export async function updateUserAssetPrices(
     return {
       updated: updated.length,
       failed,
+      currencyMismatch,
       message: `Updated ${updated.length} assets, ${failed.length} failed`,
     };
   } catch (error) {

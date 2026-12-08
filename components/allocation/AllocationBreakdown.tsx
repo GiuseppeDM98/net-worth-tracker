@@ -165,13 +165,16 @@ export function AllocationBreakdown({ allocation, targets, excludedByClass, clas
                     // Alphabetical, except the residual sleeve, which closes the list: it is what
                     // is LEFT of the class, so reading it between two targeted sleeves would put a
                     // non-verdict in the middle of a column of verdicts.
-                    .sort(([a], [b]) => {
+                    // The same for a sleeve held under a name no target carries (`untargeted`,
+                    // 2026-12-07): after the targeted ones, before the residual.
+                    .sort(([a, aData], [b, bData]) => {
                       if (a === NO_SUBCATEGORY_LABEL) return 1;
                       if (b === NO_SUBCATEGORY_LABEL) return -1;
+                      if (!!aData.untargeted !== !!bData.untargeted) return aData.untargeted ? 1 : -1;
                       return a.localeCompare(b);
                     })
                     .map(([subCategory, subData]) => {
-                      const isUntargeted = subCategory === NO_SUBCATEGORY_LABEL;
+                      const isUntargeted = subCategory === NO_SUBCATEGORY_LABEL || subData.untargeted === true;
                       const subKey = `${assetClass}:${subCategory}`;
                       const hasSpecific = hasSpecificAssetTracking(targets, assetClass, subCategory);
                       const isSubOpen = expandedSubs.has(subKey);

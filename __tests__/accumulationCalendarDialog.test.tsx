@@ -67,3 +67,86 @@ describe('AccumulationCalendarDialog — a row says that it opens', () => {
     expect(within(february.closest('li') as HTMLElement).getByText('Bond Uno')).toBeTruthy();
   });
 });
+
+describe('AccumulationCalendarDialog — the open month says what waits (2026-12-08)', () => {
+  // Mutations that turn it red: the sentence not rendered; rendered on the closed rows too.
+  it('prints why the instalment is under the monthly amount in the open month only', () => {
+    const plan = {
+      ...PLAN,
+      installments: [
+        { index: 1, month: '2099-01', lines: [line('etf-uno')], carryInEur: { 'p-etf-uno': 0, 'p-bond-uno': 0 } },
+        { index: 2, month: '2099-02', lines: [line('etf-uno'), line('bond-uno')], carryInEur: { 'p-etf-uno': 0, 'p-bond-uno': 300 } },
+      ],
+    } as unknown as AccumulationPlan;
+    render(
+      <AccumulationCalendarDialog
+        open
+        onClose={() => {}}
+        plan={plan}
+        ownerId="owner-1"
+        allAssets={[asset('etf-uno', 'ETF Uno'), asset('bond-uno', 'Bond Uno')]}
+        targets={{} as never}
+        band={{ mode: 'relative', value: 20 } as never}
+      />,
+    );
+    const sentence = /passano a febbraio: la quota di uno strumento non arriva a una quota intera\./;
+    expect(screen.queryByText(sentence)).toBeNull();
+    const january = screen.getByRole('button', { name: /gennaio 2099/i });
+    fireEvent.click(january);
+    expect(within(january.closest('li') as HTMLElement).getByText(sentence)).toBeTruthy();
+  });
+
+  // The carry is the schedule's: a skipped month bought nothing of it. Mutation that turns it red: the status not read.
+  it('says nothing on an open month whose line was skipped', () => {
+    const plan = {
+      ...PLAN,
+      installments: [
+        { index: 1, month: '2099-01', lines: [{ ...line('etf-uno'), status: 'skipped' }], carryInEur: { 'p-etf-uno': 0, 'p-bond-uno': 0 } },
+        { index: 2, month: '2099-02', lines: [line('etf-uno'), line('bond-uno')], carryInEur: { 'p-etf-uno': 0, 'p-bond-uno': 300 } },
+      ],
+    } as unknown as AccumulationPlan;
+    render(
+      <AccumulationCalendarDialog
+        open
+        onClose={() => {}}
+        plan={plan}
+        ownerId="owner-1"
+        allAssets={[asset('etf-uno', 'ETF Uno'), asset('bond-uno', 'Bond Uno')]}
+        targets={{} as never}
+        band={{ mode: 'relative', value: 20 } as never}
+      />,
+    );
+    const january = screen.getByRole('button', { name: /gennaio 2099/i });
+    fireEvent.click(january);
+    expect(january.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.queryByText(/passano a febbraio/)).toBeNull();
+  });
+
+  // A revision dropped the bond's position: its carry keeps the old id, its line still names the bond.
+  // Mutation that turns it red: the kinds read from today's positions only.
+  it('reads a dropped bond from its line and says it waits for a lot', () => {
+    const bond = { ...asset('bond-uno', 'Bond Uno'), type: 'bond', assetClass: 'bonds', bondDetails: { nominalValue: 1000 } } as unknown as Asset;
+    const plan = {
+      ...PLAN,
+      positions: [position('etf-uno', 'ETF Uno')],
+      installments: [
+        { index: 1, month: '2099-01', lines: [line('etf-uno')], carryInEur: { 'p-etf-uno': 0, 'p-bond-uno': 0 } },
+        { index: 2, month: '2099-02', lines: [line('etf-uno'), line('bond-uno')], carryInEur: { 'p-etf-uno': 0, 'p-bond-uno': 300 } },
+      ],
+    } as unknown as AccumulationPlan;
+    render(
+      <AccumulationCalendarDialog
+        open
+        onClose={() => {}}
+        plan={plan}
+        ownerId="owner-1"
+        allAssets={[asset('etf-uno', 'ETF Uno'), bond]}
+        targets={{} as never}
+        band={{ mode: 'relative', value: 20 } as never}
+      />,
+    );
+    const january = screen.getByRole('button', { name: /gennaio 2099/i });
+    fireEvent.click(january);
+    expect(within(january.closest('li') as HTMLElement).getByText(/passano a febbraio: la quota di un titolo non arriva a un taglio\./)).toBeTruthy();
+  });
+});

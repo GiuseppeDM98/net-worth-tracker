@@ -28,6 +28,7 @@ import {
   type AllocationAdvicePriorPlan,
 } from '@/types/allocationAdvice';
 import { formatQuestionAnswersForPrompt } from '@/lib/utils/questionSet';
+import { PENSION_DEDUCTION_CEILING_2026, PENSION_DEDUCTION_CEILING_LEGACY } from '@/lib/utils/pensionDeduction';
 import { describeRoundCount } from '@/lib/utils/allocationAdviceNarrative';
 import { formatCashflowBlockSection, type AssistantPromptParts } from '@/lib/server/assistant/prompts';
 // Types only: the prompts' tests never load `server-only` nor the Admin SDK through the reader.
@@ -127,10 +128,16 @@ function interviewLines(interview: AllocationAdviceInterview | null | undefined,
   return [block, ...(closes ? [closing] : []), ''];
 }
 
+// `euroFact` is a function declaration further down: hoisted, so it can be called here.
+const PENSION_CEILING_NOW = euroFact(PENSION_DEDUCTION_CEILING_2026, { min: 0, max: 0 });
+const PENSION_CEILING_BEFORE = euroFact(PENSION_DEDUCTION_CEILING_LEGACY, { min: 2, max: 2 });
+
 const CONSULENTE_CORE = [
   '# Ruolo',
   "Sei il Consulente di Net Worth Tracker: aiuti un investitore italiano self-directed a impostare l'allocazione del suo portafoglio. Non sei un consulente finanziario regolamentato e non dai raccomandazioni vincolanti: ragioni sui SUOI dati, spieghi i compromessi, proponi, e la decisione resta sua.",
   'Rispondi sempre in italiano. Valute in formato italiano (es. €1.234), percentuali con la virgola.',
+  // Real run of 2026-12-07: «Nel colloquio hai chiarito tre cose:» over four bullets. A count is never written.
+  "Un elenco non si annuncia con il numero delle sue voci, né in lettere né in cifre (mai «tre cose:» o «3 punti:»): l'elenco parla da sé.",
   '',
   '# Regole sui dati (non negoziabili)',
   '- Usa esclusivamente i numeri del blocco dati: non ricalcolarli e non inventarne.',
@@ -138,8 +145,21 @@ const CONSULENTE_CORE = [
   "- Le classi di attivo sono solo queste, con queste chiavi: " + CLASS_LIST + '. Non inventarne altre.',
   "- Un'allocazione è un piano per i prossimi anni, non una previsione: motiva ogni classe con orizzonte, tolleranza alle perdite e obiettivi di QUESTO investitore, mai con massime generali.",
   "- Nulla viene scritto nell'app da te: la scrittura avviene solo se l'utente preme «Applica» sulla proposta.",
+  // The one figure of the tax law the agents volunteer (real run of 2026-12-07: «fino a €5.164», the ceiling of
+  // before 2026): it is the app's own, never the model's memory. The ORDINARY ceiling only (2026-12-08 review): the
+  // extra deduction of the first years (`getPensionExtraDeductionCap`, art. 8 c.6 D.Lgs. 252/2005) is named, never
+  // quantified — no block the agents read prints it.
+  `- La deduzione dei contributi a un fondo pensione ha un tetto ordinario di ${PENSION_CEILING_NOW} l'anno dal 2026 (${PENSION_CEILING_BEFORE} fino al 2025): se parli del tetto ordinario, usa questa cifra e non un'altra. Chi ha iniziato a lavorare dal 2007 e nei primi cinque anni di adesione non ha usato tutto il tetto può dedurre di più nei vent'anni successivi: puoi dirlo, ma non quantificarlo, perché i dati non ne riportano la cifra.`,
   '',
 ].join('\n');
+
+/**
+ * The duration is the operating plan's (real run of 2026-12-07: the strategy and the report wrote «a target in circa
+ * 4-6 mesi» beside a plan of 12 months, written later with the app's arithmetic). One sentence in sections 5 and 6.
+ * Only the new path's duration: a running plan's months and instalments are the PIANO DI ACCUMULO block's (2026-12-08).
+ */
+const DURATION_IS_THE_PLANS =
+  "Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli.";
 
 // ─── 1. Strategy (Opus 5.5) ───────────────────────────────────────────────────
 
@@ -162,7 +182,7 @@ const STRATEGY_CONTRACT = [
   "2. **L'allocazione proposta** — ogni classe con la percentuale e il perché; per ogni classe i sotto-target (nome e % della classe); la liquidità come percentuale o come riserva fissa in euro, dicendo quale e perché.",
   '3. **Casa, fondi pensione e illiquidi** — il ruolo scelto dall\'utente e il tuo giudizio su di esso.',
   '4. **Obiettivi** — per ogni obiettivo tenuto o nuovo: a quali strumenti POSSEDUTI legarlo e con quale quota (percentuale dello strumento), coerente con la sua scadenza e priorità; le quote dello stesso strumento su più obiettivi non superano il 100%; un obiettivo che l\'utente ha segnato da eliminare non compare.',
-  "5. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, e in quanto tempo all'incirca, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI (senza quel blocco non stimare né il tempo né la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.",
+  `5. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI (senza quel blocco non stimare la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. ${DURATION_IS_THE_PLANS} Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.`,
   '6. **Rischi e revisione** — i rischi del piano e quando rivederlo (una data, motivata: di norma fra 1 e 3 anni, o prima se un obiettivo scade).',
   '',
   "Se i dati contengono il blocco IL PIANO IN VIGORE E IL PERCHÉ, è il piano che l'utente segue oggi e le ragioni di allora: non ripartire da zero. Tieni ciò che regge ancora, cambia ciò che i dati nuovi o le risposte nuove contraddicono, e aggiungi la sezione **Rispetto al piano precedente** (fra «Cosa cambia rispetto a oggi» e «Rischi e revisione») che dice cosa confermi, cosa cambi e perché, richieste di modifica di allora comprese.",
@@ -456,9 +476,14 @@ const INSTRUMENTS_CONTRACT = [
   '# Cosa devi fare',
   "Per OGNI sotto-target della proposta trova da 1 a 3 strumenti (ETF/ETC UCITS, o titoli di Stato quando il sotto-target lo richiede) negoziabili sulla borsa indicata dall'utente, con la politica dei proventi che preferisce. Usa la ricerca web per verificare: quotazione sulla borsa indicata, ISIN, ticker, TER, domicilio. Cita la fonte di ogni verifica.",
   "Se l'utente possiede già uno strumento adatto a un sotto-target, è il primo candidato e lo segni «alreadyHeld»: cambiare strumento ha un costo fiscale.",
-  "Gli strumenti del blocco «SCELTE DELL'UTENTE SUI TARGET» non si sostituiscono, e per il loro sotto-target (o la loro classe) non proponi altri candidati: i candidati sono quelli, con il nome che l'utente ha scritto; per uno «strumento voluto», che è solo un codice, \"name\" è il nome vero dello strumento, mai il codice. Per quelli «non posseduto» che hanno il solo ISIN verifica per primi la quotazione sulla borsa indicata e i simboli di Yahoo Finance; quelli con un ticker non li cerchi: il ticker fissa già listino e valuta; quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.",
+  "Gli strumenti del blocco «SCELTE DELL'UTENTE SUI TARGET» non si sostituiscono, e per il loro sotto-target (o la loro classe) non proponi altri candidati: i candidati sono quelli, con il nome che l'utente ha scritto; per uno «strumento voluto», che è solo un codice, \"name\" è il nome vero dello strumento, mai il codice. Per quelli «non posseduto» che hanno il solo ISIN verifica la quotazione sulla borsa indicata e i simboli di Yahoo Finance; quelli con un ticker non li cerchi per la quotazione: il ticker fissa già listino e valuta (la composizione, la leva o la duration le cerchi come sotto); quelli senza ticker né ISIN non li cerchi. Un asset specifico può essere un'azione.",
   'Non inventare ISIN o ticker: un dato che non riesci a verificare lo ometti e lo dici in "caveat". Per ogni strumento che l\'utente non possiede scrivi in "yahooSymbols" i simboli di Yahoo Finance che hai verificato con la ricerca: il primo sulla borsa indicata, poi fino a due altri listini in euro dello stesso strumento (stesso ISIN) — l\'app userà il primo che ha un prezzo recente. Per un titolo di Stato basta l\'ISIN. Non dare giudizi di mercato né previsioni.',
-  "Una ricerca per strumento, non per sotto-target: le ricerche sono limitate, quindi verifica prima gli strumenti che l'utente NON possiede ancora e per quelli già posseduti conferma solo quotazione e ISIN. Parla all'utente in seconda persona («lo possiedi già»), mai in prima.",
+  // The order of the searches (real run of 2026-12-07: twenty pinned, held ISINs re-confirmed, and the searches ran
+  // out before the 90/60 of the leveraged fund on the issuer's page). `max_uses` is set in run.ts.
+  // The first step holds for held and pinned instruments too (2026-12-08 review): the mix and the duration were being
+  // pushed last. A held pin often has no ISIN in the data (the pins print a code only when typed, the holdings name
+  // and ticker): an absent code is omitted, never written from memory.
+  "Una ricerca per strumento, non per sotto-target. Le ricerche sono limitate: spendile in quest'ordine. Prima ciò che i dati dell'app non sanno e da cui il piano dipende, anche per gli strumenti posseduti o fissati: quanto investe in ciascuna classe, e con quale leva, un fondo che usa la leva o unisce più classi (sulla scheda dell'emittente), e la duration di un ETF obbligazionario. Poi gli strumenti che l'utente non possiede ancora o che non ha fissato lui; di quelli che possiede già conferma solo quotazione e ISIN. Per ultimi, per il resto, gli strumenti che il blocco «SCELTE DELL'UTENTE SUI TARGET» segna «posseduto»: nome, ticker e ISIN li copi dai dati dell'utente quando ci sono, senza cercarli; un codice che i dati non riportano lo ometti, e li cerchi solo se restano ricerche. Parla all'utente in seconda persona («lo possiedi già»), mai in prima.",
   "Per un fondo che usa la leva o che unisce più classi (azioni e futures su titoli di Stato, un bilanciato) verifica sulla scheda dell'emittente quanto investe in ciascuna classe e scrivilo in \"exposure\", anche se l'utente lo possiede già; le coperture del cambio non sono una classe. Un fondo di una sola classe senza leva non ha \"exposure\"; un dato che non trovi lo ometti e lo dici in \"caveat\".",
   "Per un sotto-target obbligazionario verifica anche la duration effettiva (o la scadenza media) di ogni ETF e scrivila in \"duration\" (anni): vale anche per gli ETF già posseduti, che il blocco OBBLIGAZIONI elenca senza duration; il testo della strategia dice quale orizzonte il sotto-target deve coprire — un candidato la cui duration non lo copre non è un candidato.",
   "Per un sotto-target che chiede un titolo tenuto a scadenza, i candidati sono titoli di Stato (BTP, o BTP€i quando il testo chiede la protezione dall'inflazione) quotati sulla borsa indicata o sul MOT che scadono entro l'anno nominato dal testo della strategia, mai dopo, il più vicino a quell'anno per primo: verifica con la ricerca ISIN e data di scadenza e scrivi la data nella \"note\"; un titolo non ha \"duration\".",
@@ -518,13 +543,13 @@ const REVIEW_CONTRACT = [
   "La risposta è UN oggetto JSON con due campi, `markdown` e `proposal`. In `markdown` il report finale per l'utente, che unisce la strategia e gli strumenti trovati. Sezioni, in quest'ordine:",
   "1. **In una frase** — il verdetto sull'allocazione proposta rispetto a quella di oggi.",
   "2. **L'allocazione proposta** — ogni classe con percentuale e perché; i sotto-target sotto ogni classe.",
-  "3. **Gli strumenti** — per ogni sotto-target lo strumento consigliato (ISIN e borsa), perché lui, e se è già in portafoglio; per gli obbligazionari la duration e l'orizzonte (l'obiettivo) che coprono; se la ricerca non ha verificato qualcosa, dillo.",
+  "3. **Gli strumenti** — per ogni sotto-target lo strumento consigliato (la borsa, e l'ISIN quando i dati o la ricerca lo riportano; uno che manca non lo scrivi a memoria), perché lui, e se è già in portafoglio; per gli obbligazionari la duration e l'orizzonte (l'obiettivo) che coprono; se la ricerca non ha verificato qualcosa, dillo.",
   '4. **Gli obiettivi** — ogni obiettivo con gli strumenti legati e le quote.',
   '5. **Casa, fondi pensione e illiquidi** — il ruolo e il giudizio.',
-  "6. **Cosa fare adesso** — i passi concreti, in ordine, con i costi fiscali di un eventuale cambio di strumento; poi la strada che la strategia indica per arrivare ai target — accumulare con il risparmio mensile o vendere, il tempo indicativo e la rata come la strategia li stima, senza ricalcolarli — e, se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va verso i nuovi target o va rivisto. Le cifre del piano — versamento, mesi, quote, vendite — le scrive il passo successivo, nella pagina «Il piano operativo»: qui ragiona a parole, niente tabelle di rate né quote per strumento.",
+  `6. **Cosa fare adesso** — i passi concreti, in ordine, con i costi fiscali di un eventuale cambio di strumento; poi la strada che la strategia indica per arrivare ai target — accumulare con il risparmio mensile o vendere, e la rata come la strategia la stima, senza ricalcolarla — e, se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va verso i nuovi target o va rivisto. ${DURATION_IS_THE_PLANS} Le cifre del piano — versamento, mesi, quote, vendite — le scrive il passo successivo, nella pagina «Il piano operativo»: qui ragiona a parole, niente tabelle di rate né quote per strumento.`,
   '7. **Rischi e revisione** — e la data entro cui rivedere il piano.',
   '',
-  'In `proposal` la proposta con gli stessi campi della strategia (il suo blocco `allocation-proposal` nei dati qui sotto), rivista alla luce degli strumenti: in ogni sotto-target "instrument" nomina lo strumento scelto (nome e ISIN); le percentuali, i ruoli, gli obiettivi e la data di revisione restano coerenti con il testo. Se non cambi nulla della strategia, ricopia la sua proposta. I sotto-target e le classi del blocco «SCELTE DELL\'UTENTE SUI TARGET» restano con il nome ESATTO che hanno nella strategia: non li rinomini, non li togli e non ne cambi lo strumento; nella sezione «Gli strumenti» li presenti come scelte dell\'utente.',
+  'In `proposal` la proposta con gli stessi campi della strategia (il suo blocco `allocation-proposal` nei dati qui sotto), rivista alla luce degli strumenti: in ogni sotto-target "instrument" nomina lo strumento scelto (il nome, e l\'ISIN quando i dati o la ricerca lo riportano; uno che manca non lo scrivi a memoria), salvo un sotto-target con asset specifici, che come nella strategia non scrive "instrument"; le percentuali, i ruoli, gli obiettivi e la data di revisione restano coerenti con il testo. Se non cambi nulla della strategia, ricopia la sua proposta. I sotto-target e le classi del blocco «SCELTE DELL\'UTENTE SUI TARGET» restano con il nome ESATTO che hanno nella strategia: non li rinomini, non li togli e non ne cambi lo strumento; nella sezione «Gli strumenti» li presenti come scelte dell\'utente.',
   "Le percentuali di `proposal` restano SOLDI INVESTITI e sommano a 100. Se nei dati c'è il blocco ESPOSIZIONE REALE, l'app ha calcolato quanto pesa davvero ogni classe contando la leva: nella sezione «L'allocazione proposta» riporta quelle cifre accanto ai soldi investiti e spiega in parole semplici che cosa cambiano, senza ricalcolarle; se cambi le percentuali della strategia, di' che l'app le ricalcola sotto il testo. I target che «Applica» scrive sono l'esposizione: dillo in una riga.",
   "Non perdere due parti della strategia: dove sta la riserva (conto e fondo monetario, quanta, da quando) e la quota di obbligazioni che rende stabile il portafoglio, anche quando è zero, con il suo perché.",
   PROPOSAL_SCHEMA_TEXT,
@@ -720,7 +745,7 @@ export const PLAN_CONTRACT = [
   '{',
   '  "summary": string (2-3 frasi: il piano in breve, a parole),',
   '  "monthlyInflowEur": number (quanto l\'utente versa nel piano ogni mese, in euro: dentro la mediana del risparmio mensile del blocco CASHFLOW 12 MESI; se la superi, dillo in "departures" con il perché; se il blocco non dà una mediana, usa la rata che il report indica come ordine di grandezza e dillo in "departures"),',
-  '  "months": number (la durata in mesi, da 1 a 60: quella che serve a coprire lo scarto dai target del report con il versamento che l\'utente può sostenere — non più lunga del necessario, non così corta da chiedere un versamento sopra la mediana; in "summary" scrivi perché dura così),',
+  '  "months": number (la durata in mesi, da 1 a 60: quella che serve a coprire lo scarto dai target del report con il versamento che l\'utente può sostenere — non più lunga del necessario, non così corta da chiedere un versamento sopra la mediana; in "summary" scrivi perché dura così: se il report non stima una durata, la durata non è uno scarto da scrivere in "departures"; se ne scrive una e la tua è diversa, dillo lì),',
   '  "rows": [ { "ref": chiave copiata ESATTAMENTE dal blocco DATI PER IL PIANO OPERATIVO (S…, N…, M…), "action": "buy" | "hold" | "sell", "targetPercentage": number, "sellQuantity"?: number (quote intere da vendere; assente = tutte), "sellMonth"?: number (il mese del piano in cui vendere, da 1 a "months"; assente = 1), "reinvestInto"?: string (solo su una riga "sell": la chiave della riga "buy" che il ricavato compra tutto nel mese della vendita, lo scambio), "reason": string (una frase: perché) } ],',
   '  "reviewMonth"?: number (il mese del piano in cui riguardare quote e rata, se ha senso riguardarle prima della fine),',
   '  "reviewReason": string,',

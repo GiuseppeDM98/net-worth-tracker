@@ -650,6 +650,27 @@ describe('describeTargetProblem', () => {
     );
   });
 
+  // 2026-12-07. Red with the case out of the switch.
+  it('says which target is negative', () => {
+    expect(plain(describeTargetProblem({ kind: 'negative-target', assetClass: 'bonds' }))).toBe('Il target di Obbligazioni è negativo: un target parte da zero.');
+    expect(plain(describeTargetProblem({ kind: 'negative-target', assetClass: 'equity', subIndex: 1 }))).toBe('Una sottocategoria di Azioni ha un target negativo: un target parte da zero.');
+    expect(plain(describeTargetProblem({ kind: 'negative-target', assetClass: 'cash', fixedAmount: true }))).toBe("L'importo fisso della Liquidità è negativo: parte da zero.");
+  });
+
+  // 2026-12-07. Red with the case out of the switch.
+  it('names the row that already holds a duplicated «Ticker o ISIN»', () => {
+    const where = { kind: 'instrument-duplicate' as const, assetClass: 'equity' as const, subIndex: 0, assetIndex: 1, code: 'IE00TEST0017' };
+    expect(plain(describeTargetProblem({ ...where, first: { assetClass: 'equity', subName: 'Fattoriali', assetName: 'Value' } }))).toBe(
+      'IE00TEST0017 è già su «Value» (Azioni › Fattoriali): un codice sta su una sola riga dei target.'
+    );
+    expect(plain(describeTargetProblem({ ...where, first: { assetClass: 'commodity', subName: 'Oro' } }))).toBe(
+      'IE00TEST0017 è già su «Oro» (Materie Prime): un codice sta su una sola riga dei target.'
+    );
+    expect(plain(describeTargetProblem({ ...where, first: { assetClass: 'bonds' } }))).toBe(
+      'IE00TEST0017 è già su Obbligazioni: un codice sta su una sola riga dei target.'
+    );
+  });
+
   it('reads a total below 100 with the missing points', () => {
     expect(plain(describeTargetProblem({ kind: 'total-below-100', total: 90 }))).toBe(
       'Le classi sommano 90%: mancano 10 punti al 100%.'

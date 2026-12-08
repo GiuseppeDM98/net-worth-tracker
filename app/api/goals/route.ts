@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -55,6 +56,7 @@ export async function POST(request: NextRequest) {
 
     // Delegation-aware: a shared-account member can create goals for the owner.
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const parsed = parseOr400(goalProposalSchema, body.goal);
     if (!parsed.ok) return parsed.response;
@@ -100,6 +102,7 @@ export async function PATCH(request: NextRequest) {
     const body = (await request.json().catch(() => ({}))) as { userId?: unknown; goalId?: unknown; goal?: unknown; assignments?: unknown };
     const ownerId = typeof body.userId === 'string' ? body.userId : null;
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const goalId = typeof body.goalId === 'string' ? body.goalId.trim() : '';
     if (!goalId) return NextResponse.json({ error: 'Invalid request' }, { status: 400 });

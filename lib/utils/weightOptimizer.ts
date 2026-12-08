@@ -359,13 +359,27 @@ interface ObjectiveRow {
   hinge: boolean;
   unit: 'pp' | 'x';
   targetValue: number;
+  /** A factor row with a target: the candidates that carry its sleeve (the 2% floor never drops the last one). */
+  carriers?: number[];
 }
 
-function classTargetFraction(targetData: AssetAllocationTarget[string], baseEur: number): number {
+/**
+ * The share of the base the percentages apply to: what is left once a fixed cash reserve is set
+ * aside. Allocazione reads every other class on the base NET of the reserve (`toLegacyAllocationResult`:
+ * targetBase = base − reserve); read on the whole base the classes asked for 100% plus the reserve —
+ * 109 on a budget of 100, every class a «conflitto», the reserve below its amount (2026-12-07).
+ */
+function investableShare(targets: AssetAllocationTarget, baseEur: number): number {
+  if (baseEur <= 0) return 1;
+  const reserveEur = Object.values(targets).reduce((sum, entry) => sum + (entry.useFixedAmount ? Math.max(0, entry.fixedAmount ?? 0) : 0), 0);
+  return Math.max(0, baseEur - reserveEur) / baseEur;
+}
+
+function classTargetFraction(targetData: AssetAllocationTarget[string], baseEur: number, investable: number): number {
   if (targetData.useFixedAmount) {
     return baseEur > 0 ? (targetData.fixedAmount ?? 0) / baseEur : 0;
   }
-  return (targetData.targetPercentage || 0) / 100;
+  return ((targetData.targetPercentage || 0) / 100) * investable;
 }
 
 function classLeverageOf(candidate: OptimizerCandidate): number {
@@ -374,9 +388,10 @@ function classLeverageOf(candidate: OptimizerCandidate): number {
 
 function buildClassRows(candidates: OptimizerCandidate[], targets: AssetAllocationTarget, priority: ObjectivePriority, baseEur: number): ObjectiveRow[] {
   const rows: ObjectiveRow[] = [];
+  const investable = investableShare(targets, baseEur);
   for (const [assetClassKey, targetData] of Object.entries(targets)) {
     const assetClass = assetClassKey as AssetClass;
-    const tc = classTargetFraction(targetData, baseEur);
+    const tc = classTargetFraction(targetData, baseEur, investable);
     const exposureSum = candidates.reduce((sum, c) => sum + (c.exposurePerEuro[assetClass] ?? 0), 0);
     if (tc <= 0 && exposureSum <= 0) continue; // ignored: no target, no exposure
 
@@ -422,13 +437,14 @@ function buildFactorRows(
   warnings: OptimizerWarning[]
 ): ObjectiveRow[] {
   const rows: ObjectiveRow[] = [];
+  const investable = investableShare(targets, baseEur);
 
   for (const { assetClass, priority } of factorObjectives) {
     const targetData = targets[assetClass];
     if (!targetData?.subCategoryConfig?.enabled) continue;
     const subTargets = targetData.subTargets;
     if (!subTargets || Object.keys(subTargets).length === 0) continue;
-    const tc = classTargetFraction(targetData, baseEur);
+    const tc = classTargetFraction(targetData, baseEur, investable);
     if (tc <= 0) continue;
 
     const weights: Record<string, number> = {};
@@ -465,6 +481,7 @@ function buildFactorRows(
         hinge: false,
         unit: 'pp',
         targetValue: rs * 100,
+        ...(rs > 0 ? { carriers: candidates.flatMap((c, i) => ((c.factorPerEuro[assetClass]?.[sub] ?? 0) > 0 ? [i] : [])) } : {}),
       });
     }
   }
@@ -499,7 +516,10 @@ function buildObjectiveRows(
 ): ObjectiveRow[] {
   const rows: ObjectiveRow[] = [];
   rows.push(...buildClassRows(candidates, targets, settings.classPriority, baseEur));
-  const leverageRow = buildLeverageRow(candidates, settings.leveragePriority, targetLeverageRatio);
+  // The target leverage is of what is INVESTED (`deriveTargetLeverageRatio` skips a fixed cash): on the
+  // whole base the reserve counts at 1 — 10% of reserve and 1,5× on the rest are 1,45×.
+  const investable = investableShare(targets, baseEur);
+  const leverageRow = buildLeverageRow(candidates, settings.leveragePriority, 1 - investable + targetLeverageRatio * investable);
   if (leverageRow) rows.push(leverageRow);
   rows.push(...buildFactorRows(candidates, targets, settings.factorObjectives, baseEur, warnings));
   rows.push(...buildGroupRows(candidates, settings.groupLimits));
@@ -584,6 +604,25 @@ function solveQP(
 // 2% heuristic
 // ---------------------------------------------------------------------------
 
+/**
+ * A weight under 2% is dropped and the problem solved again: a model of forty lines at 0,5% is not
+ * one anyone buys. NEVER the last instrument of a sleeve the targets ask for (2026-12-07): a class at
+ * 10% split 10 / 10 / 15 / 65 has three sleeves of 1%, 1% and 1,5%, and the floor gave the whole
+ * class to the fourth — «Crea un PAC» from that model never bought the three. Where every carrier
+ * of such a sleeve is small, the largest stays (the first, on a tie); the rest go. A carrier the
+ * solution left at zero holds nothing: it does not count as the one that stays.
+ */
+function keepOneCarrierPerSleeve(small: number[], rows: ObjectiveRow[], x: number[], hi: number[]): number[] {
+  const dropped = new Set(small);
+  for (const row of rows) {
+    const carriers = (row.carriers ?? []).filter((i) => hi[i] > 0);
+    const going = carriers.filter((i) => dropped.has(i));
+    if (going.length === 0 || carriers.some((i) => x[i] > 0 && !dropped.has(i))) continue;
+    dropped.delete(going.reduce((best, i) => (x[i] > x[best] ? i : best), going[0]));
+  }
+  return small.filter((i) => dropped.has(i));
+}
+
 function applyMinWeightHeuristic(
   rows: ObjectiveRow[],
   n: number,
@@ -600,10 +639,11 @@ function applyMinWeightHeuristic(
     for (let i = 0; i < n; i++) {
       if (result.x[i] < 0.02 && lo[i] === 0 && result.x[i] > 0) small.push(i);
     }
-    if (small.length === 0) break;
+    const toDrop = keepOneCarrierPerSleeve(small, rows, result.x, hi);
+    if (toDrop.length === 0) break;
 
     const candidateHi = [...hi];
-    for (const i of small) candidateHi[i] = 0;
+    for (const i of toDrop) candidateHi[i] = 0;
     const sumHi = candidateHi.reduce((s, v) => s + v, 0);
     if (sumHi < 1) break; // undo: keep the previous pass's result
 

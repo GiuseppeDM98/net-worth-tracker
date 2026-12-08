@@ -22,8 +22,10 @@
 - **The user's notes have no demo gate past two buttons**: «Aggiungi una nota» in the header (336) and the Note
   tile's «Aggiungi» (593) are disabled in demo; the row markers' «+», «Modifica» in
   `HallOfFameNoteViewDialog.tsx` (64: held only) and `handleNoteSave` / `handleNoteDelete` (270–295: `if (!user
-  || !ownerId) return;`) are not, and `firestore.rules` (180–190) lets any account write its own
-  `hall-of-fame/{userId}` — the shared demo account included.
+  || !ownerId) return;`) are not. The server already refuses them: since 2026-12-07 `firestore.rules` (198–209)
+  writes `hall-of-fame/{userId}` through `canWrite`, which refuses the demo (`isDemo()`, the token's claim `demo`,
+  set by `scripts/seedDemoAccount.mts`) — so a demo write reaches the rules and fails; the gates this spec closes
+  are UI-only (no button that fails on press).
 - **Hall of Fame is a composed page** (doc/guide/hall-of-fame.md § Composizione mobile, 34–52): what its first
   screen shows is under `perf/mobile-budget.json`; the E2E fixture is `hof@example.com`
   (`scripts/seedHallOfFameE2E.mts`: 47 months, the best month March 2024, the second November 2024).
@@ -80,7 +82,9 @@ the Note tile) · 129 (with no ranking the page stays its empty verdict: the app
   followed by « L'app ne ha scritte n.» (« L'app ne ha scritta una.» at one). The closed row's aside is
   unchanged: it counts the user's notes.
 - (f) A failed read of the month notes never fails the page: it is told inside the Note tile only.
-- (g) The demo gates of the user's notes are closed here (the heir of the first jury's finding).
+- (g) The demo gates of the user's notes are closed here (the heir of the first jury's finding) — in the UI: the
+  rules refuse the demo's writes already (since 2026-12-07, `__tests__/firestoreRulesDemo.test.ts`,
+  `e2e/demo.rules.spec.ts`), so these gates spare the visitor a button that fails, they are not the protection.
 - (h) A note that disappears while its dialog is open — removed by another member, on another device — closes the
   dialog for good: restored later, it does not reopen by itself.
 - (i) After «Rimuovi» the focus goes to the Note tile's cell (the dialog's host passes another
@@ -331,7 +335,10 @@ filename; no tablet project reads this fixture) green. C. A throwaway Playwright
 fixture: screenshots of the row with both markers, of the Note tile and of the dialog (reading, editing) at 1440,
 768 and 390, in the default theme light and dark and in one costume (Egeo); `npx impeccable detect` on the touched
 components. D. In demo (`NEXT_PUBLIC_DEMO_USER_ID` set to the fixture's uid on a throwaway run): no request to
-`monthNotes`, no «+» on the rows, «Modifica» disabled. E. The emulator's Firestore after X2: one edited, restored
+`monthNotes`, no «+» on the rows, «Modifica» disabled — the UI half only: the env swap does not give the fixture
+the claim `demo`, so the rules would still let it write; the server half (the rules refuse every demo write) is
+S1's, proved by `__tests__/firestoreRulesDemo.test.ts` and `e2e/demo.rules.spec.ts` (since 2026-12-07), and is
+not re-proved here. E. The emulator's Firestore after X2: one edited, restored
 note. F. The owner looks at the fixture's page on his screen and in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his phone cannot reach emulators bound to 127.0.0.1): the ring in its two colours, the dialog, the Note tile's reading with the app's notes, the words of
 «Mesi movimentati» — his to judge. G. Throwaway scripts and screenshots deleted.
 
@@ -358,7 +365,8 @@ job writes (ESP-11). PR `develop` → `main` at the end of this spec.
   then ESP-12's node check prints `true`.
 - SETUP.md (Step 7, the `e2e:seed:hof` row) — the two seeded month notes (2024-11 by the AI, 2023-05 by the app).
 - `doc/guide/nota-ai.md` — § Hall of Fame, pointing to the page's guide.
-- `doc/guide/account-condiviso-demo.md` — the demo's notes are read-only since this spec.
+- `doc/guide/account-condiviso-demo.md` — the demo's notes offer no write control since this spec (the rules
+  refuse the write since 2026-12-07).
 - `doc/guide/collaudo.md` — the `hof@example.com` fixture row: the two seeded notes (the same words in
   WORKFLOW.md § 3's fixture table).
 - README.md § Hall of Fame — one sentence on the app's notes. CLAUDE.md — «Latest» replaced; the Hall of Fame

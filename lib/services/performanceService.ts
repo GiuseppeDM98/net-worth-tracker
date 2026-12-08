@@ -29,6 +29,7 @@ import { getAssetTransactions } from './assetTransactionService';
 import { buildCashFlowMap, externalFlowOf, mergePensionFlows, mergePortfolioFlows, monthKey, monthKeyOf } from '@/lib/utils/cashFlowMap';
 import { removeUndefinedDeep } from '@/lib/utils/firestoreData';
 import { endOfMonthBound } from '@/lib/utils/dateHelpers';
+import { isDemoUid } from '@/lib/utils/demoAccount';
 import { buildTwrIndex, computeDrawdownSeries, findMaxDrawdown } from '@/lib/utils/drawdownSeries';
 import { isTradeFeeRow } from '@/lib/utils/tradeFeeExpense';
 import { resolvePerformanceBase, type PerformanceBaseResolution } from '@/lib/utils/performanceBase';
@@ -1567,8 +1568,9 @@ export async function getAllPerformanceData(userId: string, forceRefresh = false
   };
 
   // Persist to cache so the next page load skips expense fetch when snapshots are unchanged.
-  // Fire-and-forget: cache write failure must not break the page.
-  void writePerformanceCache(userId, cacheKey, result);
+  // Fire-and-forget: cache write failure must not break the page. Never for the demo: the rules
+  // refuse every write on its account, and each visit would log a warning for nothing.
+  if (!isDemoUid(userId)) void writePerformanceCache(userId, cacheKey, result);
 
   return result;
 }

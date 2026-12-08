@@ -16,6 +16,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
+import { assertNotDemo, getApiAuthErrorResponse } from '@/lib/server/apiAuth';
 import { getSettingsAdmin, buildAndSendForPeriod } from '@/lib/server/monthlyEmailService';
 import { buildAndSendSpendingReview } from '@/lib/server/spendingReviewEmailService';
 import { confirmEmailDelivery } from '@/lib/server/emailDeliveries';
@@ -39,9 +40,8 @@ export async function POST(request: NextRequest) {
     const decodedToken = await adminAuth.verifyIdToken(idToken);
     const userId = decodedToken.uid;
 
-    if (userId === process.env.NEXT_PUBLIC_DEMO_USER_ID) {
-      return NextResponse.json({ error: 'Non disponibile in demo' }, { status: 403 });
-    }
+    // The shared refusal (claim or uid): its 403 is answered by the catch below.
+    assertNotDemo(decodedToken);
 
     const body = (await request.json().catch(() => ({}))) as { periodType?: unknown };
     const periodType = body.periodType ?? 'monthly';
@@ -96,6 +96,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const refusal = getApiAuthErrorResponse(error);
+    if (refusal) return refusal;
     console.error('Error sending periodic email:', error);
     return NextResponse.json(
       { error: 'Invio non riuscito', details: (error as Error).message },

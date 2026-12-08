@@ -85,6 +85,14 @@
     matched the placeholder's UNLABELLED `section`, still mounted a frame or two after the chunk lands; measured while
     React removed it, its box was `null`. The routine now waits for the placeholder's `status` to go and reads
     `section[aria-label]`; 16/16 alone after.
+- **What a guided tour writes on the base account is a red of the next full run** (2026-12-07/08, twice in one session — NOT flakes).
+  Worker 0 is the base project (`demo-net-worth`, `test-user-1`), the same the tour's `dev:emulator` shows, and
+  `emulators:seed` rewrites its own documents and deletes nothing else. A fund planted on `test-user-1` turned
+  `allocation.spec.ts:132` and `assets.trade-fee.spec.ts:122` red; a Consulente «Applica» pressed on it left
+  `allocationAdvice/test-user-1` applied, the header grew «· Piano del Consulente applicato il … · rivedi entro …» and
+  `accumulo.tablet.spec.ts:73` (landscape) read its truncated span past main (the guard no longer counts what `truncate`
+  clips, e2e-playwright.md). Before the suite: delete what the tour planted and run `npm run consulente:reset:emulator --
+  test@example.com --yes` if the tour applied a plan there; better, tour on an account of its own.
 - **A full run on the month's first three days reads a different Budget** (2026-11-03): `mobile-composition.cashflow.mobile.spec.ts` «the two cells open the right row» counted two lifted KPIs, one on those days (no pace, `liftedBlocks` skips «Fine mese»); it now reads the Italian day. Not a flake: a test written on a later day stays green until a run lands there. **A seed that ran before the Auth emulator was up** gave 12 red in one full run the same day (`seed exit=1`, the fixtures missing): wait on BOTH :8080 and :9099 before `emulators:seed`.
 - **`e2e/cashflow.transfer-fee.spec.ts` was red ONCE in a full run** (2026-10-07, Windows machine, the second full run
   of PR #434, which did not touch transfers): green alone and in the suite's order, cause not traced that day. It came

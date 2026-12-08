@@ -46,6 +46,8 @@ import { Asset, AssetFormData, AssetType, AssetClass, AllocationRole, AssetCompo
 import type { PensionFundDetails } from '@/types/pension';
 import { createAsset, getAssetById, updateAsset, updateAssetMetadata } from '@/lib/services/assetService';
 import { isLedgerAssetType } from '@/types/assetTransactions';
+import { quoteCurrencyDiffers, resolveQuoteStamp } from '@/lib/utils/quoteFreshness';
+import type { QuoteStamp } from '@/lib/utils/quoteStamp';
 import { deleteAllAssetTransactionsForAsset } from '@/lib/services/assetTransactionService';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { fetchFreshLedgerMeta, useAssetLedgerMeta, useAssetTransactions } from '@/lib/hooks/useAssetTransactions';
@@ -53,6 +55,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSettings } from '@/lib/hooks/useSettings';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { formatCurrency, formatNumberIt, formatPercentageIt } from '@/lib/utils/formatters';
+import { exposureLegsToStored, storedToExposureLegs } from '@/lib/utils/compositionExposure';
 import { resolveAllocationRole } from '@/lib/utils/allocationUtils';
 import { hasOwnOwnerField } from '@/lib/utils/assetOwnership';
 import { suggestIsLiquid } from '@/lib/utils/assetLiquidity';
@@ -148,7 +151,7 @@ async function fetchMarketPrice(
   bondQuoteBasis: BondQuoteBasis,
   isBondWithIsin: boolean,
   options: { silent?: boolean } = {}
-): Promise<{ price: number; currency?: string; priceEur?: number }> {
+): Promise<{ price: number; currency?: string; priceEur?: number; quotedAt?: string }> {
   try {
     let response: Response;
     let source: string;
@@ -168,7 +171,7 @@ async function fetchMarketPrice(
       const currency: string | undefined = quote.currency?.trim() || undefined;
       const priceEur: number | undefined = quote.currentPriceEur > 0 ? quote.currentPriceEur : undefined;
       if (!options.silent) toast.success(`Prezzo recuperato da ${source}: ${formatNumberIt(price)} ${quote.currency}`);
-      return { price, currency, priceEur };
+      return { price, currency, priceEur, quotedAt: typeof quote.quotedAt === 'string' ? quote.quotedAt : undefined };
     }
 
     if (!options.silent) toast.error(
@@ -1095,7 +1098,10 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
   // Field visibility based on asset type — applies to both create and edit modes.
   const isLoan = selectedType === 'loan';
   const newAsset_showTicker = selectedType !== 'cash' && selectedType !== 'realestate' && selectedType !== 'pensionFund' && !isLoan;
-  const newAsset_showISIN = selectedType === 'stock' || selectedType === 'etf' || selectedType === 'bond';
+  // Every instrument of the trade ledger can store its ISIN (2026-12-07): an ETC is a commodity, a
+  // crypto ETP a crypto, a bond ETF sits outside Azioni — and the allocation's targets recognise a
+  // held instrument by the «Ticker o ISIN» pinned on their row (lib/utils/targetInstruments.ts).
+  const newAsset_showISIN = isLedgerAssetType(selectedType);
   const newAsset_quantityLabel = selectedType === 'cash' ? 'Saldo' : selectedType === 'realestate' ? 'Valore stimato' : selectedType === 'pensionFund' ? 'Valore attuale' : isLoan ? 'Debito residuo' : 'Quantità';
   const newAsset_showAutoUpdate = selectedType !== 'cash' && selectedType !== 'realestate' && selectedType !== 'pensionFund' && !isLoan;
   const newAsset_showCostBasis = selectedType !== 'cash' && selectedType !== 'realestate' && selectedType !== 'pensionFund' && !isLoan;
@@ -1106,6 +1112,8 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
   const newAsset_showTER = selectedType === 'etf' || selectedType === 'commodity' || selectedType === 'crypto';
   // Leva: only ETFs can be leveraged/composite instruments.
   const newAsset_showLeverage = selectedType === 'etf';
+  /** A composite ETF's leverage is the sum of its legs; a pension fund's legs sum 100. */
+  const compositionTakesLeverage = selectedType === 'etf';
   const newAsset_showComposition = selectedType === 'etf' || selectedType === 'pensionFund';
 
   // Determine price source based on asset type
@@ -1217,7 +1225,12 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       setShowCostCalculator(false);
       setBrokerEntries([{ qty: '', price: '' }]);
       if (asset) {
-        setComposition(asset.composition && asset.composition.length > 0 ? asset.composition : []);
+        // The legs are shown as EXPOSURE per 100 € (stored share × leverage): lib/utils/compositionExposure.ts.
+        setComposition(
+          asset.composition && asset.composition.length > 0
+            ? storedToExposureLegs(asset.composition, asset.type === 'etf' ? asset.leverageRatio : undefined)
+            : []
+        );
         setShowCostBasis(!!((asset.averageCost && asset.averageCost > 0) || (asset.taxRate && asset.taxRate > 0)));
         setShowTER(!!(asset.totalExpenseRatio && asset.totalExpenseRatio > 0));
         setShowBondDetails(!!asset.bondDetails);
@@ -1478,21 +1491,26 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
    *
    * @returns true if composition is valid or not enabled
    */
+  const compositionTotal = composition.reduce((sum, leg) => sum + leg.percentage, 0);
+
   const validateComposition = (): boolean => {
     if (!isComposite || composition.length === 0) return true;
 
-    const totalPercentage = composition.reduce((sum, comp) => sum + comp.percentage, 0);
-
-    // Check if total is within 0.01% of 100% to account for floating-point errors
-    if (Math.abs(totalPercentage - 100) > 0.01) {
-      setStatus({
-        phase: 'error',
-        message: `Le percentuali della composizione devono sommare al 100%: adesso fanno ${formatPercentageIt(totalPercentage)}.`,
-      });
-      return false;
-    }
-
-    return true;
+    // The legs are exposure per 100 € (2026-12-07): on an ETF they may pass 100 — 90 + 60 is a fund
+    // with a leverage of 1,5 — and never stay under it; a pension fund has no leverage, so exactly 100.
+    const stored = exposureLegsToStored(composition, compositionTakesLeverage);
+    if (stored.ok) return true;
+    const total = formatPercentageIt(stored.total);
+    setStatus({
+      phase: 'error',
+      message:
+        stored.reason === 'below'
+          ? `Le gambe della composizione sommano ${total}: devono arrivare almeno al 100%.`
+          : compositionTakesLeverage
+            ? `Le gambe della composizione sommano ${total}: la leva massima è 10 (1.000%).`
+            : `Le percentuali della composizione devono sommare al 100%: adesso fanno ${total}.`,
+    });
+    return false;
   };
 
   // Weighted average cost across multiple broker positions.
@@ -1598,16 +1616,39 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       const keepsCurrency = getFieldState('currency').isDirty || isCurrencyLocked;
       let currentPrice = 1;
       let fetchedCurrentPriceEur: number | undefined;
+      // What this save knows of the quote it fetched: written beside the price on a ledger edit, so the
+      // row's warning does not wait for the night's job to learn that the ticker was corrected.
+      let quoteStamp: QuoteStamp | null = null;
 
       if (data.manualPrice && !isNaN(data.manualPrice) && data.manualPrice > 0) {
         currentPrice = resolveBondPrice(data.manualPrice, bondQuoteBasisOf(data, knownCoefficient), isBondWithIsin);
         toast.success(`Prezzo manuale impostato: ${formatNumberIt(currentPrice)} ${data.currency}`);
       } else if (shouldUpdatePrice(data.type, data.subCategory)) {
         const fetched = await fetchMarketPrice(data.ticker, data.isin, bondQuoteBasisOf(data, knownCoefficient), isBondWithIsin);
-        currentPrice = fetched.price;
-        if (fetched.currency && !keepsCurrency) data.currency = fetched.currency;
-        fetchedCurrentPriceEur = fetched.priceEur;
+        // Not for a bond priced on Borsa Italiana: its quote is a % of par, labelled EUR whatever the
+        // bond is in, and the price job takes it every night with no comparison.
+        if (!isBondWithIsin && keepsCurrency && quoteCurrencyDiffers(data.currency, fetched.currency)) {
+          // The quote's price is in ITS currency (2026-12-07): stored under the one kept here it
+          // would read 50 USD as 50 EUR — the same fund's line on another exchange, typed as ticker.
+          // No price is taken from it (the instrument keeps the one it has; a new one has none), and
+          // the daily job refuses the quote on the same rule (lib/helpers/priceUpdater.ts).
+          currentPrice = asset?.currentPrice ?? 0;
+          quoteStamp = resolveQuoteStamp({ price: fetched.price, refusedCurrency: fetched.currency });
+          toast.warning(
+            `${data.ticker} quota in ${fetched.currency}, lo strumento è in ${data.currency}: il prezzo non si aggiorna finché il ticker non è quello della linea in ${data.currency}.`,
+          );
+        } else {
+          currentPrice = fetched.price;
+          if (fetched.currency && !keepsCurrency) data.currency = fetched.currency;
+          fetchedCurrentPriceEur = fetched.priceEur;
+          // Borsa Italiana's page carries no time: the quote's is the read's, as in the price job.
+          quoteStamp = resolveQuoteStamp({ price: fetched.price, quotedAt: fetched.quotedAt, readAt: isBondWithIsin ? new Date() : undefined });
+        }
       }
+      // An edit keeps the price in its field, so no quote is fetched: when the code changed, what the
+      // instrument says of its quote (the mark, the time) was the old code's.
+      const codeOf = (ticker: string | undefined, isin: string | undefined) => `${(ticker ?? '').trim().toUpperCase()}|${(isin ?? '').trim().toUpperCase()}`;
+      if (!quoteStamp && asset && codeOf(data.ticker, data.isin) !== codeOf(asset.ticker, asset.isin)) quoteStamp = { kind: 'retargeted' };
       // A cash account is in euro: the ledger settles only on one (2026-11-23).
       if (data.type === 'cash') data.currency = 'EUR';
 
@@ -1616,8 +1657,13 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
       // scheduled coupons and a final premium (2026-12-04).
       const bondDetailsValue =
         data.type === 'bond' ? buildBondDetailsFromForm(data, showBondDetails, showStepUp, asset?.bondDetails, new Date()) : undefined;
+      // A composite's legs are typed as exposure and stored as shares summing 100 with ONE leverage: the
+      // sum of the legs IS the leverage, so the «Leva» field (hidden while composite) is not read.
+      const storedLegs = isComposite ? exposureLegsToStored(composition, data.type === 'etf') : null;
+      const storedComposition = storedLegs?.ok ? storedLegs.composition : composition;
+      if (storedLegs?.ok && composition.length > 0) data.leverageRatio = storedLegs.leverageRatio;
       const formData: AssetFormData = {
-        ...buildAssetFormDataFromValues(data, currentPrice, fetchedCurrentPriceEur, isComposite, composition, isBondWithIsin, knownCoefficient),
+        ...buildAssetFormDataFromValues(data, currentPrice, fetchedCurrentPriceEur, isComposite, storedComposition, isBondWithIsin, knownCoefficient),
         bondDetails: bondDetailsValue,
       };
 
@@ -1635,7 +1681,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         const metadata: Partial<AssetFormData> = { ...formData };
         delete metadata.quantity;
         delete metadata.averageCost;
-        await updateAssetMetadata(asset.id, metadata);
+        await updateAssetMetadata(asset.id, metadata, quoteStamp);
         savedAssetId = asset.id;
         toast.success('Asset aggiornato con successo');
 
@@ -1668,7 +1714,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         // tracked quantity ≠ 0, which this asset never has until then). One form for every
         // purchase (2026-11-23): until then the ledger create carried its own opening purchase.
         // `createdEmpty`: with no ledger row it reads «mai comprato» (lib/utils/zeroQuantityChip.ts).
-        savedAssetId = await createAsset(ownerId, { ...formData, quantity: 0, averageCost: undefined, createdEmpty: true });
+        savedAssetId = await createAsset(ownerId, { ...formData, quantity: 0, averageCost: undefined, createdEmpty: true }, quoteStamp);
         // Explicit here (not left to the caller's onClose) because this dialog is also mounted
         // standalone by the Accumulo tile/dialog, which has no reason to know about this cache key.
         queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
@@ -1682,7 +1728,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
         }
       } else {
         // Classic create (non-ledger, or ledger without meta → writes quantity/PMC directly).
-        savedAssetId = await createAsset(ownerId, formData);
+        savedAssetId = await createAsset(ownerId, formData, quoteStamp);
         toast.success('Asset creato con successo');
       }
 
@@ -1947,7 +1993,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
           </div>
           )}
 
-          {/* ISIN — hidden for types that don't use it (crypto, cash, realestate, commodity) */}
+          {/* ISIN — for every instrument of the trade ledger; hidden for cash, realestate, a fund, a loan */}
           {newAsset_showISIN && (
           <div className="space-y-2">
             <Label htmlFor="isin">ISIN</Label>
@@ -1955,18 +2001,12 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
               id="isin"
               {...register('isin')}
               placeholder="IE00B3RBWM25"
-              disabled={
-                // Enable for stocks/ETFs in equity class (dividends)
-                !((selectedType === 'stock' || selectedType === 'etf') && selectedAssetClass === 'equity') &&
-                // Enable for bonds in bonds class (price scraping)
-                !(selectedType === 'bond' && selectedAssetClass === 'bonds')
-              }
             />
             {errors.isin && (
               <p className="text-sm text-destructive">{errors.isin.message}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              Necessario per dividendi automatici (azioni/ETF) e aggiornamento prezzi obbligazioni MOT
+              Serve ai dividendi automatici (azioni/ETF), al prezzo delle obbligazioni MOT e a riconoscere lo strumento nei target dell&apos;allocazione
             </p>
           </div>
           )}
@@ -2480,7 +2520,9 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
               <div className="space-y-0.5">
                 <Label htmlFor="isComposite">Asset composto</Label>
                 <p className="text-xs text-muted-foreground">
-                  Es. fondo pensione con mix di azioni e obbligazioni
+                  {compositionTakesLeverage
+                    ? 'Un fondo su più classi, anche a leva: es. 90 Azioni e 60 Obbligazioni'
+                    : 'Es. fondo pensione con mix di azioni e obbligazioni'}
                 </p>
               </div>
               <Switch
@@ -2493,7 +2535,7 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
             {isComposite && (
               <div className="mt-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label>Composizione percentuale</Label>
+                  <Label>{compositionTakesLeverage ? 'Esposizione per 100 € investiti' : 'Composizione percentuale'}</Label>
                   <Button
                     type="button"
                     variant="outline"
@@ -2538,8 +2580,9 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
                           type="number"
                           step="0.01"
                           min="0"
-                          max="100"
+                          max={compositionTakesLeverage ? 1000 : 100}
                           placeholder="%"
+                          aria-label={`Percentuale della gamba ${index + 1}`}
                           value={comp.percentage || ''}
                           onChange={(e) =>
                             updateCompositionEntry(
@@ -2561,15 +2604,17 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
                       </div>
                       {hasSubCategories && (
                         <Select
-                          value={comp.subCategory || ''}
+                          value={comp.subCategory || NO_SUB_CATEGORY_VALUE}
                           onValueChange={(value) =>
-                            updateCompositionEntry(index, 'subCategory', value || undefined)
+                            updateCompositionEntry(index, 'subCategory', value === NO_SUB_CATEGORY_VALUE ? undefined : value)
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger aria-label={`Sottocategoria della gamba ${index + 1}`}>
                             <SelectValue placeholder="Sottocategoria" />
                           </SelectTrigger>
                           <SelectContent>
+                            {/* A leg may carry none — and a chosen one can be cleared (2026-12-07). */}
+                            <SelectItem value={NO_SUB_CATEGORY_VALUE}>Nessuna</SelectItem>
                             {subCategoriesForAssetClass.map((cat) => (
                               <SelectItem key={cat} value={cat}>
                                 {cat}
@@ -2584,7 +2629,12 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
 
                 {composition.length > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Totale: {formatPercentageIt(composition.reduce((sum, c) => sum + c.percentage, 0))} (deve essere 100%)
+                    Totale: {formatPercentageIt(compositionTotal)}{' '}
+                    {!compositionTakesLeverage
+                      ? '(deve essere 100%)'
+                      : compositionTotal > 100.01
+                        ? `→ leva ${formatNumberIt(compositionTotal / 100, 2)}×: in Allocazione ogni gamba conta per la sua esposizione.`
+                        : '(100% = nessuna leva; oltre, la somma è la leva del fondo)'}
                   </p>
                 )}
               </div>
@@ -3210,14 +3260,14 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
           )}
 
           {/* Leva — ETF a leva / compositi. Empty = 1 (nessuna leva). */}
-          {newAsset_showLeverage && (
+          {newAsset_showLeverage && !isComposite && (
           <div className="space-y-2 rounded-lg border p-4">
             <Label htmlFor="leverageRatio">Leva</Label>
             <div className="relative max-w-[160px]">
               <Input
                 id="leverageRatio"
                 type="number"
-                step="0.1"
+                step="0.01"
                 min="1"
                 max="10"
                 placeholder="1"
@@ -3232,8 +3282,9 @@ export function AssetDialog({ open, onClose, asset, onRegisterTrade, initialType
               <p className="text-sm text-destructive">{errors.leverageRatio.message}</p>
             )}
             <p className="text-xs text-muted-foreground">
-              Solo per ETF a leva (es. 2 = 2×): moltiplica l&apos;esposizione nozionale in
-              Allocazione. Lascia vuoto per un ETF normale.
+              Solo per ETF a leva su UNA classe (es. 2 = 2×): moltiplica l&apos;esposizione in
+              Allocazione. Lascia vuoto per un ETF normale; un fondo su più classi si scrive
+              come «Asset composto».
             </p>
           </div>
           )}

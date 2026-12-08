@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/firebase/admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -65,6 +66,7 @@ export async function DELETE(
     const body = await request.json();
     const { userId } = body;
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     // Verify asset exists and belongs to user
     const assetDoc = await adminDb.collection('assets').doc(assetId).get();

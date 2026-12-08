@@ -16,7 +16,7 @@
  */
 
 import type { AssetClass } from '@/types/assets';
-import { hasInstrumentField, parseInstrumentCode } from '@/lib/utils/instrumentCodes';
+import { hasInstrumentField, normalizeInstrumentCode, parseInstrumentCode } from '@/lib/utils/instrumentCodes';
 
 /**
  * Rounding slack: every percentage is typed with two decimals and summed in floating point. It is not
@@ -43,10 +43,15 @@ export interface ClassTargetDraft {
   subCategoryEnabled: boolean;
   subTargets: SubTargetDraft[];
   instrument?: string;
+  /** The class's own target; absent on the cash class while its target is a fixed amount (the stale % is not a target). */
+  percentage?: number;
+  /** The cash class's fixed amount in euro, while that is its target. */
+  fixedAmount?: number;
 }
 
 export type TargetProblem =
   | { kind: 'total-below-100'; total: number }
+  | { kind: 'negative-target'; assetClass: AssetClass; subIndex?: number; fixedAmount?: true }
   | { kind: 'sub-total'; assetClass: AssetClass; total: number }
   | { kind: 'sub-name-duplicate'; assetClass: AssetClass; subIndex: number; name: string }
   | { kind: 'specific-empty'; assetClass: AssetClass; subIndex: number; subName: string }
@@ -54,7 +59,15 @@ export type TargetProblem =
   | { kind: 'specific-out-of-range'; assetClass: AssetClass; subIndex: number; subName: string; assetIndex: number }
   | { kind: 'specific-name-duplicate'; assetClass: AssetClass; subIndex: number; subName: string; assetIndex: number; name: string }
   | { kind: 'specific-total'; assetClass: AssetClass; subIndex: number; subName: string; total: number }
-  | { kind: 'instrument-invalid'; assetClass: AssetClass; subIndex?: number; assetIndex?: number };
+  | { kind: 'instrument-invalid'; assetClass: AssetClass; subIndex?: number; assetIndex?: number }
+  | { kind: 'instrument-duplicate'; assetClass: AssetClass; subIndex?: number; assetIndex?: number; code: string; first: TargetLeafRef };
+
+/** A leaf of the tree by its names, for the sentence: the class alone, its sub-category, or a specific asset of it. */
+export interface TargetLeafRef {
+  assetClass: AssetClass;
+  subName?: string;
+  assetName?: string;
+}
 
 /**
  * The class total is valid from 100% up: the targets are desired NOTIONAL exposure over the
@@ -90,6 +103,20 @@ export function dropUnnamedSubTargets(classes: ClassTargetDraft[]): ClassTargetD
 /** A «Ticker o ISIN» the field holds and the parser refuses; an empty field is no code, not a wrong one. */
 const isInvalidCode = (text: string | undefined): boolean => (text ?? '').trim() !== '' && parseInstrumentCode(text) === null;
 
+/**
+ * One code, one row: the leaves met so far, by the code as «Salva» stores it. Two leaves with the same code
+ * both claimed the same instrument on Allocazione, and the Consulente bought it once for the two weights.
+ * Returns the code and the leaf that already holds it, or null after filing this one.
+ */
+function claimCode(seen: Map<string, TargetLeafRef>, text: string | undefined, leaf: TargetLeafRef): { code: string; first: TargetLeafRef } | null {
+  const code = normalizeInstrumentCode(text);
+  if (code === '') return null;
+  const first = seen.get(code);
+  if (first) return { code, first };
+  seen.set(code, leaf);
+  return null;
+}
+
 function findDuplicateIndex(names: string[]): number {
   const seen = new Set<string>();
   for (let index = 0; index < names.length; index += 1) {
@@ -103,7 +130,8 @@ function findDuplicateIndex(names: string[]): number {
 function findSpecificAssetProblem(
   assetClass: AssetClass,
   subIndex: number,
-  target: SubTargetDraft
+  target: SubTargetDraft,
+  seen: Map<string, TargetLeafRef>
 ): TargetProblem | null {
   const subName = target.name.trim();
   const assets = target.specificAssets ?? [];
@@ -128,6 +156,11 @@ function findSpecificAssetProblem(
   const invalidCode = assets.findIndex((asset) => isInvalidCode(asset.instrument));
   if (invalidCode !== -1) return { kind: 'instrument-invalid', assetClass, subIndex, assetIndex: invalidCode };
 
+  for (let assetIndex = 0; assetIndex < assets.length; assetIndex += 1) {
+    const taken = claimCode(seen, assets[assetIndex].instrument, { assetClass, subName, assetName: assets[assetIndex].name.trim() });
+    if (taken) return { kind: 'instrument-duplicate', assetClass, subIndex, assetIndex, ...taken };
+  }
+
   return null;
 }
 
@@ -138,11 +171,26 @@ function findSpecificAssetProblem(
  * indices in the problem refer to it.
  */
 export function findTargetProblem(total: number, classes: ClassTargetDraft[]): TargetProblem | null {
+  // A negative target first (2026-12-07): it passed whenever the others made up for it (−10 + 110), and
+  // where they did not, «mancano 10 punti» named the wrong fault.
+  for (const draft of classes) {
+    if ((draft.fixedAmount ?? 0) < 0) return { kind: 'negative-target', assetClass: draft.assetClass, fixedAmount: true };
+    if ((draft.percentage ?? 0) < 0) return { kind: 'negative-target', assetClass: draft.assetClass };
+    if (!draft.subCategoryEnabled) continue;
+    const negative = draft.subTargets.findIndex((target) => target.percentage < 0);
+    if (negative !== -1) return { kind: 'negative-target', assetClass: draft.assetClass, subIndex: negative };
+  }
+
   if (!isTargetTotalValid(total)) return { kind: 'total-below-100', total };
 
+  // Only the codes of the LEAVES are read, here and below: a code left on a level that stopped being one is not stored.
+  const seen = new Map<string, TargetLeafRef>();
   for (const draft of classes) {
     if (!draft.subCategoryEnabled) {
-      if (hasInstrumentField(draft.assetClass) && isInvalidCode(draft.instrument)) return { kind: 'instrument-invalid', assetClass: draft.assetClass };
+      if (!hasInstrumentField(draft.assetClass)) continue;
+      if (isInvalidCode(draft.instrument)) return { kind: 'instrument-invalid', assetClass: draft.assetClass };
+      const taken = claimCode(seen, draft.instrument, { assetClass: draft.assetClass });
+      if (taken) return { kind: 'instrument-duplicate', assetClass: draft.assetClass, ...taken };
       continue;
     }
     const { assetClass, subTargets } = draft;
@@ -159,9 +207,11 @@ export function findTargetProblem(total: number, classes: ClassTargetDraft[]): T
       const target = subTargets[subIndex];
       if (!target.specificAssetsEnabled) {
         if (isInvalidCode(target.instrument)) return { kind: 'instrument-invalid', assetClass, subIndex };
+        const taken = claimCode(seen, target.instrument, { assetClass, subName: target.name.trim() });
+        if (taken) return { kind: 'instrument-duplicate', assetClass, subIndex, ...taken };
         continue;
       }
-      const problem = findSpecificAssetProblem(assetClass, subIndex, target);
+      const problem = findSpecificAssetProblem(assetClass, subIndex, target, seen);
       if (problem) return problem;
     }
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -204,6 +205,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.ok) return parsed.response;
     const body = parsed.data;
     await assertCanAccessAccount(decodedToken, body.userId);
+    assertNotDemo(decodedToken, body.userId);
 
     const rateLimitResult = checkRateLimit(
       `${body.userId}:stream`,

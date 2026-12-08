@@ -36,6 +36,13 @@
 The archive is read by the client SDK, not through a route (2026-11-30): `page.route` cannot stub it. A spec plants rows through the emulator's REST and removes them in `afterAll`: `e2e/dailyArchiveFixture.ts` (`seedDailyArchive(count)`, `removeDailyArchive(count)`) writes the last `count` Italian days under `dailySnapshots/test-user-1/months/{YYYY-MM}` with the base seed's instruments (`Authorization: Bearer owner`, the pattern of `accumuloFixture.ts`). A tour that wants a FAILED read loads a rules file that denies `dailySnapshots` (`PUT http://127.0.0.1:8080/emulator/v1/projects/demo-net-worth:securityRules`) and loads `firestore.rules` back. Rules overlap as an OR: a catch-all `allow … if true` beside a deny for `dailySnapshots` allows it — the throwaway rules exclude the collection in the one match (`match /{col}/{doc=**} { allow read, write: if col != 'dailySnapshots'; }`).
 
 ## Emulator Exercise Scripts
+- **The demo account on the emulators: `npm run demo:seed:emulator`** (2026-12-07, `scripts/seedDemoAccount.mts` over the
+  pure `scripts/demoAccount.ts`): the same documents production gets, the day's quotes included (it reads Yahoo and Borsa
+  Italiana), and the claim `demo` on the account. The uid is `NEXT_PUBLIC_DEMO_USER_ID` when `.env.local` has one, else
+  `demo-account` (`demo@example.com`, the fixture password); to see the strip and «Prova la demo», start the dev server
+  with the three `NEXT_PUBLIC_DEMO_*` set to that account. It is not part of `emulators:seed` and no spec depends on it:
+  `e2e/demo.rules.spec.ts` creates and deletes an account of its own. The production run and what the seed replaces:
+  doc/guide/account-condiviso-demo.md § Demo Mode.
 - **An expected string typed by hand never matches an Intl amount** (2026-11-07, a throwaway emulator check of the cashflow block): it-IT puts U+00A0
   between the figure and «€», so a `toEqual` on lines written with a plain space fails on a diff whose two sides
   look identical. Normalise `/[  ]/g` to a space in the throwaway, or build the expectation with the formatter.

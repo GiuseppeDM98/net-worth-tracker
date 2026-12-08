@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
 import { assetTransactionDataSchema, parseOr400 } from '@/lib/server/validation';
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
 
     // Delegation-aware: a shared-account member can register trades for the owner.
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const parsed = parseOr400(assetTransactionDataSchema, body.transaction);
     if (!parsed.ok) return parsed.response;

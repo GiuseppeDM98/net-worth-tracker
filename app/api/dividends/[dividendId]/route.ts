@@ -11,6 +11,7 @@ import {
 import { resolveDividendIncomeCategory } from '@/lib/server/dividendUseCase';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -85,6 +86,7 @@ export async function PUT(
     }
 
     await assertCanAccessAccount(decodedToken, existingDividend.userId);
+    assertNotDemo(decodedToken, existingDividend.userId);
     // A rateo still tied to its trade changes only through that trade (2026-12-01).
     if (isTradeOwnedDividend(existingDividend)) {
       return NextResponse.json({ error: ACCRUED_DIVIDEND_LOCKED }, { status: 409 });
@@ -179,6 +181,7 @@ export async function DELETE(
     }
 
     await assertCanAccessAccount(decodedToken, dividend.userId);
+    assertNotDemo(decodedToken, dividend.userId);
     if (isTradeOwnedDividend(dividend)) {
       return NextResponse.json({ error: ACCRUED_DIVIDEND_LOCKED }, { status: 409 });
     }

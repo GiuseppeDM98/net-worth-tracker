@@ -18,8 +18,10 @@
   beside THE tile empty.
 - **A user's own preferences have one reader**: `contexts/ColorThemeContext.tsx` calls `getUserPreferences` once per
   uid; `lib/services/userPreferencesService.ts › UserPreferences` holds `colorTheme` alone; `setUserPreferences`
-  merges (`setDoc(..., { merge: true })`); `firestore.rules` (257–261) lets the document's owner read and write it,
-  with no field list.
+  merges (`setDoc(..., { merge: true })`); `firestore.rules` (276–280) lets the document's owner read it and write it
+  through `ownerCanWrite`, with no field list — never the demo (`isDemo()`, the token's claim `demo`, since
+  2026-12-07), whose `setColorTheme` (`ColorThemeContext.tsx`, 113–120) skips the write (`isDemoUid`) and keeps the
+  theme in the browser.
 - **PRODUCT.md:44** says «Onboarding is not a guided wizard: per-surface empty states name the single next action».
 - **DESIGN.md → The First-Screen Rule** (574) already says «A page with nothing recorded keeps its empty state as on
   the desktop: no strip, no «Il resto della pagina»»; the Panoramica has no such empty state today.

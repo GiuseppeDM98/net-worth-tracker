@@ -57,6 +57,15 @@ describe('findTargetProblem', () => {
     ).toBeNull();
   });
 
+  // 2026-12-07: a negative target passed «Salva» whenever the others made up for it (−10 + 110).
+  it('refuses a negative class, sub-category or fixed cash amount, naming where', () => {
+    const sub = { assetClass: 'equity' as const, subCategoryEnabled: true, subTargets: [{ name: 'ETF', percentage: 120 }, { name: 'Azioni singole', percentage: -20 }] };
+    expect(findTargetProblem(100, [sub])).toEqual({ kind: 'negative-target', assetClass: 'equity', subIndex: 1 });
+    expect(findTargetProblem(100, [{ ...flatClass('bonds'), percentage: -10 }, { ...flatClass('equity'), percentage: 110 }])).toEqual({ kind: 'negative-target', assetClass: 'bonds' });
+    expect(findTargetProblem(100, [{ ...flatClass('cash'), fixedAmount: -500 }])).toEqual({ kind: 'negative-target', assetClass: 'cash', fixedAmount: true });
+    expect(findTargetProblem(100, [{ ...flatClass('cash'), percentage: 0, fixedAmount: 0 }])).toBeNull();
+  });
+
   it('reports the total first, before any group below it', () => {
     expect(
       findTargetProblem(90, [{ assetClass: 'equity', subCategoryEnabled: true, subTargets: [{ name: 'ETF', percentage: 50 }] }])
@@ -159,5 +168,72 @@ describe('findTargetProblem', () => {
         },
       ])
     ).toBeNull();
+  });
+
+  // One code, one row (2026-12-07): two leaves with the same code both claimed the same instrument on Allocazione.
+  describe('the same «Ticker o ISIN» on two leaves', () => {
+    const factors = (codes: [string, string, string]): ClassTargetDraft => ({
+      assetClass: 'equity',
+      subCategoryEnabled: true,
+      subTargets: [
+        {
+          name: 'Fattoriali',
+          percentage: 100,
+          specificAssetsEnabled: true,
+          specificAssets: [
+            { name: 'Value', targetPercentage: 34, instrument: codes[0] },
+            { name: 'Momentum', targetPercentage: 33, instrument: codes[1] },
+            { name: 'Quality', targetPercentage: 33, instrument: codes[2] },
+          ],
+        },
+      ],
+    });
+
+    it('lets three different codes through, and rows with no code', () => {
+      expect(findTargetProblem(100, [factors(['IE00TEST0017', 'IE00TEST0025', 'ALFA.MI'])])).toBeNull();
+      expect(findTargetProblem(100, [factors(['', '  ', ''])])).toBeNull();
+    });
+
+    it('points at the SECOND row, case and spaces ignored, and names the first', () => {
+      expect(findTargetProblem(100, [factors(['IE00TEST0017', ' ie00test0017 ', 'ALFA.MI'])])).toEqual({
+        kind: 'instrument-duplicate',
+        assetClass: 'equity',
+        subIndex: 0,
+        assetIndex: 1,
+        code: 'IE00TEST0017',
+        first: { assetClass: 'equity', subName: 'Fattoriali', assetName: 'Value' },
+      });
+    });
+
+    it('reads the whole tree: a class leaf, a sub-category leaf and a specific asset', () => {
+      const bonds: ClassTargetDraft = { ...flatClass('bonds'), instrument: 'alfa.mi' };
+      const commodity: ClassTargetDraft = {
+        assetClass: 'commodity',
+        subCategoryEnabled: true,
+        subTargets: [{ name: 'Oro', percentage: 100, specificAssetsEnabled: false, instrument: 'IE00TEST0025' }],
+      };
+      expect(findTargetProblem(100, [bonds, factors(['IE00TEST0017', 'IE00TEST0033', 'ALFA.MI'])])).toEqual({
+        kind: 'instrument-duplicate',
+        assetClass: 'equity',
+        subIndex: 0,
+        assetIndex: 2,
+        code: 'ALFA.MI',
+        first: { assetClass: 'bonds' },
+      });
+      expect(findTargetProblem(100, [factors(['IE00TEST0017', 'IE00TEST0025', 'ALFA.MI']), commodity])).toEqual({
+        kind: 'instrument-duplicate',
+        assetClass: 'commodity',
+        subIndex: 0,
+        code: 'IE00TEST0025',
+        first: { assetClass: 'equity', subName: 'Fattoriali', assetName: 'Momentum' },
+      });
+    });
+
+    it('counts only the codes «Salva» writes: not Liquidità, not a level that is no longer a leaf', () => {
+      const cash: ClassTargetDraft = { ...flatClass('cash'), instrument: 'IE00TEST0017' };
+      const parent: ClassTargetDraft = { ...factors(['IE00TEST0017', 'IE00TEST0025', 'IE00TEST0033']), instrument: 'IE00TEST0025' };
+      parent.subTargets[0].instrument = 'IE00TEST0033';
+      expect(findTargetProblem(100, [cash, parent])).toBeNull();
+    });
   });
 });

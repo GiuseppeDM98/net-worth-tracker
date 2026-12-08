@@ -30,10 +30,29 @@ service cloud.firestore {
       return isOwner(ownerUid) || isMemberOf(ownerUid);
     }
 
+    // L'account demo: la sua password è nel bundle pubblico, quindi chiunque può entrarci. Le rules non
+    // leggono una variabile d'ambiente: lo riconoscono dal custom claim `demo` sul token, messo una
+    // volta sull'utente demo dallo script di seed (assente su ogni altro token → false).
+    function isDemo() {
+      return isAuthenticated() && request.auth.token.get('demo', false) == true;
+    }
+
+    // Helper di SCRITTURA: come canAccess, ma mai per la demo. Ogni create/update/delete di una
+    // collezione di dati passa da qui; le letture restano su canAccess (la demo legge il suo account).
+    // `__tests__/firestoreRulesDemo.test.ts` diventa rosso se una scrittura torna su canAccess/isOwner.
+    function canWrite(ownerUid) {
+      return canAccess(ownerUid) && !isDemo();
+    }
+
+    // Come isOwner, per le scritture legate al viewer (profilo, preferenze): mai per la demo.
+    function ownerCanWrite(userId) {
+      return isOwner(userId) && !isDemo();
+    }
+
     // Collezione users - ogni utente può leggere e scrivere solo i propri dati
     match /users/{userId} {
       allow read: if isOwner(userId);
-      allow write: if isOwner(userId);
+      allow write: if ownerCanWrite(userId);
     }
 
     // Collezione assets - proprietario o membro delegato dell'account
@@ -43,25 +62,25 @@ service cloud.firestore {
 
       // Creazione: un membro può creare doc timbrati con lo userId dell'account
       // a cui ha accesso (non necessariamente il proprio uid)
-      allow create: if canAccess(request.resource.data.userId);
+      allow create: if canWrite(request.resource.data.userId);
 
       // Aggiornamento: proprietario/membro e userId immutabile (se presente)
-      allow update: if canAccess(resource.data.userId) &&
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
 
       // Cancellazione: proprietario o membro delegato
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione monthly-snapshots - snapshot mensili del patrimonio
     match /monthly-snapshots/{snapshotId} {
       allow read: if canAccess(resource.data.userId);
-      allow create: if canAccess(request.resource.data.userId);
-      allow update: if canAccess(resource.data.userId) &&
+      allow create: if canWrite(request.resource.data.userId);
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione assetAllocationTargets - target di allocazione asset
@@ -70,11 +89,11 @@ service cloud.firestore {
       // la lettura di documenti inesistenti (durante la registrazione, getDoc()
       // viene chiamato prima che il documento esista)
       allow read: if canAccess(targetId);
-      allow create: if canAccess(request.resource.data.userId);
-      allow update: if canAccess(resource.data.userId) &&
+      allow create: if canWrite(request.resource.data.userId);
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione expenses - tracciamento spese ed entrate
@@ -83,16 +102,16 @@ service cloud.firestore {
       allow read: if canAccess(resource.data.userId);
 
       // Creazione: un membro può creare spese timbrate con lo userId dell'account condiviso
-      allow create: if canAccess(request.resource.data.userId);
+      allow create: if canWrite(request.resource.data.userId);
 
       // Aggiornamento: proprietario/membro e userId immutabile (se presente)
       // Permette update parziali che non includono userId
-      allow update: if canAccess(resource.data.userId) &&
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
 
       // Cancellazione: proprietario o membro delegato
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione expenseCategories - categorie per le spese
@@ -101,15 +120,15 @@ service cloud.firestore {
       allow read: if canAccess(resource.data.userId);
 
       // Creazione: un membro può creare categorie sull'account condiviso
-      allow create: if canAccess(request.resource.data.userId);
+      allow create: if canWrite(request.resource.data.userId);
 
       // Aggiornamento: proprietario/membro e userId immutabile (se presente)
-      allow update: if canAccess(resource.data.userId) &&
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
 
       // Cancellazione: proprietario o membro delegato
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione dividends - tracciamento dividendi
@@ -118,15 +137,15 @@ service cloud.firestore {
       allow read: if canAccess(resource.data.userId);
 
       // Creazione: un membro può creare dividendi sull'account condiviso
-      allow create: if canAccess(request.resource.data.userId);
+      allow create: if canWrite(request.resource.data.userId);
 
       // Aggiornamento: proprietario/membro e userId immutabile (se presente)
-      allow update: if canAccess(resource.data.userId) &&
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
 
       // Cancellazione: proprietario o membro delegato
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione pensionContributions - contributi al fondo pensione
@@ -138,15 +157,15 @@ service cloud.firestore {
       allow read: if canAccess(resource.data.userId);
 
       // Creazione: un membro può creare contributi sull'account condiviso
-      allow create: if canAccess(request.resource.data.userId);
+      allow create: if canWrite(request.resource.data.userId);
 
       // Aggiornamento: proprietario/membro e userId immutabile (se presente)
-      allow update: if canAccess(resource.data.userId) &&
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
 
       // Cancellazione: proprietario o membro delegato
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione accumulationPlans - piani di accumulo (PAC) della scheda Accumulo
@@ -155,25 +174,25 @@ service cloud.firestore {
     // dall'app (console, rimozione di fixture interrotta), e la transazione che lo legge non deve fallire.
     match /accumulationPlans/{planId} {
       allow read: if resource == null || canAccess(resource.data.userId);
-      allow create: if canAccess(request.resource.data.userId);
-      allow update: if canAccess(resource.data.userId) &&
+      allow create: if canWrite(request.resource.data.userId);
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Lock del piano di accumulo aperto (doc id = ownerUid): un solo piano in bozza o attivo per account
     match /accumulationPlanLocks/{ownerUid} {
       allow read: if canAccess(ownerUid);
-      allow create, update: if canAccess(ownerUid) && request.resource.data.userId == ownerUid;
-      allow delete: if canAccess(ownerUid);
+      allow create, update: if canWrite(ownerUid) && request.resource.data.userId == ownerUid;
+      allow delete: if canWrite(ownerUid);
     }
 
     // Portafoglio modello (doc id = ownerUid)
     match /modelPortfolios/{ownerUid} {
       allow read: if canAccess(ownerUid);
-      allow create, update: if canAccess(ownerUid) && request.resource.data.userId == ownerUid;
-      allow delete: if canAccess(ownerUid);
+      allow create, update: if canWrite(ownerUid) && request.resource.data.userId == ownerUid;
+      allow delete: if canWrite(ownerUid);
     }
 
     // Collezione hall-of-fame - ranking dell'account (doc id = ownerUid)
@@ -182,11 +201,11 @@ service cloud.firestore {
       allow read: if canAccess(userId);
 
       // Scrittura: proprietario o membro; il campo userId deve coincidere col doc id
-      allow create, update: if canAccess(userId) &&
+      allow create, update: if canWrite(userId) &&
                                request.resource.data.userId == userId;
 
       // Cancellazione: proprietario o membro delegato
-      allow delete: if canAccess(userId);
+      allow delete: if canWrite(userId);
     }
 
     // Collezione allocationAdvice - l'ultimo percorso del Consulente (doc id = ownerUid,
@@ -210,11 +229,11 @@ service cloud.firestore {
       allow read: if canAccess(userId);
 
       // Write: proprietario o membro; il campo userId deve coincidere col doc id
-      allow create, update: if canAccess(userId) &&
+      allow create, update: if canWrite(userId) &&
                                request.resource.data.userId == userId;
 
       // Delete: proprietario o membro delegato
-      allow delete: if canAccess(userId);
+      allow delete: if canWrite(userId);
     }
 
     // Collezione budgetHistory - la configurazione del budget mese per mese, scritta SOLO
@@ -245,28 +264,28 @@ service cloud.firestore {
       allow read: if canAccess(userId);
 
       // Write: proprietario o membro; il campo userId deve coincidere col doc id
-      allow create, update: if canAccess(userId) &&
+      allow create, update: if canWrite(userId) &&
                                request.resource.data.userId == userId;
 
       // Delete: proprietario o membro delegato
-      allow delete: if canAccess(userId);
+      allow delete: if canWrite(userId);
     }
 
     // Collezione userPreferences - preferenze UI per utente (tema colori, ecc.)
     // Document ID == userId, nessun campo userId nel documento
     match /userPreferences/{userId} {
       allow read: if isOwner(userId);
-      allow create, update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow create, update: if ownerCanWrite(userId);
+      allow delete: if ownerCanWrite(userId);
     }
 
     // Collezione performance-cache - cache pre-calcolata dei dati Rendimenti
     // Document ID == ownerUid. Un membro delegato legge/ricalcola la cache dell'account condiviso.
     match /performance-cache/{userId} {
       allow read: if canAccess(userId);
-      allow create, update: if canAccess(userId) &&
+      allow create, update: if canWrite(userId) &&
                                request.resource.data.userId == userId;
-      allow delete: if canAccess(userId);
+      allow delete: if canWrite(userId);
     }
 
     // Collezione instrument-profile-cache - le risposte di Yahoo per ticker (holdings, settori,
@@ -306,11 +325,11 @@ service cloud.firestore {
     // Collezione costCenters - centri di costo per raggruppare spese per oggetto/progetto
     match /costCenters/{costCenterId} {
       allow read: if canAccess(resource.data.userId);
-      allow create: if canAccess(request.resource.data.userId);
-      allow update: if canAccess(resource.data.userId) &&
+      allow create: if canWrite(request.resource.data.userId);
+      allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||
                         request.resource.data.userId == resource.data.userId);
-      allow delete: if canAccess(resource.data.userId);
+      allow delete: if canWrite(resource.data.userId);
     }
 
     // Collezione assetTransactions - registro operazioni asset (trade ledger)

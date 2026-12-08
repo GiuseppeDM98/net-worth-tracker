@@ -11,6 +11,7 @@ export function mapAssetDoc(id: string, data: DocumentData): Asset {
     id,
     ...data,
     lastPriceUpdate: data.lastPriceUpdate?.toDate() || new Date(),
+    lastQuoteAt: data.lastQuoteAt?.toDate(),
     createdAt: data.createdAt?.toDate() || new Date(),
     updatedAt: data.updatedAt?.toDate() || new Date(),
     holdingStartDate: data.holdingStartDate?.toDate(),
