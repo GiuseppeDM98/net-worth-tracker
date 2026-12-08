@@ -20,7 +20,8 @@ import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { SaleTaxPerEuro } from '@/lib/utils/saleTax';
 import { roundToCents } from '@/lib/utils/cents';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { sellableUnits, type LotRule } from '@/lib/utils/bondLot';
+import { nextOrderUnits, sellableUnits, type LotRule } from '@/lib/utils/bondLot';
+import { refillReserve } from '@/lib/utils/reserveRefill';
 
 export type OperatingPlanAction = 'buy' | 'hold' | 'sell';
 
@@ -64,6 +65,13 @@ export interface OperatingPlanRow {
   taxUnknownReason?: 'cost-basis' | 'rate';
 }
 
+/** An outflow the user told with a date and an amount (2026-12-08): money the plan never invests while it is unpaid. */
+export interface PlannedOutflow {
+  label: string;
+  amountEur: number;
+  dateIso: string;
+}
+
 export interface OperatingPlan {
   summary: string;
   monthlyInflowEur: number;
@@ -77,6 +85,10 @@ export interface OperatingPlan {
   corrections: string[];
   /** false = no 'buy' row above 0, or limits that cannot reach 100. */
   usable: boolean;
+  /** The first instalments that only refill the reserve (2026-12-08), the app's count when the plan was written; absent = none. */
+  reserveMonths?: number;
+  /** The outflows the reserve held aside when the plan was written; the click holds aside those still to come. */
+  heldAside?: PlannedOutflow[];
 }
 
 /** What a reconcile needs to know of today's portfolio, by key. */
@@ -91,6 +103,12 @@ export interface OperatingPlanFacts {
   }>;
   /** Names of the user's specific assets the plan cannot buy; only when the plan is written, never at the click. */
   outOfPlan?: string[];
+  /**
+   * The cash the plan starts from (2026-12-08): the account the plan buys from, the reserve the click will use and
+   * the outflows still to pay. Only when the plan is written: at the click the engine reads the live accounts, and
+   * the rules that need it — the instalments that refill the reserve, a bond's lot, the review month — keep still.
+   */
+  cash?: { sourceEur: number; reserveEur: number; heldAside: PlannedOutflow[] };
 }
 
 /** What the stage answered, after the schema: the numbers are the reconcile's to check. */
@@ -132,6 +150,8 @@ function joinNames(names: readonly string[]): string {
 }
 
 export const OPERATING_PLAN_COPY = {
+  /** The page's label of `describePlanReserve`'s sentences. */
+  reserveLabel: 'La riserva prima',
   months: (n: number) => `La durata indicata non è fra ${OPERATING_PLAN_MIN_MONTHS} e ${OPERATING_PLAN_MAX_MONTHS} mesi: il piano dura ${n} ${n === 1 ? 'mese' : 'mesi'}.`,
   unknownRef: 'Il piano citava uno strumento che non è fra i tuoi né fra quelli del report: la riga non entra.',
   cashFund: (name: string) => `${name} è un fondo monetario: il piano non lo compra.`,
@@ -154,7 +174,52 @@ export const OPERATING_PLAN_COPY = {
   wantedWeights: (subTarget: string) => `${subTarget}: le quote degli asset specifici seguono i pesi che hai dato in Impostazioni.`,
   outOfPlan: (name: string) => `${name} non ha un ticker né un ISIN: il piano non lo compra.`,
   nothingBought: 'Il piano non compra niente: non può diventare un piano di accumulo.',
+  underLot: (name: string, shareEur: number, lotEur: number) =>
+    `${name}: la sua parte del piano (${formatCurrency(shareEur, 'EUR')}) non arriva al taglio minimo (circa ${formatCurrency(lotEur, 'EUR')}): il piano non lo compra e le altre quote salgono in proporzione.`,
+  reviewMoved: (asked: number, month: number) =>
+    `Il Consulente fissava la revisione al mese ${asked}, quando il piano sta ancora ricostituendo la riserva: va al mese ${month}, il primo in cui compra.`,
+  onlyReserve: 'Le rate del piano bastano solo a ricostituire la riserva: il piano non compra niente e non può diventare un piano di accumulo.',
 } as const;
+
+/** «15/01/2027» of «2027-01-15»: the day as written, never through a `Date` and its zone. */
+export function formatIsoDay(dateIso: string): string {
+  return `${dateIso.slice(8, 10)}/${dateIso.slice(5, 7)}/${dateIso.slice(0, 4)}`;
+}
+
+/** What the page says of the reserve before the plan's groups: the instalments that only refill it, what it holds aside. */
+export function describePlanReserve(plan: Pick<OperatingPlan, 'reserveMonths' | 'heldAside' | 'months'>): string[] {
+  const out: string[] = [];
+  const n = plan.reserveMonths ?? 0;
+  if (n > 0 && n < plan.months) {
+    out.push(n === 1
+      ? 'La prima rata ricostituisce la riserva e non compra niente: il piano compra dal mese 2.'
+      : `Le prime ${n} rate ricostituiscono la riserva e non comprano niente: il piano compra dal mese ${n + 1}.`);
+  }
+  for (const outflow of plan.heldAside ?? []) {
+    out.push(`La riserva tiene da parte anche ${formatCurrency(outflow.amountEur, 'EUR')} per ${outflow.label}, da pagare entro il ${formatIsoDay(outflow.dateIso)}: il piano non li investe.`);
+  }
+  return out;
+}
+
+const KEY = '[SNM]\\d{1,3}';
+const KEYS_IN_BRACKETS = new RegExp(`\\s*\\(\\s*(${KEY}(?:\\s*(?:,|e)\\s*${KEY})*)\\s*\\)`, 'g');
+const BARE_KEY = new RegExp(`\\b${KEY}\\b`, 'g');
+
+/**
+ * A sentence without the keys (2026-12-08: a real plan showed «(N2)» in a departure). A key in brackets beside
+ * its instrument's name goes; one standing for the name becomes the name; a key the facts do not know goes when
+ * it is in brackets and stays when it is bare (it may be a word of the user's). Idempotent: a name carries no key.
+ */
+function withoutKeys(text: string, nameOf: (ref: string) => string | undefined): string {
+  const said = (name: string) => text.toLowerCase().includes(name.toLowerCase());
+  return text
+    .replace(KEYS_IN_BRACKETS, (_match, keys: string) => {
+      const names = (keys.match(BARE_KEY) ?? []).map((key) => nameOf(key)).filter((name): name is string => name !== undefined && !said(name));
+      return names.length > 0 ? ` (${names.join(', ')})` : '';
+    })
+    .replace(BARE_KEY, (key) => nameOf(key) ?? key)
+    .trim();
+}
 
 type WorkRow = { ref: string; action: OperatingPlanAction; targetPercentage: number; sellQuantity?: number; sellMonth?: number; reinvestInto?: string; reason: string };
 
@@ -361,6 +426,51 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
     if (Math.abs(sum - 100) > OPERATING_PLAN_SUM_TOLERANCE) corrections.push(OPERATING_PLAN_COPY.scaled(sum));
   }
 
+  // 11b. The cash (2026-12-08), only when the plan is written. The instalments that refill the reserve are the
+  // engine's own count (`refillReserve`): the account, the reserve with the outflows held aside on top, the sales in
+  // their months — but a swap's, which buys its instrument, and a money-market fund's, which raises the reserve by
+  // what it brings. Then a bond's lot, on the money the plan really spends: a quota that never reaches an order is
+  // no purchase, and the others take its share.
+  const cash = facts.cash;
+  let reserveMonths = 0;
+  if (cash) {
+    const reserveEur = cash.reserveEur + cash.heldAside.reduce((total, outflow) => total + outflow.amountEur, 0);
+    const proceedsOf = (row: WorkRow) => (row.sellQuantity ?? facts.held[row.ref]?.quantity ?? 0) * (facts.held[row.ref]?.priceEur ?? 0);
+    const sales = rows
+      .filter((row) => row.action === 'sell' && row.reinvestInto === undefined && kindOf(row.ref) !== 'cashFund')
+      .map((row) => ({ offset: (row.sellMonth ?? 1) - 1, eur: proceedsOf(row) }));
+    const shortfallEur = Math.max(0, reserveEur - cash.sourceEur);
+    reserveMonths = refillReserve(shortfallEur, monthlyInflowEur, months, sales).refillMonths;
+    const spendableEur = Math.max(0, cash.sourceEur - reserveEur)
+      + Math.max(0, sales.reduce((total, sale) => total + sale.eur, 0) + monthlyInflowEur * months - shortfallEur);
+    const swappedInto = (ref: string) => rows.filter((row) => row.reinvestInto === ref).reduce((total, row) => total + proceedsOf(row), 0);
+    for (let pass = 0; pass < rows.length; pass++) {
+      const total = buys().reduce((acc, row) => acc + row.targetPercentage, 0);
+      // The one furthest from its lot goes first: what it leaves may carry another one over its own.
+      let worst: { row: WorkRow; shareEur: number; lotEur: number } | null = null;
+      for (const row of buys()) {
+        const instrument = byRef.get(row.ref);
+        if (!instrument?.lot || !(total > 0)) continue;
+        const fact = facts.held[row.ref];
+        // A new bond has no price yet: par, 1 € of nominal a unit.
+        const unitEur = fact && fact.priceEur > 0 ? fact.priceEur : instrument.lot.minNominal / instrument.lot.minUnits;
+        const lotEur = roundToCents(nextOrderUnits(instrument.lot, fact?.quantity ?? 0) * unitEur);
+        const shareEur = roundToCents((spendableEur * row.targetPercentage) / total + swappedInto(row.ref));
+        if (shareEur + 0.005 < lotEur && (!worst || shareEur / lotEur < worst.shareEur / worst.lotEur)) worst = { row, shareEur, lotEur };
+      }
+      if (!worst) break;
+      corrections.push(OPERATING_PLAN_COPY.underLot(nameOf(worst.row.ref), worst.shareEur, worst.lotEur));
+      for (const sale of rows) if (sale.reinvestInto === worst.row.ref) delete sale.reinvestInto;
+      if (kindOf(worst.row.ref) === 'new') rows.splice(rows.indexOf(worst.row), 1);
+      else {
+        worst.row.action = 'hold';
+        worst.row.targetPercentage = 0;
+      }
+      const left = buys().reduce((acc, row) => acc + row.targetPercentage, 0);
+      if (left > 0) for (const row of buys()) row.targetPercentage = (row.targetPercentage * 100) / left;
+    }
+  }
+
   // 12. The user's weights (owner, 2026-11-23): the specific assets of one sub-category split what the plan gives
   // them TOGETHER in proportion to the weights set in Impostazioni. Only the rows the plan buys: one it holds or
   // sells keeps out, and the others split among themselves.
@@ -427,13 +537,21 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
   }
 
   // 15. The review month.
-  const reviewMonth = raw.reviewMonth !== undefined && Number.isFinite(raw.reviewMonth) && Math.round(raw.reviewMonth) >= 1 && Math.round(raw.reviewMonth) <= months
+  let reviewMonth = raw.reviewMonth !== undefined && Number.isFinite(raw.reviewMonth) && Math.round(raw.reviewMonth) >= 1 && Math.round(raw.reviewMonth) <= months
     ? Math.round(raw.reviewMonth)
     : undefined;
+  // A review before the first purchase has nothing to look at (2026-12-08): it goes to the first month the plan buys.
+  if (reviewMonth !== undefined && reviewMonth <= reserveMonths) {
+    if (reserveMonths < months) corrections.push(OPERATING_PLAN_COPY.reviewMoved(reviewMonth, reserveMonths + 1));
+    reviewMonth = reserveMonths < months ? reserveMonths + 1 : undefined;
+  }
 
-  // 16. A plan that buys nothing is no plan of accumulation.
+  // 16. A plan that buys nothing is no plan of accumulation: no quota above 0, or every instalment gone to the reserve.
   if (!buys().some((row) => row.targetPercentage > 0)) {
     corrections.push(OPERATING_PLAN_COPY.nothingBought);
+    usable = false;
+  } else if (cash && reserveMonths >= months) {
+    corrections.push(OPERATING_PLAN_COPY.onlyReserve);
     usable = false;
   }
 
@@ -441,9 +559,12 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
   // shows its last correction as the reason.
   const outOfPlan = (facts.outOfPlan ?? []).map((name) => OPERATING_PLAN_COPY.outOfPlan(name));
 
+  // The model's sentences call an instrument by its name: the keys live in `ref` and `reinvestInto` alone.
+  const said = (text: string) => withoutKeys(text, (ref) => byRef.get(ref)?.name.trim());
+
   // The sales' figures: on the quantity really sold, at the price and the tax of today.
   const out: OperatingPlanRow[] = rows.map((row) => {
-    if (row.action !== 'sell') return { ref: row.ref, action: row.action, targetPercentage: row.targetPercentage, reason: row.reason };
+    if (row.action !== 'sell') return { ref: row.ref, action: row.action, targetPercentage: row.targetPercentage, reason: said(row.reason) };
     const fact = facts.held[row.ref];
     const quantitySold = row.sellQuantity ?? fact?.quantity ?? 0;
     const proceeds = roundToCents(quantitySold * (fact?.priceEur ?? 0));
@@ -455,7 +576,7 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
       ...(row.sellQuantity !== undefined ? { sellQuantity: row.sellQuantity } : {}),
       ...(row.sellMonth !== undefined ? { sellMonth: row.sellMonth } : {}),
       ...(row.reinvestInto !== undefined ? { reinvestInto: row.reinvestInto } : {}),
-      reason: row.reason,
+      reason: said(row.reason),
       estimatedProceedsEur: proceeds,
       ...(tax.kind === 'taxed'
         ? { estimatedTaxEur: roundToCents(proceeds * tax.perEuro) }
@@ -466,15 +587,17 @@ export function reconcileOperatingPlan(raw: RawOperatingPlan, facts: OperatingPl
   });
 
   return {
-    summary: raw.summary,
+    summary: said(raw.summary),
     monthlyInflowEur,
     months,
     rows: out,
     instruments: facts.instruments,
     ...(reviewMonth !== undefined ? { reviewMonth } : {}),
-    reviewReason: raw.reviewReason,
-    departures: raw.departures,
+    reviewReason: said(raw.reviewReason),
+    departures: raw.departures.map(said),
     corrections: usable ? [...corrections, ...outOfPlan] : [...outOfPlan, ...corrections],
     usable,
+    ...(reserveMonths > 0 ? { reserveMonths } : {}),
+    ...(cash && cash.heldAside.length > 0 ? { heldAside: cash.heldAside } : {}),
   };
 }

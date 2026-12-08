@@ -9,6 +9,8 @@ import {
   ALLOCATION_PROPOSAL_BLOCK,
   allocationAdviceAnswerSchema,
   allocationAdviceAnswersSchema,
+  allocationAdviceNumbersSchema,
+  parseAllocationNumbers,
   allocationAdviceProposalSchema,
   instrumentCandidatesSchema,
   parseAllocationAnswer,
@@ -95,6 +97,20 @@ describe('allocationAdviceProposalSchema', () => {
     expect(allocationAdviceProposalSchema.safeParse({ ...PROPOSAL, classes: [{ ...PROPOSAL.classes[0], assetClass: 'gold', targetPercentage: 100 }] }).success).toBe(false);
     const goal = { ...PROPOSAL.goals[0], recommendedAllocation: { equity: 70, bonds: 20 } };
     expect(allocationAdviceProposalSchema.safeParse({ ...PROPOSAL, goals: [goal] }).success).toBe(false);
+  });
+});
+
+// The outflows the user told with a date and an amount (2026-12-08): the plan holds them aside.
+describe('allocationAdviceProposalSchema — plannedOutflows', () => {
+  it('accepts a proposal with none, and one with a label, an amount and a date', () => {
+    expect(allocationAdviceProposalSchema.safeParse(PROPOSAL).success).toBe(true);
+    const parsed = allocationAdviceProposalSchema.safeParse({ ...PROPOSAL, plannedOutflows: [{ label: 'Spese del rogito', amountEur: 12000, dateIso: '2027-01-15' }] });
+    expect(parsed.success && parsed.data.plannedOutflows).toEqual([{ label: 'Spese del rogito', amountEur: 12000, dateIso: '2027-01-15' }]);
+  });
+
+  it('refuses an amount that is not positive and a date that is not ISO', () => {
+    expect(allocationAdviceProposalSchema.safeParse({ ...PROPOSAL, plannedOutflows: [{ label: 'Rogito', amountEur: 0, dateIso: '2027-01-15' }] }).success).toBe(false);
+    expect(allocationAdviceProposalSchema.safeParse({ ...PROPOSAL, plannedOutflows: [{ label: 'Rogito', amountEur: 100, dateIso: 'gennaio' }] }).success).toBe(false);
   });
 });
 
@@ -192,6 +208,34 @@ describe('parseAllocationAnswer — the structured answer of the strategy and th
     const wire = z.toJSONSchema(allocationAdviceAnswerSchema) as unknown as {
       properties: { proposal: { properties: { goals: { items: { properties: { recommendedAllocation: { type?: string } } } } } } };
     };
+    expect(wire.properties.proposal.properties.goals.items.properties.recommendedAllocation.type).toBe('array');
+  });
+});
+
+describe('parseAllocationNumbers — the proposal alone, the strategy\'s second request (2026-12-08)', () => {
+  it('reads the proposal of an object that carries nothing else', () => {
+    const parsed = parseAllocationNumbers(JSON.stringify({ proposal: PROPOSAL }));
+    expect(parsed?.proposal?.summary).toBe('Più obbligazioni, meno liquidità.');
+    expect(parsed?.refused).toEqual([]);
+  });
+
+  it('says why when the proposal breaks a sum the API does not enforce', () => {
+    const parsed = parseAllocationNumbers(JSON.stringify({ proposal: { ...PROPOSAL, classes: PROPOSAL.classes.slice(0, 1) } }));
+    expect(parsed?.proposal).toBeNull();
+    expect(parsed?.refused.join(' ')).toMatch(/sommare a 100/);
+  });
+
+  it('answers null for anything that is not the object, and reads a goal mix sent as pairs', () => {
+    expect(parseAllocationNumbers('Solo testo.')).toBeNull();
+    expect(parseAllocationNumbers('null')).toBeNull();
+    expect(parseAllocationNumbers('{"markdown": "Testo."}')).toBeNull();
+    const goal = { name: 'Casa', priority: 'alta', assignments: [], rationale: '', recommendedAllocation: [{ assetClass: 'bonds', percentage: 70 }, { assetClass: 'cash', percentage: 30 }] };
+    expect(parseAllocationNumbers(JSON.stringify({ proposal: { ...PROPOSAL, goals: [goal] } }))?.proposal?.goals[0].recommendedAllocation).toEqual({ bonds: 70, cash: 30 });
+  });
+
+  it('asks the API for the proposal and no text beside it', () => {
+    const wire = z.toJSONSchema(allocationAdviceNumbersSchema) as unknown as { properties: Record<string, { properties: { goals: { items: { properties: { recommendedAllocation: { type?: string } } } } } }> };
+    expect(Object.keys(wire.properties)).toEqual(['proposal']);
     expect(wire.properties.proposal.properties.goals.items.properties.recommendedAllocation.type).toBe('array');
   });
 });

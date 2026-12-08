@@ -108,8 +108,8 @@ test('three rounds: the cards answer, «Continua» carries the answers, the thir
   const card = page.getByRole('region', { name: 'Corsa del Consulente' });
   await expect(card.getByRole('status')).toHaveText('Il percorso non si è concluso.');
   await expect(card).toContainText(FAKE_RUN_ERROR);
-  expect(recorder.strategy).toHaveLength(1);
-  const sent = recorder.strategy[0].interview!;
+  expect(recorder.diagnosis).toHaveLength(1);
+  const sent = recorder.diagnosis[0].interview!;
   expect(sent.skipped).toBe(false);
   expect(sent.rounds).toHaveLength(3);
   expect(sent.rounds[1].answers).toEqual([
@@ -137,8 +137,8 @@ test('«Salta il colloquio» on round 2 commits the rounds as they stand, one an
   await expect(skip).not.toHaveClass(/ai-glow/);
   await skip.click();
   await expect(page.getByRole('region', { name: 'Corsa del Consulente' })).toContainText(FAKE_RUN_ERROR);
-  expect(recorder.strategy).toHaveLength(1);
-  const sent = recorder.strategy[0].interview!;
+  expect(recorder.diagnosis).toHaveLength(1);
+  const sent = recorder.diagnosis[0].interview!;
   expect(sent.skipped).toBe(true);
   expect(sent.rounds).toHaveLength(2);
   expect(sent.rounds[0].answers).toEqual([
@@ -157,8 +157,8 @@ test('the skip from the summary starts the strategy with no round and asks none'
   await skip.click();
   await expect(page.getByRole('region', { name: 'Corsa del Consulente' })).toContainText(FAKE_RUN_ERROR);
   expect(recorder.interview).toHaveLength(0);
-  expect(recorder.strategy).toHaveLength(1);
-  expect(recorder.strategy[0].interview).toEqual({ rounds: [], skipped: true });
+  expect(recorder.diagnosis).toHaveLength(1);
+  expect(recorder.diagnosis[0].interview).toEqual({ rounds: [], skipped: true });
 });
 
 test('a reload on round 1 shows the round again, the answer kept, with no new request', async ({ page }) => {
@@ -212,8 +212,8 @@ test('a delayed round shows the skeleton under the previous note, and «Salta il
   await skip.click();
 
   await expect(page.getByRole('region', { name: 'Corsa del Consulente' })).toContainText(FAKE_RUN_ERROR);
-  expect(recorder.strategy).toHaveLength(1);
-  const sent = recorder.strategy[0].interview!;
+  expect(recorder.diagnosis).toHaveLength(1);
+  const sent = recorder.diagnosis[0].interview!;
   expect(sent.skipped).toBe(true);
   expect(sent.rounds).toHaveLength(1);
   expect(sent.rounds[0].answers).toEqual([
@@ -225,5 +225,5 @@ test('a delayed round shows the skeleton under the previous note, and «Salta il
   await expect.poll(() => recorder.roundsSettled, { timeout: 15_000 }).toBe(2);
   await atRest(page);
   await expect(page.getByRole('region', { name: 'Corsa del Consulente' })).toBeVisible();
-  expect(recorder.strategy).toHaveLength(1);
+  expect(recorder.diagnosis).toHaveLength(1);
 });

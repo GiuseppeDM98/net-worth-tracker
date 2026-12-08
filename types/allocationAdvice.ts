@@ -4,7 +4,9 @@
  * the whole portfolio, go to two agents (Opus 5.5 for the interview, the strategy
  * and the review, Sonnet 5.5 with web search for the instruments); the result is a report, a
  * proposal the user can apply to Impostazioni → Allocazione with one button, and a date to
- * review it by. The document lives in `allocationAdvice/{userId}`, written by the Admin SDK
+ * review it by. Since 2026-12-08 the strategy is two calls (a diagnosis in prose, then the proposal in
+ * numbers), the search two requests, and a third reader on another model (the supervisor) rereads the
+ * finished report: doc/guide/consulente-supervisore.md. The document lives in `allocationAdvice/{userId}`, written by the Admin SDK
  * (the run) and read by the client; «Applica» writes the settings, the roles and the goals
  * through their own paths and then marks the document applied through its route.
  *
@@ -56,20 +58,53 @@ export type AllocationAdviceStep = (typeof ALLOCATION_ADVICE_STEPS)[number];
 /** Where a run is, in order; `ready` and `failed` are terminal, `applied` follows `ready`. */
 export type AllocationAdviceStatus = 'draft' | 'running' | 'ready' | 'failed' | 'applied';
 
-/** The fifth, `plan` (2026-11-19), writes the operating plan on the finished report and never moves the document's status. */
-export type AllocationAdviceStage = 'context' | 'strategy' | 'instruments' | 'review' | 'plan';
+/**
+ * The rows of a run. Up to `review` a stage moves the document (`stage`, `status`); the ones after it — the
+ * supervisor with its correction (two requests: `remedies`, `correction`) and its second reading (2026-12-08), the operating plan (2026-11-19) — work on the
+ * finished report with a status of their own and never move the document's.
+ */
+export type AllocationAdviceStage = 'context' | 'diagnosis' | 'strategy' | 'explanation' | 'instruments' | 'instruments2' | 'review' | 'supervisor' | 'remedies' | 'correction' | 'recheck' | 'plan';
 
-export const ALLOCATION_ADVICE_STAGES: readonly AllocationAdviceStage[] = ['context', 'strategy', 'instruments', 'review', 'plan'];
+/** The rows every run shows, in order. */
+export const ALLOCATION_ADVICE_STAGES: readonly AllocationAdviceStage[] = ['context', 'diagnosis', 'strategy', 'explanation', 'instruments', 'instruments2', 'review', 'supervisor', 'plan'];
+/** The rows only some runs have, after the supervisor's: shown from the moment a run enters them, never as a row left waiting. */
+export const ALLOCATION_ADVICE_CONDITIONAL_STAGES: readonly AllocationAdviceStage[] = ['remedies', 'correction', 'recheck'];
 
 /**
  * The REQUESTS a run is made of, one model call each (2026-10-20): Vercel's Hobby plan
- * stops a function at 300 s and the whole run takes six to seven minutes, so the client chains
- * one request per stage and a failed stage is retried from itself. «context» runs inside the first.
- * The plan (2026-11-19) is the chain's fourth request; it never fails the run.
+ * stops a function at 300 s, so the client chains one request per stage and a failed stage is retried from
+ * itself. «context» runs inside the first. A request is named after the row it lights; `revise` — «Chiedi una
+ * modifica» on a finished report — lights the review's.
  */
-export type AllocationAdviceRunStage = 'strategy' | 'instruments' | 'review' | 'plan' | 'revise';
-/** The chain «Avvia la ricerca» runs; `revise` is the one request «Chiedi una modifica» sends on a finished report. */
-export const ALLOCATION_ADVICE_RUN_STAGES: readonly AllocationAdviceRunStage[] = ['strategy', 'instruments', 'review', 'plan'];
+export type AllocationAdviceRunStage = Exclude<AllocationAdviceStage, 'context'> | 'revise';
+/** The chain up to the report: a failure stops the run on its stage, and «Riprova» starts again from it. */
+export const ALLOCATION_ADVICE_HEAD_STAGES = ['diagnosis', 'strategy', 'explanation', 'instruments', 'instruments2', 'review'] as const satisfies readonly AllocationAdviceRunStage[];
+export type AllocationAdviceHeadStage = (typeof ALLOCATION_ADVICE_HEAD_STAGES)[number];
+/** The requests on the finished report: none of them ever fails the run, each keeps its failure on its own status. */
+export const ALLOCATION_ADVICE_TAIL_STAGES = ['supervisor', 'remedies', 'correction', 'recheck', 'plan'] as const satisfies readonly AllocationAdviceRunStage[];
+export type AllocationAdviceTailStage = (typeof ALLOCATION_ADVICE_TAIL_STAGES)[number];
+/** Every stage a request may name, `revise` and the interview apart. */
+export const ALLOCATION_ADVICE_RUN_STAGES: readonly AllocationAdviceRunStage[] = [...ALLOCATION_ADVICE_HEAD_STAGES, ...ALLOCATION_ADVICE_TAIL_STAGES];
+
+/** What a model call cost, summed over its turns (2026-12-08): the run's measures read it; no page shows it. */
+export interface AllocationAdviceUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  webSearches: number;
+  seconds: number;
+  /** The characters of the answer's text (2026-12-08): against `outputTokens`, how much of a request went in reasoning. Absent before. */
+  textChars?: number;
+}
+
+/** The first half of the strategy (2026-12-08): the reading of the situation in prose, which the proposal then turns into numbers. */
+export interface AllocationAdviceDiagnosis {
+  markdown: string;
+  model: string;
+  finishedAt: Date;
+  usage?: AllocationAdviceUsage;
+}
 
 /** One agent's answer: the prose it wrote and the structure parsed out of it (null when it got the block wrong). */
 export interface AllocationAdviceStrategy {
@@ -77,6 +112,15 @@ export interface AllocationAdviceStrategy {
   proposal: AllocationAdviceProposal | null;
   model: string;
   finishedAt: Date;
+  usage?: AllocationAdviceUsage;
+  /**
+   * The strategy is the numbers, then their text, in two requests (2026-12-08): after the first `markdown` is
+   * empty and this is set; the text's request writes it and clears the mark. Absent on a whole strategy, on a
+   * report and on the documents of before.
+   */
+  textPending?: true;
+  /** What the text's request cost; `usage` is the numbers'. */
+  textUsage?: AllocationAdviceUsage;
 }
 
 export interface AllocationAdviceInstruments {
@@ -85,6 +129,12 @@ export interface AllocationAdviceInstruments {
   model: string;
   webSearchUsed: boolean;
   finishedAt: Date;
+  /**
+   * The search is two requests (2026-12-08), each on a half of the sub-targets: after the first this is
+   * 1 and the stage is not over; absent on a search that finished (and on the documents of before).
+   */
+  halvesDone?: 1;
+  usage?: AllocationAdviceUsage;
 }
 
 export interface AllocationAdviceReport {
@@ -93,6 +143,7 @@ export interface AllocationAdviceReport {
   proposal: AllocationAdviceProposal | null;
   model: string;
   finishedAt: Date;
+  usage?: AllocationAdviceUsage;
 }
 
 /**
@@ -110,10 +161,88 @@ export interface AllocationAdvicePriorPlan {
   reviewReason: string | null;
 }
 
-/** A change the user asked for on the finished report; the review was run again with it (2026-10-20). */
+/** A change asked on the finished report; the review was run again with it (2026-10-20). */
 export interface AllocationAdviceRevision {
   request: string;
   at: Date;
+  /** Who asked: absent for the user, 'supervisor' for the one correction the supervisor may ask per path (2026-12-08). */
+  by?: 'supervisor';
+}
+
+// ─── The supervisor (2026-12-08) ───────────────────────────────────────────────
+
+export type SupervisorSeverity = 'lieve' | 'medio' | 'grave';
+
+/** One point the supervisor raises on the finished report. */
+export interface SupervisorFinding {
+  /** «P1», «P2»…: given by the app in the order the model wrote them; the second reading answers by it. */
+  id: string;
+  /** What is wrong or missing, in one or two sentences. */
+  what: string;
+  /** Why it weighs on this investor's plan. */
+  why: string;
+  /** What the user (or the correction) should check or decide. */
+  verify: string;
+  severity: SupervisorSeverity;
+  /** 2 when the second reading raised it on the corrected report: flagged, never sent to a correction. */
+  pass?: 2;
+  /** The second reading's answer, only on a point the correction was asked to fix. */
+  outcome?: 'fixed' | 'open';
+  /** One sentence: where the corrected report fixes it, or what is still missing. */
+  outcomeNote?: string;
+}
+
+/** One of the supervisor's side steps: the two halves of the correction it asks, the second reading after it. */
+export interface SupervisorStep {
+  status: 'running' | 'ready' | 'failed';
+  /** 'failed' only: the product's sentence. */
+  error: string | null;
+  model: string | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+  usage?: AllocationAdviceUsage;
+}
+
+/**
+ * The correction's first half (2026-12-08): each point checked on the data and, where it holds, what changes —
+ * in prose, kept for the half that rewrites the report. No page shows it: the corrected report says it in its
+ * own section.
+ */
+export interface SupervisorRemedies extends SupervisorStep {
+  /** null while running or failed. */
+  markdown: string | null;
+}
+
+/**
+ * The supervisor's reading of the finished report, with its OWN status like the operating plan's: it never
+ * touches the document's `status`, `stage`, `error` or `updatedAt`, so a supervisor that fails leaves
+ * the report readable and applicable. A user's «Chiedi una modifica» drops it whole (the judgement was on
+ * another report).
+ */
+export interface AllocationAdviceSupervisor {
+  status: 'running' | 'ready' | 'failed';
+  /** 'failed' only: the product's sentence. */
+  error: string | null;
+  /** One or two sentences on the report as a whole; '' while running or failed. */
+  summary: string;
+  findings: SupervisorFinding[];
+  model: string | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+  /** `report.finishedAt` of the report the points stand on: the corrected one once the correction lands. */
+  reportFinishedAt: Date;
+  /**
+   * Whether this reading may ask its correction: true on a path that has had neither the supervisor's
+   * correction nor a user's revision (decided when the reading starts, from `revisions`).
+   */
+  canCorrect: boolean;
+  /** The correction's first half: null while none was asked (and on a report corrected before the two halves). */
+  remedies: SupervisorRemedies | null;
+  /** The correction's second half, the report rewritten: null while none was asked. Its points are the findings that are not «lieve». */
+  correction: SupervisorStep | null;
+  /** The second reading, on the corrected report: null while none ran. */
+  recheck: SupervisorStep | null;
+  usage?: AllocationAdviceUsage;
 }
 
 export interface AllocationAdviceApplied {
@@ -142,6 +271,7 @@ export interface AllocationAdviceOperatingPlan {
   finishedAt: Date | null;
   /** `report.finishedAt` of the report it was written on: a plan of another report is not this report's. */
   reportFinishedAt: Date;
+  usage?: AllocationAdviceUsage;
 }
 
 export interface AllocationAdviceDocument {
@@ -153,6 +283,8 @@ export interface AllocationAdviceDocument {
   createdAt: Date;
   updatedAt: Date;
   startedAt: Date | null;
+  /** The strategy's first half (2026-12-08); null on the documents of before and until it lands. */
+  diagnosis?: AllocationAdviceDiagnosis | null;
   strategy: AllocationAdviceStrategy | null;
   instruments: AllocationAdviceInstruments | null;
   report: AllocationAdviceReport | null;
@@ -167,6 +299,8 @@ export interface AllocationAdviceDocument {
   revisionInterview?: AllocationAdviceInterview | null;
   /** The operating plan (2026-11-19); null when absent — an older document, a dropped plan. */
   operatingPlan?: AllocationAdviceOperatingPlan | null;
+  /** The supervisor's reading (2026-12-08); null when absent — an older document, a reading a user's revision dropped. */
+  supervisor?: AllocationAdviceSupervisor | null;
 }
 
 /**

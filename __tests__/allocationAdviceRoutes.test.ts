@@ -116,29 +116,43 @@ describe('POST /api/allocation-advice/run', () => {
       { type: 'done', document: { userId: 'user-1', status: 'ready' } },
     ]);
     // No stage named is the first one, and the first one counts against the limit.
-    expect(runMock.mock.calls[0][0]).toMatchObject({ userId: 'user-1', stage: 'strategy', answers: ANSWERS });
-    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 12, 3_600_000);
+    expect(runMock.mock.calls[0][0]).toMatchObject({ userId: 'user-1', stage: 'diagnosis', answers: ANSWERS });
+    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 60, 3_600_000);
     expect(rateLimitMock).toHaveBeenCalledTimes(1);
   });
 
   // ── One request per stage (Vercel Hobby's 300 s, 2026-10-20) ────────────────────────────
 
-  it('runs the stage the body names without answers, outside the rate limit, and refuses one it does not know', async () => {
+  // Every model request counts (owner, 2026-12-08). Mutation: the limit asked only for some stages.
+  it('runs the stage the body names without answers, each against the rate limit, and refuses one it does not know', async () => {
     runMock.mockResolvedValue({ userId: 'user-1', status: 'running', stage: 'instruments' });
     const response = await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'instruments' }));
     expect(response.status).toBe(200);
     const events = await readSse(response);
     expect(events.at(-1)).toMatchObject({ type: 'done', document: { stage: 'instruments' } });
     expect(runMock.mock.calls[0][0]).toMatchObject({ userId: 'user-1', stage: 'instruments', answers: undefined });
-    expect(rateLimitMock).not.toHaveBeenCalled();
+    expect(rateLimitMock).toHaveBeenCalledTimes(1);
 
-    const review = await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'review' }));
-    expect(review.status).toBe(200);
-    expect(runMock.mock.calls[1][0]).toMatchObject({ stage: 'review' });
+    // The stages of 2026-12-08, the head's and the tail's, reach the runner by their name.
+    const named = ['strategy', 'instruments2', 'review', 'supervisor', 'correction', 'recheck'];
+    for (const stage of named) {
+      const next = await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage }));
+      expect(next.status, stage).toBe(200);
+      await readSse(next);
+      expect(runMock.mock.calls.at(-1)?.[0]).toMatchObject({ stage, answers: undefined });
+    }
+    expect(rateLimitMock).toHaveBeenCalledTimes(1 + named.length);
 
     const unknown = await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'context' }));
     expect(unknown.status).toBe(400);
-    expect(runMock).toHaveBeenCalledTimes(2);
+    expect(runMock).toHaveBeenCalledTimes(1 + named.length);
+    // A 400 costs no slot.
+    expect(rateLimitMock).toHaveBeenCalledTimes(1 + named.length);
+  });
+
+  it('the diagnosis needs the answers; the strategy after it does not', async () => {
+    expect((await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'diagnosis' }))).status).toBe(400);
+    expect(runMock).not.toHaveBeenCalled();
   });
 
   it('revise needs the request, passes it on, and counts against the limit like a run', async () => {
@@ -151,7 +165,7 @@ describe('POST /api/allocation-advice/run', () => {
     expect(response.status).toBe(200);
     await readSse(response);
     expect(runMock.mock.calls[0][0]).toMatchObject({ userId: 'user-1', stage: 'revise', request: 'solo bond singoli' });
-    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 12, 3_600_000);
+    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 60, 3_600_000);
     expect(rateLimitMock).toHaveBeenCalledTimes(1);
   });
 
@@ -162,7 +176,7 @@ describe('POST /api/allocation-advice/run', () => {
     expect(response.status).toBe(200);
     await readSse(response);
     expect(runMock.mock.calls[0][0]).toMatchObject({ userId: 'user-1', stage: 'plan', answers: undefined });
-    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 12, 3_600_000);
+    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 60, 3_600_000);
     rateLimitMock.mockReturnValueOnce({ allowed: false, retryAfterSeconds: 60 } as never);
     expect((await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'plan' }))).status).toBe(429);
     expect(runMock).toHaveBeenCalledTimes(1);
@@ -172,6 +186,21 @@ describe('POST /api/allocation-advice/run', () => {
     runMock.mockRejectedValue(new AllocationAdviceStageError('instruments', 'Il servizio AI non ha risposto.', true));
     const events = await readSse(await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', answers: ANSWERS })));
     expect(events).toEqual([{ type: 'error', error: 'Il servizio AI non ha risposto.', retryable: true }]);
+  });
+
+  // «Puoi lasciare la pagina»: the reader goes, the stage ends and is saved, and the event nobody reads is not
+  // an error (2026-12-08, seen on the mirror: «Invalid state: Controller is already closed» after a closed tab).
+  // Mutation: the events enqueued without the guard.
+  it('a reader that left before the stage ended is not a stream error', async () => {
+    let finish: (document: unknown) => void = () => {};
+    runMock.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'correction' }));
+    await response.body!.cancel();
+    finish({ userId: 'user-1', status: 'ready' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   // ── The interview (2026-11-08: its own branch, the 400s, the rate limit) ─────────────
@@ -186,7 +215,7 @@ describe('POST /api/allocation-advice/run', () => {
     ...overrides,
   });
 
-  it('stage interview calls runInterviewRound, never the stage runner, counts against the limit of 12, and streams the round', async () => {
+  it('stage interview calls runInterviewRound, never the stage runner, counts against the limit, and streams the round', async () => {
     const askedAt = new Date('2026-11-08T11:05:00.000Z');
     interviewMock.mockImplementation(async ({ onRound }: { onRound: (round: unknown) => void }) => {
       onRound({ ...storedRound(), answers: undefined, askedAt });
@@ -201,7 +230,7 @@ describe('POST /api/allocation-advice/run', () => {
     expect(interviewMock).toHaveBeenCalledTimes(1);
     expect(interviewMock.mock.calls[0][0]).toMatchObject({ userId: 'user-1', answers: ANSWERS, previousRounds: [], revision: null });
     expect(rateLimitMock).toHaveBeenCalledTimes(1);
-    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 12, 3_600_000);
+    expect(rateLimitMock).toHaveBeenCalledWith('user-1:allocation-advice', 60, 3_600_000);
   });
 
   it('hands the previous rounds on with askedAt as a Date, and the revision request when there is one', async () => {
@@ -237,7 +266,7 @@ describe('POST /api/allocation-advice/run', () => {
     expect(rateLimitMock).not.toHaveBeenCalled();
   });
 
-  it('streams the interview failure as an error event and a 429 when the twelve slots are gone', async () => {
+  it('streams the interview failure as an error event and a 429 when the slots are gone', async () => {
     interviewMock.mockRejectedValue(new AllocationAdviceStageError('interview', 'Il modello non ha prodotto domande leggibili. Riprova.', true));
     const events = await readSse(await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'interview', answers: ANSWERS, interview: EMPTY_INTERVIEW })));
     expect(events).toEqual([{ type: 'error', error: 'Il modello non ha prodotto domande leggibili. Riprova.', retryable: true }]);
@@ -248,17 +277,17 @@ describe('POST /api/allocation-advice/run', () => {
     expect(interviewMock).toHaveBeenCalledTimes(1);
   });
 
-  it('the strategy and the revise carry the interview to the stage runner; a revise with two rounds is refused', async () => {
+  it('the diagnosis and the revise carry the interview to the stage runner; a revise with two rounds is refused', async () => {
     runMock.mockResolvedValue({ userId: 'user-1', status: 'ready' });
     const interview = { rounds: [storedRound()], skipped: false };
-    await readSse(await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'strategy', answers: ANSWERS, interview })));
-    expect(runMock.mock.calls[0][0]).toMatchObject({ stage: 'strategy', interview: { skipped: false } });
+    await readSse(await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'diagnosis', answers: ANSWERS, interview })));
+    expect(runMock.mock.calls[0][0]).toMatchObject({ stage: 'diagnosis', interview: { skipped: false } });
     expect(runMock.mock.calls[0][0].interview.rounds[0].askedAt).toBeInstanceOf(Date);
     await readSse(await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'revise', request: 'niente ornitorinchi', interview: { rounds: [], skipped: true } })));
     expect(runMock.mock.calls[1][0]).toMatchObject({ stage: 'revise', request: 'niente ornitorinchi', interview: { rounds: [], skipped: true } });
     // An older client, no interview key: null, as before.
     await readSse(await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', answers: ANSWERS })));
-    expect(runMock.mock.calls[2][0]).toMatchObject({ stage: 'strategy', interview: null });
+    expect(runMock.mock.calls[2][0]).toMatchObject({ stage: 'diagnosis', interview: null });
     const two = await runRoute(post('http://localhost/api/allocation-advice/run', { userId: 'user-1', stage: 'revise', request: 'x', interview: { rounds: [storedRound(), storedRound()], skipped: false } }));
     expect(two.status).toBe(400);
     expect(runMock).toHaveBeenCalledTimes(3);
@@ -282,21 +311,35 @@ describe('POST /api/allocation-advice/applied', () => {
     expect(patchAdviceMock).not.toHaveBeenCalled();
   });
 
-  it('marks the document applied with what was written', async () => {
-    getAdviceMock.mockResolvedValue({ userId: 'user-1', status: 'ready', report: { markdown: 'x', proposal: null } });
+  const CREATED = new Date('2026-11-09T08:00:00.000Z');
+
+  it('marks the document applied with what was written, on the path it read', async () => {
+    getAdviceMock.mockResolvedValue({ userId: 'user-1', status: 'ready', createdAt: CREATED, report: { markdown: 'x', proposal: null } });
     const response = await appliedRoute(post('http://localhost/api/allocation-advice/applied', { userId: 'user-1', applied }));
     expect(response.status).toBe(200);
-    expect(patchAdviceMock).toHaveBeenCalledWith('user-1', { status: 'applied', applied: expect.objectContaining({ ...applied, at: expect.any(Date) }) });
+    expect(patchAdviceMock).toHaveBeenCalledWith('user-1', { status: 'applied', applied: expect.objectContaining({ ...applied, at: expect.any(Date) }) }, { pathCreatedAt: CREATED, onlyIf: expect.any(Function) });
+    const onlyIf = (patchAdviceMock.mock.calls[0][2] as { onlyIf: (live: unknown) => boolean }).onlyIf;
+    expect(onlyIf({ report: { markdown: 'x' } })).toBe(true);
+    expect(onlyIf({ report: null })).toBe(false);
+  });
+
+  // The document is one per account: a path started meanwhile is `running`, and must not be marked applied by the
+  // one it replaced. Mutation: the write keyed by the account alone.
+  it('a path replaced between the read and the write is a 409, never the new path marked applied', async () => {
+    getAdviceMock.mockResolvedValue({ userId: 'user-1', status: 'ready', createdAt: CREATED, report: { markdown: 'x', proposal: null } });
+    patchAdviceMock.mockResolvedValue(false);
+    const response = await appliedRoute(post('http://localhost/api/allocation-advice/applied', { userId: 'user-1', applied }));
+    expect(response.status).toBe(409);
   });
 
   // «applicato il …» stays the day the settings were applied (2026-11-20): a second POST records the plan the click
   // created and keeps the first `at`. Mutation that turns it red: stamp `new Date()` on every POST.
   it('a second POST with the plan keeps the first applied.at', async () => {
     const first = new Date('2026-11-10T09:00:00.000Z');
-    getAdviceMock.mockResolvedValue({ userId: 'user-1', status: 'applied', report: { markdown: 'x', proposal: null }, applied: { at: first, ...applied } });
+    getAdviceMock.mockResolvedValue({ userId: 'user-1', status: 'applied', createdAt: CREATED, report: { markdown: 'x', proposal: null }, applied: { at: first, ...applied } });
     const response = await appliedRoute(post('http://localhost/api/allocation-advice/applied', { userId: 'user-1', applied: { ...applied, planId: 'plan-1', planAction: 'create' } }));
     expect(response.status).toBe(200);
-    expect(patchAdviceMock).toHaveBeenCalledWith('user-1', { status: 'applied', applied: { at: first, ...applied, planId: 'plan-1', planAction: 'create' } });
+    expect(patchAdviceMock).toHaveBeenCalledWith('user-1', { status: 'applied', applied: { at: first, ...applied, planId: 'plan-1', planAction: 'create' } }, expect.objectContaining({ pathCreatedAt: CREATED }));
     expect((await appliedRoute(post('http://localhost/api/allocation-advice/applied', { userId: 'user-1', applied: { ...applied, planAction: 'other' } }))).status).toBe(400);
   });
 });

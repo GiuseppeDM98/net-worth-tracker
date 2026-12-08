@@ -99,10 +99,11 @@ export function useRevisionDraft(ownerId: string, document: AllocationAdviceDocu
 
 export type RevisionDraft = ReturnType<typeof useRevisionDraft>;
 
-/** The page's aside: «in corso» while the revision runs, else how many requests were made. */
+/** The page's aside: «in corso» while the revision runs, else how many requests the USER made — the supervisor's correction is in the list, said for what it is, and is not one of them. */
 export function describeRevisionAside(draft: RevisionDraft): string {
   if (draft.revising) return 'in corso';
-  return `${draft.requests.length} ${draft.requests.length === 1 ? 'richiesta' : 'richieste'}`;
+  const own = draft.requests.filter((row) => row.by !== 'supervisor').length;
+  return `${own} ${own === 1 ? 'richiesta' : 'richieste'}`;
 }
 
 /**

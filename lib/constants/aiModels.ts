@@ -83,3 +83,15 @@ export const ALLOCATION_ADVICE_INSTRUMENTS_MODEL = 'claude-sonnet-5-5';
  */
 export const ALLOCATION_ADVICE_STRATEGY_EFFORT = 'medium' as const;
 export const ALLOCATION_ADVICE_INSTRUMENTS_EFFORT = 'high' as const;
+
+/**
+ * The Consulente's supervisor (2026-12-08, owner's decision): the finished report reread by ANOTHER model,
+ * so its blind spots are not the author's — Fable 5.2, the tier above Opus. What differs from the two above,
+ * on the Claude API: thinking is always on (adaptive; a `budget_tokens` or a forced `tool_choice` is a 400),
+ * the default effort is `high` and is set here explicitly, structured outputs are accepted, a decline is
+ * `stop_reason: 'refusal'` like Sonnet 5.5's and the same server-side fallback applies; its rate limits are a
+ * pool of their own, and the model asks the organisation's 30-day data retention. $8 / $40 per million tokens
+ * in and out against Opus 5.5's $4 / $20: one reading of a report is the place to spend it.
+ */
+export const ALLOCATION_ADVICE_SUPERVISOR_MODEL = 'claude-fable-5-2';
+export const ALLOCATION_ADVICE_SUPERVISOR_EFFORT = 'high' as const;

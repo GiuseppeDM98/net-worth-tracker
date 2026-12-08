@@ -40,7 +40,12 @@ export async function POST(request: NextRequest) {
     }
 
     const applied = { at: document.status === 'applied' && document.applied ? document.applied.at : new Date(), ...parsed.data };
-    await patchAllocationAdviceAdmin(userId, { status: 'applied', applied });
+    // On the path this request read, and only while it still has its report (2026-12-08): the document is one
+    // per account, and a path started meanwhile must not be marked applied by the one it replaced.
+    const written = await patchAllocationAdviceAdmin(userId, { status: 'applied', applied }, { pathCreatedAt: document.createdAt, onlyIf: (live) => live.report !== null });
+    if (written === false) {
+      return NextResponse.json({ error: 'Il percorso è cambiato mentre lo applicavi: ricarica la pagina.' }, { status: 409 });
+    }
     return NextResponse.json({ applied });
   } catch (error) {
     const authErrorResponse = getApiAuthErrorResponse(error);

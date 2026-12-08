@@ -70,10 +70,13 @@
 
 - **A fifth stage, «Scrivo il piano operativo»** (owner, 2026-11-19: a NEW stage after the review, its figures in
   ONE structured object): after the review, Opus 5.5 at
-  effort `medium`, 16 000 output tokens, a structured output; «di solito ~1 min». It translates the finished report
+  effort `medium`, 16 000 output tokens, a structured output; «di solito ~2 min» (51 and 106 s on the two real paths of 2026-12-08). It translates the finished report
   into ONE object: the monthly inflow, the months, one row per instrument (buy at a quota, stop buying, sell how many
   shares in which month), a review month, where it departs from the report. The run's fourth stage on the server
-  (`runAllocationAdvice`), the client's fifth request (`ALLOCATION_ADVICE_RUN_STAGES`).
+  (`runAllocationAdvice`), the client's fifth request (`ALLOCATION_ADVICE_RUN_STAGES`). **Since 2026-12-08 it is
+  the LAST request of the tail**: after the supervisor, the correction it may ask and its second reading
+  (`nextTailStage`, doc/guide/consulente-supervisore.md), so the plan is written on the report the user will apply;
+  a correction drops the plan of the report it replaced (`operatingPlan: null`).
 - **Its own status** (2026-11-19): the plan lives in `document.operatingPlan` = `{ status: 'running' | 'ready' | 'failed',
   plan, error, model, startedAt, finishedAt, reportFinishedAt }`. The stage never calls `enterStage` and never
   writes the document's `status`, `stage` or `error`; its catch in `runAllocationAdviceStage` rethrows BEFORE the
@@ -113,6 +116,34 @@
   what the lot allows (`toLot`: «…il piano ne vende 2000, quanto il suo taglio minimo permette.») or takes it out of the plan
   (`belowLot`). `buildAdvicePlan` returns the engine's `states`, from which the tick says when each bond is bought (only
   while the plan is not `blocked`).
+- **The cash the plan starts from** (`OperatingPlanFacts.cash`, 2026-12-08, only when the plan is WRITTEN — at the click the
+  engine reads the live accounts): the investment account's balance, the reserve the click will use and the certain
+  outflows still to pay. Three rules read it, all the app's arithmetic in `reconcileOperatingPlan`:
+  - **The instalments that only refill the reserve** are counted by `refillReserve` (`lib/utils/reserveRefill.ts`), the ONE
+    loop the plan of accumulation's engine (`computeUsableLiquidity`) counts its «Solo riserva» months with, so the months a
+    report announces are the months the Calendario will show: the sales due at once, then month by month a later sale
+    before that month's inflow; a swap's sale buys its instrument and a money-market fund's raises the reserve, neither
+    refills. Stored as `reserveMonths`, said on the page by `describePlanReserve` («Le prime 2 rate ricostituiscono la
+    riserva e non comprano niente: il piano compra dal mese 3.»). Every instalment gone to the reserve = `usable: false`
+    (`onlyReserve`).
+  - **A bond's lot is measured on the money the plan really spends**: what is above the reserve, the sales and the
+    instalments less the shortfall, by the bond's quota, plus a swap's proceeds. A quota that never reaches an order
+    (`nextOrderUnits` at today's price, par for a new bond) leaves the plan — the furthest from its lot first, the others
+    scaled up, one sentence each (`underLot`). Before, the prompt's «weight × instalment × months» counted the
+    instalments the reserve takes.
+  - **A review month inside the refill moves to the first month the plan buys** (`reviewMoved`), or is dropped when
+    there is none.
+- **A certain outflow is held aside** (owner, 2026-12-08: «li tiene da parte»): the strategy and the review write
+  `proposal.plannedOutflows` (`{ label, amountEur, dateIso }`, at most eight: what the user told with a date AND an amount
+  and will pay from the account within twelve months); the reserve of the proposal never contains them. The plan stage
+  holds aside those still to come ON TOP of the reserve (`cash.heldAside`, stored as `heldAside`, «La riserva tiene da
+  parte anche …: il piano non li investe.»); `buildAdvicePlan` does the same at the click, by the date alone — the live
+  balance cannot tell a paid outflow from an unpaid one — and its note says which way (`heldAside` before the date,
+  `outflowPassed` after it), first among the notes because it asks the user a gesture («Rivedi il piano»).
+- **No key on the page** (2026-12-08: a real plan showed «(N2)» in a departure): `withoutKeys` rewrites the model's
+  sentences — `summary`, each `reason`, `reviewReason`, `departures` — at the reconcile: a key in brackets beside its
+  instrument's name goes, one standing for the name becomes the name, an unknown one goes in brackets and stays bare.
+  The keys live in `ref` and `reinvestInto` alone.
 - **A bond's final premium** (owner, 2026-11-23; built 2026-12-04; doc/guide/cashflow-dividendi.md § Dividends and
   Coupons): a held row of a EUR bond with entitled units carries «premio finale €10 a scadenza su 1000 quote, perso su
   quelle vendute prima», after the lot and before «DA TENERE» (`held[ref].premium`, written by BOTH builders of the facts, which
@@ -166,8 +197,9 @@
   piano operativo…», the failure's sentence, or the last correction of an unusable plan; the button «Scrivi il piano
   operativo» (outline, an AI control) runs the plan stage ALONE (`useConsulentePlan`: one request however many
   clicks), hidden while running, disabled in demo and during a revision. It shows on a `ready` and on an `applied`
-  document alike. A stored `running` older than `RUN_STALE_AFTER_MS` (from the page's opening) offers the button
-  again.
+  document alike. A stored `running` past `STAGE_CUT_AFTER_MS` (330 s from its start, 2026-12-08: it was 20 minutes from the
+  page's opening) offers the button again; within it the page rereads the document every 15 s. The row also waits
+  while a step of the supervisor runs, here or in another request.
 - **«Applica» shows the plans BEFORE writing, one tick per item** (owner, 2026-10-20): the targets
   (`buildAppliedTargets`, which is `buildTargetsFromProposal(proposal, current)` read as exposure since 2026-12-03 → `setSettings({ targets })`, which REPLACES the targets document as Impostazioni does;
   a class absent from the proposal disappears from the targets, the user's specific assets and codes stay with every level it keeps —
@@ -252,7 +284,13 @@
 ## Per-page blind spots
 
 - **The lot rule is in the plan stage alone** (2026-12-03): the strategy, the instruments search and the review do not read
-  it, so a report may name a bond the plan then holds or buys late; the tick's sentence says it.
+  it, so a report may name a bond the plan then holds, buys late or leaves out (`underLot`, 2026-12-08); the tick's
+  sentence says it.
+- **An outflow is held aside by its date, not by whether it was paid** (2026-12-08): paid early, the plan keeps the sum
+  on the account until the date or «Rivedi il piano»; paid late, the plan invests it from the day after. The note says
+  both.
+- **`reserveMonths` is the count of the day the plan was written**: the page keeps saying it; the Calendario, built on
+  the live accounts at the click, may show one month more or less.
 - **The instruments the user pins on the targets have their own list**: doc/guide/consulente-strumenti.md § Per-page blind spots.
 - **A plan stage that fails leaves the report `ready`** (by design, 2026-11-19): the document's status is the report's; the
   failure lives on `operatingPlan.status` and on «Applica»'s row only.

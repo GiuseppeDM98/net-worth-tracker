@@ -35,7 +35,7 @@ import { toMonthKey } from '@/lib/utils/planMonths';
 import { DEFAULT_REBALANCE_BAND, buildHoldings } from '@/lib/utils/allocationUtils';
 import { resolveInvestmentAccountId } from '@/lib/utils/accumulationPlanUtils';
 import { buildModelBasis } from '@/lib/utils/modelPortfolio';
-import { reviewDueState } from '@/lib/utils/allocationAdviceNarrative';
+import { reviewDueState } from '@/lib/utils/adviceReviewDate';
 import { ACCUMULO_HREF, ACCUMULO_OPEN_LINK, ACCUMULO_PLAN_NOTHING_TO_REVISE } from '@/lib/utils/accumuloCopy';
 import { buildPlanPathRevision, planPathStorageKey, type PlanPathContext } from '@/lib/utils/planPath';
 import { PLAN_PATH_BACK_LINK, PLAN_PATH_DEMO, PLAN_PATH_NO_TARGETS, PLAN_PATH_REVISION_DESCRIPTION, PLAN_PATH_TITLE } from '@/lib/utils/planPathNarrative';

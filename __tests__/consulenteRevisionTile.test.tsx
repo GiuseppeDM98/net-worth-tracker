@@ -56,9 +56,9 @@ function sse(...events: object[]) {
 const bodies = () => authenticatedFetch.mock.calls.map(([, init]) => JSON.parse(init.body));
 
 /** The book's «Chiedi una modifica» page in miniature: the draft, the aside, the body and the footer's two buttons. */
-function TileSubject() {
+function TileSubject({ document = DOCUMENT }: { document?: AllocationAdviceDocument }) {
   const revision = useConsulenteRevision('u1');
-  const draft = useRevisionDraft('u1', DOCUMENT, revision);
+  const draft = useRevisionDraft('u1', document, revision);
   return (
     <div>
       <span>{describeRevisionAside(draft)}</span>
@@ -75,10 +75,10 @@ function TileSubject() {
   );
 }
 
-function renderSubject() {
+function renderSubject(document?: AllocationAdviceDocument) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TileSubject />
+      <TileSubject document={document} />
     </QueryClientProvider>
   );
 }
@@ -90,6 +90,13 @@ afterEach(() => {
 });
 
 describe('«Chiedi una modifica»', () => {
+  // 2026-12-08. Mutation: the supervisor's correction counted as a request of the user's.
+  it('the correction the supervisor asked is in the list, said for what it is, and is not one of the user’s requests', () => {
+    renderSubject({ ...DOCUMENT, revisions: [{ request: 'Correzione chiesta dal supervisore: Le due rate convivono.', at: NOW, by: 'supervisor' }] });
+    expect(screen.getByText('0 richieste')).not.toBeNull();
+    expect(screen.getByRole('list', { name: 'Le richieste fatte' }).textContent).toContain('Correzione chiesta dal supervisore');
+  });
+
   it('a typed request enables «Rivedi il report»; the requests so far are listed', async () => {
     const user = userEvent.setup();
     renderSubject();

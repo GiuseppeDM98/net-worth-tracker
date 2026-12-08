@@ -31,6 +31,11 @@ describe('splitNamed', () => {
     ['BTP airone (2035)', { head: 'BTP airone (2035)' }],
     ['Fondo fenicottero (USD)', { head: 'Fondo fenicottero (USD)' }],
     ['Fondo fenicottero', { head: 'Fondo fenicottero' }],
+    // A note in words is no part of the name (a real run, 2026-12-08: the held bond read as one to create).
+    ['BTP airone 2035 (posseduto, scad. 2035)', { head: 'BTP airone 2035' }],
+    ['BTP airone 2035 (già in portafoglio)', { head: 'BTP airone 2035' }],
+    ['Fondo fenicottero (Acc) (posseduto)', { head: 'Fondo fenicottero (Acc)' }],
+    ['Fondo fenicottero (da tenere) — ISIN non verificato', { head: 'Fondo fenicottero' }],
   ])('%s', (text, expected) => expect(splitNamed(text)).toEqual(expected));
 
   it('splits a list of instruments', () => {
@@ -48,6 +53,18 @@ describe('matchNamedInstrument', () => {
     expect(found('Un nome diverso (FENI, IE00TEST0017)', [feni, coin])).toBe('feni');
     expect(found('Un nome diverso (FENI) — ISIN non verificato', [feni, coin])).toBe('feni');
     expect(found('Ornitorinco (ORN, GB00TEST0025)', [feni, coin])).toBe('coin');
+  });
+
+  // Mutation that turns it red: the note left inside the name.
+  it('a note in words after the name still finds the held one, and the candidate that carries its ISIN', () => {
+    const bond = asset('btp', { name: 'BTP airone 2035', type: 'bond', assetClass: 'bonds', isin: 'IT0000000AI5' });
+    expect(found('BTP airone 2035 (posseduto, scad. 2035)', [feni, bond])).toBe('btp');
+    // The report's name is the candidate's, the asset's is another: the ISIN joins them.
+    const renamed = { ...bond, name: 'Btp Tf 3,5% Mz35' };
+    const candidate = { name: 'BTP airone 2035', isin: 'IT0000000AI5', exchange: 'MOT', note: '' };
+    const out = matchNamedInstrument('BTP airone 2035 (posseduto, scad. 2035)', [candidate], [feni, renamed]);
+    expect(out.candidate).toBe(candidate);
+    expect(out.asset?.id).toBe('btp');
   });
 
   it('never takes an asset whose own ISIN is another', () => {

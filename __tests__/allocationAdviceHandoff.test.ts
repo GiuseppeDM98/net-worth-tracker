@@ -181,6 +181,36 @@ describe('planConsulenteHandoff — a sub-target naming two instruments', () => 
     );
     expect(plan.toCreate.map((row) => [row.name, row.prefill.isin, row.prefill.type])).toEqual([['BTP€i airone 2035', 'IT0000000EI1', 'bond']]);
   });
+
+  // A real run (2026-12-08): the held bond came back twice, held and «da creare» as an ETF with no ISIN nor symbol.
+  // Mutations that turn it red: the note kept in the instrument's name; the sleeve found by the exact name alone.
+  it('a note in words — on the instrument or on the sub-target\'s name — never makes the held bond one to create', () => {
+    const held = { ...btpValore, isin: 'IT0000000VA9' };
+    for (const sub of [
+      { name: 'Bond Singoli', targetPercentage: 100, instrument: 'BTP Valore airone 2031 (posseduto, scad. 2031)' },
+      { name: 'Bond Singoli (posseduto, scad. 2031)', targetPercentage: 100, instrument: 'BTP Valore airone 2031 (posseduto, scad. 2031)' },
+      { name: 'Bond Singoli (posseduto, scad. 2031)', targetPercentage: 100 },
+    ]) {
+      const plan = planConsulenteHandoff(proposal([cls('bonds', 30, [sub])]), { sleeves: [sleeve] } as unknown as InstrumentCandidates, [], [{ ...held, name: 'Btp Valore Gn31' }]);
+      expect(plan.matched.map((row) => row.assetId)).toEqual(['btpv']);
+      expect(plan.toCreate).toEqual([]);
+    }
+  });
+
+  // Mutation that turns it red: a name with no code and no candidate created as an ETF.
+  it('a placeholder with no ISIN, no ticker and no candidate is a sub-target without an instrument, never an ETF to create', () => {
+    const plan = planConsulenteHandoff(
+      proposal([cls('bonds', 30, [
+        { name: 'Bond Singoli', targetPercentage: 50, instrument: 'BTP Valore airone 2031' },
+        { name: 'Inflazione', targetPercentage: 50, instrument: 'BTP€i 2033-2036 da scegliere' },
+      ])]),
+      { sleeves: [sleeve] } as unknown as InstrumentCandidates,
+      [],
+      [btpValore],
+    );
+    expect(plan.toCreate).toEqual([]);
+    expect(plan.unnamed).toEqual([{ assetClass: 'bonds', subTarget: 'Inflazione' }]);
+  });
 });
 
 // ── What the user pinned on the targets (2026-11-23) wins over the report and the search ─────────

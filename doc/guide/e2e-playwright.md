@@ -330,7 +330,11 @@
   its `stage` with an SSE body (`data: {json}\n\n`: the `stage` events, then `done` or `error`; an interview round is ONE `interview` event, `e2e/consulenteInterview.ts`); a request it must
   hold to read a state is answered after the assertion. No dummy key in `package.json`, no real request from a spec.
   Worked example: `e2e/allocation.consulente.spec.ts` › «runs the stages on a faked route, a failed stage
-  retried from itself, then the operating plan». **A fake that stands for a route which WRITES does the write itself** (2026-11-10,
+  retried from itself, then the supervisor and the operating plan» (the stage names since 2026-12-08: `diagnosis ·
+  strategy · explanation · instruments · instruments2 · review · supervisor · remedies · correction · recheck · plan`, and `revise`; a fake
+  answers every one, and the supervisor's four WRITE what the server would — `writeSupervisorReading`,
+  `writeSupervisorRemedies`, `writeSupervisorCorrection`, `writeSupervisorRecheck` in `e2e/consulenteReport.ts` — because the client decides
+  the next request from the document it reads back; a `running` document is planted with what it was doing — `plant('running', …, { silentMs, running })`: the search unfinished (cut), `'landed'` (stopped between two stages), `'revision'` (a revision the platform cut over a finished report)). **A fake that stands for a route which WRITES does the write itself** (2026-11-10,
   `e2e/assistantRegister.ts`): the Assistente's stream route stores the thread and the two messages before it answers,
   and the card's PATCH and the reload read them — so the fake writes them with the Admin SDK and answers `done` with
   the id it wrote; the real PATCH and thread routes then run against real documents. Since 2026-11-12 the

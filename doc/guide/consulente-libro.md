@@ -6,8 +6,9 @@
 > `lib/utils/allocationAdviceBook.ts` (the page table, the heading reader, the address) and the verdict
 > `buildConsulenteVerdict` (`lib/utils/allocationAdviceNarrative.ts`). Born on 2026-11-30 beside
 > `doc/guide/consulente.md` (507 lines that day, past what a guide holds): the path, the run and what the report does
-> on the server stay there; the operating plan and «Applica» are in `doc/guide/consulente-piano.md`. In `AGENTS.md`
-> the stub with the essentials stays.
+> on the server stay there; the operating plan and «Applica» are in `doc/guide/consulente-piano.md`, the supervisor's
+> page and its chain in `doc/guide/consulente-supervisore.md` (2026-12-08). In `AGENTS.md` the stub with the
+> essentials stays.
 
 ## Files
 
@@ -24,9 +25,10 @@
   sola e quelle dopo continuano il racconto»): `ConsulenteBook` shows ONE page at a time on the path's scene card, the
   rail beside it (DESIGN.md → The Path-Scene Rule). The pages, in order, are `buildBookPages`
   (lib/utils/allocationAdviceBook.ts): «In una frase» (the cover: the verdict, then the text's first section;
-  «La situazione» when the text is the strategy alone) · «L'allocazione proposta» · «Gli strumenti» · «Gli obiettivi» ·
+  «La situazione» when the path stopped before its report: the text is then the diagnosis followed by the proposal's, `bookTextOf`) · «L'allocazione proposta» · «Gli strumenti» · «Gli obiettivi» ·
   «Casa, fondi pensione e illiquidi» · «Cosa fare adesso» · «Il piano operativo» (2026-11-19, only with a usable plan
-  of this report: doc/guide/consulente-piano.md) · «Rischi e revisione» · «Il colloquio» · «Chiedi una modifica» ·
+  of this report: doc/guide/consulente-piano.md) · «Rischi e revisione» · «Il supervisore» (2026-12-08, on every
+  report that can be reread: doc/guide/consulente-supervisore.md) · «Il colloquio» · «Chiedi una modifica» ·
   «Applica». A page exists when it has text or figures: the proposal's two with a proposal (the review
   date is required, so «Rischi e revisione» always follows a proposal), «Gli strumenti» with the instruments,
   «Gli obiettivi» with the proposal's goals, the roles' page with a change or a name not found, «Il colloquio» with a
@@ -42,7 +44,8 @@
   page's alias —, never inside a fenced block. When an ATX heading names a page the ATX headings of its level open the
   sections and the bold shapes are text; otherwise the bold shapes do. The aliases are the contracts' titles
   (normalised: no accents, numbers, bold, colons): the review's seven, the strategy's «La situazione», «Obiettivi»,
-  «Cosa cambia rispetto a oggi», «Rispetto al piano precedente», the revision's «La tua richiesta». A heading the reader
+  «Cosa cambia rispetto a oggi», «Rispetto al piano precedente», the revision's «La tua richiesta», the correction's
+  «Le correzioni del supervisore» (the supervisor's page reads it, 2026-12-08). A heading the reader
   does not know lands on the page before, under its own `##` line; the heading line is dropped only when it is the
   page's printed title. When the known headings land on fewer than two pages the book is DEGENERATE: the cover holds
   the verdict alone and ONE page «Il report» (or «La strategia») holds the whole text. The reader decides only where
@@ -52,7 +55,7 @@
   report».
 - **The pager** is the card's footer on every width: «Indietro» (disabled on the first page) and, below `desktop:`,
   «Indice»; the page's own buttons — «Avanti» (absent on «Applica»), on «Chiedi una modifica» «Rivedi il report» and
-  «Salta le domande» with «Avanti» as an outline, on «Applica» «Applica alle impostazioni» and «Rifai il percorso»; the plan of accumulation's tick and, once applied, «Crea il piano di accumulo» live in the page's body (2026-11-20, doc/guide/consulente-piano.md § The book and «Applica»).
+  «Salta le domande» with «Avanti» as an outline, on «Il supervisore» its one action when it has one (an outline with the AI accent), on «Applica» «Applica alle impostazioni» and «Rifai il percorso» — and, on a path that failed before its report, «Riprendi dalla fase non riuscita» (2026-12-08); the plan of accumulation's tick and, once applied, «Crea il piano di accumulo» live in the page's body (2026-11-20, doc/guide/consulente-piano.md § The book and «Applica»).
   Below `tablet:` a column, the page's buttons full width on top. From `desktop:` the rail's labels are buttons, ONE
   Tab stop (the arrows move along the rail); below it «Indice» opens «Vai a una pagina», a `ResponsiveModal` of 44px
   rows — the route's one modal. The WHOLE page slides along the turn, the leaving page `inert`; after a turn the
@@ -67,7 +70,8 @@
   (`createdAt`): a revision that rewrites the report leaves the reader on «Chiedi una modifica»; a page that no longer
   exists is the cover; a document newer than the page's opening opens on its cover whatever the address says.
 - **The accent follows the author**: a page is `generated` when its body is the model's — the proposal's pages, the
-  instruments, the goals, the roles, «Cosa fare adesso», «Rischi e revisione», «Il report»; the cover only when it
+  instruments, the goals, the roles, «Cosa fare adesso», «Rischi e revisione», «Il report», «Il supervisore» once a
+  reading landed (before it the page holds the app's sentence and a button); the cover only when it
   carries model text (the verdict it opens with is never accented). «Il colloquio», «Chiedi una modifica» and
   «Applica» never are. «{model} · {date}» of the text's source is the cover's aside (the `report` page's in the
   degenerate book).
@@ -76,14 +80,18 @@
   (`consulenteReportEntrance.countUp`, 620 ms), whichever page was opened; under reduced motion the turn fades and
   nothing cascades or counts.
 - **A printer gets the whole book** (`ConsulenteBookPrint`): the verdict, then every page but «Chiedi una modifica»
-  and «Applica», its title, aside, reading, text and figures, no accent and no button; the grid is `print:hidden`, and
+  and «Applica» — and «Il supervisore» only when a reading landed —, its title, aside, reading, text and figures, no accent and no button; the grid is `print:hidden`, and
   `app/globals.css` opens the shell for the printer only while `[data-book-print]` is in the page.
-- **The running view is unchanged**: the verdict, «Le fasi» and «Ricomincia il percorso». A failed document is a book
-  over the text it has, the negative verdict on the cover and «Rifai il percorso» alone on «Applica».
+- **The running view** (`ConsulenteStoredRun`, 2026-12-08) is what a reload or another tab shows of a path in
+  flight: the verdict, «Le fasi» and «Ricomincia il percorso», the document read again every 15 s; a stage silent
+  for more than 330 s is said cut, no row left turning, with «Riprendi da qui» (`resumeStageOf`). A failed document
+  is a book over the text it has, the negative verdict on the cover, and on «Applica» «Rifai il percorso» with
+  «Riprendi dalla fase non riuscita» beside it when the path stopped before its report.
 - **The verdict is `buildConsulenteVerdict`**: «La proposta è pronta.» with the `summary` and the review date;
   «Allocazione applicata.» with the date; «Il percorso non si è concluso.» with the error's sentence; and, with the
-  report but without a valid block, a `warning` that says why «Applica» is not there.
-- **«Il colloquio»** (`InterviewBody`, its page between «Rischi e revisione» and «Chiedi una modifica»):
+  report but without a valid block, a `warning` that says why «Applica» is not there. When the supervisor had the
+  report corrected it adds «Il supervisore ha chiesto una correzione: questo è il report corretto.»
+- **«Il colloquio»** (`InterviewBody`, its page between «Il supervisore» and «Chiedi una modifica»):
   the rounds the Consulente asked before the strategy, each with its note, its questions and what the user answered
   («non risposta» for what was skipped), the aside «1 tornata» / «N tornate» (« · saltato» when skipped); nothing
   with zero rounds (2026-11-01). It recaps the user's own words, so it does NOT wear `generated` (2026-11-06).

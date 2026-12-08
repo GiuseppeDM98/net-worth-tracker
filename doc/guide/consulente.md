@@ -9,7 +9,8 @@
 > adesso in questa sessione»). **The book** (how a finished report is read: its pages, pager, address, print sheet)
 > has its own guide since 2026-11-30: doc/guide/consulente-libro.md; **the operating plan and «Applica»** since
 > 2026-11-19: doc/guide/consulente-piano.md; **the instruments the user pins on the targets** since 2026-12-02:
-> doc/guide/consulente-strumenti.md.
+> doc/guide/consulente-strumenti.md; **the supervisor, its correction and the chain after the review** since
+> 2026-12-08: doc/guide/consulente-supervisore.md.
 
 ## Files
 
@@ -40,7 +41,7 @@
   for both SDKs), `lib/utils/sseReader.ts`, `lib/utils/cashflowBlock.ts` (the CASHFLOW 12 MESI block, shared with
   every mode of the Assistente and the emails' AI comments since 2026-11-07).
 - **Server**: `lib/server/allocationAdvice/prompts.ts` (the builders of the strategy, the instruments, the revision and the review, the interview's and the IL COLLOQUIO
-  block), `run.ts` (the orchestration: context → strategy → instruments → review → plan, persisted at every stage;
+  block), `run.ts` (the orchestration, one request per stage — § The run — persisted at every stage;
   `runInterviewRound`, which persists nothing; the OBBLIGAZIONI block and the previous paths read beside the
   context, 2026-11-08, the PIANO DI ACCUMULO block too since 2026-11-12), `accumulationPlan.ts` (Admin, its read), `store.ts` (Admin, `allocationAdvice/{uid}` and the archive `allocationAdvice/{uid}/history`);
   `lib/utils/allocationAdviceBonds.ts` (pure: which holdings are the bond part, which cost a profile read, the block);
@@ -118,14 +119,72 @@
 
 ## The run
 
-- **A fifth stage writes the operating plan** (2026-11-19): after the review, on its own status in
-  `document.operatingPlan`, never failing the run — doc/guide/consulente-piano.md.
-- **The model calls in series, persisted at every stage** (`runAllocationAdvice`; the plan the fourth since
-  2026-11-19, above; on the mirror of 2026-10-20: 7,1 minutes in all — strategy 2,6, instruments 2,7, review 1,7 — and a report of ~11 000 characters): the context is the YTD bundle
+- **The requests of a path, in order** (2026-12-08): `diagnosis → strategy → explanation → instruments → instruments2 → review` —
+  the HEAD, which moves the document and whose failure is the path's — then `supervisor → [remedies → correction →
+  recheck] → plan`, the TAIL on the finished report, each on a status of its own and never failing the run
+  (doc/guide/consulente-supervisore.md; the plan, 2026-11-19: doc/guide/consulente-piano.md). A request is named
+  after the row it lights.
+- **The strategy is three calls** (owner, 2026-12-08: in production the one call that read the situation AND wrote
+  the proposal stopped on `max_tokens` — 32 000 — after four minutes; split in two on the same day, the half that
+  decided the numbers AND wrote their text stopped again, on the mirror, at 288 s: an answer that DECIDES and WRITES
+  does not fit a request, so the two are apart). `diagnosis` («Leggo la situazione», `buildDiagnosisPrompt`): the
+  reading in PROSE — horizons, outflows on their dates, constraints, what holds of today's plan — saved as
+  `document.diagnosis`. `strategy` («Propongo la strategia», `buildProposalPrompt`, `NUMBERS_CONTRACT`): the
+  NUMBERS alone, one structured object `{proposal}` (`ALLOCATION_NUMBERS_FORMAT`, `parseAllocationNumbers`), each
+  `rationale` a sentence or two, with the diagnosis in front; saved as `document.strategy` with `markdown: ''` and
+  the mark `textPending`. `explanation` («Scrivo la proposta», `buildExplanationPrompt`, `EXPLANATION_CONTRACT`):
+  the text in prose on those numbers, which it copies and never changes — a number it finds wrong it says under
+  «Rischi e revisione», for the review to correct; it fills `strategy.markdown`, clears the mark and keeps its own
+  `strategy.textUsage`. The rules of the proposal (`PROPOSAL_RULES`) are read by both: where one says «di' nel
+  testo», the numbers' request decides and notes it in a `rationale`, the text's request says it. Each has its
+  own request, its own token ceiling (32 000) and its own 300 s, and is saved when it ends: «Riprova» restarts from
+  the one that failed (`resumeStageOf`: a strategy still `textPending` resumes at `explanation`), and the search
+  and the review refuse a strategy without its text. The context is built ONCE, at the diagnosis,
+  and saved in `allocationAdvice/{uid}/work/context` with the path's `createdAt` (Admin only;
+  `saveAdviceContextAdmin`, `readPathContext` — another path's context is never read): the proposal, the
+  supervisor and its correction read the bytes the diagnosis read. **No prompt cache between the three**
+  (owner, 2026-12-08): the diagnosis answers in prose and the numbers with a structured format, and a changed
+  `output_config.format` invalidates the cache — a breakpoint would only add the write's premium. The effort is
+  NOT lowered to make a call fit (owner, 2026-12-08: «puntiamo alla massima qualità», one path a year): a stage
+  too long for its request is split. **Opus 5.5's fast mode is a lever nobody pulled**: it would shorten every
+  Opus stage at a higher price per token, and is not in the code. Nor is a task budget
+  (`output_config.task_budget`): it would make a stage fit by trimming it.
+- **The search is two requests** (owner, 2026-12-08): `instruments` and `instruments2`, half of the sub-targets
+  each (`instrumentSleeveHalves`), 30 web searches each (`ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES`; at 20 in one
+  request a real run had ended its searches before reaching every instrument). The first half is saved with its
+  mark (`instruments.halvesDone`), the second merges into it; a proposal with one sleeve is searched once and the
+  second request calls no model. The list of sub-targets the search reads carries each row's «perché»
+  (`sleeveLines`: the sub-target's rationale, the class's where there is none) — the horizon, the inflation
+  protection, the year a bond must end in are read THERE, the search never sees the proposal's text.
+- **A request can arrive twice, and a path can be replaced under a stage** (2026-12-08, the second adversarial
+  review): the server keeps working after its reader left (a dropped stream, a reload), so «Riprova» may reach a
+  stage that is still going or already landed. Four rules, all in `run.ts` and `allocationAdviceDocument.ts`:
+  **every write of a path names its path** — `patchAllocationAdviceAdmin(…, { pathCreatedAt, onlyIf })` runs in a
+  transaction and writes nothing on a document with another `createdAt` (`patchPath`, `writeHead`: a head stage
+  whose path was replaced stops on `PATH_REPLACED`, not retryable; «Applica» answers 409); **a head request on a
+  stage that already landed calls no model and WRITES NOTHING** (`reenterLanded`: the diagnosis, the numbers, the
+  text, the search, the review — it only tells its reader the stage went by. «Entering» it, as the first version
+  did, moved the document BACK to that stage: a second chain on the same path walking the landed stages hid the
+  stage really going from the busy check, which then let it be paid twice — the third review, 2026-12-08. On a
+  path that already has its REPORT a head request moves nothing either: a stale tab resuming a stage would put the
+  finished report back to `running`); **a head stage busy in another request is refused** (`headStageBusy`: `running`
+  on that stage, heard of less than 300 s ago → `STAGE_BUSY`, retryable); **the first request sent again with the
+  same answers and interview continues the path** instead of archiving it and opening another
+  (`isSamePathRequest`: no report yet, at most 24 h old, the two compared key by key) — which also keeps the
+  plan in force read from the archive's first path (`priorPlanOf(previousPaths.paths[0] ?? stored)`), never from
+  a document the same request had just replaced.
+- **A revision the platform cut is read back as its report** (`settleCutRevision`, 2026-12-08): `running` over a
+  finished report and silent past what a request can last is `ready` — or `applied`, when «Applica» came after
+  that report — on the page (`ConsulenteReport`) and, at the next request, on the store. Before, the report
+  stayed behind «in corso» for a day with «Ricomincia il percorso» the one way out.
+- **The model calls in series, persisted at every stage** (`runAllocationAdvice`; on the mirror of 2026-10-20,
+  when the path was three calls: 7,1 minutes in all — strategy 2,6, instruments 2,7, review 1,7 — and a report of ~11 000 characters; the measures of 2026-12-08 are in § The measures below): the context is the YTD bundle
   of the Assistente (`buildAssistantYtdContext` + `formatBundleForPrompt`, portfolio block included) and the
   CASHFLOW 12 MESI block, read beside it before the strategy stage (2026-11), and the PIANO DI ACCUMULO block (below); the strategy
   on Opus 5.5 (effort `medium`, `max_tokens` 32 000, no tool); the instruments on Sonnet 5.5 (effort `high`) with
-  `web_search_20260209` (`max_uses` 20, `ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES`); the review on Opus 5.5. Each call is a stream read to the
+  `web_search_20260209` (`max_uses` 30 per request, `ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES`); the review on Opus 5.5. Every call's
+  `usage` (tokens in and out, web searches, seconds) is saved on the object its stage writes (`AllocationAdviceUsage`,
+  2026-12-08): the measures read it, no page shows it. Each call is a stream read to the
   end by the SDK's accumulator (`beta.messages.stream(...).finalMessage()`): `stop_reason` and the model that
   answered come from the final message (after a mid-stream fallback, the one that finished) — `max_tokens` and
   `refusal` are FAILED stages told in the product's words (`AllocationAdviceStageError`, `retryable`), never a
@@ -133,8 +192,8 @@
   on the server side) is resumed by sending the paused response back as an assistant message, up to
   `ALLOCATION_ADVICE_MAX_CONTINUATIONS` times, with the texts joined (2026-10-23; before, the pause failed the stage).
 - **The run says how long a stage usually takes** (2026-11-07): each row of `StageRows` prints
-  `STAGE_COPY[stage].detail` and «di solito ~N min» (`STAGE_TYPICAL_MINUTES`: strategy 2, instruments 2, review 1,
-  nothing for the context — about five minutes in all at effort `medium`, 2026-10-23); the active row adds the
+  `STAGE_COPY[stage].detail` and «di solito ~N min» (`STAGE_TYPICAL_MINUTES`, from § The measures: 2 for every
+  stage but the second half of the search, 1, and the supervisor's first reading, 3; nothing for the context); the active row adds the
   elapsed time («m:ss», `aria-hidden`, from `stageStartedAt`, stamped by `useConsulenteRun` at every `stage` event)
   and the accent on its frame; a failed run marks the stages before `resumeFrom` done and that one failed
   (`runStageStates`). `PathRail` in run mode fills one segment per stage when it becomes active: stage status, never
@@ -147,7 +206,8 @@
   a loan) by value and role, «--- OBBLIGAZIONI: SCADENZE ---». The block closes the data of the interview and
   the strategy (`buildConsulenteContext`) and the holdings of the instrument search; a single without a date reads
   «scadenza non registrata». A single not yet expired with entitled units carries its final premium (2026-12-04: rate, units,
-  gross amount for a EUR bond; lost on units sold before, not owed on a new purchase), and the strategy contract asks to
+  gross amount for a EUR bond; lost on units sold before, not owed on a new purchase; under the singles, once, the note
+  that the saved ISIN is the quoted code and no reason to doubt it — doc/guide/consulente-strumenti.md), and the strategy contract asks to
   name it before reducing that bond (doc/guide/cashflow-dividendi.md). **No duration in the block, and no Yahoo read** (owner, 2026-11-20, on the mirror
   tour of the one-click «Applica»): Yahoo's `topHoldings.bondHoldings` proved wrong on real ETFs — an inflation-linked fund at
   1,08 years of duration against about 7 verified by the search, a 1-3 year fund at 9,8 years of average maturity —
@@ -248,10 +308,14 @@
   a guard after the last two puts back a pinned sub-target they lost (2026-12-02, doc/guide/consulente-strumenti.md).
   The same guide holds money against exposure, where the reserve sits and the bonds' two jobs (2026-12-03).
 - **The document** `allocationAdvice/{uid}` is ONE per account, rewritten whole at the start (`setAllocationAdviceAdmin`)
-  and then updated per stage (`patchAllocationAdviceAdmin`, `merge: true`, `removeUndefinedDeep`); the dates travel
+  and then updated per stage (`patchAllocationAdviceAdmin`: `update()`, so a field path replaces its object whole and a
+  document that is gone is never recreated; `removeUndefinedDeep`; `keepUpdatedAt` for the tail's patches); the dates travel
   as Timestamp and come back as Date field by field (`mapAllocationAdviceData`, shared by the two SDKs). States:
-  `draft · running · ready · failed · applied`; `stage` says where the run is or where it stopped. A `running` run
-  older than 20 minutes (`RUN_STALE_AFTER_MS`) is considered dead and the page reopens the path.
+  `draft · running · ready · failed · applied`; `stage` says where the run is or where it stopped. A `running`
+  document on a stage silent for more than 330 s (`STAGE_CUT_AFTER_MS`, `isStageCut`: a request cannot outlive the
+  function's 300 s, and every stage stamps `updatedAt` when it begins) was cut: the page says so and offers
+  «Riprendi da qui» from the request the document lacks (`resumeStageOf`), never from scratch (2026-12-08; before,
+  a 20-minute stale mark reopened the path and re-paid everything).
 - **The archive** `allocationAdvice/{uid}/history/{createdAt ISO}` (owner, 2026-11-08, after the interview's phase F on the mirror): the
   document a new path replaces is copied there whole, BEFORE the new one is written, when it has a report
   (`archiveAllocationAdviceAdmin`; a path abandoned before its report leaves no trace; the same path archived twice
@@ -272,21 +336,29 @@
 - **One request per stage, never the whole run** (owner, 2026-10-20, during the tour: «su Vercel Hobby le funzioni
   devono stare sotto il minuto, vero?»). Vercel Hobby stops a function at 300 s with Fluid compute (60 s without: it
   must be turned on in Vercel → Settings → Functions), and the third run on the mirror lasted 396 s in one request,
-  with the strategy alone at 210 s. So `runAllocationAdviceStage` runs ONE stage (`AllocationAdviceRunStage`: `strategy`,
-  which creates the document from the answers and includes the context · `instruments` · `review` · `plan` (2026-11-19),
-  which read the persisted document — `document` passed in memory by the whole run, read from the store by the route) and the route
+  with the strategy alone at 210 s. So `runAllocationAdviceStage` runs ONE stage (`AllocationAdviceRunStage`: `diagnosis`,
+  which creates the document from the answers and includes the context · `strategy` · `instruments` · `instruments2` ·
+  `review` · `supervisor` · `remedies` · `correction` · `recheck` · `plan`, which read the persisted document —
+  `document` passed in memory by the whole run, read from the store by the route — plus `revise`) and the route
   (`maxDuration = 300`, body `{ userId, stage, answers?, request?, interview?, revision? }`, the rate limit counts
-  the interview rounds, the `strategy`, `revise` and `plan`: 12 an hour per warm instance) streams
+  EVERY model request — the interview rounds and each stage: 60 an hour per warm instance, owner 2026-12-08) streams
   `stage` → `done | error` for that stage. The client (`useConsulenteRun.start(answers, from, interview)`) chains the stages, reads
   each stream to its `done`, rereads the document after every stage; a failed or cut stage stays
   `resumeFrom` and «Riprova» (`retry`) restarts from there on the persisted document, never from scratch — a request
   that throws (a non-ok status, a stream the network drops) is remembered by the stage in flight too, never by the
   chain's start (2026-11-07: before, a drop during the instruments marked the strategy failed and «Riprova» re-paid it). The review
   rereads strategy and instruments with the blocks put back in place (`withBlock`): the document keeps the stripped
-  markdown and the structure, not the raw text. `runAllocationAdvice` stays the three in sequence, for whoever has no
-  ceiling. A stage that still exceeds 300 s is a 504 with the document stopped on that stage: «Riprova» repeats it.
+  markdown and the structure, not the raw text. `runAllocationAdvice` stays the whole chain in sequence — the head,
+  then the tail as `nextTailStage` asks it — for whoever has no ceiling. An event enqueued after its reader left
+  («Puoi lasciare la pagina») is dropped, never a stream error: the stage goes on and is saved (2026-12-08). A stage that still exceeds 300 s is a 504 with the document stopped on that stage: «Riprova» repeats it.
 - **The answers enter through the same door that wrote them**: `allocationAdviceAnswersSchema` is the schema of the
   screens AND of the route (`parseOr400`); the interview through `interviewSchema` (`askedAt` coerced to a Date).
+- **The interview asks the dated commitments first** (`INTERVIEW_CONTRACT`, 2026-12-08): a purchase, a sale, an
+  instalment that starts or ends — what is missing among amount, date and source, and until when two of them
+  coexist — before any preference. An INFLOW the plan relies on (the proceeds of a sale, an inheritance) is
+  asked «how much AND by when» in the same question, with «Non lo so ancora» among the answers: the real
+  interview of 2026-12-08 learned of a sale in its last round and asked what, never by when, and the report had
+  to leave the date open — the months the supervisor then found uncovered.
 - **The interview round** (2026-11-08): `stage: 'interview'` is a branch of the route that never enters
   `runAllocationAdviceStage` — `runInterviewRound` builds the strategy's context (the YTD bundle and the cashflow
   block, read once), calls the strategy's model and effort with 16 000 tokens, `interviewRoundSchema` as the
@@ -298,6 +370,38 @@
   after the answers, closed by «Tieni conto di queste risposte nella sezione «La situazione».»; the review prints the
   same block; a skip with zero rounds is the one sentence «L'utente ha saltato il colloquio.». `system` never changes.
   The route refuses a skipped interview, a fourth round and a revision round after one (400, no slot).
+
+## The measures
+
+One real path on the mirror, 2026-12-08, the three-request strategy, Opus 5.5 at effort `medium`, the supervisor on
+Fable 5.2 at `high`. Seconds, tokens in and out, the cost at the list price (Fable 5.2 8/40 $ per million tokens,
+Opus 5.5 4/20, Sonnet 5.5 2/10, a web search 0,01 $):
+
+| Request | Model | Seconds | Tokens in / out | Cost |
+|---|---|---|---|---|
+| `diagnosis` | Opus 5.5 | 117 | 28,9k / 13,3k | 0,38 $ |
+| `strategy` | Opus 5.5 | 116 | 42,0k / 13,0k | 0,43 $ |
+| `explanation` | Opus 5.5 | 125 | 45,7k / 14,3k | 0,47 $ |
+| `instruments` | Sonnet 5.5, 10 searches | 90 | 294,8k / 11,8k | 0,81 $ |
+| `instruments2` | Sonnet 5.5, 9 searches | 74 | 221,8k / 9,1k | 0,62 $ |
+| `review` | Opus 5.5 | 128 | 42,3k / 17,3k | 0,51 $ |
+| `supervisor` | Fable 5.2 | 179 | 53,8k / 17,3k | 1,12 $ |
+| `remedies` | Opus 5.5 | 120 | 78,5k / 12,5k | 0,56 $ |
+| `correction` | Opus 5.5 | 129 | 86,6k / 18,5k | 0,72 $ |
+| `recheck` | Fable 5.2 | 79 | 59,1k / 7,8k | 0,78 $ |
+| `plan` | Opus 5.5 | 106 | 35,5k / 11,3k | 0,37 $ |
+
+(One path, every row. On the path measured the same day before the strategy became three requests the first reading took 164 s, the second 155 s for 1,05 $ — it added three points, this one one — and the plan 51 s.)
+
+- **A path the supervisor does not correct**: eight requests, about 16 minutes of model time, about 4,7 $.
+- **A path it corrects, with the second reading**: eleven requests, about 21 minutes, about 6,8 $.
+- **Before** (the path of production, 2026-12-08): four requests, about 10 minutes, the strategy alone 4,4 — and cut
+  at 32 000 tokens. No `usage` was saved then: about 2–2,5 $ by the same prices.
+- **Every request ends well inside its 300 s**: the longest is the supervisor's first reading, 179 s; the ceiling
+  of tokens out (32 000) is used for a little more than half (18,5k, the correction).
+- **The interview is not in the table**: up to three requests of about half a minute each, before the path.
+- The figures come from `usage` on each stage's object (`AllocationAdviceUsage`, with `textChars`): a new measure
+  is read from the document of a real path, never estimated.
 
 ## The report
 
@@ -407,7 +511,7 @@ on a phone, and from the row under the Assistente's conversation).
   `lib/server/`, `lib/services/` or `app/api/` other than the Consulente's own routes): it lives on its page alone, and
   it prints from the browser, every page but the two that act.
 - **The review invite** (owner, 2026-10-20, after applying the first production plan: «nei giorni vicino alla data,
-  un pulsante "revisione con il Consulente"»): `reviewDueState(document, todayIso)` (lib/utils/allocationAdviceNarrative.ts)
+  un pulsante "revisione con il Consulente"»): `reviewDueState(document, todayIso)` (`lib/utils/adviceReviewDate.ts` since 2026-12-08, with `describeReviewBy` and `describeReviewInvite`: Allocazione and the plan's path load ONLY that module of the Consulente — from `allocationAdviceNarrative.ts`, which still hands the functions on to the Consulente's pages, they carried the whole file onto their routes; `__tests__/adviceReviewDate.test.ts` reads the two sources)
   says `later · soon · due` against the applied plan's `reviewByIso` — `soon` within `REVIEW_SOON_DAYS` (30), `due`
   on the day and after, `none` without an applied plan. On Allocazione the «Consulente» button becomes the primary
   «Rivedi con il Consulente» (`REVIEW_INVITE_LABEL`) linking to `/consulente?rivedi=1`, which the page reads on the
@@ -435,10 +539,18 @@ on a phone, and from the row under the Assistente's conversation).
   `EXCHANGE_OPTIONS` plus `EXCHANGE_OTHER`; «Altra…» is LOCAL state so the field stays open while the text is empty
   (`answers.exchange` is '' until typed, and step 3 does not pass), and a draft that comes back with an unlisted
   exchange reopens it (`isListedExchange`). The free text goes to the instrument agent as written.
-- **The run costs money and takes minutes** (four calls, three on Opus 5.5, one with web search): «Puoi lasciare la
+- **The run costs money and takes minutes** (eight requests on a path with no correction, eleven with one —
+  § The measures): «Puoi lasciare la
   pagina» is true — every stage is saved — but the closed SSE connection does not stop the server; whoever reopens
   sees the saved stage and the page rereads the document while it is `running`. A run cut by the platform stays
-  `running` until the 20-minute stale mark.
+  `running` until the page reads its stage as cut (330 s of silence) and offers «Riprendi da qui»; a path whose
+  stage LANDED while nobody was there to ask the next one says so after 20 s (`storedRunView` → `between`,
+  `STAGE_HANDOVER_MS`: the chain is the client's, a closed page asks nothing) with the same button.
+- **«Riprova» in the seconds after a platform cut may be told the stage is still going**: `headStageBusy` counts
+  300 s from the stage's `updatedAt`, stamped a few seconds after the request began (the context is read first);
+  the refusal is retryable and a second press passes.
+- **«Ricomincia il percorso» stays while a stage goes**: the request it leaves behind finds another path on the
+  document and writes nothing (`PATH_REPLACED`) — its call is paid all the same.
 - **One run per account at a time**: there is one document; «Rifai il percorso» opens the path OVER the document
   (which stays until a new run replaces it with `set`).
 - **«Applica» is not idempotent on the goals**: pressed twice it would create the new goals twice — which is why
@@ -447,13 +559,13 @@ on a phone, and from the row under the Assistente's conversation).
 - **The rules are inert until they are deployed** (`npx firebase deploy --only firestore:rules`; done by the owner on 2026-10-20, the Consulente tried in production; the `history` rule of 2026-11-08 deployed by the retirement session on the owner's call — a merge deploys nothing): before the deploy
   the page does not read the document (permission-denied → the read fails and the page says so).
 - **The run's E2E specs fake the route**: one `page.route` handler per spec — `e2e/consulenteInterview.ts` scripts the
-  interview's rounds and records the strategy and revise bodies (a strategy answers with an error so the chain stops, a revise completes), `allocation.consulente.spec.ts` scripts its four stages, the retry and the plan the fake writes
+  interview's rounds and records the diagnosis and revise bodies (a diagnosis answers with an error so the chain stops, a revise completes; the supervisor's four stages write on the emulator what the route would), `allocation.consulente.spec.ts` scripts its stages, the retry, the supervisor's reading and the plan the fake writes
   (`doc/guide/e2e-playwright.md` § Browser-Driven E2E); no test spends, and the real run is made once per change on
   the mirror (2026-10-20 with the owner's key; the outcomes in that session's SESSION_NOTES and in the commit).
 - **The interview writes nothing**: its rounds live in the draft until the strategy, and a cleared storage loses them.
 - **A round abandoned** («Salta il colloquio» while it is asked, or leaving the page) **still costs its slot**; its
   late answer is ignored. So does the revision's round lost to a reload (§ The report).
-- **Twelve requests an hour**: a run with three rounds is five, a revision with its round three (the plan stage counts one, 2026-11-19).
+- **Sixty requests an hour** (owner, 2026-12-08: every model request counts; twelve, counted on some stages only, until then): a path with three rounds and a correction is fourteen, a revision with its round three.
 - **«Rifai il percorso» drops an interview the document on screen already used** (`reopenStoredDraft`): only rounds
   asked after that document's `updatedAt` survive.
 - **What was decided against** (owner, 2026-11-01): the interview never follows the report (it improves the input of

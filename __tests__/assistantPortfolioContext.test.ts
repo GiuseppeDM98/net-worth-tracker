@@ -53,6 +53,7 @@ const ETF = asset({
 const BOND = asset({
   id: 'a-bond',
   name: 'BTP Esempio 2030',
+  isin: 'IT0000000001',
   type: 'bond',
   assetClass: 'bonds',
   subCategory: 'Bond Singoli',
@@ -250,6 +251,9 @@ describe('buildAssistantPortfolioContext — holdings', () => {
     expect(holdings.find((row) => row.name === 'ETF Mondo')?.maturityIso).toBeUndefined();
     expect(holdings.find((row) => row.name === 'BTP Esempio 2030')).toMatchObject({ maturityIso: '2030-03-01' });
     expect(holdings.find((row) => row.name === 'BTP Esempio 2030')?.profileTicker).toBeUndefined();
+    // The ISIN the user saved, on a bond alone (2026-12-08): the bond block prints it beside the premium.
+    expect(holdings.find((row) => row.name === 'BTP Esempio 2030')?.isin).toBe('IT0000000001');
+    expect(holdings.find((row) => row.name === 'ETF Mondo')?.isin).toBeUndefined();
     expect(holdings.find((row) => row.name === 'Conto corrente')?.profileTicker).toBeUndefined();
   });
 });

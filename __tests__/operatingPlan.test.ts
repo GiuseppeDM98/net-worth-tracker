@@ -382,3 +382,118 @@ describe('reconcileOperatingPlan — the final premium a sale gives up', () => {
     expect(reconcile({ sellQuantity: 800 }, own()).corrections).toEqual([expect.stringContaining('non entra nel piano')]);
   });
 });
+
+// ── The keys stay out of the sentences (2026-12-08): a real plan showed «(N2)» in a departure.
+describe('reconcileOperatingPlan — the keys never reach a sentence', () => {
+  // Mutation that turns it red: `departures: raw.departures` passed through as written.
+  it('drops a key in brackets beside its name, and names the instrument where the key stood alone', () => {
+    const plan = reconcileOperatingPlan(
+      raw([{ ...buy('S1', 60), reason: 'Con S2 copre il mondo.' }, buy('S2', 40), hold('S3')], {
+        summary: 'Il piano compra ETF ornitorinco (S1) e (S2).',
+        reviewReason: 'Quando N1 avrà un prezzo.',
+        departures: ['ETF airone (N1) resta fuori: il report lo indicava.', 'Le chiavi S1, S2 pesano più del report.', 'Uno strumento (N7) non esiste.'],
+      }),
+      facts()
+    );
+    expect(plan.summary).toBe('Il piano compra ETF ornitorinco e (ETF fenicottero).');
+    expect(plan.reviewReason).toBe('Quando ETF airone avrà un prezzo.');
+    expect(plan.departures).toEqual(['ETF airone resta fuori: il report lo indicava.', 'Le chiavi ETF ornitorinco, ETF fenicottero pesano più del report.', 'Uno strumento non esiste.']);
+    expect(rowOf(plan, 'S1')?.reason).toBe('Con ETF fenicottero copre il mondo.');
+    expect(plan.corrections).toEqual([]);
+  });
+});
+
+// ── The reserve comes first (2026-12-08): the months that only refill it are the app's count, not the model's.
+describe('reconcileOperatingPlan — the instalments that only refill the reserve', () => {
+  const withCash = (cash: NonNullable<OperatingPlanFacts['cash']>, base = facts()): OperatingPlanFacts => ({ ...base, cash });
+
+  it('counts them from the cash, the reserve and the instalment, and stores the count on the plan', () => {
+    const plan = reconcileOperatingPlan(raw([buy('S1', 60), buy('S2', 40), hold('S3')]), withCash({ sourceEur: 2000, reserveEur: 5000, heldAside: [] }));
+    expect(plan.reserveMonths).toBe(6);
+    expect(plan.corrections).toEqual([]);
+    expect(plan.usable).toBe(true);
+  });
+
+  it('stores nothing with the cash above the reserve, nor without the cash facts (the click)', () => {
+    expect(reconcileOperatingPlan(raw([buy('S1', 100), hold('S2'), hold('S3')]), withCash({ sourceEur: 9000, reserveEur: 5000, heldAside: [] }))).not.toHaveProperty('reserveMonths');
+    expect(reconcileOperatingPlan(raw([buy('S1', 100), hold('S2'), hold('S3')]), facts())).not.toHaveProperty('reserveMonths');
+  });
+
+  it('lets a sale of the first month refill before the instalments', () => {
+    // S3 sold whole gives 1.000 at once: 2.000 are left to refill, four instalments of 500.
+    const plan = reconcileOperatingPlan(raw([buy('S1', 60), buy('S2', 40), sell('S3')]), withCash({ sourceEur: 2000, reserveEur: 5000, heldAside: [] }));
+    expect(plan.reserveMonths).toBe(4);
+  });
+
+  // The outflow the user told with a date and an amount is held aside on top of the reserve.
+  it('holds a certain outflow aside on top of the reserve, and carries it on the plan', () => {
+    const outflow = { label: 'Spese del rogito', amountEur: 12_000, dateIso: '2027-01-15' };
+    const plan = reconcileOperatingPlan(raw([buy('S1', 60), buy('S2', 40), hold('S3')]), withCash({ sourceEur: 15_000, reserveEur: 5000, heldAside: [outflow] }));
+    expect(plan.reserveMonths).toBe(4);
+    expect(plan.heldAside).toEqual([outflow]);
+  });
+
+  // Mutation that turns it red: the review month only range-checked.
+  it('moves a review month that falls before the first purchase to the first month the plan buys', () => {
+    const plan = reconcileOperatingPlan(raw([buy('S1', 60), buy('S2', 40), hold('S3')], { reviewMonth: 3 }), withCash({ sourceEur: 2000, reserveEur: 5000, heldAside: [] }));
+    expect(plan.reviewMonth).toBe(7);
+    expect(plan.corrections).toEqual(['Il Consulente fissava la revisione al mese 3, quando il piano sta ancora ricostituendo la riserva: va al mese 7, il primo in cui compra.']);
+    const again = reconcileOperatingPlan(plan, withCash({ sourceEur: 2000, reserveEur: 5000, heldAside: [] }));
+    expect(again.corrections).toEqual([]);
+    expect(again.reviewMonth).toBe(7);
+  });
+
+  it('is unusable when every instalment only refills the reserve', () => {
+    const plan = reconcileOperatingPlan(raw([buy('S1', 100), hold('S2'), hold('S3')], { months: 4, reviewMonth: 2 }), withCash({ sourceEur: 0, reserveEur: 5000, heldAside: [] }));
+    expect(plan.usable).toBe(false);
+    expect(plan.reserveMonths).toBe(4);
+    expect(plan.reviewMonth).toBeUndefined();
+    expect(plan.corrections.at(-1)).toBe('Le rate del piano bastano solo a ricostituire la riserva: il piano non compra niente e non può diventare un piano di accumulo.');
+  });
+});
+
+// ── A bond is bought in lots (2026-12-08): the quota is measured on the money the plan really spends.
+describe('reconcileOperatingPlan — a bond whose quota never reaches its lot', () => {
+  const LOT = { minUnits: 1000, stepUnits: 1000, minNominal: 1000, stepNominal: 1000 };
+  const bonds = (cash: NonNullable<OperatingPlanFacts['cash']>): OperatingPlanFacts => {
+    const base = facts({ S3: { quantity: 0, priceEur: 0.98, valueEur: 0 } });
+    base.instruments[2] = { ...base.instruments[2], name: 'BTP pellicano', assetClass: 'bonds', lot: LOT };
+    base.instruments[3] = { ...base.instruments[3], name: 'BTP airone', assetClass: 'bonds', lot: LOT };
+    return { ...base, cash };
+  };
+  const SENTENCE = (name: string, quota: string, lot: string) =>
+    `${name}: la sua parte del piano (${quota}) non arriva al taglio minimo (circa ${lot}): il piano non lo compra e le altre quote salgono in proporzione.`;
+  const clean = (plan: ReturnType<typeof reconcileOperatingPlan>) => plan.corrections.map((text) => text.replace(/\u00a0/g, ' '));
+
+  it('keeps a bond whose share of the instalments reaches the lot', () => {
+    // 12 × 500 = 6.000, 20% = 1.200: above the 980 a lot of BTP pellicano costs.
+    const plan = reconcileOperatingPlan(raw([buy('S1', 80), hold('S2'), buy('S3', 20)]), bonds({ sourceEur: 5000, reserveEur: 5000, heldAside: [] }));
+    expect(rowOf(plan, 'S3')).toMatchObject({ action: 'buy', targetPercentage: 20 });
+    expect(plan.corrections).toEqual([]);
+  });
+
+  // Mutation that turns it red: the «solo riserva» instalments counted among the money the plan spends.
+  it('stops buying it when the instalments that refill the reserve leave it under the lot', () => {
+    // 3.000 go to the reserve: 3.000 are spent, 20% = 600.
+    const plan = reconcileOperatingPlan(raw([buy('S1', 80), hold('S2'), buy('S3', 20)]), bonds({ sourceEur: 2000, reserveEur: 5000, heldAside: [] }));
+    expect(rowOf(plan, 'S3')).toMatchObject({ action: 'hold', targetPercentage: 0 });
+    expect(rowOf(plan, 'S1')).toMatchObject({ action: 'buy', targetPercentage: 100 });
+    expect(clean(plan)).toEqual([SENTENCE('BTP pellicano', '600,00 €', '980,00 €')]);
+    expect(reconcileOperatingPlan(plan, bonds({ sourceEur: 2000, reserveEur: 5000, heldAside: [] })).corrections).toEqual([]);
+  });
+
+  it('drops a new bond the same way, at par, and counts the cash above the reserve', () => {
+    const under = reconcileOperatingPlan(raw([buy('S1', 90), hold('S2'), hold('S3'), buy('N1', 10)]), bonds({ sourceEur: 5000, reserveEur: 5000, heldAside: [] }));
+    expect(rowOf(under, 'N1')).toBeUndefined();
+    expect(clean(under)).toEqual([SENTENCE('BTP airone', '600,00 €', '1000,00 €')]);
+    // 4.000 above the reserve: 10.000 are spent, 10% = 1.000.
+    const reached = reconcileOperatingPlan(raw([buy('S1', 90), hold('S2'), hold('S3'), buy('N1', 10)]), bonds({ sourceEur: 9000, reserveEur: 5000, heldAside: [] }));
+    expect(rowOf(reached, 'N1')).toMatchObject({ action: 'buy', targetPercentage: 10 });
+  });
+
+  it('leaves the lot to the click when the facts carry no cash', () => {
+    const base = bonds({ sourceEur: 0, reserveEur: 0, heldAside: [] });
+    const plan = reconcileOperatingPlan(raw([buy('S1', 99), hold('S2'), buy('S3', 1)]), { instruments: base.instruments, held: base.held });
+    expect(rowOf(plan, 'S3')).toMatchObject({ action: 'buy', targetPercentage: 1 });
+  });
+});

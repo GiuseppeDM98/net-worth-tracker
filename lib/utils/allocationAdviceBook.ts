@@ -22,6 +22,7 @@ export type BookPageId =
   | 'passi'
   | 'piano'
   | 'rischi'
+  | 'supervisore'
   | 'report'
   | 'colloquio'
   | 'modifica'
@@ -38,7 +39,7 @@ export interface BookPageSpec {
   generated: boolean;
 }
 
-/** The eleven pages in reading order; `report` is not here — `buildBookPages` inserts it after `copertina` in the degenerate book. */
+/** The twelve pages in reading order; `report` is not here — `buildBookPages` inserts it after `copertina` in the degenerate book. */
 export const BOOK_PAGE_TABLE: readonly BookPageSpec[] = [
   { id: 'copertina', title: 'In una frase', aliases: ['in una frase', 'la situazione', 'la tua richiesta'], generated: false },
   {
@@ -54,10 +55,30 @@ export const BOOK_PAGE_TABLE: readonly BookPageSpec[] = [
   // The operating plan (2026-11-19): the stage's structured object, never a section of the text.
   { id: 'piano', title: 'Il piano operativo', aliases: [], generated: true },
   { id: 'rischi', title: 'Rischi e revisione', aliases: ['rischi e revisione', 'i rischi', 'la revisione'], generated: true },
+  // The supervisor (2026-12-08): its structured reading, and the one section the correction it asks adds to the
+  // report — the Consulente's answer point by point; accented only with a reading (`buildBookPages`).
+  { id: 'supervisore', title: 'Il supervisore', aliases: ['le correzioni del supervisore'], generated: false },
   { id: 'colloquio', title: 'Il colloquio', aliases: [], generated: false },
   { id: 'modifica', title: 'Chiedi una modifica', aliases: [], generated: false },
   { id: 'applica', title: 'Applica', aliases: [], generated: false },
 ];
+
+/**
+ * The text a book is read from (2026-12-08): the report's, else what the path wrote before it — the diagnosis,
+ * which «La situazione» opens, then the proposal's text, empty until its own request lands after the numbers'.
+ */
+export function bookTextOf(document: {
+  report?: { markdown: string } | null;
+  diagnosis?: { markdown: string } | null;
+  strategy?: { markdown: string } | null;
+}): { markdown: string | null; source: BookTextSource | null } {
+  if (document.report) return { markdown: document.report.markdown, source: 'report' };
+  const text = [document.diagnosis?.markdown, document.strategy?.markdown]
+    .map((part) => part?.trim() ?? '')
+    .filter((part) => part !== '')
+    .join('\n\n');
+  return text === '' ? { markdown: null, source: document.strategy ? 'strategy' : null } : { markdown: text, source: 'strategy' };
+}
 
 /** The cover's title follows the text's source (2026-11-11): the review opens «In una frase», the strategy «La situazione». */
 export const BOOK_COVER_TITLE: Record<BookTextSource, string> = { report: 'In una frase', strategy: 'La situazione' };
@@ -264,6 +285,10 @@ export interface BookPageInput {
   hasReport: boolean;
   /** A usable operating plan written on this report (`operatingPlanOf(document) !== null`, 2026-11-19). */
   hasPlan: boolean;
+  /** A finished report the supervisor can reread, whether it did or not (2026-12-08). */
+  hasSupervisor?: boolean;
+  /** A reading of this report that landed: the page's body is a model's. */
+  supervisorRead?: boolean;
 }
 
 export interface BookPage {
@@ -277,7 +302,8 @@ export interface BookPage {
  * The pages of the book, in order. A page exists when it has text or figures: the proposal's two
  * (`allocazione`, `rischi` — the review date is required, so a proposal always has its risks page),
  * the instruments, the goals, the roles, the interview, the revision with a report, the operating
- * plan with a plan; `passi` only with its section; the cover and «Applica» always.
+ * plan with a plan, the supervisor on a report it can reread; `passi` only with its section; the
+ * cover and «Applica» always.
  */
 export function buildBookPages(input: BookPageInput): BookPage[] {
   const source = input.source ?? 'report';
@@ -296,6 +322,7 @@ export function buildBookPages(input: BookPageInput): BookPage[] {
     passi: false,
     piano: input.hasPlan,
     rischi: input.hasProposal,
+    supervisore: input.hasSupervisor === true,
     report: false,
     colloquio: input.hasInterview,
     modifica: input.hasReport,
@@ -311,7 +338,7 @@ export function buildBookPages(input: BookPageInput): BookPage[] {
       continue;
     }
     if (text === null && !figures[spec.id]) continue;
-    pages.push({ id: spec.id, title: spec.title, text, generated: spec.generated });
+    pages.push({ id: spec.id, title: spec.title, text, generated: spec.id === 'supervisore' ? input.supervisorRead === true : spec.generated });
   }
   return pages;
 }

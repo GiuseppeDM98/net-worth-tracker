@@ -23,6 +23,16 @@ export const BOND_TERMS_HEADER = 'OBBLIGAZIONI: SCADENZE';
 export const BOND_FUNDS_LINE =
   'ETF e fondi obbligazionari (nessuna duration qui: la verifica il secondo agente con la ricerca web, e nessuno ne scrive una in numeri prima):';
 
+/**
+ * The line under the single bonds, when one carries a premium (owner, 2026-12-08). A retail government bond is placed
+ * under one code, which carries the right to the premium, and quoted under another, which the units take when they are
+ * sold: the code a user saves is the quoted one, the only one a price is read on. A real report read that code beside
+ * the premium and wrote that the bond does not give it — the premium is the app's count on the units bought at issue,
+ * and the code says nothing against it.
+ */
+export const BOND_PREMIUM_NOTE =
+  "Il premio finale è un dato dell'app, contato sulle unità comprate in collocamento che il registro riporta. L'ISIN salvato è quello con cui il titolo è quotato: un titolo di Stato collocato con un codice suo e quotato con un altro non perde per questo il premio, e il codice non è un motivo per metterlo in dubbio.";
+
 const ROLE_LABELS: Record<AssistantHoldingRow['role'], string> = {
   tradable: 'negoziabile',
   frozen: 'non negoziabile',
@@ -69,8 +79,9 @@ const years = (value: number): string => `${formatNumberIt(value, 1)} anni`;
 const label = (row: AssistantHoldingRow): string => `${row.name}${row.ticker ? ` (${row.ticker})` : ''}`;
 
 /**
- * The block, as lines. Nothing held → one sentence; a single bond → its maturity and the years to
- * it (plus the coupon when the registry knows it, and the final premium not yet lost); a fund → its value and role, never a duration.
+ * The block, as lines. Nothing held → one sentence; a single bond → the ISIN the user saved, its maturity and the years to
+ * it (plus the coupon when the registry knows it, and the final premium not yet lost, with `BOND_PREMIUM_NOTE` once
+ * under the singles); a fund → its value and role, never a duration.
  */
 export function formatBondTermsBlock(input: BondTermsInput): string[] {
   const { singles, funds } = selectBondHoldings(input.holdings);
@@ -84,9 +95,13 @@ export function formatBondTermsBlock(input: BondTermsInput): string[] {
 
   if (singles.length > 0) {
     lines.push('Titoli singoli:');
+    let premiumPrinted = false;
     for (const row of singles) {
       const coupon = input.coupons.find((fact) => fact.assetName === row.name);
       const parts: string[] = [];
+      // The ISIN on record (2026-12-08): what a reader checks a tranche or a listing against — never a premium
+      // (`BOND_PREMIUM_NOTE`).
+      if (row.isin) parts.push(`ISIN salvato ${row.isin}`);
       if (row.maturityIso) {
         const toGo = yearsBetweenIso(input.todayIso, row.maturityIso);
         parts.push(`scade il ${row.maturityIso}${toGo !== null ? ` (${toGo < 0 ? 'scaduto' : years(toGo)})` : ''}`);
@@ -102,10 +117,12 @@ export function formatBondTermsBlock(input: BondTermsInput): string[] {
       if (premium && row.maturityIso && row.maturityIso > input.todayIso) {
         const gross = premium.grossEur !== undefined ? ` (${eurCents(premium.grossEur)} lordi)` : '';
         parts.push(`premio finale ${formatNumberIt(premium.ratePct, 2)}% a scadenza su ${units(premium.units)} unità${gross}, perso sulle unità vendute prima, non dovuto su un nuovo acquisto`);
+        premiumPrinted = true;
       }
       parts.push(`valore ${eur(row.valueEur)}`, ROLE_LABELS[row.role]);
       lines.push(`- ${label(row)}: ${parts.join(', ')}`);
     }
+    if (premiumPrinted) lines.push(BOND_PREMIUM_NOTE);
   }
 
   if (funds.length > 0) {

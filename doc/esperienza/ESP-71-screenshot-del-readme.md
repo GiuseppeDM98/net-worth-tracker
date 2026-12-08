@@ -184,7 +184,14 @@ have): `proposal.classes` equal to the story's targets, `proposal.summary` the r
 `proposal.risks` the report's § 7 first sentence, `reviewByIso` twelve months after the run, `strategy.markdown`
 and `instruments.markdown` one sentence each taken from the report's §§ 2 and 3, `instruments.candidates` the
 story's three instruments, `interview` and `revisionInterview` `{ rounds: [], skipped: true }`, `revisions: []`;
-U4 checks every figure of these texts against the story. And this report:
+since 2026-12-08 the document also holds `diagnosis.markdown` (one sentence, the report's § 1) and the supervisor's
+reading `supervisor` — `status: 'ready'`, `reportFinishedAt` the report's `finishedAt`, `canCorrect: false` (the
+report is applied), `remedies`, `correction` and `recheck` null, `summary` «Il piano regge: resta una cifra da scrivere.» and
+ONE finding, invented (owner, 2026-12-08), `severity: 'lieve'`: `what` «Il report dice di lasciare sul conto sei
+mesi di spese senza scrivere la cifra: con 3.300 € al mese sono 19.800 €.», `why` «Senza la cifra non si vede che il
+15% di liquidità, 23.775 €, la copre.», `verify` «Confrontare 19.800 € con il 15% dei 158.500 € che i target
+governano.» — so the book has its page «Il supervisore» (doc/guide/consulente-supervisore.md), accented, with no
+button of its own. U4 checks every figure of these texts against the story. And this report:
 
 ```text
 ## 1. In una frase

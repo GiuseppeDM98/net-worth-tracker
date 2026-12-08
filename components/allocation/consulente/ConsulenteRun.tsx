@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * The RUN's screen: the five stages (the operating plan's since 2026-11-19) as rows that light up in turn, the page's one live region
+ * The RUN's screen: the stages as rows that light up in turn — the eight every run has and, after the supervisor's, the
+ * correction and the second reading only when this run entered them (2026-12-08) —, the page's one live region
  * saying which is on, the rail's fills beside the card (2026-11-07). Presentational —
  * the stream and its state are `useConsulenteRun`, started by the gesture that asked for the
  * run; a drop of the connection leaves the document where the run was, and the query that
@@ -112,7 +113,11 @@ export function ConsulenteRun({ state, onRetry, onBack }: ConsulenteRunProps) {
   const stage = state.kind === 'running' ? state.stage : null;
   const elapsed = useElapsed(state.kind === 'running' ? state.stageStartedAt : null);
   const rows = runStageStates(
-    state.kind === 'failed' ? { status: 'failed', stage: stageOfRunStage(state.resumeFrom) } : state.kind === 'done' ? { status: 'done', stage: null } : { status: 'running', stage }
+    state.kind === 'failed'
+      ? { status: 'failed', stage: stageOfRunStage(state.resumeFrom) }
+      : state.kind === 'done'
+        ? { status: 'done', stage: null, conditional: state.conditional, failed: state.failed }
+        : { status: 'running', stage, conditional: state.conditional, failed: state.kind === 'running' ? state.failed : undefined }
   );
 
   return (

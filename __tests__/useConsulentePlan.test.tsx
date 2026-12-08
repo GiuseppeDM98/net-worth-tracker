@@ -14,6 +14,8 @@ import { useConsulenteRevision } from '@/components/allocation/consulente/useCon
 
 const { authenticatedFetch } = vi.hoisted(() => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch }));
+// The run's module reads the document for its tail (2026-12-08): never the real Firestore here.
+vi.mock('@/lib/services/allocationAdviceService', () => ({ getAllocationAdvice: vi.fn() }));
 
 function sseResponse() {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
