@@ -14,6 +14,37 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## Asset Pricing, FX and Assets
 
+- **The price job never changes an instrument's currency, and every price carries the market's time** (2026-12-07,
+  `lib/helpers/priceUpdater.ts`). The currency is the owner's pick or the one the operations are recorded in; a quote in
+  ANOTHER currency (pence read as pounds first) is a wrong ticker — the same fund's line on another exchange — so the job
+  writes NO price, sets `Asset.quoteCurrencyMismatch` to the quote's currency and names the ticker in `failed` and in the
+  result's `currencyMismatch`. Until then it overwrote `currency` with the quote's and left quantity and average cost in
+  the old one. Only a document with no currency takes the quote's. The form is where a currency changes: at save, a kept
+  currency other than the quote's takes no price from it (the instrument keeps its own, a new one has 0) and a toast says
+  which ticker to fix. Beside each price the job stores `Asset.lastQuoteAt` — Yahoo's `regularMarketTime`, the read's time
+  for Borsa Italiana, removed when the source gives none.
+- **A price that stands still says so on its row, and only there** (2026-12-07, `lib/utils/quoteFreshness.ts`,
+  `describeQuoteWarning` in `patrimonioNarrative.ts`, the sub-line of `AssetRow`): «prezzo fermo dal 01/10» when
+  `lastQuoteAt` is more than `STALE_QUOTE_DAYS` (7: Easter's closure is five days and some hours between Thursday's
+  close and the Tuesday evening's run, and five fired on a market that had only been closed) behind, «prezzo
+  fermo: il ticker quota in USD, le operazioni sono in EUR» for a currency mismatch, which comes first because it is the
+  reason. Silent wherever the question has no answer: a value typed by hand (`requiresManualPricing`), nothing held, no
+  time stored — an instrument priced before 2026-12-07 says nothing until its next quote. «prezzi aggiornati oggi alle
+  18:05» in the header is the FRESHEST quote of the account: a ticker that stopped answering hid behind it. Never in the
+  verdict or the strip; the overview payload does not carry it. The toast of «Aggiorna prezzi» names the tickers left
+  without a price (`describePriceUpdateResult`, up to four, then «e altri N»; a ticker once, an instrument with no ticker
+  counted and not printed). **The form stamps the quote it fetches** (`resolveQuoteStamp` → `quoteStampFields`, the third
+  argument of `updateAssetMetadata`; the fields' writer is `lib/utils/quoteStamp.ts`, a module of its own because
+  `assetService` is in the chunk every page loads and the warning's reading is Patrimonio's alone): a price taken at «Salva» clears the mark and stores the quote's time, a quote in
+  another currency writes the mark at once, and a ticker or ISIN changed with the price left in its field (an edit opens
+  with it, so no quote is fetched) drops both — they were the old code's. A save that touches neither says nothing. A
+  create carries its stamp too (`createAsset`'s third argument): a new instrument whose quote was refused is worth 0 and
+  says why from its first render. **A bond priced on Borsa Italiana is never compared**: its quote is a % of par labelled
+  EUR whatever the bond is in, so the form takes it and both bond branches of the price job remove a mark with the price.
+- **The ISIN is a field of every instrument with a ledger** (2026-12-07): stock, ETF, bond, and now `commodity` and
+  `crypto` (an ETC, an ETP), never disabled by the class. It is what a target's «Ticker o ISIN» matches the held
+  instrument by. The dividend cron still reads class `equity` only, so an ETC's ISIN is never scraped.
+
 - **"Does this asset have a market price?" is ONE rule in ONE place** (`lib/utils/assetPricing.ts`): `hasMarketPrice` is
   false for `realestate`, `cash`, `pensionFund`, `Private Equity`; `requiresManualPricing` adds the `autoUpdatePrice ===
   false` opt-out. **A new hand-valued `AssetType` goes into `MANUALLY_VALUED_TYPES` and nowhere else.** The `--chart-3`
@@ -372,6 +403,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 Moved here on 2026-09-30 from `AGENTS.md` § 2, now doc/guide/dialog.md § Two-Step Create Dialogs (`AssetDialog`, `ExpenseDialog`); the rule for any
 form whose fields depend on a discriminant, and the marker rule itself, stay there.
+
+- **A composite ETF is entered as its legs of EXPOSURE, stored as it always was** (owner, 2026-12-07;
+  `lib/utils/compositionExposure.ts`, pure). The form's «Esposizione per 100 € investiti» takes 90 Azioni + 60
+  Obbligazioni; `exposureLegsToStored` writes `composition` summing 100 (60/40, four decimals, the residue on the first
+  leg) and `leverageRatio` 1,5 — the legs' sum over 100, between 100 and 1000 — and `storedToExposureLegs` reads them
+  back. The «Leva» field is hidden while the instrument is composite (its leverage IS the sum of its legs) and takes a
+  step of 0,01 otherwise (1,75 was refused by the 0,1 step). A leg's sub-category can be «Nessuna»; before, a composite's
+  bond leg landed in «Senza sottocategoria» with no way to say so. A pension fund's legs still sum 100: it has no
+  leverage. Prop surface, type cards and the step counter are as they were.
 
 - `AssetDialog`: step 1 picks the type, step 2 shows only that type's fields; edit reuses the same visibility logic and
   shows a ledger asset's quantity/PMC read-only (the ledger owns them). Class select for ETFs, optional `displayTicker`,

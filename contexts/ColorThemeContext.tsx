@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore, ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserPreferences, setUserPreferences } from '@/lib/services/userPreferencesService';
+import { isDemoUid } from '@/lib/utils/demoAccount';
 import {
   COLOR_THEME_ATTRIBUTE,
   COLOR_THEME_META,
@@ -111,7 +112,9 @@ export function ColorThemeProvider({ children }: { children: ReactNode }) {
 
   function setColorTheme(theme: ColorTheme) {
     writeStoredTheme(theme);
-    if (user) {
+    // The demo's choice stays in this browser: its account is written by nobody (the rules refuse it),
+    // and one visitor's theme must not become the next visitor's.
+    if (user && !isDemoUid(user.uid)) {
       setUserPreferences(user.uid, { colorTheme: theme });
     }
   }

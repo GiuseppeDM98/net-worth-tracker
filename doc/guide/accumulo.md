@@ -98,6 +98,39 @@ weight, month by month, proposes the purchases and never writes a transaction on
   the nominal is printed as the app prints its amounts, four digits with no dot («1000»); a bond the plan only HOLDS —
   no money set aside for it (`LotPurchases.waits`) — gets no «non verrà comprato».
   The months one by one are in «Calendario»: a row opens on its purchases, and its chevron says so (owner, 2026-12-04).
+- **The open month says why its instalment is under or over the monthly amount** (2026-12-08; the owner read «gennaio
+  2027 — 833,65 €» and «febbraio — 1.472,41 €» on a 1.300 € plan with nothing to explain it). `describeInstalmentCarry`
+  in `lib/utils/accumulationCalendarNarrative.ts` (the calendar's own module) reads only the plan document: per position,
+  the carry leaving the month (the NEXT instalment's `carryInEur`) minus the one entering it. The rises of the positions
+  that bought nothing are the euros that «passano a febbraio», with the reason — «la quota di N strumenti non arriva a
+  una quota intera» counting them, «…e quella di un titolo non arriva a un taglio» for a bond in lots
+  (`planCarryPositionKinds`, `hasBondLot` on the position's instrument: today's `buyAssetId`, else — a position a
+  revision replaced or dropped (`buildRevisedPlan`, the path's `isSoleMember`), whose earlier months keep their carry
+  under the old id — the `assetId` of the latest line that bought for it), «…e quella di un altro strumento non arriva
+  a un acquisto intero» (alone: «la quota di uno strumento non arriva a un acquisto intero») for a position whose
+  instrument resolves to none — dropped before it ever bought, or its asset gone: the document keeps no older
+  positions, so the reason is the one true of a unit and of a lot; three reasons read «A, quella di B e quella di
+  C»; the rises of the positions that bought are a figure of their
+  own, «Altri Y € sono i resti degli acquisti: si comprano solo quote intere.», or «Y € passano a febbraio: si comprano
+  solo quote intere.» when no idle position's rise is said; the falls are
+  «Entrano [anche] X € rimasti dai mesi prima». The last month: «Ultima rata: entrano X € rimasti dai mesi prima.» (no article before a figure: «i 8 €» wants «gli»; and «passano ad aprile», «ad agosto»)
+  and «Restano Y € di liquidità.» from `residualEur`, with no cause: it also holds a swap's whole proceeds when its
+  asset has no price, which may well buy another unit. A sale's proceeds or a swap
+  raise the lines, not the carry, so they need no clause. Null on a month that is no instalment (`buysRegularly`: only
+  the reserve, only a swap), null on a month that is no longer the schedule's — nothing rewrites `carryInEur` after
+  scheduling, so a regular line skipped, executed at another quantity than planned (`executedQuantity` ≠
+  `plannedQuantity`; at the same quantity and another price the sentence stays) or recalibrated silences the month
+  (`stillTheSchedule`). A recalibrated month is told by `InstallmentLine.recalibrated`, written by `applyRecalibration`
+  on every line it leaves, executed ones too (a dropped line leaves no trace of its own); a month recalibrated before
+  that mark is told by its price: a line of the first schedule (before any revision) priced otherwise than
+  `baseline.pricesEur`. The next month keeps its sentence: its lines were sized on its own saved carry, and skipping
+  or recalibrating this month rewrites nothing after it. And
+  under `CALENDAR_CARRY_MIN_EUR` = 1 € per part: each carry is recorded rounded to the
+  cent, and a month's figures are sums of DIFFERENCES of two such values (the next month's carry minus this month's),
+  each off by up to 1 cent — a sum over P positions is exact within P × 1 cent, under 1 € for fewer than 100
+  positions (only the last month's plain sum of carries is within P × 0,5 cent); under 1 € the sentence would explain
+  a rounding. Printed under the open row's button, `text-[12px] text-muted-foreground`, never on a closed row.
+  `__tests__/accumulationCalendarNarrative.test.ts`, `__tests__/accumulationCalendarDialog.test.tsx`.
 - **The default source account** (owner, 2026-11-19): Impostazioni › Spese › «Conto per gli investimenti»
   (`AssetAllocationSettings.investmentCashAssetId`, doc/guide/impostazioni.md); `resolveInvestmentAccountId` — the path
   pre-ticks it alone while it is still a plan source account (`isPlanSourceAccount`), and nothing when it is gone.
@@ -261,16 +294,16 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
 
 ## Files
 
-`types/accumulationPlan.ts` · `lib/utils/{accumulationPlanUtils,accumulationPlanMatching,accumulationPlanSchema,accumulationNarrative,accumuloSummary,zeroQuantityChip,bondLot}.ts` · the slim read path `lib/utils/{openAccumulationPlan,planMonths,accumulationPlanDoc,accumuloMonth}.ts`, `lib/services/accumulationPlanRead.ts`, `lib/hooks/{useAccumulationPlans,usePacMonth}.ts` · `lib/services/accumulationPlanService.ts` (the transactions and the lock) · `lib/hooks/{useAccumulationPlan,useOpenAccumuloPlan,useMonthlySavingsMedian}.ts` · `components/allocation/{AccumuloTab,AccumuloTabSkeleton,AccumulationCalendarDialog,ClassDriftChart}.tsx` · the plan the Consulente's click creates: `lib/utils/advicePlan.ts`, `lib/services/advicePlanService.ts` (doc/guide/consulente-piano.md), the sentences both routes show in `lib/utils/accumuloCopy.ts` · `components/allocation/tiles/{QuestoMese,ClassiDelPiano,AccumuloVuoto,PianiConclusi}Tile.tsx` · the guided path: `app/dashboard/allocation/piano/page.tsx`, `components/allocation/piano/{PianoClient,PianoWizard,PianoScreens}.tsx`, `lib/utils/{planPath,planPathNarrative}.ts`, the shared `components/ui/{path-card,path-fields}.tsx` and `lib/utils/pathDraftStorage.ts` · tests `__tests__/accumul*.test.ts`, `__tests__/questoMeseTile.test.tsx`, `e2e/accumulo.{mobile,tablet,piano,piano.mobile}.spec.ts` (fixture `e2e/accumuloFixture.ts`, `walkPlanPath` for the path).
+`types/accumulationPlan.ts` · `lib/utils/{accumulationPlanUtils,accumulationPlanMatching,accumulationPlanSchema,accumulationNarrative,accumulationCalendarNarrative,accumuloSummary,zeroQuantityChip,bondLot}.ts` · the slim read path `lib/utils/{openAccumulationPlan,planMonths,accumulationPlanDoc,accumuloMonth}.ts`, `lib/services/accumulationPlanRead.ts`, `lib/hooks/{useAccumulationPlans,usePacMonth}.ts` · `lib/services/accumulationPlanService.ts` (the transactions and the lock) · `lib/hooks/{useAccumulationPlan,useOpenAccumuloPlan,useMonthlySavingsMedian}.ts` · `components/allocation/{AccumuloTab,AccumuloTabSkeleton,AccumulationCalendarDialog,ClassDriftChart}.tsx` · the plan the Consulente's click creates: `lib/utils/advicePlan.ts`, `lib/services/advicePlanService.ts` (doc/guide/consulente-piano.md), the sentences both routes show in `lib/utils/accumuloCopy.ts` · `components/allocation/tiles/{QuestoMese,ClassiDelPiano,AccumuloVuoto,PianiConclusi}Tile.tsx` · the guided path: `app/dashboard/allocation/piano/page.tsx`, `components/allocation/piano/{PianoClient,PianoWizard,PianoScreens}.tsx`, `lib/utils/{planPath,planPathNarrative}.ts`, the shared `components/ui/{path-card,path-fields}.tsx` and `lib/utils/pathDraftStorage.ts` · tests `__tests__/accumul*.test.ts`, `__tests__/questoMeseTile.test.tsx`, `e2e/accumulo.{mobile,tablet,piano,piano.mobile}.spec.ts` (fixture `e2e/accumuloFixture.ts`, `walkPlanPath` for the path).
 
 - **Suites to run after a change here — Accumulo** (2026-11-17; the Consulente's click since 2026-11-20): `accumulationPlanUtils`, `accumulationPlanMatching`,
   `accumulationPlanSchema`, `accumulationPlanDoc`, `accumulationPlanService`, `accumulationPlanRevision`,
-  `accumulationPlanReviewFlow`, `accumulationClassTrajectory`, `accumulationNarrative`, `accumulationReactivate`,
+  `accumulationPlanReviewFlow`, `accumulationClassTrajectory`, `accumulationNarrative`, `accumulationCalendarNarrative`, `accumulationReactivate`,
   `accumuloMonth`, `accumuloSummary`, `accumuloTileSentences`, `bondLot`, `zeroQuantityChip`, `allocazioneNarrative`,
   `allocazioneSummary`, `mirrorCollections`, `persistCache`, `allocationAdviceHandoff`, `allocationAdviceDocument`, `advicePlan`, `advicePlanService`,
   `advicePlanNarrative`, `effectiveTargets`, `priceUpdater`, `yahooFinanceService`, `modelPortfolioGroups`, `narrativeTextNesting`, `planPath`, `pathDraftStorage` · **dom** `accumuloVuotoTile`, `pianoScreens`, `pianoWizard`, `pianoClient`, `pathCard`, `portafoglioModelloTile`,
   `assetDialogCreateEmpty`, `strumentiTile`, `consulenteBook`, `consulentePlanTick`, `useAdviceQuotes`,
-  `questoMeseTile`, `choiceList` · **AI context** `assistantPortfolioContext`,
+  `questoMeseTile`, `accumulationCalendarDialog`, `choiceList` · **AI context** `assistantPortfolioContext`,
   `assistantPromptBundle`, `allocationAdviceApply`, `allocationAdvicePrompts`, `allocationAdvicePlanRead`, `allocationAdviceRun` · **Browser** `e2e/accumulo.spec.ts`,
   `e2e/accumulo.{mobile,tablet,piano,piano.mobile}.spec.ts`,
   `e2e/allocation.spec.ts` (the tab, the Piano's note), `e2e/bundle.lazy.mobile.spec.ts` (the lazy landing),
@@ -284,6 +317,16 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
   bond that holds a single lot; a sale still to be made is not subtracted from the units held when the plan decides whether
   the minimum is reached; the sentences print the nominal without a currency; with a single month ahead nothing is carried
   yet, so a bond that month cannot buy gets no sentence.
+- **The open month's carry sentence reads the lot on the position's instrument as it is today** (2026-12-08,
+  declared): today's position, else the latest line that bought for it, then today's asset's `hasBondLot` — a plan
+  saved before 2026-12-03 keeps unit-sized bond lines, and its waiting bond still reads «non arriva a un taglio»; a
+  position a revision dropped before it ever bought, or whose asset is gone (or not loaded yet), reads «non arriva a
+  un acquisto intero», never a unit's or a lot's reason; a month of no line
+  at all («Solo riserva» while not refilling) gets no sentence. The last month kept before a revision (`revisions[].fromIndex`
+  = the next instalment's index) gets no sentence either: the revision rescheduled from carry 0, folding what waited
+  into its liquidity, so the carry across that boundary is not a spending. A month recalibrated before the
+  `recalibrated` mark still gets its sentence when it lies in a revised segment (no activation price to compare) or
+  was recalibrated at the activation's very price, and a line executed without `executedQuantity` silences its month.
 - **Before the last instalment a unit instrument's recalibration does not spend the carry** (2026-12-04, older than that day):
   the calendar adds the cents left over month by month, the recalibration splits today's money evenly, so with the prices
   still it can propose one unit less in a month whose extra unit the carry paid for. Only a lot position's carry is spent

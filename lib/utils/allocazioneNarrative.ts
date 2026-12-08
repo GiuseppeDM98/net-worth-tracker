@@ -24,14 +24,16 @@ import { formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, atThePercent } from '@/lib/utils/patrimonioNarrative';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { ExposureBucket, ExposureCoverage, ExposureNotApplicable } from '@/types/exposure';
-import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
+import { ASSET_CLASS_LABELS, bandForTarget, deriveAction } from '@/lib/utils/allocationUtils';
 import type { OrphanedTarget, RebalanceBand, RebalanceMove } from '@/lib/utils/allocationUtils';
-import type { InstrumentTrade } from '@/lib/utils/leverageAwareAllocationUtils';
+import type { HeldBackInstrument, InstrumentTrade } from '@/lib/utils/leverageAwareAllocationUtils';
 import type { PacVerdictInput } from '@/types/accumulationPlan';
 import {
   ALLOCAZIONE_SECTION_IDS,
+  LEVERAGE_IN_LINE,
   isNothingOutOfPosition,
   largestGapByValue,
+  type ClassAfterPlan,
   type ClassGap,
   type ClassSlice,
   type ExposureHighlights,
@@ -197,7 +199,7 @@ export function describePacOverlap(pac: PacVerdictInput, substitutions: PacSubst
 
 function leverageClause(leverage: { current: number; target: number } | null): Narrative {
   if (!leverage) return [];
-  const inLine = Math.abs(leverage.current - leverage.target) <= 0.01;
+  const inLine = Math.abs(leverage.current - leverage.target) <= LEVERAGE_IN_LINE;
   if (inLine) return [prose('la leva è '), figure(formatLeverage(leverage.current)), prose(', in linea col target')];
   return [prose('la leva è '), figure(formatLeverage(leverage.current)), prose(' contro un target di '), figure(formatLeverage(leverage.target))];
 }
@@ -429,18 +431,95 @@ function tradeItems(trades: InstrumentTrade[]): { sells: Narrative[]; buys: Narr
   };
 }
 
-function describeTrades(trades: InstrumentTrade[], resultingLeverageRatio: number | null): Narrative {
-  if (trades.length === 0) return [prose('Tutto in linea: nessuna operazione riporta esposizione e leva più vicine al target.')];
+/** The money of a plan worth naming beside the leverage: a hundredth of the largest order, a euro at least. */
+const NET_CASH_SHARE = 0.01;
+
+function describeTrades(
+  trades: InstrumentTrade[],
+  resultingLeverageRatio: number | null,
+  leavesOffBand = false,
+  money: { liquidityUsed: number; newMoney: number } = { liquidityUsed: 0, newMoney: 0 },
+): Narrative {
+  // A null ratio: the engine is there for a fund of several classes, no leverage in play (2026-12-07). No order
+  // with classes off the band reads the same with leverage (2026-12-08): «tutto in linea» is the class plan's
+  // shape — `trades: null` — on both.
+  if (trades.length === 0) return [prose('Nessuna operazione sugli strumenti che puoi negoziare avvicina le classi al target.')];
   const { sells, buys } = tradeItems(trades);
-  const sentence: Narrative = [prose('Per rientrare nella soglia: ')];
+  // «Per rientrare nella soglia» is a promise: kept only when the orders leave every class inside the band.
+  const sentence: Narrative = [prose(leavesOffBand ? 'Per avvicinarti al target: ' : 'Per rientrare nella soglia: ')];
   if (sells.length > 0) sentence.push(prose('vendi '), ...joinList(sells));
   if (buys.length > 0) {
     if (sells.length > 0) sentence.push(prose(sells.length > 1 ? ', e ' : ' e '));
     sentence.push(prose('compra '), ...joinList(buys));
   }
-  if (resultingLeverageRatio !== null) sentence.push(prose('; la leva risultante è '), figure(formatLeverage(resultingLeverageRatio)));
+  if (resultingLeverageRatio !== null) {
+    sentence.push(prose('; la leva risultante è '), figure(formatLeverage(resultingLeverageRatio)));
+    // With leverage the orders need not sum to zero (2026-12-08): the leverage is read on what they leave, so
+    // where the money they ask for comes from — the liquidity held first, then outside — or where what they free
+    // goes is part of the figure, and is named with it (the engine's reading: `planTrades`).
+    const largest = trades.reduce((max, trade) => Math.max(max, Math.abs(trade.amount)), 0);
+    const worth = (value: number) => value >= Math.max(1, largest * NET_CASH_SHARE);
+    const used = worth(money.liquidityUsed);
+    const fresh = worth(money.newMoney);
+    if (used && fresh) {
+      sentence.push(prose(', usando '), amount(money.liquidityUsed), prose(' della tua liquidità e '), amount(money.newMoney), prose(' di nuova'));
+    } else if (used) {
+      sentence.push(prose(', usando '), amount(money.liquidityUsed), prose(' della tua liquidità'));
+    } else if (fresh) {
+      sentence.push(prose(', contando '), amount(money.newMoney), prose(' di nuova liquidità'));
+    } else if (worth(-money.liquidityUsed)) {
+      sentence.push(prose(', con '), amount(-money.liquidityUsed), prose(Math.round(-money.liquidityUsed) === 1 ? ' che resta in liquidità' : ' che restano in liquidità'));
+    }
+  }
   sentence.push(prose('.'));
   return sentence;
+}
+
+/**
+ * A percentage in tenths of a point, AS IT PRINTS — read off the formatter itself, the one way to agree with it.
+ * Two arithmetics were tried on 2026-12-08 and both disagreed on a figure ending in 5 hundredths (a target the
+ * automatic split writes): `Math.round(value * 10)` reads 33,05 as 33,1 where «33,0%» is printed, and
+ * `(value / 100).toFixed(3)` reads 17,95 as 17,9 where «18,0%» is — the formatter rounds the shortest decimal of
+ * `value / 100`, neither the product nor the exact binary value.
+ */
+function printedTenths(value: number): number {
+  const printed = Number(formatPercentage(Math.abs(value), 1).replace(/[^\d,]/g, '').replace(',', '.'));
+  return Math.round(printed * 10) * (value < 0 ? -1 : 1);
+}
+
+/** «Restano fuori soglia le azioni, al 46,2% contro il 40%, e le obbligazioni, al 30,8% contro il 40%.» */
+function describeOffBand(classes: ClassAfterPlan[]): Narrative {
+  if (classes.length === 0) return [];
+  // A tenth of a point, and none when the tenth is a zero: the comparison leaves a target a hair off the figure
+  // the reader set (56,99999999999999 for 57), and «contro il 57,0%» beside «al 50%» is that hair printed.
+  const decimals = (value: number) => (printedTenths(value) % 10 === 0 ? 0 : 1);
+  // A share under zero keeps its sign (the liquidity net of a loan, or of a fund's cash leg, after the plan): the
+  // band is tested on the signed figure, and `percent` prints the magnitude (sixth review of 2026-12-08).
+  const under = (value: number) => printedTenths(value) < 0;
+  const items: Narrative[] = classes.map((row) => [
+    prose(`${classSubject(row.assetClass, row.label).subject}, ${under(row.percentage) ? 'al ' : atThePercent(row.percentage, decimals(row.percentage))}`),
+    ...(under(row.percentage) ? [figure(`−${formatPercentage(Math.abs(row.percentage), decimals(row.percentage))}`)] : [percent(row.percentage, decimals(row.percentage))]),
+    prose(` contro ${articleForPercent(row.targetPercentage, decimals(row.targetPercentage))}`),
+    percent(row.targetPercentage, decimals(row.targetPercentage)),
+  ]);
+  const listed = items.flatMap((item, i) => (i === 0 ? item : [prose(i === items.length - 1 ? ', e ' : ', '), ...item]));
+  const one = classes.length === 1 && !classSubject(classes[0].assetClass, classes[0].label).plural;
+  return [prose(` ${one ? 'Resta' : 'Restano'} fuori soglia `), ...listed, prose('.')];
+}
+
+/**
+ * Why a held fund has no order (`HeldBackInstrument`, 2026-12-08): «SOLO resta fermo: contiene sia le azioni, che
+ * il piano comprerebbe, sia le obbligazioni, che venderebbe, e si compra o si vende solo intero.» With no order at
+ * all the first fund opens the reading: «Nessun ordine: SOLO contiene …».
+ */
+function describeHeldBack(heldBack: HeldBackInstrument[], labels: Record<string, string>, noOrder: boolean): Narrative {
+  const classes = (keys: string[]): string =>
+    joinList(keys.map((key) => [prose(classSubject(key, labels[key] ?? key).subject)])).map((segment) => segment.text).join('');
+  return heldBack.flatMap((fund, index) => {
+    const name = fund.displayTicker || fund.ticker || fund.name;
+    const opening = noOrder && index === 0 ? `Nessun ordine: ${name} contiene` : `${name} resta fermo: contiene`;
+    return [prose(`${index > 0 ? ' ' : ''}${opening} sia ${classes(fund.toBuy)}, che il piano comprerebbe, sia ${classes(fund.toSell)}, che venderebbe, e si compra o si vende solo intero.`)];
+  });
 }
 
 /** «le azioni non ne prendono» / «la liquidità non ne prende» / «le azioni e la liquidità non ne prendono». */
@@ -482,7 +561,43 @@ export function describePlan(
   };
 
   if (view.mode === 'rebalance') {
-    return withTax(view.trades ? describeTrades(view.trades, view.resultingLeverageRatio) : describeMoves(view.moves, band));
+    // Every class in line, the leverage not: the band's own doing, said beside the verdict that names the gap.
+    if (!view.trades && view.moves.length === 0 && view.leverageLeft) {
+      return [
+        prose(`Nessuna operazione: ogni classe è in linea ${bandClause(band)}. La leva resta `),
+        figure(formatLeverage(view.leverageLeft.current)),
+        prose(' contro un target di '),
+        figure(formatLeverage(view.leverageLeft.target)),
+        prose(': gli scarti che la soglia lascia stare si sommano.'),
+      ];
+    }
+    const heldBack = view.heldBack ?? [];
+    // No order and a fund that explains it: the reason IS the reading.
+    if (view.trades?.length === 0 && heldBack.length > 0) return describeHeldBack(heldBack, labels, true);
+    // The classes the orders leave off the band, by the reader's own band — tested on the tenths the sentence
+    // prints: «al 42% contro il 40%» with a ±2 band, «allo 0% contro lo 0%» with the 5/25 rule, would contradict
+    // themselves, and a few hundredths past the edge are not a promise broken (third review of 2026-12-08).
+    const offBand =
+      view.trades && view.trades.length > 0
+        ? (view.classesAfter ?? []).filter(
+            (row) =>
+              deriveAction(
+                (printedTenths(row.percentage) - printedTenths(row.targetPercentage)) / 10,
+                bandForTarget(band, printedTenths(row.targetPercentage) / 10) + 1e-9,
+              ) !== 'OK',
+          )
+        : [];
+    // The engine's money is the orders', gross. Where the withholding is estimated it is money too — it comes off
+    // what a sale frees, and adds to what the purchases ask: from the liquidity as far as the plan may draw it
+    // (`liquidityAvailable`, the engine's own ceiling), from outside beyond — so the money clause and the tax
+    // clause after it name one figure, not two, and never a liquidity the allocation does not hold.
+    const tax = saleTax?.tax ?? 0;
+    const used = view.liquidityUsed ?? 0;
+    const fresh = view.newMoney ?? 0;
+    const fromLiquidity = Math.min(used + tax, Math.max(used, view.liquidityAvailable ?? 0));
+    const money = tax < 1 ? { liquidityUsed: used, newMoney: fresh } : { liquidityUsed: fromLiquidity, newMoney: fresh + used + tax - fromLiquidity };
+    const reading = withTax(view.trades ? describeTrades(view.trades, view.resultingLeverageRatio, offBand.length > 0, money) : describeMoves(view.moves, band));
+    return [...reading, ...describeOffBand(offBand), ...(heldBack.length > 0 ? [prose(' '), ...describeHeldBack(heldBack, labels, false)] : [])];
   }
 
   if (view.mode === 'contribute') {
@@ -579,14 +694,29 @@ export function describeSaleTaxClause(estimate: SaleTaxEstimate | null, netIsThe
  * method behind the figure the reading now prints. The two must never both appear: a footer that
  * disclaims a tax the sentence above just quoted contradicts its own tile.
  */
-export function describePlanFooter(mode: PlanMode, leveraged: boolean, taxEstimated = false): string {
+export function describePlanFooter(mode: PlanMode, leveraged: boolean | 'whole', taxEstimated = false): string {
   const disclaimer = 'Stima indicativa, non un consiglio finanziario.';
   const taxNote = taxEstimated
     ? 'La ritenuta è stimata sulla plusvalenza della quota venduta, al netto di eventuali minusvalenze pregresse che non sono considerate.'
     : 'Le tasse sulla plusvalenza non sono considerate.';
+  // 'whole' (2026-12-07): the instrument engine with no leverage in play, there so that a fund of several
+  // classes is one order — nothing notional. A purchase may name an instrument created and never bought
+  // (`selectCandidates`: the one that reaches a row nothing held reaches), as with leverage.
+  if (leveraged === 'whole') {
+    if (mode === 'rebalance') {
+      // Not «a saldo cassa nullo»: the amounts are the class plan's, and a purchase no sale pays for stays a purchase.
+      return `Operazioni sugli strumenti che detieni o non ancora comprati, entro la soglia, con le vendite limitate a ciò che puoi negoziare: un fondo che investe in più classi si compra o si vende intero, mai una sua parte. ${taxNote} ${disclaimer}`;
+    }
+    if (mode === 'contribute') {
+      return `Ripartisce la nuova liquidità sugli strumenti che detieni o non ancora comprati (solo acquisti), verso il target di ogni classe e in proporzione a quanto detieni: un fondo che investe in più classi si compra intero. ${disclaimer}`;
+    }
+    return `Raccoglie la cifra vendendo gli strumenti che detieni (solo vendite), verso il target di ogni classe e in proporzione a quanto detieni: un fondo che investe in più classi si vende intero. ${taxNote} ${disclaimer}`;
+  }
   if (mode === 'rebalance') {
     return leveraged
-      ? `Operazioni sugli strumenti che detieni o non ancora comprati, a saldo cassa nullo, per riportare l'esposizione nozionale di ogni classe verso il target. ${taxNote} ${disclaimer}`
+      ? // Not «a saldo cassa nullo» since 2026-12-08: with leverage too the amounts are the class plan's — the band, a
+        // sale capped at what can be traded, a purchase no sale pays for — in euros of exposure.
+        `Operazioni sugli strumenti che detieni o non ancora comprati, entro la soglia, con le vendite limitate a ciò che puoi negoziare, per riportare l'esposizione nozionale di ogni classe verso il target; tra uno strumento con leva e uno senza sceglie quello che riporta la leva verso il target. ${taxNote} ${disclaimer}`
       : `Le vendite sono limitate a ciò che puoi negoziare. ${taxNote} ${disclaimer}`;
   }
   if (mode === 'contribute') {

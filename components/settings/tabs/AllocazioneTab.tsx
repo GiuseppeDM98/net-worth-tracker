@@ -13,7 +13,7 @@
  * commit that opened its group and showed this tab, and says so (`onFocusConsumed`).
  */
 
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,9 +62,14 @@ export interface AllocazioneTabProps {
    * while it is not read, `null` when it cannot be read or the series is empty.
    */
   latestBtp: RiskFreeMonth | null | undefined;
+  /**
+   * «Soldi o esposizione» (components/settings/allocation/TargetsExposureNote.tsx), as its own tile
+   * before the target list — or nothing. The page owns it: it needs the instruments and a chunk of its own.
+   */
+  exposureNote?: ReactNode;
 }
 
-export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, onFocusConsumed, idealAllocation, latestBtp }: AllocazioneTabProps) {
+export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, onFocusConsumed, idealAllocation, latestBtp, exposureNote }: AllocazioneTabProps) {
   const { userAge, riskFreeRate, riskFreeMode, autoCalculate, cashUseFixedAmount, cashFixedAmount, classes } = slice;
   // On the BTP the formula's rate never moves by itself (owner, 2026-12-07): «Aggiorna» copies the
   // last published yield into the draft, and only «Salva» writes the targets it settles.
@@ -290,6 +295,8 @@ export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, o
         </Tile>
       </div>
 
+      {exposureNote}
+
       {/* Target per classe — the editable list at the tile's cadence */}
       <div className={cn(TILE_CELL_CLASS, 'tablet:col-span-2 desktop:col-span-12')}>
         <Tile
@@ -336,6 +343,11 @@ export function AllocazioneTab({ slice, onChange, onClassChange, pendingFocus, o
             summary="«Salva» controlla il totale (almeno 100%) e ogni gruppo di sottocategorie (esattamente 100%)."
           >
             <span>Sopra il 100% il totale è una leva target: 110% vuol dire leva 1,10×.</span>
+            <span>
+              I target sono ESPOSIZIONE, non soldi: 100 € di un fondo che investe 90 in azioni e 60 in obbligazioni
+              contano 90 € di Azioni e 60 € di Obbligazioni. Con un fondo così in portafoglio le classi sommano più
+              di 100%, e la differenza è la leva che arriva da lui.
+            </span>
             <span>
               La liquidità come importo fisso in euro esce dal budget percentuale: le altre classi si applicano al
               patrimonio che resta.

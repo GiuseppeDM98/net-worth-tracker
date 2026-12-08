@@ -12,6 +12,7 @@ vi.hoisted(() => {
 vi.mock('@/lib/server/apiAuth', () => ({
   requireFirebaseAuth: vi.fn(async () => ({ uid: 'user-1' })),
   assertCanAccessAccount: vi.fn(async () => undefined),
+  assertNotDemo: vi.fn(),
   getApiAuthErrorResponse: vi.fn(() => null),
 }));
 

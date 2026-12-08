@@ -325,6 +325,17 @@ export interface Asset {
   // this field existed; the snapshot-derived fallback (deriveHoldingStartDates) then applies.
   holdingStartDate?: Date;
   lastPriceUpdate: Date;
+  /**
+   * The MARKET's time of the stored price (2026-12-07), written by the price job beside it —
+   * `lastPriceUpdate` is the job's own. Absent on a price whose source gives no time and on every
+   * instrument priced before the field existed. Read through `lib/utils/quoteFreshness.ts`.
+   */
+  lastQuoteAt?: Date;
+  /**
+   * The currency of a quote the price job refused (2026-12-07): another one than the operations are
+   * recorded in, so no price was written. Removed by the next price it writes.
+   */
+  quoteCurrencyMismatch?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -574,6 +585,13 @@ export interface AllocationData {
   difference: number;
   differenceValue: number;
   action: 'COMPRA' | 'VENDI' | 'OK';
+  /**
+   * A sub-category row the targets do not name: the residual «Senza sottocategoria», or a sleeve held
+   * under a name no target carries (renamed in Impostazioni, a typo, another case). Its zero target is a
+   * display convention — «no target declared» — never a 0% to reach: the row wears no verdict, a
+   * contribution never lands on it and a withdrawal takes from it pro-rata.
+   */
+  untargeted?: true;
 }
 
 export interface AllocationResult {

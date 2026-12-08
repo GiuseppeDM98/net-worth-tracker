@@ -28,6 +28,22 @@ from the weight it found.
   unchanged, still worth ≈ 12; of the other routes, the ten that share the method note's chunk read the photograph's value
   plus 0.1 (`/dashboard/assets` 765.5, `/dashboard/assets/compravendita` 604.4, `/` 527.0 on its ceiling of 527),
   `/dashboard/performance` 664.8 under its 666, the rest the photograph's.
+  **After the session of 2026-12-07 on the allocation and the demo** (decision 148; the targets' validation and
+  rename, the quote's time on Patrimonio's rows, a fund of several classes moved whole by the plans) the five
+  read, on a COLD build of both sides the same day (`develop` @02cff13f → that session):
+
+  | Route | `develop` | After | Ceiling | Over by |
+  | --- | --- | --- | --- | --- |
+  | `/dashboard/settings` | 743.2 | 746.5 | 736 (was 732) | 10.5 |
+  | `/dashboard/assets/compravendita` | 604.4 | 604.8 | 602 | 2.8 |
+  | `/dashboard/allocation/piano` | 687.0 | 687.6 | 687 (was 686) | 0.6 |
+  | `/dashboard/assets` | 765.5 | 767.1 | 767 (was 765) | 0.1 |
+  | `/login` | 479.1 | 479.3 | 479 | 0.3 |
+
+  The three ceilings went up by that session's own growth and the routes stay red; the import of the next bullet
+  is unchanged, still worth ≈ 12. Three routes green on `develop` took a new ceiling within 1 KB (`/` 528,
+  Assistente 766, Allocazione 620) and are green. Wherever this spec says 743.3 or 732 for Impostazioni, read
+  746.5 and 736; the photograph and the first table stay @ a17ae44d.
 
   The last row of the register (`doc/guide/velocita.md` § Registro dei tetti alzati) is dated 2026-12-04, the
   day of #672, but it belongs to #668 (71becc2c) and covers `/dashboard/assets` only; #672 (13b4bc4b, parent
@@ -65,7 +81,7 @@ Both budgets close green on `develop` with the smallest honest change: one impor
 surfaces registered by hand with their reason, nothing tightened.
 
 1. `RealEstateDefaultsTile` no longer loads Compravendita's plan or narrative: `CategoryField` lives in a module
-   of its own that imports neither. Proof: U1; phase A (`/dashboard/settings` ≤ 732 with the ceiling untouched: 732 since 2026-12-07, § 1).
+   of its own that imports neither. Proof: U1; phase A (`/dashboard/settings` ≤ 736 with the ceiling untouched: 736 since decision 148, § 1).
 2. `perf/budget.json`: Compravendita 605; Piano, Patrimonio and `/login` at the first integer that passes, each
    within 1 KB of today's ceiling; every raise with a `raisedBy` of its own and ONE row in the register. Proof:
    phase A (`perf:budget` green).
@@ -106,14 +122,14 @@ are.
 ### 4.1 The order of the session
 
 1. From `develop`, clean tree: the session branch. `npm run perf:build`, then
-   `npm run perf:budget -- --dist=.next-perf --top=40` → the five reds of § 1 (±0.3 KB; `/dashboard/settings` at 743.3, not the photograph's 741.9). Keep the output.
+   `npm run perf:budget -- --dist=.next-perf --top=40` → the five reds of § 1 (±0.3 KB, on a cold build: `rm -rf .next-perf` first; `/dashboard/settings` at 746.5, not the photograph's 741.9 — the second table of § 1). Keep the output.
    Compravendita above 605 stops the session (decision 68 is for 605).
 2. `git switch --detach ea37046e` (the tree is clean: nothing to stash), `npm run perf:build`,
    `npm run perf:budget -- --dist=.next-perf --top=40` → expected green on every route. Keep the output.
    `git switch -` back to the session branch. This build and the one of § 4.4 step 2 use the branch's
    `node_modules`: between b54788f6^ and a17ae44d `package.json` does not change and `package-lock.json` moves
    development dependencies only.
-3. The cut of § 4.2, U1, then `perf:build` + `perf:budget`: `/dashboard/settings` ≤ 732.
+3. The cut of § 4.2, U1, then `perf:build` + `perf:budget`: `/dashboard/settings` ≤ 736.
 4. The ceilings of § 4.3, `perf:budget` green.
 5. The census chain of § 4.4 on `develop`'s code (the branch's build of step 3 serves it) and on b54788f6^,
    then § 4.5, `mobile:budget` green.
@@ -168,6 +184,10 @@ are the photograph's and stand if the session reads the same.
 | `/dashboard/allocation/piano` | 686 → 687 | «#672 (2026-12-04): `MoneyField`, l'importo scritto all'italiana nei percorsi guidati — 685,6 → 687,0 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 686 → 687, entro 1 KB, registrato il <data> (doc/guide/velocita.md § Registro dei tetti alzati)» |
 | `/dashboard/assets` | 765 → 766 | «#672 (2026-12-04): <la causa letta come dice il paragrafo qui sotto> — 764,7 → 765,4 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 765 → 766, entro 1 KB, registrato il <data> (doc/guide/velocita.md § Registro dei tetti alzati)» |
 | `/login` | 479 → 480 | «#672 (2026-12-04): <la causa letta come dice il paragrafo qui sotto> — <before> → 479,1 KB gz, ea37046e contro develop @<sha>, stessa macchina, stesso giorno; tetto 479 → 480, entro 1 KB, registrato il <data> (doc/guide/velocita.md § Registro dei tetti alzati)» |
+
+**Since decision 148** the ceilings this table starts from are Piano 687 and Patrimonio 767, and the first integer that
+passes is 688 and 768 (687.6 and 767.1 today): the two rows read «687 → 688» and «767 → 768», each still within 1 KB;
+the sentence for #672 stays as written, with its own pair of measures.
 
 The cause in the sentences of Patrimonio and `/login` is read off the two outputs of § 4.1 (both run with
 `--top=40`): the route's total and the «(condivisi)» row, parent against develop. If the shared row grows, the
@@ -252,7 +272,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   «/dashboard/assets/compravendita · /dashboard/allocation/piano · /dashboard/assets · /login», the four «da →
   a» with the measured pairs, PR «La base verde», and in «Perché»: #672 did not close on `perf:budget`;
   the parent green and `develop` red on the same machine the same day; Impostazioni cured without a raise
-  (743,3 → the session's figure), with the import named.
+  (746,5 → the session's figure), with the import named.
 - `doc/guide/velocita.md` — a new section «## Le sessioni della velocità (2026-12)» after § Registro dei tetti
   alzati: a table | data | sessione | superficie e profilo | prima → dopo (mediana di 3) | cartella della misura
   |, with one row, the photograph (2026-12-05, «La fotografia», `perf/misure/2026-12-05-a17ae44d/`). ESP-23…36
@@ -342,7 +362,7 @@ esecuzione, le porte libere, la catena staccata e seguita come dice WORKFLOW.md 
 
 Implementa la spec così com'è scritta, nell'ordine del § 4.1: la misura di develop e quella del
 genitore ea37046e PRIMA di ogni modifica; il taglio di CategoryField (§ 4.2; U1) e Impostazioni sotto
-732 senza alzare il tetto (732 dal 2026-12-07: § 1); i quattro tetti a mano (§ 4.3); il censimento due volte lo stesso giorno
+736 senza alzare il tetto (736 dalla decisione 148: § 1); i quattro tetti a mano (§ 4.3); il censimento due volte lo stesso giorno
 (§ 4.4), poi una terza corsa sulla build del branch (last-run.json tiene solo l'ultima: mobile:budget
 deve leggere quella del branch) e le due superfici a mano (§ 4.5); i documenti del § 9 e la riga 22 di
 doc/esperienza/README.md § 6 a `implemented`. U1 va visto rosso con la sua mutazione prima di tenerlo.
@@ -352,7 +372,7 @@ fine `.next-perf` è la build piana del branch.
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: il genitore ea37046e è rosso su una delle cinque route (è la macchina, non
-#672); Compravendita legge più di 605; dopo il taglio Impostazioni resta sopra 732; Piano, Patrimonio o /login passano solo con un
+#672); Compravendita legge più di 605; dopo il taglio Impostazioni resta sopra 736; Piano, Patrimonio o /login passano solo con un
 tetto più di 1 KB sopra quello di oggi; una route o una voce che il § 1 non nomina è rossa; le due
 corse del censimento leggono valori DIVERSI su cashflow-budget a 390 (allora è il codice, non il
 giorno); cashflow-budget a 390 legge più di 1,86; una voce di patrimonio-andamento legge più di quanto

@@ -579,8 +579,9 @@ export async function writeMonthNoteFor(
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
-import { verifyCronSecret } from '@/lib/server/apiAuth';
+import { DEMO_REFUSAL_MESSAGE, verifyCronSecret } from '@/lib/server/apiAuth';
 import { parseOr400 } from '@/lib/server/validation';
+import { isDemoUid } from '@/lib/utils/demoAccount';
 import { claimEmailDelivery, confirmEmailDelivery, releaseEmailDelivery } from '@/lib/server/emailDeliveries';
 import { createMarketFactLookup, writeMonthNoteFor, type MarketFactLookup } from '@/lib/server/monthNoteService';
 import { readMonthNote } from '@/lib/server/monthNoteStore';
@@ -624,7 +625,9 @@ export async function GET(request: NextRequest) {
   const marketFact = createMarketFactLookup();
   const users = await adminDb.collection('users').get();
   for (const userDoc of users.docs) {
-    if (userDoc.id === process.env.NEXT_PUBLIC_DEMO_USER_ID) {
+    // Decision 50: an explicit skip, not left to the server guard — the cron has no token, so neither
+    // `isDemoToken` nor `assertNotDemo` (lib/server/apiAuth.ts) applies; the uid is read by `isDemoUid`.
+    if (isDemoUid(userDoc.id)) {
       notes.skipped += 1;
       continue;
     }
@@ -693,7 +696,12 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'No account with this email.' }, { status: 404 });
   }
-  if (userId === process.env.NEXT_PUBLIC_DEMO_USER_ID) return NextResponse.json({ error: 'Not for the demo account.' }, { status: 403 });
+  // A uid read from an email, not a token: `isDemoUid` (lib/utils/demoAccount.ts), the uid half of
+  // `assertNotDemo`; the body is `DEMO_REFUSAL_MESSAGE`, the one every demo refusal of app/api answers.
+  // No token, so no `assertNotDemo` call: this handler joins `DEMO_OPEN` of `__tests__/demoGuard.test.ts`
+  // (`cron/month-notes#POST`, «a cron-secret route: it refuses the demo by uid») in this spec's commit,
+  // or that test turns red on a mutating handler it cannot place (since 2026-12-07).
+  if (isDemoUid(userId)) return NextResponse.json({ error: DEMO_REFUSAL_MESSAGE }, { status: 403 });
   if (!dryRun && !replace && (await readMonthNote(userId, period))) {
     return NextResponse.json({ error: 'The month already has a note: pass replace to write it again.' }, { status: 409 });
   }

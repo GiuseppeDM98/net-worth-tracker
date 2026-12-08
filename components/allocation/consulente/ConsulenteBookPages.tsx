@@ -418,6 +418,8 @@ export interface ApplyPiecesInput {
   keptTargets: PreservedTargets | null;
   /** The proposal's real exposure; absent or null when every instrument is plain. */
   exposure?: ProposalExposure | null;
+  /** The legs the tick «I target» names in Patrimonio, one sentence each (`describeAppliedLegNames`). */
+  legNames?: readonly string[];
   applyTargets: boolean;
   setApplyTargets: (value: boolean) => void;
   applyRoles: boolean;
@@ -507,6 +509,9 @@ export function applyPieces(input: ApplyPiecesInput): BookPagePieces {
                 I target e i sotto-target in Impostazioni → Allocazione ({rows.filter((row) => row.proposedPct > 0 || row.fixedAmount !== undefined).length} classi). Sostituiscono quelli di oggi.
               </Label>
               {input.exposure && input.exposure.leverage > 1.0005 && <p className="text-[12px] leading-[1.45] text-muted-foreground">{describeAppliedExposure(input.exposure)}</p>}
+              {(input.legNames ?? []).map((line) => (
+                <p key={line} data-leg-name="" className="text-[12px] leading-[1.45] text-muted-foreground">{line}</p>
+              ))}
               <KeptInstrumentLines kept={input.keptTargets} />
             </div>
           </div>

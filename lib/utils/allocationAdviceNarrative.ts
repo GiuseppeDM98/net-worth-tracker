@@ -7,7 +7,7 @@
 import type { Narrative, PageVerdictModel } from '@/lib/utils/narrative';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { formatCurrency, formatDate, formatNumberIt, formatPercentageIt } from '@/lib/utils/formatters';
-import type { ProposalExposure } from '@/lib/utils/proposalExposure';
+import type { LegRename, ProposalExposure } from '@/lib/utils/proposalExposure';
 import { ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
 import type { AdvicePlanBuild } from '@/lib/utils/advicePlan';
 import type { AdvicePlanStep } from '@/lib/services/advicePlanService';
@@ -299,6 +299,25 @@ export function describeExposure(exposure: ProposalExposure): string[] {
 export function describeAppliedExposure(exposure: ProposalExposure): string {
   return `Sono scritti come esposizione, la misura della pagina Allocazione: sommano ${formatPercentageIt(exposure.leverage * 100, 1)}, perché uno strumento a leva conta in più classi.`;
 }
+
+/**
+ * Under «I target», one line per leg the click names in Patrimonio (`planAppliedTargets().renames`, 2026-12-07):
+ * which part of which instrument takes which sub-category — said BEFORE the click, the page writes an instrument.
+ */
+export function describeAppliedLegNames(renames: readonly LegRename[]): string[] {
+  const lines = renames.map((rename) => {
+    const what = rename.legIndex === null ? `«${rename.assetName}»` : `la parte in ${classLabel(rename.assetClass)} di «${rename.assetName}»`;
+    return `In Patrimonio ${what} prende la sottocategoria «${rename.subCategory}», la stessa riga dei target.`;
+  });
+  // Two rows of Patrimonio under one name (the same fund with two brokers) are one sentence.
+  return [...new Set(lines)];
+}
+
+/**
+ * The status line when the click found Patrimonio changed under a leg it was about to name (`planLegNames`):
+ * nothing was written, and the page reads the instruments and the targets again.
+ */
+export const APPLY_PATRIMONIO_CHANGED = 'Niente è stato scritto: Patrimonio è cambiato da quando hai aperto la pagina. La pagina lo ha riletto: controlla le righe sotto «I target» e applica di nuovo.';
 
 /** What «Applica» writes; with a plan, what the same click does to it (2026-11-20). */
 export function describeApplySummary(input: { targets: boolean; roles: number; goals: number; plan?: AdvicePlanBuild['action'] | null }): string {

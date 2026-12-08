@@ -121,7 +121,7 @@ describe('«Applica» and the operating plan row', () => {
     applied: status === 'applied' ? { at: NOW, targetsWritten: true, rolesChanged: 0, goalsWritten: 0 } : null,
     interview: null,
   });
-  const body = (status: 'ready' | 'applied', planRow: PlanRow | null, plan: Partial<Pick<ApplyPiecesInput, 'planTick' | 'planDone' | 'planFailure' | 'onCreatePlan' | 'creatingPlan' | 'keptTargets'>> = {}) =>
+  const body = (status: 'ready' | 'applied', planRow: PlanRow | null, plan: Partial<Pick<ApplyPiecesInput, 'planTick' | 'planDone' | 'planFailure' | 'onCreatePlan' | 'creatingPlan' | 'keptTargets' | 'legNames' | 'applyTargets'>> = {}) =>
     applyPieces({
       document: makeDocument(status),
       proposal: status === 'ready' ? ({ classes: [], goals: [], assetRoles: [], risks: [], summary: '', reviewByIso: '2027-11-19', reviewReason: '' } as never) : null,
@@ -167,6 +167,20 @@ describe('«Applica» and the operating plan row', () => {
       expect(view.container.textContent).not.toMatch(/hai scelto tu|dai target con/);
       view.unmount();
     }
+  });
+
+  // 2026-12-07. Mutation that turns it red: the line not rendered — the click would write Patrimonio unannounced.
+  it('«I target» stays on and says, before the click, which leg of which fund takes which name in Patrimonio', () => {
+    const sentence = 'In Patrimonio la parte in Obbligazioni di «ETF Ornitorinco» prende la sottocategoria «ORNI», la stessa riga dei target.';
+    const naming = render(<>{body('ready', null, { legNames: [sentence] })}</>);
+    const box = naming.container.querySelector('#apply-targets') as HTMLButtonElement;
+    expect(box.disabled).toBe(false);
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect([...naming.container.querySelectorAll('[data-leg-name]')].map((line) => line.textContent)).toEqual([sentence]);
+    naming.unmount();
+    const plain = render(<>{body('ready', null)}</>);
+    expect(plain.container.querySelector('[data-leg-name]')).toBeNull();
+    plain.unmount();
   });
 
   // 2026-11-19. Mutation that turned it red: the row hidden on `applied`.

@@ -118,6 +118,11 @@ Two household members, **Anna** and **Marco**; every asset names one.
 Derived, exported and tested: investable **190 500 €** (ETF + BTP + cash + oro + pension fund), the house net of
 its mortgage **140 000 €**, net worth **330 500 €**, the house's share **42%**.
 
+- **Quote time**: each quoted asset (`VWCE.DE`, the BTP when it carries a market price) is written with an
+  `Asset.lastQuoteAt` fresh relative to the run (the run's day), or with none; the hand-priced ones (Oro,
+  `autoUpdatePrice: false`, and those with no market price) are exempt — so no row shows Patrimonio's stale-price
+  sub-line («prezzo fermo dal …», `lib/utils/quoteFreshness.ts › resolveQuoteWarning`, 5 days, since 2026-12-07).
+
 - **History**: 36 monthly snapshots ending last month. Snapshot `k` (0 the oldest) has a net worth of
   `250 000 + 2 300 × k + 6 000 × sin(0.9 × k)`, rounded to the hundred; the last is set to 329 300 — today's
   330 500 less one month's saving, 1 200, so the running month is not a measured zero. The house stays 260 000,
@@ -374,7 +379,7 @@ total — in the session's notes. A second run on the same day: the same 78 name
 by eye, before it is tracked**: the session opens a contact sheet (a throwaway HTML page of the 78 files, light
 beside dark) and reads each for — a figure that is not the story's, a name that is not Anna, Marco or an asset of
 § 4.2, an email other than `vetrina@example.com`, a skeleton, a spinner, a clipped tile, a development badge, a
-seasonal ornament, an empty chart; the showcase, each costume beside its comp
+seasonal ornament, an empty chart, a stale-price mark («prezzo fermo dal …») on a Patrimonio row; the showcase, each costume beside its comp
 (`doc/esperienza/comp/NN-<nome>-panoramica.html`). D. The README rendered (GitHub's preview of the branch, light
 and dark scheme of the browser): each pair follows the scheme, the phone row wraps, the themes' table holds two
 per row. E. `git status`: the eleven PNGs deleted, 78 WebP added, nothing else under `doc/screenshots/`. F. **The

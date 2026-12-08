@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
 import { deleteAllAssetTransactionsForAsset } from '@/lib/server/assetTransactionUseCase';
@@ -23,6 +24,7 @@ export async function DELETE(
 
     const ownerId = request.nextUrl.searchParams.get('userId');
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const deletedCount = await deleteAllAssetTransactionsForAsset(ownerId as string, assetId);
     return NextResponse.json({ deletedCount });

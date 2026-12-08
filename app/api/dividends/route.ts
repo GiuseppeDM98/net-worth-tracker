@@ -9,6 +9,7 @@ import { DividendFormData } from '@/types/dividend';
 import { Asset } from '@/types/assets';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -154,6 +155,7 @@ export async function POST(request: NextRequest) {
 
     const userId = body.userId as string;
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     const dividendResult = parseOr400(dividendDataSchema, body.dividendData);
     if (!dividendResult.ok) return dividendResult.response;

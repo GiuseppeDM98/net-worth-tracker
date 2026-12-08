@@ -386,7 +386,9 @@ screenshots of Evoluzione at 1440, 768 and 390 in EACH of the sixteen theme
 blocks (eight themes × light and dark), cropped to the chart — the ring is told from the line, from the area and
 from the amber dot in every one; `npx impeccable detect` on the touched components. D. The node check of § 4.6
 prints `true true true`. E. In demo (a throwaway run with the fixture's uid as `NEXT_PUBLIC_DEMO_USER_ID`): no
-request to `monthNotes`, no ring. F. The owner looks at the chart on his screen and in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his phone cannot reach emulators bound to 127.0.0.1), in his own theme and
+request to `monthNotes`, no ring — a UI check only (the env swap gives the fixture no claim `demo`; the server
+half, the rules refusing every demo write, is S1's of 2026-12-07, proved by `__tests__/firestoreRulesDemo.test.ts`
+and `e2e/demo.rules.spec.ts`). F. The owner looks at the chart on his screen and in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his phone cannot reach emulators bound to 127.0.0.1), in his own theme and
 in two others he picks: the ring's size and colours are his to judge (decision 38). G. Throwaway scripts,
 planted notes and screenshots deleted.
 

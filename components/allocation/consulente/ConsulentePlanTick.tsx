@@ -126,6 +126,7 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
 
   const openPlan = plansRead ? (selectOpenPlan(plansQuery.data ?? []) ?? null) : null;
   const quotes = quotesQuery.data;
+  const candidates = document.instruments?.candidates ?? null;
   const build = useMemo((): AdvicePlanBuild | null => {
     if (!plan || state !== null || !sourceAssetId) return null;
     const quotesOf = (list: readonly string[]): RawQuote[] => list.map((symbol) => quotes?.[symbol] ?? { symbol, price: null });
@@ -148,13 +149,14 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
       sourceAssetId,
       openPlan,
       pricing,
+      candidates,
       band: DEFAULT_REBALANCE_BAND,
       compare: compareAllocations,
       deps,
       today,
       generateId: sequentialIds(),
     });
-  }, [plan, state, sourceAssetId, quotes, coefficients, assets, document.answers.keepAssets, settings, targets, openPlan, today]);
+  }, [plan, state, sourceAssetId, quotes, coefficients, assets, document.answers.keepAssets, settings, targets, openPlan, candidates, today]);
 
   const basis = useMemo(
     () => buildModelBasis({ ...(settings ?? {}), targets } as AssetAllocationSettings, goalsAfter?.goals),
@@ -208,7 +210,8 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
           <Label htmlFor="apply-plan-source" className="text-[12px] text-muted-foreground">
             {ADVICE_PLAN_TICK_COPY.sourceQuestion}
           </Label>
-          <Select value={chosenSource ?? undefined} onValueChange={setChosenSource}>
+          {/* '' and never `undefined`: the select is controlled from its first render (the placeholder shows on ''). */}
+          <Select value={chosenSource ?? ''} onValueChange={setChosenSource}>
             <SelectTrigger id="apply-plan-source" className="h-11 w-full tablet:w-72 desktop:h-9">
               <SelectValue placeholder={ADVICE_PLAN_TICK_COPY.sourcePlaceholder} />
             </SelectTrigger>

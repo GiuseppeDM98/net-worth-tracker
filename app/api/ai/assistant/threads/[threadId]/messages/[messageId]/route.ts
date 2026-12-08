@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -30,6 +31,7 @@ export async function PATCH(
     const { userId, key, ...state } = parsed.data;
 
     await assertCanAccessAccount(decodedToken, userId);
+    assertNotDemo(decodedToken, userId);
 
     const { threadId, messageId } = await params;
     const proposal = await setAssistantMessageProposal(userId, threadId, messageId, key, state);

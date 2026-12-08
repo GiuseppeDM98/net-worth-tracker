@@ -100,7 +100,11 @@ export async function expectNoOverflow(page: Page): Promise<void> {
     if (!main) throw new Error('no <main> in the dashboard shell');
     const limit = main.getBoundingClientRect().left + main.clientWidth;
     const offenders = Array.from(main.querySelectorAll('*'))
-      .filter((el) => !el.closest('.sr-only') && !el.closest('.overflow-x-auto'))
+      // What a `truncate` ancestor clips is not past the edge: the header's sentence of an account that applied the
+      // Consulente's plan («… · Piano del Consulente applicato il … · rivedi entro …») ends in an ellipsis inside
+      // its `h1.truncate`, and the inner span's box ran to 1072 px on a main of 1024 (2026-12-08, the tour's own
+      // «Applica» left on the base account). The truncating element itself is still measured.
+      .filter((el) => !el.closest('.sr-only') && !el.closest('.overflow-x-auto') && !el.parentElement?.closest('.truncate'))
       .filter((el) => {
         const rect = el.getBoundingClientRect();
         return (rect.width > 0 || rect.height > 0) && rect.right > limit + 1;

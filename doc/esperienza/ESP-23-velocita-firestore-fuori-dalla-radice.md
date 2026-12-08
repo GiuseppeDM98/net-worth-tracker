@@ -22,7 +22,8 @@
   2. `contexts/ActiveAccountContext.tsx` (28) → `lib/services/accountAccessService.ts`; called once, in the
      effect at 137–164, behind `if (!viewerId) return`.
   3. `contexts/ColorThemeContext.tsx` (5) → `lib/services/userPreferencesService.ts`; called in the effect at
-     99–110 (behind `if (!uid …) return`) and in `setColorTheme` (112–117).
+     100–111 (behind `if (!uid …) return`) and in `setColorTheme` (113–120, behind `if (user &&
+     !isDemoUid(user.uid))` since 2026-12-07: the demo writes no `userPreferences`).
   4. `lib/utils/authFetch.ts` (1) → `lib/firebase/config.ts`, which builds `auth` AND `db` (60–61).
   5. `formatPercentage` taken from `lib/services/chartService.ts` (320–324, a delegate of `formatPercentageIt`
      in `lib/utils/formatters.ts`, 155–161) by seven modules on the landing's and Panoramica's first load:
@@ -254,18 +255,19 @@ in place of `getSharedAccounts(viewerId)` — the `.then`/`.catch` that follow a
 fails to load falls back to the viewer's own account as a failed read does.
 
 `contexts/ColorThemeContext.tsx`: line 5 goes (the file uses neither name as a type); the module gains
-`const loadUserPreferences = () => import('@/lib/services/userPreferencesService');` and the effect (103) reads
+`const loadUserPreferences = () => import('@/lib/services/userPreferencesService');` and the effect (104) reads
 
 ```ts
 void loadUserPreferences()
   .then(({ getUserPreferences }) => getUserPreferences(uid))
   .then((prefs) => {
-    // [the comment of 104–107, verbatim]
+    // [the comment of 105–108, verbatim]
     if (isColorTheme(prefs.colorTheme)) writeStoredTheme(prefs.colorTheme);
   });
 ```
 
-and `setColorTheme` (115):
+and `setColorTheme` (118), inside its demo gate, which stays as it is (`if (user && !isDemoUid(user.uid))`, 117,
+with its comment 115–116: the demo's theme stays in the browser, the rules refuse its write since 2026-12-07):
 `void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { colorTheme: theme }));`
 
 ### 4.5 The seven imports of `formatPercentage`

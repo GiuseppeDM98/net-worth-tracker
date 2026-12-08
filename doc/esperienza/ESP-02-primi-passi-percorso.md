@@ -240,7 +240,7 @@ export function usesStartingTargets(targets: AssetAllocationTarget | null | unde
 }
 ```
 
-The caller passes `getDefaultTargets()` (`lib/services/assetAllocationService.ts`, 1220) as `starting`: the
+The caller passes `getDefaultTargets()` (`lib/services/assetAllocationService.ts › getDefaultTargets`) as `starting`: the
 narrative module imports no service.
 
 ### 4.3 The route — `app/dashboard/primi-passi/page.tsx`, `components/primi-passi/PrimiPassiClient.tsx` (new)
@@ -411,8 +411,12 @@ in P1):
 - D. Under the UI: after the walk the user holds exactly one asset, one trade, one expense, one category, one
   monthly snapshot; nothing was written by the path's own code (no new collection, no document keyed to the path).
 - E. Negative: a third throwaway user, created fresh for this phase; the script's server started with
-  `NEXT_PUBLIC_DEMO_USER_ID` set to that user's uid; signed in as that user, the route shows the demo's
-  `EmptyState`, and that user's `assetTransactionsMeta` document is NOT created.
+  `NEXT_PUBLIC_DEMO_USER_ID` set to that user's uid (what the UI's `useDemoMode()` reads) AND the custom claim
+  `{ demo: true }` set on it through the Auth emulator, then signed in again so the token carries it (what
+  `firestore.rules`' `isDemo()` reads since 2026-12-07 — the pattern of `e2e/demo.rules.spec.ts`); signed in as
+  that user, the route shows the demo's `EmptyState`, that user's `assetTransactionsMeta` document is NOT
+  created, and a client write the script attempts with that token (e.g. the category of
+  `e2e/demo.rules.spec.ts`) answers 403 from the rules.
 - F. The owner, on the emulators with the credentials the script hands over: walks the three screens at 1440 and
   at 390 and reads the copy of § 4.2. On production his own account lands on the done card: expected.
 - G. The throwaway users and their documents deleted; the script deleted; the env var restored.

@@ -87,7 +87,7 @@ import {
   deriveTargetLeverageRatio,
 } from '@/lib/services/assetAllocationService';
 import { resolveEffectiveTargets } from '@/lib/services/effectiveTargets';
-import { needsLeverageEngine, LEVERAGED_TARGET_THRESHOLD, type LeveragePlanInputs } from '@/lib/utils/leverageAwareAllocationUtils';
+import { planEngineFor, LEVERAGED_TARGET_THRESHOLD, type LeveragePlanInputs } from '@/lib/utils/leverageAwareAllocationUtils';
 import type { Asset } from '@/types/assets';
 import {
   applyRebalanceBand,
@@ -109,6 +109,7 @@ import {
   buildCompositionPair,
   buildPensionLookThrough,
   buildPlanView,
+  effectiveTargetLeverage,
   findPacSubstitutions,
   listPlanBuyAssetIds,
   activeClassGaps,
@@ -313,10 +314,12 @@ export default function AllocationPage() {
   const excludedGroup = useMemo(() => summarizeHoldings(excludedHoldings), [excludedHoldings]);
   const targetLeverageRatio = useMemo(() => deriveTargetLeverageRatio(targets), [targets]);
 
-  // The instrument-aware planner inputs — only with leverage in the portfolio, or asked by the targets
-  // with the instrument for it still to be bought.
+  // The instrument-aware planner inputs — with leverage in the portfolio, or asked by the targets with the
+  // instrument for it still to be bought; and, with no leverage in play, for a held fund of several classes
+  // (a 60/40), which is one order and never a leg sold beside a leg bought (2026-12-07).
   const leverageInputs = useMemo<LeveragePlanInputs | undefined>(() => {
-    if (!allocation || !needsLeverageEngine(allocation.hasLeveragedExposure, targetLeverageRatio, tradableAssets)) return undefined;
+    const engine = allocation ? planEngineFor(allocation.hasLeveragedExposure, targetLeverageRatio, tradableAssets) : null;
+    if (!allocation || !engine) return undefined;
     const currentNotionalByAssetClass: Record<string, number> = {};
     for (const [assetClass, data] of Object.entries(allocation.byAssetClass)) {
       currentNotionalByAssetClass[assetClass] = data.currentValue;
@@ -335,7 +338,8 @@ export default function AllocationPage() {
       targetPercentageByAssetClass,
       // The leverage those effective targets add up to, so the engine's two aims agree: with a fixed
       // cash amount the Settings' sum is measured on what is left of the capital.
-      targetLeverageRatio: Object.values(targetPercentageByAssetClass).reduce((sum, value) => sum + value, 0) / 100,
+      targetLeverageRatio: effectiveTargetLeverage(allocation.byAssetClass),
+      ...(engine === 'composite' ? { leverageInPlay: false } : {}),
     };
   }, [allocation, tradableAssets, targetLeverageRatio]);
 
@@ -429,8 +433,10 @@ export default function AllocationPage() {
   usePreloadWhenIdle(ACCUMULO_LAZY, hasAssets && !!composed);
   const leverageInPlay = !!bandedAllocation && (bandedAllocation.hasLeveragedExposure || targetLeverageRatio > LEVERAGED_TARGET_THRESHOLD);
   const leverageReading = useMemo(
-    () => (bandedAllocation && leverageInPlay ? { current: bandedAllocation.leverageRatio, target: targetLeverageRatio } : null),
-    [bandedAllocation, leverageInPlay, targetLeverageRatio],
+    // Against the EFFECTIVE targets' sum, the Piano's own figure (`effectiveTargetLeverage`): the Settings' sum
+    // leaves a fixed-amount cash target out and would read a different target on the same page.
+    () => (bandedAllocation && leverageInPlay ? { current: bandedAllocation.leverageRatio, target: effectiveTargetLeverage(bandedAllocation.byAssetClass) } : null),
+    [bandedAllocation, leverageInPlay],
   );
   // Without leverage a negative Σdrift is wealth in classes the targets do not name (a house held
   // with no `realestate` target), not «esposizione sotto il target di leva»: read it as what it is.
@@ -716,7 +722,7 @@ export default function AllocationPage() {
             onAmountInputChange={setAmountInput}
             reading={describePlan(planView, band, saleTax)}
             view={planView}
-            footer={describePlanFooter(planMode, !!leverageInputs, saleTax?.tax !== null && saleTax?.tax !== undefined)}
+            footer={describePlanFooter(planMode, leverageInputs?.leverageInPlay === false ? 'whole' : !!leverageInputs, saleTax?.tax !== null && saleTax?.tax !== undefined)}
             pacNote={pacNote ? { reading: pacNote, onOpenAccumulo: () => handleTabChange('accumulo') } : null}
           />
         </div>

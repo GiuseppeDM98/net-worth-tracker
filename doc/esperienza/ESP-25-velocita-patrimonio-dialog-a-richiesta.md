@@ -16,9 +16,9 @@
   `components/ui` 5.5; each dialog alone is far less — 24.2, 13.2, 5.9, 2.5, 1.6 — because they share most of
   it). The proof of the after is the route's weight read by `perf:budget`, not this figure. It is the heaviest
   route but Cashflow and Storico.
-- **All five are already rendered only when open**: `assetDialog.mounted && <AssetDialog` (1011–1021),
-  `cashDetail.asset && <CashAccountDialog` (1023–1034), `tradeAsset &&`, `movementsAsset &&`, `taxAsset &&`
-  (1036–1040). The triggers are the page's and the tiles'.
+- **All five are already rendered only when open**: `assetDialog.mounted && <AssetDialog` (1007–1017),
+  `cashDetail.asset && <CashAccountDialog` (1019–1030), `tradeAsset &&`, `movementsAsset &&`, `taxAsset &&`
+  (1032–1036). The triggers are the page's and the tiles'.
 - On `4g-lento` Patrimonio hydrates at 5702 ms (`tempi-4g-lento.json`, first visit); the fit across the 18
   surfaces is 6.61 ms per KB gz of initial JS.
 - The repo has the pattern: `components/ui/lazy-component.tsx` (`lazyComponent`, `usePreloadWhenIdle`),
@@ -91,9 +91,9 @@ export const ASSET_DIALOGS = [LazyAssetDialog, LazyTransactionDialog, LazyAssetM
 
 - Lines 133–137 become one import of the five `Lazy*` and `ASSET_DIALOGS` from
   `@/components/assets/lazyAssetDialogs` (`usePreloadWhenIdle` is already imported at 142).
-- Right before `if (waiting) {` (646): `usePreloadWhenIdle(ASSET_DIALOGS, !waiting);` — after the declaration
-  of `waiting` (642–645), before the early return, so the hook order never changes.
-- At 1011–1040 each `<XDialog …>` becomes `<LazyXDialog fallback={null} …>` with the same props and the same
+- Right before `if (waiting) {` (642): `usePreloadWhenIdle(ASSET_DIALOGS, !waiting);` — after the declaration
+  of `waiting` (638–641), before the early return, so the hook order never changes.
+- At 1007–1036 each `<XDialog …>` becomes `<LazyXDialog fallback={null} …>` with the same props and the same
   condition in front.
 - The page imports no type from the five files today, and adds none.
 

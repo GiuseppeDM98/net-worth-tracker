@@ -54,6 +54,7 @@ vi.mock('firebase/firestore', () => ({
 
 import {
   activatePlan,
+  applyRecalibration,
   closePlan,
   createAndActivatePlan,
   createDraftPlan,
@@ -246,6 +247,25 @@ describe('updateDraftPlan replaces the draft whole', () => {
     expect(written?.reviewMonthIndex).toBe(3);
     expect(written?.advisorNotes).toEqual(['Nota nuova.']);
     expect(written?.optimizerSnapshot).toMatchObject({ mode: 'ideal' });
+  });
+});
+
+// The calendar's carry sentence speaks of the schedule (2026-12-08): a month the recalibration rewrote is marked on
+// every line it keeps, the executed ones included. Mutation that turns it red: `recalibrated` not written.
+describe('applyRecalibration marks the month it rewrites', () => {
+  it('writes recalibrated on the suggested lines and on the executed line it keeps', async () => {
+    store.set('accumulationPlans/p1', planDoc('active', {
+      installments: [{ index: 1, month: '2027-01', carryInEur: {}, lines: [
+        { positionId: 'pos-a', assetId: 'etf-a', plannedQuantity: 1, priceEurAtPlan: 100, plannedAmountEur: 100, status: 'executed', executedQuantity: 1, executedAmountEur: 100 },
+        { positionId: 'pos-b', assetId: 'etf-b', plannedQuantity: 2, priceEurAtPlan: 50, plannedAmountEur: 100, status: 'planned' },
+      ] }],
+    }));
+    await applyRecalibration('p1', 1, [
+      { positionId: 'pos-b', assetId: 'etf-b', plannedQuantity: 2, suggestedQuantity: 1, priceEur: 60, suggestedAmountEur: 60 },
+    ]);
+    const written = writes.find((w) => w.path === 'accumulationPlans/p1')?.data;
+    const lines = (written?.installments as Array<{ lines: Array<{ positionId: string; recalibrated?: true }> }>)[0].lines;
+    expect(lines.map((line) => [line.positionId, line.recalibrated])).toEqual([['pos-a', true], ['pos-b', true]]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -119,6 +120,7 @@ export async function PATCH(request: NextRequest) {
     };
 
     await assertCanAccessAccount(decodedToken, body.userId);
+    assertNotDemo(decodedToken, body.userId);
 
     let memory;
 
@@ -229,6 +231,7 @@ export async function DELETE(request: NextRequest) {
     };
 
     await assertCanAccessAccount(decodedToken, body.userId);
+    assertNotDemo(decodedToken, body.userId);
 
     const memory = await deleteAssistantMemoryDocument(body.userId, {
       itemId: body.itemId,

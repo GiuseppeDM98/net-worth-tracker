@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCanAccessAccount,
+  assertNotDemo,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
 import { assetTransactionUpdateSchema, parseOr400, tradeVersionSchema } from '@/lib/server/validation';
@@ -33,6 +34,7 @@ export async function PUT(
     };
     const ownerId = typeof body.userId === 'string' ? body.userId : null;
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const parsed = parseOr400(assetTransactionUpdateSchema, body.updates ?? {});
     if (!parsed.ok) return parsed.response;
@@ -62,6 +64,7 @@ export async function DELETE(
 
     const ownerId = request.nextUrl.searchParams.get('userId');
     await assertCanAccessAccount(decodedToken, ownerId);
+    assertNotDemo(decodedToken, ownerId);
 
     const version = parseOr400(
       tradeVersionSchema,

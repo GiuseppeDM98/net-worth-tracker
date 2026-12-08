@@ -1014,8 +1014,16 @@ function toLegacyAllocationResult(
 
         // Target value is percentage of the asset class target value
         const subTargetValue = (assetClassTargetTotal * subTargetPercentage) / 100;
-        const subDifference = subCurrentPercentage - subTargetPercentage;
         const subDifferenceValue = subCurrentValue - subTargetValue;
+        // The drift that decides the chip is the EURO gap, in points of the class's target — not the
+        // difference of the two shares (2026-12-07). The shares are of the class as HELD, the euros of
+        // the class as TARGETED: with the class off target a sleeve read «COMPRA · 0 €» or
+        // «OK · +12.000 €». On a class sitting on its target the two are the same number. A class
+        // with no target value has no such base: there the shares decide, as before.
+        const subDifference =
+          assetClassTargetTotal > 0
+            ? (subDifferenceValue / assetClassTargetTotal) * 100
+            : subCurrentPercentage - subTargetPercentage;
 
         bySubCategory[subCategoryKey] = {
           currentPercentage: subCurrentPercentage,
@@ -1069,16 +1077,23 @@ function toLegacyAllocationResult(
       // without this row the sleeves visibly fail to reach 100% and the reader has no way to see
       // why. It is a STATEMENT, not a verdict: no target, no gap, no action — the answer to
       // «troppo o troppo poco?» would be «classificalo», which no COMPRA/VENDI chip can say.
-      const unclassified = subCurrentValues[NO_SUBCATEGORY_LABEL] ?? 0;
-      if (unclassified > 0) {
-        bySubCategory[`${assetClass}:${NO_SUBCATEGORY_LABEL}`] = {
-          currentPercentage: assetClassCurrentTotal > 0 ? (unclassified / assetClassCurrentTotal) * 100 : 0,
-          currentValue: unclassified,
+      //
+      // The same holds for a sleeve held under a name NO target carries (2026-12-07) — renamed in
+      // Impostazioni, a typo, another case («bitcoin» against «Bitcoin»): it is in the class total and
+      // was on no row, so every targeted sleeve read short by its share. It is stated under its own
+      // name, beside the target it misses; the match stays exact, so the mismatch is on screen.
+      const namedByTargets = new Set(Object.keys(targetData.subTargets));
+      for (const [heldSubCategory, heldValue] of Object.entries(subCurrentValues)) {
+        if (heldValue <= 0 || namedByTargets.has(heldSubCategory)) continue;
+        bySubCategory[`${assetClass}:${heldSubCategory}`] = {
+          currentPercentage: assetClassCurrentTotal > 0 ? (heldValue / assetClassCurrentTotal) * 100 : 0,
+          currentValue: heldValue,
           targetPercentage: 0,
           targetValue: 0,
           difference: 0,
           differenceValue: 0,
           action: 'OK',
+          untargeted: true,
         };
       }
     }

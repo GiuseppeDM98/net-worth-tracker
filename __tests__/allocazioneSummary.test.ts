@@ -16,6 +16,7 @@ import {
   buildCompositionPair,
   buildPensionLookThrough,
   buildPlanView,
+  effectiveTargetLeverage,
   collapseRepeatedLevels,
   estimatePlanSaleTax,
   findPacSubstitutions,
@@ -549,6 +550,296 @@ describe('buildPlanView under leverage: the engine trades as the class → instr
     // The sell leg is now something the withholding can read: 20% of VWCE's value is gain.
     const estimate = estimatePlanSaleTax(planSaleNodes(view), inputs.holdings)!;
     expect(estimate.tax).toBeCloseTo(sellEquity!.amount * 0.2 * 0.26, 6);
+  });
+
+  // 2026-12-08 (owner: «perché non risolviamo anche i limiti già noti?»). With leverage Ribilancia was a trade at
+  // zero net cash toward the exact percentages: no band, no cap on a sale, a class under its target sold to feed
+  // one further under. The class plan now decides how much and which way here too; the engine chooses the
+  // instruments, and between a 1× and a 2× of one class the one that takes the leverage toward its target.
+  describe('Ribilancia with leverage follows the class plan', () => {
+    const flat = (asset: Asset, value: number) => ({ ...asset, currentPrice: value, averageCost: value });
+    /** `leveragedInputs` with exposure no order reaches added per class (frozen, at 1×) — the percentages re-read on the larger total. */
+    const withOutOfReach = (base: ReturnType<typeof leveragedInputs>, outOfReach: Record<string, number>) => {
+      const extra = Object.values(outOfReach).reduce((sum, value) => sum + value, 0);
+      const total = base.leverage.currentMarketTotal + extra;
+      const notional = { ...base.leverage.currentNotionalByAssetClass };
+      for (const [assetClass, value] of Object.entries(outOfReach)) notional[assetClass] = (notional[assetClass] ?? 0) + value;
+      const byAssetClass: Record<string, AllocationData> = {};
+      for (const [key, data] of Object.entries(base.byAssetClass)) {
+        const currentValue = notional[key] ?? 0;
+        const targetValue = (data.targetPercentage / 100) * total;
+        const currentPercentage = (currentValue / total) * 100;
+        const difference = currentPercentage - data.targetPercentage;
+        byAssetClass[key] = {
+          ...data, currentValue, currentPercentage, targetValue, difference, differenceValue: currentValue - targetValue,
+          action: Math.abs(difference) > 2 ? (difference > 0 ? 'VENDI' : 'COMPRA') : 'OK',
+        };
+      }
+      return {
+        ...base,
+        byAssetClass,
+        leverage: { ...base.leverage, currentNotionalByAssetClass: notional, currentNotionalTotal: base.leverage.currentNotionalTotal + extra, currentMarketTotal: total },
+      };
+    };
+    const exposureMoved = (view: ReturnType<typeof buildPlanView>, assets: Asset[], assetClass: string) => {
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      return view.trades!.reduce((total, trade) => {
+        const asset = assets.find((candidate) => candidate.id === trade.assetId)!;
+        const legs = asset.composition ?? [{ assetClass: asset.assetClass, percentage: 100 }];
+        const share = legs.filter((leg) => leg.assetClass === assetClass).reduce((sum, leg) => sum + leg.percentage, 0) / 100;
+        return total + trade.amount * share * (asset.leverageRatio ?? 1);
+      }, 0);
+    };
+
+    // Mutation that turns it red: the band not handed to the engine on the leverage route.
+    it('nothing moves while every class is inside the band, in the class plan’s own shape', () => {
+      const view = buildPlanView('rebalance', 0, leveragedInputs([vwce, cl2, ibgl], { equity: 87, bonds: 28 }));
+      // 70.000 €: equity 60.000 (85,7%), bonds 20.000 (28,6%).
+      expect(view).toEqual({ mode: 'rebalance', moves: [], trades: null, resultingLeverageRatio: null });
+    });
+
+    // Mutation that turns it red: `classMoves` not handed to the engine with leverage — at zero net cash the
+    // proceeds buy bonds too, a class the band calls in line.
+    it('moves what the class plan moves and leaves the class in line alone; the leverage chooses the instruments', () => {
+      const assets = [vwce, cl2, ibgl];
+      // Equity 85,7% against 80: 4.000 € of exposure over. Bonds 28,6% against 30: in line. Exposure 80.000 on
+      // 70.000 against 1,10×: 3.000 € of the 2× sold take 6.000 of equity and 3.000 of leverage away, and 2.000 €
+      // of the 1× give 2.000 of equity back.
+      const view = buildPlanView('rebalance', 0, leveragedInputs(assets, { equity: 80, bonds: 30 }));
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      expect(view.trades!.map((trade) => [trade.assetId, Math.round(trade.amount / 100) * 100])).toEqual([['cl2', -3000], ['vwce', 2000]]);
+      expect(Math.abs(exposureMoved(view, assets, 'equity') + 4000)).toBeLessThan(100);
+      expect(view.resultingLeverageRatio).toBeCloseTo(1.1, 2);
+    });
+
+    // Mutation that turns it red: the same — the rebalance is net-zero among the instruments again, and the coin
+    // (8% against 10%) is sold to buy equity.
+    it('never sells a class under its target to feed another when the surplus sits where no order reaches', () => {
+      const coin = { ...flat(vwce, 8000), id: 'coin', ticker: 'COIN', name: 'Coin', assetClass: 'crypto' as const };
+      const assets = [flat(vwce, 10000), flat(ibgl, 2000), coin, flat(ntsg, 10000)];
+      // 100.000 € with 70.000 in an account no order reaches: equity 19.000, bonds 8.000, crypto 8.000.
+      const inputs = withOutOfReach(leveragedInputs(assets, { equity: 60, bonds: 35, crypto: 10, cash: 0 }), { cash: 70000 });
+      const view = buildPlanView('rebalance', 0, inputs);
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      for (const trade of view.trades!) expect(trade.amount).toBeGreaterThan(0);
+      expect(view.trades!.find((trade) => trade.assetId === 'coin')).toBeUndefined();
+      expect(Math.abs(exposureMoved(view, assets, 'equity') - 41000)).toBeLessThan(400);
+      expect(Math.abs(exposureMoved(view, assets, 'bonds') - 27000)).toBeLessThan(400);
+      // No sale pays for it, and the account is frozen: it pays for nothing (fourth review of 2026-12-08). The
+      // 68.000 € are new money, and the 5.000 € of borrowed exposure sit on 168.000.
+      expect(view.resultingLeverageRatio).toBeCloseTo(173 / 168, 2);
+      expect(view.liquidityUsed).toBe(0);
+      expect(view.liquidityAvailable).toBe(0);
+      expect(Math.abs(view.newMoney! - 68000)).toBeLessThan(400);
+      // The class the plan could not sell stays whole, read on the larger capital: 41,7% against 0.
+      const cash = view.classesAfter!.find((row) => row.assetClass === 'cash')!;
+      expect(cash.percentage).toBeCloseTo((70000 / 168000) * 100, 0);
+      expect(cash.targetPercentage).toBe(0);
+    });
+
+    // Mutation that turns it red: the class plan's cap read on the market value (`tradableByClass`) — 10.000 € of
+    // the 2× would take away 10.000 € of exposure at most, and the plan would sell 5.000 € of it.
+    it('caps a sale at the EXPOSURE the tradable instruments carry, not at their market value', () => {
+      const assets = [flat(cl2, 10000), flat(ibgl, 30000)];
+      // 70.000 € with 30.000 of equity no order reaches: equity 50.000 (71,4%) against 50% — 15.000 over, all of
+      // it sellable through the 2× (20.000 € of exposure in 10.000 € of fund).
+      const inputs = withOutOfReach(leveragedInputs(assets, { equity: 50, bonds: 43 }), { equity: 30000 });
+      const view = buildPlanView('rebalance', 0, inputs);
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      expect(view.trades!.map((trade) => [trade.assetId, Math.round(trade.amount / 100) * 100])).toEqual([['cl2', -7500]]);
+    });
+
+    // Review of 2026-12-08. Mutation that turns it red: the early return without `leverageLeft`.
+    it('every class in line and the leverage off its target: no order, and the leverage the band leaves', () => {
+      // 70.000 €: equity 85,7% against 87,5, bonds 28,6% against 30,4 — both inside ±2. Leverage 1,143× against 1,179×.
+      const view = buildPlanView('rebalance', 0, leveragedInputs([vwce, cl2, ibgl], { equity: 87.5, bonds: 30.4 }));
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      expect(view.trades).toBeNull();
+      expect(view.moves).toEqual([]);
+      expect(view.leverageLeft!.current).toBeCloseTo(80 / 70, 4);
+      expect(view.leverageLeft!.target).toBeCloseTo(1.179, 4);
+      // A fund of several classes with no leverage in play has no leverage to name.
+      const whole = leveragedInputs([vwce, cl2, ibgl], { equity: 87.5, bonds: 30.4 });
+      const plain = buildPlanView('rebalance', 0, { ...whole, leverage: { ...whole.leverage, leverageInPlay: false } });
+      expect(plain).toEqual({ mode: 'rebalance', moves: [], trades: null, resultingLeverageRatio: null });
+    });
+
+    // Review of 2026-12-08. Mutation that turns it red: `classesAfter` not carried to the view.
+    it('carries where the orders leave every class, on the base the class plan measured them on', () => {
+      const gold = { ...flat(vwce, 10000), id: 'gold', ticker: 'GOLD', name: 'Gold', assetClass: 'commodity' as const };
+      // NTSG 30.000 € (equity 27.000, bonds 18.000) and 10.000 € of gold: 67,5 / 45 / 25 against 40 / 40 / 40. The
+      // fund is the one instrument of equity and of bonds: sold for the equity, it takes the bonds through their target.
+      const view = buildPlanView('rebalance', 0, leveragedInputs([flat(ntsg, 30000), gold], { equity: 40, bonds: 40, commodity: 40 }));
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      const sold = -view.trades!.find((trade) => trade.assetId === 'ntsg')!.amount;
+      expect(sold).toBeGreaterThan(5000);
+      const after = Object.fromEntries(view.classesAfter!.map((row) => [row.assetClass, row]));
+      expect(after.bonds.percentage).toBeCloseTo(((18000 - sold * 0.6) / 40000) * 100, 4);
+      expect(after.bonds.percentage).toBeLessThan(38);
+      expect(after.bonds.targetPercentage).toBe(40);
+      expect(after.equity.percentage).toBeCloseTo(((27000 - sold * 0.9) / 40000) * 100, 4);
+      expect(after.equity.label).toBe('Azioni');
+    });
+
+    // Second review of 2026-12-08. Mutation that turns it red: `classesAfter` read on today's capital when the
+    // purchases need money from outside.
+    it('reads the classes on the capital the orders leave: beyond the liquidity held, new money dilutes every class', () => {
+      const assets = [flat(cl2, 5000), flat(ibgl, 10000)];
+      // 100.000 € with 85.000 of equity no order reaches and no cash class: equity 95% against 80, bonds 10% against 30.
+      // The 2× sold whole takes 10.000 away, 20.000 € of bonds are bought: 15.000 € no sale pays for, from outside.
+      const inputs = withOutOfReach(leveragedInputs(assets, { equity: 80, bonds: 30 }), { equity: 85000 });
+      const view = buildPlanView('rebalance', 0, inputs);
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      expect(view.trades!.map((trade) => [trade.assetId, Math.round(trade.amount / 100) * 100])).toEqual([['ibgl', 20000], ['cl2', -5000]]);
+      expect(view.liquidityUsed).toBe(0);
+      expect(Math.abs(view.newMoney! - 15000)).toBeLessThan(200);
+      const after = Object.fromEntries(view.classesAfter!.map((row) => [row.assetClass, row.percentage]));
+      // 85.000 and 30.000 on 115.000 — not the 85% and 30% of today's capital.
+      expect(after.equity).toBeCloseTo((85000 / 115000) * 100, 0);
+      expect(after.bonds).toBeCloseTo((30000 / 115000) * 100, 0);
+      expect(view.resultingLeverageRatio).toBeCloseTo(1, 2);
+    });
+
+    // Second review of 2026-12-08: the verdict read the leverage against the Settings' sum (a fixed-amount cash
+    // target left out), the Piano against the effective targets' — «in linea col target» above «La leva resta
+    // 1,20× contro un target di 1,18×». Mutation that turns it red: the sum without the cash row.
+    it('the target leverage is the sum of the effective targets, the one figure the verdict and the Piano read', () => {
+      const row = (targetPercentage: number): AllocationData => ({
+        currentValue: 0, currentPercentage: 0, targetPercentage, targetValue: 0, difference: 0, differenceValue: 0, action: 'OK',
+      });
+      // Equity 80% and bonds 40% of what a fixed 10.000 € of cash leaves of 100.000: 72 + 36 + 10.
+      expect(effectiveTargetLeverage({ equity: row(72), bonds: row(36), cash: row(10) })).toBeCloseTo(1.18, 10);
+      expect(effectiveTargetLeverage({})).toBe(0);
+    });
+
+    // Mutation that turns it red: `heldBack` not carried to the view.
+    it('carries the fund the engine leaves where it is, for the reading to name', () => {
+      // NTSG alone reaches equity (to buy) and bonds (to sell): 30.000 € → equity 27.000, bonds 18.000.
+      const assets = [flat(ntsg, 30000)];
+      const view = buildPlanView('rebalance', 0, leveragedInputs(assets, { equity: 110, bonds: 40 }));
+      if (view.mode !== 'rebalance') throw new Error('mode');
+      expect(view.trades).toEqual([]);
+      expect(view.heldBack).toEqual([expect.objectContaining({ assetId: 'ntsg', toBuy: ['equity'], toSell: ['bonds'] })]);
+    });
+  });
+
+  // Owner, 2026-12-07: a 60/40 fund WITHOUT leverage is one order at the broker too. The class plan read its two
+  // legs as two holdings and could sell one and buy the other; the page now hands such a portfolio to the engine
+  // (`planEngineFor` → 'composite', `leverageInPlay: false`), which names no leverage, respects the band and
+  // shares a leaf's euros by what each instrument holds — the class plan's habits.
+  describe('a fund of several classes WITHOUT leverage moves whole', () => {
+    //   MIX   50.000 € 60% equity / 40% bonds at 1× — ONE order, two classes
+    //   VWCE  30.000 € equity, IBGL 20.000 € bonds: equity 60.000 (60%), bonds 40.000 (40%).
+    const mix = leveragedAsset({
+      id: 'mix', ticker: 'MIX', name: 'Fondo 60/40', currentPrice: 50000, averageCost: 40000,
+      composition: [{ assetClass: 'equity', percentage: 60 }, { assetClass: 'bonds', percentage: 40 }],
+    });
+    const world = { ...vwce, currentPrice: 30000, averageCost: 24000 };
+    const wholeInputs = (assets: Asset[], targets: Record<string, number>) => {
+      const inputs = leveragedInputs(assets, targets);
+      return { ...inputs, leverage: { ...inputs.leverage, leverageInPlay: false } };
+    };
+    const fundLegs = (view: ReturnType<typeof buildPlanView>) =>
+      view.mode === 'rebalance'
+        ? view.moves.flatMap((move) => move.children.filter((child) => child.key.startsWith('mix:')).map((child) => ({ action: move.action as string, leg: child })))
+        : leaves(view.nodes).filter((leaf) => leaf.key.startsWith('mix:')).map((leg) => ({ action: view.mode, leg }));
+
+    // Mutation that turns it red: the composite route back on the class plan (`leverage` ignored when not in play).
+    it('Ribilancia never sells one leg and buys the other: the fund is one order, in one direction, 60/40', () => {
+      // The fund is the only holder of bonds: 80/20 held, 60/40 wanted. The class plan answered «vendi 20.000 € di
+      // azioni, compra 20.000 € di obbligazioni» — among them the fund's own legs. The one real answer buys the fund.
+      const inputs = wholeInputs([mix, { ...vwce, currentPrice: 50000, averageCost: 40000 }], { equity: 60, bonds: 40 });
+      const view = buildPlanView('rebalance', 0, inputs);
+      if (view.mode !== 'rebalance') throw new Error('mode');
+
+      const order = view.trades!.find((trade) => trade.assetId === 'mix')!;
+      expect(order.amount).toBeCloseTo(50000, -2);
+      expect(view.trades!.find((trade) => trade.assetId === 'vwce')!.amount).toBeCloseTo(-50000, -2);
+      const legs = fundLegs(view);
+      expect(legs.map(({ action, leg }) => [action, leg.key]).sort()).toEqual([['COMPRA', 'mix:0'], ['COMPRA', 'mix:1']]);
+      expect(legs.find(({ leg }) => leg.key === 'mix:0')!.leg.amount).toBeCloseTo(order.amount * 0.6, 6);
+      expect(legs.find(({ leg }) => leg.key === 'mix:1')!.leg.amount).toBeCloseTo(order.amount * 0.4, 6);
+      for (const { leg } of legs) expect(leg.order).toEqual({ amount: order.amount, label: 'MIX' });
+      // No leverage is in play: none is named.
+      expect(view.resultingLeverageRatio).toBeNull();
+    });
+
+    it('Versa and Preleva go through the plain instruments when the fund would move the wrong class too', () => {
+      const assets = [mix, world, ibgl];
+      // 10.000 € in, equity far under 70%: a euro of the fund would put 40 cents in bonds, already over.
+      const bought = buildPlanView('contribute', 10000, wholeInputs(assets, { equity: 70, bonds: 30 }));
+      if (bought.mode !== 'contribute') throw new Error('mode');
+      expect(bought.trades!.map((trade) => [trade.assetId, Math.round(trade.amount)])).toEqual([['vwce', 10000]]);
+      expect(fundLegs(bought)).toEqual([]);
+      // 10.000 € out, equity over 50%: selling the fund would drain bonds, already under.
+      const noTax = assets.map((asset) => ({ ...asset, averageCost: asset.currentPrice }));
+      const sold = buildPlanView('withdraw', 10000, wholeInputs(noTax, { equity: 50, bonds: 50 }));
+      if (sold.mode !== 'withdraw') throw new Error('mode');
+      expect(sold.trades!.map((trade) => [trade.assetId, Math.round(trade.amount)])).toEqual([['vwce', -10000]]);
+    });
+
+    it('a fund sold in a withdrawal is one order on its two sleeves, and its withholding is priced', () => {
+      // Only the fund and bonds: equity can leave through the fund alone.
+      const inputs = wholeInputs([mix, ibgl], { equity: 30, bonds: 70 });
+      const view = buildPlanView('withdraw', 5000, inputs);
+      if (view.mode !== 'withdraw') throw new Error('mode');
+      const order = view.trades!.find((trade) => trade.assetId === 'mix')!;
+      const legs = fundLegs(view);
+      expect(legs.map(({ leg }) => leg.key).sort()).toEqual(['mix:0', 'mix:1']);
+      for (const { leg } of legs) expect(leg.order!.amount).toBeCloseTo(Math.abs(order.amount), 6);
+      expect(view.grossedUp).toBe(true);
+      const tax = estimatePlanSaleTax(planSaleNodes(view), inputs.holdings)!.tax!;
+      expect(Math.abs(view.grossAmount - tax - 5000)).toBeLessThan(1);
+    });
+
+    // Mutation that turns it red: the band not handed to the engine — a portfolio «tutto in linea» lists trades.
+    it('Ribilancia respects the band: nothing moves while every class is inside it, as on the class plan', () => {
+      const assets = [mix, world, ibgl];
+      const view = buildPlanView('rebalance', 0, wholeInputs(assets, { equity: 59, bonds: 41 }));
+      expect(view).toEqual({ mode: 'rebalance', moves: [], trades: null, resultingLeverageRatio: null });
+      // With leverage in play too, since 2026-12-08.
+      expect(buildPlanView('rebalance', 0, leveragedInputs(assets, { equity: 59, bonds: 41 }))).toEqual(view);
+    });
+
+    // Found on the guided tour (2026-12-07). Mutation that turns it red: `classMoves` not handed to the engine — the
+    // rebalance is net-zero among the instruments again, and the coin (8% against 10%) is sold to buy equity.
+    it('Ribilancia never sells a class under its target to feed another: the class plan decides how much', () => {
+      const flat = (asset: Asset, value: number) => ({ ...asset, currentPrice: value, averageCost: value });
+      const coin = { ...flat(vwce, 8000), id: 'coin', ticker: 'COIN', name: 'Coin', assetClass: 'crypto' as const };
+      const base = wholeInputs([flat(mix, 10000), flat(vwce, 10000), flat(ibgl, 2000), coin], { equity: 60, bonds: 30, crypto: 10 });
+      // 100.000 € allocated, 70.000 of them where no target and no order reaches (a house): every class is under.
+      const TOTAL = 100000;
+      const byAssetClass: Record<string, AllocationData> = {};
+      for (const [key, data] of Object.entries(base.byAssetClass)) {
+        const targetValue = (data.targetPercentage / 100) * TOTAL;
+        const currentPercentage = (data.currentValue / TOTAL) * 100;
+        const difference = currentPercentage - data.targetPercentage;
+        byAssetClass[key] = {
+          ...data, currentPercentage, targetValue, difference, differenceValue: data.currentValue - targetValue,
+          action: Math.abs(difference) > 2 ? (difference > 0 ? 'VENDI' : 'COMPRA') : 'OK',
+        };
+      }
+      const view = buildPlanView('rebalance', 0, { ...base, byAssetClass, leverage: { ...base.leverage, currentMarketTotal: TOTAL } });
+      if (view.mode !== 'rebalance') throw new Error('mode');
+
+      // Azioni 16% → 60 (+44.000), Obbligazioni 6% → 30 (+24.000), Criptovalute 8% against 10: inside the band.
+      for (const trade of view.trades!) expect(trade.amount).toBeGreaterThan(0);
+      expect(view.trades!.find((trade) => trade.assetId === 'coin')).toBeUndefined();
+      expect(view.moves.map((move) => [move.action, move.assetClass, Math.round(move.amount / 100) * 100])).toEqual([
+        ['COMPRA', 'equity', 44000],
+        ['COMPRA', 'bonds', 24000],
+      ]);
+    });
+
+    // Mutation that turns it red: `byValue` not passed — two ETFs of one class buy the same euros whatever they hold.
+    it('shares a class between its plain instruments by what each holds', () => {
+      const small = { ...vwce, id: 'small', ticker: 'SMALL', name: 'Small', currentPrice: 10000, averageCost: 10000 };
+      const big = { ...vwce, currentPrice: 40000, averageCost: 40000 };
+      const view = buildPlanView('contribute', 5000, wholeInputs([mix, big, small, ibgl], { equity: 80, bonds: 20 }));
+      if (view.mode !== 'contribute') throw new Error('mode');
+      const of = (id: string) => view.trades!.find((trade) => trade.assetId === id)?.amount ?? 0;
+      expect([of('vwce'), of('small')].map(Math.round)).toEqual([4000, 1000]);
+    });
   });
 });
 

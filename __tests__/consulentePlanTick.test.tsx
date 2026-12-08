@@ -147,12 +147,17 @@ describe('the account', () => {
     expect(screen.getByText('Da quale conto?')).not.toBeNull();
     expect(screen.getByText('Lo ricordo come Conto per gli investimenti.')).not.toBeNull();
     expect(checkbox().disabled).toBe(true);
+    // Seen in the server log of the real run (2026-12-07): «Select is changing from uncontrolled to controlled» at
+    // the choice — the select was given `undefined` before it. Mutation that turns it red: `chosenSource ?? undefined`.
+    const logged = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole('combobox', { name: 'Da quale conto?' }));
     fireEvent.click(screen.getByRole('option', { name: 'Conto arancio' }));
     await waitFor(() => expect(lastBuild()).not.toBeNull());
     expect(lastBuild()).toMatchObject({ sourceAssetId: 'conto', saveSourceAsSetting: true });
     expect(checkbox().disabled).toBe(false);
     expect(onBuild.mock.calls[0][0]).toBeNull();
+    expect(logged.mock.calls.filter(([message]) => /uncontrolled to controlled/.test(String(message)))).toEqual([]);
+    logged.mockRestore();
   });
 });
 

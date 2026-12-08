@@ -571,6 +571,17 @@ describe('buildContributionPlan', () => {
     expect(world.newPercentage).toBeCloseTo((80000 / 120000) * 100, 2);
   });
 
+  it('should never send new money to a held sub-category the targets do not name', () => {
+    // An untargeted row is a statement, not a destination (2026-12-07): like the residual bucket.
+    const withUntargeted: Record<string, AllocationData> = {
+      ...bySubCategory,
+      'equity:Tematici': makeAllocationData({ currentValue: 5000, targetPercentage: 0, untargeted: true }),
+    };
+    const equity = buildContributionPlan(byAssetClass, withUntargeted, {}, [], 20000).find((n) => n.key === 'equity')!;
+    expect(equity.children.map((n) => n.key)).not.toContain('Tematici');
+    expect(equity.children.reduce((sum, n) => sum + n.amount, 0)).toBeCloseTo(20000, 2);
+  });
+
   it('should have no children for classes without sub-categories', () => {
     const plan = buildContributionPlan(
       { cash: makeAllocationData({ currentValue: 10000, targetPercentage: 100 }) },
@@ -1398,6 +1409,26 @@ describe('buildWithdrawalPlan', () => {
 
     expect(plan[0].children[0].key).toBe(NO_SUBCATEGORY_LABEL);
     expect(plan[0].children[0].amount).toBeCloseTo(4000, 2);
+  });
+
+  it('should take pro-rata from a held sub-category the targets do not name, never drain it first', () => {
+    // Allocazione states «Tematici» as an untargeted row (2026-12-07): its target of 0 is a display
+    // convention, like the residual bucket's. Read as a real 0% it would be sold before anything else.
+    const held: AllocatableHolding[] = [
+      makeHolding({ id: 'e1', assetClass: 'equity', subCategory: 'World', value: 30000 }),
+      makeHolding({ id: 'e2', assetClass: 'equity', subCategory: 'Tematici', value: 10000 }),
+    ];
+    const oneClass: Record<string, AllocationData> = {
+      equity: makeAllocationData({ currentValue: 40000, targetPercentage: 100 }),
+    };
+    const subs: Record<string, AllocationData> = {
+      'equity:World': makeAllocationData({ currentValue: 30000, targetPercentage: 75 }),
+      'equity:Tematici': makeAllocationData({ currentValue: 10000, targetPercentage: 0, untargeted: true }),
+    };
+    const children = buildWithdrawalPlan(oneClass, subs, held, 4000)[0].children;
+
+    expect(children.find((n) => n.key === 'World')!.amount).toBeCloseTo(3000, 2);
+    expect(children.find((n) => n.key === 'Tematici')!.amount).toBeCloseTo(1000, 2);
   });
 
   it('should cap the plan at the rebalanceable total when asked for more', () => {

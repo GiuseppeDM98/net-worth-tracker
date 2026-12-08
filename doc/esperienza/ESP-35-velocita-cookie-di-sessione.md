@@ -9,7 +9,7 @@
 
 - **The server learns who the user is only from a request the JavaScript makes**: the ID token in an
   `Authorization` header (`lib/utils/authFetch.ts:19-21`), verified by `requireFirebaseAuth`
-  (`lib/server/apiAuth.ts:25-46`). The SDK keeps its session in IndexedDB (`e2e/auth.setup.ts:37-40`); the
+  (`lib/server/apiAuth.ts:26-47`). The SDK keeps its session in IndexedDB (`e2e/auth.setup.ts:37-40`); the
   document request carries nothing, so the HTML of a dashboard page can only be the shell and the wait «Verifica
   dell'accesso» (`app/dashboard/layout.tsx:107`, the fallback `ProtectedRoute` renders).
 - **On a mid-range phone that wait is the code**: Auth resolves 4.6–6.0 s after navigation on `4g-lento`, and
@@ -259,6 +259,13 @@ browser half off. Build-time.»
 - **`jwks-rsa` stays pinned** (`package.json` `overrides`, `__tests__/vercelConfig.test.ts`): the session
   verifier does not use it, the module that loads it does.
 - **The demo is never revoked** (it would sign every visitor out): its control is the hour.
+- **The session route stays open to the demo.** The demo's read-only guard (since 2026-12-07) is NOT a rule in
+  `requireFirebaseAuth`: it is an explicit `assertNotDemo(decodedToken, ownerUserId?)` call
+  (`lib/server/apiAuth.ts:126-130`) in each mutating or model-call handler, and `__tests__/demoGuard.test.ts`
+  fails on any `POST`/`PUT`/`PATCH`/`DELETE` of `app/api` that neither calls it nor is listed in its
+  `DEMO_OPEN`. The demo must mint and clear its cookie like any account, so `auth/session#POST` and
+  `auth/session#DELETE` join `DEMO_OPEN` in this spec's commit, each with its reason (the visitor's own session
+  cookie: none of the account's data changes).
 - **A parked Playwright session may predate the mint** (the setups save the state right after the sidebar
   appears): a spec that needs the cookie polls `context.cookies()`.
 - **No owner data in fixtures. No dependency upgrade.**

@@ -22,8 +22,10 @@
 - **The one structured Sonnet call of the app with a code gate is the spending review's**
   (`lib/server/spendingReviewEmailService.ts › requestSpendingCuts`, 241–267): its `why` is free text nobody
   checks (`spendingCutSchema`, 70–76).
-- **The demo is refused by the page only** (`AssistantPageClient.tsx`, `AssistantLockedState`); the stream route
-  has no demo check (its gates: 186, 188, 203, 206, 208–220).
+- **The demo is refused by the page** (`AssistantPageClient.tsx`, `AssistantLockedState`) **and by the stream
+  route** (since 2026-12-07): `assertNotDemo(decodedToken, body.userId)` (`lib/server/apiAuth.ts`) runs at 208,
+  right after `assertCanAccessAccount` (207) and before the rate limit, the thread lookup and the router, and answers
+  403 `{ error: 'Non disponibile in demo' }` for every mode (its gates: 187, 189, 204–205, 207, 208, 210–223).
 
 ## 2. Goal and acceptance criteria
 
@@ -47,9 +49,10 @@ cards are ESP-08's.
 7. The answer's message stores `budgetReview` (the verdict, a card per proposal with its move, reason and kept
    comment, the closing lines); `content` is the same review as Markdown; the `done` event carries both. Proof: U2,
    U3, R1, T1.
-8. The demo account is refused with 403 before the review reads anything of its own (budgets, expenses, history)
-   and before any thread is created or written; the lookup of an existing thread and, in mode `auto` without an
-   override, the router call have already run (the review is known only once the selection exists). Proof: R4.
+8. The demo account is refused with 403 `{ error: 'Non disponibile in demo' }` before the review reads anything of
+   its own (budgets, expenses, history) and before any thread is created or written — by the route's existing
+   `assertNotDemo` (since 2026-12-07), which runs before the thread lookup and the router too; the review adds no
+   check of its own. Proof: R4.
 9. `BUDGET_REVIEW_SYSTEM` is byte-identical for every account and holds no date. Proof: S2.
 10. Vitest is green under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`. Proof: the three runs.
 
@@ -83,7 +86,7 @@ writing it, except on 1–3 January) · 29 (no cron, no thread created by the se
 
 **The model.** `BUDGET_REVIEW_MODEL = 'claude-sonnet-5-5'`, one call per review that has proposals: about 3.000
 input tokens (the system and up to twenty proposals with their twelve months) and 2.000–4.000 output tokens with
-its reasoning — an estimate of 0,06–0,09 $ a review, at most a few a year per account. In the demo: 403. With
+its reasoning — an estimate of 0,06–0,09 $ a review, at most a few a year per account. In the demo: 403 (the route's `assertNotDemo`, since 2026-12-07). With
 `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` off the page does not exist (`app/dashboard/assistant/page.tsx`, 13–14), so no
 review starts; the API is not gated by the flag, as for every mode.
 
@@ -409,20 +412,19 @@ export async function answerBudgetReview(
 
 ### 4.5 The route — `app/api/ai/assistant/stream/route.ts`
 
-- The stream's `catch` body (503–523) moves, unchanged, into a module-level `function enqueueStreamError(controller:
-  ReadableStreamDefaultController, error: unknown): void`, called by both streams; the response headers (529–533)
+- The stream's `catch` body (505–525) moves, unchanged, into a module-level `function enqueueStreamError(controller:
+  ReadableStreamDefaultController, error: unknown): void`, called by both streams; the response headers (531–535)
   become a module-level `SSE_HEADERS`.
-- Line 277: `selection.mode === 'register' || selection.mode === 'budget_review' ? false : …`. Line 283:
+- Line 279: `selection.mode === 'register' || selection.mode === 'budget_review' ? false : …`. Line 285:
   `isAnalysis` also excludes `'budget_review'`.
-- Right after the request log (290–300) — after the selection, so the thread lookup, its history and (mode `auto`)
-  the router have already run — before any context is built and before any thread is created:
+- Right after the request log (292–302) — after the selection, so the thread lookup, its history and (mode `auto`)
+  the router have already run — before any context is built and before any thread is created. No demo check here:
+  the demo never reaches this line, refused at 208 by `assertNotDemo` (since 2026-12-07):
 
 ```ts
     // The yearly budget review has its own pipeline: no bundle, no cashflow block, no tools, no memory.
+    // (The demo was refused above by assertNotDemo.)
     if (selection.mode === 'budget_review') {
-      if (process.env.NEXT_PUBLIC_DEMO_USER_ID && body.userId === process.env.NEXT_PUBLIC_DEMO_USER_ID) {
-        return NextResponse.json({ error: 'In modalità demo la revisione dei budget non è disponibile.' }, { status: 403 });
-      }
       // Awaited: a store failure before the stream reaches the POST's catch (its status, or the 500).
       return await budgetReviewResponse({ ownerUid: body.userId, prompt: body.prompt.trim(), now, todayIso, reading, existingThread });
     }
@@ -548,7 +550,7 @@ its imports.
 | R1 | assistantRoutes (the stream route; store, turn and mark mocked) | an override `budget_review`: `streamAssistantResponse`, `readAssistantTurnData`, `getAssistantMemoryDocument` and the context builders are never called; the events are `meta`, `route`, `status`, `text`, `done` with `content` and `budgetReview`; the assistant message is appended with the table and the reading; `markBudgetReviewed` is called with the year; a failed mark still ends in `done` | build the tools' context first |
 | R2 | budgetReviewTurn (new; service and model mocked) | on `2027-01-02` → the too-early sentence, no table, `reviewedYear` null, neither the service nor the model called | compare with `'due'` |
 | R3 | budgetReviewTurn | a review with no proposal → no model call, the table with no card, `reviewedYear` set; with proposals → `computing` then `writing`, the model called once; the model returning null → the table holds the no-comment line; `fetchBudgetReviewInput` rejecting → an `error` event, no model call, `reviewedYear` not written | call the model with no proposal; mark the year before the read |
-| R4 | assistantRoutes | the demo uid → 403 with the Italian sentence, before any thread is created; a `createAssistantThread` that throws an `AssistantStoreError(404)` answers 404, as in every other mode | check after `createAssistantThread`; drop the `await` on `budgetReviewResponse` |
+| R4 | assistantRoutes | an override `budget_review` with the demo uid → 403 `{ error: 'Non disponibile in demo' }` (S1's `DEMO_REFUSAL_MESSAGE`), with `getAssistantThread`, `createAssistantThread` and the review's service never called; a `createAssistantThread` that throws an `AssistantStoreError(404)` answers 404, as in every other mode | remove the route's `assertNotDemo` call; drop the `await` on `budgetReviewResponse` |
 | R5 | assistantRoutes | a thread whose last answer was read as `budget_review`: the next message in mode `auto` calls `routeAssistantMessage` with `previous: null`; after an answer read as `month_analysis` the previous reading is passed as today | pass the previous reading whatever its intent |
 | T1 | useAssistantStreaming | a `done` event with `budgetReview` leaves it on the message | drop the spread |
 
@@ -565,7 +567,8 @@ line «Ho letto: revisione dei budget del <anno>», the three waiting phrases, t
 the same answer, no horizontal overflow. D. Under the UI, without the model: a throwaway script calls
 `answerBudgetReview` with `requestBudgetReviewComments` stubbed to null on the census seed (rows planted for a
 closed year through the Admin SDK) and prints the content — the owner reads it in the summary; the message document
-holds `budgetReview`; `budgets/{uid}` holds `reviewedYear`. E. Demo: a POST with the demo uid answers 403. F. The
+holds `budgetReview`; `budgets/{uid}` holds `reviewedYear`. E. Demo: a POST with the demo uid answers 403 `{ error: 'Non disponibile in demo' }` (the route's
+`assertNotDemo`, since 2026-12-07 — nothing of this spec's). F. The
 owner, in production after the PR to `main`, writes «rivediamo i budget» to the Assistente — a spending probe
 (one Sonnet call, about 0,06–0,09 $): it runs only on his yes, and its outcome is his. G. The throwaway scripts and
 the planted rows are removed.

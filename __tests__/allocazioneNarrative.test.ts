@@ -369,8 +369,210 @@ describe('describePlan', () => {
     expect(plain(describePlan({ mode: 'rebalance', moves: [], trades: null, resultingLeverageRatio: null }, band))).toBe(
       'Tutto in linea: nessuna operazione necessaria entro la soglia del ±2%.',
     );
+    // With leverage «tutto in linea» is the class plan's own shape too (2026-12-08): no orders with classes off
+    // the band is a plan that cannot move, with or without leverage.
     expect(plain(describePlan({ mode: 'rebalance', moves: [], trades: [], resultingLeverageRatio: 1.5 }, band))).toBe(
-      'Tutto in linea: nessuna operazione riporta esposizione e leva più vicine al target.',
+      'Nessuna operazione sugli strumenti che puoi negoziare avvicina le classi al target.',
+    );
+  });
+
+  // Review of 2026-12-08: every class inside the band and the leverage off its target — the verdict said «la leva è
+  // 1,14× contro un target di 1,18×» over a Piano that read «Tutto in linea». Mutation that turns it red:
+  // `leverageLeft` not read by `describePlan`.
+  it('says the leverage the band leaves off its target when every class is in line', () => {
+    const view: PlanView = { mode: 'rebalance', moves: [], trades: null, resultingLeverageRatio: null, leverageLeft: { current: 1.14, target: 1.18 } };
+    expect(plain(describePlan(view, band))).toBe(
+      'Nessuna operazione: ogni classe è in linea entro la soglia del ±2%. La leva resta 1,14× contro un target di 1,18×: gli scarti che la soglia lascia stare si sommano.',
+    );
+    expect(plain(describePlan(view, { type: 'rule525' }))).toBe(
+      'Nessuna operazione: ogni classe è in linea con la regola 5/25. La leva resta 1,14× contro un target di 1,18×: gli scarti che la soglia lascia stare si sommano.',
+    );
+  });
+
+  // Review of 2026-12-08: «Per rientrare nella soglia» over a plan that leaves a class off the band, or takes it
+  // through its target (a fund of two classes sold for one of them). Mutation that turns it red: `classesAfter`
+  // not read by `describePlan`.
+  it('never promises the band to a plan that leaves a class off it, and names the class', () => {
+    const trades = [{ assetId: 'n', ticker: 'NTSG', displayTicker: 'NTSG', name: 'Efficient Core', amount: -9487 }];
+    const after = (bonds: number) => [
+      { assetClass: 'equity', label: 'Azioni', percentage: 46.2, targetPercentage: 40 },
+      { assetClass: 'bonds', label: 'Obbligazioni', percentage: bonds, targetPercentage: 40 },
+      { assetClass: 'commodity', label: 'Materie Prime', percentage: 25, targetPercentage: 23.5 },
+    ];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter: after(30.8) }, band))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le azioni, al 46,2% contro il 40%, e le obbligazioni, al 30,8% contro il 40%.',
+    );
+    // One class, and the sentence sits before the fund left where it is.
+    const heldBack = [{ assetId: 's', ticker: 'SOLO', name: 'Fondo', toBuy: ['equity'], toSell: ['bonds'] }];
+    const one = [after(38.5)[1], { assetClass: 'cash', label: 'Liquidità', percentage: 8, targetPercentage: 4.5 }];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter: one, heldBack }, band))).toBe(
+      "Per avvicinarti al target: vendi 9487 € di NTSG. Resta fuori soglia la liquidità, all'8% contro il 4,5%. SOLO resta fermo: contiene sia le azioni, che il piano comprerebbe, sia le obbligazioni, che venderebbe, e si compra o si vende solo intero.",
+    );
+    // Every class inside the band after the orders: the promise stays. The band is the reader's own (5/25: a
+    // quarter of the target for a small class).
+    const inLine = [after(38.5)[1]];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter: inLine }, band))).toBe(
+      'Per rientrare nella soglia: vendi 9487 € di NTSG.',
+    );
+    const small = [{ assetClass: 'commodity', label: 'Materie Prime', percentage: 5.6, targetPercentage: 4 }];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter: small }, band))).toBe(
+      'Per rientrare nella soglia: vendi 9487 € di NTSG.',
+    );
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter: small }, { type: 'rule525' }))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le materie prime, al 5,6% contro il 4%.',
+    );
+  });
+
+  // Reviews of 2026-12-08: with leverage the orders no longer sum to zero, and the leverage is read on what they
+  // leave — where the money a plan asks for comes from, or where what it frees goes, is part of that figure
+  // (`liquidityUsed`, `newMoney`: the engine's own reading). Mutation that turns it red: the two not read by
+  // `describeTrades`.
+  it('names the money the orders ask for, or leave, beside the leverage they reach', () => {
+    const order = (ticker: string, amount: number) => ({ assetId: ticker, ticker, displayTicker: ticker, name: ticker, amount });
+    const view = (trades: ReturnType<typeof order>[], resultingLeverageRatio: number | null, liquidityUsed = 0, newMoney = 0): PlanView => ({
+      mode: 'rebalance', moves: [], trades, resultingLeverageRatio, liquidityUsed, newMoney,
+    });
+    const swap = [order('BOND', 20000), order('LEV', -5000)];
+    expect(plain(describePlan(view(swap, 1, 15000), band))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 20.000 € di BOND; la leva risultante è 1,00×, usando 15.000 € della tua liquidità.',
+    );
+    expect(plain(describePlan(view(swap, 1, 4000, 11000), band))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 20.000 € di BOND; la leva risultante è 1,00×, usando 4000 € della tua liquidità e 11.000 € di nuova.',
+    );
+    expect(plain(describePlan(view(swap, 1, 0, 15000), band))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 20.000 € di BOND; la leva risultante è 1,00×, contando 15.000 € di nuova liquidità.',
+    );
+    expect(plain(describePlan(view([order('CL2', -8000)], 1.1, -8000), band))).toBe(
+      'Per rientrare nella soglia: vendi 8000 € di CL2; la leva risultante è 1,10×, con 8000 € che restano in liquidità.',
+    );
+    // A swap: the euros the solve leaves are not money to find.
+    expect(plain(describePlan(view([order('VWCE', -30000), order('LEV', 20000), order('BOND', 10200)], 1.3, 200), band))).toBe(
+      'Per rientrare nella soglia: vendi 30.000 € di VWCE e compra 20.000 € di LEV e 10.200 € di BOND; la leva risultante è 1,30×.',
+    );
+    // With no leverage in play (a fund of several classes) the footer says it: nothing is named.
+    expect(plain(describePlan(view([order('MIX', 5000)], null), band))).toBe('Per rientrare nella soglia: compra 5000 € di MIX.');
+  });
+
+  // Third round: the money clause was the engine's gross figure and the tax clause after it gave another for the
+  // same money — «con 8000 € che restano in liquidità; incassi 7700 € netti». The withholding is money too: it comes
+  // off what a sale frees and adds to what the purchases ask. Mutation that turns it red: the money clause on the
+  // gross figures when the tax is estimated.
+  it('counts the withholding in the money the plan frees or asks for, so the sentence names one figure', () => {
+    const order = (ticker: string, amount: number) => ({ assetId: ticker, ticker, displayTicker: ticker, name: ticker, amount });
+    const view = (trades: ReturnType<typeof order>[], liquidityUsed: number, newMoney = 0, liquidityAvailable = 20000): PlanView => ({
+      mode: 'rebalance', moves: [], trades, resultingLeverageRatio: 1.1, liquidityUsed, newMoney, liquidityAvailable,
+    });
+    expect(plain(describePlan(view([order('CL2', -8000)], -8000), band, { gross: 8000, tax: 300, net: 7700, unknownReason: null }))).toBe(
+      'Per rientrare nella soglia: vendi 8000 € di CL2; la leva risultante è 1,10×, con 7700 € che restano in liquidità; incassi 7700 € netti, dopo circa 300 € di ritenuta.',
+    );
+    const swap = [order('BOND', 20000), order('LEV', -5000)];
+    expect(plain(describePlan(view(swap, 15000), band, { gross: 5000, tax: 260, net: 4740, unknownReason: null }))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 20.000 € di BOND; la leva risultante è 1,10×, usando 15.260 € della tua liquidità; incassi 4740 € netti, dopo circa 260 € di ritenuta.',
+    );
+    // Past the liquidity held the withholding is new money like the rest.
+    expect(plain(describePlan(view(swap, 4000, 11000, 4000), band, { gross: 5000, tax: 260, net: 4740, unknownReason: null }))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 20.000 € di BOND; la leva risultante è 1,10×, usando 4000 € della tua liquidità e 11.260 € di nuova; incassi 4740 € netti, dopo circa 260 € di ritenuta.',
+    );
+    // Fourth round: the withholding was added to the liquidity with no ceiling — 1200 € used of the 1000 held, 300 €
+    // used where the allocation holds none. What the liquidity cannot give is new money.
+    const tight = [order('BOND', 10000), order('LEV', -9100)];
+    expect(plain(describePlan(view(tight, 900, 0, 1000), band, { gross: 9100, tax: 300, net: 8800, unknownReason: null }))).toBe(
+      'Per rientrare nella soglia: vendi 9100 € di LEV e compra 10.000 € di BOND; la leva risultante è 1,10×, usando 1000 € della tua liquidità e 200 € di nuova; incassi 8800 € netti, dopo circa 300 € di ritenuta.',
+    );
+    const freed = [order('BOND', 4500), order('LEV', -5000)];
+    expect(plain(describePlan(view(freed, -500, 0, 0), band, { gross: 5000, tax: 800, net: 4200, unknownReason: null }))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 4500 € di BOND; la leva risultante è 1,10×, contando 300 € di nuova liquidità; incassi 4200 € netti, dopo circa 800 € di ritenuta.',
+    );
+    // With a liquidity to draw the same tax comes from it.
+    expect(plain(describePlan(view(freed, -500, 0, 1000), band, { gross: 5000, tax: 800, net: 4200, unknownReason: null }))).toBe(
+      'Per rientrare nella soglia: vendi 5000 € di LEV e compra 4500 € di BOND; la leva risultante è 1,10×, usando 300 € della tua liquidità; incassi 4200 € netti, dopo circa 800 € di ritenuta.',
+    );
+    // A tax that cannot be estimated changes nothing: the figure stays the orders'.
+    expect(plain(describePlan(view([order('CL2', -8000)], -8000), band, { gross: 8000, tax: null, net: null, unknownReason: 'cost-basis' }))).toBe(
+      'Per rientrare nella soglia: vendi 8000 € di CL2; la leva risultante è 1,10×, con 8000 € che restano in liquidità.',
+    );
+    // One euro stays: the verb is singular.
+    expect(plain(describePlan(view([order('CL2', -60), order('VWCE', 59)], -1.2), band))).toBe(
+      'Per rientrare nella soglia: vendi 60 € di CL2 e compra 59 € di VWCE; la leva risultante è 1,10×, con 1 € che resta in liquidità.',
+    );
+  });
+
+  // Third round: the band was tested on the raw figure and the sentence printed the rounded one — «al 42% contro il
+  // 40%» with a ±2 band, «allo 0% contro lo 0%» with the 5/25 rule. The test reads what the sentence prints.
+  // Mutation that turns it red: `deriveAction` on the unrounded percentages.
+  it('tests the band on the figures it prints: a hair past the edge is not a class off the band', () => {
+    const trades = [{ assetId: 'n', ticker: 'NTSG', displayTicker: 'NTSG', name: 'Efficient Core', amount: -9487 }];
+    const after = (assetClass: string, label: string, percentage: number, targetPercentage: number) => [{ assetClass, label, percentage, targetPercentage }];
+    const read = (classesAfter: ReturnType<typeof after>, rule: Parameters<typeof describePlan>[1] = band) =>
+      plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter }, rule));
+    expect(read(after('equity', 'Azioni', 42.03, 40))).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    expect(read(after('equity', 'Azioni', 37.96, 40))).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    expect(read(after('equity', 'Azioni', 42.06, 40))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le azioni, al 42,1% contro il 40%.',
+    );
+    expect(read(after('crypto', 'Criptovalute', 0.03, 0), { type: 'rule525' })).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    // Fourth round: a target with hundredths (the automatic split writes them). 33,05 is 33,0499… in binary and
+    // prints «33,0%»; rounded as `Math.round(x * 10)` it read 33,1 and the class, two points under, was listed.
+    expect(read(after('equity', 'Azioni', 31, 33.05))).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    expect(read(after('equity', 'Azioni', 30.9, 33.05))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le azioni, al 30,9% contro il 33%.',
+    );
+    // Fifth round: the formatter rounds the SHORTEST decimal of the double, not its exact value — 17,95 prints «18,0%»
+    // where `toFixed` read 17,9, and 42,05 prints «42,1%» where it read 42,0. The tenths are read off the formatter.
+    expect(read(after('equity', 'Azioni', 17.95, 20))).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    expect(read(after('equity', 'Azioni', 42.05, 40))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le azioni, al 42,1% contro il 40%.',
+    );
+    expect(read(after('equity', 'Azioni', 17.85, 20))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le azioni, al 17,9% contro il 20%.',
+    );
+    expect(read(after('equity', 'Azioni', 14.95, 20), { type: 'rule525' })).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    // Sixth round: a liquidity under zero after the plan (net of a loan, of a fund's cash leg) was tested with its
+    // sign and printed without — «all'1,5% contro l'1%» under ±2. The sign is printed.
+    expect(read(after('cash', 'Liquidità', -1.5, 1))).toBe(
+      "Per avvicinarti al target: vendi 9487 € di NTSG. Resta fuori soglia la liquidità, al −1,5% contro l'1%.",
+    );
+    expect(read(after('cash', 'Liquidità', -10, 5))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Resta fuori soglia la liquidità, al −10% contro il 5%.',
+    );
+    expect(read(after('cash', 'Liquidità', -0.4, 0), { type: 'rule525' })).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Resta fuori soglia la liquidità, al −0,4% contro lo 0%.',
+    );
+    // Noise under zero prints as zero and is tested as zero.
+    expect(read(after('cash', 'Liquidità', -0.04, 0), { type: 'rule525' })).toBe('Per rientrare nella soglia: vendi 9487 € di NTSG.');
+    expect(read(after('cash', 'Liquidità', 0.4, 0), { type: 'rule525' })).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Resta fuori soglia la liquidità, allo 0,4% contro lo 0%.',
+    );
+  });
+
+  // Second review of 2026-12-08: the comparison computes a target as (base × t / 100) / base × 100 — 56,99999999999999
+  // for 57 — and the sentence printed «contro il 57,0%». Mutation that turns it red: `Number.isInteger` on the raw target.
+  it('prints a target the arithmetic left a hair off as the figure the reader set', () => {
+    const trades = [{ assetId: 'n', ticker: 'NTSG', displayTicker: 'NTSG', name: 'Efficient Core', amount: -9487 }];
+    const classesAfter = [{ assetClass: 'equity', label: 'Azioni', percentage: 50.04, targetPercentage: 56.99999999999999 }];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null, classesAfter }, band))).toBe(
+      'Per avvicinarti al target: vendi 9487 € di NTSG. Restano fuori soglia le azioni, al 50% contro il 57%.',
+    );
+  });
+
+  // 2026-12-08. Mutation that turns both red: `heldBack` not read by `describePlan`.
+  it('says why a fund alone in a class to buy and one to sell has no order', () => {
+    const heldBack = [{ assetId: 's', ticker: 'SOLO', displayTicker: 'SOLO', name: 'Fondo 60/40', toBuy: ['equity'], toSell: ['bonds'] }];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades: [], resultingLeverageRatio: null, heldBack }, band))).toBe(
+      'Nessun ordine: SOLO contiene sia le azioni, che il piano comprerebbe, sia le obbligazioni, che venderebbe, e si compra o si vende solo intero.',
+    );
+  });
+
+  it('names the fund left where it is after the orders, past the tax clause', () => {
+    const view: PlanView = {
+      mode: 'rebalance',
+      moves: [],
+      trades: [{ assetId: 'b', ticker: 'IWDA', displayTicker: 'IWDA', name: 'iShares Core MSCI World', amount: -3000 }],
+      resultingLeverageRatio: 1.2,
+      heldBack: [{ assetId: 's', ticker: 'NTSG', name: 'Efficient Core', toBuy: ['bonds', 'commodity'], toSell: ['equity'] }],
+    };
+    expect(plain(describePlan(view, band))).toBe(
+      'Per rientrare nella soglia: vendi 3000 € di IWDA; la leva risultante è 1,20×. NTSG resta fermo: contiene sia le obbligazioni e le materie prime, che il piano comprerebbe, sia le azioni, che venderebbe, e si compra o si vende solo intero.',
     );
   });
 
@@ -508,6 +710,43 @@ describe('describePlan', () => {
     expect(describePlanFooter('rebalance', false)).toContain('Stima indicativa, non un consiglio finanziario.');
     expect(describePlanFooter('withdraw', false)).toContain('Le tasse sulla plusvalenza non sono considerate.');
     expect(describePlanFooter('contribute', true)).toContain('non ancora comprati');
+    // With leverage Ribilancia follows the class plan (2026-12-08): the band, the cap on a sale, no «saldo cassa nullo».
+    expect(describePlanFooter('rebalance', true)).toContain('entro la soglia, con le vendite limitate a ciò che puoi negoziare');
+    expect(describePlanFooter('rebalance', true)).toContain("l'esposizione nozionale di ogni classe");
+    expect(describePlanFooter('rebalance', true)).not.toContain('saldo cassa nullo');
+  });
+
+  // 2026-12-07. A fund of several classes without leverage goes through the engine: the footer says the fund moves
+  // whole and names neither a leverage nor a notional exposure. Mutation that turns it red: the leverage copy reused.
+  it('says a fund of several classes moves whole, with no word on leverage, when the engine is there for it alone', () => {
+    for (const mode of ['rebalance', 'contribute', 'withdraw'] as const) {
+      const footer = describePlanFooter(mode, 'whole');
+      expect(footer).toMatch(/un fondo che investe in più classi si (compra o si vende|compra|vende) intero/);
+      expect(footer).not.toMatch(/nozionale|leva/);
+      expect(footer).toContain('Stima indicativa, non un consiglio finanziario.');
+    }
+    // The engine also buys an instrument created and never bought (the Consulente's): a purchase says so, a sale cannot.
+    expect(describePlanFooter('rebalance', 'whole')).toContain('sugli strumenti che detieni o non ancora comprati');
+    expect(describePlanFooter('contribute', 'whole')).toContain('sugli strumenti che detieni o non ancora comprati');
+    expect(describePlanFooter('withdraw', 'whole')).not.toContain('non ancora comprati');
+    // The amounts are the class plan's (2026-12-07): a purchase no sale pays for stays a purchase, so no «saldo cassa nullo».
+    expect(describePlanFooter('rebalance', 'whole')).toContain('con le vendite limitate a ciò che puoi negoziare');
+    expect(describePlanFooter('rebalance', 'whole')).not.toContain('saldo cassa nullo');
+    expect(describePlanFooter('rebalance', 'whole', true)).toContain('La ritenuta è stimata sulla plusvalenza della quota venduta');
+    expect(describePlanFooter('withdraw', 'whole')).toContain('Le tasse sulla plusvalenza non sono considerate.');
+  });
+
+  it('reads the orders of a plan without leverage with no word on it, and says when no order helps', () => {
+    const trades = [
+      { assetId: 'a', ticker: 'VWCE', displayTicker: 'VWCE', name: 'Vanguard All-World', amount: -50000 },
+      { assetId: 'b', ticker: 'MIX', displayTicker: 'MIX', name: 'Fondo 60/40', amount: 50000 },
+    ];
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades, resultingLeverageRatio: null }, band))).toBe(
+      'Per rientrare nella soglia: vendi 50.000 € di VWCE e compra 50.000 € di MIX.',
+    );
+    expect(plain(describePlan({ mode: 'rebalance', moves: [], trades: [], resultingLeverageRatio: null }, band))).toBe(
+      'Nessuna operazione sugli strumenti che puoi negoziare avvicina le classi al target.',
+    );
   });
 
   it('swaps the tax disclaimer for the method once the figure is printed', () => {

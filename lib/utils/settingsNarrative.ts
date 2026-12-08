@@ -39,13 +39,13 @@ const figure = (text: string): NarrativeSegment => ({ text, mono: true });
 const euro = (value: number) => cachedFormatCurrencyEUR(value, true);
 
 /** A percentage with only the decimals the value carries: 100 → «100%», 3,5 → «3,5%». */
-function pctTrim(value: number): string {
+export function pctTrim(value: number): string {
   const decimals = value % 1 === 0 ? 0 : (value * 10) % 1 === 0 ? 1 : 2;
   return formatPercentage(value, decimals);
 }
 
 /** A plain number with only the decimals it carries («7,5», «34»). */
-function numTrim(value: number): string {
+export function numTrim(value: number): string {
   const decimals = value % 1 === 0 ? 0 : (value * 10) % 1 === 0 ? 1 : 2;
   return formatNumber(value, decimals);
 }
@@ -519,6 +519,15 @@ export function describeTargetProblem(problem: TargetProblem): Narrative {
         figure('100%'),
         prose('.'),
       ];
+    case 'negative-target':
+      if (problem.fixedAmount) return [prose(`L'importo fisso della ${classLabel(problem.assetClass)} è negativo: parte da zero.`)];
+      return [
+        prose(
+          problem.subIndex === undefined
+            ? `Il target di ${classLabel(problem.assetClass)} è negativo: un target parte da zero.`
+            : `Una sottocategoria di ${classLabel(problem.assetClass)} ha un target negativo: un target parte da zero.`
+        ),
+      ];
     case 'sub-total':
       return [
         prose(`Le sottocategorie di ${classLabel(problem.assetClass)} sommano `),
@@ -549,6 +558,15 @@ export function describeTargetProblem(problem: TargetProblem): Narrative {
       ];
     case 'instrument-invalid':
       return [prose(INSTRUMENT_CODE_INVALID)];
+    case 'instrument-duplicate': {
+      const { assetClass, subName, assetName } = problem.first;
+      const where = assetName
+        ? `«${assetName}» (${classLabel(assetClass)} › ${subName})`
+        : subName
+          ? `«${subName}» (${classLabel(assetClass)})`
+          : classLabel(assetClass);
+      return [prose(`${problem.code} è già su ${where}: un codice sta su una sola riga dei target.`)];
+    }
     case 'specific-total':
       return [
         prose(`Gli asset specifici di «${problem.subName}» (${classLabel(problem.assetClass)}) sommano `),

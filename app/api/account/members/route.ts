@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
 import {
+  assertNotDemo,
   getApiAuthErrorResponse,
   requireFirebaseAuth,
 } from '@/lib/server/apiAuth';
@@ -96,6 +97,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const decodedToken = await requireFirebaseAuth(request);
+    // The demo shares its account with nobody: a grant would hand its data to a real uid.
+    assertNotDemo(decodedToken);
     const ownerUid = decodedToken.uid;
 
     const body = await request.json().catch(() => ({}));
@@ -185,6 +188,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const decodedToken = await requireFirebaseAuth(request);
+    assertNotDemo(decodedToken);
     const ownerUid = decodedToken.uid;
     const memberUid = request.nextUrl.searchParams.get('memberUid');
 
