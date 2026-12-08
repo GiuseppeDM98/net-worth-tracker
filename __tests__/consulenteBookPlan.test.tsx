@@ -17,7 +17,7 @@ import { formatCurrency } from '@/lib/utils/formatters';
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 
-import { applyPieces, planPieces, type ApplyPiecesInput, type PlanRow } from '@/components/allocation/consulente/ConsulenteBookPages';
+import { applyPieces, planPieces, proposalPieces, type ApplyPiecesInput, type PlanRow } from '@/components/allocation/consulente/ConsulenteBookPages';
 
 const NOW = new Date('2026-11-19T12:00:00');
 
@@ -73,6 +73,24 @@ describe('planPieces', () => {
     expect(text).toContain("Le rate esatte le calcola l'app quando crei il piano: dipendono dai prezzi di quel giorno.");
   });
 
+  // 2026-12-08. Mutation that turns it red: the page drawn without `describePlanReserve`.
+  it('says how many instalments only refill the reserve and what the reserve holds aside, before the groups', () => {
+    const plan: OperatingPlan = { ...PLAN, reserveMonths: 3, heldAside: [{ label: 'Spese del rogito', amountEur: 4000, dateIso: '2027-01-15' }] };
+    render(<>{planPieces(plan).body}</>);
+    const reserve = within(screen.getByRole('list', { name: 'La riserva prima' })).getAllByRole('listitem').map((item) => (item.textContent ?? '').replace(/\u00a0/g, ' '));
+    expect(reserve).toEqual([
+      'Le prime 3 rate ricostituiscono la riserva e non comprano niente: il piano compra dal mese 4.',
+      'La riserva tiene da parte anche 4000,00 € per Spese del rogito, da pagare entro il 15/01/2027: il piano non li investe.',
+    ]);
+    const lists = screen.getAllByRole('list').map((list) => list.getAttribute('aria-label'));
+    expect(lists.indexOf('La riserva prima')).toBeLessThan(lists.indexOf('Compra'));
+  });
+
+  it('draws no reserve list on a plan that starts above its reserve', () => {
+    render(<>{planPieces(PLAN).body}</>);
+    expect(screen.queryByRole('list', { name: 'La riserva prima' })).toBeNull();
+  });
+
   // The swap (owner, 2026-11-20). Mutation that turns it red: the sale drawn without what it buys.
   it('a swap: the sale names what its proceeds buy, the row bought only by it reads «con lo scambio»', () => {
     const plan: OperatingPlan = {
@@ -121,7 +139,7 @@ describe('«Applica» and the operating plan row', () => {
     applied: status === 'applied' ? { at: NOW, targetsWritten: true, rolesChanged: 0, goalsWritten: 0 } : null,
     interview: null,
   });
-  const body = (status: 'ready' | 'applied', planRow: PlanRow | null, plan: Partial<Pick<ApplyPiecesInput, 'planTick' | 'planDone' | 'planFailure' | 'onCreatePlan' | 'creatingPlan' | 'keptTargets' | 'legNames' | 'applyTargets'>> = {}) =>
+  const body = (status: 'ready' | 'applied', planRow: PlanRow | null, plan: Partial<Pick<ApplyPiecesInput, 'planTick' | 'planDone' | 'planFailure' | 'onCreatePlan' | 'creatingPlan' | 'keptTargets' | 'legNames' | 'applyTargets' | 'innerWeights'>> = {}) =>
     applyPieces({
       document: makeDocument(status),
       proposal: status === 'ready' ? ({ classes: [], goals: [], assetRoles: [], risks: [], summary: '', reviewByIso: '2027-11-19', reviewReason: '' } as never) : null,
@@ -147,6 +165,19 @@ describe('«Applica» and the operating plan row', () => {
       ...plan,
     }).body;
   const row = (state: PlanRow['state'], message: string | null = null, onWrite = vi.fn(), disabled = false): PlanRow => ({ state, message, onWrite, disabled });
+
+  // 2026-12-08: what the click rewrites inside the classes, in euro. Mutation that turns it red: the list not drawn.
+  it('«I target» lists every inner weight the click rewrites, and the proposal page draws the same list', () => {
+    const innerWeights = ['Azioni › Mondo: dal 80% al 70% della classe, in euro da 48.000 € a 35.000 €.', 'Azioni › Small Cap: nuovo, 30% della classe (15.000 €).'];
+    const applied = render(<>{body('ready', null, { innerWeights })}</>);
+    expect(within(screen.getByRole('list', { name: 'Pesi dentro le classi che cambiano' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(innerWeights);
+    applied.unmount();
+    const page = render(<>{proposalPieces([], false, null, innerWeights).body}</>);
+    expect(within(screen.getByRole('list', { name: 'Pesi dentro le classi che cambiano' })).getAllByRole('listitem')).toHaveLength(2);
+    page.unmount();
+    render(<>{body('ready', null)}{proposalPieces([], false, null, []).body}</>);
+    expect(screen.queryByRole('list', { name: 'Pesi dentro le classi che cambiano' })).toBeNull();
+  });
 
   // 2026-11-23. Mutation that turned it red: the lines under «I target» not rendered.
   it('«I target» says how many of the chosen instruments stay and names what leaves; nothing without them', () => {

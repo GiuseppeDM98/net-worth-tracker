@@ -65,7 +65,7 @@ import { useGoalData } from '@/lib/hooks/useGoalData';
 import { useFreshness } from '@/lib/hooks/useFreshness';
 import { useInstrumentProfilesState } from '@/lib/hooks/usePortfolioExposure';
 import { useAllocationAdvice } from '@/lib/hooks/useAllocationAdvice';
-import { describeReviewBy, REVIEW_INVITE_LABEL, reviewDueState } from '@/lib/utils/allocationAdviceNarrative';
+import { describeReviewBy, REVIEW_INVITE_LABEL, reviewDueState } from '@/lib/utils/adviceReviewDate';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { useMobileSections } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';

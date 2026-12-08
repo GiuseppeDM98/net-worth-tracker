@@ -8,19 +8,28 @@ import { describe, expect, it } from 'vitest';
 import {
   INTERVIEW_CONTRACT,
   PLAN_CONTRACT,
+  buildCorrectionPrompt,
+  buildDiagnosisPrompt,
+  buildExplanationPrompt,
   buildInstrumentsPrompt,
   buildInterviewPrompt,
   buildPlanPrompt,
   formatOperatingPlanFacts,
   buildReviewPrompt,
+  buildProposalPrompt,
+  buildRemediesPrompt,
   buildRevisionPrompt,
-  buildStrategyPrompt,
+  buildStrategyContext,
+  buildSupervisorPrompt,
+  buildSupervisorRecheckPrompt,
   formatAccumulationPlanForPrompt,
   formatAnswersForPrompt,
   formatInterviewForPrompt,
   formatPreviousPathsForPrompt,
   formatPriorPlanForPrompt,
   formatProposalExposure,
+  formatSavedListings,
+  instrumentSleeveHalves,
 } from '@/lib/server/allocationAdvice/prompts';
 import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { AllocationAdviceAnswers, AllocationAdviceInterview, AllocationAdviceInterviewRound, AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
@@ -63,6 +72,20 @@ const PROPOSAL: AllocationAdviceProposal = {
   risks: [],
 };
 
+/**
+ * The strategy as its three requests send it (2026-12-08). `system` here is everything CONSTANT they read — the
+ * core and the three contracts, the diagnosis and the numbers fixed words — and `userContent` the context all
+ * share, the only part that carries the user. The tests that tell them apart read `diagnosis`, `proposal` (the
+ * numbers) and `explanation` (the text).
+ */
+function strategyTexts(...args: Parameters<typeof buildStrategyContext>) {
+  const context = buildStrategyContext(...args);
+  const diagnosis = buildDiagnosisPrompt(context);
+  const proposal = buildProposalPrompt(context, 'DIAGNOSI');
+  const explanation = buildExplanationPrompt(context, 'DIAGNOSI', 'NUMERI');
+  return { system: [diagnosis.system, diagnosis.userContent, proposal.userContent, explanation.userContent].join('\n\n'), userContent: context, diagnosis, proposal, explanation };
+}
+
 describe('formatAnswersForPrompt', () => {
   it('writes every answer as a line, the goals with their fate and the user\'s words quoted', () => {
     // The no-break space Intl puts before «€», collapsed so the assertions read plainly.
@@ -91,8 +114,8 @@ describe('the plan in force («il piano in vigore e il perché», 2026-10-20)', 
   };
 
   it('goes after the data, with its dates, its review and its requests, and leaves the system untouched', () => {
-    const withPlan = buildStrategyPrompt(ANSWERS, 'DATI', { priorPlan: plan });
-    const without = buildStrategyPrompt(ANSWERS, 'DATI');
+    const withPlan = strategyTexts(ANSWERS, 'DATI', { priorPlan: plan });
+    const without = strategyTexts(ANSWERS, 'DATI');
     expect(withPlan.system).toBe(without.system);
     expect(withPlan.system).toContain('**Rispetto al piano precedente**');
     expect(withPlan.userContent).toContain('DATI\n\n--- IL PIANO IN VIGORE E IL PERCHÉ (il report del percorso precedente, del 2026-10-20; applicato alle impostazioni il 2026-10-21; da rivedere entro il 2028-01-15: un anno pieno di cashflow) ---\n# Report\nMeno cripto, più bond.');
@@ -116,23 +139,23 @@ describe('the CASHFLOW 12 MESI block in the strategy (2026-11)', () => {
 
   it('goes after the data, under the note every surface carries (owner, 2026-11-07), and before the plan in force', () => {
     const note = "Il blocco CASHFLOW 12 MESI qui sotto è il cashflow di tutta la storia registrata fino a oggi, qualunque sia il periodo in esame: le cifre di un periodo vengono dai blocchi del periodo; usalo per l'andamento recente, la capacità di risparmio e la sua stabilità, gli impegni ricorrenti e i conti.";
-    const prompt = buildStrategyPrompt(ANSWERS, 'DATI', { priorPlan: plan, cashflowBlock: BLOCK });
+    const prompt = strategyTexts(ANSWERS, 'DATI', { priorPlan: plan, cashflowBlock: BLOCK });
     expect(prompt.userContent).toContain(`DATI\n\n${note}\n--- CASHFLOW 12 MESI (x) ---\nX\n\n--- IL PIANO IN VIGORE`);
-    const noPlan = buildStrategyPrompt(ANSWERS, 'DATI', { cashflowBlock: BLOCK });
-    expect(noPlan.userContent).toContain(`DATI\n\n${note}\n--- CASHFLOW 12 MESI (x) ---\nX\nProponi l'allocazione`);
+    const noPlan = strategyTexts(ANSWERS, 'DATI', { cashflowBlock: BLOCK });
+    expect(noPlan.userContent.endsWith(`DATI\n\n${note}\n--- CASHFLOW 12 MESI (x) ---\nX`)).toBe(true);
   });
 
   it('names the block among the exhaustive ones only when it is there, and points income, spending and savings at it', () => {
-    const withBlock = buildStrategyPrompt(ANSWERS, 'DATI', { cashflowBlock: BLOCK });
-    const without = buildStrategyPrompt(ANSWERS, 'DATI');
+    const withBlock = strategyTexts(ANSWERS, 'DATI', { cashflowBlock: BLOCK });
+    const without = strategyTexts(ANSWERS, 'DATI');
     expect(withBlock.userContent).toContain('PREVIDENZA, MUTUI, FAMIGLIA, OBBLIGAZIONI, PIANO DI ACCUMULO e CASHFLOW 12 MESI sono esaustivi. Il blocco CASHFLOW del periodo copre solo l\'anno in corso: per entrate, spesa e risparmio usa il blocco CASHFLOW 12 MESI.');
     expect(without.userContent).not.toContain('CASHFLOW 12 MESI');
     expect(without.userContent).toContain('PREVIDENZA, MUTUI, FAMIGLIA, OBBLIGAZIONI e PIANO DI ACCUMULO sono esaustivi.');
   });
 
   it('keeps system byte-identical with and without the block, and across users', () => {
-    const a = buildStrategyPrompt(ANSWERS, 'DATI A', { cashflowBlock: BLOCK });
-    const b = buildStrategyPrompt({ ...ANSWERS, age: 60 }, 'DATI B');
+    const a = strategyTexts(ANSWERS, 'DATI A', { cashflowBlock: BLOCK });
+    const b = strategyTexts({ ...ANSWERS, age: 60 }, 'DATI B');
     expect(a.system).toBe(b.system);
     expect(a.system).not.toContain('sono esaustivi');
     expect(a.system).not.toContain(BLOCK);
@@ -140,15 +163,15 @@ describe('the CASHFLOW 12 MESI block in the strategy (2026-11)', () => {
 
   // Choice u (2026-11-12): the «mai comprato» rows arrive in the data; the system names them once, a constant.
   it('names the «mai comprato» rows in a constant system, equal with and without such a row', () => {
-    const withRow = buildStrategyPrompt(ANSWERS, 'STRUMENTI\nETF Nuovo: Azioni | negoziabile | 0 quote, mai comprato | valore 0 €');
-    const without = buildStrategyPrompt(ANSWERS, 'STRUMENTI\nETF Mondo: Azioni | negoziabile | 100 quote | valore 12.000 €');
+    const withRow = strategyTexts(ANSWERS, 'STRUMENTI\nETF Nuovo: Azioni | negoziabile | 0 quote, mai comprato | valore 0 €');
+    const without = strategyTexts(ANSWERS, 'STRUMENTI\nETF Mondo: Azioni | negoziabile | 100 quote | valore 12.000 €');
     expect(withRow.system).toBe(without.system);
     expect(withRow.system).toContain('una riga «0 quote, mai comprato» è uno strumento già creato e mai acquistato: non è posseduto e non pesa nell\'allocazione, ma un sotto-target che gli corrisponde lo nomina in "instrument" con quel nome;');
   });
 
   it('carries the situation over the cashflow and the line that sizes the goals and the reserve on the block (owner, 2026-11-01)', () => {
-    const { system } = buildStrategyPrompt(ANSWERS, 'DATI');
-    expect(system).toContain('1. **La situazione** — cosa vedi nel portafoglio di oggi e nel cashflow (entrate e loro concentrazione, spesa, capacità di risparmio) rispetto a orizzonte, tolleranza e obiettivi (2-4 frasi).');
+    const { system } = strategyTexts(ANSWERS, 'DATI');
+    expect(system).toContain('1. **La situazione** — cosa vedi nel portafoglio di oggi e nel cashflow (entrate e loro concentrazione, spesa, capacità di risparmio) rispetto a orizzonte, tolleranza e obiettivi.');
     expect(system).toContain('I "monthlyContribution" degli obiettivi stanno dentro la mediana del risparmio mensile del blocco CASHFLOW 12 MESI (se la superano, dillo e perché); la riserva di liquidità si misura sulla spesa mensile mediana e sui conti liquidi del blocco.');
     // After the «Vincoli» element: money and exposure, the place of the reserve, then its size.
     expect(system).toMatch(/Vincoli: [^\n]*\nLe percentuali di `proposal`[^\n]*\nNella classe Liquidità [^\n]*\nI "monthlyContribution" degli obiettivi/);
@@ -171,11 +194,11 @@ describe('the revision prompt («Chiedi una modifica», 2026-10-20)', () => {
 
 describe('the three prompts', () => {
   it('keeps the strategy system byte-identical across users and puts the data in the user turn', () => {
-    const a = buildStrategyPrompt(ANSWERS, 'DATI A');
-    const b = buildStrategyPrompt({ ...ANSWERS, age: 60, broker: 'Altro' }, 'DATI B');
+    const a = strategyTexts(ANSWERS, 'DATI A');
+    const b = strategyTexts({ ...ANSWERS, age: 60, broker: 'Altro' }, 'DATI B');
     expect(a.system).toBe(b.system);
     // A structured answer since 2026-10-23: the fields are described, no fenced block is asked for.
-    expect(a.system).toContain('UN oggetto JSON con due campi, `markdown` e `proposal`');
+    expect(a.system).toContain('la risposta è UN oggetto JSON con il solo campo `proposal`');
     expect(a.system).not.toContain('```allocation-proposal');
     expect(a.system).toContain('"assetClass": chiave di classe');
     expect(a.userContent).toContain('DATI A');
@@ -188,7 +211,7 @@ describe('the three prompts', () => {
   // (`getPensionExtraDeductionCap`), which no block of the Consulente prints: named, never quantified.
   it('gives every agent the pension deduction ceiling the app uses', () => {
     const rule = "- La deduzione dei contributi a un fondo pensione ha un tetto ordinario di €5.300 l'anno dal 2026 (€5.164,57 fino al 2025): se parli del tetto ordinario, usa questa cifra e non un'altra. Chi ha iniziato a lavorare dal 2007 e nei primi cinque anni di adesione non ha usato tutto il tetto può dedurre di più nei vent'anni successivi: puoi dirlo, ma non quantificarlo, perché i dati non ne riportano la cifra.";
-    for (const system of [buildStrategyPrompt(ANSWERS, 'DATI').system, buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null).system]) {
+    for (const system of [strategyTexts(ANSWERS, 'DATI').system, buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null).system]) {
       expect(system).toContain(rule);
       expect(system).not.toContain("ha un tetto di €5.300");
       expect(system).not.toContain("se ne parli, usa questa cifra e non un'altra.");
@@ -202,6 +225,26 @@ describe('the three prompts', () => {
     expect(prompt.userContent).toContain('Borsa di riferimento: Borsa Italiana (Milano, XMIL) (broker Broker X). Politica dei proventi: ad accumulazione (reinveste i proventi). ESG: preferiti.');
     expect(prompt.userContent).toContain('Da evitare: niente leva');
     expect(prompt.system).toContain('```instrument-candidates');
+  });
+
+  // The numbers' request writes a sleeve's horizon and its maturity year in the "rationale" (2026-12-08): the search
+  // was sent to «il testo della strategia», which it has never been given. Mutation: the line without its why.
+  it('hands the search each sleeve\'s why — the horizon, the year a bond must mature by — and never points it to a text it does not read', () => {
+    const proposal: AllocationAdviceProposal = {
+      ...PROPOSAL,
+      classes: [
+        PROPOSAL.classes[0],
+        { assetClass: 'bonds', targetPercentage: 30, rationale: '', subTargets: [{ name: 'BTP a scadenza', targetPercentage: 100, rationale: "Paga l'acquisto del 2031: scadenza entro il 2031." }] },
+        { assetClass: 'commodity', targetPercentage: 10, rationale: 'Oro fisico, contro gli shock.', subTargets: [] },
+      ],
+    };
+    const prompt = buildInstrumentsPrompt(ANSWERS, proposal, 'STRUMENTI');
+    expect(prompt.userContent).toContain("bonds (Obbligazioni) › BTP a scadenza: 100% della classe | perché: Paga l'acquisto del 2031: scadenza entro il 2031.");
+    expect(prompt.userContent).toContain('con sotto-target "Materie Prime" | perché: Oro fisico, contro gli shock.');
+    // A sleeve with no why prints none.
+    expect(prompt.userContent).toContain('equity (Azioni) › All World: 100% della classe | strumento indicato dalla strategia: ETF Mondo\n');
+    expect(prompt.system).not.toContain('testo della strategia');
+    expect(prompt.system).toContain('il «perché» della riga del sotto-target dice quale orizzonte deve coprire');
   });
 
   // The Yahoo symbols (2026-11-19): in the block's shape, after the ticker, and asked in the contract.
@@ -262,21 +305,21 @@ describe('formatInterviewForPrompt (the IL COLLOQUIO block, 2026-11-08)', () => 
 });
 
 describe('the strategy, the review and the revision read the interview, system unchanged (2026-11-08)', () => {
-  it('the strategy prints the block right after the answers, closed by the line on «La situazione», only with a round', () => {
-    const without = buildStrategyPrompt(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW });
-    const withInterview = buildStrategyPrompt(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW, interview: TWO });
+  it('the strategy prints the block right after the answers, closed by the line that names both halves, only with a round', () => {
+    const without = strategyTexts(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW });
+    const withInterview = strategyTexts(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW, interview: TWO });
     expect(withInterview.system).toBe(without.system);
     const text = withInterview.userContent;
     expect(text.indexOf('--- RISPOSTE DEL PERCORSO ---')).toBeLessThan(text.indexOf('--- IL COLLOQUIO (2 tornate) ---'));
     expect(text.indexOf('--- IL COLLOQUIO (2 tornate) ---')).toBeLessThan(text.indexOf('sono esaustivi'));
-    expect(text).toContain('Tieni conto di queste risposte nella sezione «La situazione».');
-    expect(buildStrategyPrompt(ANSWERS, 'DATI', { interview: ONE }).userContent).toContain('--- IL COLLOQUIO (1 tornata) ---');
-    const skipped = buildStrategyPrompt(ANSWERS, 'DATI', { interview: { rounds: [], skipped: true } }).userContent;
+    expect(text).toContain('Tieni conto di queste risposte nella diagnosi e nella proposta.');
+    expect(strategyTexts(ANSWERS, 'DATI', { interview: ONE }).userContent).toContain('--- IL COLLOQUIO (1 tornata) ---');
+    const skipped = strategyTexts(ANSWERS, 'DATI', { interview: { rounds: [], skipped: true } }).userContent;
     expect(skipped).toContain("L'utente ha saltato il colloquio.");
     expect(skipped).not.toContain('--- IL COLLOQUIO');
     expect(skipped).not.toContain('Tieni conto di queste risposte');
     expect(without.userContent).not.toContain('colloquio');
-    expect(buildStrategyPrompt(ANSWERS, 'DATI', { interview: null }).userContent).toBe(buildStrategyPrompt(ANSWERS, 'DATI').userContent);
+    expect(strategyTexts(ANSWERS, 'DATI', { interview: null }).userContent).toBe(strategyTexts(ANSWERS, 'DATI').userContent);
   });
 
   it('the review prints the block after the answers without the closing line', () => {
@@ -345,7 +388,7 @@ describe('buildInterviewPrompt (the round\'s user turn and system, 2026-11-08)',
     expect(userContent).not.toContain('IL PIANO IN VIGORE');
     expect(userContent.endsWith('Leggi risposte e dati e scrivi la tornata come descritto nel contratto.')).toBe(true);
     // The same data intro the strategy prints: the two never drift.
-    const intro = buildStrategyPrompt(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW }).userContent.split('\n').find((line) => line.startsWith('Di seguito i dati'));
+    const intro = strategyTexts(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW }).userContent.split('\n').find((line) => line.startsWith('Di seguito i dati'));
     expect(userContent).toContain(intro);
   });
 
@@ -373,7 +416,7 @@ describe('buildInterviewPrompt (the round\'s user turn and system, 2026-11-08)',
 describe('the OBBLIGAZIONI block in the four contracts', () => {
   it('the interview asks what the bond part is for, the strategy ties each bond sub-target to a horizon, the search verifies and writes a duration, the review reports it', () => {
     expect(INTERVIEW_CONTRACT).toContain('Le obbligazioni: se il blocco OBBLIGAZIONI elenca titoli o ETF, o la classe dovrà avere peso nel piano, chiedi a cosa servono');
-    expect(buildStrategyPrompt(ANSWERS, 'DATI').system).toContain('Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l\'obiettivo che serve, o la stabilità del portafoglio');
+    expect(strategyTexts(ANSWERS, 'DATI').system).toContain('Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l\'obiettivo che serve, o la stabilità del portafoglio');
     const instruments = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system;
     expect(instruments).toContain('verifica anche la duration effettiva (o la scadenza media) di ogni ETF e scrivila in "duration" (anni)');
     expect(instruments).toContain('"duration"?: number (anni: la duration effettiva di un ETF obbligazionario, verificata)');
@@ -383,7 +426,7 @@ describe('the OBBLIGAZIONI block in the four contracts', () => {
   // Yahoo's duration proved wrong on real ETFs (owner, 2026-11-20): only the search writes a duration in figures.
   // Mutation that turns it red: the strategy's rule put back to «le duration degli ETF».
   it('only the instrument search writes a duration in figures: the interview and the strategy never do', () => {
-    const strategy = buildStrategyPrompt(ANSWERS, 'DATI').system;
+    const strategy = strategyTexts(ANSWERS, 'DATI').system;
     expect(strategy).toContain("non scrivere la duration di un ETF in numeri: la verifica il secondo agente con la ricerca web");
     expect(strategy).not.toContain('le duration degli ETF');
     expect(INTERVIEW_CONTRACT).toContain("mai una duration in numeri: il blocco non ne riporta");
@@ -391,19 +434,32 @@ describe('the OBBLIGAZIONI block in the four contracts', () => {
     expect(buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system).not.toContain('duration di Yahoo');
   });
 
+  // 2026-12-08, the supervisor's first real reading: its two serious points stood on what three rounds never asked —
+  // how much a dated purchase is, and until when an old instalment runs beside a new one.
+  // Mutation: the sentence dropped — the rounds spend their questions elsewhere and the strategy guesses the figure.
+  it('asks first the amount, the date and the overlap of a commitment the user names', () => {
+    expect(INTERVIEW_CONTRACT).toContain('Gli impegni con una data: quando le risposte o i dati nominano una spesa, un acquisto, una vendita o una rata che comincia o finisce');
+    expect(INTERVIEW_CONTRACT).toContain("chiedi PRIMA di ogni altra cosa quello che manca fra importo, data e fonte dei soldi");
+    // The real interview of 2026-12-08 learned of a sale in its last round and asked what, never by when: the
+    // report then had to leave the date as an open question, and the supervisor found the months uncovered.
+    expect(INTERVIEW_CONTRACT).toContain("Un'entrata su cui il piano conta — il ricavato di una vendita, un'eredità, un premio — è un impegno con una data come gli altri: nella STESSA domanda chiedi quanto ed entro quando");
+    expect(INTERVIEW_CONTRACT).toContain('«Non lo so ancora»');
+    expect(INTERVIEW_CONTRACT).toContain('fino a quando convivono');
+  });
+
   // A goal with a date and an amount wants a known sum on that date (owner, 2026-11-20): a government bond held to
   // maturity, an ETF only when the user chose it. Mutation that turns it red: any of the three rules left out.
   it('a goal with a date and an amount: the interview offers a bond to maturity, the strategy proposes it, the search finds one by that year', () => {
     expect(INTERVIEW_CONTRACT).toContain("fra le opzioni c'è un titolo singolo che scade vicino a quella data, tenuto a scadenza");
-    const strategy = buildStrategyPrompt(ANSWERS, 'DATI').system;
+    const strategy = strategyTexts(ANSWERS, 'DATI').system;
     expect(strategy).toContain("proponi per lui un titolo di Stato tenuto a scadenza (un BTP, o un BTP€i se la cifra va protetta dall'inflazione) che scade entro l'anno dell'obiettivo");
     expect(strategy).toContain("lo proponi solo se l'utente nel colloquio ha scelto gli ETF per quell'obiettivo, e allora dici in una riga cosa perde");
-    expect(buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system).toContain("che scadono entro l'anno nominato dal testo della strategia, mai dopo, il più vicino a quell'anno per primo");
+    expect(buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system).toContain("che scadono entro l'anno nominato nel «perché» della riga del sotto-target, mai dopo, il più vicino a quell'anno per primo");
   });
 
   it('the data intro names OBBLIGAZIONI among the exhaustive blocks, with and without the cashflow block', () => {
-    expect(buildStrategyPrompt(ANSWERS, 'DATI', { cashflowBlock: '--- CASHFLOW 12 MESI (x) ---\nX' }).userContent).toContain('MUTUI, FAMIGLIA, OBBLIGAZIONI, PIANO DI ACCUMULO e CASHFLOW 12 MESI sono esaustivi');
-    expect(buildStrategyPrompt(ANSWERS, 'DATI').userContent).toContain('FAMIGLIA, OBBLIGAZIONI e PIANO DI ACCUMULO sono esaustivi.');
+    expect(strategyTexts(ANSWERS, 'DATI', { cashflowBlock: '--- CASHFLOW 12 MESI (x) ---\nX' }).userContent).toContain('MUTUI, FAMIGLIA, OBBLIGAZIONI, PIANO DI ACCUMULO e CASHFLOW 12 MESI sono esaustivi');
+    expect(strategyTexts(ANSWERS, 'DATI').userContent).toContain('FAMIGLIA, OBBLIGAZIONI e PIANO DI ACCUMULO sono esaustivi.');
   });
 });
 
@@ -478,7 +534,7 @@ describe('formatPreviousPathsForPrompt', () => {
     expect(text).toContain('Proposta di allora: nessuna (percorso fallito alla fase strategy)');
   });
 
-  it('rides in the interview after the plan in force and before the previous rounds, and in the strategy before the closing instruction; system unchanged', () => {
+  it('rides in the interview after the plan in force and before the previous rounds, and closes the strategy\'s context; system unchanged', () => {
     const previous = { paths: [pathDoc()], archiveRead: true };
     const base = { cashflowBlock: '--- CASHFLOW 12 MESI (x) ---\nX', priorPlan: PRIOR, previousRounds: TWO.rounds, roundNumber: 3 };
     const interview = buildInterviewPrompt(ANSWERS, 'DATI', { ...base, previousPaths: previous });
@@ -491,15 +547,15 @@ describe('formatPreviousPathsForPrompt', () => {
     expect(interview.system).toBe(buildInterviewPrompt(ANSWERS, 'DATI', base).system);
     expect(buildInterviewPrompt(ANSWERS, 'DATI', base).userContent).not.toContain('I PERCORSI PRECEDENTI');
 
-    const strategy = buildStrategyPrompt(ANSWERS, 'DATI', { priorPlan: PRIOR, previousPaths: previous });
-    expect(strategy.userContent).toMatch(/--- IL PIANO IN VIGORE[\s\S]*--- I PERCORSI PRECEDENTI[\s\S]*Proposta di allora: S\. — Azioni 60% · Obbligazioni 40%\n\nProponi l'allocazione ottimale/);
-    expect(strategy.system).toBe(buildStrategyPrompt(ANSWERS, 'DATI').system);
-    expect(buildStrategyPrompt(ANSWERS, 'DATI', { priorPlan: PRIOR }).userContent).not.toContain('I PERCORSI PRECEDENTI');
+    const strategy = strategyTexts(ANSWERS, 'DATI', { priorPlan: PRIOR, previousPaths: previous });
+    expect(strategy.userContent).toMatch(/--- IL PIANO IN VIGORE[\s\S]*--- I PERCORSI PRECEDENTI[\s\S]*Proposta di allora: S\. — Azioni 60% · Obbligazioni 40%$/);
+    expect(strategy.system).toBe(strategyTexts(ANSWERS, 'DATI').system);
+    expect(strategyTexts(ANSWERS, 'DATI', { priorPlan: PRIOR }).userContent).not.toContain('I PERCORSI PRECEDENTI');
   });
 
   it('the interview and the strategy contracts carry the reading rule: a change since then is a question, an emotion in the words is said with its sentence, never judged', () => {
     expect(INTERVIEW_CONTRACT).toContain("- Se ci sono PERCORSI PRECEDENTI, confronta le risposte di oggi con quelle di allora — tolleranza, orizzonte, obiettivi, strumenti da tenere: un cambiamento che i dati non spiegano è una domanda, e nel `why` citi la risposta di allora e quella di oggi. Se nelle parole dell'utente, di allora o di oggi, leggi paura, fretta o euforia, dillo nella `note` con la frase che te lo fa pensare, senza giudicare, e chiedi se è il momento giusto per cambiare piano.");
-    expect(buildStrategyPrompt(ANSWERS, 'DATI').system).toContain("Se ci sono PERCORSI PRECEDENTI, «La situazione» dice cosa è cambiato rispetto ad allora — tolleranza, orizzonte, obiettivi, strumenti da tenere — e se il cambiamento nasce dai fatti (reddito, patrimonio, famiglia, obiettivi) o dalle parole dell'utente: se nelle sue parole, di allora o di oggi, leggi paura, fretta o euforia, nominale citando la frase che te lo fa pensare, senza giudicare; un piano che cambia direzione per emozione lo dice e propone il passo più piccolo che la rispetta.");
+    expect(strategyTexts(ANSWERS, 'DATI').system).toContain("Se ci sono PERCORSI PRECEDENTI, «La situazione» dice cosa è cambiato rispetto ad allora — tolleranza, orizzonte, obiettivi, strumenti da tenere — e se il cambiamento nasce dai fatti (reddito, patrimonio, famiglia, obiettivi) o dalle parole dell'utente: se nelle sue parole, di allora o di oggi, leggi paura, fretta o euforia, nominale citando la frase che te lo fa pensare, senza giudicare; un piano che cambia direzione per emozione lo dice e propone il passo più piccolo che la rispetta.");
   });
 });
 
@@ -514,7 +570,7 @@ describe('leverage, the two jobs of the bonds and where the reserve sits', () =>
   };
 
   it('the strategy weighs both jobs, says where the reserve sits and keeps money and exposure apart', () => {
-    const { system } = buildStrategyPrompt(ANSWERS, 'DATI');
+    const { system } = strategyTexts(ANSWERS, 'DATI');
     expect(system).toContain('Le obbligazioni fanno due lavori');
     expect(system).toContain("può essere zero, ma è una scelta da motivare, non un'omissione");
     expect(system).toContain("quella gamba non dà una cifra a una data e non serve un obiettivo con una scadenza.");
@@ -614,7 +670,7 @@ describe('the PIANO DI ACCUMULO block', () => {
   });
 
   it('names the block among the exhaustive ones in both data intros', () => {
-    expect(buildStrategyPrompt(ANSWERS, 'DATI').userContent).toContain('OBBLIGAZIONI e PIANO DI ACCUMULO sono esaustivi.');
+    expect(strategyTexts(ANSWERS, 'DATI').userContent).toContain('OBBLIGAZIONI e PIANO DI ACCUMULO sono esaustivi.');
     expect(buildInterviewPrompt(ANSWERS, 'DATI', { cashflowBlock: 'X', priorPlan: null, previousRounds: [], roundNumber: 1 }).userContent)
       .toContain('OBBLIGAZIONI, PIANO DI ACCUMULO e CASHFLOW 12 MESI sono esaustivi.');
   });
@@ -632,7 +688,7 @@ describe('the PIANO DI ACCUMULO block', () => {
   it('keeps system byte-identical across users and with or without the block (strategy, review, revision)', () => {
     const block = formatAccumulationPlanForPrompt({ read: true, plan: RUNNING });
     const other = { ...ANSWERS, age: 60 };
-    expect(buildStrategyPrompt(ANSWERS, `DATI\n\n${block}`).system).toBe(buildStrategyPrompt(other, 'DATI').system);
+    expect(strategyTexts(ANSWERS, `DATI\n\n${block}`).system).toBe(strategyTexts(other, 'DATI').system);
     const review = buildReviewPrompt(ANSWERS, 'S', 'I', null, { accumulationPlan: block });
     expect(review.system).toBe(buildReviewPrompt(other, 'S2', 'I2', null).system);
     expect(review.system).not.toContain('ETF ornitorinco');
@@ -640,10 +696,10 @@ describe('the PIANO DI ACCUMULO block', () => {
     expect(revision.system).toBe(buildRevisionPrompt(other, 'S2', 'I2', null, 'R2', ['y']).system);
   });
 
-  it('the strategy\'s section 5 and the review\'s section 6 carry the path in words, from the cashflow, with no table', () => {
-    const strategy = buildStrategyPrompt(ANSWERS, 'DATI').system;
+  it('the proposal\'s section 4 and the review\'s section 6 carry the path in words, from the cashflow net of the commitments, with no table', () => {
+    const strategy = strategyTexts(ANSWERS, 'DATI').system;
     // 2026-12-08: the time to reach the targets left the strategy (the duration is the operating plan's, the rule below).
-    expect(strategy).toContain("5. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI (senza quel blocco non stimare la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli. Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.");
+    expect(strategy).toContain("4. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI tolti gli impegni che la diagnosi elenca nel periodo (senza quel blocco non stimare la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli. Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.");
     expect(strategy).toContain('poi come arrivarci');
     expect(strategy).toContain('con la rata mensile come ordine di grandezza');
     const review = buildReviewPrompt(ANSWERS, 'S', 'I', null).system;
@@ -726,6 +782,31 @@ describe('formatOperatingPlanFacts and buildPlanPrompt', () => {
     expect(text).toContain('Fondi monetari (si possono vendere, mai comprare):\nnessuno');
   });
 
+  // 2026-12-08: a certain outflow is held aside on top of the reserve, and a reserve short of money says what the
+  // first instalments do. Mutation: the distance from the reserve printed without the outflows.
+  it('prints the outflows held aside, the money the plan does not spend and what the first instalments do', () => {
+    const heldAside = [{ label: 'Spese del rogito', amountEur: 4000, dateIso: '2027-01-15' }];
+    const lines = block({ heldAside }).split('\n');
+    expect(lines).toContain('Uscite certe ancora da pagare dal conto, tenute da parte oltre la riserva: Spese del rogito €4.000 entro il 15/01/2027.');
+    expect(lines).toContain("Riserva di liquidità dell'allocazione proposta: €10.000. Con le uscite certe il piano non spende €14.000: mancano €2.000.");
+    expect(lines).toContain("Finché manca qualcosa le rate non comprano: prima le vendite del mese, poi i versamenti ricostituiscono quello che manca, e il piano compra dal mese dopo. Le rate che servono le conta l'app.");
+    const above = block({ heldAside: [{ ...heldAside[0], amountEur: 500 }] });
+    expect(above).toContain('Con le uscite certe il piano non spende €10.500: sopra ci sono €1.500.');
+    expect(above).not.toContain('Finché manca qualcosa');
+    // Without an outflow the reserve's line is the one it was; short of money it gains the instalments' line.
+    expect(block()).not.toContain('Uscite certe');
+    expect(block({ investmentAccount: null, accountsEur: 7000 })).toContain('Finché manca qualcosa le rate non comprano');
+  });
+
+  it('the contracts count a lot on the months the plan buys, keep the keys out of the sentences and name the outflows', () => {
+    expect(PLAN_CONTRACT).toContain('il suo peso × il versamento × i mesi in cui il piano compra — quelli che restano tolte le rate che ricostituiscono la riserva —');
+    expect(PLAN_CONTRACT).toContain('chiama ogni strumento con il suo nome: le chiavi stanno solo in "ref" e in "reinvestInto"');
+    expect(PLAN_CONTRACT).toContain('"reviewMonth" cade in un mese in cui il piano compra');
+    const strategy = strategyTexts(ANSWERS, 'P').system;
+    expect(strategy).toContain('"plannedOutflows"?: [ { "label": string, "amountEur": number, "dateIso": "YYYY-MM-DD" } ]');
+    expect(strategy).toContain('La riserva di liquidità NON comprende le uscite di "plannedOutflows"');
+  });
+
   // Owner, 2026-11-23: a bond's lot in QUOTES, the unit `sellQuantity` is written in. Mutation: `lot.minNominal` printed.
   it("prints a single bond's lot in quotes, before «DA TENERE» and the weight, and none on an ETF", () => {
     const lot = (minUnits: number, stepUnits: number, perUnit = 1) => ({ minUnits, stepUnits, minNominal: minUnits * perUnit, stepNominal: stepUnits * perUnit });
@@ -767,7 +848,7 @@ describe('formatOperatingPlanFacts and buildPlanPrompt', () => {
   it('both contracts carry the rule of the final premium, the same words for every user', () => {
     expect(PLAN_CONTRACT).toContain("- Un'obbligazione con «premio finale» lo paga a scadenza solo sulle quote indicate nel blocco");
     expect(PLAN_CONTRACT).not.toMatch(/premio finale»?[^.]*\d/);
-    const strategy = buildStrategyPrompt(ANSWERS, 'P').system;
+    const strategy = strategyTexts(ANSWERS, 'P').system;
     expect(strategy).toContain('Un titolo con «premio finale» lo perde sulle unità vendute prima della scadenza e non lo matura su un nuovo acquisto');
     const own = facts();
     own.held.S1 = { ...own.held.S1, premium: { units: 600, perUnitEur: 0.01 } };
@@ -871,10 +952,10 @@ describe("the user's instruments in the contracts and the prompts", () => {
 
   // Mutation that turned it red: the strategy's paragraph moved to the user content.
   it('the five contracts carry their rule, and no system changes with the user or the block', () => {
-    const strategy = buildStrategyPrompt(ANSWERS, `DATI\n\n${PINS}`).system;
+    const strategy = strategyTexts(ANSWERS, `DATI\n\n${PINS}`).system;
     expect(strategy).toContain('Il blocco «SCELTE DELL\'UTENTE SUI TARGET» elenca ciò che l\'utente ha fissato da sé in Impostazioni');
     expect(strategy).toContain('tieni il nome ESATTO del sotto-target e scrivi X in "instrument"; se lo ritieni inadatto dillo nel testo, ma resta quello.');
-    expect(strategy).toBe(buildStrategyPrompt(other, 'ALTRO').system);
+    expect(strategy).toBe(strategyTexts(other, 'ALTRO').system);
 
     const instruments = buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI', PINS).system;
     expect(instruments).toContain('"name" è il nome vero dello strumento, mai il codice.');
@@ -946,7 +1027,7 @@ describe("the user's instruments in the contracts and the prompts", () => {
 // ── Three limits seen on the real run of 2026-12-07 (every sub-target pinned and held, one a leveraged 90/60 fund) ──
 describe('the limits of the real run of 2026-12-07', () => {
   const systems = () => ({
-    strategy: buildStrategyPrompt(ANSWERS, 'DATI').system,
+    strategy: strategyTexts(ANSWERS, 'DATI').system,
     interview: buildInterviewPrompt(ANSWERS, 'DATI', { cashflowBlock: 'X', priorPlan: null, previousRounds: [], roundNumber: 1 }).system,
     instruments: buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system,
     review: buildReviewPrompt(ANSWERS, 'S', 'I', null).system,
@@ -997,5 +1078,290 @@ describe('the limits of the real run of 2026-12-07', () => {
     expect(PLAN_CONTRACT).toContain('in "summary" scrivi perché dura così: se il report non stima una durata, la durata non è uno scarto da scrivere in "departures"; se ne scrive una e la tua è diversa, dillo lì),');
     expect(PLAN_CONTRACT).not.toContain('il report non la stima, quindi');
     expect(PLAN_CONTRACT).toContain('"departures": [ string ] (dove il piano si discosta dal report o dalla strategia');
+  });
+});
+
+// ── 2026-12-08: what the report must not contradict or leave unsaid ─────────────────────────────
+describe('the saved listings, the inner weights and the names without notes', () => {
+  const listing = (overrides: Record<string, unknown>) => ({ name: 'ETF Mondo', ticker: 'MONDO.MI', type: 'etf', currency: 'EUR', currentPrice: 98.5, quantity: 10, ...overrides });
+
+  // A real report named a trading currency the saved listing does not have. Mutation: the block without the currency.
+  it('prints the listing the user holds each instrument on: ticker, currency, saved price', () => {
+    const block = formatSavedListings([
+      listing({}),
+      listing({ name: ' ETF Dollari ', ticker: 'DOLLARI.L', currency: 'usd', currentPrice: 512.3 }),
+      listing({ name: 'BTP Alfa', ticker: 'IT0000000001', type: 'bond', currentPrice: 99.2 }),
+      listing({ name: 'Conto', ticker: '', type: 'cash', currentPrice: 1 }),
+      listing({ name: 'ETF Venduto', ticker: 'VENDUTO.MI', quantity: 0 }),
+      listing({ name: 'ETF Mai comprato', ticker: 'NUOVO.MI', quantity: 0, createdEmpty: true }),
+    ]);
+    expect(block.split('\n')).toEqual([
+      "--- QUOTAZIONI SALVATE (il listino su cui l'utente tiene ogni strumento: ticker · valuta di negoziazione · ultimo prezzo salvato) ---",
+      'ETF Mondo · MONDO.MI · EUR · 98,5',
+      'ETF Dollari · DOLLARI.L · USD · 512,3',
+      'BTP Alfa · IT0000000001 · EUR',
+      'ETF Mai comprato · NUOVO.MI · EUR · 98,5',
+    ]);
+    expect(formatSavedListings([listing({ ticker: '', type: 'cash' })])).toBe('');
+  });
+
+  it('the review, the revision and the search read the block and the rule that goes with it', () => {
+    const rule = 'Il blocco QUOTAZIONI SALVATE dice su quale listino e in quale valuta l\'utente tiene ogni strumento';
+    const review = buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null, { listings: 'BLOCCO-QUOTAZIONI' });
+    expect(review.system).toContain(rule);
+    expect(review.userContent).toContain('BLOCCO-QUOTAZIONI');
+    const revision = buildRevisionPrompt(ANSWERS, 'S', 'I', null, 'REPORT', ['a'], { listings: 'BLOCCO-QUOTAZIONI' });
+    expect(revision.system).toContain(rule);
+    expect(revision.userContent).toContain('BLOCCO-QUOTAZIONI');
+    expect(buildInstrumentsPrompt(ANSWERS, PROPOSAL, 'STRUMENTI').system).toContain(rule);
+    expect(buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null).userContent).not.toContain('QUOTAZIONI');
+  });
+
+  // The held bond repeated as new (2026-12-08): the name carried «(posseduto, scad. …)».
+  it('the strategy and the review keep notes out of a sub-target\'s name and of its instrument', () => {
+    const rule = 'Il nome di un sotto-target e "instrument" non portano note fra parentesi';
+    expect(strategyTexts(ANSWERS, 'DATI').system).toContain(rule);
+    expect(buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null).system).toContain(rule);
+  });
+
+  it('the review names the inner weights that change and keeps the outflows the strategy wrote', () => {
+    const review = buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null, { innerWeights: ['Azioni › Mondo: dal 80% al 70% della classe, in euro da 48.000 € a 35.000 €.'] });
+    expect(review.system).toContain("Se nei dati c'è il blocco PESI INTERNI CHE CAMBIANO");
+    expect(review.system).toContain('"plannedOutflows" si ricopia dalla strategia');
+    expect(review.userContent).toContain("--- PESI INTERNI CHE CAMBIANO (calcolati dall'app sulla proposta qui sopra rispetto ai target di oggi: quello che «Applica» riscrive dentro le classi) ---\nAzioni › Mondo: dal 80% al 70% della classe, in euro da 48.000 € a 35.000 €.");
+    expect(buildReviewPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null, { innerWeights: [] }).userContent).not.toContain('PESI INTERNI');
+    expect(buildRevisionPrompt(ANSWERS, 'S', 'I', null, 'REPORT', ['a'], { innerWeights: ['RIGA'] }).userContent).toContain('PESI INTERNI CHE CAMBIANO');
+  });
+});
+
+// The strategy cut at its length limit after four minutes (2026-12-08): one call read a lived portfolio AND
+// turned it into numbers. Two calls now, on one context the cache answers the second time.
+// The proposal alone still ran past the 300 s on the real path of the same evening: deciding and writing in one
+// answer. Three calls now: the diagnosis, the numbers, the text.
+describe('the strategy in three requests: the diagnosis, the numbers, the text', () => {
+  const context = buildStrategyContext(ANSWERS, 'DATI', { cashflowBlock: CASHFLOW, interview: ONE });
+  const diagnosis = buildDiagnosisPrompt(context);
+  const proposal = buildProposalPrompt(context, 'TESTO DELLA DIAGNOSI');
+  const explanation = buildExplanationPrompt(context, 'TESTO DELLA DIAGNOSI', '\n```allocation-proposal\n{"summary":"S."}\n```\n');
+
+  // The two halves read the same bytes up to their contract: the proposal is written on the data the diagnosis
+  // read, in the same order. Mutation: a contract moved back into `system`.
+  it('both halves send the same system and the same shared block, byte for byte; each contract rides after it', () => {
+    expect(proposal.system).toBe(diagnosis.system);
+    expect(proposal.shared).toBe(diagnosis.shared);
+    expect(explanation.system).toBe(diagnosis.system);
+    expect(explanation.shared).toBe(diagnosis.shared);
+    expect(explanation.userContent.startsWith('# Cosa devi produrre')).toBe(true);
+    expect(explanation.userContent).not.toContain('RISPOSTE DEL PERCORSO');
+    expect(diagnosis.shared).toBe(context);
+    expect(diagnosis.system).not.toContain('# Cosa devi produrre');
+    expect(diagnosis.system).toContain('# Regole sui dati (non negoziabili)');
+    expect(diagnosis.userContent.startsWith('# Cosa devi produrre')).toBe(true);
+    expect(proposal.userContent.startsWith('# Cosa devi produrre')).toBe(true);
+    // Nothing of the user in what follows the shared block, the diagnosis apart.
+    expect(diagnosis.userContent).not.toContain('RISPOSTE DEL PERCORSO');
+    expect(proposal.userContent).not.toContain('RISPOSTE DEL PERCORSO');
+  });
+
+  it('the diagnosis reads and does not decide: six sections, no percentages, the sums with their terms', () => {
+    const text = diagnosis.userContent;
+    for (const section of ['1. **La situazione**', '2. **Gli orizzonti**', '3. **Le uscite in arrivo**', '4. **I vincoli**', '5. **Cosa regge e cosa no**', '6. **Le decisioni aperte**']) {
+      expect(text, section).toContain(section);
+    }
+    expect(text).toContain('qui non proponi percentuali, classi né strumenti');
+    // The production case: two instalments that coexist until a sale, read as one replacing the other.
+    expect(text).toContain('rate di mutui e prestiti che partono, finiscono o CONVIVONO per un periodo');
+    expect(text).toContain('Quando sommi o sottrai — due rate insieme, il risparmio tolti gli impegni — scrivi gli addendi');
+    expect(text).toContain('Un obiettivo con una data ma senza importo, o con un importo ma senza data, lo dici così');
+    expect(text).not.toContain('UN oggetto JSON');
+    expect(text.endsWith('Scrivi la diagnosi di questo investitore, come descritto.')).toBe(true);
+  });
+
+  it('the numbers start from the diagnosis, close its open decisions and write the proposal alone: no text, short reasons', () => {
+    const text = proposal.userContent;
+    expect(diagnosis.userContent).toContain('Questo è il primo di tre passi.');
+    expect(text).toContain('Questo è il secondo di tre passi.');
+    expect(text).toContain('Non riscriverla: parti da lì e chiudi ogni decisione aperta');
+    expect(text).toContain('Se una cifra della diagnosi contrasta con i dati, vincono i dati.');
+    expect(text).toContain('la risposta è UN oggetto JSON con il solo campo `proposal`');
+    expect(text).toContain('Ogni "rationale" è breve, una o due frasi');
+    expect(text).toContain("Dove le regole qui sotto dicono «di' nel testo» o «dillo», adesso prendi la decisione e annotala nel \"rationale\"");
+    expect(text).toContain('Per un obiettivo o un acquisto con una data decidi con che cosa si paga a quella data');
+    // The sections are the text's: the numbers' request never asks for them, nor for a `markdown` field.
+    expect(text).not.toContain('**Cosa cambia rispetto a oggi**');
+    expect(text).not.toContain('`markdown`');
+    // The rules are one list, read by both.
+    for (const rule of ['Vincoli: le "targetPercentage" delle classi senza "fixedAmount" sommano esattamente a 100', 'Le obbligazioni fanno due lavori', 'La riserva di liquidità NON comprende le uscite di "plannedOutflows"']) {
+      expect(text, rule).toContain(rule);
+      expect(explanation.userContent, rule).toContain(rule);
+    }
+    expect(text).toContain('--- LA DIAGNOSI (scritta da te nel primo passo, su questi stessi dati) ---\nTESTO DELLA DIAGNOSI\n\nDecidi i numeri');
+    // The reading of the previous paths is the diagnosis's: the proposal carries the plan in force only.
+    expect(text).not.toContain('Se ci sono PERCORSI PRECEDENTI');
+    expect(diagnosis.userContent).toContain('Se ci sono PERCORSI PRECEDENTI');
+  });
+
+  it('the text explains the numbers it is handed and never changes one: a number that does not hold is said, for the review', () => {
+    const text = explanation.userContent;
+    expect(text).toContain('Questo è il terzo di tre passi.');
+    expect(text).toContain('markdown, in prosa, nessun oggetto JSON e nessun blocco di codice');
+    expect(text).toContain('I numeri sono decisi: percentuali, importi, date e nomi li copi dalla proposta come sono.');
+    expect(text).toContain('dillo sotto «Rischi e revisione» con il fatto che lo contraddice');
+    for (const section of ["1. **L'allocazione proposta**", '2. **Casa, fondi pensione e illiquidi**', '3. **Obiettivi**', '4. **Cosa cambia rispetto a oggi**', '5. **Rischi e revisione**', '**Rispetto al piano precedente**']) {
+      expect(text, section).toContain(section);
+    }
+    expect(text).toContain("Per un obiettivo o un acquisto con una data di' con che cosa si paga a quella data");
+    expect(text).toContain('tolti gli impegni che la diagnosi elenca nel periodo');
+    expect(text).toContain("dove dicono «di' nel testo», «nel testo» o «dillo», il testo è questo");
+    expect(text).toContain(
+      '--- LA DIAGNOSI (scritta da te nel primo passo, su questi stessi dati) ---\nTESTO DELLA DIAGNOSI\n\n--- LA PROPOSTA IN NUMERI (decisa da te nel secondo passo: non si cambia) ---\n```allocation-proposal\n{"summary":"S."}\n```\n\nScrivi il testo della proposta'
+    );
+  });
+});
+
+// Twenty searches ran out on a lived portfolio before its last instruments (owner, 2026-12-08).
+describe('the instrument search in two requests', () => {
+  const WIDE: AllocationAdviceProposal = {
+    ...PROPOSAL,
+    classes: [
+      { assetClass: 'equity', targetPercentage: 60, rationale: '', subTargets: [{ name: 'Mondo', targetPercentage: 70 }, { name: 'Emergenti', targetPercentage: 30 }] },
+      { assetClass: 'bonds', targetPercentage: 30, rationale: '', subTargets: [{ name: 'Breve', targetPercentage: 50 }, { name: 'Lungo', targetPercentage: 50 }] },
+      { assetClass: 'commodity', targetPercentage: 10, rationale: '', subTargets: [] },
+    ],
+  };
+
+  it('splits the sleeves in the proposal\'s order, the first half rounded up; one sleeve leaves the second empty', () => {
+    const [first, second] = instrumentSleeveHalves(WIDE);
+    expect(first).toHaveLength(3);
+    expect(second).toHaveLength(2);
+    expect(first[0]).toContain('› Mondo: 70% della classe');
+    expect(second[0]).toContain('› Lungo: 50% della classe');
+    expect(second[1]).toContain('nessun sotto-target');
+    const one = { ...PROPOSAL, classes: [PROPOSAL.classes[0]] };
+    expect(instrumentSleeveHalves(one)).toEqual([[expect.stringContaining('› All World')], []]);
+  });
+
+  // Mutation: a half that prints every sleeve — both requests would search the same instruments twice.
+  it('each half prints its own sleeves under a header that says the others are another request\'s; the system does not change', () => {
+    const whole = buildInstrumentsPrompt(ANSWERS, WIDE, 'STRUMENTI');
+    const first = buildInstrumentsPrompt(ANSWERS, WIDE, 'STRUMENTI', '', 1);
+    const second = buildInstrumentsPrompt(ANSWERS, WIDE, 'STRUMENTI', '', 2);
+    expect(first.system).toBe(whole.system);
+    expect(second.system).toBe(whole.system);
+    expect(whole.userContent).toContain('--- SOTTO-TARGET DA COPRIRE ---');
+    expect(first.userContent).toContain("--- SOTTO-TARGET DA COPRIRE (parte 1 di 2: gli altri sotto-target della proposta li copre un'altra richiesta, non cercarli e non scriverli nel blocco) ---");
+    expect(second.userContent).toContain('--- SOTTO-TARGET DA COPRIRE (parte 2 di 2:');
+    expect(first.userContent).toContain('› Mondo');
+    expect(first.userContent).toContain('› Breve');
+    expect(first.userContent).not.toContain('› Lungo');
+    expect(second.userContent).toContain('› Lungo');
+    expect(second.userContent).not.toContain('› Mondo');
+    // Both halves read the whole holdings block: what is held is one list.
+    expect(first.userContent).toContain('STRUMENTI\nTrova gli strumenti');
+    expect(second.userContent).toContain('STRUMENTI\nTrova gli strumenti');
+  });
+});
+
+describe('the supervisor, its second reading and the correction it asks', () => {
+  const BLOCKS = { instrumentsMarkdown: 'TESTO DELLA RICERCA', candidates: null, listings: 'BLOCCO-QUOTAZIONI', exposure: 'BLOCCO-ESPOSIZIONE' };
+  const POINTS = [
+    { id: 'P1', what: 'Le due rate convivono.', why: 'Il risparmio è la metà.', verify: 'Rifare il conto fino alla vendita.', severity: 'grave' as const },
+    { id: 'P3', what: "L'acquisto non ha un importo.", why: 'Resta scoperto.', verify: 'Chiedere la cifra.', severity: 'medio' as const },
+  ];
+
+  it('reads the context, the search, the app\'s blocks and the report — its own system, never the Consulente\'s', () => {
+    const prompt = buildSupervisorPrompt('CONTESTO', 'IL REPORT', BLOCKS);
+    expect(prompt.system).toContain('Sei il supervisore del Consulente di Net Worth Tracker.');
+    expect(prompt.system).not.toContain('Sei il Consulente di Net Worth Tracker:');
+    expect(prompt.system).toContain("non il ragionamento di chi l'ha scritto");
+    const text = prompt.userContent;
+    expect(text.startsWith('CONTESTO\n\n--- STRUMENTI TROVATI (un altro agente, con ricerca web) ---\nTESTO DELLA RICERCA')).toBe(true);
+    expect(text).toContain("NOTA: la ricerca non ha prodotto un blocco strutturato valido; c'è solo il suo testo.");
+    expect(text.indexOf('BLOCCO-ESPOSIZIONE')).toBeLessThan(text.indexOf('--- IL REPORT DA RILEGGERE ---'));
+    expect(text.indexOf('BLOCCO-QUOTAZIONI')).toBeLessThan(text.indexOf('--- IL REPORT DA RILEGGERE ---'));
+    expect(text.endsWith('--- IL REPORT DA RILEGGERE ---\nIL REPORT\n\nRileggi il report e scrivi i punti, come descritto.')).toBe(true);
+    // The strategy's text and the diagnosis argue for the mistake: no slot for them.
+    expect(text).not.toContain('STRATEGIA PROPOSTA');
+    expect(text).not.toContain('LA DIAGNOSI');
+    expect(buildSupervisorPrompt('ALTRO', 'R2', { instrumentsMarkdown: 'X', candidates: null }).system).toBe(prompt.system);
+  });
+
+  // The owner's test case of 2026-12-08: each kind of mistake is named in the system. Mutation: a line dropped.
+  it('names the kinds of mistake that weigh most, the three severities and what is not a point', () => {
+    const { system } = buildSupervisorPrompt('C', 'R', BLOCKS);
+    for (const kind of [
+      "impegni che per un periodo CONVIVONO contati come se uno sostituisse l'altro",
+      'un obiettivo o un acquisto con una data ma senza importo',
+      'la rata o il risparmio mandati verso classi che nessun obiettivo chiede',
+      '«ci si arriva accumulando, senza vendere», senza dire in quanto tempo e con quale versamento',
+      'un premio a scadenza su più unità di quelle che il blocco OBBLIGAZIONI indica, o su un acquisto ancora da fare',
+    ]) {
+      expect(system, kind).toContain(kind);
+    }
+    // Owner, 2026-12-08: the saved code of a bond is the quoted one, and the premium is the app's count on the units
+    // bought at issue. The first wording asked the supervisor to doubt a premium «il cui codice salvato non lo
+    // prevede» — the very mistake of the report it was written against. Mutation: the old example back.
+    expect(system).not.toContain('codice salvato non lo prevede');
+    expect(system).toContain("Un fatto che l'app ha dato all'autore: il premio finale di un titolo del blocco OBBLIGAZIONI, sulle unità che il blocco indica.");
+    expect(system).toContain('È un punto invece un report che nega quel premio o lo mette in dubbio per via del codice.');
+    expect(system).toContain('«grave» se applicando così');
+    expect(system).toContain('«medio» se un conto o una scelta va rifatta');
+    expect(system).toContain('«lieve» per un\'imprecisione');
+    expect(system).toContain('Il piano operativo (versamento, mesi, quote, vendite) viene scritto DOPO di te');
+    // The first real reading (the mirror, 2026-12-08) flagged the ceiling the Consulente's core hands the author:
+    // the supervisor has the same fact, so the figure the app gave is never a point.
+    expect(system).toContain("Un fatto che l'app ha dato all'autore: il tetto ordinario di deduzione dei contributi a un fondo pensione è di €5.300 l'anno dal 2026 (€5.164,57 fino al 2025)");
+    expect(system).toContain('al massimo 12, quelli oltre vengono scartati');
+    expect(system).toContain('un report senza punti è una risposta buona quanto una lista');
+  });
+
+  it('the second reading carries the corrected report and the points sent to correction, and is told there is no other correction', () => {
+    const prompt = buildSupervisorRecheckPrompt('CONTESTO', 'REPORT CORRETTO', POINTS, BLOCKS);
+    expect(prompt.system).toContain('# La seconda lettura');
+    expect(prompt.system).toContain("Non ci sarà un'altra correzione");
+    expect(prompt.system).toContain('al massimo 4, quelli oltre vengono scartati');
+    expect(prompt.system).not.toContain('`summary`');
+    const text = prompt.userContent;
+    expect(text).toContain('--- IL REPORT DA RILEGGERE ---\nREPORT CORRETTO\n\n--- PUNTI MANDATI IN CORREZIONE (dalla tua prima lettura) ---\nP1 (grave) — Le due rate convivono. Perché pesa: Il risparmio è la metà. Da verificare: Rifare il conto fino alla vendita.\nP3 (medio) —');
+    expect(text.endsWith('Rileggi il report corretto e rispondi punto per punto, come descritto.')).toBe(true);
+  });
+
+  // The correction's first half (2026-12-08): the points checked on the data and what changes, in prose — the
+  // report is the next request's. Mutation: the half told to rewrite the report — it would spend the time twice.
+  it('the remedies read what the correction reads and are told to verify and decide, never to rewrite', () => {
+    const prompt = buildRemediesPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null, 'REPORT DI PRIMA', POINTS, { context: 'CONTESTO', listings: 'BLOCCO-QUOTAZIONI' });
+    expect(prompt.system.startsWith(buildReviewPrompt(ANSWERS, 'S', 'I', null).system)).toBe(true);
+    expect(prompt.system).toContain('# La verifica dei punti del supervisore');
+    expect(prompt.system).toContain('Sono ipotesi motivate, non ordini');
+    expect(prompt.system).toContain("In QUESTO passo non riscrivi il report e non scrivi l'oggetto di risposta");
+    expect(prompt.system).toContain('Chiudi con «Cosa cambia nella proposta»');
+    expect(prompt.system).toContain('Non introdurre cambi che nessun punto chiede.');
+    expect(prompt.system).not.toContain('# La correzione chiesta dal supervisore');
+    const text = prompt.userContent;
+    expect(text.startsWith('--- I DATI SU CUI È NATO IL REPORT ---\nCONTESTO\n\n--- STRATEGIA PROPOSTA (primo agente) ---\nSTRATEGIA')).toBe(true);
+    expect(text).toContain('--- IL REPORT DA CORREGGERE ---\nREPORT DI PRIMA\n\n--- I PUNTI DEL SUPERVISORE ---\nP1 (grave) — Le due rate convivono.');
+    expect(text).toContain('BLOCCO-QUOTAZIONI');
+    expect(text).not.toContain('LE CORREZIONI DECISE');
+    expect(text.endsWith('Verifica ogni punto del supervisore sui dati e scrivi le correzioni, come descritto.')).toBe(true);
+  });
+
+  it('the correction is the review\'s contract plus its addendum: it applies the remedies it reads, and the report says who asked', () => {
+    const prompt = buildCorrectionPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null, 'REPORT DI PRIMA', POINTS, 'P1: regge. Le due rate si sommano.', { context: 'CONTESTO', listings: 'BLOCCO-QUOTAZIONI' });
+    expect(prompt.system.startsWith(buildReviewPrompt(ANSWERS, 'S', 'I', null).system)).toBe(true);
+    expect(prompt.system).toContain('# La correzione chiesta dal supervisore');
+    expect(prompt.system).toContain('Li hai già verificati uno per uno sui dati nel passo precedente');
+    expect(prompt.system).not.toContain('# La verifica dei punti del supervisore');
+    expect(prompt.system).toContain('«Le correzioni del supervisore»: apri dicendo che il report è stato riletto da un secondo modello e corretto su sua richiesta');
+    expect(prompt.system).toContain('Non introdurre cambi che nessun punto chiede.');
+    const text = prompt.userContent;
+    expect(text.startsWith('--- I DATI SU CUI È NATO IL REPORT ---\nCONTESTO\n\n--- STRATEGIA PROPOSTA (primo agente) ---\nSTRATEGIA')).toBe(true);
+    expect(text).toContain('--- IL REPORT DA CORREGGERE ---\nREPORT DI PRIMA\n\n--- I PUNTI DEL SUPERVISORE ---\nP1 (grave) — Le due rate convivono.');
+    expect(text).toContain('--- LE CORREZIONI DECISE (scritte da te nel passo precedente, su questi stessi dati) ---\nP1: regge. Le due rate si sommano.');
+    expect(text).toContain('BLOCCO-QUOTAZIONI');
+    expect(text.endsWith('Riscrivi il report intero applicando le correzioni decise, come descritto.')).toBe(true);
+    // A path whose context is gone: the answers alone, as the review reads them.
+    const bare = buildCorrectionPrompt(ANSWERS, 'STRATEGIA', 'STRUMENTI', null, 'REPORT DI PRIMA', POINTS, 'P1: regge.').userContent;
+    expect(bare.startsWith('--- RISPOSTE DEL PERCORSO ---')).toBe(true);
+    expect(bare).not.toContain('I DATI SU CUI È NATO IL REPORT');
   });
 });

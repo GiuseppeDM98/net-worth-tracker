@@ -169,6 +169,29 @@ describe('buildAdvicePlan — a new plan from the operating plan', () => {
   });
 });
 
+// Owner, 2026-12-08: an outflow told with a date and an amount is held aside until it is paid.
+// Mutation that turns it red: the reserve left at the allocation's quota.
+describe('buildAdvicePlan — a certain outflow held aside', () => {
+  const outflow = (dateIso: string) => ({ label: 'Spese del rogito', amountEur: 3000, dateIso });
+  const base = () => buildAdvicePlan(input()).draft.liquidity.reserveEur;
+
+  it('raises the reserve by an outflow still to come, and says how to bring it back', () => {
+    const build = buildAdvicePlan(input({ plan: { ...storedPlan(), heldAside: [outflow('2026-12-15')] } }));
+    expect(build.draft.liquidity.reserveEur).toBe(base() + 3000);
+    const note = build.notes.map((text) => text.replace(/\u00a0/g, ' ')).find((text) => text.startsWith('La riserva tiene da parte'));
+    expect(note).toBe(`La riserva tiene da parte anche 3000,00 € per Spese del rogito, da pagare entro il 15/12/2026: dopo averli pagati riportala a ${base()},00 € con «Rivedi il piano».`);
+    expect(build.draft.advisorNotes).toContain(build.notes.find((text) => text.startsWith('La riserva tiene da parte')));
+  });
+
+  it('leaves the reserve where it is for an outflow whose date has passed, and says it counts it as paid', () => {
+    const build = buildAdvicePlan(input({ plan: { ...storedPlan(), heldAside: [outflow('2026-11-19')] } }));
+    expect(build.draft.liquidity.reserveEur).toBe(base());
+    expect(build.notes.map((text) => text.replace(/\u00a0/g, ' '))).toContain(
+      'Il report teneva da parte 3000,00 € per Spese del rogito entro il 19/11/2026: la data è passata e il piano li considera pagati. Se non lo sono, alza la riserva con «Rivedi il piano».'
+    );
+  });
+});
+
 describe('buildAdvicePlan — today\'s facts', () => {
   // Mutation that turns it red: keep the stored facts (reconcile against the plan's own instruments).
   it('an instrument sold since is dropped with its sentence, one bought since is a row at 0 named in the notes', () => {

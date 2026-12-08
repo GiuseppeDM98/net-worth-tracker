@@ -61,7 +61,7 @@ test.beforeEach(async ({ page }) => {
 test('a turn slides inside the card, nothing overflows, and a long page brings the card’s top back', async ({ page }) => {
   await plant('ready');
   await openReport(page, '?pagina=strumenti');
-  await expectPage(page, /^Pagina 3 di 10 · Gli strumenti/, 'strumenti');
+  await expectPage(page, /^Pagina 3 di 11 · Gli strumenti/, 'strumenti');
   await resetProbe(page);
 
   // «Avanti» at the bottom of the page: the card's top above the viewport when pressed.
@@ -69,7 +69,7 @@ test('a turn slides inside the card, nothing overflows, and a long page brings t
   await next.scrollIntoViewIfNeeded();
   await page.locator('#page-main').evaluate((main) => main.scrollBy(0, 400));
   await next.click();
-  await expectPage(page, /^Pagina 4 di 10/, 'obiettivi');
+  await expectPage(page, /^Pagina 4 di 11/, 'obiettivi');
   await atRest(page);
   const probe = await readProbe(page);
   expect(probe.transforms.some((transform) => transform !== 'none')).toBe(true);
@@ -82,7 +82,7 @@ test('a turn slides inside the card, nothing overflows, and a long page brings t
 test('two taps on «Avanti» in the same frame turn one page, and the leaving page is inert', async ({ page }) => {
   await plant('ready');
   await openReport(page);
-  await expectPage(page, /^Pagina 1 di 10/, 'copertina');
+  await expectPage(page, /^Pagina 1 di 11/, 'copertina');
   // Frame by frame during the turn: whether the leaving page was ever on screen with `inert`. Two clicks
   // in one task arrive before React re-renders, and the leaving page's «Avanti» keeps its own index (a
   // no-op on the new one): `inert` is what keeps every other control of the leaving page out of reach.
@@ -105,33 +105,33 @@ test('two taps on «Avanti» in the same frame turn one page, and the leaving pa
       button.click();
     });
   expect(await leftInert).toBe(true);
-  await expectPage(page, /^Pagina 2 di 10/, 'allocazione');
+  await expectPage(page, /^Pagina 2 di 11/, 'allocazione');
   await atRest(page);
-  await expectPage(page, /^Pagina 2 di 10/, 'allocazione');
+  await expectPage(page, /^Pagina 2 di 11/, 'allocazione');
 });
 
 test('«Indice» is a drawer of 44px rows; a row turns the page and its headline takes the focus', async ({ page }) => {
   await plant('ready');
   await openReport(page);
-  await expectPage(page, /^Pagina 1 di 10/, 'copertina');
+  await expectPage(page, /^Pagina 1 di 11/, 'copertina');
   await bookCard(page).getByRole('button', { name: 'Indice' }).click();
   const drawer = page.getByRole('dialog', { name: 'Vai a una pagina' });
   await expect(drawer).toBeVisible();
-  await expect(drawer).toContainText('Il report · 10 pagine');
+  await expect(drawer).toContainText('Il report · 11 pagine');
   const rows = drawer.locator('ol > li > button');
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(11);
   // Rounded: the drawer's rise leaves a sub-pixel (43,9999) on a row measured mid-animation.
   for (const height of await rows.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height))) expect(Math.round(height)).toBeGreaterThanOrEqual(44);
   await drawer.getByRole('button', { name: '7 · Rischi e revisione' }).click();
   await expect(drawer).toBeHidden();
-  await expectPage(page, 'Pagina 7 di 10 · Rischi e revisione', 'rischi');
+  await expectPage(page, 'Pagina 7 di 11 · Rischi e revisione', 'rischi');
   await expect(bookCard(page).getByText('Rischi e revisione', { exact: true })).toBeFocused();
 });
 
 test('the footer stacks the page’s buttons full width above «Indietro» · «Indice», every button 44px', async ({ page }) => {
   await plant('ready');
   await openReport(page, '?pagina=strumenti');
-  await expectPage(page, /^Pagina 3 di 10/, 'strumenti');
+  await expectPage(page, /^Pagina 3 di 11/, 'strumenti');
   // The boxes below are read one round trip at a time: taken while the page still enters or scrolls
   // they are not of the same instant, and a slow machine spreads them further (red once at 6 workers,
   // 2026-11-26). So the page at rest first.
@@ -147,8 +147,8 @@ test('the footer stacks the page’s buttons full width above «Indietro» · «
   for (const button of [next, back, index]) expect(button.height).toBeGreaterThanOrEqual(44);
 
   await card.getByRole('button', { name: 'Indice' }).click();
-  await page.getByRole('dialog', { name: 'Vai a una pagina' }).getByRole('button', { name: '10 · Applica' }).click();
-  await expectPage(page, 'Pagina 10 di 10 · Applica', 'applica');
+  await page.getByRole('dialog', { name: 'Vai a una pagina' }).getByRole('button', { name: '11 · Applica' }).click();
+  await expectPage(page, 'Pagina 11 di 11 · Applica', 'applica');
   // The turn slides and the drawer leaves: at rest again before the second set of boxes.
   await atRest(page);
   const apply =(await card.getByRole('button', { name: 'Applica alle impostazioni' }).boundingBox())!;
@@ -165,10 +165,10 @@ test.describe('under reduced motion', () => {
   test('the page appears in place and the headline takes the focus', async ({ page }) => {
     await plant('ready');
     await openReport(page);
-    await expectPage(page, /^Pagina 1 di 10/, 'copertina');
+    await expectPage(page, /^Pagina 1 di 11/, 'copertina');
     await resetProbe(page);
     await bookCard(page).getByRole('button', { name: 'Avanti' }).click();
-    await expectPage(page, /^Pagina 2 di 10/, 'allocazione');
+    await expectPage(page, /^Pagina 2 di 11/, 'allocazione');
     await expect(bookCard(page).getByText("L'allocazione proposta", { exact: true })).toBeFocused();
     const probe = await readProbe(page);
     expect(probe.transforms.every((transform) => transform === 'none')).toBe(true);

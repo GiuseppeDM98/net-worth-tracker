@@ -9,6 +9,7 @@ import {
   assignSections,
   bookIndexOf,
   bookPageUrl,
+  bookTextOf,
   buildBookPages,
   normalizeHeading, revisionReplyOf,
   splitReportSections,
@@ -187,6 +188,20 @@ describe('buildBookPages', () => {
     expect(cover).toMatchObject({ title: 'In una frase', text: 'La proposta regge.', generated: true });
   });
 
+  // The strategy is three requests (2026-12-08): «La situazione» is the diagnosis's, and the numbers land before
+  // their text. Mutation: the book of a path stopped before its report reading the proposal's text alone.
+  it('the text of a path without a report is the diagnosis, then the proposal\'s text once it is written', () => {
+    const diagnosis = { markdown: '## La situazione\nA.' };
+    expect(bookTextOf({ report: { markdown: 'R.' }, diagnosis, strategy: { markdown: 'S.' } })).toEqual({ markdown: 'R.', source: 'report' });
+    expect(bookTextOf({ report: null, diagnosis, strategy: { markdown: '## Obiettivi\nB.' } })).toEqual({ markdown: '## La situazione\nA.\n\n## Obiettivi\nB.', source: 'strategy' });
+    // The numbers without their text, and a diagnosis alone: the diagnosis is the text.
+    expect(bookTextOf({ report: null, diagnosis, strategy: { markdown: '' } })).toEqual({ markdown: '## La situazione\nA.', source: 'strategy' });
+    expect(bookTextOf({ report: null, diagnosis, strategy: null })).toEqual({ markdown: '## La situazione\nA.', source: 'strategy' });
+    // A document of before the diagnosis existed, and one with nothing written.
+    expect(bookTextOf({ report: null, strategy: { markdown: 'S.' } })).toEqual({ markdown: 'S.', source: 'strategy' });
+    expect(bookTextOf({ report: null, diagnosis: null, strategy: null })).toEqual({ markdown: null, source: null });
+  });
+
   it('a strategy alone: the cover «La situazione», no «modifica»', () => {
     const pages = buildBookPages({
       ...FULL,
@@ -232,6 +247,25 @@ describe('buildBookPages', () => {
     const plan = buildBookPages({ ...FULL, hasPlan: true }).find((page) => page.id === 'piano');
     expect(plan).toMatchObject({ title: 'Il piano operativo', text: null, generated: true });
     expect(ids(FULL)).not.toContain('piano');
+  });
+
+  // 2026-12-08. Mutation: the page shown only with a reading — a report nobody reread would have no place to ask one.
+  it('the supervisor is the page after rischi, on a report that can be reread; accented only with a reading', () => {
+    expect(ids({ ...FULL, hasSupervisor: true })).toEqual(['copertina', 'allocazione', 'strumenti', 'obiettivi', 'ruoli', 'passi', 'rischi', 'supervisore', 'colloquio', 'modifica', 'applica']);
+    const absent = buildBookPages({ ...FULL, hasSupervisor: true }).find((page) => page.id === 'supervisore');
+    expect(absent).toMatchObject({ title: 'Il supervisore', text: null, generated: false });
+    const read = buildBookPages({ ...FULL, hasSupervisor: true, supervisorRead: true }).find((page) => page.id === 'supervisore');
+    expect(read?.generated).toBe(true);
+    expect(ids(FULL)).not.toContain('supervisore');
+  });
+
+  // Mutation: the alias removed — the Consulente's answer to the supervisor's points would land on the cover, far from the points.
+  it('the section the correction writes, «Le correzioni del supervisore», is read on the supervisor’s page under its own heading', () => {
+    const corrected = SEVEN_ATX.replace("## 2. L'allocazione proposta", "## Le correzioni del supervisore\nP1: le due rate ora sono sommate.\n## 2. L'allocazione proposta");
+    const pages = buildBookPages({ ...FULL, markdown: corrected, hasSupervisor: true, supervisorRead: true });
+    expect(pages.find((page) => page.id === 'supervisore')?.text).toBe('## Le correzioni del supervisore\n\nP1: le due rate ora sono sommate.');
+    expect(pages.find((page) => page.id === 'copertina')?.text).not.toContain('P1');
+    expect(pages.map((page) => page.id).indexOf('supervisore')).toBe(pages.map((page) => page.id).indexOf('rischi') + 1);
   });
 
   it('the accent: never on colloquio, modifica, applica', () => {

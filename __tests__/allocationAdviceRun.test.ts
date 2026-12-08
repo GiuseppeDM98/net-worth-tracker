@@ -1,10 +1,10 @@
 /**
- * The Consulente's run (lib/server/allocationAdvice/run.ts): the model calls in order (the
- * operating plan the fourth since 2026-11-19)
- * with their models, efforts, tools and answer formats, the document persisted after every
- * stage, a proposal the schema refuses that fails the strategy, a `max_tokens` cut said in the
- * product's words, the review's proposal falling back to the strategy's, a paused turn resumed;
- * the operating plan (2026-11-19), the fourth request, which writes `operatingPlan` only.
+ * The Consulente's run (lib/server/allocationAdvice/run.ts): the model calls in order — the diagnosis and the
+ * proposal on one cached context, the search in two requests, the review, the supervisor with the correction
+ * and the second reading it may ask, the operating plan (2026-12-08) — with their models, efforts, tools and
+ * answer formats, the document persisted after every stage, a proposal the schema refuses that fails the
+ * strategy, a `max_tokens` cut said in the product's words, the review's proposal falling back to the
+ * strategy's, a paused turn resumed; the tail's stages, which write their own status and never the document's.
  * The SDK is answered by hand-written final messages (`beta.messages.stream(...).finalMessage()`);
  * a call no test answered THROWS, so no stage ever reaches the real API.
  */
@@ -14,7 +14,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { AllocationAdviceAnswers } from '@/lib/utils/allocationAdviceProposal';
 
 let firstWrite: unknown = null;
-const { setMock, patchMock, getMock, ytdMock, cashflowMock, profilesMock, archiveMock, historyMock, planMock, assetsMock, settingsMock, dailyMock } = vi.hoisted(() => ({
+const { setMock, patchMock, getMock, ytdMock, cashflowMock, profilesMock, archiveMock, historyMock, planMock, assetsMock, settingsMock, dailyMock, saveContextMock, readContextMock, contextStore } = vi.hoisted(() => ({
+  // The path's saved context (2026-12-08): what the diagnosis saved is what the calls after it read back.
+  contextStore: { text: null as string | null, path: null as Date | null },
+  saveContextMock: vi.fn(),
+  readContextMock: vi.fn(),
   // The daily archive's read (2026-11-30): thirty invented days unless a test says otherwise.
   dailyMock: vi.fn(async () =>
     Array.from({ length: 30 }, (_, index) => {
@@ -47,6 +51,8 @@ vi.mock('@/lib/server/allocationAdvice/store', () => ({
   getAllocationAdviceAdmin: getMock,
   archiveAllocationAdviceAdmin: archiveMock,
   listAllocationAdviceHistoryAdmin: historyMock,
+  saveAdviceContextAdmin: saveContextMock,
+  readAdviceContextAdmin: readContextMock,
 }));
 vi.mock('@/lib/server/allocationAdvice/accumulationPlan', () => ({ readAccumulationPlanForAdvice: planMock }));
 vi.mock('@/lib/services/assistantMonthContextService', () => ({ buildAssistantYtdContext: ytdMock, fetchCashflowBlockInputs: cashflowMock, fetchSettings: settingsMock }));
@@ -66,18 +72,36 @@ import {
   runAllocationAdviceStage,
   runInterviewRound,
   AllocationAdviceStageError,
+  ALLOCATION_ADVICE_DIAGNOSIS_MAX_TOKENS,
   ALLOCATION_ADVICE_INTERVIEW_MAX_TOKENS,
   ALLOCATION_ADVICE_MAX_CONTINUATIONS,
   ALLOCATION_ADVICE_MAX_TOKENS,
   ALLOCATION_ADVICE_PLAN_MAX_TOKENS,
+  ALLOCATION_ADVICE_SUPERVISOR_MAX_TOKENS,
+  ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES,
 } from '@/lib/server/allocationAdvice/run';
-import type { AllocationAdviceDocument, AllocationAdviceInterview, AllocationAdviceInterviewRound } from '@/types/allocationAdvice';
+import type { AllocationAdviceDocument, AllocationAdviceInterview, AllocationAdviceInterviewRound, AllocationAdviceSupervisor, SupervisorFinding } from '@/types/allocationAdvice';
 import {
   ALLOCATION_ADVICE_INSTRUMENTS_EFFORT,
   ALLOCATION_ADVICE_INSTRUMENTS_MODEL,
   ALLOCATION_ADVICE_STRATEGY_EFFORT,
   ALLOCATION_ADVICE_STRATEGY_MODEL,
+  ALLOCATION_ADVICE_SUPERVISOR_EFFORT,
+  ALLOCATION_ADVICE_SUPERVISOR_MODEL,
 } from '@/lib/constants/aiModels';
+import { correctionDue, nextTailStage, remediesDue } from '@/lib/utils/adviceSupervisor';
+
+// File-level, so it runs before every describe's own: the saved context starts empty and the two store
+// functions behave like the store (a test that needs a failure overrides them for itself).
+beforeEach(() => {
+  contextStore.text = null;
+  // The path every fixture of this file belongs to (`createdAt: NOW`): a test of another path's context moves it.
+  contextStore.path = NOW;
+  saveContextMock.mockReset();
+  readContextMock.mockReset();
+  saveContextMock.mockImplementation(async (_userId: string, text: string, pathCreatedAt: Date) => { contextStore.text = text; contextStore.path = pathCreatedAt; });
+  readContextMock.mockImplementation(async () => (contextStore.text === null ? null : { text: contextStore.text, pathCreatedAt: contextStore.path }));
+});
 
 const ANSWERS: AllocationAdviceAnswers = {
   age: 35,
@@ -124,9 +148,16 @@ function message(text: string, stopReason = 'end_turn', model = 'answered-model'
   };
 }
 
-const strategyText = (proposal: unknown) => JSON.stringify({ markdown: '# La situazione\nTesto strategia.', proposal });
+// The strategy's numbers answer with the proposal alone; its text is the next request's, in prose (2026-12-08).
+const strategyText = (proposal: unknown) => JSON.stringify({ proposal });
+const explanationText = '# La situazione\nTesto strategia.';
 const instrumentsText = '- All World: trovato.\n\n```instrument-candidates\n{"sleeves": [{"assetClass": "equity", "subTarget": "All World", "candidates": [{"name": "ETF Mondo", "exchange": "Borsa Italiana", "note": "ok"}]}]}\n```';
 const reviewText = (proposal: unknown) => JSON.stringify({ markdown: '# In una frase\nReport.', proposal });
+const diagnosisText = '# La situazione\nTesto diagnosi.';
+// The second half of the search: PROPOSAL has two sleeves, so a whole run searches twice.
+const instruments2Text = '- Obbligazioni: trovato.\n\n```instrument-candidates\n{"sleeves": [{"assetClass": "bonds", "subTarget": "Obbligazioni", "candidates": [{"name": "ETF Bond", "exchange": "Borsa Italiana", "note": "ok"}]}]}\n```';
+const point = (severity: SupervisorFinding['severity'], what: string) => ({ what, why: 'Perché pesa.', verify: 'Cosa verificare.', severity });
+const supervisorText = (findings: unknown[] = [], summary = 'Il report regge.') => JSON.stringify({ summary, findings });
 const planText = JSON.stringify({
   summary: 'Un anno di versamenti.',
   monthlyInflowEur: 500,
@@ -144,6 +175,23 @@ function answerWith(...messages: unknown[]) {
   return spy;
 }
 
+type RunRow = 'diagnosis' | 'strategy' | 'explanation' | 'instruments' | 'instruments2' | 'review' | 'supervisor' | 'plan';
+/** A whole run's answers in the order of its calls (eight with no correction); `over` replaces one by its row's name. */
+function runAnswers(over: Partial<Record<RunRow, unknown>> = {}): unknown[] {
+  return [
+    over.diagnosis ?? message(diagnosisText, 'end_turn', 'opus'),
+    over.strategy ?? message(strategyText(PROPOSAL), 'end_turn', 'opus'),
+    over.explanation ?? message(explanationText, 'end_turn', 'opus'),
+    over.instruments ?? message(instrumentsText, 'end_turn', 'sonnet', true),
+    over.instruments2 ?? message(instruments2Text, 'end_turn', 'sonnet', true),
+    over.review ?? message(reviewText(PROPOSAL), 'end_turn', 'opus'),
+    over.supervisor ?? message(supervisorText(), 'end_turn', 'fable'),
+    over.plan ?? message(planText, 'end_turn', 'opus'),
+  ];
+}
+/** Where each row's call sits in a run with no correction. */
+const AT = { diagnosis: 0, strategy: 1, explanation: 2, instruments: 3, instruments2: 4, review: 5, supervisor: 6, plan: 7 } as const;
+
 type Params = Record<string, unknown> & { output_config: { effort: string; format?: { type: string; schema: Record<string, unknown> } } };
 
 const NOW = new Date('2026-10-20T10:00:00.000Z');
@@ -157,6 +205,7 @@ const afterStrategy = (): AllocationAdviceDocument => ({
   createdAt: NOW,
   updatedAt: NOW,
   startedAt: NOW,
+  diagnosis: { markdown: diagnosisText, model: 'opus', finishedAt: NOW },
   strategy: { markdown: '# La situazione\nTesto strategia.', proposal: PROPOSAL as never, model: 'opus', finishedAt: NOW },
   instruments: null,
   report: null,
@@ -164,7 +213,13 @@ const afterStrategy = (): AllocationAdviceDocument => ({
   applied: null,
   interview: null,
 });
-const userTurn = (call: unknown[]) => String((call[0] as { messages: { content: string }[] }).messages[0].content);
+type TextBlock = { type: string; text: string; cache_control?: { type: string } };
+const contentOf = (call: unknown[]) => (call[0] as { messages: { content: string | TextBlock[] }[] }).messages[0].content;
+/** The user turn as the model reads it: one string, or the shared block then the stage's own. */
+const userTurn = (call: unknown[]) => {
+  const content = contentOf(call);
+  return typeof content === 'string' ? content : content.map((block) => block.text).join('\n');
+};
 
 describe('runAllocationAdvice', () => {
   beforeEach(() => {
@@ -181,17 +236,37 @@ describe('runAllocationAdvice', () => {
     assetsMock.mockResolvedValue([]);
   });
 
-  it('runs the stages in order (the operating plan the last), on their models, efforts and formats, with web search only for the instruments, and persists each', async () => {
+  it('runs the stages in order (the supervisor and the operating plan the last), on their models, efforts and formats, with web search only for the two searches, and persists each', async () => {
     const reviewed = { ...PROPOSAL, summary: 'Rivista.' };
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(reviewed), 'end_turn', 'opus'), message(planText, 'end_turn', 'opus'));
+    const calls = answerWith(...runAnswers({ review: message(reviewText(reviewed), 'end_turn', 'opus') }));
     assetsMock.mockResolvedValue([ORNITORINCO]);
     const stages: string[] = [];
 
     const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: (stage) => stages.push(stage), now: new Date('2026-10-20T10:00:00.000Z') });
 
-    expect(stages).toEqual(['context', 'strategy', 'instruments', 'review', 'plan']);
-    expect(calls).toHaveBeenCalledTimes(4);
-    const [strategyCall, instrumentsCall, reviewCall, planCall] = calls.mock.calls.map((call) => call[0] as unknown as Params);
+    // No point from the supervisor: neither the correction nor the second reading is asked.
+    expect(stages).toEqual(['context', 'diagnosis', 'strategy', 'explanation', 'instruments', 'instruments2', 'review', 'supervisor', 'plan']);
+    expect(calls).toHaveBeenCalledTimes(8);
+    const [diagnosisCall, strategyCall, explanationCall, instrumentsCall, instruments2Call, reviewCall, supervisorCall, planCall] = calls.mock.calls.map((call) => call[0] as unknown as Params);
+    // The diagnosis is prose: the strategy's model and effort, its own budget, no format.
+    expect(diagnosisCall.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
+    expect(diagnosisCall.max_tokens).toBe(ALLOCATION_ADVICE_DIAGNOSIS_MAX_TOKENS);
+    expect(diagnosisCall.output_config.effort).toBe(ALLOCATION_ADVICE_STRATEGY_EFFORT);
+    expect(diagnosisCall.output_config.format).toBeUndefined();
+    expect(diagnosisCall.tools).toBeUndefined();
+    // The supervisor: another model, its own effort and budget, a structured answer, no tool.
+    expect(supervisorCall.model).toBe(ALLOCATION_ADVICE_SUPERVISOR_MODEL);
+    expect(supervisorCall.max_tokens).toBe(ALLOCATION_ADVICE_SUPERVISOR_MAX_TOKENS);
+    expect(supervisorCall.output_config.effort).toBe(ALLOCATION_ADVICE_SUPERVISOR_EFFORT);
+    expect(Object.keys(supervisorCall.output_config.format?.schema.properties as object)).toEqual(['summary', 'findings']);
+    expect(supervisorCall.tools).toBeUndefined();
+    expect(supervisorCall.thinking).toEqual({ type: 'adaptive' });
+    for (const search of [instrumentsCall, instruments2Call]) {
+      expect(search.model).toBe(ALLOCATION_ADVICE_INSTRUMENTS_MODEL);
+      expect(search.tools).toEqual([{ type: 'web_search_20260209', name: 'web_search', max_uses: ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES }]);
+      expect(search.output_config.format).toBeUndefined();
+    }
+    expect(ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES).toBe(30);
     expect(planCall.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
     expect(planCall.max_tokens).toBe(ALLOCATION_ADVICE_PLAN_MAX_TOKENS);
     expect(planCall.output_config.effort).toBe(ALLOCATION_ADVICE_STRATEGY_EFFORT);
@@ -202,9 +277,16 @@ describe('runAllocationAdvice', () => {
     expect(strategyCall.tools).toBeUndefined();
     expect(strategyCall.fallbacks).toBe('default');
     expect(strategyCall.output_config.effort).toBe(ALLOCATION_ADVICE_STRATEGY_EFFORT);
-    // The strategy and the review answer as a structured output; the search cannot (citations).
+    // The strategy's numbers and the review answer as a structured output; the search cannot (citations).
     expect(strategyCall.output_config.format?.type).toBe('json_schema');
-    expect(Object.keys(strategyCall.output_config.format?.schema.properties as object)).toEqual(['markdown', 'proposal']);
+    expect(Object.keys(strategyCall.output_config.format?.schema.properties as object)).toEqual(['proposal']);
+    // The strategy's text: the same model and effort, in prose.
+    expect(explanationCall.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
+    expect(explanationCall.max_tokens).toBe(ALLOCATION_ADVICE_MAX_TOKENS);
+    expect(explanationCall.output_config.effort).toBe(ALLOCATION_ADVICE_STRATEGY_EFFORT);
+    expect(explanationCall.output_config.format).toBeUndefined();
+    expect(explanationCall.tools).toBeUndefined();
+    expect(Object.keys(reviewCall.output_config.format?.schema.properties as object)).toEqual(['markdown', 'proposal']);
     expect(instrumentsCall.model).toBe(ALLOCATION_ADVICE_INSTRUMENTS_MODEL);
     expect((instrumentsCall.tools as { type: string }[])[0].type).toBe('web_search_20260209');
     expect(instrumentsCall.output_config.effort).toBe(ALLOCATION_ADVICE_INSTRUMENTS_EFFORT);
@@ -214,24 +296,73 @@ describe('runAllocationAdvice', () => {
     expect(reviewCall.output_config.format?.type).toBe('json_schema');
 
     expect(document.status).toBe('ready');
+    expect(document.diagnosis).toMatchObject({ markdown: diagnosisText, model: 'opus' });
     expect(document.strategy?.proposal?.summary).toBe('Strategia.');
     expect(document.strategy?.markdown).toBe('# La situazione\nTesto strategia.');
     expect(document.strategy?.model).toBe('opus');
+    expect(document.strategy?.textPending).toBeUndefined();
     expect(document.instruments?.webSearchUsed).toBe(true);
-    expect(document.instruments?.candidates?.sleeves[0].candidates[0].name).toBe('ETF Mondo');
+    // The two halves are one result: both texts, both sleeves, the mark of the first half gone.
+    expect(document.instruments?.markdown).toBe('- All World: trovato.\n\n- Obbligazioni: trovato.');
+    expect(document.instruments?.candidates?.sleeves.map((sleeve) => sleeve.candidates[0].name)).toEqual(['ETF Mondo', 'ETF Bond']);
+    expect(document.instruments?.halvesDone).toBeUndefined();
     expect(document.report?.proposal?.summary).toBe('Rivista.');
     expect(document.report?.markdown).toBe('# In una frase\nReport.');
+    expect(document.supervisor).toMatchObject({ status: 'ready', summary: 'Il report regge.', findings: [], model: 'fable', canCorrect: true, correction: null, recheck: null, reportFinishedAt: document.report?.finishedAt });
+
+    // The two halves of the strategy: the same system, the same context as ONE cached block, each contract after it.
+    const [diagnosisBlocks, strategyBlocks] = [contentOf(calls.mock.calls[AT.diagnosis]), contentOf(calls.mock.calls[AT.strategy])] as TextBlock[][];
+    expect(diagnosisBlocks).toHaveLength(2);
+    // No cache breakpoint: the proposal's structured format changes the prefix, so the second half could never
+    // read what the first wrote (owner, 2026-12-08: no cache, the context read twice at full price).
+    expect(diagnosisBlocks[0]).toEqual({ type: 'text', text: contextStore.text });
+    expect(strategyBlocks[0]).toEqual(diagnosisBlocks[0]);
+    expect(strategyCall.system).toBe(diagnosisCall.system);
+    expect(strategyCall.thinking).toEqual(diagnosisCall.thinking);
+    expect(strategyBlocks[1].text).toContain(`--- LA DIAGNOSI (scritta da te nel primo passo, su questi stessi dati) ---\n${diagnosisText}`);
+    expect(strategyBlocks[1].cache_control).toBeUndefined();
+    // The text reads the same context, then the diagnosis and the numbers as their block.
+    const explanationBlocks = contentOf(calls.mock.calls[AT.explanation]) as TextBlock[];
+    expect(explanationBlocks[0]).toEqual(diagnosisBlocks[0]);
+    expect(explanationCall.system).toBe(diagnosisCall.system);
+    expect(explanationBlocks[1].text).toContain(`--- LA DIAGNOSI (scritta da te nel primo passo, su questi stessi dati) ---\n${diagnosisText}`);
+    expect(explanationBlocks[1].text).toContain(`--- LA PROPOSTA IN NUMERI (decisa da te nel secondo passo: non si cambia) ---\n\`\`\`allocation-proposal\n${JSON.stringify(document.strategy?.proposal)}\n\`\`\``);
+    // Saved once, by the diagnosis; read back by the numbers, the text and the supervisor, never built again.
+    expect(saveContextMock).toHaveBeenCalledTimes(1);
+    expect(saveContextMock).toHaveBeenCalledWith('u1', expect.stringContaining('--- RISPOSTE DEL PERCORSO ---'), document.createdAt);
+    expect(readContextMock).toHaveBeenCalledTimes(3);
+    // Every other call's user turn is one string.
+    for (const row of ['instruments', 'instruments2', 'review', 'supervisor', 'plan'] as const) expect(typeof contentOf(calls.mock.calls[AT[row]]), row).toBe('string');
 
     // Persisted whole at the start, then stage by stage.
     expect(setMock).toHaveBeenCalledTimes(1);
     expect(firstWrite).toMatchObject({ userId: 'u1', status: 'running', stage: 'context' });
     const patches = patchMock.mock.calls.map((call) => call[1] as Record<string, unknown>);
-    // The plan's two patches are `operatingPlan` alone, sent without moving `updatedAt` (2026-11-19).
-    expect(patches.map((patch) => Object.keys(patch).join('+'))).toEqual(['stage+status+error', 'strategy', 'stage+status+error', 'instruments', 'stage+status+error', 'report+status', 'operatingPlan', 'operatingPlan']);
-    expect(patches[5]).toMatchObject({ status: 'ready' });
-    expect(patches[6].operatingPlan).toMatchObject({ status: 'running', plan: null, error: null, reportFinishedAt: document.report?.finishedAt });
-    expect(patches[7].operatingPlan).toMatchObject({ status: 'ready', model: 'opus', plan: { months: 12, monthlyInflowEur: 500, usable: true, rows: [expect.objectContaining({ ref: 'S1', targetPercentage: 100 })] } });
-    for (const call of patchMock.mock.calls.slice(6)) expect(call[2]).toEqual({ keepUpdatedAt: true });
+    // The tail's patches are its own status alone, sent without moving `updatedAt` (2026-11-19, 2026-12-08).
+    expect(patches.map((patch) => Object.keys(patch).join('+'))).toEqual([
+      'stage+status+error', 'diagnosis',
+      'stage+status+error', 'strategy',
+      'stage+status+error', 'strategy',
+      'stage+status+error', 'instruments',
+      'stage+status+error', 'instruments',
+      'stage+status+error', 'report+status',
+      'supervisor', 'supervisor',
+      'operatingPlan', 'operatingPlan',
+    ]);
+    expect(patches.filter((patch) => 'stage' in patch).map((patch) => patch.stage)).toEqual(['diagnosis', 'strategy', 'explanation', 'instruments', 'instruments2', 'review']);
+    // The numbers are saved marked «text to come», with no text; the text's request writes it and the mark goes.
+    expect(patches[3].strategy).toMatchObject({ markdown: '', textPending: true });
+    expect(patches[5].strategy).toMatchObject({ markdown: explanationText });
+    expect(patches[5].strategy).not.toHaveProperty('textPending');
+    expect(patches[7].instruments).toMatchObject({ halvesDone: 1 });
+    expect(patches[9].instruments).not.toHaveProperty('halvesDone');
+    expect(patches[11]).toMatchObject({ status: 'ready' });
+    expect(patches[12].supervisor).toMatchObject({ status: 'running', findings: [], error: null });
+    expect(patches[14].operatingPlan).toMatchObject({ status: 'running', plan: null, error: null, reportFinishedAt: document.report?.finishedAt });
+    expect(patches[15].operatingPlan).toMatchObject({ status: 'ready', model: 'opus', plan: { months: 12, monthlyInflowEur: 500, usable: true, rows: [expect.objectContaining({ ref: 'S1', targetPercentage: 100 })] } });
+    // Every write names the path it belongs to (2026-12-08); the head's stamp `updatedAt`, the tail's keep it.
+    for (const call of patchMock.mock.calls.slice(0, 12)) expect(call[2]).toEqual({ pathCreatedAt: NOW });
+    for (const call of patchMock.mock.calls.slice(12)) expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
     expect(document.status).toBe('ready');
     expect(document.operatingPlan?.status).toBe('ready');
   });
@@ -239,23 +370,90 @@ describe('runAllocationAdvice', () => {
   // Mutation: the plan's failure let through runAllocationAdvice.
   it('a plan that fails leaves the run finished on its report', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    answerWith(message(strategyText(PROPOSAL)), message(instrumentsText), message(reviewText(PROPOSAL)), message('Non è un piano.'));
+    answerWith(...runAnswers({ plan: message('Non è un piano.') }));
     const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() });
     expect(document.status).toBe('ready');
     expect(document.report?.markdown).toBe('# In una frase\nReport.');
     expect(patchMock.mock.calls.at(-1)?.[1]).toMatchObject({ operatingPlan: { status: 'failed' } });
   });
 
+  // The supervisor never fails the run (owner, 2026-12-08). Mutation: its failure let through runAllocationAdvice,
+  // or written on the document's status.
+  it('a supervisor that fails leaves the run finished on its report, and the plan is still written', async () => {
+    const calls = answerWith(...runAnswers({ supervisor: message('Non è una lettura.') }));
+    const stages: string[] = [];
+    const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: (stage) => stages.push(stage) });
+    expect(calls).toHaveBeenCalledTimes(8);
+    expect(stages.slice(-2)).toEqual(['supervisor', 'plan']);
+    expect(document.status).toBe('ready');
+    expect(document.error).toBeNull();
+    expect(document.stage).toBe('review');
+    expect(document.supervisor).toMatchObject({ status: 'failed', error: expect.stringContaining('Il supervisore non ha scritto una lettura leggibile'), findings: [] });
+    expect(document.operatingPlan?.status).toBe('ready');
+    for (const call of patchMock.mock.calls) expect(call[1]).not.toMatchObject({ status: 'failed' });
+  });
+
+  // Owner, 2026-12-08: a point that is not «lieve» sends the report back ONCE, then a second reading says what
+  // was fixed; the plan is written on the corrected report. Mutation: the tail stopping at the supervisor.
+  it('a point that is not «lieve» asks the correction — its two halves — and the second reading, once each, before the plan', async () => {
+    const corrected = { ...PROPOSAL, summary: 'Corretta.' };
+    const findings = [point('lieve', 'Una formula ambigua.'), point('grave', 'Le due rate convivono.')];
+    const recheck = { outcomes: [{ id: 'P2', outcome: 'fixed', note: 'Ora le somma fino alla vendita.' }], newFindings: [point('medio', 'La correzione ha tolto la riserva.')] };
+    const answers = runAnswers({ supervisor: message(supervisorText(findings, 'Un conto non torna.'), 'end_turn', 'fable') });
+    const calls = answerWith(...answers.slice(0, 7), message('P2: regge. Le due rate si sommano fino alla vendita.', 'end_turn', 'opus'), message(reviewText(corrected), 'end_turn', 'opus'), message(JSON.stringify(recheck), 'end_turn', 'fable'), answers[7]);
+    const stages: string[] = [];
+    // The correction reads the document again before it writes: the one this run set, as it stands.
+    getMock.mockImplementation(async () => setMock.mock.calls.at(-1)?.[0] ?? null);
+
+    const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: (stage) => stages.push(stage), now: NOW });
+
+    expect(stages).toEqual(['context', 'diagnosis', 'strategy', 'explanation', 'instruments', 'instruments2', 'review', 'supervisor', 'remedies', 'correction', 'recheck', 'plan']);
+    expect(calls).toHaveBeenCalledTimes(11);
+    const [remediesCall, correctionCall, recheckCall] = [calls.mock.calls[7][0], calls.mock.calls[8][0], calls.mock.calls[9][0]] as unknown as Params[];
+    // The first half answers in prose, the second with the report's object.
+    expect(remediesCall.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
+    expect(remediesCall.output_config.format).toBeUndefined();
+    expect(correctionCall.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
+    expect(Object.keys(correctionCall.output_config.format?.schema.properties as object)).toEqual(['markdown', 'proposal']);
+    expect(recheckCall.model).toBe(ALLOCATION_ADVICE_SUPERVISOR_MODEL);
+    expect(Object.keys(recheckCall.output_config.format?.schema.properties as object)).toEqual(['outcomes', 'newFindings']);
+    // Only the point that is not «lieve» goes to the correction, with the context the report was born on.
+    for (const turn of [userTurn(calls.mock.calls[7]), userTurn(calls.mock.calls[8])]) {
+      expect(turn).toContain('--- I PUNTI DEL SUPERVISORE ---\nP2 (grave) — Le due rate convivono.');
+      expect(turn).not.toContain('Una formula ambigua.');
+      expect(turn.startsWith(`--- I DATI SU CUI È NATO IL REPORT ---\n${contextStore.text}`)).toBe(true);
+    }
+    // The rewrite reads what the first half decided.
+    expect(userTurn(calls.mock.calls[8])).toContain('--- LE CORREZIONI DECISE (scritte da te nel passo precedente, su questi stessi dati) ---\nP2: regge. Le due rate si sommano fino alla vendita.');
+    expect(userTurn(calls.mock.calls[9])).toContain('--- PUNTI MANDATI IN CORREZIONE (dalla tua prima lettura) ---\nP2 (grave) — Le due rate convivono.');
+
+    expect(document.status).toBe('ready');
+    expect(document.report?.proposal?.summary).toBe('Corretta.');
+    expect(document.revisions).toEqual([{ request: 'Correzione chiesta dal supervisore: Le due rate convivono.', at: expect.any(Date), by: 'supervisor' }]);
+    expect(document.supervisor).toMatchObject({ status: 'ready', summary: 'Un conto non torna.', remedies: { status: 'ready', model: 'opus' }, correction: { status: 'ready', model: 'opus' }, recheck: { status: 'ready', model: 'fable' }, reportFinishedAt: document.report?.finishedAt });
+    expect(document.supervisor?.findings).toEqual([
+      { id: 'P1', ...point('lieve', 'Una formula ambigua.') },
+      { id: 'P2', ...point('grave', 'Le due rate convivono.'), outcome: 'fixed', outcomeNote: 'Ora le somma fino alla vendita.' },
+      { id: 'P3', ...point('medio', 'La correzione ha tolto la riserva.'), pass: 2 },
+    ]);
+    // The new point of the second reading is flagged, never corrected: nothing more is due.
+    expect(correctionDue(document)).toBe(false);
+    expect(nextTailStage(document, [], { supervise: false, now: Date.now() })).toBeNull();
+    // The plan is the corrected report's.
+    expect(document.operatingPlan).toMatchObject({ status: 'ready', reportFinishedAt: document.report?.finishedAt });
+    for (const call of patchMock.mock.calls) expect(call[1]).not.toMatchObject({ status: 'failed' });
+  });
+
   it("keeps the strategy's proposal when the review's breaks a sum, and its markdown", async () => {
     const broken = { ...PROPOSAL, summary: 'Rotta.', classes: [{ ...PROPOSAL.classes[0], targetPercentage: 50 }, PROPOSAL.classes[1]] };
-    answerWith(message(strategyText(PROPOSAL)), message(instrumentsText), message(reviewText(broken)));
+    answerWith(...runAnswers({ review: message(reviewText(broken)) }));
     const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() });
     expect(document.report?.proposal?.summary).toBe('Strategia.');
     expect(document.report?.markdown).toBe('# In una frase\nReport.');
   });
 
   it('fails the run when the strategy answers no readable proposal, and persists the failure', async () => {
-    answerWith(message('Solo testo.'));
+    answerWith(message(diagnosisText), message('Solo testo.'));
     await expect(runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'strategy', retryable: true });
     const last = patchMock.mock.calls.at(-1)?.[1] as Record<string, unknown>;
     expect(last).toMatchObject({ status: 'failed', stage: 'strategy' });
@@ -263,8 +461,14 @@ describe('runAllocationAdvice', () => {
   });
 
   it('fails the strategy on a proposal whose classes do not sum to 100 (a bound the API does not enforce)', async () => {
-    answerWith(message(strategyText({ ...PROPOSAL, classes: [PROPOSAL.classes[0]] })));
+    answerWith(message(diagnosisText), message(strategyText({ ...PROPOSAL, classes: [PROPOSAL.classes[0]] })));
     await expect(runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'strategy', retryable: true, message: expect.stringMatching(/proposta leggibile/) });
+  });
+
+  it('fails the diagnosis that wrote nothing, retryable, on its own stage', async () => {
+    answerWith(message(''));
+    await expect(runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'diagnosis', retryable: true, message: expect.stringMatching(/non ha scritto la diagnosi/) });
+    expect(patchMock.mock.calls.at(-1)?.[1]).toMatchObject({ status: 'failed', stage: 'diagnosis' });
   });
 
   it("says a max_tokens cut and a refusal in the product's words", async () => {
@@ -283,14 +487,25 @@ describe('runAllocationAdvice', () => {
     const envelope = { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } };
     const overloaded = Anthropic.APIError.generate(529, envelope, 'Overloaded', new Headers());
     vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream').mockReturnValueOnce({ finalMessage: () => Promise.reject(overloaded) } as never);
-    await expect(runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'strategy', retryable: true, message: expect.stringMatching(/sovraccarichi/) });
+    await expect(runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'diagnosis', retryable: true, message: expect.stringMatching(/sovraccarichi/) });
   });
 
   it('names the model the final message names, after a mid-stream fallback (2026-10-23)', async () => {
     const fallback = { type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-5' } };
-    answerWith(message(strategyText(PROPOSAL), 'end_turn', 'claude-opus-5', false, [fallback]));
-    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn() });
-    expect(document.strategy?.model).toBe('claude-opus-5');
+    answerWith(message(diagnosisText, 'end_turn', 'claude-opus-5', false, [fallback]));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn() });
+    expect(document.diagnosis?.model).toBe('claude-opus-5');
+  });
+
+  // The measures of a path are read from here (2026-12-08): counts only, summed over a resumed turn.
+  it("keeps each stage's usage on its object and logs the counts, never a figure of the user's", async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const usage = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 800, cache_creation_input_tokens: 50, server_tool_use: { web_search_requests: 3 } };
+    answerWith({ ...message('- All World: ', 'pause_turn', 'sonnet', true), usage }, { ...message('trovato.', 'end_turn', 'sonnet'), usage });
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: afterStrategy(), onStage: vi.fn() });
+    // `textChars`: the text of both turns, against the tokens — how much of a request went in reasoning.
+    expect(document.instruments?.usage).toEqual({ inputTokens: 2000, outputTokens: 400, cacheReadTokens: 1600, cacheWriteTokens: 100, webSearches: 6, seconds: expect.any(Number), textChars: '- All World: trovato.'.length });
+    expect(info).toHaveBeenCalledWith('[consulente] usage', { stage: 'instruments', model: 'sonnet', stop: 'end_turn', ...document.instruments?.usage });
   });
 });
 
@@ -312,20 +527,29 @@ describe('runAllocationAdviceStage', () => {
     planMock.mockResolvedValue({ read: true, plan: null });
   });
 
-  it('the strategy creates the document and stops there; the instruments continue the persisted one from the store', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true));
+  it('the diagnosis creates the document and stops there; the strategy and the instruments continue the persisted one from the store', async () => {
+    const calls = answerWith(message(diagnosisText, 'end_turn', 'opus'), message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true));
     const stages: string[] = [];
 
-    const first = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: (stage) => stages.push(stage), now: NOW });
-    expect(stages).toEqual(['context', 'strategy']);
+    const first = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: (stage) => stages.push(stage), now: NOW });
+    expect(stages).toEqual(['context', 'diagnosis']);
     expect(first.status).toBe('running');
-    expect(first.strategy?.proposal?.summary).toBe('Strategia.');
+    expect(first.diagnosis?.markdown).toBe(diagnosisText);
+    expect(first.strategy).toBeNull();
     expect(first.instruments).toBeNull();
     expect(calls).toHaveBeenCalledTimes(1);
 
+    getMock.mockResolvedValue(first);
+    const proposed = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', onStage: (stage) => stages.push(stage), now: NOW });
+    expect(stages).toEqual(['context', 'diagnosis', 'strategy']);
+    expect(proposed.strategy?.proposal?.summary).toBe('Strategia.');
+    expect(proposed.diagnosis?.markdown).toBe(diagnosisText);
+    // The proposal reads the saved context: the portfolio and the cashflow are read once per path.
+    expect(cashflowMock).toHaveBeenCalledTimes(1);
+
     getMock.mockResolvedValue(afterStrategy());
     const second = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', onStage: (stage) => stages.push(stage) });
-    expect(stages).toEqual(['context', 'strategy', 'instruments']);
+    expect(stages).toEqual(['context', 'diagnosis', 'strategy', 'instruments']);
     expect(getMock).toHaveBeenCalledWith('u1');
     expect(setMock).toHaveBeenCalledTimes(1);
     expect(second.instruments?.candidates?.sleeves[0].candidates[0].name).toBe('ETF Mondo');
@@ -373,11 +597,13 @@ describe('runAllocationAdviceStage', () => {
     expect(userContent).toContain('```allocation-proposal');
     expect(userContent).toContain('"summary":"Strategia."');
     expect(userContent).toContain('```instrument-candidates');
+    // The first agent's text is both halves: the diagnosis, then the proposal's prose with its block.
+    expect(userContent).toContain(`--- STRATEGIA PROPOSTA (primo agente) ---\n${diagnosisText}\n\n# La situazione\nTesto strategia.`);
     expect(getMock).not.toHaveBeenCalled();
   });
 
-  it('the strategy reads the plan in force from the last document before replacing it (2026-10-20)', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'));
+  it('the diagnosis reads the plan in force from the last document before replacing it (2026-10-20)', async () => {
+    const calls = answerWith(message(diagnosisText, 'end_turn', 'opus'));
     const last = afterStrategy();
     last.status = 'applied';
     last.report = { markdown: '# Report\nIl piano di prima.', proposal: PROPOSAL as never, model: 'opus', finishedAt: NOW };
@@ -385,10 +611,10 @@ describe('runAllocationAdviceStage', () => {
     last.revisions = [{ request: 'meno cripto', at: NOW }];
     getMock.mockResolvedValue(last);
 
-    const next = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    const next = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
 
     expect(getMock).toHaveBeenCalledWith('u1');
-    const userContent = String((calls.mock.calls[0][0] as unknown as { messages: { content: string }[] }).messages[0].content);
+    const userContent = userTurn(calls.mock.calls[0]);
     expect(userContent).toContain('--- IL PIANO IN VIGORE E IL PERCHÉ (il report del percorso precedente, del 2026-10-20; applicato alle impostazioni il 2026-10-20; da rivedere entro il 2028-10-20) ---\n# Report\nIl piano di prima.');
     expect(userContent).toContain('1. meno cripto');
     // The new document starts clean: the old report is the prompt's, not the document's.
@@ -419,6 +645,11 @@ describe('runAllocationAdviceStage', () => {
     // A new report: the plan of the old one goes (2026-11-19). Mutation: omit it.
     expect(patchMock.mock.calls.at(-1)?.[1]).toHaveProperty('operatingPlan', null);
     expect(revised.operatingPlan).toBeNull();
+    // And the supervisor's reading, which judged the old report (2026-12-08). Mutation: omit it.
+    expect(patchMock.mock.calls.at(-1)?.[1]).toHaveProperty('supervisor', null);
+    expect(revised.supervisor).toBeNull();
+    // The user's own request carries no author: `by` is the supervisor's mark alone.
+    expect(revised.revisions?.at(-1)).not.toHaveProperty('by');
   });
 
   it('revise refuses a document with no report, and an empty request, without calling a model', async () => {
@@ -439,21 +670,208 @@ describe('runAllocationAdviceStage', () => {
     expect(patchMock.mock.calls.at(-1)?.[1]).toMatchObject({ status: 'failed', stage: 'instruments' });
 
     await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', onStage: vi.fn() })).rejects.toMatchObject({ stage: 'strategy', retryable: false });
+    // The first stage without the answers; the proposal without the diagnosis it starts from.
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', onStage: vi.fn() })).rejects.toMatchObject({ stage: 'diagnosis', retryable: false, message: expect.stringMatching(/Mancano le risposte/) });
+    const noDiagnosis = { ...afterStrategy(), diagnosis: undefined, strategy: null };
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document: noDiagnosis, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'strategy', retryable: false, message: expect.stringMatching(/Manca la diagnosi/) });
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // ── The strategy in three requests (2026-12-08): the diagnosis, the numbers, the text — one context, saved once ──
+
+  // The proposal alone still ran past 300 s on a real path: the numbers are one request, their text the next.
+  // Mutation: the text written over the numbers, or the mark left on the whole strategy.
+  it('the numbers are saved without a text and marked; the text\'s request writes it on the same context, and asked again it calls no model', async () => {
+    const calls = answerWith(message(diagnosisText), message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(`${explanationText}\n\n\`\`\`allocation-proposal\n{}\n\`\`\``, 'end_turn', 'opus-b'));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document, onStage: vi.fn(), now: NOW });
+    expect(document.strategy).toMatchObject({ markdown: '', textPending: true, model: 'opus' });
+    expect(document.strategy?.proposal?.summary).toBe('Strategia.');
+
+    const stages: string[] = [];
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'explanation', document, onStage: (stage) => stages.push(stage), now: NOW });
+    expect(stages).toEqual(['explanation']);
+    // A block the text carried against its contract is not the text.
+    expect(document.strategy?.markdown).toBe(explanationText);
+    expect(document.strategy?.textPending).toBeUndefined();
+    expect(document.strategy?.proposal?.summary).toBe('Strategia.');
+    expect(document.strategy?.model).toBe('opus');
+    expect(patchMock.mock.calls.at(-1)?.[1]).toEqual({ strategy: document.strategy });
+    expect(calls).toHaveBeenCalledTimes(3);
+    expect((contentOf(calls.mock.calls[2]) as TextBlock[])[0]).toEqual((contentOf(calls.mock.calls[0]) as TextBlock[])[0]);
+
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'explanation', document, onStage: (stage) => stages.push(stage), now: NOW });
+    expect(stages).toEqual(['explanation', 'explanation']);
+    expect(calls).toHaveBeenCalledTimes(3);
+    expect(document.strategy?.markdown).toBe(explanationText);
+  });
+
+  // Mutation: an empty text accepted (the review would read numbers with no reasons), or its failure costing the numbers.
+  it('a text that wrote nothing fails its own stage and keeps the numbers; the search and the review wait for it', async () => {
+    const pending = (): AllocationAdviceDocument => ({ ...afterStrategy(), strategy: { markdown: '', proposal: PROPOSAL as never, model: 'opus', finishedAt: NOW, textPending: true } });
+    const calls = answerWith(message(''), message(explanationText));
+    const document = pending();
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'explanation', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'explanation', retryable: true, message: expect.stringMatching(/non ha scritto il testo della proposta/) });
+    expect(patchMock.mock.calls.at(-1)?.[1]).toMatchObject({ status: 'failed', stage: 'explanation' });
+    expect(document.strategy).toMatchObject({ textPending: true, proposal: { summary: 'Strategia.' } });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'explanation', document, onStage: vi.fn(), now: NOW });
+    expect(document.strategy?.markdown).toBe(explanationText);
+    expect(calls).toHaveBeenCalledTimes(2);
+
+    for (const stage of ['instruments', 'review'] as const) {
+      const waiting = { ...pending(), instruments: stage === 'review' ? { markdown: 'I', candidates: null, model: 'sonnet', webSearchUsed: true, finishedAt: NOW } : null };
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage, document: waiting, onStage: vi.fn(), now: NOW }), stage).rejects.toMatchObject({ stage, retryable: false, message: expect.stringMatching(/Manca il testo della proposta/) });
+    }
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'explanation', document: { ...afterStrategy(), strategy: null }, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'explanation', retryable: false, message: expect.stringMatching(/Manca la proposta/) });
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
+  // ── One context, saved once ──
+
+  // Mutation: «Riprova» sent back to the diagnosis, or the context built again for the proposal.
+  it('«Riprova» from the proposal: a failed proposal keeps the diagnosis, and the retry asks the proposal alone on the same context', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const calls = answerWith(message(diagnosisText), message('Solo testo.'), message(strategyText(PROPOSAL)));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'strategy', retryable: true });
+    expect(document.status).toBe('failed');
+    expect(document.stage).toBe('strategy');
+    expect(document.diagnosis?.markdown).toBe(diagnosisText);
+
+    const retried = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document, onStage: vi.fn(), now: NOW });
+    expect(retried.status).toBe('running');
+    expect(retried.error).toBeNull();
+    expect(retried.strategy?.proposal?.summary).toBe('Strategia.');
+    expect(calls).toHaveBeenCalledTimes(3);
+    const [first, failed, again] = calls.mock.calls.map((call) => contentOf(call) as TextBlock[]);
+    expect(failed[0]).toEqual(first[0]);
+    expect(again).toEqual(failed);
+    expect(cashflowMock).toHaveBeenCalledTimes(1);
+    expect(saveContextMock).toHaveBeenCalledTimes(1);
+  });
+
+  // A path begun before 2026-12-08, or a save that failed: the stage goes on, on today's data. Mutation: the fallback removed.
+  it('a context that is not there is built again with the interview and the archive, and a save or a read that fails never fails the stage', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    saveContextMock.mockRejectedValue(new Error('firestore down'));
+    const calls = answerWith(message(diagnosisText), message(strategyText(PROPOSAL)), message(strategyText(PROPOSAL)));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, interview: ONE_ROUND, onStage: vi.fn(), now: NOW });
+    expect(document.diagnosis?.markdown).toBe(diagnosisText);
+    expect(errorSpy).toHaveBeenCalledWith('[consulente] context not saved', expect.any(Error));
+
+    historyMock.mockClear();
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document, onStage: vi.fn(), now: NOW });
+    expect(cashflowMock).toHaveBeenCalledTimes(2);
+    expect(historyMock).toHaveBeenCalledWith('u1', 6);
+    const rebuilt = (contentOf(calls.mock.calls[1]) as TextBlock[])[0].text;
+    expect(rebuilt).toContain('--- RISPOSTE DEL PERCORSO ---');
+    expect(rebuilt).toContain('--- IL COLLOQUIO (1 tornata) ---');
+    // Same data, same bytes: the rebuilt context is the one the diagnosis read.
+    expect(rebuilt).toBe((contentOf(calls.mock.calls[0]) as TextBlock[])[0].text);
+
+    readContextMock.mockRejectedValue(new Error('firestore down'));
+    // The numbers asked again after a failure: a request on numbers that landed would call no model and read
+    // no context, and one on a stage still `running` would be refused as busy.
+    document.strategy = null;
+    document.status = 'failed';
+    const again = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document, onStage: vi.fn(), now: NOW });
+    expect(again.strategy?.proposal?.summary).toBe('Strategia.');
+    expect(errorSpy).toHaveBeenCalledWith('[consulente] context not read', expect.any(Error));
+  });
+
+  // One context document per account: a save that failed leaves the one of the path BEFORE in its place.
+  // Mutation: the saved text returned whatever path it belongs to — a proposal on last year's goals.
+  it('the context another path left is never read: this path builds its own again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    saveContextMock.mockRejectedValue(new Error('firestore down'));
+    contextStore.text = 'IL CONTESTO DEL PERCORSO DI PRIMA';
+    contextStore.path = new Date('2025-12-01T09:00:00.000Z');
+    const calls = answerWith(message(diagnosisText), message(strategyText(PROPOSAL)));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document, onStage: vi.fn(), now: NOW });
+    const read = (contentOf(calls.mock.calls[1]) as TextBlock[])[0].text;
+    expect(read).not.toContain('IL CONTESTO DEL PERCORSO DI PRIMA');
+    expect(read).toBe((contentOf(calls.mock.calls[0]) as TextBlock[])[0].text);
+  });
+
+  // ── The search in two requests (owner, 2026-12-08: thirty searches each) ──
+
+  // Mutation: the second half overwriting the first, or the mark left on the merged result.
+  it('the first half is saved with its mark, the second merges into it; a review on a search stopped half-way is refused', async () => {
+    const calls = answerWith(message(instrumentsText, 'end_turn', 'sonnet', true), message(instruments2Text, 'end_turn', 'sonnet-b'));
+    const stages: string[] = [];
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: afterStrategy(), onStage: (stage) => stages.push(stage) });
+    expect(document.instruments).toMatchObject({ markdown: '- All World: trovato.', halvesDone: 1, webSearchUsed: true });
+    expect(userTurn(calls.mock.calls[0])).toContain('--- SOTTO-TARGET DA COPRIRE (parte 1 di 2:');
+    expect(userTurn(calls.mock.calls[0])).toContain('equity (Azioni): nessun sotto-target');
+    expect(userTurn(calls.mock.calls[0])).not.toContain('bonds (Obbligazioni): nessun sotto-target');
+
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: structuredClone(document), onStage: vi.fn() })).rejects.toMatchObject({ stage: 'review', retryable: false, message: expect.stringMatching(/Mancano strategia o strumenti/) });
+    expect(calls).toHaveBeenCalledTimes(1);
+
+    patchMock.mockClear();
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document, onStage: (stage) => stages.push(stage) });
+    expect(stages).toEqual(['instruments', 'instruments2']);
+    expect(userTurn(calls.mock.calls[1])).toContain('--- SOTTO-TARGET DA COPRIRE (parte 2 di 2:');
+    expect(userTurn(calls.mock.calls[1])).toContain('bonds (Obbligazioni): nessun sotto-target');
+    expect(document.instruments?.markdown).toBe('- All World: trovato.\n\n- Obbligazioni: trovato.');
+    expect(document.instruments?.candidates?.sleeves.map((sleeve) => sleeve.subTarget)).toEqual(['All World', 'Obbligazioni']);
+    expect(document.instruments?.halvesDone).toBeUndefined();
+    // Either half searched the web: the result did.
+    expect(document.instruments?.webSearchUsed).toBe(true);
+    expect(patchMock.mock.calls.map((call) => Object.keys(call[1] as object).join('+'))).toEqual(['stage+status+error', 'instruments']);
+    expect(patchMock.mock.calls[0][1]).toMatchObject({ stage: 'instruments2', status: 'running' });
+  });
+
+  // Mutation: a second half that fails dropping the first — «Riprova» would search everything again.
+  it('a second half that fails keeps the first: «Riprova» asks the second alone', async () => {
+    const calls = answerWith(message(instrumentsText, 'end_turn', 'sonnet', true), message('ancora…', 'max_tokens'), message(instruments2Text));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: afterStrategy(), onStage: vi.fn() });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document, onStage: vi.fn() })).rejects.toMatchObject({ stage: 'instruments2', retryable: true });
+    expect(patchMock.mock.calls.at(-1)?.[1]).toMatchObject({ status: 'failed', stage: 'instruments2' });
+    expect(document.instruments).toMatchObject({ markdown: '- All World: trovato.', halvesDone: 1 });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document, onStage: vi.fn() });
+    expect(calls).toHaveBeenCalledTimes(3);
+    expect(document.instruments?.halvesDone).toBeUndefined();
+    expect(document.instruments?.candidates?.sleeves).toHaveLength(2);
+  });
+
+  it('a proposal with one sleeve is searched once: the second request calls no model and writes nothing', async () => {
+    const oneSleeve = { ...afterStrategy(), strategy: { ...afterStrategy().strategy!, proposal: { ...PROPOSAL, classes: [{ ...PROPOSAL.classes[0], targetPercentage: 100 }] } as never } };
+    const calls = answerWith(message(instrumentsText, 'end_turn', 'sonnet', true));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: oneSleeve, onStage: vi.fn() });
+    expect(document.instruments?.halvesDone).toBeUndefined();
+    patchMock.mockClear();
+    const stages: string[] = [];
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document, onStage: (stage) => stages.push(stage) });
+    expect(calls).toHaveBeenCalledTimes(1);
+    // The reader sees the row go by; the document, whole since the first request, is not touched.
+    expect(stages).toEqual(['instruments2']);
+    expect(patchMock).not.toHaveBeenCalled();
+    // And the review accepts it.
+    answerWith(message(reviewText(PROPOSAL)));
+    expect((await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document, onStage: vi.fn() })).status).toBe('ready');
+  });
+
+  it('the second half with no first half is refused without a model call', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document: afterStrategy(), onStage: vi.fn() })).rejects.toMatchObject({ stage: 'instruments2', retryable: false, message: expect.stringMatching(/prima metà/) });
     expect(calls).not.toHaveBeenCalled();
   });
   // ── The CASHFLOW 12 MESI block (2026-11): read once per strategy, never by the later stages ──
 
-  it('a whole run reads the cashflow block for the strategy and the plan only, with the owner and the run clock', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+  it('a whole run reads the cashflow block for the diagnosis and the plan only, with the owner and the run clock', async () => {
+    const calls = answerWith(...runAnswers());
     await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
-    // Twice since 2026-11-19: the strategy and the operating plan (its fourth call answered by no test, so it fails, swallowed).
+    // Twice: the path's context, built by the diagnosis and read back by the proposal and the supervisor, and the operating plan.
     expect(cashflowMock).toHaveBeenCalledTimes(2);
     for (const call of cashflowMock.mock.calls) expect(call).toEqual(['u1', NOW]);
-    const [strategy, instruments, review] = calls.mock.calls.map(userTurn);
-    expect(strategy).toContain('--- CASHFLOW 12 MESI (');
-    expect(strategy).toContain('OBBLIGAZIONI, PIANO DI ACCUMULO e CASHFLOW 12 MESI sono esaustivi');
-    expect(instruments).not.toContain('CASHFLOW 12 MESI');
-    expect(review).not.toContain('CASHFLOW 12 MESI');
+    const turns = calls.mock.calls.map(userTurn);
+    for (const row of ['diagnosis', 'strategy', 'supervisor'] as const) {
+      expect(turns[AT[row]], row).toContain('--- CASHFLOW 12 MESI (');
+      expect(turns[AT[row]], row).toContain('OBBLIGAZIONI, PIANO DI ACCUMULO e CASHFLOW 12 MESI sono esaustivi');
+    }
+    for (const row of ['instruments', 'instruments2', 'review'] as const) expect(turns[AT[row]], row).not.toContain('CASHFLOW 12 MESI');
   });
 
   it('the instruments, the review and a revision never read the cashflow block', async () => {
@@ -472,7 +890,7 @@ describe('runAllocationAdviceStage', () => {
     cashflowMock.mockRejectedValue(new Error('read failed'));
     const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
       stage: 'context',
       retryable: true,
       message: 'Il percorso si è interrotto per un errore imprevisto. Riprova fra qualche istante.',
@@ -482,24 +900,26 @@ describe('runAllocationAdviceStage', () => {
   });
   // ── The PIANO DI ACCUMULO block (owner, 2026-11-12): read by the strategy and the review, never by the instruments ──
   // Mutation that turns it red: the block skipped in `runReview`.
-  it('a whole run prints the plan block to the strategy and the review, never to the instruments, read with the owner and the run clock', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+  it('a whole run prints the plan block to the strategy, the review and the supervisor, never to the instruments, read with the owner and the run clock', async () => {
+    const calls = answerWith(...runAnswers());
     await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
-    const [strategy, instruments, review] = calls.mock.calls.map(userTurn);
-    expect(strategy).toContain('--- PIANO DI ACCUMULO ---\nNessun piano di accumulo attivo.');
-    expect(review).toContain('--- PIANO DI ACCUMULO ---\nNessun piano di accumulo attivo.\n\nScrivi il report finale come descritto.');
-    expect(instruments).not.toContain('PIANO DI ACCUMULO');
-    // Three since 2026-11-19: the strategy, the review, the operating plan.
-    expect(planMock).toHaveBeenCalledTimes(3);
+    const turns = calls.mock.calls.map(userTurn);
+    expect(turns[AT.diagnosis]).toContain('--- PIANO DI ACCUMULO ---\nNessun piano di accumulo attivo.');
+    expect(turns[AT.strategy]).toContain('--- PIANO DI ACCUMULO ---\nNessun piano di accumulo attivo.');
+    expect(turns[AT.review]).toContain('--- PIANO DI ACCUMULO ---\nNessun piano di accumulo attivo.\n\nScrivi il report finale come descritto.');
+    expect(turns[AT.instruments]).not.toContain('PIANO DI ACCUMULO');
+    expect(turns[AT.instruments2]).not.toContain('PIANO DI ACCUMULO');
+    // Four: the context, the review, the supervisor (the plan as it stands when it reads), the operating plan.
+    expect(planMock).toHaveBeenCalledTimes(4);
     for (const call of planMock.mock.calls) expect(call).toEqual(['u1', NOW]);
   });
 
   it('a plan that was not read still completes the run, and the block says so', async () => {
     planMock.mockResolvedValue({ read: false });
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    const calls = answerWith(...runAnswers());
     const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     expect(document.status).toBe('ready');
-    expect(userTurn(calls.mock.calls[2])).toContain("Il piano di accumulo non è stato letto in questa corsa: non so se ce n'è uno.");
+    expect(userTurn(calls.mock.calls[AT.review])).toContain("Il piano di accumulo non è stato letto in questa corsa: non so se ce n'è uno.");
   });
 
   it('a revision and an interview round carry the block too', async () => {
@@ -518,7 +938,7 @@ describe('runAllocationAdviceStage', () => {
   // ── The last 30 days (2026-11-30): in the data block, between the bonds and the plan; the system untouched ──
   // Seen red with the block put in the system.
   it('the strategy and an interview round carry the 30-day block between the bonds and the plan, read up to today', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    const calls = answerWith(...runAnswers());
     await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     const strategy = userTurn(calls.mock.calls[0]);
     const daily = strategy.indexOf('--- ULTIMI 30 GIORNI');
@@ -536,12 +956,12 @@ describe('runAllocationAdviceStage', () => {
   });
 
   it('a daily read that fails says it was not read, the run goes on, and the system is the same string', async () => {
-    const read = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    const read = answerWith(...runAnswers());
     await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     const systemWithDays = (read.mock.calls[0][0] as { system: unknown }).system;
     vi.restoreAllMocks();
     dailyMock.mockRejectedValueOnce(new Error('unavailable'));
-    const failed = answerWith(message(strategyText(PROPOSAL), 'end_turn', 'opus'), message(instrumentsText, 'end_turn', 'sonnet', true), message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+    const failed = answerWith(...runAnswers());
     const document = await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     expect(document.status).toBe('ready');
     expect(userTurn(failed.mock.calls[0])).toContain("L'archivio giornaliero non è stato letto: usa la storia mensile.");
@@ -687,14 +1107,14 @@ describe('the interview on the run (the IL COLLOQUIO block and the document, 202
     planMock.mockResolvedValue({ read: true, plan: null });
   });
 
-  it('the strategy writes the interview on the new document and prints it; the review prints it too, the instruments never', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL)));
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, interview: ONE_ROUND, onStage: vi.fn(), now: NOW });
+  it('the diagnosis writes the interview on the new document and prints it; the review prints it too, the instruments never', async () => {
+    const calls = answerWith(message(diagnosisText));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, interview: ONE_ROUND, onStage: vi.fn(), now: NOW });
     expect(firstWrite).toMatchObject({ interview: { rounds: [expect.objectContaining({ note: 'Vedo un reddito concentrato.' })], skipped: false }, revisionInterview: null });
     const strategy = userTurn(calls.mock.calls[0]);
     expect(strategy).toContain('--- IL COLLOQUIO (1 tornata) ---');
     expect(strategy).toContain('→ Sì');
-    expect(strategy).toContain('Tieni conto di queste risposte nella sezione «La situazione».');
+    expect(strategy).toContain('Tieni conto di queste risposte nella diagnosi e nella proposta.');
 
     const document = { ...afterStrategy(), interview: ONE_ROUND };
     answerWith(message(instrumentsText, 'end_turn', 'sonnet', true));
@@ -709,13 +1129,13 @@ describe('the interview on the run (the IL COLLOQUIO block and the document, 202
     expect(review).not.toContain('Tieni conto di queste risposte');
   });
 
-  it('without an interview the strategy writes interview null and a skipped one prints the one sentence', async () => {
-    const calls = answerWith(message(strategyText(PROPOSAL)));
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+  it('without an interview the diagnosis writes interview null and a skipped one prints the one sentence', async () => {
+    const calls = answerWith(message(diagnosisText));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     expect(firstWrite).toMatchObject({ interview: null, revisionInterview: null });
     expect(userTurn(calls.mock.calls[0])).not.toContain('colloquio');
-    answerWith(message(strategyText(PROPOSAL)));
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, interview: { rounds: [], skipped: true }, onStage: vi.fn(), now: NOW });
+    answerWith(message(diagnosisText));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, interview: { rounds: [], skipped: true }, onStage: vi.fn(), now: NOW });
     expect(userTurn(calls.mock.calls[1])).toContain("L'utente ha saltato il colloquio.");
     expect(firstWrite).toMatchObject({ interview: { rounds: [], skipped: true } });
   });
@@ -774,9 +1194,9 @@ describe('the bond block in the Consulente context', () => {
   // search verifies it. Mutation that turns it red: the profile read put back.
   it('prints the bond ETFs with no duration to the strategy and the instruments alike, and asks Yahoo nothing', async () => {
     ytdMock.mockResolvedValue({ portfolio: BOND_PORTFOLIO });
-    const calls = answerWith(message(strategyText(PROPOSAL)), message(instrumentsText, 'end_turn', 'sonnet', true));
-    const first = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: first, onStage: vi.fn(), now: NOW });
+    const calls = answerWith(message(diagnosisText), message(instrumentsText, 'end_turn', 'sonnet', true));
+    const first = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: { ...first, strategy: afterStrategy().strategy }, onStage: vi.fn(), now: NOW });
 
     expect(profilesMock).not.toHaveBeenCalled();
     expect(calls).toHaveBeenCalledTimes(2);
@@ -815,14 +1235,14 @@ describe('the previous paths: the archive and the block', () => {
     planMock.mockResolvedValue({ read: true, plan: null });
   });
 
-  it('the strategy archives the replaced document when it has a report, BEFORE writing the new one, and lists it with the archive, the most recent first', async () => {
+  it('the diagnosis archives the replaced document when it has a report, BEFORE writing the new one, and lists it with the archive, the most recent first', async () => {
     const live = finished('2026-06-01T10:00:00.000Z', 'Piano di giugno.');
     const older = finished('2025-06-01T10:00:00.000Z', "Piano dell'anno prima.");
     getMock.mockResolvedValue(live);
     historyMock.mockResolvedValue([older]);
-    const calls = answerWith(message(strategyText(PROPOSAL)));
+    const calls = answerWith(message(diagnosisText));
 
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
 
     expect(historyMock).toHaveBeenCalledWith('u1', 6);
     expect(archiveMock).toHaveBeenCalledTimes(1);
@@ -837,9 +1257,10 @@ describe('the previous paths: the archive and the block', () => {
   });
 
   it('a replaced document without a report is neither archived nor listed; with no path at all the block is absent', async () => {
-    getMock.mockResolvedValue({ ...afterStrategy(), status: 'failed' });
-    const calls = answerWith(message(strategyText(PROPOSAL)));
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    // Another path's (other answers): the same answers would be this path's first request sent again.
+    getMock.mockResolvedValue({ ...afterStrategy(), status: 'failed', answers: { ...ANSWERS, age: 50 } });
+    const calls = answerWith(message(diagnosisText));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     expect(historyMock).toHaveBeenCalledWith('u1', 6);
     expect(archiveMock).not.toHaveBeenCalled();
     expect(userTurn(calls.mock.calls[0])).not.toContain('I PERCORSI PRECEDENTI');
@@ -871,12 +1292,12 @@ describe('the previous paths: the archive and the block', () => {
     historyMock.mockRejectedValue(new Error('firestore down'));
     archiveMock.mockRejectedValue(new Error('firestore down'));
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const calls = answerWith(message(strategyText(PROPOSAL)));
+    const calls = answerWith(message(diagnosisText));
 
-    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
 
     expect(document.status).toBe('running');
-    expect(document.strategy?.proposal?.summary).toBe('Strategia.');
+    expect(document.diagnosis?.markdown).toBe(diagnosisText);
     expect(userTurn(calls.mock.calls[0])).toContain("(1 percorso, dal più recente; il report del primo è il piano in vigore) ---\nL'archivio dei percorsi non è stato letto in questa corsa: qui c'è solo l'ultimo.");
     expect(errorSpy).toHaveBeenCalledWith('[consulente] history not read', expect.any(Error));
     expect(errorSpy).toHaveBeenCalledWith('[consulente] previous path not archived', expect.any(Error));
@@ -923,7 +1344,7 @@ describe('the operating plan stage', () => {
     expect(patchMock).toHaveBeenCalledTimes(2);
     for (const call of patchMock.mock.calls) {
       expect(Object.keys(call[1] as object)).toEqual(['operatingPlan']);
-      expect(call[2]).toEqual({ keepUpdatedAt: true });
+      expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
     }
     expect(document.status).toBe('applied');
     expect(document.operatingPlan).toMatchObject({ status: 'ready', reportFinishedAt: REPORT_AT, error: null });
@@ -944,7 +1365,7 @@ describe('the operating plan stage', () => {
     const patches = patchMock.mock.calls.map((call) => call[1] as Record<string, unknown>);
     expect(patches.map((patch) => Object.keys(patch))).toEqual([['operatingPlan'], ['operatingPlan']]);
     expect(patches[1].operatingPlan).toMatchObject({ status: 'failed', plan: null, error: expect.stringContaining('piano leggibile') });
-    for (const call of patchMock.mock.calls) expect(call[2]).toEqual({ keepUpdatedAt: true });
+    for (const call of patchMock.mock.calls) expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
   });
 
   it("an unexpected error after the running patch is said in the plan's words, and never touches the document", async () => {
@@ -982,6 +1403,433 @@ describe('the operating plan stage', () => {
     }
     expect(patchMock).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalled();
+  });
+});
+
+// ── The supervisor, its one correction and its second reading (2026-12-08, doc/guide/consulente-supervisore.md) ──
+describe('the supervisor stages', () => {
+  const finding = (id: string, severity: SupervisorFinding['severity'], what: string): SupervisorFinding => ({ id, ...point(severity, what) });
+  const FINDINGS = [finding('P1', 'grave', 'Le due rate convivono.'), finding('P2', 'lieve', 'Una formula ambigua.'), finding('P3', 'medio', "L'acquisto non ha un importo.")];
+  const read = (over: Partial<AllocationAdviceSupervisor> = {}): AllocationAdviceSupervisor => ({
+    status: 'ready', error: null, summary: 'Due conti non tornano.', findings: FINDINGS, model: 'fable', startedAt: NOW, finishedAt: NOW,
+    reportFinishedAt: REPORT_AT, canCorrect: true, remedies: null, correction: null, recheck: null, ...over,
+  });
+  const supervised = (over: Partial<AllocationAdviceSupervisor> = {}): AllocationAdviceDocument => ({ ...finishedReport(), supervisor: read(over) });
+  /** The correction's first half, landed: what the rewrite reads. */
+  const DECIDED = { status: 'ready' as const, error: null, model: 'opus', startedAt: NOW, finishedAt: NOW, markdown: 'P1: regge. Le due rate si sommano fino alla vendita.\nP3: regge. Servono 40.000 €.' };
+  const decided = (over: Partial<AllocationAdviceSupervisor> = {}): AllocationAdviceDocument => supervised({ remedies: DECIDED, ...over });
+  const keysOf = () => patchMock.mock.calls.map((call) => Object.keys(call[1] as object).join('+'));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    patchMock.mockResolvedValue(undefined);
+    historyMock.mockResolvedValue([]);
+    ytdMock.mockResolvedValue({ portfolio: EMPTY_PORTFOLIO });
+    cashflowMock.mockResolvedValue(EMPTY_CASHFLOW_INPUTS);
+    planMock.mockResolvedValue({ read: true, plan: null });
+    assetsMock.mockResolvedValue([]);
+    settingsMock.mockResolvedValue(null);
+    contextStore.text = 'CONTESTO SALVATO';
+    // What the correction reads again before it writes: the document as it was, unless a test moves it.
+    getMock.mockResolvedValue(decided());
+  });
+
+  // Mutation: the strategy's text or the diagnosis handed to the supervisor — it would read the argument for the mistake.
+  it('reads the saved context, the search and the report — never the strategy nor the diagnosis — and writes its own status alone', async () => {
+    const calls = answerWith(message(supervisorText([point('medio', 'Un conto.'), point('lieve', 'Una nota.')], 'Regge quasi tutto.'), 'end_turn', 'fable'));
+    const stages: string[] = [];
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: finishedReport(), onStage: (stage) => stages.push(stage), now: NOW });
+
+    expect(stages).toEqual(['supervisor']);
+    const turn = userTurn(calls.mock.calls[0]);
+    expect(turn.startsWith('CONTESTO SALVATO\n\n--- STRUMENTI TROVATI (un altro agente, con ricerca web) ---\n- trovato.')).toBe(true);
+    expect(turn).toContain('--- IL REPORT DA RILEGGERE ---\n# In una frase\nReport.');
+    expect(turn).toContain('```allocation-proposal');
+    expect(turn).toContain('--- PIANO DI ACCUMULO ---');
+    expect(turn).not.toContain('Testo strategia.');
+    expect(turn).not.toContain('Testo diagnosi.');
+    expect((calls.mock.calls[0][0] as unknown as { system: string }).system).toContain('Sei il supervisore del Consulente');
+
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    for (const call of patchMock.mock.calls) expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
+    expect((patchMock.mock.calls[0][1] as { supervisor: AllocationAdviceSupervisor }).supervisor).toMatchObject({ status: 'running', startedAt: NOW, reportFinishedAt: REPORT_AT, findings: [] });
+    expect(document.status).toBe('ready');
+    expect(document.stage).toBe('review');
+    expect(document.supervisor).toMatchObject({
+      status: 'ready', error: null, summary: 'Regge quasi tutto.', model: 'fable', canCorrect: true, correction: null, recheck: null, reportFinishedAt: REPORT_AT,
+      findings: [{ id: 'P1', ...point('medio', 'Un conto.') }, { id: 'P2', ...point('lieve', 'Una nota.') }],
+    });
+    expect(document.supervisor?.remedies).toBeNull();
+    expect(remediesDue(document)).toBe(true);
+  });
+
+  // Owner, 2026-12-08: after the user's own revision, and on a report already applied, a reading only flags.
+  it('a reading after a revision, or on an applied report, may not correct; relaunched on a clean path it may', async () => {
+    const findings = [point('grave', 'Un conto.')];
+    answerWith(message(supervisorText(findings)), message(supervisorText(findings)), message(supervisorText(findings)), message(supervisorText(findings)));
+    const revised = await runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: { ...finishedReport(), revisions: [{ request: 'meno cripto', at: NOW }] }, onStage: vi.fn(), now: NOW });
+    expect(revised.supervisor?.canCorrect).toBe(false);
+    expect(remediesDue(revised)).toBe(false);
+    expect(nextTailStage(revised, ['supervisor'], { supervise: true, now: NOW.getTime() })).toBe('plan');
+    const applied = await runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: finishedReport('applied'), onStage: vi.fn(), now: NOW });
+    expect(applied.supervisor?.canCorrect).toBe(false);
+    // A reading that had failed, relaunched: the old one is replaced whole.
+    const relaunched = await runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: supervised({ status: 'failed', error: 'x', findings: [] }), onStage: vi.fn(), now: NOW });
+    expect(relaunched.supervisor).toMatchObject({ status: 'ready', error: null, canCorrect: true });
+    expect(nextTailStage(relaunched, ['supervisor'], { supervise: true, now: NOW.getTime() })).toBe('remedies');
+    // A reading relaunched after a correction that failed starts clean: the remedies of before go with it.
+    const again = await runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: decided({ correction: { status: 'failed', error: 'no', model: null, startedAt: NOW, finishedAt: NOW } }), onStage: vi.fn(), now: NOW });
+    expect(again.supervisor).toMatchObject({ status: 'ready', canCorrect: true, remedies: null, correction: null });
+  });
+
+  // Mutation: the generic catch letting the supervisor's failure patch the document's status.
+  it('an unreadable reading fails the supervisor alone: its status failed, the document untouched, the error retryable', async () => {
+    answerWith(message('Non è una lettura.'));
+    const document = finishedReport();
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
+      stage: 'supervisor',
+      retryable: true,
+      message: 'Il supervisore non ha scritto una lettura leggibile. Premi «Fai rileggere il report»: di norma la seconda volta rientra.',
+    });
+    expect(document.status).toBe('ready');
+    expect(document.error).toBeNull();
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    expect(document.supervisor).toMatchObject({ status: 'failed', findings: [], error: expect.stringContaining('lettura leggibile') });
+    // A cut and a refusal keep their own words.
+    answerWith(message(supervisorText(), 'max_tokens'));
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: finishedReport(), onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'supervisor', message: expect.stringMatching(/limite di lunghezza/) });
+    answerWith(message('', 'refusal'));
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: finishedReport(), onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'supervisor', message: expect.stringMatching(/rifiutato/) });
+  });
+
+  it('refuses a document running, failed or without a report, and a read that fails patches nothing', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    for (const document of [finishedReport('running'), finishedReport('failed'), { ...finishedReport(), report: null }]) {
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'supervisor', retryable: false, message: "Non c'è un report finito da far rileggere. Avvia la ricerca." });
+    }
+    planMock.mockRejectedValueOnce(new Error('read failed'));
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: finishedReport(), onStage: vi.fn(), now: NOW })).rejects.toThrow('read failed');
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // Mutation: the corrected report and the supervisor's state sent in two patches — a reader between them sees a
+  // new report with the points still standing on the old one (`supervisorOf` would call the reading lapsed).
+  // The correction in two requests (2026-12-08): one that verified the points AND rewrote the report took 237 of
+  // the function's 300 s on the mirror. Mutation: the first half writing the report, or anything but its own state.
+  it('the remedies check the points that are not «lieve» on the data, in prose, and are kept on the reading alone', async () => {
+    const calls = answerWith(message('P1: regge. Le due rate si sommano.\n', 'end_turn', 'opus'));
+    const stages: string[] = [];
+    const plan = { status: 'ready' as const, plan: null, error: null, model: 'opus', startedAt: NOW, finishedAt: NOW, reportFinishedAt: REPORT_AT };
+    const document = { ...supervised(), operatingPlan: plan };
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'remedies', document, onStage: (stage) => stages.push(stage), now: NOW });
+
+    expect(stages).toEqual(['remedies']);
+    const params = calls.mock.calls[0][0] as unknown as Params & { system: string };
+    expect(params.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
+    expect(params.output_config.effort).toBe(ALLOCATION_ADVICE_STRATEGY_EFFORT);
+    expect(params.output_config.format).toBeUndefined();
+    expect(params.system).toContain('# La verifica dei punti del supervisore');
+    const turn = userTurn(calls.mock.calls[0]);
+    expect(turn.startsWith('--- I DATI SU CUI È NATO IL REPORT ---\nCONTESTO SALVATO\n\n--- STRATEGIA PROPOSTA (primo agente) ---')).toBe(true);
+    expect(turn).toContain('--- IL REPORT DA CORREGGERE ---\n# In una frase\nReport.');
+    expect(turn).toContain("--- I PUNTI DEL SUPERVISORE ---\nP1 (grave) — Le due rate convivono. Perché pesa: Perché pesa. Da verificare: Cosa verificare.\nP3 (medio) — L'acquisto non ha un importo.");
+    expect(turn).not.toContain('Una formula ambigua.');
+
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    for (const call of patchMock.mock.calls) expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
+    expect((patchMock.mock.calls[0][1] as { supervisor: AllocationAdviceSupervisor }).supervisor.remedies).toMatchObject({ status: 'running', startedAt: NOW, markdown: null });
+    expect(document.supervisor).toMatchObject({ status: 'ready', findings: FINDINGS, correction: null, remedies: { status: 'ready', model: 'opus', error: null, markdown: 'P1: regge. Le due rate si sommano.' } });
+    // Nothing of the report moved: the rewrite is the next request's.
+    expect(document.report?.finishedAt).toBe(REPORT_AT);
+    expect(document.revisions).toBeUndefined();
+    expect(document.operatingPlan).toBe(plan);
+    expect(remediesDue(document)).toBe(false);
+    expect(correctionDue(document)).toBe(true);
+    expect(nextTailStage(document, ['supervisor', 'remedies'], { supervise: true, now: NOW.getTime() })).toBe('correction');
+  });
+
+  it('remedies that wrote nothing fail their half alone: the report is never rewritten on nothing, and the plan is still due', async () => {
+    answerWith(message('  '));
+    const document = supervised();
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'remedies', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
+      stage: 'remedies',
+      retryable: true,
+      message: 'La verifica dei punti non ha prodotto un testo: resta il report di prima, con i punti segnalati.',
+    });
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    expect(document.supervisor).toMatchObject({ status: 'ready', correction: null, remedies: { status: 'failed', markdown: null, error: expect.stringContaining('resta il report di prima') } });
+    expect(document.status).toBe('ready');
+    expect(correctionDue(document)).toBe(false);
+    expect(nextTailStage(document, ['supervisor', 'remedies'], { supervise: true, now: NOW.getTime() })).toBe('plan');
+  });
+
+  it('the remedies are refused when no correction is due, or once asked: nothing patched, no model called', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const going = { status: 'running' as const, error: null, model: null, startedAt: NOW, finishedAt: null, markdown: null };
+    const cases: AllocationAdviceDocument[] = [
+      finishedReport(),
+      supervised({ findings: [FINDINGS[1]] }),
+      supervised({ canCorrect: false }),
+      supervised({ remedies: DECIDED }),
+      supervised({ remedies: going }),
+      { ...supervised(), status: 'applied' },
+      { ...supervised(), revisions: [{ request: 'meno cripto', at: NOW }] },
+      supervised({ reportFinishedAt: NOW }),
+    ];
+    for (const document of cases) {
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'remedies', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'remedies', retryable: false, message: "Su questo report non c'è una correzione da fare." });
+    }
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('the correction rewrites the report on the remedies, in ONE patch with its own state', async () => {
+    const corrected = { ...PROPOSAL, summary: 'Corretta.' };
+    const calls = answerWith(message(reviewText(corrected), 'end_turn', 'opus'));
+    const stages: string[] = [];
+    const document = { ...decided(), operatingPlan: { status: 'ready' as const, plan: null, error: null, model: 'opus', startedAt: NOW, finishedAt: NOW, reportFinishedAt: REPORT_AT } };
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'correction', document, onStage: (stage) => stages.push(stage), now: NOW });
+
+    expect(stages).toEqual(['correction']);
+    const params = calls.mock.calls[0][0] as unknown as Params & { system: string };
+    expect(params.model).toBe(ALLOCATION_ADVICE_STRATEGY_MODEL);
+    expect(params.output_config.effort).toBe(ALLOCATION_ADVICE_STRATEGY_EFFORT);
+    expect(params.system).toContain('# La correzione chiesta dal supervisore');
+    const turn = userTurn(calls.mock.calls[0]);
+    expect(turn.startsWith('--- I DATI SU CUI È NATO IL REPORT ---\nCONTESTO SALVATO\n\n--- STRATEGIA PROPOSTA (primo agente) ---')).toBe(true);
+    expect(turn).toContain('--- IL REPORT DA CORREGGERE ---\n# In una frase\nReport.');
+    expect(turn).toContain("--- I PUNTI DEL SUPERVISORE ---\nP1 (grave) — Le due rate convivono. Perché pesa: Perché pesa. Da verificare: Cosa verificare.\nP3 (medio) — L'acquisto non ha un importo.");
+    expect(turn).not.toContain('Una formula ambigua.');
+    expect(turn).toContain(`--- LE CORREZIONI DECISE (scritte da te nel passo precedente, su questi stessi dati) ---\n${DECIDED.markdown}`);
+
+    expect(keysOf()).toEqual(['supervisor', 'report+revisions+operatingPlan+supervisor']);
+    for (const call of patchMock.mock.calls) expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
+    expect((patchMock.mock.calls[0][1] as { supervisor: AllocationAdviceSupervisor }).supervisor.correction).toMatchObject({ status: 'running', startedAt: NOW });
+    expect(document.status).toBe('ready');
+    expect(document.report?.proposal?.summary).toBe('Corretta.');
+    expect(document.report?.finishedAt.getTime()).not.toBe(REPORT_AT.getTime());
+    expect(document.revisions).toEqual([{ request: "Correzione chiesta dal supervisore: Le due rate convivono. L'acquisto non ha un importo.", at: expect.any(Date), by: 'supervisor' }]);
+    expect(document.operatingPlan).toBeNull();
+    // The points now stand on the corrected report; the path has had its one correction.
+    expect(document.supervisor).toMatchObject({ status: 'ready', findings: FINDINGS, reportFinishedAt: document.report?.finishedAt, remedies: DECIDED, correction: { status: 'ready', model: 'opus', error: null } });
+    expect(correctionDue(document)).toBe(false);
+    expect(nextTailStage(document, ['supervisor', 'remedies', 'correction'], { supervise: true, now: NOW.getTime() })).toBe('recheck');
+  });
+
+  it('the correction is refused when it is not due: no remedies, no point above «lieve», not allowed, already done, a report applied', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const done = { status: 'ready' as const, error: null, model: 'opus', startedAt: NOW, finishedAt: NOW };
+    const cases: AllocationAdviceDocument[] = [
+      finishedReport(),
+      // The remedies not written, failed, or still going: nothing to rewrite the report on.
+      supervised(),
+      supervised({ remedies: { ...DECIDED, status: 'failed', error: 'no', markdown: null } }),
+      supervised({ remedies: { ...DECIDED, status: 'running', finishedAt: null, markdown: null } }),
+      decided({ findings: [FINDINGS[1]] }),
+      decided({ canCorrect: false }),
+      decided({ correction: done }),
+      { ...decided(), status: 'applied' },
+      { ...decided(), revisions: [{ request: 'meno cripto', at: NOW }] },
+      // A reading of a report since replaced.
+      decided({ reportFinishedAt: NOW }),
+    ];
+    for (const document of cases) {
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'correction', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'correction', retryable: false, message: "Su questo report non c'è una correzione da fare." });
+    }
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // A reload leaves the page free while the step still runs on the server: two requests writing the same report
+  // would erase each other. Mutation: any of the three guards dropped.
+  it('while a step of the supervisor is going, a revision, another reading and a second second-reading are refused, and the document is not touched', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const going = { status: 'running' as const, error: null, model: null, startedAt: NOW, finishedAt: null };
+    const done = { status: 'ready' as const, error: null, model: 'opus', startedAt: NOW, finishedAt: NOW };
+    const busy = 'Il supervisore sta ancora lavorando su questo report: attendi che finisca, poi riprova.';
+    const soon = new Date(NOW.getTime() + 60_000);
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'revise', request: 'meno cripto', document: decided({ correction: going }), onStage: vi.fn(), now: soon })).rejects.toMatchObject({ stage: 'review', retryable: true, message: busy });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'revise', request: 'meno cripto', document: supervised({ remedies: { ...going, markdown: null } }), onStage: vi.fn(), now: soon })).rejects.toMatchObject({ stage: 'review', retryable: true, message: busy });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: supervised({ status: 'running', finishedAt: null }), onStage: vi.fn(), now: soon })).rejects.toMatchObject({ stage: 'supervisor', retryable: true, message: busy });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'recheck', document: supervised({ correction: done, recheck: going }), onStage: vi.fn(), now: soon })).rejects.toMatchObject({ stage: 'recheck', retryable: true, message: busy });
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('a step still `running` past the ceiling of a request was cut: a new reading is not held by it', async () => {
+    answerWith(message(supervisorText([], 'Regge.'), 'end_turn', 'fable'));
+    const late = new Date(NOW.getTime() + 331_000);
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'supervisor', document: supervised({ status: 'running', finishedAt: null }), onStage: vi.fn(), now: late });
+    expect(document.supervisor).toMatchObject({ status: 'ready', summary: 'Regge.' });
+  });
+
+  // An applied report is never rewritten, and a report the user had rewritten meanwhile is not replaced:
+  // the correction reads the document again before it writes. Mutation: the patch without the second read.
+  it('the correction drops its report when the document moved while it was writing: applied, replaced, or gone', async () => {
+    const moved = 'Il report è cambiato mentre la correzione era in corso: resta quello sulla pagina, con i punti segnalati.';
+    {
+      // Applied meanwhile, the report still the one read: the points stand on it, and the correction says it failed.
+      getMock.mockResolvedValue({ ...decided(), status: 'applied' });
+      answerWith(message(reviewText({ ...PROPOSAL, summary: 'Corretta.' }), 'end_turn', 'opus'));
+      const document = decided();
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'correction', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'correction', message: moved });
+      expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+      expect((patchMock.mock.calls[1][1] as { supervisor: AllocationAdviceSupervisor }).supervisor.correction).toMatchObject({ status: 'failed', error: moved });
+      expect(document.report?.proposal?.summary).toBe('Strategia.');
+    }
+    // The report itself was replaced (a user's revision, another correction that landed first), another path took
+    // the document's place, or it is gone: nothing of this request is written — its copy of the reading is of the
+    // report before, and written back it would hide the one that landed. Mutation: the failure patched on a report that moved.
+    const replacedReport = { ...decided(), report: { ...finishedReport().report!, finishedAt: NOW } };
+    for (const live of [replacedReport, null, { ...decided(), createdAt: new Date(NOW.getTime() + 1000), status: 'running' as const }]) {
+      patchMock.mockClear();
+      getMock.mockResolvedValue(live);
+      answerWith(message(reviewText(PROPOSAL), 'end_turn', 'opus'));
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'correction', document: decided(), onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'correction', message: moved });
+      expect(keysOf()).toEqual(['supervisor']);
+    }
+  });
+
+  // Unlike the review, where any text becomes the report. Mutation: `reportFromReview` on a text that is not the answer object.
+  it('a correction that is not the answer object leaves the report of before, its points flagged, and the plan untouched', async () => {
+    answerWith(message('Non riesco a riscriverlo.'));
+    const document = decided();
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'correction', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
+      stage: 'correction',
+      retryable: true,
+      message: 'La correzione non ha prodotto un report leggibile: resta quello di prima, con i punti segnalati.',
+    });
+    expect(document.report?.markdown).toBe('# In una frase\nReport.');
+    expect(document.report?.finishedAt).toBe(REPORT_AT);
+    expect(document.revisions).toBeUndefined();
+    expect(document.status).toBe('ready');
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    expect(document.supervisor).toMatchObject({ status: 'ready', findings: FINDINGS, correction: { status: 'failed', error: expect.stringContaining('resta quello di prima') } });
+    // Asked once per chain: the tail goes on to the plan, with the points still flagged.
+    expect(nextTailStage(document, ['supervisor', 'remedies', 'correction'], { supervise: true, now: NOW.getTime() })).toBe('plan');
+  });
+
+  // The step exists to change the numbers. Mutation: the guard on the text alone — the corrected words over the old numbers, and «Applica» writes the old ones.
+  it('a correction whose numbers are refused leaves the report of before whole: never the corrected words over the old numbers', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const broken = { ...PROPOSAL, classes: [{ ...PROPOSAL.classes[0], targetPercentage: 70 }, PROPOSAL.classes[1]] };
+    answerWith(message(reviewText(broken), 'end_turn', 'opus'));
+    const document = { ...decided(), operatingPlan: { status: 'ready' as const, error: null, startedAt: NOW, finishedAt: NOW, reportFinishedAt: REPORT_AT, model: 'opus', plan: null } };
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'correction', document: document as never, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
+      stage: 'correction',
+      retryable: true,
+      message: 'La correzione non ha prodotto un report leggibile: resta quello di prima, con i punti segnalati.',
+    });
+    expect(document.report?.markdown).toBe('# In una frase\nReport.');
+    expect(document.report?.proposal?.classes[0].targetPercentage).toBe(60);
+    expect(document.revisions).toBeUndefined();
+    expect(document.operatingPlan).not.toBeNull();
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    expect(document.supervisor?.correction).toMatchObject({ status: 'failed' });
+  });
+
+  // Two tabs, a chain and a button: both pass the check made on what each read. Mutation: the claim written without looking at the live document.
+  it('a step claims itself on the live document: the request that loses the claim pays nothing and writes nothing more', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    patchMock.mockResolvedValue(false);
+    const cases: [stage: 'supervisor' | 'remedies' | 'correction', document: AllocationAdviceDocument][] = [['supervisor', finishedReport()], ['remedies', supervised()], ['correction', decided()]];
+    for (const [stage, document] of cases) {
+      patchMock.mockClear();
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage, document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage, retryable: false });
+      expect(patchMock).toHaveBeenCalledTimes(1);
+      const onlyIf = (patchMock.mock.calls[0][2] as { onlyIf: (live: AllocationAdviceDocument) => boolean }).onlyIf;
+      // The same document, as the store holds it before the claim: due. Once another request claimed the step: not due.
+      expect(onlyIf(stage === 'supervisor' ? finishedReport() : stage === 'remedies' ? supervised() : decided())).toBe(true);
+      const claimed = stage === 'supervisor' ? supervised({ status: 'running', findings: [] }) : stage === 'remedies' ? supervised({ remedies: { ...DECIDED, status: 'running', markdown: null } }) : decided({ correction: { status: 'running', error: null, model: null, startedAt: NOW, finishedAt: null } });
+      expect(onlyIf(claimed)).toBe(false);
+    }
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // A stream that dropped leaves the correction going on the server: a plan written meanwhile is on the report about to be replaced.
+  it('the plan is refused while a step of the supervisor runs on the report, without touching the document', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const correcting = decided({ correction: { status: 'running', error: null, model: null, startedAt: NOW, finishedAt: null } });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'plan', document: correcting, onStage: vi.fn(), now: new Date(NOW.getTime() + 60_000) })).rejects.toMatchObject({
+      stage: 'plan',
+      retryable: true,
+      message: 'Il supervisore sta ancora lavorando su questo report: attendi che finisca, poi riprova.',
+    });
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  const CORRECTED_AT = new Date('2026-10-20T11:30:00.000Z');
+  const corrected = (over: Partial<AllocationAdviceSupervisor> = {}): AllocationAdviceDocument => ({
+    ...finishedReport(),
+    report: { markdown: '# In una frase\nReport corretto.', proposal: PROPOSAL as never, model: 'opus', finishedAt: CORRECTED_AT },
+    revisions: [{ request: 'Correzione chiesta dal supervisore: …', at: NOW, by: 'supervisor' }],
+    supervisor: read({ reportFinishedAt: CORRECTED_AT, correction: { status: 'ready', error: null, model: 'opus', startedAt: NOW, finishedAt: NOW }, ...over }),
+  });
+
+  // Owner, 2026-12-08: fixed or not beside each point; it cannot ask another correction.
+  it('the second reading says fixed or open for each point sent to the correction, adds what the correction broke, and asks nothing more', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const answer = {
+      outcomes: [{ id: 'P1', outcome: 'fixed', note: 'Ora le somma fino alla vendita.' }, { id: 'P2', outcome: 'fixed', note: 'Non era in correzione.' }],
+      newFindings: [point('grave', 'La correzione ha azzerato la riserva.')],
+    };
+    const calls = answerWith(message(JSON.stringify(answer), 'end_turn', 'fable'));
+    const stages: string[] = [];
+    const document = corrected();
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'recheck', document, onStage: (stage) => stages.push(stage), now: NOW });
+
+    expect(stages).toEqual(['recheck']);
+    const params = calls.mock.calls[0][0] as unknown as Params & { system: string };
+    expect(params.model).toBe(ALLOCATION_ADVICE_SUPERVISOR_MODEL);
+    expect(params.output_config.effort).toBe(ALLOCATION_ADVICE_SUPERVISOR_EFFORT);
+    expect(params.max_tokens).toBe(ALLOCATION_ADVICE_SUPERVISOR_MAX_TOKENS);
+    expect(params.system).toContain('# La seconda lettura');
+    const turn = userTurn(calls.mock.calls[0]);
+    expect(turn).toContain('--- IL REPORT DA RILEGGERE ---\n# In una frase\nReport corretto.');
+    expect(turn).toContain('--- PUNTI MANDATI IN CORREZIONE (dalla tua prima lettura) ---\nP1 (grave) —');
+    expect(turn).toContain('P3 (medio) —');
+    expect(turn).not.toContain('P2 (lieve)');
+
+    expect(keysOf()).toEqual(['supervisor', 'supervisor']);
+    for (const call of patchMock.mock.calls) expect(call[2]).toMatchObject({ keepUpdatedAt: true, pathCreatedAt: NOW });
+    expect(document.supervisor?.findings).toEqual([
+      { ...FINDINGS[0], outcome: 'fixed', outcomeNote: 'Ora le somma fino alla vendita.' },
+      // «lieve»: never sent, so it takes no outcome even when the model writes one.
+      FINDINGS[1],
+      // No answer for a point that was sent: open, never fixed by silence.
+      { ...FINDINGS[2], outcome: 'open', outcomeNote: '' },
+      { id: 'P4', ...point('grave', 'La correzione ha azzerato la riserva.'), pass: 2 },
+    ]);
+    expect(warn).toHaveBeenCalledWith('[consulente] supervisor outcome refused', 'outcome of an unknown point: P2');
+    expect(warn).toHaveBeenCalledWith('[consulente] supervisor outcome refused', 'no outcome for P3');
+    expect(document.supervisor?.recheck).toMatchObject({ status: 'ready', model: 'fable' });
+    expect(document.report?.finishedAt).toBe(CORRECTED_AT);
+    // A new «grave» point of the second reading is flagged, not corrected.
+    expect(correctionDue(document)).toBe(false);
+    expect(nextTailStage(document, ['supervisor', 'correction', 'recheck'], { supervise: true, now: NOW.getTime() })).toBe('plan');
+  });
+
+  it('the second reading is refused without a correction that landed, and twice; unreadable, it leaves the points without outcome', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const done = { status: 'ready' as const, error: null, model: 'fable', startedAt: NOW, finishedAt: NOW };
+    for (const document of [supervised(), corrected({ correction: { status: 'failed', error: 'x', model: null, startedAt: NOW, finishedAt: NOW } }), corrected({ recheck: done }), finishedReport()]) {
+      await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'recheck', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'recheck', retryable: false, message: "Non c'è un report corretto da rileggere." });
+    }
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+
+    answerWith(message('Non è una lettura.'));
+    const document = corrected();
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'recheck', document, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({ stage: 'recheck', retryable: true, message: 'La seconda lettura non è leggibile: i punti restano segnalati senza esito.' });
+    expect(document.supervisor).toMatchObject({ status: 'ready', findings: FINDINGS, recheck: { status: 'failed' } });
+    expect(document.status).toBe('ready');
+    // A second reading that failed can be asked again (the page's button): it is not `ready`.
+    answerWith(message(JSON.stringify({ outcomes: [], newFindings: [] })));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'recheck', document, onStage: vi.fn(), now: NOW });
+    expect(document.supervisor?.recheck?.status).toBe('ready');
   });
 });
 
@@ -1054,9 +1902,9 @@ describe("the user's instruments on the run", () => {
   // Mutation that turned it red: the block left out of the context, or of a stage's own read.
   it('the strategy, the interview, the search, the review and the revision read the block, in the user turn, once', async () => {
     const round = JSON.stringify({ note: 'Nota.', satisfied: true, questions: [] });
-    const calls = answerWith(message(strategyText(STRATEGY)), message(instrumentsText), message(reviewText(STRATEGY)), message(reviewText(PREVIOUS)), message(round));
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: searched(), onStage: vi.fn(), now: NOW });
+    const calls = answerWith(message(diagnosisText), message(instrumentsText), message(reviewText(STRATEGY)), message(reviewText(PREVIOUS)), message(round));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: { ...searched(), instruments: null }, onStage: vi.fn(), now: NOW });
     await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn(), now: NOW });
     await runAllocationAdviceStage({ userId: 'u1', stage: 'revise', document: reported(), request: 'x', onStage: vi.fn(), now: NOW });
     await runInterviewRound({ userId: 'u1', answers: ANSWERS, previousRounds: [], onRound: vi.fn(), now: NOW });
@@ -1086,9 +1934,211 @@ describe("the user's instruments on the run", () => {
 
   it('with nothing pinned no prompt names the block', async () => {
     settingsMock.mockResolvedValue(null);
-    const calls = answerWith(message(strategyText(STRATEGY)), message(reviewText(STRATEGY)));
-    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    const calls = answerWith(message(diagnosisText), message(reviewText(STRATEGY)));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
     await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: searched(), onStage: vi.fn(), now: NOW });
-    for (const call of calls.mock.calls) expect(userTurn(call)).not.toContain('SCELTE DELL');
+    // The diagnosis's contract names the block as a rule, after the context: the DATA are the shared block.
+    expect((contentOf(calls.mock.calls[0]) as TextBlock[])[0].text).not.toContain('SCELTE DELL');
+    expect(userTurn(calls.mock.calls[1])).not.toContain('SCELTE DELL');
+  });
+});
+
+// The review of 2026-12-08 on the run as single requests: a stream that drops leaves the server working, and
+// «Riprova» sends the same request again; «Ricomincia» replaces the document under a stage still going.
+describe('a request sent again, and a path replaced under a stage (2026-12-08)', () => {
+  const after = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+  const halfSearched = (): AllocationAdviceDocument => ({
+    ...afterStrategy(),
+    stage: 'instruments',
+    instruments: { markdown: '- All World: trovato.', candidates: null, model: 'sonnet', webSearchUsed: true, finishedAt: NOW, halvesDone: 1 },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    setMock.mockImplementation(async (document: unknown) => { firstWrite = structuredClone(document); });
+    patchMock.mockResolvedValue(undefined);
+    getMock.mockResolvedValue(null);
+    archiveMock.mockResolvedValue(undefined);
+    historyMock.mockResolvedValue([]);
+    ytdMock.mockResolvedValue({ portfolio: EMPTY_PORTFOLIO });
+    cashflowMock.mockResolvedValue(EMPTY_CASHFLOW_INPUTS);
+    planMock.mockResolvedValue({ read: true, plan: null });
+    assetsMock.mockResolvedValue([]);
+    settingsMock.mockResolvedValue(null);
+  });
+
+  // Mutation: any of the three early returns removed — the stage is paid again and its late twin overwrites it.
+  it('a head request sent again on a stage whose result is in calls no model: the numbers, the first half of the search, the review', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const numbers = await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document: afterStrategy(), onStage: vi.fn(), now: NOW });
+    expect(numbers.strategy?.markdown).toBe('# La situazione\nTesto strategia.');
+    const searched = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: halfSearched(), onStage: vi.fn(), now: NOW });
+    expect(searched.instruments).toMatchObject({ markdown: '- All World: trovato.', halvesDone: 1 });
+    patchMock.mockClear();
+    const reviewed = await runAllocationAdviceStage({ userId: 'u1', stage: 'review', document: finishedReport(), onStage: vi.fn(), now: NOW });
+    expect(reviewed.status).toBe('ready');
+    expect(reviewed.report?.finishedAt).toBe(REPORT_AT);
+    // The report is there: not even the stage is moved.
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // A stale tab resumes a stage of a path another tab finished. Mutation: the guard removed — the finished report
+  // goes back to `running` on a head stage, behind «in corso» until the page reads it as cut.
+  it('a head request on a path that already has its report moves nothing and calls no model, whichever stage it names', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    for (const stage of ['strategy', 'explanation', 'instruments', 'instruments2', 'review'] as const) {
+      const document = await runAllocationAdviceStage({ userId: 'u1', stage, document: finishedReport(), onStage: vi.fn(), now: NOW });
+      expect(document).toMatchObject({ status: 'ready', stage: 'review' });
+    }
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // A second chain on the same path (another tab, or the path restarted with the same answers) walks the stages
+  // that already landed while the search is still going. Mutation: a landed stage that «enters» itself — the
+  // document goes back to that stage, the busy check no longer sees the search, and the search is paid twice.
+  it('a landed stage asked again never moves the document back: the stage still going stays the one the busy check sees', async () => {
+    const calls = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+    const searching: AllocationAdviceDocument = { ...afterStrategy(), status: 'running', stage: 'instruments', updatedAt: NOW };
+    getMock.mockResolvedValue(searching);
+    const onStage = vi.fn();
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: searching.answers, interview: searching.interview ?? null, onStage, now: after(30) });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document: searching, onStage, now: after(31) });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'explanation', document: searching, onStage, now: after(32) });
+    expect(searching).toMatchObject({ status: 'running', stage: 'instruments' });
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(setMock).not.toHaveBeenCalled();
+    // The reader still sees each stage go by.
+    expect(onStage.mock.calls.map((call) => call[0])).toEqual(['context', 'diagnosis', 'strategy', 'explanation']);
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: searching, onStage, now: after(33) })).rejects.toMatchObject({
+      message: expect.stringMatching(/ancora in corso/),
+      retryable: true,
+    });
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // The test gap the review named. Mutation: the `halvesDone` check dropped — thirty more searches, the second half's notes twice.
+  it('the second half asked again on a search already whole calls no model and leaves the notes as they are', async () => {
+    const calls = answerWith(message(instrumentsText, 'end_turn', 'sonnet', true), message(instruments2Text, 'end_turn', 'sonnet', true));
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: afterStrategy(), onStage: vi.fn(), now: NOW });
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document, onStage: vi.fn(), now: NOW });
+    const merged = document.instruments?.markdown;
+    patchMock.mockClear();
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments2', document, onStage: vi.fn(), now: NOW });
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(document.instruments?.markdown).toBe(merged);
+    // A search already whole: nothing to write, not even the stage.
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  // Mutation: the busy check removed — two requests on one stage, both paid, the later write over the newer data.
+  it('a head request for the stage another request is still on is refused before anything is written or paid; past what a request can last it is asked again', async () => {
+    const calls = answerWith(message(instrumentsText, 'end_turn', 'sonnet', true));
+    const on = { ...afterStrategy(), stage: 'instruments' as const };
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: on, onStage: vi.fn(), now: after(60) })).rejects.toMatchObject({
+      stage: 'instruments',
+      retryable: true,
+      message: expect.stringMatching(/ancora in corso/),
+    });
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+    expect(on.status).toBe('running');
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'instruments', document: on, onStage: vi.fn(), now: after(301) });
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(on.instruments?.halvesDone).toBe(1);
+  });
+
+  // Mutation: every first request a new document — a diagnosis that landed thrown away and paid again.
+  it('the first request sent again on the same answers continues the path: a diagnosis that landed is kept, one still going is not doubled, a failed one starts over', async () => {
+    const calls = answerWith(message(diagnosisText, 'end_turn', 'opus'), message(diagnosisText, 'end_turn', 'opus'));
+    const live = (): AllocationAdviceDocument => ({ ...afterStrategy(), stage: 'diagnosis', strategy: null });
+    getMock.mockResolvedValue(live());
+    const stages: string[] = [];
+    const kept = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: (stage) => stages.push(stage), now: after(60) });
+    expect(kept.createdAt).toBe(NOW);
+    expect(kept.diagnosis?.markdown).toBe(diagnosisText);
+    expect(stages).toEqual(['context', 'diagnosis']);
+    expect(setMock).not.toHaveBeenCalled();
+    expect(archiveMock).not.toHaveBeenCalled();
+    expect(saveContextMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+
+    // Still going in the request whose stream dropped.
+    getMock.mockResolvedValue({ ...live(), diagnosis: null });
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: after(60) })).rejects.toMatchObject({
+      stage: 'diagnosis',
+      retryable: true,
+      message: expect.stringMatching(/ancora in corso/),
+    });
+    expect(setMock).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
+
+    // Failed: the path starts over, on a new document.
+    getMock.mockResolvedValue({ ...live(), diagnosis: null, status: 'failed' });
+    const fresh = await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: after(60) });
+    expect(setMock).toHaveBeenCalledTimes(1);
+    expect(fresh.createdAt).toEqual(after(60));
+
+    // Other answers: a new path, even over a diagnosis that landed.
+    getMock.mockResolvedValue(live());
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: { ...ANSWERS, age: 36 }, onStage: vi.fn(), now: after(60) });
+    expect(setMock).toHaveBeenCalledTimes(2);
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
+  // The live document of a retry is the failed new path: the plan in force is the archive's first.
+  // Mutation: `priorPlanOf(previous)` — the whole path, context saved once, never reads the plan in force.
+  it('a diagnosis asked again after it failed, and a round asked after a path that failed, still read the plan in force from the archive', async () => {
+    const applied: AllocationAdviceDocument = {
+      ...afterStrategy(),
+      status: 'applied',
+      createdAt: new Date('2026-09-01T10:00:00.000Z'),
+      report: { markdown: '# Report\nIl piano di prima.', proposal: PROPOSAL as never, model: 'opus', finishedAt: NOW },
+      applied: { at: NOW, targetsWritten: true, rolesChanged: 0, goalsWritten: 0 },
+    };
+    historyMock.mockResolvedValue([applied]);
+    getMock.mockResolvedValue({ ...afterStrategy(), status: 'failed', stage: 'diagnosis', diagnosis: null, strategy: null, answers: { ...ANSWERS, age: 50 } });
+    const calls = answerWith(message(diagnosisText, 'end_turn', 'opus'), message(JSON.stringify({ note: 'Basta così.', satisfied: true, questions: [] })));
+    await runAllocationAdviceStage({ userId: 'u1', stage: 'diagnosis', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    expect(userTurn(calls.mock.calls[0])).toContain('--- IL PIANO IN VIGORE E IL PERCHÉ (il report del percorso precedente, del 2026-10-20; applicato alle impostazioni il 2026-10-20');
+    await runInterviewRound({ userId: 'u1', answers: ANSWERS, previousRounds: [], onRound: vi.fn(), now: NOW }).catch(() => undefined);
+    expect(String((calls.mock.calls[1][0] as unknown as { messages: { content: string }[] }).messages[0].content)).toContain('--- IL PIANO IN VIGORE E IL PERCHÉ');
+  });
+
+  // Mutation: a write keyed by the account alone — a stage of the path before lands on the one that replaced it.
+  it('every write of a path names it, and a path replaced meanwhile stops its stage before the model is paid', async () => {
+    const calls = answerWith(...runAnswers());
+    await runAllocationAdvice({ userId: 'u1', answers: ANSWERS, onStage: vi.fn(), now: NOW });
+    expect(patchMock.mock.calls.length).toBeGreaterThan(10);
+    for (const call of patchMock.mock.calls) expect(call[2]).toMatchObject({ pathCreatedAt: NOW });
+
+    // The store answers false: the document is another path's now (or gone).
+    patchMock.mockResolvedValue(false);
+    calls.mockClear();
+    const replaced = { ...afterStrategy(), stage: 'diagnosis' as const, strategy: null };
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'strategy', document: replaced, onStage: vi.fn(), now: NOW })).rejects.toMatchObject({
+      stage: 'strategy',
+      retryable: false,
+      message: expect.stringMatching(/un altro percorso/),
+    });
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  // Mutation: the document left `running` — the plan, the supervisor and a new revision refused for a day.
+  it('a revision the platform cut is put back on the report it found before the next request reads the document', async () => {
+    answerWith(message(planText, 'end_turn', 'opus'));
+    const cut: AllocationAdviceDocument = { ...finishedReport(), status: 'running', stage: 'review', updatedAt: NOW };
+    const document = await runAllocationAdviceStage({ userId: 'u1', stage: 'plan', document: cut, onStage: vi.fn(), now: after(331) });
+    expect(patchMock.mock.calls[0][1]).toEqual({ status: 'ready' });
+    expect(patchMock.mock.calls[0][2]).toMatchObject({ keepUpdatedAt: true });
+    expect(document.status).toBe('ready');
+    expect(document.operatingPlan?.status).toBe('ready');
+    // Still within what a request can last: the revision may be going, nothing is healed and the plan is refused.
+    patchMock.mockClear();
+    const going: AllocationAdviceDocument = { ...finishedReport(), status: 'running', stage: 'review', updatedAt: NOW };
+    await expect(runAllocationAdviceStage({ userId: 'u1', stage: 'plan', document: going, onStage: vi.fn(), now: after(60) })).rejects.toMatchObject({ stage: 'plan' });
+    expect(patchMock).not.toHaveBeenCalled();
   });
 });

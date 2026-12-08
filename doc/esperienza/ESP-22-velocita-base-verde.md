@@ -44,6 +44,12 @@ from the weight it found.
   is unchanged, still worth ≈ 12. Three routes green on `develop` took a new ceiling within 1 KB (`/` 528,
   Assistente 766, Allocazione 620) and are green. Wherever this spec says 743.3 or 732 for Impostazioni, read
   746.5 and 736; the photograph and the first table stay @ a17ae44d.
+  **After the session of 2026-12-08 on the Consulente's supervisor** the review date of an applied plan lives in
+  `lib/utils/adviceReviewDate.ts`, and Allocazione and the plan's path no longer load the Consulente's sentences:
+  `/dashboard/allocation/piano` reads 683.6 — GREEN under its 687 — and `/dashboard/allocation` 618.1 under 623
+  (the register's first row). Four routes stay red, at the values of the table above: Impostazioni, Compravendita,
+  Patrimonio, Login. Wherever this spec lists Piano among the red routes or raises its ceiling «687 → 688», there is
+  nothing left to raise: measure it again and leave the row out.
 
   The last row of the register (`doc/guide/velocita.md` § Registro dei tetti alzati) is dated 2026-12-04, the
   day of #672, but it belongs to #668 (71becc2c) and covers `/dashboard/assets` only; #672 (13b4bc4b, parent

@@ -20,7 +20,7 @@
 import type { Asset, AssetAllocationTarget, AssetClass, AssetPrefill } from '@/types/assets';
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import { printInstrumentCode } from '@/lib/utils/instrumentCodes';
-import { matchNamedInstrument, splitInstrumentList, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
+import { findSleeve, matchNamedInstrument, splitInstrumentList, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
 import { carriesMix, exposureToAssetFields, fundLegName, usableExposure } from '@/lib/utils/proposalExposure';
 import { findLeafAsset, isPinnedLeaf, listTargetLeaves, typeOfLeaf } from '@/lib/utils/targetInstruments';
 import { buildTargetsFromProposal, findAssetByName } from './allocationAdviceApply';
@@ -73,7 +73,7 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
       : [{ name: ASSET_CLASS_LABELS[cls.assetClass] ?? cls.assetClass, instrument: undefined }];
     for (const sub of subs) {
       const row: HandoffRow = { assetClass: cls.assetClass, subTarget: sub.name };
-      const sleeve = hasSubs ? sleeves.find((s) => norm(s.subTarget) === norm(sub.name)) : sleeves[0];
+      const sleeve = hasSubs ? findSleeve(sleeves, sub.name) : sleeves[0];
       const list = sleeve?.candidates ?? [];
 
       // What the user chose for this level wins over the report's instrument and the search (owner, 2026-11-23).
@@ -117,10 +117,15 @@ export function planConsulenteHandoff(proposal: AllocationAdviceProposal, candid
         const { named, candidate, asset } = matchNamedInstrument(part.instrument, list, assets);
         if (asset) { place(row, asset); continue; }
         const name = candidate?.name ?? named.head;
-        if (!name) { out.unnamed.push(row); continue; }
-        if (out.toCreate.some((c) => norm(c.name) === norm(name))) continue;
         const ticker = candidate?.ticker ?? named.ticker ?? '';
         const isin = candidate ? candidate.isin : named.isin; // one source: never a name with another's ISIN
+        // No name, or words the search found nothing for — «… da scegliere» — with no ISIN and no ticker: nothing
+        // to price or to buy, so the sub-target has no instrument yet; never an ETF created from a sentence (2026-12-08).
+        if (!name || (!candidate && !isin && !ticker)) {
+          if (!out.unnamed.some((other) => other.assetClass === row.assetClass && other.subTarget === row.subTarget)) out.unnamed.push(row);
+          continue;
+        }
+        if (out.toCreate.some((c) => norm(c.name) === norm(name))) continue;
         // A government or euro bond is quoted by Borsa Italiana through its ISIN: no ticker needed.
         const mix = mixFields(candidate, cls.assetClass, hasSubs ? sub.name : '');
         const type = carriesMix(mix) ? 'etf' : cls.assetClass === 'crypto' ? 'crypto'
