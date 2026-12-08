@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
 import { narrativeToText } from '@/lib/utils/narrative';
-import { BOOK_COPY, buildConsulenteVerdict, buildProposalRows, ADVICE_SOURCE_GONE, describeAdvicePlanFailure, describeApplySummary, describeLossScenario, describeProposalReading, describeReviewBy, describeReviewInvite, reviewDueState, describeRunHeadline, describeStageTypical, EXCHANGE_OPTIONS, EXCHANGE_OTHER, isListedExchange, STAGE_TYPICAL_MINUTES } from '@/lib/utils/allocationAdviceNarrative';
+import { BOOK_COPY, STAGE_COPY, buildConsulenteVerdict, buildProposalRows, ADVICE_SOURCE_GONE, describeAdvicePlanFailure, describeApplySummary, describeLossScenario, describeProposalReading, describeReviewBy, describeReviewInvite, reviewDueState, describeRunHeadline, describeStageTypical, EXCHANGE_OPTIONS, EXCHANGE_OTHER, isListedExchange, STAGE_TYPICAL_MINUTES } from '@/lib/utils/allocationAdviceNarrative';
 
 const NOW = new Date('2026-10-20T12:00:00.000Z');
 
@@ -53,6 +53,18 @@ describe('buildConsulenteVerdict', () => {
     expect(verdict.headline).toBe('La proposta è pronta.');
     expect(verdict.tone).toBe('neutral');
     expect(plain(verdict.sentence)).toBe('Più obbligazioni, meno liquidità. Da rivedere entro il 20/10/2028.');
+  });
+
+  // 2026-12-08. Mutation: the clause dropped — a report rewritten on the supervisor's request would not say who asked.
+  it('says the supervisor asked the correction when the report on the page is the corrected one', () => {
+    const step = { status: 'ready' as const, error: null, model: 'm', startedAt: NOW, finishedAt: NOW };
+    const reading = { status: 'ready' as const, error: null, summary: 'Regge.', findings: [], model: 'fable-finto', startedAt: NOW, finishedAt: NOW, reportFinishedAt: NOW, canCorrect: true, remedies: null, correction: step, recheck: null };
+    expect(plain(buildConsulenteVerdict(document({ supervisor: reading })).sentence)).toBe(
+      'Più obbligazioni, meno liquidità. Da rivedere entro il 20/10/2028. Il supervisore ha chiesto una correzione: questo è il report corretto.'
+    );
+    // A reading that asked nothing, or one that stood on another report, adds nothing.
+    expect(plain(buildConsulenteVerdict(document({ supervisor: { ...reading, correction: null } })).sentence)).not.toContain('supervisore');
+    expect(plain(buildConsulenteVerdict(document({ supervisor: { ...reading, reportFinishedAt: new Date(NOW.getTime() - 1000) } })).sentence)).not.toContain('supervisore');
   });
 
   it('says the failure in the product\'s words, the applied date once applied, the missing structure when the block is malformed', () => {
@@ -133,7 +145,9 @@ describe('the small sentences', () => {
 
   it('names the stage and the loss in euro', () => {
     expect(describeRunHeadline(null)).toBe('Avvio il percorso.');
-    expect(describeRunHeadline('instruments')).toBe('Cerco gli strumenti.');
+    expect(describeRunHeadline('instruments')).toBe('Cerco gli strumenti, prima metà.');
+    expect(describeRunHeadline('remedies')).toBe('Verifico i punti del supervisore.');
+    expect(describeRunHeadline('correction')).toBe('Riscrivo il report corretto.');
     expect(plain(describeLossScenario(25, 4250))).toBe('−25% sarebbero 4250 € in meno.');
   });
 });
@@ -148,13 +162,17 @@ describe('the exchange list (2026-10-20)', () => {
 });
 
 describe('the stages’ typical durations (2026-11-07)', () => {
-  it('names every stage at 0 · 2 · 2 · 1 · 1 minutes', () => {
-    expect(STAGE_TYPICAL_MINUTES).toEqual({ context: 0, strategy: 2, instruments: 2, review: 1, plan: 1 });
+  it('names every stage, the conditional ones too', () => {
+    expect(STAGE_COPY.strategy).toEqual({ label: 'Propongo la strategia', detail: 'Opus 5.5 decide i numeri: classi, percentuali, obiettivi.' });
+    expect(STAGE_COPY.explanation).toEqual({ label: 'Scrivo la proposta', detail: 'Opus 5.5 spiega le scelte, sui numeri appena decisi.' });
+    // The measure of 2026-12-08 on a real path (doc/guide/consulente.md § The measures), each rounded to the minute.
+    expect(STAGE_TYPICAL_MINUTES).toEqual({ context: 0, diagnosis: 2, strategy: 2, explanation: 2, instruments: 2, instruments2: 1, review: 2, supervisor: 3, remedies: 2, correction: 2, recheck: 2, plan: 2 });
   });
 
   it('prints «di solito ~N min», and nothing for the context', () => {
     expect(describeStageTypical('strategy')).toBe('di solito ~2 min');
-    expect(describeStageTypical('review')).toBe('di solito ~1 min');
+    expect(describeStageTypical('instruments2')).toBe('di solito ~1 min');
+    expect(describeStageTypical('supervisor')).toBe('di solito ~3 min');
     expect(describeStageTypical('context')).toBeNull();
   });
 });

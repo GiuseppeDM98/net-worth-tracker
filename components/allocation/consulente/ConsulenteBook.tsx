@@ -6,7 +6,9 @@
  * the path's scene card — the model's section, then the figures of the tile it explains —, turned
  * from the card's footer («Indietro» / «Avanti»), jumped to from the rail's labels from `desktop:`
  * and from «Indice» below it, each page an address (`?pagina=`, written with `replaceState` from the
- * gesture). «Applica» is the last page. Which pages exist and which text each carries is
+ * gesture). «Applica» is the last page. «Il supervisore» (2026-12-08) is the page of the third reader: its
+ * points, each with a button that carries it into «Chiedi una modifica», and the one button that asks a reading
+ * or the step a closed tab left unasked. Which pages exist and which text each carries is
  * `buildBookPages` (lib/utils/allocationAdviceBook.ts); the bodies are ConsulenteBookPages.tsx.
  *
  * The motion (DESIGN.md → The Path-Scene Rule): the WHOLE page slides along the turn and the page
@@ -28,17 +30,18 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
+import type { AllocationAdviceDocument, SupervisorFinding } from '@/types/allocationAdvice';
+import { carryFinding } from '@/lib/utils/adviceSupervisor';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
 import type { GoalPlan, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
-import { bookIndexOf, bookPageUrl, buildBookPages, revisionReplyOf, turnDirection, type BookPage, type BookPageId } from '@/lib/utils/allocationAdviceBook';
+import { bookIndexOf, bookPageUrl, bookTextOf, buildBookPages, revisionReplyOf, turnDirection, type BookPage, type BookPageId } from '@/lib/utils/allocationAdviceBook';
 import type { ProposalExposure } from '@/lib/utils/proposalExposure';
-import { BOOK_COPY, describeInterviewAside, REVISION_COPY, type ProposalClassRow } from '@/lib/utils/allocationAdviceNarrative';
+import { BOOK_COPY, describeInterviewAside, REVISION_COPY, RUN_RESUME_COPY, type ProposalClassRow } from '@/lib/utils/allocationAdviceNarrative';
 import { operatingPlanOf } from '@/lib/utils/operatingPlan';
 import { cardItem, sceneVariants, sceneVariantsReduced, staggerContainer } from '@/lib/utils/motionVariants';
 import type { PageVerdictModel } from '@/lib/utils/narrative';
 import { useCompactLayout } from '@/lib/hooks/useCompactLayout';
-import { AI_CONTROL_ACCENT_CLASS, AI_GENERATED_EYEBROW_CLASS, AI_GENERATED_SURFACE_CLASS } from '@/lib/constants/aiAccent';
+import { AI_CONTROL_ACCENT_CLASS, AI_CONTROL_ACCENT_LABEL_CLASS, AI_GENERATED_EYEBROW_CLASS, AI_GENERATED_SURFACE_CLASS } from '@/lib/constants/aiAccent';
 import { PathRail } from '@/components/ui/path-rail';
 import { PageVerdict } from '@/components/ui/page-verdict';
 import { NarrativeText } from '@/components/ui/narrative-text';
@@ -62,8 +65,11 @@ import {
   proposalPieces,
   risksPieces,
   rolesPieces,
+  SupervisorCarryContext,
+  supervisorPieces,
   type ApplyPiecesInput,
   type BookPagePieces,
+  type SupervisorBookInput,
 } from './ConsulenteBookPages';
 import { useSceneTurn } from './useSceneTurn';
 import type { useConsulenteRevision } from './useConsulenteRevision';
@@ -79,9 +85,17 @@ export interface ConsulenteBookProps {
   rows: ProposalClassRow[];
   /** The proposal's real exposure; null or absent when every instrument is plain. */
   exposure?: ProposalExposure | null;
+  /** The inner weights «Applica» rewrites, one sentence each (2026-12-08). */
+  innerWeights?: readonly string[];
   roles: ReturnType<typeof planRoleChanges>;
   goalPlan: GoalPlan | null;
   revision: ReturnType<typeof useConsulenteRevision>;
+  /** «Il supervisore»'s page and gestures, owned by the report; absent, the book has no such page. */
+  supervisor?: SupervisorBookInput;
+  /** The supervisor's chain is running and may rewrite the report: «Rivedi il report» waits. */
+  revisionHeld?: boolean;
+  /** A path that failed before its report: asks it again from the stage it stopped on; null or absent, no such button. */
+  onResume?: (() => void) | null;
   /** «Applica»'s choices and state, owned by the report. */
   apply: ApplyPiecesInput;
   canApply: boolean;
@@ -94,8 +108,11 @@ export interface ConsulenteBookProps {
 
 const NO_PIECES: BookPagePieces = { aside: null, reading: null, body: null, footnote: null };
 
-/** What the page draws besides its title and its text. `countUp` false prints the percentages at once (the print sheet). */
-function piecesOf(page: BookPage, pages: readonly BookPage[], props: ConsulenteBookProps, draft: RevisionDraft, countUp: boolean): BookPagePieces {
+/**
+ * What the page draws besides its title and its text. `printed` is the print sheet: the percentages at once,
+ * the supervisor's points without their buttons.
+ */
+function piecesOf(page: BookPage, pages: readonly BookPage[], props: ConsulenteBookProps, draft: RevisionDraft, countUp: boolean, printed = false): BookPagePieces {
   const { document, proposal } = props;
   switch (page.id) {
     case 'copertina':
@@ -104,7 +121,7 @@ function piecesOf(page: BookPage, pages: readonly BookPage[], props: ConsulenteB
     case 'report':
       return { ...NO_PIECES, aside: modelAside(document) };
     case 'allocazione':
-      return proposal ? proposalPieces(props.rows, countUp, props.exposure ?? null) : NO_PIECES;
+      return proposal ? proposalPieces(props.rows, countUp, props.exposure ?? null, props.innerWeights ?? []) : NO_PIECES;
     case 'strumenti':
       return document.instruments ? instrumentsPieces(document.instruments) : NO_PIECES;
     case 'obiettivi':
@@ -117,6 +134,9 @@ function piecesOf(page: BookPage, pages: readonly BookPage[], props: ConsulenteB
     }
     case 'rischi':
       return proposal ? risksPieces(proposal) : NO_PIECES;
+    case 'supervisore':
+      // A request already asked its questions, or is being rewritten: the textarea is not the user's to change now.
+      return props.supervisor ? supervisorPieces(props.supervisor, printed ? null : { disabled: draft.asking || draft.revising || draft.round !== null || props.supervisor.model.state === 'running' }) : NO_PIECES;
     case 'colloquio':
       return { ...NO_PIECES, aside: describeInterviewAside(document.interview), body: <InterviewBody interview={document.interview} /> };
     case 'modifica': {
@@ -186,8 +206,7 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
   }, []);
 
   const pages = buildBookPages({
-    markdown: document.report?.markdown ?? document.strategy?.markdown ?? null,
-    source: document.report ? 'report' : document.strategy ? 'strategy' : null,
+    ...bookTextOf(document),
     hasProposal: proposal !== null,
     hasInstruments: document.instruments !== null,
     hasGoals: proposal !== null && proposal.goals.length > 0,
@@ -195,11 +214,12 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
     hasInterview: (document.interview?.rounds.length ?? 0) > 0,
     hasReport: document.report !== null,
     hasPlan: operatingPlanOf(document) !== null,
+    hasSupervisor: props.supervisor !== undefined && document.report !== null && (document.status === 'ready' || document.status === 'applied'),
+    supervisorRead: props.supervisor?.model.summary != null,
   });
   const index = bookIndexOf(pages, pageId);
   const page = pages[index];
   const isLast = index === pages.length - 1;
-  const pieces = piecesOf(page, pages, props, draft, plays.countUp);
   const eyebrow = BOOK_COPY.eyebrow(index + 1, pages.length, page.title);
   const writing = props.apply.applyState.phase === 'writing';
   const done = props.apply.applyState.phase === 'done';
@@ -220,6 +240,13 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
     );
   };
 
+  // A point's button: its words go under the request being written, and the book turns to «Chiedi una modifica».
+  const carry = (finding: SupervisorFinding) => {
+    draft.setRequest(carryFinding(draft.request, finding));
+    turnTo(pages.findIndex((other) => other.id === 'modifica'), { always: true });
+  };
+  const pieces = piecesOf(page, pages, props, draft, plays.countUp);
+  const supervisorAction = page.id === 'supervisore' ? (props.supervisor?.model.action ?? null) : null;
   const eyebrowClass = cn(TILE_EYEBROW_CLASS, page.generated && AI_GENERATED_EYEBROW_CLASS);
 
   return (
@@ -263,28 +290,48 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
                   <PageText text={page.text} />
                 </motion.div>
               )}
-              {pieces.body && <motion.div variants={cardItem}>{pieces.body}</motion.div>}
+              {pieces.body && (
+                <motion.div variants={cardItem}>
+                  <SupervisorCarryContext.Provider value={carry}>{pieces.body}</SupervisorCarryContext.Provider>
+                </motion.div>
+              )}
               {pieces.footnote && <motion.div variants={cardItem}>{pieces.footnote}</motion.div>}
               <motion.div variants={cardItem} className="mt-6 flex flex-col gap-2 border-t border-border pt-4 tablet:flex-row tablet:items-center tablet:justify-between">
                 {/* The page's buttons first: below `tablet:` a column, the filled one on top; from it a row, «Avanti» rightmost. */}
                 <div className="flex flex-col gap-2 tablet:order-2 tablet:flex-row">
                   {page.id === 'modifica' && (
                     <>
-                      <Button type="button" className={cn(PATH_BUTTON_CLASS, 'border border-transparent tablet:order-2', AI_CONTROL_ACCENT_CLASS)} onClick={draft.primary.onClick} disabled={draft.primary.disabled}>
+                      <Button type="button" className={cn(PATH_BUTTON_CLASS, 'border border-transparent tablet:order-2', AI_CONTROL_ACCENT_CLASS)} onClick={draft.primary.onClick} disabled={draft.primary.disabled || props.revisionHeld === true}>
                         {draft.primary.label}
                       </Button>
                       {draft.showSkip && (
-                        <Button type="button" variant="outline" className={cn(PATH_BUTTON_CLASS, 'tablet:order-1')} onClick={draft.skipQuestions} disabled={draft.revising}>
+                        <Button type="button" variant="outline" className={cn(PATH_BUTTON_CLASS, 'tablet:order-1')} onClick={draft.skipQuestions} disabled={draft.revising || props.revisionHeld === true}>
                           Salta le domande
                         </Button>
                       )}
                     </>
+                  )}
+                  {supervisorAction && props.supervisor && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(PATH_BUTTON_CLASS, 'tablet:order-2', AI_CONTROL_ACCENT_CLASS, AI_CONTROL_ACCENT_LABEL_CLASS)}
+                      disabled={props.supervisor.disabled || draft.asking || draft.revising}
+                      onClick={supervisorAction.kind === 'launch' ? props.supervisor.onLaunch : props.supervisor.onFinish}
+                    >
+                      {supervisorAction.label}
+                    </Button>
                   )}
                   {page.id === 'applica' && (
                     <>
                       {document.status === 'ready' && (
                         <Button type="button" className={cn(PATH_BUTTON_CLASS, 'tablet:order-2')} disabled={!props.canApply || writing || done} onClick={props.onApply}>
                           Applica alle impostazioni
+                        </Button>
+                      )}
+                      {props.onResume && (
+                        <Button type="button" className={cn(PATH_BUTTON_CLASS, 'border border-transparent tablet:order-2', AI_CONTROL_ACCENT_CLASS)} onClick={props.onResume}>
+                          {RUN_RESUME_COPY.resumeFailed}
                         </Button>
                       )}
                       <Button type="button" variant="outline" className={cn(PATH_BUTTON_CLASS, 'tablet:order-1')} onClick={onRedo}>
@@ -339,7 +386,12 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
         </ol>
       </ResponsiveModal>
 
-      <ConsulenteBookPrint pages={pages} verdict={verdict} piecesFor={(printed) => piecesOf(printed, pages, props, draft, false)} />
+      {/* A supervisor that read nothing has nothing to print. */}
+      <ConsulenteBookPrint
+        pages={pages.filter((printed) => printed.id !== 'supervisore' || props.supervisor?.model.summary != null)}
+        verdict={verdict}
+        piecesFor={(printed) => piecesOf(printed, pages, props, draft, false, true)}
+      />
     </>
   );
 }

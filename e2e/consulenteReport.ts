@@ -6,7 +6,8 @@
  * `plant` writes a literal document in `allocationAdvice/test-user-1` through firebase-admin on the
  * emulator: two classes at 70 and 30, the goal «Fondo fenicottero» on «ETF ornitorinco», an
  * interview of two rounds with one decline, the request «meno cripto» with the round asked before
- * it. The `headings` variant writes the review's seven sections, so the book has its ten pages; the
+ * it. The `headings` variant writes the review's seven sections, so the book has its eleven pages — the
+ * supervisor's among them since 2026-12-08, on every report that can be reread —; the
  * `plain` variant a text without headings, so the book has one text page «Il report». The `applied`
  * status is `ready` after «Applica» with the targets written (2026-11-12; since 2026-11-20 the page offers
  * «Crea il piano di accumulo» there).
@@ -16,6 +17,12 @@
  * (`ready` with `fakeOperatingPlan`, built by `reconcileOperatingPlan` so the stored object is what
  * the code would store, or `failed` with `FAKE_PLAN_ERROR`); `writeOperatingPlan` and
  * `writeRevisedReport` are what the faked run route writes before it answers.
+ *
+ * The supervisor (2026-12-08): `plant`'s `supervisor` option stores a reading on the report, `revisions: 'none'`
+ * a path nobody revised (the only one a reading may correct), `silentMs` a `running` document whose stage was
+ * last heard of that long ago (past 330 s it is cut, and the page offers «Riprendi da qui»);
+ * `writeSupervisorReading`, `writeSupervisorRemedies`, `writeSupervisorCorrection` and `writeSupervisorRecheck` are what the faked run
+ * route writes before it answers.
  *
  * No run is started: every spec that reads a report fakes the run route (`installFakeRun`).
  */
@@ -115,6 +122,71 @@ export async function writeRevisedReport() {
   await ref.update({ 'report.finishedAt': Timestamp.fromDate(new Date()), operatingPlan: null });
 }
 
+/** The supervisor's invented points: one serious (sent to the correction), one light (flagged only). */
+export const SUPERVISOR_SERIOUS = { id: 'P1', what: 'Le due rate dei pinguini convivono per otto mesi e il report ne conta una.', why: 'Il risparmio mensile scende di 400 € finti.', verify: 'Rifai il conto del versamento con le due rate.', severity: 'grave' };
+export const SUPERVISOR_LIGHT = { id: 'P2', what: 'La data di revisione cade di domenica.', why: 'Conta poco.', verify: 'Sposta la data al lunedì.', severity: 'lieve' };
+export const SUPERVISOR_SUMMARY = 'Il report finto regge, con una riserva sui pinguini.';
+export const SUPERVISOR_OUTCOME_NOTE = 'Ora le due rate dei pinguini sono sommate.';
+
+type Stamp = FirebaseFirestore.Timestamp;
+const supervisorStep = (now: Stamp) => ({ status: 'ready', error: null, model: 'opus-finto', startedAt: now, finishedAt: now });
+
+function supervisorField(now: Stamp, reportFinishedAt: Stamp, findings: object[], canCorrect: boolean) {
+  return { status: 'ready', error: null, summary: SUPERVISOR_SUMMARY, findings, model: 'fable-finto', startedAt: now, finishedAt: now, reportFinishedAt, canCorrect, remedies: null, correction: null, recheck: null };
+}
+
+/** What the faked supervisor stage writes: a reading on the report the document holds; it may correct only on a path nobody revised. */
+export async function writeSupervisorReading(kind: 'light' | 'serious') {
+  const { db, Timestamp } = await admin();
+  const ref = db.collection('allocationAdvice').doc(UID);
+  const snap = await ref.get();
+  if (!snap.exists || !snap.get('report')) return;
+  const now = Timestamp.fromDate(new Date());
+  const canCorrect = snap.get('status') === 'ready' && ((snap.get('revisions') as unknown[] | undefined) ?? []).length === 0;
+  const findings = kind === 'serious' ? [SUPERVISOR_SERIOUS, SUPERVISOR_LIGHT] : [SUPERVISOR_LIGHT];
+  await ref.update({ supervisor: supervisorField(now, snap.get('report.finishedAt') as Stamp, findings, canCorrect) });
+}
+
+/** What the faked first half of the correction writes: the remedies on the reading, nothing of the report. */
+export async function writeSupervisorRemedies() {
+  const { db, Timestamp } = await admin();
+  const ref = db.collection('allocationAdvice').doc(UID);
+  const snap = await ref.get();
+  if (!snap.exists || !snap.get('supervisor')) return;
+  const now = Timestamp.fromDate(new Date());
+  await ref.update({ 'supervisor.remedies': { ...supervisorStep(now), markdown: 'P1: regge. Le due rate dei pinguini si sommano.' } });
+}
+
+/** What the faked correction writes, in one update: the corrected report's instant, who asked, the old plan dropped, the reading moved onto it. */
+export async function writeSupervisorCorrection() {
+  const { db, Timestamp } = await admin();
+  const ref = db.collection('allocationAdvice').doc(UID);
+  const snap = await ref.get();
+  if (!snap.exists || !snap.get('supervisor')) return;
+  const now = Timestamp.fromDate(new Date());
+  await ref.update({
+    'report.finishedAt': now,
+    'report.markdown': `${SEVEN_SECTIONS}\n`.replace("## 2. L'allocazione proposta", "## Le correzioni del supervisore\nP1: le due rate dei pinguini ora sono sommate.\n## 2. L'allocazione proposta"),
+    revisions: [...((snap.get('revisions') as object[] | undefined) ?? []), { request: `Correzione chiesta dal supervisore: ${SUPERVISOR_SERIOUS.what}`, at: now, by: 'supervisor' }],
+    operatingPlan: null,
+    'supervisor.reportFinishedAt': now,
+    'supervisor.correction': supervisorStep(now),
+  });
+}
+
+/** What the faked second reading writes: the outcome beside the point the correction was asked to fix. */
+export async function writeSupervisorRecheck() {
+  const { db, Timestamp } = await admin();
+  const ref = db.collection('allocationAdvice').doc(UID);
+  const snap = await ref.get();
+  if (!snap.exists || !snap.get('supervisor')) return;
+  const now = Timestamp.fromDate(new Date());
+  await ref.update({
+    'supervisor.findings': [{ ...SUPERVISOR_SERIOUS, outcome: 'fixed', outcomeNote: SUPERVISOR_OUTCOME_NOTE }, SUPERVISOR_LIGHT],
+    'supervisor.recheck': supervisorStep(now),
+  });
+}
+
 /** The stored document's plan status, or null. */
 export async function storedOperatingPlanStatus(): Promise<string | null> {
   const { db } = await admin();
@@ -122,9 +194,28 @@ export async function storedOperatingPlanStatus(): Promise<string | null> {
   return (snap.get('operatingPlan.status') as string | undefined) ?? null;
 }
 
-export async function plant(status: ReportStatus, variant: ReportVariant = 'headings', options: { operatingPlan?: 'ready' | 'failed' } = {}) {
+export interface PlantOptions {
+  operatingPlan?: 'ready' | 'failed';
+  /** A reading stored on the report: the light point alone, or the serious one too (never corrected: the fixture's path was revised unless `revisions` says none). */
+  supervisor?: 'light' | 'serious';
+  /** With `supervisor`: the correction's first half left `running` a moment ago by another request (a reload, another tab). */
+  correcting?: boolean;
+  /** `'none'`: a path nobody revised — the only one a reading may correct. Default: the user's «meno cripto». */
+  revisions?: 'user' | 'none';
+  /** A `running` document whose stage was last heard of this long ago. */
+  silentMs?: number;
+  /**
+   * What a `running` document was doing (2026-12-08). `'landed'`: the proposal's text is written and the
+   * search never started — the page that drove the path was closed between two requests. `'revision'`:
+   * a revision asked on a finished report, whose request the platform cut. Default: the search, unfinished.
+   */
+  running?: 'landed' | 'revision';
+}
+
+export async function plant(status: ReportStatus, variant: ReportVariant = 'headings', options: PlantOptions = {}) {
   const { db, Timestamp } = await admin();
   const now = Timestamp.fromDate(new Date());
+  const heard = Timestamp.fromDate(new Date(Date.now() - (options.silentMs ?? 0)));
   const answers = {
     age: 35,
     horizonYears: 20,
@@ -155,6 +246,8 @@ export async function plant(status: ReportStatus, variant: ReportVariant = 'head
     reviewReason: 'Fra un anno.',
     risks: ['Un calo del 30% delle azioni.'],
   };
+  // The strategy's first half (2026-12-08): with it a path that stopped at the search resumes from the search.
+  const diagnosis = { markdown: '## La situazione\n\nDiagnosi finta.', model: 'opus-finto', finishedAt: now };
   const strategy = { markdown: variant === 'headings' ? '## La situazione\n\nTesto della strategia.\n\n## Obiettivi\n\nIl Fondo fenicottero.' : '# Strategia finta\n\nTesto della strategia.', proposal, model: 'opus-finto', finishedAt: now };
   const instruments = {
     markdown: 'Strumenti finti.',
@@ -183,7 +276,8 @@ export async function plant(status: ReportStatus, variant: ReportVariant = 'head
   };
   const cedere = { id: 'cedere', kind: 'single', text: 'Cosa accetti di cedere per avere meno cripto?', why: 'il 5% del portafoglio', options: [{ value: 'rendimento', label: "Un po' di rendimento atteso" }, { value: 'niente', label: 'Niente: solo spostare' }], allowOther: true };
   const revisionInterview = { rounds: [{ note: 'Prima di togliere le cripto, una domanda.', satisfied: true, questions: [cedere], answers: [{ questionId: 'cedere', value: 'rendimento' }], model: 'opus-finto', askedAt: now }], skipped: false };
-  const base = { answers, createdAt: now, updatedAt: now, startedAt: now, applied: null, revisions: [{ request: 'meno cripto', at: now }], interview, revisionInterview };
+  const revisions = options.revisions === 'none' ? [] : [{ request: 'meno cripto', at: now }];
+  const base = { answers, createdAt: now, updatedAt: status === 'running' ? heard : now, startedAt: status === 'running' ? heard : now, applied: null, revisions, interview, revisionInterview: options.revisions === 'none' ? null : revisionInterview, diagnosis };
   const document =
     status === 'ready'
       ? { ...base, status, stage: 'review', strategy, instruments, report, error: null }
@@ -192,9 +286,18 @@ export async function plant(status: ReportStatus, variant: ReportVariant = 'head
         ? { ...base, status, stage: 'review', strategy, instruments, report, error: null, applied: { at: now, targetsWritten: true, rolesChanged: 0, goalsWritten: 0 } }
       : status === 'failed'
         ? { ...base, status, stage: 'instruments', strategy, instruments: null, report: null, error: 'Ricerca finta interrotta: ornitorinco.' }
-        : { ...base, status, stage: 'instruments', strategy, instruments: null, report: null, error: null };
+        : options.running === 'revision'
+          ? { ...base, status, stage: 'review', strategy, instruments, report, error: null }
+          : { ...base, status, stage: options.running === 'landed' ? 'explanation' : 'instruments', strategy, instruments: null, report: null, error: null };
   const operatingPlan = options.operatingPlan && document.report ? operatingPlanField(Timestamp, options.operatingPlan, now, 'Il piano piantato.') : null;
-  await db.collection('allocationAdvice').doc(UID).set({ ...document, operatingPlan });
+  const supervisor =
+    options.supervisor && document.report
+      ? {
+          ...supervisorField(now, now, options.supervisor === 'serious' ? [SUPERVISOR_SERIOUS, SUPERVISOR_LIGHT] : [SUPERVISOR_LIGHT], options.correcting === true),
+          remedies: options.correcting ? { status: 'running', error: null, model: null, startedAt: now, finishedAt: null, markdown: null } : null,
+        }
+      : null;
+  await db.collection('allocationAdvice').doc(UID).set({ ...document, operatingPlan, supervisor });
 }
 
 let held: FirebaseFirestore.DocumentData | null = null;

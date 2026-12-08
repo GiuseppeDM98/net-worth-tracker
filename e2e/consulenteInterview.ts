@@ -3,18 +3,23 @@
  * 2026-11-08, doc/guide/e2e-playwright.md § Browser-Driven E2E). A helper, not a spec: no project collects it.
  *
  * The run route is ALWAYS faked here (`page.route`): three invented rounds answered in order,
- * the strategy failing on a decoy sentence so no run goes past its first stage, and a recorder of
- * every body the page sent — what the specs assert on (which rounds and answers reached the
- * strategy, whether the skip carried the round as it stood). A round may be delayed, to see the
+ * the diagnosis — the run's first request since 2026-12-08 — failing on a decoy sentence so no run goes
+ * past its first stage, and a recorder of every body the page sent — what the specs assert on (which
+ * rounds and answers reached the diagnosis, whether the skip carried the round as it stood, which stages
+ * were asked and in which order). A round may be delayed, to see the
  * skeleton; a fulfil on a request «Salta il colloquio» aborted is swallowed.
  *
  * The plan stage (2026-11-19): BEFORE answering, the fake writes `operatingPlan` on the emulator
  * (`ready` with the summary «Piano finto n. N», N counting the plan requests, or `failed` with an
  * error event); a revise writes a new report instant and drops the plan first.
+ *
+ * The supervisor (2026-12-08): its four stages write on the emulator what the route would — the reading
+ * (`options.supervisor`: the light point alone, or the serious one too), the remedies, the corrected report, the second
+ * reading's outcome — and answer `done`; the page's chain reads the document back and decides the next.
  */
 
 import type { Page } from '@playwright/test';
-import { FAKE_PLAN_ERROR, writeOperatingPlan, writeRevisedReport } from './consulenteReport';
+import { FAKE_PLAN_ERROR, writeOperatingPlan, writeRevisedReport, writeSupervisorCorrection, writeSupervisorReading, writeSupervisorRecheck, writeSupervisorRemedies } from './consulenteReport';
 
 export const sse = (events: object[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
 export const stream = (events: object[]) => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse(events) });
@@ -131,8 +136,8 @@ export interface InterviewBody {
   interview: { rounds: { answers: { questionId: string; value: unknown }[] }[]; skipped: boolean };
   revision?: { requests: string };
 }
-export interface StrategyBody {
-  stage: 'strategy';
+export interface DiagnosisBody {
+  stage: 'diagnosis';
   answers: unknown;
   interview: { rounds: { answers: { questionId: string; value: unknown }[] }[]; skipped: boolean } | null;
 }
@@ -144,7 +149,10 @@ export interface ReviseBody {
 
 export interface FakeRunRecorder {
   interview: InterviewBody[];
-  strategy: StrategyBody[];
+  /** The run's first request: the answers and the interview ride with it. */
+  diagnosis: DiagnosisBody[];
+  /** Every stage the page asked, in order (the interview's rounds apart). */
+  stages: string[];
   revise: ReviseBody[];
   plan: { stage: 'plan' }[];
   /**
@@ -159,13 +167,18 @@ export interface FakeRunRecorder {
 /**
  * Fakes the run route. An `interview` request answers the round after the ones the body holds
  * (`FAKE_ROUNDS`), or `REVISION_ROUND` when the body carries a revision; `delayRoundMs(n)` holds
- * round n before answering. A `strategy` request fails on the decoy; a `revise` request completes;
- * a `plan` request writes the plan (`options.plan`, default `ready`) and answers it.
+ * round n before answering. A `diagnosis` request fails on the decoy; a `revise` request completes;
+ * a `plan` request writes the plan (`options.plan`, default `ready`) and answers it; the supervisor's
+ * four write theirs (`options.supervisor`, default the light point alone); any other stage answers `done`.
  */
-export async function installFakeRun(page: Page, options: { delayRoundMs?: (round: number) => number; plan?: 'ready' | 'failed' } = {}): Promise<FakeRunRecorder> {
-  const recorder: FakeRunRecorder = { interview: [], strategy: [], revise: [], plan: [], roundsSettled: 0, planOutcome: options.plan ?? 'ready' };
+export async function installFakeRun(
+  page: Page,
+  options: { delayRoundMs?: (round: number) => number; plan?: 'ready' | 'failed'; supervisor?: 'light' | 'serious' } = {}
+): Promise<FakeRunRecorder> {
+  const recorder: FakeRunRecorder = { interview: [], diagnosis: [], stages: [], revise: [], plan: [], roundsSettled: 0, planOutcome: options.plan ?? 'ready' };
   await page.route('**/api/allocation-advice/run', async (route) => {
-    const body = route.request().postDataJSON() as InterviewBody | StrategyBody | ReviseBody;
+    const body = route.request().postDataJSON() as InterviewBody | DiagnosisBody | ReviseBody;
+    if (body.stage !== 'interview') recorder.stages.push(body.stage);
     if (body.stage === 'interview') {
       recorder.interview.push(body);
       const n = body.interview.rounds.length + 1;
@@ -180,8 +193,8 @@ export async function installFakeRun(page: Page, options: { delayRoundMs?: (roun
       recorder.roundsSettled++;
       return;
     }
-    if (body.stage === 'strategy') {
-      recorder.strategy.push(body);
+    if (body.stage === 'diagnosis') {
+      recorder.diagnosis.push(body);
       await route.fulfill(stream([{ type: 'stage', stage: 'context' }, { type: 'error', error: FAKE_RUN_ERROR, retryable: true }]));
       return;
     }
@@ -198,6 +211,15 @@ export async function installFakeRun(page: Page, options: { delayRoundMs?: (roun
       await route.fulfill(
         stream(outcome === 'ready' ? [{ type: 'stage', stage: 'plan' }, { type: 'done' }] : [{ type: 'stage', stage: 'plan' }, { type: 'error', error: FAKE_PLAN_ERROR, retryable: true }]),
       );
+      return;
+    }
+    const tail = (body as { stage: string }).stage;
+    if (tail === 'supervisor' || tail === 'remedies' || tail === 'correction' || tail === 'recheck') {
+      if (tail === 'supervisor') await writeSupervisorReading(options.supervisor ?? 'light');
+      if (tail === 'remedies') await writeSupervisorRemedies();
+      if (tail === 'correction') await writeSupervisorCorrection();
+      if (tail === 'recheck') await writeSupervisorRecheck();
+      await route.fulfill(stream([{ type: 'stage', stage: tail }, { type: 'done' }]));
       return;
     }
     await route.fulfill(stream([{ type: 'done' }]));

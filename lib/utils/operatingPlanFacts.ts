@@ -16,7 +16,7 @@ import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils
 import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
 import { planConsulenteHandoff } from '@/lib/utils/allocationAdviceHandoff';
 import { findAssetByName } from '@/lib/utils/allocationAdviceApply';
-import { findAssetByIsin, withoutOtherIsins, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
+import { findAssetByIsin, findSleeve, withoutOtherIsins, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
 import { isPlanBuyable, isPlanCashFund } from '@/lib/utils/accumulationPlanUtils';
 import { assetClassSequenceIndex, buildHoldings } from '@/lib/utils/allocationUtils';
 import { candidateSaleTaxPerEuro } from '@/lib/utils/saleTax';
@@ -68,7 +68,7 @@ export function findPrefillCandidate(
 ): InstrumentCandidate | null {
   const sleeves = candidates?.sleeves ?? [];
   const ofClass = sleeves.filter((sleeve) => sleeve.assetClass === prefill.assetClass);
-  const own = prefill.subCategory?.trim() ? ofClass.find((sleeve) => norm(sleeve.subTarget) === norm(prefill.subCategory!)) : ofClass[0];
+  const own = prefill.subCategory?.trim() ? findSleeve(ofClass, prefill.subCategory) : ofClass[0];
   const isin = prefill.isin?.trim().toUpperCase();
   const pick = (list: readonly InstrumentCandidate[]) =>
     list.find((item) => !!isin && (item.isin ?? '').trim().toUpperCase() === isin) ?? list.find((item) => norm(item.name) === norm(prefill.name));

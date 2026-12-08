@@ -91,6 +91,8 @@ export interface AssistantHoldingRow {
   isLiquid: boolean;
   /** Percent of the value by class, only on an instrument with leverage (2026-12-03). */
   exposure?: { assetClass: string; pct: number }[];
+  /** The ISIN the user saved on a `bond` (2026-12-08): a BTP Valore has one that earns the final premium and one that does not, and the Consulente's bond block prints which is on record. */
+  isin?: string;
   /** A bond's redemption date (`bondDetails.maturityDate`) as an ISO day; only on a `bond` with its details (2026-11-08). */
   maturityIso?: string;
   /** A bond's final premium on the units still entitled to it (2026-11-23), `grossEur` on a EUR bond alone; absent from the maturity day on. */
@@ -388,6 +390,7 @@ function buildHoldingRows(
       name: asset.name.trim(),
       ...(tickerOf(asset) ? { ticker: tickerOf(asset) } : {}),
       ...(profileTicker ? { profileTicker } : {}),
+      ...(asset.type === 'bond' && asset.isin?.trim() ? { isin: asset.isin.trim().toUpperCase() } : {}),
       ...(asset.type === 'bond' && asset.bondDetails ? { maturityIso: getItalyDateIso(toDate(asset.bondDetails.maturityDate)) } : {}),
       ...finalPremiumOf(asset, todayIso),
       type: asset.type,

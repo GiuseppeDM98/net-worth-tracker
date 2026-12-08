@@ -138,6 +138,37 @@
 - **Two known ISINs that differ are two instruments** (`withoutOtherIsins`, owner, 2026-12-03), whatever the name or the ticker
   says, in the report's match and in `findAdviceInstrument`. One exception: a candidate the search read as already held, because a
   BTP Valore has an ISIN for who subscribed it and another on the market.
+- **A note in brackets is not the name** (2026-12-08): «Titolo (posseduto, scad. 2035)» carried no code, so the whole string
+  was the name and a held bond matched neither its asset nor the candidate with its ISIN — it came back as one to create.
+  `splitNamed` now ends the name before brackets of words; brackets of descriptors only («(Acc)», «(UCITS ETF, HEDGED)», a
+  year — `NOT_A_TICKER`) stay in it. The search's sleeve of a sub-target is found the same way (`findSleeve`: by name, else
+  by the name without its closing brackets when exactly ONE sleeve answers), in the hand-off, the exposure and the plan's
+  facts. The contract says it too: a sub-target's name and `instrument` carry no note.
+- **Words the search found nothing for are no instrument** (2026-12-08): «… da scegliere» with no candidate, ISIN nor ticker
+  goes among the hand-off's `unnamed` (once per sub-target), never an ETF created from a sentence.
+- **The inner weights «Applica» rewrites are said in money** (`lib/utils/adviceInnerWeights.ts`, pure, 2026-12-08): the report
+  compared the classes and was silent on the sub-categories the click replaces. `innerWeightChanges` lists every
+  sub-category whose weight INSIDE its class moves against today's targets (0,05 points and above; new, or leaving), in
+  percent of the class and in euro on Allocazione's base; `describeInnerWeightChange` writes the sentence, shown on the
+  proposal's page and under the tick «I target», and handed to the review, the revision, the correction and the
+  supervisor as the block PESI INTERNI CHE CAMBIANO.
+- **The search reads each row's «perché»** (2026-12-08): the list of sub-targets it is given (`sleeveLines`) closes every row on
+  ` | perché: …` — the sub-target's rationale, the class's where it has none — and the contract points THERE for the horizon a
+  bond covers, the inflation protection and the year it must end in: the search never reads the proposal's text, and before
+  this it was sent to a text it did not have.
+- **The saved listing is the user's** (2026-12-08): the block QUOTAZIONI SALVATE (`formatSavedListings`: ticker, trading
+  currency, last saved price of every quoted instrument held or created for a plan; a bond's price, a percentage of par, is
+  not printed) goes to the instruments search, the review, the revision, the correction and the supervisor.
+  `SAVED_LISTINGS_RULE`: never another trading currency, exchange or price for an instrument of the block; a source that
+  reports another listing is said as such; the trading currency is not the currency of what the fund invests in.
+- **A bond's saved ISIN opens its line** in the OBBLIGAZIONI block («ISIN salvato IT…», 2026-12-08: no model could
+  see which code was saved, to check a tranche or a listing against it). **Never a premium** (owner, the same day): a
+  retail government bond is placed under one code, which carries the right to the final premium, and quoted under
+  another, which the units take when they are sold — the code a user saves is the quoted one, the only one a price is
+  read on. A real report read that code beside the premium and wrote that the bond does not give it, against the
+  app's own count on the units bought at issue. So when a single prints its premium the block closes the singles with
+  `BOND_PREMIUM_NOTE` (once: the premium is the app's, the saved code is the quoted one and no reason to doubt it),
+  and the supervisor's system holds the same fact among what is not a point.
 
 ## The reserve's place and the bonds' two jobs (owner, 2026-12-03)
 
@@ -167,7 +198,8 @@
   another ISIN: it is the Allocazione page's own rule for that row (`matchesSpecificAsset`).
 - **A bare ticker may match another listing of the same symbol already held** («ALFA» and «ALFA.MI»): the exact one
   wins when both are there.
-- **The search keeps its ceiling of 20 searches**: many pinned ISINs leave fewer for the rest.
+- **The search has thirty searches a request, two requests** (2026-12-08; twenty in one before): many pinned ISINs
+  still leave fewer for the rest of their half.
 - **No lookup from an ISIN to its listings without the agent**: an ISIN the search finds no symbol for is created with
   no price.
 - **A name that matches several held instruments takes one**, where Allocazione sums them.

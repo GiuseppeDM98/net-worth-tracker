@@ -37,8 +37,26 @@ export function splitNamed(text: string): NamedInstrument {
   const pieces = (printed?.[2] ?? '').split(',').map((piece) => piece.trim());
   const isin = pieces.map((piece) => piece.toUpperCase()).find(isIsin);
   const ticker = pieces.find((piece) => !isIsin(piece) && TICKER.test(piece) && !NOT_A_TICKER.test(piece));
-  if (!printed || (!isin && !ticker)) return { head: trimmed };
-  return { head: printed[1].trim(), ...(isin ? { isin } : {}), ...(ticker ? { ticker } : {}) };
+  if (!printed) return { head: trimmed };
+  if (isin || ticker) return { head: printed[1].trim(), ...(isin ? { isin } : {}), ...(ticker ? { ticker } : {}) };
+  // No code inside: descriptors — «(Acc)», «(UCITS ETF, HEDGED)», «(2035)» — belong to the name; anything else is a
+  // note in words, «(posseduto, scad. 2035)», and the name ends before it (2026-12-08: with the note left in, a
+  // held bond matched neither its asset nor the candidate that carried its ISIN, and came back as one to create).
+  const describes = printed[2].split(/[\s,]+/).filter((token) => token !== '').every((token) => NOT_A_TICKER.test(token.toUpperCase()));
+  return { head: describes ? trimmed : printed[1].trim() };
+}
+
+/**
+ * The search's sleeve of a sub-target: by its name, else by the name without its closing parentheses when exactly
+ * one sleeve answers — a report that adds a note to the strategy's name still reads that sleeve's candidates.
+ */
+export function findSleeve<T extends { subTarget: string }>(sleeves: readonly T[], name: string): T | undefined {
+  const exact = sleeves.find((sleeve) => norm(sleeve.subTarget) === norm(name));
+  if (exact) return exact;
+  const bare = (text: string) => norm(text.replace(/\s*\([^()]*\)\s*$/, ''));
+  const wanted = bare(name);
+  const loose = wanted === '' ? [] : sleeves.filter((sleeve) => bare(sleeve.subTarget) === wanted);
+  return loose.length === 1 ? loose[0] : undefined;
 }
 
 const isinKey = (isin: string | undefined) => (isin ?? '').replace(/\s+/g, '').toUpperCase();

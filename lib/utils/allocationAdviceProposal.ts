@@ -191,6 +191,13 @@ export const proposalGoalSchema = z.object({
   rationale: z.string().max(500),
 });
 
+/** An outflow the user told with a date and an amount (2026-12-08): the plan holds it aside while it is unpaid. */
+export const proposalOutflowSchema = z.object({
+  label: z.string().trim().min(1).max(120),
+  amountEur: z.number().finite().positive(),
+  dateIso: isoDate,
+});
+
 const proposalShape = {
   summary: z.string().trim().min(1).max(800),
   classes: z.array(proposalClassSchema).min(1).max(8),
@@ -199,6 +206,7 @@ const proposalShape = {
   reviewByIso: isoDate,
   reviewReason: z.string().max(400),
   risks: z.array(z.string().max(300)).max(10),
+  plannedOutflows: z.array(proposalOutflowSchema).max(8).optional(),
 };
 
 export const allocationAdviceProposalSchema = z
@@ -238,10 +246,19 @@ const wireGoalSchema = proposalGoalSchema.extend({
     .optional(),
 });
 
+const wireProposalSchema = z.object({ ...proposalShape, goals: z.array(wireGoalSchema).max(20) });
+
 export const allocationAdviceAnswerSchema = z.object({
   markdown: z.string(),
-  proposal: z.object({ ...proposalShape, goals: z.array(wireGoalSchema).max(20) }),
+  proposal: wireProposalSchema,
 });
+
+/**
+ * The strategy's numbers alone (2026-12-08): the proposal decided in one request, its text written in the
+ * next. Deciding and writing in ONE answer ran past the function's 300 s — the reasoning the numbers take
+ * left no room for the prose.
+ */
+export const allocationAdviceNumbersSchema = z.object({ proposal: wireProposalSchema });
 
 /** The wire's list of pairs back to the stored object; a class named twice stays a list, and fails the check. */
 function mixOf(pairs: unknown): unknown {
@@ -283,9 +300,25 @@ export function parseAllocationAnswer(text: string): { markdown: string; proposa
   }
   const markdown = (parsed as { markdown?: unknown } | null)?.markdown;
   if (typeof markdown !== 'string') return null;
-  const proposal = allocationAdviceProposalSchema.safeParse(storedProposalOf((parsed as { proposal?: unknown }).proposal));
-  if (proposal.success) return { markdown: markdown.trim(), proposal: proposal.data, refused: [] };
-  return { markdown: markdown.trim(), proposal: null, refused: proposal.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) };
+  return { markdown: markdown.trim(), ...checkedProposal((parsed as { proposal?: unknown }).proposal) };
+}
+
+function checkedProposal(wire: unknown): { proposal: AllocationAdviceProposal | null; refused: string[] } {
+  const proposal = allocationAdviceProposalSchema.safeParse(storedProposalOf(wire));
+  if (proposal.success) return { proposal: proposal.data, refused: [] };
+  return { proposal: null, refused: proposal.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) };
+}
+
+/** Reads the numbers' answer (`allocationAdviceNumbersSchema`): null when the text is not the object, `proposal: null` with the reasons when a sum or a bound breaks. */
+export function parseAllocationNumbers(text: string): { proposal: AllocationAdviceProposal | null; refused: string[] } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || !('proposal' in parsed)) return null;
+  return checkedProposal((parsed as { proposal: unknown }).proposal);
 }
 
 // ─── The instrument candidates (Sonnet 5.5) ──────────────────────────────────

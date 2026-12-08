@@ -170,6 +170,8 @@ export function ConsulenteClient({ configured, startFresh = false, initialPage =
             setBookPage(null);
             window.history.replaceState(null, '', bookPageUrl(window.location.pathname, window.location.search, null));
           }}
+          // A path cut or failed before its report (2026-12-08): the run's screen takes the page again, from that stage.
+          onResume={(from) => run.start(advice.answers, from, advice.interview ?? null)}
         />
       ) : (
         <ConsulenteWizard ownerId={ownerId} configured={configured} settings={settings} goalData={goalData} assets={assets} lastDocument={advice} run={run} />

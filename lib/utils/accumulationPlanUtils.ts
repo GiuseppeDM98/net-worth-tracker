@@ -25,6 +25,7 @@ import type { ModelPortfolio } from '@/types/modelPortfolio';
 import { modelGroups } from '@/lib/utils/modelPortfolio';
 import { unitPriceEur } from './costBasisEur';
 import { addMonths } from './planMonths';
+import { refillReserve } from './reserveRefill';
 import { isRegularLine } from './accumuloMonth';
 import { buyableUnits, lotRuleOf, nextOrderUnits, sellableUnits, type LotRule } from './bondLot';
 import { describeZeroQuantityChip, NEVER_BOUGHT_CHIP } from './zeroQuantityChip';
@@ -245,21 +246,13 @@ export function computeUsableLiquidity(
   // order the money arrives (owner, 2026-11-19): the sales due; then, month by month, a later sale BEFORE
   // that month's inflow. What a later sale has left is its tranche; a month whose inflow refills buys nothing.
   const shortfallEur = Math.max(0, liquidity.reserveEur - sourceCashEur);
-  let gapEur = Math.max(0, shortfallEur - dueProceedsEur);
-  let refillMonths = 0;
-  const later: Array<{ offset: number; eur: number }> = [];
-  for (let m = 0; m < monthsRemaining; m++) {
-    for (const d of open) {
-      if (m === 0 || offsetOf(d) !== m) continue;
-      const refillEur = Math.min(gapEur, d.estimatedProceedsEur);
-      gapEur -= refillEur;
-      if (d.estimatedProceedsEur - refillEur > 1e-9) later.push({ offset: m, eur: d.estimatedProceedsEur - refillEur });
-    }
-    if (gapEur > 1e-9) {
-      gapEur -= Math.min(gapEur, liquidity.monthlyInflowEur);
-      refillMonths = m + 1;
-    }
-  }
+  // The count is `refillReserve`'s, shared with the Consulente's operating plan (2026-12-08).
+  const { refillMonths, later } = refillReserve(
+    shortfallEur,
+    liquidity.monthlyInflowEur,
+    monthsRemaining,
+    open.map((d) => ({ offset: offsetOf(d), eur: d.estimatedProceedsEur }))
+  );
   // Every sale refills before it is invested, so L does not depend on the sales' months — only WHEN it is spent.
   const L = availableNowEur + Math.max(0, disposalProceedsEur + inflowTotalEur - shortfallEur);
   const laterEur = later.reduce((sum, tranche) => sum + tranche.eur, 0);

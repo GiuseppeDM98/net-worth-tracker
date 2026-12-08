@@ -7,6 +7,11 @@
  * plans shown before anything moves. A failed run is a book over the text it has, its sentence on
  * the cover and the way back on the last page.
  *
+ * A path this page did not start (a reload, another tab) is reread while it goes; a stage silent for longer
+ * than a request can last was cut, and «Riprendi da qui» asks it again from what the document holds
+ * (2026-12-08). The supervisor's page and its chain are owned here too (`useConsulenteSupervisor`): while it
+ * runs — it may rewrite the report — «Applica», «Rivedi il report» and the plan's row wait.
+ *
  * This file owns the data and the writes: the plans (`buildProposalRows`, `planRoleChanges`,
  * `planGoalDocument`), `useConsulenteRevision`, the apply state, the operating plan's row on
  * «Applica» (`useConsulentePlan`, 2026-11-19) and the plan of accumulation the same click creates
@@ -16,9 +21,9 @@
  * them; every reader's key is invalidated.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
+import type { AllocationAdviceDocument, AllocationAdviceHeadStage } from '@/types/allocationAdvice';
 import type { Asset, AssetAllocationSettings, AssetAllocationTarget } from '@/types/assets';
 import type { GoalBasedInvestingData } from '@/types/goals';
 import { calculateAssetValue, updateAssetAllocationRole } from '@/lib/services/assetService';
@@ -30,6 +35,9 @@ import { queryKeys } from '@/lib/query/queryKeys';
 import { useAllocationAdvice } from '@/lib/hooks/useAllocationAdvice';
 import { useConsulenteRevision } from './useConsulenteRevision';
 import { useConsulentePlan } from './useConsulentePlan';
+import { useConsulenteSupervisor } from './useConsulenteSupervisor';
+import { buildSupervisorPage, supervisorStepRunning } from '@/lib/utils/adviceSupervisor';
+import { ConsulenteStoredRun } from './ConsulenteStoredRun';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { useSettings } from '@/lib/hooks/useSettings';
 import { unitPriceEur } from '@/lib/utils/costBasisEur';
@@ -37,22 +45,19 @@ import { describeModelNotUpdated } from '@/lib/utils/accumuloCopy';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import type { AdvicePlanReady } from './ConsulentePlanTick';
 import { operatingPlanOf } from '@/lib/utils/operatingPlan';
-import { StageRows } from './ConsulenteRun';
 import { ConsulenteBook } from './ConsulenteBook';
 import type { ApplyState, PlanRow } from './ConsulenteBookPages';
 import type { BookPageId } from '@/lib/utils/allocationAdviceBook';
 import { buildTargetsFromProposal, currentAllocationOnBase, planGoalDocument, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
 import { computeProposalExposure, planAppliedTargets, planLegNames } from '@/lib/utils/proposalExposure';
+import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { preserveUserInstruments } from '@/lib/utils/targetInstruments';
-import { RUN_STALE_AFTER_MS, runStageStates } from '@/lib/utils/allocationAdviceDocument';
+import { describeInnerWeightChange, innerWeightChanges } from '@/lib/utils/adviceInnerWeights';
+import { resumeStageOf, settleCutRevision, STAGE_CUT_AFTER_MS, storedRunView } from '@/lib/utils/allocationAdviceDocument';
 import { removedGoalIds } from '@/lib/utils/allocationAdviceDraft';
-import { ADVICE_PLAN_TICK_COPY, APPLY_PATRIMONIO_CHANGED, buildConsulenteVerdict, buildProposalRows, describeAdvicePlanFailure, describeAppliedLegNames, describeApplySummary, describeRunHeadline } from '@/lib/utils/allocationAdviceNarrative';
+import { ADVICE_PLAN_TICK_COPY, APPLY_PATRIMONIO_CHANGED, buildConsulenteVerdict, buildProposalRows, describeAdvicePlanFailure, describeAppliedLegNames, describeApplySummary } from '@/lib/utils/allocationAdviceNarrative';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
-import { formatDate } from '@/lib/utils/formatters';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
-import { PageVerdict } from '@/components/ui/page-verdict';
-import { Tile } from '@/components/ui/tile';
-import { Button } from '@/components/ui/button';
 
 interface ConsulenteReportProps {
   ownerId: string;
@@ -63,7 +68,12 @@ interface ConsulenteReportProps {
   pageId: string | null;
   onPageChange: (id: BookPageId) => void;
   onRedo: () => void;
+  /** Asks the path again from the stage it stopped on, with the answers the document keeps. */
+  onResume: (from: AllocationAdviceHeadStage) => void;
 }
+
+/** How often a step going elsewhere (another tab, before a reload) is read again, and the clock that says it cut moves. */
+const WATCH_EVERY_MS = 15 * 1000;
 
 /** The click found a leg it was about to name changed on the server (`planLegNames`): nothing was written. */
 class PatrimonioChanged extends Error {}
@@ -120,20 +130,44 @@ async function markApplied(ownerId: string, applied: AppliedRecord): Promise<voi
   }
 }
 
-export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, onPageChange, onRedo }: ConsulenteReportProps) {
+export function ConsulenteReport({ ownerId, document: storedDocument, assets, goalData, pageId, onPageChange, onRedo, onResume }: ConsulenteReportProps) {
   const queryClient = useQueryClient();
+  // The page's clock, moved only while something goes elsewhere: a stage, a step of the supervisor or a plan
+  // another request left `running` is read again every few seconds, and past what a request can last it is said cut.
+  const [now, setNow] = useState(() => Date.now());
+  // A revision the platform cut left the document `running` over its finished report: the page reads the report
+  // it found (the run puts the store back at its next request). Without this the report stayed behind «in corso»
+  // for a day, with «Ricomincia il percorso» the one way out (2026-12-08).
+  const document = useMemo(() => settleCutRevision(storedDocument, now), [storedDocument, now]);
   // A run still going rereads the document while it lasts.
   useAllocationAdvice(ownerId, { enabled: document.status === 'running' });
   const revision = useConsulenteRevision(ownerId);
   const settingsQuery = useSettings(ownerId);
   const revising = revision.state.kind === 'running';
   const planWriter = useConsulentePlan(ownerId);
+  const supervisorRun = useConsulenteSupervisor(ownerId);
+  const supervising = supervisorRun.state.kind === 'running';
   const isDemo = useDemoMode();
   const proposal = document.report?.proposal ?? document.strategy?.proposal ?? null;
   // Today's Italian day once per mount: the applied verdict says when the review is near or due.
   const [todayIso] = useState(() => getItalyDateIso());
-  // The page's opening instant: a stored plan still `running` after the run's staleness window was cut — the row offers the button again.
-  const [openedAt] = useState(() => Date.now());
+  const storedPlan = document.operatingPlan ?? null;
+  const watching =
+    // A path stopped between two stages, or cut on one, has nothing left to wait for.
+    (document.status === 'running' && storedRunView(document, now).kind === 'going') ||
+    (!supervising && supervisorStepRunning(document, now)) ||
+    (planWriter.state !== 'running' && !supervising && storedPlan?.status === 'running' && now - storedPlan.startedAt.getTime() <= STAGE_CUT_AFTER_MS);
+  // The supervisor's chain is on: this page's, or a step another request left going (a reload, another tab).
+  // «Applica», the revision and the plan wait either way — the report under them is about to be replaced.
+  const supervisorOn = supervising || supervisorStepRunning(document, now);
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allocationAdvice.all(ownerId) });
+    }, WATCH_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [watching, ownerId, queryClient]);
   const verdict = useMemo(() => buildConsulenteVerdict(document, todayIso), [document, todayIso]);
   const base = useMemo(() => currentAllocationOnBase(assets, calculateAssetValue), [assets]);
   const rows = useMemo(() => (proposal ? buildProposalRows(proposal, base.pctByClass) : []), [proposal, base.pctByClass]);
@@ -178,8 +212,17 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
     () => (proposal ? planAppliedTargets(proposal, { candidates, assets, userTargets: settings?.targets ?? null }) : null),
     [proposal, candidates, assets, settings?.targets]
   );
+  // What the click rewrites INSIDE the classes against today's targets, in euro on the page's base (2026-12-08).
+  const innerWeights = useMemo(
+    () =>
+      appliedPlan
+        ? innerWeightChanges(settings?.targets ?? null, appliedPlan.targets, base.baseTotal).map((change) => describeInnerWeightChange(change, (cls) => ASSET_CLASS_LABELS[cls] ?? cls))
+        : [],
+    [appliedPlan, settings?.targets, base.baseTotal]
+  );
   const applySummary = describeApplySummary({ targets: applyTargets, roles: rolesCount, goals: applyGoals ? goalsCount : 0, plan: planTicked ? planReady.build.action : null });
-  const canApply = document.status === 'ready' && !revising && proposal !== null && (applyTargets || rolesCount > 0 || (applyGoals && goalsCount > 0) || planTicked);
+  // The supervisor's chain may rewrite the report: nothing is applied from a report about to change.
+  const canApply = document.status === 'ready' && !revising && !supervisorOn && proposal !== null && (applyTargets || rolesCount > 0 || (applyGoals && goalsCount > 0) || planTicked);
   const goalsAfter = document.status === 'ready' && applyGoals && goalPlan?.document ? goalPlan.document : goalData;
   const planAssets = useMemo(() => {
     if (document.status !== 'ready') return assets;
@@ -234,16 +277,17 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
       : null;
 
   // The operating plan's row (2026-11-19): null with a usable plan of this report. A plan started in
-  // another tab reads «running» until the document is read again — no polling.
-  const stored = document.operatingPlan ?? null;
+  // another tab reads «running» while a request can still be going (the clock above rereads it); past that
+  // it was cut, and the row offers the button again.
+  const stored = storedPlan;
   const ofThisReport = stored !== null && document.report !== null && stored.reportFinishedAt.getTime() === document.report.finishedAt.getTime();
-  const storedRunning = ofThisReport && stored.status === 'running' && openedAt - stored.startedAt.getTime() <= RUN_STALE_AFTER_MS;
+  const storedRunning = ofThisReport && stored.status === 'running' && now - stored.startedAt.getTime() <= STAGE_CUT_AFTER_MS;
   const planRow: PlanRow | null =
     operatingPlanOf(document) !== null || document.report === null
       ? null
       : {
           state:
-            planWriter.state === 'running' || storedRunning
+            planWriter.state === 'running' || storedRunning || (supervisorRun.state.kind === 'running' && supervisorRun.state.stage === 'plan')
               ? 'running'
               : planWriter.state === 'failed' || (ofThisReport && stored.status === 'failed')
                 ? 'failed'
@@ -259,8 +303,18 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
                   ? stored.plan.corrections.at(-1) ?? null
                   : null,
           onWrite: planWriter.write,
-          disabled: isDemo || revising,
+          disabled: isDemo || revising || supervisorOn,
         };
+
+  const supervisorModel = useMemo(
+    () =>
+      buildSupervisorPage(
+        document,
+        now,
+        supervisorRun.state.kind === 'running' ? { kind: 'running', stage: supervisorRun.state.stage, entered: supervisorRun.state.entered } : supervisorRun.state
+      ),
+    [document, now, supervisorRun.state]
+  );
 
   const invalidateAfterWrite = () =>
     Promise.all([
@@ -353,22 +407,9 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
       });
   };
 
-  if (document.status === 'running') {
-    // A reload does not know when the stage began: no elapsed, the aside keeps «avviato il …».
-    return (
-      <div className="flex flex-col gap-3">
-        <PageVerdict verdict={{ headline: describeRunHeadline(document.stage), tone: 'neutral', sentence: [{ text: 'Il percorso è ancora in corso: la pagina rilegge ogni fase appena viene salvata.' }] }} ariaLabel="Stato del percorso" />
-        <Tile eyebrow="Le fasi" generated aside={`avviato il ${document.startedAt ? formatDate(document.startedAt) : '—'}`}>
-          <div className="mt-3">
-            <StageRows rows={runStageStates({ status: 'running', stage: document.stage })} />
-          </div>
-        </Tile>
-        <Button type="button" variant="outline" className="h-11 w-fit desktop:h-9" onClick={onRedo}>
-          Ricomincia il percorso
-        </Button>
-      </div>
-    );
-  }
+  if (document.status === 'running') return <ConsulenteStoredRun document={document} now={now} onResume={onResume} onRedo={onRedo} />;
+
+  const failedAt = document.status === 'failed' ? resumeStageOf(document) : null;
 
   return (
     <ConsulenteBook
@@ -378,9 +419,19 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
       proposal={proposal}
       rows={rows}
       exposure={exposure}
+      innerWeights={innerWeights}
       roles={roles}
       goalPlan={goalPlan}
       revision={revision}
+      supervisor={{
+        model: supervisorModel,
+        stageStartedAt: supervisorRun.state.kind === 'running' ? supervisorRun.state.stageStartedAt : null,
+        onLaunch: supervisorRun.launch,
+        onFinish: supervisorRun.finish,
+        disabled: isDemo || revising || planWriter.state === 'running' || applyState.phase === 'writing',
+      }}
+      revisionHeld={supervisorOn}
+      onResume={failedAt ? () => onResume(failedAt) : null}
       apply={{
         document,
         proposal,
@@ -392,6 +443,7 @@ export function ConsulenteReport({ ownerId, document, assets, goalData, pageId, 
         keptTargets,
         exposure,
         legNames: appliedPlan ? describeAppliedLegNames(appliedPlan.renames) : [],
+        innerWeights,
         applyTargets,
         setApplyTargets,
         applyRoles,

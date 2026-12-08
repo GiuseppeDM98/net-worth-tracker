@@ -5,7 +5,7 @@
  * duration: Yahoo's proved wrong, owner 2026-11-20). Invented figures throughout.
  */
 import { describe, expect, it } from 'vitest';
-import { BOND_FUNDS_LINE, BOND_TERMS_HEADER, formatBondTermsBlock, selectBondHoldings, yearsBetweenIso } from '@/lib/utils/allocationAdviceBonds';
+import { BOND_FUNDS_LINE, BOND_PREMIUM_NOTE, BOND_TERMS_HEADER, formatBondTermsBlock, selectBondHoldings, yearsBetweenIso } from '@/lib/utils/allocationAdviceBonds';
 import type { AssistantCouponFact, AssistantHoldingRow } from '@/lib/utils/assistantPortfolioContext';
 
 const eur = (value: number) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
@@ -80,6 +80,19 @@ describe('formatBondTermsBlock', () => {
 
 // Owner, 2026-11-23: the premium is owed on the units bought at issue alone. Mutations that turned it red: printed past
 // the maturity; the amount rounded to whole euro.
+// 2026-12-08: the ISIN on record never reached a prompt, so nobody could check a tranche or a listing against it.
+// Mutation: the ISIN dropped from the line.
+describe('formatBondTermsBlock — the saved ISIN', () => {
+  const line = (overrides: Partial<AssistantHoldingRow>) =>
+    formatBondTermsBlock({ coupons: [COUPON], todayIso: '2026-10-20', holdings: [{ ...BTP, ...overrides }] })[2].replace(/ /g, ' ');
+
+  it('opens the line of a single bond with the ISIN the user saved, and says nothing where none is saved', () => {
+    expect(line({ isin: 'IT0000000001' })).toContain('- BTP Esempio 2030: ISIN salvato IT0000000001, scade il 2030-03-01');
+    expect(line({})).toContain('- BTP Esempio 2030: scade il 2030-03-01');
+    expect(line({})).not.toContain('ISIN');
+  });
+});
+
 describe('formatBondTermsBlock — the final premium', () => {
   const line = (overrides: Partial<AssistantHoldingRow>) =>
     formatBondTermsBlock({ coupons: [COUPON], todayIso: '2026-10-20', holdings: [{ ...BTP, ...overrides }] })[2].replace(/\u00a0/g, ' ');
@@ -96,5 +109,25 @@ describe('formatBondTermsBlock — the final premium', () => {
     expect(line({ currency: 'USD', finalPremium: { ratePct: 1, units: 1000 } })).toContain(`premio finale 1,00% a scadenza su 1000 unità, ${TAIL}`);
     expect(line({})).not.toContain('premio finale');
     expect(line({ maturityIso: '2026-01-01', finalPremium: { ratePct: 1, units: 1000, grossEur: 10 } })).not.toContain('premio finale');
+  });
+
+  // Owner, 2026-12-08: a retail government bond is placed under one code and quoted under another, and the code a user
+  // saves is the quoted one, the only one a price can be read on. A real report read that code and wrote that the bond
+  // gives no premium, against the app's own count. Mutations: the note dropped; printed on a block with no premium;
+  // printed once per bond.
+  it('says once, under the single bonds, that the saved code is the quoted one and no reason to doubt the premium', () => {
+    const block = (holdings: AssistantHoldingRow[]) => formatBondTermsBlock({ coupons: [COUPON], todayIso: '2026-10-20', holdings });
+    const entitled = { ...BTP, isin: 'IT0000000001', finalPremium: { ratePct: 1, units: 1000, grossEur: 10 } };
+    const second = { ...BTP, name: 'BTP Esempio 2032', maturityIso: '2032-03-01', finalPremium: { ratePct: 0.5, units: 500, grossEur: 2.5 } };
+
+    const lines = block([entitled, second, BOND_ETF]);
+    expect(BOND_PREMIUM_NOTE).toContain("L'ISIN salvato è quello con cui il titolo è quotato");
+    expect(BOND_PREMIUM_NOTE).toContain('non perde per questo il premio');
+    expect(lines.filter((entry) => entry === BOND_PREMIUM_NOTE)).toHaveLength(1);
+    expect(lines.indexOf(BOND_PREMIUM_NOTE)).toBe(4);
+    expect(lines[5]).toBe(BOND_FUNDS_LINE);
+
+    expect(block([{ ...BTP, isin: 'IT0000000001' }, BOND_ETF])).not.toContain(BOND_PREMIUM_NOTE);
+    expect(block([{ ...entitled, maturityIso: '2026-01-01' }])).not.toContain(BOND_PREMIUM_NOTE);
   });
 });

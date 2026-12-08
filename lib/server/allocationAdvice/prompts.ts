@@ -9,6 +9,15 @@
  * contract and the fenced-block schema — and everything of the user (the answers, the data
  * block of `formatBundleForPrompt`, the other agent's result) rides in `userContent`.
  *
+ * Since 2026-12-08 the strategy is TWO calls on ONE context (`buildStrategyContext`): the diagnosis
+ * (`buildDiagnosisPrompt`, prose) and the proposal (`buildProposalPrompt`, numbers, with the diagnosis in
+ * front). The context is `shared` — sent first, as its own block — and both calls keep `system` to the core
+ * alone and carry their contract AFTER it, in the user turn: the two halves read the same bytes up to their
+ * contract. No cache breakpoint rides on it (2026-12-08): the proposal's structured format changes the prefix
+ * (`callModel` in run.ts).
+ * The supervisor's prompts (`buildSupervisorPrompt`, `buildSupervisorRecheckPrompt`) and the correction it
+ * asks, in two requests (`buildRemediesPrompt`, `buildCorrectionPrompt`), close the file: doc/guide/consulente-supervisore.md.
+ *
  * The data rules are the assistant's: the figures come from the block and are never
  * recomputed; a class or an instrument the user does not have is not invented; the user's
  * answers win over the agent's taste (a home the user wants excluded stays excluded; the
@@ -35,11 +44,22 @@ import { formatCashflowBlockSection, type AssistantPromptParts } from '@/lib/ser
 import type { AccumulationPlanRead } from './accumulationPlan';
 import type { InstallmentLineStatus } from '@/types/accumulationPlan';
 import type { ProposalExposure } from '@/lib/utils/proposalExposure';
-import type { OperatingPlanFacts, OperatingPlanInstrument } from '@/lib/utils/operatingPlan';
+import { formatIsoDay, type OperatingPlanFacts, type OperatingPlanInstrument, type PlannedOutflow } from '@/lib/utils/operatingPlan';
+import { describeCorrectionRequest } from '@/lib/utils/adviceSupervisor';
+import { SUPERVISOR_MAX_FINDINGS, SUPERVISOR_MAX_NEW_FINDINGS } from '@/lib/utils/adviceSupervisorSchema';
+import type { SupervisorFinding } from '@/types/allocationAdvice';
 import type { LotRule } from '@/lib/utils/bondLot';
 import { roundToCents } from '@/lib/utils/cents';
 import { formatNumberIt } from '@/lib/utils/formatters';
 import { addMonths } from '@/lib/utils/planMonths';
+
+/**
+ * A Consulente prompt. `shared`, when present, is the part of the user turn another call of the same model
+ * repeats byte for byte: the run sends it first, as its own block.
+ */
+export interface ConsulentePromptParts extends AssistantPromptParts {
+  shared?: string;
+}
 
 function eur(value: number): string {
   return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
@@ -161,7 +181,29 @@ const CONSULENTE_CORE = [
 const DURATION_IS_THE_PLANS =
   "Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli.";
 
-// ─── 1. Strategy (Opus 5.5) ───────────────────────────────────────────────────
+// ─── 1. Strategy (Opus 5.5): the diagnosis, then the proposal (2026-12-08) ─────
+// One call wrote both until the run of 2026-12-08, cut at 32 000 tokens after four minutes: reading a lived
+// portfolio AND turning it into a proposal that sums did not fit one answer. Now the first call only reads —
+// horizons, outflows, constraints, what holds — and the second, with that text in front, only decides.
+
+/** The previous paths (owner, 2026-11-08): what changed since then, and whether the facts or the words moved it. */
+const PREVIOUS_PATHS_RULE =
+  "Se ci sono PERCORSI PRECEDENTI, «La situazione» dice cosa è cambiato rispetto ad allora — tolleranza, orizzonte, obiettivi, strumenti da tenere — e se il cambiamento nasce dai fatti (reddito, patrimonio, famiglia, obiettivi) o dalle parole dell'utente: se nelle sue parole, di allora o di oggi, leggi paura, fretta o euforia, nominale citando la frase che te lo fa pensare, senza giudicare; un piano che cambia direzione per emozione lo dice e propone il passo più piccolo che la rispetta.";
+
+const DIAGNOSIS_CONTRACT = [
+  '# Cosa devi produrre',
+  "Questo è il primo di tre passi. Adesso leggi e metti in fila i fatti; nei passi successivi, con questa diagnosi davanti, deciderai i numeri della proposta e poi ne scriverai il testo. Per questo qui non proponi percentuali, classi né strumenti: una diagnosi che anticipa la proposta la vincola prima di aver finito di leggere.",
+  'Rispondi in markdown, in prosa, con queste sezioni:',
+  '1. **La situazione** — cosa vedi nel portafoglio di oggi e nel cashflow (entrate e loro concentrazione, spesa, capacità di risparmio) rispetto a orizzonte, tolleranza e obiettivi.',
+  '2. **Gli orizzonti** — per ogni obiettivo tenuto o nuovo, e per i soldi che non hanno un obiettivo: quando servono, quanto, con quale priorità; quali sono vicini e quali lontani. Un obiettivo con una data ma senza importo, o con un importo ma senza data, lo dici così: è un fatto che la proposta deve conoscere.',
+  "3. **Le uscite in arrivo** — in ordine di data, ogni uscita che l'utente ha detto o che i dati mostrano nei prossimi anni: acquisti, rogiti, rate di mutui e prestiti che partono, finiscono o CONVIVONO per un periodo (di' da quando a quando, e quanto pesano insieme ogni mese), spese annunciate. Per ciascuna la data e l'importo, se ci sono, e con che cosa si paga: il conto, una vendita, il risparmio dei mesi prima. Poi quanto risparmio mensile resta in ciascun periodo, tolti gli impegni di quel periodo: se cambia nel tempo, scrivi i periodi uno per uno.",
+  "4. **I vincoli** — ciò che la proposta deve rispettare: i ruoli scelti per casa, fondi pensione e illiquidi; gli strumenti da tenere e quelli da evitare; le scelte del blocco «SCELTE DELL'UTENTE SUI TARGET»; la borsa e la politica dei proventi; i titoli con «premio finale», che lo perdono sulle unità vendute prima della scadenza e non lo maturano su un nuovo acquisto.",
+  "5. **Cosa regge e cosa no** — dell'allocazione di oggi e, se c'è il blocco IL PIANO IN VIGORE E IL PERCHÉ, del piano che l'utente segue oggi con le ragioni di allora: cosa regge ancora e cosa i dati nuovi o le risposte nuove contraddicono, ogni volta con il fatto che lo dice.",
+  '6. **Le decisioni aperte** — le scelte che la proposta dovrà prendere (per esempio quanta parte dare alle obbligazioni che rendono stabile il portafoglio, dove tenere la riserva, quale obiettivo viene prima se il risparmio non basta per tutti), ciascuna con i fatti che pesano da una parte e dall\'altra. Non scegliere qui.',
+  '',
+  "Ogni cifra viene dal blocco dati o dalle risposte. Quando sommi o sottrai — due rate insieme, il risparmio tolti gli impegni — scrivi gli addendi, così il passo successivo può rifare il conto. Un dato che manca lo dici mancante: non lo stimi.",
+  PREVIOUS_PATHS_RULE,
+].join('\n');
 
 const PROPOSAL_SCHEMA_TEXT = [
   '{',
@@ -171,31 +213,37 @@ const PROPOSAL_SCHEMA_TEXT = [
   '  "goals": [ { "goalId"?: id di un obiettivo esistente, "name": string, "targetAmount"?: number, "targetDateIso"?: "YYYY-MM-DD", "priority": "alta" | "media" | "bassa", "monthlyContribution"?: number, "recommendedAllocation"?: [ { "assetClass": chiave di classe, "percentage": number } ] (le percentuali sommano a 100; nel blocco di una proposta già scritta la stessa allocazione compare come oggetto { chiave di classe: number }), "assignments": [ { "assetName": nome ESATTO di uno strumento posseduto, "percentage": number (quota dello strumento, 0-100) } ], "rationale": string } ],',
   '  "reviewByIso": "YYYY-MM-DD",',
   '  "reviewReason": string,',
-  '  "risks": [ string ]',
+  '  "risks": [ string ],',
+  '  "plannedOutflows"?: [ { "label": string, "amountEur": number, "dateIso": "YYYY-MM-DD" } ] (le uscite CERTE che l\'utente ha detto con una data e un importo e che pagherà dal conto entro dodici mesi, per esempio le spese di un rogito; non gli obiettivi, non le spese ricorrenti, non le uscite solo probabili; assente se non ce ne sono)',
   '}',
+  // A held bond came back as «new» because its name carried «(posseduto, scad. …)» (2026-12-08): the app matches by name.
+  "Il nome di un sotto-target e \"instrument\" non portano note fra parentesi («(posseduto)», «(da scegliere)», una scadenza, un commento): sono il nome e basta, e ogni nota va in \"rationale\" o nel testo; uno strumento ancora da scegliere non si scrive in \"instrument\".",
 ].join('\n');
 
-const STRATEGY_CONTRACT = [
-  '# Cosa devi produrre',
-  "La risposta è UN oggetto JSON con due campi, `markdown` e `proposal`. In `markdown` l'analisi per l'utente, con queste sezioni:",
-  '1. **La situazione** — cosa vedi nel portafoglio di oggi e nel cashflow (entrate e loro concentrazione, spesa, capacità di risparmio) rispetto a orizzonte, tolleranza e obiettivi (2-4 frasi).',
-  "2. **L'allocazione proposta** — ogni classe con la percentuale e il perché; per ogni classe i sotto-target (nome e % della classe); la liquidità come percentuale o come riserva fissa in euro, dicendo quale e perché.",
-  '3. **Casa, fondi pensione e illiquidi** — il ruolo scelto dall\'utente e il tuo giudizio su di esso.',
-  '4. **Obiettivi** — per ogni obiettivo tenuto o nuovo: a quali strumenti POSSEDUTI legarlo e con quale quota (percentuale dello strumento), coerente con la sua scadenza e priorità; le quote dello stesso strumento su più obiettivi non superano il 100%; un obiettivo che l\'utente ha segnato da eliminare non compare.',
-  `5. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI (senza quel blocco non stimare la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. ${DURATION_IS_THE_PLANS} Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.`,
-  '6. **Rischi e revisione** — i rischi del piano e quando rivederlo (una data, motivata: di norma fra 1 e 3 anni, o prima se un obiettivo scade).',
-  '',
-  "Se i dati contengono il blocco IL PIANO IN VIGORE E IL PERCHÉ, è il piano che l'utente segue oggi e le ragioni di allora: non ripartire da zero. Tieni ciò che regge ancora, cambia ciò che i dati nuovi o le risposte nuove contraddicono, e aggiungi la sezione **Rispetto al piano precedente** (fra «Cosa cambia rispetto a oggi» e «Rischi e revisione») che dice cosa confermi, cosa cambi e perché, richieste di modifica di allora comprese.",
-  '',
-  'In `proposal` la proposta strutturata, con questi campi:',
-  PROPOSAL_SCHEMA_TEXT,
+// The proposal is TWO requests (2026-12-08): the numbers, then the text. One answer that decided and wrote ran
+// past the function's 300 s on a lived portfolio, with the diagnosis already apart — the reasoning the numbers take
+// left no room for the prose. The rules are ONE list both read: the first decides by them, the second says them.
+
+/** The text's sections, the third request's. */
+const PROPOSAL_SECTIONS = [
+  "1. **L'allocazione proposta** — ogni classe con la percentuale e il perché; per ogni classe i sotto-target (nome e % della classe); la liquidità come percentuale o come riserva fissa in euro, dicendo quale e perché.",
+  '2. **Casa, fondi pensione e illiquidi** — il ruolo scelto dall\'utente e il tuo giudizio su di esso.',
+  "3. **Obiettivi** — per ogni obiettivo tenuto o nuovo: a quali strumenti POSSEDUTI legarlo e con quale quota (percentuale dello strumento), coerente con la sua scadenza e priorità; le quote dello stesso strumento su più obiettivi non superano il 100%; un obiettivo che l'utente ha segnato da eliminare non compare. Per un obiettivo o un acquisto con una data di' con che cosa si paga a quella data — gli strumenti legati, la riserva, il risparmio dei mesi prima — e se la somma ci arriva; se gli manca l'importo o la copertura, dillo, e non lasciarlo fuori dal conto del risparmio.",
+  `4. **Cosa cambia rispetto a oggi** — le differenze principali con i target attuali e con le classi attuali, in punti percentuali; poi come arrivarci: accumulando con il risparmio mensile (un piano di accumulo che compra le classi sotto target) o vendendo, con la rata mensile come ordine di grandezza (una cifra tonda), dalla mediana del risparmio mensile del blocco CASHFLOW 12 MESI tolti gli impegni che la diagnosi elenca nel periodo (senza quel blocco non stimare la rata); se il blocco PIANO DI ACCUMULO descrive un piano attivo, se va già in quella direzione o va rivisto. ${DURATION_IS_THE_PLANS} Nessuna tabella di rate o di quote per strumento: le cifre esatte le scrive il piano operativo, dopo il report.`,
+  '5. **Rischi e revisione** — i rischi del piano e quando rivederlo (una data, motivata: di norma fra 1 e 3 anni, o prima se un obiettivo scade).',
+].join('\n');
+
+/** What the numbers are decided by and what the text must say: one list, read by both requests. */
+const PROPOSAL_RULES = [
   'Vincoli: le "targetPercentage" delle classi senza "fixedAmount" sommano esattamente a 100; ogni classe compare una volta; i nomi in "assetName" sono copiati ESATTAMENTE dal blocco STRUMENTI; una riga «0 quote, mai comprato» è uno strumento già creato e mai acquistato: non è posseduto e non pesa nell\'allocazione, ma un sotto-target che gli corrisponde lo nomina in "instrument" con quel nome; "assetRoles" contiene solo gli strumenti il cui ruolo deve CAMBIARE o che l\'utente ha nominato (casa, fondi pensione, illiquidi), non tutti; un sotto-target che corrisponde a uno strumento già posseduto lo nomina in "instrument". Il nome di un sotto-target è la SOTTOCATEGORIA che gli strumenti posseduti portano già nel blocco STRUMENTI (es. «All World», «Bond Singoli»): un sotto-target con un nome nuovo resta vuoto finché l\'utente non riclassifica lo strumento a mano — se lo proponi, dillo nel testo. ' +
     // What the user pinned in Impostazioni (owner, 2026-11-23): the block is in the data, only when there is something.
     'Il blocco «SCELTE DELL\'UTENTE SUI TARGET» elenca ciò che l\'utente ha fissato da sé in Impostazioni: gli asset specifici di una sottocategoria con il loro peso, e lo «strumento voluto» di una classe o di una sottocategoria. Non li cambi, non li ripesi e non ne proponi altri per quel livello. Se tieni un sotto-target che ha asset specifici ne ricopi il nome ESATTO e non scrivi "instrument"; se lo togli, di\' nel testo che i suoi asset specifici escono con lui. Per uno «strumento voluto: X» tieni il nome ESATTO del sotto-target e scrivi X in "instrument"; se lo ritieni inadatto dillo nel testo, ma resta quello.',
   // Money and exposure (owner, 2026-12-03): the app converts, the model reasons.
   "Le percentuali di `proposal` sono SOLDI INVESTITI e sommano a 100; i target attuali nei dati, quando il blocco lo dice, sono ESPOSIZIONE e possono superare 100: non confrontarli come se fossero la stessa misura. Uno strumento a leva o che unisce più classi (per esempio un fondo che per 100 € investe 90 € in azioni e 60 € in futures su titoli di Stato) sta per intero nel sotto-target della sua classe: la conversione in esposizione la fa l'app, e le sue gambe nelle altre classi non sono sotto-target da proporre. Nel testo però ragiona sull'esposizione vera: di' quanto investe in ciascuna classe per 100 €, che cosa cambia davvero nel portafoglio e da dove viene il rendimento atteso in più (la gamba aggiunta, meno il costo del finanziamento), con il rischio di un ribasso insieme di azioni e titoli di Stato. Se l'utente si aspetta un effetto diverso da quello vero (per esempio più azioni da un fondo che ne tiene il 90%), correggilo con garbo.",
   // Where the reserve sits (owner, 2026-12-03): the first real run put it all on the account with no word on when that ends.
-  "Nella classe Liquidità di' dove sta la riserva: sul conto quello che può servire entro pochi mesi (le spese vicine che l'utente ha nominato, più un cuscinetto), in un fondo monetario il resto, se la cifra e il tempo ripagano commissioni e tasse. Se oggi conviene tenere tutto sul conto, di' perché, e da quando (una data o un evento) e quanta parte riportare in un fondo monetario. Di' in una riga che un fondo monetario non è un conto: per usarlo va venduto e servono alcuni giorni. Il piano operativo non compra fondi monetari: quell'acquisto lo fa l'utente a mano, e va detto.",
+  "Nella classe Liquidità di' dove sta la riserva: sul conto quello che può servire entro pochi mesi (le spese vicine che l'utente ha nominato, più un cuscinetto), in un fondo monetario il resto, se la cifra e il tempo ripagano commissioni e tasse. Se oggi conviene tenere tutto sul conto, di' perché, e da quando (una data o un evento) e quanta parte riportare in un fondo monetario. Di' in una riga che un fondo monetario non è un conto: per usarlo va venduto e servono alcuni giorni. Il piano operativo non compra fondi monetari: quell'acquisto lo fa l'utente a mano, e va detto. " +
+    // A certain outflow (owner, 2026-12-08): a real plan counted the costs of a deed, due days later, as money to invest.
+    'La riserva di liquidità NON comprende le uscite di "plannedOutflows": l\'app le tiene da parte in più sul conto finché non sono pagate, e il piano operativo non le investe. Scrivi lì ogni uscita che l\'utente ha detto con una data e un importo, con la sua data e il suo importo, e nominala nel testo della Liquidità; una spesa vicina senza una cifra o senza una data resta nel cuscinetto della riserva.',
   // The goals' contributions and the cash reserve rest on the cashflow block (owner, 2026-11-01).
   'I "monthlyContribution" degli obiettivi stanno dentro la mediana del risparmio mensile del blocco CASHFLOW 12 MESI (se la superano, dillo e perché); la riserva di liquidità si misura sulla spesa mensile mediana e sui conti liquidi del blocco.',
   // The bonds by horizon (owner, 2026-11-08, after the interview's phase F on the mirror): the block OBBLIGAZIONI is the data, the goals' dates the horizons.
@@ -204,8 +252,32 @@ const STRATEGY_CONTRACT = [
   "Nella classe Obbligazioni ogni sotto-target dice nel testo quale orizzonte copre (es. 1-3 anni, 3-7 anni) e quale dei due lavori fa — l'obiettivo che serve, o la stabilità del portafoglio —, a partire dalle scadenze degli obiettivi e dal blocco OBBLIGAZIONI (le scadenze dei titoli); non scrivere la duration di un ETF in numeri: la verifica il secondo agente con la ricerca web, tu descrivi l'orizzonte che il sotto-target deve coprire. Se l'orizzonte di un obiettivo resta scoperto, proponi il sotto-target che lo copre e di' che resta vuoto finché l'utente non ci mette uno strumento; se le scadenze possedute sono già allineate, dillo in una riga. Un titolo con «premio finale» lo perde sulle unità vendute prima della scadenza e non lo matura su un nuovo acquisto: tienine conto prima di ridurne il peso, e nomina il premio quando proponi di ridurlo.",
   // A goal with a date and an amount wants a known sum on that date (owner, 2026-11-20, on the mirror tour of the one-click «Applica»).
   "Un obiettivo con una scadenza e un importo, servito dalle obbligazioni, chiede una cifra certa a quella data: proponi per lui un titolo di Stato tenuto a scadenza (un BTP, o un BTP€i se la cifra va protetta dall'inflazione) che scade entro l'anno dell'obiettivo, in un sotto-target che nel testo nomina l'obiettivo e l'anno di scadenza cercato. Un ETF obbligazionario non ha una scadenza: al posto del titolo lo proponi solo se l'utente nel colloquio ha scelto gli ETF per quell'obiettivo, e allora dici in una riga cosa perde (il suo prezzo a quella data non è garantito).",
-  // The previous paths (owner, 2026-11-08): what changed since then, and whether the facts or the words moved it.
-  "Se ci sono PERCORSI PRECEDENTI, «La situazione» dice cosa è cambiato rispetto ad allora — tolleranza, orizzonte, obiettivi, strumenti da tenere — e se il cambiamento nasce dai fatti (reddito, patrimonio, famiglia, obiettivi) o dalle parole dell'utente: se nelle sue parole, di allora o di oggi, leggi paura, fretta o euforia, nominale citando la frase che te lo fa pensare, senza giudicare; un piano che cambia direzione per emozione lo dice e propone il passo più piccolo che la rispetta.",
+].join('\n');
+
+const NUMBERS_CONTRACT = [
+  '# Cosa devi produrre',
+  "Questo è il secondo di tre passi. Sotto i dati trovi LA DIAGNOSI che hai scritto nel primo passo su questi stessi dati: la situazione, gli orizzonti, le uscite in arrivo, i vincoli, cosa regge e cosa no, le decisioni aperte. Non riscriverla: parti da lì e chiudi ogni decisione aperta. Se una cifra della diagnosi contrasta con i dati, vincono i dati.",
+  "In questo passo DECIDI I NUMERI e basta: la risposta è UN oggetto JSON con il solo campo `proposal`. Il testo per l'utente lo scriverai nel passo successivo, con questa proposta davanti: qui non c'è. Ogni \"rationale\" è breve, una o due frasi: il fatto della diagnosi o dei dati che decide quel numero. Dove le regole qui sotto dicono «di' nel testo» o «dillo», adesso prendi la decisione e annotala nel \"rationale\" che le corrisponde: a dirla per esteso pensa il passo successivo.",
+  "Che cosa decidi: l'allocazione — ogni classe con la sua percentuale, i sotto-target di ogni classe (nome e % della classe), la liquidità come percentuale o come riserva fissa in euro; i ruoli di casa, fondi pensione e illiquidi che devono cambiare; gli obiettivi — per ogni obiettivo tenuto o nuovo a quali strumenti POSSEDUTI legarlo e con quale quota (percentuale dello strumento), coerente con la sua scadenza e priorità; le quote dello stesso strumento su più obiettivi non superano il 100%; un obiettivo che l'utente ha segnato da eliminare non compare. Per un obiettivo o un acquisto con una data decidi con che cosa si paga a quella data — gli strumenti legati, la riserva, il risparmio dei mesi prima — e se la somma ci arriva: se gli manca l'importo o la copertura scrivilo nel suo \"rationale\", e non lasciarlo fuori dal conto del risparmio. Poi i rischi e quando rivedere il piano (una data, motivata: di norma fra 1 e 3 anni, o prima se un obiettivo scade).",
+  "Se i dati contengono il blocco IL PIANO IN VIGORE E IL PERCHÉ, è il piano che l'utente segue oggi e le ragioni di allora: non ripartire da zero. Tieni ciò che la diagnosi dice che regge ancora e cambia ciò che dice contraddetto.",
+  '',
+  'I campi di `proposal`:',
+  PROPOSAL_SCHEMA_TEXT,
+  PROPOSAL_RULES,
+].join('\n');
+
+const EXPLANATION_CONTRACT = [
+  '# Cosa devi produrre',
+  "Questo è il terzo di tre passi. Sotto i dati trovi LA DIAGNOSI del primo passo e LA PROPOSTA IN NUMERI che hai deciso nel secondo, su questi stessi dati. Adesso scrivi il testo della proposta per l'utente: markdown, in prosa, nessun oggetto JSON e nessun blocco di codice.",
+  "I numeri sono decisi: percentuali, importi, date e nomi li copi dalla proposta come sono. Se scrivendo trovi che un numero non regge con i dati, non correggerlo in silenzio e non tacerlo: dillo sotto «Rischi e revisione» con il fatto che lo contraddice — la revisione che segue lo legge e lo può correggere. Non riscrivere la diagnosi: richiamane i fatti che decidono, uno per scelta.",
+  'Le sezioni:',
+  PROPOSAL_SECTIONS,
+  '',
+  "Se i dati contengono il blocco IL PIANO IN VIGORE E IL PERCHÉ, è il piano che l'utente segue oggi e le ragioni di allora: non ripartire da zero. Tieni ciò che la diagnosi dice che regge ancora, cambia ciò che dice contraddetto, e aggiungi la sezione **Rispetto al piano precedente** (fra «Cosa cambia rispetto a oggi» e «Rischi e revisione») che dice cosa confermi, cosa cambi e perché, richieste di modifica di allora comprese.",
+  '',
+  "Le regole con cui hai deciso i numeri dicono anche che cosa il testo deve dire: dove dicono «di' nel testo», «nel testo» o «dillo», il testo è questo. La proposta che leggi ha questi campi:",
+  PROPOSAL_SCHEMA_TEXT,
+  PROPOSAL_RULES,
 ].join('\n');
 
 /** The last report and its requests, as the strategy reads them (2026-10-20). */
@@ -361,30 +433,73 @@ export function formatAccumulationPlanForPrompt(state: AccumulationPlanRead): st
 }
 
 /**
- * The strategy's user turn: the answers, the interview (2026-11-08), the portfolio's data, the
- * CASHFLOW 12 MESI block (2026-11), the plan in force and the previous paths (2026-11-08), in
- * this order. `system` is the same for every user, with or without the blocks.
+ * What both halves of the strategy read, and the supervisor after them: the answers, the interview
+ * (2026-11-08), the portfolio's data, the CASHFLOW 12 MESI block (2026-11), the plan in force and the previous
+ * paths (2026-11-08), in this order. Built ONCE per path and kept (`run.ts`): the proposal and a «Riprova»
+ * read the bytes the diagnosis read, so the cache answers and no figure moves between the two.
  */
-export function buildStrategyPrompt(
+export function buildStrategyContext(
   answers: AllocationAdviceAnswers,
   dataBlock: string,
   opts: { priorPlan?: AllocationAdvicePriorPlan | null; cashflowBlock?: string; interview?: AllocationAdviceInterview | null; previousPaths?: AllocationAdvicePreviousPaths | null } = {}
-): AssistantPromptParts {
+): string {
   const { priorPlan = null, cashflowBlock, interview = null, previousPaths = null } = opts;
   const previousBlock = formatPreviousPathsForPrompt(previousPaths);
-  const userContent = [
+  return [
     formatAnswersForPrompt(answers),
-    ...interviewLines(interview, 'Tieni conto di queste risposte nella sezione «La situazione».'),
+    ...interviewLines(interview, 'Tieni conto di queste risposte nella diagnosi e nella proposta.'),
     cashflowBlock ? DATA_INTRO : DATA_INTRO_WITHOUT_CASHFLOW,
     '',
     dataBlock,
     // Under the note every surface carries (owner, 2026-11-07); the blank lines are this prompt's own.
     ...(cashflowBlock ? ['', ...formatCashflowBlockSection(cashflowBlock).slice(0, 2)] : []),
     ...(priorPlan ? ['', formatPriorPlanForPrompt(priorPlan)] : []),
-    ...(previousBlock ? ['', previousBlock, ''] : []),
-    "Proponi l'allocazione ottimale per questo investitore, come descritto nel contratto di risposta.",
+    ...(previousBlock ? ['', previousBlock] : []),
   ].join('\n');
-  return { system: `${CONSULENTE_CORE}\n${STRATEGY_CONTRACT}`, userContent };
+}
+
+/** The strategy's first half: the context, then its contract and its one instruction. `system` is the core alone. */
+export function buildDiagnosisPrompt(context: string): ConsulentePromptParts {
+  return {
+    system: CONSULENTE_CORE,
+    shared: context,
+    userContent: [DIAGNOSIS_CONTRACT, '', 'Scrivi la diagnosi di questo investitore, come descritto.'].join('\n'),
+  };
+}
+
+/** The strategy's second request, the numbers: the same context, then its contract, the diagnosis and its one instruction. */
+export function buildProposalPrompt(context: string, diagnosisMarkdown: string): ConsulentePromptParts {
+  return {
+    system: CONSULENTE_CORE,
+    shared: context,
+    userContent: [
+      NUMBERS_CONTRACT,
+      '',
+      '--- LA DIAGNOSI (scritta da te nel primo passo, su questi stessi dati) ---',
+      diagnosisMarkdown,
+      '',
+      "Decidi i numeri dell'allocazione ottimale per questo investitore, come descritto nel contratto di risposta.",
+    ].join('\n'),
+  };
+}
+
+/** The strategy's third request, the text: the diagnosis and the numbers decided (`proposalBlock`, the proposal as its fenced block), never changed here. */
+export function buildExplanationPrompt(context: string, diagnosisMarkdown: string, proposalBlock: string): ConsulentePromptParts {
+  return {
+    system: CONSULENTE_CORE,
+    shared: context,
+    userContent: [
+      EXPLANATION_CONTRACT,
+      '',
+      '--- LA DIAGNOSI (scritta da te nel primo passo, su questi stessi dati) ---',
+      diagnosisMarkdown,
+      '',
+      '--- LA PROPOSTA IN NUMERI (decisa da te nel secondo passo: non si cambia) ---',
+      proposalBlock.trim(),
+      '',
+      'Scrivi il testo della proposta per questo investitore, come descritto.',
+    ].join('\n'),
+  };
 }
 
 // ─── 0. The interview (Opus 5.5, 2026-11-08) ─────────────────────────────────
@@ -400,6 +515,9 @@ export const INTERVIEW_CONTRACT = [
   "Hai davanti le risposte del percorso e i dati dell'intero portafoglio e del cashflow. Fai da amico critico: chiedi SOLO ciò che i dati o le risposte rendono dubbio e che cambierebbe la strategia. Esempi del genere di dubbio: un reddito concentrato su una sola fonte con un orizzonte lungo e una tolleranza alle perdite alta; un obiettivo entro pochi anni con molte azioni; una riserva di emergenza che i conti liquidi non coprono; una rata di prestito accanto a «niente da evitare».",
   'Non chiedere ciò che le risposte dicono già. Non dare consigli, non proporre allocazioni, non giudicare il mercato.',
   "Le obbligazioni: se il blocco OBBLIGAZIONI elenca titoli o ETF, o la classe dovrà avere peso nel piano, chiedi a cosa servono (quale obiettivo, quale orizzonte), se l'utente preferisce titoli singoli, ETF o entrambi, e quali scadenze vuole coprire — nel `why` le scadenze che il blocco riporta, mai una duration in numeri: il blocco non ne riporta. Se un obiettivo ha una scadenza e un importo e le obbligazioni lo servono, fra le opzioni c'è un titolo singolo che scade vicino a quella data, tenuto a scadenza, e nel `why` dici perché: la cifra a scadenza è nota, un ETF obbligazionario a quella data non la garantisce.",
+  // A real path's twelve questions never asked what a dated purchase costs nor until when two instalments run
+  // together, and the supervisor's two gravest points were exactly those (2026-12-08).
+  "Gli impegni con una data: quando le risposte o i dati nominano una spesa, un acquisto, una vendita o una rata che comincia o finisce (un rogito, una casa da vendere, un mutuo che parte mentre un altro non è ancora chiuso, un'auto, un matrimonio), chiedi PRIMA di ogni altra cosa quello che manca fra importo, data e fonte dei soldi — il conto, una vendita, il risparmio dei mesi prima — e, quando due impegni si sovrappongono, fino a quando convivono. Senza quei tre dati la strategia non può dire se i soldi bastano: una domanda su una preferenza viene dopo. Un'entrata su cui il piano conta — il ricavato di una vendita, un'eredità, un premio — è un impegno con una data come gli altri: nella STESSA domanda chiedi quanto ed entro quando, perché una tornata dopo può non esserci, e fra le risposte metti «Non lo so ancora» — una data che manca è un dato, e la strategia lo userà per non contare su quei soldi prima che arrivino.",
   // 2026-12-03: the round before a revision promised «con «Applica» la sottocategoria sparisce», and the guard put it back.
   "Le scelte del blocco «SCELTE DELL'UTENTE SUI TARGET» restano: né una revisione né «Applica» le tolgono, le rinominano o le ripesano. Se la richiesta di modifica chiede di farlo, dillo nella `note` — la sottocategoria resta, e per toglierla l'utente deve prima togliere quegli strumenti in Impostazioni › Allocazione e poi rifare il percorso — e non fare domande su come distribuire il suo peso; mai scrivere che quella sottocategoria sparirà. Le domande restano solo per il resto della richiesta: se non c'è altro, `satisfied` è true e `questions` è vuota.",
   '',
@@ -464,6 +582,32 @@ export function buildInterviewPrompt(
   return { system: `${CONSULENTE_CORE}\n${INTERVIEW_CONTRACT}`, userContent };
 }
 
+/**
+ * The listing an instrument is held on (2026-12-08: a real report named a trading currency the saved Milan listing
+ * does not have). The block is the app's, the rule is the same for every user.
+ */
+const SAVED_LISTINGS_RULE =
+  "Il blocco QUOTAZIONI SALVATE dice su quale listino e in quale valuta l'utente tiene ogni strumento: è quello che compra e che l'app prezza. Per uno strumento del blocco non scrivere una valuta di negoziazione, una borsa o un prezzo diversi dai suoi; se una fonte ne riporta altri per lo stesso strumento (per esempio la sua quotazione in dollari su un'altra borsa), di' che esistono e che quello dell'utente è il listino del blocco. La valuta di negoziazione non è la valuta degli investimenti del fondo: se parli del rischio di cambio, tienile distinte.";
+
+/** The fields the block reads of an asset. */
+type ListedAsset = { name: string; ticker?: string | null; type: string; currency?: string | null; currentPrice: number; quantity: number; createdEmpty?: boolean };
+
+/** QUOTAZIONI SALVATE: every quoted instrument the user holds or created for a plan; '' with none. A bond's price is a percentage of par: not printed. */
+export function formatSavedListings(assets: readonly ListedAsset[]): string {
+  const price = (value: number) => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 4 }).format(value);
+  const rows = assets
+    .filter((asset) => ['stock', 'etf', 'bond', 'crypto', 'commodity'].includes(asset.type) && !!asset.ticker?.trim() && (asset.quantity > 0 || asset.createdEmpty === true))
+    .map((asset) => [asset.name.trim(), asset.ticker!.trim(), (asset.currency ?? 'EUR').toUpperCase(), ...(asset.type !== 'bond' && asset.currentPrice > 0 ? [price(asset.currentPrice)] : [])].join(' · '));
+  if (rows.length === 0) return '';
+  return ["--- QUOTAZIONI SALVATE (il listino su cui l'utente tiene ogni strumento: ticker · valuta di negoziazione · ultimo prezzo salvato) ---", ...rows].join('\n');
+}
+
+/** PESI INTERNI CHE CAMBIANO: the app's sentences (`describeInnerWeightChange`) on the proposal under review; '' with none. */
+function formatInnerWeights(sentences: readonly string[] | undefined): string {
+  if (!sentences || sentences.length === 0) return '';
+  return ["--- PESI INTERNI CHE CAMBIANO (calcolati dall'app sulla proposta qui sopra rispetto ai target di oggi: quello che «Applica» riscrive dentro le classi) ---", ...sentences].join('\n');
+}
+
 // ─── 2. Instruments (Sonnet 5.5 + web search) ────────────────────────────────
 
 const CANDIDATES_SCHEMA_TEXT = [
@@ -485,25 +629,55 @@ const INSTRUMENTS_CONTRACT = [
   // and ticker): an absent code is omitted, never written from memory.
   "Una ricerca per strumento, non per sotto-target. Le ricerche sono limitate: spendile in quest'ordine. Prima ciò che i dati dell'app non sanno e da cui il piano dipende, anche per gli strumenti posseduti o fissati: quanto investe in ciascuna classe, e con quale leva, un fondo che usa la leva o unisce più classi (sulla scheda dell'emittente), e la duration di un ETF obbligazionario. Poi gli strumenti che l'utente non possiede ancora o che non ha fissato lui; di quelli che possiede già conferma solo quotazione e ISIN. Per ultimi, per il resto, gli strumenti che il blocco «SCELTE DELL'UTENTE SUI TARGET» segna «posseduto»: nome, ticker e ISIN li copi dai dati dell'utente quando ci sono, senza cercarli; un codice che i dati non riportano lo ometti, e li cerchi solo se restano ricerche. Parla all'utente in seconda persona («lo possiedi già»), mai in prima.",
   "Per un fondo che usa la leva o che unisce più classi (azioni e futures su titoli di Stato, un bilanciato) verifica sulla scheda dell'emittente quanto investe in ciascuna classe e scrivilo in \"exposure\", anche se l'utente lo possiede già; le coperture del cambio non sono una classe. Un fondo di una sola classe senza leva non ha \"exposure\"; un dato che non trovi lo ometti e lo dici in \"caveat\".",
-  "Per un sotto-target obbligazionario verifica anche la duration effettiva (o la scadenza media) di ogni ETF e scrivila in \"duration\" (anni): vale anche per gli ETF già posseduti, che il blocco OBBLIGAZIONI elenca senza duration; il testo della strategia dice quale orizzonte il sotto-target deve coprire — un candidato la cui duration non lo copre non è un candidato.",
-  "Per un sotto-target che chiede un titolo tenuto a scadenza, i candidati sono titoli di Stato (BTP, o BTP€i quando il testo chiede la protezione dall'inflazione) quotati sulla borsa indicata o sul MOT che scadono entro l'anno nominato dal testo della strategia, mai dopo, il più vicino a quell'anno per primo: verifica con la ricerca ISIN e data di scadenza e scrivi la data nella \"note\"; un titolo non ha \"duration\".",
+  "Per un sotto-target obbligazionario verifica anche la duration effettiva (o la scadenza media) di ogni ETF e scrivila in \"duration\" (anni): vale anche per gli ETF già posseduti, che il blocco OBBLIGAZIONI elenca senza duration; il «perché» della riga del sotto-target dice quale orizzonte deve coprire — un candidato la cui duration non lo copre non è un candidato.",
+  "Per un sotto-target che chiede un titolo tenuto a scadenza, i candidati sono titoli di Stato (BTP, o BTP€i quando il «perché» della riga chiede la protezione dall'inflazione) quotati sulla borsa indicata o sul MOT che scadono entro l'anno nominato nel «perché» della riga del sotto-target, mai dopo, il più vicino a quell'anno per primo: verifica con la ricerca ISIN e data di scadenza e scrivi la data nella \"note\"; un titolo non ha \"duration\".",
+  SAVED_LISTINGS_RULE,
   '',
   'Scrivi prima una breve nota in markdown (una riga per sotto-target: cosa hai trovato e cosa non hai potuto verificare), poi UN solo blocco di codice con linguaggio `instrument-candidates` con SOLO JSON valido, con questo schema:',
   CANDIDATES_SCHEMA_TEXT,
 ].join('\n');
 
-export function buildInstrumentsPrompt(answers: AllocationAdviceAnswers, proposal: AllocationAdviceProposal, holdingsBlock: string, userPins = ''): AssistantPromptParts {
-  const sleeves: string[] = ['--- SOTTO-TARGET DA COPRIRE ---'];
+/**
+ * One line per sleeve the search must cover: a sub-target, or a class that has none. Each carries its «perché»
+ * (2026-12-08): the numbers' request writes there the horizon a bond sleeve covers and the year a bond held to
+ * maturity must expire by, and the search is given no other text of the strategy.
+ */
+function sleeveLines(proposal: AllocationAdviceProposal): string[] {
+  const lines: string[] = [];
+  const why = (rationale: string | undefined) => (rationale?.trim() ? ` | perché: ${rationale.trim().replace(/\s+/g, ' ')}` : '');
   for (const cls of proposal.classes) {
     const label = ASSET_CLASS_LABELS[cls.assetClass] ?? cls.assetClass;
     if (cls.subTargets.length === 0) {
-      sleeves.push(`${cls.assetClass} (${label}): nessun sotto-target, cerca 1-3 strumenti per l'intera classe con sotto-target "${label}"`);
+      lines.push(`${cls.assetClass} (${label}): nessun sotto-target, cerca 1-3 strumenti per l'intera classe con sotto-target "${label}"${why(cls.rationale)}`);
       continue;
     }
     for (const sub of cls.subTargets) {
-      sleeves.push(`${cls.assetClass} (${label}) › ${sub.name}: ${sub.targetPercentage}% della classe${sub.instrument ? ` | strumento indicato dalla strategia: ${sub.instrument}` : ''}`);
+      lines.push(`${cls.assetClass} (${label}) › ${sub.name}: ${sub.targetPercentage}% della classe${sub.instrument ? ` | strumento indicato dalla strategia: ${sub.instrument}` : ''}${why(sub.rationale)}`);
     }
   }
+  return lines;
+}
+
+/**
+ * The sleeves of each of the search's two requests (2026-12-08, owner: twenty searches ran out on a lived
+ * portfolio before its last instruments): the first half rounded up, in the proposal's order. A proposal with
+ * one sleeve leaves the second half empty, and the run skips its call.
+ */
+export function instrumentSleeveHalves(proposal: AllocationAdviceProposal): [string[], string[]] {
+  const lines = sleeveLines(proposal);
+  const first = Math.ceil(lines.length / 2);
+  return [lines.slice(0, first), lines.slice(first)];
+}
+
+/** `half`: the request's half of the sleeves (`instrumentSleeveHalves`); absent, every sleeve in one request. */
+export function buildInstrumentsPrompt(answers: AllocationAdviceAnswers, proposal: AllocationAdviceProposal, holdingsBlock: string, userPins = '', half?: 1 | 2): AssistantPromptParts {
+  const sleeves =
+    half === undefined
+      ? ['--- SOTTO-TARGET DA COPRIRE ---', ...sleeveLines(proposal)]
+      : [
+          `--- SOTTO-TARGET DA COPRIRE (parte ${half} di 2: gli altri sotto-target della proposta li copre un'altra richiesta, non cercarli e non scriverli nel blocco) ---`,
+          ...instrumentSleeveHalves(proposal)[half - 1],
+        ];
   const userContent = [
     `Borsa di riferimento: ${answers.exchange}${answers.broker ? ` (broker ${answers.broker})` : ''}. Politica dei proventi: ${POLICY_LABELS[answers.distributionPolicy]}. ESG: ${answers.esg ? 'preferiti' : 'nessuna preferenza'}.`,
     answers.avoid.trim() ? `Da evitare: ${answers.avoid.trim()}` : '',
@@ -552,8 +726,26 @@ const REVIEW_CONTRACT = [
   'In `proposal` la proposta con gli stessi campi della strategia (il suo blocco `allocation-proposal` nei dati qui sotto), rivista alla luce degli strumenti: in ogni sotto-target "instrument" nomina lo strumento scelto (il nome, e l\'ISIN quando i dati o la ricerca lo riportano; uno che manca non lo scrivi a memoria), salvo un sotto-target con asset specifici, che come nella strategia non scrive "instrument"; le percentuali, i ruoli, gli obiettivi e la data di revisione restano coerenti con il testo. Se non cambi nulla della strategia, ricopia la sua proposta. I sotto-target e le classi del blocco «SCELTE DELL\'UTENTE SUI TARGET» restano con il nome ESATTO che hanno nella strategia: non li rinomini, non li togli e non ne cambi lo strumento; nella sezione «Gli strumenti» li presenti come scelte dell\'utente.',
   "Le percentuali di `proposal` restano SOLDI INVESTITI e sommano a 100. Se nei dati c'è il blocco ESPOSIZIONE REALE, l'app ha calcolato quanto pesa davvero ogni classe contando la leva: nella sezione «L'allocazione proposta» riporta quelle cifre accanto ai soldi investiti e spiega in parole semplici che cosa cambiano, senza ricalcolarle; se cambi le percentuali della strategia, di' che l'app le ricalcola sotto il testo. I target che «Applica» scrive sono l'esposizione: dillo in una riga.",
   "Non perdere due parti della strategia: dove sta la riserva (conto e fondo monetario, quanta, da quando) e la quota di obbligazioni che rende stabile il portafoglio, anche quando è zero, con il suo perché.",
+  // What «Applica» rewrites inside the classes (2026-12-08): a real report was silent on it.
+  "Se nei dati c'è il blocco PESI INTERNI CHE CAMBIANO, l'app ha calcolato ogni sotto-target il cui peso dentro la sua classe cambia rispetto ai target di oggi, in euro: è quello che «Applica» riscrive. Nella sezione «L'allocazione proposta» riporta ogni riga del blocco con le sue cifre e di' in una frase perché quel peso cambia, senza ricalcolarle; se cambi le percentuali della strategia, di' che l'app ricalcola quelle cifre nella pagina.",
+  '"plannedOutflows" si ricopia dalla strategia com\'è, salvo che il colloquio o una richiesta dell\'utente ne correggano la data o l\'importo.',
+  SAVED_LISTINGS_RULE,
   PROPOSAL_SCHEMA_TEXT,
 ].join('\n');
+
+/** What the review and a revision read beside the two agents' texts; every block is the app's, '' or absent when it has nothing. */
+interface ReviewBlocks {
+  interview?: AllocationAdviceInterview | null;
+  accumulationPlan?: string;
+  userPins?: string;
+  exposure?: string;
+  /** `describeInnerWeightChange`'s sentences on the proposal under review (2026-12-08). */
+  innerWeights?: readonly string[];
+  /** `formatSavedListings` (2026-12-08). */
+  listings?: string;
+}
+
+const appBlocks = (opts: ReviewBlocks): string[] => [formatInnerWeights(opts.innerWeights), opts.listings ?? ''].filter((block) => block !== '').flatMap((block) => [block, '']);
 
 /** The revision's addendum: the same report, rewritten on the user's request, the request judged aloud. */
 const REVISION_CONTRACT = [
@@ -573,7 +765,7 @@ export function buildRevisionPrompt(
   candidates: InstrumentCandidates | null,
   previousReport: string,
   requests: readonly string[],
-  opts: { interview?: AllocationAdviceInterview | null; accumulationPlan?: string; userPins?: string; exposure?: string } = {}
+  opts: ReviewBlocks = {}
 ): AssistantPromptParts {
   // The REVISION's round (asked on the written request, 2026-11-08), never the path's: that one
   // reached the revision through the strategy and the previous report it already carries.
@@ -604,6 +796,7 @@ export function buildRevisionPrompt(
     ...(opts.accumulationPlan ? [opts.accumulationPlan, ''] : []),
     ...(opts.userPins ? [opts.userPins, ''] : []),
     ...(opts.exposure ? [opts.exposure, ''] : []),
+    ...appBlocks(opts),
     "Riscrivi il report intero applicando l'ultima richiesta, come descritto.",
   ].join('\n');
   return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}${REVISION_CONTRACT}`, userContent };
@@ -614,7 +807,7 @@ export function buildReviewPrompt(
   strategyMarkdown: string,
   instrumentsMarkdown: string,
   candidates: InstrumentCandidates | null,
-  opts: { interview?: AllocationAdviceInterview | null; accumulationPlan?: string; userPins?: string; exposure?: string } = {}
+  opts: ReviewBlocks = {}
 ): AssistantPromptParts {
   const userContent = [
     formatAnswersForPrompt(answers),
@@ -629,9 +822,220 @@ export function buildReviewPrompt(
     ...(opts.accumulationPlan ? [opts.accumulationPlan, ''] : []),
     ...(opts.userPins ? [opts.userPins, ''] : []),
     ...(opts.exposure ? [opts.exposure, ''] : []),
+    ...appBlocks(opts),
     'Scrivi il report finale come descritto.',
   ].join('\n');
   return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}`, userContent };
+}
+
+// ─── 3b. The supervisor (Fable 5.2) and the correction it asks (2026-12-08) ────
+// A third reader on another model: the report's author cannot see its own blind spots, and the user is about
+// to press a button that writes targets and a plan. It reads the context the strategy read, the instruments and
+// the finished report — never the strategy's text nor the diagnosis (an explanation of the mistake argues for
+// it) and never the operating plan, written after it. Its system is its own: the Consulente's core says «proponi».
+
+const SUPERVISOR_CORE = [
+  '# Ruolo',
+  "Sei il supervisore del Consulente di Net Worth Tracker. Il Consulente è un percorso in cui un altro modello legge il portafoglio, le entrate e le uscite di un investitore italiano self-directed, lo intervista e scrive un report con una proposta di allocazione; se l'utente preme «Applica», l'app scrive i target della proposta e crea un piano di accumulo. Tu sei il secondo lettore: hai gli stessi dati e il report finito, non il ragionamento di chi l'ha scritto. Servi a trovare ciò che l'autore non può vedere da sé — un conto che non torna, un fatto dato per certo, un obiettivo lasciato scoperto — prima che l'utente applichi.",
+  "Non riscrivi il report e non proponi un'altra allocazione: una scelta difendibile che avresti fatto diversamente non è un punto. Non sei un consulente finanziario regolamentato.",
+  'Rispondi in italiano. Valute in formato italiano (es. €1.234), percentuali con la virgola.',
+  '',
+  '# Cosa cercare',
+  'Rileggi il report contro i dati, le risposte e il colloquio, una sezione alla volta, rifacendo i conti che contano. I generi di errore che pesano di più:',
+  "- impegni che per un periodo CONVIVONO contati come se uno sostituisse l'altro (due rate di mutuo fino alla vendita di una casa, un affitto insieme a una rata), e il risparmio mensile che il report usa senza toglierli;",
+  '- un obiettivo o un acquisto con una data ma senza importo, o senza che il report dica con che cosa si paga a quella data;',
+  '- la rata o il risparmio mandati verso classi che nessun obiettivo chiede, mentre gli acquisti degli obiettivi restano senza copertura;',
+  "- un'affermazione che non si può verificare perché le manca il tempo o la cifra («ci si arriva accumulando, senza vendere», senza dire in quanto tempo e con quale versamento);",
+  '- un fatto dato per certo che i dati non danno: un premio a scadenza su più unità di quelle che il blocco OBBLIGAZIONI indica, o su un acquisto ancora da fare, una cedola, una duration, una valuta di negoziazione diversa da quella del blocco QUOTAZIONI SALVATE, un costo fiscale;',
+  "- il testo e la proposta strutturata (il blocco `allocation-proposal`, cioè ciò che «Applica» scrive) che dicono cose diverse su percentuali, strumenti, obiettivi o date; due sezioni che si contraddicono; cifre diverse da quelle dei blocchi che l'app ha calcolato (ESPOSIZIONE REALE, PESI INTERNI CHE CAMBIANO);",
+  "- una risposta dell'utente o del colloquio ignorata o contraddetta senza dirlo; un vincolo che ha posto e che la proposta non rispetta;",
+  '- un rischio concreto di QUESTO piano che il report tace.',
+  'Sono esempi del genere di cosa, non una lista da spuntare: segnala anche ciò che non vi rientra, e non segnalare nulla solo perché somiglia a una voce.',
+  '',
+  '# Cosa non è un punto',
+  "- Il piano operativo (versamento, mesi, quote, vendite) viene scritto DOPO di te: il report rimanda apposta alla pagina «Il piano operativo» per durata e rate. È un punto invece una durata o una rata che il report afferma e che i dati smentiscono.",
+  "- Lo stile, la lunghezza, l'ordine delle sezioni.",
+  "- Un dato che non puoi verificare con ciò che hai davanti: scrivilo come cosa da verificare, «lieve», senza affermarne l'errore.",
+  `- Un fatto che l'app ha dato all'autore: il tetto ordinario di deduzione dei contributi a un fondo pensione è di ${PENSION_CEILING_NOW} l'anno dal 2026 (${PENSION_CEILING_BEFORE} fino al 2025), e chi ha iniziato a lavorare dal 2007 può dedurre di più nei vent'anni dopo i primi cinque di adesione, senza una cifra nei dati. Un report che lo dice così non sbaglia: è un punto una cifra diversa da queste.`,
+  // Owner, 2026-12-08: the code a user saves on a retail government bond is the quoted one, not the one of the
+  // placement that carries the premium (`BOND_PREMIUM_NOTE`). The first wording of the list above asked to doubt a
+  // premium «il cui codice salvato non lo prevede»: the mistake of the report it was written against, not a finding.
+  "- Un fatto che l'app ha dato all'autore: il premio finale di un titolo del blocco OBBLIGAZIONI, sulle unità che il blocco indica. L'ISIN salvato è quello con cui il titolo è quotato, e un titolo di Stato collocato con un codice suo e quotato con un altro non perde per questo il premio: un report che lo conta su quelle unità non sbaglia. È un punto invece un report che nega quel premio o lo mette in dubbio per via del codice.",
+  '',
+  '# Come scrivere un punto',
+  'Ogni punto regge da solo, per un lettore che non ha i dati sotto gli occhi:',
+  '- `what`: cosa non torna, citando la frase o la cifra del report e il dato che la smentisce o che manca (una o due frasi);',
+  '- `why`: perché pesa sul piano di questo investitore, cioè cosa succede se applica così (una o due frasi);',
+  '- `verify`: cosa va verificato o deciso, scritto in modo che chi corregge sappia quale conto rifare;',
+  "- `severity`: «grave» se applicando così l'utente può mancare un obiettivo, restare senza i soldi per un impegno o decidere su un fatto falso; «medio» se un conto o una scelta va rifatta prima di applicare, ma il piano non si ribalta; «lieve» per un'imprecisione, una formulazione ambigua, una verifica consigliata che non cambia la proposta.",
+  "Un punto «medio» o «grave» fa riscrivere il report una volta, in automatico: usali quando la correzione cambierebbe ciò che l'utente fa, e «lieve» per il resto. Se il report regge, `findings` è vuota: un report senza punti è una risposta buona quanto una lista.",
+  '',
+].join('\n');
+
+const SUPERVISOR_CONTRACT = [
+  '# Cosa devi produrre',
+  `La risposta è UN oggetto JSON con due campi, in quest'ordine: \`summary\` — una o due frasi per l'utente, in seconda persona, sul report nel suo insieme — e \`findings\`, i punti dal più pesante: al massimo ${SUPERVISOR_MAX_FINDINGS}, quelli oltre vengono scartati.`,
+].join('\n');
+
+const SUPERVISOR_RECHECK_CONTRACT = [
+  '# La seconda lettura',
+  "Hai già letto questo report una volta e hai segnalato dei punti; chi l'ha scritto lo ha riscritto su tua richiesta. Adesso leggi il report CORRETTO.",
+  "La risposta è UN oggetto JSON con due campi, in quest'ordine: `outcomes` e `newFindings`.",
+  "- `outcomes`: per OGNI punto dell'elenco «PUNTI MANDATI IN CORREZIONE» il suo `id`, `outcome` — «fixed» se il report corretto lo risolve, anche mostrando con i dati che il punto non reggeva; «open» se resta — e `note`: una frase che dice dove il report corretto lo risolve, o cosa manca ancora. Rifai il conto: una sezione che dichiara la correzione non basta, se la cifra non è cambiata dove serve.",
+  `- \`newFindings\`: solo ciò che la correzione stessa ha rotto o introdotto, scritto come un punto (al massimo ${SUPERVISOR_MAX_NEW_FINDINGS}, quelli oltre vengono scartati). Non ripetere i punti dell'elenco né altri punti che il report aveva già prima. Se la correzione non ha rotto nulla, è vuota.`,
+  "Non ci sarà un'altra correzione: un punto «open» resta segnalato all'utente, che decide.",
+].join('\n');
+
+/** What the supervisor reads beside the context: the search's result and the app's own blocks on the report's proposal. */
+export interface SupervisorBlocks {
+  instrumentsMarkdown: string;
+  candidates: InstrumentCandidates | null;
+  accumulationPlan?: string;
+  userPins?: string;
+  exposure?: string;
+  innerWeights?: readonly string[];
+  listings?: string;
+}
+
+function supervisorBody(context: string, report: string, blocks: SupervisorBlocks): string[] {
+  return [
+    context,
+    '',
+    '--- STRUMENTI TROVATI (un altro agente, con ricerca web) ---',
+    blocks.instrumentsMarkdown,
+    blocks.candidates ? '' : "NOTA: la ricerca non ha prodotto un blocco strutturato valido; c'è solo il suo testo.",
+    '',
+    ...(blocks.accumulationPlan ? [blocks.accumulationPlan, ''] : []),
+    ...(blocks.userPins ? [blocks.userPins, ''] : []),
+    ...(blocks.exposure ? [blocks.exposure, ''] : []),
+    ...appBlocks(blocks),
+    '--- IL REPORT DA RILEGGERE ---',
+    report,
+    '',
+  ];
+}
+
+/** The first reading: the context the strategy read, the instruments, the app's blocks, the finished report. */
+export function buildSupervisorPrompt(context: string, report: string, blocks: SupervisorBlocks): AssistantPromptParts {
+  return {
+    system: `${SUPERVISOR_CORE}\n${SUPERVISOR_CONTRACT}`,
+    userContent: [...supervisorBody(context, report, blocks), 'Rileggi il report e scrivi i punti, come descritto.'].join('\n'),
+  };
+}
+
+/** The second reading: the same material with the CORRECTED report, and the points the correction was asked to fix. */
+export function buildSupervisorRecheckPrompt(context: string, correctedReport: string, points: readonly SupervisorFinding[], blocks: SupervisorBlocks): AssistantPromptParts {
+  return {
+    system: `${SUPERVISOR_CORE}\n${SUPERVISOR_RECHECK_CONTRACT}`,
+    userContent: [
+      ...supervisorBody(context, correctedReport, blocks),
+      '--- PUNTI MANDATI IN CORREZIONE (dalla tua prima lettura) ---',
+      describeCorrectionRequest(points),
+      '',
+      'Rileggi il report corretto e rispondi punto per punto, come descritto.',
+    ].join('\n'),
+  };
+}
+
+/**
+ * The correction is two requests (2026-12-08: one that verified the points AND rewrote the report took 237 of
+ * the function's 300 s on the mirror, most of it reasoning). The first half's addendum to the review's contract:
+ * the supervisor's points are hypotheses to check on the data, and what changes is written in prose — the review's
+ * contract stays above it as the frame the rewrite will have to fit.
+ */
+const REMEDIES_CONTRACT = [
+  '',
+  '# La verifica dei punti del supervisore',
+  'Un secondo lettore su un altro modello, il supervisore, ha riletto il report contro i dati e segnala i punti qui sotto. Sono ipotesi motivate, non ordini: verifica ciascuna sui dati che hai davanti.',
+  "In QUESTO passo non riscrivi il report e non scrivi l'oggetto di risposta descritto sopra: lo farà il passo successivo, che leggerà quello che scrivi qui e dovrà rispettare quel contratto. Scrivi solo, in prosa, per ogni punto con il suo codice (P1, P2…):",
+  '- se regge o no, con il dato che lo conferma o lo esclude;',
+  '- se regge, la correzione: il conto rifatto per intero, con le cifre di prima e di adesso, e cosa cambia nel report (quali sezioni, quali affermazioni) e nella `proposal` (quali pesi, sotto-pesi, versamenti, acquisti, date), con i valori nuovi.',
+  "Chiudi con «Cosa cambia nella proposta»: l'elenco completo dei valori nuovi, coerenti tra loro (le classi sommano a 100, i sotto-target alla loro classe), oppure «niente» se nessun punto regge. Non introdurre cambi che nessun punto chiede. Un sotto-target che porta scelte dell'utente non si toglie e non si rinomina.",
+].join('\n');
+
+/** The second half's addendum: the remedies are decided, the report is rewritten on them and says who asked. */
+const CORRECTION_CONTRACT = [
+  '',
+  '# La correzione chiesta dal supervisore',
+  "Un secondo lettore su un altro modello, il supervisore, ha riletto il report contro i dati e segnala i punti qui sotto. Li hai già verificati uno per uno sui dati nel passo precedente: le tue conclusioni sono sotto «LE CORREZIONI DECISE». Applicale: dove un punto regge, correggi il testo e la `proposal` con le cifre decise; dove non regge, lascia com'è e di' con quale dato lo escludi. Se riscrivendo un conto delle correzioni non torna sui dati, rifallo e scrivi la cifra giusta.",
+  "Riscrivi il report INTERO con le stesse sette sezioni. Subito dopo «In una frase» scrivi SEMPRE una sezione in più, «Le correzioni del supervisore»: apri dicendo che il report è stato riletto da un secondo modello e corretto su sua richiesta; poi, per ogni punto con il suo codice (P1, P2…), cosa hai cambiato, con le cifre di prima e di adesso, oppure perché non l'hai cambiato. Non introdurre cambi che nessun punto chiede. La `proposal` riflette il report corretto. Un sotto-target che porta scelte dell'utente non si toglie e non si rinomina.",
+].join('\n');
+
+type CorrectionBlocks = ReviewBlocks & { context?: string | null };
+
+/**
+ * What both halves of the supervisor's one correction read (2026-12-08): the review's material — the same
+ * strategy and instruments — with the report and the points that are not «lieve». Unlike a user's revision
+ * they read the context the strategy read, when the run still has it: a point says «redo this sum», and the
+ * sum's terms are there. `remedies`: what the first half decided, for the second.
+ */
+function correctionMaterial(
+  answers: AllocationAdviceAnswers,
+  strategyMarkdown: string,
+  instrumentsMarkdown: string,
+  candidates: InstrumentCandidates | null,
+  previousReport: string,
+  points: readonly SupervisorFinding[],
+  remedies: string | null,
+  opts: CorrectionBlocks
+): string[] {
+  return [
+    // The context opens with the answers: without it they are printed alone, as the review reads them.
+    ...(opts.context ? ['--- I DATI SU CUI È NATO IL REPORT ---', opts.context, ''] : [formatAnswersForPrompt(answers)]),
+    '--- STRATEGIA PROPOSTA (primo agente) ---',
+    strategyMarkdown,
+    '',
+    '--- STRUMENTI TROVATI (secondo agente, con ricerca web) ---',
+    instrumentsMarkdown,
+    candidates ? '' : 'NOTA: il secondo agente non ha prodotto un blocco strutturato valido; usa solo il suo testo.',
+    '',
+    '--- IL REPORT DA CORREGGERE ---',
+    previousReport,
+    '',
+    '--- I PUNTI DEL SUPERVISORE ---',
+    describeCorrectionRequest(points),
+    '',
+    ...(remedies ? ['--- LE CORREZIONI DECISE (scritte da te nel passo precedente, su questi stessi dati) ---', remedies, ''] : []),
+    ...(opts.accumulationPlan ? [opts.accumulationPlan, ''] : []),
+    ...(opts.userPins ? [opts.userPins, ''] : []),
+    ...(opts.exposure ? [opts.exposure, ''] : []),
+    ...appBlocks(opts),
+  ];
+}
+
+/** The correction's first half: each point verified on the data and what changes, in prose. */
+export function buildRemediesPrompt(
+  answers: AllocationAdviceAnswers,
+  strategyMarkdown: string,
+  instrumentsMarkdown: string,
+  candidates: InstrumentCandidates | null,
+  previousReport: string,
+  points: readonly SupervisorFinding[],
+  opts: CorrectionBlocks = {}
+): AssistantPromptParts {
+  const userContent = [
+    ...correctionMaterial(answers, strategyMarkdown, instrumentsMarkdown, candidates, previousReport, points, null, opts),
+    'Verifica ogni punto del supervisore sui dati e scrivi le correzioni, come descritto.',
+  ].join('\n');
+  return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}${REMEDIES_CONTRACT}`, userContent };
+}
+
+/** The correction's second half: the report rewritten whole on the remedies the first half wrote. */
+export function buildCorrectionPrompt(
+  answers: AllocationAdviceAnswers,
+  strategyMarkdown: string,
+  instrumentsMarkdown: string,
+  candidates: InstrumentCandidates | null,
+  previousReport: string,
+  points: readonly SupervisorFinding[],
+  remedies: string,
+  opts: CorrectionBlocks = {}
+): AssistantPromptParts {
+  const userContent = [
+    ...correctionMaterial(answers, strategyMarkdown, instrumentsMarkdown, candidates, previousReport, points, remedies, opts),
+    'Riscrivi il report intero applicando le correzioni decise, come descritto.',
+  ].join('\n');
+  return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}${CORRECTION_CONTRACT}`, userContent };
 }
 
 // ─── 4. The operating plan (Opus 5.5, 2026-11-19) ────────────────────────────
@@ -710,17 +1114,28 @@ export function formatOperatingPlanFacts(input: {
   accountsEur: number;
   /** The reserve the click will use. */
   reserveEur: number;
+  /** The certain outflows still to pay (2026-12-08): held aside on top of the reserve. */
+  heldAside?: readonly PlannedOutflow[];
 }): string {
   const { facts, firstMonthLabel, investmentAccount, accountsEur, reserveEur } = input;
+  const heldAside = input.heldAside ?? [];
   const cashEur = investmentAccount ? investmentAccount.balanceEur : accountsEur;
-  const above = cashEur - reserveEur;
+  const keptEur = reserveEur + heldAside.reduce((sum, outflow) => sum + outflow.amountEur, 0);
+  const above = cashEur - keptEur;
   const lines = [
     '--- DATI PER IL PIANO OPERATIVO ---',
     `Mese 1 del piano: ${firstMonthLabel}.`,
     investmentAccount
       ? `Conto per gli investimenti: ${investmentAccount.name.trim()}, saldo ${euroWhole(investmentAccount.balanceEur)}.`
       : `Conto per gli investimenti: non impostato: i conti liquidi sommano ${euroWhole(accountsEur)}.`,
-    `Riserva di liquidità dell'allocazione proposta: ${euroWhole(reserveEur)}. ${above >= 0 ? `Sopra la riserva ci sono ${euroWhole(above)}.` : `Mancano ${euroWhole(-above)} alla riserva.`}`,
+    ...(heldAside.length > 0
+      ? [
+          `Uscite certe ancora da pagare dal conto, tenute da parte oltre la riserva: ${heldAside.map((outflow) => `${outflow.label.trim()} ${euroWhole(outflow.amountEur)} entro il ${formatIsoDay(outflow.dateIso)}`).join('; ')}.`,
+          `Riserva di liquidità dell'allocazione proposta: ${euroWhole(reserveEur)}. Con le uscite certe il piano non spende ${euroWhole(keptEur)}: ${above >= 0 ? `sopra ci sono ${euroWhole(above)}` : `mancano ${euroWhole(-above)}`}.`,
+        ]
+      : [`Riserva di liquidità dell'allocazione proposta: ${euroWhole(reserveEur)}. ${above >= 0 ? `Sopra la riserva ci sono ${euroWhole(above)}.` : `Mancano ${euroWhole(-above)} alla riserva.`}`]),
+    // The count is the reconcile's (`refillReserve`): the model is told the rule, never asked the arithmetic.
+    ...(above < 0 ? ["Finché manca qualcosa le rate non comprano: prima le vendite del mese, poi i versamenti ricostituiscono quello che manca, e il piano compra dal mese dopo. Le rate che servono le conta l'app."] : []),
   ];
   const section = (header: string, rows: string[]) => lines.push(header, ...(rows.length > 0 ? rows : ['nessuno']));
   const of = (kind: OperatingPlanInstrument['kind']) => facts.instruments.filter((instrument) => instrument.kind === kind);
@@ -747,7 +1162,7 @@ export const PLAN_CONTRACT = [
   '  "monthlyInflowEur": number (quanto l\'utente versa nel piano ogni mese, in euro: dentro la mediana del risparmio mensile del blocco CASHFLOW 12 MESI; se la superi, dillo in "departures" con il perché; se il blocco non dà una mediana, usa la rata che il report indica come ordine di grandezza e dillo in "departures"),',
   '  "months": number (la durata in mesi, da 1 a 60: quella che serve a coprire lo scarto dai target del report con il versamento che l\'utente può sostenere — non più lunga del necessario, non così corta da chiedere un versamento sopra la mediana; in "summary" scrivi perché dura così: se il report non stima una durata, la durata non è uno scarto da scrivere in "departures"; se ne scrive una e la tua è diversa, dillo lì),',
   '  "rows": [ { "ref": chiave copiata ESATTAMENTE dal blocco DATI PER IL PIANO OPERATIVO (S…, N…, M…), "action": "buy" | "hold" | "sell", "targetPercentage": number, "sellQuantity"?: number (quote intere da vendere; assente = tutte), "sellMonth"?: number (il mese del piano in cui vendere, da 1 a "months"; assente = 1), "reinvestInto"?: string (solo su una riga "sell": la chiave della riga "buy" che il ricavato compra tutto nel mese della vendita, lo scambio), "reason": string (una frase: perché) } ],',
-  '  "reviewMonth"?: number (il mese del piano in cui riguardare quote e rata, se ha senso riguardarle prima della fine),',
+  '  "reviewMonth"?: number (il mese del piano in cui riguardare quote e rata, se ha senso riguardarle prima della fine: "reviewMonth" cade in un mese in cui il piano compra, mai mentre le rate ricostituiscono ancora la riserva),',
   '  "reviewReason": string,',
   '  "departures": [ string ] (dove il piano si discosta dal report o dalla strategia, una frase ciascuna; vuoto se non si discosta)',
   '}',
@@ -759,10 +1174,12 @@ export const PLAN_CONTRACT = [
   '- Una vendita in un mese successivo al primo fa entrare il suo ricavato nelle rate da quel mese: usala per diluire le tasse o per non restare fuori dal mercato.',
   // The swap (owner, 2026-11-20): the proceeds buy one instrument at once, never the reserve.
   '- Scrivi "reinvestInto" solo quando il report dice di vendere uno strumento per comprarne un altro con quei soldi (uno scambio): il ricavato compra tutto lo strumento indicato nel mese della vendita, senza passare dalla riserva né dalle rate. "targetPercentage" della riga comprata conta solo i soldi delle rate: una riga comprata solo con lo scambio ha "targetPercentage" 0. Senza "reinvestInto" il ricavato entra nel piano come ogni vendita.',
-  "- Il piano compra dal conto per gli investimenti e non scende mai sotto la riserva scritta nel blocco: se alla riserva manca qualcosa, le vendite e i primi versamenti la ricostituiscono prima che il piano compri (lo fa l'app, anche con una vendita in un mese successivo). Tienine conto nella durata e nel versamento, e non proporre di spendere la riserva.",
+  "- Il piano compra dal conto per gli investimenti e non scende mai sotto la riserva scritta nel blocco: se alla riserva manca qualcosa, le vendite e i primi versamenti la ricostituiscono prima che il piano compri (lo fa l'app, anche con una vendita in un mese successivo). Le uscite certe scritte nel blocco sono tenute da parte oltre la riserva: nemmeno quelle si investono. Tienine conto nella durata e nel versamento, di' in \"summary\" che le prime rate ricostituiscono la riserva quando il blocco dice che manca qualcosa, e non proporre di spendere la riserva.",
+  // The keys stay in the fields (2026-12-08): a real plan showed «(N2)» in a departure.
+  '- Nei testi ("summary", "reason", "reviewReason", "departures") chiama ogni strumento con il suo nome: le chiavi stanno solo in "ref" e in "reinvestInto".',
   "- Le quote da vendere non superano quelle possedute. Non scrivere prezzi né importi che non siano nei campi: gli importi delle rate li calcola l'app dai tuoi campi.",
   // The lot of a single bond (owner, 2026-11-23): the rule is the same for every user, each lot sits in the facts block.
-  "- Un'obbligazione singola si compra e si vende a tagli, scritti nel blocco in quote («taglio minimo N quote», e «poi multipli di M» quando il passo è più piccolo): la posizione non resta sotto il taglio minimo e ogni ordine è un multiplo del passo. L'app la compra nel mese in cui la sua quota accumulata arriva a un ordine possibile, non ogni mese. Non dare un peso \"buy\" a un'obbligazione la cui quota nell'intero piano (il suo peso × il versamento × i mesi, più la sua parte della liquidità sopra la riserva) resta sotto il taglio: mettila \"hold\" oppure allunga il piano, e dillo in \"departures\". \"sellQuantity\" di un'obbligazione è un multiplo del passo che lascia almeno il taglio minimo, oppure tutte le quote.",
+  "- Un'obbligazione singola si compra e si vende a tagli, scritti nel blocco in quote («taglio minimo N quote», e «poi multipli di M» quando il passo è più piccolo): la posizione non resta sotto il taglio minimo e ogni ordine è un multiplo del passo. L'app la compra nel mese in cui la sua quota accumulata arriva a un ordine possibile, non ogni mese. Non dare un peso \"buy\" a un'obbligazione la cui quota nell'intero piano (il suo peso × il versamento × i mesi in cui il piano compra — quelli che restano tolte le rate che ricostituiscono la riserva —, più la sua parte della liquidità sopra la riserva) resta sotto il taglio: mettila \"hold\" oppure allunga il piano, e dillo in \"departures\". \"sellQuantity\" di un'obbligazione è un multiplo del passo che lascia almeno il taglio minimo, oppure tutte le quote.",
   // The final premium of a bond (owner, 2026-11-23): same rule for every user, each premium sits in the facts block.
   "- Un'obbligazione con «premio finale» lo paga a scadenza solo sulle quote indicate nel blocco, comprate all'emissione e mai vendute: non venderle prima della scadenza se l'allocazione si raggiunge in altro modo; se le vendi, dillo in \"departures\" (l'importo perso lo scrive l'app). Le quote comprate ora non danno diritto al premio: non contarlo fra le ragioni per comprarne altre.",
   '- Usa esclusivamente i numeri dei blocchi: non ricalcolarli e non inventarne.',

@@ -12,11 +12,12 @@
  * entrance. They live here, not in `ConsulenteReport.tsx`, so the book never imports the report.
  */
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type ReactMarkdown from 'react-markdown';
 import { Globe } from 'lucide-react';
-import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
-import type { OperatingPlan, OperatingPlanRow } from '@/lib/utils/operatingPlan';
+import type { AllocationAdviceDocument, SupervisorFinding } from '@/types/allocationAdvice';
+import { SUPERVISOR_COPY, type SupervisorPageModel } from '@/lib/utils/adviceSupervisor';
+import { describePlanReserve, OPERATING_PLAN_COPY, type OperatingPlan, type OperatingPlanRow } from '@/lib/utils/operatingPlan';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
 import type { GoalPlan, planRoleChanges } from '@/lib/utils/allocationAdviceApply';
 import { countUserInstruments, describeDroppedInstruments, type PreservedTargets } from '@/lib/utils/targetInstruments';
@@ -35,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { AI_CONTROL_ACCENT_CLASS, AI_CONTROL_ACCENT_LABEL_CLASS } from '@/lib/constants/aiAccent';
 import { cn } from '@/lib/utils';
 import { PATH_BUTTON_CLASS } from '@/components/ui/path-card';
+import { StageRows, useElapsed } from './ConsulenteRun';
 
 /**
  * Once per JS session (a reload plays them again, a client navigation back does not): the first
@@ -155,14 +157,36 @@ function ExposureBlock({ exposure }: { exposure: ProposalExposure }) {
   );
 }
 
+/** The label of `describeInnerWeightChange`'s sentences, on the proposal's page and under «I target». */
+const INNER_WEIGHTS_LABEL = 'Pesi dentro le classi che cambiano';
+
+/**
+ * What «Applica» rewrites INSIDE the classes against today's targets (2026-12-08), one sentence each with its
+ * euro: the app's arithmetic, never the model's. Nothing with no change.
+ */
+function InnerWeightsBlock({ sentences, framed }: { sentences: readonly string[]; framed: boolean }) {
+  if (sentences.length === 0) return null;
+  return (
+    <div className={framed ? 'mt-4 border-t border-border pt-3.5' : undefined} data-inner-weights="">
+      <p className={TILE_SUB_EYEBROW_CLASS}>{INNER_WEIGHTS_LABEL}</p>
+      <ul className="mt-1 flex flex-col gap-1" aria-label={INNER_WEIGHTS_LABEL}>
+        {sentences.map((sentence) => (
+          <li key={sentence} className="text-[12px] leading-[1.45] text-foreground">{sentence}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** «L'allocazione proposta»: the classes against today; the review date and its reason live on «Rischi e revisione». */
-export function proposalPieces(rows: ProposalClassRow[], countUp: boolean, exposure: ProposalExposure | null = null): BookPagePieces {
+export function proposalPieces(rows: ProposalClassRow[], countUp: boolean, exposure: ProposalExposure | null = null, innerWeights: readonly string[] = []): BookPagePieces {
   return {
     aside: 'oggi → proposta',
     reading: describeProposalReading(rows),
     body: (
       <>
         <ProposalRows rows={rows} countUp={countUp} />
+        <InnerWeightsBlock sentences={innerWeights} framed />
         {exposure && <ExposureBlock exposure={exposure} />}
       </>
     ),
@@ -335,6 +359,7 @@ export function planPieces(plan: OperatingPlan): BookPagePieces {
     reading: [{ text: plan.summary }],
     body: (
       <>
+        {sentences(OPERATING_PLAN_COPY.reserveLabel, describePlanReserve(plan))}
         {group(OPERATING_PLAN_PAGE_COPY.buy, buys, (row) => (
           <div className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 text-[13px] text-foreground">{nameOf(row.ref)}</span>
@@ -372,6 +397,112 @@ export function planPieces(plan: OperatingPlan): BookPagePieces {
       </>
     ),
     footnote: <p className={FOOTNOTE_CLASS}>{OPERATING_PLAN_PAGE_COPY.footnote}</p>,
+  };
+}
+
+/** «Il supervisore» as the report hands it to the book (2026-12-08): the page's model, the clock of the row on, the two gestures. */
+export interface SupervisorBookInput {
+  model: SupervisorPageModel;
+  /** When the request on began, on this browser; null when this page runs no chain. */
+  stageStartedAt: number | null;
+  onLaunch: () => void;
+  onFinish: () => void;
+  /** The demo, a revision or a write in flight: the page's button waits. */
+  disabled: boolean;
+}
+
+const NOTE_TONE: Record<SupervisorPageModel['notes'][number]['tone'], string> = {
+  muted: 'text-muted-foreground',
+  foreground: 'text-foreground',
+  warning: 'text-warning-foreground',
+  destructive: 'text-destructive',
+};
+// The weight is a WORD, never a colour alone.
+const SEVERITY_TONE: Record<SupervisorFinding['severity'], string> = { grave: 'text-destructive', medio: 'text-warning-foreground', lieve: 'text-muted-foreground' };
+
+/**
+ * A point's button, provided by the book around its card: the gesture turns the page, so it holds the book's refs
+ * and cannot ride through the hook-free builders (`react-hooks/refs`). Null outside the card — the print sheet.
+ */
+export const SupervisorCarryContext = createContext<((finding: SupervisorFinding) => void) | null>(null);
+
+/** The rows of the chain this browser runs, with the clock of the one on: the clock redraws this alone. */
+function SupervisorProgress({ rows, startedAt }: { rows: NonNullable<SupervisorPageModel['rows']>; startedAt: number | null }) {
+  const elapsed = useElapsed(startedAt);
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-4" data-supervisor-progress="">
+      <StageRows rows={rows} elapsed={elapsed} />
+    </div>
+  );
+}
+
+function FindingBlock({ finding, carry }: { finding: SupervisorFinding; carry: { disabled: boolean } | null }) {
+  const provided = useContext(SupervisorCarryContext);
+  const onCarry = carry ? provided : null;
+  return (
+    <li data-finding={finding.id} data-severity={finding.severity} className="py-3">
+      <p className={cn(TILE_SUB_EYEBROW_CLASS, 'flex flex-wrap gap-x-2')}>
+        <span className={SEVERITY_TONE[finding.severity]}>{SUPERVISOR_COPY.severity[finding.severity]}</span>
+        {finding.pass === 2 && <span className="text-muted-foreground">· {SUPERVISOR_COPY.secondPass}</span>}
+      </p>
+      <p className="mt-1 text-[13px] leading-[1.45] text-foreground">{finding.what}</p>
+      <p className="mt-1 text-[12px] leading-[1.45] text-muted-foreground">
+        <span className="font-semibold text-foreground">{SUPERVISOR_COPY.why}:</span> {finding.why}
+      </p>
+      <p className="mt-1 text-[12px] leading-[1.45] text-muted-foreground">
+        <span className="font-semibold text-foreground">{SUPERVISOR_COPY.verify}:</span> {finding.verify}
+      </p>
+      {finding.outcome && (
+        <p data-finding-outcome={finding.outcome} className={cn('mt-1.5 text-[12px] leading-[1.45]', finding.outcome === 'fixed' ? 'text-positive' : 'text-warning-foreground')}>
+          <span className="font-semibold">{SUPERVISOR_COPY.outcome[finding.outcome]}</span>
+          {finding.outcomeNote ? `: ${finding.outcomeNote}` : '.'}
+        </p>
+      )}
+      {/* It carries words into the request and asks no model: never accented (The AI-Accent Rule). */}
+      {onCarry && finding.outcome !== 'fixed' && (
+        <Button type="button" variant="outline" className={cn(PATH_BUTTON_CLASS, 'mt-2 w-fit')} disabled={carry?.disabled ?? true} onClick={() => onCarry(finding)}>
+          {SUPERVISOR_COPY.carry}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/**
+ * «Il supervisore» (2026-12-08): the reading's summary as the page's reading, the sentences on what happened
+ * (a correction asked, a step cut or failed), the points by weight — what, why it weighs, what to verify, the
+ * second reading's answer beside the ones the correction was asked to fix — and under them what the page's
+ * button will do. `carry` null is the print sheet: no button, no rows of a chain.
+ */
+export function supervisorPieces(input: SupervisorBookInput, carry: { disabled: boolean } | null): BookPagePieces {
+  const { model } = input;
+  return {
+    aside: model.aside ?? (model.state === 'running' ? 'in corso' : null),
+    reading: [{ text: model.summary ?? SUPERVISOR_COPY.reading }],
+    body: (
+      <div data-supervisor={model.state}>
+        <div role="status" className="mt-3 flex flex-col gap-1.5">
+          {model.notes.map((note) => (
+            <p key={note.text} data-supervisor-note={note.tone} className={cn('text-[13px] leading-[1.45]', NOTE_TONE[note.tone])}>
+              {note.text}
+            </p>
+          ))}
+        </div>
+        {carry && model.rows && <SupervisorProgress rows={model.rows} startedAt={input.stageStartedAt} />}
+        {model.findings.length > 0 ? (
+          <ul className="mt-2 divide-y divide-border" aria-label={SUPERVISOR_COPY.findingsLabel}>
+            {model.findings.map((finding) => (
+              <FindingBlock key={finding.id} finding={finding} carry={carry} />
+            ))}
+          </ul>
+        ) : (
+          model.summary !== null && <p className="mt-2 text-[13px] leading-[1.45] text-foreground">{SUPERVISOR_COPY.noFindings}</p>
+        )}
+        {carry && model.action && <p className="mt-4 border-t border-border pt-3.5 text-[12px] leading-[1.45] text-muted-foreground">{model.action.note}</p>}
+      </div>
+    ),
+    footnote: null,
   };
 }
 
@@ -420,6 +551,8 @@ export interface ApplyPiecesInput {
   exposure?: ProposalExposure | null;
   /** The legs the tick «I target» names in Patrimonio, one sentence each (`describeAppliedLegNames`). */
   legNames?: readonly string[];
+  /** The inner weights the tick «I target» rewrites, one sentence each (`describeInnerWeightChange`, 2026-12-08). */
+  innerWeights?: readonly string[];
   applyTargets: boolean;
   setApplyTargets: (value: boolean) => void;
   applyRoles: boolean;
@@ -513,6 +646,7 @@ export function applyPieces(input: ApplyPiecesInput): BookPagePieces {
                 <p key={line} data-leg-name="" className="text-[12px] leading-[1.45] text-muted-foreground">{line}</p>
               ))}
               <KeptInstrumentLines kept={input.keptTargets} />
+              <InnerWeightsBlock sentences={input.innerWeights ?? []} framed={false} />
             </div>
           </div>
           <div className="flex items-start gap-3">

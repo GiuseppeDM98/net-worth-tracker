@@ -202,7 +202,7 @@ export function ConsulenteWizard({ ownerId, configured, settings, goalData, asse
   const skipInterview = () => {
     interviewRound.abort();
     dispatch({ type: 'interview', action: { type: 'skip' } });
-    run.start(answers, 'strategy', interviewReducer(interview, { type: 'skip' }));
+    run.start(answers, 'diagnosis', interviewReducer(interview, { type: 'skip' }));
   };
 
   if (run.state.kind !== 'idle') {
@@ -252,7 +252,7 @@ export function ConsulenteWizard({ ownerId, configured, settings, goalData, asse
                 onBack={() => move(-1, { type: 'phase', phase: 'path' })}
                 onSkip={skipInterview}
                 onContinue={() => requestRound(interview)}
-                onRun={() => run.start(answers, 'strategy', interview)}
+                onRun={() => run.start(answers, 'diagnosis', interview)}
                 onRetry={() => requestRound(interview)}
               />
             </motion.div>
@@ -417,7 +417,7 @@ export function ConsulenteWizard({ ownerId, configured, settings, goalData, asse
                     <div className="flex flex-col-reverse gap-2 tablet:flex-row tablet:items-center">
                       {interview.rounds.length === 0 ? (
                         <>
-                          <Button type="button" variant="outline" className={PATH_BUTTON_CLASS} disabled={!configured} onClick={() => run.start(answers, 'strategy', { rounds: [], skipped: true })}>
+                          <Button type="button" variant="outline" className={PATH_BUTTON_CLASS} disabled={!configured} onClick={() => run.start(answers, 'diagnosis', { rounds: [], skipped: true })}>
                             {INTERVIEW_COPY.skipAndRun}
                           </Button>
                           <Button type="button" className={AI_PRIMARY_CLASS} disabled={!configured} onClick={startInterview}>

@@ -37,7 +37,8 @@ import {
   type PositionState,
 } from '@/lib/utils/accumulationPlanUtils';
 import { validateDraftAgainstAssets, type DraftIssue } from '@/lib/utils/accumulationPlanSchema';
-import { reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrument, type RawOperatingPlan } from '@/lib/utils/operatingPlan';
+import { formatIsoDay, reconcileOperatingPlan, type OperatingPlan, type OperatingPlanInstrument, type RawOperatingPlan } from '@/lib/utils/operatingPlan';
+import { formatCurrency } from '@/lib/utils/formatters';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { findPrefillCandidate, refreshOperatingPlanFacts } from '@/lib/utils/operatingPlanFacts';
 import { ACCUMULO_PLAN_NOTHING_TO_REVISE, ADVICE_SOURCE_GONE } from '@/lib/utils/accumuloCopy';
@@ -66,6 +67,11 @@ export const ADVICE_PLAN_COPY = {
   onlyReserve: 'Oggi il piano non ha niente da investire: versamenti e vendite ricostituiscono solo la riserva.',
   nothingPriced: 'Nessuno degli strumenti da comprare ha un prezzo: dai loro un ticker in Patrimonio, poi crea il piano da qui.',
   sourceGone: ADVICE_SOURCE_GONE,
+  // A certain outflow (owner, 2026-12-08): held aside on top of the reserve until its date, then counted as paid.
+  heldAside: (label: string, amountEur: number, dateIso: string, reserveEur: number) =>
+    `La riserva tiene da parte anche ${formatCurrency(amountEur, 'EUR')} per ${label}, da pagare entro il ${formatIsoDay(dateIso)}: dopo averli pagati riportala a ${formatCurrency(reserveEur, 'EUR')} con «Rivedi il piano».`,
+  outflowPassed: (label: string, amountEur: number, dateIso: string) =>
+    `Il report teneva da parte ${formatCurrency(amountEur, 'EUR')} per ${label} entro il ${formatIsoDay(dateIso)}: la data è passata e il piano li considera pagati. Se non lo sono, alza la riserva con «Rivedi il piano».`,
   swapUnpriced: (sold: string, bought: string) =>
     `${bought} non ha ancora un prezzo: il ricavato di ${sold} entra nel piano come le altre vendite, non lo compra subito.`,
 } as const;
@@ -477,10 +483,20 @@ export function buildAdvicePlan(input: AdvicePlanInput): AdvicePlanBuild {
       }
     }
   }
-  const notes = capNotes([...plan.corrections, ...alreadySold, ...reconciled.corrections, ...monthsNote, ...swapNotes]);
-
-  // 6. The liquidity: the reserve is the targets' cash quota left on the chosen account.
-  const reserveEur = resolvePlanReserve(assets, targets, compare, deps, planCashFundSaleEur(disposals, assetsById, assets), [sourceAssetId]).reserveEur;
+  // 6. The liquidity: the reserve is the targets' cash quota left on the chosen account, with the certain outflows
+  // still to pay held aside on top (owner, 2026-12-08). The live balance cannot tell a paid outflow from an unpaid
+  // one: the date decides, and the note says which way.
+  const quotaReserveEur = resolvePlanReserve(assets, targets, compare, deps, planCashFundSaleEur(disposals, assetsById, assets), [sourceAssetId]).reserveEur;
+  const todayIso = getItalyDateIso(today);
+  const toCome = (plan.heldAside ?? []).filter((outflow) => outflow.dateIso >= todayIso);
+  const outflowNotes = (plan.heldAside ?? []).map((outflow) =>
+    outflow.dateIso >= todayIso
+      ? ADVICE_PLAN_COPY.heldAside(outflow.label, outflow.amountEur, outflow.dateIso, quotaReserveEur)
+      : ADVICE_PLAN_COPY.outflowPassed(outflow.label, outflow.amountEur, outflow.dateIso)
+  );
+  const reserveEur = quotaReserveEur + toCome.reduce((sum, outflow) => sum + outflow.amountEur, 0);
+  // The outflows first: the cap cuts from the end, and these are the ones that ask the user a gesture.
+  const notes = capNotes([...outflowNotes, ...plan.corrections, ...alreadySold, ...reconciled.corrections, ...monthsNote, ...swapNotes]);
 
   // 7. The draft.
   const reviewMonthIndex = reconciled.reviewMonth !== undefined ? inFrame(reconciled.reviewMonth) : undefined;

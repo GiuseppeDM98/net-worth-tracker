@@ -13,6 +13,8 @@ import type { AdvicePlanBuild } from '@/lib/utils/advicePlan';
 import type { AdvicePlanStep } from '@/lib/services/advicePlanService';
 import type { AllocationAdviceDocument, AllocationAdviceInterview, AllocationAdviceStage, AllocationAdviceStep } from '@/types/allocationAdvice';
 import type { AllocationAdviceProposal } from '@/lib/utils/allocationAdviceProposal';
+import { supervisorOf } from '@/lib/utils/adviceSupervisor';
+import { describeReviewInvite, reviewDueState } from '@/lib/utils/adviceReviewDate';
 
 const prose = (text: string): Narrative[number] => ({ text });
 const figure = (text: string): Narrative[number] => ({ text, mono: true });
@@ -171,9 +173,20 @@ export function describeInterviewAside(interview: AllocationAdviceInterview | nu
 
 export const STAGE_COPY: Record<AllocationAdviceStage, { label: string; detail: string }> = {
   context: { label: 'Leggo il portafoglio', detail: 'Strumenti, allocazione, registro, obiettivi, previdenza, famiglia.' },
-  strategy: { label: 'Propongo la strategia', detail: 'Opus 5.5 ragiona su orizzonte, tolleranza, obiettivi e vincoli.' },
-  instruments: { label: 'Cerco gli strumenti', detail: 'Sonnet 5.5 verifica sul web quotazione, ISIN e costi sulla tua borsa.' },
+  // The strategy in three calls (2026-12-08): the reading in prose, the proposal's numbers, then their text.
+  diagnosis: { label: 'Leggo la situazione', detail: 'Opus 5.5 mette in fila orizzonti, uscite in arrivo, vincoli e cosa regge del piano di oggi.' },
+  strategy: { label: 'Propongo la strategia', detail: 'Opus 5.5 decide i numeri: classi, percentuali, obiettivi.' },
+  explanation: { label: 'Scrivo la proposta', detail: 'Opus 5.5 spiega le scelte, sui numeri appena decisi.' },
+  // The search in two requests (2026-12-08), a half of the sub-targets each.
+  instruments: { label: 'Cerco gli strumenti, prima metà', detail: 'Sonnet 5.5 verifica sul web quotazione, ISIN e costi sulla tua borsa.' },
+  instruments2: { label: 'Cerco gli strumenti, seconda metà', detail: 'Gli altri sotto-target, con le loro ricerche.' },
   review: { label: 'Rivedo il tutto', detail: 'Opus 5.5 unisce strategia e strumenti nel report finale.' },
+  supervisor: { label: 'Il supervisore rilegge', detail: 'Fable 5.2 rilegge il report sui tuoi dati; se trova un punto serio lo fa correggere, una volta.' },
+  // The three rows only some runs have: named for what they are, shown from the moment the run enters them.
+  // The correction is two requests (2026-12-08): the points verified on the data, then the report rewritten.
+  remedies: { label: 'Verifico i punti del supervisore', detail: 'Opus 5.5 controlla ogni punto sui dati e decide cosa cambia.' },
+  correction: { label: 'Riscrivo il report corretto', detail: 'Opus 5.5 riscrive il report con le correzioni decise.' },
+  recheck: { label: 'Il supervisore rilegge il report corretto', detail: 'Fable 5.2 dice, punto per punto, se la correzione lo ha risolto.' },
   plan: { label: 'Scrivo il piano operativo', detail: 'Opus 5.5 traduce il report in versamento, mesi, quote e vendite.' },
 };
 
@@ -182,8 +195,40 @@ export function describeRunHeadline(stage: AllocationAdviceStage | null): string
   return `${STAGE_COPY[stage].label}.`;
 }
 
-/** What a stage usually takes, in minutes (about five in all at effort `medium`, 2026-10-23; the owner's figures of 2026-11-01; the plan's minute, 2026-11-19). */
-export const STAGE_TYPICAL_MINUTES: Record<AllocationAdviceStage, number> = { context: 0, strategy: 2, instruments: 2, review: 1, plan: 1 };
+/**
+ * The report's «in corso» view on a path this page did not start (a reload, another tab): still going, or cut
+ * on a stage — a request cannot outlive its function, so a stage silent for longer was cut and is offered again
+ * from where it stopped (2026-12-08).
+ */
+export const RUN_RESUME_COPY = {
+  going: 'Il percorso è ancora in corso: la pagina rilegge ogni fase appena viene salvata.',
+  cutHeadline: 'Il percorso si è fermato.',
+  cut: (stage: AllocationAdviceStage | null) =>
+    `${stage ? `La fase «${STAGE_COPY[stage].label}»` : 'Una fase'} non è arrivata in fondo. Riprendi da lì: quello che è già scritto resta, e non lo paghi di nuovo.`,
+  /** The stage's result is in and no request followed it: the page that ran the path was reloaded or closed. */
+  between: (after: AllocationAdviceStage | null) =>
+    `${after ? `La fase «${STAGE_COPY[after].label}» è arrivata in fondo` : 'Una fase è arrivata in fondo'}, ma quella dopo non è partita: la pagina che guidava il percorso è stata chiusa o ricaricata. Riprendi da lì: quello che è già scritto resta, e non lo paghi di nuovo.`,
+  resume: 'Riprendi da qui',
+  /** On the last page of a path that failed before its report. */
+  resumeFailed: 'Riprendi dalla fase non riuscita',
+  restart: 'Ricomincia il percorso',
+} as const;
+
+/** What a stage usually takes, in minutes: the real path measured on 2026-12-08, each stage rounded to the minute (doc/guide/consulente.md § The measures). */
+export const STAGE_TYPICAL_MINUTES: Record<AllocationAdviceStage, number> = {
+  context: 0,
+  diagnosis: 2,
+  strategy: 2,
+  explanation: 2,
+  instruments: 2,
+  instruments2: 1,
+  review: 2,
+  supervisor: 3,
+  remedies: 2,
+  correction: 2,
+  recheck: 2,
+  plan: 2,
+};
 
 /** «di solito ~N min»; null when N is 0 (the context: the row prints no duration). */
 export function describeStageTypical(stage: AllocationAdviceStage): string | null {
@@ -226,10 +271,18 @@ export function buildConsulenteVerdict(document: AllocationAdviceDocument, today
       sentence: [prose("Leggi il testo nelle pagine che seguono; «Applica» non è disponibile perché il blocco strutturato non è valido. Rifai il percorso per ottenerne uno.")],
     };
   }
+  // The report says who asked its last rewrite (2026-12-08): the supervisor's one correction of the path.
+  const corrected = supervisorOf(document)?.correction?.status === 'ready';
   return {
     headline: 'La proposta è pronta.',
     tone: 'neutral',
-    sentence: [prose(proposal.summary.trim()), prose(' Da rivedere entro il '), figure(formatDate(new Date(proposal.reviewByIso))), prose('.')],
+    sentence: [
+      prose(proposal.summary.trim()),
+      prose(' Da rivedere entro il '),
+      figure(formatDate(new Date(proposal.reviewByIso))),
+      prose('.'),
+      ...(corrected ? [prose(' Il supervisore ha chiesto una correzione: questo è il report corretto.')] : []),
+    ],
   };
 }
 
@@ -354,28 +407,10 @@ export function describeAdvicePlanFailure(
   return `${before}Non sono riuscito ${FAILED_STEP[error.step]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}. Premi «Crea il piano di accumulo»: riparte da lì.`;
 }
 
-/** The Allocazione header's line when a plan has a review date («Piano applicato il 20/10/2026 · rivedi entro il 20/10/2028»). */
-/** How many days before the review date the invite appears. */
-export const REVIEW_SOON_DAYS = 30;
-
-export type ReviewDue = { state: 'none' } | { state: 'later' | 'soon' | 'due'; reviewByIso: string; daysLeft: number };
-
-/**
- * Where today stands against the applied plan's review date (owner, 2026-10-20: «nei giorni
- * vicino alla scadenza, un pulsante "revisione con il Consulente"»): `soon` within
- * REVIEW_SOON_DAYS before it, `due` on the day and after, `later` before, `none` without an
- * applied plan. Both dates are Italian calendar days (`getItalyDateIso`), compared in UTC.
- */
-export function reviewDueState(document: AllocationAdviceDocument | null | undefined, todayIso: string): ReviewDue {
-  if (!document || document.status !== 'applied' || !document.applied) return { state: 'none' };
-  const proposal = document.report?.proposal ?? document.strategy?.proposal ?? null;
-  if (!proposal) return { state: 'none' };
-  const dayOf = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-  const daysLeft = Math.round((dayOf(proposal.reviewByIso) - dayOf(todayIso)) / 86_400_000);
-  return { state: daysLeft <= 0 ? 'due' : daysLeft <= REVIEW_SOON_DAYS ? 'soon' : 'later', reviewByIso: proposal.reviewByIso, daysLeft };
-}
-
-export const REVIEW_INVITE_LABEL = 'Rivedi con il Consulente';
+// The review date of an applied plan lives in its own module (2026-12-08): Allocazione and the plan's path
+// read only that of the Consulente, and loading it from here carried every sentence of this file — and the
+// supervisor's page behind them — onto their routes (doc/guide/velocita.md § Registro).
+export { describeReviewBy, describeReviewInvite, REVIEW_INVITE_LABEL, REVIEW_SOON_DAYS, reviewDueState, type ReviewDue } from '@/lib/utils/adviceReviewDate';
 
 /** The plan of accumulation on «Applica» (2026-11-20): its tick, its states, the outcome of the click. */
 export const ADVICE_PLAN_TICK_COPY = {
@@ -399,22 +434,6 @@ export const ADVICE_PLAN_TICK_COPY = {
   creating: 'Creo il piano…',
   done: { create: 'Piano creato.', replace: 'Bozza sostituita e piano attivato.', revise: 'Piano rivisto.' },
 } as const;
-
-/** The invite's sentence when the review is near or due; null otherwise. */
-export function describeReviewInvite(due: ReviewDue): string | null {
-  if (due.state !== 'soon' && due.state !== 'due') return null;
-  const date = formatDate(new Date(due.reviewByIso));
-  if (due.state === 'soon') return `La revisione del piano è vicina: entro il ${date}, fra ${due.daysLeft} ${due.daysLeft === 1 ? 'giorno' : 'giorni'}.`;
-  if (due.daysLeft === 0) return `Oggi è il giorno della revisione del piano (${date}).`;
-  return `La data della revisione del piano, ${date}, è passata da ${-due.daysLeft} ${due.daysLeft === -1 ? 'giorno' : 'giorni'}.`;
-}
-
-export function describeReviewBy(document: AllocationAdviceDocument | null | undefined): string | null {
-  if (!document || document.status !== 'applied' || !document.applied) return null;
-  const proposal = document.report?.proposal ?? document.strategy?.proposal ?? null;
-  if (!proposal) return `Piano del Consulente applicato il ${formatDate(document.applied.at)}`;
-  return `Piano del Consulente applicato il ${formatDate(document.applied.at)} · rivedi entro il ${formatDate(new Date(proposal.reviewByIso))}`;
-}
 
 // ─── The operating plan (2026-11-19, doc/guide/consulente-piano.md) ───────────
 

@@ -12,7 +12,7 @@ import type { Asset, AssetAllocationTarget, AssetClass, AssetComposition, AssetP
 import type { AllocationAdviceProposal, InstrumentCandidates } from '@/lib/utils/allocationAdviceProposal';
 import { buildTargetsFromProposal } from '@/lib/utils/allocationAdviceApply';
 import { isIsin } from '@/lib/utils/instrumentCodes';
-import { matchNamedInstrument, splitInstrumentList, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
+import { findSleeve, matchNamedInstrument, splitInstrumentList, type InstrumentCandidate } from '@/lib/utils/instrumentMatch';
 import type { SubCategoryRenamePatch } from '@/lib/utils/subCategoryRename';
 import { findLeafAsset, isPinnedLeaf, listTargetLeaves, nameWithoutCode } from '@/lib/utils/targetInstruments';
 
@@ -187,7 +187,7 @@ function readProposal(proposal: AllocationAdviceProposal, sources: ExposureSourc
     const subs: Array<{ name: string; instrument?: string; targetPercentage: number }> = hasSubs ? cls.subTargets : [{ name: '', targetPercentage: 100 }];
     for (const sub of subs) {
       const moneyPct = (cls.targetPercentage * sub.targetPercentage) / 100;
-      const list: readonly InstrumentCandidate[] = (hasSubs ? sleeves.find((s) => norm(s.subTarget) === norm(sub.name)) : sleeves[0])?.candidates ?? [];
+      const list: readonly InstrumentCandidate[] = (hasSubs ? findSleeve(sleeves, sub.name) : sleeves[0])?.candidates ?? [];
       const pinned = leaves.filter((leaf) => leaf.assetClass === cls.assetClass && norm(leaf.subCategory) === norm(sub.name) && isPinnedLeaf(leaf));
       // Each instrument of the level with its share of the level's money.
       const parts = pinned.length > 0
