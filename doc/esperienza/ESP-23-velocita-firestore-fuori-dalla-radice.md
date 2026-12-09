@@ -431,10 +431,10 @@ message as before the deploy. PR `develop` → `main` at the end of this spec.
 ## 9. Documentation
 
 - `doc/guide/velocita.md` — the paragraph «Misurati il 2026-12-05» (written by ESP-22) says the Firestore module
-  is now off the root, with the before → after of § 2 and the folder of the new measure; a new section «### Le sessioni della velocità (prima → dopo)» right
-  after «### Registro dei tetti alzati»: a table `Data | Spec | Route | Prima → dopo (KB gz) | 4g-lento (ms) |
-  Misura`, created here with this spec's row (the routes and the times of § 2, the folder of the measure); the
-  later speed specs add their row on top.
+  is now off the root, with the before → after of § 2 and the folder of the new measure; a row on top of the table of «## Le sessioni della velocità (2026-12)», the section after § Registro dei tetti
+  alzati that ESP-22 created on 2026-12-09 with the photograph's row — columns `Data | Sessione | Superficie e
+  profilo | Prima → dopo (mediana di 3) | Cartella della misura`: the routes and the times of § 2, the folder of
+  the measure; the later speed specs add their row on top.
 - `doc/guide/e2e-suite.md` (141) — the project a page reads is picked in `lib/firebase/auth.ts`, not in
   `config.ts`; the two modules, who imports which, the two emulator flags.
 - `doc/guide/temi.md` (192, 332) — the theme sync loads `userPreferencesService` on demand; the tests' three

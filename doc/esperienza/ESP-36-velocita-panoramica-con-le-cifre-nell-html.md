@@ -460,7 +460,7 @@ the route stays dynamic and renders the wait, as today.
 - `doc/guide/account-condiviso-demo.md` — the active-account cookie; the demo rendered, never cached.
 - `doc/guide/velocita.md` — the served routes of `perf:budget` and the one command every later session runs
   (`npm run perf:serve` detached, then `npm run perf:budget -- --dist=.next-perf
-  --serve-url=http://localhost:3200`), a row on top of the table «Le sessioni della velocità (prima → dopo)», the
+  --serve-url=http://localhost:3200`), a row on top of the table «Le sessioni della velocità (2026-12)», the
   Registro (`/dashboard` leaves the prerendered list), the bench's warm lap on Panoramica. WORKFLOW.md § 3 and
   AGENTS.md § Commands — the same command. `doc/guide/prima-schermata.md` — nothing moves; said.
 - AGENTS.md — «A page with the user's figures in its HTML»: the three guards of § 5, one sentence each, and

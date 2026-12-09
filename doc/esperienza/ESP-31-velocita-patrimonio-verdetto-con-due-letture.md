@@ -160,7 +160,7 @@ the measure's folder.
 
 - `doc/guide/patrimonio.md` (121) — the two stages, as in § 3 «Overturned»; § Files — `patrimonioStages.ts`.
 - `doc/guide/stati.md` — «loading» in two stages as a named case, with Patrimonio as its example.
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)», with the
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)», with the
   before → after of § 2 and the folder of the measure. `doc/guide/e2e-playwright.md` — X1.
 - CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 31 to `implemented` with the measured after, or to «misurata,
