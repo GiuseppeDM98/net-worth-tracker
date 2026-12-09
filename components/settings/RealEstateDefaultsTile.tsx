@@ -10,7 +10,7 @@
 import { Button } from '@/components/ui/button';
 import { Tile } from '@/components/ui/tile';
 import { ErrorNotice } from '@/components/ui/error-notice';
-import { CategoryField } from '@/components/assets/compravendita/fields';
+import { CategoryField } from '@/components/assets/compravendita/CategoryField';
 import { describeReadFailure, type SurfaceState } from '@/lib/utils/statesNarrative';
 import { withRealEstateDefault } from '@/lib/utils/settingsDraft';
 import { describeRealEstateCategoriesSetting } from '@/lib/utils/settingsNarrative';
