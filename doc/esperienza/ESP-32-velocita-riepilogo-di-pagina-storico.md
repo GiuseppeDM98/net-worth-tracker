@@ -565,7 +565,7 @@ document. PR `develop` → `main`; after the deploy the owner opens Storico once
   `deleteUpcomingCoupons` stay (two writers). The snapshot note and `cashflowHistoryStartYear` were never in it.
 - `doc/guide/server.md` — the route; `doc/guide/cache-persistita.md` — the summary is not persisted;
   `doc/guide/e2e-emulatori.md` — the mirror's collection; `doc/guide/velocita.md` — a row
-  on top of the table «Le sessioni della velocità (prima → dopo)».
+  on top of the table «Le sessioni della velocità (2026-12)».
 - SETUP.md — nothing (no env, no rules). CLAUDE.md — «Latest» replaced; Architecture Snapshot names the page
   summaries. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 32 to `implemented`, with the measured afters; § 7 — the contract

@@ -302,7 +302,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   the body on demand (`StoricoDettaglioBody`, `useOpenedOnce`); `doc/guide/fire.md` — «recharts stays initial
   here: the Calcolatore draws with it» (84) becomes «recharts is in no first load: the Calcolatore's charts and
   the Dettaglio's body are preloaded at mount while idle».
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)»; «Il prefetch dei link della shell» loses recharts.
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)»; «Il prefetch dei link della shell» loses recharts.
 - `doc/guide/e2e-playwright.md` — X1, X2. DESIGN.md — nothing (no visual change). CLAUDE.md — «Latest» replaced.
 - `doc/esperienza/README.md` § 6 — the row of 29 to `implemented`, with the measured afters.
 

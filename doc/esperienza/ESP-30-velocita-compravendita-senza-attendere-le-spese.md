@@ -161,7 +161,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   third screen on;
   § Per-page blind spots — «Passo n di N» can gain a step on the first two screens; the button that waits.
 - `doc/guide/stati.md` — the path as an example of a wait said on the control.
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)»: the two rows
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)»: the two rows
   of § 2 before → after (median of three, `4g-lento` and `4g-buono`, `primo`), Patrimonio as the control, the
   folder of the measure. CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 30 to `implemented`, with the measured after.
