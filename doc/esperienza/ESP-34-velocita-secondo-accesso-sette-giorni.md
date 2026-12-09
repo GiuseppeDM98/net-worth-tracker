@@ -267,7 +267,7 @@ No rules, no index, no migration, no flag (`NEXT_PUBLIC_PERSIST_QUERIES=false` r
   after mount. `doc/guide/stati.md` § The fourth reading — a copy up to a week old.
 - AGENTS.md § Caching — «seven days». `doc/guide/cashflow.md` (line 83) and `doc/guide/cashflow-tracciamento.md`
   (line 32) — «in the last 24 hours» becomes «in the last seven days». `doc/guide/velocita.md` — a row on top of
-  the table «Le sessioni della velocità (prima → dopo)» and the scenario `ritorno`.
+  the table «Le sessioni della velocità (2026-12)» and the scenario `ritorno`.
   `doc/guide/e2e-playwright.md` — `agePersistedRecord`.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 34 to `implemented`, with the measured afters.

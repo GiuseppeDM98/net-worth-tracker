@@ -30,7 +30,7 @@
 | | Today | Expected |
 | --- | --- | --- |
 | `/dashboard/assets` initial JS (KB gz) | 765.4 | ≈ 659 |
-| Ceiling | 766 (ESP-22) | ≈ 672 after `--write` |
+| Ceiling | 768 (ESP-22, 2026-12-09) | ≈ 672 after `--write` |
 | Hydrated / Auth, `4g-lento` | 5702 ms | ≈ 5000 ms |
 
 1. The page's static imports reach none of the five dialog modules. Proof: U1.
@@ -172,7 +172,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   first instant of a first visit on a slow link appears when its code lands»; «a dialog whose code failed to
   load opens only after a reload».
 - `doc/guide/dialog.md` — the rule, pointing at AGENTS.md.
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)», with the
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)», with the
   folder of the measure.
 - `doc/guide/e2e-playwright.md` — the new test of `bundle.lazy.spec.ts` and the two signatures.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.

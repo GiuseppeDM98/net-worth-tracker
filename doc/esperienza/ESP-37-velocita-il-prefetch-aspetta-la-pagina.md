@@ -207,7 +207,7 @@ No rules, no index, no migration, no flag. PR `develop` → `main`.
 
 - `doc/guide/velocita.md`, the paragraph «Il prefetch dei link della shell» (in § Baseline in vigore) —
   rewritten: the prefetch waits for the page: the signal, the second, the ceiling, the A/B's table; a row on top
-  of the table «Le sessioni della velocità (prima → dopo)». `doc/guide/accumulo.md` § Per-page blind spots — the
+  of the table «Le sessioni della velocità (2026-12)». `doc/guide/accumulo.md` § Per-page blind spots — the
   lazy tab's quiet gap, with the measured delay.
 - AGENTS.md (323–325) — «Next prefetches every shell link's route, client chunks included» gains «once the page
   has been quiet for a second (`ShellPrefetchGate`)».

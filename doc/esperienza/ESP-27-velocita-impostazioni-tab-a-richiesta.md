@@ -12,7 +12,7 @@
   (`mountedTabs.has(…)`, 392, 416, 433, 448, 450). The five not shown are 152.8 KB gz of the route's 741.9:
   the modules of the first load that only they reach, computed in the planning session on the analyzer's export
   and scaled as `composizione.json` scales the route. Each alone: `SpeseTab` 101.5 (zod, react-hook-form,
-  papaparse, the category dialogs — ≈ 12 of them are the Compravendita modules ESP-22 cuts, so ≈ 89.5 after it), `GeneraleTab` 16.4, `CondivisioneTab` 3.5, `DividendiTab` 2.6, `AspettoTab`
+  papaparse, the category dialogs — ≈ 12.8 of them were the Compravendita modules ESP-22 cut on 2026-12-09, so ≈ 88.7 after it), `GeneraleTab` 16.4, `CondivisioneTab` 3.5, `DividendiTab` 2.6, `AspettoTab`
   1.5 — 125.5 in all; the other ≈ 27 are shared by two tabs or more (vaul among them) and leave only when all
   five go. The proof of the after is the route's weight read by `perf:budget`.
 - Impostazioni is linked from the sidebar, the drawer and the tablet rail: its first load is also prefetched
@@ -25,7 +25,7 @@
 
 | | Today | Expected |
 | --- | --- | --- |
-| `/dashboard/settings` initial JS (KB gz) | 741.9 in the photograph, 746.5 since 2026-12-07 (decisions 147 and 148; ≈ 735 after ESP-22) | ≈ 590 |
+| `/dashboard/settings` initial JS (KB gz) | 741.9 in the photograph, 746.5 since 2026-12-07 (decisions 147 and 148; 733.7 after ESP-22, 2026-12-09) | ≈ 590 |
 | Ceiling | 736 | ≈ 602 after `--write` |
 | Hydrated, `4g-lento` | 5480 ms | ≈ 4470 ms |
 
@@ -175,7 +175,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - AGENTS.md (320–321) — Impostazioni's five tabs join the worked examples of the lazy tab as its written
   exception: their fallback is the page's own skeleton inside the tab's panel (the tabs draw from the draft and
   have no loading state of their own).
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)»:
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)»:
   `/dashboard/settings` before → after in KB gz, the hydrated time on `4g-lento`, the folder of the measure. `doc/guide/e2e-playwright.md` — X1, X2.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
 - `doc/esperienza/README.md` § 6 — the row of 27 to `implemented`, with the measured after.

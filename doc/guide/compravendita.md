@@ -35,7 +35,7 @@
   `RealEstateDefaultsTile`; the five places in doc/guide/impostazioni.md).
 - **Suites to run after a change here**: `realEstateOperationPlan`, `realEstateOperationDraft`,
   `realEstateOperationNarrative`, `realEstateOperationService`, `propertyTransfer`, `propertyLink`, `dialogNarrative`,
-  `settingsDraft`, `settingsRoundTrip`, `reactCompilerCoverage` · **Browser** `e2e/assets.compravendita.spec.ts`
+  `settingsDraft`, `settingsRoundTrip`, `reactCompilerCoverage`, `compravenditaCategoryField` (the picker imports nothing of the plan, 2026-12-09) · **Browser** `e2e/settings*.spec.ts` (the same picker in Impostazioni) and `e2e/assets.compravendita.spec.ts`
   (the six acts on the base seed — the second house takes the mortgage above the residual, a third a rogito dated ten days ahead: house and loan now, rows pending, twelve month-end instalments —, every write read back from Firestore; two decoy series in calendar — a debt and a
   life policy of no house — are planted so the sale's pre-tick has something to leave unticked: the base seed has no
   future series of its own).

@@ -167,7 +167,7 @@ of this spec.
   preloaded while idle, `LazyPDFExportDialog.preload()` at the press). `doc/guide/email-pdf.md` (43–45) — the
   loader's new file, and the rule reads «nothing but `components/pdf/pdfGeneratorLoader.ts` may be imported
   statically from `components/pdf/*`, and nothing may import `pdfGenerator` statically».
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)».
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)».
   `doc/guide/e2e-playwright.md` — the three tests and signatures, and (146) «the PDF engine in
   `pdfGeneratorLoader`».
 - CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.

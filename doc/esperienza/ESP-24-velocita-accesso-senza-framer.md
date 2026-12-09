@@ -168,7 +168,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   own `prefers-reduced-motion` query, because it must run before hydration; § Files gains `app/globals.css ›
   auth-rise`.
 - `doc/guide/accesso-registrazione.md` (15) — the entrance, its numbers, «visible before hydration»; the test.
-- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (prima → dopo)», with the
+- `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)», with the
   folder of the measure.
 - AGENTS.md § Motion (660) — «no separate CSS media queries» gains «(the entrance of the two auth pages excepted:
   CSS `auth-rise` with its own `prefers-reduced-motion` query, doc/guide/motion.md)».
