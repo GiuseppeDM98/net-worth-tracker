@@ -46,12 +46,19 @@
  * Every proper noun is a decoy from the `centri` and `split` fixtures (Fenicottero, Ornitorinco,
  * Ghiandaia, Nibbio…): the data is invented, nothing of a real account belongs here.
  *
+ * THE BTP'S YIELD (2026-12-09): Impostazioni opens on Allocazione, whose «Risk-free della formula» row
+ * prints the last month of `ecb-rate-cache/italy-10y` — a document shared by every account, which only
+ * the snapshot cron writes. Left to whatever the emulators held, the row read «BTP ora 4,40%» one day
+ * and the longer «non è leggibile ora» the next, and the census moved by a hundredth of a screen with
+ * no code changed; this seed writes the invented series of `scripts/btpYieldFixture.ts`.
+ *
  * Idempotent: every document of the account is removed first, then written whole.
  */
 
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { BTP_YIELD_CACHE_COLLECTION, BTP_YIELD_CACHE_DOC, btpYieldFixtureDocument } from './btpYieldFixture';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   console.error(
@@ -563,6 +570,12 @@ async function seedAccumulationPlan(): Promise<void> {
   console.info('  ✓ one active accumulation plan (no model portfolio)');
 }
 
+/** The ten-year BTP's monthly yield, the shared document Impostazioni and Rendimenti read (header). */
+async function seedBtpYield(): Promise<void> {
+  await db.collection(BTP_YIELD_CACHE_COLLECTION).doc(BTP_YIELD_CACHE_DOC).set(btpYieldFixtureDocument(now));
+  console.info('  ✓ BTP yield (the invented series)');
+}
+
 await seedAccount();
 await removeEverything();
 await seedSettings();
@@ -575,5 +588,6 @@ await seedCoupon();
 await seedPensionContributions();
 await seedGoals();
 await seedAccumulationPlan();
+await seedBtpYield();
 console.info('Done.');
 process.exit(0);

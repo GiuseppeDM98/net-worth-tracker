@@ -59,7 +59,13 @@ default** (proprietario, 2026-10-10): Centri e Divisione accesi perché hanno un
 e FIRE › Obiettivi ACCESO con UN obiettivo inventato dal 2026-10-15 (con la composizione di FIRE — fino ad allora
 spento, l'unica superficie misurata senza dati: una tessera, `screens` 1).
 Divisione si misura nello stato «quote calcolabili, resta qualcosa a tutti» (verdetto letto con `--texts` il
-2026-10-10). Il mirror non si risemina e non tocca i profili: serve al giro guidato e al confronto con la baseline
+2026-10-10). **La serie del BTP è del fixture** (2026-12-09): Impostazioni apre su Allocazione, la cui riga «Risk-free
+della formula» stampa l'ultimo mese di `ecb-rate-cache/italy-10y`, un documento comune a ogni account che solo il cron
+scrive; lasciato a quello che gli emulatori tenevano, un giorno leggeva «BTP ora 4,40%» e un altro la frase più lunga
+«non è leggibile ora», +0,01 schermate a 390 e 768 senza codice nuovo. Il seed scrive la serie inventata di
+`scripts/btpYieldFixture.ts`. **Gli emulatori di una catena si avviano da soli** (2026-12-09): lanciati in fondo allo
+script `bash` staccato che fa le build, sono morti con lui, e la corsa dopo è uscita 1 sul seed
+(`ECONNREFUSED` su :9099) — `Start-Process` loro, fermati per PID a fine sessione. Il mirror non si risemina e non tocca i profili: serve al giro guidato e al confronto con la baseline
 (`doc/guide/prima-schermata-misure.md` § Baseline storica), mai al budget.
 
 **La corsa**: un contesto per viewport (`isMobile`, `hasTouch`, `reducedMotion: 'reduce'`, locale it-IT, nessuna chiave
@@ -143,7 +149,7 @@ si legge prima di stringere o allargare.
   contribution's «Modifica», the shell's quiet texts and the themes' contrast floors landed on a day the fixture refuses, and
   the owner closed the work without the run. A census of a later session that finds a figure moved on Patrimonio, Previdenza or
   Impostazioni starts from that day's commit.
-- **The daily archive's reads were not censused on the day they shipped** (2026-11-30, owner): the hero's «3M» and Rendimenti's «Sui giorni» landed on the last day of November, when the fixture refuses; no first screen reads the archive by construction — the hero opens on «1A», the «Rischio» row is closed on a first visit, the read lives in a chunk loaded only when asked (`useDeferredDailySnapshots`) — and `__tests__/useHeroSparkline.test.tsx` («on «1A» the archive is never read») and the guided verification's network probe at 390 hold it. From 5 December `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` against `develop` of the same day close it, together with Andamento's (doc/guide/patrimonio-andamento.md § Per-page blind spots).
+- **The daily archive's reads were censused on 2026-12-09 on `develop`** (no first screen moved by the archive: the register entry of doc/guide/prima-schermata-misure.md): the hero's «3M» and Rendimenti's «Sui giorni» landed on the last day of November, when the fixture refuses; no first screen reads the archive by construction — the hero opens on «1A», the «Rischio» row is closed on a first visit, the read lives in a chunk loaded only when asked (`useDeferredDailySnapshots`) — and `__tests__/useHeroSparkline.test.tsx` («on «1A» the archive is never read») holds it. That census read red only Andamento's five entries (re-registered the same day) and Impostazioni by one hundredth, the BTP series the fixture did not seed (§ Il censimento, «La serie del BTP»).
 
 - **A 1024 una riga chiusa che risponde è una cifra sopra la piega** (2026-10-16): nello stage in orizzontale ogni riga
   dell'indice stampa la sua risposta («liquidabile 13,2%», DESIGN.md → The Closed-Row Rule), e il censimento la conta in

@@ -489,7 +489,7 @@ commit of its own:
 | 19 | [Obiettivi and Previdenza](ESP-19-verdetti-obiettivi-previdenza.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
 | 20 | [The last twelve verdicts, the registry closed](ESP-20-verdetti-chiusura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 8 rilievi, 0 decisioni |
 | 21 | [Installable app](ESP-21-app-installabile.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
-| 22 | [Velocità: a green base](ESP-22-velocita-base-verde.md) — **runs first** | Opus 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 13 rilievi, 0 decisioni |
+| 22 | [Velocità: a green base](ESP-22-velocita-base-verde.md) — **runs first** | Opus 5.5 · medium | S | implemented (2026-12-09) |
 | 23 | [Velocità: Firestore out of the root layout](ESP-23-velocita-firestore-fuori-dalla-radice.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
 | 24 | [Velocità: Accesso e Registrazione without framer-motion](ESP-24-velocita-accesso-senza-framer.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
 | 25 | [Velocità: Patrimonio's dialogs on demand](ESP-25-velocita-patrimonio-dialog-a-richiesta.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 11 rilievi, 0 decisioni |

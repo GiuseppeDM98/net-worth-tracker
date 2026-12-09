@@ -3,7 +3,8 @@
 /**
  * The fields the guided paths share (Compravendita, the plan of accumulation): a money or number input
  * and the account picker. Module-level, controlled, no state of their own — each path's draft is its
- * reducer's. Compravendita's date and category pickers stay in components/assets/compravendita/fields.tsx.
+ * reducer's. Compravendita's date pickers stay in components/assets/compravendita/fields.tsx, its
+ * category picker in components/assets/compravendita/CategoryField.tsx.
  */
 
 import { useState } from 'react';

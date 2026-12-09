@@ -4,10 +4,11 @@
  * route `/api/benchmarks/btp-yield` only reads that document, so a seed is all a local run needs,
  * and nothing here ever calls the ECB.
  *
- * Shared by the base seed (`scripts/seedEmulator.ts`, for a tour on `dev:emulator`) and by
+ * Written by the base seed (`scripts/seedEmulator.ts`, for a tour on `dev:emulator`), by
  * `scripts/seedPensionE2E.mts`, which the Playwright global setup runs on EVERY invocation and on
  * every worker's project — the base seed is laid once a month per project, and a project stamped
- * before this fixture existed would otherwise read an empty series.
+ * before this fixture existed would otherwise read an empty series —, and by the first-screen
+ * census's seed (`scripts/seedCensusE2E.mts`), whose Impostazioni prints the last month.
  *
  * The yield depends on the calendar month alone — 2 + month × 0,2: January 2,2%, June 3,2%,
  * December 4,4% — so a spec derives the average of any window by hand, whatever the year. Every
