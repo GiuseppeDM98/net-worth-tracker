@@ -13,8 +13,9 @@
 - **Page**: `app/dashboard/assets/compravendita/page.tsx`, `components/assets/compravendita/CompravenditaClient.tsx`
   (the five reads, the demo gate, the failed read), `CompravenditaWizard.tsx` (the card, «Indietro»/«Avanti», the
   summary, «Conferma», the done view — on the shared `PathCard`/`PathDoneCard`, `components/ui/path-card.tsx`,
-  2026-11-20), `CompravenditaScreens.tsx` (each screen's controls), `fields.tsx` (`DateField`, `CategoryField` — a
-  category or one of its subcategories, by allowed type; `NumberField` and `AccountField` are the shared
+  2026-11-20), `CompravenditaScreens.tsx` (each screen's controls), `fields.tsx` (`DateField`, `SeriesStartField`),
+  `CategoryField.tsx` (the picker — a category or one of its subcategories, by allowed type —, a module of its own
+  because Impostazioni mounts it: it imports nothing of the plan or the narrative, `__tests__/compravenditaCategoryField.test.ts`); `NumberField` and `AccountField` are the shared
   `components/ui/path-fields.tsx`, the browser draft goes through `lib/utils/pathDraftStorage.ts`); the choice rows are `ChoiceList` (`components/ui/choice-list.tsx`, shared with the Consulente, 2026-11-07).
   Reached from Patrimonio's header, «Compra o vendi casa». Under a costume theme the card is a tile and its
   headline the costume's face (`PathCard`: `data-tile`, `.costume-heading`), the header's emblem Patrimonio's

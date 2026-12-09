@@ -167,34 +167,34 @@
     },
     "patrimonio-andamento": {
       "390": {
-        "screens": 1.26,
+        "screens": 1.4,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
         "figuresAboveFold": 8,
         "figuresOutsideVerdict": 4,
         "firstClosedRowAbovePill": null,
         "overflowX": false,
-        "raisedBy": "2026-11-29: proprietario, 2026-11-23: il mese e lo YTD sulla riga chiusa — ogni riga chiusa di uno strumento stampa le sue due cifre, un'eccezione dichiarata al conto di The First-Screen Rule; prima misura della superficie, 2026-11-29, census@example.com"
+        "raisedBy": "2026-12-09: la pill «Strumenti | Classi» (DATI-13, 42d9f2cc, 2026-11-30) fra il verdetto e LA tessera, misurata il primo giorno che il fixture accetta; proprietario, 2026-12-05: le voci al misurato; 2026-11-29: proprietario, 2026-11-23: il mese e lo YTD sulla riga chiusa — ogni riga chiusa di uno strumento stampa le sue due cifre, un'eccezione dichiarata al conto di The First-Screen Rule; prima misura della superficie, 2026-11-29, census@example.com"
       },
       "768": {
-        "screens": 1,
+        "screens": 1.05,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 1,
-        "figuresAboveFold": 8,
-        "figuresOutsideVerdict": 8,
+        "figuresAboveFold": 9,
+        "figuresOutsideVerdict": 9,
         "firstClosedRowAbovePill": null,
         "overflowX": false,
-        "raisedBy": "2026-11-29: proprietario, 2026-11-23: il mese e lo YTD sulla riga chiusa — ogni riga chiusa di uno strumento stampa le sue due cifre, un'eccezione dichiarata al conto di The First-Screen Rule; prima misura della superficie, 2026-11-29, census@example.com"
+        "raisedBy": "2026-12-09: la pill «Strumenti | Classi» (DATI-13, 42d9f2cc, 2026-11-30) fra il verdetto e LA tessera, misurata il primo giorno che il fixture accetta; proprietario, 2026-12-05: le voci al misurato; 2026-11-29: proprietario, 2026-11-23: il mese e lo YTD sulla riga chiusa — ogni riga chiusa di uno strumento stampa le sue due cifre, un'eccezione dichiarata al conto di The First-Screen Rule; prima misura della superficie, 2026-11-29, census@example.com"
       },
       "1024": {
-        "screens": 1.09,
+        "screens": 1.17,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
         "figuresAboveFold": 5,
         "figuresOutsideVerdict": 5,
         "firstClosedRowAbovePill": null,
         "overflowX": false,
-        "raisedBy": "2026-11-29: proprietario, 2026-11-23: il mese e lo YTD sulla riga chiusa — ogni riga chiusa di uno strumento stampa le sue due cifre, un'eccezione dichiarata al conto di The First-Screen Rule; prima misura della superficie, 2026-11-29, census@example.com"
+        "raisedBy": "2026-12-09: la pill «Strumenti | Classi» (DATI-13, 42d9f2cc, 2026-11-30) fra il verdetto e LA tessera, misurata il primo giorno che il fixture accetta; proprietario, 2026-12-05: le voci al misurato; 2026-11-29: proprietario, 2026-11-23: il mese e lo YTD sulla riga chiusa — ogni riga chiusa di uno strumento stampa le sue due cifre, un'eccezione dichiarata al conto di The First-Screen Rule; prima misura della superficie, 2026-11-29, census@example.com"
       }
     },
     "cashflow-tracciamento": {
@@ -231,14 +231,14 @@
     },
     "cashflow-budget": {
       "390": {
-        "screens": 1.83,
+        "screens": 1.86,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
         "figuresAboveFold": 15,
         "figuresOutsideVerdict": 9,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; 2026-10-12: il Tetto del mese (LA tessera) parte a 404 ed è alto 495 anche con i KPI sollevati — lo storico a barre e gli obiettivi di entrata non hanno una curva da accorciare — e finisce a 899 contro la pill a 767: tilesFullyAboveFold 1 → 0; la prima riga chiusa inizia a 967 (registrata false con raisedBy); la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-09: la deriva del giorno del mese — 1,82 su develop e 1,82 su b54788f6^ lo stesso giorno, stessa macchina; la voce ha letto 1,81, 1,83, 1,86 (2026-11-11) e 1,84 a codice fermo; proprietario, 2026-12-05: il tetto a 1,86; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; 2026-10-12: il Tetto del mese (LA tessera) parte a 404 ed è alto 495 anche con i KPI sollevati — lo storico a barre e gli obiettivi di entrata non hanno una curva da accorciare — e finisce a 899 contro la pill a 767: tilesFullyAboveFold 1 → 0; la prima riga chiusa inizia a 967 (registrata false con raisedBy); la pill a 44 px dal 2026-10-10"
       },
       "768": {
         "screens": 1.3,

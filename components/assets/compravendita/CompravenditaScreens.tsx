@@ -35,7 +35,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { ChoiceList } from '@/components/ui/choice-list';
 import { AccountField, MoneyField, NumberField, PATH_FIELD_HEIGHT_CLASS } from '@/components/ui/path-fields';
-import { CategoryField, DateField, SeriesStartField } from './fields';
+import { DateField, SeriesStartField } from './fields';
+import { CategoryField } from './CategoryField';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 export interface ScreenProps {
