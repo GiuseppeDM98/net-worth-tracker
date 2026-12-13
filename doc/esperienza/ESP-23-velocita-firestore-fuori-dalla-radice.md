@@ -526,6 +526,12 @@ Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi di
 branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
 Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8) e il
 controllo del § 8 in produzione.
+
+Oltre ad automatizzare le fasi B–E del collaudo, automatizza anche la F, il giro guidato di
+WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
+base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
+fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
+fase e mostri il prima e il dopo affiancati; ogni schermata si apre in grande al clic.
 ```
 
 Model: **Opus 5.5**, effort **medium** — performance and a shared contract (the Firebase module every service

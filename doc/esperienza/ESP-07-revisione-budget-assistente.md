@@ -669,6 +669,12 @@ Collaudo: § 7 (A–E e G; F la faccio io dopo la PR). Nel riassunto finale ripo
 script della fase D stampa. Un branch, un commit, solo dopo il mio OK con il riassunto del diff.
 SESSION_NOTES.md non si committa. A commit in develop, ricordami la PR develop → main (regola
 dell'indice § 8).
+
+Oltre ad automatizzare le fasi B–E del collaudo, automatizza anche la F, il giro guidato di
+WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
+base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
+fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
+fase e mostri il prima e il dopo affiancati; ogni schermata si apre in grande al clic.
 ```
 
 Model: **Opus 5.5**, effort **medium** — an L spec: a new mode across the Assistente's checklist, a model call
