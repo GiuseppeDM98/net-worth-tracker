@@ -744,7 +744,9 @@ Oltre ad automatizzare le fasi B–E del collaudo, automatizza anche la F, il gi
 WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
 base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
 fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e mostri il prima e il dopo affiancati; ogni schermata si apre in grande al clic.
+fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
+schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
+spaziatrice per alternarle sullo stesso punto.
 ```
 
 Model: **Opus 5.5**, effort **medium** — an M spec, but two shared contracts every later spec of the note reads
