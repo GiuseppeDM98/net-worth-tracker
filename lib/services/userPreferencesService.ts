@@ -10,6 +10,8 @@ export type { ColorTheme };
 
 export interface UserPreferences {
   colorTheme?: ColorTheme;
+  /** The viewer hid «Primi passi» (2026-12): theirs, on every device; absent = not hidden. */
+  primiPassiHidden?: boolean;
 }
 
 export async function getUserPreferences(userId: string): Promise<UserPreferences> {

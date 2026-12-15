@@ -316,3 +316,44 @@ test.describe('Panoramica, composed for a phone', () => {
     expect(main.scrollWidth).toBe(main.clientWidth);
   });
 });
+
+// «Primi passi» at 390 (2026-12, doc/guide/primi-passi.md): with no step done the first-run screen — the verdict
+// without its strip, THE tile, the tile open, nothing else; once a step is done the tile is the FIRST closed row,
+// its aside the next step in words. The flags are written whole (`patchOverview` merges onto the base account's,
+// whose steps are all done). Seen red with the row put after Sintesi (in the list and in the DOM).
+test.describe('«Primi passi», composed for a phone', () => {
+  const UNTOUCHED = { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false };
+  const ONE_HELD = { assetCount: 1, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, snapshotCount: 0, hasExpenses: false };
+
+  test('no step done: the first-run screen, the tile open with «Comincia» and nothing after it', async ({ page }) => {
+    await patchOverview(page, { flags: UNTOUCHED });
+    await openOverview(page);
+    const primiPassi = page.getByRole('region', { name: 'Primi passi' });
+    await expect(primiPassi.getByRole('link', { name: 'Comincia' })).toBeVisible();
+    await expect(page.getByText('Il resto della pagina')).toHaveCount(0);
+    await expect(stripOf(page)).toHaveCount(0);
+    await expect(page.locator('main [id$="-trigger"]')).toHaveCount(0);
+    const main = await page.locator('main').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+    expect(main.scrollWidth).toBe(main.clientWidth);
+  });
+
+  test('one instrument held: the tile is the first closed row, «Prossimo: la prima voce»', async ({ page }) => {
+    await patchOverview(page, { flags: ONE_HELD });
+    await openOverview(page);
+    await expect(page.getByText('Il resto della pagina')).toBeVisible();
+    const triggers = page.locator('main [id$="-trigger"]');
+    await expect(triggers.first()).toHaveAttribute('id', 'panoramica-primi-passi-trigger');
+    await expect(trigger(page, 'panoramica-primi-passi')).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger(page, 'panoramica-primi-passi')).toContainText('Prossimo: la prima voce');
+    // First in the DOM and first down the page: the row reads right after «Il resto della pagina».
+    const [rest, row, sintesi] = await Promise.all([
+      page.getByText('Il resto della pagina').boundingBox(),
+      trigger(page, 'panoramica-primi-passi').boundingBox(),
+      trigger(page, 'panoramica-sintesi').boundingBox(),
+    ]);
+    expect(row!.y).toBeGreaterThan(rest!.y);
+    expect(sintesi!.y).toBeGreaterThan(row!.y);
+    const main = await page.locator('main').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+    expect(main.scrollWidth).toBe(main.clientWidth);
+  });
+});

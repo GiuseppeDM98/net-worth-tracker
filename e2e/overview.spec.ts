@@ -171,3 +171,37 @@ test.describe('an account with nothing recorded', () => {
     await expect(theTile).toContainText(ZERO);
   });
 });
+
+// «Primi passi» at 1440 (2026-12, doc/guide/primi-passi.md): seven columns on the grid's first row beside THE tile,
+// which spans three rows while the tile shows, the rest of the grid one row lower and no empty cell beside THE tile.
+// The flags are written whole: `patchOverview` merges onto the base account's, whose steps are all done. Seen red with
+// the cell on `desktop:col-span-12` (the tile pushed under THE tile, seven empty columns beside it).
+test('«Primi passi» sits beside THE tile on the first row, the rest of the grid one row lower', async ({ page }) => {
+  await patchOverview(page, {
+    flags: { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false },
+  });
+  await openOverview(page);
+
+  const theTile = page.locator('#panoramica-patrimonio');
+  const primiPassi = page.getByRole('region', { name: 'Primi passi' });
+  await expect(primiPassi).toBeVisible();
+  await expect(primiPassi.getByRole('link', { name: 'Comincia' })).toBeVisible();
+  // The grid's entrance cascade moves each cell a few pixels for its first second: the boxes are read at rest.
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all([theTile.boundingBox(), primiPassi.boundingBox()]);
+      return a && b ? Math.abs(a.y - b.y) : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+  const [lead, tile, sintesi, composizione] = await Promise.all([
+    theTile.boundingBox(),
+    primiPassi.boundingBox(),
+    page.getByRole('region', { name: 'Sintesi patrimoniale' }).boundingBox(),
+    page.getByRole('region', { name: 'Composizione', exact: true }).boundingBox(),
+  ]);
+  expect(lead && tile && sintesi && composizione).toBeTruthy();
+  expect(tile!.x, 'right of THE tile').toBeGreaterThan(lead!.x + lead!.width);
+  expect(Math.abs(tile!.y - lead!.y), 'top-aligned with THE tile').toBeLessThanOrEqual(1);
+  expect(sintesi!.y, 'Sintesi under the tile').toBeGreaterThan(tile!.y + tile!.height);
+  expect(lead!.y + lead!.height, 'no empty cell beside THE tile').toBeGreaterThanOrEqual(composizione!.y + composizione!.height - 1);
+});

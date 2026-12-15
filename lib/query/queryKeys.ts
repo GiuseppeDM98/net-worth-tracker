@@ -174,6 +174,12 @@ export const queryKeys = {
   costCenters: {
     all: (userId: string) => ['cost-centers', userId] as const,
   },
+
+  // The signed-in user's OWN preferences document (userPreferences/{uid}), by the viewer's uid — never
+  // the owner's of a shared account. Persisted: the Panoramica's «Primi passi» waits on it.
+  userPreferences: {
+    byUser: (userId: string) => ['user-preferences', userId] as const,
+  },
 } as const;
 
 /**

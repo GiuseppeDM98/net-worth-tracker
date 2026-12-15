@@ -5,7 +5,8 @@
  *
  * Mutations that turned it red: comparing `now.getUTCHours() < 19` alone (00:30 in Italy); comparing with the
  * START of the run's hour (19:00 in winter); `usesStartingTargets` comparing the whole object with
- * `JSON.stringify` (a sub-category change); the create label returned at `created-not-bought`.
+ * `JSON.stringify` (a sub-category change); the create label returned at `created-not-bought`. The tile's words
+ * (2026-12): the last missing name joined with a comma; the aside reading `NEXT_OBJECT` alone (the purchase lost).
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { Asset } from '@/types/assets';
@@ -19,12 +20,15 @@ vi.mock('@/lib/services/assetService', () => ({
 
 import { getDefaultTargets } from '@/lib/services/assetAllocationService';
 import {
+  describePrimiPassiAction,
+  describePrimiPassiAside,
+  describePrimiPassiReading,
   describePrimoPassoDoor,
   describePrimoPassoHelp,
   describeSnapshotWait,
   usesStartingTargets,
 } from '@/lib/utils/primiPassiNarrative';
-import type { PrimoPassoId, PrimoPassoState } from '@/lib/utils/primiPassi';
+import { resolvePrimiPassi, type PrimiPassi, type PrimiPassiFlags, type PrimoPassoId, type PrimoPassoState } from '@/lib/utils/primiPassi';
 
 const TONIGHT = 'Se non lo fai tu, ne viene salvato uno da solo stasera.';
 const TOMORROW = 'Se non lo fai tu, ne viene salvato uno da solo domani sera.';
@@ -104,5 +108,65 @@ describe('describePrimoPassoHelp', () => {
     expect(describePrimoPassoHelp('voce', 'todo', noon, null)).toBe('Basta una voce: la categoria la crei mentre la scrivi.');
     expect(describePrimoPassoHelp('snapshot', 'todo', noon, null)).toBe(TONIGHT);
     expect(describePrimoPassoHelp('snapshot', 'after-instrument', noon, null)).toBe(TONIGHT);
+  });
+});
+
+/** The five flags of the overview payload, a brand-new account unless overridden. */
+function passiOf(flags: Partial<PrimiPassiFlags>): PrimiPassi {
+  const passi = resolvePrimiPassi({ assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false, ...flags });
+  if (!passi) throw new Error('the flags are complete');
+  return passi;
+}
+
+const UNTOUCHED = passiOf({});
+const CREATED_NOT_BOUGHT = passiOf({ assetDocCount: 1, instrumentDocCount: 1 });
+const HELD = passiOf({ assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1 });
+const HELD_WITH_EXPENSE = passiOf({ assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, hasExpenses: true });
+const EXPENSE_ONLY = passiOf({ hasExpenses: true });
+const DONE = passiOf({ assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, hasExpenses: true, snapshotCount: 1 });
+
+const textOf = (passi: PrimiPassi) => describePrimiPassiReading(passi).map((segment) => segment.text).join('');
+
+describe('describePrimiPassiAside', () => {
+  it('names the next step in words, one per `next`', () => {
+    expect(describePrimiPassiAside(UNTOUCHED)).toBe('Prossimo: il primo strumento');
+    expect(describePrimiPassiAside(HELD)).toBe('Prossimo: la prima voce');
+    expect(describePrimiPassiAside(HELD_WITH_EXPENSE)).toBe('Prossimo: il primo snapshot');
+  });
+
+  it('names the purchase when instruments exist and none is bought', () => {
+    expect(describePrimiPassiAside(CREATED_NOT_BOUGHT)).toBe('Prossimo: il primo acquisto');
+  });
+
+  it('is empty once every step is done', () => {
+    expect(describePrimiPassiAside(DONE)).toBe('');
+  });
+});
+
+describe('describePrimiPassiReading', () => {
+  it('lists three, two and one missing steps in order, the last joined with «e»', () => {
+    expect(textOf(UNTOUCHED)).toBe('Mancano il primo strumento, la prima voce del Cashflow e il primo snapshot.');
+    expect(textOf(EXPENSE_ONLY)).toBe('Mancano il primo strumento e il primo snapshot.');
+    expect(textOf(HELD_WITH_EXPENSE)).toBe('Manca il primo snapshot.');
+  });
+
+  it('names the purchase for an instrument created and never bought', () => {
+    expect(textOf(CREATED_NOT_BOUGHT)).toBe('Mancano il primo acquisto, la prima voce del Cashflow e il primo snapshot.');
+  });
+
+  it('reads the done headline when nothing is missing', () => {
+    expect(textOf(DONE)).toBe('I primi passi sono fatti.');
+  });
+});
+
+describe('describePrimiPassiAction', () => {
+  it('reads «Comincia» at zero progress, an instrument created but not bought included', () => {
+    expect(describePrimiPassiAction(UNTOUCHED)).toBe('Comincia');
+    expect(describePrimiPassiAction(CREATED_NOT_BOUGHT)).toBe('Comincia');
+  });
+
+  it('reads «Continua» once a step is done', () => {
+    expect(describePrimiPassiAction(HELD)).toBe('Continua');
+    expect(describePrimiPassiAction(EXPENSE_ONLY)).toBe('Continua');
   });
 });

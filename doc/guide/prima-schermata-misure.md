@@ -239,6 +239,12 @@ etichette più lunghe»), da decidere voce per voce in una sessione sua.
 run a 11 la riga «Strumenti» era ancora sbiadita. Una voce che si muove di una cifra su Patrimonio 1024 si ripete prima
 di fermarsi.
 
+**La tessera «Primi passi» della Panoramica non è misurata** (2026-12-15, doc/guide/primi-passi.md § La tile): il
+fixture è un account completo — strumenti comprati, voci del Cashflow, snapshot oltre il terzo —, quindi la tessera
+non c'è e la Panoramica del censimento resta quella di prima; `perf/mobile-budget.json` non cambia. La schermata del
+primo avvio (verdetto senza striscia, LA tessera, «Primi passi» aperta) la tengono `e2e/overview.mobile.spec.ts` e
+`e2e/overview.tablet.spec.ts`, non il budget.
+
 ## Registro delle voci allargate (`raisedBy`)
 
 Una voce di `perf/mobile-budget.json` si allarga solo a mano, con l'OK del proprietario, e porta la ragione nel suo

@@ -10,6 +10,11 @@
  *
  * Seen red by skipping the refresh when a dialog closes: the first screen stays «Da fare» after the account is
  * created, and «Fatto.» never comes.
+ *
+ * The Panoramica's «Primi passi» tile (2026-12) is walked by a SECOND throwaway account, made and removed the same
+ * way, never the one the path completes: the tile, «Comincia» onto the path, back, «Nascondi», the focus on the
+ * verdict, a reload, and the choice on the viewer's own `userPreferences` document. Seen red, one at a time, with
+ * the choice written to `localStorage` instead (the document never carried it) and with the focus call dropped.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -56,11 +61,11 @@ async function writeDoc(path: string, data: Record<string, unknown>): Promise<vo
   expect(res.ok, `write ${path}: ${res.status}`).toBe(true);
 }
 
-async function credentials(endpoint: 'signUp' | 'signInWithPassword'): Promise<Session | null> {
+async function credentials(endpoint: 'signUp' | 'signInWithPassword', email = EMAIL): Promise<Session | null> {
   const res = await fetch(`${AUTH}/accounts:${endpoint}?key=fake`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: EMAIL, password: PASSWORD, returnSecureToken: true }),
+    body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }),
   });
   if (!res.ok) return null;
   const body = (await res.json()) as { localId: string; idToken: string };
@@ -106,9 +111,9 @@ async function purge(uid: string): Promise<void> {
   }
 }
 
-async function signIn(page: Page): Promise<void> {
+async function signIn(page: Page, email = EMAIL): Promise<void> {
   await page.goto('/login');
-  await page.locator('#email').fill(EMAIL);
+  await page.locator('#email').fill(email);
   await page.locator('#password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Accedi', exact: true }).click();
   await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
@@ -195,5 +200,58 @@ test.describe('the first steps, walked by a new account', () => {
     await expect(done).toContainText('I primi passi sono fatti.', { timeout: 45_000 });
     await expect(done).toContainText('L\'allocazione parte da 60% azioni e 40% obbligazioni finché non la cambi.');
     await expect(done.getByRole('link', { name: 'Vai alla Panoramica' })).toHaveAttribute('href', '/dashboard');
+  });
+});
+
+test.describe('the Panoramica\'s «Primi passi» tile, hidden by a new account', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  const TILE_EMAIL = `primi-passi-tile-e2e-${WORKER_INDEX}@example.com`;
+  let account: Session;
+
+  test.beforeAll(async () => {
+    account = (await credentials('signUp', TILE_EMAIL)) ?? ((await credentials('signInWithPassword', TILE_EMAIL)) as Session);
+    expect(account, 'the throwaway account').toBeTruthy();
+    await purge(account.uid);
+    const now = new Date();
+    await writeDoc(`users/${account.uid}`, { email: TILE_EMAIL, displayName: '', createdAt: now });
+    await writeDoc(`assetAllocationTargets/${account.uid}`, { userId: account.uid, targets: STARTING_TARGETS, updatedAt: now });
+  });
+
+  test.afterAll(async () => {
+    await purge(account.uid);
+    await fetch(`${AUTH}/accounts:delete?key=fake`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: account.idToken }),
+    });
+  });
+
+  test('«Comincia» opens the path; «Nascondi» hides the tile for good, the focus on the verdict, the choice on the viewer\'s document', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page, TILE_EMAIL);
+    await page.goto('/dashboard');
+    const tile = page.getByRole('region', { name: 'Primi passi' });
+    await expect(tile).toBeVisible({ timeout: 45_000 });
+
+    await tile.getByRole('link', { name: 'Comincia' }).click();
+    await page.waitForURL(/\/dashboard\/primi-passi$/);
+    await expect(stepCard(page, 1, 'lo strumento')).toBeVisible({ timeout: 45_000 });
+    await page.goBack();
+    await page.waitForURL(/\/dashboard$/);
+    await expect(tile).toBeVisible({ timeout: 45_000 });
+
+    await tile.getByRole('button', { name: 'Nascondi' }).click();
+    await expect(tile).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('panoramica-verdetto');
+
+    await page.reload();
+    await page.getByRole('region', { name: 'Verdetto del mese' }).waitFor({ timeout: 45_000 });
+    await expect(page.getByRole('region', { name: 'Primi passi' })).toHaveCount(0);
+
+    const res = await fetch(`${FIRESTORE}/userPreferences/${account.uid}`, { headers: ADMIN });
+    expect(res.ok, 'the viewer\'s preferences document').toBe(true);
+    const stored = (await res.json()) as { fields?: { primiPassiHidden?: { booleanValue?: boolean } } };
+    expect(stored.fields?.primiPassiHidden?.booleanValue).toBe(true);
   });
 });

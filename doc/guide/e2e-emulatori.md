@@ -36,6 +36,12 @@
 The archive is read by the client SDK, not through a route (2026-11-30): `page.route` cannot stub it. A spec plants rows through the emulator's REST and removes them in `afterAll`: `e2e/dailyArchiveFixture.ts` (`seedDailyArchive(count)`, `removeDailyArchive(count)`) writes the last `count` Italian days under `dailySnapshots/test-user-1/months/{YYYY-MM}` with the base seed's instruments (`Authorization: Bearer owner`, the pattern of `accumuloFixture.ts`). A tour that wants a FAILED read loads a rules file that denies `dailySnapshots` (`PUT http://127.0.0.1:8080/emulator/v1/projects/demo-net-worth:securityRules`) and loads `firestore.rules` back. Rules overlap as an OR: a catch-all `allow … if true` beside a deny for `dailySnapshots` allows it — the throwaway rules exclude the collection in the one match (`match /{col}/{doc=**} { allow read, write: if col != 'dailySnapshots'; }`).
 
 ## Emulator Exercise Scripts
+- **A Firestore write that must FAIL in a check: swap the emulator's rules, never cut the network** (2026-12-15, the
+  toast of «Nascondi» on the Panoramica): with the write channel aborted by `page.route` the SDK queues the write and
+  retries forever, so the promise never rejects and the error branch never runs. A real refusal does: `PUT
+  http://127.0.0.1:8080/emulator/v1/projects/<project>:securityRules` with `{ rules: { files: [{ name, content }] } }`
+  carrying `firestore.rules` with the one rule set to `false` (normalise CRLF before the replace), the click, then the
+  same `PUT` with the file as it is, in a `finally`.
 - **The demo account on the emulators: `npm run demo:seed:emulator`** (2026-12-07, `scripts/seedDemoAccount.mts` over the
   pure `scripts/demoAccount.ts`): the same documents production gets, the day's quotes included (it reads Yahoo and Borsa
   Italiana), and the claim `demo` on the account. The uid is `NEXT_PUBLIC_DEMO_USER_ID` when `.env.local` has one, else

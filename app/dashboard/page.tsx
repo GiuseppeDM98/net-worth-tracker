@@ -47,7 +47,8 @@ import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { describeCategoryShare } from '@/lib/utils/cashflowNarrative';
 import { describeSnapshotOverwrite } from '@/lib/utils/dialogNarrative';
-import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
+import { PRIMI_PASSI_EYEBROW, PRIMI_PASSI_HIDE_FAILED } from '@/lib/utils/primiPassiRow';
+import { usePrimiPassiTile } from '@/lib/hooks/usePrimiPassiTile';
 import { resolveCenteredModalOrigin } from '@/lib/utils/modalOrigin';
 import type { DashboardOverviewCategoryAmount } from '@/types/dashboardOverview';
 import { cn } from '@/lib/utils';
@@ -75,6 +76,7 @@ import { OverviewTile, TILE_CELL_CLASS } from '@/components/dashboard/overview/O
 import { TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
+import { lazyComponent } from '@/components/ui/lazy-component';
 import { RowAnswers } from '@/components/ui/row-answers';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
 import {
@@ -86,6 +88,7 @@ import {
   STAGE_CLASS,
   STAGE_WRAPPER_CLASS,
   VERDICT_CELL_CLASS,
+  WIDE_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { ErrorNotice } from '@/components/ui/error-notice';
@@ -102,13 +105,17 @@ import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarr
  *   Desktop (12 col): Patrimonio(5, 2 rows) | Sintesi(3) | Cashflow(4)
  *                                           | Composizione(3) | Costi(2) | Obiettivo(2)
  *                     Spese(4) | Entrate(4) | Asset principali(4)
+ *                     While «Primi passi» shows: Patrimonio(5, 3 rows) | Primi passi(7) on row 1, the
+ *                     right block above one row lower (DESIGN.md → The Tile Grid Rule).
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule;
  *                     since 2026-10-11): title → the strip of three figures → «Il perché» →
  *                     Patrimonio, open, its chips lifted and its curve at 120px → «Il resto della
  *                     pagina» → Sintesi, Cashflow, Composizione, Costi, Obiettivo, Spese, Entrate,
  *                     Asset principali as closed rows (`useMobileSections`; doc/guide/panoramica.md
- *                     § Composizione mobile). No `order-*`: Sintesi reads before Cashflow on a phone
- *                     as it does at 1440.
+ *                     § Composizione mobile), «Primi passi» the first of them while it shows. No
+ *                     `order-*`: Sintesi reads before Cashflow on a phone as it does at 1440.
+ *                     While no first step is done: title → Patrimonio → «Primi passi» open, nothing
+ *                     else (no strip, no «Il perché», no «Il resto della pagina»; doc/guide/primi-passi.md).
  *
  * Data still flows through the single overview payload (`useDashboardOverview`); the verdict
  * and every reading are derived from it, nothing is fetched separately.
@@ -132,6 +139,7 @@ const CELL_CLASS = TILE_CELL_CLASS;
  * ever carries `failed`.
  */
 const OVERVIEW_SECTIONS: readonly SectionSpec[] = [
+  { id: OVERVIEW_SECTION_IDS.primiPassi, eyebrow: PRIMI_PASSI_EYEBROW },
   { id: OVERVIEW_SECTION_IDS.sintesi, eyebrow: 'Sintesi patrimoniale' },
   { id: OVERVIEW_SECTION_IDS.cashflow, eyebrow: 'Cashflow' },
   { id: OVERVIEW_SECTION_IDS.composizione, eyebrow: 'Composizione' },
@@ -143,9 +151,21 @@ const OVERVIEW_SECTIONS: readonly SectionSpec[] = [
   { id: OVERVIEW_SECTION_IDS.intestatari, eyebrow: 'Intestatari' },
 ];
 
-/** The rows the payload renders — one `SectionSpec` per tile present, the DOM's order kept. */
-function resolveOverviewSections(present: { costs: boolean; goals: boolean; expenseStats: boolean; ownership: boolean }): readonly SectionSpec[] {
+/**
+ * The rows the payload renders — one `SectionSpec` per tile present, the DOM's order kept. None on the
+ * first-run screen: «Primi passi» is then open after THE tile and nothing else is drawn.
+ */
+function resolveOverviewSections(present: {
+  primiPassi: boolean;
+  firstRun: boolean;
+  costs: boolean;
+  goals: boolean;
+  expenseStats: boolean;
+  ownership: boolean;
+}): readonly SectionSpec[] {
+  if (present.firstRun) return [];
   return OVERVIEW_SECTIONS.filter((section) => {
+    if (section.id === OVERVIEW_SECTION_IDS.primiPassi) return present.primiPassi;
     if (section.id === OVERVIEW_SECTION_IDS.costi) return present.costs;
     if (section.id === OVERVIEW_SECTION_IDS.obiettivo) return present.goals;
     if (section.id === OVERVIEW_SECTION_IDS.spese || section.id === OVERVIEW_SECTION_IDS.entrate) return present.expenseStats;
@@ -153,6 +173,12 @@ function resolveOverviewSections(present: { costs: boolean; goals: boolean; expe
     return true;
   });
 }
+
+/**
+ * «Primi passi» on demand: only an account with a first step open downloads it; its cell is empty for the
+ * chunk's one round trip (`fallback={null}`), on a page with nothing else to move.
+ */
+const PrimiPassiTile = lazyComponent(() => import('@/components/dashboard/overview/PrimiPassiTile').then((m) => m.PrimiPassiTile));
 
 /** What the «Da inizio anno» cell announces it opens: THE tile is no row, so the controller has no eyebrow for it. */
 const PATRIMONIO_CELL_EYEBROW = "l'andamento da inizio anno";
@@ -262,11 +288,27 @@ export default function DashboardPage() {
   const hasGoals = goals.length > 0;
   // The Intestatari tile exists only when a held asset names a person (2026-10-17).
   const hasOwnership = Boolean(overview?.ownership);
+  // The first steps: the OWNER's, from the payload's flags; the choice to hide them the VIEWER's (`user.uid`).
+  const { passi: primiPassi, show: showPrimiPassi, firstRun, hide: hidePrimiPassiChoice, hiding: hidingPrimiPassi } = usePrimiPassiTile(
+    overview?.flags,
+    user?.uid,
+    isDemo,
+  );
   const overviewSections = useMemo(
-    () => resolveOverviewSections({ costs: costsVisible, goals: hasGoals, expenseStats: hasExpenseStats, ownership: hasOwnership }),
-    [costsVisible, hasGoals, hasExpenseStats, hasOwnership],
+    () =>
+      resolveOverviewSections({
+        primiPassi: showPrimiPassi,
+        firstRun,
+        costs: costsVisible,
+        goals: hasGoals,
+        expenseStats: hasExpenseStats,
+        ownership: hasOwnership,
+      }),
+    [showPrimiPassi, firstRun, costsVisible, hasGoals, hasExpenseStats, hasOwnership],
   );
   const sections = useMobileSections({ route: 'panoramica', sections: overviewSections });
+  // Below `desktop:` with no step done: the verdict, THE tile and «Primi passi» open — nothing else (DESIGN.md → The First-Screen Rule).
+  const firstScreenOnly = firstRun && sections.compact;
   // At 768 the same rows on two columns, in landscape in the index (since 2026-10-16): the rows present ARE the order.
   const stageRef = useTabletStage();
   const tablet = useTabletComposition({ sections, order: overviewSections.map((section) => section.id) });
@@ -294,8 +336,6 @@ export default function DashboardPage() {
     [overview],
   );
 
-  // The first steps of a new account, from the payload's flags; null (unknown) renders the page as before.
-  const primiPassi = useMemo(() => resolvePrimiPassi(overview?.flags), [overview]);
   const verdictInput = useMemo<OverviewVerdictInput | null>(() => {
     if (!overview) return null;
     // The verdict judges the cashflow already happened; the Cashflow tile keeps the whole month.
@@ -491,6 +531,15 @@ export default function DashboardPage() {
     }
     sections.reveal(section);
   };
+  // «Nascondi»: the tile leaves at once and the focus lands on the verdict; a failed write keeps it, with a toast.
+  const hidePrimiPassi = async () => {
+    const stored = await hidePrimiPassiChoice();
+    if (!stored) {
+      toast.error(PRIMI_PASSI_HIDE_FAILED);
+      return;
+    }
+    document.getElementById(OVERVIEW_VERDICT_ID)?.focus({ preventScroll: true });
+  };
   const analisiFooter = (
     <>
       Tutte le categorie in{' '}
@@ -533,8 +582,8 @@ export default function DashboardPage() {
         <motion.div variants={cardItem} initial={entranceInitial} animate="visible" data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
           <OverviewVerdict
             verdict={verdict}
-            strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
-            restCollapse={restCollapse}
+            strip={firstScreenOnly ? undefined : <VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
+            restCollapse={firstScreenOnly ? undefined : restCollapse}
           />
         </motion.div>
 
@@ -550,7 +599,7 @@ export default function DashboardPage() {
           <motion.div
             variants={cardItem}
             data-stage="lead"
-            className={cn(CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-5 desktop:row-span-2')}
+            className={cn(CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-5', showPrimiPassi ? 'desktop:row-span-3' : 'desktop:row-span-2')}
           >
             {/* The archive's read on «3M»: no DOM, a chunk of its own. */}
             {dailyReader}
@@ -573,170 +622,197 @@ export default function DashboardPage() {
           </motion.div>
 
           <div className={INDEX_CLASS}>
-          <PageRest sections={sections} className={REST_CELL_CLASS} />
+          {!firstScreenOnly && <PageRest sections={sections} className={REST_CELL_CLASS} />}
 
-          <motion.div
-            variants={cardItem}
-            className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.sintesi), 'desktop:col-span-3')}
-          >
-            <SintesiTile
-              metrics={overview.metrics}
-              hasCostBasisTracking={overview.flags.hasCostBasisTracking}
-              collapse={sections.collapse(OVERVIEW_SECTION_IDS.sintesi)}
-              asideWhenClosed={asides[OVERVIEW_SECTION_IDS.sintesi]}
-            />
-          </motion.div>
-
-          <motion.div
-            variants={cardItem}
-            className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.cashflow), 'desktop:col-span-4')}
-          >
-            {expenseStats && overview.flags.hasExpenses !== false ? (
-              <CashflowTile
-                expenseStats={expenseStats}
-                month={today.month}
-                dayOfMonth={today.dayOfMonth}
-                daysInMonth={today.daysInMonth}
-                savingsRate={savingsRate}
-                coverageRatio={coverageRatio}
-                collapse={sections.collapse(OVERVIEW_SECTION_IDS.cashflow)}
-                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
-              />
-            ) : (
-              // Two absences, two sentences: no row was ever written (the probe says so), or the month's
-              // expenses could not be read (`expenseStats` is null ONLY on a failed read: `buildExpenseStats`
-              // returns zeros on an empty month).
-              <OverviewTile
-                eyebrow="Cashflow"
-                collapse={sections.collapse(OVERVIEW_SECTION_IDS.cashflow)}
-                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
-              >
-                <p className="mt-3 text-[13px] text-muted-foreground">
-                  {overview.flags.hasExpenses === false ? 'Nessun movimento registrato.' : 'Nessun dato questo mese.'}
-                </p>
-              </OverviewTile>
-            )}
-          </motion.div>
-
-          <motion.div
-            variants={cardItem}
-            className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.composizione), 'desktop:col-span-3')}
-          >
-            <ComposizioneTile
-              data={assetClassData}
-              footer={allocazioneFooter}
-              collapse={sections.collapse(OVERVIEW_SECTION_IDS.composizione)}
-              asideWhenClosed={asides[OVERVIEW_SECTION_IDS.composizione]}
-            />
-          </motion.div>
-
-          {costsVisible && (
+          {/* «Primi passi» (2026-12): the first row of the index; on the first-run screen open on the whole grid
+              row; at 1440 seven columns on row 1, beside THE tile (DESIGN.md → The Tile Grid Rule). */}
+          {showPrimiPassi && primiPassi && (
             <motion.div
               variants={cardItem}
-              className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.costi), hasGoals ? 'desktop:col-span-2' : 'desktop:col-span-4')}
+              className={cn(
+                TILE_ROW_CELL_CLASS,
+                firstRun ? WIDE_CELL_CLASS : tablet.cellClass(OVERVIEW_SECTION_IDS.primiPassi),
+                'desktop:col-span-7',
+              )}
             >
-              <CostiTile
-                metrics={overview.metrics}
-                flags={overview.flags}
-                costDrivers={overview.costDrivers ?? []}
-                collapse={sections.collapse(OVERVIEW_SECTION_IDS.costi)}
-                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.costi]}
+              <PrimiPassiTile
+                fallback={null}
+                passi={primiPassi}
+                collapse={sections.collapse(OVERVIEW_SECTION_IDS.primiPassi)}
+                onHide={hidePrimiPassi}
+                hiding={hidingPrimiPassi}
               />
             </motion.div>
           )}
 
-          {hasGoals && (
-            <motion.div
-              variants={cardItem}
-              className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.obiettivo), costsVisible ? 'desktop:col-span-2' : 'desktop:col-span-4')}
-            >
-              <ObiettivoTile
-                goals={goals}
-                collapse={sections.collapse(OVERVIEW_SECTION_IDS.obiettivo)}
-                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.obiettivo]}
-              />
-            </motion.div>
-          )}
-
-          {/* Keeps the second desktop row closed when neither optional tile renders. */}
-          {!costsVisible && !hasGoals && (
-            <div className="hidden desktop:block desktop:col-span-4" aria-hidden="true" />
-          )}
-
-          {expenseStats && (
+          {/* The first-run screen draws no other row (the cells keep their DOM order). */}
+          {!firstScreenOnly && (
             <>
-              <motion.div
-                variants={cardItem}
-                className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.spese), 'desktop:col-span-4')}
-              >
-                <CategoryTile
-                  eyebrow="Spese per categoria"
-                  total={expenseStats.currentMonth.expenses}
-                  categories={expenseStats.topExpenseCategories}
-                  reading={expenseReading}
-                  scheduledCaption={expensesScheduledCaption}
-                  color="var(--chart-1)"
-                  emptyCopy="Nessuna spesa registrata questo mese."
-                  onSelectCategory={openCategoryInAnalisi}
-                  footer={analisiFooter}
-                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.spese)}
-                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.spese]}
-                />
-              </motion.div>
-              <motion.div
-                variants={cardItem}
-                className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.entrate), 'desktop:col-span-4')}
-              >
-                <CategoryTile
-                  eyebrow="Entrate per categoria"
-                  total={expenseStats.currentMonth.income}
-                  categories={expenseStats.topIncomeCategories}
-                  reading={incomeReading}
-                  scheduledCaption={incomeScheduledCaption}
-                  color="var(--chart-2)"
-                  ring={incomeRing}
-                  ringCenterLabel="entrate"
-                  emptyCopy="Nessuna entrata registrata questo mese."
-                  onSelectCategory={openCategoryInAnalisi}
-                  footer={analisiFooter}
-                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.entrate)}
-                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.entrate]}
-                />
-              </motion.div>
-            </>
-          )}
 
-          <motion.div
-            variants={cardItem}
-            className={cn(
-              TILE_ROW_CELL_CLASS,
-              tablet.cellClass(OVERVIEW_SECTION_IDS.asset),
-              // Three equal tiles on the third row (4 · 4 · 4): at 3 columns the income tile
-              // could not hold a label, a 40px bar and two figures without overflowing its row.
-              expenseStats ? 'desktop:col-span-4' : 'desktop:col-span-12',
-            )}
-          >
-            <AssetPrincipaliTile
-              topAssets={overview.topAssets ?? []}
-              assetCount={overview.flags.assetCount}
-              collapse={sections.collapse(OVERVIEW_SECTION_IDS.asset)}
-              asideWhenClosed={asides[OVERVIEW_SECTION_IDS.asset]}
-            />
-          </motion.div>
-
-          {/* «Di chi è?» — the net worth by Intestatario, a full row in the tail (owner, 2026-10-17);
-              absent when no held asset names a person. */}
-          {overview.ownership && (
             <motion.div
               variants={cardItem}
-              className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.intestatari), 'desktop:col-span-12')}
+              className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.sintesi), 'desktop:col-span-3')}
             >
-              <IntestatariTile
-                summary={overview.ownership}
-                collapse={sections.collapse(OVERVIEW_SECTION_IDS.intestatari)}
-                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.intestatari]}
+              <SintesiTile
+                metrics={overview.metrics}
+                hasCostBasisTracking={overview.flags.hasCostBasisTracking}
+                collapse={sections.collapse(OVERVIEW_SECTION_IDS.sintesi)}
+                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.sintesi]}
               />
             </motion.div>
+
+            <motion.div
+              variants={cardItem}
+              className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.cashflow), 'desktop:col-span-4')}
+            >
+              {expenseStats && overview.flags.hasExpenses !== false ? (
+                <CashflowTile
+                  expenseStats={expenseStats}
+                  month={today.month}
+                  dayOfMonth={today.dayOfMonth}
+                  daysInMonth={today.daysInMonth}
+                  savingsRate={savingsRate}
+                  coverageRatio={coverageRatio}
+                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.cashflow)}
+                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
+                />
+              ) : (
+                // Two absences, two sentences: no row was ever written (the probe says so), or the month's
+                // expenses could not be read (`expenseStats` is null ONLY on a failed read: `buildExpenseStats`
+                // returns zeros on an empty month).
+                <OverviewTile
+                  eyebrow="Cashflow"
+                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.cashflow)}
+                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
+                >
+                  <p className="mt-3 text-[13px] text-muted-foreground">
+                    {overview.flags.hasExpenses === false ? 'Nessun movimento registrato.' : 'Nessun dato questo mese.'}
+                  </p>
+                </OverviewTile>
+              )}
+            </motion.div>
+
+            <motion.div
+              variants={cardItem}
+              className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.composizione), 'desktop:col-span-3')}
+            >
+              <ComposizioneTile
+                data={assetClassData}
+                footer={allocazioneFooter}
+                collapse={sections.collapse(OVERVIEW_SECTION_IDS.composizione)}
+                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.composizione]}
+              />
+            </motion.div>
+
+            {costsVisible && (
+              <motion.div
+                variants={cardItem}
+                className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.costi), hasGoals ? 'desktop:col-span-2' : 'desktop:col-span-4')}
+              >
+                <CostiTile
+                  metrics={overview.metrics}
+                  flags={overview.flags}
+                  costDrivers={overview.costDrivers ?? []}
+                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.costi)}
+                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.costi]}
+                />
+              </motion.div>
+            )}
+
+            {hasGoals && (
+              <motion.div
+                variants={cardItem}
+                className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.obiettivo), costsVisible ? 'desktop:col-span-2' : 'desktop:col-span-4')}
+              >
+                <ObiettivoTile
+                  goals={goals}
+                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.obiettivo)}
+                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.obiettivo]}
+                />
+              </motion.div>
+            )}
+
+            {/* Keeps the second desktop row closed when neither optional tile renders. */}
+            {!costsVisible && !hasGoals && (
+              <div className="hidden desktop:block desktop:col-span-4" aria-hidden="true" />
+            )}
+
+            {expenseStats && (
+              <>
+                <motion.div
+                  variants={cardItem}
+                  className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.spese), 'desktop:col-span-4')}
+                >
+                  <CategoryTile
+                    eyebrow="Spese per categoria"
+                    total={expenseStats.currentMonth.expenses}
+                    categories={expenseStats.topExpenseCategories}
+                    reading={expenseReading}
+                    scheduledCaption={expensesScheduledCaption}
+                    color="var(--chart-1)"
+                    emptyCopy="Nessuna spesa registrata questo mese."
+                    onSelectCategory={openCategoryInAnalisi}
+                    footer={analisiFooter}
+                    collapse={sections.collapse(OVERVIEW_SECTION_IDS.spese)}
+                    asideWhenClosed={asides[OVERVIEW_SECTION_IDS.spese]}
+                  />
+                </motion.div>
+                <motion.div
+                  variants={cardItem}
+                  className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.entrate), 'desktop:col-span-4')}
+                >
+                  <CategoryTile
+                    eyebrow="Entrate per categoria"
+                    total={expenseStats.currentMonth.income}
+                    categories={expenseStats.topIncomeCategories}
+                    reading={incomeReading}
+                    scheduledCaption={incomeScheduledCaption}
+                    color="var(--chart-2)"
+                    ring={incomeRing}
+                    ringCenterLabel="entrate"
+                    emptyCopy="Nessuna entrata registrata questo mese."
+                    onSelectCategory={openCategoryInAnalisi}
+                    footer={analisiFooter}
+                    collapse={sections.collapse(OVERVIEW_SECTION_IDS.entrate)}
+                    asideWhenClosed={asides[OVERVIEW_SECTION_IDS.entrate]}
+                  />
+                </motion.div>
+              </>
+            )}
+
+            <motion.div
+              variants={cardItem}
+              className={cn(
+                TILE_ROW_CELL_CLASS,
+                tablet.cellClass(OVERVIEW_SECTION_IDS.asset),
+                // Three equal tiles on the third row (4 · 4 · 4): at 3 columns the income tile
+                // could not hold a label, a 40px bar and two figures without overflowing its row.
+                expenseStats ? 'desktop:col-span-4' : 'desktop:col-span-12',
+              )}
+            >
+              <AssetPrincipaliTile
+                topAssets={overview.topAssets ?? []}
+                assetCount={overview.flags.assetCount}
+                collapse={sections.collapse(OVERVIEW_SECTION_IDS.asset)}
+                asideWhenClosed={asides[OVERVIEW_SECTION_IDS.asset]}
+              />
+            </motion.div>
+
+            {/* «Di chi è?» — the net worth by Intestatario, a full row in the tail (owner, 2026-10-17);
+                absent when no held asset names a person. */}
+            {overview.ownership && (
+              <motion.div
+                variants={cardItem}
+                className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.intestatari), 'desktop:col-span-12')}
+              >
+                <IntestatariTile
+                  summary={overview.ownership}
+                  collapse={sections.collapse(OVERVIEW_SECTION_IDS.intestatari)}
+                  asideWhenClosed={asides[OVERVIEW_SECTION_IDS.intestatari]}
+                />
+              </motion.div>
+            )}
+            </>
           )}
           </div>
         </motion.div>
