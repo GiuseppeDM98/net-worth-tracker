@@ -10,6 +10,8 @@
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **Cashflow › Budget**: Budget `components/cashflow/BudgetTab.tsx` + `components/cashflow/budget/*` (`BudgetTrack`, `BudgetDeleteButton`, `BudgetItemDialog`), pure `lib/utils/{budgetSummary,budgetNarrative,budgetUtils,budgetHistory}.ts`, specs `e2e/cashflow.budget{,.mobile}.spec.ts`, `lib/hooks/{useBudgetConfig,useBudgetHistory}.ts`, `lib/server/budgetHistoryService.ts` (cron phase 8), collections `budgets/{userId}`, `budgetHistory/{userId}/months/{YYYY-MM}`
+- **The yearly review** (what each budget should become after a closed year, applying a confirmed proposal, its
+  sentences at the end of `budgetNarrative.ts`): doc/guide/revisione-budget.md (2026-12-15).
 - **Suites to run after a change here — Cashflow › Budget** (moved from `AGENTS.md` § Commands on 2026-09-30): `budgetUtils`, `budgetSummary`, `budgetNarrative` (with `describeBudgetClosedAnswers`, the landscape index), `tabletComposition` (+ `patrimonioNarrative` for the articles, `monthlyEmailService`)
 
 ## Cashflow › Budget (`components/cashflow/BudgetTab.tsx`, `components/cashflow/budget/*`, `lib/utils/{budgetUtils,budgetSummary,budgetNarrative}.ts`, `lib/hooks/useBudgetConfig.ts`)
@@ -166,10 +168,9 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 
 ## Per-page blind spots
 
-- **Off the page a budget's «speso» still counts the rows in the calendar** (2026-11-27): Registra's context reads
-  `getPeriodActual` (the whole month, the whole year), and the Assistente's `budget_stato`
-  names them in `scheduled`. The page alone prints «booked up to today» beside «+ N € in calendario»; Registra's
-  context, the same morning, may say a few euro more for a budget with instalments ahead.
+- **Off the page only `budget_stato` counts the rows in the calendar** (2026-11-27, corrected 2026-12): the
+  Assistente's tool puts them inside `spent` and names them in `scheduled`; Registra's context is booked up to today,
+  as the page is (`buildRecent`, `dateIso <= todayIso`).
 - **Without a budget the phone shows Per categoria alone** (2026-10-12): Categorie a rischio and Avvisi are hidden below `desktop:` (they would repeat its empty state), so the first budget is added from that tile or the settings under it. The base fixture has no ceiling: its Budget has no strip, and the census's `firstClosedRowAbovePill` for this tab is read without one.
 - **The fee of a row «fuori dal budget» stays IN the budget** (2026-10-17): the flag is the row's alone, and a fee is a
   row of its own (doc/guide/cashflow.md) — a bank charge for a purchase made for someone else is still a cost of

@@ -95,7 +95,7 @@ export function countsTowardBudget(expense: Pick<Expense, 'type' | 'excludeFromB
  * Category/subcategory items match by ID regardless of sign — a category is inherently income
  * or expense, so its `kind` is fixed by the category.
  */
-function expenseMatchesItem(expense: Expense, item: BudgetItem): boolean {
+export function expenseMatchesItem(expense: Expense, item: BudgetItem): boolean {
   if (!countsTowardBudget(expense)) return false;
 
   switch (item.scope) {

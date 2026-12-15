@@ -439,6 +439,11 @@ file used to carry.
 - The ceiling IS historicised by the cron (phase 8, one doc per month, `budgetHistory/{uid}/months/{YYYY-MM}`, `allow write: if false`). The crossing day is a fact of the EXPENSE DATES, never a cron's memory.
 - Il resto — the mobile composition (§ Composizione mobile), `summarizeCeiling`, the two-face KPIs on `exceeded`, `BudgetTrack`, the `cashflow:add-budget` event — in `doc/guide/cashflow-budget.md`.
 
+### Revisione annuale dei budget → `doc/guide/revisione-budget.md`
+- Pure, no reader yet (2026-12-15): `buildBudgetReview` (`lib/utils/budgetReview.ts`) measures the last closed Italian year with Budget's own `getMonthlyActualsForItem` (the ONE gate `countsTowardBudget`) MINUS the loan payoffs, never with `spendingReview.ts`'s totals (they keep the rows «Fuori dal budget»).
+- A monthly amount is the coverage amount (75% of the counted months, step 10 €), an annual one the total up to 50 €; proposed only past BOTH thresholds (20 € AND 15% · 100 € AND 15%); a cut never under what the year before asked; under six counted months nothing.
+- `applyBudgetReviewProposal` (`budgetReviewApply.ts`) applies ONE proposal to a configuration read just now: `gone`, `changed`, `exists`, `invalid-before`; the ceiling moves only as a consequence of a raise. Every sentence in `budgetNarrative.ts` § «Revisione annuale», which imports the review's types only.
+
 ### Centri di Costo → `doc/guide/centri-di-costo.md`
 - NO period axis, by decision (2026-08-23): a project's cost is its whole cost; every figure is lifetime («in totale») unless the tile names its window.
 - `summarizeCenter` splits rows at today: booked ones are the cost; scheduled ones get an «in calendario» chip, feed a window's end and a ceiling's `spent`, and are NEVER summed into the total.
