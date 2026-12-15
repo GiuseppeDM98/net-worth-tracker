@@ -1992,8 +1992,15 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
     });
   }, [loans, watchedDebtAssetId, watchedAmount, watchedIsDebtPayoff, selectedDate, selectedType, isEdit, expense]);
 
-  const handleCategoryCreated = async () => {
+  const handleCategoryCreated = async (created?: { id: string; type: ExpenseType }) => {
     await loadCategories();
+    // The category just created from this form is the one being asked for (2026-12): select it, as the
+    // combobox would, when it is of the form's type — a category created under another type is not offered
+    // here. The selection follows the reload, so the combobox finds the option it shows.
+    if (created && created.type === selectedType) {
+      setValue('categoryId', created.id, { shouldValidate: true, shouldDirty: true });
+      setValue('subCategoryId', '');
+    }
     setCategoryEditTarget(null);
     setSubCategoryInitialName('');
     setCategoryInitialName('');

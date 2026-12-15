@@ -368,6 +368,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   transfer sheds its roles.
 
 ## The expense form reads the keys (`components/expenses/ExpenseDialog.tsx`)
+- **A category created from the form is SELECTED** (2026-12): `CategoryManagementDialog.onSuccess(created?)` hands back `{ id, type }` of a NEW category (an edit passes nothing), and `ExpenseDialog.handleCategoryCreated` selects it AFTER `loadCategories()` has put it in the options — before that the combobox could not show it — and only when its type is the form's current one (a category of another type is created and left alone, the field never holds an id its list does not offer); the sub-category is cleared. Held by `__tests__/{categoryManagementDialog,expenseDialogCategory}.test.tsx` and `e2e/cashflow-category.spec.ts`. A test of it lists the new category among the options BEFORE the reload and the other-type one under the form's own type: the combobox shows only the form's type, so a wrongly selected id is otherwise invisible.
 - **`ExpenseDialog` opens from the cache** (2026-09-29): its four reads — the categories, the assets (the cash
   accounts and the repayable properties), the settings (the default accounts, the three feature flags, the family, the
   fee category) and the cost centres — are `useExpenseCategories`, `useAssets`, `useSettings` and `useCostCenters` with

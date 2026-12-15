@@ -111,6 +111,10 @@ No composition, by design: like Compravendita and the plan of accumulation the c
 720px, one card per screen, 44px buttons below `desktop:`; no strip, no closed rows. Not among `mobile:census`'s
 surfaces (the route is not in `navigation.ts`); `e2e/primi-passi.mobile.spec.ts` holds the width at 390.
 
+## Stati vuoti (2026-12)
+
+Which surface carries which action when the thing is missing: the three screens here OPEN the dialog that writes the step (the path owns the writing); the Panoramica's tile points at the path; Tracciamento's empty period draws «Aggiungi una voce» (the same form, the event of the page); Rendimenti and Hall of Fame without snapshots link to Storico, Allocazione without assets to Patrimonio — pages that only READ link, they never write (DESIGN → The Absence-Has-Three-Names Rule; doc/guide/stati.md). `e2e/primi-passi.spec.ts` walks the three links.
+
 ## Per-page blind spots
 
 - **A co-owner walks the owner's steps**: the path reads and writes the active account (`useActiveAccount`), as

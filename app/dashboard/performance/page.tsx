@@ -88,6 +88,7 @@ import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { PensionContribution } from '@/types/pension';
 import type { AssetTransaction } from '@/types/assetTransactions';
 import { Button } from '@/components/ui/button';
+import { EMPTY_OWNER_LINK_CLASS } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -848,6 +849,14 @@ export default function PerformancePage() {
           />
           <div className="hidden shrink-0 desktop:block">{picker}</div>
         </div>
+        {/* The ACCOUNT lacks snapshots, not only the window: the page that owns them is Storico. */}
+        {cachedSnapshots.length < 2 && (
+          <div className="pt-3">
+            <Button asChild variant="outline" className={EMPTY_OWNER_LINK_CLASS}>
+              <Link href="/dashboard/history">Apri lo Storico</Link>
+            </Button>
+          </div>
+        )}
         <div className="hidden desktop:block">{customChip}</div>
         <CustomDateRangeDialog
           open={showCustomDateDialog}
