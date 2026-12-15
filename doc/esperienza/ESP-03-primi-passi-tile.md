@@ -33,7 +33,7 @@ that opens the path; the viewer can hide it for good on every device; it ends by
 
 1. The tile shows only when `shouldShowPrimiPassi` says so (contract C2): never in the demo, never while the flags
    or the viewer's choice are unknown, never with every step done, never at ≥ 3 monthly snapshots. Proof: D2, D4,
-   and ESP-01's U4.
+   and the `shouldShowPrimiPassi` block of `__tests__/primiPassi.test.ts`.
 2. Below `desktop:` it is the FIRST closed row of the index, its closed aside «Prossimo: …» (decisions 16, 119), no
    answer in the landscape index. Proof: U1, P2, P3.
 3. Below `desktop:`, while NO step is «Fatto» (decision 120: decision 7 to the letter — an instrument created and
@@ -476,7 +476,8 @@ della riga e i due record (§ 4.3; U2), la tile (§ 4.4; D1), la pagina (§ 4.5;
 e la riga 03 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la
 sua mutazione prima di tenerlo.
 
-Fermati e chiedimi se: ESP-01 o ESP-02 non sono in develop come li descrivono le loro spec (mancano
+Fermati e chiedimi se: ESP-01 (ritirata: doc/guide/panoramica.md § The materialized summary) o ESP-02 non
+sono in develop come li descrivono la guida e la spec (mancano
 resolvePrimiPassi / shouldShowPrimiPassi, la route /dashboard/primi-passi o
 lib/utils/primiPassiNarrative.ts); a 1440 la griglia del § 4.5 lascia una cella vuota accanto a
 Patrimonio (P1 rosso con le classi della spec); mobile:budget diventa rosso sulla Panoramica; un
