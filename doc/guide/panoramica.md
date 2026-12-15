@@ -14,7 +14,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **The first steps of a new account** (2026-12-14): `lib/utils/primiPassi.ts` (`resolvePrimiPassi`, `shouldShowPrimiPassi`, `PRIMI_PASSI_AUTO_END_SNAPSHOTS`), derived from the payload's five optional flags (§ The materialized summary); test `__tests__/primiPassi.test.ts`
 - **Server-Timing**: `lib/server/serverTiming.ts` (`startTiming` → `mark` → `toHeader`, pure, the clock injected) — the route's header since 2026-10-03
 - **Browser**: `e2e/overview.mobile.spec.ts` (390, the composition — nine tests) and `e2e/overview.spec.ts` (1440), both on the base account with the overview response patched on the wire by `e2e/overviewFixture.ts`; `e2e/panoramica.snapshot.spec.ts` («Crea snapshot»), `e2e/motion.layout{,.mobile}.spec.ts` (the period switch, the cascade, the pill)
-- **Suites to run after a change here — Overview / materialized summary** (moved from `AGENTS.md` § Commands on 2026-09-30): `apiAuthRoutes`, `dashboardOverviewService`, `dashboardOverviewUtils`, `monthFlows`, `serverTiming` · **Verdetto e letture** `overviewNarrative`, `salesNarrative`, `narrative` · **Composizione mobile** `overviewSummary` (with `describeOverviewClosedAnswers`, the landscape index), `verdictStrip`, `mobileSections`, `tabletComposition` · **Badge** `savingsRateBadge` · **Intestatari** (2026-11-15) `ownershipRing`, `intestatariTile` · **A writer of an overview input** (the invalidation it owes, § The materialized summary): `expenseCategoryRewriteInvalidation`, `goalWritesInvalidation`, `dividendIncomeService`, `pensionContributionService`, `settingsRoundTrip`
+- **Suites to run after a change here — Overview / materialized summary** (moved from `AGENTS.md` § Commands on 2026-09-30): `apiAuthRoutes`, `dashboardOverviewService`, `dashboardOverviewUtils`, `monthFlows`, `serverTiming` · **Verdetto e letture** `overviewNarrative`, `salesNarrative`, `narrative` · **Primi passi** (2026-12-14) `primiPassi`, `patrimonioTileNothingRecorded`, `assistantNarrative` · **Composizione mobile** `overviewSummary` (with `describeOverviewClosedAnswers`, the landscape index), `verdictStrip`, `mobileSections`, `tabletComposition` · **Badge** `savingsRateBadge` · **Intestatari** (2026-11-15) `ownershipRing`, `intestatariTile` · **A writer of an overview input** (the invalidation it owes, § The materialized summary): `expenseCategoryRewriteInvalidation`, `goalWritesInvalidation`, `dividendIncomeService`, `pensionContributionService`, `settingsRoundTrip`
 
 ## Panoramica and Dashboard Data Isolation
 
@@ -153,8 +153,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   degrading to «no contributions» would print every euro paid in as the fund's market return — a wrong figure, not a
   missing clause. The ledger degrades to «no sales clause», the expenses to `expenseStats: null`, the probe to no
   `flags.hasExpenses` key, each with its warn.
-  Pinned by `__tests__/dashboardOverviewService.test.ts` → *one round of reads…* (a held `assets` read with the six
-  others already in flight).
+  Pinned by `__tests__/dashboardOverviewService.test.ts` → *one round of reads…* (a held `assets` read with every
+  other read already in flight).
 - **The first steps' flags** (2026-12-14, source version 28): `flags.assetDocCount` (every asset document, quantity 0
   included), `instrumentDocCount` (the ones that are not a `loan`), `instrumentHeldCount` (of those, quantity `!== 0`:
   a current account in the red is held), `snapshotCount` (every stored monthly snapshot, the test ones too) and

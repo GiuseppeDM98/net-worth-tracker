@@ -468,7 +468,6 @@ commit of its own:
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 01 | [Primi passi, the signal](ESP-01-primi-passi-segnale.md) | Opus 5.5 · medium | M | implemented (2026-12-14) · riletta in modo adversariale il 2026-12-06: 12 rilievi, 1 decisione |
 | 02 | [Primi passi, the path](ESP-02-primi-passi-percorso.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
 | 03 | [Primi passi, the tile](ESP-03-primi-passi-tile.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 3 decisioni |
 | 04 | [The empty states and the created category](ESP-04-stati-vuoti-categoria.md) | Sonnet 5.5 · medium | S–M | specified · riletta in modo adversariale il 2026-12-06: 11 rilievi, 0 decisioni |
@@ -651,7 +650,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 01–21, poi 23–71`
+`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 02–21, poi 23–71`
 
 The adversarial reading of the specs together (prompt 07) passed on 2026-12-06: 896 findings accepted on the 71
 specs and 33 decisions of the owner (113–145), each written into its spec and into § 3. Prompt 08

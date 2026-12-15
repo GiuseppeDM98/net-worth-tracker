@@ -359,7 +359,8 @@ a composed page.
   while `ledgerSettling`, and enabled again when the migration failed (the degradation Patrimonio has).
 - **`AssetDialog`'s classic branch invalidates nothing**: the host's `refresh()` on close is what moves the step.
 - **`ExpenseDialog` creates «Trasferimenti» when the type «Trasferimento» is picked, even on cancel** (1736–1759):
-  harmless here — categories are never a signal (ESP-01, choice a).
+  harmless here — categories are never a signal (`flags.hasExpenses` reads a row of any type: doc/guide/panoramica.md
+  § The materialized summary).
 - **React Compiler** (`__tests__/reactCompilerCoverage.test.ts`): every new component and hook compiles — no
   `try…finally`, no conditional or optional chain inside a `try`.
 - **Lazy dialogs on a new route** (the precedent of `PianoWizard.tsx:69` and `TradeProposalCard.tsx:72-73`;
@@ -509,7 +510,8 @@ perf/budget.json, l'emblema e il test di vercel.json (§ 4.4), i due spec e2e (P
 documenti del § 9 e la riga 02 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va
 visto rosso con la sua mutazione prima di tenerlo.
 
-Fermati e chiedimi se: ESP-01 non è in develop come lo descrive la sua spec (mancano
+Fermati e chiedimi se: il segnale di ESP-01 non è nel codice come lo descrive doc/guide/panoramica.md
+§ The materialized summary (mancano
 flags.assetDocCount / instrumentDocCount / instrumentHeldCount / snapshotCount / hasExpenses o
 lib/utils/primiPassi.ts con resolvePrimiPassi);
 PathCard o PathDoneCard non hanno più le props del § 1; AssetDialog, TransactionDialog o
