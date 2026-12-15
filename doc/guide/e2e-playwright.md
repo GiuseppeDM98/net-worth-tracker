@@ -421,6 +421,8 @@
   «anonymous» context opened that way is logged in, and `/` redirects to the Panoramica. A context for the landing
   passes `storageState: { cookies: [], origins: [] }`. A `tile.screenshot()` taken as soon as the tile is visible can
   come out blank (the entrance is still running): assert on the DOM, photograph after a pause.
+- **The first press on a modal's radio can be swallowed by its opening animation** (2026-12-15): a spec that opens a dialog and picks a type at once presses until the next step shows (`expect(...).toPass()`), as `e2e/cashflow-category.spec.ts` does; a fixed wait is the weaker cure.
+- **A second `next dev` with another `NEXT_DIST_DIR` (a demo build on :3300) rewrites `tsconfig.json`'s `include`** (2026-12-15): put the two lines back before the commit; `NEXT_PUBLIC_DEMO_USER_ID` is read at build time, so the demo needs its own server.
 
 ## In brief
 

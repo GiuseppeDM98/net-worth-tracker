@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-15): **the first steps' tile retired** — the spec read against the merged code (doc/guide/primi-passi.md § La tile); two Panoramica browser tests corrected (1440 read at rest, 768 with no other row), so the signals are to redo on this deploy, the owner's production check included. Open: doc/esperienza/ (README § 6). Next: ESP-04.
+- Latest (2026-12-15): **the empty states and the created category** — Tracciamento's empty period draws «Aggiungi una voce» (no filter active); Rendimenti and Hall of Fame without snapshots link to Storico, Allocazione without assets to Patrimonio; a category created from the expense form is selected (doc/guide/stati.md, cashflow.md). Collaudo A–E and G on the emulators and F before/after on fixtures: done, closed. Open: doc/esperienza/ (README § 6); the signals are to redo on the production deploy. Next: ESP-05.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

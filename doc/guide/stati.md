@@ -17,6 +17,14 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   The Panoramica's «nothing recorded» (2026-12-14): «Non hai ancora registrato nessuno strumento.», «Nessuno strumento
   registrato.» and «Nessun movimento registrato.», gated on payload flags that are `false`/`0` only when the server read
   them — an absent flag (an older summary, a failed probe) renders today's page (doc/guide/panoramica.md).
+  **The action of an absence belongs to the surface that owns the thing** (2026-12): Tracciamento's empty PERIOD
+  draws one ghost button «Aggiungi una voce» (`EmptyPeriodAddButton`, the `cashflow:add-expense` event, drawn by
+  `emptyAction` on the feed and the table ONLY with no filter active — a filter with no match keeps its own sentence,
+  «Nessun movimento passa i filtri applicati…», and no button); a PAGE that only reads the missing thing carries ONE
+  link under its verdict — «Apri lo Storico» on Rendimenti (the account holds < 2 snapshots) and on Hall of Fame (no
+  records), «Apri Patrimonio» on Allocazione (no assets) — never the owner's action itself. The three links share
+  `EMPTY_OWNER_LINK_CLASS` (`components/ui/empty-state.tsx`: 44px high on a phone, the compact 32px from `desktop:`),
+  held by `__tests__/emptyOwnerLinks.test.ts`; the Primi passi screens (doc/guide/primi-passi.md § Stati vuoti).
 - **`resolveSurfaceState({ loading, failed })` is the ONE decision on which of the four states a surface is in**, and
   `loading` wins over `failed` because React Query re-enters `isLoading` while it retries — a retry is an attempt, not
   a verdict. What it exists to stop is `loading || !data`, the collapse that made the Panoramica pulse **forever** on a

@@ -77,6 +77,7 @@ import { SeriesDeleteDialog, resolveSeriesDeleteMode, type SeriesDeleteRequest }
 import { LinkSeriesDialog, type LinkSeriesRequest } from '@/components/expenses/LinkSeriesDialog';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { TransactionFeed } from '@/components/cashflow/TransactionFeed';
+import { EmptyPeriodAddButton } from '@/components/cashflow/EmptyPeriodAddButton';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { MobileFiltersDrawer } from '@/components/cashflow/MobileFiltersDrawer';
 import { PageVerdict, type PendingVerdict } from '@/components/ui/page-verdict';
@@ -1059,6 +1060,8 @@ export function ExpenseTrackingTab({
     );
   }
 
+  const emptyAction = <EmptyPeriodAddButton isDemo={isDemo} />;
+
   const feed = (
     <TransactionFeed
       transactions={mobileSortedExpenses}
@@ -1081,7 +1084,8 @@ export function ExpenseTrackingTab({
       hasActiveFilters={hasActiveFilters}
       categoryMetaMap={categoryMetaMap}
       memberNames={memberNames}
-      emptyHint="Nessun movimento registrato nel periodo: aggiungi la prima voce per iniziare a tracciare."
+      emptyHint="Nessun movimento registrato nel periodo."
+      emptyAction={emptyAction}
       focusRowId={savedRowId ?? linkedRow}
       markedRowId={linkedRow}
       focusRowRef={savedRowRef}
@@ -1399,6 +1403,7 @@ export function ExpenseTrackingTab({
                     onRefresh={onRefresh}
                     isDemo={isDemo}
                     hasActiveFilters={hasActiveFilters}
+                    emptyAction={emptyAction}
                     categories={categories}
                     memberNames={memberNames}
                     focusRowId={linkedRow}

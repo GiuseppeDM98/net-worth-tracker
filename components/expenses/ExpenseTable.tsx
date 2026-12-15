@@ -18,7 +18,7 @@
  * page size changes; the page survives an edit.
  */
 
-import { useState, useMemo, useRef, useEffect, useCallback, Suspense } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback, Suspense, type ReactNode } from 'react';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
@@ -78,6 +78,11 @@ interface ExpenseTableProps {
   onRefresh: () => void;
   isDemo?: boolean;
   hasActiveFilters?: boolean;
+  /**
+   * The one action of an empty period, drawn only with no filter active (The Absence-Has-Three-Names
+   * Rule: the surface that owns the absence).
+   */
+  emptyAction?: ReactNode;
   categories?: ExpenseCategory[];
   /**
    * The page's clock. Rows dated after it are marked «in calendario» and lose the sign
@@ -300,7 +305,7 @@ function ExpenseTableRow({ expense, scheduled, ownerLabel, singleType, categoryM
 
 // ─── The table ────────────────────────────────────────────────────────────────
 
-export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasActiveFilters = false, categories = [], now, memberNames = null, focusRowId = null }: ExpenseTableProps) {
+export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasActiveFilters = false, emptyAction, categories = [], now, memberNames = null, focusRowId = null }: ExpenseTableProps) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const queryClient = useQueryClient();
@@ -545,8 +550,9 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
         message={
           hasActiveFilters
             ? 'Nessun movimento passa i filtri applicati: azzerali per rivedere il periodo intero.'
-            : 'Nessun movimento registrato nel periodo: aggiungi la prima voce per iniziare a tracciare.'
+            : 'Nessun movimento registrato nel periodo.'
         }
+        action={hasActiveFilters ? undefined : emptyAction}
       />
     );
   }

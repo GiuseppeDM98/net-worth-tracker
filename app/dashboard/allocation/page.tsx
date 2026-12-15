@@ -142,6 +142,7 @@ import {
 } from '@/lib/utils/allocazioneNarrative';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { EMPTY_OWNER_LINK_CLASS } from '@/components/ui/empty-state';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PageVerdict } from '@/components/ui/page-verdict';
@@ -594,6 +595,14 @@ export default function AllocationPage() {
         <div className="pt-1">
           <PageVerdict verdict={verdict} ariaLabel="Verdetto sull'allocazione" />
         </div>
+        {/* This page only READS the assets (the branch also serves derived data not yet ready): Patrimonio owns them. */}
+        {!hasAssets && (
+          <div className="pt-3">
+            <Button asChild variant="outline" className={EMPTY_OWNER_LINK_CLASS}>
+              <Link href="/dashboard/assets">Apri Patrimonio</Link>
+            </Button>
+          </div>
+        )}
         {mobileAction}
       </PageContainer>
     );
