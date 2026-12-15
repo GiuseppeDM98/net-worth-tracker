@@ -731,7 +731,7 @@ describe('dashboardOverviewService — one round of reads, the write after the r
     });
 
     it('launches every read in the same round, the degradable ones included', async () => {
-      // Hold the assets read open: in one round the other six are already in flight while it waits.
+      // Hold the assets read open: in one round every other read is already in flight while it waits.
       // Seen red by awaiting the required Promise.all before the settled reads; a falsification that
       // calls getAssetsForUser a SECOND time stays green (that call is not the held one).
       let releaseAssets: (value: unknown) => void = () => {};

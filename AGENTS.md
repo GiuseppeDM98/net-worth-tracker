@@ -591,7 +591,7 @@ file used to carry.
 - `Skeleton` is the only muted placeholder; a toast's severity is the icon and a 2px rule, never a `bg-*/10` surface;
   a failed WRITE speaks `describeWriteError`, never `(err as Error).message`.
 - Il resto — why `loading` wins over `failed`, `canRetry`/`onRetry`, the decorative `isError` branch, the `compact`
-  reassurance rule, reduced motion vs content, the 21 surfaces — in `doc/guide/stati.md`.
+  reassurance rule, reduced motion vs content, the surfaces, adding one — in `doc/guide/stati.md`.
 
 ### Dialog e form trasversali → `doc/guide/dialog.md`
 - A modal is a tile lifted off the page (DESIGN.md → The Modal-Is-A-Tile Rule): `ResponsiveModal` owns the shell, a
