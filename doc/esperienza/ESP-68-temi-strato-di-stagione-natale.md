@@ -15,9 +15,10 @@
   `contexts/ColorThemeContext.tsx:65-84` reads and writes one key, `COLOR_THEME_STORAGE_KEY`, and the script in
   `<head>` (`lib/constants/colorTheme.ts:80-92`, inlined at `app/layout.tsx:112`) sets `data-theme` and
   `data-costume` only.
-- **The person's preferences hold one field.** `UserPreferences` is `{ colorTheme? }`
-  (`lib/services/userPreferencesService.ts:11-13`); `firestore.rules:276-280` lets the owner of
-  `userPreferences/{uid}` write any field, so a second one needs no rule (never the demo: `ownerCanWrite` refuses
+- **The person's preferences hold two fields.** `UserPreferences` is `{ colorTheme?, primiPassiHidden? }`
+  (`lib/services/userPreferencesService.ts › UserPreferences`; the second since 2026-12-15, the Panoramica's
+  «Nascondi»); `firestore.rules:276-280` lets the owner of `userPreferences/{uid}` write any field, so a third one
+  needs no rule (never the demo: `ownerCanWrite` refuses
   its token's claim `demo` since 2026-12-07).
 - **The shell has the three places and none is drawn on.** `<main id="page-main">` is the page's scroller, with
   16px of padding and 20px from `desktop:` (`app/dashboard/layout.tsx:90-97`); every page tile is a

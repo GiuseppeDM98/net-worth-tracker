@@ -175,7 +175,8 @@ test.describe('Panoramica, composed for a tablet', () => {
 // open tile across both columns, in landscape the index holding the open tile alone and the verdict without its strip;
 // once a step is done the tile is the index's first row, with its aside. The flags are written whole (`patchOverview`
 // merges onto the base account's, whose steps are all done). Seen red with `WIDE_CELL_CLASS` dropped from the
-// first-run cell (half the grid at 768) and with `PageRest` rendered on the first-run screen.
+// first-run cell (half the grid at 768), with `PageRest` rendered on the first-run screen and, at 768 too, with the
+// other cells rendered on it (2026-12-15).
 test.describe('«Primi passi», composed for a tablet', () => {
   const UNTOUCHED = { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false };
   const ONE_HELD = { assetCount: 1, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, snapshotCount: 0, hasExpenses: false };
@@ -187,6 +188,8 @@ test.describe('«Primi passi», composed for a tablet', () => {
     await expect(primiPassi(page).getByRole('link', { name: 'Comincia' })).toBeVisible();
     await expect(page.getByText('Il resto della pagina')).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Le cifre del verdetto' })).toHaveCount(0);
+    // No other row at either orientation (2026-12-15: at 768 only the width was asserted).
+    await expect(page.getByRole('region', { name: 'Sintesi patrimoniale' })).toHaveCount(0);
     if (isLandscape(page)) {
       // The index (the cell's parent) holds the tile's cell alone.
       const children = await primiPassi(page).locator('xpath=../..').evaluate((index) => index.children.length);

@@ -9,7 +9,8 @@
  * in the header while the fresh read is in flight (`lib/hooks/useFreshness.ts`).
  *
  * The ALLOWLIST is the safety: only the owner's own collections, read through the hooks of
- * AGENTS.md § React Query and Derived State, are persisted. What stays out: the assistant's threads
+ * AGENTS.md § React Query and Derived State, and the viewer's own preferences document (2026-12-15)
+ * are persisted. What stays out: the assistant's threads
  * and contexts (they change on every message), the benchmark/FX/ECB series (a server cache already
  * holds them; the BTP's yield is the exception, below), the Esposizione's Yahoo profiles (same), the budget history — and EVERYTHING of
  * the demo account, whose data is shared by every visitor and must not land in a visitor's browser
@@ -62,8 +63,9 @@ export function isQueryPersistenceEnabled(flagValue: string | undefined = proces
 }
 
 /**
- * The key prefixes that are persisted, each followed IN THE KEY by the owner's uid
- * (`lib/query/queryKeys.ts`): `['assets', uid]`, `['dashboard', 'overview', uid]`, … A longer key
+ * The key prefixes that are persisted, each followed IN THE KEY by the uid whose data it is — the
+ * owner's, or the viewer's own for `user-preferences` (2026-12-15) — (`lib/query/queryKeys.ts`):
+ * `['assets', uid]`, `['dashboard', 'overview', uid]`, … A longer key
  * under one of them — a per-fund contribution list, the mortgage instalments under the assets key,
  * a snapshot range, a window of the expenses (`lib/utils/expenseWindows.ts`) — is persisted with its prefix.
  */

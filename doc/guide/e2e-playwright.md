@@ -237,7 +237,9 @@
   account run in any order, on any worker), and plants and removes its own rows as before (the tests of a file run in
   order in one worker: `fullyParallel` is off). A fixed sleep is not a wait: `e2e/atRest.ts` has the conditions
   (`atRest`, `afterIdle`, `settledScrollTop`, `settledBox`), and a `waitForTimeout` that IS the gesture under test
-  says so where it stands. The measures and the wiring: doc/guide/e2e-suite.md § The suite's speed. **Give the suite its OWN fixture**, tuned so the
+  says so where it stands. Boxes read on a grid's entrance cascade wait on the PAGE at rest, never on two cells: the
+  later cells move later (2026-12-15, `e2e/overview.spec.ts`, «Primi passi» beside THE tile read Composizione 13 px
+  high on `next dev`). The measures and the wiring: doc/guide/e2e-suite.md § The suite's speed. **Give the suite its OWN fixture**, tuned so the
   thing under test is on screen at all (Analisi dates every expense to January so its figures are exact in any month;
   Coast picks the RITA long-unemployment variant because the ordinary unlock falls past the projection) and say so in
   the file. `e2e/global-setup.ts` runs every seed on EVERY invocation, in every worker's project, side by side since
