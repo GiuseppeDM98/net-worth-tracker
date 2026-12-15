@@ -305,9 +305,17 @@ doc/guide/primi-passi.md); l'evento cashflow:add-expense non apre più il dialog
 uno dei tre rami vuoti (Rendimenti, Hall of Fame, Allocazione) non è più dove lo descrive il § 1;
 createCategory non restituisce più l'id; mobile:budget diventa rosso su Tracciamento.
 
-Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori; la fase F è mia. Un branch, un commit,
+Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori; la F è automatica (sotto). Un branch, un commit,
 solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa. A commit in develop,
 ricordami la PR develop → main (regola dell'indice § 8).
+
+Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
+WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
+base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
+fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
+fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
+schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
+spaziatrice per alternarle sullo stesso punto.
 ```
 
 Model: **Sonnet 5.5**, effort **medium** — an S/M spec on one area at a time, no shared contract (one optional

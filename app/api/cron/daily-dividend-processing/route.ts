@@ -14,7 +14,7 @@ import { getItalyDayBoundsUtc } from '@/lib/utils/dateHelpers';
  * GET /api/cron/daily-dividend-processing
  *
  * Daily automated dividend processing cron job
- * Scheduled execution: 00:00 UTC via Vercel Cron
+ * Scheduled execution: 18:00 UTC (19:00 CET / 20:00 CEST) via Vercel Cron (vercel.json)
  *
  * Three-Phase Architecture (see dividendProcessor.ts for implementation):
  *   Phase 1: Dividend Discovery — scrapes Borsa Italiana, 60-day lookback

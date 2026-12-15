@@ -31,6 +31,7 @@ import {
   type OverviewVerdictInput,
 } from '@/lib/utils/overviewNarrative';
 import { monthSavingsRate } from '@/lib/utils/overviewSummary';
+import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
 import { articleForPercent } from '@/lib/utils/patrimonioNarrative';
 import { meaningfulSavingsRate, readSavings, type SavingsReading } from '@/lib/utils/savingsRate';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
@@ -325,6 +326,7 @@ export function toNoContextVerdictInput(overview: DashboardOverviewPayload, mont
     monthFlows: overview.monthFlows ?? null,
     topMover: overview.topMovers?.[0] ?? null,
     sales: overview.monthSales ?? null,
+    nothingRecorded: resolvePrimiPassi(overview.flags)?.nothingRecorded ?? false,
   };
 }
 

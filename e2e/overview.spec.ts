@@ -112,3 +112,62 @@ test.describe('the hero on «3M» draws the archive’s days', () => {
     await expect.poll(segments).toBe(2);
   });
 });
+
+// An account with nothing recorded (2026-12-14, DESIGN.md → The Absence-Has-Three-Names Rule): the verdict, THE tile
+// and the Cashflow tile say «nothing recorded» instead of 0,00 €; a payload without the five flags (an older summary,
+// a restored cache) renders as before; an instrument created and never bought keeps its measured zero. Seen red on
+// 2026-12-14 with `nothingRecorded` passed to the verdict only, with an absent `hasExpenses` read as false, and with
+// `nothingRecorded` derived from `instrumentHeldCount`.
+test.describe('an account with nothing recorded', () => {
+  const EMPTY_MONTH = {
+    ...BASE_EXPENSE_STATS,
+    currentMonth: { income: 0, expenses: 0, net: 0, expensesScheduled: 0, incomeScheduled: 0 },
+    previousMonth: { income: 0, expenses: 0, net: 0 },
+    delta: { income: 0, expenses: 0, net: 0 },
+    topExpenseCategories: [],
+    topIncomeCategories: [],
+  };
+  const scenario = (flags: Record<string, unknown>) => ({
+    metrics: { totalValue: 0 },
+    variations: { monthly: null, yearly: null },
+    expenseStats: EMPTY_MONTH,
+    flags,
+  });
+  const ZERO = /0,00\s?€/;
+
+  test('account senza strumenti: the three tiles say nothing was recorded, with no 0,00 €', async ({ page }) => {
+    await patchOverview(page, scenario({ assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false }));
+    await openOverview(page);
+
+    const verdict = page.getByRole('region', { name: 'Verdetto del mese' });
+    await expect(verdict).toContainText('Non hai ancora registrato nessuno strumento.');
+    await expect(verdict).not.toContainText(ZERO);
+    const theTile = page.getByRole('region', { name: 'Patrimonio' });
+    await expect(theTile).toContainText('Nessuno strumento registrato.');
+    await expect(theTile).not.toContainText(ZERO);
+    const cashflow = page.getByRole('region', { name: /^Cashflow/ });
+    await expect(cashflow).toContainText('Nessun movimento registrato.');
+    await expect(cashflow).not.toContainText(/0\s?€/);
+  });
+
+  test('payload senza i nuovi flag: the page of before, the measured zeros', async ({ page }) => {
+    await patchOverview(page, scenario({ assetCount: 0 }), { dropFlags: true });
+    await openOverview(page);
+
+    await expect(page.getByRole('region', { name: 'Verdetto del mese' }).locator('p')).toContainText(/Il patrimonio vale 0,00\s?€\./);
+    await expect(page.getByRole('region', { name: 'Patrimonio' })).not.toContainText('Nessuno strumento registrato.');
+    const cashflow = page.getByRole('region', { name: /^Cashflow/ });
+    await expect(cashflow).not.toContainText('Nessun movimento registrato.');
+    await expect(cashflow.getByText(/^0\s?€$/)).toHaveCount(3);
+  });
+
+  test('creato, mai comprato: the measured zero of an instrument at quantity 0', async ({ page }) => {
+    await patchOverview(page, scenario({ assetCount: 0, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false }));
+    await openOverview(page);
+
+    await expect(page.getByRole('region', { name: 'Verdetto del mese' }).locator('p')).toContainText(/Il patrimonio vale 0,00\s?€\./);
+    const theTile = page.getByRole('region', { name: 'Patrimonio' });
+    await expect(theTile).not.toContainText('Nessuno strumento registrato.');
+    await expect(theTile).toContainText(ZERO);
+  });
+});

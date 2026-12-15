@@ -508,3 +508,24 @@ describe('selectResourceBar', () => {
     expect(bar({}, { totalValue: 0 })).toEqual([]);
   });
 });
+
+// An account whose expenses were never written (`flags.hasExpenses === false`, 2026-12-14): the Cashflow row
+// follows its tile — «nessun movimento registrato», no month-end answer — even though `expenseStats` holds the
+// zeros of an empty month. Seen red (2026-12-14) with the gate read from `expenseStats` instead of the flag.
+describe('the Cashflow row of an account with no row ever written', () => {
+  const CALENDAR = { dayOfMonth: 15, daysInMonth: 30 };
+
+  it('says «nessun movimento registrato» and answers nothing when the probe says no row exists', () => {
+    const overview = makeOverview();
+    expect(describeOverviewAsides(overview, false)[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun movimento registrato');
+    expect(describeOverviewClosedAnswers(overview, CALENDAR, false)[OVERVIEW_SECTION_IDS.cashflow]).toBeNull();
+  });
+
+  it("keeps today's words and answer when the flag is absent or true", () => {
+    const overview = makeOverview();
+    expect(describeOverviewAsides(overview)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
+    expect(describeOverviewAsides(overview, true)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
+    expect(describeOverviewClosedAnswers(overview, CALENDAR)[OVERVIEW_SECTION_IDS.cashflow]).not.toBeNull();
+    expect(describeOverviewAsides(makeOverview({ expenseStats: null }))[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun dato questo mese');
+  });
+});

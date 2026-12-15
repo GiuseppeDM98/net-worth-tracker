@@ -155,6 +155,28 @@ export interface DashboardOverviewPayload {
     hasTERTracking: boolean;
     hasStampDuty: boolean;
     currentMonthSnapshotExists: boolean;
+    /**
+     * Every asset DOCUMENT of the account, the ones at quantity 0 included (`assetCount` counts only what is
+     * held). Absent on a summary computed before source version 28: unknown, never 0.
+     */
+    assetDocCount?: number;
+    /**
+     * The asset documents that are not a `loan`: a debt is never the account's first instrument. Absent on an
+     * older summary.
+     */
+    instrumentDocCount?: number;
+    /**
+     * Of those, the ones at a quantity other than 0 — `!== 0`, not `> 0`: a current account in the red is held.
+     * Absent on an older summary.
+     */
+    instrumentHeldCount?: number;
+    /** The monthly snapshots stored, the current month's and the test ones included. Absent on an older summary. */
+    snapshotCount?: number;
+    /**
+     * A row of any type exists in `expenses`. Absent on an older summary AND when the probe failed: unknown,
+     * never «none» (DESIGN.md → The Absence-Has-Three-Names Rule: a failed read is not an empty account).
+     */
+    hasExpenses?: boolean;
   };
   freshness: {
     source: 'materialized_summary' | 'live_recompute';

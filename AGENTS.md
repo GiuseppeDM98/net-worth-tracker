@@ -366,7 +366,7 @@ file used to carry.
 - `topMovers`/`marketEffect` are MARKET return, never the user's flows: `[]` when the previous snapshot has no `byAsset`, `null` when not attributable (≠ measured 0).
 - Every sentence comes from `overviewNarrative.ts`; a falling month blames the market only when `marketEffect < 0`. `resolveDeclineCause` (`lib/utils/periodSales.ts`) is the ONE decision for Panoramica, Patrimonio and the email (the tax in the headline, 2026-09-13), `resolveTaxedGrowth` its twin for a month that did NOT fall (2026-09-19).
 - A driver subject missing from `CLASS_SUBJECTS` drops the clause, never prints itself; the page has no «Dettaglio» of its own.
-- Il resto — the mobile composition (§ Composizione mobile), `salesNarrative.ts` (the shared words), the tax headlines, the month's split and the user's money outside the cashflow it names (`monthFlows`: pension contributions, principal repaid per debt — 2026-10-14), the trade-aware market, the lived savings rate, the category deep link, the hero (daily 3M, step-down), the superseded-pattern rule, the Italian-copy trap — in `doc/guide/panoramica.md`.
+- Il resto — the mobile composition (§ Composizione mobile), `salesNarrative.ts` (the shared words), the tax headlines, the month's split and `monthFlows` (pension paid in, principal repaid — 2026-10-14), the first steps' flags (`primiPassi.ts`; absent = unknown), the trade-aware market, the lived savings rate, the category deep link, the hero (daily 3M, step-down), the superseded-pattern rule, the Italian-copy trap — in `doc/guide/panoramica.md`.
 
 ### Patrimonio · Asset Pricing, FX and Assets → `doc/guide/patrimonio.md`
 - "Does this asset have a market price?" is ONE rule in `assetPricing.ts` (`hasMarketPrice`/`requiresManualPricing`); a new hand-valued type goes in `MANUALLY_VALUED_TYPES` and nowhere else.
@@ -585,13 +585,13 @@ file used to carry.
 
 ### Stati: caricamento, vuoto, zero, errore → `doc/guide/stati.md`
 - An absence has three names — `missing` · `zero` · `failed` (`AbsenceKind`, `lib/utils/statesNarrative.ts`) — and a
-  failed read is checked BEFORE the empty branch, always: every query defaults to `[]`/`undefined`.
+  failed read is checked BEFORE the empty branch: every query defaults to `[]`/`undefined`; an absent flag is unknown.
 - `resolveSurfaceState({ loading, failed })` is the ONE decision on a surface's state; never `loading || !data`.
 - `describeReadFailure` requires its `consequence`; a service must not swallow its failure into zeros.
 - `Skeleton` is the only muted placeholder; a toast's severity is the icon and a 2px rule, never a `bg-*/10` surface;
   a failed WRITE speaks `describeWriteError`, never `(err as Error).message`.
 - Il resto — why `loading` wins over `failed`, `canRetry`/`onRetry`, the decorative `isError` branch, the `compact`
-  reassurance rule, reduced motion vs content, the 20 surfaces and the twenty-first — in `doc/guide/stati.md`.
+  reassurance rule, reduced motion vs content, the 21 surfaces — in `doc/guide/stati.md`.
 
 ### Dialog e form trasversali → `doc/guide/dialog.md`
 - A modal is a tile lifted off the page (DESIGN.md → The Modal-Is-A-Tile Rule): `ResponsiveModal` owns the shell, a

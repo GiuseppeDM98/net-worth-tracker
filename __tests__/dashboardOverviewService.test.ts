@@ -16,6 +16,7 @@ const {
   snapshotsGetMock,
   settingsDocGetMock,
   expensesGetMock,
+  expensesProbeGetMock,
   goalDocGetMock,
   assetTransactionsGetMock,
   pensionContributionsGetMock,
@@ -28,6 +29,8 @@ const {
   snapshotsGetMock: vi.fn(),
   settingsDocGetMock: vi.fn(),
   expensesGetMock: vi.fn(),
+  // The one-document probe «was a row ever written?»: none by default; the first steps' tests set it.
+  expensesProbeGetMock: vi.fn(async () => ({ empty: true })),
   goalDocGetMock: vi.fn(),
   // An empty ledger by default (clearAllMocks keeps the implementation); one test fills it.
   assetTransactionsGetMock: vi.fn(async () => ({ docs: [] as unknown[] })),
@@ -104,6 +107,9 @@ vi.mock('@/lib/firebase/admin', () => ({
                   get: expensesGetMock,
                 })),
               })),
+            })),
+            limit: vi.fn(() => ({
+              get: expensesProbeGetMock,
             })),
           })),
         };
@@ -740,9 +746,92 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       expect(pensionContributionsGetMock).toHaveBeenCalledTimes(1);
       expect(assetTransactionsGetMock).toHaveBeenCalledTimes(1);
       expect(expensesGetMock).toHaveBeenCalledTimes(2);
+      expect(expensesProbeGetMock).toHaveBeenCalledTimes(1);
 
       releaseAssets({ docs: [cashAsset] });
       await expect(pending).resolves.toMatchObject({ freshness: { source: 'live_recompute' } });
+    });
+  });
+
+  describe('the first steps of a new account (flags read by lib/utils/primiPassi.ts)', () => {
+    const assetDoc = (id: string, type: string, assetClass: string, quantity: number, currentPrice: number) => ({
+      id,
+      data: () => ({
+        userId: 'user-1', ticker: id.toUpperCase(), name: id, type, assetClass, currency: 'EUR',
+        quantity, currentPrice, isLiquid: type === 'cash',
+        lastPriceUpdate: new Date('2026-04-06T09:00:00.000Z'), createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-04-06T09:00:00.000Z'),
+      }),
+    });
+    const snapshotDoc = (month: number) => ({
+      id: `user-1-2026-${month}`,
+      data: () => ({ userId: 'user-1', year: 2026, month, totalNetWorth: 1000, liquidNetWorth: 1000, illiquidNetWorth: 0, byAssetClass: {}, byAsset: [], assetAllocation: {} }),
+    });
+
+    beforeEach(() => {
+      // An ETF created and never bought, an ETF held, a current account in the red, a mortgage.
+      assetsGetMock.mockResolvedValue({
+        docs: [
+          assetDoc('etf-empty', 'etf', 'equity', 0, 100),
+          assetDoc('etf-held', 'etf', 'equity', 10, 100),
+          assetDoc('conto', 'cash', 'cash', -200, 1),
+          assetDoc('mutuo', 'loan', 'realestate', 1, -50000),
+        ],
+      });
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotDoc(1), snapshotDoc(2), snapshotDoc(3)] });
+    });
+
+    it('counts every asset document, the instruments apart from the loan, the held ones and every snapshot', async () => {
+      expensesProbeGetMock.mockResolvedValueOnce({ empty: false });
+
+      const result = await getDashboardOverview('user-1');
+
+      expect(result.flags).toMatchObject({
+        assetCount: 2,
+        assetDocCount: 4,
+        instrumentDocCount: 3,
+        instrumentHeldCount: 2,
+        snapshotCount: 3,
+        hasExpenses: true,
+      });
+    });
+
+    it('reads «no row ever» as false when the probe answers empty', async () => {
+      expensesProbeGetMock.mockResolvedValueOnce({ empty: true });
+
+      const result = await getDashboardOverview('user-1');
+
+      expect(result.flags.hasExpenses).toBe(false);
+    });
+
+    it('leaves hasExpenses out, in the payload and in the stored summary, when the probe fails', async () => {
+      expensesProbeGetMock.mockRejectedValueOnce(new Error('probe down'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const result = await getDashboardOverview('user-1');
+      await afterCallbacks[0]();
+
+      expect(result.freshness.source).toBe('live_recompute');
+      expect('hasExpenses' in result.flags).toBe(false);
+      const stored = overviewSummaryDocCreateMock.mock.calls[0][0] as { payload: { flags: Record<string, unknown> } };
+      expect('hasExpenses' in stored.payload.flags).toBe(false);
+      expect(stored.payload.flags.assetDocCount).toBe(4);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('hasExpenses left out'), expect.anything());
+      warn.mockRestore();
+    });
+
+    it('pins the source version at 28 and recomputes a summary stored at 27', async () => {
+      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(28);
+      const now = new Date('2026-04-15T13:00:00.000Z');
+      overviewSummaryDocGetMock.mockResolvedValue({
+        exists: true,
+        updateTime: STALE_SUMMARY_UPDATE_TIME,
+        data: () => ({ ...storedSummary(now).data(), sourceVersion: 27 }),
+      });
+
+      const result = await getDashboardOverview('user-1', { now });
+
+      expect(result.freshness.source).toBe('live_recompute');
+      expect(result.flags.snapshotCount).toBe(3);
     });
   });
 

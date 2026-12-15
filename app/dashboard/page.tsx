@@ -47,6 +47,7 @@ import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { describeCategoryShare } from '@/lib/utils/cashflowNarrative';
 import { describeSnapshotOverwrite } from '@/lib/utils/dialogNarrative';
+import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
 import { resolveCenteredModalOrigin } from '@/lib/utils/modalOrigin';
 import type { DashboardOverviewCategoryAmount } from '@/types/dashboardOverview';
 import { cn } from '@/lib/utils';
@@ -293,6 +294,8 @@ export default function DashboardPage() {
     [overview],
   );
 
+  // The first steps of a new account, from the payload's flags; null (unknown) renders the page as before.
+  const primiPassi = useMemo(() => resolvePrimiPassi(overview?.flags), [overview]);
   const verdictInput = useMemo<OverviewVerdictInput | null>(() => {
     if (!overview) return null;
     // The verdict judges the cashflow already happened; the Cashflow tile keeps the whole month.
@@ -309,8 +312,9 @@ export default function DashboardPage() {
       monthFlows: overview.monthFlows ?? null,
       topMover: overview.topMovers?.[0] ?? null,
       sales: overview.monthSales ?? null,
+      nothingRecorded: primiPassi?.nothingRecorded ?? false,
     };
-  }, [overview, today.month, totalValue, savingsRate]);
+  }, [overview, today.month, totalValue, savingsRate, primiPassi]);
   const verdict = useMemo(() => (verdictInput ? buildOverviewVerdict(verdictInput) : null), [verdictInput]);
 
   // ─── Snapshot handlers ────────────────────────────────────────────────────────
@@ -445,9 +449,9 @@ export default function DashboardPage() {
 
   // ─── The phone composition (2026-10-11) ───────────────────────────────────────────
   const strip = selectOverviewStrip(overview);
-  const asides = describeOverviewAsides(overview);
+  const asides = describeOverviewAsides(overview, overview.flags.hasExpenses);
   // What each closed row answers in the landscape index (2026-10-16): figures the strip and THE tile do not print.
-  const rowAnswers = describeOverviewClosedAnswers(overview, today);
+  const rowAnswers = describeOverviewClosedAnswers(overview, today, overview.flags.hasExpenses);
   const restCollapse = sections.collapse(VERDICT_REST_SECTION);
   // No «Il perché» when a binding clause (the tax on a sale) cancels the cut: the paragraph is whole.
   const hasRest = splitVerdict(verdict).rest.length > 0;
@@ -564,6 +568,7 @@ export default function DashboardPage() {
               assetCount={overview.flags.assetCount}
               hasCurrentMonthSnapshot={overview.flags.currentMonthSnapshotExists}
               liftedFigures={liftedFigures}
+              nothingRecorded={primiPassi?.nothingRecorded ?? false}
             />
           </motion.div>
 
@@ -586,7 +591,7 @@ export default function DashboardPage() {
             variants={cardItem}
             className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(OVERVIEW_SECTION_IDS.cashflow), 'desktop:col-span-4')}
           >
-            {expenseStats ? (
+            {expenseStats && overview.flags.hasExpenses !== false ? (
               <CashflowTile
                 expenseStats={expenseStats}
                 month={today.month}
@@ -598,14 +603,17 @@ export default function DashboardPage() {
                 asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
               />
             ) : (
-              // `expenseStats: null` is a month with no rows OR a failed read of the expenses: the
-              // payload cannot tell them apart (doc/guide/panoramica.md § Per-page blind spots).
+              // Two absences, two sentences: no row was ever written (the probe says so), or the month's
+              // expenses could not be read (`expenseStats` is null ONLY on a failed read: `buildExpenseStats`
+              // returns zeros on an empty month).
               <OverviewTile
                 eyebrow="Cashflow"
                 collapse={sections.collapse(OVERVIEW_SECTION_IDS.cashflow)}
                 asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
               >
-                <p className="mt-3 text-[13px] text-muted-foreground">Nessun dato questo mese.</p>
+                <p className="mt-3 text-[13px] text-muted-foreground">
+                  {overview.flags.hasExpenses === false ? 'Nessun movimento registrato.' : 'Nessun dato questo mese.'}
+                </p>
               </OverviewTile>
             )}
           </motion.div>
