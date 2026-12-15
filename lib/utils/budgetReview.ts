@@ -51,7 +51,7 @@ export interface BudgetReviewLine {
   period: BudgetPeriod;
   /** The item's amount today. */
   current: number;
-  /** The amount changed during the year (budgetHistory): the reason says «il budget di oggi». */
+  /** The amount or the period changed during the year (budgetHistory): the reason says «il budget di oggi». */
   currentIsTodays: boolean;
   /** Months counted, ending in December. */
   counted: number;
@@ -110,7 +110,7 @@ export interface BudgetReviewInput {
   categories: readonly ExpenseCategory[];
   /** Every row of `year` and of `year − 1` (Italian years), as read: any type, payoffs included. */
   expenses: readonly Expense[];
-  /** Items whose amount changed during `year` (budgetHistory); empty when the history is missing. */
+  /** Items whose amount or period changed during `year` (budgetHistory); empty when the history is missing. */
   changedItemIds: ReadonlySet<string>;
 }
 

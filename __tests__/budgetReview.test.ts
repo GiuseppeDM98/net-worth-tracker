@@ -49,7 +49,7 @@ const lineOf = (result: BudgetReview, itemId: string): BudgetReviewLine => {
 // The account already had rows the year before: all twelve months of YEAR are counted.
 const WITH_PREVIOUS_YEAR = { stipendio: flat(2000) };
 
-describe('the monthly amount — coverage (U1)', () => {
+describe('the monthly amount — coverage', () => {
   // Nine of the twelve months at or under 372: the ninth sorted month, rounded up to 10 €, is 380.
   const MONTHS = [300, 310, 320, 330, 340, 350, 360, 370, 372, 400, 410, 420];
 
@@ -74,7 +74,7 @@ describe('the monthly amount — coverage (U1)', () => {
   });
 });
 
-describe('the monthly thresholds — 20 € AND 15% (U2)', () => {
+describe('the monthly thresholds — 20 € AND 15%', () => {
   const result = review({
     items: [
       budgetItem({ id: 'b-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 370 }),
@@ -98,7 +98,7 @@ describe('the monthly thresholds — 20 € AND 15% (U2)', () => {
   });
 });
 
-describe('the annual amount — the total rounded up to 50 € (U3)', () => {
+describe('the annual amount — the total rounded up to 50 €', () => {
   const annual = (id: string, categoryId: string, name: string) =>
     budgetItem({ id, categoryId, categoryName: name, amount: 2400, period: 'annual' });
 
@@ -126,7 +126,7 @@ describe('the annual amount — the total rounded up to 50 € (U3)', () => {
   });
 });
 
-describe('the year-before guard (U4)', () => {
+describe('the year-before guard', () => {
   const item = budgetItem({ id: 'b-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 400 });
 
   it('keeps 400 € when the year asks 300 € and the year before asked 380 €', () => {
@@ -151,7 +151,7 @@ describe('the year-before guard (U4)', () => {
   });
 });
 
-describe('the six-month floor and the budget with no spending (U5)', () => {
+describe('the six-month floor and the budget with no spending', () => {
   it('proposes nothing on five counted months: every line too short, no new budget', () => {
     const fromAugust = (amount: number) => [0, 0, 0, 0, 0, 0, 0, amount, amount, amount, amount, amount];
     const result = review({
@@ -178,7 +178,7 @@ describe('the six-month floor and the budget with no spending (U5)', () => {
   });
 });
 
-describe('the seasonal facts (U6)', () => {
+describe('the seasonal facts', () => {
   const result = review({
     items: [
       budgetItem({ id: 's-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 100 }),
@@ -210,7 +210,7 @@ describe('the seasonal facts (U6)', () => {
   });
 });
 
-describe('what the measure leaves out, and the year edges (U7)', () => {
+describe('what the measure leaves out, and the year edges', () => {
   const result = review({
     items: [
       budgetItem({ id: 'b-auto', categoryId: 'auto', categoryName: 'Auto Narvalo', amount: 300 }),
@@ -251,7 +251,7 @@ describe('what the measure leaves out, and the year edges (U7)', () => {
   });
 });
 
-describe('the new budgets (U8)', () => {
+describe('the new budgets', () => {
   const newCategories = (result: BudgetReview) => result.proposals.flatMap((proposal) => (proposal.kind === 'new' ? [proposal.line] : []));
   const months = (count: number, amount: number) => [...new Array(count).fill(amount), ...new Array(12 - count).fill(0)];
 
@@ -306,7 +306,7 @@ describe('the new budgets (U8)', () => {
   });
 });
 
-describe('the review window (U12)', () => {
+describe('the review window', () => {
   it('is closed on 1–3 January, due from 4 January to the end of February, open otherwise', () => {
     expect(budgetReviewWindow('2027-01-01')).toBe('closed');
     expect(budgetReviewWindow('2027-01-03')).toBe('closed');

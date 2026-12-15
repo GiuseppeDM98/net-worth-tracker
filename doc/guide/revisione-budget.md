@@ -84,7 +84,9 @@
   new monthly sum rounded up to 10 € (`ceilingNeededFor`, the sum of `validateBudgetAllocation`: monthly expense
   budgets, sub-categories and annual budgets out), returned as `raisedOverallTo`; the sentence is
   `describeBudgetReviewCeiling`. An annual change never moves it; with no ceiling there is nothing to lift.
-  `BudgetItemDialog` keeps its own headroom check.
+  `BudgetItemDialog` keeps its own headroom check and its own suggestion for a new budget (`getDefaultAmount`, one
+  year ÷ 12): moving the dialog onto `MoneyField` or giving it the review's reasoned amount is not planned
+  (2026-12-05).
 
 ## The sentences
 

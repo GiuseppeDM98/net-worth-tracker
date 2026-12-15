@@ -64,9 +64,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   calendario sei al 65%», `describeRemainingCaption` says «tolte le spese in calendario». With `scheduled === 0` every
   sentence is the old one with «speso» in place of «usato».
 - **Every number is born in `lib/utils/budgetSummary.ts`** (`summarizeCeiling`, `summarizeIncomeTargets`,
-  `summarizeAnnualBudgets`, `buildCategoryRows`, `buildSpendingHistory`, `summarizeAlerts`), every sentence in
-  `budgetNarrative.ts` (`buildBudgetVerdict` and the `describe*` readings; the settings' copy too —
-  `describeCeilingSetting`, `ALERTS_SETTING_*`, `CEILING_SETTING_*`). Articles follow the printed figure
+  `summarizeAnnualBudgets`, `buildCategoryRows`, `buildSpendingHistory`, `summarizeAlerts`; the yearly review's in
+  `budgetReview.ts`, doc/guide/revisione-budget.md), every sentence in `budgetNarrative.ts` (`buildBudgetVerdict`
+  and the `describe*` readings; the settings' copy too — `describeCeilingSetting`, `ALERTS_SETTING_*`,
+  `CEILING_SETTING_*` —, and the review's). Articles follow the printed figure
   (`articleForPercent`, `atThePercent` — «al 71%», «all'8%», «allo 0%»), and the gap in the verdict is measured on
   the projection AS PRINTED (3494,5 € prints 3495 €, so the gap is 505 €, not 506).
 - **The calendar mark is the reading** (`BudgetTrack`): every expense track carries today's share of its window
