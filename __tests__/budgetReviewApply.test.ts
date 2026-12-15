@@ -24,7 +24,7 @@ const change = (itemId: string, expectedAmount: number, amount: number) => ({ ki
 const addition = (categoryId: string, period: 'monthly' | 'annual', amount: number) =>
   ({ kind: 'new' as const, categoryId, categoryName: 'Bollette Okapi', period, amount, newItemId: 'b-new' });
 
-describe('the refusals on a configuration that moved (U10)', () => {
+describe('the refusals on a configuration that moved', () => {
   const config = { items: ITEMS, overallMonthlyAmount: 2000 };
 
   it('changes the one amount and leaves every other field intact', () => {
@@ -72,7 +72,7 @@ describe('the refusals on a configuration that moved (U10)', () => {
   });
 });
 
-describe('the ceiling as a consequence (U11)', () => {
+describe('the ceiling as a consequence', () => {
   it('leaves the ceiling alone when the raise fits', () => {
     const result = applyBudgetReviewProposal({ items: ITEMS, overallMonthlyAmount: 2000 }, change('b-alim', 400, 500));
     expect(result).toMatchObject({ status: 'ok', overallMonthlyAmount: 2000, raisedOverallTo: null });

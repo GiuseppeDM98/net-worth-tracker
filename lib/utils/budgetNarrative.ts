@@ -2,9 +2,11 @@
  * The words of Cashflow › Budget: the verdict that answers «sto rispettando il budget?»
  * before any number, and the one-line reading under each tile.
  *
- * Design: every function is pure and returns a `Narrative` (segments with `mono`/`sign`), so
- * the component sets figures in Geist Mono and colours them by sign while the prose stays
- * prose; no component writes copy. Each phrasing is pinned by a test. The Narrative Honesty
+ * Design: every function is pure; the page's readings return a `Narrative` (segments with
+ * `mono`/`sign`), so the component sets figures in Geist Mono and colours them by sign while
+ * the prose stays prose, and the rest returns plain strings — the dialogs' copy and, since
+ * 2026-12-15, the yearly review's sentences (§ «Revisione annuale», read by a card and a model
+ * prompt); no component writes copy. Each phrasing is pinned by a test. The Narrative Honesty
  * Rule holds throughout: the horizon is ALWAYS named (the month, «a fine mese», «da inizio
  * anno»), a projection says «al ritmo attuale», and a clause the data cannot support is
  * dropped — no pace in the first days of the month, no ceiling → the question passes to the

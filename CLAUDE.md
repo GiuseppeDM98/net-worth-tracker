@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-15): **the yearly budget review's rule** — `buildBudgetReview`, `applyBudgetReviewProposal` and the review's sentences in `budgetNarrative.ts`, pure and with no reader yet; four sentences reworded with the owner (doc/guide/revisione-budget.md); the guided tour, automated on the mirror, done and closed (the Budget tab unchanged). Open: doc/esperienza/ (README § 6). Next: retire ESP-05.
+- Latest (2026-12-15): **the yearly budget review's rule, retired** — `buildBudgetReview`, `applyBudgetReviewProposal` and the review's sentences read against the merged code and kept, still with no reader (doc/guide/revisione-budget.md); text only, no code corrected. Open: doc/esperienza/ (README § 6). Next: ESP-06, the review's data.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
