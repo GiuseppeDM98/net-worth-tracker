@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The card of a guided path outside the Consulente (DESIGN.md → The Path-Scene Rule): Compravendita and
- * the plan of accumulation render it, so the reader learns one shape. One 720px tile per screen: the
+ * The card of a guided path outside the Consulente (DESIGN.md → The Path-Scene Rule): every such path
+ * renders it (Compravendita, the plan of accumulation, the first steps since 2026-12-15), so the reader learns one shape. One 720px tile per screen: the
  * eyebrow «Passo n di N · tema», the question as the headline, one help line, the controls, the footer
  * with «Indietro», «Ricomincia» and one primary button. No rail and no slide — those are the
  * Consulente's, whose wizard imports only the three class constants.

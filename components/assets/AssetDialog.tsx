@@ -517,8 +517,9 @@ interface AssetDialogProps {
   onClose: () => void;
   asset?: Asset | null;
   /**
-   * Opens the TransactionDialog for a ledger asset from the edit-mode read-only summary block
-   * ("Registra operazione"). Only wired where a TransactionDialog host exists (the Patrimonio page).
+   * Opens the TransactionDialog for a ledger asset: from the edit-mode read-only summary block
+   * ("Registra operazione") and right after a ledger create. Wired by every host that also renders a
+   * TransactionDialog (on 2026-12-15: Patrimonio, the Assistente's trade proposal, the first steps' path).
    */
   onRegisterTrade?: (asset: Asset) => void;
   /**

@@ -5,7 +5,9 @@
 >
 > Ritiri fatti: ESP-22 il 2026-12-09 (la base verde: solo testo, nessun codice corretto); ESP-01 il 2026-12-15 (il
 > segnale dei primi passi: solo testo — un docblock tronco, due conteggi chiusi, due rimandi delle sorelle —, nessun
-> codice corretto; 69 spec vive).
+> codice corretto); ESP-02 il 2026-12-15 (il percorso dei primi passi: solo testo — quattro elenchi chiusi
+> dei padroni di `PathCard` e di `onRegisterTrade` riaperti, tre rimandi delle sorelle —, nessun codice corretto;
+> 68 spec vive).
 >
 > Il prompt che il proprietario incolla per ritirare UNA spec di `doc/esperienza/` (`doc/esperienza/README.md` § 8
 > regola 13: implementazione → ritiro → implementazione). Ogni segnaposto del corpo è sostituito con ciò che il repo
@@ -365,7 +367,7 @@ ORDINE DI LAVORO
    una per spec), che lo stato NON lo porta: se la sessione di implementazione vi ha
    scritto qualcosa lo si allinea a § 6, e le divergenze dichiarate si cercano dove quella
    sessione le ha messe — la riga di § 6, il messaggio del suo commit, la spec; (2)
-   l'indice: la riga di § 6, che esce; la riga di § 9 `SPEC VIVE: …` (il 2026-12-15 «02–21,
+   l'indice: la riga di § 6, che esce; la riga di § 9 `SPEC VIVE: …` (il 2026-12-15, dopo 02, «03–21,
    poi 23–71»), da cui esce il numero; § 7, allineato al codice dove un
    contratto è nato diverso (e con lui ogni spec viva che lo legge); § 11, che prende la
    riga di una mossa scartata (decisione 146); la riga di § 4 e i punti di § 5 RESTANO
