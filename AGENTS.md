@@ -366,12 +366,13 @@ file used to carry.
 - `topMovers`/`marketEffect` are MARKET return, never the user's flows: `[]` when the previous snapshot has no `byAsset`, `null` when not attributable (≠ measured 0).
 - Every sentence comes from `overviewNarrative.ts`; a falling month blames the market only when `marketEffect < 0`. `resolveDeclineCause` (`lib/utils/periodSales.ts`) is the ONE decision for Panoramica, Patrimonio and the email (the tax in the headline, 2026-09-13), `resolveTaxedGrowth` its twin for a month that did NOT fall (2026-09-19).
 - A driver subject missing from `CLASS_SUBJECTS` drops the clause, never prints itself; the page has no «Dettaglio» of its own.
-- Il resto — the mobile composition (§ Composizione mobile), `salesNarrative.ts` (the shared words), the tax headlines, the month's split and `monthFlows` (pension paid in, principal repaid — 2026-10-14), the first steps' flags (`primiPassi.ts`; absent = unknown), the trade-aware market, the lived savings rate, the category deep link, the hero (daily 3M, step-down), the superseded-pattern rule, the Italian-copy trap — in `doc/guide/panoramica.md`.
+- Il resto — the mobile composition (§ Composizione mobile), `salesNarrative.ts` (the shared words), the tax headlines, the month's split and `monthFlows` (pension paid in, principal repaid), the first steps' flags and tile (`primiPassi.ts`; absent = unknown), the trade-aware market, the lived savings rate, the category deep link, the hero (daily 3M, step-down), the superseded-pattern rule, the Italian-copy trap — in `doc/guide/panoramica.md`.
 
 ### Primi passi → `doc/guide/primi-passi.md`
-- `/dashboard/primi-passi` walks the three steps of `resolvePrimiPassi` (`lib/utils/primiPassi.ts`), one screen each; every screen opens the dialog that already writes its answer (`AssetDialog`, `TransactionDialog`, `ExpenseDialog`) or saves the snapshot — the path writes nothing by itself and remembers nothing: every close refreshes assets, expenses, categories and the overview, and the steps follow the payload.
-- The instrument's door waits on the trade ledger's meta (`useEnsureAssetLedger`, shared with Patrimonio); the snapshot waits on the instrument; every sentence in `primiPassiNarrative.ts`; no phone composition, by design.
-- Il resto — the doors, the snapshot line's clock, the done card's 60/40 line, the blind spots — in `doc/guide/primi-passi.md`.
+- `/dashboard/primi-passi` walks the three steps of `resolvePrimiPassi` (`lib/utils/primiPassi.ts`), one screen each; each screen opens the dialog that already writes its answer or saves the snapshot — the path writes and remembers nothing: every close refreshes what the steps read.
+- The instrument's door waits on the ledger's meta (`useEnsureAssetLedger`, shared with Patrimonio); the snapshot waits on the instrument; every sentence in `primiPassiNarrative.ts`; no phone layout.
+- The Panoramica's tile: the owner's steps, the viewer's «Nascondi» (`userPreferences/{user.uid}`); the static page reads `primiPassiRow.ts`.
+- Il resto — the doors, the snapshot line's clock, the done card's 60/40 line, the tile, the blind spots — in `doc/guide/primi-passi.md`.
 
 ### Patrimonio · Asset Pricing, FX and Assets → `doc/guide/patrimonio.md`
 - "Does this asset have a market price?" is ONE rule in `assetPricing.ts` (`hasMarketPrice`/`requiresManualPricing`); a new hand-valued type goes in `MANUALLY_VALUED_TYPES` and nowhere else.

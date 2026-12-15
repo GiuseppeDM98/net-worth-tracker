@@ -42,6 +42,11 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   period): with the metrics restored and the series not, a reload would wait on the route under figures already on
   screen. Keyed by the owner so the one rule holds — a persisted key carries the owner right after its prefix
   (`OWNER_KEYED_BUILDERS` in `__tests__/persistCache.test.ts`) — and the demo uid stays out like every other.
+- **The viewer's own preferences** (2026-12-15): `['user-preferences', uid]` (`queryKeys.userPreferences.byUser`) is
+  persisted, keyed by the VIEWER's uid (`user.uid`, never the owner's: the document is theirs). Without it the
+  Panoramica's «Primi passi» of a new account would arrive a read after the page (doc/guide/primi-passi.md § La
+  tile). A new key, no shape changed: no `PERSIST_CACHE_VERSION` bump. Read only while the tile could show;
+  `ColorThemeContext` keeps its own read of the same document, outside React Query.
 
 ### Retention: `maxAge` and `gcTime`
 

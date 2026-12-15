@@ -49,6 +49,8 @@ describe('isPersistableQuery', () => {
       queryKeys.dailySnapshots.month(OWNER, '2026-11'),
       // The BTP's yield: an input of Rendimenti's cache key, restored beside its metrics (2026-12-07).
       queryKeys.riskFree.btpYield(OWNER),
+      // The viewer's own preferences: the Panoramica's «Primi passi» waits on them (2026-12).
+      queryKeys.userPreferences.byUser(OWNER),
     ];
     for (const key of persisted) expect(isPersistableQuery(key, DEMO), key.join('/')).toBe(true);
     expect(persisted).toHaveLength(PERSISTED_QUERY_PREFIXES.length);
@@ -80,6 +82,7 @@ describe('isPersistableQuery', () => {
     expect(isPersistableQuery(queryKeys.performance.data(DEMO, 'v8-cache-key'), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.performance.yields(DEMO, 'ytd'), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.dailySnapshots.month(DEMO, '2026-11'), DEMO)).toBe(false);
+    expect(isPersistableQuery(queryKeys.userPreferences.byUser(DEMO), DEMO)).toBe(false);
   });
 
   it('should not persist a key with no owner (a hook mounted before the sign-in resolves)', () => {
@@ -129,6 +132,7 @@ describe('every key builder under a persisted prefix', () => {
     'settings.all',
     'snapshots.all',
     'snapshots.range',
+    'userPreferences.byUser',
   ];
 
   type KeyBuilder = (...args: string[]) => readonly unknown[];
@@ -155,6 +159,7 @@ describe('resolvePersistedOwner', () => {
   it('should read the owner right after the prefix, one or two segments long', () => {
     expect(resolvePersistedOwner(queryKeys.assets.all(OWNER))).toBe(OWNER);
     expect(resolvePersistedOwner(queryKeys.dashboard.overview(OWNER))).toBe(OWNER);
+    expect(resolvePersistedOwner(queryKeys.userPreferences.byUser('u1'))).toBe('u1');
   });
 
   it('should answer null off the allowlist', () => {

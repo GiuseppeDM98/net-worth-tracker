@@ -4,6 +4,7 @@
 
 ## ✨ New Features
 
+- **Panoramica — Primi passi** — Added for a new account a tile with the three first steps (an instrument, a Cashflow row, a snapshot), what is still missing («Mancano la prima voce del Cashflow e il primo snapshot.») and «Comincia», which opens a path of one screen per step; it ends by itself once the steps are done or at the third monthly snapshot, and «Nascondi» hides it for good on every device. An account with nothing recorded no longer reads zeros: it says «Non hai ancora registrato nessuno strumento.» and «Nessun movimento registrato.».
 - **Patrimonio — un fondo di più classi scritto come esposizione** — Added to the instrument form «Esposizione per 100 € investiti»: a fund that holds several classes, with or without leverage, is typed as what 100 € buy (90 of shares and 60 of bonds), and its leverage is read from those figures. «Leva» now takes two decimals (1,75) and the ISIN can be stored on commodities and crypto too.
 - **Patrimonio — il prezzo fermo** — Added a note on an instrument's row when its price has not moved for a week («prezzo fermo dal 01/10») or when the ticker quotes in another currency than your operations. «Aggiorna prezzi» now names the tickers it could not read.
 - **Allocazione — le sottocategorie senza target** — Added a row «senza target» for every subcategory you hold that your targets do not name, so what a class shows always adds up to what it holds. New money never goes to it.
@@ -76,7 +77,6 @@
 
 ## 🔧 Improvements
 
-- **Panoramica — un account nuovo non legge più zeri** — Changed the Panoramica of an account with nothing recorded yet: it says «Non hai ancora registrato nessuno strumento.», and the Cashflow tile «Nessun movimento registrato.», instead of 0,00 € and three zeros. An instrument created but never bought still reads 0,00 €, because that zero is measured.
 - **Impostazioni › Allocazione — rinominare una sottocategoria** — Changed: renaming a subcategory in the targets renames it on the instruments that carry it when you save, and says how many («"World" ora è "Globale" anche su 3 strumenti.»).
 - **«Come si calcola» — la nota resta nello schermo** — Changed every tile's method note to take at most the room it has and scroll inside itself: on a phone a long note no longer runs past the edge.
 - **Self-hosting — `FRED_API_KEY` non serve più** — Removed the ECB deposit rate history (FRED) and its endpoint `/api/benchmarks/ecb-rates`, which no page read any more: `FRED_API_KEY` can be deleted from the environment.

@@ -21,6 +21,9 @@
  *
  * Falsified on 2026-11-22, one at a time, on `selectResourceBar` (the resource bar's four figures): `decimals: 0` on
  * «Patrimonio» → the identity with the hero's text red; the `totalValue <= 0` gate dropped → the negative-total case red.
+ *
+ * Falsified on 2026-12-15 on the «Primi passi» row: absent flags read as zeros → the payload without the flags
+ * named «Prossimo: il primo strumento» instead of nothing, red.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -281,6 +284,8 @@ describe('describeOverviewAsides', () => {
   it('says in words what each closed row holds, without a figure', () => {
     const asides = describeOverviewAsides(makeOverview());
     expect(asides).toEqual({
+      // The fixture carries no first-steps flags: an older summary, no steps to name.
+      [OVERVIEW_SECTION_IDS.primiPassi]: '',
       [OVERVIEW_SECTION_IDS.sintesi]: 'cosa è liquidabile',
       [OVERVIEW_SECTION_IDS.cashflow]: 'entrate, spese e fine mese',
       [OVERVIEW_SECTION_IDS.composizione]: 'per asset class',
@@ -336,6 +341,7 @@ describe('describeOverviewClosedAnswers (the landscape index)', () => {
   it('answers every row with words and at most one figure, as the tile prints it', () => {
     const answers = describeOverviewClosedAnswers(overview(), CALENDAR);
     expect(Object.fromEntries(Object.entries(answers).map(([id, answer]) => [id, text(answer)]))).toEqual({
+      [OVERVIEW_SECTION_IDS.primiPassi]: null,
       [OVERVIEW_SECTION_IDS.sintesi]: 'liquidabile 78,9%',
       [OVERVIEW_SECTION_IDS.cashflow]: 'a fine mese ~3650 €',
       [OVERVIEW_SECTION_IDS.composizione]: 'Azioni 68,4%',
@@ -527,5 +533,36 @@ describe('the Cashflow row of an account with no row ever written', () => {
     expect(describeOverviewAsides(overview, true)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
     expect(describeOverviewClosedAnswers(overview, CALENDAR)[OVERVIEW_SECTION_IDS.cashflow]).not.toBeNull();
     expect(describeOverviewAsides(makeOverview({ expenseStats: null }))[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun dato questo mese');
+  });
+});
+
+describe('the «Primi passi» row', () => {
+  const CALENDAR = { dayOfMonth: 15, daysInMonth: 30 };
+  /** The five flags of the first steps, an account with one instrument held and nothing else. */
+  const withSteps = (extra: Record<string, unknown> = {}) =>
+    makeOverview({
+      flags: {
+        ...makeOverview().flags,
+        assetDocCount: 1,
+        instrumentDocCount: 1,
+        instrumentHeldCount: 1,
+        snapshotCount: 0,
+        hasExpenses: false,
+        ...extra,
+      } as DashboardOverviewPayload['flags'],
+    });
+
+  it('carries the next step as its aside, from the flags', () => {
+    expect(describeOverviewAsides(withSteps())[OVERVIEW_SECTION_IDS.primiPassi]).toBe('Prossimo: la prima voce');
+    expect(describeOverviewAsides(withSteps({ instrumentHeldCount: 0 }))[OVERVIEW_SECTION_IDS.primiPassi]).toBe('Prossimo: il primo acquisto');
+  });
+
+  it('says nothing on a payload without the flags (an older summary, a restored copy)', () => {
+    expect(describeOverviewAsides(makeOverview())[OVERVIEW_SECTION_IDS.primiPassi]).toBe('');
+  });
+
+  it('answers nothing in the landscape index: the aside is the answer', () => {
+    expect(describeOverviewClosedAnswers(withSteps(), CALENDAR)[OVERVIEW_SECTION_IDS.primiPassi]).toBeNull();
+    expect(describeOverviewClosedAnswers(makeOverview(), CALENDAR)[OVERVIEW_SECTION_IDS.primiPassi]).toBeNull();
   });
 });
