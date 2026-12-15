@@ -64,11 +64,16 @@ export function baseOverviewPatch(): Json {
   };
 }
 
+/** The flags the first steps of a new account are derived from (lib/utils/primiPassi.ts), absent before source version 28. */
+const PRIMI_PASSI_FLAGS = ['assetDocCount', 'instrumentDocCount', 'instrumentHeldCount', 'snapshotCount', 'hasExpenses'];
+
 /**
  * Routes the overview request: the real body, the base patch, then `overrides` — `metrics`, `flags`
- * and `charts` are merged one level deep so a scenario can set one field of them.
+ * and `charts` are merged one level deep so a scenario can set one field of them. `dropFlags` deletes
+ * the five first-steps flags from the patched `flags` (the real body carries them): a payload as an
+ * older summary or a restored cache serves it.
  */
-export async function patchOverview(page: Page, overrides: Json = {}): Promise<void> {
+export async function patchOverview(page: Page, overrides: Json = {}, { dropFlags = false }: { dropFlags?: boolean } = {}): Promise<void> {
   await page.route('**/api/dashboard/overview*', async (route) => {
     let response;
     try {
@@ -99,6 +104,7 @@ export async function patchOverview(page: Page, overrides: Json = {}): Promise<v
       flags: { ...(body.flags as Json), hasTERTracking: true, ...((overrides.flags as Json | undefined) ?? {}) },
       charts: { ...(body.charts as Json), ...((overrides.charts as Json | undefined) ?? {}) },
     };
+    if (dropFlags) for (const key of PRIMI_PASSI_FLAGS) delete (patched.flags as Json)[key];
     await route.fulfill({ response, json: patched });
   });
 }

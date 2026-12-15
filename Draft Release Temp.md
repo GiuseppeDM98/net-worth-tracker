@@ -76,6 +76,7 @@
 
 ## 🔧 Improvements
 
+- **Panoramica — un account nuovo non legge più zeri** — Changed the Panoramica of an account with nothing recorded yet: it says «Non hai ancora registrato nessuno strumento.», and the Cashflow tile «Nessun movimento registrato.», instead of 0,00 € and three zeros. An instrument created but never bought still reads 0,00 €, because that zero is measured.
 - **Impostazioni › Allocazione — rinominare una sottocategoria** — Changed: renaming a subcategory in the targets renames it on the instruments that carry it when you save, and says how many («"World" ora è "Globale" anche su 3 strumenti.»).
 - **«Come si calcola» — la nota resta nello schermo** — Changed every tile's method note to take at most the room it has and scroll inside itself: on a phone a long note no longer runs past the edge.
 - **Self-hosting — `FRED_API_KEY` non serve più** — Removed the ECB deposit rate history (FRED) and its endpoint `/api/benchmarks/ecb-rates`, which no page read any more: `FRED_API_KEY` can be deleted from the environment.

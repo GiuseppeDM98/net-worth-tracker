@@ -64,12 +64,14 @@ interface CreateSnapshotResponse {
 /**
  * Create a new snapshot with automatic cache invalidation
  *
- * After successful snapshot creation, invalidates both snapshots and assets queries
- * to trigger refetch and show updated data in the UI.
+ * After successful snapshot creation, invalidates four queries to trigger refetch and show
+ * updated data in the UI.
  *
  * Cache invalidation rationale:
  * - Snapshots: New snapshot must appear in historical data
  * - Assets: Snapshot creation updates asset prices, Overview page shows asset-based values
+ * - Dashboard overview: the payload counts the snapshots (`flags.snapshotCount`) and flags the month's
+ * - Daily snapshots: the same POST files today's row of the daily archive
  *
  * @param userId - User ID
  * @returns React Query mutation with mutate function and status

@@ -14,6 +14,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **An absence has three names, and they are not interchangeable** (DESIGN.md → The Absence-Has-Three-Names Rule):
   `missing` (nothing recorded) · `zero` (something is, and it is zero) · `failed` (the read did not happen). The
   `AbsenceKind` union in `statesNarrative.ts` exists so a component cannot collapse them into a boolean.
+  The Panoramica's «nothing recorded» (2026-12-14): «Non hai ancora registrato nessuno strumento.», «Nessuno strumento
+  registrato.» and «Nessun movimento registrato.», gated on payload flags that are `false`/`0` only when the server read
+  them — an absent flag (an older summary, a failed probe) renders today's page (doc/guide/panoramica.md).
 - **`resolveSurfaceState({ loading, failed })` is the ONE decision on which of the four states a surface is in**, and
   `loading` wins over `failed` because React Query re-enters `isLoading` while it retries — a retry is an attempt, not
   a verdict. What it exists to stop is `loading || !data`, the collapse that made the Panoramica pulse **forever** on a

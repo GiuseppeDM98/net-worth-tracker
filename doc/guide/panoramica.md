@@ -11,6 +11,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Intestatari** (2026-10-17): the payload's `ownership` (`summarizeOwnership` of `lib/utils/assetOwnership.ts` on the server's assets and `settings.familyMembers`, null when no held asset names a person; source version 22, then 24 the same day when an asset became divisible by QUOTA — `Asset.ownerShares`, lib/utils/assetSlice.ts — and the summary gained `reassign`, read as none on a payload cached before it), the tile `components/dashboard/overview/IntestatariTile.tsx` (its footer in the warning tone with «quote da riassegnare»), the row `OVERVIEW_SECTION_IDS.intestatari` with its aside («quote per persona») and its answer in `overviewSummary.ts`; source version 25 on 2026-10-18, when every group gained its carry figures (`costValue`, `costSharePct`, `costTotal`, `withoutCostBasis` — `costBasisOf` of `patrimonioSummary.ts` injected as `costOf`) for the tile's «Valore | Carico» switch, a payload cached before it offering no switch (`hasCostFigures`); the rule in doc/guide/patrimonio.md § Patrimonio («Intestatari»)
 - **The resource bar** (2026-11-22): under the header, a costume theme with a resource bar prints four figures at ≥ 1440, each a tile's (`selectResourceBar`, `components/dashboard/overview/ResourceBar.tsx`; tests `__tests__/{overviewSummary,resourceBar}`, `e2e/theme.orbita.spec.ts`; doc/guide/temi.md § Il costume). The hero, Sintesi's rows and the year chip's percentage print the bar's text (the minus U+2212, a 0% year «0,00%»).
 - **The hero's daily «3M»** (2026-11-30): `lib/hooks/useHeroSparkline.ts`, `lib/hooks/useDeferredDailySnapshots.ts` + `components/dashboard/DailySnapshotsReader.tsx` (the archive's read in a chunk of its own), `SparklinePoint`/`dailySparkline`/`monthlySparkline` in `lib/utils/sparklinePeriod.ts`; tests `__tests__/{sparklinePeriod,netWorthSparkline,useHeroSparkline}.test.*`, the block «the hero on «3M» draws the archive’s days» of `e2e/overview.spec.ts` (25 days planted by `e2e/dailyArchiveFixture.ts`)
+- **The first steps of a new account** (2026-12-14): `lib/utils/primiPassi.ts` (`resolvePrimiPassi`, `shouldShowPrimiPassi`, `PRIMI_PASSI_AUTO_END_SNAPSHOTS`), derived from the payload's five optional flags (§ The materialized summary); test `__tests__/primiPassi.test.ts`
 - **Server-Timing**: `lib/server/serverTiming.ts` (`startTiming` → `mark` → `toHeader`, pure, the clock injected) — the route's header since 2026-10-03
 - **Browser**: `e2e/overview.mobile.spec.ts` (390, the composition — nine tests) and `e2e/overview.spec.ts` (1440), both on the base account with the overview response patched on the wire by `e2e/overviewFixture.ts`; `e2e/panoramica.snapshot.spec.ts` («Crea snapshot»), `e2e/motion.layout{,.mobile}.spec.ts` (the period switch, the cascade, the pill)
 - **Suites to run after a change here — Overview / materialized summary** (moved from `AGENTS.md` § Commands on 2026-09-30): `apiAuthRoutes`, `dashboardOverviewService`, `dashboardOverviewUtils`, `monthFlows`, `serverTiming` · **Verdetto e letture** `overviewNarrative`, `salesNarrative`, `narrative` · **Composizione mobile** `overviewSummary` (with `describeOverviewClosedAnswers`, the landscape index), `verdictStrip`, `mobileSections`, `tabletComposition` · **Badge** `savingsRateBadge` · **Intestatari** (2026-11-15) `ownershipRing`, `intestatariTile` · **A writer of an overview input** (the invalidation it owes, § The materialized summary): `expenseCategoryRewriteInvalidation`, `goalWritesInvalidation`, `dividendIncomeService`, `pensionContributionService`, `settingsRoundTrip`
@@ -145,13 +146,33 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **A recompute is ONE round of reads** (`readOverviewInputs` in `dashboardOverviewService.ts`): assets, snapshots,
   settings and goals in a `Promise.all` — any of them failing rejects the route, as always — launched TOGETHER with an
-  `allSettled` of the pension contributions, the trade ledger and the two months of expenses. Never in series: with
+  `allSettled` of the pension contributions, the trade ledger, the two months of expenses and (since 2026-12-14) a
+  one-document probe of the expenses ever (`hasAnyExpense`, `limit(1)`, no index). Never in series: with
   the functions and Firestore an ocean apart each stage is ~100 ms. The contributions are read speculatively (an empty
   query for an account without a fund), but a failed read REJECTS for a holder of a fund, as before (owner's call):
   degrading to «no contributions» would print every euro paid in as the fund's market return — a wrong figure, not a
-  missing clause. The ledger degrades to «no sales clause», the expenses to `expenseStats: null`, each with its warn.
+  missing clause. The ledger degrades to «no sales clause», the expenses to `expenseStats: null`, the probe to no
+  `flags.hasExpenses` key, each with its warn.
   Pinned by `__tests__/dashboardOverviewService.test.ts` → *one round of reads…* (a held `assets` read with the six
   others already in flight).
+- **The first steps' flags** (2026-12-14, source version 28): `flags.assetDocCount` (every asset document, quantity 0
+  included), `instrumentDocCount` (the ones that are not a `loan`), `instrumentHeldCount` (of those, quantity `!== 0`:
+  a current account in the red is held), `snapshotCount` (every stored monthly snapshot, the test ones too) and
+  `hasExpenses` (a row of any type, ever — an income and a transfer count; categories are not read). All optional,
+  and **absent = unknown**: an older summary, a restored cache, a failed probe (the Admin SDK refuses `undefined`, so
+  the key is left out). `lib/utils/primiPassi.ts › resolvePrimiPassi` turns them into the three steps (instrument ·
+  first cashflow row · snapshot) and `nothingRecorded` (no asset document AND no snapshot), `null` when any flag is
+  absent — every reader then renders as before, so no `PERSIST_CACHE_VERSION` bump. On `nothingRecorded` the verdict
+  reads `NOTHING_RECORDED_HEADLINE` / `NOTHING_RECORDED_SENTENCE` (plus the savings clause when the month has one; the
+  Assistente's free question reads the same, `toNoContextVerdictInput`) and `PatrimonioTile` «Nessuno strumento
+  registrato.» (the Panoramica passes `nothingRecorded`; the landing and Patrimonio never do). With
+  `hasExpenses === false` the Cashflow tile reads «Nessun movimento registrato.», its row's aside «nessun movimento
+  registrato» and its closed answer nothing. No new invalidation: the writers of assets, snapshots and expense rows
+  already invalidate the summary whatever the row's date. `shouldShowPrimiPassi` and `PRIMI_PASSI_AUTO_END_SNAPSHOTS`
+  are the rule of the coming «Primi passi» tile, read by its test only until the tile exists. Tests:
+  `__tests__/{primiPassi,patrimonioTileNothingRecorded}.test.*`, the first-steps block of
+  `dashboardOverviewService.test.ts`, the block «an account with nothing recorded» of `e2e/overview.spec.ts` (the
+  `dropFlags` option of `patchOverview` serves a payload without the five flags).
 - **The summary is written AFTER the response** (`after()` of `next/server`, which keeps the function alive until the
   write settles) and only if nothing touched the document since the read that found it stale: `update(…, {
   lastUpdateTime })` on an existing document, `create` on a missing one. Firestore refuses the write (codes 9 and 6,
@@ -340,12 +361,16 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   room (the x is the point's index). «6M» and longer stay monthly: no daily points there by decision, they read well on
   months.
 - **The YTD curve starts in January, the year's percentage counts from December** (`filterSparklineByPeriod`): the curve's left label is not the base of «Da inizio anno»; in January the YTD window falls back to the last two points, so the month's and the year's cells can carry the same percentage, correctly.
-- **`expenseStats: null` is a month with no rows OR a failed read of the expenses**: the payload cannot tell them apart (the service degrades the expenses to `null` with a warn), so the Cashflow row stays closed with «nessun dato questo mese» in both cases; telling them apart is a new field of the payload, which no spec of the series schedules (2026-10-11).
+- **`expenseStats: null` is a failed read of the expenses, never an empty month** (corrected 2026-12-14): `buildExpenseStats` returns zeros on a month with no rows, and «no row ever» is `flags.hasExpenses === false` («Nessun movimento registrato.»). The failed read keeps its old words, «Nessun dato questo mese.» on the tile and «nessun dato questo mese» on the closed row — not reworded as a failed read (`describeReadFailure`), by choice.
+- **The first steps read the data, never a stored progress** (2026-12-14): a test snapshot (`isDummy`) counts in `snapshotCount`; deleting the last cashflow row sends `hasExpenses` back to false (the tile reads «Nessun movimento registrato.» again); an instrument created and never bought (`createdEmpty`, quantity 0) keeps the measured zero — «Il patrimonio vale 0,00 €.» and the hero —, its step reads «created, not bought»; a `loan` is never the first instrument (an account holding only a mortgage is not «nothing recorded»: its net worth is a measured negative) and a current account in the red is held; an account that deleted every instrument keeps its snapshots, so today's verdict.
+- **The cron writes a 0 € snapshot for an account whose instruments are all empty**: the snapshot step ignores it while the instrument step is not done (it reads «after the instrument»), by choice.
 - **«Asset principali» lists a property NET of its mortgage** (owner, 2026-10-17, `rankTopAssets`): the house printed its GROSS value as a weight on the NET total, while the mortgage, a negative row, never reached the top five. Now the row is the house minus the loans that finance it, captioned «netto del mutuo di 100.000 €» (an invented figure), the weight on the net worth, and the mortgage is no row (it would count twice); a personal loan keeps its negative value and never reaches the top; the return stays on the gross value (the mortgage is no cost of the house). The other per-asset lists — Patrimonio › Strumenti, Storico › Valore per strumento, the PDF — keep the house GROSS beside the loan as its own negative row, so their columns add up (the owner's choice: net with a caption here, gross with the loan row where the list is a ledger).
 - **Three writers still do not invalidate the summary** (2026-10-03, judged minor and left): `migrateAssetLedger`
-  (once per account, its baseline BUYs move the month's market split), the coupon cleanup of `dividendService`
-  (`deleteUpcomingCoupons` / `deleteFinalPremium`, which matters only for a coupon dated today) and the dummy data
-  behind `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS`. Each can leave the Panoramica on the old figure until the next
+  (once per account, its baseline BUYs move the month's market split), the final-premium cleanup of `dividendService`
+  (`deleteUpcomingFinalPremiumForAsset`, the only cleanup that deletes an expense row since 2026-11-24: such a row
+  exists only for a premium dated today or earlier — it can leave `hasExpenses` true on an account whose last row it
+  was) and the dummy data behind `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` (dev only: `dummySnapshotGenerator.ts`,
+  `dummyDataService.ts` invalidate nothing, so `snapshotCount` and `hasExpenses` wait for the next recompute). Each can leave the Panoramica on the old figure until the next
   invalidation, the next Italian day, six hours or the evening cron — whichever comes first. So can a client
   invalidation whose POST fails: it is best-effort by design (`dashboardOverviewInvalidation.ts`).
 - **The first opening of each day recomputes** — by design: the payload is the day's.

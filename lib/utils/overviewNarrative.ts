@@ -71,6 +71,12 @@ export interface OverviewVerdictInput {
    * nothing was sold, absent on a payload computed before the field existed.
    */
   sales?: PeriodSalesSummary | null;
+  /**
+   * The account holds no asset document (`resolvePrimiPassi(...).nothingRecorded`): the verdict says so
+   * instead of «Il patrimonio vale 0,00 €». Absent or false keeps the sentence — an instrument created and
+   * never bought is a measured zero, and an unknown is never an empty account.
+   */
+  nothingRecorded?: boolean;
 }
 
 /** The month's cashflow up to today, and what the calendar still holds after it. */
@@ -397,12 +403,24 @@ function buildDriverClause(topMover: { assetClass: string; delta: number }, lead
   ];
 }
 
+/** The verdict of an account that recorded no instrument and no snapshot: «nothing recorded», never 0,00 €. */
+export const NOTHING_RECORDED_HEADLINE = 'Non hai ancora registrato nessuno strumento.';
+export const NOTHING_RECORDED_SENTENCE = 'Il patrimonio si conta dal primo: un conto, un investimento, una casa.';
+
 /**
  * The headline + the sentence under it. The sentence is assembled clause by clause so that a
  * missing input drops its clause instead of printing a placeholder: no prior snapshot → no
  * monthly clause; no income → no savings clause; nothing attributable → no market driver.
  */
 export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdict {
+  if (input.nothingRecorded) {
+    // No total, no variation, no market: only what was lived in the cashflow can still be said.
+    const sentence: Narrative = [prose(NOTHING_RECORDED_SENTENCE)];
+    const savedSoFar = describeSavedSoFar(input.savingsRate, input.cashflow);
+    if (savedSoFar.length > 0) sentence.push(...savedSoFar, prose('.'));
+    return { headline: NOTHING_RECORDED_HEADLINE, tone: 'neutral', sentence };
+  }
+
   const { headline, tone, taxIsTheStory } = resolveHeadline(input);
   const sentence: Narrative = [prose('Il patrimonio vale '), figure(cachedFormatCurrencyEUR(input.totalValue))];
 

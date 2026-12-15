@@ -5,7 +5,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { after } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import type { ServerTimingRecorder } from '@/lib/server/serverTiming';
-import { Asset, AssetAllocationSettings, MonthlySnapshot } from '@/types/assets';
+import { Asset, AssetAllocationSettings, LOAN_ASSET_TYPE, MonthlySnapshot } from '@/types/assets';
 import { Expense, EXPENSE_TYPE_LABELS } from '@/types/expenses';
 import { splitSpendingAtDate, summarizeScheduled } from '@/lib/utils/tracciamentoSummary';
 import { getCategoryKey, getCategoryName, resolveDisplayLabels } from '@/lib/utils/expenseGrouping';
@@ -194,6 +194,12 @@ async function getExpensesForMonth(userId: string, year: number, month: number):
   }) as Expense[];
 }
 
+/** One document is enough: the Panoramica asks «was a row ever written?», not which. No composite index. */
+async function hasAnyExpense(userId: string): Promise<boolean> {
+  const snapshot = await adminDb.collection('expenses').where('userId', '==', userId).limit(1).get();
+  return !snapshot.empty;
+}
+
 interface CategoryTotal {
   name: string;
   // Type label, appended to the name only when two same-named categories collide on screen.
@@ -341,6 +347,8 @@ function buildLiveOverviewPayload(
   const currentMonthSnapshot = snapshots.find(
     (snapshot) => snapshot.year === currentYear && snapshot.month === currentMonth
   ) ?? null;
+  // The first steps of a new account: a loan is never its first instrument (lib/utils/primiPassi.ts).
+  const instruments = assets.filter((asset) => asset.type !== LOAN_ASSET_TYPE);
 
   const totalValue = calculateTotalValue(assets);
   const liquidNetWorth = calculateLiquidNetWorth(assets);
@@ -465,6 +473,10 @@ function buildLiveOverviewPayload(
       hasTERTracking: assets.some((asset) => !!(asset.totalExpenseRatio && asset.totalExpenseRatio > 0)),
       hasStampDuty: !!(settings?.stampDutyEnabled && annualStampDuty > 0),
       currentMonthSnapshotExists: !!currentMonthSnapshot,
+      assetDocCount: assets.length,
+      instrumentDocCount: instruments.length,
+      instrumentHeldCount: instruments.filter((asset) => asset.quantity !== 0).length,
+      snapshotCount: snapshots.length,
     },
     topAssets,
     ownership,
@@ -554,6 +566,7 @@ interface OverviewInputs {
   pensionRead: PromiseSettledResult<PensionContribution[]>;
   ledgerRead: PromiseSettledResult<AssetTransaction[]>;
   expensesRead: PromiseSettledResult<[current: Expense[], previous: Expense[]]>;
+  anyExpenseRead: PromiseSettledResult<boolean>;
 }
 
 /**
@@ -564,14 +577,16 @@ interface OverviewInputs {
  * always has. The pension contributions, the trade ledger and the two months of expenses are settled
  * instead, and the caller decides what each failure costs. The contributions are read speculatively,
  * before knowing whether a fund is held: we pay one empty query for an account without a fund so as
- * not to pay a round trip for an account with one.
+ * not to pay a round trip for an account with one. The fourth settled read is a one-document probe of
+ * the expenses, ever («was a row written?», for the first steps of a new account): its failure costs
+ * only `flags.hasExpenses`, left out of the payload (unknown), never written as «no row».
  */
 async function readOverviewInputs(userId: string, now: Date): Promise<OverviewInputs> {
   const { month: currentMonth, year: currentYear } = getItalyMonthYear(now);
   const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
   const previousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
 
-  const [[assets, snapshots, settings, goalData], [pensionRead, ledgerRead, expensesRead]] = await Promise.all([
+  const [[assets, snapshots, settings, goalData], [pensionRead, ledgerRead, expensesRead, anyExpenseRead]] = await Promise.all([
     Promise.all([
       getAssetsForUser(userId),
       getSnapshotsForUser(userId),
@@ -585,10 +600,11 @@ async function readOverviewInputs(userId: string, now: Date): Promise<OverviewIn
         getExpensesForMonth(userId, currentYear, currentMonth),
         getExpensesForMonth(userId, previousYear, previousMonth),
       ]),
+      hasAnyExpense(userId),
     ]),
   ]);
 
-  return { assets, snapshots, settings, goalData, pensionRead, ledgerRead, expensesRead };
+  return { assets, snapshots, settings, goalData, pensionRead, ledgerRead, expensesRead, anyExpenseRead };
 }
 
 /**
@@ -651,7 +667,7 @@ async function recomputeDashboardOverview(
   timing?: ServerTimingRecorder
 ): Promise<DashboardOverviewPayload> {
   const { month: currentMonth, year: currentYear } = getItalyMonthYear(now);
-  const { assets, snapshots, settings, goalData, pensionRead, ledgerRead, expensesRead } =
+  const { assets, snapshots, settings, goalData, pensionRead, ledgerRead, expensesRead, anyExpenseRead } =
     await readOverviewInputs(userId, now);
   timing?.mark('db');
 
@@ -679,8 +695,16 @@ async function recomputeDashboardOverview(
     console.warn('[dashboardOverviewService] Failed to compute expense stats, falling back to null:', error);
   }
 
+  // Unknown when the probe failed: the key is left out, never written as false or undefined (the Admin SDK
+  // refuses `undefined`, and «no row» would hide the difference between an empty account and a dropped read).
+  const hasExpenses = anyExpenseRead.status === 'fulfilled' ? anyExpenseRead.value : undefined;
+  if (anyExpenseRead.status === 'rejected') {
+    console.warn('[dashboardOverviewService] Failed to probe the expenses, hasExpenses left out:', anyExpenseRead.reason);
+  }
+  const live = buildLiveOverviewPayload(now, assets, snapshots, settings, expenseStats, goalData, pensionContributions, transactions);
   const payloadWithoutFreshness = {
-    ...buildLiveOverviewPayload(now, assets, snapshots, settings, expenseStats, goalData, pensionContributions, transactions),
+    ...live,
+    flags: { ...live.flags, ...(hasExpenses === undefined ? {} : { hasExpenses }) },
     monthSales,
   };
   timing?.mark('compute');

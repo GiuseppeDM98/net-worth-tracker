@@ -87,6 +87,12 @@ interface PatrimonioTileProps {
    * verdict names the market]` (the Panoramica, and Patrimonio with the year's chip too). Default none: the landing keeps every block.
    */
   liftedFigures?: readonly PatrimonioLiftedBlock[];
+  /**
+   * The account holds no instrument at all: the tile says so and prints no figure (DESIGN.md → The
+   * Absence-Has-Three-Names Rule). The Panoramica passes it; the landing and Patrimonio never do. No action
+   * here: the tile that owns the absence is Patrimonio's «Strumenti», and «Primi passi» carries the step.
+   */
+  nothingRecorded?: boolean;
   className?: string;
 }
 
@@ -151,8 +157,18 @@ export function PatrimonioTile({
   hasCurrentMonthSnapshot = false,
   id,
   liftedFigures = [],
+  nothingRecorded = false,
   className,
 }: PatrimonioTileProps) {
+  if (nothingRecorded) {
+    // Same eyebrow and `id` (the phone's THE tile and the strip's scroll target): no figure, chip, curve or count.
+    return (
+      <OverviewTile eyebrow="Patrimonio totale lordo" className={className} ariaLabel="Patrimonio" id={id}>
+        <p className="mt-3 text-[13px] text-muted-foreground">Nessuno strumento registrato.</p>
+      </OverviewTile>
+    );
+  }
+
   const hasSparkline = sparklineDisplay.length >= 2;
   const lifted = (block: PatrimonioLiftedBlock) => liftedFigures.includes(block);
   // The chips' row hides whole when every chip in it is lifted, or it would leave its gap behind.
