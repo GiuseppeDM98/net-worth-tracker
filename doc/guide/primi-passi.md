@@ -1,8 +1,9 @@
-# Primi passi — the path
+# Primi passi — the path and the tile
 
 > **When to open this guide** — whoever touches `app/dashboard/primi-passi/*`, `components/primi-passi/*`,
-> `lib/utils/primiPassiNarrative.ts`, `lib/hooks/useEnsureAssetLedger.ts`, or the `primary.ref` of
-> `components/ui/path-card.tsx`. Born on 2026-12-15. The rule of the three steps (which is done, which is next)
+> `lib/utils/primiPassiNarrative.ts`, `lib/hooks/useEnsureAssetLedger.ts`, the `primary.ref` of
+> `components/ui/path-card.tsx`, or the Panoramica's tile (`components/dashboard/overview/PrimiPassiTile.tsx`,
+> `lib/hooks/{usePrimiPassiTile,useUserPreferences}.ts`). Born on 2026-12-15; the tile the same day. The rule of the three steps (which is done, which is next)
 > is not here: it is `lib/utils/primiPassi.ts › resolvePrimiPassi`, on the overview payload's five flags
 > (doc/guide/panoramica.md § The materialized summary). In `AGENTS.md` the stub; here the whole rule.
 
@@ -10,17 +11,28 @@
 Panoramica can tell its month: an instrument, a Cashflow row, a snapshot. Each is written by a dialog that
 already exists on its own page; the path walks the three in order, one screen each, and every screen opens that
 dialog. The path writes nothing by itself and remembers nothing: which steps are done comes from the payload,
-read again when a dialog closes.
+read again when a dialog closes. The Panoramica's tile «Primi passi» says what is missing and opens the path
+(§ La tile).
 
 ## Files
 
 - **Page**: `app/dashboard/primi-passi/page.tsx` (thin, static, no `searchParams`), `components/primi-passi/PrimiPassiClient.tsx`
   (the reads — overview, assets, settings —, the ledger hook, the demo gate, the failed read, `now` read once),
   `PrimiPassiWizard.tsx` (the screen, the card, the doors, the done card; the three dialogs lazy). Reached from
-  nowhere yet: not in `lib/constants/navigation.ts`, not in `perf/routes.json`; its ceiling in `perf/budget.json`.
+  the Panoramica's tile (§ La tile) and by its URL: not in `lib/constants/navigation.ts`, not in `perf/routes.json`;
+  its ceiling in `perf/budget.json`.
   The header carries the Panoramica's emblem and «Torna alla Panoramica» (doc/guide/temi.md § Il costume).
 - **Pure**: `lib/utils/primiPassiNarrative.ts` — every sentence of the path (title, questions, doors, help lines,
-  status lines, the done card), `SNAPSHOT_CRON_UTC_HOUR` and `usesStartingTargets`.
+  status lines, the done card), `SNAPSHOT_CRON_UTC_HOUR` and `usesStartingTargets`; and the tile's («Nascondi»,
+  `describePrimiPassiReading`, `describePrimiPassiAction`). The eyebrow, the toast and `describePrimiPassiAside` live in
+  `lib/utils/primiPassiRow.ts`, re-exported from here: the Panoramica's static code and `overviewSummary.ts` read
+  them, and importing this module there carried every sentence of the path into the initial JS of the Panoramica
+  and of the Assistente (+1,5 and +1,2 KB gz; doc/guide/velocita.md § Registro dei tetti alzati).
+- **The tile**: `components/dashboard/overview/PrimiPassiTile.tsx` (a `lazyComponent` of the Panoramica),
+  `lib/hooks/usePrimiPassiTile.ts` (the owner's flags, the viewer's choice, `show` and `firstRun`),
+  `lib/hooks/useUserPreferences.ts` (`useUserPreferences`, `useHidePrimiPassi`; the key
+  `queryKeys.userPreferences.byUser`, persisted: doc/guide/cache-persistita.md); the row's id
+  `OVERVIEW_SECTION_IDS.primiPassi` (`panoramica-primi-passi`) in `lib/utils/overviewSummary.ts`.
 - **Hook**: `lib/hooks/useEnsureAssetLedger.ts` — reads the trade ledger's meta and creates it once when it is
   missing (`migrateAssetLedger`); `settling` while it is being created. Patrimonio calls it with `canMigrate =
   !isDemo`, the path with `undefined` as owner in demo.
@@ -28,9 +40,11 @@ read again when a dialog closes.
   (the door every dialog hands the focus back to).
 - **Suites to run after a change here**: `primiPassiNarrative`, `primiPassiWizard`, `primiPassiClient`,
   `useEnsureAssetLedger`, `primiPassi`, `vercelConfig` (the cron's hour), `themeCostume`, `reactCompilerCoverage` ·
+  **the tile** `primiPassiTile`, `usePrimiPassiTile`, `useUserPreferences`, `overviewSummary`, `persistCache` ·
   **Browser** `e2e/primi-passi.spec.ts` (a throwaway account walks the three steps to the done card) and
   `e2e/primi-passi.mobile.spec.ts` (390, the flags patched on the wire), plus `e2e/assets*.spec.ts` after a change to
-  the hook.
+  the hook; for the tile `e2e/overview.{,mobile.,tablet.}spec.ts` (the «Primi passi» blocks) and the second block of
+  `e2e/primi-passi.spec.ts` (tile → path → «Nascondi» → reload).
 
 ## The path
 
@@ -65,6 +79,32 @@ read again when a dialog closes.
 - **The demo** gets an `EmptyState` and no door; a failed read, or a payload without the five flags, an
   `ErrorNotice` with «Nulla è stato scritto.» and «Riprova».
 
+## La tile
+
+The Panoramica's tile «Primi passi»: the three steps (each «Fatto» or what it lacks), what is missing in words
+(«Manca …» / «Mancano … e …», `describePrimiPassiReading`), one action that opens the path — «Comincia», «Continua»
+once a step is done — and «Nascondi». No count anywhere: the aside and the reading are words.
+
+- **When it shows** — `shouldShowPrimiPassi` (`lib/utils/primiPassi.ts`) through `usePrimiPassiTile`; four endings:
+  every step done; three monthly snapshots or more (`PRIMI_PASSI_AUTO_END_SNAPSHOTS`, an older account with fewer
+  and a step open sees it like a new one); «Nascondi»; the demo, which never sees it. Never while the flags or the
+  viewer's choice are unknown. The preferences read is ENABLED only while the tile could show: an account past its
+  first steps makes no extra Firestore read.
+- **Below `desktop:`** it is the FIRST row of the index, closed, its aside «Prossimo: …» (`describePrimiPassiAside`:
+  «il primo strumento», «il primo acquisto» with instruments created and none bought, «la prima voce», «il primo
+  snapshot»), no answer in the landscape index (`describeOverviewClosedAnswers` → `null`: the aside is the answer).
+  **While no step is «Fatto»** (`firstRun`; an instrument created and never bought, or a first row deleted again,
+  still counts as none) the page is the first-run screen: the verdict with no strip and no «Il perché», THE tile,
+  «Primi passi» OPEN on a wide cell — no «Il resto della pagina», no other row (DESIGN.md → The First-Screen Rule).
+- **At 1440** a seven-column cell on the first grid row beside THE tile, which spans three rows while the tile
+  shows; the rest of the grid one row lower (the grid is sparse: a full-width row after THE tile would leave seven
+  empty columns beside it). The steps sit in three columns there, one under the other below.
+- **«Nascondi»** writes `primiPassiHidden: true` on the VIEWER's `userPreferences/{user.uid}` (merge: `colorTheme`
+  stays), never the owner's: the steps are the owner's, the choice the viewer's, and it holds on every account that
+  viewer sees and on every device. The tile leaves at once (`setQueryData` on success), the focus lands on the
+  verdict (`OVERVIEW_VERDICT_ID`); a failed write is the toast «Errore nel nascondere i primi passi» and the tile
+  stays. There is no way to show it again: the path stays reachable by its URL.
+
 ## Composizione mobile
 
 No composition, by design: like Compravendita and the plan of accumulation the content is a path — one column at
@@ -82,5 +122,17 @@ surfaces (the route is not in `navigation.ts`); `e2e/primi-passi.mobile.spec.ts`
 - **The route has no phone composition**: by design (§ Composizione mobile).
 - **The path writes nothing by itself**: every write is the dialog's (or the snapshot route's); the path only
   reads the payload again.
+- **A restored copy of the preferences can show the tile for one read** on a device where it was hidden elsewhere:
+  the persisted copy arrives first, the read that follows removes it.
+- **Hidden is for good**: nothing in the app shows the tile again (`primiPassiHidden` is only ever written true).
+- **A co-owner's choice is their own** and holds on every account they see, their own included: hiding the
+  owner's steps hides theirs too.
+- **The tile's cell is empty for one round trip**: its chunk is lazy (`lazyComponent`, `fallback={null}`).
+- **A failed read of the preferences shows no tile**: the choice is unknown, and an unknown choice never shows it.
+- **An account that follows its net worth alone loses the tile at the third snapshot**, with the Cashflow step
+  still open.
+- **Deleting the last expense of a young account brings the step back**: the flags are read again, the tile with them.
+- **`useUserPreferences` loads its service through a module-level `import()`**: the React Compiler cannot lower an
+  `import()` written inside a hook (`reactCompilerCoverage` reads «Handle Import expressions»).
 - **The test snapshot generator (Impostazioni, dev only) refreshes nothing**: the path learns of those snapshots at
   the next read of the payload.

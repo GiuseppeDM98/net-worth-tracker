@@ -97,7 +97,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 ## Shared Account / Delegated Access
 - **Viewer vs owner**: `useAuth().user` is the viewer and never changes; `useActiveAccount().ownerId` is whose data is
   displayed. Pass `ownerId` in data-scoped hooks and pages; keep `user.uid` only for theme, profile, PDF author,
-  `useDemoMode` and the sharing UI.
+  `useDemoMode`, the sharing UI and the choice to hide «Primi passi» — the steps are the owner's (the overview's
+  flags), the choice to hide them the viewer's (`userPreferences/{user.uid}`, on every account they see;
+  doc/guide/primi-passi.md § La tile).
 - **Grant model**: `account-access/{ownerUid}` with `memberUids` read by the rules and the `array-contains` discovery
   query; the rest is denormalized because a member cannot read `users/{ownerUid}`.
 - **Three enforcement layers, kept in sync**: `firestore.rules` (`canAccess(ownerUid)` per collection, `create` uses

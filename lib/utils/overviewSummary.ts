@@ -24,6 +24,8 @@ import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { cachedFormatCurrencyEUR, formatPercentageIt, withTypographicMinus } from '@/lib/utils/formatters';
 import { describeOwnershipAnswer } from '@/lib/utils/patrimonioNarrative';
 import { meaningfulSavingsRate, readSavings } from '@/lib/utils/savingsRate';
+import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
+import { describePrimiPassiAside } from '@/lib/utils/primiPassiRow';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
 import type { DashboardOverviewCategoryAmount, DashboardOverviewExpenseStats, DashboardOverviewPayload } from '@/types/dashboardOverview';
@@ -33,6 +35,8 @@ export const OVERVIEW_PATRIMONIO_ID = 'panoramica-patrimonio';
 
 /** The rows below `desktop:`, in the DOM's order (The First-Screen Rule: Sintesi before Cashflow, as at 1440). */
 export const OVERVIEW_SECTION_IDS = {
+  // «Primi passi» (2026-12): present only while a first step is open and the viewer has not hidden it (`shouldShowPrimiPassi`).
+  primiPassi: 'panoramica-primi-passi',
   sintesi: 'panoramica-sintesi',
   cashflow: 'panoramica-cashflow',
   composizione: 'panoramica-composizione',
@@ -187,7 +191,10 @@ export function describeOverviewAsides(
   const stats = overview.expenseStats;
   const goals = overview.goalProgressList ?? (overview.goalProgress ? [overview.goalProgress] : []);
   const classes = overview.charts.assetClassData.filter((d) => d.percentage > 0);
+  // A payload without the five flags (an older summary, a restored copy) has no steps to name.
+  const passi = resolvePrimiPassi(overview.flags);
   return {
+    [OVERVIEW_SECTION_IDS.primiPassi]: passi ? describePrimiPassiAside(passi) : '',
     [OVERVIEW_SECTION_IDS.sintesi]: 'cosa è liquidabile',
     // Two absences, two asides (2026-12-14): no row ever written («nessun movimento registrato»), or the month's
     // expenses could not be read — `expenseStats` is null ONLY on a failed read, an empty month is zeros.
@@ -273,6 +280,8 @@ export function describeOverviewClosedAnswers(
   const asset = topAssetAnswer && answerFigure(topAssetAnswer) !== answerFigure(composizione) ? topAssetAnswer : null;
 
   return {
+    // The aside is the answer: the steps have no figure.
+    [OVERVIEW_SECTION_IDS.primiPassi]: null,
     [OVERVIEW_SECTION_IDS.sintesi]: sintesi,
     [OVERVIEW_SECTION_IDS.cashflow]: cashflow,
     [OVERVIEW_SECTION_IDS.composizione]: composizione,

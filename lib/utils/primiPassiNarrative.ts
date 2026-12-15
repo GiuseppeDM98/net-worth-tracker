@@ -1,10 +1,11 @@
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
-import type { PrimoPassoId, PrimoPassoState } from '@/lib/utils/primiPassi';
+import type { Narrative } from '@/lib/utils/narrative';
+import type { PrimiPassi, PrimoPasso, PrimoPassoId, PrimoPassoState } from '@/lib/utils/primiPassi';
 import type { AssetAllocationTarget } from '@/types/assets';
 
 /**
- * The words of «Primi passi» (2026-12-15): the path at `/dashboard/primi-passi` reads them, and the
- * Panoramica's tile will (doc/guide/primi-passi.md). Every sentence lives here, none in a component.
+ * The words of «Primi passi» (2026-12-15): the path at `/dashboard/primi-passi` reads them, and so does the
+ * Panoramica's tile (doc/guide/primi-passi.md). Every sentence lives here, none in a component.
  */
 
 /** The path's route; the tile's action and the done card's links read it from here. */
@@ -95,4 +96,30 @@ export function usesStartingTargets(targets: AssetAllocationTarget | null | unde
     if (stored !== initial) return false;
   }
   return true;
+}
+
+// ─── The Panoramica's tile ───────────────────────────────────────────────────
+
+// The row's eyebrow, the toast and the aside live in primiPassiRow.ts: the Panoramica's static code reads them.
+export { PRIMI_PASSI_EYEBROW, PRIMI_PASSI_HIDE_FAILED, describePrimiPassiAside } from '@/lib/utils/primiPassiRow';
+export const PRIMI_PASSI_HIDE = 'Nascondi';
+
+function missingName(step: PrimoPasso): string {
+  if (step.id === 'strumento') return step.state === 'created-not-bought' ? 'il primo acquisto' : 'il primo strumento';
+  if (step.id === 'voce') return 'la prima voce del Cashflow';
+  return 'il primo snapshot';
+}
+
+/** «Manca …» / «Mancano … e …» / «Mancano …, … e ….»: the tile's reading, in the steps' order. */
+export function describePrimiPassiReading(passi: PrimiPassi): Narrative {
+  const missing = passi.steps.filter((step) => step.state !== 'done').map(missingName);
+  if (missing.length === 0) return [{ text: PRIMI_PASSI_DONE_HEADLINE }];
+  if (missing.length === 1) return [{ text: `Manca ${missing[0]}.` }];
+  const last = missing[missing.length - 1];
+  return [{ text: `Mancano ${missing.slice(0, -1).join(', ')} e ${last}.` }];
+}
+
+/** «Comincia» at zero progress, «Continua» once a step is done. */
+export function describePrimiPassiAction(passi: PrimiPassi): string {
+  return passi.steps.some((step) => step.state === 'done') ? 'Continua' : 'Comincia';
 }

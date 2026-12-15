@@ -22,7 +22,7 @@
  * asset (the mortgage instalments under its key too), an expense, a snapshot, a category, the
  * settings document, a contribution, a trade, the ledger's meta document, a cost centre, the Hall
  * of Fame rankings, a goal, a dividend receipt, an accumulation plan, the overview payload, Rendimenti's
- * `PerformanceData` and its dividend yields, a month of the daily archive. A client that restores an
+ * `PerformanceData` and its dividend yields, a month of the daily archive, the viewer's preferences document. A client that restores an
  * older shape would read it as truth until the refetch lands. A new optional field whose absence means the default does not need it
  * (AGENTS.md § Caching, beside `CACHE_MATH_VERSION`).
  */
@@ -94,6 +94,8 @@ export const PERSISTED_QUERY_PREFIXES: readonly (readonly string[])[] = [
   // The BTP's monthly yield (2026-12-07): an INPUT of Rendimenti's cache key, so the restored metrics
   // are found only if it is restored beside them — the one public series in the list.
   ['btp-yield'],
+  // The viewer's own preferences: without them the tile of a new account arrives a read after the page.
+  ['user-preferences'],
 ];
 
 function matchesPrefix(queryKey: readonly unknown[], prefix: readonly string[]): boolean {

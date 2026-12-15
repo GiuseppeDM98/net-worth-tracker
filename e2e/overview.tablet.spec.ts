@@ -170,3 +170,39 @@ test.describe('Panoramica, composed for a tablet', () => {
     await direct.close();
   });
 });
+
+// «Primi passi» on a tablet (2026-12, doc/guide/primi-passi.md): with no step done the first-run screen — at 768 the
+// open tile across both columns, in landscape the index holding the open tile alone and the verdict without its strip;
+// once a step is done the tile is the index's first row, with its aside. The flags are written whole (`patchOverview`
+// merges onto the base account's, whose steps are all done). Seen red with `WIDE_CELL_CLASS` dropped from the
+// first-run cell (half the grid at 768) and with `PageRest` rendered on the first-run screen.
+test.describe('«Primi passi», composed for a tablet', () => {
+  const UNTOUCHED = { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false };
+  const ONE_HELD = { assetCount: 1, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, snapshotCount: 0, hasExpenses: false };
+  const primiPassi = (page: Page) => page.locator('#panoramica-primi-passi');
+
+  test('no step done: the open tile across the grid at 768, alone in the index in landscape, no strip', async ({ page }) => {
+    await patchOverview(page, { flags: UNTOUCHED });
+    await openOverview(page);
+    await expect(primiPassi(page).getByRole('link', { name: 'Comincia' })).toBeVisible();
+    await expect(page.getByText('Il resto della pagina')).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Le cifre del verdetto' })).toHaveCount(0);
+    if (isLandscape(page)) {
+      // The index (the cell's parent) holds the tile's cell alone.
+      const children = await primiPassi(page).locator('xpath=../..').evaluate((index) => index.children.length);
+      expect(children).toBe(1);
+    } else {
+      const [grid, tile] = await Promise.all([rectOf(gridOf(page, LEAD_ID)), rectOf(primiPassi(page))]);
+      expect(Math.abs(tile.width - grid.width), 'the open tile across both columns').toBeLessThanOrEqual(1);
+    }
+    await expectNoOverflow(page);
+  });
+
+  test('one instrument held: the first row of the index, with its aside', async ({ page }) => {
+    test.skip(!isLandscape(page), 'the landscape index');
+    await patchOverview(page, { flags: ONE_HELD });
+    await openOverview(page);
+    await expect(page.locator('main [id$="-trigger"]').first()).toHaveAttribute('id', 'panoramica-primi-passi-trigger');
+    await expect(trigger(page, 'panoramica-primi-passi')).toContainText('Prossimo: la prima voce');
+  });
+});
