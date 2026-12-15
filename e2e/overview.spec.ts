@@ -15,6 +15,7 @@
 import { test, expect } from '@playwright/test';
 import { BASE_EXPENSE_STATS, openOverview, patchOverview } from './overviewFixture';
 import { removeDailyArchive, seedDailyArchive } from './dailyArchiveFixture';
+import { atRest } from './atRest';
 
 test('is the page of every width at 1440: no rows, no strip, the chips and the digest, one paragraph with the calendar under the figures', async ({ page }) => {
   await patchOverview(page);
@@ -186,13 +187,10 @@ test('«Primi passi» sits beside THE tile on the first row, the rest of the gri
   const primiPassi = page.getByRole('region', { name: 'Primi passi' });
   await expect(primiPassi).toBeVisible();
   await expect(primiPassi.getByRole('link', { name: 'Comincia' })).toBeVisible();
-  // The grid's entrance cascade moves each cell a few pixels for its first second: the boxes are read at rest.
-  await expect
-    .poll(async () => {
-      const [a, b] = await Promise.all([theTile.boundingBox(), primiPassi.boundingBox()]);
-      return a && b ? Math.abs(a.y - b.y) : Infinity;
-    })
-    .toBeLessThanOrEqual(1);
+  // The grid's entrance cascade moves each cell a few pixels for its first second, the later cells later: the boxes
+  // are read with the whole page at rest. Waiting on THE tile and the tile alone read Composizione mid-cascade, 13 px
+  // high, on `next dev` (2026-12-15).
+  await atRest(page);
   const [lead, tile, sintesi, composizione] = await Promise.all([
     theTile.boundingBox(),
     primiPassi.boundingBox(),

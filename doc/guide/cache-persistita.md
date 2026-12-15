@@ -46,7 +46,8 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   persisted, keyed by the VIEWER's uid (`user.uid`, never the owner's: the document is theirs). Without it the
   Panoramica's «Primi passi» of a new account would arrive a read after the page (doc/guide/primi-passi.md § La
   tile). A new key, no shape changed: no `PERSIST_CACHE_VERSION` bump. Read only while the tile could show;
-  `ColorThemeContext` keeps its own read of the same document, outside React Query.
+  `ColorThemeContext` keeps its own read of the same document, outside React Query, by choice (2026-12-15): the
+  theme is read before any page, the tile only while it could show.
 
 ### Retention: `maxAge` and `gcTime`
 
@@ -60,7 +61,8 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   payload** — everything under `PERSISTED_QUERY_PREFIXES`: an asset (the mortgage instalments under its key too), an
   expense, a snapshot, a category, the settings document, a contribution, a trade, the ledger's meta document, a cost
   centre, the Hall of Fame rankings, a goal, a receipt, an accumulation plan (`accumulation-plans`, persisted since 2026-11-17 so the Piano's note is on a
-  warm load's first paint), the overview, Rendimenti's `PerformanceData` and its yields —
+  warm load's first paint), the overview, Rendimenti's `PerformanceData` and its yields, a month of the daily archive,
+  the BTP's yield, the viewer's preferences (the list is `PERSISTED_QUERY_PREFIXES`, which wins over this sentence) —
   or a client restores the old shape and reads it
   as truth until the refetch lands; a new optional field whose absence means the default does not need it.
 
