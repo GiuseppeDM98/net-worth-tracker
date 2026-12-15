@@ -482,8 +482,8 @@ lib/utils/primiPassiNarrative.ts); a 1440 la griglia del § 4.5 lascia una cella
 Patrimonio (P1 rosso con le classi della spec); mobile:budget diventa rosso sulla Panoramica; un
 tetto di perf:budget si alzerebbe di più di 1 KB gz.
 
-Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori, con utenti usa e getta; la fase F è
-mia. Un branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si
+Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori, con utenti usa e getta; la F è automatica (sotto).
+Un branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si
 committa. A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
 
 Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di

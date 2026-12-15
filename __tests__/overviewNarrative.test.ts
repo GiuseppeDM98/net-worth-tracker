@@ -32,6 +32,8 @@ import {
   describeScheduledCaption,
   describeScheduledNetCaption,
   narrativeToText,
+  NOTHING_RECORDED_HEADLINE,
+  NOTHING_RECORDED_SENTENCE,
   overviewRestLabel,
   projectMonthEndSpending,
   resolveLivedCashflow,
@@ -828,5 +830,45 @@ describe('buildOverviewVerdict — an immaterial tax on a sale', () => {
     expect(text).toContain('e pagato circa 2 € di tasse.');
     expect(text).not.toContain('avrebbe fatto');
     expect(text).toContain('Di quel movimento: −1941 € dal mercato');
+  });
+});
+
+// An account that recorded no instrument and no snapshot (lib/utils/primiPassi.ts › nothingRecorded): its
+// verdict says so instead of printing a measured zero it never measured.
+describe('buildOverviewVerdict — an account with nothing recorded', () => {
+  const EMPTY_ACCOUNT: OverviewVerdictInput = {
+    month: 3,
+    totalValue: 0,
+    monthlyVariation: null,
+    yearlyVariation: null,
+    isNewATH: false,
+    savingsRate: null,
+    marketEffect: null,
+    topMover: null,
+  };
+
+  it('says nothing was recorded, in a neutral tone, with no figure and no «0,00»', () => {
+    const verdict = buildOverviewVerdict({ ...EMPTY_ACCOUNT, nothingRecorded: true });
+
+    expect(verdict.headline).toBe(NOTHING_RECORDED_HEADLINE);
+    expect(verdict.tone).toBe('neutral');
+    expect(plain(verdict.sentence)).toBe(NOTHING_RECORDED_SENTENCE);
+    expect(verdict.sentence.some((segment) => segment.mono)).toBe(false);
+    expect(plain(verdict.sentence)).not.toContain('0,00');
+  });
+
+  it('keeps the savings clause when the month already has a lived cashflow', () => {
+    const verdict = buildOverviewVerdict({
+      ...EMPTY_ACCOUNT,
+      nothingRecorded: true,
+      savingsRate: 25,
+      cashflow: livedOf(2000, 1500),
+    });
+
+    expect(plain(verdict.sentence)).toBe(`${NOTHING_RECORDED_SENTENCE} Hai messo da parte il 25% delle entrate finora.`);
+  });
+
+  it('keeps today\'s sentence at a total of 0 when the field is absent', () => {
+    expect(plain(buildOverviewVerdict(EMPTY_ACCOUNT).sentence)).toBe('Il patrimonio vale 0,00 €.');
   });
 });

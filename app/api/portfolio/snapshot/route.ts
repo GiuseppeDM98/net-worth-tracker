@@ -183,11 +183,12 @@ export async function POST(request: NextRequest) {
     //
     // Critical for consistent snapshot timing:
     //   - Server runs in UTC (Vercel default)
-    //   - Cron triggers at 00:00 UTC = 01:00 or 02:00 CET (depends on DST)
-    //   - Without timezone adjustment: Snapshot created for "yesterday" in Italy
+    //   - Cron triggers at 18:00 UTC = 19:00 CET / 20:00 CEST (vercel.json); a snapshot made by hand
+    //     can land at any hour, and around midnight UTC and Italy disagree on the day
+    //   - Without timezone adjustment: Snapshot created for the wrong month in Italy
     //
-    // Example without adjustment:
-    //   Cron runs: 2024-03-01 00:30 UTC
+    // Example without adjustment (a snapshot made by hand):
+    //   Request at: 2024-03-01 00:30 UTC
     //   UTC month: March (3)
     //   Italy time: 2024-02-29 01:30 CET (still February!)
     //   Result: Would create March snapshot before February ends in Italy

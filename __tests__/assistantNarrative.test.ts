@@ -49,7 +49,7 @@ import { EMPTY_CHAT_QUESTION } from '@/lib/utils/assistantChatNarrative';
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
 import type { AssistantRegisterSummary } from '@/types/assistant';
 import { narrativeToText, type Narrative } from '@/lib/utils/narrative';
-import { buildOverviewVerdict, resolveLivedCashflow } from '@/lib/utils/overviewNarrative';
+import { buildOverviewVerdict, NOTHING_RECORDED_HEADLINE, resolveLivedCashflow } from '@/lib/utils/overviewNarrative';
 import { monthSavingsRate } from '@/lib/utils/overviewSummary';
 
 /**
@@ -560,6 +560,20 @@ describe('toNoContextVerdictInput', () => {
     expect(input.savingsRate).toBeCloseTo(31.03, 2);
     expect(input.marketEffect).toBe(2890);
     expect(input.topMover?.assetClass).toBe('equity');
+  });
+
+  it('answers «come va?» on an account with nothing recorded with the Panoramica\'s own headline', () => {
+    const empty = {
+      ...overview,
+      metrics: { totalValue: 0 },
+      variations: { monthly: null, yearly: null },
+      ath: null,
+      marketEffect: null,
+      topMovers: [],
+      flags: { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false },
+    } as unknown as DashboardOverviewPayload;
+
+    expect(buildNoContextVerdict(toNoContextVerdictInput(empty, 8)).headline).toBe(NOTHING_RECORDED_HEADLINE);
   });
 
   // A1: the free question's verdict is the Panoramica's sentence for the same payload, below the

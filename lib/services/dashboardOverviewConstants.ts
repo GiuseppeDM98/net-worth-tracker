@@ -66,7 +66,10 @@ export const DASHBOARD_OVERVIEW_SUMMARY_COLLECTION = 'dashboardOverviewSummaries
 // Bumped from 26→27: monthSales.realizedGains / realizedLosses (the gains and the losses apart,
 // 2026-11-25), so a month that sold at a gain and at a loss names both beside the tax — a stored
 // summary would keep the net alone until its next recompute.
-export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 27;
+// Bumped from 27→28: flags.assetDocCount / instrumentDocCount / instrumentHeldCount / snapshotCount /
+// hasExpenses (2026-12-14) — the first steps of a new account are derived from them; a stored summary
+// would read unknown until its next recompute.
+export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 28;
 // The materialized summary is stale when invalidated, of another source version, computed on an
 // earlier Italian DAY (the payload is the day's: the current/previous month and the month-end
 // projection are read from «today»), or older than this. Every mutation of an input already

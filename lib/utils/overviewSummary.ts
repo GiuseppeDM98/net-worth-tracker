@@ -177,15 +177,22 @@ export function verdictNamesMarket(input: OverviewVerdictInput): boolean {
 /**
  * What each closed row says beside its eyebrow (The Closed-Row Rule): words, never an amount
  * nor a count of figures — the full phrase when the tile has something to show, the empty one
- * when it has not.
+ * when it has not. `hasExpenses` is the payload's `flags.hasExpenses`, passed by the page: `false` only when the
+ * probe answered that no row was ever written; absent (an older summary, a failed probe) keeps today's words.
  */
-export function describeOverviewAsides(overview: DashboardOverviewPayload): Record<OverviewSectionId, string> {
+export function describeOverviewAsides(
+  overview: DashboardOverviewPayload,
+  hasExpenses?: boolean,
+): Record<OverviewSectionId, string> {
   const stats = overview.expenseStats;
   const goals = overview.goalProgressList ?? (overview.goalProgress ? [overview.goalProgress] : []);
   const classes = overview.charts.assetClassData.filter((d) => d.percentage > 0);
   return {
     [OVERVIEW_SECTION_IDS.sintesi]: 'cosa è liquidabile',
-    [OVERVIEW_SECTION_IDS.cashflow]: stats ? 'entrate, spese e fine mese' : 'nessun dato questo mese',
+    // Two absences, two asides (2026-12-14): no row ever written («nessun movimento registrato»), or the month's
+    // expenses could not be read — `expenseStats` is null ONLY on a failed read, an empty month is zeros.
+    [OVERVIEW_SECTION_IDS.cashflow]:
+      hasExpenses === false ? 'nessun movimento registrato' : stats ? 'entrate, spese e fine mese' : 'nessun dato questo mese',
     [OVERVIEW_SECTION_IDS.composizione]: classes.length > 0 ? 'per asset class' : 'nessun asset',
     [OVERVIEW_SECTION_IDS.costi]: 'stima annua',
     [OVERVIEW_SECTION_IDS.obiettivo]: goals.some((goal) => goal.currentValue < goal.targetAmount) ? 'in corso' : 'raggiunto',
@@ -230,6 +237,8 @@ function answerFigure(answer: Narrative | null): string | null {
 export function describeOverviewClosedAnswers(
   overview: DashboardOverviewPayload,
   calendar: { dayOfMonth: number; daysInMonth: number },
+  // The payload's `flags.hasExpenses`: `false` (no row ever) answers nothing for the Cashflow row, never «~0 €».
+  hasExpenses?: boolean,
 ): Record<OverviewSectionId, Narrative | null> {
   const stats = overview.expenseStats;
   const goals = overview.goalProgressList ?? (overview.goalProgress ? [overview.goalProgress] : []);
@@ -241,7 +250,7 @@ export function describeOverviewClosedAnswers(
     ? [{ text: 'liquidabile ' }, { text: withTypographicMinus(liquid.share, formatPercentageIt(Math.abs(liquid.share), 1)), mono: true }]
     : null;
 
-  const projected = stats ? projectCashflowMonthEnd(stats.currentMonth, calendar.dayOfMonth, calendar.daysInMonth) : null;
+  const projected = stats && hasExpenses !== false ? projectCashflowMonthEnd(stats.currentMonth, calendar.dayOfMonth, calendar.daysInMonth) : null;
   const cashflow: Narrative | null =
     projected === null ? null : [{ text: 'a fine mese ' }, { text: `~${cachedFormatCurrencyEUR(projected, true)}`, mono: true }];
 

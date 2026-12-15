@@ -305,7 +305,7 @@ doc/guide/primi-passi.md); l'evento cashflow:add-expense non apre più il dialog
 uno dei tre rami vuoti (Rendimenti, Hall of Fame, Allocazione) non è più dove lo descrive il § 1;
 createCategory non restituisce più l'id; mobile:budget diventa rosso su Tracciamento.
 
-Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori; la fase F è mia. Un branch, un commit,
+Collaudo: § 7, fasi A–E e G in questa sessione sugli emulatori; la F è automatica (sotto). Un branch, un commit,
 solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa. A commit in develop,
 ricordami la PR develop → main (regola dell'indice § 8).
 
