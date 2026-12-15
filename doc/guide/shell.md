@@ -117,10 +117,10 @@ rules below name.
   bar is `py-1` + `SidebarTrigger` at `size-11` (the primitive's default, `components/ui/sidebar.tsx`; it was `size-7`,
   28px under a thumb, with `py-2.5`: 49px) + `border-b`, and `tablet-landscape:hidden`. A phone loses 4px to it — no
   budget there (not one of the three viewports). Cashflow › Tracciamento's «Aggiungi» in the verdict's axis, the only add
-  affordance in landscape (phone or tablet), is `h-11` (it was `h-9`; its container is `desktop:hidden`).
+  affordance in landscape (phone or tablet; an empty period draws its own «Aggiungi una voce»), is `h-11` (it was `h-9`; its container is `desktop:hidden`).
 - **Sidebar active state for `/dashboard` must be `pathname === item.href`**, never `startsWith`. **Bottom nav is
   portrait-only**, so an in-page button duplicating the FAB must be hidden **only in portrait** — in landscape the FAB
-  is gone and it is the only add affordance.
+  is gone and it is the only add affordance of a period with rows.
 
 ## The landscape stage
 
