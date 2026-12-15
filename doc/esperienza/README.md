@@ -422,8 +422,9 @@ Inside the numbering:
 - **21** depends on nothing. **38** needs 21 (the manifest is what makes a browser offer the install) and comes
   after 27 (the same file, the Aspetto tab on demand).
 - **22 → 23 → 24** (the green base, Firestore out of the root layout, the access pages without `framer-motion`).
-  23 also moves what 02 and 03 wrote by then (`PrimiPassiWizard.tsx`, `lib/hooks/useUserPreferences.ts`): the
-  preferences' service is reached only through `import()` from there on (C28).
+  02 and 03 already reach the preferences' service only through `import()` (`lib/hooks/useUserPreferences.ts ›
+  loadPreferencesService`; the path does not read it); 23 moves `contexts/ColorThemeContext.tsx`, its last static
+  importer (C28).
 - **23 → 25 → 26 → 28 → 29** (the dialogs on demand page by page, then the plots; 25 writes the rule and its
   walker, 26 `useOpenedOnce`). **25 → 27** and **25 → 31** (the same walker; the same file of Patrimonio; 31
   also draws 17's composed verdict). 28 puts 12's `MonthNoteDialog` in the lazy modules of Hall of Fame and
@@ -468,7 +469,6 @@ commit of its own:
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 03 | [Primi passi, the tile](ESP-03-primi-passi-tile.md) | Opus 5.5 · medium | M | implemented (2026-12-15) |
 | 04 | [The empty states and the created category](ESP-04-stati-vuoti-categoria.md) | Sonnet 5.5 · medium | S–M | specified · riletta in modo adversariale il 2026-12-06: 11 rilievi, 0 decisioni |
 | 05 | [Budget review, the rule](ESP-05-revisione-budget-regola.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 3 decisioni |
 | 06 | [Budget review, the data](ESP-06-revisione-budget-dati.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 6 rilievi, 0 decisioni |
@@ -548,7 +548,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | --- | --- | --- | --- |
 | C1 | The overview payload's `flags`: `assetDocCount`, `instrumentDocCount`, `instrumentHeldCount`, `snapshotCount`, `hasExpenses` | `types/dashboardOverview.ts`, `lib/services/dashboardOverviewService.ts` | 01 · 02, 03 |
 | C2 | `resolvePrimiPassi(flags: PrimiPassiFlags \| null \| undefined): PrimiPassi \| null`; `shouldShowPrimiPassi(v: PrimiPassiVisibility): boolean`; `PrimiPassi`, `PrimoPasso`, `PrimiPassiFlags`, `PrimiPassiVisibility`, `PrimoPassoId`, `PrimoPassoState`, `PRIMI_PASSI_AUTO_END_SNAPSHOTS = 3` | `lib/utils/primiPassi.ts` | 01 · 02, 03, 36 |
-| C3 | `PRIMI_PASSI_ROUTE`, `PRIMO_PASSO_LABEL`, `PRIMO_PASSO_STATE_LABEL` and the path's sentences; extended by 03 (`PRIMI_PASSI_EYEBROW`, `PRIMI_PASSI_HIDE`, `PRIMI_PASSI_HIDE_FAILED`, `describePrimiPassiAside`, `describePrimiPassiReading`, `describePrimiPassiAction`). 03 also writes `UserPreferences.primiPassiHidden` and `useUserPreferences(userId: string \| undefined, enabled: boolean)`, the type 68 and 70 extend | `lib/utils/primiPassiNarrative.ts`, `lib/hooks/useUserPreferences.ts` | 02 · 03 |
+| C3 | `PRIMI_PASSI_ROUTE`, `PRIMO_PASSO_LABEL`, `PRIMO_PASSO_STATE_LABEL` and the path's sentences; extended by 03 (`PRIMI_PASSI_EYEBROW`, `PRIMI_PASSI_HIDE`, `PRIMI_PASSI_HIDE_FAILED`, `describePrimiPassiAside`, `describePrimiPassiReading`, `describePrimiPassiAction`; the eyebrow, the toast and the aside defined in `lib/utils/primiPassiRow.ts` and re-exported, so the Panoramica's static code reads them without the path's sentences). 03 also writes `UserPreferences.primiPassiHidden` and `useUserPreferences(userId: string \| undefined, enabled: boolean)`, the type 68 and 70 extend | `lib/utils/primiPassiNarrative.ts`, `lib/hooks/useUserPreferences.ts` | 02 · 03 |
 | C4 | `buildBudgetReview(input: BudgetReviewInput): BudgetReview`; `budgetReviewYear`, `budgetReviewWindow`, `isBudgetReviewInvited(todayIso, reviewedYear)`; `getItalyYearBoundsUtc(year)` | `lib/utils/budgetReview.ts`, `lib/utils/dateHelpers.ts` | 05 · 06, 07, 08, 09 |
 | C5 | `applyBudgetReviewProposal(config, write: BudgetReviewWrite): BudgetReviewApplyResult`; `ceilingNeededFor(items, overallMonthlyAmount)` | `lib/utils/budgetReviewApply.ts` | 05 · 08 |
 | C6 | The review's sentences: `describeBudgetReviewMove`, `…Reason`, `…NewReason`, `…Ceiling`, `…Verdict`, `…Closing`, `…TooEarly`; extended by 08 (two sentences) and 09 (`describeBudgetReviewInvite`, `describeBudgetReviewEmailLine`) | `lib/utils/budgetNarrative.ts` | 05 · 07, 08, 09 |
@@ -649,7 +649,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 03–21, poi 23–71`
+`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 04–21, poi 23–71`
 
 The adversarial reading of the specs together (prompt 07) passed on 2026-12-06: 896 findings accepted on the 71
 specs and 33 decisions of the owner (113–145), each written into its spec and into § 3. Prompt 08
