@@ -11,6 +11,7 @@ import {
   getItalyDayBoundsUtc,
   getItalyMonthBoundsUtc,
   getItalyMonthRangeBoundsUtc,
+  getItalyYearBoundsUtc,
 } from '@/lib/utils/dateHelpers'
 
 describe('toDate', () => {
@@ -207,5 +208,14 @@ describe('getItalyMonthRangeBoundsUtc', () => {
     const { start, end } = getItalyMonthRangeBoundsUtc(2025, 1, 12)
     expect(start.toISOString()).toBe('2024-12-31T23:00:00.000Z')
     expect(end.toISOString()).toBe('2025-12-31T22:59:59.999Z')
+  })
+})
+
+describe('getItalyYearBoundsUtc', () => {
+  // Fixed UTC instants: the bounds are the Italian calendar's whatever zone the process runs in.
+  it('spans the Italian year from midnight of 1 January to the last millisecond of 31 December', () => {
+    const { start, end } = getItalyYearBoundsUtc(2026)
+    expect(start.toISOString()).toBe('2025-12-31T23:00:00.000Z')
+    expect(end.toISOString()).toBe('2026-12-31T22:59:59.999Z')
   })
 })

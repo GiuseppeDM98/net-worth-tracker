@@ -22,6 +22,7 @@
 
 import type { Narrative, NarrativeSegment, PageVerdictModel } from '@/lib/utils/narrative';
 import type { BudgetAlert, BudgetKind, BudgetPeriod, BudgetRiskSummary } from '@/types/budget';
+import type { BudgetReview, BudgetReviewLine, BudgetReviewNewLine, BudgetReviewProposal } from '@/lib/utils/budgetReview';
 import { OVERALL_BUDGET_KEY, type BudgetAllocationValidation } from '@/lib/utils/budgetUtils';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { BUDGET_SECTION_IDS, type AnnualBudgetSummary, type BudgetSectionId, type CeilingSummary, type IncomeTargetSummary, type SpendingHistory } from '@/lib/utils/budgetSummary';
@@ -715,3 +716,109 @@ export function describeBudgetClosedAnswers(input: BudgetClosedAnswersInput): Ro
   };
 }
 
+
+// ─── Revisione annuale ───────────────────────────────────────────────────────
+
+const perPeriod = (period: BudgetPeriod) => (period === 'annual' ? "all'anno" : 'al mese');
+const monthsOf = (count: number, of: number) => `${count} ${count === 1 ? 'mese' : 'mesi'} su ${of}`;
+const longDate = (dateIso: string) => `${Number(dateIso.slice(8, 10))} ${MONTH_NAMES[Number(dateIso.slice(5, 7)) - 1].toLowerCase()}`;
+const listNames = (names: readonly string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`);
+
+/** «Da 400 € a 460 € al mese» · «Nuovo budget: 180 € al mese». */
+export function describeBudgetReviewMove(proposal: BudgetReviewProposal): string {
+  if (proposal.kind === 'new') return `Nuovo budget: ${euro(proposal.target)} ${perPeriod(proposal.line.period)}`;
+  return `Da ${euro(proposal.line.current)} a ${euro(proposal.target)} ${perPeriod(proposal.line.period)}`;
+}
+
+function payoffClause(line: BudgetReviewLine): string {
+  if (line.payoffs.length === 0) return '';
+  if (line.payoffs.length === 1) return ` Esclusa l'estinzione del ${longDate(line.payoffs[0].dateIso)} (${euro(line.payoffs[0].amount)}), che non si ripete.`;
+  const total = line.payoffs.reduce((sum, payoff) => sum + payoff.amount, 0);
+  return ` Escluse ${line.payoffs.length} estinzioni (${euro(total)}), che non si ripetono.`;
+}
+
+/** The reason of a CHANGE, every figure from the line: what the year did against today's amount, then what the new one would have done. */
+export function describeBudgetReviewReason(proposal: Extract<BudgetReviewProposal, { kind: 'change' }>, year: number): string {
+  const { line, target, direction } = proposal;
+  const current = `${euro(line.current)}${line.currentIsTodays ? ', il budget di oggi,' : ''}`;
+  const held = direction === 'lower' && line.outcome.kind === 'proposal' && line.outcome.heldByPreviousYear && line.previousFloor !== null
+    ? ` Non scendo oltre: nel ${year - 1} ne servivano ${euro(line.previousFloor)}.`
+    : '';
+  const seasonal = line.seasonalMonths !== null ? ` Le spese sono concentrate in ${line.seasonalMonths} mesi: un budget annuale lo seguirebbe meglio.` : '';
+  if (line.period === 'annual') {
+    // «erano 0 €» read oddly for a category that had no spending the year before (owner, 2026-12-15).
+    const before = line.previousTotal === null
+      ? ''
+      : line.previousTotal === 0
+        ? ` Nel ${year - 1} non avevi speso nulla.`
+        : ` Nel ${year - 1} erano ${euro(line.previousTotal)}.`;
+    const spent = line.currentIsTodays
+      ? `Nel ${year} hai speso ${euro(line.total)} su ${euro(line.current)}, il budget di oggi.`
+      : `Nel ${year} hai speso ${euro(line.total)} su ${euro(line.current)}.`;
+    return `${spent}${before}${held}${payoffClause(line)}`;
+  }
+  // The apposition closes with a comma only when the sentence goes on: «…, il budget di oggi; un mese tipico».
+  const over = line.overMonths === 0 ? `Nel ${year} non hai mai superato ${euro(line.current)}${line.currentIsTodays ? ', il budget di oggi' : ''}` : `Nel ${year} hai superato ${current} in ${monthsOf(line.overMonths, line.counted)}`;
+  return `${over}; un mese tipico (la mediana) è stato ${euro(line.median)}. Con ${euro(target)} saresti rimasto dentro in ${monthsOf(line.coveredAtTarget ?? 0, line.counted)}.${held}${seasonal}${payoffClause(line)}`;
+}
+
+/** The reason of a NEW budget. */
+export function describeBudgetReviewNewReason(line: BudgetReviewNewLine, year: number): string {
+  const spent = `Nel ${year} hai speso ${euro(line.total)} in ${line.categoryName}, in ${monthsOf(line.monthsWithSpend, line.counted)}`;
+  if (line.period === 'annual') return `${spent}: spese sparse, per questo il budget è annuale.`;
+  return `${spent}; un mese tipico (la mediana) è stato ${euro(line.median)}. Con ${euro(line.target)} al mese saresti rimasto dentro in ${monthsOf(line.coveredAtTarget ?? 0, line.counted)}.`;
+}
+
+/** «Per restare nel tetto, Conferma porta anche il tetto del mese da 2000 € a 2060 €.» */
+export function describeBudgetReviewCeiling(from: number, to: number): string {
+  return `Per restare nel tetto, Conferma porta anche il tetto del mese da ${euro(from)} a ${euro(to)}.`;
+}
+
+/** The opening sentence, by code. */
+export function describeBudgetReviewVerdict(review: BudgetReview): string {
+  // Counted on the LINES, not on the proposals: the proposals stop at the twentieth, and a budget beyond it
+  // that would change is not one that «resta com'è».
+  const raise = review.lines.filter((line) => line.outcome.kind === 'proposal' && line.outcome.direction === 'raise').length;
+  const lower = review.lines.filter((line) => line.outcome.kind === 'proposal' && line.outcome.direction === 'lower').length;
+  const added = review.proposals.filter((p) => p.kind === 'new').length;
+  if (review.counted === 0) return `Nel ${review.year} non c'è nessun movimento registrato: non ho nulla su cui rivedere i budget.`;
+  if (review.counted < 6) return `Il ${review.year} ha solo ${review.counted} ${review.counted === 1 ? 'mese registrato' : 'mesi registrati'}: troppo pochi per proporre un importo.`;
+  if (review.lines.length === 0 && added === 0) return 'Non ci sono budget di spesa da rivedere.';
+  const parts = [
+    ...(raise > 0 ? [`${raise} da alzare`] : []),
+    ...(lower > 0 ? [`${lower} da abbassare`] : []),
+    ...(added > 0 ? [`${added} da aggiungere`] : []),
+  ];
+  if (parts.length === 0) return `Nel ${review.year} i budget hanno tenuto: nessuno da cambiare.`;
+  const kept = review.lines.length - raise - lower;
+  const head = review.lines.length === 0 ? `Nel ${review.year} non avevi budget di spesa` : `Nel ${review.year} ${kept} budget su ${review.lines.length} ${kept === 1 ? "resta com'è" : 'restano come sono'}`;
+  return `${head}: ${listNames(parts)}.`;
+}
+
+/** The closing lines, by code, in a fixed order; an empty group gives no line. */
+export function describeBudgetReviewClosing(review: BudgetReview): string[] {
+  const names = (predicate: (line: BudgetReviewLine) => boolean) => review.lines.filter(predicate).map((line) => line.label);
+  const inLine = names((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'in-line' && line.seasonalMonths === null);
+  const inLineSeasonal = review.lines.filter((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'in-line' && line.seasonalMonths !== null);
+  const held = names((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'held');
+  const sparse = review.lines.filter((line) => line.outcome.kind === 'keep' && line.outcome.reason === 'sparse');
+  const idle = names((line) => line.outcome.kind === 'no-spend');
+  return [
+    ...(inLine.length > 0 ? [`In linea con il ${review.year}: ${listNames(inLine)}.`] : []),
+    ...(held.length > 0 ? [`Fermi dove sono per quanto speso nel ${review.year - 1}: ${listNames(held)}.`] : []),
+    // «Il budget …»: the verb agrees with «budget», never with a plural label («Spese Non Necessarie»; owner, 2026-12-15).
+    ...sparse.map((line) => `Il budget ${line.label} ha spese in ${monthsOf(line.seasonalMonths ?? 0, line.counted)}: un budget annuale lo seguirebbe meglio.`),
+    ...inLineSeasonal.map((line) => `Il budget ${line.label} è in linea, ma le spese sono concentrate in ${line.seasonalMonths} mesi: un budget annuale lo seguirebbe meglio.`),
+    ...(idle.length > 0 ? [`Senza spese nel ${review.year}: ${listNames(idle)}. Restano nella scheda Budget: la revisione non toglie nulla.`] : []),
+    ...(review.overflow === 1 ? ['Un altro budget cambierebbe: lo trovi rivedendo i budget dopo aver confermato questi.'] : []),
+    ...(review.overflow > 1 ? [`Altri ${review.overflow} budget cambierebbero: li trovi rivedendo i budget dopo aver confermato questi.`] : []),
+    ...(review.incomeTargets > 0 ? ['Gli obiettivi di entrata non sono rivisti.'] : []),
+    ...(review.orphans > 0 ? [`${review.orphans === 1 ? 'Un budget punta' : `${review.orphans} budget puntano`} a una categoria che non esiste più: ${review.orphans === 1 ? 'lo' : 'li'} trovi nella scheda Budget.`] : []),
+    ...(review.proposals.length > 0 ? ['I nuovi importi valgono da adesso; dicembre è già stato misurato sui vecchi.'] : []),
+  ];
+}
+
+/** On 1–3 January: «La revisione del 2026 si apre il 4 gennaio, dopo le email di dicembre.» */
+export function describeBudgetReviewTooEarly(year: number): string {
+  return `La revisione del ${year} si apre il 4 gennaio, dopo le email di dicembre.`;
+}

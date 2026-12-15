@@ -42,6 +42,13 @@ import {
   describeBudgetDeleteConsequence,
   describeBudgetDuplicateRefusal,
   describeBudgetItemCopy,
+  describeBudgetReviewCeiling,
+  describeBudgetReviewClosing,
+  describeBudgetReviewMove,
+  describeBudgetReviewNewReason,
+  describeBudgetReviewReason,
+  describeBudgetReviewTooEarly,
+  describeBudgetReviewVerdict,
   describeDailyCaption,
   describeHistory,
   describeOverCaption,
@@ -51,8 +58,10 @@ import {
   describeRisk,
   dayRef,
 } from '@/lib/utils/budgetNarrative';
+import { buildBudgetReview, type BudgetReview, type BudgetReviewProposal } from '@/lib/utils/budgetReview';
+import { budgetItem as reviewItem, flat as flatYear, payoff as payoffRow, reviewYear, type ReviewCategorySpec, type ReviewYearSpec } from './fixtures/budgetReviewYear';
 
-const plain = (n: Narrative | null) => (n ? narrativeToText(n).replace(/ /g, ' ') : null);
+const plain =(n: Narrative | null) => (n ? narrativeToText(n).replace(/ /g, ' ') : null);
 
 const NOW = new Date(2026, 7, 22, 12);
 
@@ -617,5 +626,261 @@ describe('describeBudgetClosedAnswers', () => {
     for (const narrative of Object.values(input())) {
       if (narrative) expect(answer(narrative)!.length).toBeLessThanOrEqual(22);
     }
+  });
+});
+
+// ─── Revisione annuale ────────────────────────────────────────────────────────
+
+describe('the yearly review sentences', () => {
+  const YEAR = 2026;
+  const flatten = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ');
+  const CATEGORIES: ReviewCategorySpec[] = [
+    { id: 'alimentari', name: 'Alimentari', type: 'variable' },
+    { id: 'vacanze', name: 'Vacanze', type: 'variable' },
+    { id: 'palestra', name: 'Palestra', type: 'variable' },
+    { id: 'bollette', name: 'Bollette Okapi', type: 'fixed' },
+    { id: 'auto', name: 'Auto Narvalo', type: 'debt' },
+    { id: 'stipendio', name: 'Stipendio Fenicottero', type: 'income' },
+  ];
+  // The account had rows the year before: every month of YEAR is counted.
+  const PREVIOUS = { stipendio: flatYear(2000) };
+  const months = (count: number, amount: number) => [...new Array(count).fill(amount), ...new Array(12 - count).fill(0)];
+
+  function run(spec: Omit<ReviewYearSpec, 'year' | 'categories'> & { categories?: ReviewCategorySpec[] }, changed: string[] = []): BudgetReview {
+    const fixture = reviewYear({ year: YEAR, categories: CATEGORIES, ...spec });
+    return buildBudgetReview({ year: YEAR, config: fixture.config, categories: fixture.categories, expenses: fixture.expenses, changedItemIds: new Set(changed) });
+  }
+  function changeOf(review: BudgetReview, itemId: string): Extract<BudgetReviewProposal, { kind: 'change' }> {
+    const proposal = review.proposals.find((candidate) => candidate.kind === 'change' && candidate.line.itemId === itemId);
+    if (!proposal || proposal.kind !== 'change') throw new Error(`no change for ${itemId}`);
+    return proposal;
+  }
+  const reasonOf = (review: BudgetReview, itemId: string) => flatten(describeBudgetReviewReason(changeOf(review, itemId), review.year));
+
+  describe('the reason of a monthly change', () => {
+    const spec = {
+      items: [reviewItem({ id: 'b-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 300 })],
+      months: { alimentari: [300, 310, 320, 330, 340, 350, 360, 370, 372, 400, 410, 420] },
+      previousMonths: { alimentari: flatYear(300) },
+    };
+
+    it('says the months over today\'s amount, the typical month and the months the new amount covers', () => {
+      const review = run(spec);
+      expect(flatten(describeBudgetReviewMove(changeOf(review, 'b-alim')))).toBe('Da 300 € a 380 € al mese');
+      expect(reasonOf(review, 'b-alim')).toBe(
+        'Nel 2026 hai superato 300 € in 11 mesi su 12; un mese tipico (la mediana) è stato 355 €. Con 380 € saresti rimasto dentro in 9 mesi su 12.',
+      );
+    });
+
+    it('calls the amount «il budget di oggi» when it changed during the year', () => {
+      expect(reasonOf(run(spec, ['b-alim']), 'b-alim')).toBe(
+        'Nel 2026 hai superato 300 €, il budget di oggi, in 11 mesi su 12; un mese tipico (la mediana) è stato 355 €. Con 380 € saresti rimasto dentro in 9 mesi su 12.',
+      );
+    });
+
+    it('closes the apposition without a comma before the semicolon, and says the year before held the cut', () => {
+      const review = run(
+        { items: [reviewItem({ id: 'b-vac', categoryId: 'vacanze', categoryName: 'Vacanze', amount: 400 })], months: { vacanze: flatYear(300) }, previousMonths: { vacanze: flatYear(340) } },
+        ['b-vac'],
+      );
+      expect(reasonOf(review, 'b-vac')).toBe(
+        'Nel 2026 non hai mai superato 400 €, il budget di oggi; un mese tipico (la mediana) è stato 300 €. Con 340 € saresti rimasto dentro in 12 mesi su 12. Non scendo oltre: nel 2025 ne servivano 340 €.',
+      );
+    });
+
+    it('adds the seasonal sentence when the spending sits in a few months', () => {
+      const review = run({
+        items: [reviewItem({ id: 'b-pal', categoryId: 'palestra', categoryName: 'Palestra', amount: 100 })],
+        months: { palestra: [50, 50, 50, 50, 50, 50, 350, 350, 350, 50, 50, 50] },
+        previousMonths: PREVIOUS,
+      });
+      expect(reasonOf(review, 'b-pal')).toBe(
+        'Nel 2026 hai superato 100 € in 3 mesi su 12; un mese tipico (la mediana) è stato 50 €. Con 50 € saresti rimasto dentro in 9 mesi su 12. Le spese sono concentrate in 3 mesi: un budget annuale lo seguirebbe meglio.',
+      );
+    });
+
+    it('names one payoff by its date, and two by their count, as left out', () => {
+      const spec = (extra: ReturnType<typeof payoffRow>[]) => ({
+        items: [reviewItem({ id: 'b-auto', categoryId: 'auto', categoryName: 'Auto Narvalo', amount: 200 })],
+        months: { auto: flatYear(300) },
+        previousMonths: PREVIOUS,
+        extra,
+      });
+      const head = 'Nel 2026 hai superato 200 € in 12 mesi su 12; un mese tipico (la mediana) è stato 300 €. Con 300 € saresti rimasto dentro in 12 mesi su 12.';
+      expect(reasonOf(run(spec([payoffRow('auto', '2026-03-10', 12000)])), 'b-auto')).toBe(
+        `${head} Esclusa l'estinzione del 10 marzo (12.000 €), che non si ripete.`,
+      );
+      expect(reasonOf(run(spec([payoffRow('auto', '2026-03-10', 12000), payoffRow('auto', '2026-10-05', 3000)])), 'b-auto')).toBe(
+        `${head} Escluse 2 estinzioni (15.000 €), che non si ripetono.`,
+      );
+    });
+  });
+
+  describe('the reason of an annual change', () => {
+    const item = reviewItem({ id: 'b-boll', categoryId: 'bollette', categoryName: 'Bollette Okapi', amount: 2400, period: 'annual' });
+    const spent = { bollette: [...new Array(11).fill(140), 100] };
+    // The year before counted five months: too short to be told.
+    const SHORT_PREVIOUS = { stipendio: [0, 0, 0, 0, 0, 0, 0, 2000, 2000, 2000, 2000, 2000] };
+
+    it('has its two strings, with and without «il budget di oggi»', () => {
+      expect(reasonOf(run({ items: [item], months: spent, previousMonths: SHORT_PREVIOUS }), 'b-boll')).toBe('Nel 2026 hai speso 1640 € su 2400 €.');
+      expect(reasonOf(run({ items: [item], months: spent, previousMonths: SHORT_PREVIOUS }, ['b-boll']), 'b-boll')).toBe(
+        'Nel 2026 hai speso 1640 € su 2400 €, il budget di oggi.',
+      );
+    });
+
+    it('tells the year before: nothing spent, or its total and the held cut', () => {
+      expect(reasonOf(run({ items: [item], months: spent, previousMonths: PREVIOUS }), 'b-boll')).toBe(
+        'Nel 2026 hai speso 1640 € su 2400 €. Nel 2025 non avevi speso nulla.',
+      );
+      expect(reasonOf(run({ items: [item], months: spent, previousMonths: { bollette: flatYear(150) } }), 'b-boll')).toBe(
+        'Nel 2026 hai speso 1640 € su 2400 €. Nel 2025 erano 1800 €. Non scendo oltre: nel 2025 ne servivano 1800 €.',
+      );
+    });
+  });
+
+  it('gives a new budget its move and its reason, monthly and annual', () => {
+    const review = run({ items: [], months: { alimentari: months(10, 200), vacanze: months(6, 300) }, previousMonths: PREVIOUS });
+    const [monthly, annual] = review.proposals;
+    expect(monthly.kind === 'new' && annual.kind === 'new').toBe(true);
+    if (monthly.kind !== 'new' || annual.kind !== 'new') return;
+    expect(flatten(describeBudgetReviewMove(monthly))).toBe('Nuovo budget: 200 € al mese');
+    expect(flatten(describeBudgetReviewNewReason(monthly.line, YEAR))).toBe(
+      'Nel 2026 hai speso 2000 € in Alimentari, in 10 mesi su 12; un mese tipico (la mediana) è stato 200 €. Con 200 € al mese saresti rimasto dentro in 12 mesi su 12.',
+    );
+    expect(flatten(describeBudgetReviewMove(annual))).toBe("Nuovo budget: 1800 € all'anno");
+    expect(flatten(describeBudgetReviewNewReason(annual.line, YEAR))).toBe(
+      'Nel 2026 hai speso 1800 € in Vacanze, in 6 mesi su 12: spese sparse, per questo il budget è annuale.',
+    );
+  });
+
+  describe('the verdict', () => {
+    it('says the year has no row, or too few months', () => {
+      expect(describeBudgetReviewVerdict(run({ items: [], months: {} }))).toBe(
+        "Nel 2026 non c'è nessun movimento registrato: non ho nulla su cui rivedere i budget.",
+      );
+      expect(describeBudgetReviewVerdict(run({ items: [], months: { stipendio: months(0, 0).map((_, index) => (index === 11 ? 2000 : 0)) } }))).toBe(
+        'Il 2026 ha solo 1 mese registrato: troppo pochi per proporre un importo.',
+      );
+      expect(describeBudgetReviewVerdict(run({ items: [], months: { stipendio: [0, 0, 0, 0, 0, 0, 0, 2000, 2000, 2000, 2000, 2000] } }))).toBe(
+        'Il 2026 ha solo 5 mesi registrati: troppo pochi per proporre un importo.',
+      );
+    });
+
+    it('says there is nothing to review, or that the budgets held', () => {
+      expect(describeBudgetReviewVerdict(run({ items: [], months: PREVIOUS, previousMonths: PREVIOUS }))).toBe('Non ci sono budget di spesa da rivedere.');
+      expect(
+        describeBudgetReviewVerdict(run({ items: [reviewItem({ id: 'b-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 300 })], months: { alimentari: flatYear(300) }, previousMonths: PREVIOUS })),
+      ).toBe('Nel 2026 i budget hanno tenuto: nessuno da cambiare.');
+    });
+
+    it('counts the new budgets of an account with none, and every kind of move', () => {
+      expect(describeBudgetReviewVerdict(run({ items: [], months: { alimentari: months(10, 200) }, previousMonths: PREVIOUS }))).toBe(
+        'Nel 2026 non avevi budget di spesa: 1 da aggiungere.',
+      );
+      const review = run({
+        items: [
+          reviewItem({ id: 'b-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 100 }),
+          reviewItem({ id: 'b-vac', categoryId: 'vacanze', categoryName: 'Vacanze', amount: 900 }),
+          reviewItem({ id: 'b-pal', categoryId: 'palestra', categoryName: 'Palestra', amount: 300 }),
+        ],
+        months: { alimentari: flatYear(300), vacanze: flatYear(300), palestra: flatYear(300), bollette: flatYear(50) },
+        previousMonths: PREVIOUS,
+      });
+      expect(describeBudgetReviewVerdict(review)).toBe("Nel 2026 1 budget su 3 resta com'è: 1 da alzare, 1 da abbassare e 1 da aggiungere.");
+    });
+
+    it('counts all twenty-five changes, not the twenty proposals', () => {
+      const categories = Array.from({ length: 25 }, (_, index): ReviewCategorySpec => ({ id: `c${index}`, name: `Voce ${index}`, type: 'fixed' }));
+      const review = run({
+        categories,
+        items: categories.map((category, index) => reviewItem({ id: `b${index}`, categoryId: category.id, categoryName: category.name, amount: 100, order: index })),
+        months: Object.fromEntries(categories.map((category) => [category.id, flatYear(300)])),
+        previousMonths: { c0: flatYear(300) },
+      });
+      expect(review.proposals).toHaveLength(20);
+      expect(review.overflow).toBe(5);
+      expect(describeBudgetReviewVerdict(review)).toBe('Nel 2026 0 budget su 25 restano come sono: 25 da alzare.');
+    });
+  });
+
+  describe('the closing lines', () => {
+    it('names a type-scope budget by its type, «Il budget» first', () => {
+      const review = run({
+        items: [reviewItem({ id: 't-var', scope: 'type', expenseType: 'variable', amount: 100 })],
+        months: { palestra: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 500] },
+        previousMonths: PREVIOUS,
+      });
+      expect(review.lines[0].label).toBe('Spese Non Necessarie');
+      expect(describeBudgetReviewClosing(review)[0]).toBe('Il budget Spese Non Necessarie ha spese in 2 mesi su 12: un budget annuale lo seguirebbe meglio.');
+    });
+
+    it('tells a seasonal budget kept in line apart from the ones simply in line, and drops the last line with no proposal', () => {
+      const review = run({
+        items: [
+          reviewItem({ id: 'b-vac', categoryId: 'vacanze', categoryName: 'Vacanze', amount: 100 }),
+          reviewItem({ id: 'b-alim', categoryId: 'alimentari', categoryName: 'Alimentari', amount: 300 }),
+        ],
+        // Nine months at 100 €, three at 500 € that hold 62,5% of the year: kept, but seasonal.
+        months: { vacanze: [100, 100, 100, 100, 100, 100, 500, 500, 500, 100, 100, 100], alimentari: flatYear(300) },
+        previousMonths: PREVIOUS,
+      });
+      expect(review.proposals).toEqual([]);
+      expect(describeBudgetReviewClosing(review)).toEqual([
+        'In linea con il 2026: Alimentari.',
+        'Il budget Vacanze è in linea, ma le spese sono concentrate in 3 mesi: un budget annuale lo seguirebbe meglio.',
+      ]);
+    });
+
+    // Hand-built: every group of the closing at once, two members each where the sentence has a plural.
+    const line = (label: string, outcome: BudgetReview['lines'][number]['outcome'], seasonalMonths: number | null = null): BudgetReview['lines'][number] => ({
+      itemId: label, label, period: 'monthly', current: 100, currentIsTodays: false, counted: 12, months: flatYear(100), total: 1200, median: 100,
+      overMonths: 0, coveredAtTarget: null, previousTotal: null, previousFloor: null, payoffs: [], seasonalMonths, outcome,
+    });
+    const full: BudgetReview = {
+      year: YEAR,
+      counted: 12,
+      lines: [
+        line('Alimentari', { kind: 'keep', reason: 'in-line' }),
+        line('Vacanze', { kind: 'keep', reason: 'held' }),
+        line('Palestra', { kind: 'keep', reason: 'sparse' }, 2),
+        line('Bollette Okapi', { kind: 'keep', reason: 'in-line' }, 3),
+        line('Auto Narvalo', { kind: 'no-spend' }),
+        line('Cinema Axolotl', { kind: 'keep', reason: 'in-line' }),
+      ],
+      proposals: [],
+      overflow: 2,
+      incomeTargets: 1,
+      orphans: 2,
+    };
+    full.proposals = [{ ref: 'b1', kind: 'change', line: full.lines[0], direction: 'raise', target: 200 }];
+
+    it('says every group in a fixed order', () => {
+      expect(describeBudgetReviewClosing(full)).toEqual([
+        'In linea con il 2026: Alimentari e Cinema Axolotl.',
+        'Fermi dove sono per quanto speso nel 2025: Vacanze.',
+        'Il budget Palestra ha spese in 2 mesi su 12: un budget annuale lo seguirebbe meglio.',
+        'Il budget Bollette Okapi è in linea, ma le spese sono concentrate in 3 mesi: un budget annuale lo seguirebbe meglio.',
+        'Senza spese nel 2026: Auto Narvalo. Restano nella scheda Budget: la revisione non toglie nulla.',
+        'Altri 2 budget cambierebbero: li trovi rivedendo i budget dopo aver confermato questi.',
+        'Gli obiettivi di entrata non sono rivisti.',
+        '2 budget puntano a una categoria che non esiste più: li trovi nella scheda Budget.',
+        'I nuovi importi valgono da adesso; dicembre è già stato misurato sui vecchi.',
+      ]);
+    });
+
+    it('says one overflow and one orphan in the singular, and drops each empty group', () => {
+      expect(describeBudgetReviewClosing({ ...full, lines: [], overflow: 1, incomeTargets: 0, orphans: 1 })).toEqual([
+        'Un altro budget cambierebbe: lo trovi rivedendo i budget dopo aver confermato questi.',
+        'Un budget punta a una categoria che non esiste più: lo trovi nella scheda Budget.',
+        'I nuovi importi valgono da adesso; dicembre è già stato misurato sui vecchi.',
+      ]);
+      expect(describeBudgetReviewClosing({ ...full, lines: [], proposals: [], overflow: 0, incomeTargets: 0, orphans: 0 })).toEqual([]);
+    });
+  });
+
+  it('says the ceiling a raise lifts, and when the review opens', () => {
+    expect(flatten(describeBudgetReviewCeiling(2000, 2060))).toBe('Per restare nel tetto, Conferma porta anche il tetto del mese da 2000 € a 2060 €.');
+    expect(describeBudgetReviewTooEarly(2026)).toBe('La revisione del 2026 si apre il 4 gennaio, dopo le email di dicembre.');
   });
 });

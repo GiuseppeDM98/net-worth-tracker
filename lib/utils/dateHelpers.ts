@@ -184,6 +184,11 @@ export function getItalyMonthRangeBoundsUtc(
   return { start, end };
 }
 
+/** Italian calendar bounds of a whole year: midnight of 1 January to the last millisecond of 31 December. */
+export function getItalyYearBoundsUtc(year: number): { start: Date; end: Date } {
+  return getItalyMonthRangeBoundsUtc(year, 1, 12);
+}
+
 /**
  * Compare two dates (ignoring time)
  * Returns true if date1 >= date2
