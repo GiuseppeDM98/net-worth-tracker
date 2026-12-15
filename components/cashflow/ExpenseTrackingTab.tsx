@@ -371,7 +371,7 @@ export function ExpenseTrackingTab({
     setLinkedRow(null);
   };
 
-  // Opens the add-expense dialog when the bottom-nav "+" button fires the custom event — never
+  // Opens the add-expense dialog when one of its sources fires the custom event (the header's «Nuova Spesa», the bottom-nav "+", an empty period's «Aggiungi una voce») — never
   // in demo (2026-10-12): the FAB is not drawn there (`isAddExpenseFabShown`), and a stray event
   // must not open a form that writes to the shared account (`useDemoMode` gates every mutation).
   useEffect(() => {
