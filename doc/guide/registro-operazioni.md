@@ -116,7 +116,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   form takes `returnFocusTo`. `AssetDialog` takes `createPrefill` (name, ticker, ISIN, currency) beside
   `initialType`. `invalidateTradeCaches` is exported for the card. The ledger meta is read alone
   (`lib/services/assetLedgerMetaService.ts`, `lib/hooks/useAssetLedgerMeta.ts`, both re-exported where they were): the
-  Assistente's first load reads it without the replay.
+  Assistente's first load reads it without the replay. It is CREATED (`migrateAssetLedger`, once, when it reads `null`)
+  by `lib/hooks/useEnsureAssetLedger.ts`, from Patrimonio and from the first steps' path (2026-12-15,
+  doc/guide/primi-passi.md): a ledger instrument created before the meta exists takes the classic create, with no row.
 - **Rows that outlive their trades stay as plain spending**: `deleteAllAssetTransactionsForAsset` (the pensionFund
   conversion) removes `feeOfTradeId` from each row a trade names, in the same transaction — the money left, and an
   unlinked row is deletable in Cashflow again. The asset's delete route no longer unlinks anything: an instrument with

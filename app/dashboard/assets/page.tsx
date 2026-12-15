@@ -51,8 +51,9 @@ import { useSettings } from '@/lib/hooks/useSettings';
 import { calculateAssetValue, calculateTotalValue } from '@/lib/services/assetService';
 import { summarizeOwnership } from '@/lib/utils/assetOwnership';
 import { summarizeLedgerFootprints } from '@/lib/utils/instrumentArchive';
-import { useAssetLedgerMeta, useAssetTransactions } from '@/lib/hooks/useAssetTransactions';
-import { migrateAssetLedger, backfillAverageCostEur } from '@/lib/services/assetTransactionService';
+import { useAssetTransactions } from '@/lib/hooks/useAssetTransactions';
+import { useEnsureAssetLedger } from '@/lib/hooks/useEnsureAssetLedger';
+import { backfillAverageCostEur } from '@/lib/services/assetTransactionService';
 import { useSnapshots } from '@/lib/hooks/useSnapshots';
 import { DASHBOARD_OVERVIEW_STALE_TIME_MS, useDashboardOverview } from '@/lib/hooks/useDashboardOverview';
 import { useFreshness } from '@/lib/hooks/useFreshness';
@@ -241,29 +242,12 @@ export default function AssetsPage() {
   const deleteAssetMutation = useDeleteAsset(ownerId || '');
 
   // ─── Trade-ledger migration trigger ───────────────────────────────────────────
-  // The first time an owner has no ledger meta doc, fire the idempotent one-shot migration.
-  // Silent: on failure the page degrades to no ledger (trade affordances stay hidden). The ref
-  // is keyed by ownerId so switching accounts re-arms it.
-  const { data: ledgerMeta, isLoading: isLedgerMetaLoading, isError: ledgerMetaError } = useAssetLedgerMeta(ownerId);
+  // The first time an owner has no ledger meta doc, the hook fires the idempotent one-shot migration
+  // (shared with the first steps' path). Silent: on failure the page degrades to no ledger (trade
+  // affordances stay hidden). Never for the demo: the route refuses it (assertNotDemo), and its ledger
+  // is the seed's.
+  const { ledgerMeta, isLoading: isLedgerMetaLoading, isError: ledgerMetaError } = useEnsureAssetLedger(ownerId, !isDemo);
   const ledgerReady = !!ledgerMeta;
-  const ledgerMigrationAttemptedRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    // Never for the demo: the route refuses it (assertNotDemo), and its ledger is the seed's.
-    if (!ownerId || isDemo || isLedgerMetaLoading) return;
-    if (ledgerMeta !== null) return;
-    if (ledgerMigrationAttemptedRef.current === ownerId) return;
-    ledgerMigrationAttemptedRef.current = ownerId;
-
-    migrateAssetLedger(ownerId)
-      .then(() => {
-        queryClient.invalidateQueries({ queryKey: queryKeys.assetTransactions.meta(ownerId) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
-      })
-      .catch((error) => {
-        console.error('[AssetsPage] Ledger migration failed:', error);
-      });
-  }, [ownerId, isDemo, isLedgerMetaLoading, ledgerMeta, queryClient]);
 
   // ─── averageCostEur backfill trigger ──────────────────────────────────────────
   // One-shot, post-migration: projects the EUR-side PMC onto ledger assets written before the

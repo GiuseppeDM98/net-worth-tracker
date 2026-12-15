@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { SNAPSHOT_CRON_UTC_HOUR } from '@/lib/utils/primiPassiNarrative';
 
 const config = JSON.parse(
   readFileSync(path.resolve(__dirname, '../vercel.json'), 'utf8'),
@@ -63,6 +64,15 @@ describe('vercel.json', () => {
       { path: '/api/cron/periodic-emails', schedule: '0 19 * * *' },
       { path: '/api/cron/spending-review', schedule: '0 20 * * *' },
     ]);
+  });
+
+  /**
+   * «Primi passi» says «stasera» or «domani sera» by the snapshot cron's hour (2026-12-15): the constant its
+   * sentence reads must be the hour `vercel.json` schedules. Seen red with the constant changed to 0.
+   */
+  it("schedules the snapshot cron at the hour the first steps' sentence reads", () => {
+    const snapshot = config.crons?.find((cron) => cron.path === '/api/cron/monthly-snapshot');
+    expect(snapshot?.schedule).toBe(`0 ${SNAPSHOT_CRON_UTC_HOUR} * * *`);
   });
 
   /**

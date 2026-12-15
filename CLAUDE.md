@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-15): **the first steps' signal, retired** — the overview payload's five optional flags (source version 28) and `lib/utils/primiPassi.ts` read against the merged code, every criterion held; text-only defects corrected, no code (doc/guide/panoramica.md § The materialized summary). Open: doc/esperienza/ (README § 6). Next: ESP-02, the first steps' path (its prerequisite, ESP-01 in service, stands).
+- Latest (2026-12-15): **the first steps' path** — `/dashboard/primi-passi`, one screen per step, each opening the dialog that already writes it, refreshed on close; the trade ledger's meta ensured by `useEnsureAssetLedger`, Patrimonio's and the path's (doc/guide/primi-passi.md); its guided verification closed, A–G. Open: doc/esperienza/ (README § 6). Next: the retirement of ESP-02, then ESP-03, the first steps' tile.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
