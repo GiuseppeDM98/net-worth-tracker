@@ -89,7 +89,7 @@ describe('an income below zero lowers its category and the income', () => {
     expect(splitMonthActualForItem(byCategory, MARCH, 2026, 3, NOW)).toEqual({ spentToDate: 40, scheduled: 0 });
     expect(splitYearActualForItem(byCategory, MARCH, 2026, NOW)).toEqual({ spentToDate: 40, scheduled: 0 });
     expect(collectMonthItemSpending(byCategory, MARCH, 2026, 3).map((entry) => entry.amount)).toEqual([100, -60]);
-    // By type the row was skipped, not subtracted.
+    // By type the row is subtracted too: 2000 + 100 − 60.
     expect(getActualForItem(goal({ scope: 'type', expenseType: 'income' }), MARCH, 2026)).toBe(2040);
   });
 

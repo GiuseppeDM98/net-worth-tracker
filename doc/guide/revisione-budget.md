@@ -1,0 +1,109 @@
+# Revisione annuale dei budget
+
+> **When to open this guide** — you are editing `lib/utils/budgetReview.ts` (the rule: what each expense budget should
+> become after a closed Italian year), `lib/utils/budgetReviewApply.ts` (applying ONE confirmed proposal) or the
+> review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale»). The Budget page itself is
+> `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules have no reader in the app: the data, the
+> Assistente's mode, the card and the invites build on them.
+
+## Files
+
+- **The rule**: `lib/utils/budgetReview.ts` (`buildBudgetReview`, `coverageAmount`, `countedMonthsOf`, `budgetReviewYear`,
+  `budgetReviewWindow`, `isBudgetReviewInvited`, the `BUDGET_REVIEW_*` constants); the year's bounds
+  `getItalyYearBoundsUtc` in `lib/utils/dateHelpers.ts`; `expenseMatchesItem` exported by `lib/utils/budgetUtils.ts`
+  (the review names an item's payoff rows with it).
+- **The applier**: `lib/utils/budgetReviewApply.ts` (`applyBudgetReviewProposal`, `ceilingNeededFor`) — apart from the
+  rule so a browser chunk that applies a proposal never imports `spendingReview.ts`.
+- **The sentences**: `lib/utils/budgetNarrative.ts` § «Revisione annuale» (`describeBudgetReviewMove`, `…Reason`,
+  `…NewReason`, `…Ceiling`, `…Verdict`, `…Closing`, `…TooEarly`); the module imports the review's TYPES only, so the
+  Budget tab's chunk gains no code.
+- **Tests**: `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts`, `__tests__/budgetNarrative.test.ts`
+  (§ «the yearly review sentences»), `__tests__/dateHelpers.test.ts` (`getItalyYearBoundsUtc`), on the fixture
+  `__tests__/fixtures/budgetReviewYear.ts` (`reviewYear` turns twelve amounts per category into rows at noon
+  Europe/Rome; `payoff`, `outside`, `edge` add a payoff, a row «Fuori dal budget» and the two rows beside midnight).
+- **Suites to run after a change here**: the four above, plus `budgetUtils`, `negativeIncome` and `spendingReview`
+  (the two thresholds are imported from it), under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
+
+## La regola
+
+- **The window is the last closed Italian year** (`budgetReviewYear(todayIso)` = the year before today's); the year
+  before it is read for the guard only. `budgetReviewWindow`: `closed` on 1–3 January (the December emails still
+  read December's budgets), `due` from 4 January to the end of February (the invite's window), `open` otherwise;
+  `isBudgetReviewInvited` is false once the closed year is the one reviewed.
+- **The measure is the Budget page's** — `getMonthlyActualsForItem`, through the ONE gate `countsTowardBudget`
+  (doc/guide/cashflow-budget.md): rows «Fuori dal budget» and transfers are out — **minus the loan payoffs**
+  (`isDebtPayoff`): all principal at once, which a year does not repeat; each one an item's category matches is named
+  in the reason with its Italian date («Esclusa l'estinzione del 10 marzo (12.000 €), che non si ripete.», two or more
+  by count and sum). It is neither the «Revisione delle spese»'s typical month (that one keeps the rows «Fuori dal
+  budget», doc/guide/email-pdf.md) nor `getDefaultAmount`'s one-year ÷ 12.
+- **Counted months**: twelve when the account has any row (of any type) in the year before; otherwise from the month
+  of the year's first row to December. A month with no row inside the span counts as zero. **Under six counted months
+  nothing is proposed** (`BUDGET_REVIEW_MIN_MONTHS`): every line `too-short`, no new budget.
+- **A monthly budget**: the proposed amount is the **coverage amount**, the smallest multiple of 10 € the year respected
+  in at least 75% of the counted months (`coverageAmount`: the ⌈0,75 × n⌉-th smallest month, rounded up). It is
+  proposed only when it differs from today's amount by at least 20 € **AND** 15% (`REVIEW_RISE_MIN_EUR`,
+  `REVIEW_RISE_MIN_SHARE`, imported from `lib/utils/spendingReview.ts`): the euro alone flags a 2% drift on the rent,
+  the share alone 3 € on 20 €.
+- **An annual budget**: the year's total rounded up to 50 €, proposed only when it differs by at least 100 € AND 15%.
+  It is **cut only on a full year** (twelve counted months); a partial year can raise it.
+- **The year-before guard**: a cut never goes below what the year before asked (its own coverage amount, or its
+  total rounded up to 50 € for an annual budget, read only when that year counted six months — twelve for an annual
+  budget). When the guard leaves less than the threshold, the budget is kept (`keep`/`held`) and the closing line says
+  «Fermi dove sono per quanto speso nel …»; when it leaves more, the cut stops at the guard and the reason says «Non
+  scendo oltre: nel 2025 ne servivano 340 €.» (`heldByPreviousYear`).
+- **No spending in the year**: a line (`no-spend`), never a proposal — the review never removes a budget.
+- **Seasonal**: a monthly budget exceeded in two to four months that hold at least 60% of the year's spending gets
+  the sentence «Le spese sono concentrate in N mesi: un budget annuale lo seguirebbe meglio.» and NO change of period;
+  a monthly budget whose coverage amount is zero (spending in at most a quarter of the months) is kept (`sparse`) with
+  the same advice in the closing lines; a seasonal budget kept in line gets it there too.
+- **New budgets**: at most three (`BUDGET_REVIEW_NEW_MAX`), for spending categories with no budget of their own nor
+  of a sub-category, above 100 € in the year, the largest first. **The period follows the months with spending**,
+  not the amount: monthly when the category spent in at least 75% of the counted months (at its coverage amount),
+  annual otherwise (the total rounded up to 50 €), and annual only on a full year. A budget «per tipo» that covers the
+  category does not block the proposal (owner, 2026-12-06); a `debt` category never gets one — an instalment is not a
+  spending to contain (owner, 2026-12-06).
+- **Income targets are not reviewed** (one closing line says so); a budget whose category or sub-category no longer
+  exists is counted in one closing line and never touched; `reconcileBudgetItems` is never called.
+- **At most twenty proposals** (`BUDGET_REVIEW_MAX_PROPOSALS`): the changes in the configuration's order, then the new
+  budgets, refs `b1`, `b2`, …; the rest is counted (`overflow`) in one closing line that promises no follow-up — the
+  next review, run after these are answered, finds them. The verdict counts the moves on the LINES, so a budget beyond
+  the twentieth is never said to «restare com'è».
+- **«il budget di oggi»** is said when the item changed during the year (`changedItemIds`, which the caller reads
+  from the budget history); with no history the set is empty and the clause is dropped (The Narrative Honesty Rule).
+
+## Applying a proposal
+
+- `applyBudgetReviewProposal(config, write)` works on a configuration read JUST NOW and returns the items to save
+  whole (`saveBudgetConfig` replaces the document). Three refusals name a configuration that moved since the
+  review: `gone` (the budget is no longer there), `changed` (its amount is not the one the proposal was computed on —
+  compared in cents, so 0,1 + 0,2 is 0,3), `exists` (the category got a budget meanwhile; a type budget does not count).
+- **Over the «Tetto del mese» already**: only what adds to the month is refused (`invalid-before`: a monthly raise, a
+  new monthly budget); a cut and an annual change pass and leave the ceiling alone (owner, 2026-12-06) — a cut helps the
+  user back under it.
+- **The ceiling moves only as a consequence**: a valid raise or new monthly budget beyond the ceiling lifts it to the
+  new monthly sum rounded up to 10 € (`ceilingNeededFor`, the sum of `validateBudgetAllocation`: monthly expense
+  budgets, sub-categories and annual budgets out), returned as `raisedOverallTo`; the sentence is
+  `describeBudgetReviewCeiling`. An annual change never moves it; with no ceiling there is nothing to lift.
+  `BudgetItemDialog` keeps its own headroom check.
+
+## The sentences
+
+Every figure comes from the line; plain strings (a card and a model prompt read them, never as a `Narrative`). Four
+were reworded with the owner on 2026-12-15, after reading them on the fixture's cases: the verdict with ONE budget
+unchanged says «1 budget su 2 resta com'è» (zero and two or more keep «restano come sono»); ONE proposal beyond the
+twentieth is «Un altro budget cambierebbe: lo trovi rivedendo i budget dopo aver confermato questi.»; the sparse and
+seasonal closing lines open with «Il budget …», so the verb agrees with «budget» and never with a plural label («Il
+budget Spese Non Necessarie ha spese in 2 mesi su 12: …»); an annual reason whose year before had no spending says
+«Nel 2025 non avevi speso nulla.» instead of «erano 0 €».
+
+## Per-page blind spots
+
+- **A type-scope budget after a retype** reads the whole past as the new type (`expenseRetypeService` rewrites the
+  rows): the review measures the type the rows carry today.
+- **The guard counts the year before without the rows of two years before**: the read holds two years, so on an older
+  account a year before whose first row falls in March counts ten months, and the annual guard — which asks twelve —
+  does not hold that year.
+- **The sentences need a Firebase key outside Vitest** (2026-12-15): `budgetNarrative.ts` imports `chartService`, which
+  imports the client Firebase SDK, so a `tsx` script that prints the review's sentences dies on «auth/invalid-api-key»
+  unless `NEXT_PUBLIC_FIREBASE_API_KEY=demo-key` (with the `PROJECT_ID` and `AUTH_DOMAIN` of `npm run dev:emulator`)
+  is in its environment; the tests mock the chain as `__tests__/budgetNarrative.test.ts` does.
