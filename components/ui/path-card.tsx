@@ -11,7 +11,7 @@
  * press asks again, so a stray tap never loses the answers.
  */
 
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type Ref } from 'react';
 import { HeadingText } from '@/components/ui/heading-text';
 import { TILE_EYEBROW_CLASS, TILE_SURFACE_CLASS } from '@/components/ui/tile';
 import { Button } from '@/components/ui/button';
@@ -37,11 +37,16 @@ export interface PathCardProps {
   restart: { onConfirm: () => void; disabled: boolean };
   /** The line over the primary button: a block (warning) or a failure (destructive). */
   status: { tone: 'warning' | 'failure'; text: string } | null;
-  /** `disabled` also while the path writes: the host passes it with the running label. */
-  primary: { label: string; onClick: () => void; disabled: boolean };
+  /**
+   * `disabled` also while the path writes: the host passes it with the running label. `ref`: a host whose
+   * primary opens a dialog hands it to the dialog's `returnFocusTo` (the first steps' doors, 2026-12-15).
+   */
+  primary: { label: string; onClick: () => void; disabled: boolean; ref?: Ref<HTMLButtonElement> };
 }
 
 export function PathCard({ step, question, help, children, back, restart, status, primary }: PathCardProps) {
+  // Destructured: once the object carries a ref, react-hooks/refs reads every `primary.x` in render as a ref read.
+  const { ref: primaryRef, label: primaryLabel, onClick: onPrimaryClick, disabled: primaryDisabled } = primary;
   const restartRef = useRef<HTMLButtonElement | null>(null);
   const { armed: restartArmed, onClick: onRestartClick, onBlur: onRestartBlur } = useArmedDelete(restartRef, restart.onConfirm);
   const position = `Passo ${step.index + 1} di ${step.total}`;
@@ -82,8 +87,8 @@ export function PathCard({ step, question, help, children, back, restart, status
               {status.text}
             </p>
           )}
-          <Button type="button" className={PATH_BUTTON_CLASS} disabled={primary.disabled} onClick={primary.onClick}>
-            {primary.label}
+          <Button ref={primaryRef} type="button" className={PATH_BUTTON_CLASS} disabled={primaryDisabled} onClick={onPrimaryClick}>
+            {primaryLabel}
           </Button>
         </div>
       </div>

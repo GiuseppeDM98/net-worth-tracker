@@ -323,8 +323,8 @@ mechanism has a neutral default, and the palette themes are held to render exact
   Allocazione's meander, Previdenza's shield (the one with circles), FIRE's flame, Hall of Fame's wreath,
   Assistente's lamp, Impostazioni's column — of the nine of 2026-11-23 eight are `egeoMark(d)`, a single stroked
   path on the 22px grid, and the shield two circles; Orbita keeps the planet everywhere (`pages: {}`). Every `PageHeader` host passes `emblem`: the Consulente
-  and the Piano di accumulo are `allocazione`, the Compravendita `patrimonio`
-  (`themeCostume.test.ts`, «every page header names its emblem»; `costumeScopeEgeo.test.tsx`, twelve distinct arts).
+  and the Piano di accumulo are `allocazione`, the Compravendita `patrimonio`, the Primi passi path `panoramica`
+  (2026-12-15) (`themeCostume.test.ts`, «every page header names its emblem»; `costumeScopeEgeo.test.tsx`, twelve distinct arts).
 - **Emblems**: `THEME_EMBLEMS` (a theme's `fallback` and optional `pages`), `resolveEmblem(theme, page, inScope)` —
   `null` out of scope —, drawn by `ThemeEmblem` beside the desktop label (22px) and `ThemeEmblemLead` around the
   phone's `h1` (18px; without an emblem the `h1` alone, the DOM of today); `PageHeader`'s `emblem?: EmblemPage`. The
