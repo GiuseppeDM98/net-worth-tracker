@@ -1,6 +1,6 @@
 /**
  * `PathCard` / `PathDoneCard` (components/ui/path-card.tsx, 2026-11-20): the one card every guided path
- * outside the Consulente renders — Compravendita and the plan of accumulation. The eyebrow «Passo n di N ·
+ * outside the Consulente renders — Compravendita, the plan of accumulation, the first steps (2026-12-15). The eyebrow «Passo n di N ·
  * tema» is built here from a zero-based index; «Ricomincia» is armed like a movement's delete (the first
  * press asks again); a disabled primary never fires.
  */

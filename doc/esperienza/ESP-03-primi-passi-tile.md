@@ -359,7 +359,7 @@ page has nothing else to move: an account past its first steps never downloads i
 | P1 | e2e · `e2e/overview.spec.ts` (`patchOverview` with the untouched flags, written whole: `flags: { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false }` — `patchOverview` merges onto the real flags of `test@example.com`, whose steps are all done) | at 1440: the tile's box is right of THE tile's and top-aligned with it; Sintesi's top is below the tile's bottom; no grid cell beside THE tile is empty (THE tile's bottom ≥ Composizione's bottom − 1) | give the cell `desktop:col-span-12` |
 | P2 | e2e · `e2e/overview.mobile.spec.ts` | at 390, the untouched flags of P1: no «Il resto della pagina», the tile open with «Comincia»; with one instrument held (`flags: { assetCount: 1, assetDocCount: 1, instrumentDocCount: 1, instrumentHeldCount: 1, snapshotCount: 0, hasExpenses: false }`): the tile is the first closed row, aside «Prossimo: la prima voce»; no horizontal scroll | put the row after Sintesi |
 | P3 | e2e · `e2e/overview.tablet.spec.ts` | 768, the untouched flags of P1: the open tile spans both columns; 1024×768, untouched: the index holds the open tile alone — no «Il resto della pagina», no other row — and the verdict has no strip; 1024×768, the one-instrument flags of P2: the row is the first of the index and shows its aside | drop `WIDE_CELL_CLASS`; render `PageRest` when `firstRun` |
-| P4 | e2e · `e2e/primi-passi.spec.ts` (a test of its own with a SECOND throwaway user, created as ESP-02's P1 creates its own — the Auth emulator's REST API, the two documents registration writes — and deleted with its documents in `afterAll`; never the user ESP-02's walk completes) | the fresh user's Panoramica shows the tile → «Comincia» lands on the path → back → «Nascondi» → the tile is gone and the focused element is the verdict's box (`#panoramica-verdetto`, `OVERVIEW_VERDICT_ID`) → reload → still gone; `userPreferences/{uid}.primiPassiHidden` is true | write to `localStorage` instead; drop the focus call |
+| P4 | e2e · `e2e/primi-passi.spec.ts` (a test of its own with a SECOND throwaway user, created as the file's walk creates its own (`credentials('signUp')`, `writeDoc`, `purge`) — the Auth emulator's REST API, the two documents registration writes — and deleted with its documents in `afterAll`; never the user that walk completes) | the fresh user's Panoramica shows the tile → «Comincia» lands on the path → back → «Nascondi» → the tile is gone and the focused element is the verdict's box (`#panoramica-verdetto`, `OVERVIEW_VERDICT_ID`) → reload → still gone; `userPreferences/{uid}.primiPassiHidden` is true | write to `localStorage` instead; drop the focus call |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 
@@ -476,8 +476,8 @@ della riga e i due record (§ 4.3; U2), la tile (§ 4.4; D1), la pagina (§ 4.5;
 e la riga 03 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la
 sua mutazione prima di tenerlo.
 
-Fermati e chiedimi se: ESP-01 (ritirata: doc/guide/panoramica.md § The materialized summary) o ESP-02 non
-sono in develop come li descrivono la guida e la spec (mancano
+Fermati e chiedimi se: ESP-01 (ritirata: doc/guide/panoramica.md § The materialized summary) o ESP-02 (ritirata:
+doc/guide/primi-passi.md) non sono in develop come li descrivono le due guide (mancano
 resolvePrimiPassi / shouldShowPrimiPassi, la route /dashboard/primi-passi o
 lib/utils/primiPassiNarrative.ts); a 1440 la griglia del § 4.5 lascia una cella vuota accanto a
 Patrimonio (P1 rosso con le classi della spec); mobile:budget diventa rosso sulla Panoramica; un

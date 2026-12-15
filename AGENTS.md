@@ -126,8 +126,8 @@ holds it): how it was learned is `git log`'s.
   `DialogDescription` hands `text-sm text-muted-foreground` down, a child running `cn(own…, className)` lets
   `tailwind-merge` keep the wrapper's, and a font-size utility also drops a `leading-*` — put the incoming `className`
   BEFORE the classes that must win, and read the result with `getComputedStyle`.
-- **A guided path renders `PathCard`** (`components/ui/path-card.tsx`, 2026-11-20: Compravendita and the plan of
-  accumulation): the 720px card, «Passo n di N · tema», one primary button, «Ricomincia» armed; its fields are
+- **A guided path renders `PathCard`** (`components/ui/path-card.tsx`, since 2026-11-20; every path outside
+  the Consulente): the 720px card, «Passo n di N · tema», one primary button, «Ricomincia» armed; its fields are
   `components/ui/path-fields.tsx` — an amount of euro is `MoneyField` (text, read by `lib/utils/italianAmount.ts`: a
   `type="number"` field takes the thousands dot for the decimal mark, 2026-12-04), `NumberField` for the rest; a
   two-line label inside `Label` (`flex items-center`) wants `items-start` —, its browser draft `lib/utils/pathDraftStorage.ts`. The Consulente keeps its own card
