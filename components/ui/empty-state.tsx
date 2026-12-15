@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** A link from a page that only READS a missing thing to the page that owns it (The Absence-Has-Three-Names Rule, 2026-12). */
+export const EMPTY_OWNER_LINK_CLASS = 'h-11 w-full justify-center desktop:h-8 desktop:w-auto desktop:px-2.5 desktop:text-xs';
+
 interface EmptyStateProps {
   /** The absence in ONE sentence: what is not there, and what would put it there. */
   message: string;

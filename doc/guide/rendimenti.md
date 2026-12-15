@@ -343,6 +343,7 @@ Composed on 2026-10-14 (its spec, retired the same day, is in `git log -- doc/mo
 
 ## Per-page blind spots
 
+- **Without snapshots the page carries one link, «Apri lo Storico»** (2026-12): only when the ACCOUNT holds fewer than two (`cachedSnapshots.length < 2`, not when the period is short), under the verdict, with `EMPTY_OWNER_LINK_CLASS`; the snapshot is written in Storico, never from here (doc/guide/stati.md).
 - **The days end where the monthly period ends** (2026-11-30, collaudo): the window's `toIso` is `metrics.endDate`, the
   last day of the last monthly snapshot's month. In production the cron rewrites the running month's snapshot every
   evening, so the window reaches today; an account whose snapshots stop at last month (the census fixture) cuts the

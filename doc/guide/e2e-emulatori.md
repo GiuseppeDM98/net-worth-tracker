@@ -194,3 +194,5 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   working — so the tour looked healthy and every spec was unrunnable. The tell is the pair: a 60 s Admin timeout
   beside a fast `curl`. Not a defect of the seed or of the branch: export and restart the emulators (from the
   terminal that started them, so `--export-on-exit` runs) and rerun.
+
+- **`hof@example.com` has no rankings document** (2026-12-15): its Hall of Fame is itself an empty one until «Aggiorna» writes `hall-of-fame/hof-user`; a spec that needs a populated page presses it first and deletes the document after.

@@ -134,7 +134,8 @@ export interface CategoryManagementDialogProps {
   open: boolean;
   onClose: () => void;
   category?: ExpenseCategory | null;
-  onSuccess?: () => void;
+  /** `created` only when the dialog CREATED a category; an edit calls it with nothing. */
+  onSuccess?: (created?: { id: string; type: ExpenseType }) => void;
   initialType?: ExpenseType;
   initialName?: string;
   /** Pre-fill the new-subcategory input when opening in edit mode */
@@ -790,17 +791,19 @@ export function CategoryManagementDialog({
           categoryData.subCategories = subCategories.map((sub) => ({ ...sub, spendingRole: undefined }));
         }
       }
+      let created: { id: string; type: ExpenseType } | undefined;
       if (category) {
         await updateCategory(category.id, categoryData, ownerId);
         toast.success('Categoria aggiornata');
       } else {
-        await createCategory(ownerId, categoryData);
+        const id = await createCategory(ownerId, categoryData);
+        created = { id, type: data.type };
         toast.success('Categoria creata');
       }
       // The same comparison updateCategory makes before cascading into the rows.
       const rowsChanged = !!category && (category.name !== categoryData.name || category.type !== categoryData.type);
       invalidateCategoryCaches(queryClient, ownerId, { rowsChanged });
-      onSuccess?.();
+      onSuccess?.(created);
       onClose();
     };
     try {

@@ -181,9 +181,8 @@ test.describe('the first steps, walked by a new account', () => {
     const categoryDialog = page.getByRole('dialog').filter({ hasText: 'Nuova categoria' });
     await categoryDialog.getByRole('button', { name: 'Crea Categoria' }).click();
     await expect(categoryDialog).toBeHidden({ timeout: 30_000 });
-    // The form does not pick the category it just created: it is chosen from the list, as any other.
-    await expenseDialog.locator('#categoryId').click();
-    await expenseDialog.getByRole('button', { name: 'Prova', exact: true }).click();
+    // The form selects the category it has just created: no second pick before saving.
+    await expect(expenseDialog.locator('#categoryId')).toHaveValue('Prova', { timeout: 15_000 });
     await expenseDialog.getByRole('button', { name: 'Crea voce' }).click();
     await expect(expenseDialog).toBeHidden({ timeout: 30_000 });
 
@@ -254,4 +253,47 @@ test.describe('the Panoramica\'s «Primi passi» tile, hidden by a new account',
     const stored = (await res.json()) as { fields?: { primiPassiHidden?: { booleanValue?: boolean } } };
     expect(stored.fields?.primiPassiHidden?.booleanValue).toBe(true);
   });
+});
+
+test.describe('the pages that only READ what a new account lacks point at the page that owns it', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  const LINKS_EMAIL = `primi-passi-link-e2e-${WORKER_INDEX}@example.com`;
+  let account: Session;
+
+  test.beforeAll(async () => {
+    account = (await credentials('signUp', LINKS_EMAIL)) ?? ((await credentials('signInWithPassword', LINKS_EMAIL)) as Session);
+    expect(account, 'the throwaway account').toBeTruthy();
+    await purge(account.uid);
+    const now = new Date();
+    await writeDoc(`users/${account.uid}`, { email: LINKS_EMAIL, displayName: '', createdAt: now });
+    await writeDoc(`assetAllocationTargets/${account.uid}`, { userId: account.uid, targets: STARTING_TARGETS, updatedAt: now });
+  });
+
+  test.afterAll(async () => {
+    await purge(account.uid);
+    await fetch(`${AUTH}/accounts:delete?key=fake`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: account.idToken }),
+    });
+  });
+
+  // Seen red by pointing Allocazione's link to `/dashboard/allocation`: the landing assertion fails.
+  for (const { path, link, landing } of [
+    { path: '/dashboard/performance', link: 'Apri lo Storico', landing: '/dashboard/history' },
+    { path: '/dashboard/hall-of-fame', link: 'Apri lo Storico', landing: '/dashboard/history' },
+    { path: '/dashboard/allocation', link: 'Apri Patrimonio', landing: '/dashboard/assets' },
+  ]) {
+    test(`${path} offers «${link}» and it lands on ${landing}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await signIn(page, LINKS_EMAIL);
+      await page.goto(path);
+      const door = page.getByRole('link', { name: link, exact: true });
+      await expect(door).toBeVisible({ timeout: 45_000 });
+      await expect(door).toHaveCount(1);
+      await door.click();
+      await page.waitForURL(new RegExp(`${landing}$`), { timeout: 30_000 });
+    });
+  }
 });

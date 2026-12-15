@@ -20,7 +20,7 @@
  * otherwise they render as one flat list.
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { format, subDays } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { Home, Link2, Pencil, Trash2 } from 'lucide-react';
@@ -431,6 +431,11 @@ export interface TransactionFeedProps {
   /** Hint shown in the empty state when no filters are active. */
   emptyHint?: string;
   /**
+   * The one action of an empty period, drawn only with no filter active (The Absence-Has-Three-Names
+   * Rule: the surface that owns the absence).
+   */
+  emptyAction?: ReactNode;
+  /**
    * The row just saved from the «+» on a phone (2026-10-12, doc/guide/cashflow-tracciamento.md): the
    * visible window widens to include it, its button takes `focusRowRef`, and the feed puts the
    * focus on it once it is in the list — the modal that saved it closes first and hands the focus
@@ -472,7 +477,8 @@ export function TransactionFeed({
   hasActiveFilters,
   categoryMetaMap,
   memberNames = null,
-  emptyHint = 'Nessun movimento registrato nel periodo: aggiungi la prima voce per iniziare a tracciare.',
+  emptyHint = 'Nessun movimento registrato nel periodo.',
+  emptyAction,
   focusRowId = null,
   focusRowRef,
   markedRowId = null,
@@ -553,6 +559,7 @@ export function TransactionFeed({
             ? 'Nessun movimento passa i filtri applicati: azzerali per rivedere il periodo intero.'
             : emptyHint
         }
+        action={hasActiveFilters ? undefined : emptyAction}
       />
     );
   }

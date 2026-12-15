@@ -29,6 +29,7 @@
  */
 
 import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { useHallOfFame } from '@/lib/hooks/useHallOfFame';
@@ -85,6 +86,7 @@ import {
 } from '@/lib/utils/hallOfFameNarrative';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { EMPTY_OWNER_LINK_CLASS } from '@/components/ui/empty-state';
 import { RowActionsHold } from '@/components/ui/row-actions-hold';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -445,6 +447,11 @@ export default function HallOfFamePage() {
         {header}
         <div className="pt-1">
           <PageVerdict verdict={verdict} ariaLabel="Verdetto sui record" />
+        </div>
+        <div className="pt-3">
+          <Button asChild variant="outline" className={EMPTY_OWNER_LINK_CLASS}>
+            <Link href="/dashboard/history">Apri lo Storico</Link>
+          </Button>
         </div>
         <div className="grid grid-cols-2 gap-2 desktop:hidden">{headerActions(true)}</div>
         {dialogs}

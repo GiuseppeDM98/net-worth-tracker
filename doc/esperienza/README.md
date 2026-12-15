@@ -469,7 +469,7 @@ commit of its own:
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 04 | [The empty states and the created category](ESP-04-stati-vuoti-categoria.md) | Sonnet 5.5 · medium | S–M | specified · riletta in modo adversariale il 2026-12-06: 11 rilievi, 0 decisioni |
+| 04 | [The empty states and the created category](ESP-04-stati-vuoti-categoria.md) | Sonnet 5.5 · medium | S–M | implemented |
 | 05 | [Budget review, the rule](ESP-05-revisione-budget-regola.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 3 decisioni |
 | 06 | [Budget review, the data](ESP-06-revisione-budget-dati.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 6 rilievi, 0 decisioni |
 | 07 | [Budget review, the Assistente's mode](ESP-07-revisione-budget-assistente.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
