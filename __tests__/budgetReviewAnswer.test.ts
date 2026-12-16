@@ -2,6 +2,9 @@
  * The yearly budget review as the Assistente answers it (lib/utils/budgetReviewAnswer.ts): the gate the
  * model's sentences pass, the table stored on the message, the Markdown and the model's user turn.
  * One review built by the real rule on the shared fixture; invented names, round figures.
+ *
+ * Seen RED on purpose, one mutation at a time (2026-12-16): the gate accepting any number; the table
+ * reading the model's sentence without the gate; the model's user turn printing a budget's item id.
  */
 
 import { describe, expect, it, vi } from 'vitest';

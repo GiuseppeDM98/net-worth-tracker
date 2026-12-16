@@ -447,7 +447,7 @@ export async function POST(request: NextRequest) {
       contextBundle = await buildAssistantMonthContext(body.userId, selection.month, includeDummy);
     }
 
-    // The CASHFLOW 12 MESI block in every mode, a chat with no context included (since
+    // The CASHFLOW 12 MESI block in every mode that reaches here (the budget review returned above), a chat with no context included (since
     // 2026-11-07); a rejection reaches the catch below — a 500, never a silent empty block. Every
     // mode but Registra also gets the tools' context, built on the SAME expense read (2026-11-26):
     // one expense query a message; Registra has no tools and reads neither budget nor centres.

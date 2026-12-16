@@ -44,7 +44,7 @@ interface StreamAssistantResponseArgs {
   contextBundle: AssistantMonthContextBundle | null;
   // A free question with no period: the portfolio of today (2026-10-20). Null elsewhere.
   todayContext?: AssistantTodayContext | null;
-  // The CASHFLOW 12 MESI block, read by the route for every mode (2026-11-07).
+  // The CASHFLOW 12 MESI block, read by the route for every mode but the budget review (2026-11-07).
   cashflowBlock?: string | null;
   // Registra only: the register block (lib/utils/assistantRegisterContext.ts), built by the route.
   registerBlock?: string | null;
@@ -57,7 +57,7 @@ interface StreamAssistantResponseArgs {
   // Prior messages in the thread, loaded before the new user message is appended.
   // Injected as a multi-turn history so Claude can follow-up coherently.
   conversationHistory?: AssistantMessage[];
-  // Every mode but Registra (2026-11-26): what the tools read, read once by the route. Absent → no tool.
+  // Every mode but Registra and the budget review (2026-11-26): what the tools read, read once by the route. Absent → no tool.
   toolContext?: AssistantToolContext;
   onStatus: (status: 'searching' | 'writing' | 'computing' | 'saving') => void;
   onText: (text: string) => void;
@@ -68,7 +68,7 @@ interface StreamAssistantResponseArgs {
  *
  * Each analysis mode uses its structured bundle builder, so Claude has reliable numbers and
  * knows exactly what data is/isn't available; the chat uses the free prompt, with the period
- * bundle when a context is attached and today's portfolio otherwise. Every mode also carries the
+ * bundle when a context is attached and today's portfolio otherwise. Every mode it builds also carries the
  * CASHFLOW 12 MESI block (2026-11-07).
  *
  * Returns { system, userContent } — system is the cacheable static block
@@ -101,7 +101,7 @@ function buildPrompt(
     ? `${MONTH_NAMES[month.month - 1]} ${month.year}`
     : undefined;
 
-  // Every mode receives the cashflow block (since 2026-11-07).
+  // Every mode built here receives the cashflow block (since 2026-11-07).
   if (mode === 'month_analysis' && contextBundle) {
     return buildMonthAnalysisPrompt(contextBundle, prompt, preferences, memoryItems, cashflowBlock ?? undefined);
   }

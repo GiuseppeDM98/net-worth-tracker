@@ -53,7 +53,7 @@
   unless `includeScheduled`, the history's floor (`cashflowHistoryStartYear`) applied with a `beforeFloorRows` count.
   `budget_stato` measures as the Budget page (`ceiling`, `ceilingToDate`, `scheduled`); `centri_di_costo` groups
   through `groupExpensesByCostCenter`, a refund in no figure, the centres off in settings → `{ enabled: false }`.
-- **The loop** (`streamAssistantResponse` with a `toolContext`, every mode but Registra): `beta.messages.stream`
+- **The loop** (`streamAssistantResponse` with a `toolContext`, every mode but Registra and the budget review): `beta.messages.stream`
   + `finalMessage()`, each round a full request; the assistant turn pushed back whole (thinking blocks included),
   all the results of a round in ONE user message; a `max_tokens` or `refusal` turn runs no call; `pause_turn` is
   sent back as it is, three times at most. **The cap**: `ASSISTANT_TOOL_ROUNDS_MAX` = 8 rounds, or

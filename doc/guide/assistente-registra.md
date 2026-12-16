@@ -31,7 +31,7 @@ pension fund or a loan added to the net worth (§ Conti, immobili, fondi pension
   the spending by type and the budget lines (20 at most, printed; a budget on a type under the type's label, «Spese
   Necessarie») come from the window's rows through the Budget's pure
   level. The two reads of the month are settled apart: a failed one prints its sentence, the core reads failing is a 500
-  before any event. The CASHFLOW 12 MESI block follows, as in every mode.
+  before any event. The CASHFLOW 12 MESI block follows, as in every mode but the budget review.
 - **The protocol** lives ONLY in `buildRegisterPrompt` (`REGISTER_CONTRACT`; `ASSISTANT_SYSTEM_CORE` carries none of it and the
   mode's `system` is byte-identical between users — held by `not.toContain` and `toBe`; it never reads the form of an
   answer of the other modes, `ANSWER_CONTRACT`, nor writes a tail: its text is saved as it came and its chips are the

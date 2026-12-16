@@ -1,6 +1,9 @@
 /**
  * The model's half of the yearly budget review (lib/server/assistant/budgetReviewComments.ts): the request's
  * shape, the reading of the answer and the static system. The SDK is faked: no test calls the model.
+ *
+ * Seen RED on purpose, one mutation at a time (2026-12-16): an answer stopped on `max_tokens` read as
+ * complete; the current year interpolated into the system.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
