@@ -79,6 +79,7 @@
 - **Cashflow — la commissione di una voce modificata più volte** — Fixed: after changing a row's «Commissione» and reloading the page, reopening the row could say «La commissione di questa voce non è stata letta» and leave the field disabled at every reopening. The form now finds the fee the row has — or none — and the field takes a new amount.
 - **Cashflow — a category created from the expense form** — Fixed: the category you create from the form is now selected in the field, instead of leaving «Seleziona» to pick again (when its type is the form's).
 - **Cashflow › Budget — una sola cifra «speso» per budget** — Fixed «Budget annuali» and «Per categoria» printing a different spent figure from «Avvisi» for the same budget: all three now show what is spent up to today, and the expenses already in the calendar appear beside it as «+ N € in calendario».
+- **Cashflow › Budget — budget non letti** — Fixed a failed read of your budgets, which opened an empty page that the next edit saved over them: the tab now says «I budget non sono stati letti: la pagina non può mostrarli né modificarli.» and saves nothing.
 
 - **Analisi — la Scheda non sparisce più aprendo una sottocategoria** — Fixed the page going empty for a moment when a subcategory was opened inside a category's Scheda.
 

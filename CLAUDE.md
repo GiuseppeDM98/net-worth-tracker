@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-16): **every verdict names its causes** — Storico's Driver has «Valore degli immobili» (doc/guide/storico.md), the periodic emails measure the market with the Driver's meter (doc/guide/email-pdf.md), Rendimenti's verdict reads in plain words; no guided tour (owner's choice). Open: doc/esperienza/ (README § 6). Next: ESP-06, the review's data.
+- Latest (2026-12-16): **the yearly budget review's data** — the configuration's key and `useBudgetConfigQuery` (the Budget tab's form seeded only from a read after its mount, a failed read now a failed tab that saves nothing), `reviewedYear` carried by every save, `changedBudgetItemIds`, `lib/server/budgetReviewService.ts` (doc/guide/cashflow-budget.md, revisione-budget.md § I dati); the guided tour, automated on the mirror, done and closed (the Budget tab unchanged). Open: doc/esperienza/ (README § 6). Next: retire ESP-06.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

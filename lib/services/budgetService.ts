@@ -16,6 +16,7 @@ export interface BudgetConfigSettings {
   overallMonthlyAmount?: number;
   alertsEnabled?: boolean;
   alertThresholds?: number[];
+  reviewedYear?: number;
 }
 
 /** Fetch the user's budget config. Returns null if no document exists yet. */
@@ -37,6 +38,7 @@ export async function getBudgetConfig(userId: string): Promise<BudgetConfig | nu
       overallMonthlyAmount: data.overallMonthlyAmount,
       alertsEnabled: data.alertsEnabled,
       alertThresholds: data.alertThresholds,
+      reviewedYear: typeof data.reviewedYear === 'number' ? data.reviewedYear : undefined,
       updatedAt: data.updatedAt,
     };
   } catch (error) {
@@ -81,6 +83,7 @@ export async function saveBudgetConfig(
     if (settings.overallMonthlyAmount != null) payload.overallMonthlyAmount = settings.overallMonthlyAmount;
     if (settings.alertsEnabled != null) payload.alertsEnabled = settings.alertsEnabled;
     if (settings.alertThresholds != null) payload.alertThresholds = settings.alertThresholds;
+    if (settings.reviewedYear != null) payload.reviewedYear = settings.reviewedYear;
 
     await setDoc(docRef, payload);
   } catch (error) {

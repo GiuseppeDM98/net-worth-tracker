@@ -3,8 +3,8 @@
 > **When to open this guide** — you are editing `lib/utils/budgetReview.ts` (the rule: what each expense budget should
 > become after a closed Italian year), `lib/utils/budgetReviewApply.ts` (applying ONE confirmed proposal) or the
 > review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale»). The Budget page itself is
-> `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules have no reader in the app: the data, the
-> Assistente's mode, the card and the invites build on them.
+> `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules have no reader in the app; since 2026-12-16 the
+> server assembles their input (§ I dati); the Assistente's mode, the card and the invites build on them.
 
 ## Files
 
@@ -17,11 +17,16 @@
 - **The sentences**: `lib/utils/budgetNarrative.ts` § «Revisione annuale» (`describeBudgetReviewMove`, `…Reason`,
   `…NewReason`, `…Ceiling`, `…Verdict`, `…Closing`, `…TooEarly`); the module imports the review's TYPES only, so the
   Budget tab's chunk gains no code.
+- **The data** (2026-12-16): `lib/server/budgetReviewService.ts` (`fetchBudgetReviewInput`, `markBudgetReviewed`;
+  server-only), `readBudgetHistoryYear` in `lib/server/budgetHistoryService.ts`, `changedBudgetItemIds` in
+  `lib/utils/budgetHistory.ts`, `BudgetConfig.reviewedYear` in `types/budget.ts`; the configuration's key and hook
+  `useBudgetConfigQuery` (doc/guide/cashflow-budget.md).
 - **Tests**: `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts`, `__tests__/budgetNarrative.test.ts`
   (§ «the yearly review sentences»), `__tests__/dateHelpers.test.ts` (`getItalyYearBoundsUtc`), on the fixture
   `__tests__/fixtures/budgetReviewYear.ts` (`reviewYear` turns twelve amounts per category into rows at noon
   Europe/Rome; `payoff`, `outside`, `edge` add a payoff, a row «Fuori dal budget» and the two rows beside midnight).
-- **Suites to run after a change here**: the four above, plus `budgetUtils`, `negativeIncome` and `spendingReview`
+- **Suites to run after a change here**: the four above, `budgetReviewService`, `budgetHistory`, `budgetHistoryService`,
+  `budgetService` and `useBudgetConfig` for the data, plus `budgetUtils`, `negativeIncome` and `spendingReview`
   (the two thresholds are imported from it), under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
 
 ## La regola
@@ -70,6 +75,27 @@
   the twentieth is never said to «restare com'è».
 - **«il budget di oggi»** is said when the item changed during the year (`changedItemIds`, which the caller reads
   from the budget history); with no history the set is empty and the clause is dropped (The Narrative Honesty Rule).
+
+## I dati
+
+- **`reviewedYear`** (`budgets/{ownerUid}`, optional): the last closed Italian year whose review was answered.
+  Written by the SERVER when the answer is stored — `markBudgetReviewed(ownerUid, year)`, Admin and `merge`, so the
+  items are never touched and an owner with no budgets gets a document with `userId`, `reviewedYear`, `updatedAt`
+  and no items, which all four readers (`getBudgetConfig`, `fetchBudgetConfig`, `captureBudgetHistory`,
+  `buildBudgetAlertsForMonth`) read as an empty list. Every CLIENT writer carries it: `saveBudgetConfig` replaces
+  the document whole, and the Budget tab's form reads the field and sends it back on every autosave. It never
+  enters `budgetHistory` (`buildBudgetHistoryRecord` names its fields).
+- **`changedBudgetItemIds(records, items, year)`**: today's items whose amount (compared in cents) or period
+  differed in a RECORDED month of `year` — the set behind «il budget di oggi». Two silences: a month with no record
+  says nothing (the history begins on 2026-08-23), and an item a record does not hold was created later, which is
+  not a change of amount. 100 € a month that became 100 € a year IS a change: the year was measured on another budget.
+- **`fetchBudgetReviewInput(ownerUid, year)`** reads, in parallel and with Admin: the configuration
+  (`fetchBudgetConfig`), the categories, the rows of `year` and of `year − 1` by the Italian calendar
+  (`getItalyYearBoundsUtc`; the year before is the guard's), and the twelve monthly records of `year`
+  (`readBudgetHistoryYear`: twelve reads by id, January first, a missing month no record). **A failed read of the
+  history gives an empty set**, logged, never a failed review: the history feeds one clause only.
+- **The mirror has no history**: `budgetHistory` is tour-only (`TOUR_ONLY_DOCS`, `scripts/mirrorCollections.ts`),
+  so a review run on the mirror never says «il budget di oggi».
 
 ## Applying a proposal
 

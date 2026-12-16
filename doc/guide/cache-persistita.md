@@ -21,7 +21,8 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
 - ONLY the keys of `PERSISTED_QUERY_PREFIXES` — the thirteen owner collections read through the hooks of
   AGENTS.md § React Query and Derived State, plus the ledger's meta document Patrimonio gates its trades on — only
   successful reads, and NEVER the demo uid (`isDemoUid`, `lib/utils/demoAccount.ts`, the ONE rule `useDemoMode` reads
-  too); out by design: the assistant, benchmarks/FX/the ECB deposit rate, the Esposizione's profiles, the budget history. Since
+  too); out by design: the assistant, benchmarks/FX/the ECB deposit rate, the Esposizione's profiles, the budget history,
+  the budget configuration (`['budget-config', ownerId]`: the Budget tab's form replaces the document whole, 2026-12-16). Since
   2026-10-04 also Rendimenti's two COMPUTED payloads, `['performance', 'data', uid, cacheKey]` and
   `['performance', 'yields', uid, windows]` (the owner's decision): the metrics also live in `performance-cache/{uid}`,
   but that is a round trip, and with only the collections restored the reload painted a skeleton under «Aggiornato

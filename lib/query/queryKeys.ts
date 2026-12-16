@@ -89,6 +89,12 @@ export const queryKeys = {
     categories: (userId: string) => ['expense-categories', userId] as const,
   },
 
+  // Budget — the configuration document, budgets/{ownerId}. NOT persisted (lib/constants/persistCache.ts): the
+  // Budget tab's form replaces the document whole and is seeded only from a read made after its mount.
+  budgetConfig: {
+    byOwner: (ownerId: string) => ['budget-config', ownerId] as const,
+  },
+
   // Budget — the monthly records of the configuration, written only by the cron
   budgetHistory: {
     months: (userId: string, monthKeys: string[]) => ['budget-history', userId, ...monthKeys] as const,

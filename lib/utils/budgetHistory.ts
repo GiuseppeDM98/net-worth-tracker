@@ -11,8 +11,9 @@
  * reading can say which (The Narrative Honesty Rule). SDK-free: the server and the tab share it.
  */
 
-import type { BudgetConfig, BudgetHistoryRecord } from '@/types/budget';
+import type { BudgetConfig, BudgetHistoryRecord, BudgetItem } from '@/types/budget';
 import { DEFAULT_ALERT_THRESHOLDS } from '@/types/budget';
+import { roundToCents } from '@/lib/utils/cents';
 import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 
 /** 'YYYY-MM' of `date` on the Italian calendar — the record's key. */
@@ -70,4 +71,22 @@ export function resolveMonthCeilings(
     }
   }
   return out;
+}
+
+/**
+ * Today's items whose amount or period, in a RECORDED month of `year`, was not today's — the yearly review then says
+ * «il budget di oggi». A month with no record says nothing (the history begins on 2026-08-23); an item a
+ * record does not hold was created later, which is not a change of amount.
+ */
+export function changedBudgetItemIds(records: readonly BudgetHistoryRecord[], items: readonly BudgetItem[], year: number): Set<string> {
+  const changed = new Set<string>();
+  const prefix = `${year}-`;
+  for (const record of records) {
+    if (!record.month.startsWith(prefix)) continue;
+    for (const item of items) {
+      const then = record.items.find((candidate) => candidate.id === item.id);
+      if (then && (then.period !== item.period || roundToCents(then.amount) !== roundToCents(item.amount))) changed.add(item.id);
+    }
+  }
+  return changed;
 }
