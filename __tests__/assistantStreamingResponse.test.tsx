@@ -24,6 +24,16 @@ vi.mock('@/components/assistant/TradeProposalCard', () => ({
 vi.mock('@/components/assistant/AssetProposalCard', () => ({
   AssetProposalBlock: ({ index }: { index: number }) => <div data-proposal={`asset:${index}`} />,
 }));
+// The yearly budget review's answer loads on demand (2026-12-16): a stub that prints the table it was given.
+vi.mock('@/components/assistant/BudgetReviewAnswer', () => ({
+  BudgetReviewAnswer: ({ table }: { table: { verdict: string; cards: { ref: string; label: string }[]; closing: string[] } }) => (
+    <div data-review>
+      <p>{table.verdict}</p>
+      {table.cards.map((card, index) => <div key={card.ref} data-proposal={`budget:${index}`}>{card.label}</div>)}
+      {table.closing.map((line) => <p key={line}>{line}</p>)}
+    </div>
+  ),
+}));
 vi.mock('@/components/assistant/GoalProposalCard', () => ({
   GoalProposalCard: ({ proposal, index }: { proposal: { name: string }; index: number }) => (
     <div data-proposal={`goal:${index}`}>{proposal.name}</div>
@@ -33,7 +43,7 @@ vi.mock('@/components/assistant/GoalProposalCard', () => ({
 import { AssistantStreamingResponse } from '@/components/assistant/AssistantStreamingResponse';
 import { StreamStatusChip } from '@/components/assistant/AssistantConversazioneTile';
 import { AI_CONTROL_ACCENT_CLASS, AI_GENERATED_EYEBROW_CLASS } from '@/lib/constants/aiAccent';
-import type { AssistantMessage, AssistantRouteReading } from '@/types/assistant';
+import type { AssistantBudgetReview, AssistantMessage, AssistantRouteReading } from '@/types/assistant';
 
 const AT = new Date('2026-11-01T10:00:00Z');
 
@@ -171,6 +181,39 @@ describe('AssistantStreamingResponse — the cards of a message', () => {
 
 // The line under an answer (2026-11-12): how the message was read, « · cambia» on the last answer
 // alone. Seen RED with `changeableMessageId` ignored (a «cambia» under every answer).
+describe('AssistantStreamingResponse — the yearly budget review', () => {
+  const REVIEW: AssistantBudgetReview = {
+    year: 2025,
+    verdict: 'Nel 2025 0 budget su 1 restano come sono: 1 da alzare e 1 da aggiungere.',
+    cards: [
+      { ref: 'b1', kind: 'change', itemId: 'item-1', currentAmount: 400, direction: 'raise', label: 'Alimentari Okapi', period: 'monthly', target: 460, move: 'Da 400 € a 460 € al mese', reason: 'Motivo.' },
+      { ref: 'b2', kind: 'new', categoryId: 'cat-viaggi', label: 'Viaggi Narvalo', period: 'annual', target: 600, move: "Nuovo budget: 600 € all'anno", reason: 'Motivo.' },
+    ],
+    closing: ['Riga di chiusura fenicottero.'],
+  };
+  // The Markdown carries a decoy the table does not: it must leave once the cards are drawn.
+  const CONTENT = 'Testo Markdown ornitorinco.\n\n**Alimentari Okapi** — Da 400 € a 460 € al mese.';
+
+  it('draws the verdict, the two cards and the closing lines in place of the Markdown', async () => {
+    const { container } = renderMessages([assistant(CONTENT, { mode: 'budget_review', budgetReview: REVIEW })]);
+    await waitFor(() => expect(keys(container)).toEqual(['budget:0', 'budget:1']));
+    expect(container.textContent).toContain(REVIEW.verdict);
+    expect(container.textContent).toContain('Riga di chiusura fenicottero.');
+    expect(container.textContent).not.toContain('ornitorinco');
+    expect(container.querySelectorAll('strong')).toHaveLength(0);
+  });
+
+  it('shows the text of a review answer with no table, and leaves a chat answer untouched', () => {
+    const { container } = renderMessages([
+      assistant('La revisione del 2026 si apre il 4 gennaio, dopo le email di dicembre.', { id: 'msg-early', mode: 'budget_review' }),
+      assistant('Una risposta **qualsiasi**.', { id: 'msg-chat', mode: 'chat', createdAt: new Date(AT.getTime() + 1000) }),
+    ]);
+    expect(container.querySelector('[data-review]')).toBeNull();
+    expect(container.textContent).toContain('si apre il 4 gennaio');
+    expect(container.querySelector('strong')?.textContent).toBe('qualsiasi');
+  });
+});
+
 describe('AssistantStreamingResponse — «Ho letto: … · cambia»', () => {
   const OCTOBER: AssistantRouteReading = {
     route: { intent: 'month_analysis', period: { kind: 'month', year: 2026, month: 10 }, webSearch: false, confidence: 0.9 },
