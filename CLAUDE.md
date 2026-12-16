@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-16): **the yearly budget review's data** — the configuration's key and `useBudgetConfigQuery` (the Budget tab's form seeded only from a read after its mount, a failed read now a failed tab that saves nothing), `reviewedYear` carried by every save, `changedBudgetItemIds`, `lib/server/budgetReviewService.ts` (doc/guide/cashflow-budget.md, revisione-budget.md § I dati); the guided tour, automated on the mirror, done and closed (the Budget tab unchanged). Open: doc/esperienza/ (README § 6). Next: retire ESP-06.
+- Latest (2026-12-16): **the yearly budget review's data, retired** — the configuration's key, the failed read, `reviewedYear` and the server's input read against the merged code and kept (doc/guide/cashflow-budget.md, revisione-budget.md § I dati); one test added, the tab's notice after a failed read; no runtime code corrected. Open: doc/esperienza/ (README § 6). Next: ESP-07, the review's Assistente mode.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

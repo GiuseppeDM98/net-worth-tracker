@@ -13,7 +13,10 @@
 > chiusi sull'aggiunta di una voce riaperti, un blind spot completato, un'etichetta fuori da due `raisedBy` —, nessun codice corretto);
 > ESP-05 il 2026-12-15 (la regola della revisione dei budget: solo testo — le sigle dei test tolte da undici
 > `describe`, due commenti e una frase di guida riaperti sul periodo e sulle frasi semplici, una rinuncia di § 10
-> portata nella guida —, nessun codice corretto; 65 spec vive).
+> portata nella guida —, nessun codice corretto); ESP-06 il 2026-12-16 (i dati della revisione dei budget: un test dom
+> nuovo per l'avviso del tab dopo una lettura fallita, su decisione del proprietario; le mutazioni scritte nelle
+> intestazioni di sei test, un rinvio di § 10 portato nella guida, quattro rimandi ripuntati —, nessun codice di runtime
+> corretto; 64 spec vive).
 >
 > Il prompt che il proprietario incolla per ritirare UNA spec di `doc/esperienza/` (`doc/esperienza/README.md` § 8
 > regola 13: implementazione → ritiro → implementazione). Ogni segnaposto del corpo è sostituito con ciò che il repo
@@ -373,7 +376,7 @@ ORDINE DI LAVORO
    una per spec), che lo stato NON lo porta: se la sessione di implementazione vi ha
    scritto qualcosa lo si allinea a § 6, e le divergenze dichiarate si cercano dove quella
    sessione le ha messe — la riga di § 6, il messaggio del suo commit, la spec; (2)
-   l'indice: la riga di § 6, che esce; la riga di § 9 `SPEC VIVE: …` (il 2026-12-15, dopo 05, «06–21,
+   l'indice: la riga di § 6, che esce; la riga di § 9 `SPEC VIVE: …` (il 2026-12-16, dopo 06, «07–21,
    poi 23–71»), da cui esce il numero; § 7, allineato al codice dove un
    contratto è nato diverso (e con lui ogni spec viva che lo legge); § 11, che prende la
    riga di una mossa scartata (decisione 146); la riga di § 4 e i punti di § 5 RESTANO

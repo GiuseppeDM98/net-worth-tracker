@@ -80,6 +80,7 @@ describe('captureBudgetHistory', () => {
   });
 });
 
+// Seen red on 2026-12-16 with the months started at index 0 (`2026-00` … `2026-11`).
 describe('readBudgetHistoryYear', () => {
   beforeEach(() => {
     mockMonths = {};

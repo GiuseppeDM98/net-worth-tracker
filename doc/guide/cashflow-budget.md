@@ -12,7 +12,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Cashflow › Budget**: Budget `components/cashflow/BudgetTab.tsx` + `components/cashflow/budget/*` (`BudgetTrack`, `BudgetDeleteButton`, `BudgetItemDialog`), pure `lib/utils/{budgetSummary,budgetNarrative,budgetUtils,budgetHistory}.ts`, specs `e2e/cashflow.budget{,.mobile}.spec.ts`, `lib/hooks/{useBudgetConfig,useBudgetConfigQuery,useBudgetHistory}.ts` (the configuration's key `queryKeys.budgetConfig.byOwner`, 2026-12-16), `lib/server/budgetHistoryService.ts` (cron phase 8; `readBudgetHistoryYear`, the yearly review's reader), collections `budgets/{userId}`, `budgetHistory/{userId}/months/{YYYY-MM}`
 - **The yearly review** (what each budget should become after a closed year, applying a confirmed proposal, its
   sentences at the end of `budgetNarrative.ts`): doc/guide/revisione-budget.md (2026-12-15).
-- **Suites to run after a change here — Cashflow › Budget** (moved from `AGENTS.md` § Commands on 2026-09-30): `budgetUtils`, `budgetSummary`, `budgetNarrative`, `useBudgetConfig` (the form's seed and writes, jsdom), `budgetService`, `budgetHistory`, `persistCache` (with `describeBudgetClosedAnswers`, the landscape index), `tabletComposition` (+ `patrimonioNarrative` for the articles, `monthlyEmailService`)
+- **Suites to run after a change here — Cashflow › Budget** (moved from `AGENTS.md` § Commands on 2026-09-30): `budgetUtils`, `budgetSummary`, `budgetNarrative`, `useBudgetConfig` (the form's seed and writes, jsdom), `budgetTab.readFailure` (the tab's notice after a failed read, jsdom), `budgetService`, `budgetHistory`, `persistCache` (with `describeBudgetClosedAnswers`, the landscape index), `tabletComposition` (+ `patrimonioNarrative` for the articles, `monthlyEmailService`)
 
 ## Cashflow › Budget (`components/cashflow/BudgetTab.tsx`, `components/cashflow/budget/*`, `lib/utils/{budgetUtils,budgetSummary,budgetNarrative}.ts`, `lib/hooks/useBudgetConfig.ts`)
 - **Opt-in**: `reconcileBudgetItems` only refreshes denormalized names and drops orphans, never auto-creates.
@@ -145,7 +145,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   mostrarli né modificarli.» (until then the tab opened EMPTY after a toast, and the next edit replaced the stored
   budgets with that empty list). A failed RE-read after a seed changes nothing. `reviewedYear` (the yearly review's
   mark, doc/guide/revisione-budget.md § I dati) is read, never edited, and carried through every save: the full
-  replace would erase it. Pinned by `__tests__/useBudgetConfig.test.tsx`, each case seen red with its mutation.
+  replace would erase it. Pinned by `__tests__/useBudgetConfig.test.tsx`, each case seen red with its mutation; the
+  tab's notice by `__tests__/budgetTab.readFailure.test.tsx` (it wins over a failed expenses read too).
 - **GOTCHA**: never reconcile items against `categories` while `categories.length === 0` (they load async) — every
   category budget is dropped as an orphan and a later edit can persist the empty set.
 - **The Assistente's `budget_stato` tool measures with the functions of `budgetUtils.ts`** (2026-11-26): the same
@@ -187,6 +188,10 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 - **The seed's stamp is a time** (2026-12-16): `useBudgetConfig` re-seeds when `dataUpdatedAt` changes, so a
   refetch answered in the same millisecond as the previous read would not re-seed. A real second read is always
   later; a test that invalidates right after the seed waits a few ms first (`__tests__/useBudgetConfig.test.tsx`).
+- **A closed month never reads against the per-item amounts it had** (2026-12-16): `budgetHistory` records every
+  month's items, but the tab reads a closed month against ITS ceiling alone (`resolveMonthCeilings`) and every
+  category against today's budget; the recorded per-item amounts are read only by the yearly review
+  (`changedBudgetItemIds`, doc/guide/revisione-budget.md § I dati). Not planned.
 - **Off the page only `budget_stato` counts the rows in the calendar** (2026-11-27, corrected 2026-12): the
   Assistente's tool puts them inside `spent` and names them in `scheduled`; Registra's context is booked up to today,
   as the page is (`buildRecent`, `dateIso <= todayIso`).

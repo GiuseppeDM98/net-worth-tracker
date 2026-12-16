@@ -2,6 +2,7 @@
  * Tests for lib/server/budgetReviewService.ts — the yearly review's input read with Admin, and the mark
  * that a year was reviewed. The readers are mocked: what is asserted is the window asked for (two
  * Italian years), that a missing history never fails the review, and the shape of the merge.
+ * Seen red on 2026-12-16 with the window read from 1 January of the reviewed year itself.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
