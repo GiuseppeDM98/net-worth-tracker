@@ -1192,6 +1192,12 @@ export const PROPOSAL_STATE_NOT_SAVED =
 /** The goal card's twin (2026-11-11): the goal IS written, the outcome on the message is not. */
 export const GOAL_STATE_NOT_SAVED =
   "L'obiettivo è scritto, ma la card non lo ricorda: dopo un ricaricamento non confermarla di nuovo.";
+/**
+ * The yearly review's card: the budget IS saved, the outcome on the message is not. After a reload the card
+ * re-reads the budgets, finds its own change and refuses — it never offers «Conferma» again (owner, 2026-12-16).
+ */
+export const BUDGET_STATE_NOT_SAVED =
+  'Il budget è salvato, ma la card non lo ricorda: dopo un ricaricamento dirà che la proposta non si applica più.';
 /** The question cards' twin (2026-11): the answer IS sent, the cards on the message do not remember it. */
 export const ANSWER_STATE_NOT_SAVED =
   'La risposta è inviata, ma le domande non la ricordano: dopo un ricaricamento risultano non risposte.';

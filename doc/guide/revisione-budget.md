@@ -4,8 +4,8 @@
 > become after a closed Italian year), `lib/utils/budgetReviewApply.ts` (applying ONE confirmed proposal) or the
 > review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale»). The Budget page itself is
 > `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules exist; since 2026-12-16 the server assembles their
-> input (§ I dati) and the Assistente answers the review as its seventh mode (§ L'Assistente); the card and the
-> invites build on them.
+> input (§ I dati) and the Assistente answers the review as its seventh mode (§ L'Assistente), each proposal a card
+> that writes it (§ La card); the invites build on them.
 
 ## Files
 
@@ -27,6 +27,10 @@
   `lib/server/assistant/budgetReviewTurn.ts` (the turn), `budgetReviewResponse` in
   `app/api/ai/assistant/stream/route.ts`, `BUDGET_REVIEW_MODEL` in `lib/constants/aiModels.ts`, the types
   `AssistantBudgetReview*` in `types/assistant.ts`.
+- **The card** (2026-12-16, § La card): `components/assistant/BudgetReviewAnswer.tsx` (the answer, the card, the write),
+  its lazy branch in `components/assistant/AssistantStreamingResponse.tsx`, `describeBudgetReviewRefusal` and
+  `describeBudgetReviewWritten` in `budgetNarrative.ts`, `BUDGET_STATE_NOT_SAVED` in `lib/utils/dialogNarrative.ts`,
+  `AssistantProposalState.amount` and the key `budget:N` (`proposalKey`, `proposalPatchSchema`, `mapProposals`).
 - **Tests**: `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts`, `__tests__/budgetNarrative.test.ts`
   (§ «the yearly review sentences»), `__tests__/dateHelpers.test.ts` (`getItalyYearBoundsUtc`), on the fixture
   `__tests__/fixtures/budgetReviewYear.ts` (`reviewYear` turns twelve amounts per category into rows at noon
@@ -134,7 +138,7 @@ budget Spese Non Necessarie ha spese in 2 mesi su 12: …»); an annual reason w
 ## L'Assistente
 
 Since 2026-12-16 the review is the Assistente's seventh mode, `budget_review`. The answer is text plus a table on
-the message; until the cards that apply a proposal exist, its proposals are applied by hand in Cashflow › Budget.
+the message; the page draws the table as cards (§ La card), the text stays the fallback and the copy a model reads.
 
 - **The reading**: the router's intent `budget_review` («rivediamo i budget», «i miei budget sono ancora giusti?»);
   a question on ONE budget or on a proposal already made is `chat`. Its period is ALWAYS `{ kind: 'year', year:
@@ -178,8 +182,62 @@ the message; until the cards that apply a proposal exist, its proposals are appl
   `assistantThreadsStore`, `assistantChatNarrative`, `assistantPeriodOptions`, `assistantNarrative`,
   `assistantWebSearchPolicy`, `anthropicStream`, `serverValidation` and `useAssistantStreaming`.
 
+## La card
+
+Since 2026-12-16 an answer of mode `budget_review` that holds a table is drawn as the verdict, one card per entry of
+`cards` in order, and the closing lines (`BudgetReviewAnswer`); the same mode without a table (1–3 January) and every
+other answer stay Markdown. They are the only cards of the Assistente that are not fenced blocks.
+
+- **The source is the table on the message**, never the text: `AssistantStreamingResponse` renders
+  `LazyBudgetReviewAnswer` IN PLACE of the Markdown (inside the same `MessageIdProvider`), the Markdown as its
+  fallback until the chunk arrives; while the answer streams it is Markdown, as every answer.
+- **The preview**: before any click each card applies its proposal (`applyBudgetReviewProposal`) to the LIVE
+  configuration (`useBudgetConfigQuery`), during render. A refusal takes the place of «Conferma», with «Ignora»
+  alone (`describeBudgetReviewRefusal`): `gone` «Questo budget non è più nella scheda Budget: la proposta non si
+  applica.», `changed` «L'importo è cambiato dopo la revisione: oggi è 500 € al mese. Chiedi una nuova revisione.»,
+  `exists` «La categoria ha già un budget: lo trovi nella scheda Budget.», `invalid-before` «I budget mensili superano
+  già il tetto del mese: sistemali nella scheda Budget, poi torna qui.». A raise with a `raisedOverallTo` says
+  `describeBudgetReviewCeiling` BEFORE the click (the ceiling moves only as a consequence, and the card says so;
+  after a reload a written card says the budget only, the ceiling is read in the Budget tab). While the read loads
+  there is no preview and «Conferma» waits; a failed read says «I budget non sono stati letti.» with «Riprova», no
+  ceiling sentence, «Conferma» disabled.
+- **The write** (module-level `writeBudgetReviewCard`, the React Compiler's rule): re-read with
+  `queryClient.fetchQuery(budgetConfigQueryOptions(ownerId))` (`staleTime: 0`), apply, save the WHOLE document
+  (`saveBudgetConfig`: the items, `overallMonthlyAmount`, and `alertsEnabled`, `alertThresholds`, `reviewedYear` of
+  the document just read), invalidate the key. Never `reconcileBudgetItems`. A refusal met at the click writes
+  nothing and stays while the read it was computed on is the one on screen; a later read decides again. The cards of
+  a page write ONE AT A TIME through a module-level chain (`queueBudgetReviewWrite`): two concurrent `fetchQuery`
+  calls share one read, and the second whole-document save would drop the first card's change.
+- **«Modifica»** opens a `MoneyField` on the card, seeded with the target («Nuovo importo al mese» / «all'anno»); an
+  empty or non-positive amount keeps «Conferma» disabled with «Scrivi un importo maggiore di zero.»; «Annulla»
+  closes it and the proposed amount is back. The amount written is rounded to cents.
+- **The outcome** is `proposals['budget:N']` on the message (N the card's rank in the table): `written` with
+  `writtenIds` (the item's id, or the new item's UUID) and `amount` (what was written, the typed one after
+  «Modifica»), or `ignored`. A reload reads «Budget portato a 450 € al mese» / «Budget creato: 180 € al mese»
+  (`describeBudgetReviewWritten` on the stored `amount`) or «Proposta ignorata», with no button; a message with a
+  local id offers none. A PATCH that fails after the write is the toast `BUDGET_STATE_NOT_SAVED`, «Il budget è
+  salvato, ma la card non lo ricorda: dopo un ricaricamento dirà che la proposta non si applica più.» — reworded
+  with the owner on 2026-12-16: after a reload the card re-reads, finds its own change and refuses; it never offers
+  «Conferma» again.
+- **The demo and a co-owner**: the Assistente is locked in the demo, so the card is never drawn there; its buttons
+  keep the goal card's demo guard. A co-owner confirms on the owner's document (`firestore.rules`, `budgets`).
+- **Tests**: `__tests__/budgetReviewAnswer.dom.test.tsx` (preview, write, «Modifica», «Ignora», refusals, the chain,
+  the outcome after a reload), the review's cases in `assistantStreamingResponse.test.tsx`, `budgetNarrative.test.ts`,
+  `assistantThreadsStore.test.ts` and `assistantMessageRoute.test.ts`; each seen red with its mutation on 2026-12-16.
+
 ## Per-page blind spots
 
+- **An old review's cards refuse by themselves** once the amounts moved: a budget edited in the Budget tab after the
+  review reads `changed`, a category budgeted meanwhile `exists`; the card never recomputes the review — a new
+  review does (2026-12-16).
+- **A Budget tab open in another window** overwrites a card's write with its next autosave
+  (doc/guide/cashflow-budget.md § Per-page blind spots).
+- **Under `next dev` the first «Conferma» after a cold start can lose its outcome**: the budget is written, the
+  PATCH of `proposals['budget:N']` is not (the log shows the request twice, the second with an empty body — «Unexpected
+  end of JSON input» — while the route compiles); after a reload the card refuses with «Ignora» only, as designed for
+  an outcome not remembered. Seen once on the mirror tour (2026-12-16), not again after a dev restart, never on the
+  production build (five cold starts of `.next-perf`, five confirmations, every outcome stored): a dev-server effect,
+  not the card's.
 - **A type-scope budget after a retype** reads the whole past as the new type (`expenseRetypeService` rewrites the
   rows): the review measures the type the rows carry today.
 - **The guard counts the year before without the rows of two years before**: the read holds two years, so on an older

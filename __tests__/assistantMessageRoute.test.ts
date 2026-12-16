@@ -93,6 +93,17 @@ describe('PATCH /api/ai/assistant/threads/[threadId]/messages/[messageId]', () =
     expect((await PATCH(patch({ userId: USER_ID, key: 'question:0', status: 'answered', answer: 'Sì' }), params)).status).toBe(200);
   });
 
+  it('stores a written budget card with the amount it wrote; refuses an amount off a written state, a zero amount and a key of another kind', async () => {
+    const written = await PATCH(patch({ userId: USER_ID, key: 'budget:0', status: 'written', writtenIds: ['item-1'], amount: 450 }), params);
+    expect(written.status).toBe(200);
+    expect(setAssistantMessageProposalMock).toHaveBeenCalledWith(USER_ID, 'thread-1', 'msg-1', 'budget:0', { status: 'written', writtenIds: ['item-1'], amount: 450 });
+
+    expect((await PATCH(patch({ userId: USER_ID, key: 'budget:0', status: 'ignored', amount: 450 }), params)).status).toBe(400);
+    expect((await PATCH(patch({ userId: USER_ID, key: 'budget:0', status: 'written', writtenIds: ['item-1'], amount: 0 }), params)).status).toBe(400);
+    expect((await PATCH(patch({ userId: USER_ID, key: 'budgets:0', status: 'written', writtenIds: ['item-1'], amount: 450 }), params)).status).toBe(400);
+    expect(setAssistantMessageProposalMock).toHaveBeenCalledTimes(1);
+  });
+
   it('answers 403 for another account with no delegated access, writing nothing', async () => {
     const response = await PATCH(patch({ userId: 'someone-else', key: 'expense:0', status: 'ignored' }), params);
     expect(response.status).toBe(403);

@@ -47,8 +47,10 @@ import {
   describeBudgetReviewMove,
   describeBudgetReviewNewReason,
   describeBudgetReviewReason,
+  describeBudgetReviewRefusal,
   describeBudgetReviewTooEarly,
   describeBudgetReviewVerdict,
+  describeBudgetReviewWritten,
   describeDailyCaption,
   describeHistory,
   describeOverCaption,
@@ -882,5 +884,19 @@ describe('the yearly review sentences', () => {
   it('says the ceiling a raise lifts, and when the review opens', () => {
     expect(flatten(describeBudgetReviewCeiling(2000, 2060))).toBe('Per restare nel tetto, Conferma porta anche il tetto del mese da 2000 € a 2060 €.');
     expect(describeBudgetReviewTooEarly(2026)).toBe('La revisione del 2026 si apre il 4 gennaio, dopo le email di dicembre.');
+  });
+
+  it('says why a card can no longer apply its proposal, one sentence per refusal', () => {
+    expect(describeBudgetReviewRefusal({ status: 'gone' }, 'monthly')).toBe('Questo budget non è più nella scheda Budget: la proposta non si applica.');
+    expect(flatten(describeBudgetReviewRefusal({ status: 'changed', currentAmount: 500 }, 'monthly'))).toBe("L'importo è cambiato dopo la revisione: oggi è 500 € al mese. Chiedi una nuova revisione.");
+    expect(flatten(describeBudgetReviewRefusal({ status: 'changed', currentAmount: 1200 }, 'annual'))).toBe("L'importo è cambiato dopo la revisione: oggi è 1200 € all'anno. Chiedi una nuova revisione.");
+    expect(describeBudgetReviewRefusal({ status: 'exists' }, 'annual')).toBe('La categoria ha già un budget: lo trovi nella scheda Budget.');
+    expect(describeBudgetReviewRefusal({ status: 'invalid-before' }, 'monthly')).toBe('I budget mensili superano già il tetto del mese: sistemali nella scheda Budget, poi torna qui.');
+  });
+
+  it('says what a confirmed card wrote, a change or a new budget, with its period', () => {
+    expect(flatten(describeBudgetReviewWritten('change', 450, 'monthly'))).toBe('Budget portato a 450 € al mese');
+    expect(flatten(describeBudgetReviewWritten('new', 180, 'monthly'))).toBe('Budget creato: 180 € al mese');
+    expect(flatten(describeBudgetReviewWritten('new', 600, 'annual'))).toBe("Budget creato: 600 € all'anno");
   });
 });

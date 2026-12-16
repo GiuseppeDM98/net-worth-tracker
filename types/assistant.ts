@@ -29,6 +29,8 @@ export interface AssistantProposalState {
   // proposal's: «Modifica» lets the user move the date, and «apri in Cashflow» opens the row's
   // month (2026-11-11). Absent: the proposal's own month.
   month?: string;
+  // The amount a budget card wrote (it may be the one typed after «Modifica»); only with status 'written'.
+  amount?: number;
   // The text a question card was answered with; only with `status: 'answered'`.
   answer?: string;
   at: Date;
