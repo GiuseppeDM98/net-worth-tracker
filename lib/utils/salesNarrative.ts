@@ -172,7 +172,7 @@ function joinParts(parts: Narrative[]): Narrative {
  * nel fondo pensione, +100 € di altre variazioni» — `total` split into the market, the savings,
  * the money the user moved outside the cashflow (`flows`, each part only when it does not print as
  * zero) and the exact residual (interest, balances corrected by hand, hand-valued holdings,
- * expenses not recorded). The residual has its own NAME because «dai tuoi movimenti», the one
+ * expenses not recorded), itself split by name in `residualParts`. The residual has its own NAME because «dai tuoi movimenti», the one
  * bucket it used to share with the savings, was read as income − expenses (owner, 2026-09-19);
  * the flows have theirs because a month's TFR and voluntary contributions read as «+1792 € di
  * altre variazioni», a figure that looked like an error (owner, 2026-10-14). The residual is
@@ -197,9 +197,42 @@ function monthSplitParts(total: number, split: Omit<MonthSplit, 'delta'>): Narra
   const savedFigure = signedCompactEuro(split.savings);
   parts.push([savedFigure, prose(savedFigure.sign === 'negative' ? ' spesi oltre le entrate' : ' risparmiati')]);
   parts.push(...flowParts);
-  const other = rest - split.savings;
-  if (isMaterialOtherChange(other, total)) parts.push([signedCompactEuro(other), prose(' di altre variazioni')]);
+  parts.push(...residualParts(rest - split.savings, total, split.flows));
   return joinParts(parts);
+}
+
+/**
+ * The residual by name (owner, 2026-12-16: «+3000 € di altre variazioni» was the day's spending, in
+ * calendar for today and not yet debited): the rows the accounts have not followed yet, then Storico's
+ * three parts and the properties. The accounts take what is left, so the parts add up to `other` by
+ * construction. Each is said only when material; the ones below the rule are summed, and their sum is
+ * «altre variazioni» only when IT is material. Without the breakdown (an older payload) the whole
+ * residual is. A named part is a flow, uncoloured: a balance or a house is neither a gain nor a loss.
+ */
+function residualParts(other: number, total: number, flows: MonthFlows | null | undefined): Narrative[] {
+  const named: Array<{ value: number; label: string }> = [];
+  const { pending, unexplained } = flows ?? {};
+  if (pending) {
+    const when = pending.isAllToday ? ' di oggi' : '';
+    named.push(
+      { value: pending.expenses, label: ` di spese${when} non ancora uscite dai conti` },
+      { value: -pending.income, label: ` di entrate${when} non ancora arrivate sui conti` },
+    );
+  }
+  if (unexplained) {
+    named.push(
+      { value: unexplained.properties, label: ' di valore degli immobili' },
+      { value: unexplained.pension, label: ' di fondo pensione non tracciato' },
+      { value: unexplained.instruments, label: ' di quantità fuori dal registro' },
+    );
+    const accounts = other - named.reduce((sum, part) => sum + part.value, 0);
+    named.push({ value: accounts, label: ' di saldi dei conti che le righe non spiegano' });
+  }
+  const material = named.filter((part) => isMaterialOtherChange(part.value, total));
+  const unnamed = other - material.reduce((sum, part) => sum + part.value, 0);
+  const parts: Narrative[] = material.map((part) => [signedCompactFlow(part.value), prose(part.label)]);
+  if (isMaterialOtherChange(unnamed, total)) parts.push([signedCompactEuro(unnamed), prose(' di altre variazioni')]);
+  return parts;
 }
 
 /**

@@ -473,7 +473,9 @@ floor from a drawing: LIGHTNESS alone moved, hue and chroma never.
   the round icon button of the listed files (`ONE_ROUND_THING`), the drag handles and the avatars (in no list: a
   role that stays round), the Consulente run's progress dot, the sidebar's own menu badge and its unused `inset`
   variant, and the Storybook stories; the emails, the PDF export, the landing and the access pages
-  wear no costume (the browser's print of the book is reset instead).
+  wear no costume (the browser's print of the book is reset instead). Storybook reads `.storybook/mocks/ColorThemeContext.tsx`
+  instead of the real context: an export added there and read by `components/ui` is added to the mock too, or `build-storybook` dies on
+  `MISSING_EXPORT` (broken unseen until 2026-12-16: no gate of WORKFLOW.md § 3 builds it).
 - **A theme copies no game** (owner, 2026-11-12, when Egeo and Orbita were asked for in the spirit of two browser
   games): no name, image, sound or look of a game — a costume is an original world with our own names. It holds
   for every theme added later.

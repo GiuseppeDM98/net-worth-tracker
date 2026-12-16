@@ -341,7 +341,9 @@ function buildLiveOverviewPayload(
   expenseStats: DashboardOverviewExpenseStats | null,
   goalData: GoalBasedInvestingData | null,
   pensionContributions: PensionContribution[],
-  transactions: AssetTransaction[] = []
+  transactions: AssetTransaction[] = [],
+  // The month's rows, to name what the accounts have not followed yet; null when their read failed.
+  monthExpenses: Expense[] | null = null
 ): Omit<DashboardOverviewPayload, 'freshness'> {
   const { month: currentMonth, year: currentYear } = getItalyMonthYear(now);
   const currentMonthSnapshot = snapshots.find(
@@ -381,17 +383,22 @@ function buildLiveOverviewPayload(
   let previousSnapshot: MonthlySnapshot | null = null;
 
   if (snapshots.length > 0) {
-    const currentNetWorth = currentMonthSnapshot
-      ? currentMonthSnapshot.totalNetWorth
-      : totalValue;
     previousSnapshot = currentMonthSnapshot
       ? (snapshots.length > 1 ? snapshots[snapshots.length - 2] : null)
       : snapshots[snapshots.length - 1];
 
+    // Both changes stand on the LIVE total, like the market, the cashflow and the hero beside them
+    // (owner, 2026-12-16). On the stored snapshot — last evening's — a day's spending was counted in
+    // the savings and not in the change, and the verdict printed it as «altre variazioni».
     monthlyVariation = previousSnapshot
-      ? calculateMonthlyChange(currentNetWorth, previousSnapshot)
+      ? calculateMonthlyChange(totalValue, previousSnapshot)
       : null;
-    yearlyVariation = calculateYearlyChange(currentNetWorth, snapshots);
+    // An account whose only baseline is this month's own snapshot has no year to measure: it keeps
+    // comparing that snapshot with itself (0), not with the day's additions.
+    const earlierSnapshots = snapshots.filter((snapshot) => snapshot !== currentMonthSnapshot);
+    yearlyVariation =
+      calculateYearlyChange(totalValue, earlierSnapshots) ??
+      (currentMonthSnapshot ? calculateYearlyChange(currentMonthSnapshot.totalNetWorth, snapshots) : null);
   }
 
   const { previousAllTimeHigh, isNewATH } = computeAllTimeHigh(
@@ -410,7 +417,12 @@ function buildLiveOverviewPayload(
   const topMovers = computeTopMovers(assets, previousSnapshot, totalValue, pensionMarketInput, monthTrades);
   const marketEffect = computeMarketEffect(assets, previousSnapshot, pensionMarketInput, monthTrades);
   const topInstrumentMovers = computeTopInstrumentMovers(assets, previousSnapshot, totalValue, pensionMarketInput, monthTrades);
-  const monthFlows = computeMonthFlows(assets, previousSnapshot, pensionMarketInput);
+  const monthFlows = computeMonthFlows(
+    assets,
+    previousSnapshot,
+    pensionMarketInput,
+    monthExpenses ? { rows: monthExpenses, trades: monthTrades, now } : undefined
+  );
   const goalProgressList =
     settings?.goalBasedInvestingEnabled && goalData
       ? rankGoalProgress(goalData.goals, goalData.assignments, assets)
@@ -687,10 +699,12 @@ async function recomputeDashboardOverview(
   }
 
   let expenseStats: DashboardOverviewExpenseStats | null = null;
+  let monthExpenses: Expense[] | null = null;
   try {
     if (expensesRead.status === 'rejected') throw expensesRead.reason;
     const [currentMonthExpenses, previousMonthExpenses] = expensesRead.value;
     expenseStats = buildExpenseStats(currentMonthExpenses, previousMonthExpenses, now);
+    monthExpenses = currentMonthExpenses;
   } catch (error) {
     console.warn('[dashboardOverviewService] Failed to compute expense stats, falling back to null:', error);
   }
@@ -701,7 +715,7 @@ async function recomputeDashboardOverview(
   if (anyExpenseRead.status === 'rejected') {
     console.warn('[dashboardOverviewService] Failed to probe the expenses, hasExpenses left out:', anyExpenseRead.reason);
   }
-  const live = buildLiveOverviewPayload(now, assets, snapshots, settings, expenseStats, goalData, pensionContributions, transactions);
+  const live = buildLiveOverviewPayload(now, assets, snapshots, settings, expenseStats, goalData, pensionContributions, transactions, monthExpenses);
   const payloadWithoutFreshness = {
     ...live,
     flags: { ...live.flags, ...(hasExpenses === undefined ? {} : { hasExpenses }) },
