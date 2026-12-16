@@ -95,7 +95,7 @@ test('opens with the verdict: three causes, three numbers, the year axis beside 
   await expect(verdict.getByRole('heading', { name: 'Il fondo sta lavorando' })).toBeVisible();
   const sentence = (await verdict.textContent())?.replace(/ /g, ' ') ?? '';
   expect(sentence).toMatch(/Il fondo di Marco vale 29\.800[\s\u00a0]*€/);
-  expect(sentence).toContain(`il mercato ha reso ${TWR} (TWR)`);
+  expect(sentence).toContain(`il mercato ha reso ${TWR}`);
   expect(sentence).toMatch(/nel 2026 il datore ha aggiunto 134[\s\u00a0]*€/);
   // The deductible 2026 contributions are 152,02 + 134,11 = 286,13 € (the TFR does not count); RAL
   // 35.000 puts them entirely in the 35% bracket: 100,15 → «circa 100 €».
@@ -167,7 +167,7 @@ test('the year axis governs the annual tiles and the annual clauses, and leaves 
   const sentence = (await page.getByRole('region', { name: 'Verdetto sul fondo pensione' }).textContent())?.replace(/ /g, ' ') ?? '';
   expect(sentence).toMatch(/nel 2025 il fisco ha restituito circa 350[\s\u00a0]*€/);
   expect(sentence).not.toContain('il datore');
-  expect(sentence).toContain(`il mercato ha reso ${TWR} (TWR)`);
+  expect(sentence).toContain(`il mercato ha reso ${TWR}`);
 
   // The fund's value and its return are not annual quantities — the axis must not touch them.
   await expect(heroValue(page)).toBeVisible();

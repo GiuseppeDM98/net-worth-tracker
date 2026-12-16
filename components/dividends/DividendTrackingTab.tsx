@@ -278,7 +278,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
   // «127 €» next to a list that held one 57 € coupon.
   const upcoming = useMemo(() => nextPayments(periodList, now, UPCOMING_SHOWN), [periodList, now]);
   const upcomingNet = useMemo(() => summarizePayments(periodList, now).announcedNet, [periodList, now]);
-  // The verdict's «il prossimo stacco è …» is the portfolio's, not the period's: it names an
+  // The verdict's «il prossimo pagamento è …» is the portfolio's, not the period's: it names an
   // instrument AND a date, so it cannot be mistaken for a figure of the selected window.
   const nextOverall = useMemo(() => nextPayments(dividends, now, 1)[0] ?? null, [dividends, now]);
   const yieldSummary = useMemo(() => summarizeYield(stats ?? null), [stats]);

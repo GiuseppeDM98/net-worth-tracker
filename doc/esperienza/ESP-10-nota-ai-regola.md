@@ -20,7 +20,7 @@
 - **A property's change of value is not market.** A property is measured gross (`grossRows`, 166) and its price
   is 1 (`lib/utils/propertyTransfer.ts › isTransferableProperty`, 22–24), so a revaluation or a Compravendita's
   `saleAdjustment` (`lib/utils/realEstateOperationPlan.ts › figuresOf`, 336–355) has price effect 0 and lands in
-  `otherAccounts`. A loan closed with the price moves house and loan together with no row (`payOffWithSale`,
+  `otherProperties` (since 2026-12-16, net of the transfers that moved it; `otherAccounts` before). A loan closed with the price moves house and loan together with no row (`payOffWithSale`,
   551–558): it reads `+debtRepaid` and `−other`.
 - **A snapshot's row has no type** (`types/assets.ts › MonthlySnapshot.byAsset`, 633–640: `assetId`, `ticker`,
   `name`, `quantity`, `price`, `totalValue`): classifying it needs today's assets. A loan deleted since is
@@ -424,7 +424,7 @@ function measureProperties(input: MonthShockInput, monthRows: readonly Expense[]
 
 function whereOf(unexplained: number, drivers: GrowthDrivers): UnexplainedShock['where'] {
   const places: [UnexplainedShock['where'], number][] = [
-    ['accounts', unexplained - drivers.otherPension - drivers.otherHoldings],
+    ['accounts', unexplained - drivers.otherProperties - drivers.otherPension - drivers.otherHoldings],
     ['holdings', drivers.otherHoldings],
     ['pension', drivers.otherPension],
   ];

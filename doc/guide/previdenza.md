@@ -140,7 +140,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Three causes, three numbers, never one blended percentage** (The Three-Causes Rule): the verdict's sentence is
   «{market clause}, nel {Y} il datore ha aggiunto Z € e il fisco restituisce circa W €» — the market on the block's
   TRUSTED window («da novembre 2025», `resolvePensionReturnStart`), the other two on the AXIS year — and a cause with
-  nothing behind it drops its clause (no employer share, no RAL). A closed year is said in the past («ha restituito»).
+  nothing behind it drops its clause (no employer share, no RAL). The sentence says «ha reso +7,96%» with no «(TWR)»: the method is the tile's (2026-12-16). A closed year is said in the past («ha restituito»).
 - **The return is computed per contributor**: the same `pensionReturn.ts` functions on the member's funds and the
   member's contributions (the configured `pensionReturnStartMonth` still wins for everyone), so the verdict and the
   Rendimento tile print the SAME TWR. A fund linked to no member is its own block, named by the fund, without a tax

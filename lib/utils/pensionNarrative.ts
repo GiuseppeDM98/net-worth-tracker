@@ -111,7 +111,7 @@ function marketClause(block: PensionMemberBlock): Narrative {
   const start = block.windowStart ? formatMonthKey(block.windowStart) : null;
   switch (block.returnState) {
     case 'measured':
-      return [prose(`da ${start} il mercato ha reso `), signedPct(block.return!.twr), prose(' (TWR)')];
+      return [prose(`da ${start} il mercato ha reso `), signedPct(block.return!.twr)];
     case 'suspicious':
       return [prose('il rendimento non è misurabile perché mancano versamenti registrati')];
     case 'contradictory':

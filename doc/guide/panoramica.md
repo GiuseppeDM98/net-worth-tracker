@@ -319,9 +319,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `monthFlows.unexplained` from `computeMonthFlows`): first the rows the accounts have not followed yet — dated up to today, linked
   to an account, still `balancePending` until the evening settlement or «Crea snapshot» —, «+3000 € di spese di oggi non ancora
   uscite dai conti» («di oggi» only when every one is dated today; an income reads «−2000 € di entrate … non ancora arrivate sui
-  conti»); then Storico's three parts, «di fondo pensione non tracciato», «di quantità fuori dal registro», «di saldi dei conti che
-  le righe non spiegano»; and «di valore degli immobili», which Storico does not have: a mortgage paid to the seller raises the house
-  with no row, and no account holds it. The accounts are the remainder, computed in the sentence, so the parts add up by
+  conti»); then Storico's own parts, «di fondo pensione non tracciato», «di quantità fuori dal registro», «di saldi dei conti che
+  le righe non spiegano» and «di valore degli immobili» (Storico's `otherProperties` since the same day): a mortgage paid to the seller
+  raises the house with no row, and no account holds it. The accounts are the remainder, computed in the sentence, so the parts add up by
   construction. Each is said only when material (`isMaterialOtherChange`); «di altre variazioni» survives for a sum of small parts
   that is material together, and for a payload without the breakdown (the expenses not read, an older summary). Patrimonio prints the
   same words. Pinned by `__tests__/{salesNarrative,monthFlows,dashboardOverviewService}.test.ts`.

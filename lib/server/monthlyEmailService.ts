@@ -61,8 +61,8 @@ import {
 import { printChartHexForAssetClass } from '@/lib/constants/printTokens';
 import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
-import { getItalyMonthBoundsUtc } from '@/lib/utils/dateHelpers';
-import { AssetAllocationSettings, isLoanAsset } from '@/types/assets';
+import { getItalyMonthBoundsUtc, isItalyDayAfter } from '@/lib/utils/dateHelpers';
+import { AssetAllocationSettings, isLoanAsset, type MonthlySnapshot } from '@/types/assets';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { getDefaultAssistantPreferences } from '@/lib/server/assistant/webSearchPolicy';
 import { getAssistantMemoryDocument } from '@/lib/server/assistant/store';
@@ -94,9 +94,11 @@ import { type Expense, type ExpenseType, EXPENSE_TYPE_LABELS } from '@/types/exp
 import { summarizeExpenseSplit, type ExpenseSplitSummary } from '@/lib/utils/expenseSplitSummary';
 import { summarizePeriodSales, type PeriodSalesSummary } from '@/lib/utils/periodSales';
 import { getAssetTransactionsAdmin, getPensionContributionsAdmin, getUserAssetsAdmin } from '@/lib/server/assetAdminRepository';
-import { debtRepaymentsBetween, pensionPaidInAcross, type DebtPositionRow, type MonthFlows } from '@/lib/utils/marketEffect';
+import { debtRepaymentsBetween, type MonthFlows, type PendingCashflow } from '@/lib/utils/marketEffect';
+import { createGrowthDriverMeter, sumGrowthDrivers, type GrowthDrivers } from '@/lib/utils/growthDrivers';
+import { toAssistantNetWorthDrivers } from '@/lib/utils/assistantNetWorthDrivers';
+import { movesAnAccount } from '@/lib/utils/cashSettlement';
 import { resolvePensionReturnStart } from '@/lib/utils/pensionReturn';
-import { debtRepaidTotal } from '@/lib/utils/salesNarrative';
 import {
   describeCommonIncome,
   describeMemberBalance,
@@ -172,10 +174,12 @@ export interface MonthlyEmailData {
   // verdict can name a taxed sale instead of calling it a market loss (lib/utils/periodSales.ts).
   // null = nothing sold; undefined on data built before the field existed.
   periodSales?: PeriodSalesSummary | null;
-  // The pension contributions and the principal repaid per debt between the two snapshots — the
-  // user's money that moved outside the cashflow, taken OUT of the «mercato» residual and named
-  // beside it (lib/utils/marketEffect.ts). null when either snapshot has no `byAsset` or a read
-  // failed: the residual then keeps them, as before.
+  // The period's change split as Storico's Driver splits it, the market measured instrument by
+  // instrument (lib/utils/growthDrivers.ts). null when a snapshot of the period has no `byAsset` or
+  // a read failed: nothing is attributed to the market then, and the email says so.
+  periodDrivers?: GrowthDrivers | null;
+  // What the split names beside the market and the savings: the pension contributions, the principal
+  // repaid per debt, the causes of the rest. null with `periodDrivers`.
   periodFlows?: MonthFlows | null;
 }
 
@@ -236,6 +240,12 @@ export function getPeriodWindowStartMonth(periodType: EmailPeriodType, endMonth:
   return endMonth;
 }
 
+/** The month whose snapshot a period is measured FROM: the month before, or the previous December for a year. */
+function previousPeriodEnd(periodType: EmailPeriodType, year: number, month: number): { year: number; month: number } {
+  if (periodType === 'yearly' || month === 1) return { year: year - 1, month: 12 };
+  return { year, month: month - 1 };
+}
+
 /**
  * The context-bundle window for an email period: the very months the email's own figures
  * cover, under the name the email prints in its header.
@@ -272,21 +282,17 @@ function formatComparisonForPrompt(title: string, set: ComparisonSet): string {
 }
 
 /**
- * The market/valuation component of the period, as a prompt block.
- *
- * Δ patrimonio − risparmio netto, computed here rather than left to the model: the AI used
- * to call it "una stima residuale" every month, which is exactly what a number nobody
- * computed for it looks like. It is a STRUCTURAL decomposition, not a market return — it
- * also absorbs every patrimony movement that never passed through tracked cashflow — and
- * the block says so, or the comment would present it as pure market performance.
- *
- * Both inputs come from the bundle, so the figure agrees with the PATRIMONIO and CASHFLOW
- * blocks above it line for line. A missing snapshot at either end makes it unknowable, and
- * that is said out loud instead of falling back to a delta measured from zero.
+ * What the prompt says about the market when the split is NOT there — no block when it is: the
+ * bundle's «DA DOVE VIENE LA VARIAZIONE» carries the measured figure (until 2026-12-16 this block
+ * printed `Δ − risparmio` beside it, a second and different market). Without an earlier snapshot, or
+ * without the instruments on one, the model is told not to estimate it by difference.
  */
 function formatMarketEffectForPrompt(bundle: AssistantMonthContextBundle): string[] {
-  const lines = ['--- EFFETTO MERCATO (calcolato) ---'];
+  const lines = ['--- EFFETTO MERCATO ---'];
   const { delta } = bundle.netWorth;
+
+  // The split itself is the bundle's own block («DA DOVE VIENE LA VARIAZIONE»): one figure, not two.
+  if (delta !== null && bundle.netWorthDrivers) return [];
 
   if (delta === null) {
     lines.push(
@@ -296,15 +302,18 @@ function formatMarketEffectForPrompt(bundle: AssistantMonthContextBundle): strin
     return lines;
   }
 
-  const netSavings = bundle.cashflow.netCashFlow;
   lines.push(
-    `Variazione di mercato/valutativa = Δ patrimonio (${signedEur(delta)}) − risparmio netto (${signedEur(netSavings)}) = ${signedEur(delta - netSavings)}`
-  );
-  lines.push(
-    'È una scomposizione strutturale già calcolata: usala così com\'è, non ricalcolarla e non presentarla come una stima. Oltre alla performance di mercato contiene ogni movimento patrimoniale che non passa dal cashflow tracciato (rivalutazioni immobiliari, versamenti da conti non tracciati, effetti di cambio).'
+    `Non misurabile: il patrimonio è variato di ${signedEur(delta)}, ma per questo periodo manca la misura strumento per strumento. Non stimare il mercato per differenza (Δ patrimonio − risparmio): quella differenza contiene anche mutui, immobili, versamenti al fondo pensione e saldi corretti a mano.`
   );
   lines.push('');
   return lines;
+}
+
+/** The email's own split in the prompt's shape; null when the market was not measured. */
+function emailDriversForPrompt(data: MonthlyEmailData): AssistantMonthContextBundle['netWorthDrivers'] {
+  if (!data.periodDrivers) return null;
+  const from = previousPeriodEnd(data.periodType, data.year, data.month);
+  return toAssistantNetWorthDrivers(data.periodDrivers, from, { year: data.year, month: data.month });
 }
 
 /**
@@ -471,6 +480,8 @@ export function buildEmailAiPrompt(
   cashflowBlock?: string | null
 ): AssistantPromptParts {
   const label = periodTitle(emailData);
+  // The split the verdict and the Patrimonio tile read, so the comment cannot say another market.
+  const periodBundle: AssistantMonthContextBundle = { ...bundle, netWorthDrivers: emailDriversForPrompt(emailData) };
 
   const memoryBlock = preferences.memoryEnabled
     ? formatMemoryForPrompt(memoryItems)
@@ -483,8 +494,8 @@ export function buildEmailAiPrompt(
     `Stai redigendo il commento di riepilogo per: ${label}.`,
     'Di seguito i dati del periodo, estratti in modo affidabile dal sistema. Le variazioni sono già calcolate: non ricalcolarle e non inventare numeri.',
     '',
-    formatBundleForPrompt(bundle, label),
-    ...formatMarketEffectForPrompt(bundle),
+    formatBundleForPrompt(periodBundle, label),
+    ...formatMarketEffectForPrompt(periodBundle),
     // The dividend registry is a different source from the cashflow rows above (which only
     // see dividends the user also booked as income): naming the source is what keeps the
     // two figures from reading as a contradiction.
@@ -959,18 +970,7 @@ export async function buildPeriodEmailData(
   month: number,
   periodType: EmailPeriodType = 'monthly'
 ): Promise<MonthlyEmailData | null> {
-  // Determine previous-period snapshot coordinates
-  let prevYear: number;
-  let prevMonth: number;
-
-  if (periodType === 'yearly') {
-    prevYear = year - 1;
-    prevMonth = 12;
-  } else {
-    // monthly
-    prevMonth = month === 1 ? 12 : month - 1;
-    prevYear = month === 1 ? year - 1 : year;
-  }
+  const { year: prevYear, month: prevMonth } = previousPeriodEnd(periodType, year, month);
 
   const windowStartMonth = getPeriodWindowStartMonth(periodType, month);
   const windowStart = getItalyMonthBoundsUtc(year, windowStartMonth).start;
@@ -1050,7 +1050,7 @@ export async function buildPeriodEmailData(
 
   const expenseSplit = await buildExpenseSplitForPeriod(userId, expensesSnap.docs, new Date());
   const periodSales = await buildPeriodSales(userId, windowStart, windowEnd);
-  const periodFlows = await buildPeriodFlows(userId, previous, current, monthKeyOf(prevYear, prevMonth), monthKeyOf(year, month));
+  const split = await buildPeriodSplit(userId, periodType, previous as MonthlySnapshot | null, current as MonthlySnapshot, expensesSnap.docs, new Date());
 
   return {
     periodType,
@@ -1078,47 +1078,83 @@ export async function buildPeriodEmailData(
     budgetAlerts,
     expenseSplit,
     periodSales,
-    periodFlows,
+    periodDrivers: split?.drivers ?? null,
+    periodFlows: split?.flows ?? null,
   };
 }
 
-const monthKeyOf = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
-
 /**
- * The user's money that moved the net worth between the two snapshots without a cashflow row —
- * the pension contributions and the principal repaid per debt — measured with Storico's rules
- * (`pensionPaidInAcross`, `debtRepaymentsBetween`), so the email's «mercato» stops holding the
- * month's TFR (owner, 2026-10-14). Never blocks the email: a failed read leaves them in the
- * residual, as before this field existed.
+ * The period's change split as Storico's Driver splits it — the SAME meter, so the email, the
+ * Driver and the Assistente can never print three markets (owner, 2026-12-16; the email's was
+ * `Δ − risparmio` net of the flows it could name until then). A month is one pair of snapshots; a
+ * year is the sum of its consecutive ones, like the Driver's row. null without an earlier snapshot,
+ * when a snapshot has no instruments on it, or on a failed read: never blocks the email.
  */
-async function buildPeriodFlows(
+async function buildPeriodSplit(
   userId: string,
-  previous: FirebaseFirestore.DocumentData | null,
-  current: FirebaseFirestore.DocumentData,
-  previousKey: string,
-  currentKey: string
-): Promise<MonthFlows | null> {
-  const previousRows: DebtPositionRow[] = previous?.byAsset ?? [];
-  const currentRows: DebtPositionRow[] = current.byAsset ?? [];
-  if (previousRows.length === 0 || currentRows.length === 0) return null;
+  periodType: EmailPeriodType,
+  previous: MonthlySnapshot | null,
+  current: MonthlySnapshot,
+  expenseDocs: FirebaseFirestore.QueryDocumentSnapshot[],
+  now: Date
+): Promise<{ drivers: GrowthDrivers; flows: MonthFlows } | null> {
+  if (!previous?.byAsset?.length || !current.byAsset?.length) return null;
   try {
-    const [assets, contributions, settings] = await Promise.all([
+    const [assets, transactions, contributions, settings, history] = await Promise.all([
       getUserAssetsAdmin(userId),
+      getAssetTransactionsAdmin(userId),
       getPensionContributionsAdmin(userId),
       getSettingsAdmin(userId),
+      periodType === 'yearly' ? getUserSnapshotsAdmin(userId) : Promise.resolve([]),
     ]);
-    const fundIds = assets.filter((asset) => asset.type === 'pensionFund').map((asset) => asset.id);
-    const startMonth = resolvePensionReturnStart(contributions, settings?.pensionReturnStartMonth);
+    const expenses = expenseDocs.map((doc) => {
+      const data = doc.data();
+      return { ...data, id: doc.id, date: data.date?.toDate?.() ?? data.date } as Expense;
+    });
+    const meter = createGrowthDriverMeter({
+      expenses,
+      transactions,
+      assets,
+      pension: { contributions, startMonth: resolvePensionReturnStart(contributions, settings?.pensionReturnStartMonth) },
+      today: now,
+    });
+    const between = history
+      .filter((s) => !s.isDummy && s.year === current.year && s.month < current.month)
+      .sort((a, b) => a.month - b.month);
+    const chain = [previous, ...between, current];
+    const drivers = sumGrowthDrivers(chain.slice(1).map((snapshot, index) => meter.measure(chain[index], snapshot)));
+    if (!drivers?.isMarketMeasured) return null;
+
     const realEstateIds = new Set(assets.filter((asset) => asset.type === 'realestate').map((asset) => asset.id));
     const loans = assets.filter(isLoanAsset).map((loan) => ({ id: loan.id, name: loan.name, financedAssetId: loan.financedAssetId }));
     return {
-      pensionPaidIn: pensionPaidInAcross(contributions, fundIds, startMonth, previousKey, currentKey),
-      debts: debtRepaymentsBetween(previousRows, currentRows, loans, realEstateIds),
+      drivers,
+      flows: {
+        pensionPaidIn: drivers.pensionContributions,
+        debts: debtRepaymentsBetween(previous.byAsset, current.byAsset, loans, realEstateIds),
+        pending: pendingCashflowOf(expenses, now),
+        unexplained: { pension: drivers.otherPension, instruments: drivers.otherHoldings, properties: drivers.otherProperties },
+      },
     };
   } catch (error) {
-    console.error(`[periodFlows] Read failed for user ${userId}:`, error);
+    console.error(`[periodSplit] Read failed for user ${userId}:`, error);
     return null;
   }
+}
+
+/**
+ * The rows the email's totals count and the closing snapshot does not: still in calendar (the
+ * email of a running month), or dated up to today and not yet settled on their account.
+ */
+function pendingCashflowOf(expenses: Expense[], now: Date): PendingCashflow {
+  const pending: PendingCashflow = { expenses: 0, income: 0, isAllToday: false };
+  for (const row of expenses) {
+    if (row.type === 'transfer') continue;
+    if (!isItalyDayAfter(row.date, now) && !(row.balancePending && movesAnAccount(row))) continue;
+    if (row.type === 'income') pending.income += row.amount;
+    else pending.expenses -= row.amount;
+  }
+  return pending;
 }
 
 /**
@@ -1193,22 +1229,12 @@ export async function buildMonthlyEmailData(
 const RANKED_ROWS_SHOWN = 6;
 
 /**
- * `Δ patrimonio − risparmio netto` — the same structural residual the AI prompt is handed,
- * computed here from the email's own figures rather than from the assistant bundle (which
- * `generateEmailHtml` does not receive). Null when there is no earlier snapshot: without a
- * baseline the movement itself is unknown, and an unattributable effect is not a zero one.
- */
-/**
- * `Δ − risparmio netto + tasse stimate sulle vendite`: the residual the email calls «mercato». The
- * tax is added BACK because it left the account without a cashflow row — inside the residual it
- * read as a market loss (`PeriodEmailVerdictInput.marketEffect`).
+ * The market measured over the period (`buildPeriodSplit`). Null without an earlier snapshot or
+ * without a measure: an unattributable effect is not a zero one.
  */
 function marketEffectOf(data: MonthlyEmailData): number | null {
   if (data.previousNetWorth <= 0) return null;
-  // The pension contributions and the debts repaid are the user's money, named beside the market
-  // (`periodFlows`); left in, the month's TFR read as «mercato» (owner, 2026-10-14).
-  const flows = (data.periodFlows?.pensionPaidIn ?? 0) + debtRepaidTotal(data.periodFlows?.debts ?? []);
-  return data.netWorthDelta - (data.totalIncome - data.totalExpenses) + (data.periodSales?.estimatedTax ?? 0) - flows;
+  return data.periodDrivers?.market ?? null;
 }
 
 /** The Hall of Fame standing, in the shape the verdict expects. */
@@ -1516,7 +1542,13 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
         netWorthDeltaPct: data.netWorthDeltaPct,
       }),
       body: emailHero(formatEur(data.currentNetWorth)) + emailKeyFigures(netWorthFigures),
-      footer: describeMarketSplit(marketEffect, savings, data.periodSales?.estimatedTax ?? null, data.periodFlows ?? null),
+      footer: describeMarketSplit({
+        delta: data.previousNetWorth > 0 ? data.netWorthDelta : null,
+        marketEffect,
+        savings,
+        salesTax: data.periodSales?.estimatedTax ?? null,
+        flows: data.periodFlows ?? null,
+      }),
     }),
   );
 

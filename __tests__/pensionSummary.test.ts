@@ -531,7 +531,7 @@ describe('selectPensionStrip', () => {
     const block = measured();
     const strip = selectPensionStrip({ blocks: [block], taxYear: 2026 });
     const verdict = plain(narrativeToText(buildPensionVerdict({ blocks: [block], taxYear: 2026, currentYear: 2026 }).sentence));
-    expect(verdict).toContain(`il mercato ha reso ${cellText(strip[0])} (TWR)`);
+    expect(verdict).toContain(`il mercato ha reso ${cellText(strip[0])}`);
     expect(verdict).toContain(`il datore ha aggiunto ${cellText(strip[1])}`);
     expect(verdict).toContain(`il fisco restituisce circa ${cellText(strip[2])}`);
     expect(cellText(strip[0])).toMatch(/^\+\d+,\d\d%$/);
@@ -578,7 +578,7 @@ describe('selectPensionStrip', () => {
     const strip = selectPensionStrip({ blocks: [zero], taxYear: 2026 });
     expect(cellText(strip[0])).toBe('0,00%');
     const verdict = plain(narrativeToText(buildPensionVerdict({ blocks: [zero], taxYear: 2026, currentYear: 2026 }).sentence));
-    expect(verdict).toContain(`il mercato ha reso ${cellText(strip[0])} (TWR)`);
+    expect(verdict).toContain(`il mercato ha reso ${cellText(strip[0])}`);
   });
 });
 

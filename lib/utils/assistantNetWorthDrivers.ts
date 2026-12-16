@@ -8,7 +8,7 @@
  * context; a window with a month that has no snapshot is not split at all, because its parts
  * would no longer add up to the change.
  */
-import { buildMonthlyGrowthDrivers, sumGrowthDrivers, type GrowthDriverContext } from '@/lib/utils/growthDrivers';
+import { buildMonthlyGrowthDrivers, sumGrowthDrivers, type GrowthDriverContext, type GrowthDrivers } from '@/lib/utils/growthDrivers';
 import { valueEffectMonth } from '@/lib/utils/pensionReturn';
 import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { PensionContribution } from '@/types/pension';
@@ -25,8 +25,9 @@ export interface AssistantNetWorthDrivers {
   taxes: number;
   debtRepaid: number;
   pensionContributions: number;
-  /** The rest, and its three named causes (pension funds, holdings, accounts). */
+  /** The rest, and its four named causes (properties, pension funds, holdings, accounts). */
   other: number;
+  otherProperties: number;
   otherPension: number;
   otherHoldings: number;
   otherAccounts: number;
@@ -53,6 +54,15 @@ export function buildAssistantNetWorthDrivers(input: {
   if (rows.length !== end - start) return null;
   const sum = sumGrowthDrivers(rows);
   if (!sum) return null;
+  return toAssistantNetWorthDrivers(sum, from, to);
+}
+
+/** A measured split in the prompt's shape; the emails hand the one their own verdict reads. */
+export function toAssistantNetWorthDrivers(
+  sum: GrowthDrivers,
+  from: { year: number; month: number },
+  to: { year: number; month: number }
+): AssistantNetWorthDrivers {
   return {
     from: { year: from.year, month: from.month },
     to: { year: to.year, month: to.month },
@@ -63,6 +73,7 @@ export function buildAssistantNetWorthDrivers(input: {
     debtRepaid: sum.debtRepaid,
     pensionContributions: sum.pensionContributions,
     other: sum.other,
+    otherProperties: sum.otherProperties,
     otherPension: sum.otherPension,
     otherHoldings: sum.otherHoldings,
     otherAccounts: sum.otherAccounts,

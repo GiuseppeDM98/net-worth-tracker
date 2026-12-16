@@ -292,10 +292,10 @@ describe('projectNextDoubling', () => {
 
 describe('driver helpers', () => {
   const rows = [
-    { year: '2023', netSavings: 9000, market: 3000, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 12000, growthPct: 12, latest: { year: 2023, month: 12 } },
-    { year: '2024', netSavings: 12000, market: -1000, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 11000, growthPct: 9.8, latest: { year: 2024, month: 12 } },
-    { year: '2025', netSavings: 22800, market: 6900, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 29700, growthPct: 24.1, latest: { year: 2025, month: 12 } },
-    { year: '2026', netSavings: 14100, market: 7300, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 21400, growthPct: 14, latest: { year: 2026, month: 8 } },
+    { year: '2023', netSavings: 9000, market: 3000, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 12000, growthPct: 12, latest: { year: 2023, month: 12 } },
+    { year: '2024', netSavings: 12000, market: -1000, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 11000, growthPct: 9.8, latest: { year: 2024, month: 12 } },
+    { year: '2025', netSavings: 22800, market: 6900, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 29700, growthPct: 24.1, latest: { year: 2025, month: 12 } },
+    { year: '2026', netSavings: 14100, market: 7300, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true, netWorthGrowth: 21400, growthPct: 14, latest: { year: 2026, month: 8 } },
   ];
 
   it('should split a year between its drivers as shares that sum to 100, or refuse a mixed-sign split', () => {
@@ -380,6 +380,9 @@ describe('summarizeLaborMetrics', () => {
       saleTaxes: 0,
       debtRepaid: 0,
       pensionContributions: 0,
+      otherProperties: 0,
+      otherPension: 0,
+      otherHoldings: 0,
       otherChanges: 0,
       coverage: 78400 / 41600,
     });
@@ -400,11 +403,12 @@ describe('summarizeLaborMetrics', () => {
   it('should take the market and the other parts from the Driver, closing the identity on its own rows', () => {
     // The Driver measured 9000 of market, 700 of sale taxes, 1500 of mortgage and 400 of
     // contributions over the same windows: the rest of the 13300 residual is «altre variazioni».
-    const drivers = { market: 9000, taxes: 700, debtRepaid: 1500, pensionContributions: 400 };
+    const drivers = { market: 9000, taxes: 700, debtRepaid: 1500, pensionContributions: 400, otherProperties: 2000, otherPension: 0, otherHoldings: -300 };
     const m = summarizeLaborMetrics(snapshots, expenses, ['stipendio'], 2025, windows, 2300, drivers)!;
     expect(m).toMatchObject({ totalInvestmentGrowthGross: 9000, totalInvestmentGrowthNet: 6700, saleTaxes: 700, debtRepaid: 1500, pensionContributions: 400 });
     // 13300 − 9000 + 700 − 1500 − 400 = 3100.
     expect(m.otherChanges).toBeCloseTo(3100, 6);
+    expect(m).toMatchObject({ otherProperties: 2000, otherPension: 0, otherHoldings: -300 });
     expect(m.totalSavedFromWork + m.otherIncome + m.totalInvestmentGrowthGross - m.saleTaxes + m.debtRepaid + m.pensionContributions + m.otherChanges).toBeCloseTo(m.netWorthGrowth, 6);
   });
 
@@ -456,7 +460,7 @@ describe('selectStoricoStrip', () => {
     debtRepaid: 1200,
     pensionContributions: 2500,
     other: 936,
-    otherPension: 0,
+    otherProperties: 0, otherPension: 0,
     otherHoldings: 0,
     otherAccounts: 936,
     isMarketMeasured: true,

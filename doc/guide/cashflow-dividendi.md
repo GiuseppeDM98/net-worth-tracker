@@ -29,10 +29,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   printed 127 € beside a list holding one 57 € coupon. *An unscoped figure beside a scoped one is
   two windows in one tile.* The instrument/type filters narrow only the list; never route a tile
   through the filtered list.
-- **The verdict's «il prossimo stacco è …» is the ONLY deliberately unscoped clause**, because it
+- **The verdict's «il prossimo pagamento è …» (until 2026-12-16 «stacco», over a date that is the payment's) is the ONLY deliberately unscoped clause**, because it
   names an instrument AND a date and therefore states its own scope. When the period holds no
   announced money the sentence drops the total and keeps the date («Nessun pagamento incassato ad
-  agosto; il prossimo stacco è ENI il 15 settembre.») — never «0 € sono annunciati».
+  agosto; il prossimo pagamento è ENI il 15 settembre.») — never «0 € sono annunciati».
 - **The calendar cannot browse out of the window** (`bounds` prop): the arrows stop at its edges and
   are not rendered at all when the window IS one month — the picker is that axis, and an arrow
   leading to a month the slice cannot fill would present an empty month as a fact.

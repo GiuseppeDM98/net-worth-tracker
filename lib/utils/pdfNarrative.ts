@@ -14,6 +14,7 @@
  */
 
 import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage, withTypographicMinus } from '@/lib/utils/formatters';
+import { ofThePercent } from '@/lib/utils/patrimonioNarrative';
 import { meaningfulSavingsRate } from '@/lib/utils/savingsRate';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
@@ -157,10 +158,10 @@ export function buildReportVerdict(input: ReportVerdictInput): PageVerdictModel 
     headline = 'Il patrimonio, come si presenta oggi.';
     tone = 'neutral';
   } else if (growth >= 0) {
-    headline = `Il patrimonio è cresciuto del ${formatPercentage(growth, 1)} ${window}.`;
+    headline = `Il patrimonio è cresciuto ${ofThePercent(growth, 1)}${formatPercentage(growth, 1)} ${window}.`;
     tone = 'positive';
   } else {
-    headline = `Il patrimonio è sceso del ${formatPercentage(Math.abs(growth), 1)} ${window}.`;
+    headline = `Il patrimonio è sceso ${ofThePercent(Math.abs(growth), 1)}${formatPercentage(Math.abs(growth), 1)} ${window}.`;
     tone = 'negative';
   }
 

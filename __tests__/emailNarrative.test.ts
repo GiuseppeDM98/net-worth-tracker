@@ -152,9 +152,8 @@ describe('buildPeriodEmailVerdict', () => {
   });
 
   /**
-   * The pension contributions and the debts repaid are the user's money, taken out of the
-   * residual by the caller (`marketEffectOf`) and named here (owner, 2026-10-14): left in, the
-   * month's TFR read as «mercato». 4310 = 2130 + 1180 + 300 + 700.
+   * The pension contributions and the debts repaid are the user's money, named beside the market
+   * (owner, 2026-10-14): left in it, the month's TFR read as «mercato». 4310 = 2130 + 1180 + 300 + 700.
    */
   it('names the pension contributions and each debt repaid beside the market, uncoloured', () => {
     const verdict = buildPeriodEmailVerdict({
@@ -168,6 +167,39 @@ describe('buildPeriodEmailVerdict', () => {
     expect(verdict.sentence.find((segment) => segment.text.replace(/ /g, ' ') === '+700 €')?.sign).toBeUndefined();
   });
 
+  it('does not credit the market with a growth that is mostly the user\'s own', () => {
+    expect(buildPeriodEmailVerdict({ ...GROWING, marketEffect: 5 }).headline).toBe('Agosto è cresciuto.');
+    expect(buildPeriodEmailVerdict({ ...GROWING, marketEffect: 0 }).headline).toBe('Agosto è cresciuto.');
+  });
+
+  it('weighs the user\'s own flows against the market on a falling period, as the Panoramica does', () => {
+    const falling = { ...GROWING, netWorthDelta: -5000, netWorthDeltaPct: -1.6, totalExpenses: 8000, marketEffect: -1180 };
+    expect(buildPeriodEmailVerdict(falling).headline).toBe('Agosto è in calo: più per le uscite che per il mercato.');
+  });
+
+  /** A house bought with a mortgage (2026-12-16): until then the 80.000 € the bank paid read as «mercato». */
+  it('names what neither the market nor the savings explain, adding up to the change', () => {
+    const house: PeriodEmailVerdictInput = {
+      ...GROWING,
+      rank: null,
+      netWorthDelta: 2600,
+      marketEffect: 1000,
+      flows: {
+        pensionPaidIn: 0,
+        debts: [{ name: 'Mutuo', repaid: -80000 }],
+        pending: { expenses: 400, income: 0, isAllToday: false },
+        unexplained: { properties: 80000, pension: 0, instruments: 0 },
+      },
+    };
+    // 2600 = 1000 + 1180 − 80.000 + 400 + 80.000 + 20: the 20 € left on the accounts are too few for the sentence, not for the footer.
+    expect(plain(buildPeriodEmailVerdict(house).sentence)).toContain(
+      'Di quel movimento, +1000 € viene dal mercato, +1180 € da quanto hai risparmiato, −80.000 € dal nuovo debito (Mutuo), +400 € dalle spese non ancora uscite dai conti e +80.000 € dal valore degli immobili.',
+    );
+    expect(plain(describeMarketSplit({ delta: 2600, marketEffect: 1000, savings: 1180, flows: house.flows })!)).toBe(
+      'Mercato +1000 €, risparmio +1180 €, nuovo debito −80.000 €, spese non ancora uscite dai conti +400 €, valore degli immobili +80.000 €, saldi dei conti +20 €. Il mercato è misurato strumento per strumento, come in Storico.',
+    );
+  });
+
   it('splits the movement into market and savings, exactly', () => {
     expect(plain(buildPeriodEmailVerdict(GROWING).sentence)).toBe(
       'Il patrimonio vale 312.480 €: +4310 € (+1,40%) su luglio. ' +
@@ -178,8 +210,7 @@ describe('buildPeriodEmailVerdict', () => {
 
   it('takes the tax on a sale out of the market and names it, in the headline and in the split', () => {
     // A falling month with a taxed sale, as the email sees it: Δ −5000 €, +1000 € saved, 4160 € of
-    // estimated tax — the service hands a residual already net of that tax
-    // (−5000 − 1000 + 4160 = −1840), and the tax is its own third part.
+    // estimated tax, −1840 € of market: the tax is its own third part.
     const verdict = buildPeriodEmailVerdict({
       ...GROWING,
       period: { kind: 'monthly', year: 2026, month: 9 },
@@ -303,29 +334,30 @@ describe('describeNetWorthTile', () => {
 });
 
 describe('describeMarketSplit', () => {
-  it('keeps calling the residual a residual', () => {
-    expect(plain(describeMarketSplit(3130, 1180))).toBe(
-      'Mercato +3130 €, risparmio +1180 €. È un residuo strutturale: assorbe anche i movimenti non tracciati.',
-    );
+  const MEASURED = ' Il mercato è misurato strumento per strumento, come in Storico.';
+
+  it('says how the market is measured', () => {
+    expect(plain(describeMarketSplit({ delta: 4310, marketEffect: 3130, savings: 1180 })!)).toBe(`Mercato +3130 €, risparmio +1180 €.${MEASURED}`);
   });
 
-  it('is absent when the effect is not attributable', () => {
-    expect(describeMarketSplit(null, 1180)).toBeNull();
+  it('is absent without a change to split, and says so when the market is not a measure', () => {
+    expect(describeMarketSplit({ delta: null, marketEffect: null, savings: 1180 })).toBeNull();
+    expect(plain(describeMarketSplit({ delta: 4310, marketEffect: null, savings: 1180 })!)).toBe('Quanto della variazione viene dal mercato non è misurabile per questo periodo.');
   });
 
   it('names the tax on the sales as its own part, as an estimate', () => {
-    expect(plain(describeMarketSplit(-1840, 1000, 4160))).toBe(
-      'Mercato −1840 €, risparmio +1000 €, tasse sulle vendite circa −4160 €. È un residuo strutturale: assorbe anche i movimenti non tracciati.',
+    expect(plain(describeMarketSplit({ delta: -5000, marketEffect: -1840, savings: 1000, salesTax: 4160 })!)).toBe(
+      `Mercato −1840 €, risparmio +1000 €, tasse sulle vendite circa −4160 €.${MEASURED}`,
     );
-    expect(plain(describeMarketSplit(3130, 1180, 0))).not.toContain('tasse');
+    expect(plain(describeMarketSplit({ delta: 4310, marketEffect: 3130, savings: 1180, salesTax: 0 })!)).not.toContain('tasse');
   });
 
   it('names the debt repaid and the pension contributions as their own parts', () => {
-    expect(plain(describeMarketSplit(2130, 1180, null, { pensionPaidIn: 700, debts: [{ name: 'Mutuo', repaid: 300 }] }))).toBe(
-      'Mercato +2130 €, risparmio +1180 €, debito rimborsato +300 €, fondo pensione +700 €. È un residuo strutturale: assorbe anche i movimenti non tracciati.',
+    expect(plain(describeMarketSplit({ delta: 4310, marketEffect: 2130, savings: 1180, flows: { pensionPaidIn: 700, debts: [{ name: 'Mutuo', repaid: 300 }] } })!)).toBe(
+      `Mercato +2130 €, risparmio +1180 €, debito rimborsato +300 €, fondo pensione +700 €.${MEASURED}`,
     );
-    expect(plain(describeMarketSplit(2130, 1180, null, { pensionPaidIn: 0, debts: [] }))).toBe(
-      'Mercato +2130 €, risparmio +1180 €. È un residuo strutturale: assorbe anche i movimenti non tracciati.',
+    expect(plain(describeMarketSplit({ delta: 3310, marketEffect: 2130, savings: 1180, flows: { pensionPaidIn: 0, debts: [] } })!)).toBe(
+      `Mercato +2130 €, risparmio +1180 €.${MEASURED}`,
     );
   });
 });

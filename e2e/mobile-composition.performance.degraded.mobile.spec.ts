@@ -148,9 +148,9 @@ test.describe('Rendimenti, composed for a phone', () => {
     }
 
     // With the model the title stands alone: the whole paragraph is behind «Il perché».
-    await expect(verdict.getByText(/\(TWR\)/)).toBeHidden();
+    await expect(verdict.getByText(/calo peggiore dal massimo/)).toBeHidden();
     await expect(perche(page)).toHaveAttribute('aria-expanded', 'false');
-    await expect(perche(page)).toContainText('rendimento, Sharpe, drawdown e mesi positivi');
+    await expect(perche(page)).toContainText('rendimento, rischio, calo peggiore e mesi positivi');
 
     // The measured base is on the first screen without a tap, above «Il resto della pagina» (The Binding-Clause Rule).
     const base = baseCaption(page);

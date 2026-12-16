@@ -79,7 +79,7 @@ test('with one contributor measured: title only, three causes in the strip, the 
   await expect(perche).toHaveText(/Il perché · le tre cause/);
   await perche.click();
   await expect(sentence).toBeVisible();
-  await expect(verdict).toContainText(/il mercato ha reso [+−]\d+,\d\d% \(TWR\)/);
+  await expect(verdict).toContainText(/il mercato ha reso [+−]\d+,\d\d%/);
 
   // A cell opens its row and hands it the focus.
   await cells.nth(0).click();

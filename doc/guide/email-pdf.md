@@ -167,27 +167,26 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   re-list what the bundle already carries — the largest single expenses are the standing example — and do not add a
   second cashflow computation: `resolveEmailPeriodRange` hands the email's own window to the range builder, whose
   baseline is by construction the same snapshot the email calls `previousNetWorth`.
-- **The market effect is precomputed, never left to the model** (`Δ patrimonio − risparmio netto`, both from the
-  bundle). It is a STRUCTURAL residual — it also absorbs untracked movements — and the block must keep saying so, or
-  the comment presents it as pure market performance.
-- **The email's «mercato» nets out the tax on the period's sales** (2026-09-11): `marketEffectOf` = `Δ − risparmio
-  netto + tasse stimate` (`MonthlyEmailData.periodSales`, read from the ledger by `summarizePeriodSales` over the
-  email's own window, `null` without a sale, never blocking). Why: the broker's withholding leaves the account with no
-  cashflow row, so inside the residual a 4.000 € tax read as a market loss. The
-  verdict then follows the Panoramica's `resolveDeclineCause` («il mercato ha pesato, le tasse sulle vendite di più»),
-  the split has THREE parts that still sum to Δ («… viene dal mercato, +1000 € da quanto hai risparmiato e −4000 €
-  dalle tasse sulle vendite»), the sale is told by `describeSales` and the Patrimonio tile's footer names the tax
-  «circa». The AI prompt's market block is unchanged (it still prints `Δ − risparmio`): a known asymmetry, and a
-  tax the owner ALSO records as a cashflow expense would be counted twice in the split (doc/guide/panoramica.md § Per-page blind spots).
-- **…and the user's money that moved outside the cashflow** (owner, 2026-10-14): `marketEffectOf` also subtracts
-  `MonthlyEmailData.periodFlows` — the pension contributions and the principal repaid per debt between the two
-  snapshots (`buildPeriodFlows`, Storico's rules from `lib/utils/marketEffect.ts`; `null` without `byAsset` on both
-  snapshots or on a failed read, never blocking, and then they stay in the residual as before). The verdict names them
-  in its «da …» form («+300 € dal debito rimborsato (Mutuo) e +1800 € da quanto hai versato nel fondo pensione»), the
-  Patrimonio tile's footer as «debito rimborsato +300 €, fondo pensione +1800 €», both uncoloured. Why: the month's TFR
-  read as «mercato» — the Panoramica printed the same euro as «altre variazioni». `getSettingsAdmin` reads
-  `pensionReturnStartMonth` for it (the seventh place, doc/guide/impostazioni.md). The AI prompt's market block is
-  still `Δ − risparmio` (the asymmetry above). Pinned by `__tests__/{emailNarrative,monthlyEmailService}.test.ts`.
+- **The email's «mercato» is measured, Storico's own** (owner, 2026-12-16; `buildPeriodSplit` in `monthlyEmailService.ts`):
+  the period's change goes through the Driver's meter (`createGrowthDriverMeter`, doc/guide/storico.md § the Driver) — one
+  pair of snapshots for a month, the sum of the consecutive ones for a year — so email, Driver and Assistente print one market.
+  Until then it was `Δ − risparmio + tasse − flussi`, a residual: a house the mortgage paid for, or a balance corrected by
+  hand, read as «mercato». `periodDrivers` is null without `byAsset` on a snapshot or on a failed read (never blocking): then
+  nothing is attributed to the market, the headline names no cause and the Patrimonio tile says «Quanto della variazione viene
+  dal mercato non è misurabile per questo periodo.».
+- **The verdict names every part, and they add up to Δ**: market, savings, «dalle tasse sulle vendite» (`periodSales`),
+  each debt and the pension contributions (`periodFlows`; `pensionReturnStartMonth` read by `getSettingsAdmin`, the seventh
+  place, doc/guide/impostazioni.md), then what is left by cause, the Panoramica's (`unexplainedCauses` in `emailNarrative.ts`):
+  rows not yet on the accounts (`pendingCashflowOf`: an email sent mid-month), the value of the properties, an untracked
+  pension fund, quantities outside the ledger, and the account balances as the remainder. The sentence says a cause only when
+  material (`isMaterialOtherChange`), the tile's footer says them all. Flows are uncoloured.
+- **The headline credits the market only for at least half of the growth**, says «nonostante il mercato» only when the market
+  LOST, and otherwise stops at «Agosto è cresciuto.»; a fall reads the Panoramica's `resolveDeclineCause` with the user's own
+  flows weighed («più per le uscite che per il mercato»). A tax the owner ALSO records as an expense is counted twice
+  (doc/guide/panoramica.md § Per-page blind spots).
+- **The AI comment reads the same split**: `buildEmailAiPrompt` puts `periodDrivers` in the bundle's «DA DOVE VIENE LA
+  VARIAZIONE», so the prompt holds one market; without a measure the block «EFFETTO MERCATO» tells the model not to estimate
+  it by difference. Pinned by `__tests__/{emailNarrative,monthlyEmailService}.test.ts`.
 - **Every email cap is stated in the prompt**: `MAX_CATEGORY_DELTAS` (12) is named in the section header together with
   how many categories were left out. The selection is by SPEND, not by size of variation — describe it as it is.
 - **The periodic comment's contract names the spending types as the app prints them** (2026-11-12):

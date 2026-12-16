@@ -336,6 +336,13 @@ function pointsLabel(gap: number): string {
   return `${formatNumber(points, points === Math.round(points) ? 0 : 1)} ${pluralize(points, 'punto', 'punti')}`;
 }
 
+/** What the Sharpe MEANS, beside its figure: the same bands the headline is judged on (`summarizePerformance`). */
+function riskClause(tone: PerformanceVerdict['tone']): string {
+  if (tone === 'weak') return 'e il rendimento non compensa il rischio';
+  if (tone === 'fragile') return 'e il rendimento compensa solo in parte il rischio';
+  return 'e il rendimento compensa il rischio';
+}
+
 function buildSentence(input: PerformanceVerdictInput, gap: number | null): Narrative {
   const value = input.heroReturn.value;
   if (value === null) {
@@ -345,7 +352,9 @@ function buildSentence(input: PerformanceVerdictInput, gap: number | null): Narr
   const out: Narrative = [
     prose(printed(value) < 0 ? 'Perde ' : 'Rende '),
     percentSegment(value),
-    prose(` ${input.heroReturn.label} (TWR)`),
+    // «(TWR)» is the tile's eyebrow and its method note (owner, 2026-12-16: plain words in the
+    // verdict, the acronyms where they are explained), and so is «annualizzato».
+    prose(input.heroReturn.isPeriodReturn ? ` ${input.heroReturn.label}` : " all'anno"),
   ];
 
   if (input.benchmark && gap !== null) {
@@ -358,7 +367,7 @@ function buildSentence(input: PerformanceVerdictInput, gap: number | null): Narr
   }
 
   if (input.sharpeRatio !== null) {
-    out.push(prose(', con uno Sharpe di '), figure(ratio(input.sharpeRatio)));
+    out.push(prose(`, ${riskClause(input.quality.tone)} (Sharpe `), figure(ratio(input.sharpeRatio)), prose(')'));
   }
 
   if (input.drawdown) {
@@ -367,7 +376,7 @@ function buildSentence(input: PerformanceVerdictInput, gap: number | null): Narr
       d.monthsToRecover === null
         ? 'non ancora recuperato'
         : `recuperato in ${d.monthsToRecover} ${pluralize(d.monthsToRecover, 'mese', 'mesi')}`;
-    out.push(prose('; il drawdown massimo è stato '), percentSegment(d.value), prose(` ${drawdownMonth(d.trough, input)}, ${recovery}`));
+    out.push(prose('; il calo peggiore dal massimo è stato '), percentSegment(d.value), prose(` ${drawdownMonth(d.trough, input)}, ${recovery}`));
   } else {
     out.push(prose('; mai sotto il massimo del periodo'));
   }
@@ -400,7 +409,7 @@ const CLAUSE_PREFIX = '; ';
  *     only (`leadLength: 0`), the whole paragraph behind «Il perché»;
  *   - without it, the first sentence reprints one cell: the paragraph is cut at its first «;»,
  *     which becomes a full stop — at 1440 too, so the two widths read one punctuation — and the
- *     clause after it opens with a capital («Il drawdown massimo…», «Mai sotto il massimo…»; a
+ *     clause after it opens with a capital («Il calo peggiore…», «Mai sotto il massimo…»; a
  *     clause that opens with a figure stays as it is). The Sharpe clause sits before that «;»
  *     and stays in sight, so the label names only the drawdown and the months (owner, 2026-10-14);
  *   - without a return there is nothing to cut.
@@ -408,7 +417,7 @@ const CLAUSE_PREFIX = '; ';
  * No clause here is `binding`: the measured base is the verdict's `scope`, visible at every width.
  */
 function cutSentence(sentence: Narrative, hasBenchmark: boolean): Pick<PageVerdictModel, 'sentence' | 'leadLength' | 'restLabel'> {
-  if (hasBenchmark) return { sentence, leadLength: 0, restLabel: 'rendimento, Sharpe, drawdown e mesi positivi' };
+  if (hasBenchmark) return { sentence, leadLength: 0, restLabel: 'rendimento, rischio, calo peggiore e mesi positivi' };
 
   const at = sentence.findIndex((segment) => !segment.mono && segment.text.startsWith(CLAUSE_PREFIX));
   if (at === -1) return { sentence };
@@ -419,7 +428,7 @@ function cutSentence(sentence: Narrative, hasBenchmark: boolean): Pick<PageVerdi
   return {
     sentence: [...sentence.slice(0, at), prose('.'), ...next, ...sentence.slice(at + 1)],
     leadLength: at + 1,
-    restLabel: 'drawdown e mesi positivi',
+    restLabel: 'calo peggiore e mesi positivi',
   };
 }
 
