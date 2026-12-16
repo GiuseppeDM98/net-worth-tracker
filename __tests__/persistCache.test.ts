@@ -75,6 +75,7 @@ describe('isPersistableQuery', () => {
     expect(isPersistableQuery(queryKeys.budgetHistory.months(OWNER, ['2026-09']), DEMO)).toBe(false);
   });
 
+  // Seen red on 2026-12-16 with `['budget-config']` added to the persisted prefixes.
   it('should keep the budget configuration out: the Budget tab replaces it whole from a read after its mount', () => {
     expect(queryKeys.budgetConfig.byOwner(OWNER)).toEqual(['budget-config', OWNER]);
     expect(isPersistableQuery(queryKeys.budgetConfig.byOwner(OWNER), DEMO)).toBe(false);

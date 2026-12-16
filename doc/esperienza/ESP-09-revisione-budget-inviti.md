@@ -464,7 +464,7 @@ February. X1–X3 plant without it.
   (`bg-muted/40`, the frame's radius), never `bg-card`.
 - **A component never calls a read service** (AGENTS.md § React Query): the Assistente reads
   `useBudgetConfigQuery(ownerId, enabled)`; the Budget tab reads `useBudgetConfig`'s result.
-- **`budgetConfigQueryOptions` has `staleTime: 0`** (ESP-06): every mount of the Assistente inside the window
+- **`budgetConfigQueryOptions` has `staleTime: 0`** (`lib/hooks/useBudgetConfigQuery.ts`): every mount of the Assistente inside the window
   reads `budgets/{ownerId}` once; outside the window `enabled` is false and nothing is read.
 - **React Compiler**: no ref is written during render (`reviewParamHandledRef` is written in the timer); the send
   from the effect goes through `useEffectEvent`; `refreshBudgetConfigAfterReview` is module-level.

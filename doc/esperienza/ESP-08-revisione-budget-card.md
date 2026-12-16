@@ -243,7 +243,7 @@ arrives; otherwise the `MessageQuestionsProvider` and `ReactMarkdown` of today, 
   confirm button never takes the accent. Here it means: «Conferma» is the default `Button`.
 - **The Conversation-Is-Content Rule**: the card is a muted sub-tile of the message (`COSTUME_GENERATED_FILL_CLASS`),
   never `bg-card`.
-- **Full replacement** (`budgetService.ts` header; ESP-06): the save carries `alertsEnabled`, `alertThresholds`
+- **Full replacement** (`budgetService.ts` header; doc/guide/cashflow-budget.md): the save carries `alertsEnabled`, `alertThresholds`
   and `reviewedYear` of the document just read.
 - **Never reconcile**: the applier returns the items as read plus the one change; `reconcileBudgetItems` is not
   called (a category list still loading would drop budgets).
@@ -256,8 +256,8 @@ arrives; otherwise the `MessageQuestionsProvider` and `ReactMarkdown` of today, 
 - **Tailwind v4**: every class is a literal.
 - **Demo / shared account**: the goal card's guards; a co-owner confirms on the owner's document
   (`firestore.rules`, `budgets`).
-- **An open Budget tab in another window** overwrites a card's write with its next autosave (ESP-06's declared
-  blind spot).
+- **An open Budget tab in another window** overwrites a card's write with its next autosave (a declared blind
+  spot: doc/guide/cashflow-budget.md § Per-page blind spots).
 - **No owner data**: invented names and round figures.
 
 ## 6. Tests per level (each with the mutation that proves it)

@@ -71,6 +71,8 @@ describe('resolveMonthCeilings', () => {
   });
 });
 
+// Seen red on 2026-12-16 two ways: the records compared without the year's prefix, and the amount compared alone
+// (the period ignored).
 describe('changedBudgetItemIds', () => {
   const food: BudgetItem = { ...item, id: 'food', categoryId: 'c-food', categoryName: 'Spesa', amount: 400 };
   const record = (month: string, items: BudgetItem[]): BudgetHistoryRecord => ({
