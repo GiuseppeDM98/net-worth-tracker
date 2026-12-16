@@ -187,7 +187,7 @@ holds it): how it was learned is `git log`'s.
   `lib/query/queryKeys.ts`, one hook apiece in `lib/hooks/`: `useAssets`, `useSnapshots`, `useExpenses` (and its windows),
   `useExpenseCategories`, `useSettings` (the ONE `['settings', ownerId]`), `usePensionContributions`,
   `useAssetTransactions`, `useCostCenters`, `useGoalData`, `useDividendReceipts`, `useHallOfFame`,
-  `useMortgageInstalments`, `useDashboardOverview`. **A service that computes from collections takes them as an
+  `useMortgageInstalments`, `useDashboardOverview`, `useBudgetConfigQuery`. **A service that computes from collections takes them as an
   argument** (2026-10-04, `getAllPerformanceData(userId, forceRefresh, inputs?)`). An imperative read (a refresh, a
   dialog reading once after a write, the CSV import before it commits) goes through the hook's exported
   `…QueryOptions(ownerId)` with `queryClient.fetchQuery` — same key, same reader, the global staleTime; `staleTime: 0`
@@ -198,7 +198,8 @@ holds it): how it was learned is `git log`'s.
   The closing grep of a session: `grep -rn "getSettings(\|getAllAssets(\|getUserSnapshots(\|getAllExpenses(\|getAllCategories(" app components`
   — hooks and services only. Every writer invalidates the key its readers read (`queryKeys.settings.all` from the
   seven places of doc/guide/impostazioni.md § Settings — the FIVE places, `goals.all` from Obiettivi AND the assistant's
-  goal card).
+  goal card); the Budget tab's autosave SETS `queryKeys.budgetConfig.byOwner` with what it wrote instead
+  (2026-12-16, doc/guide/cashflow-budget.md).
 - **The expenses are read by WINDOW, and `lib/utils/expenseWindows.ts` is the ONE source of the windows** (2026-09-30):
   Tracciamento and Divisione (`trackingWindow`), Budget (`budgetWindow`, `budgetSuggestionWindow`) and FIRE
   (`fireWindows`) read `useExpensesInRange(ownerId, window)`, one key per window UNDER `expenses.all`; Storico, Analisi

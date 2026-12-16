@@ -6,8 +6,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { BudgetHistoryRecord, BudgetItem } from '@/types/budget';
-import { buildBudgetHistoryRecord, monthKeyOf, resolveMonthCeilings } from '@/lib/utils/budgetHistory';
+import type { BudgetConfig, BudgetHistoryRecord, BudgetItem } from '@/types/budget';
+import { buildBudgetHistoryRecord, changedBudgetItemIds, monthKeyOf, resolveMonthCeilings } from '@/lib/utils/budgetHistory';
 
 const NOW = new Date(2026, 7, 23, 12);
 const item: BudgetItem = { id: 'i', kind: 'expense', scope: 'category', period: 'monthly', categoryId: 'c', categoryName: 'Casa', amount: 1250, order: 0 };
@@ -68,5 +68,43 @@ describe('resolveMonthCeilings', () => {
     expect(out.get('2026-08')).toEqual({ ceiling: null, source: 'current' });
     expect(out.get('2026-06')).toEqual({ ceiling: null, source: 'current' });
     expect(out.get('2026-07')).toEqual({ ceiling: 3500, source: 'recorded' });
+  });
+});
+
+describe('changedBudgetItemIds', () => {
+  const food: BudgetItem = { ...item, id: 'food', categoryId: 'c-food', categoryName: 'Spesa', amount: 400 };
+  const record = (month: string, items: BudgetItem[]): BudgetHistoryRecord => ({
+    userId: 'u1', month, items, alertsEnabled: true, alertThresholds: [50, 100], capturedAt: new Date(2026, 8, 30, 12),
+  });
+
+  it('names an item whose recorded amount in the year differs from today', () => {
+    expect(changedBudgetItemIds([record('2026-09', [{ ...food, amount: 300 }])], [food], 2026)).toEqual(new Set(['food']));
+  });
+
+  it('names nothing when the recorded amount is today', () => {
+    expect(changedBudgetItemIds([record('2026-09', [food])], [food], 2026).size).toBe(0);
+  });
+
+  it('names an item whose period changed, even at the same amount', () => {
+    const annual: BudgetItem = { ...food, amount: 100, period: 'annual' };
+    expect(changedBudgetItemIds([record('2026-09', [{ ...food, amount: 100, period: 'monthly' }])], [annual], 2026)).toEqual(new Set(['food']));
+  });
+
+  it('compares in cents: 400,004 is 400', () => {
+    expect(changedBudgetItemIds([record('2026-09', [{ ...food, amount: 400.004 }])], [food], 2026).size).toBe(0);
+  });
+
+  it('ignores the records of other years', () => {
+    const records = [record('2025-12', [{ ...food, amount: 300 }]), record('2027-01', [{ ...food, amount: 300 }])];
+    expect(changedBudgetItemIds(records, [food], 2026).size).toBe(0);
+  });
+
+  it('names nothing for an item the record does not hold: created later is not changed', () => {
+    expect(changedBudgetItemIds([record('2026-09', [item])], [food], 2026).size).toBe(0);
+  });
+
+  it('keeps the reviewed year out of the monthly record', () => {
+    const config: BudgetConfig = { userId: 'u1', items: [food], overallMonthlyAmount: 2500, reviewedYear: 2026, updatedAt: NOW };
+    expect('reviewedYear' in buildBudgetHistoryRecord('u1', config, NOW)).toBe(false);
   });
 });

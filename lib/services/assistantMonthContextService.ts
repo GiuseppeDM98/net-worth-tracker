@@ -154,7 +154,7 @@ async function fetchSnapshots(userId: string): Promise<MonthlySnapshot[]> {
   });
 }
 
-async function fetchExpenses(
+export async function fetchExpenses(
   userId: string,
   startDate: Date,
   endDate: Date
@@ -430,7 +430,7 @@ async function fetchAssets(userId: string): Promise<Asset[]> {
 /**
  * Fetches the user's full expense category taxonomy, independent of the analysis period.
  */
-async function fetchExpenseCategories(userId: string): Promise<ExpenseCategory[]> {
+export async function fetchExpenseCategories(userId: string): Promise<ExpenseCategory[]> {
   const snap = await adminDb
     .collection('expenseCategories')
     .where('userId', '==', userId)

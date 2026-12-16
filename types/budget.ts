@@ -54,6 +54,9 @@ export interface BudgetConfig {
   alertsEnabled?: boolean;
   // Percentage thresholds that trigger an alert when crossed (default [50, 75, 90, 100]).
   alertThresholds?: number[];
+  // The last closed Italian year whose yearly review was answered (doc/guide/revisione-budget.md). Written by
+  // the server when the review's answer is stored; every client writer carries it, or its full replace erases it.
+  reviewedYear?: number;
   updatedAt: Date;
 }
 
