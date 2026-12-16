@@ -81,4 +81,16 @@ describe('Assistant web search policy', () => {
       })
     ).toBe(false);
   });
+
+  // Seen RED with `|| mode === 'budget_review'` dropped: the explicit request below searched.
+  it('budget_review: never searches, whatever the prompt and the preferences (2026-12)', () => {
+    for (const includeMacroContext of [true, false]) {
+      for (const prompt of ['Rivediamo i budget', 'Cerca sul web l’inflazione e rivedi i budget']) {
+        expect(
+          resolveAssistantWebSearchPolicy('budget_review', prompt, { ...getDefaultAssistantPreferences(), includeMacroContext }),
+          `${prompt}, macro ${includeMacroContext}`
+        ).toBe(false);
+      }
+    }
+  });
 });

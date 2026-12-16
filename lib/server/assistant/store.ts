@@ -1,6 +1,7 @@
 import { adminDb } from '@/lib/firebase/admin';
 import { DocumentData, FieldPath, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import {
+  AssistantBudgetReview,
   AssistantGoalEvaluationResult,
   AssistantCreateThreadInput,
   AssistantMemoryDocument,
@@ -15,8 +16,10 @@ import {
   AssistantThreadDetail,
   AssistantThreadsResponse,
 } from '@/types/assistant';
-import { ITALY_TIMEZONE, toDate } from '@/lib/utils/dateHelpers';
+import { ITALY_TIMEZONE, getItalyDateIso, toDate } from '@/lib/utils/dateHelpers';
 import { assistantRouteReadingSchema } from '@/lib/utils/assistantRoute';
+import { budgetReviewYear } from '@/lib/utils/budgetReview';
+import { assistantBudgetReviewSchema } from '@/lib/utils/budgetReviewAnswer';
 import { removeUndefinedDeep } from '@/lib/utils/firestoreData';
 import { getDefaultAssistantPreferences } from './webSearchPolicy';
 
@@ -44,6 +47,7 @@ export function getDefaultThreadTitle(mode: AssistantMode): string {
   if (mode === 'ytd_analysis') return 'Nuova analisi YTD';
   if (mode === 'history_analysis') return 'Nuova analisi storico';
   if (mode === 'register') return 'Registrazioni';
+  if (mode === 'budget_review') return 'Revisione budget';
   return 'Nuova conversazione';
 }
 
@@ -58,6 +62,8 @@ function buildThreadTitleFromPrompt(prompt: string, mode: AssistantMode, now: Da
   if (mode === 'register') {
     return `${getDefaultThreadTitle(mode)} · ${formatRegisterTitleDate(now)}`;
   }
+  // A review is named by the year it reviews, the last closed Italian one («Revisione budget · 2026»).
+  if (mode === 'budget_review') return `${getDefaultThreadTitle(mode)} · ${budgetReviewYear(getItalyDateIso(now))}`;
 
   const collapsedPrompt = sanitizePreview(prompt);
   if (!collapsedPrompt) {
@@ -96,7 +102,15 @@ function mapMessage(threadId: string, docId: string, data: DocumentData): Assist
     ...(data.proposals ? { proposals: mapProposals(data.proposals) } : {}),
     ...readRouteReading(data.routeReading),
     ...readFollowUps(data.followUps),
+    ...readBudgetReview(data.budgetReview),
   };
+}
+
+/** The review's table stored on an answer, validated on the way back: a malformed one is dropped, the message kept. */
+function readBudgetReview(raw: unknown): { budgetReview?: AssistantBudgetReview } {
+  if (raw === undefined) return {};
+  const parsed = assistantBudgetReviewSchema.safeParse(raw);
+  return parsed.success ? { budgetReview: parsed.data } : {};
 }
 
 /** The next questions stored on an answer (2026-11-25): strings only, or none. */
@@ -385,6 +399,8 @@ export async function appendAssistantMessage(
     // Deep-cleaned: a reading without a `reason` must not carry an `undefined` field to Firestore.
     ...(message.routeReading ? { routeReading: removeUndefinedDeep(message.routeReading) } : {}),
     ...(message.followUps?.length ? { followUps: message.followUps } : {}),
+    // Deep-cleaned: a card without its `comment` must not carry an `undefined` field to Firestore.
+    ...(message.budgetReview ? { budgetReview: removeUndefinedDeep(message.budgetReview) } : {}),
   };
 
   // Persist the message and atomically increment the thread's messageCount

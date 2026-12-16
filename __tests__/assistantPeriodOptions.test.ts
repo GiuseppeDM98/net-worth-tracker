@@ -67,6 +67,11 @@ describe('assistantPeriodOptions — Registra (2026-11)', () => {
     expect(getModeBadgeLabel('month_analysis')).toBe('Mese');
   });
 
+  it('names the yearly budget review at its label and its badge (2026-12)', () => {
+    expect(getActivePeriodLabel('budget_review', month, 2026)).toBe('Revisione budget · 2026');
+    expect(getModeBadgeLabel('budget_review')).toBe('Budget');
+  });
+
   it('counts the prompt from 3800 characters, silent below', () => {
     expect(ASSISTANT_PROMPT_MAX_LENGTH).toBe(4000);
     expect(describePromptLength(0)).toBeNull();

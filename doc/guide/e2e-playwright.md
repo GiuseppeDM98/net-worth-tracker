@@ -412,7 +412,15 @@
 - **A `tsx` probe's `page.evaluate` with a named inner function dies on `__name is not defined`** (2026-11-23):
   esbuild wraps a `const read = () => …` declared inside the evaluated function with its `__name` helper, which the
   page does not have — `context.addInitScript('window.__name = (fn) => fn')` before the first page, or no named
-  function inside the callback. A spec run by Playwright's own transform is not touched.
+  function inside the callback. A spec run by Playwright's own transform is not touched. The same holds for a
+  FUNCTION passed to `addInitScript` (2026-12-16: a `window.fetch` faked that way threw on its first call, and the
+  page read it as a failed stream — «Non è stato possibile completare l'operazione»): pass the script as a string.
+- **«Before» screenshots from a base worktree** (2026-12-16): `git worktree add --detach <dir> <base>` with
+  `node_modules` as a junction to the checkout's; Turbopack refuses the junction («Could not find the Next.js
+  package»), `next dev --webpack -p 3001` with the `dev:emulator` variables serves it. The worktree has no
+  `.env.local`: the Assistente reads «non configurato» unless `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=true` and an
+  `ANTHROPIC_API_KEY` are set — a dummy value, so no request can spend. Remove the junction (`rmdir`, no `/s`)
+  before the worktree.
 - **«The closed row» is `h3 > button[aria-expanded="false"]`, never any `button[aria-expanded="false"]`** (2026-12-07):
   from `desktop:` a tile's «Come si calcola» is a popover trigger with the same attribute, so a probe that «opens the
   row if it is closed» pressed it, and its own click on «Come si calcola» then CLOSED the note — read as a note that

@@ -26,6 +26,7 @@ export const ASSISTANT_MODES = [
   'ytd_analysis',
   'history_analysis',
   'chat',
+  'budget_review',
   'register',
 ] as const satisfies readonly AssistantMode[];
 
@@ -82,18 +83,21 @@ const PERIOD_OF: Record<Exclude<AssistantMode, 'chat'>, AssistantRoutePeriod['ki
   ytd_analysis: 'ytd',
   history_analysis: 'history',
   register: 'none',
+  budget_review: 'year',
 };
 
 /**
  * Each analysis has its own period; Registra has none and never searches; a free question may
- * carry any period. A month or a year is valid from 2000 to today's (Italian) month or year.
+ * carry any period. A month or a year is valid from 2000 to today's (Italian) month or year. The
+ * budget review reads the last closed year only, and never searches.
  */
 export function checkRouteConsistency(route: AssistantRouteOverride, today: Today): boolean {
   const { intent, period } = route;
   if (period.kind === 'month' && (period.year < FIRST_YEAR || period.year > today.year
     || (period.year === today.year && period.month > today.month))) return false;
   if (period.kind === 'year' && (period.year < FIRST_YEAR || period.year > today.year)) return false;
-  if (intent === 'register' && route.webSearch) return false;
+  if ((intent === 'register' || intent === 'budget_review') && route.webSearch) return false;
+  if (intent === 'budget_review') return period.kind === 'year' && period.year === today.year - 1;
   return intent === 'chat' || period.kind === PERIOD_OF[intent];
 }
 
@@ -103,7 +107,10 @@ export function parseRouterToolInput(raw: unknown, today: Today): AssistantRoute
   if (!parsed.success) return null;
   const { intent, periodKind, year, month, confidence } = parsed.data;
   let period: AssistantRoutePeriod;
-  if (periodKind === 'month') {
+  // The review's year is always the last closed one, set before the period's fields are read: a
+  // review read with a missing or malformed year or month is still the review of that year.
+  if (intent === 'budget_review') period = { kind: 'year', year: today.year - 1 };
+  else if (periodKind === 'month') {
     if (year == null || month == null || month < 1 || month > 12) return null;
     period = { kind: 'month', year, month };
   } else if (periodKind === 'year') {
@@ -114,11 +121,11 @@ export function parseRouterToolInput(raw: unknown, today: Today): AssistantRoute
   }
   // Registra has no period: a date the model read in the sentence belongs to the row, not to the reading.
   if (intent === 'register') period = { kind: 'none' };
-  // Registra never searches, whatever the model says (the rule of webSearchPolicy.ts).
+  // Registra and the budget review never search, whatever the model says (the rule of webSearchPolicy.ts).
   const route: AssistantRoute = {
     intent,
     period,
-    webSearch: intent !== 'register' && parsed.data.webSearch,
+    webSearch: intent !== 'register' && intent !== 'budget_review' && parsed.data.webSearch,
     confidence,
   };
   return checkRouteConsistency(route, today) ? route : null;
@@ -145,8 +152,10 @@ export function routeToChooserDraft(route: AssistantRouteOverride, today: Today)
   const previous = today.month === 1 ? { year: today.year - 1, month: 12 }
     : { year: today.year, month: today.month - 1 };
   return {
-    kind: intent === 'register' ? 'register' : intent === 'chat' ? 'question' : 'analysis',
-    period: period.kind,
+    // The review is read as a free question with no period: the chooser cannot produce a review.
+    kind: intent === 'register' ? 'register' : intent === 'chat' || intent === 'budget_review' ? 'question' : 'analysis',
+    period: intent === 'budget_review' ? 'none' : period.kind,
+
     month: period.kind === 'month' ? { year: period.year, month: period.month } : previous,
     year: period.kind === 'year' ? period.year : today.year,
     webSearch: route.webSearch,

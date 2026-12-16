@@ -53,7 +53,8 @@ holds it): how it was learned is `git log`'s.
   `chartService` DELEGATES (2026-08-31); `formatNumberIt` takes `decimals` and pins the width, `formatNumber` does not.
   Import from the module the surrounding component uses, or one surface prints both separators. **A narrative module
   the server reads imports from `formatters`, never from `chartService`** (which top-level-imports the client Firebase
-  SDK): `cashflowNarrative`, `patrimonioNarrative` and `expenseSplitNarrative` are verified SDK-free; a pure module
+  SDK): `cashflowNarrative`, `patrimonioNarrative`, `expenseSplitNarrative` and `budgetNarrative` (2026-12-16, read by
+  the Assistente's store through the budget review) are verified SDK-free; a pure module
   feeding a screen through `chartService` still mocks the Firebase chain in its tests.
 - **Curly apostrophes break `.tsx`** (`TS1127`): delimit with double quotes. **JSX eats the space next to an inline tag
   or wrapped expression** once Prettier breaks the line: `{' '}` on both sides of `<strong>`/`{expr}`. **An
@@ -563,6 +564,7 @@ file used to carry.
 - **`mode: 'auto'` is read by ONE forced-tool Haiku 5.5 call (`lib/server/assistant/router.ts`) before any builder**; it never throws, below 0.6 it is a free question with no period, its `system` is a constant (2026-11-12; pinned by `assistantRouter.test.ts`). An explicit mode never calls it; after the selection the route reads `selection.*`, never `body.mode`/`month`/`year`/`chatContext`.
 - **The portfolio block is REQUIRED and the allocation it reads is the Allocazione PAGE's base** (2026-10-20, `lib/utils/assistantPortfolioContext.ts`): every instrument with its role, the ledger, the registers, the household — printed whole or with the cut declared. **Every expense window is an Italian calendar window** (`getItalyMonthBoundsUtc`): the rows sit at Italian midnight and Vercel runs in UTC.
 - **Tools on the data** (2026-11-26/30): nine, every mode but Registra; the portfolio read at the first ask; a new tool is one entry of `ASSISTANT_TOOLS`.
+- **The seventh mode, `budget_review`** (2026-12-16): the yearly budget review, always on the last closed Italian year, answered by its own pipeline (`stream/route.ts › budgetReviewResponse`: no bundle, no tools, no memory, never `streamAssistantResponse`); code's numbers, Sonnet 5.5's sentences behind a code gate, the table on the message, the year marked — `doc/guide/revisione-budget.md` § L'Assistente.
 - Il resto — memory, streaming traps, the 64 000-token budget — in `doc/guide/assistente.md`; Registra in `assistente-registra.md`.
 
 ### Periodic Emails · PDF Export → `doc/guide/email-pdf.md`

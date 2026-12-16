@@ -112,6 +112,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## Per-page blind spots
 
+- **`npm run dev:emulator` sets no demo uid** (2026-12-16): `NEXT_PUBLIC_DEMO_USER_ID` is not among its variables, so
+  `assertNotDemo` refuses nobody there; a check of the demo's 403 starts the server with an invented uid in the
+  variable and signs in an emulator user created with that uid.
 - **`useDemoMode` knows the uid, the rules know the claim** (2026-12-07): the amber strip and the disabled buttons follow
   `NEXT_PUBLIC_DEMO_USER_ID`, the refusals of `firestore.rules` follow the claim `demo`. An account with the claim and
   another uid is refused with no strip to say why; an account with the uid and no claim (a demo never reseeded) shows the

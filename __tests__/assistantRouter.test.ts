@@ -79,6 +79,16 @@ describe('the router\'s request', () => {
     expect(ASSISTANT_ROUTER_SYSTEM).toContain('«aggiungi il mutuo della casa, restano 120.000 euro»');
   });
 
+  it('reads the yearly budget review as its own intent, a question on one budget as chat (2026-12)', () => {
+    // Seen RED with the intent's paragraph dropped from the system.
+    const request = buildRouterRequest(input());
+    const tool = request.tools?.[0] as { input_schema: { properties: { intent: { enum: string[] } } } };
+    expect(tool.input_schema.properties.intent.enum).toContain('budget_review');
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('- budget_review: chiede di rivedere, aggiornare o razionalizzare TUTTI i budget');
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('Una domanda su un solo budget o su una proposta già');
+    expect(ASSISTANT_ROUTER_SYSTEM).toContain('«quanto mi resta nel budget?») è chat.');
+  });
+
   it('R2: Haiku, 256 tokens, one tool forced, nothing else; the call takes 4 s and no retry', async () => {
     const request = buildRouterRequest(input());
     expect(request.model).toBe(ASSISTANT_ROUTER_MODEL);
