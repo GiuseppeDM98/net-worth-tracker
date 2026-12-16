@@ -407,7 +407,7 @@ describe('selectPerformanceStrip', () => {
     const losing: PerformanceVerdictInput = { ...fourMonths, heroReturn: resolveHeroReturn(-9.5, 4), annualizedReturn: -9.5, quality: { tone: 'weak', headline: 'Negativo', detail: '' } };
     const lossStrip = stripOf(losing);
     expect(cellText(lossStrip[0])).toBe('−3,3%');
-    expect(plain(narrativeToText(buildPerformanceVerdict(losing).sentence))).toContain('Perde −3,3% nei 4 mesi (TWR)');
+    expect(plain(narrativeToText(buildPerformanceVerdict(losing).sentence))).toContain('Perde −3,3% nei 4 mesi');
     expect(formatStripFigure(lossStrip[0])!.sign).toBe('negative');
     expect(formatStripFigure(lossStrip[1])!.sign).toBe('negative');
   });

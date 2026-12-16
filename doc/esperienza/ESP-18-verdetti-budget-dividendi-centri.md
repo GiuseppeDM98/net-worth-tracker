@@ -17,7 +17,7 @@
   calendario (4110 € su 4000 €), 110 € oltre.», `__tests__/budgetNarrative.test.ts`, 132) and is 169 under
   the ceiling with a calendar and a projection (`__tests__/budgetNarrative.test.ts`, 438); Dividendi's is about 200 («Nel 2026 hai incassato 3116 € netti, +18,0% su
   gen–ago 2025, da 7 strumenti; i 7 strumenti con costo medio rendono il 4,6% lordo sul costo negli ultimi 12
-  mesi. Il prossimo stacco è ENI il 15 settembre.»); the list of the centres about 180 («3 centri attivi per
+  mesi. Il prossimo pagamento è ENI il 15 settembre.»); the list of the centres about 180 («3 centri attivi per
   10.300 € in totale: Automobile è il più caro (5200 €, il 50%) e ad agosto arriva a 260 € su 250 € con le spese
   già in calendario; Bici è fermo da 120 giorni.», `__tests__/costCenterNarrative.test.ts`, 152).
 - **Their clauses are joined by «; », « e » and «, »**: no full stop to cut on (`dormantClause`, 130–139; the
@@ -71,8 +71,8 @@ may change punctuation only: «; » / «, e » → «. » and a capital) · 25.
 - (c) Budget's `restLabel`: «lo sforamento» over the ceiling; under it «il ritmo del mese», and «il mese finora»
   in the first three days, when the sentence says no projection exists yet («una proiezione arriva dal quarto
   giorno»).
-- (d) Dividendi's labels: «il rendimento sul costo e il prossimo stacco», «il rendimento sul costo», «il prossimo
-  stacco».
+- (d) Dividendi's labels: «il rendimento sul costo e il prossimo pagamento», «il rendimento sul costo», «il prossimo
+  pagamento».
 - (e) The centres' labels: «il tetto» / «i tetti» (one / more ceilings behind the tap), with «e i centri fermi»
   when dormant centres follow; «i centri fermi» alone; «gli altri centri» when the most expensive centre is
   behind the tap. The detail's: «il costo di sempre».
@@ -182,10 +182,10 @@ that «Supererai» opens «Il perché» when the sentence waits there.
 `nextPaymentClause` (227–233) becomes a sentence:
 
 ```ts
-/** « Il prossimo stacco è ENI il 15 settembre.» — a sentence of its own, or nothing. */
+/** « Il prossimo pagamento è ENI il 15 settembre.» — a sentence of its own, or nothing. */
 function nextPaymentSentence(next: UpcomingPayment | null, now: Date): Narrative {
   if (!next) return [];
-  return [prose(` Il prossimo stacco è ${next.assetTicker || next.assetName} il `), figure(dayAndMonth(next.paymentDate, now)), prose('.')];
+  return [prose(` Il prossimo pagamento è ${next.assetTicker || next.assetName} il `), figure(dayAndMonth(next.paymentDate, now)), prose('.')];
 }
 ```
 
@@ -200,7 +200,7 @@ Below zero (`input.summary.net < 0`):
     ];
     const next = nextPaymentSentence(input.next, input.now);
     if (next.length === 0) return { headline, tone, sentence };
-    return { headline, tone, sentence: [...sentence, ...next], leadLength: sentence.length, restLabel: 'il prossimo stacco' };
+    return { headline, tone, sentence: [...sentence, ...next], leadLength: sentence.length, restLabel: 'il prossimo pagamento' };
 ```
 
 The three «nothing received» returns do not change (adopted (h)). The main sentence, from the comment «The yield
@@ -232,7 +232,7 @@ is NOT on the period axis» to the return:
   sentence.push(...nextPaymentSentence(input.next, input.now));
 
   if (sentence.length === leadLength) return { headline, tone, sentence };
-  const restLabel = hasYield && input.next ? 'il rendimento sul costo e il prossimo stacco' : hasYield ? 'il rendimento sul costo' : 'il prossimo stacco';
+  const restLabel = hasYield && input.next ? 'il rendimento sul costo e il prossimo pagamento' : hasYield ? 'il rendimento sul costo' : 'il prossimo pagamento';
   return { headline, tone, sentence, leadLength, restLabel };
 ```
 
@@ -392,12 +392,12 @@ being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440:
 | --- | --- | --- | --- |
 | U1 | budgetNarrative | «is never cut on a phone» (140) rewritten: with a ceiling, no `leadLength`, `restLabel` «il ritmo del mese» / «lo sforamento» / «il mese finora» (the first three days, `projection: null`); the three segments of the calendar's amount are `binding` in both branches and nowhere without rows in the calendar; `describeBudgetBindingLine`: «Contati anche 1297 € già in calendario, entro il 30» (the September fixture under the ceiling), «Lo superi il 28, con 1200 € già in calendario» (the August fixture crossed by the calendar), `null` with `scheduled: 0`; the line is non-null exactly when a segment is `binding`. Categories at risk: the lead ends «(+73 €).» (the fixture's Ristoranti), the rest is « Impostane uno…», `restLabel` «il tetto complessivo»; every pinned plain sentence of the file is unchanged | return a line when `scheduled` is 0 |
 | U2 | budgetNarrative | the contract: with `selectBudgetStrip(ceiling)` — the sentence of 124 characters under the ceiling: the composed model is the SAME object; the 161 of «Lo superi il 28…»: `leadLength: 0`, the line set, `closedVerdictViolations` `[]`; under the ceiling with a calendar and a projection (over 160): `leadLength: 0`; without a ceiling (`[]`): the categories' cut, `[]` | drop `restLabel` from `buildBudgetVerdict` |
-| U3 | dividendiNarrative | the pinned sentence (175) with «. I 7 strumenti»; lead «Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti.»; the three `restLabel`s; one instrument → «. L’unico strumento…»; `coverage` 8 → «. Gli 8 strumenti…»; no yield and no next → no cut; below zero with a next payment → the cut before « Il prossimo stacco», `restLabel` «il prossimo stacco»; the three «nothing received» sentences unchanged; `closedVerdictViolations(v, [])` `[]` on the recorded cases; «is never cut» (181) rewritten | join the yield with «; » again |
+| U3 | dividendiNarrative | the pinned sentence (175) with «. I 7 strumenti»; lead «Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti.»; the three `restLabel`s; one instrument → «. L’unico strumento…»; `coverage` 8 → «. Gli 8 strumenti…»; no yield and no next → no cut; below zero with a next payment → the cut before « Il prossimo pagamento», `restLabel` «il prossimo pagamento»; the three «nothing received» sentences unchanged; `closedVerdictViolations(v, [])` `[]` on the recorded cases; «is never cut» (181) rewritten | join the yield with «; » again |
 | U4 | costCenterNarrative | each of the five branches with a dormant centre: the lead (plain), the rest (plain), the `restLabel` — the pinned case (152) as in § 4.3; over-one-not-top → «gli altri centri»; two at risk → «i tetti»; only dormant → «i centri fermi»; a centre named «bici» (lowercase) opens its sentence as «bici è fermo da…»; no second fact → no cut; `closedVerdictViolations(v, [])` `[]`; «is never cut» (160) rewritten | capitalise every clause |
 | U5 | costCenterNarrative | the detail: exceeded, at risk, holding → the lead ends on the budget's fact, the rest is « In tutto ti è costato 5200 € da marzo 2023.», `restLabel` «il costo di sempre»; a centre with `total` 0 → no cut; dormant and no-ceiling details unchanged; the contract `[]` | return `lifetimeClause` joined with «; » |
 | U6 | closedVerdictRegistry | the four keys in `CONTRACT_CHECKED`; `PENDING_CEILING` four lower than this session found it | — |
 | X1 | `e2e/mobile-composition.cashflow.mobile.spec.ts` | with the ceiling of 1000 € the file already plants (the cell «Oltre»): the sentence is in view whole and there is no «Il perché» (under 160 characters, figures the strip does not print). With an expense of 50.000 € planted on the month's last day and a ceiling of 40.000 € (skipped on the last day of a month, when no later date exists): the cell reads «Supererai», the verdict is the title, the two cells, `[data-verdict-binding]` «Lo superi il {last day}, con 50.000 € già in calendario» and «Il perché · lo sforamento» closed; a tap on «Supererai» opens it and the sentence «Lo superi il…» is visible | — |
-| X2 | `e2e/cashflow.dividendi.mobile.spec.ts`, `e2e/cashflow.centri.mobile.spec.ts` | one test added to each, at 390. Dividendi: the test plants two coupons of «BTP Valore 2030» with the file's decoy note through the emulator's REST API — one paid on the 1st of the running month (received, inside the default «year» window on every day, January included) and one twenty days ahead (announced) — and removes them after; the first sentence «… hai incassato … netti … da 1 strumento.» in view, «Il perché · …il prossimo stacco» (the test reads the label by `/^Il perché · .*il prossimo stacco$/`: «il rendimento sul costo e il prossimo stacco» when the seed's BTP has a cost basis) closed and the rest hidden; a tap shows « Il prossimo stacco è BTP il …». Centri: the same on the file's account, and on the detail of Fenicottero (the fixture's ceiling); that part is skipped from 1 to 14 January, when its only booked row (15 January) is still ahead and the centre has no lifetime cost to put behind «Il perché» | — |
+| X2 | `e2e/cashflow.dividendi.mobile.spec.ts`, `e2e/cashflow.centri.mobile.spec.ts` | one test added to each, at 390. Dividendi: the test plants two coupons of «BTP Valore 2030» with the file's decoy note through the emulator's REST API — one paid on the 1st of the running month (received, inside the default «year» window on every day, January included) and one twenty days ahead (announced) — and removes them after; the first sentence «… hai incassato … netti … da 1 strumento.» in view, «Il perché · …il prossimo pagamento» (the test reads the label by `/^Il perché · .*il prossimo pagamento$/`: «il rendimento sul costo e il prossimo pagamento» when the seed's BTP has a cost basis) closed and the rest hidden; a tap shows « Il prossimo pagamento è BTP il …». Centri: the same on the file's account, and on the detail of Fenicottero (the fixture's ceiling); that part is skipped from 1 to 14 January, when its only booked row (15 January) is still ahead and the centre has no lifetime cost to put behind «Il perché» | — |
 
 ## 7. Guided verification (WORKFLOW.md § 2)
 

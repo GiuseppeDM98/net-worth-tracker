@@ -21,14 +21,14 @@ import type { DriverYear } from '@/lib/utils/storicoSummary';
 
 const nbsp = (text: string | null) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
 
-const PARTS = { taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true };
+const PARTS = { taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true };
 
-// June: the three parts of «altre» all non-zero; July: only a quantity added by hand.
+// June: the four parts of «altre» all non-zero; July: only a quantity added by hand.
 const MONTHS: MonthlyDriverRow[] = [
-  { year: 2026, month: 6, netWorthGrowth: 4150, netSavings: 1000, market: 2000, ...PARTS, other: 1150, otherPension: 150, otherHoldings: 200, otherAccounts: 800 },
+  { year: 2026, month: 6, netWorthGrowth: 4750, netSavings: 1000, market: 2000, ...PARTS, other: 1750, otherProperties: 600, otherPension: 150, otherHoldings: 200, otherAccounts: 800 },
   { year: 2026, month: 7, netWorthGrowth: 1200, netSavings: 1000, market: 0, ...PARTS, other: 200, otherHoldings: 200 },
 ];
-const YEAR: DriverYear = { year: '2026', netWorthGrowth: 5350, netSavings: 2000, market: 2000, ...PARTS, other: 1350, otherPension: 150, otherHoldings: 400, otherAccounts: 800, growthPct: 5, latest: { year: 2026, month: 7 }, baseline: { year: 2025, month: 12 } };
+const YEAR: DriverYear = { year: '2026', netWorthGrowth: 5950, netSavings: 2000, market: 2000, ...PARTS, other: 1950, otherProperties: 600, otherPension: 150, otherHoldings: 400, otherAccounts: 800, growthPct: 5, latest: { year: 2026, month: 7 }, baseline: { year: 2025, month: 12 } };
 
 function renderTile() {
   return render(
@@ -36,13 +36,14 @@ function renderTile() {
   );
 }
 
-describe('DriverTile — the three parts of «altre»', () => {
+describe('DriverTile — the four parts of «altre»', () => {
   // D1
-  it('should list the three parts in the hover and in each month\'s title, never «altre»', () => {
+  it('should list the four parts in the hover and in each month\'s title, never «altre»', () => {
     const { container } = renderTile();
     const plot = container.querySelector('svg[role="img"]')!.parentElement!;
     fireEvent.pointerMove(plot, { clientX: 0 });
     const tip = nbsp(screen.getByRole('status').textContent);
+    expect(tip).toContain('immobili +600 €');
     expect(tip).toContain('fondo non tracciato +150 €');
     expect(tip).toContain('fuori registro +200 €');
     expect(tip).toContain('saldi dei conti +800 €');
@@ -50,14 +51,15 @@ describe('DriverTile — the three parts of «altre»', () => {
     const titles = [...container.querySelectorAll('svg title')].map((node) => nbsp(node.textContent));
     expect(titles[0]).toContain('fuori registro +200 €');
     expect(titles[0]).not.toMatch(/\baltre\b/);
-    // July holds only the quantity: the two zero parts have no entry.
+    // July holds only the quantity: the zero parts have no entry.
     expect(titles[1]).toContain('fuori registro +200 €');
+    expect(titles[1]).not.toContain('immobili');
     expect(titles[1]).not.toContain('fondo non tracciato');
     expect(titles[1]).not.toContain('saldi dei conti');
   });
 
   // D2
-  it('should give the table three columns where it had «Altre variazioni»', () => {
+  it('should give the table four columns where it had «Altre variazioni»', () => {
     renderTile();
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
     expect(headers).toEqual([
@@ -67,12 +69,13 @@ describe('DriverTile — the three parts of «altre»', () => {
       'Tasse sulle vendite',
       'Mutuo rimborsato',
       'Versamenti al fondo pensione',
+      'Valore degli immobili',
       'Fondo pensione non tracciato',
       'Quantità fuori dal registro',
       'Saldi dei conti',
     ]);
     const june = screen.getAllByRole('row').find((tr) => tr.textContent?.startsWith('giugno 2026'))!;
-    expect(nbsp(june.textContent)).toContain('+150 €+200 €+800 €');
+    expect(nbsp(june.textContent)).toContain('+600 €+150 €+200 €+800 €');
   });
 
   // D3

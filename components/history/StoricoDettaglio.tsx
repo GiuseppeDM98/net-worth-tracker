@@ -18,7 +18,7 @@ import { useReducedMotion } from 'framer-motion';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { PeriodMonth } from '@/lib/utils/storicoSummary';
-import { reconcileRemainder, describeLabor, describeLaborTaxes, describeLaborWindow, describeMonthlyDrivers, describeNotes, describeOtherIncome, describeYearlyVariation, DIVIDENDS_OUTSIDE_CASHFLOW, DRIVER_MONTHLY_NO_BAR_NOTE, formatPeriodMonth, type LaborMetricsInput, type MonthlyDriverRow, type YearlyVariationRow } from '@/lib/utils/storicoNarrative';
+import { buildLaborOtherRows, describeLabor, describeLaborTaxes, describeLaborWindow, describeMonthlyDrivers, describeNotes, describeOtherIncome, describeYearlyVariation, DIVIDENDS_OUTSIDE_CASHFLOW, DRIVER_MONTHLY_NO_BAR_NOTE, formatPeriodMonth, OTHER_ROW_CAPTIONS, type LaborMetricsInput, type MonthlyDriverRow, type YearlyVariationRow } from '@/lib/utils/storicoNarrative';
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
@@ -141,7 +141,7 @@ type MonthlyDriverDatum = MonthlyDriverRow & { period: string; taxBar: number };
 
 /**
  * Every part of the hovered month — the three drawn as bars and the ones that are not (mortgage,
- * pension contributions, the three parts of «altre»: owner, 2026-09-19, «riga + tooltip, niente barra»). A
+ * pension contributions, the parts of «altre»: owner, 2026-09-19, «riga + tooltip, niente barra»). A
  * module-level component, cloned by Recharts with its props (an inline arrow would remount it).
  */
 export function DriverMonthTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: MonthlyDriverDatum }> }) {
@@ -153,6 +153,7 @@ export function DriverMonthTooltip({ active, payload }: { active?: boolean; payl
     { label: 'Tasse sulle vendite', value: -row.taxes },
     { label: 'Mutuo rimborsato', value: row.debtRepaid },
     { label: 'Versamenti al fondo pensione', value: row.pensionContributions },
+    { label: 'Valore degli immobili', value: row.otherProperties },
     { label: 'Fondo pensione non tracciato', value: row.otherPension },
     { label: 'Quantità fuori dal registro', value: row.otherHoldings },
     { label: 'Saldi dei conti', value: row.otherAccounts },
@@ -323,8 +324,8 @@ function LaborTile({ labor, startYear }: { labor: LaborTileData | null; startYea
   }
 
   // The rows add up to the closing one on the PRINTED figures, like the Driver's ledger: the euro of
-  // rounding goes to the remainder, which is what «altre variazioni» is.
-  const otherChanges = reconcileRemainder(metrics.netWorthGrowth, [metrics.totalSavedFromWork, metrics.otherIncome, metrics.totalInvestmentGrowthGross, -metrics.saleTaxes, metrics.debtRepaid, metrics.pensionContributions]);
+  // rounding goes to the remainder, «Saldi dei conti».
+  const otherRows = buildLaborOtherRows(metrics);
 
   const aside =
     labor.years.length > 0 ? (
@@ -360,7 +361,9 @@ function LaborTile({ labor, startYear }: { labor: LaborTileData | null; startYea
         {!isPrintedZero(metrics.saleTaxes) && <LaborRow label="Tasse sulle vendite" caption="stimate sulle plusvalenze realizzate" value={-metrics.saleTaxes} tone="loss" />}
         {!isPrintedZero(metrics.debtRepaid) && <LaborRow label="Mutuo rimborsato" caption="la quota capitale delle rate, che resta nel patrimonio" value={metrics.debtRepaid} />}
         {!isPrintedZero(metrics.pensionContributions) && <LaborRow label="Versamenti al fondo pensione" caption="TFR, datore e volontari registrati in Previdenza" value={metrics.pensionContributions} />}
-        {otherChanges !== 0 && <LaborRow label="Altre variazioni" caption="ciò che nessuna voce spiega: saldi aggiornati in giorni diversi dalle spese" value={otherChanges} />}
+        {otherRows.map((row) => (
+          <LaborRow key={row.key} label={row.label} caption={OTHER_ROW_CAPTIONS[row.key]} value={row.value} />
+        ))}
         <LaborRow label="Crescita del patrimonio" caption={lowerFirst(describeLaborWindow(metrics))} value={metrics.netWorthGrowth} tone="total" />
       </div>
       {chartData.length > 0 && (

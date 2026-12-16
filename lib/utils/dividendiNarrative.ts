@@ -178,7 +178,7 @@ export interface DividendiVerdictInput {
   yieldSummary: YieldSummary | null;
   /**
    * The soonest announced payment of the whole portfolio, whatever the period. It carries its
-   * own date, so it names its own scope — «il prossimo stacco è ENI il 15 settembre» is true in
+   * own date, so it names its own scope — «il prossimo pagamento è ENI il 15 settembre» is true in
    * August and in the year alike.
    */
   next: UpcomingPayment | null;
@@ -223,18 +223,21 @@ function comparisonClause(comparison: DividendNetComparison, label: string | nul
   ];
 }
 
-/** ". Il prossimo stacco è ENI il 15 settembre." — or nothing. */
+/**
+ * ". Il prossimo pagamento è ENI il 15 settembre." — or nothing. «Pagamento», never «stacco»: the
+ * date printed is `paymentDate`, and the ex-date comes days before it (2026-12-16).
+ */
 function nextPaymentClause(next: UpcomingPayment | null, now: Date): Narrative {
   if (!next) return [];
   return [
-    prose(`. Il prossimo stacco è ${next.assetTicker || next.assetName} il `),
+    prose(`. Il prossimo pagamento è ${next.assetTicker || next.assetName} il `),
     figure(dayAndMonth(next.paymentDate, now)),
   ];
 }
 
 /**
  * The headline and the sentence under it. Each clause is present only when its input is:
- * no predecessor → no comparison, no cost basis → no yield, nothing announced → no next stacco.
+ * no predecessor → no comparison, no cost basis → no yield, nothing announced → no next payment.
  */
 export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdictModel {
   const subject = describeDividendPeriod(input.period, input.now);
@@ -269,7 +272,7 @@ export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdict
         headline,
         tone,
         sentence: [
-          prose(`Nessun pagamento incassato ${subject.inPeriod}; il prossimo stacco è ${nextName} il `),
+          prose(`Nessun pagamento incassato ${subject.inPeriod}; il prossimo pagamento è ${nextName} il `),
           figure(dayAndMonth(input.next.paymentDate, input.now)),
           prose('.'),
         ],

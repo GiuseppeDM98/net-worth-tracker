@@ -260,6 +260,7 @@ function DriverBars({ months, className }: { months: MonthlyDriverRow[]; classNa
             <th scope="col">Tasse sulle vendite</th>
             <th scope="col">Mutuo rimborsato</th>
             <th scope="col">Versamenti al fondo pensione</th>
+            <th scope="col">Valore degli immobili</th>
             <th scope="col">Fondo pensione non tracciato</th>
             <th scope="col">Quantità fuori dal registro</th>
             <th scope="col">Saldi dei conti</th>
@@ -274,6 +275,7 @@ function DriverBars({ months, className }: { months: MonthlyDriverRow[]; classNa
               <td>{signed(-m.taxes)}</td>
               <td>{signed(m.debtRepaid)}</td>
               <td>{signed(m.pensionContributions)}</td>
+              <td>{signed(m.otherProperties)}</td>
               <td>{signed(m.otherPension)}</td>
               <td>{signed(m.otherHoldings)}</td>
               <td>{signed(m.otherAccounts)}</td>

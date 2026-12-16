@@ -113,6 +113,7 @@ vi.mock('@/lib/utils/dateHelpers', async () => {
   return { ...actual };
 });
 
+import type { GrowthDrivers } from '@/lib/utils/growthDrivers';
 import {
   buildEmailAiPrompt,
   resolveEmailPeriodRange,
@@ -163,6 +164,16 @@ function makeMonthlyData(overrides: Partial<MonthlyEmailData> = {}): MonthlyEmai
     expensesByType: [],
     dividendTotal: 450,
     dividendCount: 3,
+    periodDrivers: makeDrivers(3500),
+    ...overrides,
+  };
+}
+
+/** The period's measured split, the market given; the other parts are not read by the html. */
+function makeDrivers(market: number, overrides: Partial<GrowthDrivers> = {}): GrowthDrivers {
+  return {
+    netWorthGrowth: 5000, netSavings: 1500, market, taxes: 0, debtRepaid: 0, pensionContributions: 0,
+    other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true,
     ...overrides,
   };
 }
@@ -456,19 +467,28 @@ describe('buildEmailAiPrompt', () => {
     expect(userContent).not.toContain('=== DATI FINANZIARI: Dicembre 2026 ===');
   });
 
-  it('states the market effect as a computed figure, not something to estimate', () => {
+  it('hands the model the measured split the verdict reads, and no second market by difference', () => {
     const { userContent } = buildEmailAiPrompt(
-      makeMonthlyData(),
+      makeMonthlyData({ periodDrivers: makeDrivers(900, { other: 2600, otherProperties: 2600 }) }),
       makeComparison(),
-      // delta 12.000 − risparmio netto 2.000 = 10.000
       makeBundle(),
       makePreferences(),
       []
     );
 
-    expect(userContent).toContain('--- EFFETTO MERCATO (calcolato) ---');
-    expect(userContent).toMatch(/Variazione di mercato\/valutativa[^\n]*\+10\.000/);
-    expect(userContent).toContain('non ricalcolarla');
+    const printed = userContent.replace(/[\u00a0\u202f]/g, ' ');
+    expect(printed).toContain('--- DA DOVE VIENE LA VARIAZIONE');
+    expect(printed).toContain('Mercato: +900 € (misurato strumento per strumento)');
+    expect(printed).toContain('valore degli immobili +2600 €');
+    expect(userContent).not.toContain('--- EFFETTO MERCATO');
+  });
+
+  it('tells the model not to estimate a market that was not measured', () => {
+    const { userContent } = buildEmailAiPrompt(makeMonthlyData({ periodDrivers: null }), makeComparison(), makeBundle(), makePreferences(), []);
+    expect(userContent).toContain('--- EFFETTO MERCATO ---');
+    expect(userContent).toContain('Non misurabile');
+    expect(userContent).toContain('Non stimare il mercato per differenza');
+    expect(userContent).not.toContain('--- DA DOVE VIENE LA VARIAZIONE');
   });
 
   it('says the market effect is not computable when the window has no starting snapshot', () => {
@@ -480,7 +500,7 @@ describe('buildEmailAiPrompt', () => {
       []
     );
 
-    expect(userContent).toContain('--- EFFETTO MERCATO (calcolato) ---');
+    expect(userContent).toContain('--- EFFETTO MERCATO ---');
     expect(userContent).toMatch(/Non calcolabile/);
   });
 
@@ -815,24 +835,23 @@ describe('generateEmailHtml', () => {
   });
 
   it('never blames the market when the market did not lose', () => {
-    // Δ −3.000 € with +1.500 € saved ⇒ the residual is −4.500 €: the market did lose.
-    expect(generateEmailHtml(makeMonthlyData({ netWorthDelta: -3000, netWorthDeltaPct: -2 }))).toContain(
+    // Δ −3.000 € with +1.500 € saved and −4.500 € of market: the market did lose.
+    expect(generateEmailHtml(makeMonthlyData({ netWorthDelta: -3000, netWorthDeltaPct: -2, periodDrivers: makeDrivers(-4500) }))).toContain(
       'Marzo è in calo: il mercato ha pesato',
     );
-    // The same fall with 5.000 € overspent leaves a POSITIVE residual (−3.000 − (−5.000) =
-    // +2.000): the market gained and the flows are what pulled the total down.
+    // The same fall with 5.000 € overspent and +2.000 € of market: the flows pulled the total down.
     expect(
-      generateEmailHtml(makeMonthlyData({ netWorthDelta: -3000, netWorthDeltaPct: -2, totalExpenses: 8500 })),
+      generateEmailHtml(makeMonthlyData({ netWorthDelta: -3000, netWorthDeltaPct: -2, totalExpenses: 8500, periodDrivers: makeDrivers(2000) })),
     ).toContain('nonostante il mercato');
   });
 
-  it('takes the estimated tax on a sale out of the «mercato» residual and names it', () => {
-    // Δ −3.000 € with +1.500 € saved and 4.000 € withheld on a sale: the residual net of the tax
-    // is −500 € (−3.000 − 1.500 + 4.000), so the market lost a little and the tax a lot more.
+  it('names the estimated tax on a sale beside the market', () => {
+    // Δ −3.000 € with +1.500 € saved, 4.000 € withheld on a sale and −500 € of market.
     const html = generateEmailHtml(
       makeMonthlyData({
         netWorthDelta: -3000,
         netWorthDeltaPct: -2,
+        periodDrivers: makeDrivers(-500, { taxes: 4000 }),
         periodSales: {
           proceeds: 20000,
           realizedGain: 15384.62,
@@ -848,11 +867,10 @@ describe('generateEmailHtml', () => {
     expect(html).toContain('tasse sulle vendite circa');
   });
 
-  it('takes the pension contributions and the debts repaid out of the «mercato» residual and names them', () => {
-    // Δ 5000 € with 1500 € saved: the residual was 3500 € of «mercato»; 1500 € paid into the fund
-    // and 500 € of principal repaid are the user's money, so the market is 1500 € (owner, 2026-10-14).
+  it('names the pension contributions and the debts repaid beside the market', () => {
+    // Δ 5000 € = 1500 saved + 1500 of market + 1500 paid into the fund + 500 of principal repaid (owner, 2026-10-14).
     const html = generateEmailHtml(
-      makeMonthlyData({ periodFlows: { pensionPaidIn: 1500, debts: [{ name: 'Mutuo', repaid: 500 }] } }),
+      makeMonthlyData({ periodDrivers: makeDrivers(1500), periodFlows: { pensionPaidIn: 1500, debts: [{ name: 'Mutuo', repaid: 500 }] } }),
     );
     expect(html).toMatch(/\+1500[\s ]*€<\/span> viene dal mercato/);
     expect(html).toContain('dal debito rimborsato (Mutuo)');
@@ -1282,6 +1300,73 @@ describe('buildPeriodEmailData reads the period between its Italian bounds', () 
 });
 
 // ─── buildPeriodEmailData — yearly ───────────────────────────────────────────
+
+describe('buildPeriodEmailData splits the change with Storico\'s meter (2026-12-16)', () => {
+  const ASSETS = [
+    { id: 'etf', data: { name: 'ETF', type: 'etf' } },
+    { id: 'cash', data: { name: 'Conto', type: 'cash', assetClass: 'cash' } },
+    { id: 'home', data: { name: 'Casa', type: 'realestate', assetClass: 'realestate' } },
+    { id: 'loan', data: { name: 'Mutuo', type: 'loan', financedAssetId: 'home' } },
+  ];
+  const doc = (id: string, data: Record<string, unknown>) => ({ id, data: () => data });
+  const line = (assetId: string, quantity: number, price: number, totalValue = quantity * price) => ({ assetId, ticker: assetId, name: assetId, quantity, price, totalValue });
+  const snapshot = (year: number, month: number, byAsset: ReturnType<typeof line>[]) => ({
+    userId: 'user-1', year, month, totalNetWorth: byAsset.reduce((sum, r) => sum + r.totalValue, 0), liquidNetWorth: 0, byAssetClass: {}, byAsset,
+  });
+  const OCTOBER = snapshot(2026, 10, [line('etf', 10, 100), line('cash', 50000, 1), line('home', 0, 1)]);
+  const DECEMBER = snapshot(2025, 12, [line('etf', 10, 90), line('cash', 50000, 1), line('home', 0, 1)]);
+  // The ETF gains 50 €; the bank pays 80.000 € of house to the seller; a month's 300 € of spending.
+  const NOVEMBER = snapshot(2026, 11, [line('etf', 10, 105), line('cash', 49700, 1), line('home', 80000, 1), line('loan', 80000, 1, -80000)]);
+
+  /** The mock ignores the filters, so the period's two reads are answered in order: the closing snapshot, then the earlier one. */
+  function plant(current: object, previous: object, history: object[] = []) {
+    const answers = [current, previous];
+    Object.defineProperty(collectionMocks, 'monthly-snapshots', {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        const next = answers.shift();
+        const docs = next ? [doc('s', next as Record<string, unknown>)] : history.map((s) => doc('h', s as Record<string, unknown>));
+        return { empty: docs.length === 0, docs };
+      },
+    });
+  }
+
+  beforeEach(() => {
+    Object.keys(collectionMocks).forEach((k) => delete collectionMocks[k]);
+    collectionMocks['assets'] = { docs: ASSETS.map((a) => doc(a.id, a.data)) };
+    collectionMocks['dividends'] = { docs: [] };
+    collectionMocks['expenses'] = { docs: [doc('e1', { userId: 'user-1', type: 'fixed', amount: -300, categoryName: 'Casa', date: { toDate: () => new Date(2026, 10, 5, 12) } })] };
+  });
+
+  it('measures the market on the instruments: a house the bank paid for is not «mercato»', async () => {
+    plant(NOVEMBER, OCTOBER);
+    const data = await buildPeriodEmailData('user-1', 2026, 11, 'monthly');
+    expect(data!.periodDrivers).toMatchObject({ isMarketMeasured: true });
+    expect(data!.periodDrivers!.market).toBeCloseTo(50, 6);
+    expect(data!.periodFlows!.debts).toEqual([{ name: 'Mutuo', repaid: -80000 }]);
+    expect(data!.periodFlows!.unexplained!.properties).toBeCloseTo(80000, 6);
+    expect(data!.periodDrivers!.otherAccounts).toBeCloseTo(0, 6);
+  });
+
+  it('sums the year over its months, as the Driver\'s row does', async () => {
+    // Ten units more by October: measured December to December, their last rise would be lost.
+    const october = snapshot(2026, 10, [line('etf', 20, 100), line('cash', 50000, 1), line('home', 0, 1)]);
+    const closing = { ...snapshot(2026, 12, [line('etf', 20, 105), line('cash', 49700, 1), line('home', 0, 1)]) };
+    plant(closing, DECEMBER, [DECEMBER, october, closing]);
+    const data = await buildPeriodEmailData('user-1', 2026, 12, 'yearly');
+    // 10 × (100 − 90) to October, then 20 × (105 − 100).
+    expect(data!.periodDrivers!.market).toBeCloseTo(200, 6);
+  });
+
+  it('attributes nothing to the market without the instruments on a snapshot', async () => {
+    plant(NOVEMBER, { ...OCTOBER, byAsset: [] });
+    const data = await buildPeriodEmailData('user-1', 2026, 11, 'monthly');
+    expect(data!.periodDrivers).toBeNull();
+    expect(generateEmailHtml(data!)).toContain('non è misurabile per questo periodo');
+    expect(generateEmailHtml(data!)).not.toContain('viene dal mercato e');
+  });
+});
 
 describe('buildPeriodEmailData (yearly)', () => {
   beforeEach(() => {

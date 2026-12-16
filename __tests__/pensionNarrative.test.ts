@@ -122,7 +122,7 @@ describe('buildPensionVerdict', () => {
     expect(verdict.headline).toBe('Il fondo sta lavorando.');
     expect(verdict.tone).toBe('positive');
     expect(plain(verdict.sentence)).toBe(
-      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96% (TWR), nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €.'
+      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96%, nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €.'
     );
     // The TWR is the only signed figure; the euro figures carry no sign colour.
     const twr = verdict.sentence.find((s) => s.text === '+7,96%');
@@ -133,7 +133,7 @@ describe('buildPensionVerdict', () => {
   it('says a past year in the past tense', () => {
     const verdict = buildPensionVerdict({ blocks: [{ ...MARIO, tax: { ...TAX, taxYear: 2025, employerInYear: 0, taxSaving: 230 } }], taxYear: 2025, currentYear: 2026 });
     expect(plain(verdict.sentence)).toBe(
-      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96% (TWR) e nel 2025 il fisco ha restituito circa 230 €.'
+      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96% e nel 2025 il fisco ha restituito circa 230 €.'
     );
   });
 
@@ -143,7 +143,7 @@ describe('buildPensionVerdict', () => {
       taxYear: 2026,
       currentYear: 2026,
     });
-    expect(plain(verdict.sentence)).toBe('Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96% (TWR).');
+    expect(plain(verdict.sentence)).toBe('Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96%.');
   });
 
   it('blames the market when the return is negative', () => {
@@ -154,7 +154,7 @@ describe('buildPensionVerdict', () => {
     });
     expect(verdict.headline).toBe('Il fondo ha perso terreno.');
     expect(verdict.tone).toBe('negative');
-    expect(plain(verdict.sentence)).toContain('il mercato ha reso −2,40% (TWR)');
+    expect(plain(verdict.sentence)).toContain('il mercato ha reso −2,40%');
     expect(verdict.sentence.find((s) => s.text === '−2,40%')?.sign).toBe('negative');
   });
 
@@ -206,8 +206,8 @@ describe('buildPensionVerdict', () => {
     expect(verdict.headline).toBe('Un fondo su due ha perso terreno.');
     expect(verdict.tone).toBe('warning');
     expect(plain(verdict.sentence)).toBe(
-      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96% (TWR), nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €. ' +
-        'I fondi di Anna valgono 12.000 €: da novembre 2025 il mercato ha reso −1,20% (TWR) e nel 2026 il fisco restituisce circa 120 €.'
+      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96%, nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €. ' +
+        'I fondi di Anna valgono 12.000 €: da novembre 2025 il mercato ha reso −1,20% e nel 2026 il fisco restituisce circa 120 €.'
     );
 
     const bothDown = buildPensionVerdict({ blocks: [{ ...MARIO, return: { ...RETURN, twr: -0.5 } }, anna], taxYear: 2026, currentYear: 2026 });
@@ -219,7 +219,7 @@ describe('buildPensionVerdict', () => {
   it('names an unassigned fund by its own name and gives it no tax clause', () => {
     const orphan: PensionMemberBlock = { ...MARIO, key: 'unassigned:fund-2', kind: 'unassigned', name: null, fundIds: ['fund-2'], fundNames: ['PIP Vita'], value: 5_000, tax: null };
     const verdict = buildPensionVerdict({ blocks: [orphan], taxYear: 2026, currentYear: 2026 });
-    expect(plain(verdict.sentence)).toBe('Il fondo PIP Vita vale 5000 €: da novembre 2025 il mercato ha reso +7,96% (TWR).');
+    expect(plain(verdict.sentence)).toBe('Il fondo PIP Vita vale 5000 €: da novembre 2025 il mercato ha reso +7,96%.');
   });
 
   it('has an empty state', () => {
@@ -478,7 +478,7 @@ describe('buildPensionVerdict — a market return that rounds to zero', () => {
   it('prints it unsigned and uncoloured, as the strip cell does', () => {
     const verdict = buildPensionVerdict({ blocks: [{ ...MARIO, return: { ...RETURN, twr: 0.004 } }], taxYear: 2026, currentYear: 2026 });
     const text = narrativeToText(verdict.sentence).replace(/[  ]/g, ' ');
-    expect(text).toContain('il mercato ha reso 0,00% (TWR)');
+    expect(text).toContain('il mercato ha reso 0,00%');
     expect(text).not.toContain('+0,00%');
     expect(verdict.sentence.find((segment) => segment.text.includes('0,00%'))?.sign).toBeUndefined();
     const noise = buildPensionVerdict({ blocks: [{ ...MARIO, return: { ...RETURN, twr: -0.004 } }], taxYear: 2026, currentYear: 2026 });

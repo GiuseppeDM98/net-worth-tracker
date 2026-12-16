@@ -1002,7 +1002,7 @@ describe('the split of the change in the analysis data block', () => {
   const DRIVERS = {
     from: { year: 2026, month: 9 }, to: { year: 2026, month: 10 },
     total: 1500, savings: 900, market: -1000, taxes: 0, debtRepaid: 0, pensionContributions: 1600,
-    other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true,
+    other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: true,
   };
 
   it('should print the six parts after the net worth, with the rule to read the market from them', () => {
@@ -1016,9 +1016,9 @@ describe('the split of the change in the analysis data block', () => {
   });
 
   it('should name the rest by cause, and an estimated market as estimated', () => {
-    const content = render(makeBundle({ netWorthDrivers: { ...DRIVERS, other: 300, otherPension: 200, otherHoldings: 0, otherAccounts: 100, isMarketMeasured: false } }));
+    const content = render(makeBundle({ netWorthDrivers: { ...DRIVERS, other: 1300, otherProperties: 1000, otherPension: 200, otherHoldings: 0, otherAccounts: 100, isMarketMeasured: false } }));
     expect(content).toContain('Mercato: −1000 € (stimato: non ogni mese del periodo è misurato strumento per strumento)');
-    expect(content).toContain('Altre variazioni: +300 € (fondi pensione +200 €, conti +100 €)');
+    expect(content).toContain('Altre variazioni: +1300 € (valore degli immobili +1000 €, fondi pensione +200 €, conti +100 €)');
   });
 
   it('should print nothing without a split', () => {

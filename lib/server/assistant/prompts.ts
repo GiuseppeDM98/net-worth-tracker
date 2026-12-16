@@ -70,6 +70,7 @@ function formatNetWorthDrivers(d: NonNullable<AssistantMonthContextBundle['netWo
   lines.push(`Versati nei fondi pensione: ${signedEur(d.pensionContributions)}`);
   if (Math.round(d.other) !== 0) {
     const causes = [
+      [d.otherProperties, 'valore degli immobili'],
       [d.otherPension, 'fondi pensione'],
       [d.otherHoldings, 'strumenti'],
       [d.otherAccounts, 'conti'],
@@ -953,7 +954,7 @@ export function buildEmailPeriodicFormatContract(periodType: EmailPeriodicPeriod
     '# Formato della risposta',
     'Struttura la risposta in markdown con queste sezioni, in questo ordine:',
     '1. **In sintesi** — 2-3 frasi sul risultato complessivo del periodo; se i dati includono un piazzamento Hall of Fame, citalo (non inventare la posizione), altrimenti non parlarne',
-    "2. **Patrimonio e investimenti** — come si è mosso il patrimonio: usa la riga EFFETTO MERCATO già calcolata per separare quanto viene dal risparmio e quanto dalla variazione di mercato, commenta l'allocazione corrente e il suo scostamento dai target quando sono configurati, e cita gli obiettivi di investimento solo se il blocco relativo ne contiene",
+    "2. **Patrimonio e investimenti** — come si è mosso il patrimonio: usa il blocco DA DOVE VIENE LA VARIAZIONE già calcolato per separare quanto viene dal risparmio, quanto dal mercato e quanto dalle altre cause; se il blocco dice che il mercato non è misurabile, non attribuirgli nulla, commenta l'allocazione corrente e il suo scostamento dai target quando sono configurati, e cita gli obiettivi di investimento solo se il blocco relativo ne contiene",
     ...comparisons,
     `${last}. **Entrate e spese: di quanto e perché** — quantifica l'aumento o la diminuzione di entrate e spese e ipotizza le cause più probabili basandoti sui dati per categoria e sottocategoria; commenta il mix per tipo (Spese Necessarie/Spese Non Necessarie/Debiti) quando rilevante`,
     `${last + 1}. **Azioni o attenzioni** — 1-2 osservazioni pratiche per l'investitore`,

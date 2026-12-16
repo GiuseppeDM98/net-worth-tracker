@@ -150,7 +150,7 @@ describe('buildPerformanceVerdict', () => {
     expect(v.headline).toBe("Nell'ultimo anno il portafoglio rende più del 60/40.");
     expect(v.tone).toBe('positive');
     expect(plain(v.sentence)).toBe(
-      'Rende +7,3% annualizzato (TWR), 1,2 punti sopra il Portafoglio 60/40, con uno Sharpe di 1,08; il drawdown massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.',
+      'Rende +7,3% all\'anno, 1,2 punti sopra il Portafoglio 60/40, e il rendimento compensa il rischio (Sharpe 1,08); il calo peggiore dal massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.',
     );
   });
 
@@ -177,7 +177,7 @@ describe('buildPerformanceVerdict', () => {
     expect(v.headline).toBe("Nell'ultimo anno il portafoglio rende bene.");
     expect(plain(v.sentence)).toBe(
       // The first «;» is a full stop since 2026-10-14 (the phone's cut needs a full stop, at 1440 too).
-      'Rende +7,3% annualizzato (TWR), con uno Sharpe di 1,08. Il drawdown massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.',
+      'Rende +7,3% all\'anno, e il rendimento compensa il rischio (Sharpe 1,08). Il calo peggiore dal massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.',
     );
   });
 
@@ -204,7 +204,7 @@ describe('buildPerformanceVerdict', () => {
     });
     expect(v.headline).toBe("Nell'ultimo anno il portafoglio perde.");
     expect(v.tone).toBe('negative');
-    expect(plain(v.sentence)).toContain('Perde −3,2% annualizzato (TWR), 9,3 punti sotto il Portafoglio 60/40');
+    expect(plain(v.sentence)).toContain('Perde −3,2% all\'anno, 9,3 punti sotto il Portafoglio 60/40');
   });
 
   it('a weak quality with a gain does not pay for the risk', () => {
@@ -215,7 +215,7 @@ describe('buildPerformanceVerdict', () => {
 
   it('a return that prints as zero is neither a gain nor a loss', () => {
     const v = buildPerformanceVerdict({ ...baseInput, heroReturn: { value: -0.04, isPeriodReturn: false, label: 'annualizzato' }, annualizedReturn: -0.04, quality: { tone: 'weak', headline: 'Negativo', detail: '' }, benchmark: null });
-    expect(plain(v.sentence)).toContain('Rende 0,0% annualizzato (TWR)');
+    expect(plain(v.sentence)).toContain('Rende 0,0% all\'anno');
     expect(v.headline).toBe("Nell'ultimo anno il portafoglio perde.");
   });
 
@@ -252,7 +252,7 @@ describe('buildPerformanceVerdict', () => {
     expect(resolveBenchmarkGap(input)).toBeCloseTo(0.38, 1);
     const v = buildPerformanceVerdict(input);
     expect(v.headline).toBe('Da inizio anno il portafoglio rende più del 60/40.');
-    expect(plain(v.sentence)).toContain('Rende +2,1% nei 4 mesi (TWR), 0,4 punti sopra il Portafoglio 60/40');
+    expect(plain(v.sentence)).toContain('Rende +2,1% nei 4 mesi, 0,4 punti sopra il Portafoglio 60/40');
   });
 
   it('an unrecovered drawdown is named as such, with the year when the window spans more than a year', () => {
@@ -263,7 +263,7 @@ describe('buildPerformanceVerdict', () => {
       startDate: new Date(2023, 7, 1, 12),
       drawdown: { value: -12.4, peak: { year: 2024, month: 9 }, trough: { year: 2025, month: 4 }, recovery: null, monthsToRecover: null, durationMonths: 15 },
     });
-    expect(plain(v.sentence)).toContain('il drawdown massimo è stato −12,4% ad aprile 2025, non ancora recuperato');
+    expect(plain(v.sentence)).toContain('il calo peggiore dal massimo è stato −12,4% ad aprile 2025, non ancora recuperato');
   });
 
   it('a portfolio that never fell says so instead of inventing a drawdown', () => {
@@ -290,29 +290,29 @@ describe('buildPerformanceVerdict — the cut for a phone', () => {
   it('with the model the title stands alone: leadLength 0, the whole paragraph as it was behind «Il perché»', () => {
     const v = buildPerformanceVerdict(baseInput);
     expect(v.leadLength).toBe(0);
-    expect(v.restLabel).toBe('rendimento, Sharpe, drawdown e mesi positivi');
+    expect(v.restLabel).toBe('rendimento, rischio, calo peggiore e mesi positivi');
     // The paragraph itself is untouched (the first two expectations of this file hold its text).
-    expect(plain(v.sentence)).toContain('con uno Sharpe di 1,08; il drawdown massimo');
-    expect(splitVerdict(v)).toEqual({ lead: [], rest: v.sentence, restLabel: 'rendimento, Sharpe, drawdown e mesi positivi' });
+    expect(plain(v.sentence)).toContain('e il rendimento compensa il rischio (Sharpe 1,08); il calo peggiore dal massimo');
+    expect(splitVerdict(v)).toEqual({ lead: [], rest: v.sentence, restLabel: 'rendimento, rischio, calo peggiore e mesi positivi' });
   });
 
   it('without the model the first «;» becomes a full stop and the next clause a capital, at 1440 too', () => {
     const v = buildPerformanceVerdict({ ...baseInput, benchmark: null });
     expect(plain(v.sentence)).toBe(
-      'Rende +7,3% annualizzato (TWR), con uno Sharpe di 1,08. Il drawdown massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.',
+      'Rende +7,3% all\'anno, e il rendimento compensa il rischio (Sharpe 1,08). Il calo peggiore dal massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.',
     );
     // The lead ends on the full stop; the Sharpe stays in sight, so the label names what is behind the tap.
-    expect(v.leadLength).toBe(6);
-    expect(v.restLabel).toBe('drawdown e mesi positivi');
+    expect(v.leadLength).toBe(7);
+    expect(v.restLabel).toBe('calo peggiore e mesi positivi');
     const split = splitVerdict(v);
-    expect(plain(split.lead)).toBe('Rende +7,3% annualizzato (TWR), con uno Sharpe di 1,08.');
+    expect(plain(split.lead)).toBe('Rende +7,3% all\'anno, e il rendimento compensa il rischio (Sharpe 1,08).');
     // The space after the full stop rides with the rest, so the two read as one paragraph at 1440.
-    expect(plain(split.rest)).toBe(' Il drawdown massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.');
+    expect(plain(split.rest)).toBe(' Il calo peggiore dal massimo è stato −4,1% a marzo, recuperato in 2 mesi; 9 mesi su 12 positivi.');
   });
 
   it('a portfolio that never fell opens the rest on «Mai sotto il massimo»', () => {
     const v = buildPerformanceVerdict({ ...baseInput, benchmark: null, drawdown: null });
-    expect(plain(v.sentence)).toBe('Rende +7,3% annualizzato (TWR), con uno Sharpe di 1,08. Mai sotto il massimo del periodo; 9 mesi su 12 positivi.');
+    expect(plain(v.sentence)).toBe('Rende +7,3% all\'anno, e il rendimento compensa il rischio (Sharpe 1,08). Mai sotto il massimo del periodo; 9 mesi su 12 positivi.');
     expect(plain(splitVerdict(v).rest)).toBe(' Mai sotto il massimo del periodo; 9 mesi su 12 positivi.');
   });
 
@@ -709,9 +709,9 @@ describe('describeAttribution', () => {
     expect(plain(describeAttribution({ rows: [row('Vanguard All-World', 20000)], attributed: 20000, gain: 21000, unattributed: 1000, coverage, residualMonths }))).toContain(
       'negli 8 mesi con il dettaglio per strumento (da febbraio 2026)'
     );
-    // The verdict's sentence prints the hero's label as resolved: «negli 8 mesi (TWR)», never «nei 8 mesi».
+    // The verdict's sentence prints the hero's label as resolved: «negli 8 mesi», never «nei 8 mesi».
     const eightMonths = buildPerformanceVerdict({ ...baseInput, period: 'YTD', numberOfMonths: 8, heroReturn: resolveHeroReturn(7.3, 8), benchmark: null });
-    expect(plain(eightMonths.sentence)).toContain('negli 8 mesi (TWR)');
+    expect(plain(eightMonths.sentence)).toContain('negli 8 mesi');
   });
 
   it('reads the coverage for the Dettaglio: instruments, months, window and residual', () => {

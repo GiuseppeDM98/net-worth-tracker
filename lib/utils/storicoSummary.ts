@@ -368,7 +368,11 @@ export interface LaborMetrics {
   saleTaxes: number;
   debtRepaid: number;
   pensionContributions: number;
-  /** What none of the causes explains, so that every row adds up to `netWorthGrowth`. */
+  /** The named parts of the Driver's «altre»; 0 without drivers. The accounts are what is left of `otherChanges`. */
+  otherProperties: number;
+  otherPension: number;
+  otherHoldings: number;
+  /** What none of the causes above the Driver's «altre» explains, so that every row adds up to `netWorthGrowth`. */
   otherChanges: number;
   /** Labor income over spending (1 = the work pays exactly the bills); null without spending or without labor income. */
   coverage: number | null;
@@ -421,7 +425,7 @@ export function summarizeLaborMetrics(
   startYear: number,
   windows: LaborWindow[],
   estimatedTaxes: number,
-  drivers: Pick<GrowthDrivers, 'market' | 'taxes' | 'debtRepaid' | 'pensionContributions'> | null = null,
+  drivers: Pick<GrowthDrivers, 'market' | 'taxes' | 'debtRepaid' | 'pensionContributions' | 'otherProperties' | 'otherPension' | 'otherHoldings'> | null = null,
 ): LaborMetrics | null {
   if (laborCategoryIds.length === 0 || expenses.length === 0 || windows.length === 0) return null;
   const categorySet = new Set(laborCategoryIds);
@@ -479,6 +483,9 @@ export function summarizeLaborMetrics(
     saleTaxes,
     debtRepaid,
     pensionContributions,
+    otherProperties: drivers?.otherProperties ?? 0,
+    otherPension: drivers?.otherPension ?? 0,
+    otherHoldings: drivers?.otherHoldings ?? 0,
     otherChanges,
     coverage: spending > 0 && totalLaborIncome > 0 ? totalLaborIncome / spending : null,
   };

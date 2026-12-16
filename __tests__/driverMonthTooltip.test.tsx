@@ -14,7 +14,7 @@ vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi
 import { DriverMonthTooltip } from '@/components/history/StoricoDettaglio';
 
 const nbsp = (text: string | null) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
-const ROW = { year: 2026, month: 6, period: 'giu 26', taxBar: 0, netWorthGrowth: 1200, netSavings: 1000, market: 0, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 200, otherPension: 0, otherHoldings: 200, otherAccounts: 0, isMarketMeasured: true };
+const ROW = { year: 2026, month: 6, period: 'giu 26', taxBar: 0, netWorthGrowth: 1200, netSavings: 1000, market: 0, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 200, otherProperties: 0, otherPension: 0, otherHoldings: 200, otherAccounts: 0, isMarketMeasured: true };
 
 describe('DriverMonthTooltip', () => {
   // D4
@@ -28,7 +28,7 @@ describe('DriverMonthTooltip', () => {
   });
 
   it('should print the three when all are non-zero', () => {
-    const { container } = render(<DriverMonthTooltip active payload={[{ payload: { ...ROW, other: 600, otherPension: 100, otherAccounts: 300 } }]} />);
+    const { container } = render(<DriverMonthTooltip active payload={[{ payload: { ...ROW, other: 600, otherProperties: 0, otherPension: 100, otherAccounts: 300 } }]} />);
     const text = nbsp(container.textContent);
     for (const label of ['Fondo pensione non tracciato', 'Quantità fuori dal registro', 'Saldi dei conti']) expect(text).toContain(label);
   });

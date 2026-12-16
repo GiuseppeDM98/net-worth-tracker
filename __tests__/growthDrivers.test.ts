@@ -180,7 +180,7 @@ describe('buildYearlyGrowthDrivers — the savings window is the growth window',
       bare([flow('income', 30000, 2025, 1), flow('fixed', -6322, 2025, 12), flow('transfer', 5000, 2025, 3)]),
     );
     expect(rows).toEqual([
-      { year: '2025', netSavings: 23678, market: 21288, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: false, netWorthGrowth: 44966, growthPct: 44.966, baseline: { year: 2024, month: 12 }, latest: { year: 2025, month: 12 } },
+      { year: '2025', netSavings: 23678, market: 21288, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 0, otherProperties: 0, otherPension: 0, otherHoldings: 0, otherAccounts: 0, isMarketMeasured: false, netWorthGrowth: 44966, growthPct: 44.966, baseline: { year: 2024, month: 12 }, latest: { year: 2025, month: 12 } },
     ]);
   });
 
@@ -209,7 +209,7 @@ describe('buildYearlyGrowthDrivers — the savings window is the growth window',
     const ctx = context({ expenses: [...context().expenses, flow('income', 50, 2026, 8)] });
     const [year] = buildYearlyGrowthDrivers(snapshots, ctx);
     const months = sumGrowthDrivers(buildMonthlyGrowthDrivers(snapshots, ctx))!;
-    for (const key of ['netWorthGrowth', 'netSavings', 'market', 'taxes', 'debtRepaid', 'pensionContributions', 'other', 'otherPension', 'otherHoldings', 'otherAccounts'] as const) {
+    for (const key of ['netWorthGrowth', 'netSavings', 'market', 'taxes', 'debtRepaid', 'pensionContributions', 'other', 'otherProperties', 'otherPension', 'otherHoldings', 'otherAccounts'] as const) {
       expect(year[key]).toBeCloseTo(months[key], 6);
     }
     // August's market: 10 × (100 − 95) = 50.
@@ -224,7 +224,7 @@ describe('buildYearlyGrowthDrivers — the savings window is the growth window',
  */
 describe('the three parts of «altre»', () => {
   const ACCOUNT = { id: 'cash', name: 'Conto', type: 'cash', assetClass: 'cash' };
-  const parts = (d: { otherPension: number; otherHoldings: number; otherAccounts: number }) => d.otherPension + d.otherHoldings + d.otherAccounts;
+  const parts = (d: { otherProperties: number; otherPension: number; otherHoldings: number; otherAccounts: number }) => d.otherProperties + d.otherPension + d.otherHoldings + d.otherAccounts;
   const bare = (assets: unknown[], overrides: Partial<GrowthDriverContext> = {}): GrowthDriverContext => ({
     expenses: [],
     transactions: [],
@@ -329,12 +329,50 @@ describe('the three parts of «altre»', () => {
     expect(drivers.otherHoldings).toBeCloseTo(100, 6);
   });
 
-  it('should leave a property and a deleted asset in «saldi dei conti», never in the holdings', () => {
+  it('should leave a deleted asset in «saldi dei conti», never in the holdings nor in the properties', () => {
     const july = snap(2026, 7, [row('house', 1, 100000, 100000), row('gone', 5, 20, 100)]);
     const august = snap(2026, 8, [row('house', 1, 101000, 101000)]);
     const [drivers] = buildMonthlyGrowthDrivers([july, august], bare([{ id: 'house', name: 'Casa', type: 'realestate' }]));
+    // The house's +1000 is its price: the market. The asset deleted since has no type to read.
     expect(drivers.otherHoldings).toBeCloseTo(0, 6);
+    expect(drivers.otherProperties).toBeCloseTo(0, 6);
+    expect(drivers.other).toBeLessThan(-90);
     expect(drivers.otherAccounts).toBeCloseTo(drivers.other, 6);
+  });
+
+  // The house bought with a mortgage (2026-12-16): the form's shape, the value in `quantity` at price 1.
+  describe('a house bought with a mortgage', () => {
+    const assets = [ACCOUNT, { id: 'home', name: 'Casa', type: 'realestate' }, { id: 'loan', name: 'Mutuo', type: 'loan', financedAssetId: 'home' }];
+    const november = snap(2026, 11, [row('cash', 50000, 1, 50000), row('home', 0, 1, 0)]);
+    // 20.000 € from the account, 80.000 € the bank paid to the seller.
+    const december = snap(2026, 12, [row('cash', 30000, 1, 30000), row('home', 100000, 1, 100000), row('loan', 80000, 1, -80000)]);
+    const deposit = { ...flow('transfer', 20000, 2026, 12), linkedCashAssetId: 'cash', transferCashAssetId: 'home' };
+
+    it('should name the part paid by the bank «valore degli immobili», never an account balance', () => {
+      const [drivers] = buildMonthlyGrowthDrivers([november, december], bare(assets, { expenses: [deposit] }));
+      expect(drivers.netWorthGrowth).toBeCloseTo(0, 6);
+      expect(drivers.market).toBeCloseTo(0, 6);
+      expect(drivers.debtRepaid).toBeCloseTo(-80000, 6);
+      expect(drivers.otherProperties).toBeCloseTo(80000, 6);
+      expect(drivers.otherAccounts).toBeCloseTo(0, 6);
+    });
+
+    it('should not take out of the house a transfer still waiting for its account', () => {
+      const waiting = snap(2026, 12, [row('cash', 50000, 1, 50000), row('home', 80000, 1, 80000), row('loan', 80000, 1, -80000)]);
+      const [drivers] = buildMonthlyGrowthDrivers([november, waiting], bare(assets, { expenses: [{ ...deposit, balancePending: true }] }));
+      expect(drivers.otherProperties).toBeCloseTo(80000, 6);
+      expect(drivers.otherAccounts).toBeCloseTo(0, 6);
+    });
+
+    it('should read a sale paid onto the account as no unexplained change at all', () => {
+      const sold = snap(2026, 12, [row('cash', 150000, 1, 150000), row('home', 0, 1, 0)]);
+      const owned = snap(2026, 11, [row('cash', 50000, 1, 50000), row('home', 100000, 1, 100000)]);
+      const sale = { ...flow('transfer', 100000, 2026, 12), linkedCashAssetId: 'home', transferCashAssetId: 'cash' };
+      const [drivers] = buildMonthlyGrowthDrivers([owned, sold], bare(assets, { expenses: [sale] }));
+      expect(drivers.market).toBeCloseTo(0, 6);
+      expect(drivers.otherProperties).toBeCloseTo(0, 6);
+      expect(drivers.otherAccounts).toBeCloseTo(0, 6);
+    });
   });
 
   // G5
@@ -354,6 +392,6 @@ describe('the three parts of «altre»', () => {
     expect(total.otherPension).toBeCloseTo(0, 6);
     expect(total.otherHoldings).toBeCloseTo(500, 6);
     const [year] = buildYearlyGrowthDrivers(history, ctx);
-    for (const key of ['otherPension', 'otherHoldings', 'otherAccounts'] as const) expect(year[key]).toBeCloseTo(total[key], 6);
+    for (const key of ['otherProperties', 'otherPension', 'otherHoldings', 'otherAccounts'] as const) expect(year[key]).toBeCloseTo(total[key], 6);
   });
 });

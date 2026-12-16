@@ -26,7 +26,7 @@ import { MONTH_NAMES } from '@/lib/constants/months';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { articleForPercent, atThePercent, pluralArticleFor } from '@/lib/utils/patrimonioNarrative';
 import { resolveDeclineCause, resolveTaxedGrowth, type PeriodSalesSummary } from '@/lib/utils/periodSales';
-import { debtRepaidTotal, declineHeadlineTail, describeDebtNames, describePurchases, describeSales, taxedGrowthHeadline } from '@/lib/utils/salesNarrative';
+import { debtRepaidTotal, declineHeadlineTail, describeDebtNames, describePurchases, describeSales, isMaterialOtherChange, taxedGrowthHeadline } from '@/lib/utils/salesNarrative';
 import { isPrintedZero } from '@/lib/utils/verdictStrip';
 import type { MonthFlows } from '@/lib/utils/marketEffect';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
@@ -180,6 +180,34 @@ function signedFlow(value: number): NarrativeSegment {
 
 const printsAsZero = (value: number) => isPrintedZero(cachedFormatCurrencyEUR(Math.abs(value), true));
 
+/** One cause of what neither the market, the savings nor the flows explain: the verdict's «dal …» form and the footer's label. */
+interface UnexplainedCause {
+  value: number;
+  from: string;
+  label: string;
+}
+
+/**
+ * The rest of the period's change by name (owner, 2026-12-16: it was all «mercato» until then, a
+ * mortgage paid to a seller included): Storico's parts and, when the email leaves before the
+ * accounts have moved, the rows still to settle. The accounts take what is left, so the split adds
+ * up to the change by construction; without the breakdown there is no cause to name.
+ */
+function unexplainedCauses(input: { delta: number; marketEffect: number; savings: number; salesTax: number; flows: MonthFlows | null | undefined }): UnexplainedCause[] {
+  const { flows } = input;
+  if (!flows?.unexplained) return [];
+  const named: UnexplainedCause[] = [
+    { value: flows.pending?.expenses ?? 0, from: ' dalle spese non ancora uscite dai conti', label: 'spese non ancora uscite dai conti' },
+    { value: -(flows.pending?.income ?? 0), from: ' dalle entrate non ancora arrivate sui conti', label: 'entrate non ancora arrivate sui conti' },
+    { value: flows.unexplained.properties, from: ' dal valore degli immobili', label: 'valore degli immobili' },
+    { value: flows.unexplained.pension, from: ' dal fondo pensione non tracciato', label: 'fondo pensione non tracciato' },
+    { value: flows.unexplained.instruments, from: ' dalle quantità fuori dal registro', label: 'quantità fuori dal registro' },
+  ];
+  const explained = input.marketEffect + input.savings - input.salesTax + debtRepaidTotal(flows.debts) + flows.pensionPaidIn;
+  const accounts = input.delta - explained - named.reduce((sum, cause) => sum + cause.value, 0);
+  return [...named, { value: accounts, from: ' dai saldi dei conti che le righe non spiegano', label: 'saldi dei conti' }].filter((cause) => !printsAsZero(cause.value));
+}
+
 /**
  * «+300 € dal debito rimborsato (Mutuo)», «+1792 € da quanto hai versato nel fondo pensione» —
  * the user's money that moved outside the cashflow, in the verdict's «da …» form (the
@@ -229,12 +257,10 @@ export interface PeriodEmailVerdictInput {
   /** Always a positive magnitude, following `calculateTotalExpenses`. */
   totalExpenses: number;
   /**
-   * `Δ patrimonio − risparmio netto + tasse stimate sulle vendite`, or null when no earlier
-   * snapshot makes it attributable. A STRUCTURAL residual: it also absorbs movements the app never
-   * saw, which is why the tile that prints it says so and the verdict never calls it
-   * "performance". The tax is taken OUT of it because the ledger knows it (`sales`): the broker's
-   * withholding leaves the account with no cashflow row, and read as «mercato» it turned a
-   * sale's tax into a market loss (seen live).
+   * The market MEASURED instrument by instrument, Storico's figure (owner, 2026-12-16; the residual
+   * `Δ − risparmio + tasse − flussi` until then, which read a house bought with a mortgage as
+   * «mercato»). Null without an earlier snapshot, or when a snapshot of the period has no
+   * instruments on it: nothing is attributed to the market then.
    */
   marketEffect: number | null;
   /**
@@ -243,9 +269,9 @@ export interface PeriodEmailVerdictInput {
    */
   sales?: PeriodSalesSummary | null;
   /**
-   * The pension contributions and the principal repaid per debt between the two snapshots, already
-   * taken OUT of `marketEffect` and named beside it; null or absent when not measured (they then
-   * stay inside the residual, unnamed).
+   * The pension contributions and the principal repaid per debt between the two snapshots, named
+   * beside the market, with the causes of what is left (`unexplained`, `pending`); null or absent
+   * when not measured.
    */
   flows?: MonthFlows | null;
   /**
@@ -287,26 +313,26 @@ function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; to
     if (input.totalIncome > 0 && savings < 0) {
       return { headline: `${subject} è cresciuto, ma le spese hanno superato le entrate.`, tone: 'warning' };
     }
-    if (input.marketEffect !== null && input.marketEffect > 0) {
+    // The market pushed only when at least half of the growth is its own: a month grown on a house
+    // or on the savings with +5 € of market is not the market's merit.
+    if (input.marketEffect !== null && input.marketEffect > 0 && input.marketEffect >= input.netWorthDelta / 2) {
       return { headline: `${subject} è cresciuto: il mercato ha spinto.`, tone: 'positive' };
     }
-    if (input.marketEffect !== null) {
+    if (input.marketEffect !== null && input.marketEffect < 0) {
       return { headline: `${subject} è cresciuto, nonostante il mercato.`, tone: 'positive' };
     }
     return { headline: `${subject} è cresciuto.`, tone: 'positive' };
   }
 
-  // A falling period: the same decision the Panoramica makes (`resolveDeclineCause`). The email's
-  // residual is already net of savings, so there is no «own flows» half to weigh against it.
+  // A falling period: the same decision, on the same two halves, the Panoramica makes (`resolveDeclineCause`).
   const cause = resolveDeclineCause({
     marketEffect: input.marketEffect,
-    ownFlows: null,
+    ownFlows: input.marketEffect === null ? null : input.netWorthDelta - input.marketEffect,
     salesTax: input.sales?.estimatedTax ?? null,
-    delta: input.netWorthDelta,
   });
   return {
     headline: `${subject} è in calo${declineHeadlineTail(cause, input.sales)}`,
-    tone: cause === 'despite-market' ? 'warning' : 'negative',
+    tone: cause === 'despite-market' || cause === 'taxes-despite-market' ? 'warning' : 'negative',
   };
 }
 
@@ -335,13 +361,16 @@ export function buildPeriodEmailVerdict(input: PeriodEmailVerdictInput): PageVer
   }
   sentence.push(prose('.'));
 
-  // The split is exact by construction — `marketEffect` is DEFINED as Δ minus net savings (plus
-  // the tax the ledger knows, minus the flows it names) — so it is stated only when both halves
-  // exist, and never inferred from one of them. Every part sums to Δ.
+  // The split adds up to Δ by construction (`unexplainedCauses` closes it), but for the causes too
+  // small to be one (`isMaterialOtherChange`): they stay in the Patrimonio tile's footer.
   if (hasBaseline && input.marketEffect !== null) {
     const parts = [[signedEuro(savings), prose(' da quanto hai risparmiato')], ...describeFlowParts(input.flows)];
-    const salesTax = input.sales?.estimatedTax ?? null;
-    if (salesTax !== null && salesTax > 0) parts.push([signedEuro(-salesTax), prose(' dalle tasse sulle vendite')]);
+    const salesTax = Math.max(input.sales?.estimatedTax ?? 0, 0);
+    if (salesTax > 0) parts.push([signedEuro(-salesTax), prose(' dalle tasse sulle vendite')]);
+    const causes = unexplainedCauses({ delta: input.netWorthDelta, marketEffect: input.marketEffect, savings, salesTax, flows: input.flows });
+    for (const cause of causes) {
+      if (isMaterialOtherChange(cause.value, input.netWorthDelta)) parts.push([signedFlow(cause.value), prose(cause.from)]);
+    }
     sentence.push(prose(' Di quel movimento, '), signedEuro(input.marketEffect), prose(' viene dal mercato'));
     parts.forEach((part, index) => sentence.push(prose(index === parts.length - 1 ? ' e ' : ', '), ...part));
     sentence.push(prose('.'));
@@ -406,16 +435,23 @@ export function describeNetWorthTile(input: {
 }
 
 /**
- * The market split, as the Patrimonio tile's footer. Absent when not attributable. The tax on the
- * period's sales is its own part when the ledger knows one (estimated, so «circa»).
+ * The market split, as the Patrimonio tile's footer: every part that does not print as zero, so it
+ * adds up to the change above it. Null without an earlier snapshot (there is no change to split);
+ * with one and no measured market it says so, never a figure by difference. The tax on the period's
+ * sales is its own part when the ledger knows one (estimated, so «circa»).
  */
-export function describeMarketSplit(
-  marketEffect: number | null,
-  savings: number,
-  salesTax: number | null = null,
-  flows: MonthFlows | null = null,
-): Narrative | null {
-  if (marketEffect === null) return null;
+export function describeMarketSplit(input: {
+  /** Null without an earlier snapshot. */
+  delta: number | null;
+  marketEffect: number | null;
+  savings: number;
+  salesTax?: number | null;
+  flows?: MonthFlows | null;
+}): Narrative | null {
+  const { delta, marketEffect, savings, flows } = input;
+  const salesTax = Math.max(input.salesTax ?? 0, 0);
+  if (delta === null) return null;
+  if (marketEffect === null) return [prose(MARKET_NOT_MEASURED)];
   const narrative: Narrative = [prose('Mercato '), signedEuro(marketEffect), prose(', risparmio '), signedEuro(savings)];
   const debtTotal = debtRepaidTotal(flows?.debts ?? []);
   if (!printsAsZero(debtTotal)) {
@@ -424,12 +460,18 @@ export function describeMarketSplit(
   if (flows && !printsAsZero(flows.pensionPaidIn)) {
     narrative.push(prose(', fondo pensione '), signedFlow(flows.pensionPaidIn));
   }
-  if (salesTax !== null && salesTax > 0) {
+  if (salesTax > 0) {
     narrative.push(prose(', tasse sulle vendite circa '), signedEuro(-salesTax));
   }
-  narrative.push(prose('. È un residuo strutturale: assorbe anche i movimenti non tracciati.'));
+  for (const cause of unexplainedCauses({ delta, marketEffect, savings, salesTax, flows })) {
+    narrative.push(prose(`, ${cause.label} `), signedFlow(cause.value));
+  }
+  narrative.push(prose('. Il mercato è misurato strumento per strumento, come in Storico.'));
   return narrative;
 }
+
+/** The footer, and the AI prompt, when the period's market is not a measure: a missing figure is said, never estimated. */
+export const MARKET_NOT_MEASURED = 'Quanto della variazione viene dal mercato non è misurabile per questo periodo.';
 
 /**
  * Composizione. The claim «più di tutte le altre classi messe insieme» is only made when the

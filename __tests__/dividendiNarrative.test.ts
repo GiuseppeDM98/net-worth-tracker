@@ -172,7 +172,7 @@ describe('buildDividendiVerdict', () => {
     expect(verdict.headline).toBe('Il flusso di dividendi cresce.');
     expect(verdict.tone).toBe('positive');
     expect(plain(verdict.sentence)).toBe(
-      'Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti; i 7 strumenti con costo medio rendono il 4,6% lordo sul costo negli ultimi 12 mesi. Il prossimo stacco è ENI il 15 settembre.'
+      'Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti; i 7 strumenti con costo medio rendono il 4,6% lordo sul costo negli ultimi 12 mesi. Il prossimo pagamento è ENI il 15 settembre.'
     );
   });
 
@@ -204,7 +204,7 @@ describe('buildDividendiVerdict', () => {
       yieldSummary: { ...YIELD, yocGross: 1.3, coverage: 1 },
     });
     expect(plain(verdict.sentence)).toBe(
-      "Ad agosto hai incassato 57 € netti da 1 strumento; l’unico strumento con costo medio rende l'1,3% lordo sul costo negli ultimi 12 mesi. Il prossimo stacco è ENI il 15 settembre."
+      "Ad agosto hai incassato 57 € netti da 1 strumento; l’unico strumento con costo medio rende l'1,3% lordo sul costo negli ultimi 12 mesi. Il prossimo pagamento è ENI il 15 settembre."
     );
   });
 
@@ -251,7 +251,7 @@ describe('buildDividendiVerdict', () => {
     });
     expect(verdict.headline).toBe('I ratei pagati superano gli incassi.');
     expect(verdict.tone).toBe('neutral');
-    expect(plain(verdict.sentence)).toBe('Nel 2026 hai pagato 89 € netti di ratei più di quanto hai incassato. Il prossimo stacco è ENI il 15 settembre.');
+    expect(plain(verdict.sentence)).toBe('Nel 2026 hai pagato 89 € netti di ratei più di quanto hai incassato. Il prossimo pagamento è ENI il 15 settembre.');
   });
 
   it('reads a rateo received with no payment as money received, not as nothing', () => {
@@ -274,7 +274,7 @@ describe('buildDividendiVerdict', () => {
 
   it('drops the next-payment clause when nothing is announced', () => {
     const verdict = buildDividendiVerdict({ ...VERDICT_INPUT, next: null, upcomingNet: 0 });
-    expect(plain(verdict.sentence)).not.toContain('prossimo stacco');
+    expect(plain(verdict.sentence)).not.toContain('prossimo pagamento');
   });
 
   it('says nothing came in, and names what is coming', () => {
@@ -302,7 +302,7 @@ describe('buildDividendiVerdict', () => {
       upcomingNet: 0,
     });
     expect(verdict.headline).toBe('Nessun dividendo nel 2026, ma qualcosa è in arrivo.');
-    expect(plain(verdict.sentence)).toBe('Nessun pagamento incassato nel 2026; il prossimo stacco è ENI il 15 settembre.');
+    expect(plain(verdict.sentence)).toBe('Nessun pagamento incassato nel 2026; il prossimo pagamento è ENI il 15 settembre.');
   });
 
   it('says nothing came in and nothing is announced', () => {
@@ -324,7 +324,7 @@ describe('buildDividendiVerdict', () => {
       ...VERDICT_INPUT,
       next: { ...NEXT, paymentDate: new Date(2027, 0, 12, 12) },
     });
-    expect(plain(verdict.sentence)).toContain('Il prossimo stacco è ENI il 12 gennaio 2027.');
+    expect(plain(verdict.sentence)).toContain('Il prossimo pagamento è ENI il 12 gennaio 2027.');
   });
 });
 

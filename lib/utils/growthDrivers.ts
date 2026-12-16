@@ -41,8 +41,11 @@
  *     quantities the ledger does not explain (an adjustment), cash balances typed by hand on a
  *     different day than the rows (a credit card is debited the month AFTER its rows, so `other`
  *     swings and gives it back), the gap between the estimated and the withheld tax.
- *     `other` is printed in three parts (2026-11-12): `otherPension`, `otherHoldings`, and
- *     `otherAccounts`, which is what is left — so the three add up to `other` by construction.
+ *     `other` is printed in four parts (2026-11-12, the properties since 2026-12-16):
+ *     `otherProperties`, `otherPension`, `otherHoldings`, and `otherAccounts`, which is what is
+ *     left — so the four add up to `other` by construction. The properties have their own because a
+ *     mortgage paid to the seller raises the house with no row, and reading it as an account
+ *     balance was false.
  *
  * A pair of snapshots WITHOUT `byAsset` on both sides cannot be measured: its market falls back to
  * the residual net of the tax and of the recorded pension contributions (`growth − savings + taxes −
@@ -53,6 +56,7 @@
  */
 
 import { fromZonedTime } from 'date-fns-tz';
+import { appliedBalanceEffectsOf } from '@/lib/utils/cashSettlement';
 import { isCashAccount, isLoanAsset, type Asset, type MonthlySnapshot } from '@/types/assets';
 import type { Expense } from '@/types/expenses';
 import type { AssetTransaction } from '@/types/assetTransactions';
@@ -79,7 +83,9 @@ export interface GrowthDrivers {
   otherPension: number;
   /** The part of `other` in the instruments held today (not accounts, funds or loans): value change that neither price nor recorded trades explain. */
   otherHoldings: number;
-  /** The rest of `other`: account balances against rows and trades, the tax gap, assets deleted since. `other − otherPension − otherHoldings`. */
+  /** The part of `other` in the properties held today: their gross change beyond their revaluation and the transfers that landed on them. */
+  otherProperties: number;
+  /** The rest of `other`: account balances against rows and trades, the tax gap, assets deleted since. `other` minus the three parts above. */
   otherAccounts: number;
   /** True when every pair of snapshots in the period was measured instrument by instrument. */
   isMarketMeasured: boolean;
@@ -132,11 +138,21 @@ const held = (row: SnapshotRow | undefined): PositionValue | undefined => (row &
  */
 export function createGrowthDriverMeter(context: GrowthDriverContext) {
   const todayIso = getItalyDateIso(context.today);
+  const realEstateIds = new Set(context.assets.filter((a) => a.type === 'realestate').map((a) => a.id));
   const savingsByMonth = new Map<number, { total: number; hasRows: boolean }>();
+  /** The transfers' net effect on the properties, by month: a deposit is an account's money, not a change nobody explains. */
+  const propertyTransfersByMonth = new Map<number, number>();
   for (const expense of context.expenses) {
-    // Transfers are net-zero; a row after today is in calendar, not yet saved or spent.
-    if (expense.type === 'transfer' || getItalyDateIso(expense.date) > todayIso) continue;
+    // A row after today is in calendar, not yet saved or spent.
+    if (getItalyDateIso(expense.date) > todayIso) continue;
     const index = monthIndexOf(getItalyYear(expense.date), getItalyMonth(expense.date));
+    if (expense.type === 'transfer') {
+      // Net-zero: never savings.
+      for (const { assetId, delta } of appliedBalanceEffectsOf(expense)) {
+        if (realEstateIds.has(assetId)) propertyTransfersByMonth.set(index, (propertyTransfersByMonth.get(index) ?? 0) + delta);
+      }
+      continue;
+    }
     const entry = savingsByMonth.get(index) ?? { total: 0, hasRows: false };
     // Income is stored positive, every other type negative.
     entry.total += expense.amount;
@@ -152,7 +168,6 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
     tradesByMonth.set(index, list);
   }
 
-  const realEstateIds = new Set(context.assets.filter((a) => a.type === 'realestate').map((a) => a.id));
   const pensionFundIds = new Set(context.assets.filter((a) => a.type === 'pensionFund').map((a) => a.id));
   // A loan's value is minus its principal; one deleted since (repaid in full, then removed) is
   // still read by its negative `totalValue` in the snapshots, which is why the set is not enough.
@@ -221,22 +236,25 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
   }
 
   /**
-   * The two named parts of `other`; the third (`otherAccounts`) is what is left, so the identity
+   * The three named parts of `other`; the fourth (`otherAccounts`) is what is left, so the identity
    * cannot break. A fund counts its whole change net of its measured market and of the recorded
-   * contributions; an instrument its change net of its market and of the money the trades moved.
+   * contributions; an instrument its change net of its market and of the money the trades moved; a
+   * property its GROSS change net of its revaluation and of the transfers that landed on it.
    */
   function splitOther(
     previous: MonthlySnapshot,
     current: MonthlySnapshot,
     trades: AssetTransaction[],
     marketByAsset: Map<string, number>,
-    pensionContributions: number
-  ): { otherPension: number; otherHoldings: number } {
+    pensionContributions: number,
+    propertyTransfers: number
+  ): { otherPension: number; otherHoldings: number; otherProperties: number } {
     const previousById = new Map(grossRows(previous.byAsset).map((row) => [row.assetId, row]));
     const currentById = new Map(grossRows(current.byAsset).map((row) => [row.assetId, row]));
     let pensionChange = 0;
     let pensionMarket = 0;
     let otherHoldings = 0;
+    let otherProperties = 0 - propertyTransfers;
     for (const assetId of new Set([...previousById.keys(), ...currentById.keys()])) {
       const change = (currentById.get(assetId)?.totalValue ?? 0) - (previousById.get(assetId)?.totalValue ?? 0);
       if (pensionFundIds.has(assetId)) {
@@ -244,11 +262,15 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
         pensionMarket += marketByAsset.get(assetId) ?? 0;
         continue;
       }
-      // Only an instrument that exists today has a type to read: accounts, loans, properties and deleted assets stay in the rest.
+      if (realEstateIds.has(assetId)) {
+        otherProperties += change - (marketByAsset.get(assetId) ?? 0);
+        continue;
+      }
+      // Only an instrument that exists today has a type to read: accounts, loans and deleted assets stay in the rest.
       if (!instrumentIds.has(assetId)) continue;
       otherHoldings += change - (marketByAsset.get(assetId) ?? 0) - tradeMoneyIn(trades.filter((t) => t.assetId === assetId));
     }
-    return { otherPension: pensionChange - pensionMarket - pensionContributions, otherHoldings };
+    return { otherPension: pensionChange - pensionMarket - pensionContributions, otherHoldings, otherProperties };
   }
 
   /** The drivers between two snapshots, over the months after `previous` through `current`. */
@@ -256,9 +278,11 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
     const fromIndex = monthIndexOf(previous.year, previous.month) + 1;
     const toIndex = monthIndexOf(current.year, current.month);
     let netSavings = 0;
+    let propertyTransfers = 0;
     const trades: AssetTransaction[] = [];
     for (let index = fromIndex; index <= toIndex; index++) {
       netSavings += savingsByMonth.get(index)?.total ?? 0;
+      propertyTransfers += propertyTransfersByMonth.get(index) ?? 0;
       trades.push(...(tradesByMonth.get(index) ?? []));
     }
     const sales = trades.some((t) => t.type === 'sell') ? summarizePeriodSales(context.assets, context.transactions, italyRangeOf(fromIndex, toIndex)) : null;
@@ -275,8 +299,8 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
     const market = measured ? measured.market : netWorthGrowth - netSavings + taxes - pensionContributions;
     const debtRepaid = isMarketMeasured ? debtRepaidBetween(previous, current) : 0;
     const other = netWorthGrowth - netSavings - market + taxes - debtRepaid - pensionContributions;
-    const split = measured ? splitOther(previous, current, trades, measured.byAsset, pensionContributions) : { otherPension: 0, otherHoldings: 0 };
-    const otherAccounts = other - split.otherPension - split.otherHoldings;
+    const split = measured ? splitOther(previous, current, trades, measured.byAsset, pensionContributions, propertyTransfers) : { otherPension: 0, otherHoldings: 0, otherProperties: 0 };
+    const otherAccounts = other - split.otherPension - split.otherHoldings - split.otherProperties;
     return { netWorthGrowth, netSavings, market, taxes, debtRepaid, pensionContributions, other, ...split, otherAccounts, isMarketMeasured };
   }
 
@@ -296,6 +320,7 @@ export function sumGrowthDrivers(rows: GrowthDrivers[]): GrowthDrivers | null {
     other: sum.other + row.other,
     otherPension: sum.otherPension + row.otherPension,
     otherHoldings: sum.otherHoldings + row.otherHoldings,
+    otherProperties: sum.otherProperties + row.otherProperties,
     otherAccounts: sum.otherAccounts + row.otherAccounts,
     isMarketMeasured: sum.isMarketMeasured && row.isMarketMeasured,
   }));

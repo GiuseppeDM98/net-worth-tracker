@@ -254,7 +254,7 @@ const SPLIT_PERIOD_LABEL = 'il periodo';
 ### 4.8 Rendimenti — `lib/utils/performanceNarrative.ts`
 
 - `cutSentence` (409–423): its return type gains `'titleOnlyRestLabel'`, and the return without a model (418–422)
-  gains `titleOnlyRestLabel: 'rendimento, drawdown e mesi positivi'` — the lead «Rende +7,3% annualizzato (TWR).» without a
+  gains `titleOnlyRestLabel: 'rendimento, calo peggiore e mesi positivi'` — the lead «Rende +7,3% all'anno.» without a
   Sharpe ratio is the strip's cell and goes.
 - 430: `if (input.heroReturn.value === null) return { headline, tone, sentence, titleOnlyRestLabel: 'quando si misura' };`
 
