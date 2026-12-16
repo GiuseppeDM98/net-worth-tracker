@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getBudgetConfig, saveBudgetConfig } from '@/lib/services/budgetService';
+import { useBudgetConfigQuery } from '@/lib/hooks/useBudgetConfigQuery';
+import { queryKeys } from '@/lib/query/queryKeys';
+import { saveBudgetConfig } from '@/lib/services/budgetService';
 import { reconcileBudgetItems, validateBudgetAllocation, BudgetAllocationValidation } from '@/lib/utils/budgetUtils';
-import { BudgetItem, DEFAULT_ALERT_THRESHOLDS } from '@/types/budget';
+import { BudgetConfig, BudgetItem, DEFAULT_ALERT_THRESHOLDS } from '@/types/budget';
 import { ExpenseCategory } from '@/types/expenses';
 
 // Auto-save lifecycle:
@@ -26,10 +29,14 @@ interface UseBudgetConfigArgs {
 
 export interface UseBudgetConfigResult {
   loading: boolean;
+  // The first read failed: nothing was seeded and nothing is ever saved (a save would erase the stored budgets).
+  loadFailed: boolean;
   items: BudgetItem[];
   overallMonthlyAmount: number | undefined;
   alertsEnabled: boolean;
   alertThresholds: number[];
+  // Read, never edited here; carried through every save.
+  reviewedYear: number | undefined;
   validation: BudgetAllocationValidation;
   saveStatus: BudgetSaveStatus;
   upsertItem: (item: BudgetItem) => void;
@@ -40,23 +47,27 @@ export interface UseBudgetConfigResult {
 }
 
 /**
- * Loads and manages the user's budget configuration with debounced auto-save.
+ * The Budget tab's form over the budget configuration, with debounced auto-save.
  *
- * Budgets are opt-in: items are reconciled against the live categories on load
- * and whenever categories change (drops orphans, refreshes names) but never
- * auto-created. Every user edit schedules a single debounced write; writes are
- * paused while the allocation is invalid (category budgets exceed the overall
- * budget) so the UI can surface the error without persisting a bad state.
+ * The form OBSERVES `useBudgetConfigQuery` and is seeded during render from a read made after
+ * its mount — never from a copy an earlier visit left in the cache, because every save replaces
+ * the document whole. Budgets are opt-in: items are reconciled against the live categories
+ * (drops orphans, refreshes names) but never auto-created. Every user edit schedules a single
+ * debounced write; writes are paused while the allocation is invalid (category budgets exceed
+ * the overall budget) so the UI can surface the error without persisting a bad state, and never
+ * happen after a failed first read.
  */
 export function useBudgetConfig({ userId, categories, disabled }: UseBudgetConfigArgs): UseBudgetConfigResult {
+  const queryClient = useQueryClient();
+  const query = useBudgetConfigQuery(userId);
+
   // The saved items as loaded; `items` below is this list reconciled against the live categories.
   const [savedItems, setSavedItems] = useState<BudgetItem[]>([]);
   const [overallMonthlyAmount, setOverallState] = useState<number | undefined>(undefined);
   const [alertsEnabled, setAlertsEnabledState] = useState(true);
   const [alertThresholds, setAlertThresholdsState] = useState<number[]>(DEFAULT_ALERT_THRESHOLDS);
-  // Loading is derived: the config is in flight until the load for THIS user has settled.
-  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
-  const loading = !!userId && loadedUserId !== userId;
+  // Never edited here: read, and carried through every save (a full replace would erase it).
+  const [reviewedYear, setReviewedYear] = useState<number | undefined>(undefined);
 
   // Every user edit bumps `editSeq`; a write records the sequence it persisted. The two together
   // replace the old dirty flag AND the status state: dirty = the latest edit is not the one
@@ -64,30 +75,30 @@ export function useBudgetConfig({ userId, categories, disabled }: UseBudgetConfi
   const [editSeq, setEditSeq] = useState(0);
   const [lastWrite, setLastWrite] = useState<{ seq: number; status: 'saved' | 'error' } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isWritten = lastWrite?.seq === editSeq && lastWrite.status === 'saved';
 
-  // Load saved config once per user
-  useEffect(() => {
-    if (!userId) return;
-    let active = true;
-    getBudgetConfig(userId)
-      .then((cfg) => {
-        if (!active || !cfg) return;
-        // Store the raw saved items; the reconcile below runs once categories are loaded.
-        // Reconciling here would drop every category budget as an "orphan" when categories
-        // haven't loaded yet.
-        setSavedItems(cfg.items);
-        setOverallState(cfg.overallMonthlyAmount);
-        setAlertsEnabledState(cfg.alertsEnabled ?? true);
-        setAlertThresholdsState(cfg.alertThresholds ?? DEFAULT_ALERT_THRESHOLDS);
-      })
-      .catch(() => toast.error('Errore nel caricamento del budget'))
-      .finally(() => {
-        if (active) setLoadedUserId(userId);
-      });
-    return () => {
-      active = false;
-    };
-  }, [userId]);
+  // The seed, settled during render (AGENTS.md § React Query: a form seeded from a document observes its hook).
+  // Only a read made AFTER this mount counts: a copy left in the cache by an earlier visit never seeds a form
+  // that replaces the document whole. A fresher read re-seeds only while no edit is waiting for its write.
+  const stamp = query.isFetchedAfterMount && query.isSuccess ? query.dataUpdatedAt : 0;
+  const [seed, setSeed] = useState<{ userId: string; stamp: number } | null>(null);
+  const seededHere = seed !== null && seed.userId === userId;
+  if (stamp !== 0 && (!seededHere || seed.stamp !== stamp)) {
+    setSeed({ userId, stamp });
+    if (!seededHere || editSeq === 0 || isWritten) {
+      const config = query.data ?? null;
+      // The raw saved items: the reconcile below runs once the categories are loaded, never here.
+      setSavedItems(config ? config.items : []);
+      setOverallState(config ? config.overallMonthlyAmount : undefined);
+      setAlertsEnabledState(config?.alertsEnabled ?? true);
+      setAlertThresholdsState(config?.alertThresholds ?? DEFAULT_ALERT_THRESHOLDS);
+      setReviewedYear(config ? config.reviewedYear : undefined);
+    }
+  }
+  const loading = !!userId && !seededHere && !query.isError;
+  // The first read failed: nothing was seeded, so nothing may be saved (a save would replace the stored budgets
+  // with an empty list). A failed RE-read after a seed changes nothing: the form keeps what it has.
+  const loadFailed = !!userId && !seededHere && query.isError;
 
   // Reconcile against live categories once they are loaded: refresh denormalized names + kind
   // and drop genuine orphans. Gated on categories.length > 0 so an empty (still-loading)
@@ -107,10 +118,8 @@ export function useBudgetConfig({ userId, categories, disabled }: UseBudgetConfi
     [items, overallMonthlyAmount]
   );
 
-  const isWritten = lastWrite?.seq === editSeq && lastWrite.status === 'saved';
-
   const saveStatus: BudgetSaveStatus =
-    loading || disabled || editSeq === 0
+    loading || loadFailed || disabled || editSeq === 0
       ? 'idle'
       : lastWrite?.seq === editSeq
         ? lastWrite.status
@@ -121,12 +130,15 @@ export function useBudgetConfig({ userId, categories, disabled }: UseBudgetConfi
   // Debounced auto-save, paused while the allocation is invalid. Keyed on `isWritten` and not on
   // `lastWrite`: a write landing while a newer edit is already queued must not restart its timer.
   useEffect(() => {
-    if (loading || disabled || editSeq === 0 || isWritten || !validation.valid) return;
+    if (loading || loadFailed || disabled || editSeq === 0 || isWritten || !validation.valid) return;
     const seqToWrite = editSeq;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(async () => {
       try {
-        await saveBudgetConfig(userId, items, { overallMonthlyAmount, alertsEnabled, alertThresholds });
+        await saveBudgetConfig(userId, items, { overallMonthlyAmount, alertsEnabled, alertThresholds, reviewedYear });
+        // The writer keeps its readers' key current without a second read.
+        const written: BudgetConfig = { userId, items, overallMonthlyAmount, alertsEnabled, alertThresholds, reviewedYear, updatedAt: new Date() };
+        queryClient.setQueryData(queryKeys.budgetConfig.byOwner(userId), written);
         setLastWrite({ seq: seqToWrite, status: 'saved' });
       } catch {
         setLastWrite({ seq: seqToWrite, status: 'error' });
@@ -141,12 +153,15 @@ export function useBudgetConfig({ userId, categories, disabled }: UseBudgetConfi
     overallMonthlyAmount,
     alertsEnabled,
     alertThresholds,
+    reviewedYear,
     validation.valid,
     loading,
+    loadFailed,
     disabled,
     userId,
     editSeq,
     isWritten,
+    queryClient,
   ]);
 
   const markDirty = () => {
@@ -155,10 +170,12 @@ export function useBudgetConfig({ userId, categories, disabled }: UseBudgetConfi
 
   return {
     loading,
+    loadFailed,
     items,
     overallMonthlyAmount,
     alertsEnabled,
     alertThresholds,
+    reviewedYear,
     validation,
     saveStatus,
     upsertItem: (item) => {

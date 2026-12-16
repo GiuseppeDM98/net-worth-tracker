@@ -75,6 +75,11 @@ describe('isPersistableQuery', () => {
     expect(isPersistableQuery(queryKeys.budgetHistory.months(OWNER, ['2026-09']), DEMO)).toBe(false);
   });
 
+  it('should keep the budget configuration out: the Budget tab replaces it whole from a read after its mount', () => {
+    expect(queryKeys.budgetConfig.byOwner(OWNER)).toEqual(['budget-config', OWNER]);
+    expect(isPersistableQuery(queryKeys.budgetConfig.byOwner(OWNER), DEMO)).toBe(false);
+  });
+
   it('should NEVER persist the demo account, on any key of the allowlist', () => {
     expect(isPersistableQuery(queryKeys.expenses.all(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.dashboard.overview(DEMO), DEMO)).toBe(false);

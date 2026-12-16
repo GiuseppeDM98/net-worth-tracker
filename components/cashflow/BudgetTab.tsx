@@ -279,7 +279,19 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
     document.getElementById(SETTINGS_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (resolveSurfaceState({ loading: loading || budget.loading, failed: loadFailed }) === 'failed') {
+  if (resolveSurfaceState({ loading: loading || budget.loading, failed: loadFailed || budget.loadFailed }) === 'failed') {
+    // The budgets themselves were not read: the tab can neither show them nor save over them.
+    if (budget.loadFailed) {
+      return (
+        <ErrorNotice
+          className="max-w-[920px]"
+          notice={describeReadFailure({
+            consequence: 'I budget non sono stati letti: la pagina non può mostrarli né modificarli.',
+            untouched: 'Budget e movimenti registrati non sono stati toccati.',
+          })}
+        />
+      );
+    }
     return (
       <ErrorNotice
         className="max-w-[920px]"

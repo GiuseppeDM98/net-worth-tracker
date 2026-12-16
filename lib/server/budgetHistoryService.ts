@@ -10,9 +10,11 @@
  */
 
 import { adminDb } from '@/lib/firebase/admin';
-import type { BudgetItem } from '@/types/budget';
+import type { BudgetHistoryRecord, BudgetItem } from '@/types/budget';
+import { DEFAULT_ALERT_THRESHOLDS } from '@/types/budget';
 import { buildBudgetHistoryRecord } from '@/lib/utils/budgetHistory';
 import { normalizeBudgetItem } from '@/lib/utils/budgetUtils';
+import { toDate } from '@/lib/utils/dateHelpers';
 
 export interface BudgetHistoryCaptureResult {
   captured: number;
@@ -56,4 +58,27 @@ export async function captureBudgetHistory(now: Date, demoUserId?: string): Prom
     }
   }
   return result;
+}
+
+/** The records of the twelve months of `year` that exist, January first. Twelve reads by id: a missing month is no record. */
+export async function readBudgetHistoryYear(userId: string, year: number): Promise<BudgetHistoryRecord[]> {
+  const months = adminDb.collection('budgetHistory').doc(userId).collection('months');
+  const keys = Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`);
+  const snaps = await Promise.all(keys.map((key) => months.doc(key).get()));
+  const records: BudgetHistoryRecord[] = [];
+  snaps.forEach((snap, index) => {
+    const data = snap.data();
+    if (!snap.exists || !data) return;
+    const record: BudgetHistoryRecord = {
+      userId,
+      month: keys[index],
+      items: ((data.items ?? []) as Array<BudgetItem & { monthlyAmount?: number }>).map(normalizeBudgetItem),
+      alertsEnabled: data.alertsEnabled ?? true,
+      alertThresholds: data.alertThresholds ?? DEFAULT_ALERT_THRESHOLDS,
+      capturedAt: toDate(data.capturedAt),
+    };
+    if (typeof data.overallMonthlyAmount === 'number') record.overallMonthlyAmount = data.overallMonthlyAmount;
+    records.push(record);
+  });
+  return records;
 }

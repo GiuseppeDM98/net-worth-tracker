@@ -9,10 +9,10 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Cashflow › Budget**: Budget `components/cashflow/BudgetTab.tsx` + `components/cashflow/budget/*` (`BudgetTrack`, `BudgetDeleteButton`, `BudgetItemDialog`), pure `lib/utils/{budgetSummary,budgetNarrative,budgetUtils,budgetHistory}.ts`, specs `e2e/cashflow.budget{,.mobile}.spec.ts`, `lib/hooks/{useBudgetConfig,useBudgetHistory}.ts`, `lib/server/budgetHistoryService.ts` (cron phase 8), collections `budgets/{userId}`, `budgetHistory/{userId}/months/{YYYY-MM}`
+- **Cashflow › Budget**: Budget `components/cashflow/BudgetTab.tsx` + `components/cashflow/budget/*` (`BudgetTrack`, `BudgetDeleteButton`, `BudgetItemDialog`), pure `lib/utils/{budgetSummary,budgetNarrative,budgetUtils,budgetHistory}.ts`, specs `e2e/cashflow.budget{,.mobile}.spec.ts`, `lib/hooks/{useBudgetConfig,useBudgetConfigQuery,useBudgetHistory}.ts` (the configuration's key `queryKeys.budgetConfig.byOwner`, 2026-12-16), `lib/server/budgetHistoryService.ts` (cron phase 8; `readBudgetHistoryYear`, the yearly review's reader), collections `budgets/{userId}`, `budgetHistory/{userId}/months/{YYYY-MM}`
 - **The yearly review** (what each budget should become after a closed year, applying a confirmed proposal, its
   sentences at the end of `budgetNarrative.ts`): doc/guide/revisione-budget.md (2026-12-15).
-- **Suites to run after a change here — Cashflow › Budget** (moved from `AGENTS.md` § Commands on 2026-09-30): `budgetUtils`, `budgetSummary`, `budgetNarrative` (with `describeBudgetClosedAnswers`, the landscape index), `tabletComposition` (+ `patrimonioNarrative` for the articles, `monthlyEmailService`)
+- **Suites to run after a change here — Cashflow › Budget** (moved from `AGENTS.md` § Commands on 2026-09-30): `budgetUtils`, `budgetSummary`, `budgetNarrative`, `useBudgetConfig` (the form's seed and writes, jsdom), `budgetService`, `budgetHistory`, `persistCache` (with `describeBudgetClosedAnswers`, the landscape index), `tabletComposition` (+ `patrimonioNarrative` for the articles, `monthlyEmailService`)
 
 ## Cashflow › Budget (`components/cashflow/BudgetTab.tsx`, `components/cashflow/budget/*`, `lib/utils/{budgetUtils,budgetSummary,budgetNarrative}.ts`, `lib/hooks/useBudgetConfig.ts`)
 - **Opt-in**: `reconcileBudgetItems` only refreshes denormalized names and drops orphans, never auto-creates.
@@ -134,6 +134,18 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`feeOfTradeId`, 2026-11-12) passes the gate like any spending row: it counts in the budget of its category. The feed and the table print
   a «fuori budget» chip, the detail a «Budget» line; the words are `EXPENSE_BUDGET_EXCLUSION_*` in
   `dialogNarrative.ts`. Pinned by `__tests__/budgetUtils.test.ts` (seen red with the gate reading `type` alone).
+- **The form observes its hook, and is seeded only from a read made after its mount** (2026-12-16):
+  `useBudgetConfigQuery(ownerId)` reads `budgets/{ownerId}` under `['budget-config', ownerId]`, NOT persisted and
+  `staleTime: 0`, and `useBudgetConfig` settles its seed during render on that read's `dataUpdatedAt` — only
+  once `isFetchedAfterMount`, because every autosave replaces the document whole and a copy an earlier visit left in
+  the cache must never become the list it saves. A fresher read (an invalidation by another writer) re-seeds the form
+  only while no edit waits for its write; after its own write the tab SETS the key with what it wrote
+  (`setQueryData`), so no second read follows an autosave. **A failed first read is a failed tab**: `loadFailed`,
+  nothing seeded, nothing ever saved, and `BudgetTab` shows «I budget non sono stati letti: la pagina non può
+  mostrarli né modificarli.» (until then the tab opened EMPTY after a toast, and the next edit replaced the stored
+  budgets with that empty list). A failed RE-read after a seed changes nothing. `reviewedYear` (the yearly review's
+  mark, doc/guide/revisione-budget.md § I dati) is read, never edited, and carried through every save: the full
+  replace would erase it. Pinned by `__tests__/useBudgetConfig.test.tsx`, each case seen red with its mutation.
 - **GOTCHA**: never reconcile items against `categories` while `categories.length === 0` (they load async) — every
   category budget is dropped as an orphan and a later edit can persist the empty set.
 - **The Assistente's `budget_stato` tool measures with the functions of `budgetUtils.ts`** (2026-11-26): the same
@@ -169,6 +181,12 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 
 ## Per-page blind spots
 
+- **Two windows editing the budgets still overwrite each other** (2026-12-16): each form saves its own list whole
+  and the last writer wins; a form re-seeds from a fresher read only while it has no edit waiting, so the other
+  window's change shows after a reload, or is overwritten by the next edit here. Not planned.
+- **The seed's stamp is a time** (2026-12-16): `useBudgetConfig` re-seeds when `dataUpdatedAt` changes, so a
+  refetch answered in the same millisecond as the previous read would not re-seed. A real second read is always
+  later; a test that invalidates right after the seed waits a few ms first (`__tests__/useBudgetConfig.test.tsx`).
 - **Off the page only `budget_stato` counts the rows in the calendar** (2026-11-27, corrected 2026-12): the
   Assistente's tool puts them inside `spent` and names them in `scheduled`; Registra's context is booked up to today,
   as the page is (`buildRecent`, `dateIso <= todayIso`).
