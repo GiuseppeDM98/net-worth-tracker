@@ -76,6 +76,15 @@ vi.mock('@/lib/server/assistant/router', () => ({
   createRouterClient: createRouterClientMock,
 }));
 
+// The yearly budget review's turn and mark (2026-12): the route's own pipeline, faked here — the turn
+// itself is __tests__/budgetReviewTurn.test.ts's.
+const { answerBudgetReviewMock, markBudgetReviewedMock } = vi.hoisted(() => ({
+  answerBudgetReviewMock: vi.fn(),
+  markBudgetReviewedMock: vi.fn(),
+}));
+vi.mock('@/lib/server/assistant/budgetReviewTurn', () => ({ answerBudgetReview: answerBudgetReviewMock }));
+vi.mock('@/lib/server/budgetReviewService', () => ({ markBudgetReviewed: markBudgetReviewedMock }));
+
 vi.mock('server-only', () => ({}));
 
 // Allow all requests — rate limiting is unit-tested separately in rateLimit.test.ts
@@ -160,6 +169,7 @@ import { emptyAssistantPortfolioContext } from '@/lib/utils/assistantPortfolioCo
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { FALLBACK_ROUTE } from '@/lib/utils/assistantRoute';
+import { isAssistantStoreError } from '@/lib/server/assistant/store';
 import type { AssistantRoute, AssistantRouteReading, AssistantStreamEvent } from '@/types/assistant';
 
 function createJsonRequest(
@@ -1362,6 +1372,116 @@ describe('Assistant private API routes', () => {
       const response = await streamRequest({ mode: 'auto' });
       expect(response.status).toBe(503);
       expect(routeAssistantMessageMock).not.toHaveBeenCalled();
+    });
+
+    // ── the yearly budget review: its own pipeline (2026-12) ─────────────────────────────────
+    //
+    // Seen RED on purpose, one mutation at a time: the tools' context read before the review's branch;
+    // `markBudgetReviewed` called before the turn; the route's `assertNotDemo` removed; the `await` on
+    // `budgetReviewResponse` dropped; the previous reading passed whatever its intent.
+    describe('the yearly budget review', () => {
+      const REVIEW_ROUTE = { intent: 'budget_review', period: { kind: 'year', year: now.year - 1 }, webSearch: false } as const;
+      const TABLE = {
+        year: now.year - 1,
+        verdict: 'Nel 2025 1 budget su 2 resta com’è: 1 da alzare.',
+        cards: [{
+          ref: 'b1', kind: 'change' as const, label: 'Alimentari Okapi', period: 'monthly' as const, target: 460,
+          move: 'Da 400 € a 460 € al mese', reason: 'Il motivo del codice.', itemId: 'item-1', currentAmount: 400, direction: 'raise' as const,
+        }],
+        closing: ['In linea con il 2025: Casa.'],
+      };
+      const CONTENT = [TABLE.verdict, '**Alimentari Okapi** — Da 400 € a 460 € al mese. Il motivo del codice.', ...TABLE.closing].join('\n\n');
+
+      beforeEach(() => {
+        answerBudgetReviewMock.mockImplementation(async (_uid: string, _today: string, onStatus: (status: string) => void) => {
+          onStatus('computing');
+          onStatus('writing');
+          return { content: CONTENT, table: TABLE, reviewedYear: now.year - 1 };
+        });
+        markBudgetReviewedMock.mockResolvedValue(undefined);
+      });
+
+      it('answers with its own pipeline: no bundle, no tools, no memory, never the chat stream', async () => {
+        const response = await streamRequest({ mode: 'auto', route: REVIEW_ROUTE, prompt: 'Rivediamo i budget' });
+        expect(response.status).toBe(200);
+        const events = readEvents(await response.text());
+
+        expect(streamAssistantResponseMock).not.toHaveBeenCalled();
+        // readAssistantTurnData's first read: the tools' context and the cashflow block were never built.
+        expect(fetchCashflowBlockInputsMock).not.toHaveBeenCalled();
+        expect(readDailyPointsMock).not.toHaveBeenCalled();
+        expect(getAssistantMemoryDocumentMock).not.toHaveBeenCalled();
+        for (const builder of [buildAssistantMonthContextMock, buildAssistantYearContextMock, buildAssistantYtdContextMock, buildAssistantHistoryContextMock, buildAssistantTodayContextMock, fetchRegisterInputsMock]) {
+          expect(builder).not.toHaveBeenCalled();
+        }
+
+        expect(events.map((event) => event.type)).toEqual(['meta', 'route', 'status', 'status', 'text', 'done']);
+        expect(events[1]).toEqual({ type: 'route', reading: { route: { ...REVIEW_ROUTE, confidence: 1 }, source: 'override' } });
+        expect(events.at(-1)).toEqual({
+          type: 'done', threadId: 'thread-1', messageId: 'assistant-msg-1', webSearchUsed: false, content: CONTENT, followUps: [], budgetReview: TABLE,
+        });
+
+        expect(createAssistantThreadMock).toHaveBeenCalledWith(expect.objectContaining({ mode: 'budget_review', pinnedMonth: null, pinnedYear: now.year - 1 }));
+        const [, answer] = appendAssistantMessageMock.mock.calls[1];
+        expect(answer).toMatchObject({ role: 'assistant', mode: 'budget_review', content: CONTENT, budgetReview: TABLE, routeReading: { route: { ...REVIEW_ROUTE, confidence: 1 }, source: 'override' } });
+        expect(markBudgetReviewedMock).toHaveBeenCalledWith('user-1', now.year - 1);
+        expect(updateAssistantThreadMetadataMock).toHaveBeenCalledWith('thread-1', expect.objectContaining({ mode: 'budget_review', pinnedYear: now.year - 1, lastMessagePreview: TABLE.verdict }));
+      });
+
+      it('a failed mark is logged and still ends in done', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        markBudgetReviewedMock.mockRejectedValue(new Error('write refused'));
+        const events = readEvents(await (await streamRequest({ mode: 'auto', route: REVIEW_ROUTE })).text());
+        expect(events.at(-1)?.type).toBe('done');
+        expect(error.mock.calls.some((call) => call[0] === '[budget-review] mark failed:')).toBe(true);
+        error.mockRestore();
+      });
+
+      it('a failed read of the review ends on the error event, with no answer stored and no year marked', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        answerBudgetReviewMock.mockRejectedValue(new Error('firestore down'));
+        const events = readEvents(await (await streamRequest({ mode: 'auto', route: REVIEW_ROUTE })).text());
+        expect(events.at(-1)).toEqual({ type: 'error', error: "Errore durante la generazione della risposta dell'assistente.", retryable: false });
+        expect(markBudgetReviewedMock).not.toHaveBeenCalled();
+        expect(appendAssistantMessageMock).toHaveBeenCalledTimes(1);
+        error.mockRestore();
+      });
+
+      it('refuses the demo with 403 before the thread, the router and the review', async () => {
+        vi.stubEnv('NEXT_PUBLIC_DEMO_USER_ID', 'demo-uid');
+        verifyIdTokenMock.mockResolvedValue({ uid: 'demo-uid' });
+        const response = await streamRequest({ mode: 'auto', userId: 'demo-uid', route: REVIEW_ROUTE });
+        expect(response.status).toBe(403);
+        await expect(response.json()).resolves.toEqual({ error: 'Non disponibile in demo' });
+        expect(getAssistantThreadMock).not.toHaveBeenCalled();
+        expect(createAssistantThreadMock).not.toHaveBeenCalled();
+        expect(answerBudgetReviewMock).not.toHaveBeenCalled();
+        vi.unstubAllEnvs();
+      });
+
+      it('a store failure while creating the thread answers its own status, as in every mode', async () => {
+        const { AssistantStoreError } = await vi.importActual<typeof import('@/lib/server/assistant/store')>('@/lib/server/assistant/store');
+        createAssistantThreadMock.mockRejectedValue(new AssistantStoreError(404, 'Conversazione non trovata'));
+        vi.mocked(isAssistantStoreError).mockImplementationOnce((error: unknown) => error instanceof AssistantStoreError);
+
+        const response = await streamRequest({ mode: 'auto', route: REVIEW_ROUTE });
+        expect(response.status).toBe(404);
+        await expect(response.json()).resolves.toEqual({ error: 'Conversazione non trovata' });
+        expect(answerBudgetReviewMock).not.toHaveBeenCalled();
+      });
+
+      it('after an answer read as a review the router reads the next message on its own words', async () => {
+        getAssistantThreadDetailMock.mockResolvedValue({
+          thread: {},
+          messages: [
+            { id: 'm1', role: 'user', content: 'Rivediamo i budget' },
+            { id: 'm2', role: 'assistant', content: CONTENT, routeReading: { route: { ...REVIEW_ROUTE, confidence: 0.95 }, source: 'router' } },
+          ],
+        });
+        await (await streamRequest({ mode: 'auto', threadId: 'thread-1', prompt: 'e le Vacanze?' })).text();
+        expect(routeAssistantMessageMock).toHaveBeenCalledTimes(1);
+        expect(routeAssistantMessageMock.mock.calls[0][0].previous).toBeNull();
+      });
     });
   });
 });

@@ -6,7 +6,8 @@
  * Seen RED on purpose: `intent === 'chat' ||` written `intent === 'register' ||` (it type-checks)
  * fails «a free question may carry any period»; `chatContext: 'none'` hard-coded in
  * `routeToSelection` fails the chat rows; without the register coercion in `parseRouterToolInput`
- * a Registra reading keeps its month and its web flag.
+ * a Registra reading keeps its month and its web flag. The yearly budget review (2026-12) seen RED
+ * with its line in `parseRouterToolInput` dropped (the router's year let through).
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -68,6 +69,14 @@ describe('checkRouteConsistency — each analysis has its own period, Registra n
     expect(checkRouteConsistency(route('register', NONE, true), TODAY)).toBe(false);
     expect(checkRouteConsistency(route('chat', NONE, true), TODAY)).toBe(true);
   });
+
+  it('accepts the budget review only on last year, and never with the web', () => {
+    expect(checkRouteConsistency(route('budget_review', YEAR), TODAY)).toBe(true);
+    expect(checkRouteConsistency(route('budget_review', { kind: 'year', year: 2026 }), TODAY), 'this year').toBe(false);
+    expect(checkRouteConsistency(route('budget_review', { kind: 'year', year: 2024 }), TODAY), 'two years ago').toBe(false);
+    expect(checkRouteConsistency(route('budget_review', MONTH), TODAY), 'a month').toBe(false);
+    expect(checkRouteConsistency(route('budget_review', YEAR, true), TODAY), 'the web').toBe(false);
+  });
 });
 
 describe('parseRouterToolInput — the model\'s tool input as a route', () => {
@@ -105,6 +114,23 @@ describe('parseRouterToolInput — the model\'s tool input as a route', () => {
     expect(parseRouterToolInput({ ...base, intent: 'register', periodKind: 'month', year: 2026, month: 10 }, TODAY))
       .toEqual({ intent: 'register', period: NONE, webSearch: false, confidence: 0.9 });
   });
+
+  it('reads the budget review on last year whatever period the model gave, and never with the web', () => {
+    const review = { intent: 'budget_review', period: YEAR, webSearch: false, confidence: 0.9 };
+    for (const input of [
+      { intent: 'budget_review', periodKind: 'year', year: 2026, webSearch: true },
+      { intent: 'budget_review', periodKind: 'year', year: 2019 },
+      { intent: 'budget_review', periodKind: 'year' },
+      { intent: 'budget_review', periodKind: 'month' },
+      { intent: 'budget_review', periodKind: 'month', year: 2026, month: 10 },
+      { intent: 'budget_review', periodKind: 'none' },
+      { intent: 'budget_review', periodKind: 'history' },
+    ]) {
+      expect(parseRouterToolInput({ ...base, ...input }, TODAY), JSON.stringify(input)).toEqual(review);
+    }
+    expect(parseRouterToolInput({ ...base, intent: 'budget_review', periodKind: 'none' }, { year: 2027, month: 1 })?.period)
+      .toEqual({ kind: 'year', year: 2026 });
+  });
 });
 
 describe('routeToSelection — a reading as today\'s request fields', () => {
@@ -114,6 +140,7 @@ describe('routeToSelection — a reading as today\'s request fields', () => {
     [route('ytd_analysis', YTD), { mode: 'ytd_analysis' }],
     [route('history_analysis', HISTORY), { mode: 'history_analysis' }],
     [route('register', NONE), { mode: 'register' }],
+    [route('budget_review', YEAR), { mode: 'budget_review', year: 2025 }],
     [route('chat', NONE), { mode: 'chat', chatContext: 'none' }],
     [route('chat', MONTH), { mode: 'chat', chatContext: 'month', month: { year: 2026, month: 10 } }],
     [route('chat', YEAR), { mode: 'chat', chatContext: 'year', year: 2025 }],
@@ -157,6 +184,10 @@ describe('routeToChooserDraft ∘ chooserDraftToOverride — the chooser round-t
       kind: 'question', period: 'none', month: { year: 2026, month: 10 }, year: 2026, webSearch: false,
     });
     expect(routeToChooserDraft(route('chat', NONE), { year: 2027, month: 1 }).month).toEqual({ year: 2026, month: 12 });
+  });
+
+  it('opens the budget review as a question with no period: its own year is never a chat\'s', () => {
+    expect(routeToChooserDraft(route('budget_review', YEAR), TODAY)).toMatchObject({ kind: 'question', period: 'none', webSearch: false });
   });
 
   it('is null for an analysis without a period: «Rileggi» stays off', () => {

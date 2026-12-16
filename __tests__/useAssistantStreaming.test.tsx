@@ -20,6 +20,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: toastErrorMock } })
 import { useAssistantStreaming } from '@/lib/hooks/useAssistantStreaming';
 import { queryKeys } from '@/lib/query/queryKeys';
 import type {
+  AssistantBudgetReview,
   AssistantMessage,
   AssistantRegisterSummary,
   AssistantRouteOverride,
@@ -200,6 +201,29 @@ describe('useAssistantStreaming — the reading of a turn', () => {
     expect(assistant.mode).toBe('month_analysis');
     expect(assistant.routeReading).toEqual(ROUTER);
     expect(user.routeReading).toBeUndefined();
+  });
+
+  // The yearly budget review (2026-12): the table travels on `done` and stays on the answer.
+  // Seen RED with the `budgetReview` spread dropped from the done handler.
+  it('a `done` event with `budgetReview` leaves the table on the answer', async () => {
+    const REVIEW: AssistantRouteReading = { route: { intent: 'budget_review', period: { kind: 'year', year: 2025 }, webSearch: false, confidence: 0.9 }, source: 'router' };
+    const TABLE: AssistantBudgetReview = {
+      year: 2025, verdict: 'Nel 2025 1 budget su 1 da alzare.', closing: [],
+      cards: [{ ref: 'b1', kind: 'change', label: 'Alimentari Okapi', period: 'monthly', target: 460, move: 'Da 400 € a 460 € al mese', reason: 'Il motivo.', itemId: 'item-1', currentAmount: 400, direction: 'raise' }],
+    };
+    authenticatedFetchMock.mockImplementation(async () => sseResponse([
+      { type: 'meta', threadId: 'thread-1', title: 'Revisione budget · 2025' },
+      { type: 'route', reading: REVIEW },
+      { type: 'text', text: 'La revisione.' },
+      { type: 'done', threadId: 'thread-1', messageId: 'msg-1', webSearchUsed: false, content: 'La revisione.', followUps: [], budgetReview: TABLE },
+    ]));
+    const { result } = setup();
+    await act(async () => {
+      await result.current.submit('Rivediamo i budget');
+    });
+    const assistant = result.current.renderedMessages.at(-1);
+    expect(assistant?.mode).toBe('budget_review');
+    expect(assistant?.budgetReview).toEqual(TABLE);
   });
 
   it('«Rigenera» re-sends the route that was passed', async () => {

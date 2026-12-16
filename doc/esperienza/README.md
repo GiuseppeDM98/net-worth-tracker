@@ -469,7 +469,7 @@ commit of its own:
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 07 | [Budget review, the Assistente's mode](ESP-07-revisione-budget-assistente.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
+| 07 | [Budget review, the Assistente's mode](ESP-07-revisione-budget-assistente.md) | Opus 5.5 · medium | L | implemented (2026-12-16) · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
 | 08 | [Budget review, the card](ESP-08-revisione-budget-card.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 9 rilievi, 0 decisioni |
 | 09 | [Budget review, the invites](ESP-09-revisione-budget-inviti.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 1 decisione |
 | 10 | [The AI's note, the rule](ESP-10-nota-ai-regola.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |

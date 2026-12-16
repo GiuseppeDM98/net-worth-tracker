@@ -215,7 +215,9 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
   against its own average (matched by ID: a rename keeps the history), what rose, what is new, the subcategories with
   four rows or more («Voci che si ripetono»), the largest rows, the committed total (rows of a series or an
   instalment plan, whatever their type). The verdict (`describeReviewVerdict`), every tile and the cuts' closing
-  line are code; the model writes only the cut cards.
+  line are code; the model writes only the cut cards. The yearly budget review in the Assistente (2026-12-16) is the
+  second surface built this way, and the first whose prose is checked: each sentence passes a code gate on its
+  proposal's numbers and direction or is dropped (doc/guide/revisione-budget.md § L'Assistente).
 - **The cuts close on what their sum weighs** (owner, 2026-12-07; `describeCutsClosing`, two parts): `total`, «In
   tutto: 180 € al mese, 2160 € in un anno, il 9% delle spese di ottobre.» — the sum against the month's spending — and
   `effect`, «Con questi tagli avresti messo da parte 1380 € invece di 1200 €, il 15% in più: il tasso di risparmio

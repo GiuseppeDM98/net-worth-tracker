@@ -85,11 +85,12 @@ import { FieldPath, Timestamp } from 'firebase-admin/firestore';
 import {
   ASSISTANT_THREADS_PAGE_SIZE,
   appendAssistantMessage,
+  buildThreadTitleFromPrompt,
   getAssistantThreadDetail,
   listAssistantThreads,
   setAssistantMessageProposal,
 } from '@/lib/server/assistant/store';
-import type { AssistantRouteReading } from '@/types/assistant';
+import type { AssistantBudgetReview, AssistantRouteReading } from '@/types/assistant';
 
 const OWNER = 'owner-1';
 
@@ -246,5 +247,53 @@ describe('the route reading on a message, and the thread\'s last 100 messages (2
     }
     const detail = await getAssistantThreadDetail('t000', OWNER);
     expect(detail.messages.map((m) => m.content)).toEqual(Array.from({ length: 100 }, (_, i) => `messaggio ${i + 2}`));
+  });
+});
+
+// The yearly budget review (2026-12): its thread is named by the Italian year it reviews, its table
+// travels on the message and comes back only when it has its shape. Seen RED with the year read in
+// the process zone (`now.getFullYear()`): under TZ=UTC the title read «· 2025».
+describe('the yearly budget review on a thread and its message (2026-12)', () => {
+  const TABLE: AssistantBudgetReview = {
+    year: 2026,
+    verdict: 'Nel 2026 2 budget su 3 restano come sono: 1 da alzare.',
+    cards: [
+      { ref: 'b1', kind: 'change', label: 'Alimentari Okapi', period: 'monthly', target: 460, move: 'Da 400 € a 460 € al mese', reason: 'Il motivo del codice.', itemId: 'item-1', currentAmount: 400, direction: 'raise' },
+      { ref: 'b2', kind: 'new', label: 'Palestra Fenicottero', period: 'annual', target: 600, move: 'Nuovo budget: 600 € all’anno', reason: 'Spesa ricorrente senza budget.', categoryId: 'cat-1' },
+    ],
+    closing: ['In linea con il 2026: Casa e Trasporti.'],
+  };
+
+  beforeEach(() => {
+    threads.clear();
+    messages.clear();
+    messageSetMock.mockReset().mockResolvedValue(undefined);
+    seedThreads(1);
+  });
+
+  it('names the thread by the last closed Italian year: at 00:30 of 1 January 2027 in Rome it is 2026', () => {
+    expect(buildThreadTitleFromPrompt('Rivediamo i budget', 'budget_review', new Date('2026-12-31T23:30:00Z'))).toBe('Revisione budget · 2026');
+    expect(buildThreadTitleFromPrompt('Rivediamo i budget', 'budget_review', new Date('2026-12-16T12:00:00Z'))).toBe('Revisione budget · 2025');
+  });
+
+  it('writes the table on the message and reads it back', async () => {
+    await appendAssistantMessage('t000', { userId: OWNER, role: 'assistant', content: 'La revisione.', mode: 'budget_review', budgetReview: TABLE });
+    const written = messageSetMock.mock.calls[0][0];
+    expect(written.budgetReview).toEqual(TABLE);
+
+    messages.set('t000/msg-1', { ...written, createdAt: new Date(Date.UTC(2026, 11, 1, 10)) });
+    const detail = await getAssistantThreadDetail('t000', OWNER);
+    expect(detail.messages.find((m) => m.id === 'msg-1')?.budgetReview).toEqual(TABLE);
+  });
+
+  it('drops a stored table of the wrong shape and keeps the message with its content', async () => {
+    messages.set('t000/msg-2', {
+      userId: OWNER, role: 'assistant', content: 'La revisione in parole.', createdAt: new Date(Date.UTC(2026, 11, 1, 11)), mode: 'budget_review',
+      budgetReview: { year: '2026', cards: 'nessuna' },
+    });
+    const detail = await getAssistantThreadDetail('t000', OWNER);
+    const message = detail.messages.find((m) => m.id === 'msg-2');
+    expect(message?.content).toBe('La revisione in parole.');
+    expect(message).not.toHaveProperty('budgetReview');
   });
 });

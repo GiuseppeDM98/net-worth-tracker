@@ -24,6 +24,7 @@ const monthName = (month: number) => MONTH_NAMES[month - 1].toLowerCase();
 /** «analisi di ottobre 2026», «domanda libera, sui dati di oggi», «un movimento da registrare». */
 export function describeRoute({ intent, period }: AssistantRouteOverride): string {
   if (intent === 'register') return 'un movimento da registrare';
+  if (intent === 'budget_review' && period.kind === 'year') return `revisione dei budget del ${period.year}`;
   if (intent === 'month_analysis' && period.kind === 'month') {
     return `analisi di ${monthName(period.month)} ${period.year}`;
   }
@@ -116,6 +117,9 @@ function openedPeriod({ intent, period }: AssistantRouteOverride): string | null
  */
 export function buildWaitingPhrases(reading: AssistantRouteReading | null | undefined, status: AssistantWaitingStatus): string[] {
   if (status === 'searching') return ['Sto cercando sul web…', 'Leggo i risultati…'];
+  // The review's own steps hold through `computing` (the read and the rule) and `writing` (the model's sentences).
+  if (reading?.route.intent === 'budget_review') return ['Apro i budget…', "Rileggo le spese dell'anno…", 'Preparo le proposte…'];
+
   // The tools at work on the user's data (2026-11-26): true whatever the reading.
   if (status === 'computing') return ['Faccio i conti sui tuoi dati…', 'Controllo le cifre…'];
   if (!reading) return ['Sto leggendo la domanda…'];

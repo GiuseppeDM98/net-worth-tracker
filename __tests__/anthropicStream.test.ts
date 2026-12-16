@@ -248,6 +248,34 @@ describe('streamAssistantResponse — Registra (2026-11)', () => {
   });
 });
 
+// The yearly budget review (2026-12) has its own pipeline (stream/route.ts › budgetReviewResponse):
+// reached here by mistake, the mode throws before any request. Seen RED with the throw dropped from
+// `buildPrompt` (the chat's prompt was sent).
+describe('streamAssistantResponse — the yearly budget review is not its mode', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function* empty() {}
+
+  it('never reaches the model and ends on its error path', async () => {
+    const create = vi.spyOn(Anthropic.Beta.Messages.prototype, 'create').mockResolvedValue(empty() as never);
+    const stream = vi.spyOn(Anthropic.Beta.Messages.prototype, 'stream');
+
+    await expect(streamAssistantResponse({
+      mode: 'budget_review',
+      prompt: 'Rivediamo i budget',
+      contextBundle: null,
+      preferences,
+      enableWebSearch: false,
+      onStatus: vi.fn(),
+      onText: vi.fn(),
+    })).rejects.toThrow('budget_review has its own pipeline');
+    expect(stream).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
 // The status says what the server is doing NOW (owner, 2026-11-16: an answer stood still for a minute
 // on its first sentence while the model searched the web, and the status never came back to writing).
 describe('streamAssistantResponse — the status follows the stream', () => {

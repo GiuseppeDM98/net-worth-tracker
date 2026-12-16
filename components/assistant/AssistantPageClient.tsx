@@ -106,7 +106,7 @@ const SKELETON_CELLS: TileSkeletonCell[] = [
 ];
 
 /** The modes in a fixed order, Registra last: the companion slides forward to a later one. */
-const MODE_ORDER: AssistantMode[] = ['month_analysis', 'year_analysis', 'ytd_analysis', 'history_analysis', 'chat', 'register'];
+const MODE_ORDER: AssistantMode[] = ['month_analysis', 'year_analysis', 'ytd_analysis', 'history_analysis', 'chat', 'budget_review', 'register'];
 
 /** `?thread=<id>` as the URL's record of the open conversation: written, never navigated (no re-render, no history entry). */
 function writeThreadParam(threadId: string | undefined) {
@@ -130,6 +130,8 @@ const REGISTER_ROUTE: AssistantRouteOverride = { intent: 'register', period: { k
  * the message does not say its period.
  */
 function modeToRoute({ mode, monthContext }: Pick<AssistantMessage, 'mode' | 'monthContext'>): AssistantRouteOverride | undefined {
+  // A review is never re-sent as a route: a reply is read by the router on its own words.
+  if (mode === 'budget_review') return undefined;
   if (mode === 'register') return REGISTER_ROUTE;
   if (mode === 'chat') return { intent: 'chat', period: { kind: 'none' }, webSearch: false };
   if (mode === 'ytd_analysis') return { intent: mode, period: { kind: 'ytd' }, webSearch: false };
@@ -247,8 +249,9 @@ export function AssistantPageClient({ assistantConfigured }: AssistantPageClient
   const previewMode = displayMode;
   const previewMonth = pinnedMonth;
   const previewYear = pinnedYear;
-  // A free question with no period: the verdict and the first tile read the Panoramica's payload.
-  const isNoContext = previewMode === 'chat';
+  // A free question with no period, and the budget review: the verdict and the first tile read the
+  // Panoramica's payload («Patrimonio oggi»).
+  const isNoContext = previewMode === 'chat' || previewMode === 'budget_review';
 
   // Fetch the context bundle whenever a period is selected and no SSE bundle is active.
   // SSE bundle always takes priority over the fetched one. Free (chat) mode has no

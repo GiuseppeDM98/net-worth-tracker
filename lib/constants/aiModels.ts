@@ -16,7 +16,7 @@
  * that needs a different model changes its own line and leaves the others alone.
  *
  * WARNING (Checklist Comment): every call reads content blocks by `type`; the three prose
- * surfaces send `thinking: { type: 'adaptive' }` with an `effort` (`high`, Sonnet 5.5's default,
+ * surfaces and the budget review send `thinking: { type: 'adaptive' }` with an `effort` (`high`, Sonnet 5.5's default,
  * kept without an effort sweep: owner's decision of 2026-10-23; the Assistente on Opus 5.5 at
  * `medium`, that model's default, since 2026-11-25), the memory
  * extraction and the Assistente's router (`lib/server/assistant/router.ts`) send neither and force
@@ -29,7 +29,10 @@
  * only some declines, so every prose surface still reads `stop_reason` and says so — the
  * assistant (`REFUSAL_NOTICE`), Rendimenti's analysis (an `{ error }` before `[DONE]`, for a
  * refusal and for a `max_tokens` cut alike) — and the emails drop any comment that did not end on
- * `end_turn`. A new surface on these models owes the same branch.
+ * `end_turn`. A new surface on these models owes the same branch. The yearly budget review
+ * (`BUDGET_REVIEW_MODEL`, `lib/server/assistant/budgetReviewComments.ts`, 2026-12-16) is one of the
+ * Sonnet 5.5 calls: adaptive thinking, effort `high`, a `json_schema` format, `stop_reason` read
+ * (only `end_turn` with the format counts; anything else keeps code's reasons alone).
  */
 
 /**
@@ -57,6 +60,9 @@ export const ASSISTANT_MODEL = 'claude-opus-5-5';
  * call under Vercel's 300 s.
  */
 export const EMAIL_ANALYSIS_MODEL = 'claude-sonnet-5-5';
+
+/** The sentences of the yearly budget review (2026-12): short prose beside figures code computed. */
+export const BUDGET_REVIEW_MODEL = 'claude-sonnet-5-5';
 
 /** Structured extraction (assistant memory): a small, fast model on purpose. */
 export const MEMORY_EXTRACTION_MODEL = 'claude-haiku-5-5';

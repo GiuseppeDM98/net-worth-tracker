@@ -724,4 +724,10 @@ describe('Registra — the verdict and the panel (2026-11)', () => {
       '4 messaggi; le righe proposte si scrivono solo su Conferma.',
     );
   });
+
+  it('says what the yearly budget review reads (2026-12)', () => {
+    expect(plain(describeConversation({ messageCount: 2, question: '', periodLabel: null, webSearchUsed: false, mode: 'budget_review' }))).toBe(
+      "2 messaggi; la revisione usa le spese dell'anno chiuso.",
+    );
+  });
 });
