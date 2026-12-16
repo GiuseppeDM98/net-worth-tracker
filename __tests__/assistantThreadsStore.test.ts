@@ -196,6 +196,19 @@ describe('setAssistantMessageProposal — the outcome of a card on its message (
     // A message with no card carries no `proposals` key at all.
     expect(detail.messages.find((message) => message.id === 'msg-0')).not.toHaveProperty('proposals');
   });
+
+  it('reads back the amount a budget card wrote, and no amount key on an outcome without one', async () => {
+    const at = Timestamp.fromDate(new Date(Date.UTC(2026, 10, 1, 10, 5)));
+    messages.set('t000/msg-1', {
+      ...messages.get('t000/msg-1'),
+      proposals: { 'budget:0': { status: 'written', writtenIds: ['item-1'], amount: 450, at }, 'budget:1': { status: 'written', writtenIds: ['item-2'], at } },
+    });
+
+    const detail = await getAssistantThreadDetail('t000', OWNER);
+    const proposals = detail.messages.find((message) => message.id === 'msg-1')?.proposals;
+    expect(proposals?.['budget:0']).toEqual({ status: 'written', writtenIds: ['item-1'], amount: 450, at: at.toDate() });
+    expect(proposals?.['budget:1']).not.toHaveProperty('amount');
+  });
 });
 
 // The reading of a message sent with mode 'auto' (2026-11), stored on the ASSISTANT message only.

@@ -140,6 +140,7 @@ function mapProposals(raw: Record<string, DocumentData>): Record<string, Assista
         ...(state.writtenIds ? { writtenIds: state.writtenIds } : {}),
         ...(state.answer !== undefined ? { answer: state.answer } : {}),
         ...(state.month ? { month: state.month } : {}),
+        ...(typeof state.amount === 'number' ? { amount: state.amount } : {}),
         at: toDate(state.at),
       },
     ])

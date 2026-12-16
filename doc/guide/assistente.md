@@ -416,8 +416,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `COSTUME_GENERATED_FILL_CLASS` — `bg-muted/40` in every theme but Egeo, where the fill is the card so the AI accent
   stays over 4,5:1 — and their boxes, the preferences' rows and the route chooser's are frames (doc/guide/temi.md § Il costume).
 - **Messages are flat** (`AssistantStreamingResponse`): the user's in a `bg-muted/40` sub-tile, the assistant's full-width prose;
-  the proposal cards (`GoalProposalCard`, `ExpenseProposalCard`, `TradeProposalCard` since 2026-11-30) are blocks with the AI accent (DESIGN.md → The
-  AI-Accent Rule), never a card in the tile; `MARKDOWN_COMPONENTS` stays module-level: the shared
+  the proposal cards (`GoalProposalCard`, `ExpenseProposalCard`, `TradeProposalCard` since 2026-11-30, the asset card, the
+  question card, and since 2026-12-16 the sixth, the yearly budget review's `BudgetReviewAnswer`) are blocks with the AI accent (DESIGN.md → The
+  AI-Accent Rule), never a card in the tile. The review's cards are the only ones that are not fenced blocks: they are drawn
+  from the table on the message (`budgetReview`) IN PLACE of its Markdown, lazily, the Markdown as the fallback; their
+  outcome key is `budget:N`, N the card's rank in the table, and a written one stores the `amount` it wrote
+  (doc/guide/revisione-budget.md § La card); `MARKDOWN_COMPONENTS` stays module-level: the shared
   `MARKDOWN_PROSE_COMPONENTS` (`components/ui/markdown-prose.tsx`, 2026-11-25) plus the `pre` of the cards. The app has
   no typography plugin: a `prose` class styles nothing (until 2026-11-25 a list had no bullets and a heading the body's
   size), so every element the model writes takes its classes there; a heading keeps the body's colour. The

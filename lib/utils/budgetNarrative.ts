@@ -27,6 +27,7 @@
 import type { Narrative, NarrativeSegment, PageVerdictModel } from '@/lib/utils/narrative';
 import type { BudgetAlert, BudgetKind, BudgetPeriod, BudgetRiskSummary } from '@/types/budget';
 import type { BudgetReview, BudgetReviewLine, BudgetReviewNewLine, BudgetReviewProposal } from '@/lib/utils/budgetReview';
+import type { BudgetReviewApplyResult } from '@/lib/utils/budgetReviewApply';
 import { OVERALL_BUDGET_KEY, type BudgetAllocationValidation } from '@/lib/utils/budgetUtils';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { BUDGET_SECTION_IDS, type AnnualBudgetSummary, type BudgetSectionId, type CeilingSummary, type IncomeTargetSummary, type SpendingHistory } from '@/lib/utils/budgetSummary';
@@ -826,4 +827,17 @@ export function describeBudgetReviewClosing(review: BudgetReview): string[] {
 /** On 1–3 January: «La revisione del 2026 si apre il 4 gennaio, dopo le email di dicembre.» */
 export function describeBudgetReviewTooEarly(year: number): string {
   return `La revisione del ${year} si apre il 4 gennaio, dopo le email di dicembre.`;
+}
+
+/** What a review card says instead of «Conferma» when its proposal can no longer be applied. */
+export function describeBudgetReviewRefusal(result: Exclude<BudgetReviewApplyResult, { status: 'ok' }>, period: BudgetPeriod): string {
+  if (result.status === 'gone') return 'Questo budget non è più nella scheda Budget: la proposta non si applica.';
+  if (result.status === 'changed') return `L'importo è cambiato dopo la revisione: oggi è ${euro(result.currentAmount)} ${perPeriod(period)}. Chiedi una nuova revisione.`;
+  if (result.status === 'exists') return 'La categoria ha già un budget: lo trovi nella scheda Budget.';
+  return 'I budget mensili superano già il tetto del mese: sistemali nella scheda Budget, poi torna qui.';
+}
+
+/** «Budget portato a 450 € al mese» · «Budget creato: 180 € al mese». */
+export function describeBudgetReviewWritten(kind: 'change' | 'new', amount: number, period: BudgetPeriod): string {
+  return kind === 'new' ? `Budget creato: ${euro(amount)} ${perPeriod(period)}` : `Budget portato a ${euro(amount)} ${perPeriod(period)}`;
 }

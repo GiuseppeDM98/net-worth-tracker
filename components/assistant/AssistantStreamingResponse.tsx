@@ -100,6 +100,12 @@ const LazyTradeProposalBlock = lazyComponent(() => import('@/components/assistan
 const TRADE_CARD_FALLBACK = <div aria-hidden="true" className={cn('my-3 h-40 border border-border', COSTUME_FRAME_RADIUS_CLASS)} />;
 /** The account, property, pension fund and loan card (2026-12-01): on demand too, the same frame. */
 const LazyAssetProposalBlock = lazyComponent(() => import('@/components/assistant/AssetProposalCard').then((m) => m.AssetProposalBlock));
+/**
+ * The yearly budget review's answer: the verdict, a card per proposal, the closing lines, drawn from the table
+ * stored on the message — never from fenced blocks. On demand like the trade card; until the chunk arrives the
+ * answer's own Markdown stays on screen.
+ */
+const LazyBudgetReviewAnswer = lazyComponent(() => import('@/components/assistant/BudgetReviewAnswer').then((m) => m.BudgetReviewAnswer));
 
 function MarkdownPre({ children, node }: React.ComponentProps<'pre'> & ExtraProps) {
   const { blocks, mode } = useMessageBlocks();
@@ -272,20 +278,28 @@ export function AssistantStreamingResponse({
                           recordProposal(message.id, message.threadId === 'pending' ? (threadId ?? 'pending') : message.threadId, key, state)
                         }
                       >
-                        <MessageQuestionsProvider
-                          // The MESSAGE's mode, as the expense card's gate: two cards on a registration, one elsewhere.
-                          blocks={readAssistantQuestionBlocks(message.content, message.mode)}
-                          answerable={isAnswerableQuestionMessage(message, lastAssistantMessageId, streamingMessageId)}
-                        >
-                          <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={MARKDOWN_COMPONENTS}
+                        {message.mode === 'budget_review' && message.budgetReview ? (
+                          // The review replaces the Markdown for this one mode (the Markdown holds the same review as text).
+                          <LazyBudgetReviewAnswer
+                            table={message.budgetReview}
+                            fallback={<ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{message.content}</ReactMarkdown>}
+                          />
+                        ) : (
+                          <MessageQuestionsProvider
+                            // The MESSAGE's mode, as the expense card's gate: two cards on a registration, one elsewhere.
+                            blocks={readAssistantQuestionBlocks(message.content, message.mode)}
+                            answerable={isAnswerableQuestionMessage(message, lastAssistantMessageId, streamingMessageId)}
                           >
-                            {/* An answer that never got its `done` (interrupted, or ended on an error) keeps
-                                its local id and the raw text: its tail is hidden here. */}
-                            {message.id.startsWith('local-') ? visibleAnswerText(message.content) : message.content}
-                          </ReactMarkdown>
-                        </MessageQuestionsProvider>
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={MARKDOWN_COMPONENTS}
+                            >
+                              {/* An answer that never got its `done` (interrupted, or ended on an error) keeps
+                                  its local id and the raw text: its tail is hidden here. */}
+                              {message.id.startsWith('local-') ? visibleAnswerText(message.content) : message.content}
+                            </ReactMarkdown>
+                          </MessageQuestionsProvider>
+                        )}
                       </MessageIdProvider>
                     ) : (
                       <span className="italic text-muted-foreground">…</span>

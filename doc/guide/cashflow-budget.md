@@ -147,6 +147,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   mark, doc/guide/revisione-budget.md § I dati) is read, never edited, and carried through every save: the full
   replace would erase it. Pinned by `__tests__/useBudgetConfig.test.tsx`, each case seen red with its mutation; the
   tab's notice by `__tests__/budgetTab.readFailure.test.tsx` (it wins over a failed expenses read too).
+- **The second writer of `budgets/{ownerId}`** (2026-12-16): the yearly review's card in the Assistente
+  (`components/assistant/BudgetReviewAnswer.tsx`, doc/guide/revisione-budget.md § La card). It re-reads the document
+  (`fetchQuery` on this key), applies ONE proposal and saves the whole list with `overallMonthlyAmount` (lifted only
+  as a raise's consequence), `alertsEnabled`, `alertThresholds` and `reviewedYear` as read; it never reconciles, and
+  INVALIDATES the key (the tab re-seeds from it when no edit waits). It bypasses `BudgetItemDialog`'s headroom check
+  and `useBudgetConfig`'s `validateBudgetAllocation`: the applier decides the ceiling itself.
 - **GOTCHA**: never reconcile items against `categories` while `categories.length === 0` (they load async) — every
   category budget is dropped as an orphan and a later edit can persist the empty set.
 - **The Assistente's `budget_stato` tool measures with the functions of `budgetUtils.ts`** (2026-11-26): the same
@@ -184,7 +190,9 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
 
 - **Two windows editing the budgets still overwrite each other** (2026-12-16): each form saves its own list whole
   and the last writer wins; a form re-seeds from a fresher read only while it has no edit waiting, so the other
-  window's change shows after a reload, or is overwritten by the next edit here. Not planned.
+  window's change shows after a reload, or is overwritten by the next edit here. Not planned. The same holds for
+  a review card confirmed while a Budget tab is open in another window: that tab's next autosave overwrites the
+  card's write (2026-12-16).
 - **The seed's stamp is a time** (2026-12-16): `useBudgetConfig` re-seeds when `dataUpdatedAt` changes, so a
   refetch answered in the same millisecond as the previous read would not re-seed. A real second read is always
   later; a test that invalidates right after the seed waits a few ms first (`__tests__/useBudgetConfig.test.tsx`).
