@@ -38,3 +38,9 @@ export function ColorThemeProvider({ children }: { children: ReactNode }) {
 export function useColorTheme() {
   return useContext(ColorThemeContext);
 }
+
+// The stories render outside the dashboard: no costume may be worn, as in the real context.
+export const useCostumeScope = (): boolean => false;
+
+const NO_SCOPE_PROPS: Readonly<{ 'data-costume-scope'?: '' }> = Object.freeze({});
+export const useCostumeScopeProps = () => NO_SCOPE_PROPS;

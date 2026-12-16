@@ -7,7 +7,8 @@
  * fetched via adminDb.
  */
 
-import { Asset, isLoanAsset, MonthlySnapshot } from '@/types/assets';
+import { Asset, isCashAccount, isLoanAsset, MonthlySnapshot } from '@/types/assets';
+import type { Expense } from '@/types/expenses';
 import { GoalAssetAssignment, GoalPriority, InvestmentGoal } from '@/types/goals';
 import {
   DashboardOverviewCostDriver,
@@ -28,8 +29,13 @@ import {
   pensionPaidInAcross,
   pensionPaidInBetween,
   tradeAwarePriceEffect,
+  tradeMoneyIn,
   type MonthFlows,
+  type PendingCashflow,
+  type UnexplainedChange,
 } from '@/lib/utils/marketEffect';
+import { appliedBalanceEffectsOf, balanceEffectsOf } from '@/lib/utils/cashSettlement';
+import { getItalyDateIso, isItalyDayAfter } from '@/lib/utils/dateHelpers';
 import type { PensionContribution } from '@/types/pension';
 import type { AssetTransaction } from '@/types/assetTransactions';
 
@@ -266,7 +272,8 @@ export function computeMarketEffect(
 export function computeMonthFlows(
   assets: Asset[],
   previousSnapshot: MonthlySnapshot | null,
-  pension?: PensionMarketInput
+  pension?: PensionMarketInput,
+  cashflow?: { rows: Expense[]; trades: AssetTransaction[]; now: Date }
 ): MonthFlows | null {
   const previousRows = previousSnapshot?.byAsset ?? [];
   if (!previousSnapshot || previousRows.length === 0) return null;
@@ -283,7 +290,73 @@ export function computeMonthFlows(
   const realEstateIds = new Set(assets.filter((asset) => asset.type === 'realestate').map((asset) => asset.id));
   const loans = assets.filter(isLoanAsset).map((loan) => ({ id: loan.id, name: loan.name, financedAssetId: loan.financedAssetId }));
   const debts = debtRepaymentsBetween(previousRows, currentRows, loans, realEstateIds);
-  return { pensionPaidIn, debts };
+  if (!cashflow) return { pensionPaidIn, debts };
+
+  const effects = computePriceEffectsByAsset(assets, previousSnapshot, pension, cashflow.trades) ?? new Map<string, number>();
+  return {
+    pensionPaidIn,
+    debts,
+    pending: summarizePendingCashflow(cashflow.rows, cashflow.now),
+    unexplained: splitUnexplainedChange({ assets, previousSnapshot, effects, pensionPaidIn, rows: cashflow.rows, trades: cashflow.trades }),
+  };
+}
+
+/**
+ * The rows the savings already count (dated up to today) whose account has not moved yet. A row
+ * with no account is left out: nothing will ever move for it, so it is not «not yet».
+ */
+export function summarizePendingCashflow(rows: Expense[], now: Date): PendingCashflow {
+  const today = getItalyDateIso(now);
+  const pending: PendingCashflow = { expenses: 0, income: 0, isAllToday: true };
+  for (const row of rows) {
+    // A transfer is in neither the savings nor the total: waiting or not, it opens no gap.
+    if (!row.balancePending || row.type === 'transfer' || isItalyDayAfter(row.date, now)) continue;
+    const delta = balanceEffectsOf(row).reduce((sum, effect) => sum + effect.delta, 0);
+    if (delta === 0) continue;
+    if (row.type === 'income') pending.income += delta;
+    else pending.expenses -= delta;
+    if (getItalyDateIso(row.date) !== today) pending.isAllToday = false;
+  }
+  return pending;
+}
+
+/**
+ * The residual of the month by where it sits. Each asset's change net of its market effect (the
+ * SAME effects the market summed) and of the money known to have entered it: the contributions for
+ * a fund, the trades for an instrument, the transfers already applied for a property. Accounts,
+ * loans and deleted assets are left to the remainder the sentence computes.
+ */
+function splitUnexplainedChange(input: {
+  assets: Asset[];
+  previousSnapshot: MonthlySnapshot;
+  effects: Map<string, number>;
+  pensionPaidIn: number;
+  rows: Expense[];
+  trades: AssetTransaction[];
+}): UnexplainedChange {
+  const previousById = new Map((input.previousSnapshot.byAsset ?? []).map((row) => [row.assetId, row]));
+  const propertyIds = new Set(input.assets.filter((asset) => asset.type === 'realestate').map((asset) => asset.id));
+  const transferredIn = input.rows
+    .filter((row) => row.type === 'transfer')
+    .flatMap(appliedBalanceEffectsOf)
+    .filter((effect) => propertyIds.has(effect.assetId))
+    .reduce((sum, effect) => sum + effect.delta, 0);
+
+  const unexplained: UnexplainedChange = { pension: 0 - input.pensionPaidIn, instruments: 0, properties: 0 - transferredIn };
+  for (const asset of input.assets) {
+    if (isCashAccount(asset) || isLoanAsset(asset)) continue;
+    const previous = previousById.get(asset.id);
+    const effect = input.effects.get(asset.id) ?? 0;
+    if (propertyIds.has(asset.id)) {
+      // Gross on both sides, like the market: the debt on a house is a part of its own.
+      unexplained.properties += asset.quantity * asset.currentPrice - (previous ? previous.quantity * previous.price : 0) - effect;
+      continue;
+    }
+    const change = calculateAssetValue(asset) - (previous?.totalValue ?? 0);
+    if (asset.type === 'pensionFund') unexplained.pension += change - effect;
+    else unexplained.instruments += change - effect - tradeMoneyIn(input.trades.filter((trade) => trade.assetId === asset.id));
+  }
+  return unexplained;
 }
 
 /**

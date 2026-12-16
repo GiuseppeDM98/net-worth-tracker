@@ -819,19 +819,81 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       warn.mockRestore();
     });
 
-    it('pins the source version at 28 and recomputes a summary stored at 27', async () => {
-      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(28);
+    it('pins the source version at 29 and recomputes a summary stored at 28', async () => {
+      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(29);
       const now = new Date('2026-04-15T13:00:00.000Z');
       overviewSummaryDocGetMock.mockResolvedValue({
         exists: true,
         updateTime: STALE_SUMMARY_UPDATE_TIME,
-        data: () => ({ ...storedSummary(now).data(), sourceVersion: 27 }),
+        data: () => ({ ...storedSummary(now).data(), sourceVersion: 28 }),
       });
 
       const result = await getDashboardOverview('user-1', { now });
 
       expect(result.freshness.source).toBe('live_recompute');
       expect(result.flags.snapshotCount).toBe(3);
+    });
+  });
+
+  // Owner, 2026-12-16: the change stood on last evening's snapshot and everything beside it on the live portfolio.
+  describe('the month measured on the live portfolio', () => {
+    const now = new Date('2026-04-15T10:00:00.000Z');
+    const account = (quantity: number) => ({ id: 'cash-1', data: () => ({ ...cashAsset.data(), quantity }) });
+    const snapshotOf = (year: number, month: number, total: number) => ({
+      id: `user-1-${year}-${month}`,
+      data: () => ({
+        userId: 'user-1', year, month, totalNetWorth: total, liquidNetWorth: total, illiquidNetWorth: 0, byAssetClass: {}, assetAllocation: {},
+        byAsset: [{ assetId: 'cash-1', ticker: 'LIQ', name: 'Conto', quantity: total, price: 1, totalValue: total }],
+      }),
+    });
+    const spending = (fields: Record<string, unknown> = {}) => ({
+      id: 'expense-today',
+      data: () => ({ ...salary.data(), type: 'variable', amount: -3000, date: new Date('2026-04-15T08:00:00.000Z'), linkedCashAssetId: 'cash-1', ...fields }),
+    });
+
+    it('counts today\'s spending in the change before the evening snapshot is rewritten', async () => {
+      assetsGetMock.mockResolvedValue({ docs: [account(97000)] });
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(2025, 12, 90000), snapshotOf(2026, 3, 100000), snapshotOf(2026, 4, 100000)] });
+      expensesGetMock.mockResolvedValue({ docs: [spending()] });
+
+      const result = await getDashboardOverview('user-1', { now });
+
+      expect(result.variations.monthly).toEqual({ value: -3000, percentage: -3 });
+      expect(result.monthFlows?.pending).toEqual({ expenses: 0, income: 0, isAllToday: true });
+    });
+
+    it('hands over the row dated today whose account has not moved yet', async () => {
+      assetsGetMock.mockResolvedValue({ docs: [account(100000)] });
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(2026, 3, 100000), snapshotOf(2026, 4, 100000)] });
+      expensesGetMock.mockResolvedValue({ docs: [spending({ balancePending: true })] });
+
+      const result = await getDashboardOverview('user-1', { now });
+
+      expect(result.variations.monthly?.value).toBe(0);
+      expect(result.monthFlows?.pending).toEqual({ expenses: 3000, income: 0, isAllToday: true });
+    });
+
+    it('names no cashflow part when the rows could not be read', async () => {
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(2026, 3, 1000)] });
+      expensesGetMock.mockRejectedValue(new Error('expenses down'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const result = await getDashboardOverview('user-1', { now });
+
+      expect(result.monthFlows).toEqual({ pensionPaidIn: 0, debts: [] });
+      warn.mockRestore();
+    });
+
+    it('keeps the year at 0 for an account whose only snapshot is this month\'s', async () => {
+      const year = new Date().getFullYear(); // calculateYearlyChange reads its own clock
+      assetsGetMock.mockResolvedValue({ docs: [account(5000)] });
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(year, 4, 1000)] });
+      vi.mocked(getItalyMonthYear).mockReturnValue({ month: 4, year });
+
+      const result = await getDashboardOverview('user-1', { now });
+      vi.mocked(getItalyMonthYear).mockReturnValue({ month: 4, year: 2026 });
+
+      expect(result.variations.yearly).toEqual({ value: 0, percentage: 0 });
     });
   });
 

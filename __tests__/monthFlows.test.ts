@@ -8,6 +8,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { Asset, MonthlySnapshot } from '@/types/assets';
+import type { AssetTransaction } from '@/types/assetTransactions';
+import type { Expense } from '@/types/expenses';
 import type { PensionContribution } from '@/types/pension';
 
 // computeMonthFlows reaches calculateAssetValue, whose module imports the client Firebase SDK
@@ -154,5 +156,54 @@ describe('computeMonthFlows', () => {
   it('should name no contribution before they are complete, like the market', () => {
     const previous = makeSnapshot([{ assetId: 'fund', ticker: '', name: 'Fondo', quantity: 10000, price: 1, totalValue: 10000 }]);
     expect(computeMonthFlows([fund], previous, { ...pension, startMonth: '2026-10' })?.pensionPaidIn).toBe(0);
+  });
+});
+
+describe('computeMonthFlows — what the cashflow and the ledger do not explain', () => {
+  const now = new Date('2026-10-15T10:00:00.000Z');
+  const expense = (fields: Partial<Expense>): Expense =>
+    ({ id: 'e', userId: 'u1', type: 'variable', categoryId: 'c', categoryName: 'Casa', amount: -100, currency: 'EUR', date: now, createdAt: now, updatedAt: now, ...fields }) as Expense;
+  const held = (assetId: string, quantity: number, price: number) => ({ assetId, ticker: '', name: assetId, quantity, price, totalValue: quantity * price });
+  const measure = (assets: Asset[], previous: MonthlySnapshot['byAsset'], rows: Expense[] = [], trades: AssetTransaction[] = []) =>
+    computeMonthFlows(assets, makeSnapshot(previous), { contributions: [], startMonth: null }, { rows, trades, now });
+  const account = makeAsset({ id: 'conto', type: 'cash', assetClass: 'cash', quantity: 1000 });
+
+  it('should count as pending only the rows dated up to today that wait for an account', () => {
+    const rows = [
+      expense({ amount: -300, balancePending: true, linkedCashAssetId: 'conto' }),
+      expense({ amount: -40, balancePending: true, linkedCashAssetId: 'conto', date: new Date('2026-10-13T10:00:00.000Z') }),
+      expense({ type: 'income', amount: 900, balancePending: true, linkedCashAssetId: 'conto' }),
+      // Not a gap: already applied, still ahead, a transfer, a loan's row with no account to move.
+      expense({ amount: -1, linkedCashAssetId: 'conto' }),
+      expense({ amount: -2, balancePending: true, linkedCashAssetId: 'conto', date: new Date('2026-10-16T10:00:00.000Z') }),
+      expense({ type: 'transfer', amount: 4, balancePending: true, linkedCashAssetId: 'conto', transferCashAssetId: 'casa' }),
+      expense({ type: 'debt', amount: -8, balancePending: true, debtAssetId: 'mutuo' }),
+    ];
+    expect(measure([account], [held('conto', 1000, 1)], rows)?.pending).toEqual({ expenses: 340, income: 900, isAllToday: false });
+  });
+
+  it('should keep a house raised by a transfer out of the gap, and its mortgage share in it', () => {
+    const house = makeAsset({ id: 'casa', type: 'realestate', assetClass: 'realestate', quantity: 150000 });
+    const deposit = expense({ type: 'transfer', amount: 50000, linkedCashAssetId: 'conto', transferCashAssetId: 'casa' });
+    expect(measure([account, house], [held('conto', 51000, 1)], [deposit])?.unexplained).toEqual({ pension: 0, instruments: 0, properties: 100000 });
+    // The same transfer still waiting has moved nothing: there is nothing to take off.
+    expect(measure([account, { ...house, quantity: 100000 }], [held('conto', 51000, 1)], [{ ...deposit, balancePending: true }])?.unexplained?.properties).toBe(100000);
+  });
+
+  it("should read a house's revaluation as market, not as a gap", () => {
+    const house = makeAsset({ id: 'casa', type: 'realestate', assetClass: 'realestate', quantity: 1, currentPrice: 120000 });
+    expect(measure([house], [held('casa', 1, 100000)])?.unexplained?.properties).toBe(0);
+  });
+
+  it('should leave to the instruments only the quantity no trade explains, and to the fund its untracked growth', () => {
+    const etf = makeAsset({ id: 'etf', quantity: 15, currentPrice: 110 });
+    const fund = makeAsset({ id: 'fondo', type: 'pensionFund', quantity: 5400 });
+    const bought = { id: 't', userId: 'u1', assetId: 'etf', type: 'buy', quantity: 2, pricePerUnit: 100, priceEur: 100, date: now } as AssetTransaction;
+    // 10 → 15 with 2 bought: 3 quotes off the ledger at 110.
+    expect(measure([etf, fund], [held('etf', 10, 100), held('fondo', 5000, 1)], [], [bought])?.unexplained).toEqual({ pension: 400, instruments: 330, properties: 0 });
+  });
+
+  it('should carry neither part when the cashflow was not read', () => {
+    expect(computeMonthFlows([account], makeSnapshot([held('conto', 1000, 1)]))).toEqual({ pensionPaidIn: 0, debts: [] });
   });
 });

@@ -309,6 +309,22 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   2026-10-10 reads one debt that crossed from the house to its loan (net 0), not −X and +X.
   Patrimonio's verdict and the periodic email name the same two parts (doc/guide/email-pdf.md). Pinned by
   `__tests__/{monthFlows,salesNarrative,overviewNarrative,patrimonioNarrative}.test.ts`.
+- **Every part of the month stands on the LIVE portfolio** (owner, 2026-12-16; source version 29): `variations.monthly` and
+  `.yearly` are measured on `metrics.totalValue`, never on the month's stored snapshot. Until then, with a snapshot of the
+  month in place — every day after the first cron — the change was last evening's while the hero, the market and the savings were
+  today's, so a spending of the day read as «+3000 € di altre variazioni» (invented figure) until the evening. An account whose only
+  baseline is the month's own snapshot keeps the year at 0. During the day the change can differ from Storico, which stays on the
+  snapshots.
+- **The residual has names** (owner, 2026-12-16; `residualParts` in `salesNarrative.ts`, fed by `monthFlows.pending` and
+  `monthFlows.unexplained` from `computeMonthFlows`): first the rows the accounts have not followed yet — dated up to today, linked
+  to an account, still `balancePending` until the evening settlement or «Crea snapshot» —, «+3000 € di spese di oggi non ancora
+  uscite dai conti» («di oggi» only when every one is dated today; an income reads «−2000 € di entrate … non ancora arrivate sui
+  conti»); then Storico's three parts, «di fondo pensione non tracciato», «di quantità fuori dal registro», «di saldi dei conti che
+  le righe non spiegano»; and «di valore degli immobili», which Storico does not have: a mortgage paid to the seller raises the house
+  with no row, and no account holds it. The accounts are the remainder, computed in the sentence, so the parts add up by
+  construction. Each is said only when material (`isMaterialOtherChange`); «di altre variazioni» survives for a sum of small parts
+  that is material together, and for a payload without the breakdown (the expenses not read, an older summary). Patrimonio prints the
+  same words. Pinned by `__tests__/{salesNarrative,monthFlows,dashboardOverviewService}.test.ts`.
 - **The verdict's savings rate is what has already happened** (owner's call): `resolveLivedCashflow` in
   `overviewNarrative.ts` subtracts `expensesScheduled` and the new `incomeScheduled` — Tracciamento's `settleTotals` —
   and names the calendar beside it: «Hai messo da parte il 45% delle entrate finora (altri 1297 € di spese in
@@ -361,6 +377,8 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
 ## Per-page blind spots
 
 - **`SavingsRateBadge` covers the pill and the strip's cells at 390 while it shows** (`fixed bottom-4 left-4 z-50`; owner, 2026-10-11): from the 5th of the month, once per calendar month per account, when last month's savings rate was ≥ 30%, for 3 s (`AUTO_DISMISS_MS`). Transient and rare by design, left as is; the budget's fixture keeps last month's rate under 30% on purpose, and `e2e/overview.mobile.spec.ts` reads the badge at 0 before its taps.
+- **«Di saldi dei conti che le righe non spiegano» is also what the app cannot place**: interest, a balance corrected by hand, a card
+  debited next month, a spending linked to no account, a tax withheld with no row, the value of an asset deleted in the month, a loan's cash.
 - **«3M» is monthly until the archive holds 20 days in it** (2026-11-30): no backfill (decision of 2026-11-23), so for
   its first months the daily line covers the days there are, fewer than three months; a day the cron skipped takes no
   room (the x is the point's index). «6M» and longer stay monthly: no daily points there by decision, they read well on
