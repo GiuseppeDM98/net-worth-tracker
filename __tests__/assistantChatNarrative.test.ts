@@ -4,7 +4,8 @@
  * from what the account holds. Invented categories («Spesa», «Viaggi») and round figures.
  *
  * Seen RED on purpose: `describeRoute` without `toLowerCase()` («analisi di Ottobre 2026»); the
- * `top.length <= CATEGORY_IN_SENTENCE_MAX` guard dropped (the 41-character category enters the sentence).
+ * `top.length <= CATEGORY_IN_SENTENCE_MAX` guard dropped (the 41-character category enters the sentence);
+ * the yearly budget review's reading and its waiting phrases falling through to the free question (2026-12-16).
  */
 import { describe, expect, it } from 'vitest';
 import {

@@ -860,7 +860,7 @@ export const ASSISTANT_SYSTEM_CORE = [
 
 // ─── The answer's form (static per mode, cacheable) ──────────────────────────
 //
-// ONE contract for every mode but Registra (owner, 2026-11-23: the three fixed sections of
+// ONE contract for every mode but Registra and the budget review (owner, 2026-11-23: the three fixed sections of
 // the period modes did not fit the question), plus one line per period mode. The output
 // budget lives in anthropicStream.ts (`max_tokens` covers thinking AND text under adaptive
 // thinking): whatever length the contract asks for must fit inside it.
@@ -882,7 +882,7 @@ const ANSWER_CONTRACT = [
 ].join('\n');
 
 /**
- * The tools on the user's data (2026-11-26): every mode but Registra sends them, so the section sits
+ * The tools on the user's data (2026-11-26): every mode but Registra and the budget review sends them, so the section sits
  * here and not in ASSISTANT_SYSTEM_CORE, which Registra and the emails read and which have none.
  * Static — no date, no name — like the rest of the system: it is the request's prefix.
  */
@@ -1012,7 +1012,7 @@ export function buildMonthAnalysisPrompt(
 
 /**
  * The note over the CASHFLOW 12 MESI block (lib/utils/cashflowBlock.ts), the same on every surface that
- * carries it — every mode of the Assistente and the emails' AI comments (since 2026-11-07): the
+ * carries it — every mode of the Assistente but the budget review and the emails' AI comments (since 2026-11-07): the
  * block is the whole recorded history whatever the period in question, so a period's figures stay its
  * bundle's. In `userContent`, never in `system`.
  */

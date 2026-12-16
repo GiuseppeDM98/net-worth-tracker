@@ -24,7 +24,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **Assistant**: `app/dashboard/assistant/page.tsx`, `components/assistant/AssistantPageClient.tsx` + `tiles/*`, pure `lib/utils/{assistantNarrative,assistantPeriodOptions}.ts`; `app/api/ai/assistant/*`, `lib/server/assistant/*` (`goalEvaluation.ts` pure, `goalEvaluationService.ts` I/O, `memoryExtraction.ts`, `router.ts` — the router of `mode: 'auto'` —, `store.ts` → `mergeMemoryItem`), pure `lib/utils/assistantRoute.ts` (the reading's contract), `components/assistant/AssistantModals.tsx` (Conversazioni · Memoria · Preferenze, the fields in `AssistantPreferencesFields.tsx`), the chat (2026-11-16): `components/assistant/AssistantRouteChooser.tsx` («cambia»), `AssistantWaiting.tsx` (the wait), pure `lib/utils/assistantChatNarrative.ts` (the reading line, the suggestions, the wait's phrases), pure `lib/utils/assistantAnswerTail.ts` (the answer's tail and the chips, 2026-11-25), `components/ui/markdown-prose.tsx` (the renderers of generated Markdown), `lib/hooks/useAssistantStreaming.ts`, `lib/services/assistantMonthContextService.ts` over `lib/utils/expenseBreakdown.ts` (`buildCashflowBreakdown`) and `lib/utils/cashflowBlock.ts` (the CASHFLOW 12 MESI block, its rules in doc/guide/consulente.md § The run); goals `lib/server/goalData.ts`, `lib/utils/goalProposal.ts` (ONE zod schema), `app/api/goals/route.ts`, `components/assistant/GoalProposalCard.tsx`
 - **The portfolio block** (2026-10-20): pure `lib/utils/assistantPortfolioContext.ts` (`buildAssistantPortfolioContext`, `emptyAssistantPortfolioContext` for the fixtures), printed by `formatPortfolioForPrompt` in `prompts.ts`; the Italian month bounds `getItalyMonthBoundsUtc`/`getItalyMonthRangeBoundsUtc` in `lib/utils/dateHelpers.ts`. The Consulente of Allocazione is its own guide: doc/guide/consulente.md.
-- **Suites to run after a change here — Assistant** (moved from `AGENTS.md` § Commands on 2026-09-30): `assistantRoutes`, `assistantThreadsStore` (the pages and the cursor), `assistantRouter`, `assistantRoute`, `assistantWebSearchPolicy`, `assistantMonthContextService`, `assistantPortfolioContext`, `assistantTargetsBlock`, `assistantPromptBundle`, `assistantAnswerTail`, `dateHelpers`, `cashflowBlock`, `anthropicStream`, `assistantNetWorthDrivers` · **The page as a chat** `assistantChatNarrative`, `assistantPeriodOptions`, `assistantRouteChooser`, `assistantHeader`, `assistantCompanionScene`, `assistantStreamingResponse`, `assistantQuestionBlock`, `useAssistantStreaming` (the `.tsx` ones on the `dom` project; `AssistantWaiting` has no suite of its own) · **Verdetto e letture** `assistantNarrative` (+ `overviewNarrative` for the no-context verdict) · **Obiettivi** `assistantGoalEvaluation`, `assistantGoalEvaluationService`, `assistantMemoryExtraction`, `assistantMemoryStore` · **Goal-Based** `goalMath`, `goalProposal`, `apiAuthRoutes` · **Email** `monthlyEmailService` (the same block)
+- **Suites to run after a change here — Assistant** (moved from `AGENTS.md` § Commands on 2026-09-30): `assistantRoutes`, `assistantThreadsStore` (the pages and the cursor), `assistantRouter`, `assistantRoute`, `assistantWebSearchPolicy`, `assistantMonthContextService`, `assistantPortfolioContext`, `assistantTargetsBlock`, `assistantPromptBundle`, `assistantAnswerTail`, `dateHelpers`, `cashflowBlock`, `anthropicStream`, `assistantNetWorthDrivers` · **The page as a chat** `assistantChatNarrative`, `assistantPeriodOptions`, `assistantRouteChooser`, `assistantHeader`, `assistantCompanionScene`, `assistantStreamingResponse`, `assistantQuestionBlock`, `useAssistantStreaming` (the `.tsx` ones on the `dom` project; `AssistantWaiting` has no suite of its own) · **Verdetto e letture** `assistantNarrative` (+ `overviewNarrative` for the no-context verdict) · **Obiettivi** `assistantGoalEvaluation`, `assistantGoalEvaluationService`, `assistantMemoryExtraction`, `assistantMemoryStore` · **Goal-Based** `goalMath`, `goalProposal`, `apiAuthRoutes` · **Email** `monthlyEmailService` (the same block) · **Revisione dei budget** `budgetReviewAnswer`, `budgetReviewComments`, `budgetReviewTurn` (doc/guide/revisione-budget.md § L'Assistente)
 
 ## Assistant
 
@@ -40,7 +40,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **One aggregator per block, not two**: every figure of the BUNDLE comes from a single `buildCashflowBreakdown` call
   per builder, so `Σ expensesByCategory[].total === cashflow.totalExpenses` holds structurally. `transactionCount`
   **excludes transfers**, and a new required bundle field means updating ALL 5 builders (month/year/ytd/history/period range). The
-  CASHFLOW 12 MESI block every prompt carries beside the bundle (2026-11, every mode since 2026-11-07) is built by
+  CASHFLOW 12 MESI block every prompt carries beside the bundle (2026-11, every mode but the budget review since 2026-11-07) is built by
   `buildCashflowBlock` on its own read of the whole history (`fetchCashflowBlockInputs`) and never enters the bundle
   nor the `context` SSE event.
 - **Removing an `AssistantMode` ripples past the WARNING checklist in `types/assistant.ts`**: grep `Record<AssistantMode,
@@ -272,18 +272,18 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   by a `RouterClient` with a `vi.fn()` `create` and `vi.mock` of the module; the thread's detail is its last 100 messages.
 
 ### The form of an answer, its tail, a question back (2026-11-25)
-- ONE form for every mode but Registra (`ANSWER_CONTRACT`, never in `ASSISTANT_SYSTEM_CORE`), the next questions
+- ONE form for every mode but Registra and the budget review (`ANSWER_CONTRACT`, never in `ASSISTANT_SYSTEM_CORE`), the next questions
   written by the model in a ```assistant-followups tail the server cuts off, ONE question card outside Registra:
   doc/guide/assistente-risposta.md (split from this guide on 2026-11-25, past 500 lines).
 
 ### The tools on the data (2026-11-26)
-- Every mode but Registra sends nine tools — the recorded cashflow, the budget and the centres over ONE read per
+- Every mode but Registra and the budget review sends nine tools — the recorded cashflow, the budget and the centres over ONE read per
   message shared with the CASHFLOW block; since 2026-11-30 the ledger, the dividends and the net-worth history by
   month and by day, read at the first tool that asks — computed by code; a loop of at most 8 rounds or 200 s:
   doc/guide/assistente-strumenti.md (split from this guide on 2026-11-26, past 500 lines).
 
 ### The last 30 days (2026-11-30)
-- Every mode but Registra: the route reads the daily archive's last 30 Italian days beside `readAssistantTurnData`
+- Every mode but Registra and the budget review: the route reads the daily archive's last 30 Italian days beside `readAssistantTurnData`
   and appends `formatDailyBlockForPrompt` (`lib/utils/dailyBlock.ts`) after the CASHFLOW 12 MESI block, under the
   same note — the block names itself («--- ULTIMI 30 GIORNI …»). Three states: the days (net worth, liquid, by
   class); fewer than `DAILY_BLOCK_MIN_POINTS` = 5 days, «troppo pochi»; a failed read, «L'archivio giornaliero non è
@@ -483,8 +483,8 @@ No composition, by design: the page's content is a conversation (DESIGN.md → T
   the answer was streaming, and what dedupes against an item added from the panel meanwhile; it runs in the
   background, off the reader's wait. Do not hand the first read down to it.
 - **Every message reads the whole cashflow history** (owner, 2026-11-07): the route's
-  `readCashflowBlockForPrompt` (every mode but Registra: `readAssistantTurnData`, the same read shared with the tools
-  since 2026-11-26) reads every expense row up to the Italian end of the month 12 ahead, in every mode,
+  `readCashflowBlockForPrompt` (every mode but Registra and the budget review: `readAssistantTurnData`, the same read shared with the tools
+  since 2026-11-26) reads every expense row up to the Italian end of the month 12 ahead, in every mode but the budget review,
   apart from the period's own read — a period's rows are read twice, and the read grows with the history. Accepted:
   one Admin query per message, off the browser; the block is never cached across messages, so a row confirmed a
   minute ago is in the next answer.

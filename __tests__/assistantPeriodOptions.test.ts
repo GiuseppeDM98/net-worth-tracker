@@ -4,6 +4,9 @@
  *
  * Time-dependent helpers are pinned with fake timers on explicit instants. Dates are built the
  * way the app builds them (local time), per the TZ guidance in AGENTS.md → Testing and Workflow.
+ *
+ * Seen RED on purpose (2026-12-16): the yearly budget review's label, then its badge, falling through
+ * to the free question's.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

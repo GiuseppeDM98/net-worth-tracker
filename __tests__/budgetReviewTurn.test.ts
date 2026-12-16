@@ -2,6 +2,10 @@
  * One review turn (lib/server/assistant/budgetReviewTurn.ts): the 1–3 January answer, a review with no
  * proposal answered by code alone, a review with proposals commented once. The service and the model are
  * faked; the rule and the sentences are the real ones, on the shared fixture.
+ *
+ * Seen RED on purpose, one mutation at a time (2026-12-16): the window compared with `'due'` instead of
+ * `'closed'`; the model called with no proposal. A failed read that writes no mark is pinned in
+ * `assistantRoutes.test.ts`, where the mark is.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
