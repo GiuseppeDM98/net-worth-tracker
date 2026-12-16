@@ -44,6 +44,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Panoramica e Patrimonio — «altre variazioni» ha un nome** — Fixed the month's and the year's change, which stood on the last saved snapshot while the rest of the sentence read the portfolio of now: a spending of the day showed up as «altre variazioni» until the evening. What is left without a cause is now named: «+3000 € di spese di oggi non ancora uscite dai conti», the value of a property, an untracked pension fund, quantities outside the ledger, account balances the entries do not explain.
 - **Demo — in sola lettura anche sul server** — Fixed the demo account, which anyone signed in with its public password could change: every write is now refused by the server and by the database rules, and a theme chosen there stays in the browser. Self-hosting: deploy `firestore.rules` and create the demo's data with `npm run demo:seed`.
 - **Patrimonio — la valuta di uno strumento** — Fixed the daily price update, which could overwrite an instrument's currency with the ticker's. A quote in another currency now writes no price and the row says so: «prezzo fermo: il ticker quota in USD, le operazioni sono in EUR».
 - **Allocazione — il chip di una sottocategoria** — Fixed a subcategory's chip disagreeing with its euro gap (COMPRA beside an amount to sell): the chip now follows the euros.

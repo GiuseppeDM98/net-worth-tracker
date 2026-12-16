@@ -144,6 +144,39 @@ export interface MonthFlows {
   pensionPaidIn: number;
   /** Principal repaid per debt (`debtRepaymentsBetween`). */
   debts: DebtRepayment[];
+  /** The rows already counted whose account has not moved yet; absent when the cashflow was not read. */
+  pending?: PendingCashflow;
+  /** What neither the market, the cashflow nor the ledger explains, by where it sits; absent when the cashflow was not read. */
+  unexplained?: UnexplainedChange;
+}
+
+/**
+ * Rows dated up to today that still wait for their account (`balancePending`: the server settles
+ * them in the evening, or at «Crea snapshot» — lib/utils/cashSettlement.ts). The savings count them
+ * from midnight, the net worth from the settlement: in between, the gap is theirs and has a name.
+ */
+export interface PendingCashflow {
+  /** Spending counted and not yet debited, as a magnitude. */
+  expenses: number;
+  /** Income counted and not yet credited. */
+  income: number;
+  /** Every one of them is dated today; false when an earlier settlement was missed. */
+  isAllToday: boolean;
+}
+
+/**
+ * The named parts of the month's residual, in Storico's words (`splitOther`, lib/utils/growthDrivers.ts),
+ * plus the properties: a mortgage paid to the seller raises the house with no row, and reading it as
+ * an account balance would be false. The accounts are NOT here: they are what is left, so the parts
+ * cannot fail to add up.
+ */
+export interface UnexplainedChange {
+  /** The pension funds' change that is neither measured return nor a recorded contribution. */
+  pension: number;
+  /** The instruments' change that neither their price nor their recorded trades explain. */
+  instruments: number;
+  /** The properties' gross change beyond their revaluation and the transfers that landed on them. */
+  properties: number;
 }
 
 /**

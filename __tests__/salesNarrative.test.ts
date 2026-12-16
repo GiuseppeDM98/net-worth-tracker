@@ -251,6 +251,55 @@ describe("describeMonthSplit — the user's money outside the cashflow", () => {
   });
 });
 
+/**
+ * «+3000 € di altre variazioni» was the day's own spending, counted in the savings while the account
+ * waits for the evening's settlement (owner, 2026-12-16). Every part of the residual has a name.
+ */
+describe('describeMonthSplit — the residual by name', () => {
+  const none = { pension: 0, instruments: 0, properties: 0 };
+  const pendingNone = { expenses: 0, income: 0, isAllToday: true };
+  const splitOf = (delta: number, savings: number, pending = pendingNone, unexplained = none, debts: { name: string; repaid: number }[] = []) =>
+    plain(describeMonthSplit({ delta, marketEffect: 0, savings, flows: { pensionPaidIn: 0, debts, pending, unexplained } }));
+
+  it("should name the day's spending the accounts have not followed yet", () => {
+    expect(splitOf(0, -3000, { ...pendingNone, expenses: 3000 })).toBe(
+      'Di quel movimento: 0 € dal mercato, −3000 € spesi oltre le entrate, +3000 € di spese di oggi non ancora uscite dai conti.',
+    );
+  });
+
+  it('should name the income not credited yet as missing, and drop «di oggi» when a row is older', () => {
+    expect(splitOf(0, 2000, { expenses: 0, income: 2000, isAllToday: false })).toBe(
+      'Di quel movimento: 0 € dal mercato, +2000 € risparmiati, −2000 € di entrate non ancora arrivate sui conti.',
+    );
+  });
+
+  it('should leave to the accounts exactly what the other parts do not take', () => {
+    // 3000 of residual = 500 pending + 900 fund + 700 off the ledger + 400 property + 500 accounts.
+    expect(splitOf(4000, 1000, { ...pendingNone, expenses: 500 }, { pension: 900, instruments: 700, properties: 400 })).toBe(
+      'Di quel movimento: 0 € dal mercato, +1000 € risparmiati, +500 € di spese di oggi non ancora uscite dai conti, +400 € di valore degli immobili, ' +
+        '+900 € di fondo pensione non tracciato, +700 € di quantità fuori dal registro, +500 € di saldi dei conti che le righe non spiegano.',
+    );
+  });
+
+  it('should read a house bought with a mortgage as a property, never as an account balance', () => {
+    const text = splitOf(0, 0, pendingNone, { ...none, properties: 100000 }, [{ name: 'Mutuo', repaid: -100000 }]);
+    expect(text).toBe('Di quel movimento: 0 € dal mercato, 0 € risparmiati, −100.000 € di nuovo debito (Mutuo), +100.000 € di valore degli immobili.');
+  });
+
+  it('should sum the parts below the rule, and name the sum only when it is material', () => {
+    // 80 + 80 = 160 over the 100 € floor, neither alone; then 40 + 40, under it.
+    expect(splitOf(1160, 1000, pendingNone, { ...none, pension: 80, instruments: 80 })).toContain('+160 € di altre variazioni.');
+    expect(splitOf(1080, 1000, pendingNone, { ...none, pension: 40, instruments: 40 })).toBe('Di quel movimento: 0 € dal mercato e +1000 € risparmiati.');
+  });
+
+  it('should print the named parts uncoloured: none is a gain or a loss', () => {
+    const segments = describeMonthSplit({ delta: 0, marketEffect: 0, savings: -3000, flows: { pensionPaidIn: 0, debts: [], pending: { ...pendingNone, expenses: 3000 }, unexplained: none } });
+    const amount = segments.find((segment) => text(segment) === '+3000 €');
+    expect(amount).toMatchObject({ mono: true });
+    expect(amount?.sign).toBeUndefined();
+  });
+});
+
 describe('isMaterialOtherChange', () => {
   it('should say «altre variazioni» only from max(100 €, 5% of the change)', () => {
     expect(isMaterialOtherChange(99.99, 500)).toBe(false);
