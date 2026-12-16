@@ -346,6 +346,7 @@ describe('assistantStreamRequestSchema (2026-11)', () => {
         .toEqual({ ...base, mode: 'auto', route, routeCarried: true });
     });
 
+    // Seen RED with 'budget_review' dropped from ASSISTANT_MODES (2026-12-16).
     it('keeps the yearly budget review as a chosen reading (2026-12)', () => {
       const review = { intent: 'budget_review', period: { kind: 'year', year: 2025 }, webSearch: false };
       expect(assistantStreamRequestSchema.parse({ ...base, mode: 'auto', route: review })).toEqual({ ...base, mode: 'auto', route: review });

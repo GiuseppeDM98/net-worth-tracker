@@ -381,9 +381,10 @@ function refreshBudgetConfigAfterReview(queryClient: QueryClient, ownerId: strin
 }
 ```
 
-Call: `refreshBudgetConfigAfterReview(queryClient, ownerId, event.budgetReview);` — a table is present exactly
-when the server marked the year (the Assistente's review mode: no table on 1–3 January, a table with no card when nothing is
-proposed), and the mark is awaited before `done` is sent.
+Call: `refreshBudgetConfigAfterReview(queryClient, ownerId, event.budgetReview);` — a table is present whenever
+the server tried to mark the year (the Assistente's review mode: no table on 1–3 January, a table with no card when nothing is
+proposed), and the mark is awaited before `done` is sent; a failed mark is only logged (`stream/route.ts ›
+budgetReviewResponse`), so the configuration read again still invites, and the next review marks it.
 
 ### 4.6 The yearly email — `lib/server/monthlyEmailService.ts`
 

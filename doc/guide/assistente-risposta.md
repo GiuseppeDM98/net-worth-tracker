@@ -13,7 +13,7 @@
 - Suites: `assistantAnswerTail`, `streamFollow`, `assistantPromptBundle`, `assistantRouter`, `assistantRoutes`, `anthropicStream`, `assistantQuestionBlocks`, `questionSet`, `markdownProseClasses` (no `prose` class in a source string, 2026-11-26), and on the `dom` project `assistantStreamingResponse`, `assistantQuestionBlock`, `assistantCompanionScene`; E2E `e2e/assistant.chat.spec.ts` › E6, E8–E10 (the slow stream), E11 (the new conversation) and `e2e/assistant.chat.mobile.spec.ts` › E7 (the fake stream with `followUps`).
 
 ## The form of an answer (2026-11-25)
-- **ONE form for every mode but Registra**: `ANSWER_CONTRACT` (`prompts.ts`), which `buildAssistantSystem(mode)`
+- **ONE form for every mode but Registra and the budget review**: `ANSWER_CONTRACT` (`prompts.ts`), which `buildAssistantSystem(mode)`
   appends to `ASSISTANT_SYSTEM_CORE` with the mode's period line (`PERIOD_LINES`: month, year, ytd, history; the chat
   has none). The first line is the verdict — ONE figure with its unit and period, or sì/no —; then the sums that hold
   it, written to be checked («1.200 € × 12 = 14.400 €»), a list or a table only past three items; then at most two

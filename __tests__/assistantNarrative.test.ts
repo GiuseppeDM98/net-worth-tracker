@@ -8,6 +8,9 @@
  * percentage formatter through overviewNarrative, whose Firebase chain is mocked away. Every
  * phrasing is pinned here, and a missing input drops its clause instead of printing a
  * placeholder (The Narrative Honesty Rule).
+ *
+ * Seen RED on purpose (2026-12-16): the yearly budget review's conversation falling through to the free
+ * question's sentence.
  */
 
 import { describe, expect, it, vi } from 'vitest';

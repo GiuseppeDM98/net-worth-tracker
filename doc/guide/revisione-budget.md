@@ -33,7 +33,8 @@
   Europe/Rome; `payoff`, `outside`, `edge` add a payoff, a row «Fuori dal budget» and the two rows beside midnight).
 - **Suites to run after a change here**: the four above, `budgetReviewService`, `budgetHistory`, `budgetHistoryService`,
   `budgetService` and `useBudgetConfig` for the data, plus `budgetUtils`, `negativeIncome` and `spendingReview`
-  (the two thresholds are imported from it), under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
+  (the two thresholds are imported from it), and for the Assistente's mode the suites of § L'Assistente › Tests,
+  under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
 
 ## La regola
 
@@ -132,8 +133,8 @@ budget Spese Non Necessarie ha spese in 2 mesi su 12: …»); an annual reason w
 
 ## L'Assistente
 
-Since 2026-12-16 the review is the Assistente's seventh mode, `budget_review` (ESP-07). The answer is text plus a
-table on the message; the cards that apply a proposal are ESP-08's.
+Since 2026-12-16 the review is the Assistente's seventh mode, `budget_review`. The answer is text plus a table on
+the message; until the cards that apply a proposal exist, its proposals are applied by hand in Cashflow › Budget.
 
 - **The reading**: the router's intent `budget_review` («rivediamo i budget», «i miei budget sono ancora giusti?»);
   a question on ONE budget or on a proposal already made is `chat`. Its period is ALWAYS `{ kind: 'year', year:
@@ -151,10 +152,14 @@ table on the message; the cards that apply a proposal are ESP-08's.
   `lib/server/assistant/budgetReviewComments.ts`: the static `BUDGET_REVIEW_SYSTEM` (byte-identical for every account,
   no date), adaptive thinking, effort `high`, a `json_schema` format, 8.000 output tokens, `stop_reason` read (only
   `end_turn` counts). It is given each proposal's facts (`formatBudgetReviewForPrompt`) and may write ONE optional
-  sentence per proposal; a failed call leaves code's reasons and the line `BUDGET_REVIEW_NO_COMMENT_LINE`.
+  sentence per proposal; a failed call leaves code's reasons and the line `BUDGET_REVIEW_NO_COMMENT_LINE`. The system
+  is its own, not `ASSISTANT_SYSTEM_CORE` plus a contract (2026-12-05): cheaper, and the core's `goal-proposal`
+  protocol has no place in a JSON answer; `high` is Sonnet 5.5's default effort (no effort sweep, owner, 2026-10-23).
 - **The gate** (`keepBudgetReviewComment`, `lib/utils/budgetReviewAnswer.ts`) drops a sentence that is empty or over
   240 characters, breaks the line (a newline or a backtick), cites a number that is not one of ITS proposal's facts
   (exactly, or rounded to the euro), or contradicts the direction (a raise described as a cut, or the reverse).
+  The request names each proposal by its ref, never by an id, and asks for no amount back: the answer cannot change a
+  card's `target`, `move` or `reason`, and a dropped sentence leaves no trace in the answer.
 - **The table**: `AssistantMessage.budgetReview` (`AssistantBudgetReview`: the verdict, a card per proposal with its
   move, reason and kept comment, the closing lines), written by `appendAssistantMessage`, read back by `mapMessage`
   only when it has its shape; `content` is the same review as Markdown (`formatBudgetReviewContent`); the `done`
@@ -186,9 +191,14 @@ table on the message; the cards that apply a proposal are ESP-08's.
   «auth/invalid-api-key». `__tests__/budgetNarrative.test.ts` still mocks the old chain: harmless.
 - **A year named in the message is ignored**: «rivediamo i budget del 2024» is answered on the last closed year,
   and the reading line says which («Ho letto: revisione dei budget del 2025»). The review of another year is not a
-  feature (decision (d) of ESP-07).
+  feature (2026-12-05: the review is always of the year just closed, the one the invite and the mark name).
 - **The header's status chip stays generic** (2026-12-16): while a review works the chip beside the conversation's
   title reads «Faccio i conti sui tuoi dati…», the `computing` label of every mode; the waiting phrases under the
   answer are the review's own.
+- **The answer arrives whole**: code composes it after the model's one call, so nothing streams while Sonnet writes
+  (the waiting phrases fill the wait). Streaming the sentences as they are written is not planned (2026-12-05).
+- **The review is not a tool of the chat**: a question on one budget is a `chat` answered by `budget_stato`
+  (doc/guide/assistente-strumenti.md), never by the review's figures; giving the chat the review is not planned
+  (2026-12-05).
 - **A number written in letters passes the gate**: «quasi quattrocento euro» holds no digit, so `numbersIn` finds
   nothing to refuse. The system forbids it; the gate does not read words.
