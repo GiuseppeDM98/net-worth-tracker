@@ -1,6 +1,6 @@
 /**
  * The Assistente's router (2026-11): a message sent with `mode: 'auto'` is read by ONE forced-tool
- * Haiku 5.5 call — intent (one of today's six modes), period and web search — before any builder;
+ * Haiku 5.5 call — intent (one of today's seven modes), period and web search — before any builder;
  * the route then runs today's pipeline for that reading, unchanged.
  *
  * Why a forced tool and not a prompt that answers JSON: the structure is never parsed from text
@@ -60,7 +60,12 @@ Gli intenti:
 - year_analysis: il giudizio su un anno solare intero. «com'è andato il 2025?», «il bilancio dell'anno scorso».
 - ytd_analysis: l'andamento da inizio anno a oggi. «come sto andando quest'anno?», «da gennaio a oggi».
 - history_analysis: tutta la storia del patrimonio. «come sono cresciuto negli anni?», «tutto lo storico».
-- chat: ogni altra domanda — un numero preciso, un consiglio, una spiegazione, gli obiettivi, l'allocazione.
+- budget_review: chiede di rivedere, aggiornare o razionalizzare TUTTI i budget sulle spese dell'anno chiuso.
+  «rivediamo i budget del 2026», «aggiorna i budget con le spese dell'anno scorso», «i miei budget sono ancora
+  giusti?». periodKind year con l'anno scorso, webSearch false. Una domanda su un solo budget o su una proposta già
+  fatta («perché alzi Alimentari?», «quanto mi resta nel budget?») è chat.
+- chat:
+ ogni altra domanda — un numero preciso, un consiglio, una spiegazione, gli obiettivi, l'allocazione.
 Una domanda su un numero o un aspetto del periodo («quanto ho speso in ristoranti a ottobre?») è chat con quel
 periodo; il giudizio su tutto il periodo è l'analisi.
 

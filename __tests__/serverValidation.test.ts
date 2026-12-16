@@ -300,8 +300,8 @@ describe('assistantStreamRequestSchema (2026-11)', () => {
   const base = { userId: 'u1', mode: 'chat', prompt: 'Come va?' };
 
   // Seen RED with `z.string()` for the mode: «weekly» passed.
-  it("accepts the six modes and 'auto', and nothing else", () => {
-    for (const mode of ['month_analysis', 'year_analysis', 'ytd_analysis', 'history_analysis', 'chat', 'register', 'auto']) {
+  it("accepts the seven modes and 'auto', and nothing else", () => {
+    for (const mode of ['month_analysis', 'year_analysis', 'ytd_analysis', 'history_analysis', 'chat', 'register', 'budget_review', 'auto']) {
       expect(assistantStreamRequestSchema.safeParse({ ...base, mode }).success, mode).toBe(true);
     }
     expect(assistantStreamRequestSchema.safeParse({ ...base, mode: 'weekly' }).success).toBe(false);
@@ -344,6 +344,11 @@ describe('assistantStreamRequestSchema (2026-11)', () => {
     it('keeps a route and its carried flag beside auto', () => {
       expect(assistantStreamRequestSchema.parse({ ...base, mode: 'auto', route, routeCarried: true }))
         .toEqual({ ...base, mode: 'auto', route, routeCarried: true });
+    });
+
+    it('keeps the yearly budget review as a chosen reading (2026-12)', () => {
+      const review = { intent: 'budget_review', period: { kind: 'year', year: 2025 }, webSearch: false };
+      expect(assistantStreamRequestSchema.parse({ ...base, mode: 'auto', route: review })).toEqual({ ...base, mode: 'auto', route: review });
     });
 
     it.each([

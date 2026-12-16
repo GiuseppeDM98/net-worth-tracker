@@ -346,6 +346,8 @@ export function useAssistantStreaming({
                       // without `content` (an older server) leaves the streamed text as it is.
                       ...(event.content !== undefined ? { content: event.content } : {}),
                       ...(event.followUps?.length ? { followUps: event.followUps } : {}),
+                      // The yearly budget review's table, stored on the answer by the server.
+                      ...(event.budgetReview ? { budgetReview: event.budgetReview } : {}),
                     }
                   : message
               ),

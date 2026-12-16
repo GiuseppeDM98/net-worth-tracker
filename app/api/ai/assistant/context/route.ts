@@ -53,9 +53,10 @@ export async function GET(request: NextRequest) {
     // enforcement only ever worked via the throw propagating past this dead wrapper.
     await assertCanAccessAccount(decodedToken, userId);
 
-    // Registra has no period, so no bundle: an explicit 400, never the month fallback below.
-    if (mode === 'register') {
-      return NextResponse.json({ error: 'La modalità Registra non ha un contesto di periodo' }, { status: 400 });
+    // Registra and the budget review have no period, so no bundle: an explicit 400, never the month fallback below.
+    if (mode === 'register' || mode === 'budget_review') {
+      const error = mode === 'register' ? 'La modalità Registra non ha un contesto di periodo' : 'La revisione dei budget non ha un contesto di periodo';
+      return NextResponse.json({ error }, { status: 400 });
     }
 
     // includeDummySnapshots (test accounts): from the request when the page sent it, else from

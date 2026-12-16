@@ -900,7 +900,7 @@ const PERIOD_LINES: Partial<Record<AssistantMode, string>> = {
 };
 
 /** The static system of one mode: the core, the one contract, the tools and, for a period mode, its line. */
-export function buildAssistantSystem(mode: Exclude<AssistantMode, 'register'>): string {
+export function buildAssistantSystem(mode: Exclude<AssistantMode, 'register' | 'budget_review'>): string {
   const line = PERIOD_LINES[mode];
   return [ASSISTANT_SYSTEM_CORE, ANSWER_CONTRACT, TOOLS_SECTION, ...(line ? [line] : [])].join('\n\n');
 }

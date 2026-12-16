@@ -54,6 +54,7 @@ export function getActivePeriodLabel(
   if (mode === 'ytd_analysis') return `YTD · ${selectedMonth.year}`;
   if (mode === 'history_analysis') return 'Storico totale';
   if (mode === 'register') return 'Registra · senza periodo';
+  if (mode === 'budget_review') return `Revisione budget · ${selectedYear}`;
   return 'Domanda libera';
 }
 
@@ -67,7 +68,9 @@ export function getModeBadgeLabel(mode: AssistantMode): string {
   if (mode === 'ytd_analysis') return 'YTD';
   if (mode === 'history_analysis') return 'Storico';
   if (mode === 'register') return 'Registra';
+  if (mode === 'budget_review') return 'Budget';
   return 'Libera';
+
 }
 
 /** The longest message the composer sends and the stream route accepts, in every mode (2026-11). */

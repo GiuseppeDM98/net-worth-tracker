@@ -15,7 +15,8 @@
 > doc/guide/assistente-registra.md. **The form of an answer** (the one contract, the tail, a question back, the
 > renderers of generated Markdown) has its own since 2026-11-25: doc/guide/assistente-risposta.md. **The tools on
 > the data** (the nine tools, the reads of a turn, the loop with its cap and deadline, `computing`) have their own
-> since 2026-11-26: doc/guide/assistente-strumenti.md.
+> since 2026-11-26: doc/guide/assistente-strumenti.md. **The yearly budget review** (the `budget_review` mode, its own
+> pipeline, the model's sentences behind a code gate) lives in doc/guide/revisione-budget.md § L'Assistente since 2026-12-16.
 
 ## Files
 
@@ -247,7 +248,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **`register` also reads a trade** (2026-11-30): its line names «un acquisto o una vendita di titoli» with
   «ho comprato 10 azioni Alfa a 50 euro»; the card it leads to is doc/guide/assistente-registra.md § Operazioni sui titoli.
 - **`mode: 'auto'` is read by ONE forced-tool Haiku 5.5 call before any builder** (`routeAssistantMessage`, `router.ts`):
-  intent (one of the six modes), period, web search, confidence; `routeToSelection` (`lib/utils/assistantRoute.ts`) turns
+  intent (one of the seven modes), period, web search, confidence; `routeToSelection` (`lib/utils/assistantRoute.ts`) turns
   the reading into today's request fields, so the pipeline after it is an explicit mode's. An explicit mode never calls it.
   The `route` event goes right after `meta`; the assistant message stores it as `routeReading` (no `elapsedMs`).
 - **A route in the request** (`route`, only with `'auto'`, which never carries `month`/`year`/`chatContext`) skips the
@@ -257,7 +258,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **It never throws**: an SDK error, a timeout (4 s, no retry), no tool block, an invalid input or a confidence below 0.6
   give the fallback — a free question with no period — with its `reason` (`error`, `timeout`, `invalid`,
   `low-confidence`). A Registra reading drops its period.
-- **The web**: Registra never; an `'override'` its own flag, as it is; the router AND a `'carried'` reading only ADD to
+- **`budget_review` reads «rivedi i budget»** (2026-12-16): the review of ALL the budgets on the closed year
+  («rivediamo i budget», «i miei budget sono ancora giusti?»); a question on one budget or on a proposal already made
+  is `chat`. Its period is always the last closed Italian year (`parseRouterToolInput` sets it, `checkRouteConsistency`
+  refuses any other), its web off; the route answers it with its own pipeline, never `streamAssistantResponse`, and
+  never hands it to the router as the previous reading (doc/guide/revisione-budget.md § L'Assistente).
+- **The web**: Registra and the budget review never; an `'override'` its own flag, as it is; the router AND a `'carried'` reading only ADD to
   today's policy (owner, 2026-11-16: «Contesto macro» on keeps searching on a carried turn); an analysis read with a
   reading gets `includeMacroContext` = the effective decision, so its macro sentence and the tool agree.
 - **Cost** ≤ $0.00047 a message, ≤ 4 s, none for a route in the request; logged `routeSource`, `routeReason`, `routerMs`.
@@ -388,7 +394,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   the page is shown in the LAST answer's mode (`displayMode`: verdict, companion scene, register reads). The
   placeholders are born with the last answer's mode, so a turn never slides to a free question while the router
   reads. Under a complete answer with a reading the line «Ho letto: … · cambia» (`describeReadingLine`; «Hai scelto»
-  for an override, «Non ne sono sicuro: l'ho letta come …» for a fallback, « · con ricerca web» from `webSearchUsed`);
+  for an override, «Non ne sono sicuro: l'ho letta come …» for a fallback, « · con ricerca web» from `webSearchUsed`;
+  a review reads «Ho letto: revisione dei budget del 2025», and its «cambia» opens on «Domanda» with no period);
   «cambia» on the last answer only, at rest, outside the demo, opens `AssistantRouteChooser` (the focus on the chosen reading; Esc and «Annulla» bring it back to «cambia» through the
   page's `changeOpenerRef`, Safari's click included) and «Rileggi» re-sends the
   last prompt as a new turn with the chosen route (no `routeCarried`), the focus on «Interrompi risposta». A question

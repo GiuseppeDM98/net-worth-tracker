@@ -233,7 +233,7 @@ export const assistantThreadCursorSchema = z
 /**
  * POST /api/ai/assistant/stream — EVERY field of `AssistantStreamRequest` (types/assistant.ts) is
  * declared: zod strips an undeclared key, so a field left out here would silently stop reaching
- * the route. The mode is the app's six, or `'auto'` (the server reads it,
+ * the route. The mode is the app's seven, or `'auto'` (the server reads it,
  * `lib/server/assistant/router.ts`) — an unknown one used to fall through to the chat builder —
  * and the prompt is capped in every mode (2026-11).
  *

@@ -18,7 +18,9 @@
  * amount, never folded into «hai speso». The calendar comparison («18 punti avanti») reads the
  * booked share only — the calendar cannot be «ahead» because of a row dated after today.
  *
- * Percentages go through chartService's it-IT formatter (comma decimals); currency through
+ * Percentages go through the it-IT formatter of `formatters` (comma decimals; never chartService's
+ * alias, which imports the client Firebase SDK: the server reads this module since 2026-12-16, the
+ * Assistente's budget review — AGENTS.md § Italian Localization); currency through
  * `cachedFormatCurrencyEUR` (nbsp before €, four-digit amounts ungrouped).
  */
 
@@ -30,7 +32,8 @@ import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { BUDGET_SECTION_IDS, type AnnualBudgetSummary, type BudgetSectionId, type CeilingSummary, type IncomeTargetSummary, type SpendingHistory } from '@/lib/utils/budgetSummary';
 import type { ModalStatusCopy } from '@/lib/utils/dialogNarrative';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { formatPercentage } from '@/lib/services/chartService';
+import { formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
+
 import { articleForPercent, atThePercent } from '@/lib/utils/patrimonioNarrative';
 import { getItalyMonth } from '@/lib/utils/dateHelpers';
 import { MONTH_NAMES } from '@/lib/constants/months';

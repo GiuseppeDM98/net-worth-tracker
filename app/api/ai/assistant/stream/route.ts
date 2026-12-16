@@ -54,6 +54,9 @@ import {
   type AssistantRouteSelection,
 } from '@/lib/utils/assistantRoute';
 import { getItalyDateIso, getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { budgetReviewYear } from '@/lib/utils/budgetReview';
+import { answerBudgetReview } from '@/lib/server/assistant/budgetReviewTurn';
+import { markBudgetReviewed } from '@/lib/server/budgetReviewService';
 import {
   AssistantMemoryItem,
   AssistantMode,
@@ -61,6 +64,7 @@ import {
   AssistantRegisterSummary,
   AssistantRouteReading,
   AssistantStreamEvent,
+  AssistantThread,
   AssistantTodayContext,
 } from '@/types/assistant';
 import { evaluateActiveGoals } from '@/lib/server/assistant/goalEvaluationService';
@@ -182,6 +186,92 @@ function encodeAssistantEvent(event: AssistantStreamEvent): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
 }
 
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream',
+  'Cache-Control': 'no-cache',
+  Connection: 'keep-alive',
+};
+
+/** A failure inside either stream: logged with its retryable flag, then ONE `error` event and the close. */
+function enqueueStreamError(controller: ReadableStreamDefaultController, error: unknown): void {
+  const failure = isUpstreamFailure(error) ? error : undefined;
+  const retryable = failure?.retryable === true;
+  // Log with retryable flag so on-call can distinguish overload spikes from bugs
+  console.error('[assistant/stream] stream error', {
+    retryable,
+    status: failure?.status,
+    message: failure?.message,
+  });
+  controller.enqueue(
+    encodeAssistantEvent({
+      type: 'error',
+      // The SDK's own message is a LOG line (English, provider-named) and is written
+      // above; what crosses to the reader is the product's sentence, and a retryable
+      // failure says so rather than describing an implementation they never chose.
+      error: retryable
+        ? "Il servizio AI è momentaneamente sovraccarico. Riprova fra qualche istante."
+        : "Errore durante la generazione della risposta dell'assistente.",
+      retryable,
+    })
+  );
+  controller.close();
+}
+
+/**
+ * The yearly budget review's own pipeline: no bundle, no cashflow block, no tools, no memory, never
+ * `streamAssistantResponse`. The numbers are code's (`answerBudgetReview`); the thread and the user message
+ * are written before the stream, as every mode's, so a store failure reaches the POST's catch.
+ */
+async function budgetReviewResponse(args: {
+  ownerUid: string; prompt: string; now: Date; todayIso: string;
+  reading: AssistantRouteReading | null; existingThread: AssistantThread | null;
+}): Promise<NextResponse> {
+  const { ownerUid, prompt, now, todayIso, reading, existingThread } = args;
+  const year = budgetReviewYear(todayIso);
+  const thread = existingThread ?? (await createAssistantThread({
+    userId: ownerUid, mode: 'budget_review', pinnedMonth: null, pinnedYear: year,
+    title: buildThreadTitleFromPrompt(prompt, 'budget_review', now),
+  }));
+  await appendAssistantMessage(thread.id, { userId: ownerUid, role: 'user', content: prompt, mode: 'budget_review', monthContext: null, webSearchUsed: false });
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        controller.enqueue(encodeAssistantEvent({ type: 'meta', threadId: thread.id, title: thread.title }));
+        if (reading) controller.enqueue(encodeAssistantEvent({ type: 'route', reading }));
+        const answer = await answerBudgetReview(ownerUid, todayIso, (status) => {
+          controller.enqueue(encodeAssistantEvent({ type: 'status', status }));
+        });
+        controller.enqueue(encodeAssistantEvent({ type: 'text', text: answer.content }));
+        const assistantMessage = await appendAssistantMessage(thread.id, {
+          userId: ownerUid, role: 'assistant', content: answer.content, mode: 'budget_review', monthContext: null, webSearchUsed: false,
+          ...(answer.table ? { budgetReview: answer.table } : {}),
+          ...(reading ? { routeReading: reading } : {}),
+        });
+        // The mark is the invite's off switch, never the answer's condition: a failed write is logged.
+        if (answer.reviewedYear !== null) {
+          await markBudgetReviewed(ownerUid, answer.reviewedYear).catch((error) => console.error('[budget-review] mark failed:', error));
+        }
+        await updateAssistantThreadMetadata(thread.id, {
+          title: thread.title,
+          lastMessagePreview: answer.table ? answer.table.verdict : answer.content,
+          mode: 'budget_review',
+          pinnedMonth: existingThread?.pinnedMonth ?? null,
+          pinnedYear: year,
+        });
+        controller.enqueue(encodeAssistantEvent({
+          type: 'done', threadId: thread.id, messageId: assistantMessage.id, webSearchUsed: false, content: answer.content, followUps: [],
+          ...(answer.table ? { budgetReview: answer.table } : {}),
+        }));
+        controller.close();
+      } catch (error: unknown) {
+        enqueueStreamError(controller, error);
+      }
+    },
+  });
+  return new NextResponse(stream, { headers: SSE_HEADERS });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const decodedToken = await requireFirebaseAuth(request);
@@ -256,10 +346,12 @@ export async function POST(request: NextRequest) {
       const lastAssistant = lastAssistantIndex >= 0 ? conversationHistory[lastAssistantIndex] : undefined;
       const askedBy = lastAssistant?.routeReading
         ? conversationHistory.slice(0, lastAssistantIndex).findLast((m) => m.role === 'user') : undefined;
+      // A review is never inherited: the router's «riprende l'intento della lettura precedente» would read
+      // «e le Vacanze?» as a second review. A review starts only from a message that asks for it.
       // `elapsedMs` goes to the log, never onto the stored reading.
       const { elapsedMs, ...outcome } = await routeAssistantMessage({
         prompt: body.prompt.trim(), today, todayIso,
-        previous: lastAssistant?.routeReading && askedBy
+        previous: lastAssistant?.routeReading && askedBy && lastAssistant.routeReading.route.intent !== 'budget_review'
           ? { reading: lastAssistant.routeReading, userMessage: askedBy.content } : null,
       }, createRouterClient());
       reading = outcome;
@@ -276,13 +368,13 @@ export async function POST(request: NextRequest) {
     // carried reading, already effective on its own turn) can only ADD a search to today's policy,
     // never remove one («Contesto macro» on keeps searching).
     const policy = resolveAssistantWebSearchPolicy(selection.mode, body.prompt, preferences);
-    const enableWebSearch = selection.mode === 'register' ? false : reading?.source === 'override'
+    const enableWebSearch = selection.mode === 'register' || selection.mode === 'budget_review' ? false : reading?.source === 'override'
       ? reading.route.webSearch : (reading?.route.webSearch ?? false) || policy;
     if (reading) reading = { ...reading, route: { ...reading.route, webSearch: enableWebSearch } };
     // An analysis writes its macro sentence from `includeMacroContext` (prompts.ts): with a reading
     // the sentence follows the EFFECTIVE web decision, so it and the tool always agree. For an
     // explicit analysis the two are equal by construction; chat and Registra do not read it.
-    const isAnalysis = selection.mode !== 'chat' && selection.mode !== 'register';
+    const isAnalysis = selection.mode !== 'chat' && selection.mode !== 'register' && selection.mode !== 'budget_review';
     const promptPreferences = reading && isAnalysis
       ? { ...preferences, includeMacroContext: enableWebSearch }
       : preferences;
@@ -300,6 +392,13 @@ export async function POST(request: NextRequest) {
       routeReason: reading?.reason ?? null,
       routerMs,
     });
+
+    // The yearly budget review has its own pipeline: no bundle, no cashflow block, no tools, no memory.
+    // (The demo was refused above by assertNotDemo.)
+    if (selection.mode === 'budget_review') {
+      // Awaited: a store failure before the stream reaches the POST's catch (its status, or the 500).
+      return await budgetReviewResponse({ ownerUid: body.userId, prompt: body.prompt.trim(), now, todayIso, reading, existingThread });
+    }
 
     // Build the numeric context bundle based on mode.
     // For structured analysis modes the server always rebuilds from Firestore —
@@ -502,38 +601,12 @@ export async function POST(request: NextRequest) {
           );
           controller.close();
         } catch (error: unknown) {
-          const failure = isUpstreamFailure(error) ? error : undefined;
-          const retryable = failure?.retryable === true;
-          // Log with retryable flag so on-call can distinguish overload spikes from bugs
-          console.error('[assistant/stream] stream error', {
-            retryable,
-            status: failure?.status,
-            message: failure?.message,
-          });
-          controller.enqueue(
-            encodeAssistantEvent({
-              type: 'error',
-              // The SDK's own message is a LOG line (English, provider-named) and is written
-              // above; what crosses to the reader is the product's sentence, and a retryable
-              // failure says so rather than describing an implementation they never chose.
-              error: retryable
-                ? "Il servizio AI è momentaneamente sovraccarico. Riprova fra qualche istante."
-                : "Errore durante la generazione della risposta dell'assistente.",
-              retryable,
-            })
-          );
-          controller.close();
+          enqueueStreamError(controller, error);
         }
       },
     });
 
-    return new NextResponse(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-      },
-    });
+    return new NextResponse(stream, { headers: SSE_HEADERS });
   } catch (error) {
     const authErrorResponse = getApiAuthErrorResponse(error);
     if (authErrorResponse) {

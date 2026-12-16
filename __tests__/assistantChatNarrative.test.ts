@@ -61,6 +61,10 @@ describe('describeRoute — the ten readings', () => {
     expect(describeRoute(route('register', { kind: 'none' }))).toBe('un movimento da registrare');
   });
 
+  it('names the yearly budget review by the year it reviews (2026-12)', () => {
+    expect(describeRoute(route('budget_review', { kind: 'year', year: 2026 }))).toBe('revisione dei budget del 2026');
+  });
+
   it('names a question on each of the five periods', () => {
     expect(describeRoute(route('chat', OCTOBER))).toBe('domanda su ottobre 2026');
     expect(describeRoute(route('chat', { kind: 'year', year: 2025 }))).toBe('domanda sul 2025');
@@ -182,6 +186,14 @@ describe('buildWaitingPhrases', () => {
       'Confronto entrate e spese…',
       'Guardo cosa ha mosso il patrimonio…',
     ]);
+  });
+
+  it('should open the budgets through the reading and the writing of a review (2026-12)', () => {
+    const review = reading('router', route('budget_review', { kind: 'year', year: 2026 }));
+    const phrases = ['Apro i budget…', "Rileggo le spese dell'anno…", 'Preparo le proposte…'];
+    expect(buildWaitingPhrases(review, null)).toEqual(phrases);
+    expect(buildWaitingPhrases(review, 'computing')).toEqual(phrases);
+    expect(buildWaitingPhrases(review, 'writing')).toEqual(phrases);
   });
 
   it('should prepare a row for a registration, and reason for a free question', () => {

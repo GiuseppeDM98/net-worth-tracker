@@ -86,6 +86,8 @@ function buildPrompt(
   cashflowBlock: string | null = null,
   registerBlock: string | null = null
 ): AssistantPromptParts {
+  // The budget review has its own pipeline and never reaches the chat builder.
+  if (mode === 'budget_review') throw new Error('budget_review has its own pipeline (stream/route.ts › budgetReviewResponse)');
   // Registra first: it has no bundle and must never fall through to the chat builder.
   if (mode === 'register') {
     return buildRegisterPrompt(prompt, preferences, memoryItems, registerBlock ?? '', cashflowBlock);

@@ -1,7 +1,8 @@
 // WARNING: a new mode is handled EXPLICITLY at each of these (none may fall through to chat):
 // - lib/server/validation.ts (assistantStreamRequestSchema's mode enum)
 // - stream/route.ts (the context branch) and context/route.ts (a mode with no period: 400)
-// - lib/services/assistantMonthContextService.ts (its context builder)
+// - lib/services/assistantMonthContextService.ts (its context builder; `budget_review` has none)
+// - a mode with its own pipeline (`budget_review`): `stream/route.ts › budgetReviewResponse`, never `streamAssistantResponse`
 // - prompts.ts (its prompt builder) and anthropicStream.ts (buildPrompt, max_tokens, isStructuredAnalysis,
 //   buildMessagesArray's history cap)
 // - webSearchPolicy.ts (STRUCTURED_ANALYSIS_MODES, resolveAssistantWebSearchPolicy)
@@ -13,7 +14,7 @@
 // - lib/utils/assistantRoute.ts (ASSISTANT_MODES, checkRouteConsistency, routeToSelection,
 //   routeToChooserDraft, chooserDraftToOverride) and
 //   lib/server/assistant/router.ts (the intents of its system prompt)
-export type AssistantMode = 'month_analysis' | 'year_analysis' | 'ytd_analysis' | 'history_analysis' | 'chat' | 'register';
+export type AssistantMode = 'month_analysis' | 'year_analysis' | 'ytd_analysis' | 'history_analysis' | 'chat' | 'register' | 'budget_review';
 
 /**
  * The outcome of a card inside a message (2026-11): written on «Conferma», ignored, or — a question
@@ -31,6 +32,37 @@ export interface AssistantProposalState {
   // The text a question card was answered with; only with `status: 'answered'`.
   answer?: string;
   at: Date;
+}
+
+interface AssistantBudgetReviewCardBase {
+  /** `b1`, `b2`, … (lib/utils/budgetReview.ts); the card's outcome is stored under `budget:<index in cards>`. */
+  ref: string;
+  /** The budget's label, or the category's name for a new budget. */
+  label: string;
+  period: 'monthly' | 'annual';
+  /** The proposed amount for the period. */
+  target: number;
+  /** «Da 400 € a 460 € al mese» — by code. */
+  move: string;
+  /** The reason — by code. */
+  reason: string;
+  /** The model's sentence, present only when it passed the gate (lib/utils/budgetReviewAnswer.ts). */
+  comment?: string;
+}
+
+/** One proposal of a yearly budget review as stored on its answer: everything the card needs, computed by code. */
+export type AssistantBudgetReviewCard =
+  | (AssistantBudgetReviewCardBase & { kind: 'change'; itemId: string; currentAmount: number; direction: 'raise' | 'lower' })
+  | (AssistantBudgetReviewCardBase & { kind: 'new'; categoryId: string });
+
+/** The yearly budget review an answer holds (mode `budget_review`). */
+export interface AssistantBudgetReview {
+  year: number;
+  /** The opening sentence — by code. */
+  verdict: string;
+  cards: AssistantBudgetReviewCard[];
+  /** The closing lines — by code. */
+  closing: string[];
 }
 
 /**
@@ -94,6 +126,8 @@ export interface AssistantMessage {
   // The next questions the model wrote at the end of its answer (lib/utils/assistantAnswerTail.ts);
   // absent on a user message, on Registra and on every answer saved before the deploy of 2026-11-26.
   followUps?: string[];
+  // Only on an answer of mode `budget_review` that is not the 1–3 January one.
+  budgetReview?: AssistantBudgetReview;
 }
 
 /**
@@ -438,5 +472,5 @@ export type AssistantStreamEvent =
   | { type: 'status'; status: 'searching' | 'writing' | 'computing' | 'saving' }
   // `content` is the text as saved (the tail cut off) and `followUps` the questions it held; both
   // absent from a server older than the deploy of 2026-11-26, when the streamed text stays as it is.
-  | { type: 'done'; threadId?: string; messageId?: string; webSearchUsed: boolean; content?: string; followUps?: string[] }
+  | { type: 'done'; threadId?: string; messageId?: string; webSearchUsed: boolean; content?: string; followUps?: string[]; budgetReview?: AssistantBudgetReview }
   | { type: 'error'; error: string; retryable?: boolean };

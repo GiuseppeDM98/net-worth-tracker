@@ -3,8 +3,9 @@
 > **When to open this guide** — you are editing `lib/utils/budgetReview.ts` (the rule: what each expense budget should
 > become after a closed Italian year), `lib/utils/budgetReviewApply.ts` (applying ONE confirmed proposal) or the
 > review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale»). The Budget page itself is
-> `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules have no reader in the app; since 2026-12-16 the
-> server assembles their input (§ I dati); the Assistente's mode, the card and the invites build on them.
+> `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules exist; since 2026-12-16 the server assembles their
+> input (§ I dati) and the Assistente answers the review as its seventh mode (§ L'Assistente); the card and the
+> invites build on them.
 
 ## Files
 
@@ -21,6 +22,11 @@
   server-only), `readBudgetHistoryYear` in `lib/server/budgetHistoryService.ts`, `changedBudgetItemIds` in
   `lib/utils/budgetHistory.ts`, `BudgetConfig.reviewedYear` in `types/budget.ts`; the configuration's key and hook
   `useBudgetConfigQuery` (doc/guide/cashflow-budget.md).
+- **The Assistente's mode** (2026-12-16, § L'Assistente): `lib/utils/budgetReviewAnswer.ts` (the gate, the table, the
+  Markdown, the model's facts), `lib/server/assistant/budgetReviewComments.ts` (the model call),
+  `lib/server/assistant/budgetReviewTurn.ts` (the turn), `budgetReviewResponse` in
+  `app/api/ai/assistant/stream/route.ts`, `BUDGET_REVIEW_MODEL` in `lib/constants/aiModels.ts`, the types
+  `AssistantBudgetReview*` in `types/assistant.ts`.
 - **Tests**: `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts`, `__tests__/budgetNarrative.test.ts`
   (§ «the yearly review sentences»), `__tests__/dateHelpers.test.ts` (`getItalyYearBoundsUtc`), on the fixture
   `__tests__/fixtures/budgetReviewYear.ts` (`reviewYear` turns twelve amounts per category into rows at noon
@@ -124,6 +130,49 @@ seasonal closing lines open with «Il budget …», so the verb agrees with «bu
 budget Spese Non Necessarie ha spese in 2 mesi su 12: …»); an annual reason whose year before had no spending says
 «Nel 2025 non avevi speso nulla.» instead of «erano 0 €».
 
+## L'Assistente
+
+Since 2026-12-16 the review is the Assistente's seventh mode, `budget_review` (ESP-07). The answer is text plus a
+table on the message; the cards that apply a proposal are ESP-08's.
+
+- **The reading**: the router's intent `budget_review` («rivediamo i budget», «i miei budget sono ancora giusti?»);
+  a question on ONE budget or on a proposal already made is `chat`. Its period is ALWAYS `{ kind: 'year', year:
+  <today's Italian year − 1> }` and its web search off: `parseRouterToolInput` sets the year before reading the
+  model's fields, `checkRouteConsistency` refuses any other. Under the answer: «Ho letto: revisione dei budget del
+  2025 · cambia»; «cambia» opens the chooser on «Domanda» with no period — the chooser cannot produce a review.
+- **Its own pipeline**: `stream/route.ts › budgetReviewResponse`, after the demo refusal, the rate limit, the thread
+  lookup and the router; no bundle, no cashflow block, no tools' context, no memory, never `streamAssistantResponse`
+  (`buildPrompt` throws on the mode). The router never receives a review as the previous reading: the next message
+  is read on its own words. The turn is `lib/server/assistant/budgetReviewTurn.ts › answerBudgetReview`.
+- **1–3 January**: `describeBudgetReviewTooEarly`, no read, no model, no table, no mark.
+- **No proposal** (nothing to change, a year under six counted months, no rows): code's answer alone, no model call;
+  the year is marked.
+- **The model**: `BUDGET_REVIEW_MODEL` (Sonnet 5.5), ONE call per review with proposals, through
+  `lib/server/assistant/budgetReviewComments.ts`: the static `BUDGET_REVIEW_SYSTEM` (byte-identical for every account,
+  no date), adaptive thinking, effort `high`, a `json_schema` format, 8.000 output tokens, `stop_reason` read (only
+  `end_turn` counts). It is given each proposal's facts (`formatBudgetReviewForPrompt`) and may write ONE optional
+  sentence per proposal; a failed call leaves code's reasons and the line `BUDGET_REVIEW_NO_COMMENT_LINE`.
+- **The gate** (`keepBudgetReviewComment`, `lib/utils/budgetReviewAnswer.ts`) drops a sentence that is empty or over
+  240 characters, breaks the line (a newline or a backtick), cites a number that is not one of ITS proposal's facts
+  (exactly, or rounded to the euro), or contradicts the direction (a raise described as a cut, or the reverse).
+- **The table**: `AssistantMessage.budgetReview` (`AssistantBudgetReview`: the verdict, a card per proposal with its
+  move, reason and kept comment, the closing lines), written by `appendAssistantMessage`, read back by `mapMessage`
+  only when it has its shape; `content` is the same review as Markdown (`formatBudgetReviewContent`); the `done`
+  event carries both.
+- **The mark**: `markBudgetReviewed(owner, year)` after the answer is stored, whenever the answer is not the 1–3
+  January one; a failed mark is logged and the answer still ends in `done`.
+- **The thread**: a new one is «Revisione budget · 2025» (the Italian year, whatever the process zone); its badge in
+  Conversazioni reads «Budget»; the waiting phrases «Apro i budget…», «Rileggo le spese dell'anno…», «Preparo le
+  proposte…». No memory extraction, no goal evaluation.
+- **Cost**: about 3.000 input and 2.000–4.000 output tokens, 0,06–0,09 $ a review, a few a year per account.
+- **The demo and the flag**: the demo gets 403 «Non disponibile in demo» from the route's `assertNotDemo` before
+  anything is read or written; with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` off the page does not exist (the API is not
+  gated by the flag, as for every mode).
+- **Tests**: `__tests__/budgetReviewAnswer.test.ts`, `budgetReviewComments.test.ts` (the SDK mocked),
+  `budgetReviewTurn.test.ts`, the review's cases in `assistantRoutes`, `assistantRoute`, `assistantRouter`,
+  `assistantThreadsStore`, `assistantChatNarrative`, `assistantPeriodOptions`, `assistantNarrative`,
+  `assistantWebSearchPolicy`, `anthropicStream`, `serverValidation` and `useAssistantStreaming`.
+
 ## Per-page blind spots
 
 - **A type-scope budget after a retype** reads the whole past as the new type (`expenseRetypeService` rewrites the
@@ -131,7 +180,15 @@ budget Spese Non Necessarie ha spese in 2 mesi su 12: …»); an annual reason w
 - **The guard counts the year before without the rows of two years before**: the read holds two years, so on an older
   account a year before whose first row falls in March counts ten months, and the annual guard — which asks twelve —
   does not hold that year.
-- **The sentences need a Firebase key outside Vitest** (2026-12-15): `budgetNarrative.ts` imports `chartService`, which
-  imports the client Firebase SDK, so a `tsx` script that prints the review's sentences dies on «auth/invalid-api-key»
-  unless `NEXT_PUBLIC_FIREBASE_API_KEY=demo-key` (with the `PROJECT_ID` and `AUTH_DOMAIN` of `npm run dev:emulator`)
-  is in its environment; the tests mock the chain as `__tests__/budgetNarrative.test.ts` does.
+- **The sentences no longer need a Firebase key** (since 2026-12-16): `budgetNarrative.ts` imports
+  `formatPercentageIt` from `formatters`, never `chartService` (AGENTS.md § Italian Localization), because the
+  Assistente's store reads it on the server; until then a `tsx` script that printed the review's sentences died on
+  «auth/invalid-api-key». `__tests__/budgetNarrative.test.ts` still mocks the old chain: harmless.
+- **A year named in the message is ignored**: «rivediamo i budget del 2024» is answered on the last closed year,
+  and the reading line says which («Ho letto: revisione dei budget del 2025»). The review of another year is not a
+  feature (decision (d) of ESP-07).
+- **The header's status chip stays generic** (2026-12-16): while a review works the chip beside the conversation's
+  title reads «Faccio i conti sui tuoi dati…», the `computing` label of every mode; the waiting phrases under the
+  answer are the review's own.
+- **A number written in letters passes the gate**: «quasi quattrocento euro» holds no digit, so `numbersIn` finds
+  nothing to refuse. The system forbids it; the gate does not read words.

@@ -584,6 +584,10 @@ export function describeConversation(input: {
       prose('le righe proposte si scrivono solo su Conferma.'),
     ];
   }
+  if (mode === 'budget_review' && messageCount > 0) {
+    return [figure(String(messageCount)), prose(plural(messageCount, ' messaggio; ', ' messaggi; ')), prose("la revisione usa le spese dell'anno chiuso.")];
+  }
+
   if (messageCount === 0) return [prose(`${question} Scegli un suggerimento o scrivi qui sotto.`)];
   const narrative: Narrative = [figure(String(messageCount)), prose(plural(messageCount, ' messaggio; ', ' messaggi; '))];
   if (periodLabel) {
