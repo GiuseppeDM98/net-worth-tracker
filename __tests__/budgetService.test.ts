@@ -2,6 +2,7 @@
  * Tests for lib/services/budgetService.ts — the client reader and writer of budgets/{userId}.
  * The save is a whole-document replace, so a field the payload omits is erased: what is
  * asserted here is that the reviewed year travels both ways, and only as a number.
+ * Seen red on 2026-12-16 with the payload's `reviewedYear` line dropped.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

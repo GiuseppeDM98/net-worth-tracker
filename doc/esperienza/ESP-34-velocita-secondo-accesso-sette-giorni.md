@@ -74,7 +74,7 @@ a day).
 milliseconds.
 (e) The path of the plan reads the model again on mount, as it does the plans.
 (f) Not persisted, as today: the Consulente's document (`lib/query/queryKeys.ts:28-29`, −661 ms on its own page,
-a run rewritten at every stage), the dividends' statistics, the budget's configuration (ESP-06).
+a run rewritten at every stage), the dividends' statistics, the budget's configuration (`['budget-config', ownerId]`, doc/guide/cache-persistita.md).
 
 **Overturned.** The sentences «24 hours» in the guide and in four comments (§ 9).
 

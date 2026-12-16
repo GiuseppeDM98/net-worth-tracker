@@ -6,6 +6,12 @@
  *
  * Real timers for the read and the seed; fake timers only after the seed, for the 800 ms debounce
  * (`waitFor` under full fake timers can hang on React Query's notifications).
+ *
+ * Each case was seen red with its mutation (2026-12-16): `loading: false` returned before the seed (the
+ * seed); the seed taken from `query.data` without `isFetchedAfterMount` (the copy left in the cache); a
+ * re-seed whatever `editSeq` says (the pending edit); never a re-seed after the first (the fresher read);
+ * `loadFailed` dropped from the autosave's guard (the failed first read); `reviewedYear` omitted from the
+ * save call (the reviewed year).
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
