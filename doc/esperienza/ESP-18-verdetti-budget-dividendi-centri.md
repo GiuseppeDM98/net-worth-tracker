@@ -383,7 +383,7 @@ being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440:
   past 160 characters, so on the census Budget is the title, the cells «Fine mese» and «Oltre», the line «Contati
   anche 300 € già in calendario, entro il {last day}» and «Il perché · lo sforamento» closed — `verdictHeight` of
   `cashflow-budget` is expected to fall. The categories' cut is proven by U1 and U2, «Supererai» by X1.
-- **The census** runs only from day 5 to the second-to-last day of the month; the chain starts detached.
+- **The census** runs only from day 5 to the second-to-last day of the month; the chain is a long run (WORKFLOW.md § 2).
 - **No owner data. No dependency upgrade.**
 
 ## 6. Tests per level (each with the mutation that proves it)
@@ -399,7 +399,7 @@ being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440:
 | X1 | `e2e/mobile-composition.cashflow.mobile.spec.ts` | with the ceiling of 1000 € the file already plants (the cell «Oltre»): the sentence is in view whole and there is no «Il perché» (under 160 characters, figures the strip does not print). With an expense of 50.000 € planted on the month's last day and a ceiling of 40.000 € (skipped on the last day of a month, when no later date exists): the cell reads «Supererai», the verdict is the title, the two cells, `[data-verdict-binding]` «Lo superi il {last day}, con 50.000 € già in calendario» and «Il perché · lo sforamento» closed; a tap on «Supererai» opens it and the sentence «Lo superi il…» is visible | — |
 | X2 | `e2e/cashflow.dividendi.mobile.spec.ts`, `e2e/cashflow.centri.mobile.spec.ts` | one test added to each, at 390. Dividendi: the test plants two coupons of «BTP Valore 2030» with the file's decoy note through the emulator's REST API — one paid on the 1st of the running month (received, inside the default «year» window on every day, January included) and one twenty days ahead (announced) — and removes them after; the first sentence «… hai incassato … netti … da 1 strumento.» in view, «Il perché · …il prossimo pagamento» (the test reads the label by `/^Il perché · .*il prossimo pagamento$/`: «il rendimento sul costo e il prossimo pagamento» when the seed's BTP has a cost basis) closed and the rest hidden; a tap shows « Il prossimo pagamento è BTP il …». Centri: the same on the file's account, and on the detail of Fenicottero (the fixture's ceiling); that part is skipped from 1 to 14 January, when its only booked row (15 January) is still ahead and the centre has no lifetime cost to put behind «Il perché» | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
@@ -410,10 +410,9 @@ calendar; Dividendi with and without a yield; the centres in the five branches (
 names and ceilings) and a detail — screenshots side by side, the 1440 text compared with today's: the
 differences are the substitutions of § 4 and nothing else. D. `npx impeccable detect` on the three tabs. E.
 Keyboard and screen reader at 390 on the three tabs: «Il perché» with Tab, Enter and Space; «Supererai» announces
-what it opens. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): the three tabs — the labels of adopted (c), (d), (e)
-and Budget's line (b) are his to change; the new full stops at 1440. G. Throwaway scripts, centres and
-screenshots deleted.
+what it opens. F. **Before and after** (obligation 5), at 390 × 844 on the emulator, every control used by the
+session: the three tabs — the labels of adopted (c), (d), (e) and Budget's line (b) are the owner's to change, on
+the page; the new full stops at 1440. G. Throwaway scripts, centres and screenshots deleted.
 
 ## 8. Putting it into service
 
@@ -438,7 +437,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - `Draft Release Temp.md` — one entry prepended: on a phone Budget, Dividendi and Centri di Costo keep one
   sentence under the title and the rest behind «Il perché»; at 1440 Dividendi and Centri di Costo split their
   sentence on full stops.
-- `doc/esperienza/README.md` § 6 — the row of 18 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 18 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -447,64 +446,38 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   and announced are never one figure).
 - Obiettivi and Previdenza → ESP-19. Every other builder → ESP-20.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-18-verdetti-budget-dividendi-centri.md
+`/implementa doc/esperienza/ESP-18-verdetti-budget-dividendi-centri.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/cashflow-budget.md, doc/guide/cashflow-dividendi.md e doc/guide/centri-di-costo.md
-  (per intero), doc/guide/cashflow.md § The tabs load their code on demand, doc/guide/prima-schermata.md,
-  doc/guide/e2e-playwright.md e, in DESIGN.md, The Binding-Clause Rule, The Scheduled-Is-Not-Spent
-  Rule e The Risk-vs-Fact Rule PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — an L spec over three areas that reverses a tested decision, rewrites
+sentences whose 1440 text may change by punctuation only, and closes on the first-screen budget; the builders'
+code is written here and every criterion is closed by a test. Estimated size: L (4 files of code, 8 tests, one
+census chain, 4 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/cashflow-budget.md, doc/guide/cashflow-dividendi.md e doc/guide/centri-di-costo.md
+(per intero), doc/guide/cashflow.md § The tabs load their code on demand,
+doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md e, in DESIGN.md, The Binding-Clause Rule,
+The Scheduled-Is-Not-Spent Rule e The Risk-vs-Fact Rule PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento gira
-solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
-fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
-(doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16 sia implementata e ritirata: la sua riga non è più nell'indice § 6, e
-`lib/utils/closedVerdict.ts` esporta `composeClosedVerdict`. `PENDING_CEILING` scende di quattro rispetto al
-valore che trovi: questa spec non dipende dall'ordine con ESP-17 e ESP-19.
+Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento
+gira solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere,
+dimmelo e fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del
+budget (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla
+anche che ESP-16 sia unita: il suo file non è più in doc/esperienza/, e `lib/utils/closedVerdict.ts`
+esporta `composeClosedVerdict`. `PENDING_CEILING` scende di quattro rispetto al valore che trovi:
+questa spec non dipende dall'ordine con ESP-17 e ESP-19.
 
 Implementa la spec così com'è scritta, nell'ordine: Budget (§ 4.1; U1, U2, X1), Dividendi (§ 4.2;
 U3), la lista dei centri (§ 4.3; U4), il dettaglio di un centro (§ 4.4; U5), il registro (U6), i due
-test E2E aggiunti (X2), poi il censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, i documenti del § 9 e la riga
-18 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con la sua
-mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. A 1440 cambia SOLO la
-punteggiatura elencata nel § 4 (decisione 24): nessuna parola, nessuna cifra, nessun ordine. Le suite
-E2E e la catena build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel
-pannello Terminale dell'app; `perf:serve` si ferma prima di ogni `perf:build`.
+test E2E aggiunti (X2), poi il censimento e `npm run mobile:budget -- --tighten`, i due budget
+verdi, i documenti del § 9 e la riga 18 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo
+del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella
+spec: copialo. A 1440 cambia SOLO la punteggiatura elencata nel § 4 (decisione 24): nessuna parola,
+nessuna cifra, nessun ordine. Le suite E2E e la catena build → serve → censimento si lanciano
+headless, con `corsa.mjs` (WORKFLOW.md § 2); `perf:serve` si ferma prima di ogni `perf:build`.
 
 Nessun modello si chiama in questa sessione.
 
@@ -515,21 +488,3 @@ di un centro, di una categoria o un ticker esce con una maiuscola che l'utente n
 `closedVerdictViolations` non è vuota su un caso registrato per una ragione che la spec non nomina (un
 nome lungo che porta la prima frase oltre 160 caratteri su una fixture: mi mostri la frase); un test
 che non è tra quelli del § 6 cambia esito.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — an L spec over three areas that reverses a tested decision, rewrites
-sentences whose 1440 text may change by punctuation only, and closes on the first-screen budget; the builders'
-code is written here and every criterion is closed by a test. Estimated size: L (4 files of code, 8 tests, one
-census chain, 4 guides).

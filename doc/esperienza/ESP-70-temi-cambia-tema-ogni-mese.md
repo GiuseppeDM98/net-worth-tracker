@@ -373,23 +373,24 @@ the seasonal layers' switch through `ColorThemeContext`, on the account».
 | X2b | `e2e/theme.monthly.tablet.spec.ts` (new) | on both tablet viewports in Aspetto, the switch worn: the switch's row is at least 44px high, each swatch's month is on one line, no horizontal overflow | give the swatch's second line a fixed width of 40px |
 | X3 | every existing suite, `npm run mobile:census`, `npm run mobile:budget` | green and unchanged: no fixture holds the switch | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.3 KB gz of JavaScript
-above the starting commit (before and after in the session's notes); `npm run mobile:census --
---email=census@example.com` and `npm run mobile:budget`: green, with no entry moved. B. `npx playwright test
-e2e/theme e2e/settings e2e/shell.boot e2e/season`, headless, in the app's Terminal panel. C. **The year, in a
-strip**: a throwaway Playwright script on the fixtures, the switch worn, sets the clock on the 15th of each month
-and takes the Panoramica at 1440 — twelve screenshots, each beside its costume's comp
-(`doc/esperienza/comp/NN-<nome>-panoramica.html`); August and December with the seasonal layer worn too; then
-the three midnights 31 January → 1 February, 28 February → 1 March and 31 December → 1 January, one minute before
-and one after, Italian clock. D. The impeccable detector on Impostazioni › Aspetto with the switch on and off, at
-1440 and at 390. E. With JavaScript's bundle held (a route intercepted), the first paint of `/dashboard` with the
-key `'on'`: the month's `data-theme` and `data-costume` are on `<html>` from the HTML alone. F. **The owner, in
-production after the PR to `main`**: he turns the switch on in Aspetto and sees this month's theme on his desktop
-and, after a reload, on his phone; picks a theme by hand and sees the switch go off; turns it on again if he
-wants it. G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.3 KB gz of
+JavaScript above the starting commit (before and after in the session's notes);
+`npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget`: green, with no entry moved. B.
+`npx playwright test e2e/theme e2e/settings e2e/shell.boot e2e/season`, headless, in the app's Terminal panel. C.
+**The year, in a strip**: a throwaway Playwright script on the fixtures, the switch worn, sets the clock on the 15th
+of each month and takes the Panoramica at 1440 — twelve screenshots, each beside its costume's comp
+(`doc/esperienza/comp/NN-<nome>-panoramica.html`); August and December with the seasonal layer worn too; then the
+three midnights 31 January → 1 February, 28 February → 1 March and 31 December → 1 January, one minute before and
+one after, Italian clock. D. The impeccable detector on Impostazioni › Aspetto with the switch on and off, at 1440
+and at 390. E. With JavaScript's bundle held (a route intercepted), the first paint of `/dashboard` with the key
+`'on'`: the month's `data-theme` and `data-costume` are on `<html>` from the HTML alone. F. **Before and after**
+(obligation 5): the switch turned on in Aspetto shows this month's theme at 1440 and, after a reload, at 390 × 844;
+a theme picked by hand turns the switch off. G. `monthlyTheme` and `colorTheme` in `userPreferences/{uid}` of the
+account used put back as they were, before the suite; throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -413,7 +414,7 @@ account until its person turns it on.
   month; the pick by hand wins and turns it off.»
 - README.md — the themes' paragraph: the switch and the calendar in one line.
 - CLAUDE.md — the Themes line; «Latest» replaced.
-- `doc/esperienza/README.md` § 6 — the row of 70 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 70 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -424,69 +425,42 @@ account until its person turns it on.
   wear no costume (DESIGN.md → The Costume Rule).
 - Turning the switch on for anyone: decision 93 leaves it off.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-70-temi-cambia-tema-ogni-mese.md
+`/implementa doc/esperienza/ESP-70-temi-cambia-tema-ogni-mese.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-stagioni.md,
-  doc/guide/impostazioni.md (Aspetto), doc/guide/velocita.md (§ Il budget),
-  doc/guide/e2e-playwright.md e DESIGN.md → The Costume Rule; apri `contexts/ColorThemeContext.tsx`
-  e `lib/constants/colorTheme.ts` come sono quel giorno (le sessioni precedenti li hanno già cambiati:
-  le preferenze si caricano con `import()` dinamico, `loadCostume` passa da `createCostumeStore`, lo
-  strato di stagione ha i suoi tre campi; la spec cita il loro codice per nome)
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — it changes what the shared theme store means (the theme
+worn against the pick) under every reader, and the script that runs before the first paint.
+Estimated size: M (0 new source files, 5 touched, 1 new Vitest file and 3 extended, 3 new E2E files
+and a helper, 7 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-stagioni.md,
+doc/guide/impostazioni.md (Aspetto), doc/guide/velocita.md (§ Il budget),
+doc/guide/e2e-playwright.md e DESIGN.md → The Costume Rule; apri `contexts/ColorThemeContext.tsx` e
+`lib/constants/colorTheme.ts` come sono quel giorno (le sessioni precedenti li hanno già cambiati:
+le preferenze si caricano con `import()` dinamico, `loadCostume` passa da `createCostumeStore`, lo
+strato di stagione ha i suoi tre campi; la spec cita il loro codice per nome).
 
 Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
-implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop) e che
-`COSTUME_THEMES` abbia dodici nomi, ognuno col suo modulo in `components/costumes/`: il calendario nomina
-dodici temi e ognuno deve avere il suo costume. Se ne manca uno, fermati e dimmelo: non si mette un mese su
-un tema senza costume. Due: misura il punto di partenza — `npm run perf:build`, `npm run perf:serve` e `npm
-run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di partenza — e tieni il
-file.
-Tre: controlla che i nomi dei dodici temi nel registro siano quelli della decisione 108 (Vetta,
-Velluto, Erbario, Vetrata, Gettone, Egeo, Tramonto, Orbita, Mastro, Notturno, Neon, Déco): se uno è
-diverso, dimmelo prima di scrivere il test U1.
+unita (il suo file non è più in doc/esperienza/) e che `COSTUME_THEMES` abbia dodici nomi, ognuno
+col suo modulo in `components/costumes/`: il calendario nomina dodici temi e ognuno deve avere il
+suo costume. Se ne manca uno, fermati e dimmelo: non si mette un mese su un tema senza costume. Due:
+misura il punto di partenza — `npm run perf:build`, `npm run perf:serve` e
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di partenza
+— e tieni il file. Tre: controlla che i nomi dei dodici temi nel registro siano quelli della
+decisione 108 (Vetta, Velluto, Erbario, Vetrata, Gettone, Egeo, Tramonto, Orbita, Mastro, Notturno,
+Neon, Déco): se uno è diverso, dimmelo prima di scrivere il test U1.
 
 Implementa la spec così com'è scritta, nell'ordine: il calendario, la chiave, la regola e lo script
 (§ 4.1) con U1 e U2; il campo della preferenza (§ 4.2); lo store — il tema indossato, la scelta, il
 mese (§ 4.3) con U3; la lettura (§ 4.4) con U5; Aspetto (§ 4.5) con U4; l'helper E2E (§ 4.6) con X1,
-X2 e X2b; poi la corsa intera, il censimento e i budget (X3), la misura del § 7.A, l'anno in striscia e
-le tre mezzanotti del § 7.C, il primo paint del § 7.E, i documenti del § 9 (DESIGN.md a mano,
-prima/dopo) e la riga 70 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto
-rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso
-della macchina e sotto TZ=UTC.
+X2 e X2b; poi il censimento e i budget (X3), la misura del § 7.A, l'anno in striscia e le tre
+mezzanotti del § 7.C, il primo paint del § 7.E, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e
+la riga 70 di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua
+mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e
+sotto TZ=UTC.
 
 Nessun modello si chiama in questa sessione.
 
@@ -496,22 +470,3 @@ due temi diversi per lo stesso istante; il primo paint mostra il tema scelto e p
 una rotta cresce di più di 0,3 KB gz o nasce un chunk condiviso; una suite esistente, il censimento
 o un budget si muove; una scelta a mano non spegne l'interruttore, o lo spegne con due scritture su
 Firestore; un mese del calendario cade su un tema senza costume.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — it changes what the shared theme store means (the theme
-worn against the pick) under every reader, and the script that runs before the first paint.
-Estimated size: M (0 new source files, 5 touched, 1 new Vitest file and 3 extended, 3 new E2E files
-and a helper, 7 documents).

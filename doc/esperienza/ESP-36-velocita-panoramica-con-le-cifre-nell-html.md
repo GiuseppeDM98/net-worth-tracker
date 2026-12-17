@@ -1,10 +1,11 @@
 # ESP-36 — Panoramica arrives with its verdict and its figures in the HTML
 
-> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-35 (implemented and retired, its
+> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-35 (merged, its
 > cookie seen on production), on ESP-32 (`VerdictStrip` without `onOpen`), on ESP-01 (`resolvePrimiPassi`) and on
-> ESP-03 (the first-run screen), all retired by then: their contracts are the index § 7 and the code. Written on 2026-12-05; every `file:line` is
-> cited @ a17ae44d. Owner's point 2 (Velocità), move 2; **decisions 64, 70** (figures in the HTML: Panoramica
-> only) **and 145** (the click inside the app stays immediate). The «before» is the photograph `perf/misure/2026-12-05-a17ae44d/` (`tempi-*.json`).
+> ESP-03 (the first-run screen), all merged by then: their contracts are the index § 7 and the code. Written on
+> 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2 (Velocità), move 2; **decisions 64, 70**
+> (figures in the HTML: Panoramica only) **and 145** (the click inside the app stays immediate). The «before» is the
+> photograph `perf/misure/2026-12-05-a17ae44d/` (`tempi-*.json`).
 
 ## 1. The problem today (evidence on the code)
 
@@ -357,7 +358,7 @@ export default function PanoramicaLoading() {
 takes `--serve-url=<base>`: for each served route it fetches `<base><route>` without a session and measures that
 HTML as it measures a file (`extractInitialChunks`, gzip of the chunks on disk). Without `--serve-url` the script
 prints, for each served route, «non misurata: passa `--serve-url=http://localhost:3200` con `npm run perf:serve`
-acceso» and exits red: from this spec on, the one command is `npm run perf:serve` detached, then `npm run
+acceso» and exits red: from this spec on, the one command is `npm run perf:serve` in the background, then `npm run
 perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`. `compareRoutesToBudget` is unchanged. The
 intersection behind the shared figure («(condivisi)») moves to a pure `sharedChunksOf(pages: { route: string;
 chunks: string[] }[]): string[]` in `lib/utils/perfBudget.ts`, fed with the served routes too.
@@ -411,37 +412,38 @@ chunks: string[] }[]): string[]` in `lib/utils/perfBudget.ts`, fed with the serv
 | X1 | `e2e/overview.seeded.spec.ts` (new) | signed in, the two cookies awaited (`context.cookies()` polled): `page.request.get('/dashboard')` — the page's own cookie jar, the `request` fixture has another — answers `cache-control` with `private` and `no-store`, the fixture's verdict headline and a euro figure, and the same URL asked with the header `RSC: 1` answers `no-store` too; without cookies, with the session alone, with the active cookie of another uid (each through `playwright.request.newContext({ baseURL, storageState: { cookies: [the chosen ones], origins: [] } })`) → no euro figure, the wait; in the page with the Auth lookup held: the headline over the skeleton, no hydration error (`expectCleanHydration`), no request to `/api/dashboard/overview`; released → the tiles, the same headline at the same `y`; «Esci» → `page.request.get('/dashboard')` has no figure | `readPanoramicaSeed` skips the comparison between the session's uid and the cookie's viewer half (the foreign active cookie reads a figure) |
 | X2 | `e2e/overview.seeded.spec.ts` (second test) | from `/dashboard/assets`, the router's request to `/dashboard` (header `RSC: 1`) held: a click on «Panoramica» → the verdict's headline and the tiles are on screen while the request is held, «Verifica dell'accesso» never appears; released → the same headline at the same `y`, no skeleton seen (`[aria-busy="true"]` in `main` never appears) | delete `loading.tsx` (the click waits for the held request) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build` (the route list
-shows `/dashboard` as `ƒ`, every other dashboard route as before). Detached: `npm run perf:build`, `perf:serve`,
-`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`; `npm run perf:bench` on `develop`
-and on the branch, its warm lap on «Panoramica» read for the table's last row and written in
-doc/guide/velocita.md beside the baselines it moves; the measure's script — the most recent `misura.mjs` under
-`perf/misure/`, copied into `perf/misure/<date>-<commit>/` (index § 7, C27), where `measureFirst` gains, after
-`login(page)`, a poll of `context.cookies()` until `__Host-nwt-session` is there and, with the copy's one new
-option `--wait-active-cookie`, `nwt-active-account` too (30 s, else the run fails) — the same copy on `develop`
-first and on the branch after, `--step=times --runs=3 --profiles=desktop,4g-lento,4g-buono
---scenarios=primo,secondo --surfaces=panoramica,patrimonio --label=esp-36-prima|esp-36-dopo`
-(`--wait-active-cookie` on the branch only: `develop` never writes that cookie): the table of § 2 in the folder's
-`README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/overview e2e/panoramica
-e2e/shell.boot e2e/auth e2e/freshness`, headless, in the app's Terminal panel (`e2e/overview` covers the phone
-and the tablet specs and the new `overview.seeded`). C.
-A throwaway Playwright script on the production build with JavaScript ON and every `/_next/static/chunks/*.js`
-request aborted (the stage arrives in the stream after the boundary: the inline scripts still swap it in, and
-nothing hydrates; with JavaScript off the screen would stay on the wait): screenshots of `/dashboard` at 390,
-768, 1024 landscape and 1440, in two themes and one costume — the header, the verdict and the strip are
-readable; the untouched fixture at 390: no strip; with JavaScript on, `4g-lento`: a film of the stage giving way to the page (the headline does not
-move), and a film of a click on «Panoramica» from Patrimonio (the page at the click, nothing moving when the
-server answers); a grant written with the Admin SDK: the delegate's HTML holds the owner's verdict, and the wait once the
-grant is removed; the browser offline, «Esci», online again: the HTML has no figure. D. The impeccable detector
-on the stage at the four widths. E. Keyboard: before Auth the stage holds no control that does nothing — the
-strip's cells are text. F. **The owner, on the Vercel preview with the demo account**, then after the merge
-with his own: the figures are on screen before the menu answers (the reseeded demo — `npm run demo:seed`, since
-2026-12-07 — holds thirteen monthly snapshots and a year of cashflow, so its stage shows a monthly and a yearly
-change, on invented figures; a check of exact figures is made on his own account); in the browser's tools the document's «waiting
-for server response», warm and after fifteen idle minutes, written in the measure's `README.md`. G. Throwaway
-scripts deleted; processes stopped by PID; the grant removed.
+shows `/dashboard` as `ƒ`, every other dashboard route as before). As a long run (WORKFLOW.md § 2):
+`npm run perf:build`, `perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`;
+`npm run perf:bench` on `develop` and on the branch, its warm lap on «Panoramica» read for the table's last row and
+written in doc/guide/velocita.md beside the baselines it moves; the measure's script — the most recent `misura.mjs`
+under `perf/misure/`, copied into `perf/misure/<date>-<commit>/` (index § 7, C27), where `measureFirst` gains, after
+`login(page)`, a poll of `context.cookies()` until `__Host-nwt-session` is there and, with the copy's one new option
+`--wait-active-cookie`, `nwt-active-account` too (30 s, else the run fails) — the same copy on `develop` first and
+on the branch after, `--step=times --runs=3 --profiles=desktop,4g-lento,4g-buono --scenarios=primo,secondo
+--surfaces=panoramica,patrimonio --label=esp-36-prima|esp-36-dopo` (`--wait-active-cookie` on the branch only:
+`develop` never writes that cookie): the table of § 2 in the folder's `README.md`. `mobile:census` + `mobile:budget`
+green. B. `npx playwright test e2e/overview e2e/panoramica e2e/shell.boot e2e/auth e2e/freshness`, headless, in the
+app's Terminal panel (`e2e/overview` covers the phone and the tablet specs and the new `overview.seeded`). C. A
+throwaway Playwright script on the production build with JavaScript ON and every `/_next/static/chunks/*.js` request
+aborted (the stage arrives in the stream after the boundary: the inline scripts still swap it in, and nothing
+hydrates; with JavaScript off the screen would stay on the wait): screenshots of `/dashboard` at 390, 768, 1024
+landscape and 1440, in two themes and one costume — the header, the verdict and the strip are readable; the
+untouched fixture at 390: no strip; with JavaScript on, `4g-lento`: a film of the stage giving way to the page (the
+headline does not move), and a film of a click on «Panoramica» from Patrimonio (the page at the click, nothing
+moving when the server answers); a grant written with the Admin SDK: the delegate's HTML holds the owner's verdict,
+and the wait once the grant is removed; the browser offline, «Esci», online again: the HTML has no figure. D. The
+impeccable detector on the stage at the four widths. E. Keyboard: before Auth the stage holds no control that does
+nothing — the strip's cells are text. F. **Before and after** (obligation 5), on the production build with the
+emulator: the Panoramica at 1440 and 390 × 844, the pair taken at the same instant after the navigation. **The
+owner's step, after the merge** (a protected preview, obligation 4), on the Vercel preview of `develop` with the
+demo account, then in production with his own: the figures are on screen before the menu answers (the reseeded demo
+— `npm run demo:seed`, since 2026-12-07 — holds thirteen monthly snapshots and a year of cashflow, so its stage
+shows a monthly and a yearly change, on invented figures; a check of exact figures is made on his own account); in
+the browser's tools the document's «waiting for server response», warm and after fifteen idle minutes, written in
+the measure's `README.md`. G. Throwaway scripts deleted; processes stopped by PID; the grant removed.
 
 ## 8. Putting it into service
 
@@ -459,7 +461,7 @@ the route stays dynamic and renders the wait, as today.
   server» with its one exception. `doc/guide/server.md` — `readPanoramicaSeed`, `canAccessAccount`.
 - `doc/guide/account-condiviso-demo.md` — the active-account cookie; the demo rendered, never cached.
 - `doc/guide/velocita.md` — the served routes of `perf:budget` and the one command every later session runs
-  (`npm run perf:serve` detached, then `npm run perf:budget -- --dist=.next-perf
+  (`npm run perf:serve` in the background, then `npm run perf:budget -- --dist=.next-perf
   --serve-url=http://localhost:3200`), a row on top of the table «Le sessioni della velocità (2026-12)», the
   Registro (`/dashboard` leaves the prerendered list), the bench's warm lap on Panoramica. WORKFLOW.md § 3 and
   AGENTS.md § Commands — the same command. `doc/guide/prima-schermata.md` — nothing moves; said.
@@ -469,7 +471,7 @@ the route stays dynamic and renders the wait, as today.
   from `--serve-url`».
 - CLAUDE.md — «Latest» replaced; the Shell line («prerendered, before Firebase Auth resolves») gains the
   exception. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 36 to `implemented`, with the measured afters.
+- `doc/esperienza/README.md` § 6 — the row of 36 to `merged`, with the measured afters.
 
 ## 10. Declared out of scope
 
@@ -478,67 +480,42 @@ the route stays dynamic and renders the wait, as today.
 - `cacheComponents` / partial prerendering; a `proxy.ts`.
 - Cookie authentication for an API route (never: decision 64; AGENTS.md › Server Layer and API Authorization).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-36-velocita-panoramica-con-le-cifre-nell-html.md
+`/implementa doc/esperienza/ESP-36-velocita-panoramica-con-le-cifre-nell-html.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/panoramica.md e doc/guide/shell.md (per intero), doc/guide/server.md,
-  doc/guide/account-condiviso-demo.md, doc/guide/stati.md, doc/guide/prima-schermata.md,
-  doc/guide/velocita.md, doc/guide/e2e-playwright.md, doc/guide/primi-passi.md, il README di
-  perf/misure/2026-12-05-a17ae44d/ e, in node_modules/next/dist/docs/01-app/01-getting-started/
-  04-linking-and-navigating.md, il paragrafo «Dynamic routes without loading.tsx» PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — the first page rendered with a user's figures: security
+(who the server renders for, never cached), the shell's gate and a performance bound, together.
+Estimated size: L (≈ 18 files of code, 8 Vitest files, 1 E2E spec of two tests, two measure chains, 8 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/panoramica.md e doc/guide/shell.md (per intero), doc/guide/server.md,
+doc/guide/account-condiviso-demo.md, doc/guide/stati.md, doc/guide/prima-schermata.md,
+doc/guide/velocita.md, doc/guide/e2e-playwright.md, doc/guide/primi-passi.md, il README di
+perf/misure/2026-12-05-a17ae44d/ e, in node_modules/next/dist/docs/01-app/01-getting-started/
+04-linking-and-navigating.md, il paragrafo «Dynamic routes without loading.tsx» PRIMA di scrivere
+codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Tre cose PRIMA di scrivere codice. Uno: controlla che ESP-35 e ESP-32 siano implementate e ritirate
-(le loro righe non sono più nell'indice § 6 e i ritiri sono nel git log di develop) e chiedimi se ho visto il
-cookie in produzione. Due: `npm run perf:build` e `npm run
-perf:budget -- --dist=.next-perf` su develop, e la misura del «prima» con lo script della
-fotografia: tieni l'output. Tre: di' che giorno del mese è oggi in Italia (il censimento gira dal 5
-al penultimo giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla,
-niente altro in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
+Tre cose PRIMA di scrivere codice. Uno: controlla che ESP-35 e ESP-32 siano unite (i loro file non
+sono più in doc/esperienza/) e chiedimi se ho visto il cookie in produzione. Due:
+`npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop, e la misura del
+«prima» con lo script della fotografia: tieni l'output. Tre: di' che giorno del mese è oggi in
+Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la misura occupa la macchina:
+dimmelo in una riga quando la lanci, senza aspettare risposta; niente altro in esecuzione, la catena
+con `corsa.mjs` (WORKFLOW.md § 2).
 
 Implementa la spec così com'è scritta, un pezzo alla volta, con `npx tsc --noEmit` dopo ognuno: la
-prima schermata come funzione sola, con la pagina che la chiama e U1 (§ 4.1) — a questo punto `npx
-playwright test e2e/overview` deve essere verde senza toccare una spec —, i due cookie con U2 e U7
-(§ 4.2), il server con U3 e U4 (§ 4.3), lo spostamento della pagina, lo stadio, il client e la route
-con U5 (§ 4.4), il gate e il template con U6 (§ 4.5), `perf:budget` per la route servita con U8 (§
-4.6), X1 e X2; poi la misura del § 7 A, i documenti del § 9 e la riga 36 di doc/esperienza/README.md § 6
-a `implemented` con i dopo misurati. OGNI test nuovo del § 6 va visto rosso con la sua mutazione
-prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza riscriverlo, così com'è nella pagina oggi (con
-quello che le spec ritirate ci hanno aggiunto). La fase F la
-faccio io: prima sull'anteprima con l'account demo, poi col mio dopo il merge.
+prima schermata come funzione sola, con la pagina che la chiama e U1 (§ 4.1) — a questo punto
+`npx playwright test e2e/overview` deve essere verde senza toccare una spec —, i due cookie con U2 e
+U7 (§ 4.2), il server con U3 e U4 (§ 4.3), lo spostamento della pagina, lo stadio, il client e la
+route con U5 (§ 4.4), il gate e il template con U6 (§ 4.5), `perf:budget` per la route servita con
+U8 (§ 4.6), X1 e X2; poi la misura del § 7 A, i documenti del § 9 e la riga 36 di
+doc/esperienza/README.md § 6 a `merged` con i dopo misurati. OGNI test nuovo del § 6 va visto rosso
+con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
+riscriverlo, così com'è nella pagina oggi (con quello che le spec già unite ci hanno aggiunto). I
+passi dopo l'unione sono miei (§ 7 F): prima sull'anteprima con l'account demo, poi in produzione
+col mio.
 
 Nessun modello si chiama in questa sessione.
 
@@ -546,27 +523,10 @@ Fermati e chiedimi se: la risposta di /dashboard non porta `private` e `no-store
 produzione; l'HTML mostra una cifra senza i due cookie, o con il cookie attivo di un altro uid;
 un'altra route della dashboard diventa dinamica; la prima riga del verdetto si sposta quando arriva
 la pagina, a qualunque larghezza; compare un errore di idratazione; la pagina fa una chiamata a
-/api/dashboard/overview appena montata dopo lo stadio; il clic su «Panoramica» dentro l'app non mostra subito la
-pagina (compare lo scheletro o «Verifica dell'accesso»), o nel filmato lo scambio alla risposta del server si
-vede; il giro caldo di perf:bench su Panoramica peggiora di oltre il 10%; il primo paint su 4g-lento supera 1000 ms; un limite del § 2
-non è rispettato; una voce di perf/mobile-budget.json si muove; nella mia fase F il documento a
-freddo aspetta il server più di 2 secondi (decido io se tenerla); una spec di e2e/overview o
-e2e/shell.boot diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la mia prova sull'anteprima e con il commit in develop, ricordami la PR develop → main (regola
-dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — the first page rendered with a user's figures: security
-(who the server renders for, never cached), the shell's gate and a performance bound, together.
-Estimated size: L (≈ 18 files of code, 8 Vitest files, 1 E2E spec of two tests, two measure chains, 8 guides).
+/api/dashboard/overview appena montata dopo lo stadio; il clic su «Panoramica» dentro l'app non
+mostra subito la pagina (compare lo scheletro o «Verifica dell'accesso»), o nel filmato lo scambio
+alla risposta del server si vede; il giro caldo di perf:bench su Panoramica peggiora di oltre il
+10%; il primo paint su 4g-lento supera 1000 ms; un limite del § 2 non è rispettato; una voce di
+perf/mobile-budget.json si muove; dopo l'unione, sull'anteprima, il documento a freddo aspetta il
+server più di 2 secondi (decido io se tenerla); una spec di e2e/overview o e2e/shell.boot diventa
+rossa.

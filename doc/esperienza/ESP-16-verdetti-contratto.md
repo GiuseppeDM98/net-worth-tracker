@@ -488,7 +488,7 @@ undefined, `restLabel` is «il mese del record», `splitVerdict(verdict).restLab
 - **The registry reads sources**: a builder exported with `export const` or re-exported under another name is
   not found; the comment at the top of the test says so, and the convention stays `export function
   build<Page>Verdict`.
-- **Windows**: `perf:serve` is stopped before `perf:build`; the chain starts detached (WORKFLOW.md § 3).
+- **Windows**: `perf:serve` is stopped before `perf:build`; the chain is a long run (WORKFLOW.md § 2).
 - **No owner data**: every figure in a test is invented and round.
 - **No dependency upgrade.**
 
@@ -504,7 +504,7 @@ undefined, `restLabel` is «il mese del record», `splitVerdict(verdict).restLab
 | U4 | closedVerdictRegistry (new) | § 4.5 | add `export function buildFooVerdict` to a file of `lib/utils`; move Hall of Fame's key to two lists; remove `closedVerdictViolations(` from its test |
 | U5 | hallOfFameNarrative | for every recorded case of the file — year and month, month only, year only, no second sentence, no percentage, the running month as the record, the worst month alone — and a strip of three cells with other amounts: `composeClosedVerdict(verdict, strip)` is the SAME object and `closedVerdictViolations` is `[]`; the input of the year-only case with no percentage and `currentYear.value` equal to the record month's, and the strip of `selectHallOfFameStrip` built on the same values: `leadLength: 0`, `restLabel` «l'anno in corso», `closedVerdictViolations` `[]`; the builder's return without a second sentence carries `restLabel` «il mese del record» (§ 4.7) | drop `restLabel` from the builder's return |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`;
 the build → serve → `npm run mobile:census -- --email=census@example.com` chain, then `npm run mobile:budget`
@@ -517,9 +517,9 @@ at 390 with a throwaway account whose running year's growth equals the record mo
 (two snapshots in the running year, the first with a net worth of zero) — the title alone, «Il perché · l'anno in
 corso», the sentences behind it; and with the base account — the first sentence
 in view. D. The node check of § 4.6 prints `true true true true`. E. Keyboard and screen reader at 390: «Il
-perché» with Tab, Enter and Space; the button's name is «Il perché · …». F. The owner: nothing to judge on a
-screen in this spec (no page of his changes); he reads the amended rule in DESIGN.md and the registry's three
-lists, and says «ok». G. Throwaway scripts, accounts and screenshots deleted.
+perché» with Tab, Enter and Space; the button's name is «Il perché · …». F. **Before and after** (obligation 5): no
+page changes, and one composed page at 390 × 844 and 1440 proves it; the page carries the amended rule of DESIGN.md,
+before and after, and the registry's three lists. G. Throwaway scripts, accounts and screenshots deleted.
 
 ## 8. Putting it into service
 
@@ -539,7 +539,7 @@ No rule, no index, no migration, no stored value. PR `develop` → `main` at the
   `__tests__/closedVerdictRegistry.test.ts`; a new `build*Verdict` joins a list or the suite is red).
 - CLAUDE.md — Key Files › Tile primitives gains `lib/utils/closedVerdict.ts`; «Latest» replaced. README.md —
   nothing.
-- `doc/esperienza/README.md` § 6 — the row of 16 to `implemented`; § 7 — C22, C23, C24 as built.
+- `doc/esperienza/README.md` § 6 — the row of 16 to `merged`; § 7 — C22, C23, C24 as built.
 
 ## 10. Declared out of scope
 
@@ -551,63 +551,37 @@ No rule, no index, no migration, no stored value. PR `develop` → `main` at the
 - A binding line in the email or the PDF → never (their sentence is whole).
 - The verdict at 1440 → never in this spec.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-16-verdetti-contratto.md
+`/implementa doc/esperienza/ESP-16-verdetti-contratto.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/hall-of-fame.md § Composizione mobile, doc/guide/prima-schermata.md,
-  doc/guide/velocita-census.md, doc/guide/e2e-playwright.md e, in DESIGN.md, «Page Verdict» e
-  «Small-Screen Composition» (The First-Screen, Lifted-Figure, Closed-Row e Binding-Clause Rule) PRIMA
-  di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a shared contract (the model every page's verdict returns, the function
+twenty pages will call, a registry that fails the suite) and an amendment to two named rules of DESIGN.md; the
+code of the pure module, of the model and of the registry is written here, and every criterion is closed by a
+test. Estimated size: M (6 files of code, 7 tests, one census chain and one profile build, 7 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/hall-of-fame.md § Composizione mobile, doc/guide/prima-schermata.md,
+doc/guide/velocita-census.md, doc/guide/e2e-playwright.md e, in DESIGN.md, «Page Verdict» e
+«Small-Screen Composition» (The First-Screen, Lifted-Figure, Closed-Row e Binding-Clause Rule) PRIMA
+di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Una cosa PRIMA di scrivere codice: di' che giorno del mese è oggi in Italia — il censimento gira solo
-dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e fermati.
-Controlla anche che ESP-15 sia stata implementata e ritirata: la sua riga non è più nell'indice § 6 e
+Una cosa PRIMA di scrivere codice: di' che giorno del mese è oggi in Italia — il censimento gira
+solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
+fermati. Controlla anche che ESP-15 sia unita: il suo file non è più in doc/esperienza/ e
 `stripCellSpans` esiste in lib/utils/verdictStrip.ts — questa spec parte dal suo codice.
 
-Implementa la spec così com'è scritta, nell'ordine: il modello (§ 4.2: `bindingLine`, `splitVerdict`,
-`OverviewVerdict`; U3), il puro (§ 4.1; U1, U2), il disegno (§ 4.3; D1), il test dell'email (R1), il
-registro (§ 4.5; U4), Hall of Fame (§ 4.4 e § 4.7; U5), poi DESIGN.md a mano con il suo sidecar
-(§ 4.6), i documenti del § 9 e la riga 16 di doc/esperienza/README.md § 6 a `implemented`. OGNI test
-nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4.1, del § 4.2 e
-del § 4.5 è già scritto nella spec: copialo, non riscriverlo. Le liste del registro si copiano come
-sono: se la scansione trova un `build*Verdict` che la spec non nomina, fermati. Le catene
-build → serve → censimento e la build di profilo si lanciano headless e staccate (WORKFLOW.md § 3),
-nel pannello Terminale dell'app; `perf:serve` si ferma prima di ogni `perf:build`. DESIGN.md non si
-rigenera: si modifica a mano nei punti del § 4.6.
+Implementa la spec così com'è scritta, nell'ordine: il modello (§ 4.2: `bindingLine`,
+`splitVerdict`, `OverviewVerdict`; U3), il puro (§ 4.1; U1, U2), il disegno (§ 4.3; D1), il test
+dell'email (R1), il registro (§ 4.5; U4), Hall of Fame (§ 4.4 e § 4.7; U5), poi DESIGN.md a mano con
+il suo sidecar (§ 4.6), i documenti del § 9 e la riga 16 di doc/esperienza/README.md § 6 a `merged`.
+OGNI test nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4.1,
+del § 4.2 e del § 4.5 è già scritto nella spec: copialo, non riscriverlo. Le liste del registro si
+copiano come sono: se la scansione trova un `build*Verdict` che la spec non nomina, fermati. Le
+catene build → serve → censimento e la build di profilo si lanciano headless, con `corsa.mjs`
+(WORKFLOW.md § 2); `perf:serve` si ferma prima di ogni `perf:build`. DESIGN.md non si rigenera: si
+modifica a mano nei punti del § 4.6.
 
 Nessun modello si chiama in questa sessione.
 
@@ -617,21 +591,3 @@ voce: in questa spec nessuna superficie deve muoversi); uno dei due scenari di H
 componenti per tap di quanto ESP-15 ha scritto in doc/guide/velocita-census.md; un test esistente di
 `splitVerdict` o di un costruttore cambia esito per una ragione che non sia il campo `bindingLine`
 aggiunto alla risposta; `components/pdf/` o `lib/server/emailHtml.ts` compaiono nel diff.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a shared contract (the model every page's verdict returns, the function
-twenty pages will call, a registry that fails the suite) and an amendment to two named rules of DESIGN.md; the
-code of the pure module, of the model and of the registry is written here, and every criterion is closed by a
-test. Estimated size: M (6 files of code, 7 tests, one census chain and one profile build, 7 documents).

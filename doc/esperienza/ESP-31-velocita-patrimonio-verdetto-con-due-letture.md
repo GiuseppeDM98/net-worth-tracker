@@ -42,7 +42,7 @@ Both are read from the tables `tempi-4g-lento-esp-31-prima.json` and `tempi-4g-l
    the overview) and § 7 C.
 5. Andamento's gate is unchanged. Proof: `e2e/assets.andamento*.spec.ts`.
 6. The first figure is at least 300 ms earlier on `4g-lento`; if it is not, the change is not committed and the
-   index records the move as «misurata, scartata» with the two numbers. Proof: phase A.
+   index's § 11 records the move as «misurata, scartata» with the two numbers. Proof: phase A.
 
 ## 3. Decisions
 
@@ -132,29 +132,29 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 | X1 | `e2e/patrimonio.stages.spec.ts` (new; a gate of its own, `page.route` on the Firestore channel modelled on `e2e/cashflow.reread-hold.spec.ts:49-54`, that plants, data-only as `e2e/cashflow.mortgage.spec.ts` does, one `loan` asset and one linked instalment on the base account (deleted at the end — no seed writes a loan) and holds only the Firestore requests whose body names the instalments' query (`debtAssetId`): that read is sent only after the assets have answered, so it never shares a request with them; a held request that also names the `assets` collection fails the test with a message. The snapshots' and the ledger meta's stage are held by U1. The file runs in the `desktop` project; the 390 pass sets `page.setViewportSize({ width: 390, height: 844 })` before its `goto`, as `e2e/assets.andamento.spec.ts` does) | held: the verdict's headline and a euro figure are visible, the grid's skeleton is visible inside the «Posizioni» panel (`getByRole('status', { name: 'Caricamento' })`), `getByText('Il registro delle operazioni non è ancora attivo')` and `getByText('Lettura del registro…')` have count 0, no strip; released: the skeleton has count 0, the tiles, the strip at 390; the verdict's heading (`section[aria-label="Verdetto del portafoglio"] h2`) has the same `boundingBox()` across the release and the section's `x`, `y`, `width` are unchanged, at 1440 and at 390 | `const gridPending = false` (red on the skeleton and on «Lettura del registro…»); `const waiting = … : stage !== 'ready'`, today's gate (red on the verdict's heading while held) |
 | X2 | `e2e/assets*.spec.ts` (Andamento included), `e2e/patrimonio.tablet.spec.ts`, `e2e/mobile-composition.patrimonio*.spec.ts` (unchanged) | green | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached, on
-`develop` first and then on the branch, the same day, same machine: `npm run perf:build`, emulators +
-`perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder
-`perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`,
-`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo --surfaces=patrimonio,panoramica --label=esp-31-prima|esp-31-dopo`,
-`--step=unseed`; criterion 6 on the two medians; a `README.md` with the table of § 2. `npm run perf:budget --
---dist=.next-perf` (nothing to write). `mobile:census` + `mobile:budget` green. B. `npx playwright test
-e2e/assets e2e/patrimonio e2e/mobile-composition.patrimonio`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
-`4g-lento` throttle: screenshots at the verdict and at the grid, at 390, 768, 1024 landscape and 1440 — the
-verdict in the same place; the overview's request failed (`route.abort`) → the notice, then the grid on the live
-assets. D. The impeccable detector on the intermediate stage at 390 and 1440. E. Keyboard: the tab order in the
-intermediate stage is header actions → tabs → verdict; a screen reader hears the verdict once (the section is
-not re-mounted when the grid lands). F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): Patrimonio opened cold.
-G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2), on `develop` first and then on the branch, the same day, same machine: `npm run perf:build`,
+emulators + `perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new
+folder `perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`, `node
+perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo
+--surfaces=patrimonio,panoramica --label=esp-31-prima|esp-31-dopo`, `--step=unseed`; criterion 6 on the two medians;
+a `README.md` with the table of § 2. `npm run perf:budget -- --dist=.next-perf` (nothing to write). `mobile:census` +
+`mobile:budget` green. B. `npx playwright test e2e/assets e2e/patrimonio e2e/mobile-composition.patrimonio`,
+headless, in the app's Terminal panel. C. A throwaway Playwright script on the `4g-lento` throttle: screenshots at
+the verdict and at the grid, at 390, 768, 1024 landscape and 1440 — the verdict in the same place; the overview's
+request failed (`route.abort`) → the notice, then the grid on the live assets. D. The impeccable detector on the
+intermediate stage at 390 and 1440. E. Keyboard: the tab order in the intermediate stage is header actions → tabs →
+verdict; a screen reader hears the verdict once (the section is not re-mounted when the grid lands). F. **Before and
+after** (obligation 5), at 390 × 844 on the emulator, every control used by the session: Patrimonio opened cold. G.
+Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
 No rule, no index, no migration. PR `develop` → `main` at the end of this spec — or, if criterion 6
-fails, no code is committed: with the owner's OK one commit holds only the index's line («misurata, scartata») and
-the measure's folder.
+fails, no code is committed: with the owner's OK one commit holds only the row of the index's § 11
+(«misurata, scartata») and the measure's folder, and the spec leaves (decision 146).
 
 ## 9. Documentation
 
@@ -163,8 +163,8 @@ the measure's folder.
 - `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)», with the
   before → after of § 2 and the folder of the measure. `doc/guide/e2e-playwright.md` — X1.
 - CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 31 to `implemented` with the measured after, or to «misurata,
-  scartata» with the two numbers.
+- `doc/esperienza/README.md` § 6 — the row of 31 to `merged` with the measured after; or, discarded, its two
+  numbers in § 11's table and the row out of § 6 (decision 146).
 
 ## 10. Declared out of scope
 
@@ -172,60 +172,33 @@ the measure's folder.
 - A server summary for Patrimonio: its verdict already reads the overview's.
 - Previdenza, Rendimenti, Cashflow, FIRE gates: decision 65 («misurato, non scelto»).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-31-velocita-patrimonio-verdetto-con-due-letture.md
+`/implementa doc/esperienza/ESP-31-velocita-patrimonio-verdetto-con-due-letture.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/patrimonio.md, doc/guide/stati.md e doc/guide/prima-schermata.md (per intero),
-  doc/guide/velocita.md, doc/guide/e2e-playwright.md e il README di perf/misure/2026-12-05-a17ae44d/
-  PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — the page's state rule changes, on the stage shared by
+phone, tablet and desktop, and the spec is kept or dropped on a measure.
+Estimated size: M (2 files of code, 1 Vitest file, 1 E2E spec, two measure chains, 4 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/patrimonio.md, doc/guide/stati.md e doc/guide/prima-schermata.md (per intero),
+doc/guide/velocita.md, doc/guide/e2e-playwright.md e il README di perf/misure/2026-12-05-a17ae44d/
+PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 e ESP-17 siano implementate e ritirate (le loro righe non sono più nell'indice § 6 e
-app/dashboard/assets/page.tsx disegna `composeClosedVerdict`). Due:
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 e ESP-17 siano unite (i loro file non
+sono più in doc/esperienza/ e app/dashboard/assets/page.tsx disegna `composeClosedVerdict`). Due:
 questa spec si tiene solo se la misura la giustifica (criterio 6): il «prima» lo misuri tu su
 develop lo stesso giorno, sulla stessa macchina, con lo script della fotografia. Di' che giorno del
 mese è oggi in Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la misura
-occupa la macchina: dimmi quando stai per lanciarla, niente altro in esecuzione, la catena staccata
-e seguita come dice WORKFLOW.md § 3.
+occupa la macchina: dimmelo in una riga quando la lanci, senza aspettare risposta; niente altro in
+esecuzione, la catena con `corsa.mjs` (WORKFLOW.md § 2).
 
 Implementa la spec così com'è scritta, nell'ordine: la misura del «prima» su develop (§ 7 A),
 `lib/utils/patrimonioStages.ts` con U1 (§ 4.1), la pagina (§ 4.2), X1, la misura del «dopo»; se la
 prima cifra arriva almeno 300 ms prima su 4g-lento, i documenti del § 9 e la riga 31 di
-doc/esperienza/README.md § 6 a `implemented`; se no, fermati e chiedimi (criterio 6). OGNI test
-nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo.
+doc/esperienza/README.md § 6 a `merged`; se no, fermati e chiedimi (criterio 6). OGNI test nuovo del
+§ 6 va visto rosso con la sua mutazione prima di tenerlo.
 
 Nessun modello si chiama in questa sessione.
 
@@ -234,20 +207,3 @@ Fermati e chiedimi se: la prima cifra su 4g-lento arriva meno di 300 ms prima (l
 la griglia, a qualunque larghezza; un riquadro si disegna con una lettura ancora in corso; una voce
 di perf/mobile-budget.json si muove; una spec di e2e/assets, e2e/patrimonio o
 e2e/mobile-composition.patrimonio diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — the page's state rule changes, on the stage shared by
-phone, tablet and desktop, and the spec is kept or dropped on a measure.
-Estimated size: M (2 files of code, 1 Vitest file, 1 E2E spec, two measure chains, 4 guides).

@@ -538,7 +538,7 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
 | D4 | monthNoteDialog | inside a held `RowActionsHold`, «Modifica», «Rimuovi» and, in the editing state, «Salva» are disabled; «Chiudi» and «Annulla» are not | ignore the hold |
 | P1 | persistCache | `monthNotes.all` is persisted for an owner and never for the demo uid (the table `OWNER_KEYED_BUILDERS`, 104–129, gains `'monthNotes.all'` in alphabetical order, after `'hallOfFame.all'`) | — (red until the prefix is listed) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip` (the dialog, the
 reading and the hook have no page yet: listed as unused until ESP-13 — named in the commit message), `npm run
@@ -546,8 +546,9 @@ build`, `npm run perf:budget` (no page imports the new modules: unchanged). B. O
 script plants one `'ai'` note with a market fact through the Admin SDK (invented figures) and calls the three
 methods with a signed-in fixture account's token: the document read back after each; a second account's token
 → 403. C. `npx impeccable detect` on the two new components: no new finding. D. The node check of § 4.5 prints
-`true`. E. Nothing on a page yet. F. The owner reads the DESIGN.md amendment and the four eyebrows — the words
-are his. G. The planted note and the script deleted.
+`true`. E. Nothing on a page yet. F. **Before and after** (obligation 5): the page shows the DESIGN.md amendment,
+before and after, and the four eyebrows. The words are the owner's, judged there. G. The planted note and the script
+deleted.
 
 ## 8. Putting it into service
 
@@ -574,7 +575,7 @@ until ESP-13. PR `develop` → `main` at the end of this spec.
   `useHallOfFame`.
 - `doc/guide/dialog.md` — the count of modals on `ResponsiveModal` (48 → 49) and the new one's name.
 - CLAUDE.md — «Latest» replaced; «Dialogs and forms: 49 modals».
-- `doc/esperienza/README.md` § 6 — the row of 12 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 12 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -585,75 +586,31 @@ until ESP-13. PR `develop` → `main` at the end of this spec.
 - A history of the edits → not planned (the last text, who and when).
 - Editing the headline or the figures → never (they are the app's measure).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-12-nota-ai-lettura-modifica.md
+`/implementa doc/esperienza/ESP-12-nota-ai-lettura-modifica.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/nota-ai.md, doc/guide/dialog.md, doc/guide/stati.md, doc/guide/server.md
-  (§ Server Layer and API Authorization), doc/guide/cache-persistita.md e, in DESIGN.md, «AI Surfaces»
-  (The AI-Accent Rule) e «Modal» PRIMA di scrivere codice in quei domini; leggi
-  components/hall-of-fame/HallOfFameNoteViewDialog.tsx e components/history/SnapshotSearchDialog.tsx
-  come modelli
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — an M spec with a route that writes for an account (authorisation, the
+demo refusal), three shared contracts the two surfaces mount (C16–C18) and a hand amendment of DESIGN.md.
+Estimated size: M (6 new source files, 4 touched, 16 tests).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/nota-ai.md, doc/guide/dialog.md, doc/guide/stati.md, doc/guide/server.md (§ Server
+Layer and API Authorization), doc/guide/cache-persistita.md e, in DESIGN.md, «AI Surfaces» (The
+AI-Accent Rule) e «Modal» PRIMA di scrivere codice in quei domini; leggi
+components/hall-of-fame/HallOfFameNoteViewDialog.tsx e components/history/SnapshotSearchDialog.tsx
+come modelli.
 
 Implementa la spec così com'è scritta, nell'ordine: il puro (§ 4.1; U1–U5), le tre scritture e la
-route (§ 4.2; R1–R4), il servizio, la chiave, il prefisso persistito e l'hook (§ 4.3; H1, H2, P1), la
-lettura condivisa e la finestra (§ 4.4; D1–D4), DESIGN.md a mano con il suo sidecar (§ 4.5), i
-documenti del § 9 e la riga 12 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va
-visto rosso con la sua mutazione prima di tenerlo. DESIGN.md non si rigenera: si modifica a mano, nei
-tre punti del § 4.5, e il sidecar si controlla con lo script del § 4.5.
+route (§ 4.2; R1–R4), il servizio, la chiave, il prefisso persistito e l'hook (§ 4.3; H1, H2, P1),
+la lettura condivisa e la finestra (§ 4.4; D1–D4), DESIGN.md a mano con il suo sidecar (§ 4.5), i
+documenti del § 9 e la riga 12 di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va
+visto rosso con la sua mutazione prima di tenerlo. DESIGN.md non si rigenera: si modifica a mano,
+nei tre punti del § 4.5, e il sidecar si controlla con lo script del § 4.5.
 
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: una delle quattro etichette, un testo della finestra o il testo
 dell'emendamento di DESIGN.md ti sembra sbagliato in un caso (le parole sono mie); `impeccable detect`
 segnala la nota come violazione di una regola che il § 4.5 non emenda.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — an M spec with a route that writes for an account (authorisation, the
-demo refusal), three shared contracts the two surfaces mount (C16–C18) and a hand amendment of DESIGN.md.
-Estimated size: M (6 new source files, 4 touched, 16 tests).

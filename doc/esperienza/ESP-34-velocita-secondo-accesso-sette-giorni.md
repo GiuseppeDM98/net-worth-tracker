@@ -57,7 +57,7 @@ and is asked.
 6. The bounds of the table; Accumulo's persistence is kept only if its verdict arrives ≥ 300 ms earlier on
    `4g-lento` (otherwise the session stops and asks the owner; if he drops it, what leaves is the
    `['model-portfolio']` prefix of § 4.1 with its U1 lines, § 4.3, § 4.4, U6, X1 and X3 — § 4.5 stays — and the
-   index § 6 says «misurata, scartata» with the number). Proof: phase A.
+   index § 11 says «misurata, scartata» with the number). Proof: phase A.
 
 ## 3. Decisions
 
@@ -231,27 +231,26 @@ export function useModelPortfolio(ownerId: string | undefined, options: { refetc
 | X2 | `e2e/freshness.spec.ts` (two cases added) | the record aged 2 days → the reload paints the month with no page skeleton, the header has said «Aggiornato il», then is empty; aged 8 days → the page skeleton was seen and the record holds no key of before | `PERSIST_CACHE_MAX_AGE_MS` back to one day (the 2-day case sees the skeleton) |
 | X3 | `e2e/accumulo.piano.spec.ts` (case added) | the model changed by an Admin write between two `goto` of the path: the wizard shows the new weights, never the restored ones | drop `{ refetchOnMount: 'always' }` from the path's `useModelPortfolio` |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached, on
-`develop` first and on the branch after, the same day: `npm run perf:build` (`perf:serve` stopped by PID first),
-emulators + `perf:serve` + `e2e:seed:census` +
-`--step=seed`, the measure's script `--step=times --runs=3 --profiles=4g-lento,4g-buono
---scenarios=secondo,ritorno --record-age-h=48 --surfaces=storico,analisi,cashflow,panoramica,accumulo,piano
---label=esp-34-prima|esp-34-dopo`, `--step=unseed`; the table of § 2 with the measured values and the record's
-KB in the folder's `README.md`. `npm run perf:budget -- --dist=.next-perf` unchanged (the four new functions of `persistCache.ts` sit in the
-shared chunk: a route within a few tenths of its ceiling follows doc/guide/velocita.md § Il ratchet e il tetto
-alzato — up to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that the session
-stops); `mobile:census` +
-`mobile:budget` green. B. `npx playwright test e2e/freshness e2e/accumulo e2e/performance.degraded
-e2e/cashflow.reread-hold e2e/cashflow.mortgage e2e/assets.ledger-meta`, headless, in the app's Terminal panel.
-C. A throwaway Playwright script on the production build: a tour, the record aged 6 days, every page of the
-shell reloaded — a screenshot of each with its header sentence; the record's keys before and after a Rendimenti
-visit with a snapshot added (one `performance/data` key); aged 8 days → every page reads. D. Nothing visual
-changes: the detector on Accumulo only. E. Keyboard: the model's held buttons are skipped and come back. F. The
-owner, in the 390 × 844 window the session opens on the mirror (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): the app closed on one day and opened two days later (the aged record is
-phase C's). G. Throwaway scripts deleted; processes stopped by PID; the mirror removed.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2), on `develop` first and on the branch after, the same day: `npm run perf:build` (`perf:serve`
+stopped by PID first), emulators + `perf:serve` + `e2e:seed:census` + `--step=seed`, the measure's script
+`--step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=secondo,ritorno --record-age-h=48
+--surfaces=storico,analisi,cashflow,panoramica,accumulo,piano --label=esp-34-prima|esp-34-dopo`, `--step=unseed`;
+the table of § 2 with the measured values and the record's KB in the folder's `README.md`.
+`npm run perf:budget -- --dist=.next-perf` unchanged (the four new functions of `persistCache.ts` sit in the shared
+chunk: a route within a few tenths of its ceiling follows doc/guide/velocita.md § Il ratchet e il tetto alzato — up
+to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that the session stops);
+`mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/freshness e2e/accumulo e2e/performance.degraded
+e2e/cashflow.reread-hold e2e/cashflow.mortgage e2e/assets.ledger-meta`, headless, in the app's Terminal panel. C. A
+throwaway Playwright script on the production build: a tour, the record aged 6 days, every page of the shell
+reloaded — a screenshot of each with its header sentence; the record's keys before and after a Rendimenti visit with
+a snapshot added (one `performance/data` key); aged 8 days → every page reads. D. Nothing visual changes: the
+detector on Accumulo only. E. Keyboard: the model's held buttons are skipped and come back. F. **Before and after**
+(obligation 5), at 390 × 844 on the mirror (`npm run mirror:seed -- <email>`, `mirror:remove` at the end), every
+control used by the session: the app closed on one day and opened two days later (the aged record is phase C's). G.
+Throwaway scripts deleted; processes stopped by PID; the mirror removed.
 
 ## 8. Putting it into service
 
@@ -270,7 +269,7 @@ No rules, no index, no migration, no flag (`NEXT_PUBLIC_PERSIST_QUERIES=false` r
   the table «Le sessioni della velocità (2026-12)» and the scenario `ritorno`.
   `doc/guide/e2e-playwright.md` — `agePersistedRecord`.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 34 to `implemented`, with the measured afters.
+- `doc/esperienza/README.md` § 6 — the row of 34 to `merged`, with the measured afters.
 
 ## 10. Declared out of scope
 
@@ -283,60 +282,34 @@ No rules, no index, no migration, no flag (`NEXT_PUBLIC_PERSIST_QUERIES=false` r
 - An account switched without a sign-out (no path in the UI produces one).
 - The token refresh of a return hours later: not measured by the emulators.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-34-velocita-secondo-accesso-sette-giorni.md
+`/implementa doc/esperienza/ESP-34-velocita-secondo-accesso-sette-giorni.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/cache-persistita.md e doc/guide/stati.md (per intero), doc/guide/accumulo.md,
-  doc/guide/ottimizzatore.md, doc/guide/velocita.md, doc/guide/e2e-playwright.md e il README di
-  perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — the retention of the persisted cache is a contract every
+page reads through, and a write rule (the hold) is extended.
+Estimated size: M (≈ 9 files of code, 6 Vitest files, 3 E2E files, two measure chains, 8 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/cache-persistita.md e doc/guide/stati.md (per intero), doc/guide/accumulo.md,
+doc/guide/ottimizzatore.md, doc/guide/velocita.md, doc/guide/e2e-playwright.md e il README di
+perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini.
 
 Due cose PRIMA di scrivere codice. Uno: la misura del «prima» si prende su develop lo stesso giorno,
 sulla stessa macchina, con lo script della fotografia copiato nella cartella nuova e lo scenario
 `ritorno` aggiunto (§ 4.6). Due: di' che giorno del mese è oggi in Italia (il censimento gira dal 5
-al penultimo giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla,
-niente altro in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
+al penultimo giorno) e ricordati che la misura occupa la macchina: dimmelo in una riga quando la
+lanci, senza aspettare risposta; niente altro in esecuzione, la catena con `corsa.mjs` (WORKFLOW.md
+§ 2).
 
 Implementa la spec così com'è scritta, un pezzo alla volta, con `npx tsc --noEmit` dopo ognuno:
 l'invecchiamento del record nello script e in e2e/persistedCache.ts e la misura del «prima» (§ 4.6),
 la conservazione con U1, U2 e U5 (§ 4.1), U4 (§ 4.2), il modello persistito con il suo fermo e U3 (§
 4.3), il percorso del piano (§ 4.4), i commenti (§ 4.5), X1–X3; poi la misura del «dopo», i
-documenti del § 9 e la riga 34 di doc/esperienza/README.md § 6 a `implemented` con i dopo misurati.
-OGNI test nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è
-già scritto nella spec: copialo.
+documenti del § 9 e la riga 34 di doc/esperienza/README.md § 6 a `merged` con i dopo misurati. OGNI
+test nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già
+scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
@@ -346,20 +319,3 @@ superficie; il percorso del piano peggiora di oltre il 10% su 4g-lento; il recor
 vecchia di sette giorni; il percorso del piano parte da un modello ripristinato; una voce di
 perf/mobile-budget.json si muove; una spec di e2e/freshness, e2e/accumulo o e2e/cashflow.reread-hold
 diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — the retention of the persisted cache is a contract every
-page reads through, and a write rule (the hold) is extended.
-Estimated size: M (≈ 9 files of code, 6 Vitest files, 3 E2E files, two measure chains, 8 guides).

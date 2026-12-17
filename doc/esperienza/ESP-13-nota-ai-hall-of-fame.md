@@ -38,7 +38,7 @@ gates of the user's own notes are closed on the way.
 
 1. A monthly row whose month has a visible note shows a marker, a hollow ring (decisions 38, 127): in
    `--ai-accent` while the text is the model's, muted once rewritten or for a code-only note. Its name follows
-   who wrote the note first (ESP-12 (k)): «Nota dell'AI su novembre 2024» for a note the model wrote, rewritten
+   who wrote the note first (`describeMonthNoteName`): «Nota dell'AI su novembre 2024» for a note the model wrote, rewritten
    or not, «Nota dell'app su novembre 2024» for a code-only one. A yearly row never. Proof: D1, X1.
 2. The marker is in every monthly ranking that lists the month (the note is of the month, not of a ranking).
    Proof: D1.
@@ -73,7 +73,7 @@ the Note tile) · 129 (with no ranking the page stays its empty verdict: the app
 - (b) One mark, two colours (decision 127): `Circle` (lucide-react, `h-3.5 w-3.5`, stroke only) in `--ai-accent`
   for a model's untouched text, in `--muted-foreground` otherwise.
 - (c) The accessible names are «Nota dell'AI su <mese anno>» / «Nota dell'app su <mese anno>», by who wrote the
-  note first (ESP-12 (k)) — never «Leggi la nota di …», the user's marker's name (a Playwright name is a
+  note first (`describeMonthNoteName`) — never «Leggi la nota di …», the user's marker's name (a Playwright name is a
   substring match).
 - (d) One marker per row on touch, the user's first; the AI's note stays reachable from the Note tile.
 - (e) The Note tile's block is titled «Mesi movimentati». The tile's reading counts the app's notes too (decision
@@ -325,7 +325,7 @@ The seed's header names the two notes; the `hof@example.com` row of the fixture 
 X2 runs last in its file and restores what it changed (the edit is undone by re-seeding the one document through
 the Admin SDK in `afterAll`), so the fixture's other specs read the seeded note.
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip` (ESP-12's exports now
 have a caller), `npm run build`, `npm run perf:budget`, `npm run mobile:census -- --email=census@example.com` and
@@ -339,8 +339,10 @@ components. D. In demo (`NEXT_PUBLIC_DEMO_USER_ID` set to the fixture's uid on a
 the claim `demo`, so the rules would still let it write; the server half (the rules refuse every demo write) is
 S1's, proved by `__tests__/firestoreRulesDemo.test.ts` and `e2e/demo.rules.spec.ts` (since 2026-12-07), and is
 not re-proved here. E. The emulator's Firestore after X2: one edited, restored
-note. F. The owner looks at the fixture's page on his screen and in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his phone cannot reach emulators bound to 127.0.0.1): the ring in its two colours, the dialog, the Note tile's reading with the app's notes, the words of
-«Mesi movimentati» — his to judge. G. Throwaway scripts and screenshots deleted.
+note. F. **Before and after** (obligation 5), on the fixture, not on the mirror (so no copy of the real data is asked
+for this spec), at 1440 and 390 × 844: the ring in its two colours, the
+dialog, the Note tile's reading with the app's notes, the words of «Mesi movimentati». The words and the look are
+the owner's, judged on the page. G. Throwaway scripts and screenshots deleted.
 
 ## 8. Putting it into service
 
@@ -362,7 +364,8 @@ job writes (ESP-11). PR `develop` → `main` at the end of this spec.
   ESP-12's month-note sentence: «On Hall of Fame the marker of a month note and its row in the Note tile carry
   the accent as the RING's colour, at rest, while the text is the model's — the one control that wears it without
   asking a model, because it points at a model's words; its hover keeps `bg-muted` (a 3:1 graphic, not text).»;
-  then ESP-12's node check prints `true`.
+  then `node -e "const md=require('fs').readFileSync('DESIGN.md','utf8');const j=require('./.impeccable/design.json');console.log(md.includes(j.narrative.rules[32].body))"`
+  prints `true`.
 - SETUP.md (Step 7, the `e2e:seed:hof` row) — the two seeded month notes (2024-11 by the AI, 2023-05 by the app).
 - `doc/guide/nota-ai.md` — § Hall of Fame, pointing to the page's guide.
 - `doc/guide/account-condiviso-demo.md` — the demo's notes offer no write control since this spec (the rules
@@ -371,7 +374,7 @@ job writes (ESP-11). PR `develop` → `main` at the end of this spec.
   WORKFLOW.md § 3's fixture table).
 - README.md § Hall of Fame — one sentence on the app's notes. CLAUDE.md — «Latest» replaced; the Hall of Fame
   line gains «the app's note on a month that jolted (doc/guide/nota-ai.md)».
-- `doc/esperienza/README.md` § 6 — the row of 13 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 13 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -384,52 +387,25 @@ job writes (ESP-11). PR `develop` → `main` at the end of this spec.
 - The two `updateHallOfFame` writers and the `hall-of-fame` document → untouched (the notes live in their own
   store).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-13-nota-ai-hall-of-fame.md
+`/implementa doc/esperienza/ESP-13-nota-ai-hall-of-fame.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/hall-of-fame.md (per intero, § Composizione mobile compresa), doc/guide/nota-ai.md,
-  doc/guide/stati.md, doc/guide/dialog.md, doc/guide/e2e-playwright.md, doc/guide/prima-schermata.md e,
-  in DESIGN.md, «AI Surfaces» e «Small-Screen Composition» PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — an M spec in one area (Hall of Fame), on contracts already built and
+tested by ESP-12, every criterion closed by a dom test or an E2E. Estimated size: M (9 files touched, 1 seed, 10
+tests).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/hall-of-fame.md (per intero, § Composizione mobile compresa), doc/guide/nota-ai.md,
+doc/guide/stati.md, doc/guide/dialog.md, doc/guide/e2e-playwright.md, doc/guide/prima-schermata.md
+e, in DESIGN.md, «AI Surfaces» e «Small-Screen Composition» PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Implementa la spec così com'è scritta, nell'ordine: il marcatore (§ 4.2) e le
-righe (§ 4.3; D1, D2), la tile Note (§ 4.4; D3), la pagina con i cancelli demo (§ 4.5; D4, D5), il
-seed (§ 4.6) e gli E2E (X1–X3), i documenti del § 9 e la riga 13 di doc/esperienza/README.md § 6 a
-`implemented`. OGNI test nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. La
-suite E2E si lancia headless, nel pannello Terminale dell'app.
+Implementa la spec così com'è scritta, nell'ordine: il marcatore (§ 4.2) e le righe (§ 4.3; D1, D2),
+la tile Note (§ 4.4; D3), la pagina con i cancelli demo (§ 4.5; D4, D5), il seed (§ 4.6) e gli E2E
+(X1–X3), i documenti del § 9 e la riga 13 di doc/esperienza/README.md § 6 a `merged`. OGNI test
+nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. La suite E2E si lancia headless,
+con `corsa.mjs` (WORKFLOW.md § 2).
 
 Nessun modello si chiama in questa sessione: le note del seed sono scritte a mano, con cifre
 inventate.
@@ -438,20 +414,3 @@ Fermati e chiedimi se: mobile:budget o perf:budget diventano rossi (mi mostri la
 un tetto non si alza senza di me; per perf:budget la spec dice già che cosa fare al § 5); una riga a
 390px va in overflow con il marcatore; un test E2E esistente della Hall of Fame cambia esito; una
 parola nuova («Mesi movimentati», i due nomi del marcatore) ti sembra sbagliata (le parole sono mie).
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — an M spec in one area (Hall of Fame), on contracts already built and
-tested by ESP-12, every criterion closed by a dom test or an E2E. Estimated size: M (9 files touched, 1 seed, 10
-tests).

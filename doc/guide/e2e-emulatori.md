@@ -105,8 +105,8 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   **The plain `.next` can hold a PRODUCTION build** (`BUILD_ID`, `standalone/`, `routes-manifest.json`, 2026-09-24):
   `npm run dev:emulator` on it served `/login` and `/dashboard` but answered 404 on `/dashboard/fire-simulations` and
   on `/api/dashboard/overview` — routes that exist — while the `.next-e2e` server on :3100 served them; deleting
-  `.next/dev` alone did not cure it. The tour server goes on `NEXT_DIST_DIR=.next-throwaway` too.
-- **A Firestore `DELETE` on a missing document answers 200**, so a phase-F cleanup aimed at the wrong collection reports
+  `.next/dev` alone did not cure it. The server the captures run on goes on `NEXT_DIST_DIR=.next-throwaway` too.
+- **A Firestore `DELETE` on a missing document answers 200**, so a phase-G cleanup aimed at the wrong collection reports
   success. Know where each write lands: a registration plants `users/{uid}` AND `assetAllocationTargets/{uid}`
   (`setSettings` writes there, NOT to a `settings` collection — verified 2026-08-30); a throwaway account that logs in
   also leaves `dashboardOverviewSummaries/{uid}` (written on the first dashboard visit). Confirm with
@@ -120,7 +120,7 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   emulators (`NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true` + the demo `NEXT_PUBLIC_FIREBASE_*` vars), so nothing it does
   can reach production. Production data has names with a leading space and rows at quantity 0: `trim()` and
   `quantity > 0` are not hygiene, they are correctness.
-- **A production MIRROR in the emulators, for a tour on real data** (2026-09-07): `npm run mirror:seed -- <email>` and
+- **A production MIRROR in the emulators, to photograph real data** (2026-09-07): `npm run mirror:seed -- <email>` and
   `npm run mirror:remove` (`scripts/mirrorProdAccount.mts`). Two PROCESSES in one command, never one — the parent reads
   production (the dump rules above: `.get()` only, refuses `FIRESTORE_EMULATOR_HOST`) and spawns itself as a child WITH
   the emulator variables, the dump on its stdin, because the env var is per process and one Admin SDK cannot see both;
@@ -130,7 +130,7 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   (`MIRROR_UID=… npm run mirror:remove` clears one seeded under another id). **The Consulente's reset of one account**
   (`npm run consulente:reset -- <email>`, production, dry run without `--yes`; `consulente:reset:emulator` here) is
   the only other script that touches production, and only `allocationAdvice/{uid}` with its `history`
-  (doc/guide/consulente.md § The run). **What the app writes during a tour goes
+  (doc/guide/consulente.md § The run). **What the app writes on the mirror goes
   too** (2026-11-03, `TOUR_ONLY_DOCS` in `scripts/mirrorCollections.ts`, held against `firestore.rules` by
   `__tests__/mirrorCollections.test.ts`): a Consulente run leaves `allocationAdvice/prod-mirror` (and, under it, the `history` of the paths it replaced, 2026-11-08), the theme `userPreferences/prod-mirror`, a chat
   `assistantMemory/prod-mirror` and the `messages` under its thread (`recursiveDelete`: a delete does not cascade), a grant `account-access/prod-mirror`,
@@ -164,7 +164,7 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   2026-11-26 it needs FOUR ports, :3100–3103, one server per worker (that day another repo's `next dev -p 3100`,
   started by a preview in another session, stopped the run 40 s in, before its first test).
 - **One Firestore project per Playwright worker** (2026-11-26): the emulators hold `demo-net-worth` (worker 0, an area
-  run, the tour, the mirror, every `npm run e2e:seed*`) and `demo-net-worth-w1` … `-w3`, the whole run's other
+  run, `dev:emulator`, the mirror, every `npm run e2e:seed*`) and `demo-net-worth-w1` … `-w3`, the whole run's other
   workers, seeded by `global-setup` with the same fixtures; Auth lives in the base project alone. `firebase.json` has
   `singleProjectMode: false` for it. Whether a worker's project survives an export and a restart was not checked, and
   nothing depends on it: a project without its stamp (`e2eSeedStamps/base`) is seeded whole by the next run. The JVM

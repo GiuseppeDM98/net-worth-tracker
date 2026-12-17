@@ -315,8 +315,8 @@ existing import from `formatters` where it has one). The output is the same func
 - **`perf:budget -- --write` only lowers**; it runs once, at the end, on the build that is committed, and only
   the entries of § 2's table are kept from it: any other entry it lowered is restored by hand from `develop`
   (index § 10: no `--write` outside the cells a spec names).
-- **The measure occupies the machine**: detached chain, nothing else running, `perf:serve` stopped by PID before
-  every `perf:build`.
+- **The measure occupies the machine**: a long run (WORKFLOW.md § 2), nothing else running, `perf:serve` stopped by
+  PID before every `perf:build`.
 - **No owner data. No dependency upgrade.**
 
 ## 6. Tests per level (each with the mutation that proves it)
@@ -389,12 +389,12 @@ export function staticRouteTo(target: string, entry: string): string[] | null {
 
 The test prints the chain in its failure message (`expect(staticRouteTo(…)).toBeNull()` shows it).
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`. A trial `npm run perf:build` + `npm run perf:budget -- --dist=.next-perf --top=40` is run right
 after §§ 4.1–4.4, before the rest: a `/dashboard/*` route that rises by more than 1 KB gz there is a stop (the
-SDK now enters each page through its own services, and the bundler may split it otherwise). Then, detached: `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the
+SDK now enters each page through its own services, and the bundler may split it otherwise). Then, as a long run (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the
 table of § 2: stop on a route that lost less than § 2 criterion 4 says, or rose);
 `npm run perf:budget -- --dist=.next-perf --write`; emulators + `perf:serve` + `e2e:seed:census` +
 `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder `perf/misure/<date>-<commit>/` (index
@@ -416,11 +416,11 @@ its success toast and the Hall of Fame document is rewritten; (4) a second inven
 first (planted through the Admin SDK as SETUP.md → Step 5b describes): the account switcher lists the shared
 account after sign-in, and a reload keeps the selection; (5) Impostazioni: choosing a theme writes
 `userPreferences/{uid}.colorTheme`, and a fresh browser context signed in as the same user ends on that theme.
-D. Nothing to detect (no visual change). E. Nothing new for the keyboard. F. The owner, on the emulator: sign
-in, change theme, «Crea snapshot». Google sign-in cannot run on the emulator, and the preview holds the demo
-account only: its proof, the refusal of an address that is not allowed included, is the production check of
-§ 8. G. Throwaway scripts, users, grants and screenshots deleted; emulators
-and servers stopped by PID.
+D. Nothing to detect (no visual change). E. Nothing new for the keyboard. F. **Before and after** (obligation 5), on
+the emulator: sign in, change theme, «Crea snapshot», each used by the session and timed from the click to the
+answer. Google sign-in cannot run on the emulator, and the preview holds the demo account only: its proof, the
+refusal of an address that is not allowed included, is the production check of § 8, the owner's (a real login,
+obligation 4). G. Throwaway scripts, users, grants and screenshots deleted; emulators and servers stopped by PID.
 
 ## 8. Putting it into service
 
@@ -448,7 +448,7 @@ message as before the deploy. PR `develop` → `main` at the end of this spec.
   device arrive a moment after the figures on Panoramica (the Firestore chunk loads after Auth)».
 - `doc/guide/account-condiviso-demo.md` — the discovery is loaded on demand.
 - CLAUDE.md — «Latest» replaced; Known Issues unchanged. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 23 to `implemented`, with the measured after.
+- `doc/esperienza/README.md` § 6 — the row of 23 to `merged`, with the measured after.
 
 ## 10. Declared out of scope
 
@@ -458,60 +458,33 @@ message as before the deploy. PR `develop` → `main` at the end of this spec.
 - The other 71 importers of `chartService.formatPercentage` → not planned.
 - The session cookie → ESP-35.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-23-velocita-firestore-fuori-dalla-radice.md
+`/implementa doc/esperienza/ESP-23-velocita-firestore-fuori-dalla-radice.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/velocita.md (per intero), doc/guide/account-condiviso-demo.md, doc/guide/temi.md
-  (la sincronizzazione del tema), doc/guide/panoramica.md, doc/guide/e2e-emulatori.md e il README di
-  perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — performance and a shared contract (the Firebase module every service
+and 172 tests lean on), sign-up and Google registration moved behind `import()`. Estimated size: L (2 new
+modules, 1 new service, 16 files of code and `vitest.config.ts` changed, 3 tests new or extended, one measure chain, 6 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/velocita.md (per intero), doc/guide/account-condiviso-demo.md, doc/guide/temi.md (la
+sincronizzazione del tema), doc/guide/panoramica.md, doc/guide/e2e-emulatori.md e il README di
+perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia unita (il suo file non è più in
+doc/esperienza/) e che `npm run perf:budget -- --dist=.next-perf` sia verde su develop dopo un
+`npm run perf:build` (è il tuo «prima»: tieni l'output). Due: la misura occupa la macchina — dimmelo
+in una riga quando la lanci, senza aspettare risposta; niente altro in esecuzione, le porte libere,
+la catena con `corsa.mjs` (WORKFLOW.md § 2).
 
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel
-git log di develop) e che
-`npm run perf:budget -- --dist=.next-perf` sia verde su develop dopo un `npm run perf:build` (è il tuo
-«prima»: tieni l'output). Due: la misura occupa la macchina — dimmi quando stai per lanciarla, niente
-altro in esecuzione, le porte libere, la catena staccata e seguita come dice WORKFLOW.md § 3.
-
-Implementa la spec così com'è scritta, nell'ordine del § 4.8: i due moduli e il file di setup dei test
-(tutta la suite Vitest verde prima di proseguire), il servizio del record utente e AuthContext, i due
-contesti, i sette import di formatPercentage, le due catene di Panoramica, i due import di tipo, U3,
-poi la misura del § 7 A, `--write` una volta sola alla fine, i documenti del § 9 e la riga 23 di
-doc/esperienza/README.md § 6 a `implemented` con il dopo misurato. OGNI test nuovo del § 6 va visto
-rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. Gli
-utenti del collaudo sono inventati, sull'emulatore, mai dal mirror.
+Implementa la spec così com'è scritta, nell'ordine del § 4.8: i due moduli e il file di setup dei
+test (tutta la suite Vitest verde prima di proseguire), il servizio del record utente e AuthContext,
+i due contesti, i sette import di formatPercentage, le due catene di Panoramica, i due import di
+tipo, U3, poi la misura del § 7 A, `--write` una volta sola alla fine, i documenti del § 9 e la riga
+23 di doc/esperienza/README.md § 6 a `merged` con il dopo misurato. OGNI test nuovo del § 6 va visto
+rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo.
+Gli utenti del collaudo sono inventati, sull'emulatore, mai dal mirror.
 
 Nessun modello si chiama in questa sessione.
 
@@ -521,21 +494,3 @@ o un test oltre a emulatorProject, compositionBar e useSnapshots; U3 trova una c
 /dashboard/* sale sopra il suo tetto; l'Auth di Patrimonio (il controllo) si muove di più del 10%;
 la registrazione sull'emulatore lascia un utente senza users/{uid} o senza i target di default; il
 selettore dell'account condiviso non compare; serve un upgrade di dipendenza.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8) e il
-controllo del § 8 in produzione.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — performance and a shared contract (the Firebase module every service
-and 172 tests lean on), sign-up and Google registration moved behind `import()`. Estimated size: L (2 new
-modules, 1 new service, 16 files of code and `vitest.config.ts` changed, 3 tests new or extended, one measure chain, 6 guides).

@@ -65,7 +65,9 @@ scrive; lasciato a quello che gli emulatori tenevano, un giorno leggeva «BTP or
 «non è leggibile ora», +0,01 schermate a 390 e 768 senza codice nuovo. Il seed scrive la serie inventata di
 `scripts/btpYieldFixture.ts`. **Gli emulatori di una catena si avviano da soli** (2026-12-09): lanciati in fondo allo
 script `bash` staccato che fa le build, sono morti con lui, e la corsa dopo è uscita 1 sul seed
-(`ECONNREFUSED` su :9099) — `Start-Process` loro, fermati per PID a fine sessione. Il mirror non si risemina e non tocca i profili: serve al giro guidato e al confronto con la baseline
+(`ECONNREFUSED` su :9099) — `Start-Process` loro, fermati per PID a fine sessione (dal 2026-12-17 un comando loro
+con `run_in_background`). Il mirror non
+si risemina e non tocca i profili: serve alle fotografie del prima e del dopo e al confronto con la baseline
 (`doc/guide/prima-schermata-misure.md` § Baseline storica), mai al budget.
 
 **La corsa**: un contesto per viewport (`isMobile`, `hasTouch`, `reducedMotion: 'reduce'`, locale it-IT, nessuna chiave

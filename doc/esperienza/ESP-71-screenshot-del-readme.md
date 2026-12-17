@@ -11,7 +11,7 @@
 
 ## 1. The problem today (evidence on the code)
 
-- **Eleven PNGs taken by hand on 2026-10-05**, 3.7 MB together (`doc/screenshots/`), shown by `README.md:422-466`
+- **Eleven PNGs taken by hand on 2026-10-05**, 3.7 MB together (`doc/screenshots/`), shown by `README.md:424-467`
   as plain Markdown images in one mode. No tracked script made them: nobody can redo one.
 - **They are behind the app.** Since that day the Analisi, the Allocazione with Accumulo and the Consulente, the
   Assistente as a chat, the Previdenza, the Patrimonio's tabs and every phone composition changed or were born
@@ -20,7 +20,7 @@
 - **The repo has the pieces of a script**: a fixture account with every surface filled and dates relative to the
   run (`scripts/seedCensusE2E.mts`), a script that signs in on the emulator build of :3200, rebuilds the Hall of
   Fame and visits every page (`scripts/mobileCensus.mjs:271-296`, `:371-420`), a report planted without a run
-  (`e2e/consulenteReport.ts:125`), an exchange planted without a stream (`e2e/assistantRegister.ts:323`), a theme
+  (`e2e/consulenteReport.ts:215`), an exchange planted without a stream (`e2e/assistantRegister.ts:323`), a theme
   written on the emulator's account (`e2e/themeEgeo.ts:16-33`).
 - **The Assistente's page needs a key to draw its composer** (`app/dashboard/assistant/page.tsx:17`:
   `assistantConfigured={Boolean(process.env.ANTHROPIC_API_KEY)}`) and asks the model only when a message is sent.
@@ -96,9 +96,9 @@
 | `scripts/seedShowcase.mts` (new) | Writes the story on the emulators for `showcase-user`. Built on `scripts/seedCensusE2E.mts`: the same guard on `FIRESTORE_EMULATOR_HOST`, the same collections, every document of the account removed first and written whole, dates relative to the run. |
 | `scripts/screenshotsManifest.ts` (new) | The list of shots and `renderReadmeBlock()` (§ 4.4, § 4.6). Pure. |
 | `scripts/screenshots.mts` (new) | The run (§ 4.5). |
-| `package.json` | `"e2e:seed:showcase"` (the line of `e2e:seed:census` with the new file) and `"screenshots": "tsx scripts/screenshots.mts"`. |
+| `package.json` | `"e2e:seed:showcase"` (the line of `e2e:seed:census` with the new file) and `"screenshots": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-net-worth tsx scripts/screenshots.mts"`. |
 | `doc/screenshots/` | 78 `.webp`; the eleven `.png` removed. |
-| `README.md` | The block between `<!-- screenshots:start -->` and `<!-- screenshots:end -->` replaces lines 422–466. |
+| `README.md` | The block between `<!-- screenshots:start -->` and `<!-- screenshots:end -->` replaces lines 424–467 (the note down to the last caption); the heading `## Screenshots` stays above it. |
 
 ### 4.2 The story (`scripts/showcaseStory.ts`)
 
@@ -171,13 +171,13 @@ the assistant's message. The answer:
 
 Vale 260.000 € e porta un mutuo residuo di 120.000 €. Senza la casa, il patrimonio investibile è di 190.500 €: 84.000 € in azioni, 30.000 € in obbligazioni, 39.000 € di liquidità, 32.000 € nel fondo pensione e 5500 € in oro.
 
-Il peso scende da solo: ogni rata riduce il mutuo e il piano di accumulo aggiunge 500 € al mese alla parte investita.
+Il peso cambia poco da un mese all'altro: ogni rata riduce il mutuo e alza il valore netto della casa, mentre quello che risparmiate fa crescere la parte investita.
 ```
 
 Follow-ups: «E se i tassi salgono?», «Quanto manca all'obiettivo?».
 
 **Consulente** — one document `allocationAdvice/showcase-user` in the status `applied`, with the fields
-`plant('applied', 'headings')` writes (`e2e/consulenteReport.ts:125`) and every text of theirs replaced by the
+`plant('applied', 'headings')` writes (`e2e/consulenteReport.ts:215`) and every text of theirs replaced by the
 story's — the helper's own are decoys («Fondo fenicottero», «ETF ornitorinco», a crypto share the story does not
 have): `proposal.classes` equal to the story's targets, `proposal.summary` the report's § 1 sentence,
 `proposal.goals` the one goal «Anticipo seconda casa» assigned half to Conto deposito and half to BTP 2035,
@@ -339,7 +339,7 @@ jump while the images load.
 
 - **The labels of this series never enter the code** (index rule 2).
 - **WORKFLOW.md rule 6: no real data in a tracked file.** The script signs in as `vetrina@example.com` and nothing
-  else; never run it on a server that holds the mirror for a tour without `mirror:remove` first — the mirror's
+  else; never run it on a server that holds the mirror for a verification without `mirror:remove` first — the mirror's
   account is not the one signed in, but a picture is checked by eye before it is committed (§ 7.C).
 - **No dependency is added** (WORKFLOW.md rule 8): WebP comes from Chromium; `sharp` is in the tree only under
   `next` and is not imported.
@@ -377,22 +377,23 @@ jump while the images load.
 The run is the browser's proof: its gates (§ 4.5, step 7) are red on a model call, a network quote, a console
 error or a missing subject. No Playwright spec is added to the suite: the suite does not write tracked files.
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip` (the two scripts are entries of
-`package.json`), `npm run build`. B. The whole run, detached, from the 10th of the month on: emulators,
-`perf:build` with the key that is no key, `perf:serve` without `--env-local`, `npm run screenshots`; its last lines — 78 files, the
-total — in the session's notes. A second run on the same day: the same 78 names, no gate red. C. **Every picture,
-by eye, before it is tracked**: the session opens a contact sheet (a throwaway HTML page of the 78 files, light
-beside dark) and reads each for — a figure that is not the story's, a name that is not Anna, Marco or an asset of
-§ 4.2, an email other than `vetrina@example.com`, a skeleton, a spinner, a clipped tile, a development badge, a
-seasonal ornament, an empty chart, a stale-price mark («prezzo fermo dal …») on a Patrimonio row; the showcase, each costume beside its comp
-(`doc/esperienza/comp/NN-<nome>-panoramica.html`). D. The README rendered (GitHub's preview of the branch, light
-and dark scheme of the browser): each pair follows the scheme, the phone row wraps, the themes' table holds two
-per row. E. `git status`: the eleven PNGs deleted, 78 WebP added, nothing else under `doc/screenshots/`. F. **The
-owner**: reads the contact sheet and the README's preview, and says which picture he wants retaken or which page
-shows a state he does not like; the session retakes with `--only`. G. The contact sheet deleted; processes
-stopped by PID.
+`package.json`), `npm run build`. B. The whole run, as a long run (WORKFLOW.md § 2), from the 10th of the month on:
+emulators, `perf:build` with the key that is no key, `perf:serve` without `--env-local`, `npm run screenshots`; its
+last lines — 78 files, the total — in the session's notes. A second run on the same day: the same 78 names, no gate
+red. C. **Every picture, by eye, before it is tracked**: the session opens a contact sheet (a throwaway HTML page of
+the 78 files, light beside dark) and reads each for — a figure that is not the story's, a name that is not Anna,
+Marco or an asset of § 4.2, an email other than `vetrina@example.com`, a skeleton, a spinner, a clipped tile, a
+development badge, a seasonal ornament, an empty chart, a stale-price mark («prezzo fermo dal …») on a Patrimonio
+row; the showcase, each costume beside its comp (`doc/esperienza/comp/NN-<nome>-panoramica.html`). D. The README
+rendered in a throwaway local page, light and dark scheme of the browser (GitHub's own rendering is read on
+`develop`, after the merge): each pair follows the scheme, the phone row wraps, the themes' table holds two per row.
+E. `git status`: the eleven PNGs deleted, 78 WebP added, nothing else under `doc/screenshots/`. F. **Before and
+after** (obligation 5): the contact sheet beside the eleven pictures it replaces, and the README's preview. On the
+page the owner says which picture to retake, or which page shows a state he does not like; the session retakes with
+`--only`. G. The contact sheet deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -409,7 +410,7 @@ Nothing to deploy: scripts, images and a README. The fixture exists on the emula
 - `doc/guide/e2e-emulatori.md` — line 7, the seeds' list, gains `e2e:seed:showcase` and its fixture in one line.
 - README.md — the block; § Documentation names the guide.
 - CLAUDE.md — Testing: one line (`npm run screenshots`); «Latest» replaced.
-- `doc/esperienza/README.md` § 6 — the row of 71 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 71 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -420,66 +421,40 @@ Nothing to deploy: scripts, images and a README. The fixture exists on the emula
 - Running the script in CI, or comparing pictures as a test (the neutrality baseline is the suite's own tool).
 - A full-page strip, a 768 picture, a picture of Impostazioni.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-71-screenshot-del-readme.md
+`/implementa doc/esperienza/ESP-71-screenshot-del-readme.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/e2e-emulatori.md (i fixture e i loro seed), doc/guide/prima-schermata.md (il
-  censimento: lo script di questa spec ne copia l'ossatura), doc/guide/e2e-playwright.md,
-  doc/guide/temi.md (§ Il costume: l'account vince su localStorage), doc/guide/assistente.md (§
-  Streaming, threads, memory) e doc/guide/consulente.md (il documento `allocationAdvice`); apri
-  `scripts/seedCensusE2E.mts`, `scripts/mobileCensus.mjs`, `e2e/consulenteReport.ts`,
-  `e2e/assistantRegister.ts` e `e2e/atRest.ts`: sono i modelli da cui copiare
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a fixture, a script with safety gates and seventy-eight
+tracked images in a public repository, each read by eye before it is committed.
+Estimated size: L (4 new scripts, `package.json`, 2 new Vitest files, 78 images replacing 11,
+README's block, 6 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/e2e-emulatori.md (i fixture e i loro seed), doc/guide/prima-schermata.md (il
+censimento: lo script di questa spec ne copia l'ossatura), doc/guide/e2e-playwright.md,
+doc/guide/temi.md (§ Il costume: l'account vince su localStorage), doc/guide/assistente.md (§
+Streaming, threads, memory) e doc/guide/consulente.md (il documento `allocationAdvice`); apri
+`scripts/seedCensusE2E.mts`, `scripts/mobileCensus.mjs`, `e2e/consulenteReport.ts`,
+`e2e/assistantRegister.ts` e `e2e/atRest.ts`: sono i modelli da cui copiare.
 
 Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
-implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
-nell'indice § 6 non resti nessun'altra spec e che `COSTUME_THEMES` e `MONTHLY_THEMES` abbiano dodici nomi:
-questa è l'ULTIMA, fotografa le pagine come la serie le lascia. Se manca qualcosa, dimmelo: decido io se
-fare intanto il solo insieme principale. Due: controlla che sull'emulatore non ci sia il mirror del mio account (`npm run
-mirror:remove` se c'è, dopo il mio sì). Tre: guarda il giorno del mese: prima del 10, e per tutto
-gennaio, lo script si rifiuta, e la corsa del § 7.B si fa dal 10 in poi.
+unita (il suo file non è più in doc/esperienza/), che in doc/esperienza/ non resti nessun'altra spec
+e che `COSTUME_THEMES` e `MONTHLY_THEMES` abbiano dodici nomi: questa è l'ULTIMA, fotografa le
+pagine come la serie le lascia. Se manca qualcosa, dimmelo: decido io se fare intanto il solo
+insieme principale. Due: controlla che sull'emulatore non ci sia il mirror del mio account
+(`npm run mirror:remove` se c'è). Tre: guarda il giorno del mese: prima del 10, e
+per tutto gennaio, lo script si rifiuta, e la corsa del § 7.B si fa dal 10 in poi.
 
 Implementa la spec così com'è scritta, nell'ordine: la storia e i due testi fissi (§ 4.2, § 4.3) con
-U4; il seed (§ 4.1) e una visita a mano delle tredici rotte del manifesto (diciassette soggetti) sull'account `vetrina@example.com` —
-ogni pagina deve avere qualcosa da mostrare: se una è vuota, la storia va completata e me lo dici;
-il manifesto e `renderReadmeBlock` (§ 4.4, § 4.6) con U1 e U3; lo script (§ 4.5) coi suoi cancelli;
-la corsa intera (§ 7.B), poi U2; il foglio di contatto del § 7.C letto immagine per immagine; il
-README (§ 7.D); i documenti del § 9 e la riga 71 di doc/esperienza/README.md § 6 a `implemented`.
-OGNI test del § 6 va visto rosso con la sua mutazione prima di tenerlo. I due testi fissi e le
-didascalie sono scritti nella spec: copiali, non riscriverli.
+U4; il seed (§ 4.1) e una visita a mano delle tredici rotte del manifesto (diciassette soggetti)
+sull'account `vetrina@example.com` — ogni pagina deve avere qualcosa da mostrare: se una è vuota, la
+storia va completata e me lo dici; il manifesto e `renderReadmeBlock` (§ 4.4, § 4.6) con U1 e U3; lo
+script (§ 4.5) coi suoi cancelli; la corsa intera (§ 7.B), poi U2; il foglio di contatto del § 7.C
+letto immagine per immagine; il README (§ 7.D); i documenti del § 9 e la riga 71 di
+doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
+di tenerlo. I due testi fissi e le didascalie sono scritti nella spec: copiali, non riscriverli.
 
 Nessun modello si chiama in questa sessione, e lo script lo garantisce: ogni richiesta a `/api/ai/` o
 a `/api/allocation-advice/` che non sia una GET viene rifiutata e fa fallire la corsa. La chiave
@@ -494,21 +469,3 @@ gesto; una pagina del manifesto non ha la scheda, la tessera o il passo nominato
 cambiato: dimmi quello nuovo, non indovinare); la cartella supera 8 MB o un file 200 KB alla qualità
 scritta; un costume nella vetrina non somiglia al suo comp; il README su GitHub non segue lo schema
 chiaro/scuro.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a fixture, a script with safety gates and seventy-eight
-tracked images in a public repository, each read by eye before it is committed.
-Estimated size: L (4 new scripts, `package.json`, 2 new Vitest files, 78 images replacing 11,
-README's block, 6 documents).

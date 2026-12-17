@@ -162,27 +162,25 @@ linkSeriesDialog: { text: 'Movimenti · Serie', module: 'components/expenses/Lin
 | U4 | `__tests__/chunkSignatures.test.ts` (unchanged code) | the three entries | set `expenseDialog.text` to a string `ExpenseDialog.tsx` does not carry |
 | X1 | `e2e/bundle.lazy.spec.ts` (one test added) | on `/dashboard/cashflow`: none of the three signatures in the scripts at `DOMContentLoaded`; with `expenseDialog`'s chunk held (`holdChunks`, `held()` > 0) and Tracciamento's verdict on screen (it is there with or without rows), «Nuova Spesa» pressed → no dialog while held → released → the dialog opens once, focus inside; without holding, the three arrive with no click | put the static `import { ExpenseDialog }` back in `ExpenseTrackingTab.tsx` (the absence at `DOMContentLoaded` turns red) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the route ≥ 75 KB gz under the
-session's «before»; no route above its ceiling), `npm run perf:budget -- --dist=.next-perf --write` (once, on that
-same `.next-perf` build); then emulators + `perf:serve` + `e2e:seed:census`,
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the route ≥ 75 KB gz
+under the session's «before»; no route above its ceiling), `npm run perf:budget -- --dist=.next-perf --write` (once,
+on that same `.next-perf` build); then emulators + `perf:serve` + `e2e:seed:census`,
 `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder `perf/misure/<date>-<commit>/` (index § 7,
-C27) and the copy run:
-`node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento --scenarios=primo --surfaces=cashflow,panoramica --label=esp-26`
-between `--step=seed` and `--step=unseed`, a `README.md` in the folder with the table of § 2 and a control row
-for Panoramica (today auth 4879 ms, ready 5262 ms on `4g-lento` first), which this spec does not touch: if it
-moves by more than 150 ms the session's two measures are not comparable and the chain is run again;
-`mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/cashflow e2e/bundle.lazy`,
-headless, in the app's Terminal panel. C. A throwaway Playwright script, production build: the first opening of
-the session is an EDIT of a row (the fields carry the row); then new expense → save → the focus on the saved
-row at 390; a recurring row deleted from the feed and from the table (the dialog «Elimina una voce o la serie», «Solo
-questa»);
-«Collega la serie a un conto»; each closed with Esc, reopened, the exit animation seen (a screenshot mid-exit).
-D. Nothing to detect. E. Keyboard on the three. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): add an expense, edit it, delete one
-row of a series. G. Throwaway scripts deleted; processes stopped by PID.
+C27) and the copy run: `node perf/misure/<date>-<commit>/misura.mjs --step=times --runs=3 --profiles=4g-lento
+--scenarios=primo --surfaces=cashflow,panoramica --label=esp-26` between `--step=seed` and `--step=unseed`, a
+`README.md` in the folder with the table of § 2 and a control row for Panoramica (today auth 4879 ms, ready 5262 ms
+on `4g-lento` first), which this spec does not touch: if it moves by more than 150 ms the session's two measures are
+not comparable and the chain is run again; `mobile:census` + `mobile:budget` green. B.
+`npx playwright test e2e/cashflow e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A throwaway Playwright
+script, production build: the first opening of the session is an EDIT of a row (the fields carry the row); then new
+expense → save → the focus on the saved row at 390; a recurring row deleted from the feed and from the table (the
+dialog «Elimina una voce o la serie», «Solo questa»); «Collega la serie a un conto»; each closed with Esc, reopened,
+the exit animation seen (a screenshot mid-exit). D. Nothing to detect. E. Keyboard on the three. F. **Before and
+after** (obligation 5), at 390 × 844 on the emulator, every control used by the session: add an expense, edit it,
+delete one row of a series. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -198,7 +196,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   velocità (prima → dopo)». `doc/guide/e2e-playwright.md` —
   the test and the three signatures.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 26 to `implemented`, with the measured after.
+- `doc/esperienza/README.md` § 6 — the row of 26 to `merged`, with the measured after.
 
 ## 10. Declared out of scope
 
@@ -206,58 +204,32 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
   demand).
 - Impostazioni → ESP-27; Hall of Fame, Storico, Assistente → ESP-28.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-26-velocita-cashflow-dialog-a-richiesta.md
+`/implementa doc/esperienza/ESP-26-velocita-cashflow-dialog-a-richiesta.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/cashflow-tracciamento.md, doc/guide/cashflow.md e doc/guide/dialog.md (per
-  intero), doc/guide/velocita.md (il ratchet), doc/guide/e2e-playwright.md e il README di
-  perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — one tab and its table, a pure helper moved, one small
+hook, a measure at the end.
+Estimated size: M (9 files of code — 2 new —, 3 Vitest files, 1 E2E test, one measure chain, 5 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/cashflow-tracciamento.md, doc/guide/cashflow.md e doc/guide/dialog.md (per intero),
+doc/guide/velocita.md (il ratchet), doc/guide/e2e-playwright.md e il README di
+perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 sia implementata e ritirata (la sua riga non è più
-nell'indice § 6, e `components/assets/lazyAssetDialogs.tsx` e `__tests__/lazyDialogs.test.ts` sono nel codice); poi
-`npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il tuo «prima»,
-tieni l'output. Due: di' che giorno del mese è oggi in Italia (il censimento gira dal 5 al penultimo
-giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla, niente altro
-in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-25 sia unita (il suo file non è più in
+doc/esperienza/, e `components/assets/lazyAssetDialogs.tsx` e `__tests__/lazyDialogs.test.ts` sono
+nel codice); poi `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il
+tuo «prima», tieni l'output. Due: di' che giorno del mese è oggi in Italia (il censimento gira dal 5
+al penultimo giorno) e ricordati che la misura occupa la macchina: dimmelo in una riga quando la
+lanci, senza aspettare risposta; niente altro in esecuzione, la catena con `corsa.mjs` (WORKFLOW.md
+§ 2).
 
 Implementa la spec così com'è scritta, nell'ordine: lib/utils/seriesDelete.ts con U3 (§ 4.1),
 useOpenedOnce con U2 (§ 4.2), il modulo dei tre (§ 4.3), la tab e la tabella (§§ 4.4–4.5), U1, le
 tre firme e X1 (§ 4.6), poi la misura del § 7 A con `--write` una volta sola alla fine, i documenti
-del § 9 e la riga 26 di doc/esperienza/README.md § 6 a `implemented` con il dopo misurato. OGNI test
+del § 9 e la riga 26 di doc/esperienza/README.md § 6 a `merged` con il dopo misurato. OGNI test
 nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto
 nella spec: copialo.
 
@@ -268,20 +240,3 @@ pagina; ExpenseDialog aperto per la prima volta in modifica non porta i valori d
 perde meno di 75 KB gz; un'altra route sale sopra il suo tetto; l'auth di Cashflow su 4g-lento resta sopra
 5700 ms o il suo ready supera 10770 ms; il fuoco a 390 non torna sulla riga
 salvata; una spec di e2e/cashflow diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — one tab and its table, a pure helper moved, one small
-hook, a measure at the end.
-Estimated size: M (9 files of code — 2 new —, 3 Vitest files, 1 E2E test, one measure chain, 5 guides).

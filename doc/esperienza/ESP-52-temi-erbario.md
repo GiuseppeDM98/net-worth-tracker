@@ -190,9 +190,9 @@ component (in the module) only draws its model. The slot is 76px high where it s
 | X1 | `e2e/theme.erbario.spec.ts`, `theme.erbario.mobile.spec.ts`, `theme.erbario.tablet.spec.ts` (new) | at 1440, light and dark: the first tile's inner hairline (an inset `box-shadow`) and 3px radius; a tile eyebrow at 15px in Cormorant SC, the verdict heading in Cormorant Garamond italic; the header band 14px high, its sprig's stroke equal to the computed `--costume-ornament`; an emblem in every link of the sidebar and on «Impostazioni» in the account menu (as many as the navigation shows: the Assistente's link follows its flag), each an `svg` without the `lucide` class; the hero's end mark; a ring's `::before` background not `none`; an icon's computed `stroke-width` `1.4px` (the hand's stroke, in the units of lucide's 24 grid, whatever the icon's box); the piece on the wire — the overview's response patched as `e2e/overviewFixture.ts` does (`page.route`, `route.fetch()`, `route.fulfill`), `goalProgressList` holding three invented goals at 82.7, 39.4 and 72.5 % and `goalProgress` its head —: the slot is 0px high while the response is held and 76px after it, the verdict moving down once, by 92px; a second case with `goalProgressList: []`: no `[data-costume-piece]` once the data is in and `layoutShiftSince` 0; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | drop `--costume-eyebrow-font` back to the heading face |
 | X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry; the hand-keyed tables read through `rowOf` — `RADII`, `EMBLEM`, `FRAME_RADIUS`, `HEADLINE_SIZE`, the mobile `FRAME` and `DRAWER_RADIUS`, the tablet's `RAIL`, `TAB` and `FRAME` — gain this costume's row, its values the scope block's, measured on the page in this session) | green with `erbario` among the costumes: the face, the scope, the portalled surfaces, the wait's drawing, the boot without a flash | leave this costume's row out of `RADII` (`rowOf` throws on the loop's turn for it) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run (WORKFLOW.md § 2):
 `npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`
 — no route more than 0.3 KB gz above the starting commit (the estimate; a ceiling that would be crossed follows
 doc/guide/velocita.md § Il ratchet e il tetto alzato); the costume's module is a chunk no route loads first; the root CSS grows by this costume's blocks only
@@ -205,9 +205,10 @@ beside each page's name, a chart of every family (the hero curve, a line, a bar,
 empty tile, the loading skeleton, a dialog, a dropdown, the drawer at 390. The piece is checked on the fixtures' account with three goals planted at 82.7, 39.4 and 72.5 % (the comp's), with six, and with none (no slot, the header band right above the verdict). Each difference from the comp
 is either one of § 3's adopted choices or a defect to fix; the list is shown to the owner. D. The impeccable
 detector on the Panoramica and on Impostazioni in `erbario`, both faces. E. A print preview of the Panoramica and of the
-Consulente's book, an email preview and the PDF export from `erbario`: the default costume. F. **The owner, in production
-after the PR to `main`**: picks «Erbario» in Impostazioni › Aspetto on his desktop — the Panoramica
-with its piece (it exists from 1440 up) — and on his phone, where no piece is drawn: a second page and a dialog on each, in both faces. G. Throwaway scripts deleted; processes stopped by PID.
+Consulente's book, an email preview and the PDF export from `erbario`: the default costume. F. **Before and after**
+(obligation 5), in «Erbario»: the Panoramica at 1440 with its piece (it exists from 1440 up) and at 390 × 844, where
+no piece is drawn; a second page and a dialog at each width, in both faces. G. Throwaway scripts deleted; processes
+stopped by PID.
 
 ## 8. Putting it into service
 
@@ -223,7 +224,7 @@ No rules, no index, no migration, no environment variable.
 - `doc/guide/velocita.md` — § Il budget: one line with the root CSS's gz size before and after this costume's blocks (no ceiling moves: `perf:budget` counts JavaScript only).
 - `Draft Release Temp.md` — prepended: one line for the user on the theme as it looks now (its name, its world, its piece on the Panoramica).
 - CLAUDE.md — «Latest» replaced; the Themes line: the theme blocks → twenty, Erbario named among the costumes.
-- `doc/esperienza/README.md` § 6 — the row of 52 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 52 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -232,59 +233,33 @@ No rules, no index, no migration, no environment variable.
 - The flower of a reached goal.
 - A link from a pot to the goal: the piece opens nothing.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-52-temi-erbario.md
+`/implementa doc/esperienza/ESP-52-temi-erbario.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-costumi.md (dove scrive
-  ogni costume), doc/guide/panoramica.md (il payload che
-  il pezzo legge), doc/guide/velocita.md (§ Il budget: dove va la misura del CSS radice),
-  doc/guide/e2e-playwright.md e DESIGN.md → The Costume Rule; apri i due comp
-  (doc/esperienza/comp/04-erbario-panoramica.html e 04-erbario-tavola.html) e i file del dossier
-  doc/esperienza/costumi/erbario.*.txt, e doc/guide/fire-obiettivi.md (gli obiettivi che il pezzo
-  disegna)
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a costume lands on a shared contract (the scope's sixty-three
+properties, the gates, the first-load budget) and closes on a side-by-side reading of its comp.
+Estimated size: M (the code is written in the dossier: `app/globals.css` gains four blocks, 2 new
+source files, 5 touched, 2 new Vitest files and 3 extended, 3 new E2E files, 8 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/temi.md (§ Il costume, § Adding a theme), doc/guide/temi-costumi.md (dove scrive
+ogni costume), doc/guide/panoramica.md (il payload che il pezzo legge), doc/guide/velocita.md (§ Il
+budget: dove va la misura del CSS radice), doc/guide/e2e-playwright.md e DESIGN.md → The Costume
+Rule; apri i due comp (doc/esperienza/comp/04-erbario-panoramica.html e 04-erbario-tavola.html) e i
+file del dossier doc/esperienza/costumi/erbario.*.txt, e doc/guide/fire-obiettivi.md (gli obiettivi
+che il pezzo disegna).
 
 Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
-implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
-il contratto dei costumi sia nel codice (`COSTUME_SCOPE_PROPERTIES` ha sessantatré nomi; `CostumePieceSlot`,
-`CostumeWait`, `NavGlyph` e la porta components/icons/ esistono) e che doc/guide/temi-costumi.md esista: se
-manca qualcosa, fermati e dimmelo. Due: misura il punto di partenza — `npm run perf:build`, `npm run
-perf:serve` e `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di
-partenza, e la dimensione gz del CSS radice — e tieni il file. Tre:
-la corsa E2E intera deve essere verde sul codice di partenza prima che tu tocchi `app/globals.css`.
+unita (il suo file non è più in doc/esperienza/), che il contratto dei costumi sia nel codice
+(`COSTUME_SCOPE_PROPERTIES` ha sessantatré nomi; `CostumePieceSlot`, `CostumeWait`, `NavGlyph` e la
+porta components/icons/ esistono) e che doc/guide/temi-costumi.md esista: se manca qualcosa, fermati
+e dimmelo. Due: misura il punto di partenza — `npm run perf:build`, `npm run perf:serve` e
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di partenza,
+e la dimensione gz del CSS radice — e tieni il file. Tre: la corsa E2E intera deve essere verde sul
+codice di partenza prima che tu tocchi `app/globals.css`: vale quella scritta nel messaggio
+dell'ultimo commit di codice in `develop`; se manca, la lanci adesso.
 
 Implementa la spec così com'è scritta, nell'ordine: il registro, i caricatori e le facce (§ 4.1); la
 palette (§ 4.2): i due blocchi nuovi, che aprono il file `costumi/erbario.css.txt`; i blocchi di
@@ -292,9 +267,9 @@ scope copiati da `costumi/erbario.css.txt` (§ 4.3) con U1 e U5; il modulo copia
 `costumi/erbario.tsx.txt` e il selettore da `costumi/erbario.piece.ts.txt` (§ 4.4, § 4.5) con U2, U3
 e U4; ciò che altro si muove (§ 4.6) con gli altri test U del § 6; poi X1 e X2, la misura del § 7.A,
 il confronto col comp del § 7.C, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 52 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
-prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
-Il codice è già scritto nei file del dossier: copialo, non riscriverlo; un valore che ti sembra
+doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
+di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il
+codice è già scritto nei file del dossier: copialo, non riscriverlo; un valore che ti sembra
 sbagliato me lo dici, non lo ritocchi.
 
 Nessun modello si chiama in questa sessione.
@@ -305,22 +280,3 @@ modulo del costume entra nel primo caricamento di una rotta; il confronto col co
 differenza che non è tra le scelte adottate del § 3; una faccia non arriva da `next/font` o viene
 scaricata fuori dal suo tema; il pezzo sposta il layout più di una volta, o lo sposta su un account senza obiettivi in corso, o compare sotto
 1440; la corsa E2E intera diventa rossa su una spec che era verde in partenza.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a costume lands on a shared contract (the scope's sixty-three
-properties, the gates, the first-load budget) and closes on a side-by-side reading of its comp.
-Estimated size: M (the code is written in the dossier: `app/globals.css` gains four blocks, 2 new
-source files, 5 touched, 2 new Vitest files and 3 extended, 3 new E2E files, 8 documents).

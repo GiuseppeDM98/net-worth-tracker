@@ -295,23 +295,23 @@ with `--summary=`; index § 7, C27) into its new folder; the copy deletes `anali
 | U5 | `__tests__/expenseCategoryRewriteInvalidation.test.ts` (case added), `__tests__/pageSummaryInvalidation.test.ts` (extended), `__tests__/mirrorCollections.test.ts` (unchanged code) | `reassignExpensesSubCategory` with a row moved calls the helper, with none does not; the server helper writes three collections | drop the call |
 | X1 | two files of the Analisi fixture, cold, the Firestore reads held, `analisiSummaries/{uid}` deleted through the emulator's Admin REST before each test — the names end as the projects' `testMatch` wants (`/analisi\.spec\.ts/`, `/analisi\.mobile\.spec\.ts/`; the `desktop` project ignores `/analisi\./`): `e2e/summary.analisi.spec.ts` (project `analisi`, 1440) and `e2e/summary.analisi.mobile.spec.ts` (project `analisi-mobile`, 390) | at 1440: the default verdict's text of `e2e/analisi.spec.ts:61-89` and the ring of «Dove vanno i soldi» are on screen; «Storico» chosen → the skeleton; back to «Anno corrente» → the summary again; a category tapped → the skeleton, and released → its Scheda; released → the same verdict text; warm → no request to `/api/analisi/summary`; `?focusCat=…` cold → the skeleton, never the summary. At 390: the strip's figures are not buttons in the summary stage; released → they are | `useAnalisiSummary(ownerId, false)` (the held stage is the skeleton); drop `!hasUrlFocus` from the stage's test (`?focusCat=` cold shows the summary) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf`, emulators + `perf:serve` + `e2e:seed:census` +
-`--step=seed`, then with the measure's script `--step=times --runs=3 --profiles=4g-lento,4g-buono
---scenarios=primo,secondo --surfaces=analisi,panoramica --summary=stale --label=esp-33-stale` and
-`--summary=fresh --label=esp-33-fresh`, `--step=unseed`; the bounds of § 2 and one recompute's `Server-Timing` in
-the folder's `README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/analisi
-e2e/summary.analisi e2e/classifica e2e/mobile-composition.analisi e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A
-throwaway Playwright script, production build on the emulators, `4g-lento`: screenshots of the summary stage
-and of the settled page at 390, 768, 1024 landscape, 1440 (the verdict and the tile in the same place); a row
-added in Cashflow, Analisi opened cold → the tile counts it; a category tapped in the summary stage → the
-skeleton, then its Scheda; the two refusals of the route. D. The impeccable detector on the summary stage. E.
-Keyboard: the period control is reachable in the summary stage and a change is not lost when the rows land. F.
-The owner, in the 390 × 844 window the session opens on the mirror (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): Analisi cold. G. Throwaway scripts deleted; processes stopped by PID;
-the mirror removed.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf`, emulators + `perf:serve` +
+`e2e:seed:census` + `--step=seed`, then with the measure's script `--step=times --runs=3
+--profiles=4g-lento,4g-buono --scenarios=primo,secondo --surfaces=analisi,panoramica --summary=stale
+--label=esp-33-stale` and `--summary=fresh --label=esp-33-fresh`, `--step=unseed`; the bounds of § 2 and one
+recompute's `Server-Timing` in the folder's `README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright
+test e2e/analisi e2e/summary.analisi e2e/classifica e2e/mobile-composition.analisi e2e/bundle.lazy`, headless, in
+the app's Terminal panel. C. A throwaway Playwright script, production build on the emulators, `4g-lento`:
+screenshots of the summary stage and of the settled page at 390, 768, 1024 landscape, 1440 (the verdict and the tile
+in the same place); a row added in Cashflow, Analisi opened cold → the tile counts it; a category tapped in the
+summary stage → the skeleton, then its Scheda; the two refusals of the route. D. The impeccable detector on the
+summary stage. E. Keyboard: the period control is reachable in the summary stage and a change is not lost when the
+rows land. F. **Before and after** (obligation 5), at 390 × 844 on the mirror (`npm run mirror:seed -- <email>`,
+`mirror:remove` at the end), every control used by the session: Analisi cold. G. Throwaway scripts deleted;
+processes stopped by PID; the mirror removed.
 
 ## 8. Putting it into service
 
@@ -332,7 +332,7 @@ migration. PR `develop` → `main`; the owner opens Analisi once on production a
   `app/dashboard/analisi/page.tsx` the comment of the floor reads «last year in the Italian calendar (Cashflow
   still reads the browser's clock)».
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 33 to `implemented`, with the measured afters.
+- `doc/esperienza/README.md` § 6 — the row of 33 to `merged`, with the measured afters.
 
 ## 10. Declared out of scope
 
@@ -340,54 +340,28 @@ migration. PR `develop` → `main`; the owner opens Analisi once on production a
 - Reading Analisi's expenses by window on the client («misurata, non scelta»).
 - `expenseService`'s four `doc.data()` copies per row («misurata, scartata» in the index).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-33-velocita-riepilogo-di-pagina-analisi.md
+`/implementa doc/esperienza/ESP-33-velocita-riepilogo-di-pagina-analisi.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/cashflow-analisi.md e doc/guide/cashflow.md (per intero), doc/guide/server.md,
-  doc/guide/velocita.md, doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md, AGENTS.md § «a page
-  summary» e doc/guide/storico.md (il contratto su cui questa poggia) e il README di perf/misure/2026-12-05-a17ae44d/ PRIMA di
-  scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — twenty memos moved into one pure function shared with the
+server, a second kind on the page-summary contract, performance bounds to hold.
+Estimated size: L (≈ 14 files of code, 5 Vitest files, 2 E2E specs, the measure chain with the
+census, 6 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/cashflow-analisi.md e doc/guide/cashflow.md (per intero), doc/guide/server.md,
+doc/guide/velocita.md, doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md, AGENTS.md § «a
+page summary» e doc/guide/storico.md (il contratto su cui questa poggia) e il README di
+perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-32 e ESP-20 siano implementate e ritirate (le loro
-righe non sono più nell'indice § 6) e che `lib/server/materializedSummary.ts` esista con `PAGE_SUMMARY_KINDS` e
-`lib/server/pageSummaryReads.ts` con `getAllExpensesForUser`. Due: di' che giorno del mese è
-oggi in Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la misura occupa la
-macchina: dimmi quando stai per lanciarla, niente altro in esecuzione, la catena staccata e seguita
-come dice WORKFLOW.md § 3.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-32 e ESP-20 siano unite (i loro file non
+sono più in doc/esperienza/) e che `lib/server/materializedSummary.ts` esista con
+`PAGE_SUMMARY_KINDS` e `lib/server/pageSummaryReads.ts` con `getAllExpensesForUser`. Due: di' che
+giorno del mese è oggi in Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la
+misura occupa la macchina: dimmelo in una riga quando la lanci, senza aspettare risposta; niente
+altro in esecuzione, la catena con `corsa.mjs` (WORKFLOW.md § 2).
 
 Implementa la spec così com'è scritta, un pezzo alla volta, con `npx tsc --noEmit` dopo ognuno:
 `lib/utils/analisiFigures.ts` con il tab che lo chiama in un solo memo e U1 (§ 4.1) — a questo punto
@@ -395,8 +369,8 @@ Implementa la spec così com'è scritta, un pezzo alla volta, con `npx tsc --noE
 `lib/utils/analisiFirstScreen.ts` con U2 (§ 4.2), il tipo, il lettore a finestra, il servizio e la
 route (§ 4.3), la chiave, l'hook, la pagina e lo stadio del tab (§ 4.4), l'invalidazione (§ 4.5), il
 mirror e lo script (§ 4.6); poi X1, la misura del § 7 A, i documenti del § 9 e la riga 33 di
-doc/esperienza/README.md § 6 a `implemented` con i dopo misurati. OGNI test nuovo del § 6 va visto
-rosso con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
+doc/esperienza/README.md § 6 a `merged` con i dopo misurati. OGNI test nuovo del § 6 va visto rosso
+con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
 riscriverlo. La fase F è sul mirror: niente cifre mie in un file tracciato.
 
 Nessun modello si chiama in questa sessione.
@@ -407,21 +381,3 @@ anni non basta a una cifra della vista predefinita (U2 rosso senza mutazione); u
 2 non è rispettato; una voce di perf/mobile-budget.json si muove; la query a intervallo chiede un
 indice che non c'è; una spec di e2e/analisi o e2e/classifica diventa rossa (di
 e2e/analisi.spec.ts si tocca solo `gotoAnalisi`, § 5).
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — twenty memos moved into one pure function shared with the
-server, a second kind on the page-summary contract, performance bounds to hold.
-Estimated size: L (≈ 14 files of code, 5 Vitest files, 2 E2E specs, the measure chain with the
-census, 6 guides).

@@ -628,7 +628,7 @@ The stories:
 | U2 | monthShock (new) | `market-fall` → the `market` jolt with its figures and both movers; `market-near` → none; `small-account` → none (the euro floor) | `SHOCK_MARKET_MIN_SHARE` 0,05 |
 | U3 | monthShock | `market-hand-priced` → no market jolt; `market-unmeasured` → no market jolt | drop the `requiresManualPricing` filter |
 | U4 | monthShock | `deed` → the `spending` jolt (12.500 / 2.500 / 10.000) and its three categories in order; `ordinary` → none; a month at 7.000 € on a typical 4.000 € (excess 3.000) → none; a month at 16.000 € on a typical 10.000 € (excess 6.000, above the floor, not double) → none | drop the «at least double» test |
-| U5 | monthShock | `cash-payoff` → no jolt; `short-history` → no `spending`; a history whose first two months are empty and the next three hold rows → the median of the three; a history whose first nine months hold income alone and the last three spending → the spending's typical month is the median of the three, the income's of the twelve | count `debt` rows as spending |
+| U5 | monthShock | `cash-payoff` → no jolt; `short-history` → no `spending`; a history whose first nine months are empty and the last three hold rows → the median of the three; a history whose first nine months hold income alone and the last three spending → the spending's typical month is the median of the three, the income's of the twelve | count `debt` rows as spending |
 | U6 | monthShock | `inheritance` → the `income` jolt; a transfer of 95.000 € into an account in the same month adds nothing | count transfers as income |
 | U7 | monthShock | `sale` → `sold`, +15.000, 130.000, 145.000; `sale-after-deposit` → registered 130.000 and salePrice 145.000; `revaluation` → `revalued`, salePrice null; a revaluation of 4.000 € → none; `zeroed-home` → no property jolt, its −130.000 in `unexplained` | drop `leftEarlier` |
 | U8 | monthShock | `purchase` → no property jolt; a property absent from the previous snapshot → not measured | drop the «loan born this month» test |
@@ -643,14 +643,15 @@ The stories:
 
 The property's name in the fixture is «Casa».
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx knip` (the
 two new modules have no caller until ESP-11: any knip finding on `monthShock.ts` and `monthNoteNarrative.ts` is
 expected and named in the commit message). B–E: nothing on screen changes; B is the reading of the
 fixture's table against the rule with the owner's four examples (the −7% market, the deed, the home sold at
-145.000 €, an ordinary month). F. The owner reads the Italian sentences of U14 — the words are his. G. Nothing
-planted.
+145.000 €, an ordinary month). F. **Before and after** (obligation 5): no screen changes; the page prints the
+sentences of U14, each beside its story and the figures it was computed from. The words are the owner's, judged
+there. G. Nothing planted.
 
 ## 8. Putting it into service
 
@@ -671,7 +672,7 @@ rule nothing calls yet.
 - `doc/guide/email-pdf.md` — the spending review's median is the shared one; `doc/guide/cashflow-budget.md` — the
   budget review's too.
 - CLAUDE.md — «Latest» REPLACED whole; its length in characters, counted with `node`, goes in the session's summary (index § 8 rule 10).
-- `doc/esperienza/README.md` § 6 — the row of 10 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 10 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -680,52 +681,25 @@ rule nothing calls yet.
 - A jolt on a year, on a week, on the running month → not planned (the note is of a closed month).
 - A per-account threshold → not planned (the thresholds are the owner's decisions 51–55; reversible there).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-10-nota-ai-regola.md
+`/implementa doc/esperienza/ESP-10-nota-ai-regola.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/storico.md (il Driver), doc/guide/compravendita.md (che cosa scrive un evento),
-  doc/guide/cashflow.md (§ Expense Sign Convention, la rata che ripaga un prestito) e
-  doc/guide/email-pdf.md (la revisione delle spese e il suo mese tipico) PRIMA di scrivere codice in
-  quei domini; leggi lib/utils/growthDrivers.ts per intero
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — an M spec, but two shared contracts every later spec of the note reads
+(C11, C12), a change to the Driver's meter, and an identity over money that a wrong sign breaks silently.
+Estimated size: M (four new source files, one fixture, three touched, 16 tests).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/storico.md (il Driver), doc/guide/compravendita.md (che cosa scrive un evento),
+doc/guide/cashflow.md (§ Expense Sign Convention, la rata che ripaga un prestito) e
+doc/guide/email-pdf.md (la revisione delle spese e il suo mese tipico) PRIMA di scrivere codice in
+quei domini; leggi lib/utils/growthDrivers.ts per intero.
 
 Implementa la spec così com'è scritta, nell'ordine: il terzo metodo del meter (§ 4.1; U1), la
 mediana condivisa (§ 4.2; U15), la fixture delle storie (§ 4.4: costruita sul meter VERO), la regola
-(§ 4.2, già scritta; U2–U13), le frasi (§ 4.3, già scritte; U14), i documenti del § 9 e la riga 10 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
+(§ 4.2, già scritta; U2–U13), le frasi (§ 4.3, già scritte; U14), i documenti del § 9 e la riga 10
+di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione
 prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
 
 Nessun modello si chiama in questa sessione.
@@ -735,20 +709,3 @@ codice del § 4.2 così com'è (me la mostri con le parti dell'identità: la reg
 non si aggiusta la soglia per far passare il test); l'identità di U11 non chiude su una storia; il
 meter vero misura una storia in modo diverso da come la spec la racconta (per esempio il mutuo
 chiuso col prezzo); una frase italiana ti sembra sbagliata in un caso (le parole sono mie).
-
-Collaudo: § 7 (A e la lettura della tabella; F la faccio io sulle frasi quando mi dici «pronto»).
-Un branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si
-committa. A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — an M spec, but two shared contracts every later spec of the note reads
-(C11, C12), a change to the Driver's meter, and an identity over money that a wrong sign breaks silently.
-Estimated size: M (four new source files, one fixture, three touched, 16 tests).

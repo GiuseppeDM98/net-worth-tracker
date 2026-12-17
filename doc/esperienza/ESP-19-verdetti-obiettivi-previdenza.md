@@ -194,7 +194,7 @@ comment (17–19): with two or more, the first contributor's sentence and «Il p
 - **The FIRE page keeps every tab's controller apart** (doc/guide/fire.md § Composizione mobile): the id
   `obv-perche` is the tab's own, as `trk-perche` and `bud-perche` are on Cashflow.
 - **«Il perché» is the visit's** (ESP-15): the new `restId` is never a row of the memory.
-- **The census** runs only from day 5 to the second-to-last day of the month; the chain starts detached.
+- **The census** runs only from day 5 to the second-to-last day of the month; the chain is a long run (WORKFLOW.md § 2).
 - **No owner data. No dependency upgrade.**
 
 ## 6. Tests per level (each with the mutation that proves it)
@@ -207,7 +207,7 @@ comment (17–19): with two or more, the first contributor's sentence and «Il p
 | X1 | `e2e/fire.obiettivi.mobile.spec.ts` (new) | on the base account (`test-user-1`), planted in `beforeAll` with `pointAdminAtEmulator()` and the Admin SDK as X2: `goalBasedInvesting/test-user-1` with three goals (invented names and round amounts) assigned to the base seed's instruments — one whose target and deadline its quota cannot reach (late), one it reaches in time, one whose quota already exceeds its target (reached) — and `goalBasedInvestingEnabled: true` merged into `assetAllocationTargets/test-user-1`; in `afterAll` the document deleted and the flag restored to the value read in `beforeAll`: at 390 the first sentence in view, «Il perché · gli altri obiettivi» closed with `aria-controls="obv-perche-panel"`, the other groups hidden; a tap shows them; a reload finds it closed | — |
 | X2 | `e2e/pension.two-contributors.mobile.spec.ts` (new) | the file exists because the data must be planted (the base fixture `scripts/seedPensionE2E.mts` has one contributor and `e2e/pension.mobile.spec.ts` plants nothing): in `beforeAll`, the way `e2e/pension.contribution-edit.spec.ts` plants its fund (`pointAdminAtEmulator()` and the Admin SDK), a second `familyMembers` entry merged into `assetAllocationTargets/test-user-1` (invented name and RAL), a `pensionFund` asset whose `pensionFundDetails.familyMemberId` points at it and one contribution; all removed in `afterAll`, `familyMembers` back to Marco alone; one test: one contributor's sentence in view, «Il perché · il fondo di …» closed, no strip. `e2e/pension.mobile.spec.ts` unchanged | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
@@ -218,9 +218,10 @@ perché» closed): Obiettivi with one group, with four, and with three late goal
 — none in the red, the second in the red — and with three; screenshots side by side; the 1440 text compared with
 today's: Obiettivi differs by «; » → «. » only, Previdenza by the order only where a fund in the red was not
 first. D. `npx impeccable detect` on the two pages. E. Keyboard and screen reader at 390: Obiettivi's new button
-with Tab, Enter and Space; its name is «Il perché · gli altri obiettivi». F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): Obiettivi with four goals, Previdenza with two contributors in the two orders; the labels of adopted
-(c) and (d) are his to change. G. Throwaway scripts, users and screenshots deleted.
+with Tab, Enter and Space; its name is «Il perché · gli altri obiettivi». F. **Before and after** (obligation 5), at
+390 × 844 on the emulator, every control used by the session: Obiettivi with four goals, Previdenza with two
+contributors in the two orders; the labels of adopted (c) and (d) are the owner's to change, on the page. G.
+Throwaway scripts, users and screenshots deleted.
 
 ## 8. Putting it into service
 
@@ -239,7 +240,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - `doc/guide/prima-schermata-misure.md` — the heights before and after; the fixture table from the JSON.
 - `doc/guide/e2e-playwright.md` — the two new spec files in its list, with what each plants and removes.
 - DESIGN.md — nothing. CLAUDE.md — «Latest» replaced. README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 19 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 19 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -248,63 +249,36 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - The other FIRE tabs, and every other builder → ESP-20.
 - The headline of Previdenza naming the fund in the red → not planned.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-19-verdetti-obiettivi-previdenza.md
+`/implementa doc/esperienza/ESP-19-verdetti-obiettivi-previdenza.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/fire-obiettivi.md e doc/guide/previdenza.md (per intero), doc/guide/fire.md
-  § Composizione mobile, doc/guide/prima-schermata.md, doc/guide/e2e-emulatori.md e
-  doc/guide/e2e-playwright.md e, in DESIGN.md, The First-Screen Rule e The Binding-Clause Rule PRIMA
-  di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — two areas, the reversal of a tested rule, a new «Il perché» on a page
+that had none, a new E2E file that plants its own data, and a closing on the first-screen budget; the builders'
+code is written here. Estimated size: M (6 files of code, 5 tests, one census chain, 5 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/fire-obiettivi.md e doc/guide/previdenza.md (per intero), doc/guide/fire.md §
+Composizione mobile, doc/guide/prima-schermata.md, doc/guide/e2e-emulatori.md e
+doc/guide/e2e-playwright.md e, in DESIGN.md, The First-Screen Rule e The Binding-Clause Rule PRIMA
+di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
+Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento
+gira solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere,
+dimmelo e fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del
+budget (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla
+anche che ESP-16 sia unita: il suo file non è più in doc/esperienza/, e `lib/utils/closedVerdict.ts`
+esporta `composeClosedVerdict`. `PENDING_CEILING` scende di tre rispetto al valore che trovi: questa
+spec non dipende dall'ordine con ESP-17 e ESP-18.
 
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento gira
-solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
-fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
-(doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16 sia implementata e ritirata: la sua riga non è più nell'indice § 6, e
-`lib/utils/closedVerdict.ts` esporta `composeClosedVerdict`. `PENDING_CEILING` scende di tre rispetto al valore
-che trovi: questa spec non dipende dall'ordine con ESP-17 e ESP-18.
-
-Implementa la spec così com'è scritta, nell'ordine: Obiettivi (§ 4.1; U1, X1), Previdenza (§ 4.2; U2,
-X2), il registro (U3), poi il censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, i documenti del § 9 e la
-riga 19 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con
-la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. I dati di X1
-e di X2 si piantano nell'emulatore con nomi e cifre inventati, mai dal mirror. Le suite E2E e la
-catena build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello
-Terminale dell'app; `perf:serve` si ferma prima di ogni `perf:build`.
+Implementa la spec così com'è scritta, nell'ordine: Obiettivi (§ 4.1; U1, X1), Previdenza (§ 4.2;
+U2, X2), il registro (U3), poi il censimento e `npm run mobile:budget -- --tighten`, i due budget
+verdi, i documenti del § 9 e la riga 19 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo
+del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella
+spec: copialo. I dati di X1 e di X2 si piantano nell'emulatore con nomi e cifre inventati, mai dal
+mirror. Le suite E2E e la catena build → serve → censimento si lanciano headless, con `corsa.mjs`
+(WORKFLOW.md § 2); `perf:serve` si ferma prima di ogni `perf:build`.
 
 Nessun modello si chiama in questa sessione.
 
@@ -314,20 +288,3 @@ in perdita la frase di Previdenza non è identica a quella di oggi; una `verdict
 Previdenza cresce sul censimento; una voce del budget peggiora su una metrica che non sia
 figuresAboveFold o figuresOutsideVerdict; il nome di un obiettivo o di un contribuente esce con una
 maiuscola che l'utente non ha scritto; un altro tab di FIRE cambia comportamento.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — two areas, the reversal of a tested rule, a new «Il perché» on a page
-that had none, a new E2E file that plants its own data, and a closing on the first-screen budget; the builders'
-code is written here. Estimated size: M (6 files of code, 5 tests, one census chain, 5 guides).
