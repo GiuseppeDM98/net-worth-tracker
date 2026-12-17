@@ -23,7 +23,13 @@
 > 2026-12-17 (la card della revisione dei budget: un difetto a runtime corretto su decisione del proprietario — il campo
 > di «Modifica» e «Annulla» restano sotto un rifiuto causato dall'importo scritto —, quattro rami coperti da test nuovi,
 > le undici mutazioni di § 6 rifatte e scritte nelle intestazioni, un commento che diceva un'invalidazione inesistente,
-> le tre rinunce di § 10 portate nella guida; `vite` curato da un critico nuovo su deroga alla regola 8; 62 spec vive).
+> le tre rinunce di § 10 portate nella guida; `vite` curato da un critico nuovo su deroga alla regola 8; 62 spec vive);
+> ESP-09 il 2026-12-17 (gli inviti alla revisione dei budget: un difetto a runtime corretto su decisione del
+> proprietario — il codice dell'invito pesava 9,3 KB gz su ogni visita dell'Assistente, 776,0 su un tetto di 767, il
+> 766,7 del commit d'implementazione letto su una build vecchia: ora un chunk a richiesta, 767,6 su 768 —, le sigle
+> dei test tolte da quattro nomi e due intestazioni E2E, due numeri di decisione e un'etichetta riscritti nelle guide,
+> un conteggio chiuso riaperto, una rinuncia di § 10 portata nella guida, una riga del `Draft Release Temp.md`
+> riattaccata; 61 spec vive; la prossima è la sessione che divide `doc/guide/assistente.md`, a 501 righe).
 >
 > Il prompt che il proprietario incolla per ritirare UNA spec di `doc/esperienza/` (`doc/esperienza/README.md` § 8
 > regola 13: implementazione → ritiro → implementazione). Ogni segnaposto del corpo è sostituito con ciò che il repo
@@ -383,7 +389,7 @@ ORDINE DI LAVORO
    una per spec), che lo stato NON lo porta: se la sessione di implementazione vi ha
    scritto qualcosa lo si allinea a § 6, e le divergenze dichiarate si cercano dove quella
    sessione le ha messe — la riga di § 6, il messaggio del suo commit, la spec; (2)
-   l'indice: la riga di § 6, che esce; la riga di § 9 `SPEC VIVE: …` (il 2026-12-17, dopo 08, «09–21,
+   l'indice: la riga di § 6, che esce; la riga di § 9 `SPEC VIVE: …` (il 2026-12-17, dopo 09, «10–21,
    poi 23–71»), da cui esce il numero; § 7, allineato al codice dove un
    contratto è nato diverso (e con lui ogni spec viva che lo legge); § 11, che prende la
    riga di una mossa scartata (decisione 146); la riga di § 4 e i punti di § 5 RESTANO
