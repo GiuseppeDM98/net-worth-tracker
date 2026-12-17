@@ -3,7 +3,7 @@
 import { Calculator, CornerDownRight, Globe } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AssistantPromptRows, type PromptRow } from '@/components/assistant/AssistantPromptRows';
-import { BudgetReviewInviteCard } from '@/components/assistant/BudgetReviewInviteCard';
+import { lazyComponent } from '@/components/ui/lazy-component';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AssistantStreamingResponse } from '@/components/assistant/AssistantStreamingResponse';
 import { Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
@@ -43,9 +43,18 @@ interface AssistantConversazioneTileProps {
   /** The answer whose reading «cambia» changes, and what pressing it does (the page opens the chooser). */
   changeableMessageId: string | undefined;
   onChangeReading: (message: AssistantMessage, opener: HTMLElement) => void;
-  /** The yearly budget review's invite, above the suggestions of an empty chat: its button sends at once. */
-  reviewInvite?: { year: number; onStart: () => void };
+  /**
+   * The yearly budget review's invite, above the suggestions of an empty chat: given by the page only inside the
+   * window; the gate reads the configuration and draws the card, whose button sends at once.
+   */
+  reviewInvite?: { ownerId: string; todayIso: string; onStart: (year: number) => void };
 }
+
+// The invite's reading and card are a chunk of their own (2026-12-17): the empty chat asks for it only inside the
+// window, so the rest of the year the page never loads the Budget's service and sentences.
+const LazyBudgetReviewInviteGate = lazyComponent(() =>
+  import('@/components/assistant/BudgetReviewInviteGate').then((m) => m.BudgetReviewInviteGate),
+);
 
 /**
  * What the server is doing beside writing — the web search, the tools' sums (2026-11-26) — as an
@@ -126,7 +135,15 @@ export function AssistantConversazioneTile({
     <Tile eyebrow="Conversazione" aside={aside} reading={reading} className="flex-1" ariaLabel="Conversazione">
       {isEmpty ? (
         <div className="mt-3">
-          {reviewInvite && <BudgetReviewInviteCard year={reviewInvite.year} onStart={reviewInvite.onStart} disabled={isStreaming} />}
+          {reviewInvite && (
+            <LazyBudgetReviewInviteGate
+              fallback={null}
+              ownerId={reviewInvite.ownerId}
+              todayIso={reviewInvite.todayIso}
+              onStart={reviewInvite.onStart}
+              disabled={isStreaming}
+            />
+          )}
           {promptRows ? (
             <AssistantPromptRows rows={promptRows} onSelect={onPromptSelect} disabled={isStreaming} ariaLabel="Domande suggerite" />
           ) : (

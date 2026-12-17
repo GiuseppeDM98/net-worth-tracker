@@ -1,16 +1,18 @@
 # Revisione annuale dei budget
 
 > **When to open this guide** — you are editing `lib/utils/budgetReview.ts` (the rule: what each expense budget should
-> become after a closed Italian year), `lib/utils/budgetReviewApply.ts` (applying ONE confirmed proposal) or the
-> review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale»). The Budget page itself is
+> become after a closed Italian year), `lib/utils/budgetReviewApply.ts` (applying ONE confirmed proposal), the
+> review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale») or the invites
+> (`lib/utils/budgetReviewInvite.ts` and its neighbours, § Gli inviti). The Budget page itself is
 > `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules exist; since 2026-12-16 the server assembles their
 > input (§ I dati) and the Assistente answers the review as its seventh mode (§ L'Assistente), each proposal a card
 > that writes it (§ La card); since 2026-12-17 three invites start it with one tap (§ Gli inviti).
 
 ## Files
 
-- **The rule**: `lib/utils/budgetReview.ts` (`buildBudgetReview`, `coverageAmount`, `countedMonthsOf`, `budgetReviewYear`,
-  `budgetReviewWindow`, `isBudgetReviewInvited`, the `BUDGET_REVIEW_*` constants); the year's bounds
+- **The rule**: `lib/utils/budgetReview.ts` (`buildBudgetReview`, `coverageAmount`, `countedMonthsOf`, the `BUDGET_REVIEW_*`
+  constants, and re-exported the calendar `budgetReviewYear`, `budgetReviewWindow`, `isBudgetReviewInvited`, which live
+  in `lib/utils/budgetReviewWindow.ts`, a module that imports nothing, since 2026-12-17); the year's bounds
   `getItalyYearBoundsUtc` in `lib/utils/dateHelpers.ts`; `expenseMatchesItem` exported by `lib/utils/budgetUtils.ts`
   (the review names an item's payoff rows with it).
 - **The applier**: `lib/utils/budgetReviewApply.ts` (`applyBudgetReviewProposal`, `ceilingNeededFor`) — apart from the
@@ -32,10 +34,11 @@
   `describeBudgetReviewWritten` in `budgetNarrative.ts`, `BUDGET_STATE_NOT_SAVED` in `lib/utils/dialogNarrative.ts`,
   `AssistantProposalState.amount` and the key `budget:N` (`proposalKey`, `proposalPatchSchema`, `mapProposals`).
 - **The invites** (2026-12-17, § Gli inviti): `lib/utils/budgetReviewInvite.ts` (the gate, the prompt and route, the
-  link, the snooze, the email's test), `describeBudgetReviewInvite` and `describeBudgetReviewEmailLine` in
-  `budgetNarrative.ts`, `components/cashflow/budget/BudgetReviewInvite.tsx` (the tile, mounted by `BudgetTab`),
-  `components/assistant/BudgetReviewInviteCard.tsx` (the card, inside `AssistantConversazioneTile`), the parameter and
-  the start in `AssistantPageClient.tsx`, `refreshBudgetConfigAfterReview` in `lib/hooks/useAssistantStreaming.ts`,
+  link, the snooze), `lib/utils/budgetReviewEmail.ts` (the email's test on the raw document), `describeBudgetReviewInvite`
+  and `describeBudgetReviewEmailLine` in `budgetNarrative.ts`, `components/cashflow/budget/BudgetReviewInvite.tsx` (the
+  tile, mounted by `BudgetTab`), `components/assistant/BudgetReviewInviteGate.tsx` (the read and the card, loaded on
+  demand by `AssistantConversazioneTile`) and `BudgetReviewInviteCard.tsx` (the card), the parameter and the start in
+  `AssistantPageClient.tsx`, `refreshBudgetConfigAfterReview` in `lib/hooks/useAssistantStreaming.ts`,
   `readBudgetReviewInviteYear` and `buildBudgetReviewTile` in `lib/server/monthlyEmailService.ts`.
 - **Tests**: `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts`, `__tests__/budgetNarrative.test.ts`
   (§ «the yearly review sentences»), `__tests__/dateHelpers.test.ts` (`getItalyYearBoundsUtc`), on the fixture
@@ -43,8 +46,8 @@
   Europe/Rome; `payoff`, `outside`, `edge` add a payoff, a row «Fuori dal budget» and the two rows beside midnight).
 - **Suites to run after a change here**: the four above, `budgetReviewService`, `budgetHistory`, `budgetHistoryService`,
   `budgetService` and `useBudgetConfig` for the data, plus `budgetUtils`, `negativeIncome` and `spendingReview`
-  (the two thresholds are imported from it), for the Assistente's mode the suites of § L'Assistente › Tests and for
-  the card those of § La card › Tests, under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
+  (the two thresholds are imported from it), for the Assistente's mode the suites of § L'Assistente › Tests, for
+  the card those of § La card › Tests and for the invites those of § Gli inviti › Tests, under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
 
 ## La regola
 
@@ -98,8 +101,8 @@
 - **`reviewedYear`** (`budgets/{ownerUid}`, optional): the last closed Italian year whose review was answered.
   Written by the SERVER when the answer is stored — `markBudgetReviewed(ownerUid, year)`, Admin and `merge`, so the
   items are never touched and an owner with no budgets gets a document with `userId`, `reviewedYear`, `updatedAt`
-  and no items, which all four readers (`getBudgetConfig`, `fetchBudgetConfig`, `captureBudgetHistory`,
-  `buildBudgetAlertsForMonth`) read as an empty list. Every CLIENT writer carries it: `saveBudgetConfig` replaces
+  and no items, which every reader (`getBudgetConfig`, `fetchBudgetConfig`, `captureBudgetHistory`,
+  `buildBudgetAlertsForMonth`, the yearly email's `readBudgetReviewInviteYear`, …) reads as an empty list. Every CLIENT writer carries it: `saveBudgetConfig` replaces
   the document whole, and the Budget tab's form reads the field and sends it back on every autosave. It never
   enters `budgetHistory` (`buildBudgetHistoryRecord` names its fields).
 - **`changedBudgetItemIds(records, items, year)`**: today's items whose amount (compared in cents) or period
@@ -239,16 +242,18 @@ other answer stay Markdown. They are the only cards of the Assistente that are n
 ## Gli inviti
 
 Since 2026-12-17, from 4 January to the end of February, an account whose closed year is not reviewed is invited in
-three places, and ONE tap starts the review. No cron, no thread created by the server (decision 29): the review
+three places, and ONE tap starts the review. No cron, no thread created by the server (owner, 2026-12-05): the review
 starts from the user. Once the server has marked the year (`reviewedYear`, § I dati) the invites are gone.
 
 - **The gate** (`resolveBudgetReviewInvite`): the Italian day in the window `due` (`isBudgetReviewInvited`), at least
   one expense budget above 0 € (`hasExpenseBudget`: without one a review has nothing to propose against),
   `reviewedYear` not the closed year, the Assistente shown (`isAssistantBridgeShown`: configured, outside the demo,
-  its flag not `'false'`). `isBudgetReviewReadDue` is the Assistente's `enabled` on `useBudgetConfigQuery`: outside
-  the window, in the demo or with the flag off the Assistente never reads `budgets/{ownerId}`.
+  its flag not `'false'`). `isBudgetReviewReadDue` decides whether the Assistente's empty chat mounts the invite at
+  all: outside the window, in the demo or with the flag off it neither reads `budgets/{ownerId}` nor loads the code
+  that would (below, the Assistente's card).
 - **The Budget tab's tile** «Revisione dei budget» (`BudgetReviewInvite`, aside «anno 2025» — off the month's axis,
-  DESIGN → The Off-Axis Tile Rule) sits after the grid and BEFORE the Impostazioni block (decision 124), never as a
+  DESIGN → The Off-Axis Tile Rule) sits after the grid and BEFORE the Impostazioni block (owner, 2026-12-06: the
+  «bottom» of the page is the bottom of the tiles, the settings being configuration), never as a
   row of the phone composition (doc/guide/cashflow-budget.md). Its link «Inizia la revisione» opens
   `/dashboard/assistant?revisione=budget`; «Non ora» hides it.
 - **«Non ora»** is per browser and per owner and year: `localStorage` key `budget_review_snoozed_<ownerId>_<year>`,
@@ -263,6 +268,12 @@ starts from the user. Once the server has marked the year (`reviewedYear`, § I 
 - **The Assistente's card** (`BudgetReviewInviteCard`) is a muted block above the four suggestions of an empty chat
   (The Conversation-Is-Content Rule), with the tile's sentence and the button «Inizia la revisione», which SENDS the
   same message and route; the suggestions still only write the composer. Disabled while an answer streams.
+  **Loaded on demand** (2026-12-17): the page passes the invite only inside the window, and `BudgetReviewInviteGate`
+  — the read through `useBudgetConfigQuery`, the gate, the card — is a `lazyComponent` of the conversation tile. The
+  page imports only `budgetReviewInvite.ts` and `budgetReviewWindow.ts`, which load neither the rule, `budgetUtils`,
+  a service nor `budgetNarrative.ts` (pinned by `__tests__/budgetReviewInvite.test.ts` § module hygiene). Imported
+  statically, as first merged, they put 9,3 KB gz on every visit of `/dashboard/assistant` for an invite of two
+  months (doc/guide/velocita.md § Registro dei tetti alzati, 2026-12-17).
 - **The invites read again after a review**: a `done` that carries a review's table invalidates
   `['budget-config', ownerId]` (`refreshBudgetConfigAfterReview`, module-level), so «Nuova conversazione» after a
   review shows no card and the Budget tab, when it reads again, no tile.
@@ -282,10 +293,11 @@ starts from the user. Once the server has marked the year (`reviewedYear`, § I 
   the tile between 4 January and the end of February.
 - **Tests**: `__tests__/budgetReviewInvite.test.ts` (the gate, the prompt and route, the snooze, the email's test),
   `budgetNarrative.test.ts` (the two sentences), `budgetReviewInvite.dom.test.tsx` (the tile),
-  `budgetReviewInviteCard.dom.test.tsx` (the card), `useAssistantStreaming.test.tsx` (the invalidation),
-  `monthlyEmailService.test.ts` (the read and the tile), `e2e/assistant.budget-review.spec.ts` (X1–X3, the clock
-  frozen on 15 January and 15 March 2026) and `e2e/assistant.budget-review.mobile.spec.ts` (X4, 390); each seen red
-  with its mutation, written in the file's header (2026-12-17).
+  `budgetReviewInviteCard.dom.test.tsx` (the card and its gate), `useAssistantStreaming.test.tsx` (the invalidation),
+  `monthlyEmailService.test.ts` (the read and the tile), `e2e/assistant.budget-review.spec.ts` (the path across the
+  two pages, «Non ora», no invite outside the window; the clock frozen on 15 January and 15 March 2026) and
+  `e2e/assistant.budget-review.mobile.spec.ts` (390); each seen red with its mutation, written in the file's header
+  (2026-12-17).
 
 ## Per-page blind spots
 
@@ -325,8 +337,10 @@ starts from the user. Once the server has marked the year (`reviewedYear`, § I 
   (2026-12-05).
 - **A number written in letters passes the gate**: «quasi quattrocento euro» holds no digit, so `numbersIn` finds
   nothing to refuse. The system forbids it; the gate does not read words.
-- **«Non ora» is per browser** (2026-12-17, adopted (b) of ESP-09): the tile comes back on another browser or device,
-  and after the browser's storage is cleared; keeping it on the account is not planned.
+- **«Non ora» is per browser** (2026-12-05, a choice reversible on the owner's word): the tile comes back on another
+  browser or device, and after the browser's storage is cleared; keeping it on the account is not planned.
+- **No invite outside 4 January – end of February** (owner, 2026-12-05): the rest of the year a review starts only
+  from the user's words («rivediamo i budget»); an invite in another season is not planned.
 - **The email's line can reach an account that already reviewed**: it leaves on 1–3 January and may be read days
   later; an account that writes «rivediamo i budget» on 4 January before opening it reads that the invite waits,
   while Cashflow › Budget shows none. The email is never recomputed.

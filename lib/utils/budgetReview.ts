@@ -296,26 +296,6 @@ export function buildBudgetReview(input: BudgetReviewInput): BudgetReview {
   };
 }
 
-/** The year a review run on `todayIso` looks at: the last closed Italian year. */
-export function budgetReviewYear(todayIso: string): number {
-  return Number(todayIso.slice(0, 4)) - 1;
-}
-
-export type BudgetReviewWindow = 'closed' | 'due' | 'open';
-
-/**
- * Where today falls for the review of the last closed year: `closed` on 1–3 January (the emails of December
- * are still reading the budgets of December), `due` from 4 January to the end of February (the invite's
- * window), `open` on every other day (on demand only).
- */
-export function budgetReviewWindow(todayIso: string): BudgetReviewWindow {
-  const month = Number(todayIso.slice(5, 7));
-  const day = Number(todayIso.slice(8, 10));
-  if (month === 1 && day <= 3) return 'closed';
-  return month <= 2 ? 'due' : 'open';
-}
-
-/** The invite shows: inside the window, for a year not reviewed yet. */
-export function isBudgetReviewInvited(todayIso: string, reviewedYear: number | undefined): boolean {
-  return budgetReviewWindow(todayIso) === 'due' && reviewedYear !== budgetReviewYear(todayIso);
-}
+// The review's calendar lives in a module that imports nothing (2026-12-17), read by the Assistente on every
+// visit; the rule's readers keep importing it from here.
+export { budgetReviewWindow, budgetReviewYear, isBudgetReviewInvited, type BudgetReviewWindow } from '@/lib/utils/budgetReviewWindow';

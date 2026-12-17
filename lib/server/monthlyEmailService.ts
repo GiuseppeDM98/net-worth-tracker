@@ -63,7 +63,7 @@ import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
 import { getItalyDateIso, getItalyMonthBoundsUtc, isItalyDayAfter } from '@/lib/utils/dateHelpers';
 import { budgetReviewWindow, budgetReviewYear as closedBudgetYear } from '@/lib/utils/budgetReview';
-import { budgetReviewEmailYear } from '@/lib/utils/budgetReviewInvite';
+import { budgetReviewEmailYear } from '@/lib/utils/budgetReviewEmail';
 import { describeBudgetReviewEmailLine } from '@/lib/utils/budgetNarrative';
 import { AssetAllocationSettings, isLoanAsset, type MonthlySnapshot } from '@/types/assets';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';

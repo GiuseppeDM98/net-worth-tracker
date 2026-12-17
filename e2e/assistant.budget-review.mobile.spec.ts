@@ -7,7 +7,7 @@
  * and its two buttons are thumb targets; a tap on «Inizia la revisione» sends the one request; the review's cards
  * do not push the Assistente sideways.
  *
- * Clock, plant and fake stream of e2e/assistant.budget-review.spec.ts (X1). Mutation seen red (2026-12-17): the
+ * Clock, plant and fake stream of e2e/assistant.budget-review.spec.ts (its first test). Mutation seen red (2026-12-17): the
  * tile moved before the tab's sections, onto the first screen.
  */
 
@@ -49,7 +49,7 @@ async function overflowOffenders(page: Page): Promise<string[]> {
   });
 }
 
-test('X4 — off the first screen, inside the edges, thumb targets; a tap sends the one request', async ({ page }) => {
+test('off the first screen, inside the edges, thumb targets; a tap sends the one request', async ({ page }) => {
   test.setTimeout(180_000);
   await page.clock.setFixedTime(IN_WINDOW);
   const recorder = await installFakeStream(page, () => reviewAnswer());

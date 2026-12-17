@@ -13,9 +13,9 @@
  * `reviewedYear: 2025` before `done`, as the route does. `budgets/test-user-1` is planted before each test without
  * `reviewedYear` and deleted after.
  *
- * Mutations seen red (2026-12-17): X1 — the send made from the effect without removing the parameter (the reload
- * sent a second request); X2 — the snooze hiding the Assistente's card too; X3 — the window dropped from
- * `resolveBudgetReviewInvite` (the tile on 15 March).
+ * Mutations seen red (2026-12-17): the path across the pages — the send made from the effect without removing the
+ * parameter (the reload sent a second request); «Non ora» — the snooze hiding the Assistente's card too; 15 March —
+ * the window dropped from `resolveBudgetReviewInvite` (the tile on 15 March).
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -54,7 +54,7 @@ async function openBudgetTab(page: Page): Promise<void> {
   await expect(perCategoria.getByText('Salute').first()).toBeVisible({ timeout: 30_000 });
 }
 
-test('X1 — the tile opens the Assistente, which sends the review once; the year marked puts both invites away', async ({ page }) => {
+test('the tile opens the Assistente, which sends the review once; the year marked puts both invites away', async ({ page }) => {
   test.setTimeout(180_000);
   await page.clock.setFixedTime(IN_WINDOW);
   const recorder = await installFakeStream(page, () => reviewAnswer());
@@ -94,7 +94,7 @@ test('X1 — the tile opens the Assistente, which sends the review once; the yea
   await expect(inviteTile(page)).toHaveCount(0);
 });
 
-test('X2 — «Non ora» hides the tile for good in this browser; the Assistente still invites, and only its button sends', async ({ page }) => {
+test('«Non ora» hides the tile for good in this browser; the Assistente still invites, and only its button sends', async ({ page }) => {
   test.setTimeout(150_000);
   await page.clock.setFixedTime(IN_WINDOW);
   const recorder = await installFakeStream(page, () => reviewAnswer());
@@ -122,7 +122,7 @@ test('X2 — «Non ora» hides the tile for good in this browser; the Assistente
   expect(recorder.requests[0].route?.period).toEqual({ kind: 'year', year: 2025 });
 });
 
-test('X3 — on 15 March neither page invites', async ({ page }) => {
+test('on 15 March neither page invites', async ({ page }) => {
   test.setTimeout(120_000);
   await page.clock.setFixedTime(OUT_OF_WINDOW);
   const recorder = await installFakeStream(page, () => reviewAnswer());
