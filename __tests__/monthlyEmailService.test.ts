@@ -34,6 +34,9 @@ interface QueryChainMock {
 // Snapshot returned by adminDb.collection('budgets').doc(uid).get() — mock-prefixed
 // so it can be referenced inside the hoisted vi.mock factory. Default: no budget doc.
 let mockBudgetDoc: { exists: boolean; data?: () => Record<string, unknown> } = { exists: false };
+// Every `doc().get()` by collection name, and a failure for `budgets` alone (the yearly review's invite).
+const mockDocReads: string[] = [];
+let mockBudgetReadFails = false;
 
 // Build a reusable chainable query builder for the adminDb mock.
 // The real service uses: .where().where().where().limit().get() (3 conditions)
@@ -62,7 +65,13 @@ function buildQueryMock(name: string) {
 vi.mock('@/lib/firebase/admin', () => ({
   adminDb: {
     collection: (name: string) => ({
-      doc: () => ({ get: () => Promise.resolve(mockBudgetDoc) }),
+      doc: () => ({
+        get: () => {
+          mockDocReads.push(name);
+          if (name === 'budgets' && mockBudgetReadFails) return Promise.reject(new Error('unavailable'));
+          return Promise.resolve(mockBudgetDoc);
+        },
+      }),
       where: (...args: unknown[]) => {
         recordWhere(name, args);
         return buildQueryMock(name);
@@ -801,6 +810,24 @@ describe('aggregateExpenses', () => {
 
 // ─── generateEmailHtml ────────────────────────────────────────────────────────
 
+// Seen RED (2026-12-17) with the `periodType` test dropped from the tile builder: the monthly email drew the tile.
+describe('generateEmailHtml — the yearly budget review tile', () => {
+  const SENTENCE = "Dal 4 gennaio puoi rivedere i budget sul 2026 con l'Assistente: l'invito ti aspetta in Cashflow › Budget.";
+  const count = (html: string, text: string) => html.split(text).length - 1;
+  const decoded = (html: string) => html.replace(/&#39;|&#x27;|&apos;/g, "'").replace(/&rsaquo;|&#8250;/g, '›');
+
+  it('a yearly email with the year holds the tile and its sentence once', () => {
+    const html = decoded(generateEmailHtml(makeMonthlyData({ periodType: 'yearly', month: 12, year: 2026, budgetReviewYear: 2026 })));
+    expect(count(html, 'Revisione dei budget')).toBe(1);
+    expect(count(html, SENTENCE)).toBe(1);
+  });
+
+  it('nothing without the field, nothing on a monthly email', () => {
+    expect(generateEmailHtml(makeMonthlyData({ periodType: 'yearly', month: 12, year: 2026 }))).not.toContain('Revisione dei budget');
+    expect(generateEmailHtml(makeMonthlyData({ budgetReviewYear: 2026 }))).not.toContain('Revisione dei budget');
+  });
+});
+
 describe('generateEmailHtml', () => {
   it('opens on the verdict, not on a number', () => {
     // The fixture grew by 5.000 € while saving 1.500 €, so the residual is +3.500 €: the
@@ -1399,6 +1426,84 @@ describe('buildPeriodEmailData (yearly)', () => {
     expect(result).not.toBeNull();
     expect(result!.periodType).toBe('yearly');
     expect(result!.month).toBe(12);
+  });
+});
+
+// The yearly budget review's invite (2026-12-17): the closed year, read from `budgets/{uid}` by the yearly email
+// alone. Seen RED with the read made for a monthly email too (the December email of 2025, sent on 2 January, carried 2025).
+describe('buildPeriodEmailData — the yearly budget review invite', () => {
+  const EXPENSE_ITEM = { id: 'g', kind: 'expense', scope: 'category', categoryId: 'c1', categoryName: 'Spesa', period: 'monthly', amount: 400 };
+
+  function plantPeriod() {
+    collectionMocks['monthly-snapshots'] = {
+      empty: false,
+      docs: [{ data: () => ({ totalNetWorth: 300000, liquidNetWorth: 80000, byAssetClass: { equity: 220000, cash: 80000 } }) }],
+    };
+    collectionMocks['expenses'] = { docs: [] };
+    collectionMocks['dividends'] = { docs: [] };
+  }
+
+  beforeEach(() => {
+    Object.keys(collectionMocks).forEach((k) => delete collectionMocks[k]);
+    mockDocReads.length = 0;
+    mockBudgetReadFails = false;
+    mockBudgetDoc = { exists: true, data: () => ({ items: [EXPENSE_ITEM] }) };
+    plantPeriod();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // The cron's day for the 2025 email, noon in Rome.
+    vi.setSystemTime(new Date('2026-01-02T12:00:00+01:00'));
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    vi.stubEnv('NEXT_PUBLIC_ASSISTANT_AI_ENABLED', '');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it('is the year when the budgets hold an expense budget not reviewed', async () => {
+    const result = await buildPeriodEmailData('user-1', 2025, 12, 'yearly');
+    expect(result!.budgetReviewYear).toBe(2025);
+  });
+
+  it('reads a historical item without kind as an expense', async () => {
+    mockBudgetDoc = { exists: true, data: () => ({ items: [{ id: 'g', scope: 'category', categoryId: 'c1', monthlyAmount: 300 }] }) };
+    const result = await buildPeriodEmailData('user-1', 2025, 12, 'yearly');
+    expect(result!.budgetReviewYear).toBe(2025);
+  });
+
+  it('is undefined once the year is reviewed, with the flag off, without a key', async () => {
+    mockBudgetDoc = { exists: true, data: () => ({ items: [EXPENSE_ITEM], reviewedYear: 2025 }) };
+    expect((await buildPeriodEmailData('user-1', 2025, 12, 'yearly'))!.budgetReviewYear).toBeUndefined();
+
+    mockBudgetDoc = { exists: true, data: () => ({ items: [EXPENSE_ITEM] }) };
+    vi.stubEnv('NEXT_PUBLIC_ASSISTANT_AI_ENABLED', 'false');
+    expect((await buildPeriodEmailData('user-1', 2025, 12, 'yearly'))!.budgetReviewYear).toBeUndefined();
+
+    vi.stubEnv('NEXT_PUBLIC_ASSISTANT_AI_ENABLED', '');
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    expect((await buildPeriodEmailData('user-1', 2025, 12, 'yearly'))!.budgetReviewYear).toBeUndefined();
+  });
+
+  it('sends the email without the line when the budgets cannot be read', async () => {
+    mockBudgetReadFails = true;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const result = await buildPeriodEmailData('user-1', 2025, 12, 'yearly');
+    expect(result).not.toBeNull();
+    expect(result!.budgetReviewYear).toBeUndefined();
+    errorSpy.mockRestore();
+  });
+
+  it('is undefined on a yearly email sent by hand on 15 March', async () => {
+    vi.setSystemTime(new Date('2026-03-15T12:00:00+01:00'));
+    const result = await buildPeriodEmailData('user-1', 2025, 12, 'yearly');
+    expect(result!.budgetReviewYear).toBeUndefined();
+  });
+
+  it('never reads it for a monthly email: budgets is read once, for the alerts', async () => {
+    const result = await buildPeriodEmailData('user-1', 2025, 12, 'monthly');
+    expect(result!.budgetReviewYear).toBeUndefined();
+    expect(mockDocReads.filter((name) => name === 'budgets')).toHaveLength(1);
   });
 });
 

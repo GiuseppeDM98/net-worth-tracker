@@ -9,6 +9,7 @@ import { queryKeys } from '@/lib/query/queryKeys';
 import { adoptStreamMessageId, applyProposalToMessages } from '@/lib/utils/assistantStreamBuffer';
 import { routeToSelection } from '@/lib/utils/assistantRoute';
 import {
+  AssistantBudgetReview,
   AssistantMessage,
   AssistantMode,
   AssistantMonthContextBundle,
@@ -124,6 +125,16 @@ async function invalidateAssistantThread(
       ? queryClient.invalidateQueries({ queryKey: queryKeys.assistant.thread(resolvedThreadId) })
       : Promise.resolve(),
   ]);
+}
+
+/**
+ * A review marked the year on `budgets/{ownerId}`: the invites read it again. A table is present whenever the server
+ * tried to mark the year (no table on 1–3 January, a table with no card when nothing is proposed) and the mark is
+ * awaited before `done` leaves; a failed mark is only logged, so the configuration read again still invites.
+ */
+function refreshBudgetConfigAfterReview(queryClient: QueryClient, ownerId: string, table: AssistantBudgetReview | undefined): void {
+  if (!table) return;
+  void queryClient.invalidateQueries({ queryKey: queryKeys.budgetConfig.byOwner(ownerId) });
 }
 
 interface UseAssistantStreamingArgs {
@@ -355,6 +366,7 @@ export function useAssistantStreaming({
               event,
             )
           );
+          refreshBudgetConfigAfterReview(queryClient, ownerId, event.budgetReview);
         }
 
         if (event.type === 'error') {

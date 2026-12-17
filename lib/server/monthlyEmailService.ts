@@ -61,7 +61,10 @@ import {
 import { printChartHexForAssetClass } from '@/lib/constants/printTokens';
 import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
-import { getItalyMonthBoundsUtc, isItalyDayAfter } from '@/lib/utils/dateHelpers';
+import { getItalyDateIso, getItalyMonthBoundsUtc, isItalyDayAfter } from '@/lib/utils/dateHelpers';
+import { budgetReviewWindow, budgetReviewYear as closedBudgetYear } from '@/lib/utils/budgetReview';
+import { budgetReviewEmailYear } from '@/lib/utils/budgetReviewInvite';
+import { describeBudgetReviewEmailLine } from '@/lib/utils/budgetNarrative';
 import { AssetAllocationSettings, isLoanAsset, type MonthlySnapshot } from '@/types/assets';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { getDefaultAssistantPreferences } from '@/lib/server/assistant/webSearchPolicy';
@@ -165,6 +168,8 @@ export interface MonthlyEmailData {
   // Threshold alerts for the period's expense budgets — monthly emails only,
   // empty/undefined when the user has no budgets or alerts are disabled.
   budgetAlerts?: BudgetAlert[];
+  /** The closed year a budget review is invited for — yearly email only. */
+  budgetReviewYear?: number;
   // How the household's shared spending divides over this window. Undefined when the feature is
   // off or the household is not configured — the section then simply does not exist, rather
   // than rendering an empty box. Built from the SAME pure modules as Cashflow › Divisione, so
@@ -869,6 +874,26 @@ function aggregateDividends(
 }
 
 /**
+ * The yearly email's invite to the budget review: a year or nothing. Never blocks the email.
+ *
+ * The line names the Assistente, so it needs the Assistente reachable (the flag not off, a key set). The cron sends
+ * the yearly email on 1–3 January; «Invia ora» sends the closed year on any day, so the line goes only while its
+ * invite can still show (1 January – end of February of the year after).
+ */
+async function readBudgetReviewInviteYear(userId: string, year: number): Promise<number | undefined> {
+  if (process.env.NEXT_PUBLIC_ASSISTANT_AI_ENABLED === 'false' || !process.env.ANTHROPIC_API_KEY) return undefined;
+  const todayIso = getItalyDateIso(new Date());
+  if (budgetReviewWindow(todayIso) === 'open' || closedBudgetYear(todayIso) !== year) return undefined;
+  try {
+    const snap = await adminDb.collection('budgets').doc(userId).get();
+    return budgetReviewEmailYear(snap.data(), year);
+  } catch (error) {
+    console.error(`[email] budget review invite unreadable for user ${userId}:`, error);
+    return undefined;
+  }
+}
+
+/**
  * Evaluates the user's expense budget alerts for a completed month.
  *
  * Reads the budget config via the Admin SDK and reuses the same pure evaluator
@@ -1044,6 +1069,8 @@ export async function buildPeriodEmailData(
     periodType === 'monthly'
       ? await buildBudgetAlertsForMonth(userId, year, month, expensesSnap.docs)
       : undefined;
+  // The yearly review's invite — the yearly email only; `year` is the email's, the closed one.
+  const budgetReviewYear = periodType === 'yearly' ? await readBudgetReviewInviteYear(userId, year) : undefined;
 
   // Hall of Fame standing (monthly/yearly only) — never blocks the email on failure.
   const hallOfFameRank = await computeHallOfFameRank(userId, periodType, year, month);
@@ -1076,6 +1103,7 @@ export async function buildPeriodEmailData(
     accruedTotal,
     hallOfFameRank,
     budgetAlerts,
+    budgetReviewYear,
     expenseSplit,
     periodSales,
     periodDrivers: split?.drivers ?? null,
@@ -1395,6 +1423,16 @@ function buildYearOverYearTile(data: MonthlyEmailData, comparison: PeriodCompari
   });
 }
 
+/** The yearly review's invite — the yearly email only, one sentence that names the day the invites open. */
+function buildBudgetReviewTile(data: MonthlyEmailData): string {
+  if (data.periodType !== 'yearly' || data.budgetReviewYear === undefined) return '';
+  return emailTile({
+    eyebrow: 'Revisione dei budget',
+    scope: String(data.budgetReviewYear),
+    reading: [{ text: describeBudgetReviewEmailLine(data.budgetReviewYear) }],
+  });
+}
+
 /** Budget alerts — monthly emails only, and absent when nothing crossed a threshold. */
 function buildBudgetTile(data: MonthlyEmailData): string {
   const alerts = data.budgetAlerts;
@@ -1679,6 +1717,7 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
 
   tiles.push(buildYearOverYearTile(data, comparisonData));
   tiles.push(buildBudgetTile(data));
+  tiles.push(buildBudgetReviewTile(data));
   tiles.push(buildExpenseSplitTile(data));
 
   return emailShell({

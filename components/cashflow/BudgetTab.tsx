@@ -13,12 +13,14 @@
  *                     «Supererai», the Tetto's KPIs lifted (The Risk-vs-Fact Rule in the strip;
  *                     «Supererai» opens the verdict, which names the day) → [Aggiungi budget ·
  *                     impostazioni] → Tetto del mese, open → «Il resto della pagina» → Categorie a
- *                     rischio, Avvisi, Budget annuali, Per categoria as closed rows → Impostazioni.
+ *                     rischio, Avvisi, Budget annuali, Per categoria as closed rows → the yearly
+ *                     review's invite (4 January – end of February; never a row) → Impostazioni.
  *                     Without a ceiling THE tile is Categorie a rischio, no strip; without a
  *                     budget at all, Per categoria alone with its empty state.
  *   Desktop (12 col): Tetto del mese (5, 2 rows) | Categorie a rischio (4) | Avvisi (3)
  *                                                | Budget annuali (7)
  *                     Per categoria (12)
+ *                     Revisione dei budget (the closed year's invite, after the tiles)
  *                     Impostazioni (disclosure, below the fold; open while no ceiling is set)
  *
  * TWO RULES THE TILES DIVIDE. The projection is the app's ONE rule (pace on what is booked to
@@ -113,6 +115,9 @@ import { RischioTile } from '@/components/cashflow/budget/tiles/RischioTile';
 import { AvvisiTile } from '@/components/cashflow/budget/tiles/AvvisiTile';
 import { AnnualiTile } from '@/components/cashflow/budget/tiles/AnnualiTile';
 import { PerCategoriaTile } from '@/components/cashflow/budget/tiles/PerCategoriaTile';
+import { BudgetReviewInvite } from '@/components/cashflow/budget/BudgetReviewInvite';
+import { resolveBudgetReviewInvite } from '@/lib/utils/budgetReviewInvite';
+import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 
 interface BudgetTabProps {
   categories: ExpenseCategory[];
@@ -124,6 +129,8 @@ interface BudgetTabProps {
   userId: string;
   /** The tab is the one on screen: `PageRest` remounts on activation so its `role="alert"` speaks for it. */
   active: boolean;
+  /** The Assistente is reachable (`isAssistantBridgeShown`): the yearly review's invite needs it. */
+  assistantShown: boolean;
 }
 
 /** The box «Supererai» puts the focus on: the verdict names the day the calendar crosses the ceiling. */
@@ -169,7 +176,7 @@ const SETTINGS_ID = 'budget-impostazioni';
 
 const EMPTY_EXPENSES: Expense[] = [];
 
-export function BudgetTab({ categories, categoriesLoading, categoriesFailed, historyStartYear, userId, active }: BudgetTabProps) {
+export function BudgetTab({ categories, categoriesLoading, categoriesFailed, historyStartYear, userId, active, assistantShown }: BudgetTabProps) {
   const isDemo = useDemoMode();
   const { ownerId } = useActiveAccount();
   const budget = useBudgetConfig({ userId, categories, disabled: isDemo });
@@ -197,6 +204,11 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
 
   // Evaluated once per mount — the budget month is the current Italy month.
   const now = useMemo(() => new Date(), []);
+
+  // The yearly review's invite: only on a configuration that was read, never on the demo's.
+  const reviewInvite = budget.loading || budget.loadFailed
+    ? null
+    : resolveBudgetReviewInvite({ todayIso: getItalyDateIso(now), items: budget.items, reviewedYear: budget.reviewedYear, assistantShown });
 
   // The tab's own read: the rows of `budgetWindow` — this year whole (the annual budgets count the
   // months ahead too) and the trailing months of the hero's bars, never the account's history. Read
@@ -519,6 +531,12 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
       </RowAnswers>
       </div>
       </div>
+
+      {/* ── The yearly review's invite: after the tiles, before the settings — never a row of the
+             phone composition, so on a phone it sits under «Il resto della pagina» ──────────── */}
+      {reviewInvite && ownerId && (
+        <BudgetReviewInvite key={`${ownerId}:${reviewInvite.year}`} ownerId={ownerId} year={reviewInvite.year} />
+      )}
 
       {/* ── Impostazioni, below the fold ─────────────────────────────────────────── */}
       <div id={SETTINGS_ID} className="scroll-mt-4">
