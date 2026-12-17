@@ -3,7 +3,7 @@
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39 (`CostumeParts`, `useCostumeParts`,
 > `EmblemSvg`, the box that reserves a drawing's place), on ESP-40 (`CostumeParts.chart`), on ESP-36 (the
 > Panoramica's body in `components/dashboard/overview/PanoramicaPage.tsx`, its seeded stage, `AuthWaitFallback`)
-> and on ESP-04 (`EMPTY_OWNER_LINK_CLASS` in `empty-state.tsx`), all retired. Written on 2026-12-05; every
+> and on ESP-04 (`EMPTY_OWNER_LINK_CLASS` in `empty-state.tsx`), all merged. Written on 2026-12-05; every
 > `file:line` is cited @ a17ae44d, before those sessions moved the lines: the names are what to look for. Decisions **79**, **81**, **83** and **88** (a piece of its own on the Panoramica; a drawn empty
 > state and a drawn wait, beside the words) and the cards «Il pezzo», «Lo stato vuoto», «L'attesa» of each approved
 > comp. No costume is dressed here: Orbita's resource bar becomes the first piece, unchanged to the eye; Egeo and
@@ -427,25 +427,25 @@ The stubbed costume of U4 and U5, and the parts of U1: the real `ColorThemeProvi
 `wait` are plain squares, behind a deferred promise so «before the parts» and «after» are both reached, and the three
 mocks every test under the provider needs (`@/lib/firebase/config`, `AuthContext`, `userPreferencesService`).
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`
-— no route more than 0.2 KB gz above its value on the starting commit (the estimate; a ceiling that would be
-crossed follows doc/guide/velocita.md § Il ratchet e il tetto alzato), `/dashboard` not above it at all;
-`ResourceBar` in Orbita's chunk only is X1's last assertion. Then
-`npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` on the same :3200 build: green,
-no entry widened. B. `npx playwright test e2e/theme e2e/overview e2e/panoramica e2e/coast e2e/bundle`, headless, in the app's
-Terminal panel. C. A throwaway Playwright script on the fixtures, Orbita and Default, light and dark, at 1440, 1024 and
-390: the Panoramica loading (the Firestore read held) and loaded, before (the starting commit) and after —
-pixel by pixel, the only accepted difference is Orbita at 1440 before the piece is drawn (the auth wait on
-`/dashboard`, the seeded stage, the loading frame), where what follows the header is now 75px lower.
-An empty tile (Coast FIRE with no goal) in both themes: equal. D. With a costume stubbed to `emptyArt` and
-`waitArt` on a branch-local probe (a box and five squares as art; undone by the inverse edit): the box beside the
-words, the wait lighting, then still with the OS set to reduce motion. E. A print preview of the Panoramica from
-Orbita: no bar, no slot's gap. F. **The owner, in production after the PR to `main`**: Orbita on his desktop —
-the bar as before, and nothing jumping under it on a reload nor on a first visit of the day. G. Throwaway scripts deleted; processes stopped by
-PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.2 KB gz above
+its value on the starting commit (the estimate; a ceiling that would be crossed follows doc/guide/velocita.md § Il
+ratchet e il tetto alzato), `/dashboard` not above it at all; `ResourceBar` in Orbita's chunk only is X1's last
+assertion. Then `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` on the same :3200
+build: green, no entry widened. B. `npx playwright test e2e/theme e2e/overview e2e/panoramica e2e/coast e2e/bundle`,
+headless, in the app's Terminal panel. C. A throwaway Playwright script on the fixtures, Orbita and Default, light
+and dark, at 1440, 1024 and 390: the Panoramica loading (the Firestore read held) and loaded, before (the starting
+commit) and after — pixel by pixel, the only accepted difference is Orbita at 1440 before the piece is drawn (the
+auth wait on `/dashboard`, the seeded stage, the loading frame), where what follows the header is now 75px lower. An
+empty tile (Coast FIRE with no goal) in both themes: equal. D. With a costume stubbed to `emptyArt` and `waitArt` on
+a branch-local probe (a box and five squares as art; undone by the inverse edit): the box beside the words, the wait
+lighting, then still with the OS set to reduce motion. E. A print preview of the Panoramica from Orbita: no bar, no
+slot's gap. F. **Before and after** (obligation 5), on the production build: Orbita at 1440 — the bar as before, and
+nothing jumping under it on a reload nor on a first visit of the day. G. Throwaway scripts deleted; processes
+stopped by PID.
 
 ## 8. Putting it into service
 
@@ -483,7 +483,7 @@ No rules, no index, no migration, no environment variable. The stored theme ids 
   beside them, the default theme not at all —».
 - CLAUDE.md — «Latest» replaced; the Themes line: «the Panoramica's resource bar at ≥ 1440» → «a piece on the
   Panoramica at ≥ 1440».
-- `doc/esperienza/README.md` § 6 — the row of 41 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 41 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -492,66 +492,41 @@ No rules, no index, no migration, no environment variable. The stored theme ids 
 - `ErrorNotice` and the «measured zero»: the second and third names of an absence keep their form in every theme.
 - The spinner (`animate-spin`) and `Skeleton`'s pulse.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-41-temi-pezzo-vuoto-attesa.md
+`/implementa doc/esperienza/ESP-41-temi-pezzo-vuoto-attesa.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume), doc/guide/panoramica.md, doc/guide/stati.md,
-  doc/guide/motion.md, doc/guide/prima-schermata.md, la Costume Rule, la Absence-Has-Three-Names
-  Rule e la Lifted-Figure Rule in DESIGN.md e doc/guide/e2e-playwright.md PRIMA di scrivere codice
-  in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a contract shared by twelve costumes (the piece's slot, the
+two drawings) through two primitives rendered in forty files, with a no-shift proof.
+Estimated size: M (2 new source files, about 12 touched, 4 new Vitest files and 4 extended, 2 E2E
+tests, 6 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/temi.md (§ Il costume), doc/guide/panoramica.md, doc/guide/stati.md,
+doc/guide/motion.md, doc/guide/prima-schermata.md, la Costume Rule, la Absence-Has-Three-Names Rule
+e la Lifted-Figure Rule in DESIGN.md e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei
+domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-39, ESP-40 ed ESP-36 siano unite (i loro
+file non sono più in doc/esperienza/; `CostumeParts` ha il campo `chart` e tu aggiungi gli altri tre
+accanto, `COSTUME_SCOPE_PROPERTIES` ha cinquantanove nomi, la Panoramica vive in
+components/dashboard/overview/PanoramicaPage.tsx con il suo stadio seminato e
+`components/layout/AuthWaitFallback.tsx` esiste); se una non lo è, fermati e dimmelo. Due: misura a
+1440, in Orbita, sulle fixture, l'altezza della barra di oggi: la spec dice 59px; se è un altro
+numero, quello è il numero del registro e della proprietà CSS e me lo dici.
 
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-39, ESP-40 ed ESP-36 siano implementate e
-ritirate (le loro righe non sono più nell'indice § 6 e i ritiri sono nel git log di develop;
-`CostumeParts` ha il campo `chart` e tu aggiungi gli altri tre accanto, `COSTUME_SCOPE_PROPERTIES` ha
-cinquantanove nomi, la Panoramica vive in components/dashboard/overview/PanoramicaPage.tsx con il suo
-stadio seminato e `components/layout/AuthWaitFallback.tsx` esiste); se una non lo è, fermati e dimmelo.
-Due: misura a 1440, in Orbita, sulle fixture, l'altezza della barra di oggi: la spec dice 59px; se è un
-altro numero, quello è il numero del registro e della proprietà CSS e me lo dici.
-
-Implementa la spec così com'è scritta, nell'ordine: il registro e la proprietà `--costume-piece-height`
-(§ 4.1) e i tipi (§ 4.2) con U2, lo slot, la sua regola CSS, `lib/utils/costumePiece.ts` e il riquadro
-nell'attesa dell'accesso e nello stadio seminato (§ 4.3) con U1 e U3, la barra di Orbita come pezzo
-(§ 4.4), `EmptyState` (§ 4.5) con U4, l'attesa e il suo CSS (§ 4.6) con U5 e U6, poi X1 e X2 (X2 va
-visto rosso sulla sonda del § 7.D, poi la sonda si toglie con la modifica inversa); poi il budget
-(`perf:build`, `perf:serve`, `perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`) e
-`mobile:census` + `mobile:budget`, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 41 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
-prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
-Il codice del § 4 è già scritto nella spec: copialo.
+Implementa la spec così com'è scritta, nell'ordine: il registro e la proprietà
+`--costume-piece-height` (§ 4.1) e i tipi (§ 4.2) con U2, lo slot, la sua regola CSS,
+`lib/utils/costumePiece.ts` e il riquadro nell'attesa dell'accesso e nello stadio seminato (§ 4.3)
+con U1 e U3, la barra di Orbita come pezzo (§ 4.4), `EmptyState` (§ 4.5) con U4, l'attesa e il suo
+CSS (§ 4.6) con U5 e U6, poi X1 e X2 (X2 va visto rosso sulla sonda del § 7.D, poi la sonda si
+toglie con la modifica inversa); poi il budget (`perf:build`, `perf:serve`,
+`perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`) e `mobile:census` +
+`mobile:budget`, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 41 di
+doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
+di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il
+codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
@@ -560,22 +535,3 @@ resta un vuoto sotto l'intestazione; la barra di Orbita
 cambia di un pixel o di un carattere; uno stato vuoto nel tema Default o in un costume senza disegno
 ha un DOM diverso da oggi; l'attesa si muove con «riduci movimento» acceso; `mobile:budget` chiede
 di allargare una voce; una rotta sale di più di 0,2 KB gz.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a contract shared by twelve costumes (the piece's slot, the
-two drawings) through two primitives rendered in forty files, with a no-shift proof.
-Estimated size: M (2 new source files, about 12 touched, 4 new Vitest files and 4 extended, 2 E2E
-tests, 6 documents).

@@ -1,7 +1,7 @@
 # ESP-20 — The last twelve verdicts pass the contract; the registry stops waiting
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-16 (`composeClosedVerdict`,
-> `closedVerdictViolations`, the registry) and on ESP-17, ESP-18, ESP-19 implemented and retired (the pending list at 12).
+> `closedVerdictViolations`, the registry) and on ESP-17, ESP-18, ESP-19 merged (the pending list at 12).
 > Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 5; decisions 17, 24, 25.
 
 ## 1. The problem today (evidence on the code)
@@ -379,7 +379,7 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 - **`toEqual` on a whole model**: every test that compares a builder's return with a literal gains the new key;
   `grep -rn "cutAtFirstSentence\|toEqual({ headline" __tests__` finds them.
 - **React Compiler**: no `useMemo` around the composer; `AccumuloTab`'s existing `useMemo` on the strip stays.
-- **The census** runs only from day 5 to the second-to-last day of the month; the chain starts detached.
+- **The census** runs only from day 5 to the second-to-last day of the month; the chain is a long run (WORKFLOW.md § 2).
 - **No owner data. No dependency upgrade.**
 
 ## 6. Tests per level (each with the mutation that proves it)
@@ -407,7 +407,7 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 | X2 | `e2e/mobile-composition.history.mobile.spec.ts` | one test added at 390: «versamenti inclusi» in view, «Il mese migliore» hidden until the button whose name starts «Il perché · le tappe» is tapped; the test at 66–72 unchanged. No E2E file asserts the sentence at 1440 today: U12 holds its text, § 7 C its drawing | — |
 | X3 | `e2e/assets.andamento.mobile.spec.ts` | one test added at 390: the button «Il perché · il migliore e il peggiore» is closed; the «Migliore» cell opens it | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
@@ -420,10 +420,9 @@ e2e/cashflow e2e/performance`, headless, in the app's Terminal panel; then the f
 Playwright script on the emulator at 390 and 1440 over the eleven pages: screenshots side by side; at 1440 the
 verdict's text of each page compared with `develop`'s — identical on ten, Storico's by its full stop only. D.
 `npx impeccable detect` on the eleven pages. E. Keyboard and screen reader at 390: each new or renamed «Il
-perché» with Tab, Enter and Space. F. The
-owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): Coast, Monte Carlo and What If (title only), Storico (the new cut),
-Andamento in both views; every label of adopted (b) and (c) is his to change. G. Throwaway scripts, users and
+perché» with Tab, Enter and Space. F. **Before and after** (obligation 5), at 390 × 844 on the emulator, every
+control used by the session: Coast, Monte Carlo and What If (title only), Storico (the new cut), Andamento in both
+views; every label of adopted (b) and (c) is the owner's to change, on the page. G. Throwaway scripts, users and
 screenshots deleted.
 
 ## 8. Putting it into service
@@ -450,7 +449,7 @@ series (ESP-15…20).
   test or `CONTRACT_EXEMPT` with its reason; `titleOnlyRestLabel` beside `restLabel` in the verdict's contract.
 - DESIGN.md — nothing. CLAUDE.md — «Latest» replaced; Key Files unchanged (`lib/utils/closedVerdict.ts` is
   already under Tile primitives). README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 20 to `implemented`; § 7 — C26 as built.
+- `doc/esperienza/README.md` § 6 — the row of 20 to `merged`; § 7 — C26 as built.
 
 ## 10. Declared out of scope
 
@@ -462,65 +461,39 @@ series (ESP-15…20).
 - The verdicts of the Consulente, the Assistente, the access pages, the landing, the emails and the PDF →
   `CONTRACT_EXEMPT`, never in this series.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-20-verdetti-chiusura.md
+`/implementa doc/esperienza/ESP-20-verdetti-chiusura.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi, § Composizione mobile, doc/guide/accumulo.md, cashflow-analisi.md, patrimonio-andamento.md,
-  cashflow-tracciamento.md, cashflow-divisione.md, fire.md, fire-coast.md, fire-monte-carlo.md,
-  fire-what-if.md, rendimenti.md e storico.md; doc/guide/prima-schermata.md, doc/guide/e2e-emulatori.md
-  e doc/guide/e2e-playwright.md; in DESIGN.md The First-Screen Rule, The Binding-Clause Rule e The
-  Lifted-Figure Rule PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — eleven areas, an extension of a shared contract, the registry made
+enforcing, one reversal of a tested cut and the closing measure of the series on the first-screen budget; the
+builders' code is written here. Estimated size: L (22 files of code, 14 tests, 3 E2E files, one census chain, 17
+documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi, § Composizione mobile, doc/guide/accumulo.md, cashflow-analisi.md, patrimonio-andamento.md,
+cashflow-tracciamento.md, cashflow-divisione.md, fire.md, fire-coast.md, fire-monte-carlo.md,
+fire-what-if.md, rendimenti.md e storico.md; doc/guide/prima-schermata.md,
+doc/guide/e2e-emulatori.md e doc/guide/e2e-playwright.md; in DESIGN.md The First-Screen Rule, The
+Binding-Clause Rule e The Lifted-Figure Rule PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento gira
-solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
-fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
-(doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16, ESP-17, ESP-18 e ESP-19 siano implementate e ritirate (la loro riga non è più nell'indice § 6 e il
-ritiro è nel git log di develop) e che `CONTRACT_PENDING` in __tests__/closedVerdictRegistry.test.ts abbia
-dodici chiavi, tutte di questa spec.
+Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento
+gira solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere,
+dimmelo e fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del
+budget (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla
+anche che ESP-16, ESP-17, ESP-18 e ESP-19 siano unite (i loro file non sono più in doc/esperienza/)
+e che `CONTRACT_PENDING` in __tests__/closedVerdictRegistry.test.ts abbia dodici chiavi, tutte di
+questa spec.
 
 Implementa la spec così com'è scritta, nell'ordine: il contratto (§ 4.1; U1), i quattro tab di FIRE
-(§ 4.2; U2–U5), Accumulo, Analisi, Andamento, Tracciamento, Divisione, Rendimenti (§ 4.3–4.8; U6–U11),
-Storico (§ 4.9; U12), le undici pagine (§ 4.10), il registro (§ 4.11; U13), i tre E2E, poi il
-censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, la tabella di chiusura, i documenti del § 9 e la riga
-20 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con la
-sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. I dati degli E2E
-sono quelli dei file che tocchi, mai dal mirror. Le suite E2E e la catena build → serve → censimento
-si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello Terminale dell'app; `perf:serve` si
+(§ 4.2; U2–U5), Accumulo, Analisi, Andamento, Tracciamento, Divisione, Rendimenti (§ 4.3–4.8;
+U6–U11), Storico (§ 4.9; U12), le undici pagine (§ 4.10), il registro (§ 4.11; U13), i tre E2E, poi
+il censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, la tabella di chiusura, i
+documenti del § 9 e la riga 20 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo del § 6
+va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec:
+copialo. I dati degli E2E sono quelli dei file che tocchi, mai dal mirror. Le suite E2E e la catena
+build → serve → censimento si lanciano headless, con `corsa.mjs` (WORKFLOW.md § 2); `perf:serve` si
 ferma prima di ogni `perf:build`.
 
 Nessun modello si chiama in questa sessione.
@@ -532,21 +505,3 @@ una frase che ora finisce dietro «Il perché» (mi mostri il file, la riga e la
 `verdictHeight` cresce sul censimento o supera il valore di prima di ESP-15; una voce del budget
 peggiora su una metrica che non sia figuresAboveFold o figuresOutsideVerdict; il test di cablaggio
 del registro trova un file che disegna la striscia e che la spec non elenca.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — eleven areas, an extension of a shared contract, the registry made
-enforcing, one reversal of a tested cut and the closing measure of the series on the first-screen budget; the
-builders' code is written here. Estimated size: L (22 files of code, 14 tests, 3 E2E files, one census chain, 17
-documents).

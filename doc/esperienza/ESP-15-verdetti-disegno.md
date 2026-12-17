@@ -441,8 +441,8 @@ bullet does (451).
 - **The reference machine**: before the first `--tighten` the session asks the owner whether this is the
   budget's machine (`doc/guide/prima-schermata.md`, 183–185); `--tighten` runs only on a complete run of
   `census@example.com` with no Yahoo answer.
-- **Windows**: `perf:serve` is stopped before `perf:build`; the build → serve → census chain starts detached
-  (WORKFLOW.md § 3); a process is stopped by PID with `taskkill`, never `pkill`.
+- **Windows**: `perf:serve` is stopped before `perf:build`; the build → serve → census chain is a long run
+  (WORKFLOW.md § 2); a process is stopped by PID with `taskkill`, never `pkill`.
 - **No owner data**: every figure in a test and in the table comes from the fixtures.
 - **No dependency upgrade.**
 
@@ -464,7 +464,7 @@ bullet does (451).
 | X1t | `e2e/verdict-strip.tablet.spec.ts` (new) | Panoramica, Patrimonio, Previdenza and Monte Carlo of the base account, at 768×1024 and 1024×768: the strip's cells share one `top` and every figure is 22px | — |
 | X2 | `e2e/mobile-composition.hof.mobile.spec.ts` | the test «is remembered across a reload» is rewritten: after the tap the panel is open and `localStorage` holds no `perche`; after the reload «Il perché» is `aria-expanded="false"`; with `["perche","hof-anni"]` planted before the load, Anni is open and «Il perché» closed | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; `npm run mobile:census -- --selftest`; then § 4.7 in its order — the two censuses, the table, the
@@ -473,11 +473,10 @@ B. The whole E2E suite, headless, in the app's Terminal panel (`npm run test:e2e
 composed page. C. A throwaway Playwright script: the first screen at 390 and at 360 of the 21 surfaces, before and
 after, side by side, on the census fixture; `npx impeccable detect` on `verdict-strip.tsx`. D. The node check of
 § 4.8 prints `true true true`. E. Reduced motion and keyboard: «Il perché» and each cell with Tab, Enter and
-Space at 390; a screen reader's name for a cell is unchanged («…, apre Anni»). F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1):
-Panoramica, Patrimonio, Previdenza and two pages he picks — the packed strip, the smaller figures, «Il perché»
-closed again after leaving the page; and the table of § 4.7. G. Throwaway scripts, screenshots and the copied
-run deleted.
+Space at 390; a screen reader's name for a cell is unchanged («…, apre Anni»). F. **Before and after** (obligation
+5), at 390 × 844 on the emulator, every control used by the session: Panoramica, Patrimonio, Previdenza and the two
+pages whose strip changes most — the packed strip, the smaller figures, «Il perché» closed again after leaving the
+page; and the table of § 4.7. G. Throwaway scripts, screenshots and the copied run deleted.
 
 ## 8. Putting it into service
 
@@ -506,7 +505,7 @@ first write. PR `develop` → `main` at the end of this spec.
 - DESIGN.md and `.impeccable/design.json` — § 4.8.
 - AGENTS.md — where it describes `useMobileSections`, the rest as the visit's state.
 - CLAUDE.md — «Latest» replaced. README.md — nothing (no user-visible feature named there changes).
-- `doc/esperienza/README.md` § 6 — the row of 15 to `implemented`; § 7 — C19, C20, C21 as built.
+- `doc/esperienza/README.md` § 6 — the row of 15 to `merged`; § 7 — C19, C20, C21 as built.
 
 ## 10. Declared out of scope
 
@@ -517,64 +516,39 @@ first write. PR `develop` → `main` at the end of this spec.
 - A threshold inside `perf:census` → not planned (adopted (i)).
 - The strip from `tablet:` up → not planned (adopted (e)).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-15-verdetti-disegno.md
+`/implementa doc/esperienza/ESP-15-verdetti-disegno.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/prima-schermata.md e doc/guide/prima-schermata-misure.md (per intero: il censimento,
-  il budget, la macchina di riferimento, il registro), doc/guide/velocita-census.md,
-  doc/guide/hall-of-fame.md § Composizione mobile, doc/guide/e2e-playwright.md, doc/guide/e2e-suite.md e,
-  in DESIGN.md, «Page Verdict» e «Small-Screen Composition» PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — an L spec that changes two shared contracts (the strip every composed
+page draws, the controller every page holds) and a budget every later session closes on, with a performance
+proof of its own; no taste call is left to the session (the owner judges the drawing on the page). Estimated
+size: L (11 files of code, 13 tests, two full censuses and a profile build, about 19 guides touched by one line).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/prima-schermata.md e doc/guide/prima-schermata-misure.md (per intero: il censimento,
+il budget, la macchina di riferimento, il registro), doc/guide/velocita-census.md,
+doc/guide/hall-of-fame.md § Composizione mobile, doc/guide/e2e-playwright.md, doc/guide/e2e-suite.md
+e, in DESIGN.md, «Page Verdict» e «Small-Screen Composition» PRIMA di scrivere codice in quei
+domini.
 
 Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento gira
 solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
 fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
 (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`.
 
-Implementa la spec così com'è scritta, nell'ORDINE del § 4.7, che è la prova del criterio 7: prima la
-sola metrica (§ 4.5; U4, U5, U6, il selftest) e la PRIMA misura con `--tighten` sul disegno di oggi
-(tieni una copia della corsa: è la colonna «prima»); poi il puro e la striscia (§ 4.1, § 4.2; U1, U2,
-D1), «Il perché» per la visita (§ 4.3; U3, H1), le due guardie (§ 4.4; D2, D3), lo scenario (§ 4.6), gli
-E2E (X1, X1t, X2); poi la SECONDA misura, la tabella, il registro, mobile:budget e perf:budget verdi,
-la build di profilo (`--profile --no-mangling`) e i due scenari letti in byName; infine DESIGN.md a mano con il suo sidecar
-(§ 4.8), i documenti del § 9 e la riga 15 di doc/esperienza/README.md § 6 a `implemented`. OGNI test
-nuovo del § 6 va visto rosso con la sua mutazione prima di tenerlo. Le suite E2E e le catene
-build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello Terminale
-dell'app; `perf:serve` si ferma prima di ogni `perf:build`. DESIGN.md non si rigenera: si modifica a
-mano nei punti del § 4.8.
+Implementa la spec così com'è scritta, nell'ORDINE del § 4.7, che è la prova del criterio 7: prima
+la sola metrica (§ 4.5; U4, U5, U6, il selftest) e la PRIMA misura con `--tighten` sul disegno di
+oggi (tieni una copia della corsa: è la colonna «prima»); poi il puro e la striscia (§ 4.1, § 4.2;
+U1, U2, D1), «Il perché» per la visita (§ 4.3; U3, H1), le due guardie (§ 4.4; D2, D3), lo scenario
+(§ 4.6), gli E2E (X1, X1t, X2); poi la SECONDA misura, la tabella, il registro, mobile:budget e
+perf:budget verdi, la build di profilo (`--profile --no-mangling`) e i due scenari letti in byName;
+infine DESIGN.md a mano con il suo sidecar (§ 4.8), i documenti del § 9 e la riga 15 di
+doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo del § 6 va visto rosso con la sua mutazione
+prima di tenerlo. Le suite E2E e le catene build → serve → censimento si lanciano headless, con
+`corsa.mjs` (WORKFLOW.md § 2); `perf:serve` si ferma prima di ogni `perf:build`. DESIGN.md non si
+rigenera: si modifica a mano nei punti del § 4.8.
 
 Nessun modello si chiama in questa sessione.
 
@@ -586,21 +560,3 @@ le soglie di § 4.1 sono una scelta reversibile, la cambio io); lo scenario hall
 più di 20 componenti per tap o nomina una tessera o VerdictStrip; il bottone «Il perché» non esiste
 su Hall of Fame per census@example.com; un test E2E esistente cambia esito per una ragione che non
 sia la striscia o la memoria di «Il perché».
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — an L spec that changes two shared contracts (the strip every composed
-page draws, the controller every page holds) and a budget every later session closes on, with a performance
-proof of its own; no taste call is left to the session (the owner judges the drawing in phase F). Estimated
-size: L (11 files of code, 13 tests, two full censuses and a profile build, about 19 guides touched by one line).

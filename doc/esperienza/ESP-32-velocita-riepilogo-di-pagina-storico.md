@@ -526,26 +526,25 @@ history summary' }`. No fallback to the token's uid, ever.
 | X1 | `e2e/history.summary.spec.ts` (new, 1440) and `e2e/history.summary.mobile.spec.ts` (new, 390); each test first deletes `storicoSummaries/{uid}` through the emulator's Admin REST (as `e2e/daily-snapshots.rules.spec.ts` deletes `dashboardOverviewSummaries/{uid}`), so the first request recomputes on the data the page reads | at 1440: cold (no persisted cache), the six Firestore reads held: the verdict's headline and Evoluzione's figure are on screen, the «Nota» action is disabled; the verdict's text is recorded; released → the same text; warm (persisted cache): no request to `/api/history/summary`. At 390: the same hold, the strip's figures are not buttons; released → they are | `useStoricoSummary(ownerId, false)` (the held stage shows the skeleton only); `onOpen` required again (buttons while held) |
 | X2 | `e2e/history.summary.spec.ts` | a note saved, the persisted cache cleared, the page reloaded with the reads held → Evoluzione from the summary shows the «con nota» legend (the invalidation reached the summary) | drop the helper's call from `updateSnapshotNote` |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route above its ceiling), emulators +
-`perf:serve` + `e2e:seed:census` + `misura.mjs --step=seed`, then with the copied script
-`--step=times --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo,secondo --surfaces=storico,panoramica
---summary=stale --label=esp-32-stale` and the same with `--summary=fresh --label=esp-32-fresh`, `--step=unseed`;
-the bounds of § 2; the `Server-Timing` of one recompute (db, compute) copied into the folder's `README.md` with
-the table. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/history
-e2e/mobile-composition.history e2e/overview e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A throwaway Playwright script, production build on
-the emulators, `4g-lento`: screenshots of the summary stage and of the settled page at 390, 768, 1024
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route above its ceiling),
+emulators + `perf:serve` + `e2e:seed:census` + `misura.mjs --step=seed`, then with the copied script `--step=times
+--runs=3 --profiles=4g-lento,4g-buono --scenarios=primo,secondo --surfaces=storico,panoramica --summary=stale
+--label=esp-32-stale` and the same with `--summary=fresh --label=esp-32-fresh`, `--step=unseed`; the bounds of § 2;
+the `Server-Timing` of one recompute (db, compute) copied into the folder's `README.md` with the table.
+`mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/history e2e/mobile-composition.history
+e2e/overview e2e/bundle.lazy`, headless, in the app's Terminal panel. C. A throwaway Playwright script, production
+build on the emulators, `4g-lento`: screenshots of the summary stage and of the settled page at 390, 768, 1024
 landscape, 1440 (Evoluzione in the same place); an expense added in Cashflow, Storico opened cold → the strip's
-«Risparmio» already counts it; the route called with no token, with another account's token (401, 403); an
-empty account (the verdict alone). D. The impeccable detector on the summary stage at 390 and 1440. E.
-Keyboard and screen reader: the verdict's section is re-mounted when the reads land — it has no live region, so
-nothing is spoken twice (the accessibility tree read before and after); the focus, if it was on the page's
-header actions, stays there. F. The owner, in the 390 × 844 window the session opens on the mirror
-(`npm run mirror:seed -- <email>`, `mirror:remove` at the end; WORKFLOW.md § 2: his phone cannot reach
-emulators bound to 127.0.0.1): Storico cold, then after adding a movement. G. Throwaway scripts deleted; processes stopped by PID; the
-mirror removed.
+«Risparmio» already counts it; the route called with no token, with another account's token (401, 403); an empty
+account (the verdict alone). D. The impeccable detector on the summary stage at 390 and 1440. E. Keyboard and screen
+reader: the verdict's section is re-mounted when the reads land — it has no live region, so nothing is spoken twice
+(the accessibility tree read before and after); the focus, if it was on the page's header actions, stays there. F.
+**Before and after** (obligation 5), at 390 × 844 on the mirror (`npm run mirror:seed -- <email>`, `mirror:remove`
+at the end), every control used by the session: Storico cold, then after adding a movement. G. Throwaway scripts
+deleted; processes stopped by PID; the mirror removed.
 
 ## 8. Putting it into service
 
@@ -568,7 +567,7 @@ document. PR `develop` → `main`; after the deploy the owner opens Storico once
   on top of the table «Le sessioni della velocità (2026-12)».
 - SETUP.md — nothing (no env, no rules). CLAUDE.md — «Latest» replaced; Architecture Snapshot names the page
   summaries. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 32 to `implemented`, with the measured afters; § 7 — the contract
+- `doc/esperienza/README.md` § 6 — the row of 32 to `merged`, with the measured afters; § 7 — the contract
   marked «introduced».
 
 ## 10. Declared out of scope
@@ -578,55 +577,29 @@ document. PR `develop` → `main`; after the deploy the owner opens Storico once
 - Persisting the summary in the browser; serving Storico's HTML with figures (decision 70: Panoramica only).
 - A cron that recomputes summaries ahead of the visit.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-32-velocita-riepilogo-di-pagina-storico.md
+`/implementa doc/esperienza/ESP-32-velocita-riepilogo-di-pagina-storico.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/storico.md, doc/guide/panoramica.md e doc/guide/server.md (per intero),
-  doc/guide/cache-persistita.md, doc/guide/velocita.md, doc/guide/e2e-playwright.md,
-  doc/guide/e2e-emulatori.md e il README di perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere
-  codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a shared server contract extracted from the overview's and
+reused, a new authorised route, invalidation across writers, performance bounds to hold.
+Estimated size: L (≈ 21 files of code, 10 Vitest files, 3 E2E tests, the measure chain with the
+census, 7 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/storico.md, doc/guide/panoramica.md e doc/guide/server.md (per intero),
+doc/guide/cache-persistita.md, doc/guide/velocita.md, doc/guide/e2e-playwright.md,
+doc/guide/e2e-emulatori.md e il README di perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice
+in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-29, ESP-14 e ESP-20 siano implementate e ritirate (le loro
-righe non sono più nell'indice § 6; app/dashboard/history/page.tsx disegna `composeClosedVerdict` e
-`withMonthNotes`); poi
-`npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il tuo «prima»,
-tieni l'output. Due: di' che giorno del mese è oggi in Italia (il censimento gira dal 5 al penultimo
-giorno) e ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla, niente altro
-in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-29, ESP-14 e ESP-20 siano unite (i loro
+file non sono più in doc/esperienza/; app/dashboard/history/page.tsx disegna `composeClosedVerdict`
+e `withMonthNotes`); poi `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su
+develop: è il tuo «prima», tieni l'output. Due: di' che giorno del mese è oggi in Italia (il
+censimento gira dal 5 al penultimo giorno) e ricordati che la misura occupa la macchina: dimmelo in
+una riga quando la lanci, senza aspettare risposta; niente altro in esecuzione, la catena con
+`corsa.mjs` (WORKFLOW.md § 2).
 
 Implementa la spec così com'è scritta, un pezzo alla volta, con `npx tsc --noEmit` dopo ognuno: i
 tipi e le costanti dei riepiloghi (§ 4.1), `lib/server/materializedSummary.ts` e la Panoramica
@@ -635,8 +608,8 @@ lettori spostati (§ 4.4), il modulo puro della prima schermata con la pagina ch
 il servizio e la route (§§ 4.6, 4.7), la chiave, l'hook e lo stadio della pagina (§ 4.8), le
 invalidazioni mancanti (§ 4.9), il mirror e lo script della misura (§ 4.10); poi i test del § 6, la
 misura del § 7 A, i documenti del § 9 (il contratto «a page summary» in AGENTS.md) e la riga 32 di
-doc/esperienza/README.md § 6 a `implemented` con i dopo misurati. OGNI test nuovo del § 6 va visto
-rosso con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
+doc/esperienza/README.md § 6 a `merged` con i dopo misurati. OGNI test nuovo del § 6 va visto rosso
+con la sua mutazione prima di tenerlo. Un blocco che la spec dice «verbatim» si sposta senza
 riscriverlo. La fase F è sul mirror (`npm run mirror:seed`, `mirror:remove` alla fine): niente cifre
 mie in un file tracciato.
 
@@ -648,21 +621,3 @@ da quella che la pagina mostra a letture arrivate, su qualunque fixture; uno dei
 è rispettato; una voce di perf/mobile-budget.json si muove; trovi uno scrittore di ciò che la prima
 schermata di Storico legge che non passa dall'invalidazione e che la spec non elenca; una spec di
 e2e/history, e2e/mobile-composition.history o e2e/overview diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a shared server contract extracted from the overview's and
-reused, a new authorised route, invalidation across writers, performance bounds to hold.
-Estimated size: L (≈ 21 files of code, 10 Vitest files, 3 E2E tests, the measure chain with the
-census, 7 guides).

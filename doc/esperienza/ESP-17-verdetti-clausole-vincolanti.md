@@ -260,8 +260,8 @@ verdict={closedVerdict} …>` (627); the empty-state `PageVerdict` (589) keeps `
 - **The email shares `salesNarrative.ts`**: `describeSales` is not edited; the new function is imported by the
   two page builders only.
 - **React Compiler**: the three pages compose in render, with no `useMemo`, as every caller of `composeClosedVerdict` does.
-- **The census** runs only from day 5 to the second-to-last day of the month; the chain starts detached,
-  `perf:serve` stopped before `perf:build` (WORKFLOW.md § 3).
+- **The census** runs only from day 5 to the second-to-last day of the month; the chain is a long run (WORKFLOW.md §
+  2), `perf:serve` stopped before `perf:build`.
 - **No owner data**: the sale of the tests and of phase C is the fixtures' («Fenicottero ETF»,
   `e2e/overviewFixture.ts › sale`). **No dependency upgrade.**
 
@@ -277,7 +277,7 @@ verdict={closedVerdict} …>` (627); the empty-state `PageVerdict` (589) keeps `
 | X1 | `e2e/overview.mobile.spec.ts` | the test at 174 rewritten: the headline names the tax; `[data-verdict-binding]` reads «Tasse sulla vendita: circa 20.000 € · senza, il mese +10.000 €»; «pagato circa 20.000 € di tasse» is hidden; «Il perché» is closed and, tapped, shows it. The test at 195 rewritten: «Il perché» exists, the line reads «Tasse sulla vendita: circa 10.000 € · senza, il mese +40.000 €», «Il patrimonio vale» is hidden, a tap on «Questo mese» opens the rest | — |
 | X2 | `e2e/allocation.mobile.spec.ts` | with the base account: the strip; when the verdict holds more than its first sentence, «Il perché · …» present and closed; no `[data-verdict-binding]` (the base account has no orphan) | — |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
 `npm run build`; the build → serve → census chain (`npm run mobile:census -- --email=census@example.com`), then
@@ -288,11 +288,10 @@ Playwright script on the emulator, at 390 and at 1440: the Panoramica with the t
 in a month with a taxed sale (a throwaway account with one sell in the ledger); Allocazione with a target on a
 class whose only asset is excluded — screenshots before and after side by side, the 1440 paragraphs compared as
 text (identical). D. `npx impeccable detect` on the three pages' verdict cells. E. Keyboard and screen reader at
-390: the line is read after the strip and before «Il perché»; nothing in it takes the focus. F. The owner, in the
-390 × 844 window the session opens on the emulator's fixtures (WORKFLOW.md § 2; his phone cannot reach emulators
-bound to 127.0.0.1): the Panoramica in a taxed month, Patrimonio in the same month, Allocazione
-with a target out of reach — the line's words (adopted (a), (e)) are his to change. G. Throwaway scripts,
-accounts and screenshots deleted.
+390: the line is read after the strip and before «Il perché»; nothing in it takes the focus. F. **Before and after**
+(obligation 5), at 390 × 844 on the emulator's fixtures, every control used by the session: the Panoramica in a
+taxed month, Patrimonio in the same month, Allocazione with a target out of reach — the line's words (adopted (a),
+(e)) are the owner's to change, on the page. G. Throwaway scripts, accounts and screenshots deleted.
 
 ## 8. Putting it into service
 
@@ -310,7 +309,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - DESIGN.md — nothing (the rule is ESP-16's). CLAUDE.md — «Latest» replaced. README.md — nothing.
 - `Draft Release Temp.md` — one entry prepended: on a phone the tax on a sale (Panoramica, Patrimonio) and a
   target out of reach (Allocazione) are one line under the figures, the full sentence behind «Il perché».
-- `doc/esperienza/README.md` § 6 — the row of 17 to `implemented`; § 7 — C25 as built.
+- `doc/esperienza/README.md` § 6 — the row of 17 to `merged`; § 7 — C25 as built.
 
 ## 10. Declared out of scope
 
@@ -319,63 +318,36 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - The instrument's name in the line → not planned (adopted (a)).
 - Budget's scheduled amount as a binding line → ESP-18.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-17-verdetti-clausole-vincolanti.md
+`/implementa doc/esperienza/ESP-17-verdetti-clausole-vincolanti.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/panoramica.md, doc/guide/patrimonio.md e doc/guide/allocazione.md (di ciascuna il
-  § Composizione mobile), doc/guide/prima-schermata.md e doc/guide/prima-schermata-misure.md,
-  doc/guide/e2e-playwright.md e, in DESIGN.md, The Binding-Clause Rule e The Lifted-Figure Rule PRIMA
-  di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — three areas and a module the email shares, the reversal of three tested
+rules, and a closing on the first-screen budget; the two pure functions are written here and every criterion is
+closed by a test. Estimated size: M (7 files of code, 7 tests, one census chain, 4 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/panoramica.md, doc/guide/patrimonio.md e doc/guide/allocazione.md (di ciascuna il §
+Composizione mobile), doc/guide/prima-schermata.md e doc/guide/prima-schermata-misure.md,
+doc/guide/e2e-playwright.md e, in DESIGN.md, The Binding-Clause Rule e The Lifted-Figure Rule PRIMA
+di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento gira
-solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere, dimmelo e
-fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del budget
-(doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla anche che
-ESP-16 sia implementata e ritirata: la sua riga non è più nell'indice § 6, e
-`lib/utils/closedVerdict.ts` esporta `composeClosedVerdict` e `BINDING_LINE_MAX_CHARS`.
+Due cose PRIMA di scrivere codice. Uno: di' che giorno del mese è oggi in Italia — il censimento
+gira solo dal 5 al penultimo giorno: fuori da quella finestra la sessione non si può chiudere,
+dimmelo e fermati. Due: chiedimi con AskUserQuestion se questa è la macchina di riferimento del
+budget (doc/guide/prima-schermata.md): senza il mio sì non si lancia nessun `--tighten`. Controlla
+anche che ESP-16 sia unita: il suo file non è più in doc/esperienza/, e `lib/utils/closedVerdict.ts`
+esporta `composeClosedVerdict` e `BINDING_LINE_MAX_CHARS`.
 
 Implementa la spec così com'è scritta, nell'ordine: la riga della vendita (§ 4.1; U1), la Panoramica
 (§ 4.2; U2, X1), Patrimonio (§ 4.3; U3), Allocazione (§ 4.4; U4, X2), il registro (U5), poi il
-censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, i documenti del § 9 e la riga 17 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con la sua
+censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, i documenti del § 9 e la riga
+17 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo del § 6 va visto rosso con la sua
 mutazione prima di tenerlo. Il codice del § 4.1 e del § 4.4 è già scritto nella spec: copialo.
-`describeSales` e `describeMixedSales` non si toccano. Le suite E2E e la catena
-build → serve → censimento si lanciano headless e staccate (WORKFLOW.md § 3), nel pannello Terminale
-dell'app; `perf:serve` si ferma prima di ogni `perf:build`.
+`describeSales` e `describeMixedSales` non si toccano. Le suite E2E e la catena build → serve →
+censimento si lanciano headless, con `corsa.mjs` (WORKFLOW.md § 2); `perf:serve` si ferma prima di
+ogni `perf:build`.
 
 Nessun modello si chiama in questa sessione.
 
@@ -385,20 +357,3 @@ viewport e i due numeri); una voce del budget peggiora su una metrica che non si
 figuresOutsideVerdict; una riga vincolante supera 90 caratteri o due cifre su una fixture; un test
 dell'email (`emailNarrative`, `emailHtml`) cambia esito; `closedVerdictViolations` non è vuota su un
 caso registrato di uno dei tre costruttori per una ragione che la spec non nomina.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-A commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — three areas and a module the email shares, the reversal of three tested
-rules, and a closing on the first-screen budget; the two pure functions are written here and every criterion is
-closed by a test. Estimated size: M (7 files of code, 7 tests, one census chain, 4 guides).

@@ -21,8 +21,8 @@
    the 24-unit grid. Proof: U1, U2.
 2. In Notturno, inside the dashboard and its dialogs, an interface icon is its drawing at the caller's size and colour;
    outside the scope, in Default and in every other costume it is what it was — lucide's, or that costume's own set. Proof: X1.
-3. The owner has approved the sheet — every name, lucide's glyph beside the drawing, at 24 and at 16, on Notturno's
-   card in both faces. Proof: § 4, the order of work (3).
+3. The sheet the owner approves with the page — every name, lucide's glyph beside the drawing, at 24 and at 16, on Notturno's
+   card in both faces. Proof: § 4, the order of work (4).
 4. The set's module is fetched only in Notturno; no route's first load grows. Proof: § 7.A.
 
 ## 3. Decisions
@@ -82,9 +82,11 @@ export default set;
 - A sign with neither an interior nor a tip — the plus, the cross, the arrows, the trend's included — keeps lucide's skeleton at the set's stroke, drawn a little inside lucide's box (the specimens' cross spans 6.5–17.5 against lucide's 6–18, the trend 3.5–20.5 against 2–22). It is drawn all the same — `Minus` with `Plus` and `X` —: § 3 leaves a name to lucide for where the app draws it, never for how little the rule changes it.
 - The spinner is a waxing crescent (`M14.5 3.4A8.8 8.8 0 1 0 20.6 15.2A7.2 7.2 0 0 1 14.5 3.4Z`); it turns as lucide's does (the door keeps the caller's `animate-spin`).
 
-**The order of work.** (1) `npm run icons:sheet -- midnight-bloom` with the eleven specimens of the set: the sheet's first state. (2) The
-names by family, each family drawn, put on the sheet and looked at at 16px before the next. (3) The whole sheet to the
-owner; his remarks; the redraws; the sheet again, until he approves it. (4) Only then the tests' lists are frozen.
+**The order of work.** (1) `npm run icons:sheet -- midnight-bloom` with the eleven specimens of the set: the sheet's
+first state. (2) The names by family, each family drawn, put on the sheet and looked at at 16px before the next. (3) The
+tests' lists are frozen. (4) The whole sheet goes on the page of the verification, beside the pairs: the owner's «ok»
+approves it; a sign the owner rejects is redrawn with its row in the lists, and the same page is brought up to date
+(decision 109; amended on 2026-12-17, one «ok» a spec).
 
 ## 5. Constraints and traps
 
@@ -102,18 +104,21 @@ owner; his remarks; the redraws; the sheet again, until he approves it. (4) Only
 | U2 | `__tests__/costumeParts.test.ts` (unchanged code: its loop over `COSTUME_ICON_THEMES` takes the theme from the loader's line) | `unknownGlyphNames` is empty for `midnight-bloom` | add a glyph named `Chek` |
 | X1 | `e2e/theme.midnight-bloom.spec.ts` (one test more) | in `midnight-bloom` at 1440: on Cashflow › Tracciamento the `Plus` of «Nuova Spesa» is an `svg.costume-icon` with `data-icon="Plus"`, the caller's 16px box and `currentColor`; in the dialog the button opens, the close button's glyph carries `data-icon="X"` and, with one of the form's Selects open, the chosen option's mark `data-icon="Check"` (a dialog and a portalled list: the scope reaches both); in Default the three carry the `lucide` class; the `Plus` is asserted at the set's hand (its computed `stroke-width`), and the costume's own check of the hand in the same file (an icon's computed `stroke-width`, and its cap where that test reads one) is read from this session on from an icon the set does not draw — a category icon of a row —, which still wears the costume's hand; `e2e/theme.costume.spec.ts`'s header-icon test follows `COSTUME_ICON_THEMES` (lucide's glyph outside it, an `svg.costume-icon` with the same `data-icon` inside: re-pointed by the first set's session, a loop since); the set's chunk — found by `probeChunks` on a new entry of `CHUNK_SIGNATURES` (`e2e/chunkProbe.ts`: a `d` string of this set that no other source file holds, chosen on the day, held by `__tests__/chunkSignatures.test.ts`) — is matched in `midnight-bloom` only | remove the loader's line |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`; detached, on the
-starting commit and at the end, `npm run perf:build`, `npm run perf:serve` and `npm run perf:budget --
---dist=.next-perf --serve-url=http://localhost:3200`: no route grows by more than 0.3 KB gz (the loader's line;
-the set itself is a lazy chunk, and its size, gz, goes in `doc/guide/velocita.md` § Il budget); `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` on the same build: green (the census runs in the default theme). B. `npx playwright test e2e/theme e2e/settings`, headless. C. A throwaway
-Playwright script on the fixtures, `midnight-bloom` in both faces, at 1440 and 390: the Panoramica, Cashflow with a dialog
-open, Impostazioni, the «Altro» drawer — screenshots for the owner beside the sheet. D. The sheet at 100 % and at
-200 % zoom, and at 75 % (its 16px row at 12px, the smallest size the app draws an interface icon at, `h-3 w-3`):
-no sign closes up at 12px, no stroke leaves its box. E. Default and one other costume: no icon changed.
-F. **The owner**, in production after the PR to `main` — the sheet he approved in chat, at step 3 of the
-order of work —, looks at Notturno on his desktop and his phone. G. Throwaway scripts deleted; `.icons-sheet/` untracked.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`; as a long run
+(WORKFLOW.md § 2), on the starting commit and at the end, `npm run perf:build`, `npm run perf:serve` and
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`: no route grows by more than 0.3 KB gz (the
+loader's line; the set itself is a lazy chunk, and its size, gz, goes in `doc/guide/velocita.md` § Il budget);
+`npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget` on the same build: green (the census
+runs in the default theme). B. `npx playwright test e2e/theme e2e/settings`, headless. C. A throwaway Playwright script
+on the fixtures, `midnight-bloom` in both faces, at 1440 and 390: the Panoramica, Cashflow with a dialog open,
+Impostazioni, the «Altro» drawer — screenshots for the owner beside the sheet. D. The sheet at 100 % and at 200 % zoom,
+and at 75 % (its 16px row at 12px, the smallest size the app draws an interface icon at, `h-3 w-3`): no sign closes up
+at 12px, no stroke leaves its box. E. Default and one other costume: no icon changed. F. **Before and after**
+(obligation 5): the sheet, lucide's signs beside the new ones, and three pages in Notturno at 1440 and 390 × 844. The
+«ok» to this page approves the sheet too: a choice of taste, the owner's. G. Throwaway scripts deleted; `.icons-sheet/`
+untracked.
 
 ## 8. Putting it into service
 
@@ -126,7 +131,7 @@ No rules, no index, no migration, no environment variable.
 - `doc/guide/e2e-playwright.md` — the signatures' list gains this set's entry.
 - `Draft Release Temp.md` — prepended: one line for the user on the theme's own interface icons.
 - CLAUDE.md — «Latest» replaced.
-- `doc/esperienza/README.md` § 6 — the row of 63 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 63 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -134,87 +139,42 @@ No rules, no index, no migration, no environment variable.
 - Any other costume's set; a change to the door.
 - A second tone inside an interface icon.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-63-temi-notturno-icone.md
-
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi-icone.md (la porta delle icone), doc/guide/temi-costumi.md (questo costume),
-  doc/guide/e2e-playwright.md (le firme dei chunk) e DESIGN.md → The Costume Rule;
-  apri la tavola del comp (doc/esperienza/comp/10-notturno-tavola.html: la scheda del set, i dodici
-  segni e la regola) e `components/icons/index.ts` (i nomi della porta, quel giorno)
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
-
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
-
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Tre cose PRIMA di disegnare. Uno: controlla che la spec che precede questa nell'ordine sia
-implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop) e che la
-porta e il costume siano nel codice (components/icons/, `npm run icons:sheet`, il modulo del costume in
-components/costumes/): se manca qualcosa, fermati e dimmelo. Due: lancia `npm run icons:sheet --
-midnight-bloom` con gli undici segni del § 4 e aprimi il foglio: è il punto di partenza, che approvo o
-correggo prima che tu disegni gli altri. Tre: conta i nomi della porta quel giorno e dimmi quanti ne
-disegni e quali lasci a lucide, ciascuno con la sua ragione.
-
-Implementa la spec così com'è scritta, nell'ordine del § 4 («The order of work»): gli undici segni del
-comp come sono, poi i nomi per famiglia — ogni famiglia disegnata, messa sul foglio e guardata a
-16px prima della successiva — poi il foglio intero a me; i miei rilievi, i ridisegni, il foglio di
-nuovo, finché lo approvo. SOLO dopo il mio sì congeli la lista del test U1, aggiungi X1 con la firma del chunk,
-misuri (§ 7.A), fai gli screenshot del § 7.C, scrivi i documenti del § 9 e porti la riga 63 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
-prima di tenerlo. Niente agenti per disegnare: i segni di una famiglia li disegna una mano sola, la
-tua.
-
-Nessun modello si chiama in questa sessione.
-
-Fermati e chiedimi se: un segno non si legge a 16px nemmeno togliendo un dettaglio (mostrami due
-varianti sul foglio); la regola del set non si applica a una famiglia intera; un segno somiglia a
-quello di un prodotto esistente; la porta ha un nome che non sai se è d'interfaccia o di rotta; una
-rotta cresce di più di 0,3 KB gz nel primo caricamento; un'icona cambia in un altro tema.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
+`/implementa doc/esperienza/ESP-63-temi-notturno-icone.md`
 
 Model: **Fable 5.2**, effort **medium** — taste work: about a hundred signs drawn by one rule,
 judged by eye at 16px and approved on a sheet.
 Estimated size: L (1 new source file of about a hundred glyphs, 1 loader line, 1 new Vitest file,
 1 E2E test and the chunk's signature, 5 documents).
+
+Oltre ai passi del comando, questa spec chiede:
+
+Leggi doc/guide/temi-icone.md (la porta delle icone), doc/guide/temi-costumi.md (questo costume),
+doc/guide/e2e-playwright.md (le firme dei chunk) e DESIGN.md → The Costume Rule; apri la tavola del
+comp (doc/esperienza/comp/10-notturno-tavola.html: la scheda del set, i dodici segni e la regola) e
+`components/icons/index.ts` (i nomi della porta, quel giorno).
+
+Tre cose PRIMA di disegnare. Uno: controlla che la spec che precede questa nell'ordine sia unita (il
+suo file non è più in doc/esperienza/) e che la porta e il costume siano nel codice
+(components/icons/, `npm run icons:sheet`, il modulo del costume in components/costumes/): se manca
+qualcosa, fermati e dimmelo. Due: lancia `npm run icons:sheet -- midnight-bloom` con gli undici
+segni del § 4 e guarda il foglio: è il punto di partenza, e il comp è già approvato (decisione 103).
+Tre: conta i nomi della porta quel giorno e dimmi quanti ne disegni e quali lasci a lucide, ciascuno
+con la sua ragione.
+
+Implementa la spec così com'è scritta, nell'ordine del § 4 («The order of work»): gli undici segni
+del comp come sono, poi i nomi per famiglia — ogni famiglia disegnata, messa sul foglio e guardata a
+16px prima della successiva — poi congeli la lista del test U1, aggiungi X1 con la firma del chunk,
+misuri (§ 7.A), fai gli screenshot del § 7.C, scrivi i documenti del § 9 e porti la riga 63 di
+doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
+di tenerlo. Niente agenti per disegnare: i segni di una famiglia li disegna una mano sola, la tua.
+
+Nessun modello si chiama in questa sessione.
+
+Un segno che non si legge a 16px nemmeno togliendo un dettaglio non ti ferma: tieni la variante
+migliore e metti l'altra accanto sulla pagina, come domanda di «chiedo».
+
+Fermati e chiedimi se: la regola del set non si applica a una famiglia intera; un segno somiglia a
+quello di un prodotto esistente; la porta ha un nome che non sai se è d'interfaccia o di rotta; una
+rotta cresce di più di 0,3 KB gz nel primo caricamento; un'icona cambia in un altro tema.

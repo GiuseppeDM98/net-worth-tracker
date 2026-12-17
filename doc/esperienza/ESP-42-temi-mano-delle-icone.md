@@ -2,7 +2,7 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39 (`CostumeParts`, `useCostumeParts`,
 > the scope properties, the print reset), on ESP-40 and ESP-41 (the list of scope properties: sixty names, the
-> last `--costume-piece-height`), all retired. Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Decisions
+> last `--costume-piece-height`), all merged. Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Decisions
 > **84** and **87**, first half: every costume redraws ALL the icons with its own hand — stroke weight, caps,
 > joins — at once, and its twelve navigation icons are its page emblems. The drawn sets of the interface icons
 > are ESP-43's mechanism and each costume's second spec. No costume is dressed here: Egeo and Orbita declare the
@@ -203,22 +203,23 @@ The sidebar's `[&>svg]:size-4` and the rail's `[&_svg]:size-5` size the emblem's
 | X1 | `e2e/theme.costume.spec.ts` (one test more) | per costume at 1440, with a style tag the test adds (`page.addStyleTag`: `[data-costume-scope] { --costume-icon-stroke: 1.5 !important; --costume-icon-cap: butt !important; --costume-icon-join: miter !important; }` — at «off» the rule's values equal lucide's attributes and nothing could turn red): a tile's lucide icon computes `1.5px`, `butt`, `miter`; a second lucide icon the test gives the class `icon-own-stroke` and `stroke-width="3"` keeps `3px`; in Default, with the same tag, `2px`, `round`, `round`. No fixture holds a reached goal: `MilestoneTile`'s check is U1's | rename the class in the CSS rule |
 | X2 | `e2e/theme.egeo.spec.ts`, `theme.egeo.mobile.spec.ts` (one test more each), `e2e/theme.egeo.tablet.spec.ts` (new: the filename picks both tablet viewports) | every route link of the sidebar and the account menu's «Impostazioni» (1440), of the pill and the drawer (390), of the rail with its Impostazioni (the `tablet-landscape` project, 1024×768) and of the pill (the `tablet` project, 768×1024, as at 390) holds one `svg` without the `lucide` class; its box is 16px (sidebar, menu) or 20px; every link's box equals the one read in Default | pass no `className` to the emblem's `svg` |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`
-— no route more than 0.2 KB gz above its value in `perf/budget.json` on the starting commit (the estimate; a
-ceiling that would be crossed follows doc/guide/velocita.md § Il ratchet e il tetto alzato). `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget`: green (the
-pill is on every first screen; Default draws what it drew). B. `npx playwright test e2e/theme e2e/shell
-e2e/settings`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the fixtures, before
-(the starting commit) and after, light and dark: Orbita and Default at 1440, 1024×768 and 390 on Panoramica,
-Cashflow and Impostazioni — pixel by pixel, no difference; Egeo the same pages — the only difference is the
-navigation's glyphs. The sidebar collapsed to the rail, a route hovered, the active route. D. The impeccable
-detector on the Panoramica in Egeo at 1440 and at 390. E. With `--costume-icon-stroke: 1.3` and
-`--costume-icon-cap: butt` set on Egeo's scope block as a probe (undone by the inverse edit): every icon of the
-Panoramica, a dialog, a dropdown and a drawer takes the pen; a toast does not. F. **The owner, in production
-after the PR to `main`**: with Egeo, the sidebar, the pill on his phone and the drawer show the twelve emblems;
-with his own theme, nothing changed. G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.2 KB gz above
+its value in `perf/budget.json` on the starting commit (the estimate; a ceiling that would be crossed follows
+doc/guide/velocita.md § Il ratchet e il tetto alzato). `npm run mobile:census -- --email=census@example.com` and
+`npm run mobile:budget`: green (the pill is on every first screen; Default draws what it drew). B.
+`npx playwright test e2e/theme e2e/shell e2e/settings`, headless, in the app's Terminal panel. C. A throwaway
+Playwright script on the fixtures, before (the starting commit) and after, light and dark: Orbita and Default at
+1440, 1024×768 and 390 on Panoramica, Cashflow and Impostazioni — pixel by pixel, no difference; Egeo the same pages
+— the only difference is the navigation's glyphs. The sidebar collapsed to the rail, a route hovered, the active
+route. D. The impeccable detector on the Panoramica in Egeo at 1440 and at 390. E. With `--costume-icon-stroke: 1.3`
+and `--costume-icon-cap: butt` set on Egeo's scope block as a probe (undone by the inverse edit): every icon of the
+Panoramica, a dialog, a dropdown and a drawer takes the pen; a toast does not. F. **Before and after** (obligation
+5), on the production build: with Egeo, the sidebar at 1440, the pill and the drawer at 390 show the twelve emblems;
+with the default theme, nothing changed. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -236,7 +237,7 @@ No rules, no index, no migration, no environment variable.
   first tone the link's colour — and the hand of every icon (its stroke's width, caps and joins)».
 - CLAUDE.md — «Latest» replaced; the Themes line gains «the icons in the costume's hand, the emblems in the
   navigation».
-- `doc/esperienza/README.md` § 6 — the row of 42 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 42 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -245,59 +246,32 @@ No rules, no index, no migration, no environment variable.
 - The icons of the emails, the PDF, the landing, the access pages and the toasts.
 - Hand-written `svg` marks that are not lucide icons (the charts' own marks, `SavingsRateBadge`'s `✦`).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-42-temi-mano-delle-icone.md
+`/implementa doc/esperienza/ESP-42-temi-mano-delle-icone.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume), doc/guide/shell.md per intero (la sidebar, la pillola, il
-  cassetto «Altro», il binario del tablet), la Costume Rule in DESIGN.md e
-  doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — one CSS rule, one constant and one small component at
+five sites of the shell.
+Estimated size: M (1 new source file, 9 touched, 2 new Vitest files and 2 extended, 4 E2E tests, 4
+documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/temi.md (§ Il costume), doc/guide/shell.md per intero (la sidebar, la pillola, il
+cassetto «Altro», il binario del tablet), la Costume Rule in DESIGN.md e doc/guide/e2e-playwright.md
+PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Una cosa PRIMA di scrivere codice: controlla che ESP-39, ESP-40 ed ESP-41 siano implementate e ritirate
-(le loro righe non sono più nell'indice § 6 e i ritiri sono nel git log di develop; `useCostumeParts`
-esiste in contexts/ColorThemeContext.tsx e `COSTUME_SCOPE_PROPERTIES` ha sessanta nomi, l'ultimo
-`--costume-piece-height`): se una non lo è, fermati e dimmelo. Poi fai gli screenshot «prima» del § 7.C
-sulle fixture.
+Una cosa PRIMA di scrivere codice: controlla che ESP-39, ESP-40 ed ESP-41 siano unite (i loro file
+non sono più in doc/esperienza/; `useCostumeParts` esiste in contexts/ColorThemeContext.tsx e
+`COSTUME_SCOPE_PROPERTIES` ha sessanta nomi, l'ultimo `--costume-piece-height`): se una non lo è,
+fermati e dimmelo. Poi fai gli screenshot «prima» del § 7.C sulle fixture.
 
 Implementa la spec così com'è scritta, nell'ordine: le tre proprietà, la regola CSS e la classe sul
 segno di `MilestoneTile` (§ 4.1) con U1 e U4, `NavItem.emblem` e `settingsNavItem` (§ 4.2) con U3,
 `NavGlyph`, i suoi siti e `pages.panoramica` di Egeo (§ 4.3) con U2, poi X1 e X2; poi il budget
 (`perf:build`, `perf:serve`, `perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`) e
-`mobile:census` + `mobile:budget`, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 42 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
+`mobile:census` + `mobile:budget`, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 42
+di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione
 prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
 Il codice del § 4 è già scritto nella spec: copialo.
 
@@ -308,22 +282,3 @@ Fermati e chiedimi se: in Orbita o nel tema Default uno screenshot differisce di
 di Egeo a 16px si chiude e non si legge (me lo mostri: si corregge nella spec di Egeo, non qui); K8
 è rosso su un tema già nel repo; un'icona fuori dal dashboard (un toast, la pagina di accesso)
 prende la mano del costume; una rotta sale di più di 0,2 KB gz.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — one CSS rule, one constant and one small component at
-five sites of the shell.
-Estimated size: M (1 new source file, 9 touched, 2 new Vitest files and 2 extended, 4 E2E tests, 4
-documents).

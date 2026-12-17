@@ -11,7 +11,7 @@ Companion documents — do not duplicate their content into this file:
 | `DESIGN.md` | The aesthetic spec (normative frontmatter + narrative). Never regenerate it |
 | `PRODUCT.md` | Users, positioning, accessibility posture |
 | `SETUP.md` | Env vars, Firebase, emulators, Playwright, local-verification troubleshooting |
-| `WORKFLOW.md` | Standing session rules + the guided-verification protocol (portable across repos) |
+| `WORKFLOW.md` | Standing session rules + the verification every change goes through (portable across repos) |
 | `doc/guide/*.md` | One file per domain — a page, a tab, an integration, a subsystem: the full rules for that area. Read the one you are about to touch |
 | `COMMENTS.md` · `DEVELOPMENT_GUIDELINES.md` | How to write code and comments here |
 
@@ -23,7 +23,7 @@ Companion documents — do not duplicate their content into this file:
 UI patterns, testing, workflow. **A rule about one area's behaviour lives in `doc/guide/<tema>.md`**, one file per
 page, tab, integration or subsystem, read only by whoever touches that area: the pages (`panoramica`, `patrimonio`,
 `cashflow*`, `rendimenti`, …), the cross-cutting subsystems since 2026-09-06 (`stati`, `dialog`, `temi`,
-`account-condiviso-demo`, Settings inside `impostazioni`), the test harness since 2026-09-20 (`e2e-emulatori`; its Playwright half since 2026-11-11, `e2e-playwright`, and the whole run since 2026-11-17, `e2e-suite`; the guided tour's why and history since 2026-11-18, `collaudo`), the
+`account-condiviso-demo`, Settings inside `impostazioni`), the test harness since 2026-09-20 (`e2e-emulatori`; its Playwright half since 2026-11-11, `e2e-playwright`, and the whole run since 2026-11-17, `e2e-suite`; the verification's why and history since 2026-11-18, `collaudo`), the
 shell and the persisted cache since 2026-09-30 (`shell`, `cache-persistita`), the first-screen census since 2026-10-10
 (`prima-schermata`; its record — baselines, fixture table, widened entries — since 2026-10-17, `prima-schermata-misure`), and since 2026-10-10 the charts (`grafici`) and the server layer (`server`), which left this file
 whole, the two-step dialogs and the form reset joining `dialog` the same day, the Assistente's Registra mode out of
@@ -769,7 +769,7 @@ file used to carry.
 ## 5. Testing and Workflow
 
 > Session rules — one branch and one commit per session, no commit without explicit approval, the
-> guided-verification protocol — live in **WORKFLOW.md**.
+> verification — live in **WORKFLOW.md**.
 
 ### Commands
 - **The dependency gate** (Node 24 first, the whole list): `doc/guide/dipendenze.md` § How an upgrade is done (2026-11-03).
@@ -833,9 +833,9 @@ file used to carry.
   dependency, `ignoreExportsUsedInFile: true`): remaining EXPORT_ONLY findings are deliberate prop surface.
 - Emulators, Playwright, production-build verification and their environment traps: **SETUP.md → Steps 6-7**.
 
-### Guided verification (*collaudo*) → `doc/guide/collaudo.md`
-- WORKFLOW.md § 3 holds the commands, the gates and each tour rule in one line; the why, the history and the measures
-  of each rule (the windows, the mirror, the evidence without Chrome, the spec retirements, the critiques) are the guide (2026-11-18).
+### Verification (*collaudo*) → `doc/guide/collaudo.md`
+- WORKFLOW.md § 3 holds the commands, the gates and each rule in one line; the why, the history and the measures
+  of each rule (the captures, the mirror, the evidence without Chrome, the end of a spec, the critiques) are the guide (2026-11-18).
 
 ### Emulator Exercise Scripts → `doc/guide/e2e-emulatori.md`
 - A collection whose value is in the *wiring* gets an exercise: the unit suites mock Firestore away, so only an exercise
@@ -849,7 +849,7 @@ file used to carry.
 - **A Firestore `DELETE` on a missing document answers 200**: know where each write lands
   (`assetAllocationTargets/{uid}`, not `settings` — 2026-08-30) and confirm with a `GET` before calling a cleanup done.
 - **Reading PRODUCTION is read-only and only one way** (2026-09-06): an in-repo `.mts` calling nothing but `.get()`,
-  refusing to run with `FIRESTORE_EMULATOR_HOST` set, the dump in the scratchpad. A tour on real data is the mirror:
+  refusing to run with `FIRESTORE_EMULATOR_HOST` set, the dump in the scratchpad. Photographs on real data use the mirror:
   `npm run mirror:seed -- <email>` / `npm run mirror:remove` (2026-09-07). `npm run consulente:reset -- <email> [--yes]` deletes ONE
   account's Consulente path and archive in production after a backup, a dry run without `--yes` (2026-11-08; `:emulator` variant).
 - **Stopping the emulators: export FIRST, then kill, then verify the directory's mtime moved** — a 200 with an

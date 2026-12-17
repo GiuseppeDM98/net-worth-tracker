@@ -481,7 +481,7 @@ and the two copies go next to THAT `server.js` (`<dir>/.next/static`, `<dir>/pub
 
 **Against the emulators, on its own port: `npm run perf:build` + `npm run perf:serve`**. The first builds into
 `.next-perf` with the emulator `NEXT_PUBLIC_*` baked in; the second finds `server.js`, does the two copies and serves on
-**:3200** with the Admin SDK routed to the emulators — :3000 stays the tour server and :3100 Playwright's. The benchmark
+**:3200** with the Admin SDK routed to the emulators — :3000 stays the app's own (`dev:emulator`) and :3100 Playwright's. The benchmark
 and the size budget run on it (`doc/guide/velocita.md`). A build into a new dist dir makes `next build` add that dir's
 `types/**` to `tsconfig.json` and reformat the whole file: the `.next-perf` lines are committed, so a diff there after a
 build means another dist dir — keep its two lines, not the reformat (the `.next-e2e-build` lines of the whole Playwright

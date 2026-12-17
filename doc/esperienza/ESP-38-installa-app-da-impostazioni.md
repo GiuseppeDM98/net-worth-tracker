@@ -235,24 +235,24 @@ is `@/components/ui/button`. The file's header (4–8) gains «and the tile that
 | U3 | `__tests__/settingsNarrative.test.ts` (extended) | `describeInstallState`: the installed sentence for `installed`, the installed-here sentence for `installedHere`, the same promise for the other three | return the promise for `installed` |
 | X1 | `e2e/settings.spec.ts` (one test more) | on `/dashboard` a synthetic `beforeinstallprompt` (cancelable, with a counting `prompt` and a resolved `userChoice`) is dispatched: `defaultPrevented` is `true`; then Impostazioni › Aspetto by client navigation shows «Installa l'app»; a press raises the counter to 1 and the button leaves. Without the event — the test first sets `window.__nwtInstallPrompt = null` with `page.evaluate` and dispatches `nwt:installprompt`, so an offer Chromium itself may have made cannot show the button — the tab shows the browser's line and no button | remove the script from `app/layout.tsx` |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf
---serve-url=http://localhost:3200` (the estimate: no route moves more than 0.2 KB gz). B. `npx
-playwright test e2e/settings e2e/shell.boot e2e/theme.costume`, headless, in the app's Terminal panel. C. A
-throwaway Playwright script on the fixtures: the Aspetto tab at 390, 768, 1024 and 1440 in the five states (the
-event dispatched by hand, `appinstalled` dispatched by hand, an iPhone's user agent, `display-mode: standalone`
-emulated), in the default theme
-dark and light and in one costume — the three tiles' places as adopted (c), no overflow, the button's height;
-a page load with the event fired: no bar. D. The impeccable detector on the Aspetto tab. E. Keyboard: the
-button is reached and pressed; the steps are a list a screen reader counts (three items). F. **The owner, in
-production after the PR to `main`, on his phone**: Impostazioni › Aspetto → «Installa l'app»; the browser's
-dialog; the icon named «Net Worth»; the app opens without the browser's bar and the tile reads «Stai usando
-l'app installata su questo dispositivo.»; no bar offered itself while he browsed; back in
-the browser's tab, the tile reads «L'app è installata su questo dispositivo…». An iPhone, when he has one at
-hand: the three steps (until then the `ios` state stands on U2 and phase C). G. Throwaway scripts deleted;
-processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (the estimate: no route moves more than
+0.2 KB gz). B. `npx playwright test e2e/settings e2e/shell.boot e2e/theme.costume`, headless, in the app's Terminal
+panel. C. A throwaway Playwright script on the fixtures: the Aspetto tab at 390, 768, 1024 and 1440 in the five
+states (the event dispatched by hand, `appinstalled` dispatched by hand, an iPhone's user agent,
+`display-mode: standalone` emulated), in the default theme dark and light and in one costume — the three tiles'
+places as adopted (c), no overflow, the button's height; a page load with the event fired: no bar. D. The impeccable
+detector on the Aspetto tab. E. Keyboard: the button is reached and pressed; the steps are a list a screen reader
+counts (three items). F. **Before and after** (obligation 5): Impostazioni › Aspetto at 1440 and 390 × 844, with the
+tile in each of its states. **The owner's step, in production after the PR to `main`** (a real phone, obligation 4):
+Impostazioni › Aspetto → «Installa l'app»; the browser's dialog; the icon named «Net Worth»; the app opens without
+the browser's bar and the tile reads «Stai usando l'app installata su questo dispositivo.»; no bar offered itself
+while he browsed; back in the browser's tab, the tile reads «L'app è installata su questo dispositivo…». An iPhone,
+when he has one at hand: the three steps (until then the `ios` state stands on U2 and phase C). G. Throwaway scripts
+deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -269,7 +269,7 @@ preview is an app of the preview's address — the owner installs from productio
   dispositivo (su iPhone, i tre passi)».
 - README.md — «Installare l'app» in two lines (Impostazioni › Aspetto). SETUP.md, DESIGN.md — nothing.
 - CLAUDE.md — «Latest» replaced; the Impostazioni line names the tile.
-- `doc/esperienza/README.md` § 6 — the row of 38 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 38 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -279,57 +279,32 @@ preview is an app of the preview's address — the owner installs from productio
 - `viewport-fit=cover` and a page drawn under the status bar → not planned (doc/guide/shell.md § L'app
   installata).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-38-installa-app-da-impostazioni.md
+`/implementa doc/esperienza/ESP-38-installa-app-da-impostazioni.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/impostazioni.md e doc/guide/shell.md (per intero, § L'app installata compresa), doc/guide/temi.md (il costume vale anche per la tessera nuova), le regole della tessera
-  in DESIGN.md e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — one pure module, one hook, one tile with five states in
+one area.
+Estimated size: S (2 new source files, 3 files touched, 1 new Vitest file and 2 extended, 1 E2E
+test, 6 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/impostazioni.md e doc/guide/shell.md (per intero, § L'app installata compresa),
+doc/guide/temi.md (il costume vale anche per la tessera nuova), le regole della tessera in DESIGN.md
+e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Tre cose PRIMA di scrivere codice. Uno: controlla che `app/manifest.ts` esista e che la riga 21
-non sia più nell'indice § 6 (ESP-21 implementata e ritirata; senza il manifest il browser non offre
-l'installazione: se manca, fermati e dimmelo). Due: la riga 27 non è più nell'indice § 6 e
-`components/settings/tabs/AspettoTab.tsx` è caricata a richiesta da `LazyAspettoTab`: la tessera va
-in quel file. Tre: lo screenshot che ti ho mandato il 2026-12-05 mostra cifre
-mie: non entra in nessun file; ogni immagine di collaudo è sulle fixture.
+Tre cose PRIMA di scrivere codice. Uno: controlla che `app/manifest.ts` esista e che ESP-21 sia
+unita (il suo file non è più in doc/esperienza/; senza il manifest il browser non offre
+l'installazione: se manca, fermati e dimmelo). Due: ESP-27 è unita (il suo file non è più in
+doc/esperienza/) e `components/settings/tabs/AspettoTab.tsx` è caricata a richiesta da
+`LazyAspettoTab`: la tessera va in quel file. Tre: lo screenshot che ti ho mandato il 2026-12-05
+mostra cifre mie: non entra in nessun file; ogni immagine di collaudo è sulle fixture.
 
 Implementa la spec così com'è scritta, nell'ordine: il modulo puro con U1 (§ 4.1) e lo script nel
 head, l'hook (§ 4.2), la frase con U3 (§ 4.3), la tessera e la griglia con U2 (§ 4.4), X1; poi
-`perf:budget`, i documenti del § 9 e la riga 38 di doc/esperienza/README.md § 6 a `implemented`.
-OGNI test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto
+`perf:budget`, i documenti del § 9 e la riga 38 di doc/esperienza/README.md § 6 a `merged`. OGNI
+test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto
 TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec:
 copialo. I testi in italiano sono quelli dei §§ 4.3 e 4.4, parola per parola.
 
@@ -340,22 +315,3 @@ pressione; a 1440 le tre tessere non stanno come dice la scelta adottata (c) o a
 esce dal bordo (me lo mostri); il peso di una pagina si muove di più di 0,2 KB gz e un tetto dovrebbe salire di più di 1 KB gz; una spec di
 e2e/settings, e2e/shell.boot o e2e/theme.costume diventa rossa; la console stampa un avviso nuovo
 per lo script nel head.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — one pure module, one hook, one tile with five states in
-one area.
-Estimated size: S (2 new source files, 3 files touched, 1 new Vitest file and 2 extended, 1 E2E
-test, 6 documents).

@@ -698,9 +698,8 @@ export async function POST(request: NextRequest) {
   }
   // A uid read from an email, not a token: `isDemoUid` (lib/utils/demoAccount.ts), the uid half of
   // `assertNotDemo`; the body is `DEMO_REFUSAL_MESSAGE`, the one every demo refusal of app/api answers.
-  // No token, so no `assertNotDemo` call: this handler joins `DEMO_OPEN` of `__tests__/demoGuard.test.ts`
-  // (`cron/month-notes#POST`, «a cron-secret route: it refuses the demo by uid») in this spec's commit,
-  // or that test turns red on a mutating handler it cannot place (since 2026-12-07).
+  // No token, so no `assertNotDemo` call: `__tests__/demoGuard.test.ts` leaves every `cron/` route out of its map
+  // (a cron answers a secret, never a visitor's token), so nothing is added to its `DEMO_OPEN`.
   if (isDemoUid(userId)) return NextResponse.json({ error: DEMO_REFUSAL_MESSAGE }, { status: 403 });
   if (!dryRun && !replace && (await readMonthNote(userId, period))) {
     return NextResponse.json({ error: 'The month already has a note: pass replace to write it again.' }, { status: 409 });
@@ -794,7 +793,7 @@ probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. I
 | U1 | monthNoteSchedule (new) | days 1–3 → the closed month, `isLastAttempt` on day 3 only; day 4 → null; 2 January → December of the year before; `isClosedMonth`: last month true, the running month false, «2026-13» false | `isLastAttempt` on day 2 |
 | U2 | monthNoteText (new) | `readMonthNoteProse`: a clean text kept with its whitespace folded; rejected: empty, 401 characters, «il 3% in più», «**forte**», «vedi https://…», «colpa dei dazi», «la BCE» | drop the digit test |
 | U3 | monthNoteText | `readMarketFactText`: «le borse sono scese dopo l'annuncio di nuovi dazi americani.» kept without its full stop for `down`, rejected for `up`; rejected: `NESSUNO`, 14 and 111 characters, a digit, «il tuo portafoglio»; a clause holding «persone» kept for `up` and one holding «salienti» kept for `down`, «le borse hanno perso terreno per i timori sui dazi» rejected for `up`; `newsDomainOf`: `https://www.reuters.com/x` → `reuters.com`, `https://it.reuters.com/x` → `reuters.com`, `https://notreuters.com/x` → null, `reuters.com.evil.io` → null, a non-URL → null | match the domain with `includes` |
-| U4 | monthNoteText | `formatMonthShockForPrompt` of ESP-10's `deed` and `two-jolts` stories: the month, the headline, the detail, «Nello stesso mese», the seven parts; `formatMarketFactRequest(2027, 2, 'down')` names «dal 1 al 28 febbraio 2027» and «scesi». In `__tests__/monthNoteNarrative.test.ts` (ESP-10's file): `describeMarketFact`, `describeMarketFactSource` | print `parts.taxes` unsigned-positive |
+| U4 | monthNoteText | `formatMonthShockForPrompt` of the `deed` and `two-jolts` stories (`__tests__/fixtures/monthShockStories.ts`): the month, the headline, the detail, «Nello stesso mese», the seven parts; `formatMarketFactRequest(2027, 2, 'down')` names «dal 1 al 28 febbraio 2027» and «scesi». In `__tests__/monthNoteNarrative.test.ts`: `describeMarketFact`, `describeMarketFactSource` | print `parts.taxes` unsigned-positive |
 | U5 | assistantMonthContextService | `fetchSettings` returns the stored `pensionReturnStartMonth` | drop the field |
 | M1 | monthNoteModel (new; SDK mocked as `__tests__/spendingReviewEmailService.test.ts`, 22–37) | prose: the request carries `MONTH_NOTE_MODEL`, the beta, `fallbacks`, no tools, the system and the user turn; a clean `end_turn` → `{ text, model }`; `refusal`, `max_tokens`, a text with a digit, a throw → null. Fact: the request carries ONE tool with `allowed_domains` equal to the allowlist and `max_uses` 2; text blocks with a `web_search_result_location` citation on `reuters.com` → the fact; the same with a citation on another host → null; no citation → null; `pause_turn` → null; a throw → null; a text block BEFORE the last `web_search_tool_result` («Cerco notizie…») is not read, nor is its citation; each answer logs one `[month-note] usage:` line | read the citation of any host |
 | S1 | monthNoteService (new; the reader and the model mocked) | `quiet` for a month with no jolt: no model call, no write | call the model before the jolt test |
@@ -816,11 +815,12 @@ Every test that imports a `lib/server/monthNote*.ts` module mocks `server-only` 
 | --- | --- | --- | --- |
 | V1 | vercelConfig, mirrorCollections | five crons, `month-notes` at `0 21 * * *` with 300 s; `monthNotes` walked by the mirror | — (the existing tests turn red until the lists are updated) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`.
-B. On the emulators (`dev:emulator` on :3000, a throwaway seed with ESP-10's `deed` household written through the
-Admin SDK — invented figures): `npm run month-note -- <fixture email> <yyyy-mm>` prints the dry run with the
+B. On the emulators (`dev:emulator` on :3000, a throwaway seed with the `deed` household of `__tests__/fixtures/monthShockStories.ts` written through the
+Admin SDK — invented figures, every date of the story (snapshots, rows, history) moved back by the same number of
+months so that its month is the last closed one: the command refuses a month not closed yet): `npm run month-note -- <fixture email> <yyyy-mm>` prints the dry run with the
 headline of the deed; a client read of `monthNotes/{uid}/months/{yyyy-mm}` as another account is denied, as the
 owner allowed, a client write denied (a throwaway script on the rules emulator). C. The writing by hand on the
 emulators with NO model: a throwaway `scripts/<x>.tmp.mts` run with `npx tsx --conditions=react-server`, the
@@ -828,15 +828,16 @@ emulator env of `dev:emulator` (Admin and client, doc/guide/e2e-emulatori.md) an
 `writeMonthNoteFor(uid, period, now, { isLastAttempt: true, marketFact: async () => null })` on the `deed`
 household: the prose call fails, the `'app'` note is written, and the document is read back (`origin: 'app'`,
 `facts`, `text: null`, `writtenAt` a Timestamp). The `'ai'` shape is S2's. D. `GET /api/cron/month-notes` with the secret on a
-day after the third → `{ written: 0, … }` and no read in the emulator's log. E. Nothing on screen (no surface yet).
-**F — probes that SPEND, each only on the owner's yes, on the local server alone (decision 125)**: (1) on the
-mirror (WORKFLOW.md § 3), `npm run month-note
--- <his email> <a closed month he names> --yes`: one prose call, an estimate of 0,02–0,04 $; (2) the same on a
-month whose largest jolt is the market, if his history has one: the prose call plus the fact call with two
-searches, about 0,10 $ in all (decision 58). The `usage` of each answer is logged
+day after the third → `{ success: true, notes: { written: 0, … } }` and no read in the emulator's log. E. Nothing on screen (no surface yet).
+F. **Before and after** (obligation 5): no surface yet; the page prints two notes, with the jolt and the figures
+each was written from. They come from **probes that SPEND, the owner's one step here (obligation 4): each only on
+his yes, asked with the month and the estimate, on the local server alone (decision 125)**: (1) on the mirror
+(WORKFLOW.md § 3), `npm run month-note -- mirror@example.com <yyyy-mm> --yes`, on a month a dry run (free) shows with
+a jolt, named in the question that asks his yes: one prose call, an estimate of 0,02–0,04 $; (2) the same on a month whose largest jolt is the market, if his history has one: the prose call
+plus the fact call with two searches, about 0,10 $ in all (decision 58). The `usage` of each answer is logged
 (`[month-note] usage: <input> in, <output> out, <searches> searches`) and the real cost per note is written in
-doc/guide/nota-ai.md with its date. He reads the two notes: the words are his to judge. G. The throwaway seed and
-scripts deleted, `npm run mirror:remove`.
+doc/guide/nota-ai.md with its date. The words are his to judge, on the page. G. The throwaway seed and scripts
+deleted, `npm run mirror:remove`.
 
 The `usage` log line is part of this spec (§ 4.3, the `console.info` after each `.finalMessage()`; M1).
 
@@ -875,7 +876,7 @@ The `usage` log line is part of this spec (§ 4.3, the `console.info` after each
 - README.md § Key Features › Historical Analysis (a bullet beside the «AI Assistant» one of Performance Analytics:
   the note in one sentence — what it is, when it is written, that it can be removed), CLAUDE.md
   («Latest» replaced; Data & Integrations: Sonnet 5.5 also for the month note), SETUP.md, DOCKER.md (§ 4.7).
-- `doc/esperienza/README.md` § 6 — the row of 11 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 11 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -888,54 +889,27 @@ The `usage` log line is part of this spec (§ 4.3, the `console.info` after each
 - Notes for the months already closed → not planned as a batch (the command, one month at a time, on his yes).
 - A DESIGN.md amendment → ESP-12 (the dialog that first carries the accent outside the AI Surfaces).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-11-nota-ai-scrittura.md
+`/implementa doc/esperienza/ESP-11-nota-ai-scrittura.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/nota-ai.md (la regola, scritta da ESP-10), doc/guide/server.md (cron, validazione,
-  output del modello come input non fidato), doc/guide/email-pdf.md (il registro emailDeliveries, il
-  cron della revisione delle spese) e l'intestazione di lib/constants/aiModels.ts PRIMA di scrivere
-  codice in quei domini; leggi app/api/cron/spending-review/route.ts e
-  lib/server/spendingReviewEmailService.ts come modelli
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — an L spec: a new cron, a new store with its rules, three shared
+contracts (C13–C15), a model surface with web search and untrusted output, and a written exception to a repo
+rule. Estimated size: L (9 new source files and 6 new test files, 8 touched, 5 documents of deployment, 17 tests).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/nota-ai.md (la regola, scritta da ESP-10), doc/guide/server.md (cron, validazione,
+output del modello come input non fidato), doc/guide/email-pdf.md (il registro emailDeliveries, il
+cron della revisione delle spese) e l'intestazione di lib/constants/aiModels.ts PRIMA di scrivere
+codice in quei domini; leggi app/api/cron/spending-review/route.ts e
+lib/server/spendingReviewEmailService.ts come modelli.
 
 Implementa la spec così com'è scritta, nell'ordine: il puro (§ 4.1; U1–U4), fetchSettings e gli
-export (§ 4.2; U5), il lettore (S5), il modello (§ 4.3; M1), l'archivio e il servizio (§ 4.4; S1–S4),
-la route (§ 4.5; R1–R5), il comando (§ 4.6), regole, mirror e i quattro posti del cron (§ 4.7; V1), i
-documenti del § 9 e la riga 11 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va
-visto rosso con la sua mutazione prima di tenerlo.
+export (§ 4.2; U5), il lettore (S5), il modello (§ 4.3; M1), l'archivio e il servizio (§ 4.4;
+S1–S4), la route (§ 4.5; R1–R5), il comando (§ 4.6), regole, mirror e i quattro posti del cron (§
+4.7; V1), i documenti del § 9 e la riga 11 di doc/esperienza/README.md § 6 a `merged`. OGNI test del
+§ 6 va visto rosso con la sua mutazione prima di tenerlo.
 
 Modello: Sonnet 5.5 (MONTH_NOTE_MODEL). In tutta la sessione il modello è FINTO (l'SDK mockato nei
 test, lo stub nel collaudo C): nessuna chiamata vera prima della fase F. Le sonde della fase F
@@ -947,21 +921,3 @@ Fermati e chiedimi se: la sonda F risponde 400 su un dominio della lista (mi mos
 sbagliata (le parole sono mie). (I tipi dell'SDK 0.115.0 accettano `allowed_domains`; il `kind` del
 registro è una stringa libera.) Il comando `npm run month-note` parla solo con il server locale
 (decisione 125): non aggiungere `--url` né un altro host.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto», una sonda
-alla volta). Messa in servizio: § 8 (le regole Firestore le pubblico io, una riga). Un branch, un
-commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa. A commit in
-develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — an L spec: a new cron, a new store with its rules, three shared
-contracts (C13–C15), a model surface with web search and untrusted output, and a written exception to a repo
-rule. Estimated size: L (9 new source files and 6 new test files, 8 touched, 5 documents of deployment, 17 tests).

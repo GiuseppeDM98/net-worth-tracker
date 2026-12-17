@@ -130,9 +130,9 @@ In the reducer's `case 'next'` (234), first line:
 | U2 | `__tests__/compravenditaClient.test.tsx` (new, `dom`; `useAssets`, `useSettings`, `useExpenseCategories`, `useCostCenters`, `useExpenses`, `useAuth`, `useActiveAccount`, `useDemoMode` and `@/lib/services/realEstateOperationService` mocked with `vi.mock`, the modules of `lib/firebase/` stubbed as in `__tests__/accruedRowLocks.test.tsx`, the tree inside a `QueryClientProvider` — the wizard calls `useQueryClient`) | four reads in and the expenses pending → the first question is rendered; on «immobile» the button reads «Leggo i movimenti…» and is disabled, then «Avanti» when the mock lands; a stored draft on «costi» → the skeleton, then the screen; the expenses failed → the page's notice | put `expensesQuery` back into `composeReadState` |
 | U3 | the existing tests of the plan and of the draft | green with `expensesReady: true` in `makeContext` | `expensesReady: false` in `makeContext` (the draft's `next` from «immobile» no longer advances) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run (WORKFLOW.md § 2):
 `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route above its ceiling; nothing to write),
 emulators + `perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new
 folder `perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`, then
@@ -147,9 +147,8 @@ summary stops it; a purchase end to end; a draft left on «costi», the page rel
 768 with the button waiting (one line, the card does not move when «Avanti» comes back). Then
 `misura.mjs --step=unseed` and `npm run e2e:seed:census` again (C's runs write on the census fixture). D. The impeccable detector
 on the card with the waiting button. E. Keyboard: Enter on the disabled button does nothing; the status line is
-announced once. F. The owner, in the 390 × 844 window the session opens on the emulator (WORKFLOW.md § 2; his
-phone cannot reach emulators bound to 127.0.0.1): a purchase to the summary. G. Throwaway
-scripts deleted; processes stopped by PID.
+announced once. F. **Before and after** (obligation 5), at 390 × 844 on the emulator, every control used by the
+session: a purchase to the summary. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -164,7 +163,7 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - `doc/guide/velocita.md` — a row on top of the table «Le sessioni della velocità (2026-12)»: the two rows
   of § 2 before → after (median of three, `4g-lento` and `4g-buono`, `primo`), Patrimonio as the control, the
   folder of the measure. CLAUDE.md — «Latest» replaced. AGENTS.md, DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 30 to `implemented`, with the measured after.
+- `doc/esperienza/README.md` § 6 — the row of 30 to `merged`, with the measured after.
 
 ## 10. Declared out of scope
 
@@ -173,77 +172,33 @@ No rule, no index, no migration. PR `develop` → `main` at the end of this spec
 - Piano's and Consulente's gates (measured: the `load` event at 427 and 450 ms on a second access, `4g-lento` —
   `tempi-4g-lento.json`; neither reads an expense).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-30-velocita-compravendita-senza-attendere-le-spese.md
+`/implementa doc/esperienza/ESP-30-velocita-compravendita-senza-attendere-le-spese.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/compravendita.md e doc/guide/stati.md (per intero), doc/guide/velocita.md e il
-  README di perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — one path, one flag through a pure reducer, a measure at
+the end.
+Estimated size: S (4 files of code, 2 Vitest files, one measure chain, 3 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/compravendita.md e doc/guide/stati.md (per intero), doc/guide/velocita.md e il
+README di perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 e ESP-29 siano implementate e ritirate (le loro righe non sono più nell'indice § 6 e
-il ritiro è nel git log di develop). Due:
-ricordati che la misura occupa la macchina: dimmi quando stai per lanciarla, niente altro in
-esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3; il «prima» è la fotografia
-(tempi-4g-lento.json, tempi-4g-buono.json), il «dopo» lo misuri tu con lo stesso script.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 e ESP-29 siano unite (i loro file non
+sono più in doc/esperienza/). Due: ricordati che la misura occupa la macchina: dimmelo in una riga
+quando la lanci, senza aspettare risposta; niente altro in esecuzione, la catena con `corsa.mjs`
+(WORKFLOW.md § 2); il «prima» è la fotografia (tempi-4g-lento.json, tempi-4g-buono.json), il «dopo»
+lo misuri tu con lo stesso script.
 
 Implementa la spec così com'è scritta, nell'ordine: il campo del contesto (§ 4.1) e la fixture
 `makeContext`, le due funzioni e la guardia del reducer con U1 (§ 4.2), il client (§ 4.3), il wizard
 (§ 4.4), U2; poi la misura del § 7 A, i documenti del § 9 e la riga 30 di doc/esperienza/README.md §
-6 a `implemented` con il dopo misurato. OGNI test nuovo del § 6 va visto rosso con la sua mutazione
-prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo.
+6 a `merged` con il dopo misurato. OGNI test nuovo del § 6 va visto rosso con la sua mutazione prima
+di tenerlo. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
 Fermati e chiedimi se: trovi un quinto lettore di `context.expenses` che gira sulle prime due
 schermate; il piano o il riepilogo di una vendita al rogito cambiano rispetto a prima; il percorso
 resta sopra 9500 ms su 4g-lento o sopra 3300 ms su 4g-buono; e2e/assets.compravendita.spec.ts diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — one path, one flag through a pure reducer, a measure at
-the end.
-Estimated size: S (4 files of code, 2 Vitest files, one measure chain, 3 guides).
