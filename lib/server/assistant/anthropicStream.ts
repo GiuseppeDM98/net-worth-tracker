@@ -394,7 +394,7 @@ export async function streamAssistantResponse({
     // Hitting the ceiling leaves the answer cut off mid-sentence. Saying so turns a
     // response that looks broken into one the user knows how to continue — the same
     // reason the prompt's subcategory valve announces itself instead of truncating
-    // quietly (doc/guide/assistente.md § Assistant, the silent-cap rule).
+    // quietly (doc/guide/assistente-contesto.md § Prompt builders, the silent-cap rule).
     let text = aggregatedText.trim();
     if ((stopReason === 'tool_use' || stopReason === 'pause_turn') && text.length === 0) {
       // The loop stopped on its limit before the model wrote a word.

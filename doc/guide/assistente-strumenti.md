@@ -13,7 +13,7 @@
   `queryClockOf`; the caps `GROUPS_CAP` 60, `COMPARE_CAP` 40, `ROWS_CAP` 100).
 - Pure `lib/utils/assistantPortfolioQueries.ts` (2026-11-30: `resolveInstruments`, `listTrades`, `dividendTotals`,
   `netWorthMonths`, `instrumentMonths`, `netWorthDays`, `instrumentDays`; the caps `TRADES_CAP` 100, `MONTHS_CAP`
-  60, `DAYS_CAP` 120) and `lib/utils/dailyBlock.ts` (the 30-day block, doc/guide/assistente.md § The last 30 days).
+  60, `DAYS_CAP` 120) and `lib/utils/dailyBlock.ts` (the 30-day block, doc/guide/assistente-contesto.md § The last 30 days).
 - `lib/server/assistant/tools/`: `define.ts` (`defineAssistantTool`, `AssistantToolContext`, `AssistantToolError`,
   `UNREADABLE`, `AssistantPortfolioReads`), `registry.ts` (`ASSISTANT_TOOLS`, `ASSISTANT_TOOL_DEFINITIONS`,
   `runAssistantTool`; it re-exports `define.ts`), `filters.ts` (the day, the period, the filters by name),

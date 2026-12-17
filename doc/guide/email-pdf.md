@@ -166,8 +166,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   Why not Opus: on the mirror (phase F, 2026-11-28) Opus 5.5 at `high` took 168–204 s for a monthly and 174 s for a
   yearly, and on 1 January the cron sends both in ONE call under `maxDuration = 300` — the yearly would be killed,
   left «sending», and sent on the 2nd by the stale claim (or twice, if the kill fell between Resend and the confirm).
-- **The AI comment reads the CASHFLOW 12 MESI block** (owner, 2026-11-07, doc/guide/assistente.md § Prompt
-  builders): `generateEmailAiComment` reads it at the send instant through `readCashflowBlockForPrompt`; it closes
+- **The AI comment reads the CASHFLOW 12 MESI block** (owner, 2026-11-07, doc/guide/assistente-contesto.md §
+  Prompt builders): `generateEmailAiComment` reads it at the send instant through `readCashflowBlockForPrompt`; it closes
   the periodic user turn, `system` untouched. A failed read sends the email WITHOUT the comment and spends no call —
   never a comment on a silent empty cashflow.
 - **The prompt BODY is the assistant's own block**: `buildEmailAiPrompt` = `formatBundleForPrompt(bundle, label)` +

@@ -457,7 +457,8 @@ Inside the numbering:
 Each runs after the retirement of the spec it follows and before the next implementation, on a branch and a
 commit of its own:
 
-- **after 09** — `doc/guide/assistente.md`;
+- **after 09** — `doc/guide/assistente.md` (done on 2026-12-17: the context the model reads went to
+  `doc/guide/assistente-contesto.md`);
 - **after 20** — `doc/guide/prima-schermata-misure.md` (ESP-20's closing table has taken the place of the section
   «L'altezza del verdetto» by then);
 - **after 43** — `doc/guide/temi.md` into `temi.md`, `temi-costumi.md` and `temi-icone.md`: the costume specs

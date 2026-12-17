@@ -30,7 +30,7 @@
  *   2026-11-01), and the block says so.
  * - A commitment is a recorded series or instalment plan, never inferred; a `debt` row naming a loan
  *   belongs to the loan only.
- * - Every cut is written in the text the model reads (the silent-cap rule, doc/guide/assistente.md).
+ * - Every cut is written in the text the model reads (the silent-cap rule, doc/guide/assistente-contesto.md § Prompt builders).
  */
 
 import type { Expense, ExpenseCategory, ExpenseType, RecurrenceFrequency } from '@/types/expenses';
