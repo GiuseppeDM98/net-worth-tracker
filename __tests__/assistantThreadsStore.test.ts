@@ -4,7 +4,8 @@
  * `where`, `orderBy`, `startAfter`/`startAt` (a document snapshot) and `limit`.
  *
  * Seen RED on purpose: the cursor written as `startAt` printed the page's last thread twice — the
- * second page held 11 threads, not 10.
+ * second page held 11 threads, not 10. The amount a budget card wrote (2026-12-16) was seen RED with its spread
+ * dropped from `mapProposals` (redone 2026-12-17).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

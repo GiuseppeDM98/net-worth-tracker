@@ -469,7 +469,6 @@ commit of its own:
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 08 | [Budget review, the card](ESP-08-revisione-budget-card.md) | Opus 5.5 · medium | M | implemented (2026-12-16) |
 | 09 | [Budget review, the invites](ESP-09-revisione-budget-inviti.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 1 decisione |
 | 10 | [The AI's note, the rule](ESP-10-nota-ai-regola.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
 | 11 | [The AI's note, written](ESP-11-nota-ai-scrittura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
@@ -645,7 +644,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The line for prompt 07 and prompt 08
 
-`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 08–21, poi 23–71`
+`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 09–21, poi 23–71`
 
 The adversarial reading of the specs together (prompt 07) passed on 2026-12-06: 896 findings accepted on the 71
 specs and 33 decisions of the owner (113–145), each written into its spec and into § 3. Prompt 08

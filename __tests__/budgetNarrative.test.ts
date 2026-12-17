@@ -3,6 +3,9 @@
  * answers «sto rispettando il budget?» and the reading line of every tile. Pure; chartService's
  * Firebase chain is mocked exactly like __tests__/cashflowNarrative.test.ts does. Expectations
  * are written the way the screen prints them (nbsp flattened, four-digit amounts ungrouped).
+ *
+ * The yearly review card's sentences (2026-12-16) were seen RED with `gone` and `exists` swapped (redone
+ * 2026-12-17).
  */
 
 import { describe, expect, it, vi } from 'vitest';
