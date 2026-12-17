@@ -37,8 +37,8 @@
   Europe/Rome; `payoff`, `outside`, `edge` add a payoff, a row «Fuori dal budget» and the two rows beside midnight).
 - **Suites to run after a change here**: the four above, `budgetReviewService`, `budgetHistory`, `budgetHistoryService`,
   `budgetService` and `useBudgetConfig` for the data, plus `budgetUtils`, `negativeIncome` and `spendingReview`
-  (the two thresholds are imported from it), and for the Assistente's mode the suites of § L'Assistente › Tests,
-  under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
+  (the two thresholds are imported from it), for the Assistente's mode the suites of § L'Assistente › Tests and for
+  the card those of § La card › Tests, under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
 
 ## La regola
 
@@ -210,7 +210,10 @@ other answer stay Markdown. They are the only cards of the Assistente that are n
   calls share one read, and the second whole-document save would drop the first card's change.
 - **«Modifica»** opens a `MoneyField` on the card, seeded with the target («Nuovo importo al mese» / «all'anno»); an
   empty or non-positive amount keeps «Conferma» disabled with «Scrivi un importo maggiore di zero.»; «Annulla»
-  closes it and the proposed amount is back. The amount written is rounded to cents.
+  closes it and the proposed amount is back. The amount written is rounded to cents. The field and «Annulla» stay
+  under a refusal (2026-12-17): the amount typed may be what is refused — a raise typed on a cut whose allocation is
+  already over the ceiling reads `invalid-before` —, and another amount, or «Annulla», is the way out; until that
+  day the refusal hid both and left the card on «Ignora» until a reload.
 - **The outcome** is `proposals['budget:N']` on the message (N the card's rank in the table): `written` with
   `writtenIds` (the item's id, or the new item's UUID) and `amount` (what was written, the typed one after
   «Modifica»), or `ignored`. A reload reads «Budget portato a 450 € al mese» / «Budget creato: 180 € al mese»
@@ -222,14 +225,19 @@ other answer stay Markdown. They are the only cards of the Assistente that are n
 - **The demo and a co-owner**: the Assistente is locked in the demo, so the card is never drawn there; its buttons
   keep the goal card's demo guard. A co-owner confirms on the owner's document (`firestore.rules`, `budgets`).
 - **Tests**: `__tests__/budgetReviewAnswer.dom.test.tsx` (preview, write, «Modifica», «Ignora», refusals, the chain,
-  the outcome after a reload), the review's cases in `assistantStreamingResponse.test.tsx`, `budgetNarrative.test.ts`,
-  `assistantThreadsStore.test.ts` and `assistantMessageRoute.test.ts`; each seen red with its mutation on 2026-12-16.
+  the outcome after a reload, the demo, a message with a local id, the cents), the review's cases in
+  `assistantStreamingResponse.test.tsx` (the Markdown until the chunk arrives), `budgetNarrative.test.ts`,
+  `assistantThreadsStore.test.ts` and `assistantMessageRoute.test.ts`; each seen red with its mutation, written in the
+  file's header (2026-12-16, redone 2026-12-17).
 
 ## Per-page blind spots
 
 - **An old review's cards refuse by themselves** once the amounts moved: a budget edited in the Budget tab after the
   review reads `changed`, a category budgeted meanwhile `exists`; the card never recomputes the review — a new
   review does (2026-12-16).
+- **One confirmation per card**: no «Conferma tutte» (2026-12-05: each change is read and confirmed on its own), no
+  undoing a written card from the conversation (the Budget tab edits it), no change of a budget's period from the
+  card («Modifica» changes the amount only; the seasonal sentence advises, § La regola).
 - **A Budget tab open in another window** overwrites a card's write with its next autosave
   (doc/guide/cashflow-budget.md § Per-page blind spots).
 - **Under `next dev` the first «Conferma» after a cold start can lose its outcome**: the budget is written, the

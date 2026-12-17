@@ -163,7 +163,7 @@ function BudgetReviewProposalCard({ card, index }: BudgetReviewProposalCardProps
   };
 
   const chip = card.kind === 'new' ? 'Nuovo budget' : card.period === 'monthly' ? 'Mensile' : 'Annuale';
-  const showButtons = persisted === undefined && !interrupted && refusal === null;
+  const canAnswer = persisted === undefined && !interrupted;
 
   return (
     <motion.div
@@ -187,7 +187,9 @@ function BudgetReviewProposalCard({ card, index }: BudgetReviewProposalCardProps
       {card.comment && <p className="mt-1.5 text-[13px] leading-[1.45] text-muted-foreground">{card.comment}</p>}
       {ceilingLine && <p className="mt-2 text-[13px] leading-[1.45] text-foreground">{ceilingLine}</p>}
 
-      {editing && showButtons && (
+      {/* The field stays open under a refusal: the amount typed may be what is refused (a raise on an allocation
+          already over the ceiling), and typing another one is the way out (2026-12-17). */}
+      {editing && canAnswer && (
         <div className="mt-3 max-w-xs">
           <MoneyField
             id={`budget-review-${messageId}-${index}`}
@@ -212,6 +214,11 @@ function BudgetReviewProposalCard({ card, index }: BudgetReviewProposalCardProps
         ) : refusal ? (
           <>
             <p className="w-full text-[13px] leading-[1.45] text-warning-foreground">{describeBudgetReviewRefusal(refusal, card.period)}</p>
+            {editing && (
+              <Button variant="outline" size="sm" className={CARD_BUTTON_CLASS} onClick={handleEdit}>
+                Annulla
+              </Button>
+            )}
             <Button variant="ghost" size="sm" className={CARD_BUTTON_CLASS} onClick={handleIgnore}>
               <X className="h-4 w-4" aria-hidden="true" />
               Ignora

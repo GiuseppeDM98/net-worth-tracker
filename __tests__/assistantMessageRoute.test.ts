@@ -1,6 +1,9 @@
 /**
  * PATCH /api/ai/assistant/threads/[threadId]/messages/[messageId] — the outcome of one card of an
  * assistant message: who may write it, which bodies are refused, what the store is asked.
+ *
+ * The budget card's outcome (2026-12-16) was seen RED with the key's regex left without `budget` (redone
+ * 2026-12-17).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';

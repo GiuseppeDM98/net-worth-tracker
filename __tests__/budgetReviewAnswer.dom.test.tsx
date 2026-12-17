@@ -3,6 +3,13 @@
  * previews its proposal against the live configuration, writes ONE change on «Conferma» after re-reading the
  * document (saved whole, with every setting it held), takes another amount after «Modifica», sets the proposal
  * aside on «Ignora», and stores its outcome on the message. Invented budgets and round figures.
+ *
+ * Seen RED (2026-12-16, redone 2026-12-17), one mutation each: the ceiling sentence shown whatever the preview;
+ * `reviewedYear` left out of the save; `card.target` written whatever was typed; the save called on «Ignora»;
+ * the proposal applied without re-reading, and `writeBudgetReviewCard` called outside the chain; `card.target`
+ * read on a written card. Since 2026-12-17: the field hidden under a refusal (shown only with `refusal === null`,
+ * the card stuck on «Ignora»), and «Annulla» dropped there; `isDemo` dropped from the disabled «Conferma»; the
+ * interrupted line dropped; `roundToCents` dropped from the amount written.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +18,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-const { getBudgetConfigMock, saveBudgetConfigMock, patchMock, toastSuccessMock, toastErrorMock } = vi.hoisted(() => ({
+const { getBudgetConfigMock, saveBudgetConfigMock, patchMock, toastSuccessMock, toastErrorMock, demo } = vi.hoisted(() => ({
+  demo: { on: false },
   getBudgetConfigMock: vi.fn(),
   saveBudgetConfigMock: vi.fn(),
   patchMock: vi.fn(),
@@ -21,7 +29,7 @@ const { getBudgetConfigMock, saveBudgetConfigMock, patchMock, toastSuccessMock, 
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'owner-1' }) }));
-vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => false }));
+vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => demo.on }));
 vi.mock('@/lib/services/budgetService', () => ({ getBudgetConfig: getBudgetConfigMock, saveBudgetConfig: saveBudgetConfigMock }));
 vi.mock('@/components/assistant/MessageIdContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/assistant/MessageIdContext')>()),
@@ -32,6 +40,7 @@ vi.mock('sonner', () => ({ toast: { success: toastSuccessMock, error: toastError
 import { BudgetReviewAnswer } from '@/components/assistant/BudgetReviewAnswer';
 import { MessageIdProvider } from '@/components/assistant/MessageIdContext';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { PROPOSAL_INTERRUPTED_LINE } from '@/lib/utils/expenseProposal';
 import type { BudgetConfig, BudgetItem } from '@/types/budget';
 import type { AssistantBudgetReview, AssistantBudgetReviewCard, AssistantMessage, AssistantProposalState } from '@/types/assistant';
 
@@ -100,6 +109,7 @@ async function settled(container: HTMLElement, index = 0) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  demo.on = false;
   stored = config([FOOD, HOME, GIFTS]);
   getBudgetConfigMock.mockImplementation(async () => {
     await tick();
@@ -209,6 +219,45 @@ describe('BudgetReviewAnswer — «Modifica»', () => {
     expect(saveBudgetConfigMock.mock.calls[0][1]).toEqual([{ ...FOOD, amount: 450 }, HOME, GIFTS]);
     await waitFor(() => expect(recordProposal).toHaveBeenCalledWith('budget:0', { status: 'written', writtenIds: ['item-food'], amount: 450 }));
   });
+
+  it('writes the typed amount rounded to cents', async () => {
+    const user = userEvent.setup();
+    const { container, recordProposal } = renderReview([RAISE]);
+    await settled(container);
+    await user.click(button(card(container, 0), 'Modifica') as HTMLButtonElement);
+    const field = screen.getByLabelText('Nuovo importo al mese') as HTMLInputElement;
+    await user.clear(field);
+    await user.type(field, '450,555');
+    await user.click(button(card(container, 0), 'Conferma') as HTMLButtonElement);
+    await waitFor(() => expect(saveBudgetConfigMock).toHaveBeenCalledTimes(1));
+    expect(saveBudgetConfigMock.mock.calls[0][1][0].amount).toBe(450.56);
+    await waitFor(() => expect(recordProposal).toHaveBeenCalledWith('budget:0', { status: 'written', writtenIds: ['item-food'], amount: 450.56 }));
+  });
+
+  it('keeps the field and «Annulla» under a refusal the typed amount causes, and lets another amount through', async () => {
+    const user = userEvent.setup();
+    stored = config([FOOD, HOME, GIFTS], 1200); // 1400 € of monthly budgets over a 1200 € ceiling: a cut passes, a raise is refused
+    const { container } = renderReview([CUT]);
+    await settled(container);
+    await user.click(button(card(container, 0), 'Modifica') as HTMLButtonElement);
+    const field = screen.getByLabelText('Nuovo importo al mese') as HTMLInputElement;
+    await user.clear(field);
+    await user.type(field, '1100');
+    expect(textOf(card(container, 0))).toContain('I budget mensili superano già il tetto del mese');
+    expect(screen.getByLabelText('Nuovo importo al mese')).toBeDefined();
+    expect(button(card(container, 0), 'Annulla')).toBeDefined();
+
+    await user.clear(field);
+    await user.type(field, '950');
+    expect(textOf(card(container, 0))).not.toContain('superano già il tetto');
+    expect(button(card(container, 0), 'Conferma')?.disabled).toBe(false);
+
+    await user.clear(field);
+    await user.type(field, '1100');
+    await user.click(button(card(container, 0), 'Annulla') as HTMLButtonElement);
+    expect(screen.queryByLabelText('Nuovo importo al mese')).toBeNull();
+    expect(button(card(container, 0), 'Conferma')?.disabled).toBe(false);
+  });
 });
 
 describe('BudgetReviewAnswer — «Ignora»', () => {
@@ -219,6 +268,8 @@ describe('BudgetReviewAnswer — «Ignora»', () => {
     expect(recordProposal).toHaveBeenCalledWith('budget:0', { status: 'ignored' });
     expect(patchMock).toHaveBeenCalledWith(expect.objectContaining({ key: 'budget:0', state: { status: 'ignored' } }));
     expect(textOf(card(container, 0))).toContain('Proposta ignorata');
+    // A save started on the click would land a few ticks later: wait for it before saying there was none.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(saveBudgetConfigMock).not.toHaveBeenCalled();
   });
 });
@@ -276,6 +327,28 @@ describe('BudgetReviewAnswer — a proposal that no longer applies', () => {
     await queryClient.refetchQueries({ queryKey: queryKeys.budgetConfig.byOwner('owner-1') });
     await settled(container);
     expect(textOf(card(container, 0))).not.toContain('oggi è 500 € al mese');
+  });
+});
+
+describe('BudgetReviewAnswer — where nothing can be written', () => {
+  it('keeps «Conferma» disabled in the demo, says why to a screen reader, and never saves', async () => {
+    demo.on = true;
+    const { container, queryClient } = renderReview([RAISE]);
+    // The configuration read first: only the demo may keep «Conferma» disabled then.
+    await waitFor(() => expect(queryClient.getQueryData(queryKeys.budgetConfig.byOwner('owner-1'))).toBeDefined());
+    const confirm = screen.getByRole('button', { name: 'Conferma — non disponibile in modalità demo' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    await tick();
+    expect(saveBudgetConfigMock).not.toHaveBeenCalled();
+    expect(card(container, 0)).toBeDefined();
+  });
+
+  it('offers no button on a message that never received its server id, and says so', async () => {
+    const { container } = renderReview([RAISE], { messageId: 'local-1' });
+    await waitFor(() => expect(getBudgetConfigMock).toHaveBeenCalled());
+    expect(textOf(card(container, 0))).toContain(PROPOSAL_INTERRUPTED_LINE);
+    expect(card(container, 0).querySelectorAll('button')).toHaveLength(0);
   });
 });
 
