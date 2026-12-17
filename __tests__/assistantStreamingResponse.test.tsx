@@ -179,8 +179,8 @@ describe('AssistantStreamingResponse — the cards of a message', () => {
   });
 });
 
-// The line under an answer (2026-11-12): how the message was read, « · cambia» on the last answer
-// alone. Seen RED with `changeableMessageId` ignored (a «cambia» under every answer).
+// The yearly budget review (2026-12-16): its table drawn as cards in place of the Markdown, the Markdown until the
+// chunk arrives. Seen RED with the Markdown rendered beside the cards, and (2026-12-17) with no fallback.
 describe('AssistantStreamingResponse — the yearly budget review', () => {
   const REVIEW: AssistantBudgetReview = {
     year: 2025,
@@ -194,8 +194,10 @@ describe('AssistantStreamingResponse — the yearly budget review', () => {
   // The Markdown carries a decoy the table does not: it must leave once the cards are drawn.
   const CONTENT = 'Testo Markdown ornitorinco.\n\n**Alimentari Okapi** — Da 400 € a 460 € al mese.';
 
-  it('draws the verdict, the two cards and the closing lines in place of the Markdown', async () => {
+  it('shows the Markdown until the chunk arrives, then the verdict, the two cards and the closing lines in its place', async () => {
+    // The first review of the file: the chunk is not in memory yet, so the first render is the fallback.
     const { container } = renderMessages([assistant(CONTENT, { mode: 'budget_review', budgetReview: REVIEW })]);
+    expect(container.textContent).toContain('ornitorinco');
     await waitFor(() => expect(keys(container)).toEqual(['budget:0', 'budget:1']));
     expect(container.textContent).toContain(REVIEW.verdict);
     expect(container.textContent).toContain('Riga di chiusura fenicottero.');
@@ -214,6 +216,8 @@ describe('AssistantStreamingResponse — the yearly budget review', () => {
   });
 });
 
+// The line under an answer (2026-11-12): how the message was read, « · cambia» on the last answer
+// alone. Seen RED with `changeableMessageId` ignored (a «cambia» under every answer).
 describe('AssistantStreamingResponse — «Ho letto: … · cambia»', () => {
   const OCTOBER: AssistantRouteReading = {
     route: { intent: 'month_analysis', period: { kind: 'month', year: 2026, month: 10 }, webSearch: false, confidence: 0.9 },
