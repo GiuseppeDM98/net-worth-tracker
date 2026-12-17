@@ -841,3 +841,13 @@ export function describeBudgetReviewRefusal(result: Exclude<BudgetReviewApplyRes
 export function describeBudgetReviewWritten(kind: 'change' | 'new', amount: number, period: BudgetPeriod): string {
   return kind === 'new' ? `Budget creato: ${euro(amount)} ${perPeriod(period)}` : `Budget portato a ${euro(amount)} ${perPeriod(period)}`;
 }
+
+/** The invite's sentence — the Budget tab's tile and the Assistente's card. */
+export function describeBudgetReviewInvite(year: number): string {
+  return `Il ${year} è chiuso: l'Assistente rilegge le spese dell'anno e propone, budget per budget, che cosa alzare e che cosa abbassare. Ogni proposta la confermi tu.`;
+}
+
+/** The yearly email's line: it leaves before the window opens, so it names the day. */
+export function describeBudgetReviewEmailLine(year: number): string {
+  return `Dal 4 gennaio puoi rivedere i budget sul ${year} con l'Assistente: l'invito ti aspetta in Cashflow › Budget.`;
+}

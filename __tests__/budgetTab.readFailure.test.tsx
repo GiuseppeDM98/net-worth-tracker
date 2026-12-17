@@ -42,7 +42,7 @@ import { BudgetTab } from '@/components/cashflow/BudgetTab';
 
 function renderTab() {
   return render(
-    <BudgetTab categories={[]} categoriesLoading={false} categoriesFailed={false} historyStartYear={2025} userId="owner-1" active />,
+    <BudgetTab categories={[]} categoriesLoading={false} categoriesFailed={false} historyStartYear={2025} userId="owner-1" active assistantShown={false} />,
   );
 }
 

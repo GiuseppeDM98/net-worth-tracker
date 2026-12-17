@@ -23,6 +23,11 @@
  * trade). `resetFixture` deletes every trade but the baseline, the instruments a card created
  * (ticker `E2E…`) and puts Alfa back at 10. The specs route the quote and the rate: no test reaches
  * Yahoo or Frankfurter.
+ *
+ * The yearly budget review's invites (2026-12-17): a `FakeAnswer` may carry the review's table (`budgetReview`,
+ * stored on the answer and sent with `done`) and `beforeAnswer`, what the route does before `done` — marking the
+ * year on `budgets/{UID}`. `plantReviewBudgets` writes two budgets on the fixture's categories, the year not
+ * reviewed; the specs delete the document themselves.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -318,9 +323,16 @@ export function followUpsBlock(followUps: string[]): string {
  * Writes the thread and one exchange in it, as the route does; returns the assistant message's id.
  * The answer stores `routeReading` like the route; `reading: null` plants a message saved before
  * the router (no reading, the register mode). Outside Registra the text is stored without its
- * tail block and `followUps` on the message, as the route stores them.
+ * tail block and `followUps` on the message, as the route stores them. `extra` is spread on the assistant message
+ * (the yearly budget review's `budgetReview` table, 2026-12-17).
  */
-export async function plantExchange(userContent: string, assistantContent: string, reading: FakeReading | null = REGISTER_READING, followUps: string[] = []): Promise<string> {
+export async function plantExchange(
+  userContent: string,
+  assistantContent: string,
+  reading: FakeReading | null = REGISTER_READING,
+  followUps: string[] = [],
+  extra: Record<string, unknown> = {},
+): Promise<string> {
   const db = await admin();
   const now = new Date();
   messageSerial += 1;
@@ -341,6 +353,7 @@ export async function plantExchange(userContent: string, assistantContent: strin
     userId: UID, role: 'assistant', content: withoutTail(assistantContent, mode), mode, monthContext: null, webSearchUsed: false, createdAt: now,
     ...(reading ? { routeReading: reading } : {}),
     ...(followUps.length && mode !== 'register' ? { followUps } : {}),
+    ...extra,
   });
   return assistantId;
 }
@@ -363,6 +376,10 @@ export interface FakeAnswer {
   followUps?: string[];
   /** `status` events sent before the text ('searching', 'writing', 'saving'). */
   statuses?: string[];
+  /** The yearly budget review's table, stored on the answer and carried by `done` as the route does. */
+  budgetReview?: unknown;
+  /** What the real server does before `done` leaves — for a review, marking the year on `budgets/{uid}`. */
+  beforeAnswer?: () => Promise<void>;
 }
 
 /**
@@ -386,8 +403,10 @@ export async function installFakeStream(
     const reading: FakeReading = body.route
       ? { route: { ...body.route, confidence: 1 }, source: body.routeCarried ? 'carried' : 'override' }
       : typeof answer === 'string' ? REGISTER_READING : answer.reading;
-    const messageId = await plantExchange(body.prompt, content, reading, followUps);
+    const budgetReview = typeof answer === 'string' ? undefined : answer.budgetReview;
+    const messageId = await plantExchange(body.prompt, content, reading, followUps, budgetReview ? { budgetReview } : {});
     recorder.messageIds.push(messageId);
+    if (typeof answer !== 'string' && answer.beforeAnswer) await answer.beforeAnswer();
     const mode = modeOf(reading);
     const statuses = typeof answer === 'string' ? [] : answer.statuses ?? [];
     const events = [
@@ -405,6 +424,7 @@ export async function installFakeStream(
       {
         type: 'done', threadId: THREAD_ID, messageId, webSearchUsed: false,
         content: withoutTail(content, mode), followUps: mode === 'register' ? [] : followUps,
+        ...(budgetReview ? { budgetReview } : {}),
       },
     ];
     await route.fulfill({
@@ -458,3 +478,74 @@ export function questionBlock(question: { id: string; text: string; options: { v
 
 /** The question card of a block, by its question id. */
 export const questionCard = (page: Page, questionId: string) => page.locator(`[data-question-card="${questionId}"]`);
+
+// ─── The yearly budget review's invites (2026-12-17, doc/guide/revisione-budget.md § Gli inviti) ───
+
+export const REVIEW_FOOD_ITEM = 'e2e-rev-cibo';
+export const REVIEW_HEALTH_ITEM = 'e2e-rev-salute';
+/** How the router reads the invite's message: the route the page sends with it, carried as the server stores it. */
+export const REVIEW_READING: FakeReading = {
+  route: { intent: 'budget_review', period: { kind: 'year', year: 2025 }, webSearch: false, confidence: 1 },
+  source: 'override',
+};
+/** A review of 2025 as the server stores it: two changes, on the two planted budgets, by code. */
+export const REVIEW_TABLE = {
+  year: 2025,
+  verdict: 'Nel 2025 due budget su due chiedono un altro importo.',
+  closing: [],
+  cards: [
+    {
+      ref: 'b1', kind: 'change', label: 'Cibo', period: 'monthly', target: 460, move: 'Da 400 € a 460 € al mese',
+      reason: 'Hai speso più di 400 € in 8 mesi su 12.', itemId: REVIEW_FOOD_ITEM, currentAmount: 400, direction: 'raise',
+    },
+    {
+      ref: 'b2', kind: 'change', label: 'Salute', period: 'monthly', target: 80, move: 'Da 100 € a 80 € al mese',
+      reason: 'Non hai mai superato 80 € in un mese.', itemId: REVIEW_HEALTH_ITEM, currentAmount: 100, direction: 'lower',
+    },
+  ],
+};
+
+/**
+ * `budgets/{UID}` with two monthly category budgets (Cibo 400 €, Salute 100 €) and a 1000 € ceiling, the closed
+ * year NOT reviewed: the invites' state between 4 January and the end of February.
+ */
+export async function plantReviewBudgets(): Promise<void> {
+  const db = await admin();
+  await db.collection('budgets').doc(UID).set({
+    userId: UID,
+    overallMonthlyAmount: 1000,
+    alertsEnabled: true,
+    items: [
+      { id: REVIEW_FOOD_ITEM, kind: 'expense', scope: 'category', period: 'monthly', categoryId: FOOD_ID, categoryName: 'Cibo', amount: 400, order: 0 },
+      { id: REVIEW_HEALTH_ITEM, kind: 'expense', scope: 'category', period: 'monthly', categoryId: HEALTH_ID, categoryName: 'Salute', amount: 100, order: 1 },
+    ],
+    updatedAt: new Date(),
+  });
+}
+
+export async function removeReviewBudgets(): Promise<void> {
+  const db = await admin();
+  await db.collection('budgets').doc(UID).delete();
+}
+
+/** What the real route does before `done` of a review: the year marked on `budgets/{UID}`. */
+export async function markReviewed(year = 2025): Promise<void> {
+  const db = await admin();
+  await db.collection('budgets').doc(UID).set({ userId: UID, reviewedYear: year, updatedAt: new Date() }, { merge: true });
+}
+
+/** The stored budgets: the items' amounts by id and `reviewedYear`. */
+export async function storedBudgets(): Promise<{ amounts: Record<string, number>; reviewedYear: unknown }> {
+  const db = await admin();
+  const data = (await db.collection('budgets').doc(UID).get()).data() ?? {};
+  const items = (data.items ?? []) as { id: string; amount: number }[];
+  return { amounts: Object.fromEntries(items.map((item) => [item.id, item.amount])), reviewedYear: data.reviewedYear };
+}
+
+/** The review's answer as the fake stream gives it: the table, the year marked before `done`. */
+export const reviewAnswer = (): FakeAnswer => ({
+  text: 'Nel 2025 due budget su due chiedono un altro importo.',
+  reading: REVIEW_READING,
+  budgetReview: REVIEW_TABLE,
+  beforeAnswer: () => markReviewed(2025),
+});

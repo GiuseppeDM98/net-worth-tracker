@@ -382,7 +382,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   «Non tracciato», the percent kind with the comma — the memory rows' `toFixed` retired with it).
 - **Rows, not chips, inside a tile**: `AssistantPromptRows` renders the four suggestions of an empty chat
   (`buildEmptyChatSuggestions`, `lib/utils/assistantChatNarrative.ts`: from what the account holds — no payload yet,
-  nothing, assets only, a cashflow —, the first bold; `?mode=registra` puts the three register rows first; four
+  nothing, assets only, a cashflow —, the first bold; `?mode=registra` puts the three register rows first;
+  `?revisione=budget` sends the yearly review once; the empty chat's invite card above the suggestions
+  (doc/guide/revisione-budget.md § Gli inviti); four
   `Skeleton` rows while the Panoramica payload loads) and the follow-ups; a row is `min-h-11` below `desktop:`. A
   suggestion only WRITES the composer (a register row is a sentence to finish), the caret at the end, and sends
   nothing; a follow-up is the model's next question (§ The answer's tail, 2026-11-25) or one of Registra's starters

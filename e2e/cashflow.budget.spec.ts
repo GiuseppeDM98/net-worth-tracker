@@ -56,7 +56,23 @@ async function removeDecoyRows(page: Page) {
   }
 }
 
+/**
+ * Marks the closed Italian year as reviewed before the page reads the budgets: between 4 January and the end of
+ * February the yearly review's invite would otherwise join the tab once a row exists. Only the two fields are
+ * written (`updateMask`), and the app's own autosave carries `reviewedYear` along.
+ */
+async function markClosedYearReviewed() {
+  const closedYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).slice(0, 4)) - 1;
+  const res = await fetch(`${FIRESTORE}/budgets/test-user-1?updateMask.fieldPaths=userId&updateMask.fieldPaths=reviewedYear`, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { userId: { stringValue: 'test-user-1' }, reviewedYear: { integerValue: String(closedYear) } } }),
+  });
+  expect(res.ok).toBe(true);
+}
+
 test.beforeEach(async ({ page }) => {
+  await markClosedYearReviewed();
   await openBudget(page);
   await removeDecoyRows(page);
 });

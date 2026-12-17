@@ -9,8 +9,8 @@ import { getBudgetConfig } from '@/lib/services/budgetService';
  *
  * `staleTime: 0`: the CURRENT document is the point — the Budget tab's form replaces it whole, the yearly
  * review's card re-reads it before it writes. Writers: the tab's autosave (sets this key), the review's card
- * (invalidates it), the server when a review is answered (`reviewedYear` only; no client invalidates this key
- * on that answer as of 2026-12-17, so a reader mounted before it keeps the unmarked copy until its next read).
+ * (invalidates it), the server when a review is answered (`reviewedYear` only; the Assistente's streaming hook
+ * invalidates this key on a `done` that carries the review's table, so the invites read the mark again).
  */
 export function budgetConfigQueryOptions(ownerId: string) {
   return {
