@@ -226,6 +226,36 @@ describe('useAssistantStreaming — the reading of a turn', () => {
     expect(assistant?.budgetReview).toEqual(TABLE);
   });
 
+  // The invites read `reviewedYear` again once the server marked it (2026-12-17).
+  // Seen RED with the invalidation made whatever the event: the `done` without a table invalidated the key too.
+  it('a `done` with a review table invalidates the budget configuration; one without leaves it', async () => {
+    const TABLE: AssistantBudgetReview = { year: 2025, verdict: 'Nel 2025 i budget hanno tenuto: nessuno da cambiare.', closing: [], cards: [] };
+    const budgetKey = queryKeys.budgetConfig.byOwner('owner-1');
+    const invalidated = (spy: ReturnType<typeof vi.spyOn>) =>
+      spy.mock.calls.some(([filters]: unknown[]) => JSON.stringify((filters as { queryKey?: unknown })?.queryKey) === JSON.stringify(budgetKey));
+
+    authenticatedFetchMock.mockImplementation(async () => sseResponse([
+      { type: 'meta', threadId: 'thread-1', title: 'Revisione budget · 2025' },
+      { type: 'text', text: 'La revisione.' },
+      { type: 'done', threadId: 'thread-1', messageId: 'msg-1', webSearchUsed: false, content: 'La revisione.', followUps: [], budgetReview: TABLE },
+    ]));
+    const withTable = setup();
+    const withTableSpy = vi.spyOn(withTable.queryClient, 'invalidateQueries');
+    await act(async () => {
+      await withTable.result.current.submit('Rivediamo i budget del 2025.');
+    });
+    expect(invalidated(withTableSpy)).toBe(true);
+
+    authenticatedFetchMock.mockImplementation(async () => sseResponse(REGISTER_STREAM));
+    const without = setup();
+    const withoutSpy = vi.spyOn(without.queryClient, 'invalidateQueries');
+    await act(async () => {
+      await without.result.current.submit();
+    });
+    expect(withoutSpy).toHaveBeenCalled();
+    expect(invalidated(withoutSpy)).toBe(false);
+  });
+
   it('«Rigenera» re-sends the route that was passed', async () => {
     authenticatedFetchMock.mockImplementation(async () => sseResponse(stream(null, 'error')));
     const { result } = setup();

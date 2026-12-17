@@ -5,7 +5,7 @@
  * are written the way the screen prints them (nbsp flattened, four-digit amounts ungrouped).
  *
  * The yearly review card's sentences (2026-12-16) were seen RED with `gone` and `exists` swapped (redone
- * 2026-12-17).
+ * 2026-12-17); the invites' two sentences (2026-12-17) with their bodies swapped.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -54,6 +54,8 @@ import {
   describeBudgetReviewTooEarly,
   describeBudgetReviewVerdict,
   describeBudgetReviewWritten,
+  describeBudgetReviewInvite,
+  describeBudgetReviewEmailLine,
   describeDailyCaption,
   describeHistory,
   describeOverCaption,
@@ -901,5 +903,14 @@ describe('the yearly review sentences', () => {
     expect(flatten(describeBudgetReviewWritten('change', 450, 'monthly'))).toBe('Budget portato a 450 € al mese');
     expect(flatten(describeBudgetReviewWritten('new', 180, 'monthly'))).toBe('Budget creato: 180 € al mese');
     expect(flatten(describeBudgetReviewWritten('new', 600, 'annual'))).toBe("Budget creato: 600 € all'anno");
+  });
+
+  it('invites the review of the closed year: the tile and the card, and the yearly email that names the day', () => {
+    expect(describeBudgetReviewInvite(2026)).toBe(
+      "Il 2026 è chiuso: l'Assistente rilegge le spese dell'anno e propone, budget per budget, che cosa alzare e che cosa abbassare. Ogni proposta la confermi tu.",
+    );
+    expect(describeBudgetReviewEmailLine(2026)).toBe(
+      "Dal 4 gennaio puoi rivedere i budget sul 2026 con l'Assistente: l'invito ti aspetta in Cashflow › Budget.",
+    );
   });
 });

@@ -116,9 +116,14 @@ async function plantScheduledExpense(): Promise<void> {
   expect(res.ok).toBe(true);
 }
 
-/** The base account has no budget document: a ceiling of 1000 € is written whole, and deleted after. */
+/**
+ * The base account has no budget document: a ceiling of 1000 € is written whole, and deleted after. The closed
+ * Italian year is written as reviewed: between 4 January and the end of February the yearly review's invite
+ * stays out of this suite.
+ */
 async function plantCeiling(): Promise<void> {
   const now = new Date().toISOString();
+  const closedYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).slice(0, 4)) - 1;
   const res = await fetch(`${FIRESTORE}/budgets/${USER_ID}`, {
     method: 'PATCH',
     headers: OWNER,
@@ -128,6 +133,7 @@ async function plantCeiling(): Promise<void> {
         items: { arrayValue: {} },
         overallMonthlyAmount: { doubleValue: 1000 },
         alertsEnabled: { booleanValue: true },
+        reviewedYear: { integerValue: String(closedYear) },
         updatedAt: { timestampValue: now },
       },
     }),

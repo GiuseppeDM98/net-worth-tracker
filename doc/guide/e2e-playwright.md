@@ -349,7 +349,16 @@
   sentence is read as a registration with no mode to enter. Two things the fake does NOT do: it emits no `context`
   event, so after a faked analysis the verdict stays a skeleton (the real route sends the bundle, `stream/route.ts`);
   and its `done` says `webSearchUsed: false`, which the line reads over the reading's `webSearch` — no « · con
-  ricerca web» on a faked answer. The Assistente page needs the key
+  ricerca web» on a faked answer. Since 2026-12-17 (the yearly budget review's invites,
+  `e2e/assistant.budget-review{,.mobile}.spec.ts`) a `FakeAnswer` may carry `budgetReview` — the review's table, stored
+  on the answer (`plantExchange`'s fifth parameter `extra`) and carried by `done` as the route does — and
+  `beforeAnswer`, what the route does before `done` (here `markReviewed`: `reviewedYear` on `budgets/test-user-1`);
+  `plantReviewBudgets`, `REVIEW_TABLE` and `reviewAnswer` are the review's fixture. Those specs freeze the page on a
+  PAST window (15 January 2026, 15 March outside it, as the Hall of Fame spec freezes September) and the session holds
+  there too; the client's Firestore only logs «Detected an update time that is in the future». Every OTHER fixture
+  that plants an expense budget writes `reviewedYear` of the closed Italian year (the census seed,
+  `e2e/cashflow.budget.spec.ts`, `e2e/mobile-composition.cashflow.mobile.spec.ts`): with the real clock, between 4
+  January and the end of February, the invite would otherwise grow under them. The Assistente page needs the key
   in `.env.local` to render its composer at all (`openAssistant` says so in its failure message). A spec with
   independent tests is NOT `serial`: the first red would skip the rest, and one mutation run could not show three reds.
 - **Locators — the controls are not buttons** (2026-08-28: read the failure's page snapshot before guessing a second

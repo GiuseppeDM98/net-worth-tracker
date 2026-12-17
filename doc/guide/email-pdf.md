@@ -114,6 +114,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`previousEqualsYoy`) because there the two baselines are the same window and every figure in it
   is already printed above (The One-Tile-One-Question Rule). The old «Confronti» table printed both
   columns unconditionally.
+- **The yearly email invites the budget review** (2026-12-17, doc/guide/revisione-budget.md § Gli inviti): the tile
+  «Revisione dei budget» (`buildBudgetReviewTile`, scope the year, right after the budget tile's slot) says «Dal 4
+  gennaio puoi rivedere i budget sul 2025 con l'Assistente: l'invito ti aspetta in Cashflow › Budget.» — the email
+  leaves on 1–3 January, before the invites show. Three conditions, read by `readBudgetReviewInviteYear` into
+  `MonthlyEmailData.budgetReviewYear`: the account holds an expense budget above 0 € and the year is not reviewed
+  (`budgetReviewEmailYear` on the raw `budgets/{uid}`), the Assistente is reachable (the flag not `'false'`,
+  `ANTHROPIC_API_KEY` set), and today lies between 1 January and the end of February with the email's year the
+  closed one («Invia ora» sends the closed year on any day). Never the monthly email; a failed read is logged and the
+  email leaves without it; the AI comment and the PDF never see the field.
 - **The class labels are the app's** (`ASSET_CLASS_LABELS` from `allocationUtils`): the local copy
   that used to live in `monthlyEmailService.ts` said «Crypto» and «Materie prime» where every screen
   says «Criptovalute» and «Materie Prime».
@@ -302,6 +311,9 @@ PDF half seen from inside the section, this is the recipe for both surfaces.
 
 ## Per-page blind spots
 
+- **The yearly email is 411 px wide in a 390 px window** (seen 2026-12-17, rendered in Chromium before and after the
+  budget review's tile, identical): the shell's header table sets the width, not a tile. Not fixed; a phone client
+  scales the message to fit.
 - **Storico's growth in a yearly PDF is from the year's first snapshot** (2026-12-04): it describes the rows printed under it;
   the year-over-year row below opens on the previous December, so the two figures differ by January's change.
 - **An email with an AI comment reads the cashflow twice** (2026-11-07): the bundle on its window and the CASHFLOW 12

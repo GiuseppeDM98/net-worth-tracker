@@ -5,7 +5,7 @@
 > review's sentences at the end of `lib/utils/budgetNarrative.ts` (§ «Revisione annuale»). The Budget page itself is
 > `doc/guide/cashflow-budget.md`. Since 2026-12-15 the three modules exist; since 2026-12-16 the server assembles their
 > input (§ I dati) and the Assistente answers the review as its seventh mode (§ L'Assistente), each proposal a card
-> that writes it (§ La card); the invites build on them.
+> that writes it (§ La card); since 2026-12-17 three invites start it with one tap (§ Gli inviti).
 
 ## Files
 
@@ -31,6 +31,12 @@
   its lazy branch in `components/assistant/AssistantStreamingResponse.tsx`, `describeBudgetReviewRefusal` and
   `describeBudgetReviewWritten` in `budgetNarrative.ts`, `BUDGET_STATE_NOT_SAVED` in `lib/utils/dialogNarrative.ts`,
   `AssistantProposalState.amount` and the key `budget:N` (`proposalKey`, `proposalPatchSchema`, `mapProposals`).
+- **The invites** (2026-12-17, § Gli inviti): `lib/utils/budgetReviewInvite.ts` (the gate, the prompt and route, the
+  link, the snooze, the email's test), `describeBudgetReviewInvite` and `describeBudgetReviewEmailLine` in
+  `budgetNarrative.ts`, `components/cashflow/budget/BudgetReviewInvite.tsx` (the tile, mounted by `BudgetTab`),
+  `components/assistant/BudgetReviewInviteCard.tsx` (the card, inside `AssistantConversazioneTile`), the parameter and
+  the start in `AssistantPageClient.tsx`, `refreshBudgetConfigAfterReview` in `lib/hooks/useAssistantStreaming.ts`,
+  `readBudgetReviewInviteYear` and `buildBudgetReviewTile` in `lib/server/monthlyEmailService.ts`.
 - **Tests**: `__tests__/budgetReview.test.ts`, `__tests__/budgetReviewApply.test.ts`, `__tests__/budgetNarrative.test.ts`
   (§ «the yearly review sentences»), `__tests__/dateHelpers.test.ts` (`getItalyYearBoundsUtc`), on the fixture
   `__tests__/fixtures/budgetReviewYear.ts` (`reviewYear` turns twelve amounts per category into rows at noon
@@ -230,6 +236,57 @@ other answer stay Markdown. They are the only cards of the Assistente that are n
   `assistantThreadsStore.test.ts` and `assistantMessageRoute.test.ts`; each seen red with its mutation, written in the
   file's header (2026-12-16, redone 2026-12-17).
 
+## Gli inviti
+
+Since 2026-12-17, from 4 January to the end of February, an account whose closed year is not reviewed is invited in
+three places, and ONE tap starts the review. No cron, no thread created by the server (decision 29): the review
+starts from the user. Once the server has marked the year (`reviewedYear`, § I dati) the invites are gone.
+
+- **The gate** (`resolveBudgetReviewInvite`): the Italian day in the window `due` (`isBudgetReviewInvited`), at least
+  one expense budget above 0 € (`hasExpenseBudget`: without one a review has nothing to propose against),
+  `reviewedYear` not the closed year, the Assistente shown (`isAssistantBridgeShown`: configured, outside the demo,
+  its flag not `'false'`). `isBudgetReviewReadDue` is the Assistente's `enabled` on `useBudgetConfigQuery`: outside
+  the window, in the demo or with the flag off the Assistente never reads `budgets/{ownerId}`.
+- **The Budget tab's tile** «Revisione dei budget» (`BudgetReviewInvite`, aside «anno 2025» — off the month's axis,
+  DESIGN → The Off-Axis Tile Rule) sits after the grid and BEFORE the Impostazioni block (decision 124), never as a
+  row of the phone composition (doc/guide/cashflow-budget.md). Its link «Inizia la revisione» opens
+  `/dashboard/assistant?revisione=budget`; «Non ora» hides it.
+- **«Non ora»** is per browser and per owner and year: `localStorage` key `budget_review_snoozed_<ownerId>_<year>`,
+  read in a lazy initializer and written in the handler, both inside `try`/`catch` (a browser without storage shows
+  the tile at every visit). It hides the tile only: the Assistente's card and the email's line stay.
+- **The parameter sends once**: the Assistente opened with `?revisione=budget` — outside the demo, configured, the
+  thread list answered — sends «Rivediamo i budget del 2025.» with the route `{ intent: 'budget_review', period:
+  { kind: 'year', year: 2025 }, webSearch: false }` and takes the parameter out of the URL (`replaceState`), so a
+  reload sends nothing. The send runs from a timer the effect's cleanup clears, the ref set inside it (Strict Mode:
+  one send) and goes through `useEffectEvent`. It sends at any date, the window apart: on 1–3 January the answer is
+  the «too early» sentence (§ L'Assistente).
+- **The Assistente's card** (`BudgetReviewInviteCard`) is a muted block above the four suggestions of an empty chat
+  (The Conversation-Is-Content Rule), with the tile's sentence and the button «Inizia la revisione», which SENDS the
+  same message and route; the suggestions still only write the composer. Disabled while an answer streams.
+- **The invites read again after a review**: a `done` that carries a review's table invalidates
+  `['budget-config', ownerId]` (`refreshBudgetConfigAfterReview`, module-level), so «Nuova conversazione» after a
+  review shows no card and the Budget tab, when it reads again, no tile.
+- **The yearly email's line** (`buildBudgetReviewTile`, after the budget tile's slot): «Dal 4 gennaio puoi rivedere i
+  budget sul 2025 con l'Assistente: l'invito ti aspetta in Cashflow › Budget.» The yearly email of 2025 leaves on
+  1–3 January 2026, BEFORE the window opens, so the sentence names the day. It is drawn when the email is yearly,
+  the account holds an expense budget, the year is not reviewed, the flag is not `'false'` and `ANTHROPIC_API_KEY` is
+  set; «Invia ora» sends the closed year on any day, so the line also needs today between 1 January and the end of
+  February with the email's year the closed one. A failed read of `budgets/{uid}` is logged and the email leaves
+  without it (`readBudgetReviewInviteYear`). No link beyond the email's existing button.
+- **The accent**: neither invite is a generated surface (they are written by code), but «Inizia la revisione» asks a
+  model in both places and takes `AI_CONTROL_ACCENT_CLASS` on hover and focus only (DESIGN → The AI-Accent Rule).
+- **The fixtures that plant a budget** and do not test the invites write `reviewedYear` of the closed Italian year:
+  the census seed (`scripts/seedCensusE2E.mts`), `e2e/cashflow.budget.spec.ts` (a two-field PATCH before the page,
+  which the autosave carries along) and `e2e/mobile-composition.cashflow.mobile.spec.ts`;
+  `e2e/cashflow.budget.mobile.spec.ts` saves no budget and needs none. With a real clock they would otherwise grow
+  the tile between 4 January and the end of February.
+- **Tests**: `__tests__/budgetReviewInvite.test.ts` (the gate, the prompt and route, the snooze, the email's test),
+  `budgetNarrative.test.ts` (the two sentences), `budgetReviewInvite.dom.test.tsx` (the tile),
+  `budgetReviewInviteCard.dom.test.tsx` (the card), `useAssistantStreaming.test.tsx` (the invalidation),
+  `monthlyEmailService.test.ts` (the read and the tile), `e2e/assistant.budget-review.spec.ts` (X1–X3, the clock
+  frozen on 15 January and 15 March 2026) and `e2e/assistant.budget-review.mobile.spec.ts` (X4, 390); each seen red
+  with its mutation, written in the file's header (2026-12-17).
+
 ## Per-page blind spots
 
 - **An old review's cards refuse by themselves** once the amounts moved: a budget edited in the Budget tab after the
@@ -268,3 +325,8 @@ other answer stay Markdown. They are the only cards of the Assistente that are n
   (2026-12-05).
 - **A number written in letters passes the gate**: «quasi quattrocento euro» holds no digit, so `numbersIn` finds
   nothing to refuse. The system forbids it; the gate does not read words.
+- **«Non ora» is per browser** (2026-12-17, adopted (b) of ESP-09): the tile comes back on another browser or device,
+  and after the browser's storage is cleared; keeping it on the account is not planned.
+- **The email's line can reach an account that already reviewed**: it leaves on 1–3 January and may be read days
+  later; an account that writes «rivediamo i budget» on 4 January before opening it reads that the invite waits,
+  while Cashflow › Budget shows none. The email is never recomputed.

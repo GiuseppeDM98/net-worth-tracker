@@ -31,6 +31,14 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   year the tab's window holds in spring would read as a year's total): `BudgetItemDialog` reads them from the moment
   it opens for a new budget and fills the empty amount when they are in, a beat after the category is picked at
   most; a later pick drops an earlier answer, and an edit reads nothing.
+- **The yearly review's invite** (2026-12-17, doc/guide/revisione-budget.md § Gli inviti): from 4 January to the end
+  of February, with an expense budget and the closed year not reviewed, the tile «Revisione dei budget»
+  (`components/cashflow/budget/BudgetReviewInvite.tsx`, aside «anno <closed year>») sits AFTER the grid and BEFORE
+  the Impostazioni block (decision 124: the bottom of the tiles, the settings being configuration). It is not a
+  section of the phone composition and never enters «Il resto della pagina»: it is content of a season, out of the
+  month's question, and the first screen at 390 stays what the census measures. `BudgetTab` gets
+  `assistantShown` (the page's `showAssistantBridge`) and mounts it only once the configuration is read, keyed by
+  owner and year.
 - **NO period axis.** A budget is always read on the current Italian month (`now` once per mount); the annual budgets
   are year-to-date and get their own tile whose aside names the window («2026, da gennaio · anno al 64%») — the
   Off-Axis Tile Rule — never a row in the monthly list.

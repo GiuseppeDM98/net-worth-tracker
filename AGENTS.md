@@ -800,7 +800,8 @@ file used to carry.
   `<sha>^` (2026-11-15).
 - **Git Bash on Windows**: prefix `MSYS_NO_PATHCONV=1` to an argument starting with `/` (2026-10-04); **its `sed -i` is
   not a falsification tool** (2026-09-28: `€` matched nothing, exit 0, CRLF came back LF) — a node script asserting one
-  match; a Markdown backtick in a double-quoted `node -e` runs as a command, and a `\\` in a quoted heredoc lands as ONE
+  match, its search text built with the file's own line ending (2026-12-17: a `\n` search found nothing in the CRLF
+  `BudgetTab.tsx`, so the mutation never ran); a Markdown backtick in a double-quoted `node -e` runs as a command, and a `\\` in a quoted heredoc lands as ONE
   backslash (2026-11-07) — such text goes through the editor tools.
 - **A surface with no DOM is verified by RENDERING it** (the PDF through `renderToFile` under Vitest, the emails in
   Chromium at 390 / 600 / 1440), and a render with hand-built data proves the WORDS, not the data path (2026-09-07: run

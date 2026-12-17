@@ -59,6 +59,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { BTP_YIELD_CACHE_COLLECTION, BTP_YIELD_CACHE_DOC, btpYieldFixtureDocument } from './btpYieldFixture';
+import { getItalyDateIso } from '../lib/utils/dateHelpers';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   console.error(
@@ -399,12 +400,16 @@ async function seedExpenses(): Promise<void> {
  * items: «oltre» is the one Budget state that holds all month. A ceiling above what is booked is
  * judged by the pace (`spent / day × days`), which crosses it early in the month and not late —
  * 4000 € read «rischia di sforare» on the 10th and would not on the 28th.
+ *
+ * The closed year is already reviewed: from 4 January to the end of February the yearly review's invite would
+ * otherwise grow a tile under the census's first screen (never on it, but kept out of every run).
  */
 async function seedBudget(): Promise<void> {
   await db.collection('budgets').doc(UID).set({
     userId: UID,
     overallMonthlyAmount: 3000,
     alertsEnabled: true,
+    reviewedYear: Number(getItalyDateIso(now).slice(0, 4)) - 1,
     items: [
       { id: 'census-bud-food', kind: 'expense', scope: 'category', period: 'monthly', categoryId: 'census-cat-alimentari', categoryName: 'Alimentari', amount: 400, order: 0 },
       { id: 'census-bud-car', kind: 'expense', scope: 'category', period: 'monthly', categoryId: 'census-cat-auto', categoryName: 'Auto Narvalo', amount: 900, order: 1 },

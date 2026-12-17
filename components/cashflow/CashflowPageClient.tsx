@@ -477,6 +477,7 @@ export function CashflowPageClient({ assistantConfigured }: { assistantConfigure
                 historyStartYear={cashflowHistoryStartYear}
                 userId={ownerId ?? ''}
                 active={effectiveTab === 'budget'}
+                assistantShown={showAssistantBridge}
               />
             </motion.div>
           </TabsContent>
