@@ -8,11 +8,11 @@
  * (another year read as snoozed).
  */
 
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BudgetItem } from '@/types/budget';
 import {
   BUDGET_REVIEW_HREF,
-  budgetReviewEmailYear,
   budgetReviewPrompt,
   budgetReviewRoute,
   hasExpenseBudget,
@@ -21,6 +21,7 @@ import {
   resolveBudgetReviewInvite,
   snoozeBudgetReview,
 } from '@/lib/utils/budgetReviewInvite';
+import { budgetReviewEmailYear } from '@/lib/utils/budgetReviewEmail';
 
 type Item = Pick<BudgetItem, 'kind' | 'amount'>;
 
@@ -137,5 +138,27 @@ describe('«Non ora»', () => {
     });
     expect(isBudgetReviewSnoozed('owner-a', 2026)).toBe(false);
     expect(() => snoozeBudgetReview('owner-a', 2026)).not.toThrow();
+  });
+});
+
+// The Assistente's first load carries none of the invite's reading (2026-12-17): the invite shows two months a
+// year, so the configuration's read, the Budget's sentences and the review's rule travel in the chunk the empty
+// chat loads on demand (`BudgetReviewInviteGate`). Statically imported, they put 9,3 KB gz on every visit of
+// /dashboard/assistant (766,7 → 776,0, over its 767 ceiling). A dynamic `import()` is not a `from`, so it passes.
+// Seen RED on the code as first merged: the page imported `useBudgetConfigQuery` and `budgetReview`, the gate
+// `budgetReview` and `budgetUtils`.
+describe('module hygiene of the invites', () => {
+  const importsOf = (path: string) => [...readFileSync(path, 'utf8').matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  const HEAVY = /(?:\/budgetReview|\/budgetNarrative|\/budgetUtils|\/budgetService|\/useBudgetConfigQuery|\/BudgetReviewInviteCard|\/BudgetReviewInviteGate)$/;
+
+  it('the Assistente page and its conversation tile import nothing heavy of the invite', () => {
+    for (const path of ['components/assistant/AssistantPageClient.tsx', 'components/assistant/AssistantConversazioneTile.tsx']) {
+      expect(importsOf(path).filter((spec) => HEAVY.test(spec)), path).toEqual([]);
+    }
+  });
+
+  it('the gate and the window import nothing that reads or narrates a budget', () => {
+    expect(importsOf('lib/utils/budgetReviewInvite.ts').filter((spec) => HEAVY.test(spec))).toEqual([]);
+    expect(importsOf('lib/utils/budgetReviewWindow.ts')).toEqual([]);
   });
 });

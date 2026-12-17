@@ -325,6 +325,11 @@ holds it): how it was learned is `git log`'s.
   lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Next prefetches every shell link's route,
   client chunks included**: only a chunk reached solely by an `import()` stays unfetched (`doc/guide/velocita.md`, «Il
   prefetch dei link della shell»).
+- **A surface shown only part of the year, or behind a gate, keeps its weight out of the page's first load**
+  (2026-12-17): the gate reads a module that imports nothing heavy, the read and the drawing are a `lazyComponent`
+  mounted only when the gate opens. Turbopack keeps every module a page `import`s, whichever function it uses: the
+  budget review's invite, imported statically, put 9,3 KB gz on every Assistente visit (pinned by
+  `__tests__/budgetReviewInvite.test.ts` § module hygiene; doc/guide/revisione-budget.md § Gli inviti).
 - Pure `lib/utils` modules reach `calculateAssetValue` **injected** as a `valueOf` param (`allocationUtils`,
   `pensionFire`) or **imported directly** with the test mocking `@/lib/firebase/config` + `firebase/firestore` +
   `authFetch` + `dashboardOverviewInvalidation` — check the precedent. **Functions that call `new Date()` internally are

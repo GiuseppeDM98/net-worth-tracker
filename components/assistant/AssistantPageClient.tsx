@@ -51,15 +51,13 @@ import { buildEmptyChatSuggestions, describeRoute, EMPTY_CHAT_QUESTION } from '@
 import { getActivePeriodLabel } from '@/lib/utils/assistantPeriodOptions';
 import { conversationScrollSignal } from '@/lib/utils/assistantStreamBuffer';
 import { getItalyDateIso, getItalyMonthYear } from '@/lib/utils/dateHelpers';
-import { useBudgetConfigQuery } from '@/lib/hooks/useBudgetConfigQuery';
-import { budgetReviewYear } from '@/lib/utils/budgetReview';
+import { budgetReviewYear } from '@/lib/utils/budgetReviewWindow';
 import {
   BUDGET_REVIEW_PARAM,
   BUDGET_REVIEW_PARAM_VALUE,
   budgetReviewPrompt,
   budgetReviewRoute,
   isBudgetReviewReadDue,
-  resolveBudgetReviewInvite,
 } from '@/lib/utils/budgetReviewInvite';
 import { sceneVariants, sceneVariantsReduced } from '@/lib/utils/motionVariants';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
@@ -174,15 +172,9 @@ export function AssistantPageClient({ assistantConfigured }: AssistantPageClient
   const todayIso = useMemo(() => getItalyDateIso(new Date()), []);
   // `?revisione=budget` (the Budget tab's link), read once.
   const [reviewRequested] = useState(() => searchParams.get(BUDGET_REVIEW_PARAM) === BUDGET_REVIEW_PARAM_VALUE);
-  // The configuration is read only inside the window: the rest of the year the page never asks for it.
+  // The configuration is read only inside the window, by the empty chat's invite (`BudgetReviewInviteGate`, a
+  // chunk of its own): the rest of the year the page neither asks for it nor loads the code that would.
   const reviewWindowOpen = isBudgetReviewReadDue(todayIso, assistantConfigured && !isDemo);
-  const { data: budgetConfig } = useBudgetConfigQuery(ownerId, reviewWindowOpen);
-  const reviewInviteYear = resolveBudgetReviewInvite({
-    todayIso,
-    items: budgetConfig ? budgetConfig.items : null,
-    reviewedYear: budgetConfig ? budgetConfig.reviewedYear : undefined,
-    assistantShown: reviewWindowOpen,
-  });
 
   // The open conversation: the URL's `?thread=` at mount, then the user's pick or a stream's new thread.
   const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(() => searchParams.get('thread') ?? undefined);
@@ -748,7 +740,7 @@ export function AssistantPageClient({ assistantConfigured }: AssistantPageClient
                   recordProposal={streaming.recordProposal}
                   changeableMessageId={changeableMessageId}
                   onChangeReading={handleChangeReading}
-                  reviewInvite={isEmptyState && reviewInviteYear ? { year: reviewInviteYear.year, onStart: () => startBudgetReview(reviewInviteYear.year) } : undefined}
+                  reviewInvite={isEmptyState && reviewWindowOpen && ownerId ? { ownerId, todayIso, onStart: startBudgetReview } : undefined}
                 />
 
                 {/* Sticky composer — stays at the bottom of the viewport as the conversation grows. */}

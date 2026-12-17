@@ -34,7 +34,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **The yearly review's invite** (2026-12-17, doc/guide/revisione-budget.md § Gli inviti): from 4 January to the end
   of February, with an expense budget and the closed year not reviewed, the tile «Revisione dei budget»
   (`components/cashflow/budget/BudgetReviewInvite.tsx`, aside «anno <closed year>») sits AFTER the grid and BEFORE
-  the Impostazioni block (decision 124: the bottom of the tiles, the settings being configuration). It is not a
+  the Impostazioni block (owner, 2026-12-06: the bottom of the tiles, the settings being configuration). It is not a
   section of the phone composition and never enters «Il resto della pagina»: it is content of a season, out of the
   month's question, and the first screen at 390 stays what the census measures. `BudgetTab` gets
   `assistantShown` (the page's `showAssistantBridge`) and mounts it only once the configuration is read, keyed by

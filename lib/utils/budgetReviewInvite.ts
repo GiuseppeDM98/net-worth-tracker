@@ -10,11 +10,14 @@
  *
  * «Non ora» is per browser (`localStorage`) and hides the Budget tab's tile only: the Assistente's card and the
  * email's line stay. Storage can be missing (private browsing): then nothing is snoozed and nothing throws.
+ *
+ * Light on purpose (2026-12-17): the Assistente's page imports this module on every visit, so it reads the
+ * calendar from `budgetReviewWindow.ts` and never imports the rule, `budgetUtils` or a service; the yearly email's
+ * test on the raw document lives in `budgetReviewEmail.ts` (pinned by `__tests__/budgetReviewInvite.test.ts`).
  */
 import type { AssistantRouteOverride } from '@/types/assistant';
 import type { BudgetItem } from '@/types/budget';
-import { budgetReviewWindow, budgetReviewYear, isBudgetReviewInvited } from '@/lib/utils/budgetReview';
-import { normalizeBudgetItem } from '@/lib/utils/budgetUtils';
+import { budgetReviewWindow, budgetReviewYear, isBudgetReviewInvited } from '@/lib/utils/budgetReviewWindow';
 
 /** The link that starts a review: the Assistente reads the parameter once and sends. */
 export const BUDGET_REVIEW_PARAM = 'revisione';
@@ -58,19 +61,6 @@ export function resolveBudgetReviewInvite(input: BudgetReviewInviteInput): { yea
   if (!hasExpenseBudget(input.items)) return null;
   if (!isBudgetReviewInvited(input.todayIso, input.reviewedYear)) return null;
   return { year: budgetReviewYear(input.todayIso) };
-}
-
-/**
- * The yearly email's invite, from the raw `budgets/{uid}` document: `year` (the email's, the closed one) when an
- * expense budget exists and the year is not reviewed, else undefined. The cron sends it on 1–3 January,
- * «Invia ora» on any day: `readBudgetReviewInviteYear` drops the line outside 1 January – end of February.
- * The items are raw: `normalizeBudgetItem` gives a historical item without `kind` its `'expense'`.
- */
-export function budgetReviewEmailYear(data: Record<string, unknown> | undefined, year: number): number | undefined {
-  if (!data) return undefined;
-  const items = Array.isArray(data.items) ? (data.items as Array<BudgetItem & { monthlyAmount?: number }>).map(normalizeBudgetItem) : [];
-  if (!hasExpenseBudget(items)) return undefined;
-  return data.reviewedYear === year ? undefined : year;
 }
 
 function snoozeKey(ownerId: string, year: number): string {
