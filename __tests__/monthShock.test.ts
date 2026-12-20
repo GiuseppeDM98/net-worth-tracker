@@ -67,18 +67,33 @@ describe('the market', () => {
   });
 
   // The base read on November alone: 10.000 €, and a fall of 4% of 1.000 units reads −40%.
-  it('measures the share on the new money too, and never counts money moved between instruments twice', () => {
+  it('measures the share on the new money for the days it was invested, and never counts money moved between instruments twice', () => {
     expect(kindsOf(story('first-purchase'))).toEqual([]);
     const holdings = [account('conto', 'Conto', 290000), instrument('etf-mondo', 'ETF Mondo', 100, 100)];
     const bought = [tradeOf('buy', `${DECEMBER}-03`, 'etf-mondo', 900, 100)];
-    // 1.000 units from 100 to 90: −10.000 € on 10.000 held + 90.000 bought.
-    expect(only(buildStory({ holdings, trades: bought, prices: { 'etf-mondo': 0.9 } }), 'market')).toMatchObject({ amount: -10000, base: 100000, share: -0.1 });
+    // 1.000 units from 100 to 90: −10.000 € on 10.000 held + 90.000 bought on the 3rd, invested 29 days of 31.
+    expect(only(buildStory({ holdings, trades: bought, prices: { 'etf-mondo': 0.9 } }), 'market')).toMatchObject({ amount: -10000, base: 94193.55 });
+    // The same on the 30th: two days of 31 would leave a base of 15.806 € and a fall of 63%. Never under the money itself.
+    const late = [tradeOf('buy', `${DECEMBER}-30`, 'etf-mondo', 900, 100)];
+    expect(only(buildStory({ holdings, trades: late, prices: { 'etf-mondo': 0.9 } }), 'market')).toMatchObject({ amount: -10000, base: 90000 });
     // 48.000 € moved from one ETF to the other before both fell: the base is still the 120.000 € held.
     const moved = [tradeOf('sell', `${DECEMBER}-03`, 'etf-europa', 480, 100), tradeOf('buy', `${DECEMBER}-03`, 'etf-mondo', 480, 100)];
     expect(only(buildStory({ trades: moved, prices: { 'etf-mondo': 0.92 } }), 'market')).toMatchObject({ amount: -9600, base: 120000 });
+    // The same switch with the purchase a day before the sale: one day of 48.000 €, not a month of them.
+    const overlapped = [tradeOf('buy', `${DECEMBER}-03`, 'etf-mondo', 480, 100), tradeOf('sell', `${DECEMBER}-04`, 'etf-europa', 480, 100)];
+    expect(only(buildStory({ trades: overlapped, prices: { 'etf-mondo': 0.92 } }), 'market')).toMatchObject({ amount: -9600, base: 121548.39 });
     // Bought at 100 and sold at 95 within the month: −5% on what was invested, not −34% on what was left.
     const resold = [...bought, tradeOf('sell', `${DECEMBER}-20`, 'etf-mondo', 900, 95)];
     expect(kindsOf(buildStory({ holdings, trades: resold, prices: { 'etf-mondo': 0.95 } }))).toEqual([]);
+  });
+
+  // The new money counted whole whatever its day: −5,6%, and a fall of 8% stays silent.
+  it('tells a fall that money of the last days never saw', () => {
+    // 120.000 € fall by 8%; 50.000 € come in on the 30th, at the prices of then.
+    const trades = [tradeOf('buy', `${DECEMBER}-30`, 'etf-mondo', 50000 / 92, 92)];
+    const shock = only(buildStory({ trades, prices: { 'etf-mondo': 0.92, 'etf-europa': 0.92 } }), 'market');
+    expect(shock).toMatchObject({ amount: -9600, base: 123225.81 });
+    expect(shock.share).toBeCloseTo(-0.0779, 4);
   });
 
   // The splits not named in the meter: the market takes 36.000 € away and the units give them back unexplained.
@@ -126,7 +141,7 @@ describe('the market', () => {
   });
 
   // The trades' `createdAt` ignored: 4.000 € taken from 100 units that lost 400.
-  it('is not read when a trade of the month was typed after the photo', () => {
+  it('is not read when a trade of the month typed after the photo weighs on it', () => {
     const holdings = [account('conto', 'Conto', 290000), instrument('etf-mondo', 'ETF Mondo', 100, 100)];
     const { previous, current, assets, expenses } = buildStory({ holdings, prices: { 'etf-mondo': 0.8 } });
     const late = tradeOf('buy', `${DECEMBER}-03`, 'etf-mondo', 900, 100, { createdAt: new Date('2027-01-02T10:00:00Z') });
@@ -135,6 +150,24 @@ describe('the market', () => {
     // Nor when it was corrected after it: the photo holds the units of before.
     const corrected = { ...late, createdAt: new Date('2026-12-03T10:00:00Z'), updatedAt: new Date('2027-01-02T10:00:00Z') };
     expect(kindsOf(measured(previous, photo, [...assets], [...expenses], undefined, [corrected]))).toEqual([]);
+  });
+
+  // Any late trade silencing the month: the fall of 8% stays untold. The share of those left out ignored: B's rise lost, −9.600 told.
+  it('leaves out the one instrument with a late trade when it weighs little, or is priced by hand', () => {
+    const typedLate = { createdAt: new Date('2027-01-02T10:00:00Z') };
+    const read = (holdings: ReturnType<typeof household>, id: string, units: number, prices: Record<string, number> = {}) => {
+      const { previous, current, assets, expenses } = buildStory({ holdings, prices: { 'etf-mondo': 0.92, 'etf-europa': 0.92, ...prices } });
+      const trade = tradeOf('buy', `${DECEMBER}-30`, id, units, 100, typedLate);
+      return measured(previous, { ...current, createdAt: new Date('2026-12-31T18:00:00Z') }, [...assets], [...expenses], undefined, [trade]);
+    };
+    const byHand = [...household(), instrument('quota', 'Quota Alfa', 1000, 100, { type: 'stock', autoUpdatePrice: false })];
+    expect(only(read(byHand, 'quota', 1), 'market')).toMatchObject({ amount: -9600, base: 120000 });
+    const small = [...household(), instrument('etf-piccolo', 'ETF Piccolo', 50, 100)];
+    expect(only(read(small, 'etf-piccolo', 1), 'market')).toMatchObject({ amount: -9600, base: 120000 });
+    const large = [...household(), instrument('etf-grande', 'ETF Grande', 500, 100)];
+    expect(kindsOf(read(large, 'etf-grande', 1, { 'etf-grande': 1.18 }))).toEqual([]);
+    // Small in the photo, large by the purchase the photo does not hold.
+    expect(kindsOf(read(small, 'etf-piccolo', 300))).toEqual([]);
   });
 
   it('names two instruments at most', () => {
@@ -259,6 +292,89 @@ describe('a property', () => {
     const givenBack = [transferBetween('2026-09-10', 'conto', 'casa', 10000), transferBetween('2026-08-10', 'casa', 'conto', 10000)];
     expect(only(buildStory({ ...sale, history: [...past, ...givenBack] }), 'property')).toMatchObject({ registered: 130000, salePrice: 145000 });
     expect(only(buildStory({ ...sale, history: [...past, transferBetween('2026-05-10', 'conto', 'casa', 80000)] }), 'property')).toMatchObject({ registered: 130000, salePrice: 145000 });
+  });
+
+  // Whatever came in netted against the deposits: 4.000 € of works read as a deposit given back, 141.000 € of price.
+  it('sold after a deposit and works, tells the works in both figures; a deposit given back is told by its amount', () => {
+    const past = history(2500, 3000);
+    const deposit = transferBetween('2026-10-15', 'casa', 'conto', 10000);
+    const sale = (house: number, earlier: Expense[], month: Expense[], cashed: number, typedOnHouse: number) =>
+      only(buildStory({ holdings: withHolding(household(), 'casa', { quantity: house }), history: [...past, ...earlier], rows: [...ordinaryMonth(DECEMBER), ...month, transferBetween(`${DECEMBER}-16`, 'casa', 'conto', cashed)], typed: { casa: typedOnHouse, mutuo: -50000 } }), 'property');
+    // 130.000 − 10.000 + 4.000 of works in November; sold at 149.000: 10.000 already in, 50.000 to the mortgage.
+    expect(sale(124000, [deposit, transferBetween('2026-11-15', 'conto', 'casa', 4000)], [], 89000, -35000)).toMatchObject({ amount: 15000, registered: 134000, salePrice: 149000 });
+    // The works in the month of the sale.
+    expect(sale(120000, [deposit], [transferBetween(`${DECEMBER}-05`, 'conto', 'casa', 5000)], 90000, -35000)).toMatchObject({ amount: 15000, registered: 135000, salePrice: 150000 });
+    // Two of three deposits given back at once.
+    const three = [transferBetween('2026-07-15', 'casa', 'conto', 3000), deposit, transferBetween('2026-10-20', 'casa', 'conto', 5000), transferBetween('2026-11-15', 'conto', 'casa', 13000)];
+    expect(sale(125000, three, [], 90000, -35000)).toMatchObject({ registered: 130000, salePrice: 145000 });
+    // One of two deposits given back, and a deposit given back twice over: 10.000 € of it stay on the house.
+    const two = [transferBetween('2026-08-15', 'casa', 'conto', 3000), deposit, transferBetween('2026-11-15', 'conto', 'casa', 3000)];
+    expect(sale(120000, two, [], 85000, -35000)).toMatchObject({ registered: 130000, salePrice: 145000 });
+    expect(sale(120000, [deposit], [transferBetween(`${DECEMBER}-05`, 'conto', 'casa', 20000)], 105000, -35000)).toMatchObject({ registered: 140000, salePrice: 155000 });
+  });
+
+  // The rest of the month ignored: «vendita di Casa a 60.000 €», «a 95.000 €», «a 195.000 €», prices nobody paid.
+  it('sold with a price the transfers do not tell alone, is told at the price the accounts give, or not at all', () => {
+    const month = (amount: number, typed: Record<string, number>, holdings = household()) => buildStory({ holdings, rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-05`, 'casa', 'conto', amount)], typed });
+    // The deposit recorded, the rest of a sale at 145.000 € typed by hand.
+    expect(only(month(10000, { casa: -120000, mutuo: -50000, conto: 85000 }), 'unexplained').amount).toBe(15000);
+    // A mortgage with no house named on it: at 145.000 €, and at 250.000, where the gain hides the missing debt.
+    const unlinked = household().map((holding) => (holding.asset.id === 'mutuo' ? { ...holding, asset: { ...holding.asset, financedAssetId: undefined } } : holding));
+    expect(only(month(95000, { casa: -35000, mutuo: -50000 }, unlinked), 'property')).toMatchObject({ amount: 15000, salePrice: 145000 });
+    expect(only(month(200000, { casa: 70000, mutuo: -50000 }, unlinked), 'property')).toMatchObject({ amount: 120000, salePrice: 250000 });
+    // Two of them, closed together.
+    const two = [...unlinked, { ...loan('ponte', 'Ponte', 20000, ''), asset: { ...loan('ponte', 'Ponte', 20000, '').asset, financedAssetId: undefined } }];
+    expect(only(month(75000, { casa: -55000, mutuo: -50000, ponte: -20000 }, two), 'property')).toMatchObject({ amount: 15000, salePrice: 145000 });
+    // A car loan typed to zero beside a house whose mortgage is linked is no part of the price either.
+    const car = [...household(), two[two.length - 1]];
+    expect(shocksOf(month(95000, { casa: -35000, mutuo: -50000, ponte: -20000 }, car)).map((shock) => [shock.kind, shock.amount])).toEqual([['unexplained', 20000], ['property', 15000]]);
+    // That loan paid from the account with no row is no part of the price.
+    expect(only(month(145000, { casa: 15000, mutuo: -50000, conto: -50000 }, unlinked), 'property')).toMatchObject({ amount: 15000, salePrice: 145000 });
+    // A deposit larger than what was typed by hand: 50.000 and 45.000.
+    expect(only(month(50000, { casa: -80000, mutuo: -50000, conto: 45000 }), 'unexplained').amount).toBe(15000);
+  });
+
+  // Every gap of the month set against the sale: the sale lost, and the gap told short of it or not at all.
+  it('sold in a month with a gap of its own, keeps its price and leaves the gap as it is', () => {
+    const tell = (cashed: number, typed: Record<string, number>, more: ReturnType<typeof household> = []) =>
+      shocksOf(buildStory({ holdings: [...household(), ...more], rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-16`, 'casa', 'conto', cashed)], typed: { casa: cashed - 130000, mutuo: -50000, ...typed } })).map((shock) => [shock.kind, shock.amount]);
+    expect(tell(95000, { garage: -100000 }, [property('garage', 'Garage', 100000)])).toEqual([['unexplained', -100000], ['property', 15000]]);
+    expect(tell(65000, { terreno: 80000 }, [property('terreno', 'Terreno', 0)])).toEqual([['unexplained', 80000], ['property', -15000]]);
+    expect(tell(95000, { 'etf-mondo': -80 })).toEqual([['property', 15000]]);
+    expect(tell(65000, { fondo: 9000 }, [fund('fondo', 'Fondo', 50000)])).toEqual([['property', -15000]]);
+    expect(tell(95000, { conto: -20000 })).toEqual([['unexplained', -20000], ['property', 15000]]);
+    expect(tell(84000, { conto: -16000 })).toEqual([['unexplained', -16000]]);
+    expect(tell(65000, { conto: 16000 })).toEqual([['unexplained', 16000], ['property', -15000]]);
+    expect(tell(65000, { conto: 70000 })).toEqual([['unexplained', 70000], ['property', -15000]]);
+    // 48.000 € gone from the account are not the mortgage of 50.000 paid beside the price.
+    expect(tell(95000, { conto: -48000 })).toEqual([['unexplained', -48000], ['property', 15000]]);
+    // The mortgage of another house, typed to zero by hand.
+    expect(tell(45000, { 'mutuo-garage': -70000 }, [property('garage', 'Garage', 100000), loan('mutuo-garage', 'Mutuo garage', 70000, 'garage')])).toEqual([['unexplained', 70000], ['property', -35000]]);
+    // Another house bought in the month with a loan 20.000 € larger than what was left to pay, the excess on the account.
+    const bought = { holdings: [property('nuova', 'Casa nuova', 30000), loan('mutuo-nuovo', 'Mutuo nuovo', 0, 'nuova')], typed: { nuova: 120000, 'mutuo-nuovo': 140000, conto: 20000 } };
+    expect(tell(45000, bought.typed, bought.holdings)).toEqual([['property', -35000]]);
+    // Shares bought on no account, and sold with a tax nobody withheld: neither is money of the house.
+    const withTrades = (trades: ReturnType<typeof tradeOf>[], typed: Record<string, number>, spec: Partial<Parameters<typeof buildStory>[0]> = {}) =>
+      shocksOf(buildStory({ rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-16`, 'casa', 'conto', 40000)], trades, typed: { casa: -90000, mutuo: -50000, ...typed }, ...spec })).map((shock) => [shock.kind, shock.amount]);
+    expect(withTrades([tradeOf('buy', `${DECEMBER}-10`, 'etf-mondo', 300, 100)], { conto: 30000 })).toEqual([['property', -40000], ['unexplained', 30000]]);
+    const taxed = { holdings: withHolding(household(), 'etf-mondo', { asset: { ...household()[1].asset, taxRate: 26 } }), pastTrades: [tradeOf('buy', '2026-01-15', 'etf-mondo', 720, 1)] };
+    // 720 units sold at 120 €, bought at 1: 22.277 € of tax against the 40.000 the house misses.
+    expect(withTrades([tradeOf('sell', `${DECEMBER}-10`, 'etf-mondo', 720, 120)], {}, { ...taxed, prices: { 'etf-mondo': 1.2 } }).filter(([kind]) => kind === 'property')).toEqual([['property', -40000]]);
+    // A garage whose sale is a deposit and a balance typed by hand, in either order.
+    const garage = property('garage', 'Garage', 100000);
+    const rows = [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-16`, 'casa', 'conto', 65000), transferBetween(`${DECEMBER}-18`, 'garage', 'conto', 10000)];
+    const typed = { casa: -65000, mutuo: -50000, garage: -90000, conto: 80000 };
+    for (const holdings of [[...household(), garage], [garage, ...household()]]) {
+      expect(shocksOf(buildStory({ holdings, rows, typed })).map((shock) => [shock.kind, 'name' in shock ? shock.name : null, shock.amount])).toEqual([['property', 'Casa', -15000]]);
+    }
+  });
+
+  // The transfers left out of `registered`: «15.000 € sopra quello registrato (130.000 €)» on a house now at 165.000 €.
+  it('given a new value in a month of transfers, stands on what they left', () => {
+    const works = { rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-05`, 'conto', 'casa', 20000)], typed: { casa: 15000 } };
+    expect(only(buildStory(works), 'property')).toMatchObject({ event: 'revalued', amount: 15000, registered: 150000 });
+    const deposit = { rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-05`, 'casa', 'conto', 10000)], typed: { casa: 15000 } };
+    expect(only(buildStory(deposit), 'property')).toMatchObject({ event: 'revalued', amount: 15000, registered: 120000 });
   });
 
   it('given a new value tells it without a price, by 5.000 € and 5% at least', () => {

@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn() }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn(), runChange: vi.fn(), step: 'la casa' }));
 vi.mock('@/lib/firebase/config', () => ({ auth: {}, db: {} }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess } }));
 vi.mock('@/lib/services/realEstateOperationService', () => ({ executeRealEstatePlan: mocks.execute }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/utils/realEstateOperationPlan', async (original) => ({
 vi.mock('@/lib/utils/realEstateOperationNarrative', async (original) => ({
   ...(await original<typeof import('@/lib/utils/realEstateOperationNarrative')>()),
   firstScreenRefusal: () => null,
-  describePlanStep: () => 'la casa',
+  describePlanStep: () => mocks.step,
   describeFutureRun: () => null,
   describeDone: () => 'Registrato.',
 }));
@@ -33,7 +33,7 @@ const CONTEXT: RealEstateDraftContext = {
 const open = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CompravenditaWizard ownerId={OWNER} context={CONTEXT} familyMembers={[]} />
+      <CompravenditaWizard ownerId={OWNER} context={CONTEXT} familyMembers={[]} onRunChange={mocks.runChange} />
     </QueryClientProvider>,
   );
 const confirmButton = () => screen.queryByRole('button', { name: 'Conferma' });
@@ -44,6 +44,7 @@ describe('«Conferma» takes the draft off the browser before the first write', 
   beforeEach(() => {
     window.localStorage.clear();
     mocks.toastError.mockReset();
+    mocks.step = 'la casa';
     mocks.execute.mockReset().mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
     writeStoredDraft(window.localStorage, OWNER, { ...initialDraft(initialAnswers(CONTEXT)), screen: 'riepilogo' });
   });
@@ -64,6 +65,8 @@ describe('«Conferma» takes the draft off the browser before the first write', 
     await act(async () => settle({ done: 1, total: 2, failedAt: 1, error: new Error('x') }));
     expect(mocks.toastError).toHaveBeenCalledTimes(1);
     expect(mocks.toastError.mock.calls[0][0]).toMatch(/^Compravendita: /);
+    // The answers are not on the page this reader is on.
+    expect(mocks.toastError.mock.calls[0][0]).not.toContain('Le tue risposte restano qui');
   });
 
   // `done: 0` is no proof that nothing was written: a step writes its row before the balance that fails.
@@ -72,7 +75,21 @@ describe('«Conferma» takes the draft off the browser before the first write', 
     fireEvent.click(confirmButton()!);
     await act(async () => settle({ done, total: 2, failedAt: done, error: new Error('x') }));
     expect(confirmButton()).toHaveProperty('disabled', true);
+    expect(screen.getByText(/Le tue risposte restano qui/).textContent).not.toMatch(/riprova/i);
     expect(readStoredDraft(window.localStorage, OWNER)).toBeNull();
+  });
+
+  // Mutations: the list read from the plan of now, which the first writes have moved; the message left on the page.
+  it('stopped halfway keeps the writes as they were confirmed, and hands the message to whoever leaves', async () => {
+    const view = open();
+    fireEvent.click(confirmButton()!);
+    mocks.step = 'un’altra voce';
+    await act(async () => settle({ done: 1, total: 2, failedAt: 1, error: new Error('x') }));
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['1la casa', '2la casa']);
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    view.unmount();
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError.mock.calls[0][0]).toContain('Mi sono fermato al passo 2 di 2 («la casa»)');
   });
 
   it('says it ended well to whoever left the path', async () => {

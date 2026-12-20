@@ -16,8 +16,9 @@
  * `lib/utils/allocationAdvice{Draft,Apply}.ts`, the words `allocationAdviceNarrative.ts`.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
@@ -46,8 +47,6 @@ interface ConsulenteClientProps {
   configured: boolean;
   /** Open on the screens over the last document, as «Rifai il percorso» would (`?rivedi=1`). */
   startFresh?: boolean;
-  /** The book's page asked by the address (`?pagina=`), read on the server: the first render never reads `window.location`. */
-  initialPage?: string | null;
 }
 
 /** One tall cell: the path's card. */
@@ -62,10 +61,52 @@ export function ConsulenteClient(props: ConsulenteClientProps) {
   // The clock is read once, when the page opens: a render must not read it (react-hooks/purity). Here, above the
   // key: a run started before a switch is still newer than the opening when its account comes back.
   const [openedAt] = useState(() => Date.now());
-  return <ConsulenteForAccount key={ownerId} {...props} openedAt={openedAt} />;
+  // The address asks for the account it was opened on: another one opens on its own report, at its cover.
+  const [openedFor, setOpenedFor] = useState(ownerId);
+  if (openedFor === undefined && ownerId !== undefined) setOpenedFor(ownerId);
+  const isOpenedFor = ownerId === openedFor;
+  // «Back» renders this page with the parameters it was first opened by; the address has lost `rivedi` by then, and `pagina` has moved on.
+  const searchParams = useSearchParams();
+  const [isReview] = useState(() => props.startFresh === true && searchParams.has('rivedi'));
+  // The book's page asked by the address.
+  const [askedPage] = useState(() => searchParams.get('pagina'));
+  const [replaced, setReplaced] = useState<{ updatedAt: number | null } | null>(null);
+  // The first run from the review link alone: a retry finds the run's own document.
+  const onReviewRun = useCallback((updatedAt: number | null) => setReplaced((current) => current ?? { updatedAt }), []);
+  // Off the address at the switch: a reload opens on the account last chosen, and would read them as asked for it.
+  const lastOwnerId = useRef(ownerId);
+  useEffect(() => {
+    const isSwitch = lastOwnerId.current !== undefined && lastOwnerId.current !== ownerId;
+    lastOwnerId.current = ownerId;
+    if (!isSwitch) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('rivedi') && !url.searchParams.has('pagina')) return;
+    url.searchParams.delete('rivedi');
+    url.searchParams.delete('pagina');
+    window.history.replaceState(null, '', url);
+  }, [ownerId]);
+  return (
+    <ConsulenteForAccount
+      key={ownerId}
+      {...props}
+      startFresh={isOpenedFor && isReview}
+      initialPage={isOpenedFor ? askedPage : null}
+      openedAt={openedAt}
+      replaced={replaced}
+      onReviewRun={onReviewRun}
+    />
+  );
 }
 
-function ConsulenteForAccount({ configured, startFresh = false, initialPage = null, openedAt }: ConsulenteClientProps & { openedAt: number }) {
+interface ConsulenteForAccountProps extends ConsulenteClientProps {
+  initialPage: string | null;
+  openedAt: number;
+  /** The document the first run from the review link took the place of; null while none has started. */
+  replaced: { updatedAt: number | null } | null;
+  onReviewRun: (updatedAt: number | null) => void;
+}
+
+function ConsulenteForAccount({ configured, startFresh = false, initialPage, openedAt, replaced, onReviewRun }: ConsulenteForAccountProps) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
@@ -87,13 +128,15 @@ function ConsulenteForAccount({ configured, startFresh = false, initialPage = nu
   const run = useConsulenteRun(ownerId ?? '', onFinished);
   // Once a run starts here, the review link has done its work: a reload must show the run, not hide it again.
   const runStarted = run.state.kind === 'running';
+  const updatedAtNow = adviceQuery.data?.updatedAt.getTime() ?? null;
   useEffect(() => {
     if (!runStarted) return;
+    if (startFresh) onReviewRun(updatedAtNow);
     const url = new URL(window.location.href);
     if (!url.searchParams.has('rivedi')) return;
     url.searchParams.delete('rivedi');
     window.history.replaceState(null, '', url);
-  }, [runStarted]);
+  }, [runStarted, startFresh, updatedAtNow, onReviewRun]);
 
   const { loading, loadFailed } = composeReadState([settingsQuery, assetsQuery, goalsQuery, adviceQuery]);
 
@@ -167,7 +210,7 @@ function ConsulenteForAccount({ configured, startFresh = false, initialPage = nu
   const showReport = pageShowsReport({
     document: advice,
     // «Rifai» pressed here, or asked by the link: the document on screen at open is hidden; a newer one shows.
-    redoAt: redo?.documentUpdatedAt ?? (startFresh ? redoAtOfReviewLink(advice, openedAt) : null),
+    redoAt: redo?.documentUpdatedAt ?? (startFresh ? redoAtOfReviewLink(advice, openedAt, replaced) : null),
     openedAt,
     runActive: run.state.kind === 'running' || run.state.kind === 'failed',
   });

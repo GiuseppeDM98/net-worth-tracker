@@ -64,7 +64,7 @@
   above the page's scroll box. From `desktop:` the book's grid is `items-start`: a short page's card hugs its text
   instead of stretching to the ten-row rail, where its footer floated mid-card (seen at 1440 in phase E, 2026-11-11);
   the path's grid keeps the stretch.
-- **A page is an address**: `?pagina=<id>` opens it (`page.tsx` reads it on the server); every turn writes it with
+- **A page is an address**: `?pagina=<id>` opens it (`ConsulenteClient` reads it once, from the address, when the page opens; 2026-12-20); every turn writes it with
   `replaceState` from the gesture (`bookPageUrl`: `pagina` set, removed on the cover; `rivedi` removed), so the history
   never grows; «Rifai il percorso» removes it. The page id lives in `ConsulenteClient`, BY ID and for one document
   (`createdAt`): a revision that rewrites the report leaves the reader on «Chiedi una modifica»; a page that no longer

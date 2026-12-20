@@ -525,8 +525,9 @@ on a phone, and from the row under the Assistente's conversation).
   `ConsulenteClient` owns `useConsulenteRun` and hands it to the wizard; `pageShowsReport` (lib/utils/
   allocationAdviceDocument.ts, with `isRunStale`) keeps the run's screen while the run is `running` or `failed`. One life per account
   (2026-12-19): after a switch and back the document, read again at the mount, says where the run is. Opened by `?rivedi=1`, the page hides the
-  plan that was there and never a run born after the opening (`redoAtOfReviewLink`, the server's date against the browser's clock); the parameter
-  leaves the address when the run starts. After a failed stage «Torna al riepilogo» shows the failed document, with
+  plan that was there and never a run born after the opening (`redoAtOfReviewLink`: the server's date against the browser's clock until a run starts here, then the document that
+  run took the place of, so a browser minutes ahead does not hide its report; 2026-12-20). The link and `?pagina=` speak of the account the page was opened on:
+  another one opens on its own report, and the switch takes both off the address. «Back» onto the page reads `rivedi` from the address too, not from the parameters it was first rendered with. The parameter leaves the address when the run starts. After a failed stage «Torna al riepilogo» shows the failed document, with
   «Riprendi», and not the summary.
 - **The E2E spec opens over a finished report** (2026-10-20: two real runs on the E2E account at :3100 left a `ready`
   document in the emulators, and the full Playwright run went red twice on «Passo 1 di 8»): `openConsulente` waits for

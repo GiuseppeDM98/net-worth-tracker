@@ -157,7 +157,7 @@
   step failed and how many landed (`describePartialFailure`) and disables «Conferma» — a second press would write the
   landed steps again. The draft leaves the browser at «Conferma», before the first write (2026-12-19): the path left and
   opened again mid-run starts empty, and the outcome is then a toast. A failure never gives it back — a step can have
-  written its row before failing — so the event is entered again for what is missing. Offline «Conferma» writes nothing. Every reader the steps touch is invalidated either way (assets, overview, expenses, centres).
+  written its row before failing — so the message sends to Patrimonio and Cashflow for what is missing, and the answers stay on the page until it is left, even when the reads after the writes fail (`onRunChange`, 2026-12-20): the notice of the failed read would say that nothing was written. The summary lists the writes as they were confirmed, never the plan recomputed on what the first ones moved; leaving the page hands the message over to a toast. Offline «Conferma» writes nothing. Every reader the steps touch is invalidated either way (assets, overview, expenses, centres).
 
 ## The plain transfer out of a property (the expense form)
 

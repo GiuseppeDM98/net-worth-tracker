@@ -9,7 +9,7 @@
  * (the deposits received, the series a sale stops) — and hands the wizard one context.
  */
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
@@ -47,6 +47,12 @@ export function CompravenditaClient() {
   // «Today» is read once, when the page opens: a render must not read the clock (react-hooks/purity).
   const [todayIso] = useState(() => getItalyDateIso(new Date()));
 
+  // The account whose path holds a run, going or ended: its screen outlives a read that fails after the writes, which
+  // would say «Nulla è stato scritto.» and, once read again, open a new path with «Conferma» on.
+  const [runOwnerId, setRunOwnerId] = useState<string | null>(null);
+  const onRunChange = useCallback((isHeld: boolean) => setRunOwnerId(isHeld ? ownerId ?? null : null), [ownerId]);
+  const holdsRun = runOwnerId !== null && runOwnerId === ownerId;
+
   const { loading, loadFailed } = composeReadState([assetsQuery, settingsQuery, categoriesQuery, costCentersQuery, expensesQuery]);
 
   const context = useMemo<RealEstateDraftContext>(
@@ -78,7 +84,7 @@ export function CompravenditaClient() {
     />
   );
 
-  if (!user || !ownerId || loading) {
+  if (!user || !ownerId || (loading && !holdsRun)) {
     return (
       <PageContainer>
         {header}
@@ -96,7 +102,7 @@ export function CompravenditaClient() {
     );
   }
 
-  if (loadFailed) {
+  if (loadFailed && !holdsRun) {
     return (
       <PageContainer>
         {header}
@@ -111,7 +117,7 @@ export function CompravenditaClient() {
           }}
           notice={describeReadFailure({
             consequence: 'Strumenti, impostazioni, categorie, centri o movimenti non sono stati letti: senza di essi il percorso non può partire.',
-            untouched: 'Nulla è stato scritto.',
+            untouched: 'Questo percorso non ha scritto nulla.',
             canRetry: true,
           })}
         />
@@ -123,7 +129,13 @@ export function CompravenditaClient() {
     <PageContainer>
       {header}
       {/* One life per ACCOUNT: kept across a switch, the first account's draft was written over the second one's. */}
-      <CompravenditaWizard key={ownerId} ownerId={ownerId} context={context} familyMembers={settingsQuery.data?.familyMembers ?? []} />
+      <CompravenditaWizard
+        key={ownerId}
+        ownerId={ownerId}
+        context={context}
+        familyMembers={settingsQuery.data?.familyMembers ?? []}
+        onRunChange={onRunChange}
+      />
     </PageContainer>
   );
 }
