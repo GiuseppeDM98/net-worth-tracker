@@ -137,7 +137,7 @@ function findLatestSnapshotAtOrBeforeYear(
 
 // ─── Admin SDK fetchers ──────────────────────────────────────────────────────
 
-async function fetchSnapshots(userId: string): Promise<MonthlySnapshot[]> {
+export async function fetchSnapshots(userId: string): Promise<MonthlySnapshot[]> {
   const snap = await adminDb
     .collection('monthly-snapshots')
     .where('userId', '==', userId)
@@ -213,6 +213,8 @@ export async function fetchSettings(userId: string): Promise<AssetAllocationSett
     // The Consulente's operating plan (2026-11-19): the plan's account and the limits of «Criteri del modello».
     investmentCashAssetId: data.investmentCashAssetId,
     idealAllocation: data.idealAllocation,
+    // Where the Driver starts to read the pension funds' return, as on Storico (2026-12-20).
+    pensionReturnStartMonth: data.pensionReturnStartMonth,
   } as AssetAllocationSettings;
 }
 
@@ -297,7 +299,7 @@ interface PortfolioDocuments {
   pensionContributions: PensionContribution[];
 }
 
-async function fetchPortfolioDocuments(userId: string): Promise<PortfolioDocuments> {
+export async function fetchPortfolioDocuments(userId: string): Promise<PortfolioDocuments> {
   const [transactions, dividends, pensionContributions] = await Promise.all([
     adminDb.collection('assetTransactions').where('userId', '==', userId).get(),
     adminDb.collection('dividends').where('userId', '==', userId).get(),
@@ -415,7 +417,7 @@ export async function buildAssistantTodayContext(userId: string): Promise<Assist
  * Fetches user's live assets to get subCategory metadata.
  * Used to build bySubCategoryAllocation from snapshot byAsset values.
  */
-async function fetchAssets(userId: string): Promise<Asset[]> {
+export async function fetchAssets(userId: string): Promise<Asset[]> {
   const snap = await adminDb
     .collection('assets')
     .where('userId', '==', userId)

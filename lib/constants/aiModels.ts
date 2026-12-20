@@ -8,15 +8,15 @@
  * union grew to eight. Any surface that NAMES the model reads it from here — or, since the
  * server-side fallback, from the response that says which model answered.
  *
- * ONE generation since 2026-10-08 (owner's decision): the three prose surfaces run on the
+ * ONE generation since 2026-10-08 (owner's decision): the prose surfaces run on the
  * current Sonnet, the structured calls on the current Haiku (the memory extraction; the Assistente's
  * router too since 2026-11-16). Until then the performance
  * analysis sat on Sonnet 4.6 while the assistant and the emails had moved to Sonnet 5 — a
  * divergence the separate constants made visible, which is why they stay separate: a surface
  * that needs a different model changes its own line and leaves the others alone.
  *
- * WARNING (Checklist Comment): every call reads content blocks by `type`; the three prose
- * surfaces and the budget review send `thinking: { type: 'adaptive' }` with an `effort` (`high`, Sonnet 5.5's default,
+ * WARNING (Checklist Comment): every call reads content blocks by `type`; the prose
+ * surfaces (the month note's two requests among them) and the budget review send `thinking: { type: 'adaptive' }` with an `effort` (`high`, Sonnet 5.5's default,
  * kept without an effort sweep: owner's decision of 2026-10-23; the Assistente on Opus 5.5 at
  * `medium`, that model's default, since 2026-11-25), the memory
  * extraction and the Assistente's router (`lib/server/assistant/router.ts`) send neither and force
@@ -32,7 +32,9 @@
  * `end_turn`. A new surface on these models owes the same branch. The yearly budget review
  * (`BUDGET_REVIEW_MODEL`, `lib/server/assistant/budgetReviewComments.ts`, 2026-12-16) is one of the
  * Sonnet 5.5 calls: adaptive thinking, effort `high`, a `json_schema` format, `stop_reason` read
- * (only `end_turn` with the format counts; anything else keeps code's reasons alone).
+ * (only `end_turn` with the format counts; anything else keeps code's reasons alone). The month note
+ * (`MONTH_NOTE_MODEL`, `lib/server/monthNoteModel.ts`, 2026-12-20) is the fourth prose surface: adaptive thinking,
+ * effort `high`, only `end_turn` read, and its text stored only through the checks of `lib/utils/monthNoteText.ts`.
  */
 
 /**
@@ -60,6 +62,12 @@ export const ASSISTANT_MODEL = 'claude-opus-5-5';
  * call under Vercel's 300 s.
  */
 export const EMAIL_ANALYSIS_MODEL = 'claude-sonnet-5-5';
+
+/**
+ * The month note (`lib/server/monthNoteModel.ts`, 2026-12): one to three sentences on a closed month, and the
+ * market fact with web search. Sonnet 5.5 at `high`, as the emails.
+ */
+export const MONTH_NOTE_MODEL = 'claude-sonnet-5-5';
 
 /** The sentences of the yearly budget review (2026-12): short prose beside figures code computed. */
 export const BUDGET_REVIEW_MODEL = 'claude-sonnet-5-5';

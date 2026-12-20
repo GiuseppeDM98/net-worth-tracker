@@ -46,6 +46,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Assistente — il fondo pensione nella crescita del mese** — Fixed the month's growth the Assistente reads, which counted the pension fund from the first contribution even with «Rendimento del fondo calcolabile da» set to another month: it now reads the same parts as Storico.
 - **Assistente, Compravendita, Consulente, Piano di accumulo, Rendimenti — il cambio di conto** — Fixed what you had half done on one account staying on the page when you switch to a shared one: a card proposed by the Assistente could be confirmed there, the answers of Compravendita and of the Consulente replaced that account's draft, and Rendimenti kept the custom period's figures. Each account now opens with its own; going back to the Piano di accumulo no longer stays on the loading placeholder.
 - **Compravendita — lasciare la pagina durante «Conferma»** — Fixed the path offering «Conferma» again if you left it while it was still writing and came back: a second press recorded the house, the loan and the instalments twice. A run stopped halfway now says what landed and where to add the rest, instead of asking for another «Conferma».
 - **Consulente — «Rivedi con il Consulente»** — Fixed the new proposal staying hidden behind «La proposta è pronta.» when the path was opened from the review button, also with the computer's clock ahead; and fixed a shared account's finished report staying hidden after a switch from there.
@@ -110,4 +111,4 @@
 
 ## 📚 Documentation
 
-- **Self-hosting — i lavori pianificati** — Fixed the setup and Docker guides, which listed two or three scheduled jobs: they now list all four, the two email jobs included, with their hours and the GET calls they take.
+- **Self-hosting — i lavori pianificati** — Fixed the setup and Docker guides, which listed two or three scheduled jobs: they now list every one, the two email jobs and the month's note included, with their hours and the GET calls they take.

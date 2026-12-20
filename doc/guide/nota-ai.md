@@ -1,9 +1,10 @@
-# La nota del mese: la regola
+# La nota del mese: la regola e il lavoro che la scrive
 
 > **When to open this guide** — you are editing `lib/utils/monthShock.ts` (which «scossoni» a closed month holds) or
-> `lib/utils/monthNoteNarrative.ts` (their Italian sentences). Since 2026-12-19 the rule and its sentences exist and
-> NOTHING calls them: no page, no job, no store, no model (doc/esperienza/README.md § 5 for what comes next). The
-> Driver they are read on is `doc/guide/storico.md`.
+> `lib/utils/monthNoteNarrative.ts` (their Italian sentences), the cron `/api/cron/month-notes`, `lib/server/monthNote*.ts`,
+> `lib/utils/monthNoteText.ts` (the two prompts and what is kept of their answers) or `npm run month-note`. Since
+> 2026-12-20 the note is WRITTEN, into a store of its own; no page shows it yet (doc/esperienza/README.md § 5). The
+> Driver it is read on is `doc/guide/storico.md`.
 
 ## Files
 
@@ -11,8 +12,13 @@
   its input and result. The caller gathers the two snapshots, the Driver's two readings (`meter.measure`,
   `meter.marketByAsset`), the assets, the cashflow rows from twelve months before to the month's end, the whole ledger.
 - **The sentences**: `lib/utils/monthNoteNarrative.ts` — `describeShockHeadline` (month and largest jolt),
-  `describeShockDetail` (what it is made of, or where to look), `describeShockAlso` (the others), `describeShockClause`,
-  `describeShockMonth`. Every figure comes from the result; the words are fixed and rendered at READ time.
+  `describeShockDetail` (what it is made of, or where to look), `describeShockAlso` (the houses bought, then the other jolts),
+  `describeShockClause`, `describeShockMonth`, `describeMarketFact` and `describeMarketFactSource` (the press). Every figure comes from the result; the words are fixed and rendered at READ time.
+- **The job** (§ Il lavoro): `app/api/cron/month-notes/route.ts`; `lib/utils/monthNoteSchedule.ts` (which month, which days);
+  `lib/server/monthNoteReader.ts` (one month of one account as the rule's input), `monthNoteModel.ts` (the two calls),
+  `monthNoteService.ts` (read → rule → model → store), `monthNoteStore.ts`; `lib/utils/monthNoteText.ts` (pure: prompts and
+  checks); `types/monthNote.ts`; `scripts/monthNote.mts`. Tests: `__tests__/monthNote{Schedule,Text,Reader,Model,Store,Service}.test.ts`,
+  `__tests__/cronMonthNotes.test.ts`.
 - **What they share**: `lib/utils/median.ts` (0 on an empty list; also `spendingReview.ts` and `budgetReview.ts`, where
   each had its own until 2026-12-19) and `GrowthDriverMeter.marketByAsset` (`growthDrivers.ts`).
 - **Tests**: `__tests__/{monthShock,monthNoteNarrative,median}.test.ts` on the stories of
@@ -76,7 +82,84 @@ valore registrato (130.000 €)», «il nuovo valore di Casa è …». The detai
 most, each at least a quarter of the jolt. The unexplained part says where to look (accounts, loans and properties ·
 the instruments and the ledger · Previdenza), never a why.
 
+- **The houses BOUGHT** (`purchases`, 2026-12-20) are a fact beside the jolts, never a jolt: they open the line «Nello
+  stesso mese: acquisto di Casa nuova; …» and are among the facts the model reads. Told on three signs together: a loan
+  financing the house born between the two photos, a value at least doubled (`SHOCK_PURCHASE_MIN_RISE`), a transfer onto
+  it in the month or the twelve before. Silence rather than a wrong «acquisto».
+- **What the result says of itself** (2026-12-20), so that the prompt does not pass an estimate for a measure:
+  `isMarketMeasured` (false = the market is the month's residual), `isRestRead` (false = the unexplained part says
+  nothing), `rowsShift` (the euros that spending and income, told by date, and the savings, told by the photo, disagree by).
+
+## Il lavoro
+
+- **The cron** `/api/cron/month-notes`, `0 21 * * *` UTC (the same Italian day, an hour after the spending review): on the
+  first three Italian days of a month it reads the month just closed for every account, one after the other. It does
+  nothing at all after the third day, with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` or with no `ANTHROPIC_API_KEY`, and skips the
+  demo (owner: no job, no note). It stops CLAIMING accounts after 200 s of its 300 and logs how many it left.
+- **Once per month** is the emails' ledger, `emailDeliveries` with the kind `month-note` (doc/guide/email-pdf.md): a written
+  note and a quiet month confirm it; a missing snapshot, a failed text or a throw releases it for tomorrow. After the
+  claim the route looks for the note itself: one written by a run whose confirm failed is never written over, since
+  the user may have edited it.
+- **Three attempts, one a day.** A text that fails its checks on days 1 and 2 writes nothing, and so does a search that
+  FAILED (a throw, a deadline, an answer cut short, a broken search, a clause the checks refuse: `'failed'`, which is not
+  «nothing found»). On day 3 the note is written with what there is: without the text, `origin: 'app'` — the code's
+  lines, no market sentence, no AI label; without the search alone, no market sentence.
+- **Every request has a deadline** (2026-12-20): 40 s the prose, 50 s the search, the retry included, raced in `answerWithin`;
+  the probes' whole calls took 4 to 11 s (2026-12-20, the dev server's log). The SDK's own `timeout` is ten minutes: past 300 s the function dies with no note, no
+  release and no log line, and on day 3 the month is lost.
+- **The store** `monthNotes/{ownerUid}/months/{yyyy-mm}` (`MonthNote`): written by the server only, read by whoever can access
+  the account (`firestore.rules`). It holds the FACTS, not the lines: headline and details are rendered at read time. The
+  model's words reach this one place, never `monthly-snapshots.note` nor Hall of Fame's notes: the written exception
+  to «the AI never writes» (owner, doc/guide/assistente.md).
+- **Two calls** to Sonnet 5.5 (`MONTH_NOTE_MODEL`, adaptive, `high`), both read only on `end_turn`. **The prose**: no tools; kept by
+  `readMonthNoteProse` when it is one to three sentences, 400 characters at most, with no figure (digits or words),
+  Markdown, list, link or world event (`MONTH_NOTE_WORLD_WORDS`). A name the user gave («Trilocale 2», `namesIn`) is blanked
+  before the checks, and a number of a name passes alone («S&P 500» of «Vanguard S&P 500 UCITS ETF») unless it counts
+  something («500 euro»). **The fact**, only when the month's LARGEST jolt is the market: web search, two at
+  most, on `MONTH_NOTE_NEWS_DOMAINS`; asked once per run, month and direction, and shared by every account of the run; and only when the
+  SHARES made at least half of the jolt, the same way (`marketFactDirection`): with the crypto down and the funds up,
+  «le borse sono scese» would be false.
+  Code lays it inside «È il mese in cui …»: a coincidence, never a cause.
+- **The source is an address the code verifies** (owner, 2026-12-20). The model writes the clause and, on the line under
+  it, the address of its source; `readMarketFactAnswer` keeps the fact only when the search of that same answer returned
+  exactly that address and its host is on the list. The API's citations were the first design and never came: asked
+  for one bare clause, the model cited nothing, with the results filtered by its code and without
+  (`allowed_callers: ['direct']`, kept so that it reads the addresses themselves). Then 15–110 characters, no figure, no word
+  about the reader, and ONE form (`saysTheMarketsWent`): the markets open the clause and their own verb says at once that
+  they went the month's way, with no «ma», «poi», opposite verb, other month or outlet's name after it. Words of direction looked for anywhere were
+  the first two versions, and read the cause's: «il calo dell'inflazione ha spinto le borse» passed in a month of falls.
+  A refused clause is a failed search, so it is asked again the next day; only the model's «NESSUNO» closes the month.
+- **One host that refuses the crawler fails the whole search** with a 400 that names it: `reuters.com` and `apnews.com` do
+  (2026-12-20), so they are not on the list; `euronews.com` took their place (owner). Try a new host with one real call.
+- **What it costs** (measured 2026-12-20, about 0,20 $ for all the probes): the prose 0,007 $ (640 tokens in, 490–570 out), the
+  fact 0,05–0,06 $ (20–24 thousand tokens in, one search). Every answer logs `[month-note] usage: …`; a fact dropped
+  logs the answer, which is about the press and holds nothing of an account.
+- **By hand**: `npm run month-note -- <email> <yyyy-mm>` prints the jolts and the headline (no model, no write); `--yes` SPENDS and
+  writes, `--replace` writes over an existing note, `--port=`. It speaks to `localhost` alone and the route's POST answers a
+  development server only, 404 elsewhere (owner, 2026-12-06: no new public surface). It has one attempt, so a failed
+  text writes the `'app'` note on a month with none; over a note that exists a failed request writes nothing. `npm run dev` writes on the database of `.env.local`, `dev:emulator` on the emulators.
+
 ## Per-page blind spots
+
+- **A house is not told as bought** when it was paid with no mortgage (its rows read as a deposit's), when its deposits
+  had passed half of the price, when the mortgage paid all of it with no transfer, or when a photo lists no asset.
+- **A quiet month leaves a ledger row and no document**: «no note» does not say whether the month was read.
+- **No note at all for a month** whose account was left out on all three days, or whose snapshot was written after the
+  third: only the command, from a development server, writes it.
+- **A note does not follow later corrections** of its month's snapshot or rows; `--yes --replace` writes it again.
+- **The checks refuse good texts too**: an index with a digit that is no given name, a clause that opens with
+  the cause («i dazi hanno affossato le borse»), tells a month of two halves, or uses a market verb not on the list. Three refusals leave the `'app'`
+  note, or the note with no market sentence. The lists are no grammar: a world event by a name they do not hold passes in the prose.
+- **The prose's direction is not checked**: the model receives the signed parts, and a sentence that got one wrong would
+  stand under the code's right figures.
+- **A wrong link between two true facts passes**, and so does a small number in words («il doppio», «tre volte»): the
+  model's sentence is labelled as the AI's, and the figures above it are the code's.
+- **The direction is the account's**: one share that fell in a month of rising markets asks the press why they fell; the
+  prompt lets the model answer that no source says so.
+- **With a slow API the last accounts of the run are always the same**: the order does not change from day to day, and
+  about five notes that each wait for their deadline fill the 200 s.
+- **The address is verified, the clause is not**: that the page says what the clause says, and of that
+  month, is the model's word.
 
 - **A sale whose debt takes the whole price** has no transfer, so no price: it reads as unexplained. So does a property
   typed to zero by hand, even after a deposit of months before (owner, 2026-12-20: the price is recorded nowhere).
