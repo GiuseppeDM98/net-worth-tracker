@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { MonthNote } from '@/types/monthNote';
 
 vi.mock('server-only', () => ({}));
@@ -18,11 +18,16 @@ vi.mock('@/lib/firebase/admin', () => {
     collection: (id: string) => at(`${path}/${id}`),
     get: async () => ({ data: () => docs.get(path) }),
     set: async (data: Record<string, unknown>) => void docs.set(path, data),
+    update: async (data: Record<string, unknown>) => void docs.set(path, { ...docs.get(path), ...data }),
+    path,
   });
-  return { adminDb: { collection: (id: string) => at(id) } };
+  type Ref = { path: string; get: () => Promise<unknown> };
+  const runTransaction = (body: (transaction: unknown) => Promise<void>) =>
+    body({ get: (ref: Ref) => ref.get(), update: ({ path }: Ref, data: Record<string, unknown>) => void docs.set(path, { ...docs.get(path), ...data }) });
+  return { adminDb: { collection: (id: string) => at(id), runTransaction } };
 });
 
-import { readMonthNote, writeMonthNote } from '@/lib/server/monthNoteStore';
+import { readMonthNote, settleMarketFact, withdrawMonthNote, writeMonthNote } from '@/lib/server/monthNoteStore';
 
 const NOTE: MonthNote = {
   userId: 'u1', year: 2026, month: 12, origin: 'ai', text: 'Il notaio ha pesato.', marketFact: null, model: 'claude-sonnet-5-5',
@@ -48,6 +53,23 @@ describe('a stored note', () => {
     expect(await readMonthNote('u1', '2026-12')).toEqual(NOTE);
     docs.set(PATH, { ...docs.get(PATH)!, editedAt: Timestamp.fromDate(new Date('2027-01-05T10:00:00Z')), removedAt: Timestamp.fromDate(new Date('2027-01-06T10:00:00Z')) });
     expect(await readMonthNote('u1', '2026-12')).toMatchObject({ editedAt: new Date('2027-01-05T10:00:00Z'), removedAt: new Date('2027-01-06T10:00:00Z') });
+  });
+
+  it('has its pending search settled, unless its user changed or removed it, or it was written again, meanwhile', async () => {
+    const fact = { text: 'le borse sono scese con i dazi', sourceUrl: 'https://www.ansa.it/x', sourceDomain: 'ansa.it' };
+    for (const change of [{ marketFactPending: 'down', editedText: 'mio' }, { marketFactPending: 'down', removedAt: Timestamp.now() }, { text: 'nuova' }]) {
+      docs.set(PATH, { marketFact: null, ...change });
+      await settleMarketFact('u1', '2026-12', fact);
+      expect(docs.get(PATH)).toEqual({ marketFact: null, ...change });
+    }
+    docs.set(PATH, { text: 'x', marketFact: null, marketFactPending: 'down' });
+    await settleMarketFact('u1', '2026-12', fact);
+    expect(docs.get(PATH)).toEqual({ text: 'x', marketFact: fact, marketFactPending: FieldValue.delete() });
+    await withdrawMonthNote('u1', '2026-12', NOTE.writtenAt);
+    expect(await readMonthNote('u1', '2026-12')).toMatchObject({ text: 'x', removedAt: NOTE.writtenAt });
+    docs.clear();
+    await settleMarketFact('u1', '2026-12', fact);
+    expect(docs.size).toBe(0);
   });
 
   it('is null where there is none, and replaces the whole of the one before', async () => {

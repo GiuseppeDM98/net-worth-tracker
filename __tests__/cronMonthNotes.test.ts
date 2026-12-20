@@ -17,11 +17,13 @@ import { story } from './fixtures/monthShockStories';
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 
-const { holder, getUserByEmail, writeMonthNoteFor, readMonthNote } = vi.hoisted(() => ({
+const { holder, getUserByEmail, writeMonthNoteFor, completeMarketFact, readMonthNote, withdrawMonthNote } = vi.hoisted(() => ({
   holder: { db: null as unknown },
   getUserByEmail: vi.fn(),
   writeMonthNoteFor: vi.fn(),
+  completeMarketFact: vi.fn(),
   readMonthNote: vi.fn(),
+  withdrawMonthNote: vi.fn(),
 }));
 vi.mock('@/lib/firebase/admin', () => ({
   adminAuth: { verifyIdToken: vi.fn(), getUserByEmail },
@@ -29,8 +31,8 @@ vi.mock('@/lib/firebase/admin', () => ({
     return holder.db;
   },
 }));
-vi.mock('@/lib/server/monthNoteService', () => ({ writeMonthNoteFor, createMarketFactLookup: () => 'the shared lookup' }));
-vi.mock('@/lib/server/monthNoteStore', () => ({ readMonthNote }));
+vi.mock('@/lib/server/monthNoteService', () => ({ writeMonthNoteFor, completeMarketFact, createMarketFactLookup: () => 'the shared lookup' }));
+vi.mock('@/lib/server/monthNoteStore', () => ({ readMonthNote, withdrawMonthNote }));
 
 type RouteHandler = (request: NextRequest) => Promise<Response>;
 const ROUTE = 'http://localhost/api/cron/month-notes';
@@ -58,6 +60,7 @@ beforeEach(() => {
   db.docs.set('users/user-a', {});
   getUserByEmail.mockResolvedValue({ uid: 'user-a' });
   readMonthNote.mockResolvedValue(null);
+  completeMarketFact.mockResolvedValue('settled');
   writeMonthNoteFor.mockResolvedValue({ outcome: 'written', result: DEED, note: NOTE });
 });
 
@@ -65,7 +68,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  for (const mock of [getUserByEmail, writeMonthNoteFor, readMonthNote]) mock.mockReset();
+  for (const mock of [getUserByEmail, writeMonthNoteFor, completeMarketFact, readMonthNote, withdrawMonthNote]) mock.mockReset();
 });
 
 /** Anywhere in the hour of 21:00 UTC: 22:30 or 23:30 in Rome, the same Italian day. */
@@ -112,7 +115,7 @@ describe('one account, one month', () => {
     atCronHour('2026-12-01');
     writeMonthNoteFor.mockResolvedValue({ outcome, result: DEED, note: null });
     expect(await run()).toEqual(tally(outcome === 'quiet' ? { quiet: 1 } : { written: 1 }));
-    expect(writeMonthNoteFor).toHaveBeenCalledWith('user-a', expect.objectContaining({ year: 2026, month: 11 }), expect.any(Date), { isLastAttempt: false, marketFact: 'the shared lookup' });
+    expect(writeMonthNoteFor).toHaveBeenCalledWith('user-a', expect.objectContaining({ year: 2026, month: 11 }), expect.any(Date), { isLastAttempt: false, comesBack: true, marketFact: 'the shared lookup' });
     expect(ledger()).toMatchObject({ kind: 'month-note', status: 'sent' });
     atCronHour('2026-12-02');
     expect(await run()).toEqual(tally({ skipped: 1 }));
@@ -127,6 +130,23 @@ describe('one account, one month', () => {
       expect(ledger()).toBeUndefined();
     }
     expect(writeMonthNoteFor.mock.calls.map(([, , , options]) => options.isLastAttempt)).toEqual([false, false, true]);
+  });
+
+  it('whose search is pending: written, then asked again alone until it is settled', async () => {
+    atCronHour('2026-12-01');
+    writeMonthNoteFor.mockResolvedValue({ outcome: 'written-pending', result: DEED, note: NOTE });
+    expect(await run()).toEqual(tally({ written: 1 }));
+    expect(ledger()).toBeUndefined();
+    readMonthNote.mockResolvedValue(NOTE);
+    completeMarketFact.mockResolvedValueOnce('pending');
+    atCronHour('2026-12-02');
+    expect(await run()).toEqual(tally({ skipped: 1 }));
+    expect(ledger()).toBeUndefined();
+    atCronHour('2026-12-03');
+    expect(await run()).toEqual(tally({ skipped: 1 }));
+    expect(ledger()?.status).toBe('sent');
+    expect(completeMarketFact.mock.calls.map(([note, options]) => [note, options.isLastAttempt])).toEqual([[NOTE, false], [NOTE, true]]);
+    expect(writeMonthNoteFor).toHaveBeenCalledTimes(1);
   });
 
   // The note read dropped: the claim of the first day is stale on the second, and the note is written over.
@@ -187,6 +207,7 @@ describe('the manual command', () => {
   beforeEach(() => {
     atCronHour('2026-12-20');
     vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('FIRESTORE_EMULATOR_HOST', '127.0.0.1:8080');
   });
 
   it.each(['test', 'production'] as const)('does not exist on a %s build, the secret right', async (environment) => {
@@ -244,6 +265,39 @@ describe('the manual command', () => {
     db.docs.clear();
     expect((await post({ ...BODY, dryRun: false, replace: true })).body).toMatchObject({ outcome: 'retry', text: null });
     expect(ledger()).toBeUndefined();
+  });
+
+  it('names its database, and writes on a real one only when told so', async () => {
+    expect((await post(BODY)).body).toMatchObject({ database: 'emulators' });
+    vi.stubEnv('FIRESTORE_EMULATOR_HOST', '');
+    vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_KEY', '');
+    vi.stubEnv('FIREBASE_ADMIN_PROJECT_ID', 'the-real-one');
+    expect((await post(BODY)).body).toMatchObject({ database: 'the-real-one' });
+    vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_KEY', '{"project_id":"of-the-key"}');
+    expect((await post(BODY)).body).toMatchObject({ database: 'of-the-key' });
+    vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_KEY', '');
+    writeMonthNoteFor.mockClear();
+    const refused = await post({ ...BODY, dryRun: false });
+    expect([refused.status, refused.body.error]).toEqual([409, expect.stringContaining('the-real-one')]);
+    expect(writeMonthNoteFor).not.toHaveBeenCalled();
+    expect((await post({ ...BODY, dryRun: false, real: true })).body).toMatchObject({ outcome: 'written', database: 'the-real-one' });
+  });
+
+  // Quiet now may be a typo corrected, or an instrument deleted since: the second must not cost a good note.
+  it('takes away the note of a month with no jolt any more only when asked by name', async () => {
+    readMonthNote.mockResolvedValue(NOTE);
+    writeMonthNoteFor.mockResolvedValue({ outcome: 'quiet', result: { ...DEED, shocks: [] }, note: null });
+    const again = (remove?: boolean) => post({ ...BODY, dryRun: false, replace: true, remove });
+    expect((await again()).body).toMatchObject({ outcome: 'stale' });
+    expect(withdrawMonthNote).not.toHaveBeenCalled();
+    expect((await again(true)).body).toMatchObject({ outcome: 'removed' });
+    expect(withdrawMonthNote.mock.calls).toEqual([['user-a', '2026-11', new Date()]]);
+    readMonthNote.mockResolvedValue(null);
+    expect((await again(true)).body).toMatchObject({ outcome: 'quiet' });
+    readMonthNote.mockResolvedValue(NOTE);
+    writeMonthNoteFor.mockResolvedValue({ outcome: 'written', result: DEED, note: NOTE });
+    expect((await again(true)).body).toMatchObject({ outcome: 'written' });
+    expect(withdrawMonthNote).toHaveBeenCalledTimes(1);
   });
 
   it('does not ask the ledger: a month the cron closed as quiet is written all the same', async () => {

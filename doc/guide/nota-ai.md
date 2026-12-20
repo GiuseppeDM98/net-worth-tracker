@@ -97,12 +97,14 @@ the instruments and the ledger · Previdenza), never a why.
   nothing at all after the third day, with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` or with no `ANTHROPIC_API_KEY`, and skips the
   demo (owner: no job, no note). It stops CLAIMING accounts after 200 s of its 300 and logs how many it left.
 - **Once per month** is the emails' ledger, `emailDeliveries` with the kind `month-note` (doc/guide/email-pdf.md): a written
-  note and a quiet month confirm it; a missing snapshot, a failed text or a throw releases it for tomorrow. After the
+  note and a quiet month confirm it; a missing snapshot, a failed text, a search still pending or a throw releases it for tomorrow. After the
   claim the route looks for the note itself: one written by a run whose confirm failed is never written over, since
   the user may have edited it.
-- **Three attempts, one a day.** A text that fails its checks on days 1 and 2 writes nothing, and so does a search that
+- **Three attempts, one a day.** A text that fails its checks on days 1 and 2 writes nothing. A search that
   FAILED (a throw, a deadline, an answer cut short, a broken search, a clause the checks refuse: `'failed'`, which is not
-  «nothing found»). On day 3 the note is written with what there is: without the text, `origin: 'app'` — the code's
+  «nothing found») keeps the good text: the note is written with `marketFactPending`, the month freed, and the next day the
+  search ALONE is asked again (`completeMarketFact`) — never on a note its user has edited or removed. On day 3 it closes
+  with what there is: without the text, `origin: 'app'` — the code's
   lines, no market sentence, no AI label; without the search alone, no market sentence.
 - **Every request has a deadline** (2026-12-20): 40 s the prose, 50 s the search, the retry included, raced in `answerWithin`;
   the probes' whole calls took 4 to 11 s (2026-12-20, the dev server's log). The SDK's own `timeout` is ten minutes: past 300 s the function dies with no note, no
@@ -114,8 +116,8 @@ the instruments and the ledger · Previdenza), never a why.
 - **Two calls** to Sonnet 5.5 (`MONTH_NOTE_MODEL`, adaptive, `high`), both read only on `end_turn`. **The prose**: no tools; kept by
   `readMonthNoteProse` when it is one to three sentences, 400 characters at most, with no figure (digits or words),
   Markdown, list, link or world event (`MONTH_NOTE_WORLD_WORDS`). A name the user gave («Trilocale 2», `namesIn`) is blanked
-  before the checks, and a number of a name passes alone («S&P 500» of «Vanguard S&P 500 UCITS ETF») unless it counts
-  something («500 euro»). **The fact**, only when the month's LARGEST jolt is the market: web search, two at
+  before the checks, and a number of a name passes after a word of the same name («S&P 500» of «Vanguard S&P 500 UCITS
+  ETF», never «2 case» for «Trilocale 2»). **The fact**, only when the month's LARGEST jolt is the market: web search, two at
   most, on `MONTH_NOTE_NEWS_DOMAINS`; asked once per run, month and direction, and shared by every account of the run; and only when the
   SHARES made at least half of the jolt, the same way (`marketFactDirection`): with the crypto down and the funds up,
   «le borse sono scese» would be false.
@@ -126,7 +128,8 @@ the instruments and the ledger · Previdenza), never a why.
   for one bare clause, the model cited nothing, with the results filtered by its code and without
   (`allowed_callers: ['direct']`, kept so that it reads the addresses themselves). Then 15–110 characters, no figure, no word
   about the reader, and ONE form (`saysTheMarketsWent`): the markets open the clause and their own verb says at once that
-  they went the month's way, with no «ma», «poi», opposite verb, other month or outlet's name after it. Words of direction looked for anywhere were
+  they went the month's way, with a cause right after it (`GOES_ON`: «hanno perso il timore dei dazi» is no fall), and no «ma», «poi», opposite verb,
+  second market, other month or outlet's name in the rest. Words of direction looked for anywhere were
   the first two versions, and read the cause's: «il calo dell'inflazione ha spinto le borse» passed in a month of falls.
   A refused clause is a failed search, so it is asked again the next day; only the model's «NESSUNO» closes the month.
 - **One host that refuses the crawler fails the whole search** with a 400 that names it: `reuters.com` and `apnews.com` do
@@ -137,7 +140,9 @@ the instruments and the ledger · Previdenza), never a why.
 - **By hand**: `npm run month-note -- <email> <yyyy-mm>` prints the jolts and the headline (no model, no write); `--yes` SPENDS and
   writes, `--replace` writes over an existing note, `--port=`. It speaks to `localhost` alone and the route's POST answers a
   development server only, 404 elsewhere (owner, 2026-12-06: no new public surface). It has one attempt, so a failed
-  text writes the `'app'` note on a month with none; over a note that exists a failed request writes nothing. `npm run dev` writes on the database of `.env.local`, `dev:emulator` on the emulators.
+  text writes the `'app'` note on a month with none; over a note that exists a failed request writes nothing, and a month that reads no jolt any more answers `stale`
+  and keeps its note: a row was corrected, or an instrument deleted since. `--remove` takes it away (`removedAt`, the document stays). `npm run dev` writes on the database of `.env.local`, which may be production: every result names the
+  database, and a write on one that is not the emulators is refused without `--real`.
 
 ## Per-page blind spots
 
@@ -145,12 +150,15 @@ the instruments and the ledger · Previdenza), never a why.
   had passed half of the price, when the mortgage paid all of it with no transfer, or when a photo lists no asset.
 - **A quiet month leaves a ledger row and no document**: «no note» does not say whether the month was read.
 - **No note at all for a month** whose account was left out on all three days, or whose snapshot was written after the
-  third: only the command, from a development server, writes it.
-- **A note does not follow later corrections** of its month's snapshot or rows; `--yes --replace` writes it again.
-- **The checks refuse good texts too**: an index with a digit that is no given name, a clause that opens with
+  third, or whose read failed on the third: only the command, from a development server, writes it.
+- **A note does not follow later corrections** of its month's snapshot or rows; `--yes --replace` writes it again. A month read as quiet on
+  day 1 is closed: a row of that month typed on the 2nd or the 3rd is not seen.
+- **The checks refuse good texts too**: an index with a digit that is no given name, a cause brought in by words not on the list, a clause that opens with
   the cause («i dazi hanno affossato le borse»), tells a month of two halves, or uses a market verb not on the list. Three refusals leave the `'app'`
-  note, or the note with no market sentence. The lists are no grammar: a world event by a name they do not hold passes in the prose.
-- **The prose's direction is not checked**: the model receives the signed parts, and a sentence that got one wrong would
+  note, or the note with no market sentence. The lists are no grammar: a world event by a name they do not hold passes in the prose, and a
+  turn told in words not on the list passes in the clause, whose own verb is always the month's.
+- **The prose's direction is not checked**: the model receives the signed parts (the market of the jolt apart from what it does not
+  count, pension funds and hand-priced instruments, 2026-12-20), and a sentence that got one wrong would
   stand under the code's right figures.
 - **A wrong link between two true facts passes**, and so does a small number in words («il doppio», «tre volte»): the
   model's sentence is labelled as the AI's, and the figures above it are the code's.

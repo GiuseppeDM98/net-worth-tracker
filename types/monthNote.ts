@@ -24,6 +24,8 @@ export interface MonthNote {
   /** The model's sentences; null for `'app'`. */
   text: string | null;
   marketFact: MonthNoteMarketFact | null;
+  /** The search of the press failed: the cron asks it again, in this direction, on its remaining days. */
+  marketFactPending?: 'down' | 'up';
   /** The model that answered (the fallback's id when it did); null for `'app'`. */
   model: string | null;
   writtenAt: Date;

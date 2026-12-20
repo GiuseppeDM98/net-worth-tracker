@@ -5,8 +5,8 @@ import { DEMO_REFUSAL_MESSAGE, verifyCronSecret } from '@/lib/server/apiAuth';
 import { parseOr400 } from '@/lib/server/validation';
 import { isDemoUid } from '@/lib/utils/demoAccount';
 import { claimEmailDelivery, confirmEmailDelivery, releaseEmailDelivery } from '@/lib/server/emailDeliveries';
-import { createMarketFactLookup, writeMonthNoteFor, type MarketFactLookup, type MonthNoteOutcome } from '@/lib/server/monthNoteService';
-import { readMonthNote } from '@/lib/server/monthNoteStore';
+import { completeMarketFact, createMarketFactLookup, writeMonthNoteFor, type MarketFactLookup, type MonthNoteOutcome } from '@/lib/server/monthNoteService';
+import { readMonthNote, withdrawMonthNote } from '@/lib/server/monthNoteStore';
 import { MONTH_NOTE_KIND, isClosedMonth, monthNoteDueOn, type DueMonthNote } from '@/lib/utils/monthNoteSchedule';
 import { describeShockAlso, describeShockHeadline } from '@/lib/utils/monthNoteNarrative';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
@@ -72,22 +72,22 @@ async function writeDueNote(userId: string, due: DueMonthNote, now: Date, market
     console.error(`[cron] month-notes claim failed for user ${userId}:`, claimError);
     return 'errors';
   }
-  let outcome: MonthNoteOutcome | 'already-written';
+  let outcome: MonthNoteOutcome | 'settled' | 'pending';
   try {
     // A run whose confirm failed left a claim that goes stale by tomorrow: the note it wrote, which the
-    // user may have edited since, is never written over.
-    outcome = (await readMonthNote(userId, due.periodKey))
-      ? 'already-written'
-      : (await writeMonthNoteFor(userId, due, now, { isLastAttempt: due.isLastAttempt, marketFact })).outcome;
+    // user may have edited since, is never written over. Only a search still pending is asked again.
+    const stored = await readMonthNote(userId, due.periodKey);
+    const options = { isLastAttempt: due.isLastAttempt, marketFact };
+    outcome = stored ? await completeMarketFact(stored, options) : (await writeMonthNoteFor(userId, due, now, { ...options, comesBack: true })).outcome;
   } catch (runError) {
     console.error(`[cron] month-notes failed for user ${userId}:`, runError);
     await releaseEmailDelivery(userId, MONTH_NOTE_KIND, due.periodKey).catch(() => undefined);
     return 'errors';
   }
-  if (outcome === 'no-snapshot' || outcome === 'retry') {
-    // Nothing written: free for tomorrow's run.
+  if (outcome === 'no-snapshot' || outcome === 'retry' || outcome === 'pending' || outcome === 'written-pending') {
+    // Something is left to do: free for tomorrow's run.
     await releaseEmailDelivery(userId, MONTH_NOTE_KIND, due.periodKey).catch(() => undefined);
-    return 'skipped';
+    return outcome === 'written-pending' ? 'written' : 'skipped';
   }
   // Written, or a quiet month: a confirm that fails must NOT free the month, which is closed.
   try {
@@ -95,8 +95,19 @@ async function writeDueNote(userId: string, due: DueMonthNote, now: Date, market
   } catch (confirmError) {
     console.error(`[cron] month-notes confirm failed for user ${userId} (${due.periodKey}):`, confirmError);
   }
-  if (outcome === 'already-written') return 'skipped';
+  if (outcome === 'settled') return 'skipped';
   return outcome === 'quiet' ? 'quiet' : 'written';
+}
+
+/** The project the Admin SDK writes on, read in the order `lib/firebase/admin.ts` takes its credentials. */
+function realProjectId(): string {
+  try {
+    const { project_id: ofKey } = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '{}') as { project_id?: string };
+    if (ofKey) return ofKey;
+  } catch {
+    // Not JSON: the Admin SDK would not have started on it.
+  }
+  return process.env.FIREBASE_ADMIN_PROJECT_ID || 'unknown';
 }
 
 const manualSchema = z.object({
@@ -104,6 +115,8 @@ const manualSchema = z.object({
   period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   dryRun: z.boolean().default(true),
   replace: z.boolean().default(false),
+  remove: z.boolean().default(false),
+  real: z.boolean().default(false),
 });
 
 export async function POST(request: NextRequest) {
@@ -112,10 +125,16 @@ export async function POST(request: NextRequest) {
   if (!isAuthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const parsed = parseOr400(manualSchema, await request.json().catch(() => null));
   if (!parsed.ok) return parsed.response;
-  const { email, period, dryRun, replace } = parsed.data;
+  const { email, period, dryRun, replace, remove, real } = parsed.data;
   const now = new Date();
   if (!isClosedMonth(period, getItalyDateIso(now))) return NextResponse.json({ error: 'The month is not closed yet.' }, { status: 400 });
   if (!dryRun && isAiOff()) return NextResponse.json({ error: 'The AI is off on this server.' }, { status: 409 });
+
+  // `npm run dev` points at the database of `.env.local`, which may be production: a write there is said out loud.
+  const database = process.env.FIRESTORE_EMULATOR_HOST ? 'emulators' : realProjectId();
+  if (!dryRun && database !== 'emulators' && !real) {
+    return NextResponse.json({ error: `This server writes on the real database (${database}), not on the emulators: pass --real to go on.` }, { status: 409 });
+  }
 
   let userId: string;
   try {
@@ -134,10 +153,15 @@ export async function POST(request: NextRequest) {
   // The manual command has one attempt: a failed text writes the code-only note, as the third day. Over a note that
   // exists it writes nothing instead: the one there is better than the code's lines alone.
   const run = await writeMonthNoteFor(userId, { year, month }, now, { isLastAttempt: !hasNote, marketFact: createMarketFactLookup(), dryRun });
+  // No jolt where there is a note: a row corrected since, or a month that can no longer be read whole (an instrument
+  // deleted, say). The code cannot tell the two apart, so the note goes only when asked by name.
+  const isStale = hasNote && run.outcome === 'quiet';
+  if (isStale && remove) await withdrawMonthNote(userId, period, now);
   // As «Invia ora»: the ledger is not consulted, the write is recorded.
   if (run.note) await confirmEmailDelivery(userId, MONTH_NOTE_KIND, period, new Date(), true);
   return NextResponse.json({
-    outcome: run.outcome,
+    outcome: !isStale ? run.outcome : remove ? 'removed' : 'stale',
+    database,
     skipped: run.result?.skipped ?? null,
     headline: run.result ? describeShockHeadline(run.result) : null,
     also: run.result ? describeShockAlso(run.result.shocks, run.result.purchases) : null,

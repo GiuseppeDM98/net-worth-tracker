@@ -55,14 +55,17 @@ const SAID = {
 } as const;
 // A clause that goes on to say something else of the same markets («sono salite in avvio e crollate nel finale»), tells
 // another month, or names its source: the nouns alone («dopo il calo dell'inflazione») may follow, they are a cause's.
-const TURN = "ma|però|poi|prima|fino|finché|salvo|tranne|tuttavia|invece|avvio|finale|chiu[ds]\\p{L}*|finit[aeio]|(?:inizio|metà|fine) (?:del )?mese|secondo|come (?:riporta|scrive|riferisce)\\p{L}*|fonte|ansa|cnbc|euronews|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|percentual\\p{L}*|un (?:terzo|quarto|quinto|decimo)";
+const TURN = "ma|mentre|scors[aoie]|archivi\\p{L}*|brillant\\p{L}*|seguit[aei]|wall street|piazza affari|nasdaq|bors[ae]|mercati|mercato azionario|rally|bilancio|giorno|resto|tornat[aeio]|e (?:(?:affondat|precipitat|scivolat|arretrat|crollat|calat|volat|schizzat|balzat|rimbalzat|cresciut|risalit|ridisces)[aei]|cedut[aei])|listin[oi]|indici|però|poi|prima|fino|finché|salvo|tranne|tuttavia|invece|avvio|finale|chiu[ds]\\p{L}*|finit[aeio]|(?:inizio|metà|fine) (?:del )?mese|secondo|come (?:riporta|scrive|riferisce)\\p{L}*|fonte|ansa|cnbc|euronews|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|percentual\\p{L}*|un (?:terzo|quarto|quinto|decimo)";
+// What may follow the verb: its measure, then the cause. «Hanno perso il timore dei dazi» opens as a fall and is none.
+const GOES_ON = /^(?:,? (?:(?:le |parte delle )?perdite|(?:il )?terreno(?: perduto)?|quota|\p{L}+mente|(?:i guadagni )?(?:di inizio |dell['’])anno|(?:più che )?da (?:\p{L}+ ){0,3}anni|(?:dai|ai) (?:record|massimi|minimi)(?: storici)?(?: da \p{L}+)?))?,? (?:dopo|tra (?:i|gli|le)|in risposta|spint[aei]|trainat[aei]|per|con|sotto|grazie|complic[ei]|a causa|a seguito|in seguito|in scia|sulla scia|in attesa|nel timore|nell['’]attesa|su(?:i|gli|l|lla|lle))(?!\p{L})|^ sull['’]/iu;
 const TURNS = {
-  down: new RegExp(`(?<!\\p{L})(?:${TURN}|(?:ri)?sal(?:it|ir|end|gon)\\p{L}*|rimbalz\\p{L}*|recuper\\p{L}*|balz\\p{L}*|guadagn(?:at|and|ar)\\p{L}*|ripres[aeio]|ripart\\p{L}*|positiv\\p{L}*|in (?:rialzo|verde|crescita)|${VERBS.up})(?!\\p{L})`, 'iu'),
-  up: new RegExp(`(?<!\\p{L})(?:${TURN}|(?:di)?s(?:ces|cend)\\p{L}*|croll(?:at|and|ar)\\p{L}*|cal(?:at|and|ar)\\p{L}*|cadut\\p{L}*|perdend\\p{L}*|perder\\p{L}*|negativ\\p{L}*|in (?:calo|ribasso|rosso|perdita)|${VERBS.down})(?!\\p{L})`, 'iu'),
+  down: new RegExp(`(?<!\\p{L})(?:${TURN}|(?<!dai )massim[io]|riguadagn\\p{L}*|(?:ri)?sal(?:it|ir|end|gon)\\p{L}*|rimbalz\\p{L}*|recuper\\p{L}*|balz\\p{L}*|guadagn(?:at|and|ar)\\p{L}*|ripres[aeio]|ripart\\p{L}*|positiv\\p{L}*|in (?:\\p{L}+ )?(?:rialzo|verde|crescita)|${VERBS.up})(?!\\p{L})`, 'iu'),
+  up: new RegExp(`(?<!\\p{L})(?:${TURN}|(?<!dai )minim[io]|(?:ri)?(?:di)?s(?:ces|cend)\\p{L}*|croll(?:at|and|ar)\\p{L}*|cal(?:at|and|ar)\\p{L}*|cadut\\p{L}*|perdend\\p{L}*|perder\\p{L}*|negativ\\p{L}*|in (?:\\p{L}+ )?(?:calo|ribasso|rosso|perdita)|${VERBS.down})(?!\\p{L})`, 'iu'),
 } as const;
-/** A clause cut before its event: nothing after the verb, or a last word that waits for another. */
-const LEFT_HANGING = /^\P{L}*$|(?<!\p{L})(?:di|a|da|in|con|su|per|tra|fra|e|del|dei|delle|della|dopo|il|la|le|i|gli|un|una)$|[^\p{L}»”"]$/iu;
+/** A clause cut before its event: a last word that waits for another. */
+const LEFT_HANGING = /(?<!\p{L})(?:di|a|da|in|con|su|per|tra|fra|e|del|dei|delle|della|dopo|il|la|le|i|gli|un|una)$|[^\p{L}»”"]$/iu;
 const PREAMBLE = /^(?:ecco\s[^:.,]{0,20}(?<!\p{L})(?:nota|proposizione|frase|risposta|testo)(?!\p{L})[^:.,]{0,30}|(?:la )?(?:nota|proposizione|frase|risposta)(?: del mese)?|(?:sulla base|in base)(?!\p{L})[^:.]{0,60}):\s*/iu;
+const JOINING_WORD = /^(?:di|a|da|in|con|su|per|tra|fra|e|o|il|lo|la|i|gli|le|l|un|uno|una|(?:d|n|a|da|de|ne|su)(?:l|i|ll|lla|lle|llo|gli|el|ei|egli|ella|elle|ello|al|ai|agli|alla|alle))$/u;
 const QUOTED = /^[«"“]([^«»"“”]*)[»"”]$/;
 /** Longer than any clause with its address: an answer that went astray, not worth a regular expression. */
 const MARKET_FACT_MAX_ANSWER = 2000;
@@ -100,7 +103,13 @@ export function formatMonthShockForPrompt(result: MonthShockResult): string {
   const also = describeShockAlso(result.shocks, result.purchases);
   if (also) lines.push(also);
   const signed = (value: number) => formatSignedEuro(value, true);
-  const market = result.isMarketMeasured ? `mercati ${signed(parts.market)}` : `mercati, stimati per differenza e quindi con dentro tutto il resto ${signed(parts.market)}`;
+  // The jolt counts the instruments with a live price; the part also holds pension funds and hand-priced ones. One
+  // word for both would tell the model «i mercati hanno tolto» and «mercati +5300 €» of the same month.
+  const jolt = result.shocks.find((shock) => shock.kind === 'market');
+  const elsewhere = jolt ? roundToCents(parts.market - jolt.amount) : 0;
+  const market = jolt && elsewhere !== 0
+    ? `mercati ${signed(jolt.amount)}; valore di ciò che questi mercati non contano (per esempio fondi pensione, strumenti con il prezzo scritto a mano o scambiati a fotografia fatta) ${signed(elsewhere)}`
+    : result.isMarketMeasured ? `mercati ${signed(parts.market)}` : `mercati, stimati per differenza e quindi con dentro tutto il resto ${signed(parts.market)}`;
   lines.push(
     `Le parti del mese: risparmio ${signed(parts.savings)}; ${market}; imposte ${signed(-parts.taxes)}; previdenza ${signed(parts.pension)}; capitale delle rate ${signed(parts.debtPrincipal)}; immobili ${signed(parts.properties)}; non spiegato ${signed(parts.unexplained)}${result.isRestRead ? '' : " (l'app non ha potuto verificarlo: non parlarne)"}`,
   );
@@ -134,15 +143,26 @@ export function namesIn({ shocks, purchases }: Pick<MonthShockResult, 'shocks' |
 
 /**
  * The text with the given names blanked: «Trilocale 2» is a name, not a figure. A model shortens them («Vanguard S&P 500
- * UCITS ETF» → «S&P 500»), so a number that is a word of a name passes alone too, unless it counts something.
+ * UCITS ETF» → «S&P 500»), so a number of a name passes too, but only after a word of the same name: «2 case» does not.
  */
 function withoutNames(text: string, names: readonly string[]): string {
-  const onOneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
+  const onOneLine = (value: string) => value.replace(/’/g, "'").replace(/\s+/g, ' ').trim();
   const escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const given = names.map(onOneLine).filter((name) => /\p{L}/u.test(name)).sort((a, b) => b.length - a.length);
-  const whole = given.reduce((rest, name) => rest.replace(new RegExp(escaped(name), 'giu'), 'Nome'), onOneLine(text));
-  const numbers = new Set(given.flatMap((name) => name.match(/\d+/g) ?? []));
-  return whole.replace(/(?<![\d.,])\d+(?![\d]|[.,]\d|\s*(?:€|%|euro|per ?cento|mila|milion|miliard|volt[ae]|mes[ei]|ann[oi]|giorn|in più|in meno))/giu, (number) => (numbers.has(number) ? 'Nome' : number));
+  const blank = (value: string, these: readonly string[]) => these.reduce((rest, name) => rest.replace(new RegExp(escaped(name), 'giu'), 'Nome'), value);
+  // The names without a number wait: «BTP» blanked first would leave «Nome 2030» of «BTP Valore 2030».
+  const whole = blank(onOneLine(text), given.filter((name) => /\d/.test(name)));
+  const wordsBefore = new Map<string, Set<string>>();
+  for (const name of given) {
+    // «in 12 rate» after «via Roma 12» counts something: a joining word is no word of the name.
+    const words = (name.toLowerCase().match(/[\p{L}&]+/gu) ?? []).filter((word) => !JOINING_WORD.test(word));
+    for (const number of name.match(/\d+/g) ?? []) wordsBefore.set(number, new Set([...(wordsBefore.get(number) ?? []), ...words]));
+  }
+  // A unit after it counts something all the same: «BTP 500 euro».
+  const numbered = whole.replace(/([\p{L}&]+)[ -]?(\d+)(?![\d]|[.,]\d|\s*(?:€|%|euro|per ?cento|mila|milion|miliard|volt[ae]|mes[ei]|ann[oi]|giorn|in più|in meno))/giu, (all, word: string, number: string) =>
+    wordsBefore.get(number)?.has(word.toLowerCase()) ? 'Nome' : all,
+  );
+  return blank(numbered, given.filter((name) => !/\d/.test(name)));
 }
 
 /** The model's prose as it may be stored, or null when it breaks a rule. `names` are the ones it was given (`namesIn`). */
@@ -171,13 +191,13 @@ export function marketFactDirection(shock: MarketShock, { assets, marketByAsset 
 
 /**
  * Whether the clause says, in the one form accepted, that the markets went this way and nothing else of them. Refusing
- * is the default: a verb or a turn of phrase not listed loses a sentence, it never prints one against the month.
+ * is the default: a verb or a turn of phrase not listed loses a sentence. What the opening verb says is certain; a later turn in words not listed is not caught.
  */
 function saysTheMarketsWent(direction: 'down' | 'up', text: string): boolean {
   const opening = text.match(SAID[direction])?.[0];
   if (opening === undefined) return false;
   const rest = text.slice(opening.length);
-  return !TURNS[direction].test(rest) && !LEFT_HANGING.test(rest);
+  return GOES_ON.test(rest) && !TURNS[direction].test(rest) && !LEFT_HANGING.test(rest);
 }
 
 /**
