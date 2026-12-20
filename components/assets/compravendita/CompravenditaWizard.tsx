@@ -26,24 +26,29 @@ import {
   type RealEstateDraftContext,
 } from '@/lib/utils/realEstateOperationDraft';
 import { buildRealEstatePlan, figuresOf, propertyNameOf } from '@/lib/utils/realEstateOperationPlan';
-import { describeDone, describeFutureRun, describePartialFailure, describePlanStep, describeScreenBlock, firstScreenRefusal, screenCopy, type PlanNames } from '@/lib/utils/realEstateOperationNarrative';
+import { describeDone, describeFutureRun, describePartialFailure, describePlanStep, describeScreenBlock, describeWriteErrorCause, firstScreenRefusal, screenCopy, type PlanNames } from '@/lib/utils/realEstateOperationNarrative';
 import { executeRealEstatePlan } from '@/lib/services/realEstateOperationService';
-import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { PATH_BUTTON_CLASS, PathCard, PathDoneCard } from '@/components/ui/path-card';
 import { Button } from '@/components/ui/button';
 import { ScreenBody } from './CompravenditaScreens';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 import { cn } from '@/lib/utils';
 
-type RunState = { kind: 'idle' } | { kind: 'running' } | { kind: 'done'; message: string } | { kind: 'failed'; message: string };
+/** `steps`: the writes as they were confirmed. The plan is recomputed on what the first ones moved, and would list others. */
+type RunState = { kind: 'idle' } | { kind: 'running'; steps: string[] } | { kind: 'done'; message: string } | { kind: 'failed'; message: string; awayMessage: string; steps: string[] };
+
+/** Long enough to be read whole: it names the step and the place to look. */
+const FAILURE_TOAST_MS = 60_000;
 
 interface CompravenditaWizardProps {
   ownerId: string;
   context: RealEstateDraftContext;
   familyMembers: readonly FamilyMember[];
+  /** Whether this path holds a run, going or ended: the page keeps it on screen whatever the reads do. Stable per account. */
+  onRunChange: (isHeld: boolean) => void;
 }
 
-export function CompravenditaWizard({ ownerId, context, familyMembers }: CompravenditaWizardProps) {
+export function CompravenditaWizard({ ownerId, context, familyMembers, onRunChange }: CompravenditaWizardProps) {
   const queryClient = useQueryClient();
   const storage = typeof window !== 'undefined' ? window.localStorage : null;
   const [draft, dispatch] = useReducer(realEstateOperationReducer, null, () => readStoredDraft(storage, ownerId) ?? initialDraft(initialAnswers(context)));
@@ -56,6 +61,17 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => () => onRunChange(false), [onRunChange]);
+
+  // Whoever follows the message to Patrimonio takes it along. After the effect above: at the unmount its cleanup has run.
+  const awayMessage = run.kind === 'failed' ? run.awayMessage : null;
+  useEffect(() => {
+    if (awayMessage === null) return;
+    return () => {
+      if (!mountedRef.current) toast.error(awayMessage, { duration: FAILURE_TOAST_MS });
+    };
+  }, [awayMessage]);
 
   // The draft follows every change onto this browser, until «Conferma».
   useEffect(() => {
@@ -90,7 +106,9 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
       toast.error('Sei senza rete: nulla è stato scritto. Premi «Conferma» quando la rete torna.');
       return;
     }
-    setRun({ kind: 'running' });
+    const steps = plan.steps.map((step) => describePlanStep(step, names));
+    setRun({ kind: 'running', steps });
+    onRunChange(true);
     // Off this browser BEFORE the first write: the path left and opened again mid-run (another page, another account)
     // would offer «Conferma» over the steps already landed. A failure never gives it back: a step can have written a row
     // before failing, and count as not done.
@@ -107,16 +125,17 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
       setRun({ kind: 'done', message });
       return;
     }
-    const failedStep = describePlanStep(plan.steps[result.failedAt], names);
-    const message = `${describePartialFailure(result.done, result.total, failedStep)} ${describeWriteError(result.error)}`;
-    if (!mountedRef.current) toast.error(`Compravendita: ${message}`);
-    setRun({ kind: 'failed', message });
+    const stop = { done: result.done, total: result.total, failedStep: steps[result.failedAt], cause: describeWriteErrorCause(result.error) };
+    const awayMessage = `Compravendita: ${describePartialFailure({ ...stop, isOnPage: false })}`;
+    if (!mountedRef.current) toast.error(awayMessage, { duration: FAILURE_TOAST_MS });
+    setRun({ kind: 'failed', message: describePartialFailure({ ...stop, isOnPage: true }), awayMessage, steps });
   };
 
   const restart = () => {
     clearStoredDraft(storage, ownerId);
     dispatch({ type: 'reset', draft: initialDraft(initialAnswers(context)) });
     setRun({ kind: 'idle' });
+    onRunChange(false);
   };
 
   if (run.kind === 'done') {
@@ -136,6 +155,7 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
   }
 
   const running = run.kind === 'running';
+  const listed = run.kind === 'idle' ? plan?.steps.map((step) => describePlanStep(step, names)) : run.steps;
   const statusText = run.kind === 'failed' ? run.message : block ?? refusal;
   const primary =
     screen === 'riepilogo'
@@ -152,12 +172,12 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
       status={statusText ? { tone: run.kind === 'failed' ? 'failure' : 'warning', text: statusText } : null}
       primary={primary}
     >
-      {screen === 'riepilogo' && plan ? (
+      {screen === 'riepilogo' && listed ? (
         <ol className={cn('flex flex-col divide-y divide-border border border-border', COSTUME_FRAME_RADIUS_CLASS)} aria-label="Le scritture, in ordine">
-          {plan.steps.map((step, index) => (
+          {listed.map((sentence, index) => (
             <li key={index} className="flex gap-3 px-4 py-3 text-[13px] leading-[1.5] text-foreground">
               <span className="w-5 shrink-0 font-mono text-muted-foreground">{index + 1}</span>
-              <span>{describePlanStep(step, names)}</span>
+              <span>{sentence}</span>
             </li>
           ))}
         </ol>

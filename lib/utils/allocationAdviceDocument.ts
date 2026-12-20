@@ -117,10 +117,15 @@ export function pageShowsReport(args: { document: AllocationAdviceDocument | nul
 
 /**
  * The `redoAt` of a page opened by the review's link (`?rivedi=1`): the document that was there at the opening is
- * hidden as if «Rifai il percorso» had been pressed on it; one BORN after the opening is this page's own run, and shows.
+ * hidden as if «Rifai il percorso» had been pressed on it; one BORN after the opening shows. Once a run has started
+ * from the link, `replaced` (the `updatedAt` of the document it took the place of, null for none) decides instead of the
+ * two clocks: `createdAt` is the server's, and a browser minutes ahead of it would hide the run's own report.
  */
-export function redoAtOfReviewLink(document: AllocationAdviceDocument | null, openedAt: number): number | null {
-  return document !== null && document.createdAt.getTime() <= openedAt ? document.updatedAt.getTime() : null;
+export function redoAtOfReviewLink(document: AllocationAdviceDocument | null, openedAt: number, replaced?: { updatedAt: number | null } | null): number | null {
+  if (document === null) return null;
+  const updatedAt = document.updatedAt.getTime();
+  const wasThere = replaced ? updatedAt === replaced.updatedAt : document.createdAt.getTime() <= openedAt;
+  return wasThere ? updatedAt : null;
 }
 
 // ─── The run's stage rows (2026-11-07) ────────────────────────────────────────

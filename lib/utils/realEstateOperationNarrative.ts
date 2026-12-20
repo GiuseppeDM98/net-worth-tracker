@@ -7,6 +7,7 @@
  */
 
 import { MONTH_NAMES } from '@/lib/constants/months';
+import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { REAL_ESTATE_COST_LABELS, type RealEstateCostKind, type RealEstateOperationAnswers, type RealEstateOperationScreen } from '@/types/realEstateOperation';
 import {
@@ -400,9 +401,21 @@ export function describeDone(answers: RealEstateOperationAnswers, propertyName: 
   return `${what}: ${propertyName}, ${writes} ${writes === 1 ? 'scrittura' : 'scritture'}.${ahead}`;
 }
 
-/** The refusal when a write fails halfway: what landed, what did not, what to do. */
-export function describePartialFailure(done: number, total: number, failedStep: string): string {
-  return `Mi sono fermato al passo ${done + 1} di ${total} («${failedStep}»): i ${done} passi prima sono stati scritti, gli altri no. Controlla Patrimonio e Cashflow prima di riprovare: un nuovo «Conferma» riscriverebbe anche quelli già fatti.`;
+/**
+ * The refusal when a write fails halfway: what landed, why it stopped (`cause`, with no invitation to try again),
+ * what to do. A second «Conferma» may write twice, since a step can have written its row before failing. Whoever
+ * left the page (`isOnPage` false) finds an empty path there: neither the answers nor a button that is off.
+ */
+export function describePartialFailure(stop: { done: number; total: number; failedStep: string; cause: string; isOnPage: boolean }): string {
+  const { done, total, failedStep, cause, isOnPage } = stop;
+  const isLast = done + 1 >= total;
+  const landed = done === 0 ? null : done === 1 ? 'il passo prima è stato scritto' : `i ${done} passi prima sono stati scritti`;
+  const around = landed ? `: ${landed}${isLast ? '' : ', quelli dopo no'}` : isLast ? '' : ': quelli dopo non sono partiti';
+  const advice = isOnPage
+    ? '«Conferma» resta spento, perché potrebbe registrare le stesse voci due volte. Le tue risposte restano qui finché non lasci la pagina.'
+    : 'Rifare il percorso da capo potrebbe registrare le stesse voci due volte.';
+  const where = isOnPage ? '' : ' del conto su cui stavi registrando';
+  return `Mi sono fermato al passo ${done + 1} di ${total} («${failedStep}»)${around}. ${cause} Controlla in Patrimonio e nel Cashflow${where} se questo passo ha lasciato qualcosa, poi completa da lì ciò che manca. ${advice}`;
 }
 
 /** The note of a cost row, for the costs screen: what the row will say. */
@@ -422,4 +435,16 @@ export function describeMortgageEnd(answers: RealEstateOperationAnswers): string
   const months = loanMonths(answers.mortgage);
   if (!answers.hasMortgage || months === 0 || !isValidIso(answers.mortgage.firstInstalmentIso)) return null;
   return formatIsoMonth(seriesLastIso(answers.mortgage.firstInstalmentIso, months, answers.mortgage.endOfMonth));
+}
+
+/**
+ * `describeWriteError` without its invitation to try again, for a surface where trying again would write
+ * twice: «La sessione è scaduta: rientra e riprova.» reads «La sessione è scaduta.».
+ */
+export function describeWriteErrorCause(error: unknown): string {
+  return describeWriteError(error)
+    .split(/(?<=\.)\s+/)
+    .map((sentence) => (/riprova/i.test(sentence) ? (sentence.includes(':') ? `${sentence.slice(0, sentence.indexOf(':'))}.` : '') : sentence))
+    .filter((sentence) => sentence !== '')
+    .join(' ');
 }

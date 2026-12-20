@@ -18,7 +18,7 @@ import type { GrowthDrivers } from '@/lib/utils/growthDrivers';
 import { requiresManualPricing } from '@/lib/utils/assetPricing';
 import { appliedBalanceEffectsOf } from '@/lib/utils/cashSettlement';
 import { roundToCents } from '@/lib/utils/cents';
-import { getItalyMonth, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
+import { getItalyDateIso, getItalyMonth, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
 import { isLoanRowOf, tradeMoneyIn } from '@/lib/utils/marketEffect';
 import { median } from '@/lib/utils/median';
@@ -27,6 +27,8 @@ import { readScheduledEffects } from '@/lib/utils/scheduledAssetEffects';
 
 export const SHOCK_MARKET_MIN_SHARE = 0.07;
 export const SHOCK_MARKET_MIN_EUR = 1000;
+/** Instruments with a trade the photo does not hold are left out; weighing more than this, they silence the market. */
+export const SHOCK_UNREAD_MAX_SHARE = 0.1;
 export const SHOCK_FLOW_MIN_EUR = 5000;
 export const SHOCK_FLOW_MIN_MULTIPLE = 2;
 /** The share of the previous net worth both euro floors rise to. */
@@ -35,6 +37,10 @@ export const SHOCK_PROPERTY_MIN_EUR = 5000;
 export const SHOCK_PROPERTY_MIN_SHARE = 0.05;
 /** A loan that grew by at least this share of its house's rise paid for it; by less, its debt was corrected. */
 export const SHOCK_LOAN_FINANCED_SHARE = 0.5;
+/** A closed debt explains what the accounts do not add up to when no more than this share of it is left over. */
+export const SHOCK_DEBT_MATCH_SHARE = 0.1;
+/** A sale this far below its registered value is doubted when the accounts hold money no row brought. */
+export const SHOCK_SALE_DOUBT_SHARE = 0.2;
 export const SHOCK_UNEXPLAINED_MIN_SHARE = 0.05;
 export const SHOCK_HISTORY_MONTHS = 12;
 export const SHOCK_MIN_HISTORY_MONTHS = 3;
@@ -54,7 +60,7 @@ export interface MarketShock {
   kind: 'market';
   /** Signed euros the market-priced instruments gained or lost. */
   amount: number;
-  /** Their value at the previous month's end, plus the new money put into them in the month. */
+  /** Their value at the previous month's end, plus the month's new money for the days it was invested. */
   base: number;
   /** `amount / base`, signed. */
   share: number;
@@ -79,6 +85,7 @@ export interface PropertyShock {
   event: 'sold' | 'revalued';
   /** Signed euros above (+) or below (−) the registered value. */
   amount: number;
+  /** The last value recorded, with the month's transfers on it; for a sale, with the deposits received and the works. */
   registered: number;
   /** `registered + amount` for a sale; null for a revaluation. */
   salePrice: number | null;
@@ -224,32 +231,47 @@ function detectFlowShock(kind: FlowKind, rows: readonly Expense[], history: read
   return { kind, total, typical, amount, rows: topCategories(rows, amount) };
 }
 
-/** The most new money the month's trades held at once: a sale that pays for a purchase brings none. */
-function newMoneyOf(trades: readonly AssetTransaction[]): number {
+/**
+ * The month's new money: `weighted` by the days it was invested, its own day included, and the `peak`
+ * it reached at once. A sale that pays for a purchase brings none.
+ */
+function newMoneyOf(trades: readonly AssetTransaction[], lastDay: number): { weighted: number; peak: number } {
   const ordered = [...trades].sort((a, b) => a.date.getTime() - b.date.getTime() || (a.type === 'sell' ? -1 : 0) - (b.type === 'sell' ? -1 : 0));
+  let weighted = 0;
   let held = 0;
   let peak = 0;
   for (const trade of ordered) {
-    held += tradeMoneyIn([trade]);
+    const money = tradeMoneyIn([trade]);
+    weighted += (money * (lastDay - Number(getItalyDateIso(trade.date).slice(8)) + 1)) / lastDay;
+    held += money;
     peak = Math.max(peak, held);
   }
-  return peak;
+  return { weighted: Math.max(0, weighted), peak };
 }
 
 /**
- * The base is what the instruments were worth plus the NEW money of the month: on last month's value
- * alone, a first large purchase that falls by 4% reads as −44%. A month with a trade its photo does
- * not hold is not read: the meter counts units that are not there.
+ * The base is what the instruments were worth plus the month's new money for the days it was invested
+ * (owner, 2026-12-20): money of the 30th does not dilute a fall it never saw. Never less than that money
+ * itself: a first purchase of 100.000 € of the 30th would stand on a tenth of it.
+ *
+ * An instrument with a trade its photo does not hold (`unread`) is left out on every side, for the meter
+ * counts units that are not there; when those weigh over `SHOCK_UNREAD_MAX_SHARE` the month is not read.
  */
-function detectMarketShock(input: MonthShockInput, monthTrades: readonly AssetTransaction[], floorEur: number): MarketShock | null {
+function detectMarketShock(input: MonthShockInput, monthTrades: readonly AssetTransaction[], unread: ReadonlySet<string>, lastDay: number, floorEur: number): MarketShock | null {
   const { marketByAsset } = input;
   if (!marketByAsset) return null;
-  const priced = new Set(input.assets.filter((asset) => !requiresManualPricing(asset)).map((asset) => asset.id));
+  const automatic = input.assets.filter((asset) => !requiresManualPricing(asset)).map((asset) => asset.id);
+  const priced = new Set(automatic.filter((assetId) => !unread.has(assetId)));
   const names = new Map([...input.previous.byAsset, ...input.current.byAsset].map((row) => [row.assetId, row.name]));
   const effects = [...marketByAsset].filter(([assetId]) => priced.has(assetId));
   const amount = roundToCents(sum(effects.map(([, effect]) => effect)));
   const held = sum(input.previous.byAsset.filter((row) => priced.has(row.assetId) && row.quantity > 0).map((row) => row.totalValue));
-  const base = roundToCents(held + newMoneyOf(monthTrades.filter((trade) => priced.has(trade.assetId))));
+  const { weighted, peak } = newMoneyOf(monthTrades.filter((trade) => priced.has(trade.assetId)), lastDay);
+  const base = roundToCents(Math.max(held + weighted, peak));
+  const [before, after] = [rowsById(input.previous.byAsset), rowsById(input.current.byAsset)];
+  const left = automatic.filter((assetId) => unread.has(assetId));
+  const leftOut = sum(left.map((assetId) => Math.max(before.get(assetId)?.totalValue ?? 0, after.get(assetId)?.totalValue ?? 0, Math.abs(tradeMoneyIn(monthTrades.filter((trade) => trade.assetId === assetId))))));
+  if (leftOut > SHOCK_UNREAD_MAX_SHARE * (base + leftOut)) return null;
   if (base <= 0 || !reaches(amount, SHOCK_MARKET_MIN_SHARE * base) || !reaches(amount, floorEur)) return null;
   const movers = effects
     .map(([assetId, effect]) => ({ label: names.get(assetId) ?? assetId, amount: roundToCents(effect) }))
@@ -270,6 +292,54 @@ interface PropertyMeasure {
   sold: boolean;
   /** The larger of the two month-end values: what the 5% is taken of. */
   scale: number;
+  /** A loan of today names it: its debt is already in the equity of a sale. */
+  isFinanced: boolean;
+}
+
+interface PropertyReading {
+  blocked: boolean;
+  measures: PropertyMeasure[];
+  /** What the properties and their loans moved with no row and outside `measures`: not the accounts'. */
+  elsewhere: number;
+  /** Loans that name no property of today, closed in the month with no row: what each still owed. */
+  looseDebts: number[];
+}
+
+/** `amounts` without the ones that add up to `amount` to the cent; null when none do. The deposits of a year are a handful. */
+function withoutAmount(amounts: readonly number[], amount: number): number[] | null {
+  if (roundToCents(amount) === 0) return [...amounts];
+  if (amount < 0 || amounts.length === 0 || amounts.length > 12) return null;
+  const [first, ...others] = amounts;
+  const taken = withoutAmount(others, amount - first);
+  if (taken) return taken;
+  const kept = withoutAmount(others, amount);
+  return kept && [first, ...kept];
+}
+
+/**
+ * The sales whose transfers do not tell the price alone, read against what the ACCOUNTS do not add up to
+ * (`accountsBeyond`: never the instruments, the funds, the other properties or their loans):
+ *   - the one sale of the month, of a house no loan names, while the loans that name none closed with no row and
+ *     explain the accounts: they were closed out of its price, which takes them in;
+ *   - a sale far below its registered value while the accounts hold, with no row, half of what it misses at least:
+ *     a deposit, and the rest typed by hand. The price is recorded nowhere, and the sale is not measured.
+ *     `ledgerMoney` is no such money: a purchase settled on no account, and the tax a broker may not have withheld.
+ * Any other gap leaves the sale as its rows tell it.
+ */
+function settleSales({ measures, looseDebts }: PropertyReading, accountsBeyond: (measures: readonly PropertyMeasure[]) => number, ledgerMoney: number): PropertyMeasure[] {
+  const shortfall = (sale: PropertyMeasure) => -sale.move / sale.scale;
+  const sales = measures.filter((measure) => measure.sold).sort((a, b) => shortfall(b) - shortfall(a));
+  const loose = sum(looseDebts);
+  let settled = measures;
+  if (sales.length === 1 && !sales[0].isFinanced) {
+    const accounts = accountsBeyond(settled);
+    const debt = [loose, ...looseDebts].find((candidate) => candidate > 0 && Math.abs(accounts - candidate) <= SHOCK_DEBT_MATCH_SHARE * candidate);
+    if (debt !== undefined) return measures.map((measure) => (measure === sales[0] ? { ...measure, move: roundToCents(measure.move + debt) } : measure));
+  }
+  for (const sale of sales) {
+    if (shortfall(sale) >= SHOCK_SALE_DOUBT_SHARE && accountsBeyond(settled) - loose - ledgerMoney >= -sale.move / 2) settled = settled.filter((measure) => measure !== sale);
+  }
+  return settled;
 }
 
 /**
@@ -284,10 +354,10 @@ interface PropertyMeasure {
  * asset today, a row of the previous snapshot worth something whose asset is gone (its type is
  * unknown). Then neither a property jolt nor an unexplained one is told.
  */
-function measureProperties(input: MonthShockInput, index: number, monthEndIso: string, gaps: PhotoGaps, heldRows: readonly Expense[], repayments: readonly { assetId: string; principal: number }[]): { blocked: boolean; measures: PropertyMeasure[] } {
+function measureProperties(input: MonthShockInput, index: number, monthEndIso: string, gaps: PhotoGaps, heldRows: readonly Expense[], repayments: readonly { assetId: string; principal: number }[]): PropertyReading {
   const { marketByAsset } = input;
   // Not measured instrument by instrument: the Driver's market is the residual and holds these moves already.
-  if (!marketByAsset) return { blocked: false, measures: [] };
+  if (!marketByAsset) return { blocked: false, measures: [], elsewhere: 0, looseDebts: [] };
   const properties = input.assets.filter((asset) => asset.type === 'realestate');
   const loans = input.assets.filter(isLoanAsset);
   const loanIds = new Set(loans.map((loan) => loan.id));
@@ -300,7 +370,7 @@ function measureProperties(input: MonthShockInput, index: number, monthEndIso: s
     properties.some((property) => readScheduledEffects(property.scheduledEffects).some((effect) => effect.dateIso <= monthEndIso)) ||
     [...input.previous.byAsset, ...input.current.byAsset].some((row) => isLoanRow(row) && !loanIds.has(row.assetId)) ||
     input.previous.byAsset.some((row) => row.totalValue !== 0 && !assetIds.has(row.assetId));
-  if (blocked) return { blocked, measures: [] };
+  if (blocked) return { blocked, measures: [], elsewhere: 0, looseDebts: [] };
 
   const previousById = rowsById(input.previous.byAsset);
   const currentById = rowsById(input.current.byAsset);
@@ -310,48 +380,84 @@ function measureProperties(input: MonthShockInput, index: number, monthEndIso: s
   const earlierTransfers = byDate(input.expenses.filter((row) => indexOfRow(row) < index && !heldRows.includes(row) && toDate(row.createdAt).getTime() <= toDate(input.current.createdAt).getTime()));
   /** What the rows moved on an asset: a transfer still waiting for its date has moved nothing. */
   const movedOn = (rows: readonly Expense[], assetId: string) => rows.flatMap(appliedBalanceEffectsOf).filter((effect) => effect.assetId === assetId).map((effect) => effect.delta);
+  /** What a loan lost in the month with no row: closed out of a price, or by hand. */
+  const closedOf = (loan: Asset) =>
+    debtOf(previousById, loan.id) - debtOf(currentById, loan.id) - sum(repayments.filter((repayment) => repayment.assetId === loan.id).map((repayment) => repayment.principal));
+  const looseDebts = loans
+    .filter((loan) => !(loan.financedAssetId && propertyIds.has(loan.financedAssetId)) && debtOf(currentById, loan.id) === 0)
+    .map(closedOf)
+    .filter((debt) => debt > 0);
   /**
-   * The deposits a buyer left, one given back no longer counting, and what was paid INTO the property
-   * beyond them: works, which are its value and not a return.
+   * The deposits a buyer left, and what was paid INTO the property: deposits given back when it is the amount of
+   * some of them, or the double (the half beyond it is the property's); works otherwise.
    */
-  const depositsOf = (deltas: readonly number[], start = 0) =>
-    deltas.reduce(({ kept, paidIn }, delta) => ({ kept: Math.max(0, kept - delta), paidIn: paidIn + Math.max(0, delta - kept) }), { kept: start, paidIn: 0 });
+  const depositsOf = (deltas: readonly number[], start: readonly number[] = []) => {
+    let open = [...start];
+    let paidIn = 0;
+    for (const delta of deltas) {
+      if (delta < 0) {
+        open.push(-delta);
+        continue;
+      }
+      const single = withoutAmount(open, delta);
+      const double = single ? null : withoutAmount(open, delta / 2);
+      open = single ?? double ?? open;
+      paidIn += single ? 0 : double ? delta / 2 : delta;
+    }
+    return { open, paidIn };
+  };
 
   const measures: PropertyMeasure[] = [];
+  let elsewhere = 0;
   for (const property of properties) {
     const grossPrevious = grossOf(previousById.get(property.id));
     const grossCurrent = grossOf(currentById.get(property.id));
-    // A property that was not there a month ago was bought or typed in: not a revaluation.
-    if (grossPrevious === 0) continue;
     const financing = loans.filter((loan) => loan.financedAssetId === property.id);
-    const sold = grossCurrent === 0;
     const moved = movedOn(monthTransfers, property.id);
+    const market = marketByAsset.get(property.id) ?? 0;
+    const debtClosed = sum(financing.map(closedOf));
+    let move = grossCurrent - grossPrevious - sum(moved);
+    const beyondRows = move + debtClosed - market;
+    // A loan larger than what it paid leaves the rest on an account, as Compravendita writes it: no gap of the accounts.
+    const isLent = financing.some((loan) => closedOf(loan) < 0);
+    const leaveOut = () => {
+      elsewhere += isLent ? Math.max(0, beyondRows) : beyondRows;
+    };
+    // A property that was not there a month ago was bought or typed in: not a revaluation.
+    if (grossPrevious === 0) {
+      leaveOut();
+      continue;
+    }
+    const sold = grossCurrent === 0;
     // Zeroed with no transfer out in the month: the rows give no sale price, not even after a deposit
     // received earlier. Not measured: its move stays in `unexplained`.
-    if (sold && !moved.some((delta) => delta < 0)) continue;
-    let move = grossCurrent - grossPrevious - sum(moved);
+    if (sold && !moved.some((delta) => delta < 0)) {
+      leaveOut();
+      continue;
+    }
     // The month a loan financing it was born, or gave more: the principal reached the house with no row.
     const isBorn = financing.some((loan) => debtOf(previousById, loan.id) <= 0 && debtOf(currentById, loan.id) > 0);
     const grown = sum(financing.map((loan) => Math.max(0, debtOf(currentById, loan.id) - debtOf(previousById, loan.id))));
-    if (isBorn || (grown > 0 && move > 0 && grown >= SHOCK_LOAN_FINANCED_SHARE * move)) continue;
-
-    if (sold) {
-      const financingIds = new Set(financing.map((loan) => loan.id));
-      const debtClosed = sum(financing.map((loan) => debtOf(previousById, loan.id) - debtOf(currentById, loan.id)));
-      const repaidByRows = sum(repayments.filter((repayment) => financingIds.has(repayment.assetId)).map((repayment) => repayment.principal));
-      move += debtClosed - repaidByRows;
+    if (isBorn || (grown > 0 && move > 0 && grown >= SHOCK_LOAN_FINANCED_SHARE * move)) {
+      leaveOut();
+      continue;
     }
-    const deposits = sold ? depositsOf(movedOn(earlierTransfers, property.id)).kept : 0;
-    const paidIn = sold ? depositsOf(moved, deposits).paidIn : 0;
+
+    if (sold) move += debtClosed;
+    else elsewhere += debtClosed;
+    const deposits = sold ? depositsOf(movedOn(earlierTransfers, property.id)).open : [];
+    // A sale: the deposits received and the works. Otherwise what the transfers left on it, which `move` starts from.
+    const onTop = sold ? sum(deposits) + depositsOf(moved, deposits).paidIn : sum(moved);
     measures.push({
       assetId: property.id, name: property.name, sold,
       move: roundToCents(move),
-      market: marketByAsset.get(property.id) ?? 0,
-      registered: roundToCents(grossPrevious + deposits + paidIn),
+      market,
+      registered: roundToCents(grossPrevious + onTop),
       scale: Math.max(grossPrevious, grossCurrent),
+      isFinanced: financing.length > 0,
     });
   }
-  return { blocked, measures };
+  return { blocked, measures, elsewhere, looseDebts };
 }
 
 interface PhotoGaps {
@@ -410,7 +516,7 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
   // What the pair of photos holds: the month's rows but the missing ones, and the ones carried over.
   const heldRows = [...monthRows.filter((row) => !gaps.missing.includes(row)), ...gaps.carried];
   const repayments = heldRows.flatMap((row) => appliedDebtRepaymentOf(row) ?? []);
-  const { blocked, measures } = measureProperties(input, index, monthEndIso, gaps, heldRows, repayments);
+  const reading = measureProperties(input, index, monthEndIso, gaps, heldRows, repayments);
   const trades = input.transactions.filter((trade) => !trade.isBaseline && indexOfRow(trade) <= index);
   const monthTrades = trades.filter((trade) => indexOfRow(trade) === index);
   // Typed or corrected: either moves the units and the settlement account on that day.
@@ -418,15 +524,26 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
     Math.max(toDate(trade.createdAt).getTime(), toDate(trade.updatedAt).getTime()) > toDate(photo.createdAt).getTime();
   const isWrittenBetween = (trade: AssetTransaction) =>
     [trade.createdAt, trade.updatedAt].some((at) => toDate(at).getTime() > toDate(previous.createdAt).getTime() && toDate(at).getTime() <= toDate(current.createdAt).getTime());
-  const isMarketReadable = !monthTrades.some((trade) => isWrittenAfter(trade, current));
+  const unread = new Set(monthTrades.filter((trade) => isWrittenAfter(trade, current)).map((trade) => trade.assetId));
+  const isLedgerReadable = unread.size === 0 && !trades.some((trade) => indexOfRow(trade) < index && isWrittenBetween(trade));
   // On a residual market the Driver names no debt: the principal is inside the market, as `debtRepaid` is 0.
   const debtPrincipal = drivers.isMarketMeasured ? roundToCents(sum(repayments.map((repayment) => repayment.principal))) : 0;
   // Only a row that moved an account can be missing from a photo, or carried into the next one.
   const moneyOf = (rows: readonly Expense[]) => rows.filter((row) => row.type !== 'transfer' && appliedBalanceEffectsOf(row).length > 0).map((row) => row.amount);
   const shifted = drivers.isMarketMeasured ? sum(moneyOf(gaps.carried)) - sum(moneyOf(gaps.missing)) : 0;
+  const tracked = input.cashflowHistoryStartYear === undefined || input.year >= input.cashflowHistoryStartYear;
+  const isRestRead = drivers.isMarketMeasured && tracked && !reading.blocked && isLedgerReadable;
+  // What a row changed after its photo may explain is not unexplained.
+  const unclearMoney = sum(moneyOf(gaps.unclear).map(Math.abs));
+  const restBeyond = (told: readonly PropertyMeasure[]) =>
+    roundToCents(drivers.debtRepaid + drivers.other + sum(told.map((measure) => measure.market)) - shifted - debtPrincipal - sum(told.map((measure) => measure.move)));
+  const accountsBeyond = (told: readonly PropertyMeasure[]) => roundToCents(restBeyond(told) - drivers.otherHoldings - drivers.otherPension - reading.elsewhere);
+  const ledgerMoney = drivers.taxes + sum(monthTrades.filter((trade) => !trade.linkedCashAssetId).map((trade) => Math.max(0, tradeMoneyIn([trade]))));
+  // A row changed after its photo moved the accounts by an amount nobody knows: nothing is read against them.
+  const measures = isRestRead && unclearMoney === 0 ? settleSales(reading, accountsBeyond, ledgerMoney) : reading.measures;
   const properties = roundToCents(sum(measures.map((measure) => measure.move)));
   const propertiesMarket = sum(measures.map((measure) => measure.market));
-  const unexplained = roundToCents(drivers.debtRepaid + drivers.other + propertiesMarket - shifted - debtPrincipal - properties);
+  const unexplained = restBeyond(measures);
   const parts: MonthShockParts = {
     savings: drivers.netSavings + shifted, market: drivers.market - propertiesMarket, taxes: drivers.taxes, pension: drivers.pensionContributions,
     debtPrincipal, properties, unexplained,
@@ -439,10 +556,9 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
   if (!(start > 0)) return { ...base, skipped: 'no-base', shocks: [] };
 
   const floorShare = SHOCK_FLOOR_NET_WORTH_SHARE * start;
-  const tracked = input.cashflowHistoryStartYear === undefined || input.year >= input.cashflowHistoryStartYear;
   const shocks: MonthShock[] = [];
 
-  const market = !isMarketReadable ? null : detectMarketShock(input, monthTrades, Math.max(SHOCK_MARKET_MIN_EUR, floorShare));
+  const market = detectMarketShock(input, monthTrades, unread, lastDay, Math.max(SHOCK_MARKET_MIN_EUR, floorShare));
   if (market) shocks.push(market);
 
   if (tracked) {
@@ -458,10 +574,7 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
     shocks.push({ kind: 'property', assetId, name, event: sold ? 'sold' : 'revalued', amount: move, registered, salePrice: sold ? roundToCents(registered + move) : null });
   }
 
-  // What a row changed after its photo may explain is not unexplained; nor is a trade no photo of its month held.
-  const unclearMoney = sum(moneyOf(gaps.unclear).map(Math.abs));
-  const isLedgerReadable = isMarketReadable && !trades.some((trade) => indexOfRow(trade) < index && isWrittenBetween(trade));
-  if (drivers.isMarketMeasured && tracked && !blocked && isLedgerReadable && reaches(Math.max(0, Math.abs(unexplained) - unclearMoney), SHOCK_UNEXPLAINED_MIN_SHARE * start)) {
+  if (isRestRead && reaches(Math.max(0, Math.abs(unexplained) - unclearMoney), SHOCK_UNEXPLAINED_MIN_SHARE * start)) {
     shocks.push({ kind: 'unexplained', amount: unexplained, where: whereOf(unexplained, drivers.otherPension, drivers.otherHoldings) });
   }
 

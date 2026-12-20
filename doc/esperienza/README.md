@@ -169,7 +169,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 51. Extraordinary spending: the month's `fixed` + `variable` against the MEDIAN of the last 12 months; it fires at
     an excess ≥ max(5.000 €, 1% of the previous net worth) AND at least double the typical month; ≥ 3 months of
     history.
-52. Market: ±7% of the invested part (market-priced instruments only), floor max(1.000 €, 1%); only when the
+52. Market: ±7% of the invested part (market-priced instruments only; the base in decision 152), floor max(1.000 €, 1%); only when the
     market is MEASURED.
 53. A house: a rule of its own, in words with no gender (decision 150); never in the month of a purchase, with a dated
     effect pending, or on a cancelled loan.
@@ -180,6 +180,10 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     «il nuovo valore di X è D sopra (sotto) quello registrato» — its name is the user's word, «Casa» or «Garage».
 151. (2026-12-19) A loan's debt corrected by hand is not a revaluation: a property not sold counts for its gross value
     alone, the correction stays in the unexplained part.
+152. (2026-12-20) The market's base is last month's value plus the month's new money for the days it was invested,
+    and never less than that money itself.
+153. (2026-12-20) A house typed to zero months after a deposit, with no transfer in the month, is not told as sold: its
+    price is recorded nowhere, and it stays in the unexplained part.
 56. The market sentence has a fixed form laid by code, «È il mese in cui …» (coincidence, never cause); dropped
     when no reliable source confirms.
 57. A discreet line «Fonte: <dominio>» under it; a written exception to the Assistente's rule.

@@ -13,9 +13,11 @@ import {
   describeFutureRun,
   describeMortgageEnd,
   describeMortgageInstalment,
+  describePartialFailure,
   describePlanStep,
   describeSaleAdjustment,
   describeScreenBlock,
+  describeWriteErrorCause,
   firstScreenRefusal,
   formatIsoDay,
   screenCopy,
@@ -26,6 +28,22 @@ import { ACCOUNT, asset, makeContext } from './fixtures/realEstateOperation';
 
 const context = makeContext();
 const answersWith = (patch: Partial<RealEstateOperationAnswers>): RealEstateOperationAnswers => ({ ...initialAnswers(context), ...patch });
+
+// Mutation: «prima di riprovare: un nuovo «Conferma»…» beside a button that stays off, and «i 0 passi prima».
+describe('a run stopped halfway', () => {
+  it('counts what landed, never asks to press «Conferma» again, and keeps the answers only for who is on the page', () => {
+    const stop = (done: number, total: number, isOnPage = true) => describePartialFailure({ done, total, failedStep: 'la casa', cause: 'Nessuna connessione.', isOnPage });
+    expect(stop(0, 5)).toBe('Mi sono fermato al passo 1 di 5 («la casa»): quelli dopo non sono partiti. Nessuna connessione. Controlla in Patrimonio e nel Cashflow se questo passo ha lasciato qualcosa, poi completa da lì ciò che manca. «Conferma» resta spento, perché potrebbe registrare le stesse voci due volte. Le tue risposte restano qui finché non lasci la pagina.');
+    expect(stop(1, 5)).toContain('(«la casa»): il passo prima è stato scritto, quelli dopo no. ');
+    expect(stop(4, 5)).toContain('(«la casa»): i 4 passi prima sono stati scritti. ');
+    expect(stop(0, 1)).toContain('al passo 1 di 1 («la casa»). ');
+    const left = stop(2, 5, false);
+    expect(left).toContain('i 2 passi prima sono stati scritti, quelli dopo no.');
+    expect(left).not.toMatch(/Le tue risposte|resta spento/);
+    expect(left).toContain('nel Cashflow del conto su cui stavi registrando');
+  });
+});
+
 const flat = (text: string) => text.replace(/ /g, ' ');
 // A house worth 20.000 already, a price of 200.000 and a mortgage of 190.000: 10.000 beyond what is left to pay.
 const excessContext = makeContext({ assets: [ACCOUNT, asset({ id: 'deposit-house', name: 'Casa Airone', type: 'realestate', assetClass: 'realestate', quantity: 20000 })] });
@@ -206,5 +224,16 @@ describe('the sentences', () => {
 
   it('should print a calendar day in words', () => {
     expect(formatIsoDay('2026-01-05')).toBe('5 gennaio 2026');
+  });
+});
+
+// Mutation: the sentence handed through whole — «Riprova.» beside a «Conferma» that stays off.
+describe('describeWriteErrorCause — why a write failed, where trying again would write twice', () => {
+  it('keeps the cause and drops the invitation', () => {
+    expect(describeWriteErrorCause({ code: 'unauthenticated' })).toBe('La sessione è scaduta.');
+    expect(describeWriteErrorCause({ code: 'unavailable' })).toBe('Nessuna connessione.');
+    expect(describeWriteErrorCause({ code: 'aborted' })).toBe('Un’altra modifica è arrivata prima.');
+    expect(describeWriteErrorCause({ code: 'permission-denied' })).toBe('Non hai i permessi per scrivere su questo account.');
+    expect(describeWriteErrorCause(new Error('Failed to create expense'))).toBe('Non è stato possibile completare l’operazione.');
   });
 });

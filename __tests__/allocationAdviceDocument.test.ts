@@ -92,6 +92,11 @@ describe('pageShowsReport (2026-10-20)', () => {
     expect(shows('ready', before)).toBe(true);
     expect(shows('running', before)).toBe(true);
     expect(redoAtOfReviewLink(null, now)).toBeNull();
+    // 2026-12-20. Mutation: the two clocks alone — with the browser minutes ahead, the run's own report stays hidden.
+    const updatedAt = doc('ready').updatedAt.getTime();
+    expect(redoAtOfReviewLink(doc('ready'), updatedAt + 180_000, { updatedAt: updatedAt - 1 })).toBeNull();
+    expect(redoAtOfReviewLink(doc('ready'), updatedAt + 180_000, { updatedAt: null })).toBeNull();
+    expect(redoAtOfReviewLink(doc('applied'), updatedAt + 180_000, { updatedAt })).toBe(updatedAt);
   });
 
   it('hides the document «Rifai il percorso» was pressed on, and shows a newer one', () => {
