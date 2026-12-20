@@ -72,7 +72,16 @@ function subscribeToHistory(onChange: () => void): () => void {
 const readSearch = () => window.location.search;
 const noSearch = () => '';
 
-export function PianoClient({ fromModel: fromModelProp }: { fromModel?: boolean }) {
+/**
+ * One life per ACCOUNT (2026-12-19): the path waits for a read made after its mount, which a switch alone never
+ * asks for, and its plan being revised is the first account's (doc/guide/account-condiviso-demo.md).
+ */
+export function PianoClient(props: { fromModel?: boolean }) {
+  const { ownerId } = useActiveAccount();
+  return <PianoForAccount key={ownerId} {...props} />;
+}
+
+function PianoForAccount({ fromModel: fromModelProp }: { fromModel?: boolean }) {
   const search = useSyncExternalStore(subscribeToHistory, readSearch, noSearch);
   const fromModel = fromModelProp ?? new URLSearchParams(search).get('da') === 'modello';
   const { user } = useAuth();

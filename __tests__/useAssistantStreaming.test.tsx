@@ -352,17 +352,17 @@ describe('useAssistantStreaming — recordProposal', () => {
       messages: [stored],
     };
     const { result, queryClient } = setup({ selectedThreadId: 'thread-1', threadMessages: [stored] });
-    queryClient.setQueryData(queryKeys.assistant.thread('thread-1'), detail);
+    queryClient.setQueryData(queryKeys.assistant.thread('owner-1', 'thread-1'), detail);
 
     act(() => result.current.recordProposal('msg-1', 'thread-1', 'expense:0', { status: 'ignored' }));
 
     await waitFor(() => {
-      const cached = queryClient.getQueryData<AssistantThreadDetail>(queryKeys.assistant.thread('thread-1'));
+      const cached = queryClient.getQueryData<AssistantThreadDetail>(queryKeys.assistant.thread('owner-1', 'thread-1'));
       expect(cached?.messages[0].proposals?.['expense:0'].status).toBe('ignored');
     });
     // A thread that was never read has no cache to write: nothing is invented.
     act(() => result.current.recordProposal('msg-9', 'thread-9', 'expense:0', { status: 'ignored' }));
-    expect(queryClient.getQueryData(queryKeys.assistant.thread('thread-9'))).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.assistant.thread('owner-1', 'thread-9'))).toBeUndefined();
   });
 });
 
@@ -390,7 +390,7 @@ describe('useAssistantStreaming — a stale submit on a thread opened from the l
       messages: [stored],
     };
     const { result, queryClient } = setup({ selectedThreadId: 'thread-1', threadMessages: [stored] });
-    queryClient.setQueryData(queryKeys.assistant.thread('thread-1'), detail);
+    queryClient.setQueryData(queryKeys.assistant.thread('owner-1', 'thread-1'), detail);
     const staleSubmit = result.current.submit;
     act(() => result.current.recordProposal('msg-1', 'thread-1', 'question:0', { status: 'answered', answer: 'Sì' }));
     await act(async () => {

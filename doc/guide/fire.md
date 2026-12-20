@@ -250,6 +250,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   with the inflation named («2300 € al mese di oggi, 2667 € del 2032 con l'inflazione al 2,5%»), or one figure when
   inflation is 0. A projection carries no sign colour; the only signed figure on the page is the current withdrawal
   rate over the SWR, in the Reddito passivo tile.
+- **One life per account, for the five tabs** (2026-12-19): the page keys the open panel by the owner (`Fragment key={ownerId}`).
+  Kept across a switch, Monte Carlo held the first account's capital and scenarios, the Calcolatore its scenarios when
+  the second had none saved, and «Salva scenari» wrote them on the second. What was typed and not saved goes with the
+  switch, and the Monte Carlo runs again. Pinned by `e2e/fire.spec.ts` («cambiando conto…»).
 - **The form re-seeds from the SAVED values only when they change** (`lastSyncedFormRef`): the lock switch saves on
   its own and refetches the doc, and a refetch that changed nothing the form edits must not wipe a typed SWR. The
   `fireData` query keys on `currentNetWorth`, so it uses `placeholderData: keepPreviousData` — without it a lock

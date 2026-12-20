@@ -12,7 +12,7 @@
  *
  * Tre test qui SCRIVONO, i due di «Email periodiche» (2026-11-28) e «Ticker o ISIN» (2026-12-02): salvano, rileggono
  * il campo sull'emulatore e alla fine rimettono il documento delle impostazioni INTERO com'era (un «Salva» della
- * pagina normalizza anche i sotto-target del seed, che i test di questo worker leggono). Gli altri modificano il modulo e annullano, o premono «Salva» su
+ * pagina normalizza anche i sotto-target del seed, che i test di questo worker leggono). «cambiando conto» (2026-12-19) pianta un secondo conto e lo toglie. Gli altri modificano il modulo e annullano, o premono «Salva» su
  * un albero che la validazione rifiuta: che nulla sia stato scritto si verifica sull'emulatore
  * (l'`updateTime` del documento delle impostazioni), non sull'aspetto della pagina.
  *
@@ -188,19 +188,92 @@ test('«Ticker o ISIN»: uno scritto male blocca «Salva», uno in minuscolo si 
 
     await code.fill('alfa.mi');
     await expect(code).toHaveValue('alfa.mi');
+    // Every value the field shows from here on, frame by frame: «Salva» rebuilds the form from a read.
+    await page.evaluate(() => {
+      const shown = ((window as unknown as { __shown: string[] }).__shown = [] as string[]);
+      const tick = () => {
+        const field = document.querySelector<HTMLInputElement>('input[aria-label="Ticker o ISIN di World"]');
+        const value = field ? field.value : 'closed';
+        if (shown[shown.length - 1] !== value) shown.push(value);
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
     await save().dispatchEvent('click');
     await expect(unsavedBar(page)).toHaveCount(0, { timeout: 15_000 });
     const stored = await fetch(SETTINGS_DOC, { headers: OWNER }).then((res) => res.text());
     expect(stored).toContain('"ALFA.MI"');
+    // The group stays open, and the code saved never gives way to the one from before.
+    await page.waitForTimeout(1_500);
+    expect(await page.evaluate(() => (window as unknown as { __shown: string[] }).__shown)).toEqual(['alfa.mi', 'ALFA.MI']);
 
     await page.reload({ waitUntil: 'load' });
     await page.getByRole('button', { name: /^Apri sottocategorie di Azioni/ }).click({ timeout: 60_000 });
+    // Opened on the cached document: still open once the fresh read has landed.
+    await page.waitForTimeout(1_500);
     await expect(code).toHaveValue('ALFA.MI');
   } finally {
     // No update mask: the whole document is replaced by the one read before the save.
     const res = await fetch(SETTINGS_DOC, { method: 'PATCH', headers: OWNER, body: JSON.stringify({ fields: savedFields }) });
     expect(res.ok).toBe(true);
   }
+});
+
+// The form belongs to the account (2026-12-19). Seen red with the `key` taken off `SettingsForm`: the second account
+// showed the 70 / 20 typed on the first, and «Salva» would have written them there.
+test('cambiando conto le modifiche non salvate del primo non passano al secondo', async ({ page }) => {
+  const OTHER = 'settings-second-account';
+  const text = (value: string) => ({ stringValue: value });
+  const map = (fields: Record<string, unknown>) => ({ mapValue: { fields } });
+  const target = (value: number) => map({ targetPercentage: { integerValue: String(value) } });
+  const plant = async (path: string, fields: Record<string, unknown>) => {
+    const res = await fetch(`${FIRESTORE_DOCUMENTS}/${path}`, { method: 'PATCH', headers: OWNER, body: JSON.stringify({ fields }) });
+    expect(res.ok).toBe(true);
+  };
+  const before = await settingsUpdateTime();
+
+  try {
+    await plant(`assetAllocationTargets/${OTHER}`, { userId: text(OTHER), targets: map({ equity: target(40), bonds: target(60) }) });
+    await plant(`account-access/${OTHER}`, {
+      ownerUid: text(OTHER),
+      ownerEmail: text('bruno@example.com'),
+      ownerDisplayName: text('Bruno Prova'),
+      memberUids: { arrayValue: { values: [text('test-user-1')] } },
+      members: { arrayValue: { values: [] } },
+    });
+    await openSettings(page);
+    await page.locator('#equity').fill('70');
+    await page.locator('#bonds').fill('20');
+    await expect(unsavedBar(page)).toBeVisible();
+
+    await page.locator('[data-sidebar="footer"] button').first().click();
+    await page.getByRole('menuitem', { name: /Bruno/ }).click();
+
+    await expect(page.locator('#equity')).toHaveValue('40');
+    await expect(page.locator('#bonds')).toHaveValue('60');
+    await expect(unsavedBar(page)).toHaveCount(0);
+    expect(await settingsUpdateTime()).toBe(before);
+  } finally {
+    for (const collection of ['assetAllocationTargets', 'account-access']) {
+      await fetch(`${FIRESTORE_DOCUMENTS}/${collection}/${OTHER}`, { method: 'DELETE', headers: OWNER });
+    }
+  }
+});
+
+// Seen red without the check in «Salva»: the read waits for the network, no word is said and the panels stay `inert`.
+test('senza rete «Salva» lo dice e il modulo resta modificabile', async ({ page, context }) => {
+  await openSettings(page);
+  const before = await settingsUpdateTime();
+  await page.locator('#equity').fill('70');
+  await page.locator('#bonds').fill('20');
+  await context.setOffline(true);
+  await page.locator('button:visible', { hasText: /^Salva$/ }).first().click();
+
+  await expect(page.getByText('Sei senza rete: le modifiche restano nel modulo, premi «Salva» quando la rete torna.')).toBeVisible();
+  await page.locator('#equity').click();
+  await expect(page.locator('#equity')).toBeFocused();
+  await context.setOffline(false);
+  expect(await settingsUpdateTime()).toBe(before);
 });
 
 test('una lettura fallita degli accessi non diventa «nessun accesso»', async ({ page }) => {

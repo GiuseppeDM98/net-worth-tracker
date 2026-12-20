@@ -20,6 +20,8 @@ import { buildCategoryTimeSeries } from '@/lib/utils/cashflowTimeSeries';
 import { computeTotalsPacing } from '@/lib/utils/comparisonDeltas';
 import { buildEntityMonthlySeries, buildEntitySubCategoryDeltas, buildEntityYearRows, computeEntityRunRate } from '@/lib/utils/expenseEntityStats';
 import { sideAmount } from '@/lib/utils/expenseGrouping';
+import { detectMonthShocks } from '@/lib/utils/monthShock';
+import { buildStory, earn, ordinaryMonth } from './fixtures/monthShockStories';
 import { getItalyMonth, getItalyYear } from '@/lib/utils/dateHelpers';
 
 const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
@@ -112,5 +114,10 @@ describe('an income below zero lowers its category and the income', () => {
     expect(context.recent?.rows.map((line) => line.amount)).toEqual([-60]);
     // Seen red without `isAccruedRow` in the patterns' filter.
     expect(context.patterns).toEqual([]);
+  });
+
+  it('a month’s jolt names the category net of the rateo paid', () => {
+    const rows = [...ordinaryMonth('2026-12'), earn('2026-12-20', 'Dividendi', 15000), earn('2026-12-21', 'Dividendi', -1000, { accruedOfTradeId: 't-1' })];
+    expect(detectMonthShocks(buildStory({ rows })).shocks).toMatchObject([{ kind: 'income', total: 17000, amount: 14000, rows: [{ label: 'Dividendi', amount: 14000 }] }]);
   });
 });

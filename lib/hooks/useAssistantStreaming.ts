@@ -122,7 +122,7 @@ async function invalidateAssistantThread(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.assistant.threads(ownerId) }),
     resolvedThreadId
-      ? queryClient.invalidateQueries({ queryKey: queryKeys.assistant.thread(resolvedThreadId) })
+      ? queryClient.invalidateQueries({ queryKey: queryKeys.assistant.thread(ownerId, resolvedThreadId) })
       : Promise.resolve(),
   ]);
 }
@@ -253,7 +253,7 @@ export function useAssistantStreaming({
       const base = current.length > 0
         ? current
         : selectedThreadId
-          ? (queryClient.getQueryData<AssistantThreadDetail>(queryKeys.assistant.thread(selectedThreadId))?.messages ?? renderedMessages)
+          ? (queryClient.getQueryData<AssistantThreadDetail>(queryKeys.assistant.thread(ownerId ?? '', selectedThreadId))?.messages ?? renderedMessages)
           : renderedMessages;
       const mode = bornMode(base, route);
       const createdAt = new Date();
@@ -426,7 +426,7 @@ export function useAssistantStreaming({
   const recordProposal = (messageId: string, threadId: string, key: string, state: Omit<AssistantProposalState, 'at'>) => {
     const stamped: AssistantProposalState = { ...state, at: new Date() };
     setStreamingMessages((current) => applyProposalToMessages(current, messageId, key, stamped));
-    queryClient.setQueryData<AssistantThreadDetail>(queryKeys.assistant.thread(threadId), (detail) =>
+    queryClient.setQueryData<AssistantThreadDetail>(queryKeys.assistant.thread(ownerId ?? '', threadId), (detail) =>
       detail ? { ...detail, messages: applyProposalToMessages(detail.messages, messageId, key, stamped) } : detail,
     );
   };

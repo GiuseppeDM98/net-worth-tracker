@@ -103,7 +103,8 @@ export const queryKeys = {
   // Assistant
   assistant: {
     threads: (userId: string) => ['assistant', 'threads', userId] as const,
-    thread: (threadId: string) => ['assistant', 'thread', threadId] as const,
+    // With the owner: a thread read on one account is never served on another (the address can carry its id there).
+    thread: (userId: string, threadId: string) => ['assistant', 'thread', userId, threadId] as const,
     memory: (userId: string) => ['assistant', 'memory', userId] as const,
     // Month-level context (month_analysis, chat)
     context: (userId: string, year: number, month: number) =>

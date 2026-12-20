@@ -53,7 +53,8 @@ test('the pill glides aside when the «+» of Tracciamento appears', async ({ pa
     requestAnimationFrame(tick);
   });
   await bottomNav(page).getByRole('link', { name: 'Cashflow' }).click();
-  await page.waitForURL('**/dashboard/cashflow');
+  // The page adds its own `?tab=tracking`, at times before this line is reached: both addresses are the arrival.
+  await page.waitForURL(/\/dashboard\/cashflow(\?|$)/);
   await expect(page.getByRole('button', { name: 'Aggiungi nuova voce' })).toBeVisible();
   // The glide is over when the pill is at rest: the frames sampled so far hold the whole of it.
   await atRest(bottomNav(page));

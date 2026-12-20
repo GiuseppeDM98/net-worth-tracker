@@ -280,8 +280,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   still measured. Why: `q_prev × Δu` gave 0 to the quotes bought in the month, and in a month of 2026-09 that
   parked their price change in «dai tuoi movimenti», which the owner read as income − expenses. Pinned by
   `__tests__/dashboardOverviewUtils.test.ts` → *the month's trades, read from the ledger*.
-- **A quantity no BUY/SELL explains stays OUT of the market**: a migration baseline written in the month, an adjustment,
-  a quantity typed by hand move no money the ledger knows, so they are valued at today's price and land in «altre
+- **A quantity no BUY/SELL explains stays OUT of the market**: a migration baseline written in the month, a correction
+  (a split is told apart and is no market, 2026-12-19: doc/guide/registro-operazioni.md), a quantity typed by hand move no money the ledger knows, so they are valued at today's price and land in «altre
   variazioni». Pension funds and hand-valued property keep their own rules. A failed ledger read leaves the digest on
   `q_prev × Δu` (a warn in the log, the sales clause gone).
 - **The month's split is market · savings · the rest**: `describeMonthSplit` / `monthSplitParts` in
@@ -402,8 +402,7 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   finora» — and, since 2026-10-11, beside the strip's «Messo da parte finora», which is the verdict's figure:
   the tile shows the month's three figures and its projection, the verdict and the cell judge the days lived, and the
   calendar's caption under the figures says why the two differ. Seen by the owner on the mirror (2026-09-19) and left as is.
-- **The email's «mercato» is still a residual** (`Δ − risparmio + tasse − versamenti al fondo − debito rimborsato`): it
-  holds the month's traded quotes, as the page now does, but also the page's «altre variazioni».
+- **The email's «mercato» is measured too** since 2026-12-16, by Storico's meter (doc/guide/email-pdf.md).
 
 - **The sale clause moves before the savings clause only when the headline names the tax**; on every other falling month
   the sentence keeps its order (variation · savings and driver · split · sale).
@@ -425,5 +424,5 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   which the header mounts twice — and kept through the close. Pinned by `e2e/panoramica.snapshot.spec.ts`, which
   forces the «already exists» flag on the overview RESPONSE and never presses «Sovrascrivi». The inline footer links («Analisi», «Patrimonio») are text links inside a
   sentence, 15px tall — the house idiom, not a target.
-- **The market digest's blind spots**: a quantity no BUY/SELL explains (a baseline written in the month, an adjustment, a hand edit) and a failed ledger read keep a traded quote out of the market; a pension fund counts only from `pensionReturnStartMonth`; hand-valued assets other than funds and real estate never show a market effect; real estate is gross of debt; the email's «mercato» is a residual that also holds the page's «altre variazioni». (moved from `CLAUDE.md` → Known Issues on 2026-09-19)
-- **The sales clause is an ESTIMATE from the ledger** (2026-09-11): the tax is `plusvalenza × taxRate` per instrument — no compensation of prior losses, no rate → «non stimate» (never zero); a sale recorded outside the ledger (a hand-edited quantity) is invisible; the AI email prompt still prints the old `Δ − risparmio` residual; and a tax the owner ALSO records as a cashflow expense is counted twice in the email's split. On a lived sale the estimate landed a few euro under the broker's withholding. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)
+- **The market digest's blind spots**: a quantity no BUY/SELL explains (a baseline written in the month, a correction, a hand edit) and a failed ledger read keep a traded quote out of the market; a pension fund counts only from `pensionReturnStartMonth`; hand-valued assets other than funds and real estate never show a market effect; real estate is gross of debt. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)
+- **The sales clause is an ESTIMATE from the ledger** (2026-09-11): the tax is `plusvalenza × taxRate` per instrument — no compensation of prior losses, no rate → «non stimate» (never zero); a sale recorded outside the ledger (a hand-edited quantity) is invisible; and a tax the owner ALSO records as a cashflow expense is counted twice in the email's split. On a lived sale the estimate landed a few euro under the broker's withholding. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

@@ -73,6 +73,47 @@ export async function expectAccumuloTabLandsInPlace(page: Page): Promise<void> {
 }
 
 /**
+ * «Nothing moves when the data lands» (2026-12-19), on the four pages that draw `PageTabs loading` while they
+ * read. The distance from the top of the header to the content — the panel, or the grid that stands in for it —
+ * is read on EVERY frame, so a jump is caught until the data has landed. Until that day the content dropped by 12 to 38px
+ * on a phone and by up to 21 on wider screens, for three causes, each seen red alone with the old code put back:
+ * the bar's placeholder shorter than the bar, the grid without its panel's margin, the header's buttons arriving late.
+ */
+export async function expectPageLandsInPlace(page: Page, url: string, tablist: string): Promise<void> {
+  await page.addInitScript(() => {
+    const seen: { bar: boolean; gap: number }[] = [];
+    (window as unknown as { __contentGaps: typeof seen }).__contentGaps = seen;
+    const tick = () => {
+      // The header draws one title per layout: the hidden one has an empty box at 0. The header itself is the
+      // ancestor that carries the page scene's name (`PageHeader`).
+      const title = [...document.querySelectorAll('main h1')].find((node) => node.checkVisibility());
+      const header = title?.closest('[style*="page-header"]');
+      const content =
+        document.querySelector('[role="tabpanel"][data-state="active"]') ??
+        document.querySelector('main [role="status"][aria-label="Caricamento"]');
+      if (header && content) {
+        seen.push({
+          bar: document.querySelector('[role="tab"]') !== null,
+          gap: content.getBoundingClientRect().top - header.getBoundingClientRect().top,
+        });
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  const bar = page.getByRole('tablist', { name: tablist }).filter({ visible: true });
+  await expect(bar).toBeVisible({ timeout: 60_000 });
+  await atRest(bar);
+
+  const seen = await page.evaluate(() => (window as unknown as { __contentGaps: { bar: boolean; gap: number }[] }).__contentGaps);
+  expect(seen.some((frame) => !frame.bar), 'the placeholder was on screen for at least a frame').toBe(true);
+  expect(seen.some((frame) => frame.bar), 'the content was measured under the real bar too').toBe(true);
+  const gaps = seen.map((frame) => frame.gap);
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+}
+
+/**
  * Dividendi: the chunk is held, then its data (`/api/dividends/stats`), so once the chunk lands the
  * tab mounts in its loading state — which since 2026-10-06 IS the page's fallback element.
  */

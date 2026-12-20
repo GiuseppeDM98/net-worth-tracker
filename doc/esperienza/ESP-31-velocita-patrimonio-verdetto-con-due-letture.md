@@ -8,7 +8,7 @@
 ## 1. The problem today (evidence on the code)
 
 - **«Posizioni» waits for five reads before it prints anything**: assets, the overview, the snapshots, the
-  ledger's meta, the loans' instalments (`app/dashboard/assets/page.tsx:638-641`). The instalments are a
+  ledger's meta, the loans' instalments (`waiting` in `app/dashboard/assets/page.tsx`). The instalments are a
   waterfall: their read needs the debts' ids, which come from the assets (381–385). The stale-price sub-line of an
   instrument's row (`lib/utils/quoteFreshness.ts › resolveQuoteWarning`, since 2026-12-07) is not a sixth read:
   `Asset.lastQuoteAt` rides on the asset document.
@@ -88,7 +88,7 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 
 ### 4.2 `app/dashboard/assets/page.tsx`
 
-- 638–641:
+- `waiting`, above `headerActions`:
 
 ```ts
   const stage = resolvePatrimonioStage({ loadingAssets, loadingOverview, loadingSnapshots, loadingLedgerMeta: isLedgerMetaLoading, loadingMortgage });
@@ -109,7 +109,8 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 - The grid's wrapper (775 to its closing tag) is rendered only when `!gridPending`; in its place, while
   `gridPending`: `<div className={overviewUnavailable ? undefined : COMPACT_GRID_WRAPPER_CLASS}><TileGridSkeleton
   verdict={false} cells={SKELETON_CELLS} /></div>`.
-- `headerActions` (the page's «Aggiungi» and the others): unchanged — they need the assets only.
+- `headerActions` (the page's «Aggiungi» and the others): drawn from the first frame and off while `waiting` (2026-12-19,
+  so the header keeps its height); with the two stages they turn on at the verdict.
 
 ## 5. Constraints and traps
 

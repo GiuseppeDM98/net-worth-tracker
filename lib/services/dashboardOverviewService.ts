@@ -33,6 +33,7 @@ import { summarizePeriodSales } from '@/lib/utils/periodSales';
 import { getAssetTransactionsAdmin, getPensionContributionsAdmin } from '@/lib/server/assetAdminRepository';
 import type { PensionContribution } from '@/types/pension';
 import type { AssetTransaction } from '@/types/assetTransactions';
+import { isSplit, withSplitFactors, type LedgerTrade } from '@/lib/utils/assetTransactionUtils';
 import {
   calculateAnnualPortfolioCost,
   calculateAssetValue,
@@ -322,13 +323,18 @@ function buildExpenseStats(
   };
 }
 
-/** Trades dated in an Italian month after the snapshot's own; none without a snapshot. */
-function tradesAfterSnapshot(transactions: AssetTransaction[], snapshot: MonthlySnapshot | null): AssetTransaction[] {
+/**
+ * Trades dated in an Italian month after the snapshot's own, and the splits of its own month, which it
+ * may not hold (`tradeAwarePriceEffect` tells); none without a snapshot.
+ */
+function tradesAfterSnapshot(transactions: LedgerTrade[], snapshot: MonthlySnapshot | null): LedgerTrade[] {
   if (!snapshot) return [];
   const snapshotKey = snapshot.year * 12 + snapshot.month;
-  return transactions.filter((t) => {
+  return transactions.flatMap((t) => {
     const { year, month } = getItalyMonthYear(t.date);
-    return year * 12 + month > snapshotKey;
+    const key = year * 12 + month;
+    if (key > snapshotKey) return [t];
+    return key === snapshotKey && isSplit(t) ? [{ ...t, isCarried: true }] : [];
   });
 }
 
@@ -413,7 +419,7 @@ function buildLiveOverviewPayload(
   };
   // The trades after the previous snapshot's month: the market reads their quotes from the trade
   // price, so a position bought this month is return from the day it was bought, not «movimenti».
-  const monthTrades = tradesAfterSnapshot(transactions, previousSnapshot);
+  const monthTrades = tradesAfterSnapshot(withSplitFactors(transactions), previousSnapshot);
   const topMovers = computeTopMovers(assets, previousSnapshot, totalValue, pensionMarketInput, monthTrades);
   const marketEffect = computeMarketEffect(assets, previousSnapshot, pensionMarketInput, monthTrades);
   const topInstrumentMovers = computeTopInstrumentMovers(assets, previousSnapshot, totalValue, pensionMarketInput, monthTrades);

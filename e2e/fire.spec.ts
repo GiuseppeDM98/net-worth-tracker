@@ -21,6 +21,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { plantSecondAccount, removeSecondAccount, switchToOwnAccount, switchToSecondAccount } from './secondAccount';
 
 /**
  * A euro amount without cents as Intl prints it: a (non-breaking) space before €, the integer
@@ -201,4 +202,39 @@ test('at 1440 the tabs are the tabs of today: no closed row, no strip, no scope 
   expect(Math.abs(evento.y - primaDopo.y)).toBeLessThan(2);
   const panel = page.getByRole('tabpanel', { name: 'What If' });
   expect((await panel.locator('section.rounded-2xl').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))))[0]).toBe('Evento simulato');
+});
+
+// Seen red without the key on the account in the page (2026-12-19), each tab alone: Monte Carlo kept the first
+// account's capital and the 12, the Calcolatore the 11, and «Salva scenari» would have written them on the second.
+test('cambiando conto le ipotesi non salvate del primo non passano al secondo', async ({ page }) => {
+  try {
+    // Its settings carry no scenario: it must read the defaults, not what the first one typed.
+    await plantSecondAccount();
+
+    await gotoFire(page);
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Monte Carlo' }).click();
+    const equityReturn = page.locator('#mc-base-equityReturn');
+    await expect(equityReturn).toHaveValue('7', { timeout: 30_000 });
+    await equityReturn.fill('12');
+
+    await switchToSecondAccount(page);
+    // The second account's own capital first: the form on screen is the one it was seeded with.
+    await expect(page.locator('#mc-initialPortfolio')).toHaveValue('120.000', { timeout: 30_000 });
+    await expect(equityReturn).toHaveValue('7');
+
+    // The Calcolatore's scenarios too, back on the first account and over again.
+    await switchToOwnAccount(page);
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Calcolatore FIRE' }).click();
+    await expect(page.getByRole('region', { name: 'Reddito passivo sostenibile' })).toBeVisible({ timeout: 30_000 });
+    const growth = page.locator('#base-growth');
+    if (!(await growth.isVisible())) await page.getByRole('button', { name: /^Parametri/ }).click();
+    await expect(growth).toHaveValue('7');
+    await growth.fill('11');
+    await switchToSecondAccount(page);
+    await expect(page.getByRole('region', { name: 'Reddito passivo sostenibile' })).toBeVisible({ timeout: 30_000 });
+    if (!(await growth.isVisible())) await page.getByRole('button', { name: /^Parametri/ }).click();
+    await expect(growth).toHaveValue('7');
+  } finally {
+    await removeSecondAccount();
+  }
 });

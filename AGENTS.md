@@ -483,6 +483,11 @@ file used to carry.
 - The parts are a LEDGER (`buildDriverLedger`, 2026-09-20) that closes TO THE EURO (`reconcileRemainder`); a flow is signed and uncoloured (`isFlowDominated`).
 - Il resto — the mobile composition (§ Composizione mobile), baselines, attribution (`buildMonthAssetBreakdown`), each Driver part, `summarizeLaborMetrics`/`laborWindowsOf`, the manual-snapshot cross-validation, Recharts in a flex tile, the container-query table, the two-column grid — in `doc/guide/storico.md`.
 
+### La nota del mese, la regola → `doc/guide/nota-ai.md`
+- Pure, no caller yet (2026-12-19): `detectMonthShocks` (`lib/utils/monthShock.ts`) finds a closed month's jolts (market, spending, income, property, unexplained), `monthNoteNarrative.ts` says them. No model, no store.
+- The identity `Δ = savings + market − taxes + pension + debtPrincipal + properties + unexplained` holds in every month; a property not sold counts its GROSS value, a debt corrected by hand stays unexplained (owner, 2026-12-19).
+- The photo rules over the date for savings, properties and the unexplained part: a row typed after the photo of its month counts where the next photo holds it. Spending and income are told by the row's own date.
+
 ### Hall of Fame — a verdict over tiles → `doc/guide/hall-of-fame.md`
 - The page has NO axis and re-derives nothing: `hall-of-fame/{userId}` holds the rankings; "today" is a PARAMETER, never `new Date()` inside the module.
 - `hallOfFameRecords.ts` is the ONE definition of a record AND a ranking — both writers and the periodic email call `buildHallOfFameRankings`; never re-implement a ranking.

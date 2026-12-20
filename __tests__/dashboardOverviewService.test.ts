@@ -563,6 +563,33 @@ describe('dashboardOverviewService — G/P in EUR on both sides (costBasisEur.ts
     expect(byId.get('legacy')?.returnPercent).toBeNull();
   });
 
+  // The ledger handed over without its splits named: −500 € of market and +500 € nobody explains.
+  // Dated in March and typed after the March snapshot, it is April's units that change.
+  it.each([
+    ['of the month', new Date('2026-04-03T10:00:00.000Z')],
+    ['of the month before, which its snapshot does not hold', new Date('2026-03-31T10:00:00.000Z')],
+  ])('reads a split %s as no market, from the whole ledger', async (_, splitDate) => {
+    const isSplitDate = (date?: unknown) => date instanceof Date && date.getTime() === splitDate.getTime();
+    vi.mocked(getItalyMonthYear).mockImplementation((date) => ({ month: isSplitDate(date) ? splitDate.getUTCMonth() + 1 : 4, year: 2026 }));
+    assetsGetMock.mockResolvedValue({ docs: [usdAsset('etf', { currency: 'EUR', quantity: 20, currentPrice: 50, currentPriceEur: undefined })] });
+    snapshotsGetMock.mockResolvedValue({
+      docs: [{ data: () => ({ userId: 'user-1', year: 2026, month: 3, totalNetWorth: 1000, liquidNetWorth: 1000, illiquidNetWorth: 0, byAsset: [{ assetId: 'etf', ticker: 'ETF', name: 'etf', quantity: 10, price: 100, totalValue: 1000 }], createdAt: new Date('2026-03-31T22:00:00.000Z') }) }],
+    });
+    // The month helper is mocked to April: the opening position is a baseline, which no window counts.
+    const ledgerRow = (id: string, type: string, date: Date, quantity: number, price: number) => ({
+      id, data: () => ({ userId: 'user-1', assetId: 'etf', type, isBaseline: type === 'buy', date, quantity, pricePerUnit: price, priceEur: price, createdAt: date, updatedAt: date }),
+    });
+    assetTransactionsGetMock.mockResolvedValueOnce({
+      docs: [ledgerRow('t-buy', 'buy', new Date('2026-01-10T10:00:00.000Z'), 10, 80), ledgerRow('t-split', 'adjustment', splitDate, 20, 40)],
+    });
+
+    const result = await getDashboardOverview('user-1');
+    vi.mocked(getItalyMonthYear).mockImplementation(() => ({ month: 4, year: 2026 }));
+
+    expect(result.marketEffect).toBeCloseTo(0, 6);
+    expect(result.monthFlows?.unexplained?.instruments).toBeCloseTo(0, 6);
+  });
+
   it('reports no cost-basis tracking when the only PMCs are native ones on foreign assets', async () => {
     assetsGetMock.mockResolvedValue({ docs: [usdAsset('legacy', {})] });
 
@@ -819,13 +846,13 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       warn.mockRestore();
     });
 
-    it('pins the source version at 29 and recomputes a summary stored at 28', async () => {
-      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(29);
+    it('pins the source version at 30 and recomputes a summary stored at 29', async () => {
+      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(30);
       const now = new Date('2026-04-15T13:00:00.000Z');
       overviewSummaryDocGetMock.mockResolvedValue({
         exists: true,
         updateTime: STALE_SUMMARY_UPDATE_TIME,
-        data: () => ({ ...storedSummary(now).data(), sourceVersion: 28 }),
+        data: () => ({ ...storedSummary(now).data(), sourceVersion: 29 }),
       });
 
       const result = await getDashboardOverview('user-1', { now });

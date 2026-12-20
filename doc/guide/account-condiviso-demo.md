@@ -106,12 +106,24 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `canAccess(request.resource.data.userId)`, `userPreferences` stays `isOwner`, `account-access` is **write:false**),
   `assertCanAccessAccount` on Admin routes, and the client substituting `ownerId`. **Rules changes are inert until
   deployed.**
-- **Switching gotcha**: React Query keys namespace by the id passed in, but manual `useEffect` loaders (settings, history,
-  performance, allocation, hall of fame) must include `ownerId` in their deps. The switcher must exist in BOTH the
+- **Switching gotcha**: every React Query key of an account's data carries the owner (the Assistente's thread too since
+  2026-12-19: without it «back» after a switch served the first account's conversation), but manual `useEffect` loaders must include `ownerId` in their deps. **What a page holds of an account
+  — a form seeded from it, a draft, a conversation, a run, figures computed on demand — lives once per account**:
+  `key={ownerId}` on the component that holds it (2026-12-19: Impostazioni, FIRE, Assistente, Consulente, Compravendita,
+  Piano di accumulo, Accumulo, Rendimenti). Kept across a switch, the next write took the first account's values to the
+  second: a proposed card, a house, a draft. The page's skeleton does NOT protect it: an account already in the cache shows
+  none. The Assistente also drops `?thread=` when the reader switches on its page, never when the account resolves at load. Held by
+  `e2e/account.switch.spec.ts` and `fire.spec.ts` (on `e2e/secondAccount.ts`) and by `settings.spec.ts`;
+  Accumulo's «Questo mese» has no test of its own. The switcher must exist in BOTH the
   Sidebar and the `SecondaryMenuDrawer`, since portrait has no Sidebar.
 
 ## Per-page blind spots
 
+- **A Budget amount typed less than 800 ms before a switch is lost** (read on the code, 2026-12-19): the autosave's timer
+  is cancelled with the account (`useBudgetConfig`). Nothing of the first account reaches the second.
+- **A work in flight at the switch ends on its own account, and says so on the other** (2026-12-19): an answer of the
+  Assistente, a run of the Consulente, a «Conferma» of Compravendita, a custom range of Rendimenti keep going with no
+  «Interrompi»; a toast, where there is one, appears on the account open by then (the Consulente has none: its document says it).
 - **`npm run dev:emulator` sets no demo uid** (2026-12-16): `NEXT_PUBLIC_DEMO_USER_ID` is not among its variables, so
   `assertNotDemo` refuses nobody there; a check of the demo's 403 starts the server with an invented uid in the
   variable and signs in an emulator user created with that uid.
