@@ -8,6 +8,7 @@
  */
 import { NO_SUBCATEGORY_KEY, type Expense } from '@/types/expenses';
 import { roundToCents } from '@/lib/utils/cents';
+import { median } from '@/lib/utils/median';
 import { foldName, listRows, totalsBy, type QueryClock, type RowLine } from '@/lib/utils/assistantExpenseQueries';
 import { formatPercentageIt } from '@/lib/utils/formatters';
 import { articleForPercent, atThePercent, fromThePercent } from '@/lib/utils/patrimonioNarrative';
@@ -84,12 +85,6 @@ function monthBounds(index: number): { fromIso: string; toIso: string; key: stri
   const month = (index % 12) + 1;
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return { fromIso: `${year}-${pad(month)}-01`, toIso: `${year}-${pad(month)}-${pad(lastDay)}`, key: `${year}-${pad(month)}` };
-}
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 export function buildSpendingReview(expenses: readonly Expense[], year: number, month: number, clock: QueryClock): SpendingReview {

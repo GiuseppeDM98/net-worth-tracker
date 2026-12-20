@@ -799,7 +799,8 @@ export interface SettingsDraft {
 }
 
 export type SettingsDraftAction =
-  | { type: 'reset'; document: AssetAllocationSettings | null; fallbackTargets: AssetAllocationTarget }
+  /** `keepOpen`: a fresher read of the SAME account — the groups the reader opened stay open. */
+  | { type: 'reset'; document: AssetAllocationSettings | null; fallbackTargets: AssetAllocationTarget; keepOpen?: boolean }
   | { type: 'saved'; cleaned: AllocazioneSlice }
   | { type: 'generale/set'; patch: Partial<GeneraleSlice> }
   | { type: 'spese/set'; patch: Partial<SpeseSlice> }
@@ -828,6 +829,21 @@ function rebaseSubTargetNames(slice: AllocazioneSlice): AllocazioneSlice {
   return { ...slice, classes };
 }
 
+/** The slice with the groups and the asset lists open in `shown` open here too: classes by id, rows by name. */
+function withOpenGroups(slice: AllocazioneSlice, shown: AllocazioneSlice): AllocazioneSlice {
+  const classes = { ...slice.classes };
+  for (const assetClass of SETTINGS_CLASS_ORDER) {
+    const before = shown.classes[assetClass];
+    const openRows = new Set(before.subTargets.filter((row) => row.expanded).map((row) => row.name));
+    classes[assetClass] = {
+      ...classes[assetClass],
+      expanded: before.expanded,
+      subTargets: classes[assetClass].subTargets.map((row) => ({ ...row, expanded: openRows.has(row.name) })),
+    };
+  }
+  return { ...slice, classes };
+}
+
 function withAllocazione(state: SettingsDraft, slice: AllocazioneSlice): SettingsDraft {
   const settled = settleAutoCalculatedPair(slice);
   return settled === state.slices.allocazione ? state : { ...state, slices: { ...state.slices, allocazione: settled } };
@@ -837,7 +853,8 @@ export function settingsDraftReducer(state: SettingsDraft, action: SettingsDraft
   switch (action.type) {
     case 'reset': {
       // A re-read replaces BOTH sides: the form shows the saved document and nothing is dirty.
-      const slices = sliceSettings(action.document, action.fallbackTargets);
+      const read = sliceSettings(action.document, action.fallbackTargets);
+      const slices = action.keepOpen ? { ...read, allocazione: withOpenGroups(read.allocazione, state.slices.allocazione) } : read;
       return { slices, saved: slices, loaded: true, pendingFocus: null };
     }
     case 'saved': {

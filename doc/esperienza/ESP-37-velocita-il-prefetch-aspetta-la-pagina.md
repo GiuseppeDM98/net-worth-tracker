@@ -177,27 +177,28 @@ The component's comment says what it now holds. Next's link registers itself aga
 | U2 | `__tests__/sceneLink.test.tsx` (new, `dom`; `next/link` stubbed to record its props, `useRouter` mocked) | before ready the link gets `prefetch={false}`; after `markShellPrefetchReady()` it gets `undefined`; a caller's `prefetch={false}` stays `false`; before ready a pointer enter, a touch start and a focus each call `router.prefetch(href)`, after ready none does; the caller's own handlers still run | pass `prefetch` through unchanged |
 | X1 | `e2e/shell.prefetch.spec.ts` (new; production build only — it opens with `test.skip(!E2E_ON_BUILD, 'next dev never prefetches')`, the flag of `e2e/emulator.ts:35`; every Firestore request held at the gate of `e2e/cashflow.reread-hold.spec.ts:49-54`) | on Cashflow, while the reads are held — watched for 10 s, under the gate's 20 s ceiling — no request carries the header `next-router-prefetch` nor an `_rsc` of another route; released, within 5 s there is one for each link in view | `SceneLink` passes `prefetch` through unchanged (a `next-router-prefetch` request inside the held window) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf
---serve-url=http://localhost:3200` (the estimate: no route moves more than 0.5 KB gz; a ceiling that would be
-crossed follows doc/guide/velocita.md § Il ratchet e il tetto alzato — up to 1 KB gz it rises with its
-`raisedBy` and the register's row, beyond that the session stops), emulators + `e2e:seed:census` +
-`--step=seed`, then the measure's script — the most recent `misura.mjs` under `perf/misure/`, copied (index §
-7, C27) — on `develop` first, on the probe build of criterion 5 (`--label=esp-37-sonda`) and on the branch
-after: `--step=times --runs=3 --profiles=4g-lento --scenarios=primo
---surfaces=fire,cashflow,rendimenti,previdenza,storico,compravendita,accumulo --label=esp-37-prima|esp-37-dopo`
-and the scenario added to the copy, `--scenarios=navigazione` (signed in on Panoramica at 390, the figures
-settled, five seconds, a tap on the pill's Cashflow link: from the tap to Cashflow's first figure; it starts cold, as `primo` does — a
-new context, IndexedDB cleared, the HTTP cache empty — on the before and on the after); the table
-of § 2 in the folder's `README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/shell
-e2e/bundle.lazy` (X1 skips itself on `next dev`), then `npm run test:e2e -- e2e/shell.prefetch` for X1 on the
-production build, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
-production build at 390 and 1440, `4g-lento`: the list of requests with their times — none for another route
-before the first figure, the routes in view after it; a tap on a link before ready still lands. D. Nothing
-visual. E. Keyboard: Tab onto a sidebar link before ready prefetches it. F. The owner on his phone, after the
-merge: Cashflow and Storico opened cold. G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (the estimate: no route moves more than
+0.5 KB gz; a ceiling that would be crossed follows doc/guide/velocita.md § Il ratchet e il tetto alzato — up to 1 KB
+gz it rises with its `raisedBy` and the register's row, beyond that the session stops), emulators +
+`e2e:seed:census` + `--step=seed`, then the measure's script — the most recent `misura.mjs` under `perf/misure/`,
+copied (index § 7, C27) — on `develop` first, on the probe build of criterion 5 (`--label=esp-37-sonda`) and on the
+branch after: `--step=times --runs=3 --profiles=4g-lento --scenarios=primo
+--surfaces=fire,cashflow,rendimenti,previdenza,storico,compravendita,accumulo --label=esp-37-prima|esp-37-dopo` and
+the scenario added to the copy, `--scenarios=navigazione` (signed in on Panoramica at 390, the figures settled, five
+seconds, a tap on the pill's Cashflow link: from the tap to Cashflow's first figure; it starts cold, as `primo` does
+— a new context, IndexedDB cleared, the HTTP cache empty — on the before and on the after); the table of § 2 in the
+folder's `README.md`. `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/shell e2e/bundle.lazy`
+(X1 skips itself on `next dev`), then `npm run test:e2e -- e2e/shell.prefetch` for X1 on the production build,
+headless, in the app's Terminal panel. C. A throwaway Playwright script on the production build at 390 and 1440,
+`4g-lento`: the list of requests with their times — none for another route before the first figure, the routes in
+view after it; a tap on a link before ready still lands. D. Nothing visual. E. Keyboard: Tab onto a sidebar link
+before ready prefetches it. F. **Before and after** (obligation 5), on the production build at 390 × 844: Cashflow
+and Storico opened cold, the pair taken at the same instant after the navigation. G. Throwaway scripts deleted;
+processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -215,7 +216,7 @@ No rules, no index, no migration, no flag. PR `develop` → `main`.
   marks the page quiet, and prefetches on intent before; § Files: `components/layout/ShellPrefetchGate.tsx`,
   `lib/utils/shellPrefetch.ts`.
 - CLAUDE.md — «Latest» replaced. DESIGN.md, README.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 37 to `implemented`, with the measured afters.
+- `doc/esperienza/README.md` § 6 — the row of 37 to `merged`, with the measured afters.
 
 ## 10. Declared out of scope
 
@@ -223,57 +224,32 @@ No rules, no index, no migration, no flag. PR `develop` → `main`.
   heir is doc/guide/accumulo.md § Per-page blind spots.
 - Links outside the shell (a tile's link to another page keeps Next's default).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-37-velocita-il-prefetch-aspetta-la-pagina.md
+`/implementa doc/esperienza/ESP-37-velocita-il-prefetch-aspetta-la-pagina.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/velocita.md (il paragrafo «Il prefetch dei link della shell»), doc/guide/shell.md,
-  doc/guide/e2e-playwright.md e il README di perf/misure/2026-12-05-a17ae44d/ (§ The A/B on the
-  links' prefetch) PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — one small store, one component, one link, a measure
+before and after.
+Estimated size: S (4 files of code, 3 Vitest files, 1 E2E spec, three measure chains, 4 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/velocita.md (il paragrafo «Il prefetch dei link della shell»), doc/guide/shell.md,
+doc/guide/e2e-playwright.md e il README di perf/misure/2026-12-05-a17ae44d/ (§ The A/B on the links'
+prefetch) PRIMA di scrivere codice in quei domini.
 
 Due cose PRIMA di scrivere codice. Uno: la misura del «prima» e quella della sonda B (criterio 5) si
-prendono su develop lo stesso giorno, sulla stessa macchina, con la `misura.mjs` più recente copiata nella
-cartella nuova e lo scenario `navigazione` aggiunto (§ 7 A). Due: ricordati che la misura occupa la macchina: dimmi quando stai
-per lanciarla, niente altro in esecuzione, la catena staccata e seguita come dice WORKFLOW.md § 3.
+prendono su develop lo stesso giorno, sulla stessa macchina, con la `misura.mjs` più recente copiata
+nella cartella nuova e lo scenario `navigazione` aggiunto (§ 7 A). Due: ricordati che la misura
+occupa la macchina: dimmelo in una riga quando la lanci, senza aspettare risposta; niente altro in
+esecuzione, la catena con `corsa.mjs` (WORKFLOW.md § 2).
 
 Implementa la spec così com'è scritta, nell'ordine: lo scenario `navigazione` nello script e la
-misura del «prima» e della sonda, il modulo con U0 (§ 4.1), il componente nel layout con U1 (§ 4.2), `SceneLink` con U2
-(§ 4.3), X1; poi la misura del «dopo», i documenti del § 9 e la riga 37 di doc/esperienza/README.md
-§ 6 a `implemented` con i dopo misurati. OGNI test nuovo del § 6 (X1 compreso, sulla build) va visto rosso con la sua
-mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo.
+misura del «prima» e della sonda, il modulo con U0 (§ 4.1), il componente nel layout con U1 (§ 4.2),
+`SceneLink` con U2 (§ 4.3), X1; poi la misura del «dopo», i documenti del § 9 e la riga 37 di
+doc/esperienza/README.md § 6 a `merged` con i dopo misurati. OGNI test nuovo del § 6 (X1 compreso,
+sulla build) va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto
+nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
@@ -283,21 +259,3 @@ perf/budget.json dovrebbe salire di più di 1 KB gz; dopo il segnale Next
 non prefetcha i link in vista; un link della shell non naviga più come scena; il verdetto di
 Accumulo arriva più di 300 ms dopo il prima del giorno; una spec di e2e/shell o
 e2e/bundle.lazy diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — one small store, one component, one link, a measure
-before and after.
-Estimated size: S (4 files of code, 3 Vitest files, 1 E2E spec, three measure chains, 4 guides).

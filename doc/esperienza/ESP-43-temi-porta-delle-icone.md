@@ -2,13 +2,12 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39 (the lazy store of a costume's
 > parts) and ESP-42 (the hand of the lucide icons, which stays the dress of every icon a set does not draw), both
-> retired. Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Decisions **87** (second half), **109**
+> merged. Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Decisions **87** (second half), **109**
 > (every costume redraws all the interface icons, approved on a sheet with the lucide glyph beside each drawing),
 > **110** (the door's cost is accepted: the ceilings of `perf:budget` are raised by hand by what is measured) and
 > **116** (the lighter shape: the glyph store outside the theme's context, inside +0.2 … +1.1 KB gz per route, or
-> the session stops and asks).
-> No set is drawn here: this spec builds the door, the store, the validator and the sheet; the first set is
-> Egeo's (ESP-45).
+> the session stops and asks). No set is drawn here: this spec builds the door, the store, the validator and the
+> sheet; the first set is Egeo's (ESP-45).
 
 ## 1. The problem today (evidence on the code)
 
@@ -496,24 +495,26 @@ commit stops the session before the codemod: the base is not green (index § 5).
 | U5 | `__tests__/themeCostume.test.ts` (the scan of the icons' hand, re-pointed) | the scan «no JSX element holds both an icon's name and `style={{ strokeWidth`» reads the names imported from `@/components/icons` (no file imports them from `lucide-react` any more) and still finds `MilestoneTile`'s `Check` among them | write `style={{ strokeWidth: 3 }}` on an icon imported from the door |
 | X1 | `e2e/settings.mobile.spec.ts` (the selector), `e2e/theme.costume.spec.ts` (one test more) | «Ripristina default» is found by `data-icon`; on `/dashboard` in Default and in every costume an icon of the header carries `data-icon` and the `lucide` class (no set exists yet) | drop `data-icon` from the lucide branch |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. `npx tsc --noEmit`, `npm run lint` (the new rule green on the whole tree), Vitest under the three zones,
 `npx knip`, `npm run build`; `__tests__/reactCompilerCoverage.test.ts` is in that run and names no function of
-`components/icons/`. Detached, three times — on the starting commit, right after the codemod and at the end:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`;
-the Δ per route against decision 116's +1.1, the ceilings and the register as § 4.6 says. `npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget`: green. B. The full
-Playwright run (`npm run test:e2e`), headless, in the app's Terminal panel, nothing else running: every page
-draws icons. C. A throwaway Playwright script on the fixtures, before and after, Default, Egeo and Orbita, light
-and dark, at 1440, 1024×768, 768×1024 and 390, on every route of `perf/routes.json`, a dialog and the «Altro»
-drawer: pixel by pixel, no difference. D. `npm run icons:sheet -- egeo` with a probe set of three glyphs written as
-`components/costumes/egeo.icons.ts` and its loader's line (both undone by the inverse edit): the sheet opens, one
-row per glyph (109 on the spec's day), three drawn; in the app, in Egeo, those three icons are the drawings, at the callers' sizes and colours,
-and in Default they are lucide's. U3 and U4 are seen red on this probe. E. The same probe with the set's
-chunk held (`holdChunks(page, <the first probe glyph's d string>)`: a chunk is known by a literal it holds, never
-by its name): the icons are lucide's until it is released, and no box moves. F. **The owner, in production after the PR to `main`**:
-nothing to see — his pages as before, on his phone and on his desktop. G. The codemod, the probe set and the
-throwaway scripts deleted; `.icons-sheet/` untracked; processes stopped by PID.
+`components/icons/`. As a long run (WORKFLOW.md § 2), three times — on the starting commit, right after the codemod
+and at the end: `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`; the Δ per route against decision 116's
++1.1, the ceilings and the register as § 4.6 says. `npm run mobile:census -- --email=census@example.com` and
+`npm run mobile:budget`: green. B. The full Playwright run (`npm run test:e2e`), once, last, in the gates
+(WORKFLOW.md § 2), nothing else running: every page draws icons. C. A throwaway Playwright script on the fixtures,
+before and after, Default, Egeo and Orbita, light and dark, at 1440, 1024×768, 768×1024 and 390, on every route of
+`perf/routes.json`, a dialog and the «Altro» drawer: pixel by pixel, no difference. D. `npm run icons:sheet -- egeo`
+with a probe set of three glyphs written as `components/costumes/egeo.icons.ts` and its loader's line (both undone
+by the inverse edit): the sheet opens, one row per glyph (109 on the spec's day), three drawn; in the app, in Egeo,
+those three icons are the drawings, at the callers' sizes and colours, and in Default they are lucide's. U3 and U4
+are seen red on this probe. E. The same probe with the set's chunk held
+(`holdChunks(page, <the first probe glyph's d string>)`: a chunk is known by a literal it holds, never by its name):
+the icons are lucide's until it is released, and no box moves. F. **Before and after** (obligation 5): nothing to
+see — the pairs at 1440 and 390 are identical, and the page says so in one line. G. The codemod, the probe set and
+the throwaway scripts deleted; `.icons-sheet/` untracked; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -537,7 +538,7 @@ same commit as the door.
   stroke's width, caps and joins)» → adds «, or its own drawing of an interface icon, in the text's colour».
 - CLAUDE.md — «Latest» replaced; Key Files › Shared primitives gains `components/icons/` (the ONE door to
   lucide, beside `components/ui/charts/recharts.ts`).
-- `doc/esperienza/README.md` § 6 — the row of 43 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 43 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -546,67 +547,42 @@ same commit as the door.
 - A second tone or a colour inside an interface icon.
 - Removing lucide: it stays the glyph of Default and of every name a set does not draw.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-43-temi-porta-delle-icone.md
+`/implementa doc/esperienza/ESP-43-temi-porta-delle-icone.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume), doc/guide/velocita.md per
-  intero (il budget, il registro dei tetti alzati, come si misura), doc/guide/e2e-playwright.md e
-  doc/guide/e2e-suite.md (la corsa intera) PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a migration of 160 files behind one door, a bundle shape
+that only holds if every module keeps it, ceilings raised by measure.
+Estimated size: L (about 123 new small source files, 121 of them written by a codemod, 160 files with one
+import path changed, 2 new Vitest files and 3 extended, 2 E2E files, 1 script, 6 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/temi.md (§ Il costume), doc/guide/velocita.md per intero (il budget, il registro dei
+tetti alzati, come si misura), doc/guide/e2e-playwright.md e doc/guide/e2e-suite.md (la corsa
+intera) PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
+Tre cose PRIMA di scrivere codice. Uno: controlla che ESP-39 ed ESP-42 siano unite (i loro file non
+sono più in doc/esperienza/; il codice ha `createCostumeStore` e `loadCostume` in
+contexts/ColorThemeContext.tsx e la classe `icon-own-stroke` in app/globals.css): se manca qualcosa,
+fermati e dimmelo. Due: misura il punto di partenza — `npm run perf:build`, `npm run perf:serve` e
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di partenza,
+e tieni il file: i tetti si alzano del misurato; se una rotta è già sopra il suo tetto, fermati e
+dimmelo: la base non è verde. Tre: la corsa E2E intera deve essere verde sul codice di partenza
+prima che tu sposti un import: vale quella scritta nel messaggio dell'ultimo commit di codice in
+`develop`; se manca, la lanci adesso.
 
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Tre cose PRIMA di scrivere codice. Uno: controlla che ESP-39 ed ESP-42 siano implementate e ritirate
-(le loro righe non sono più nell'indice § 6 e i ritiri sono nel git log di develop; il codice ha
-`createCostumeStore` e `loadCostume` in contexts/ColorThemeContext.tsx e la classe `icon-own-stroke` in
-app/globals.css): se manca qualcosa, fermati e dimmelo. Due: misura il punto di partenza — `npm run
-perf:build`, `npm run perf:serve` e `npm run perf:budget -- --dist=.next-perf
---serve-url=http://localhost:3200` sul commit di partenza, e tieni il file: i tetti si alzano del
-misurato; se una rotta è già sopra il suo tetto, fermati e dimmelo: la base non è verde. Tre: la corsa
-E2E intera deve essere verde sul codice di partenza prima che tu sposti un import.
-
-Implementa la spec così com'è scritta, nell'ordine: i tipi e `unknownGlyphNames` (§ 4.1), il
-secondo store, `components/icons/glyphStore.ts` e l'effetto del provider (§ 4.2), `costumeIcon.tsx` e il
-`package.json` della cartella (§ 4.3) con U1, il codemod lanciato UNA volta (§ 4.4) e poi cancellato,
-con U2 e U5, e SUBITO l'intera suite Vitest e la misura del § 4.6 (decisione 116: se una rotta sale di
-più di 1,1 KB gz ti fermi e torni da me con la tabella del giorno, senza alzare tetti); poi la regola
-di lint, il selettore E2E e lo script del foglio (§ 4.5) con X1, U3 e U4 visti rossi sulla sonda del
-§ 7.D; poi i tetti e la riga nel registro, la corsa E2E intera, il confronto pixel per pixel, i documenti del §
-9 (DESIGN.md a mano, prima/dopo) e la riga 43 di doc/esperienza/README.md § 6 a `implemented`. OGNI
-test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto
-TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec:
-copialo.
+Implementa la spec così com'è scritta, nell'ordine: i tipi e `unknownGlyphNames` (§ 4.1), il secondo
+store, `components/icons/glyphStore.ts` e l'effetto del provider (§ 4.2), `costumeIcon.tsx` e il
+`package.json` della cartella (§ 4.3) con U1, il codemod lanciato UNA volta (§ 4.4) e poi
+cancellato, con U2 e U5, e SUBITO l'intera suite Vitest e la misura del § 4.6 (decisione 116: se una
+rotta sale di più di 1,1 KB gz ti fermi e torni da me con la tabella del giorno, senza alzare
+tetti); poi la regola di lint, il selettore E2E e lo script del foglio (§ 4.5) con X1, U3 e U4 visti
+rossi sulla sonda del § 7.D; poi i tetti e la riga nel registro, il confronto pixel per pixel, i
+documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 43 di doc/esperienza/README.md § 6 a
+`merged`; la corsa E2E intera una volta, per ultima, nei cancelli. OGNI test del § 6 va visto rosso
+con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della
+macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
@@ -616,22 +592,3 @@ un'icona chiede un mock di Firebase o di AuthContext; `reactCompilerCoverage` no
 components/icons/; il codemod trova un import con alias (`X as Y`: i conti del giorno — file, nomi,
 glifi — sono quelli attesi e me li scrivi nel riassunto); uno screenshot differisce di un pixel; un render sul server
 fallisce su un'icona; la corsa E2E intera diventa rossa su una spec che era verde in partenza.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a migration of 160 files behind one door, a bundle shape
-that only holds if every module keeps it, ceilings raised by measure.
-Estimated size: L (about 123 new small source files, 121 of them written by a codemod, 160 files with one
-import path changed, 2 new Vitest files and 3 extended, 2 E2E files, 1 script, 6 documents).

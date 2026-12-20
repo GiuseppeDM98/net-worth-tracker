@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { buildMonthlyGrowthDrivers, buildYearlyGrowthDrivers, sumGrowthDrivers, type GrowthDriverContext } from '@/lib/utils/growthDrivers';
+import { buildMonthlyGrowthDrivers, buildYearlyGrowthDrivers, createGrowthDriverMeter, sumGrowthDrivers, type GrowthDriverContext } from '@/lib/utils/growthDrivers';
 import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { Expense } from '@/types/expenses';
 import type { AssetTransaction, AssetTransactionType } from '@/types/assetTransactions';
@@ -393,5 +393,102 @@ describe('the three parts of «altre»', () => {
     expect(total.otherHoldings).toBeCloseTo(500, 6);
     const [year] = buildYearlyGrowthDrivers(history, ctx);
     for (const key of ['otherProperties', 'otherPension', 'otherHoldings', 'otherAccounts'] as const) expect(year[key]).toBeCloseTo(total[key], 6);
+  });
+});
+
+describe('marketByAsset — the market of a pair, instrument by instrument', () => {
+  const loanRow = row('mortgage', 60000, 1, -60000);
+  const withLoan = (snapshot: MonthlySnapshot) => snap(snapshot.year, snapshot.month, [...snapshot.byAsset, loanRow]);
+
+  it('should hand back the figures `measure` summed, with no loan among them', () => {
+    const meter = createGrowthDriverMeter(context());
+    const byAsset = meter.marketByAsset(withLoan(AUGUST), withLoan(SEPTEMBER));
+    // VWCE sold 10 × (120 − 100); Copper bought 5 × (104 − 100); the fund 2150 − 2000 − 100 paid in.
+    expect(Object.fromEntries(byAsset ?? [])).toEqual({ vwce: 200, copper: 20, cash: 0, house: 0, fund: 50 });
+    expect([...(byAsset?.values() ?? [])].reduce((sum, effect) => sum + effect, 0)).toBeCloseTo(meter.measure(withLoan(AUGUST), withLoan(SEPTEMBER)).market, 6);
+  });
+
+  it('should leave a pension fund out before its contributions are complete', () => {
+    const meter = createGrowthDriverMeter(context({ pension: { contributions: [], startMonth: '2026-09' } }));
+    expect(meter.marketByAsset(AUGUST, SEPTEMBER)?.has('fund')).toBe(false);
+  });
+
+  // Seen red (2026-12-19) with the map returned for a pair that is not measured.
+  it('should be null when either snapshot has no breakdown', () => {
+    const meter = createGrowthDriverMeter(context());
+    const bare = { ...AUGUST, byAsset: undefined } as unknown as MonthlySnapshot;
+    expect(meter.marketByAsset(snap(2026, 8, [], 43500), SEPTEMBER)).toBeNull();
+    expect(meter.marketByAsset(AUGUST, snap(2026, 9, [], 44513))).toBeNull();
+    expect(meter.marketByAsset(bare, SEPTEMBER)).toBeNull();
+  });
+});
+
+describe('a split in the Driver', () => {
+  const before = snap(2026, 8, [row('copper', 10, 100, 1000)]);
+  const bought = trade('copper', 'buy', new Date(2026, 0, 10, 12), 10, 80);
+  const read = (current: MonthlySnapshot, ...trades: AssetTransaction[]) =>
+    createGrowthDriverMeter(context({ expenses: [], transactions: [bought, ...trades], pension: { contributions: [], startMonth: null } })).measure(before, current);
+
+  // The splits not named: −500 € of market and +500 € outside the ledger.
+  it('should be neither market nor units outside the ledger', () => {
+    const split = trade('copper', 'adjustment', new Date(2026, 8, 3, 12), 20, 40);
+    expect(read(snap(2026, 9, [row('copper', 20, 50, 1000)]), split)).toMatchObject({ market: 0, otherHoldings: 0, other: 0 });
+  });
+
+  it('should be read in the month whose snapshot first holds it, when typed after its own', () => {
+    const split = trade('copper', 'adjustment', new Date(2026, 8, 29, 12), 20, 40);
+    const september = snap(2026, 9, [row('copper', 10, 100, 1000)]);
+    const october = snap(2026, 10, [row('copper', 20, 50, 1000)]);
+    const meter = createGrowthDriverMeter(context({ expenses: [], transactions: [bought, split], pension: { contributions: [], startMonth: null }, today: new Date(2026, 9, 31, 12) }));
+    expect(meter.measure(before, september)).toMatchObject({ market: 0, otherHoldings: 0 });
+    expect(meter.measure(september, october)).toMatchObject({ market: 0, otherHoldings: 0 });
+    expect(meter.marketByAsset(september, october)?.get('copper')).toBe(0);
+    // Only the split is carried: a purchase of its month stays in its month.
+    const withBuy = createGrowthDriverMeter(context({ expenses: [], transactions: [bought, trade('copper', 'buy', new Date(2026, 8, 3, 12), 10, 100)], pension: { contributions: [], startMonth: null } }));
+    expect(withBuy.measure(snap(2026, 9, [row('copper', 20, 100, 2000)]), snap(2026, 10, [row('copper', 20, 110, 2200)]))).toMatchObject({ market: 200, otherHoldings: 0 });
+    // Held by its own snapshot, it is not read again a month later: the price gained 10%.
+    expect(meter.measure(october, snap(2026, 11, [row('copper', 20, 55, 1100)]))).toMatchObject({ market: 100, otherHoldings: 0 });
+  });
+
+  describe('beside another movement of the units', () => {
+    const at = (month: number, day: number) => new Date(2026, month - 1, day, 12);
+    /** 2026's months from August on: the units each photo shows and their price. */
+    const readMonths = (opening: AssetTransaction, trades: AssetTransaction[], ...photos: [number, number][]) => {
+      const meter = createGrowthDriverMeter(context({ expenses: [], transactions: [opening, ...trades], pension: { contributions: [], startMonth: null }, today: at(12, 31) }));
+      const snaps = photos.map(([units, price], i) => snap(2026, 8 + i, [row('copper', units, price, units * price)]));
+      return snaps.slice(1).map((current, i) => {
+        const { market, otherHoldings } = meter.measure(snaps[i], current);
+        return [Math.round(market), Math.round(otherHoldings)];
+      });
+    };
+    const opening = trade('copper', 'buy', at(1, 10), 100, 80);
+    const split = trade('copper', 'adjustment', at(9, 10), 200, 40);
+
+    it.each([
+      // The purchase of the 30th was typed in October: September's photo has the split alone.
+      ['a purchase typed after the photo', [split, trade('copper', 'buy', at(9, 30), 120, 50)], [[100, 100], [200, 50], [320, 50]], [[0, -6000], [0, 6000]]],
+      ['a small purchase typed after an 11 for 10', [trade('copper', 'adjustment', at(9, 10), 110, 72.73), trade('copper', 'buy', at(9, 30), 8, 100)], [[100, 110], [110, 100], [118, 100]], [[0, -800], [0, 800]]],
+      ['a correction the month after', [split, trade('copper', 'adjustment', at(10, 5), 320, 40)], [[100, 100], [200, 50], [320, 50]], [[0, 0], [0, 6000]]],
+      ['a correction after a reverse split', [trade('copper', 'adjustment', at(9, 10), 10, 800), trade('copper', 'adjustment', at(10, 5), 4, 800)], [[100, 5], [10, 50], [4, 50]], [[0, 0], [0, -300]]],
+      ['a second split typed after the photo', [split, trade('copper', 'adjustment', at(9, 30), 600, 13.33)], [[100, 30], [200, 15], [600, 5]], [[0, 0], [0, 0]]],
+      // Half sold after it: the photo shows the units of August again.
+      ['a sale that brings the units back', [split, trade('copper', 'sell', at(9, 20), 100, 50)], [[100, 100], [100, 50], [100, 55]], [[0, 0], [500, 0]]],
+      // The sale of December shows the units of before the split: it says nothing of September's photo.
+      ['a late entry and a sale months after', [split, trade('copper', 'sell', at(12, 5), 100, 50)], [[100, 100], [100, 100], [200, 50], [200, 50], [100, 50]], [[0, 0], [0, 0], [0, 0], [0, 0]]],
+      // 100 € after the split, then 108: the gain hides the step of so small a split.
+      ['a gain that hides a small one', [trade('copper', 'adjustment', at(9, 10), 110, 72.73)], [[100, 110], [110, 108]], [[880, 0]]],
+      // In October a purchase of June is found, and the adjustment corrected to 400: no split happened at a steady 50 €.
+      ['a purchase forgotten before it', [trade('copper', 'buy', at(6, 1), 100, 80), trade('copper', 'adjustment', at(9, 10), 400, 40)], [[100, 100], [200, 50], [400, 50]], [[-5000, 5000], [0, 10000]]],
+      // Typed in October, then half sold: September closed at 100 units of 100 €, and stays still.
+      ['a late entry and a sale that brings the units back', [trade('copper', 'adjustment', at(9, 28), 200, 40), trade('copper', 'sell', at(10, 9), 100, 50)], [[100, 100], [100, 100], [100, 50]], [[0, 0], [-5000, 5000]]],
+      ['a split already in the photo before its date', [trade('copper', 'adjustment', at(9, 1), 200, 40)], [[200, 50], [200, 50]], [[0, 0]]],
+    ] as [string, AssetTransaction[], [number, number][], [number, number][]][])('should read once a split with %s', (_, trades, photos, expected) => {
+      expect(readMonths(opening, trades, ...photos).map((month) => month.map((value) => value + 0))).toEqual(expected);
+    });
+  });
+
+  it('should leave a correction of the units outside the ledger, as before', () => {
+    const correction = trade('copper', 'adjustment', new Date(2026, 8, 3, 12), 15, 80);
+    expect(read(snap(2026, 9, [row('copper', 15, 90, 1350)]), correction)).toMatchObject({ market: -100, otherHoldings: 450 });
   });
 });

@@ -662,25 +662,28 @@ returns a function that puts the document back; a spec calls it in `try`/`finall
 | X3 | `e2e/season.natale.tablet.spec.ts` (new) | on both tablet viewports: the string 34px high, the page's content 30px lower than with the layer off, no horizontal overflow (the fir is not asserted: below 1440px the sidebar is a sheet the tablet does not open) | set `--season-top-height` to 23px from 768px |
 | X4 | every existing suite, `npm run mobile:census`, `npm run mobile:budget` | green and unchanged: on an emulator build no account wears the layer | — (the default under the emulators is what they prove) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.4 KB gz of JavaScript
-above the starting commit, the layer's module a chunk no route loads first, the root CSS larger by the section
-alone (before and after in the session's notes and in `doc/guide/velocita.md` § Il budget); `npm run mobile:census
--- --email=census@example.com` and `npm run mobile:budget`: green, with no entry moved. B. `npx playwright test
-e2e/season e2e/theme e2e/shell.boot e2e/settings e2e/overview`, headless, in the app's Terminal panel. C. **The
-comp, side by side**: a throwaway Playwright script on the fixtures, the clock on 15 December and the layer
-worn, opens the Panoramica at 1440 in Default and in every costume the repo has that day, light and dark, beside
-`comp/13-natale-default.html` (and `-notturno`, `-vetrata` where those costumes exist), then `comp/13-natale-tavola.html`
-card by card; then every composed page at 1440 and at 390 with the layer on and off, side by side: an element that moved by more than the string's height is an `absolute` descendant that lost its containing block, and stops the session; at 390 the first screen of each — the
-list of pages whose first open tile ends below the fold with the layer on is shown to the owner as it is
-(decision 112 accepts the 11px). D. The impeccable detector on the Panoramica and on Impostazioni with the layer
-on. E. A print preview of the Panoramica and of the Consulente's book, an email preview, the PDF export, the
-landing and `/login` on 15 December with the layer worn: nothing of it. F. **The owner, in production after the
-PR to `main`**: in December he sees it by itself on his desktop and his phone; in any other month he sets his
-device's date to 15 December (the layer follows the device's clock), looks, turns the switch off and on, and
-puts the date back. G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.4 KB gz of
+JavaScript above the starting commit, the layer's module a chunk no route loads first, the root CSS larger by the
+section alone (before and after in the session's notes and in `doc/guide/velocita.md` § Il budget);
+`npm run mobile:census -- --email=census@example.com` and `npm run mobile:budget`: green, with no entry moved. B.
+`npx playwright test e2e/season e2e/theme e2e/shell.boot e2e/settings e2e/overview`, headless, in the app's Terminal
+panel. C. **The comp, side by side**: a throwaway Playwright script on the fixtures, the clock on 15 December and the
+layer worn, opens the Panoramica at 1440 in Default and in every costume the repo has that day, light and dark, beside
+`comp/13-natale-default.html` (and `-notturno`, `-vetrata` where those costumes exist), then
+`comp/13-natale-tavola.html` card by card; then every composed page at 1440 and at 390 with the layer on and off, side
+by side: an element that moved by more than the string's height is an `absolute` descendant that lost its containing
+block, and stops the session; at 390 the first screen of each — the list of pages whose first open tile ends below the
+fold with the layer on is shown to the owner as it is (decision 112 accepts the 11px). D. The impeccable detector on the
+Panoramica and on Impostazioni with the layer on. E. A print preview of the Panoramica and of the Consulente's book, an
+email preview, the PDF export, the landing and `/login` on 15 December with the layer worn: nothing of it. F. **Before
+and after** (obligation 5), with the browser's clock at 15 December and the layer worn (`wearSeason`: on an emulator
+build it is off until an account asks for it): the Panoramica and a second page at 1440 and 390 × 844, then the switch
+turned off and on. G. `userPreferences/{uid}.seasonalLayer` of the account used put back as it was, before the suite;
+throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -719,7 +722,7 @@ variable. Nobody's stored theme changes; a person who wants no layer turns the s
   768px the string is two-thirds its size and the sidebar's drawing does not exist.»
 - README.md — the themes' paragraph: one line on the seasonal layer and its switch.
 - CLAUDE.md — the Themes line; «Latest» replaced.
-- `doc/esperienza/README.md` § 6 — the row of 68 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 68 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -729,71 +732,46 @@ variable. Nobody's stored theme changes; a person who wants no layer turns the s
 - A date range other than the month (decision 94 replaced 85 and 86), or a layer chosen by hand out of season.
 - A drift on a closed row, on a dialog, on a tile inside a dropdown.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-68-temi-strato-di-stagione-natale.md
+`/implementa doc/esperienza/ESP-68-temi-strato-di-stagione-natale.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume: lo strato NON è un costume, ma vive accanto alle sue
-  regole; la guida dello strato, doc/guide/temi-stagioni.md, la crei tu: § 9), doc/guide/shell.md,
-  doc/guide/impostazioni.md (Aspetto: ciò che si salva da solo), doc/guide/velocita.md (§ Il budget,
-  § Registro dei tetti alzati), doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md e
-  DESIGN.md → The Costume Rule; apri i quattro comp (doc/esperienza/comp/13-natale-default.html,
-  -notturno, -vetrata, -tavola)
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a new shared contract in the shell (a pre-paint attribute,
+a store, a lazy module, a section of the root CSS) that must leave every measure of the repo where
+it was.
+Estimated size: L (2 new source files, 10 touched (`__tests__/domSetup.ts` among them), `app/globals.css` gains one section, 4 new Vitest
+files and 2 extended, 3 new E2E files, a helper and a line in `e2e/chunkProbe.ts`, 11 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/temi.md (§ Il costume: lo strato NON è un costume, ma vive accanto alle sue regole;
+la guida dello strato, doc/guide/temi-stagioni.md, la crei tu: § 9), doc/guide/shell.md,
+doc/guide/impostazioni.md (Aspetto: ciò che si salva da solo), doc/guide/velocita.md (§ Il budget, §
+Registro dei tetti alzati), doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md e DESIGN.md →
+The Costume Rule; apri i quattro comp (doc/esperienza/comp/13-natale-default.html, -notturno,
+-vetrata, -tavola).
 
 Tre cose PRIMA di scrivere codice. Uno: controlla che la spec che precede questa nell'ordine sia
-implementata e ritirata (la sua riga non è più nell'indice § 6 e il ritiro è nel git log di develop), che
-`chartPaint` sia esportata da `lib/constants/themeCostume.ts` e che `contexts/ColorThemeContext.tsx` carichi
-il servizio delle preferenze con `loadUserPreferences`: se manca qualcosa, fermati e dimmelo. Due: misura il
-punto di partenza — `npm run perf:build`, `npm run perf:serve` e `npm run perf:budget -- --dist=.next-perf
---serve-url=http://localhost:3200` sul commit di partenza, la dimensione gz del CSS radice, `npm run
-mobile:census -- --email=census@example.com` e `npm run mobile:budget` — e tieni i file. Tre: la corsa E2E intera
-deve essere verde sul codice di partenza prima che tu tocchi `app/globals.css` o
-`app/dashboard/layout.tsx`.
+unita (il suo file non è più in doc/esperienza/), che `chartPaint` sia esportata da
+`lib/constants/themeCostume.ts` e che `contexts/ColorThemeContext.tsx` carichi il servizio delle
+preferenze con `loadUserPreferences`: se manca qualcosa, fermati e dimmelo. Due: misura il punto di
+partenza — `npm run perf:build`, `npm run perf:serve` e
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di partenza,
+la dimensione gz del CSS radice, `npm run mobile:census -- --email=census@example.com` e
+`npm run mobile:budget` — e tieni i file. Tre: la corsa E2E intera deve essere verde sul codice di
+partenza prima che tu tocchi `app/globals.css` o `app/dashboard/layout.tsx`: vale quella scritta nel
+messaggio dell'ultimo commit di codice in `develop`; se manca, la lanci adesso.
 
 Implementa la spec così com'è scritta, nell'ordine: le costanti e lo script (§ 4.1) con U1 e U2; il
 tipo `SeasonParts` e il campo della preferenza (§ 4.2, § 4.3); lo store, l'interruttore e il
 caricatore (§ 4.4) con U6; i due componenti della shell e il loro posto (§ 4.5) e il modulo di
 Natale (§ 4.6) con U3; la sezione «Season layer» di `app/globals.css` (§ 4.7) con U4; la tessera
-«Stagione» di Aspetto (§ 4.8) con U5 e U5b; l'helper E2E (§ 4.9) e X1, X2, X3; poi la corsa intera, il
-censimento e i budget (X4), la misura del § 7.A, il confronto coi comp del § 7.C, i documenti del §
-9 (DESIGN.md a mano, prima/dopo: The Season Rule col testo del § 9) e la riga 68 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
-prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
-Il codice è scritto nella spec: copialo, non riscriverlo; un valore che ti sembra sbagliato me lo
-dici, non lo ritocchi.
+«Stagione» di Aspetto (§ 4.8) con U5 e U5b; l'helper E2E (§ 4.9) e X1, X2, X3; poi il censimento e i
+budget (X4), la misura del § 7.A, il confronto coi comp del § 7.C, i documenti del § 9 (DESIGN.md a
+mano, prima/dopo: The Season Rule col testo del § 9) e la riga 68 di doc/esperienza/README.md § 6 a
+`merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite
+gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice è scritto nella spec:
+copialo, non riscriverlo; un valore che ti sembra sbagliato me lo dici, non lo ritocchi.
 
 Nessun modello si chiama in questa sessione.
 
@@ -806,23 +784,3 @@ dentro una tessera si sposta con lo strato acceso; la neve finisce
 sopra una parola o una cifra in una pagina; lo strato compare in una finestra di dialogo, in una
 stampa, in un'email, nella landing o nelle pagine d'accesso; il confronto coi comp mostra una
 differenza che non è tra le scelte adottate del § 3.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a new shared contract in the shell (a pre-paint attribute,
-a store, a lazy module, a section of the root CSS) that must leave every measure of the repo where
-it was.
-Estimated size: L (2 new source files, 10 touched (`__tests__/domSetup.ts` among them), `app/globals.css` gains one section, 4 new Vitest
-files and 2 extended, 3 new E2E files, a helper and a line in `e2e/chunkProbe.ts`, 11 documents).

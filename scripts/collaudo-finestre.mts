@@ -1,5 +1,5 @@
 /**
- * The guided tour's windows (WORKFLOW.md § 2, obligation 5): opens one or more VISIBLE Chromium windows on the app,
+ * Windows for the owner, when they ask to see something live (WORKFLOW.md § 3): opens VISIBLE Chromium windows on the app,
  * already signed in, and EXITS BY ITSELF — when the owner closes every window, when the browser goes, or after a time
  * limit. Never an endless wait: closing a driven window closes the PAGE, not the browser, so `disconnected` alone
  * would never fire (2026-11-09, a hundred Chromium found alive hours after two sessions closed).

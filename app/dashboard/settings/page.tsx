@@ -109,9 +109,17 @@ const EMPTY_ASSETS: Asset[] = [];
 
 const PAGE_HEADER = { label: 'Configurazione', title: 'Impostazioni', description: 'Target, preferenze e flussi', emblem: 'impostazioni' } as const;
 
+/**
+ * One form per ACCOUNT: the key drops the draft at a switch. Kept across it, the first account's
+ * values were saved into the second — edits left unsaved, or a «Salva» and an «Annulla» still in flight.
+ */
 export default function SettingsPage() {
-  const { user } = useAuth();
   const { ownerId } = useActiveAccount();
+  return <SettingsForm key={ownerId} ownerId={ownerId} />;
+}
+
+function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount>['ownerId'] }) {
+  const { user } = useAuth();
   const isDemo = useDemoMode();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -195,15 +203,15 @@ export default function SettingsPage() {
   const unsavedSentence = describeUnsavedChanges(settingsTabs.filter((tab) => tab.unsaved).map((tab) => tab.label));
   const hasUnsavedChanges = unsavedSentence !== null;
 
-  // The draft is seeded from the document — settled DURING render on the (owner, read) subject
-  // (AGENTS.md § React Compiler and the hooks rules, the third answer): the first document of this owner seeds it, a fresher
+  // The draft is seeded from the document — settled DURING render on the moment of the read
+  // (AGENTS.md § React Compiler and the hooks rules, the third answer): the first document seeds it, a fresher
   // read reseeds it ONLY while no tab is dirty — a co-owner's save never overwrites what the
-  // reader is typing; it lands at the next «Salva» or «Annulla», which re-read anyway.
-  const seedSubject = settingsDocument === undefined ? null : `${ownerId}:${settingsQuery.dataUpdatedAt}`;
-  const [seededFrom, setSeededFrom] = useState<string | null>(null);
-  if (seedSubject !== null && seedSubject !== seededFrom && !(draft.loaded && hasUnsavedChanges)) {
-    setSeededFrom(seedSubject);
-    dispatch({ type: 'reset', document: settingsDocument ?? null, fallbackTargets: getDefaultTargets() });
+  // reader is typing — and keeps the open groups open: it lands moments after the page opens and
+  // after every «Salva». «Annulla» shows the co-owner's values; «Salva» writes the draft over them.
+  const [seededAt, setSeededAt] = useState<number | null>(null);
+  if (settingsDocument !== undefined && settingsQuery.dataUpdatedAt !== seededAt && !(draft.loaded && hasUnsavedChanges)) {
+    setSeededAt(settingsQuery.dataUpdatedAt);
+    dispatch({ type: 'reset', document: settingsDocument, fallbackTargets: getDefaultTargets(), keepOpen: seededAt !== null });
   }
   // The skeleton: this owner's document not read yet and not failed (a first visit, or a switch to
   // an account never read). A failed FIRST read is not a form full of defaults (below).
@@ -259,6 +267,11 @@ export default function SettingsPage() {
       toast.error(narrativeToText(describeTargetProblem(checked.problem)));
       return;
     }
+    // Offline the read below waits for the network without failing, the form still all the while.
+    if (!navigator.onLine) {
+      toast.error('Sei senza rete: le modifiche restano nel modulo, premi «Salva» quando la rete torna.');
+      return;
+    }
     if (checked.cleaned !== allocazione) dispatch({ type: 'allocazione/replace', slice: checked.cleaned });
 
     await runGuarded(async () => {
@@ -273,6 +286,9 @@ export default function SettingsPage() {
       const renames = findSubCategoryRenames(composed.cleaned);
 
       await setSettings(ownerId, composed.document);
+      // The cache still holds the pre-read, the document as it was BEFORE this save: a clean draft would be
+      // reseeded from it, and an edit made then would write the old values back.
+      queryClient.setQueryData(settingsQueryOptions(ownerId).queryKey, { ...current, ...composed.document });
       toast.success('Impostazioni salvate');
       // The baseline is what was WRITTEN (the cleaned tree), so a dropped empty row does not
       // leave the tab marked as unsaved.
@@ -346,10 +362,43 @@ export default function SettingsPage() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [hasUnsavedChanges, isDemo]);
 
+  // Drawn while the page waits too, off: arriving with the data, the buttons made the header's row taller.
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      {/* The save STATE is the bar at the bottom of the page (it names the tabs) and the dot
+          on each tab; the header keeps the actions. In demo the disabled reason is visible
+          copy (never a title). */}
+      {isDemo && (
+        <span className={cn('hidden sm:inline-flex items-center border border-border bg-muted px-2 py-1 text-xs text-foreground', COSTUME_PILL_RADIUS_CLASS)}>
+          Modalità demo: salvataggio disattivato
+        </span>
+      )}
+      {/* Reset is only meaningful for allocation targets; it is the FACTORY targets, not
+          the last save — «Annulla modifiche» in the bar is that. */}
+      {activeTab === 'allocazione' && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleReset}
+          disabled={isDemo || loading || saving}
+          aria-label="Ripristina default"
+          className="h-11 desktop:h-8"
+        >
+          <RotateCcw className="h-4 w-4" />
+          <span className="hidden sm:inline">Ripristina default</span>
+        </Button>
+      )}
+      <Button size="sm" onClick={handleSave} disabled={isDemo || loading || saving} className="h-11 desktop:h-8">
+        <Save className="h-4 w-4" />
+        {saving ? 'Salvataggio…' : 'Salva'}
+      </Button>
+    </div>
+  );
+
   if (loading) {
     return (
       <PageContainer>
-        <PageHeader {...PAGE_HEADER} freshness={freshness} />
+        <PageHeader {...PAGE_HEADER} freshness={freshness} actions={headerActions} />
         <PageTabs
           tabs={SETTINGS_TABS}
           value={activeTab}
@@ -392,40 +441,13 @@ export default function SettingsPage() {
       <PageHeader
         {...PAGE_HEADER}
         freshness={freshness}
-        actions={
-          <div className="flex items-center gap-2">
-            {/* The save STATE is the bar at the bottom of the page (it names the tabs) and the dot
-                on each tab; the header keeps the actions. In demo the disabled reason is visible
-                copy (never a title). */}
-            {isDemo && (
-              <span className={cn('hidden sm:inline-flex items-center border border-border bg-muted px-2 py-1 text-xs text-foreground', COSTUME_PILL_RADIUS_CLASS)}>
-                Modalità demo: salvataggio disattivato
-              </span>
-            )}
-            {/* Reset is only meaningful for allocation targets; it is the FACTORY targets, not
-                the last save — «Annulla modifiche» in the bar is that. */}
-            {activeTab === 'allocazione' && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleReset}
-                disabled={isDemo}
-                aria-label="Ripristina default"
-                className="h-11 desktop:h-8"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span className="hidden sm:inline">Ripristina default</span>
-              </Button>
-            )}
-            <Button size="sm" onClick={handleSave} disabled={isDemo || saving} className="h-11 desktop:h-8">
-              <Save className="h-4 w-4" />
-              {saving ? 'Salvataggio…' : 'Salva'}
-            </Button>
-          </div>
-        }
+        actions={headerActions}
       />
 
+      {/* Still while «Salva» is in flight: the save closes on the draft of the click, and what is typed meanwhile
+          would be lost behind «Impostazioni salvate». */}
       <PageTabs
+        inert={saving}
         tabs={settingsTabs}
         value={activeTab}
         onValueChange={handleTabChange}

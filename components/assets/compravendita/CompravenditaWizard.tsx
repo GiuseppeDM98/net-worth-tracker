@@ -8,8 +8,9 @@
  * «Ricomincia» (owner, 2026-10-21 tour) clears the draft from any screen.
  */
 
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Asset, FamilyMember } from '@/types/assets';
 import { queryKeys } from '@/lib/query/queryKeys';
@@ -48,9 +49,17 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
   const [draft, dispatch] = useReducer(realEstateOperationReducer, null, () => readStoredDraft(storage, ownerId) ?? initialDraft(initialAnswers(context)));
   const [run, setRun] = useState<RunState>({ kind: 'idle' });
 
-  // The draft follows every change onto this browser; a confirmed run clears it.
+  const mountedRef = useRef(false);
   useEffect(() => {
-    if (run.kind === 'done') return;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // The draft follows every change onto this browser, until «Conferma».
+  useEffect(() => {
+    if (run.kind !== 'idle') return;
     writeStoredDraft(storage, ownerId, draft);
   }, [storage, ownerId, draft, run.kind]);
 
@@ -76,7 +85,16 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
 
   const confirm = async () => {
     if (!plan) return;
+    // Offline the writes wait without failing, and the draft below would already be gone.
+    if (!navigator.onLine) {
+      toast.error('Sei senza rete: nulla è stato scritto. Premi «Conferma» quando la rete torna.');
+      return;
+    }
     setRun({ kind: 'running' });
+    // Off this browser BEFORE the first write: the path left and opened again mid-run (another page, another account)
+    // would offer «Conferma» over the steps already landed. A failure never gives it back: a step can have written a row
+    // before failing, and count as not done.
+    clearStoredDraft(storage, ownerId);
     const existing = plan.costCenterId && plan.costCenterId !== 'new' ? context.costCenters.find((center) => center.id === plan.costCenterId) ?? null : null;
     const result = await executeRealEstatePlan(ownerId, plan, context.categories, existing ? { id: existing.id, name: existing.name } : null);
     // Whatever landed, every reader of what the steps touch reads again.
@@ -84,12 +102,15 @@ export function CompravenditaWizard({ ownerId, context, familyMembers }: Comprav
       void queryClient.invalidateQueries({ queryKey: key });
     }
     if (result.failedAt === null) {
-      clearStoredDraft(storage, ownerId);
-      setRun({ kind: 'done', message: describeDone(answers, propertyName, result.total, context.todayIso) });
+      const message = describeDone(answers, propertyName, result.total, context.todayIso);
+      if (!mountedRef.current) toast.success(`Compravendita: ${message}`);
+      setRun({ kind: 'done', message });
       return;
     }
     const failedStep = describePlanStep(plan.steps[result.failedAt], names);
-    setRun({ kind: 'failed', message: `${describePartialFailure(result.done, result.total, failedStep)} ${describeWriteError(result.error)}` });
+    const message = `${describePartialFailure(result.done, result.total, failedStep)} ${describeWriteError(result.error)}`;
+    if (!mountedRef.current) toast.error(`Compravendita: ${message}`);
+    setRun({ kind: 'failed', message });
   };
 
   const restart = () => {

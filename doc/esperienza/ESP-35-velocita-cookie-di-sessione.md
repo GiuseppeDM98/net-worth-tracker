@@ -283,22 +283,24 @@ browser half off. Build-time.»
 | U7 | `__tests__/authSessionSync.test.tsx` (new, `dom`; `firebase/auth` mocked so the test holds the `onAuthStateChanged` callback, `@/lib/firebase/config` and `@/lib/utils/serverSessionClient` mocked, fake timers, `requestIdleCallback` absent) | a user, then no user within 1500 ms → `syncServerSession` never called, `clearServerSession` once; a provider whose first callback has no user → `clearServerSession` once after 1500 ms, not before, and not again at a second empty callback; a user after 1500 ms → `syncServerSession` once with that user | drop `cancelIdle.current?.()` from the empty branch; drop the `clearedAtBoot` branch |
 | X1 | `e2e/auth.session.spec.ts` (new; `test.use({ storageState: { cookies: [], origins: [] } })`, the base fixture user of `e2e/auth.setup.ts`) | a cookie `__Host-nwt-session` planted with `context.addCookies` is gone after `/login` is opened signed out; after the sign-in through the form, `context.cookies()` comes to hold `__Host-nwt-session` (`httpOnly`, `secure`, `sameSite: 'Lax'`); `document.cookie` does not show it; `GET /api/auth/session` names the uid; a POST with `Origin: https://example.org` → 403; «Esci» → the cookie is gone and `/dashboard` lands on `#email` | answer `DELETE` without clearing the cookie (the planted one and the one after «Esci» both stay) |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — every route within 0.3 KB gz of its figure
-on `develop`; a route that sat within those tenths of its ceiling follows doc/guide/velocita.md § Il ratchet e
-il tetto alzato (up to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that the
-session stops); `mobile:census` + `mobile:budget` green. B. `npx playwright test e2e/auth
-e2e/shell.boot e2e/freshness`, headless, in the app's Terminal panel. C. A throwaway Playwright script on the
-production build: the cookie's attributes as the browser stored them; in the SAME context (two
-contexts do not share a cookie jar), «Esci», then a sign-in as another fixture user → the cookie names the
-second uid; a build with `NEXT_PUBLIC_DEMO_USER_ID` set to a fixture uid → that user's cookie expires in an
-hour; with `NEXT_PUBLIC_SERVER_SESSION=false` built, no `GET` and no `POST` to `/api/auth/session` (the `DELETE` of a signed-out document stays). D. Nothing visual. E.
-Nothing to operate. F. **On the Vercel preview of the branch, the demo account** (the preview holds no other;
-no model is involved): the owner opens the preview, «Prova la demo», and in the browser's tools reads the
-cookie and `GET /api/auth/session` → the demo's uid: the real signature path. G. Throwaway scripts deleted;
-processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — every route within 0.3 KB gz
+of its figure on `develop`; a route that sat within those tenths of its ceiling follows doc/guide/velocita.md § Il
+ratchet e il tetto alzato (up to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that
+the session stops); `mobile:census` + `mobile:budget` green. B.
+`npx playwright test e2e/auth e2e/shell.boot e2e/freshness`, headless, in the app's Terminal panel. C. A throwaway
+Playwright script on the production build: the cookie's attributes as the browser stored them; in the SAME context
+(two contexts do not share a cookie jar), «Esci», then a sign-in as another fixture user → the cookie names the
+second uid; a build with `NEXT_PUBLIC_DEMO_USER_ID` set to a fixture uid → that user's cookie expires in an hour;
+with `NEXT_PUBLIC_SERVER_SESSION=false` built, no `GET` and no `POST` to `/api/auth/session` (the `DELETE` of a
+signed-out document stays). D. Nothing visual. E. Nothing to operate. F. **Before and after** (obligation 5): an
+answer, not a screen — `GET /api/auth/session` and its `Set-Cookie` on the emulator. **The owner's step, after the
+merge** (a protected preview, obligation 4): on the Vercel preview of `develop`, with the demo account (the preview
+holds no other; no model is involved), «Prova la demo», then in the browser's tools the cookie and
+`GET /api/auth/session` → the demo's uid: the real signature path. G. Throwaway scripts deleted; processes stopped
+by PID.
 
 ## 8. Putting it into service
 
@@ -318,7 +320,7 @@ opening, with no sign-in asked. The rollback is `NEXT_PUBLIC_SERVER_SESSION=fals
   parked session, shared by the workers. `doc/guide/shell.md` — `whenIdle`.
 - SETUP.md, `.env.local.example`, README.md (the env table, a row after `NEXT_PUBLIC_PERSIST_QUERIES`) — the
   flag. CLAUDE.md — «Latest» replaced. DESIGN.md — nothing.
-- `doc/esperienza/README.md` § 6 — the row of 35 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 35 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -327,60 +329,32 @@ opening, with no sign-in asked. The rollback is `NEXT_PUBLIC_SERVER_SESSION=fals
 - Cookie authentication for any API route (never: decision 64); «sign out everywhere» and enforcing the
   Content-Security-Policy (today Report-Only, `next.config.ts`) → `doc/guide/server.md` § Per-page blind spots.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-35-velocita-cookie-di-sessione.md
+`/implementa doc/esperienza/ESP-35-velocita-cookie-di-sessione.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/server.md (per intero, § Server Layer and API Authorization due volte),
-  doc/guide/account-condiviso-demo.md, doc/guide/shell.md, doc/guide/e2e-playwright.md,
-  doc/guide/e2e-emulatori.md e doc/guide/velocita.md PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a new credential beside the Bearer token: the security
+boundary is the spec.
+Estimated size: M (≈ 7 files of code, 7 Vitest files, 1 E2E spec, 6 guides).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/server.md (per intero, § Server Layer and API Authorization due volte),
+doc/guide/account-condiviso-demo.md, doc/guide/shell.md, doc/guide/e2e-playwright.md,
+doc/guide/e2e-emulatori.md e doc/guide/velocita.md PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia implementata e ritirata (la sua riga non è più
-nell'indice § 6 e il ritiro è nel git log di develop); poi
-`npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop: è il tuo «prima»,
-tieni l'output. Due: questa spec aggiunge una credenziale: rileggi il § 5 e il criterio 4 (nessuna
-route accetta il cookie) prima di toccare lib/server.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-22 sia unita (il suo file non è più in
+doc/esperienza/); poi `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su develop:
+è il tuo «prima», tieni l'output. Due: questa spec aggiunge una credenziale: rileggi il § 5 e il
+criterio 4 (nessuna route accetta il cookie) prima di toccare lib/server.
 
 Implementa la spec così com'è scritta, nell'ordine: il modulo puro con U1 (§ 4.1), il modulo server
-e la route con U2 e U3 (§§ 4.2, 4.3), `whenIdle` con U5 e la metà del browser con U4, U6 e U7 (§ 4.4), la
-configurazione (§ 4.5), X1; poi `perf:budget`, i documenti del § 9 (la regola in AGENTS.md) e la
-riga 35 di doc/esperienza/README.md § 6 a `implemented`. OGNI test nuovo del § 6 va visto rosso con
-la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. La fase F la
-faccio io sull'anteprima di Vercel con l'account demo: dimmi «pronto» e che cosa devo leggere negli
-strumenti del browser.
+e la route con U2 e U3 (§§ 4.2, 4.3), `whenIdle` con U5 e la metà del browser con U4, U6 e U7 (§
+4.4), la configurazione (§ 4.5), X1; poi `perf:budget`, i documenti del § 9 (la regola in AGENTS.md)
+e la riga 35 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo del § 6 va visto rosso con
+la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec: copialo. Il passo
+sull'anteprima di Vercel, dopo l'unione, è mio (§ 7 F): scrivimi una riga con la pagina da aprire e
+che cosa devo leggere negli strumenti del browser.
 
 Nessun modello si chiama in questa sessione.
 
@@ -389,20 +363,3 @@ rifiuta `createSessionCookie`; una route di /api risponde 200 con il solo cookie
 pagina si muove di più di 0,3 KB gz, o un tetto dovrebbe salire di più di 1 KB gz; per far passare un test serve leggere il cookie in
 `requireFirebaseAuth`; il mint fallisce sull'anteprima con un errore di permessi; una spec di
 e2e/auth o e2e/shell.boot diventa rossa.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Chiusa la fase F e con il commit in develop, ricordami la PR develop → main (regola dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a new credential beside the Bearer token: the security
-boundary is the spec.
-Estimated size: M (≈ 7 files of code, 7 Vitest files, 1 E2E spec, 6 guides).

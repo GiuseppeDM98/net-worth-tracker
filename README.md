@@ -398,8 +398,8 @@ Contributions are welcome! When contributing:
 
 If you work on this repo with an AI coding agent, point it at [WORKFLOW.md](WORKFLOW.md) first: it
 holds the standing session rules (one branch and one commit per session, never commit without
-explicit approval) and the guided-verification protocol used here — including how to drive the
-Firebase emulator and the authenticated Playwright fixtures instead of testing by hand.
+explicit approval) and how a change is verified here: the agent tests it on the Firebase emulator
+with the authenticated Playwright fixtures, and shows the before and the after in one page.
 
 ### Reporting Issues
 

@@ -66,20 +66,22 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 1. The series is `doc/esperienza/`, `ESP-NN`, in the form of `doc/dati/`.
 2. `websocket-driver` `<0.8.3` (two high) is registered in `doc/guide/dipendenze.md`; its cure is a later session's,
    with a waiver. No upgrade here. (Cured on 2026-12-07, 0.8.3: the audit reads 32 again.)
-3. The series reaches `main` spec by spec (PR `develop` → `main` after each spec's guided tour).
+3. The series reaches `main` spec by spec (a PR `develop` → `main` the owner opens after each spec's merge).
 4. No progress bar on GitHub: no milestone, no issue, no badge, no «Closes #N»; the progress is § 6 of this file.
 59. Order: Primi passi → the budget review → the AI's note → the short verdicts → the installable app → Velocità →
     the themes → the screenshots. Amended by 82: ESP-22 (the green base) runs before everything.
-113. (2026-12-06) CLAUDE.md may pass 20.000 characters while the series runs; the last retirement brings it back
+113. (2026-12-06) CLAUDE.md may pass 20.000 characters while the series runs; the last spec brings it back
     under. Its length is counted in characters with `node`, never in bytes, and every session writes it in its
     summary. It amends rule 10 of § 8 for the length of the series.
 115. (2026-12-06) A guide that the series takes past 500 lines is split by a session of its own, named in § 5:
     `doc/guide/assistente.md` after ESP-09, `doc/guide/prima-schermata-misure.md` after ESP-20 (and `temi.md`
     after ESP-43: decision 114).
-146. (2026-12-07, with the retirement prompt) A spec measured and discarded WHOLE (rule 15 of § 8) is retired by
-    the next session at reduced signals: the commit with its «misurata, scartata» row and the measure's folder is in
-    `develop` and in `main`; no closing proof, no check in production; its two numbers become a row of § 11's
-    table, then the spec is deleted and its row leaves § 6.
+146. (2026-12-07, amended on 2026-12-17) A spec measured and discarded WHOLE (rule 15 of § 8) is closed by the session
+    that measured it: no code of its own in the tree, the measure's folder committed, its two numbers a row of § 11's
+    table; then the spec is deleted and its row leaves § 6. Nothing to check in production.
+149. (2026-12-17) The session that implements a spec verifies it whole, phase F included, shows the owner one page with
+    the before and the after, and deletes the spec in the same commit: no session retires it later (rules 13, 14
+    and 17 of § 8).
 
 **Point 1 — Primi passi** (ESP-01…04)
 5. The path is made of DOORS on the existing dialogs: one question per screen, a button that opens the owning
@@ -169,11 +171,15 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     history.
 52. Market: ±7% of the invested part (market-priced instruments only), floor max(1.000 €, 1%); only when the
     market is MEASURED.
-53. A house: a rule of its own («Casa venduta/rivalutata X € sopra (sotto) il valore registrato»); never in the
-    month of a purchase, with a dated effect pending, or on a cancelled loan.
+53. A house: a rule of its own, in words with no gender (decision 150); never in the month of a purchase, with a dated
+    effect pending, or on a cancelled loan.
 54. Extraordinary income: symmetric to spending; a sale's transfers do not count.
 55. Unexplained: a note when the unexplained part is ≥ 5% of the previous net worth; it says what does not add up
     and where to look, never a why.
+150. (2026-12-19) A property's sentence takes no gender: «vendita di X a P, D sopra (sotto) il valore registrato»,
+    «il nuovo valore di X è D sopra (sotto) quello registrato» — its name is the user's word, «Casa» or «Garage».
+151. (2026-12-19) A loan's debt corrected by hand is not a revaluation: a property not sold counts for its gross value
+    alone, the correction stays in the unexplained part.
 56. The market sentence has a fixed form laid by code, «È il mese in cui …» (coincidence, never cause); dropped
     when no reliable source confirms.
 57. A discreet line «Fonte: <dominio>» under it; a written exception to the Assistente's rule.
@@ -381,7 +387,7 @@ below name the ones a later spec, a contract of § 7 or a guide meets.
 | 15 | `verdictHeight` enters `mobile:budget` as a zero-tolerance ceiling, recorded at today's values before any builder changes; the loading skeleton unchanged. The premise of decision 22 was overturned while writing: the scope line is 12–13px already. |
 | 16 | The rule of decision 17 is applied by the PAGE (`composeClosedVerdict`), never by the builder; «a figure» is a `mono` segment holding a digit that is not a bare year; a lead holding a `binding` segment is never dropped while the model has no binding line; the contract is checked on recorded data only; «Il perché» is always named. |
 | 17–20 | The principle of decision 24 — at 1440 the punctuation only, words and order identical — covers every cut the rule requires: Obiettivi («; » → «. », ESP-19) and Storico («: il mese migliore» → «. Il mese migliore», ESP-20). ESP-17: the sale's line never names the instrument, a tax of zero keeps its line, Patrimonio's first sentence always stays, the orphans' line names up to two, Allocazione's `restLabel`. ESP-20: `titleOnlyRestLabel` (C26), Hall of Fame's labels included; «i numeri» on the four FIRE tabs; the composer acts on a measured absence too; the wiring held by a source scan, call by call. |
-| 21 | `id: '/'`; 192/512 icons rasterised from `app/icon.svg` by a tracked script (`npm run icons:build`) and a maskable variant on `#ffffff`; no `viewportFit`; `public/favicon/` deleted; `DEFAULT_THEME_COLORS` the one source; the guided check on the owner's devices (Safari on a Mac, Chrome on a Pixel), in production where the preview's protection refuses the install; the iPhone's steps with ESP-38. |
+| 21 | `id: '/'`; 192/512 icons rasterised from `app/icon.svg` by a tracked script (`npm run icons:build`) and a maskable variant on `#ffffff`; no `viewportFit`; `public/favicon/` deleted; `DEFAULT_THEME_COLORS` the one source; the check on the owner's devices (Safari on a Mac, Chrome on a Pixel), in production where the preview's protection refuses the install; the iPhone's steps with ESP-38. |
 | 22 | Impostazioni is cured, not raised; Piano, Patrimonio and `/login` rise by hand within the 1 KB the rule allows; nothing is tightened; Andamento's figure metrics below their ceiling stay. |
 | 23 | Two Firebase modules (`lib/firebase/auth.ts`, `lib/firebase/config.ts`), the tests keep mocking the second; the Firestore half of the user's record becomes a service loaded with `import()`; only the seven importers of `formatPercentage` on the two first loads change; `useCreateSnapshot` in its own file; on Panoramica the shared accounts and the theme sync arrive after the Firestore chunk; the rule held by a walk of the static imports. |
 | 24 | CSS keyframes with the reduced-motion media query (an exception written into `doc/guide/motion.md`), the variants' own numbers; `firebase/auth` stays static on the public pages; the landing keeps `framer-motion`. |
@@ -418,7 +424,7 @@ Inside the numbering:
 - **10 → 11 → 12 → 13, 14** (the AI's note: the rule, the writing, the read and the edit, then Hall of Fame and
   Storico, independent of each other). 11 also reads 06's export of `fetchExpenses`.
 - **15 → 16 → 17, 18, 19 → 20** (the verdicts: the drawing, the contract, three groups in any order, the closing;
-  20 needs 17, 18 and 19 implemented and retired: it finds the pending list at 12).
+  20 needs 17, 18 and 19 merged: it finds the pending list at 12).
 - **21** depends on nothing. **38** needs 21 (the manifest is what makes a browser offer the install) and comes
   after 27 (the same file, the Aspetto tab on demand).
 - **22 → 23 → 24** (the green base, Firestore out of the root layout, the access pages without `framer-motion`).
@@ -435,7 +441,7 @@ Inside the numbering:
   Storico the month notes stay a read of their own that arrives with the page.
 - **34** and **37** depend on nothing.
 - **22 → 35 → 36** (the cookie, then Panoramica's HTML; 36 also needs 32's `VerdictStrip` without `onOpen`, 01's
-  `resolvePrimiPassi`, 03's first-run screen, and 35 `implemented` with its cookie seen in production).
+  `resolvePrimiPassi`, 03's first-run screen, and 35 merged with its cookie seen in production).
 - **39 → 40 → 41 → 42 → 43** (the themes' mechanism: the costume on demand, the charts' dress, the piece and the
   two drawings, the icons' hand, the icon door). 40 dresses the plot files of 29; 40 and 41 work on the
   Panoramica's body where 36 left it (`components/dashboard/overview/PanoramicaPage.tsx` and its seeded stage);
@@ -454,10 +460,11 @@ Inside the numbering:
   specs, its captions 70's `MONTHLY_THEMES`.
 
 **Three sessions that implement no spec** split a guide the series takes past 500 lines (decisions 114, 115).
-Each runs after the retirement of the spec it follows and before the next implementation, on a branch and a
+Each runs after the spec it follows and before the next implementation, on a branch and a
 commit of its own:
 
-- **after 09** — `doc/guide/assistente.md`;
+- **after 09** — `doc/guide/assistente.md` (done on 2026-12-17: the context the model reads went to
+  `doc/guide/assistente-contesto.md`);
 - **after 20** — `doc/guide/prima-schermata-misure.md` (ESP-20's closing table has taken the place of the section
   «L'altezza del verdetto» by then);
 - **after 43** — `doc/guide/temi.md` into `temi.md`, `temi-costumi.md` and `temi-icone.md`: the costume specs
@@ -465,11 +472,14 @@ commit of its own:
 
 ## 6. Status
 
-`specified` → `implemented` (the session that implements it) → the row leaves at its retirement.
+`specified` → `merged on <date>`, with what the spec still owes to production (what, the command, the order); the next
+session takes the debt out of the row once it is paid. The file of a spec leaves with its own commit; its row stays,
+without the link, until the folder goes (a spec discarded whole: decision 146).
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 10 | [The AI's note, the rule](ESP-10-nota-ai-regola.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
+| 09 | Budget review, the invites (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-17; the owner's check in production done on 2026-12-19 |
+| 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19 · the rule has no caller yet; the splits of the same commit owe a look in production: Storico › Driver della crescita on a month with a split |
 | 11 | [The AI's note, written](ESP-11-nota-ai-scrittura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
 | 12 | [The AI's note, read and changed](ESP-12-nota-ai-lettura-modifica.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
 | 13 | [The AI's note on Hall of Fame](ESP-13-nota-ai-hall-of-fame.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 4 decisioni |
@@ -531,6 +541,8 @@ commit of its own:
 | 70 | [Temi: «Cambia tema ogni mese»](ESP-70-temi-cambia-tema-ogni-mese.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 10 rilievi, 0 decisioni |
 | 71 | [The README's screenshots](ESP-71-screenshot-del-readme.md) — **runs last** | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 13 rilievi, 0 decisioni |
 
+01–08 and 22 are merged too, before 2026-12-17: their rows left under the rule of then.
+
 The costume specs carry their code as attachments in [costumi/](costumi/) (`<id>.css.txt`, `<id>.tsx.txt`,
 `<id>.piece.ts.txt`, and `costumeYear.ts.txt`: the `.txt` keeps them out of `tsc`, the linter and `knip`) and
 their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-tavola.html`; the layers'
@@ -550,7 +562,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C8 | `fetchBudgetReviewInput(ownerUid, year): Promise<BudgetReviewInput>`; `markBudgetReviewed(ownerUid, year)` | `lib/server/budgetReviewService.ts` | 06 · 07 |
 | C9 | `AssistantMode` `'budget_review'`, `AssistantBudgetReview`, `AssistantBudgetReviewCard`; `buildBudgetReviewTable(review, comments)`, `keepBudgetReviewComment(text, proposal, year)`; extended by 08 (`AssistantProposalState.amount`, the outcome key `budget:N`) | `types/assistant.ts`, `lib/utils/budgetReviewAnswer.ts` | 07 · 08, 09 |
 | C10 | `BUDGET_REVIEW_HREF`, `budgetReviewPrompt(year)`, `budgetReviewRoute(year)`, `hasExpenseBudget(items)` | `lib/utils/budgetReviewInvite.ts` | 09 |
-| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult`; the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset` | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
+| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset` | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
 | C12 | `describeShockHeadline`, `describeShockClause`, `describeShockDetail`, `describeShockAlso`, `describeShockMonth`; extended by 11 (`describeMarketFact`, `describeMarketFactSource`) | `lib/utils/monthNoteNarrative.ts` | 10 · 11, 12 |
 | C13 | `MonthNote`, `MonthNoteMarketFact` | `types/monthNote.ts` | 11 · 12, 13, 14 |
 | C14 | `monthNoteRef(userId, periodKey)`, `readMonthNote`, `writeMonthNote(note, periodKey)`; the store `monthNotes/{uid}/months/{period}`; extended by 12 (`editMonthNote`, `removeMonthNote`, `restoreMonthNote`, `MonthNoteNotFoundError`) | `lib/server/monthNoteStore.ts` | 11 · 12 |
@@ -618,37 +630,52 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
    red once with its mutation; date fixtures at noon.
 10. **Documents**: tracked documents in English (Italian for quoted UI text, page names, the owner's words, the
     prompt). CLAUDE.md stays an index; while the series runs it may pass 20.000 characters (decision 113): every
-    session counts its length in characters with `node` and writes it in its summary, and the last retirement
+    session counts its length in characters with `node` and writes it in its summary, and the last spec
     brings it back under. DESIGN.md is amended by hand, before/after, never regenerated. A change the user sees
     gets one line prepended to `Draft Release Temp.md` (WORKFLOW.md), in the user's words.
 11. **Every deferral has an heir**: a later spec by number, or the named guide's § Per-page blind spots.
 12. **No GitHub issue or milestone for the series** (decision 4).
-13. **The cycle**: implement a spec (one branch, one commit after the owner's OK) → the NEXT session retires it
-    (the retirement prompt, created by prompt 08: its rules, files and blind spots move into the guides, its row
-    leaves § 6) → only the session after that implements the following spec. The last retirement deletes the folder.
-    The three sessions of § 5 that split a guide run between a retirement and the next implementation.
-14. **`develop` → `main` after EVERY spec** (decision 3): once a spec's phase F is closed and its commit is in
-    `develop`, the owner opens the PR `develop` → `main`; its retirement goes to `main` the same way. The checks on
-    the owner's production account follow each merge and precede the retirement.
+13. **The cycle** (2026-12-17): one session per spec, `/implementa`. It implements the spec, verifies it, has it read by
+    agents that did not write it, moves its rules, files and blind spots into the guides and deletes it, all in one
+    commit on the owner's one «ok»; the session after implements the following spec. The last spec deletes the
+    folder. The three sessions of § 5 that split a guide run between two implementations.
+14. **`develop` → `main` after EVERY spec** (decision 3): once a spec is merged into `develop`, the owner opens the PR
+    `develop` → `main`. The checks on the owner's production account follow that merge; until they are done they stay in
+    the spec's row of § 6.
 15. **Velocità** (the owner's rules of point 2): measure before touching; a ceiling goes down only with a measure;
     every spec carries its before (the photograph), its expected after and its bound, and measures the after
-    with the same script (C27). A move whose after is under the threshold of § 11 is not committed: its row in
-    § 6 reads «misurata, scartata» with the two numbers, and the owner decides whether the measure alone is kept.
-16. **A spec never points into another spec**: a retired spec's file is deleted, so what an earlier spec built is
-    named by its code (the function, the file), by its contract in § 7 or by the guide its retirement wrote —
+    with the same script (C27). A move whose after is under the threshold of § 11 is not committed: its two
+    numbers go to § 11's table («misurata, scartata»), and the owner decides whether the measure alone is kept; a
+    spec discarded whole follows decision 146.
+16. **A spec never points into another spec**: a merged spec's file is deleted, so what an earlier spec built is
+    named by its code (the function, the file), by its contract in § 7 or by the guide it wrote —
     never by «ESP-NN § x».
-17. **Phase F of a phone composition** is the owner's, in a 390 × 844 window the session opens on the emulators:
-    his phone cannot reach emulators bound to `127.0.0.1`, and sees the spec in production after the merge
-    (rule 14).
+17. **A phone composition is captured at 390 × 844**, before and after, beside the desktop: the owner's phone cannot
+    reach emulators bound to `127.0.0.1`, and sees the spec in production after the merge (rule 14).
 
-## 9. The line for prompt 07 and prompt 08
+## 9. The specs still to implement, and how a spec is closed
 
-`SERIE: doc/esperienza/ · INDICE: doc/esperienza/README.md · SPEC VIVE: 10–21, poi 23–71`
+Live specs: 11–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
+into § 3.
 
-The adversarial reading of the specs together (prompt 07) passed on 2026-12-06: 896 findings accepted on the 71
-specs and 33 decisions of the owner (113–145), each written into its spec and into § 3. Prompt 08
-(`08_CREA_RITIRO_SPEC`) ran on 2026-12-07, in a session of its own, and wrote [PROMPT-RITIRO.md](PROMPT-RITIRO.md)
-(decision 146). A retirement removes its number from the line above; the last one deletes the line with the folder.
+Beside the steps of `/implementa`, closing a spec of this series means (2026-12-17, from the retirement prompt that
+served ESP-01…09 and 22; `git log -- doc/esperienza/`):
+
+- **its state lives in** the row of § 6, the line above, § 7 where a contract was born different (and every live spec
+  that reads it), § 11 for a discarded move, and CLAUDE.md «Latest»; § 4 and § 5 stay while the index lives;
+- **the contracts C1–C47 are searched only in the files of the spec's commit**: in the rest of the repository those
+  letters are SVG paths and test names older than the series;
+- **a Firestore rule is published by hand**, the additive one before the deploy of the code (`npx firebase deploy --only
+  firestore:rules`): only ESP-11 carries one, with the fifth cron of `vercel.json`; a new cron is written in four places
+  (`doc/guide/server.md`);
+- **a rollback flag on in production** (`NEXT_PUBLIC_SERVER_SESSION=false` for 35 and 36,
+  `NEXT_PUBLIC_PERSIST_QUERIES=false` for 34) means the spec is not in service: its row of § 6 says so;
+- **the timings of a Velocità spec** (23–37) are measured once, by the session that implements it, into
+  `perf/misure/<date>-<commit>/` and `doc/guide/velocita.md`;
+- **after 20 and after 43** the next session is not a spec: it splits a guide (§ 5);
+- **the day of the last spec**, the decisions, contracts and rules still true go to the guides, `perf/misure/` stays,
+  `comp/` and `costumi/` leave with the folder, and `doc/guide/collaudo.md` adds it to the closed series.
 
 ## 10. What NOT to do (decided on 2026-12-05)
 
@@ -673,7 +700,8 @@ specs and 33 decisions of the owner (113–145), each written into its spec and 
 - **Do not give Default a costume** (decision 80); do not copy a game's name, image, sound or look in a costume
   (decision 105); do not «improve» a promoted palette beyond its spec's table (decision 111); do not retouch a
   colour a gate turns red — say the measure and ask.
-- **Do not draw an icon set with agents**, nor freeze it before the owner approves its sheet (decision 109).
+- **Do not draw an icon set with agents**, nor commit it before the owner has approved its sheet, on the page of the
+  verification (decision 109).
 - **Do not let a seasonal layer change a colour, a figure or a word**, fall across the page, or enter a dialog, an
   email, the PDF, a print, the landing or the access pages (decisions 77, 106, 107); do not turn «Cambia tema ogni
   mese» on for anyone (decision 93).

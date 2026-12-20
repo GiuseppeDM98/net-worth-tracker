@@ -115,6 +115,14 @@ export function pageShowsReport(args: { document: AllocationAdviceDocument | nul
   return visible && (redoAt === null || redoAt !== document.updatedAt.getTime());
 }
 
+/**
+ * The `redoAt` of a page opened by the review's link (`?rivedi=1`): the document that was there at the opening is
+ * hidden as if «Rifai il percorso» had been pressed on it; one BORN after the opening is this page's own run, and shows.
+ */
+export function redoAtOfReviewLink(document: AllocationAdviceDocument | null, openedAt: number): number | null {
+  return document !== null && document.createdAt.getTime() <= openedAt ? document.updatedAt.getTime() : null;
+}
+
 // ─── The run's stage rows (2026-11-07) ────────────────────────────────────────
 
 export type StageRowState = 'done' | 'active' | 'pending' | 'failed';

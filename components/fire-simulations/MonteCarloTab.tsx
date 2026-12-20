@@ -42,7 +42,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { useAssets } from '@/lib/hooks/useAssets';
-import { useSettings } from '@/lib/hooks/useSettings';
+import { settingsQueryOptions, useSettings } from '@/lib/hooks/useSettings';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
@@ -341,12 +341,15 @@ export function MonteCarloTab() {
 
   // ─── Scenario persistence ────────────────────────────────────────────────────
   const saveMutation = useMutation({
-    mutationFn: () => {
+    // The scenarios travel as the variable: the form stays editable while the save is in flight.
+    mutationFn: (saved: typeof scenarios) => {
       if (!user || !ownerId) throw new Error('User not authenticated');
-      return setSettings(ownerId, { ...settings, targets: settings?.targets || getDefaultTargets(), monteCarloScenarios: scenarios });
+      return setSettings(ownerId, { ...settings, targets: settings?.targets || getDefaultTargets(), monteCarloScenarios: saved });
     },
-    onSuccess: () => {
+    onSuccess: (_result, saved) => {
       toast.success('Parametri degli scenari salvati');
+      // Written into the cache too: an account left and opened again seeds the form from it, before the read below.
+      queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, monteCarloScenarios: saved } : current));
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
     },
     onError: () => toast.error('Errore nel salvataggio dei parametri'),
@@ -502,7 +505,7 @@ export function MonteCarloTab() {
             onRun={handleRun}
             canRun={canRun}
             isRunning={isRunning}
-            onSaveScenarios={() => saveMutation.mutate()}
+            onSaveScenarios={() => saveMutation.mutate(scenarios)}
             onResetScenarios={() => setScenarios(getDefaultMonteCarloScenarios())}
             isSavingScenarios={saveMutation.isPending}
             isDemo={isDemo}

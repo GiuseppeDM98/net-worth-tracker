@@ -9,7 +9,7 @@
  * five context builders feed it the documents the Admin SDK read and hand its result to the
  * prompt through `AssistantMonthContextBundle.portfolio`; the prompt (`formatBundleForPrompt`)
  * prints every list WHOLE, or says in the text how many rows it left out — a silent cap is a
- * hallucinated «N/D» (doc/guide/assistente.md § Prompt builders).
+ * hallucinated «N/D» (doc/guide/assistente-contesto.md § Prompt builders).
  *
  * WHY THE ALLOCATION IS COMPUTED HERE AND NOT READ FROM THE SNAPSHOT
  * The snapshot's `byAssetClass` is the WHOLE patrimony — the home, the mortgage, the pension

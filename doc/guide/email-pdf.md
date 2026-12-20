@@ -166,8 +166,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   Why not Opus: on the mirror (phase F, 2026-11-28) Opus 5.5 at `high` took 168–204 s for a monthly and 174 s for a
   yearly, and on 1 January the cron sends both in ONE call under `maxDuration = 300` — the yearly would be killed,
   left «sending», and sent on the 2nd by the stale claim (or twice, if the kill fell between Resend and the confirm).
-- **The AI comment reads the CASHFLOW 12 MESI block** (owner, 2026-11-07, doc/guide/assistente.md § Prompt
-  builders): `generateEmailAiComment` reads it at the send instant through `readCashflowBlockForPrompt`; it closes
+- **The AI comment reads the CASHFLOW 12 MESI block** (owner, 2026-11-07, doc/guide/assistente-contesto.md §
+  Prompt builders): `generateEmailAiComment` reads it at the send instant through `readCashflowBlockForPrompt`; it closes
   the periodic user turn, `system` untouched. A failed read sends the email WITHOUT the comment and spends no call —
   never a comment on a silent empty cashflow.
 - **The prompt BODY is the assistant's own block**: `buildEmailAiPrompt` = `formatBundleForPrompt(bundle, label)` +
@@ -219,7 +219,7 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
 - **Code computes, the model only proposes.** `buildSpendingReview` reads the month and up to twelve months before it
   with the Assistente's queries (`totalsBy`, `listRows`, the `QueryClock` with its `cashflowHistoryStartYear` floor):
   classification by `type`, transfers never counted, a refund counted as spending, the Italian day. It gives the
-  total against the «typical month» (the MEDIAN of the monthly totals from the first month that holds a spending row,
+  total against the «typical month» (the MEDIAN, `lib/utils/median.ts`, of the monthly totals from the first month that holds a spending row,
   the empty months after it at zero — a median, so one month with a car repair does not raise the bar), each category
   against its own average (matched by ID: a rename keeps the history), what rose, what is new, the subcategories with
   four rows or more («Voci che si ripetono»), the largest rows, the committed total (rows of a series or an

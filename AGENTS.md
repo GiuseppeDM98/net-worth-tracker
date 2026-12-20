@@ -11,7 +11,7 @@ Companion documents — do not duplicate their content into this file:
 | `DESIGN.md` | The aesthetic spec (normative frontmatter + narrative). Never regenerate it |
 | `PRODUCT.md` | Users, positioning, accessibility posture |
 | `SETUP.md` | Env vars, Firebase, emulators, Playwright, local-verification troubleshooting |
-| `WORKFLOW.md` | Standing session rules + the guided-verification protocol (portable across repos) |
+| `WORKFLOW.md` | Standing session rules + the verification every change goes through (portable across repos) |
 | `doc/guide/*.md` | One file per domain — a page, a tab, an integration, a subsystem: the full rules for that area. Read the one you are about to touch |
 | `COMMENTS.md` · `DEVELOPMENT_GUIDELINES.md` | How to write code and comments here |
 
@@ -23,7 +23,7 @@ Companion documents — do not duplicate their content into this file:
 UI patterns, testing, workflow. **A rule about one area's behaviour lives in `doc/guide/<tema>.md`**, one file per
 page, tab, integration or subsystem, read only by whoever touches that area: the pages (`panoramica`, `patrimonio`,
 `cashflow*`, `rendimenti`, …), the cross-cutting subsystems since 2026-09-06 (`stati`, `dialog`, `temi`,
-`account-condiviso-demo`, Settings inside `impostazioni`), the test harness since 2026-09-20 (`e2e-emulatori`; its Playwright half since 2026-11-11, `e2e-playwright`, and the whole run since 2026-11-17, `e2e-suite`; the guided tour's why and history since 2026-11-18, `collaudo`), the
+`account-condiviso-demo`, Settings inside `impostazioni`), the test harness since 2026-09-20 (`e2e-emulatori`; its Playwright half since 2026-11-11, `e2e-playwright`, and the whole run since 2026-11-17, `e2e-suite`; the verification's why and history since 2026-11-18, `collaudo`), the
 shell and the persisted cache since 2026-09-30 (`shell`, `cache-persistita`), the first-screen census since 2026-10-10
 (`prima-schermata`; its record — baselines, fixture table, widened entries — since 2026-10-17, `prima-schermata-misure`), and since 2026-10-10 the charts (`grafici`) and the server layer (`server`), which left this file
 whole, the two-step dialogs and the form reset joining `dialog` the same day, the Assistente's Registra mode out of
@@ -483,6 +483,11 @@ file used to carry.
 - The parts are a LEDGER (`buildDriverLedger`, 2026-09-20) that closes TO THE EURO (`reconcileRemainder`); a flow is signed and uncoloured (`isFlowDominated`).
 - Il resto — the mobile composition (§ Composizione mobile), baselines, attribution (`buildMonthAssetBreakdown`), each Driver part, `summarizeLaborMetrics`/`laborWindowsOf`, the manual-snapshot cross-validation, Recharts in a flex tile, the container-query table, the two-column grid — in `doc/guide/storico.md`.
 
+### La nota del mese, la regola → `doc/guide/nota-ai.md`
+- Pure, no caller yet (2026-12-19): `detectMonthShocks` (`lib/utils/monthShock.ts`) finds a closed month's jolts (market, spending, income, property, unexplained), `monthNoteNarrative.ts` says them. No model, no store.
+- The identity `Δ = savings + market − taxes + pension + debtPrincipal + properties + unexplained` holds in every month; a property not sold counts its GROSS value, a debt corrected by hand stays unexplained (owner, 2026-12-19).
+- The photo rules over the date for savings, properties and the unexplained part: a row typed after the photo of its month counts where the next photo holds it. Spending and income are told by the row's own date.
+
 ### Hall of Fame — a verdict over tiles → `doc/guide/hall-of-fame.md`
 - The page has NO axis and re-derives nothing: `hall-of-fame/{userId}` holds the rankings; "today" is a PARAMETER, never `new Date()` inside the module.
 - `hallOfFameRecords.ts` is the ONE definition of a record AND a ranking — both writers and the periodic email call `buildHallOfFameRankings`; never re-implement a ranking.
@@ -559,7 +564,7 @@ file used to carry.
 - Goal math the server needs lives in `goalMath.ts` (imports `calculateAssetValue` directly); `serializeGoalForFirestore` IS the persistence allowlist (`serializeAssignmentForFirestore` the quotas'); the goal document is rewritten WHOLE, never patched. **A quota is a percent OR units of its asset** (2026-10-17, `GoalAssetAssignment` union): every formula reads it through `assignmentFraction` (lib/utils/assetSlice.ts), never `.percentage` directly. **A property is worth to a goal its value NET of the loans that finance it, a loan nothing** (2026-10-20, `lib/utils/goalAssetValue.ts` → `goalMath.goalAssetValueOf`): every goal reader takes that value, never `calculateAssetValue` alone.
 - Il resto — the mobile composition (§ Composizione mobile), what the requirement takes off and grosses up (the Coast pensions by the saved age, the tax of `lib/utils/withdrawalTax.ts` and its `null` without any PMC, the fund at its unlock), the fan's second ledger (`retirements`, which never touches `paths`), the Distribuzione's nearest-rank percentiles (`fireYears`, `fireDistribution.ts`, never the fan's `floor`), the category-agnostic pure layer, each tab computing nothing (numbers from `*Summary`, words from `*Narrative`), config-first collapse, the five verdict-over-tiles sections, Playwright locators — in `doc/guide/fire.md` (pagina e Calcolatore), `fire-coast.md`, `fire-what-if.md`, `fire-monte-carlo.md`, `fire-obiettivi.md`.
 
-### Assistant · Assistente → `doc/guide/assistente.md` (Registra → `assistente-registra.md`, the answer's form → `assistente-risposta.md`, the tools → `assistente-strumenti.md`)
+### Assistant · Assistente → `doc/guide/assistente.md` (Registra → `assistente-registra.md`, the answer's form → `assistente-risposta.md`, the tools → `assistente-strumenti.md`, the context → `assistente-contesto.md`)
 - Opus 5.5 at effort `medium` (2026-11-25). The context service runs server-side (`adminDb`); every mode maps to its own builder in `stream/route.ts` (a missing branch falls through to monthly); `buildAssistantPeriodRangeContext` is the FIFTH.
 - ONE aggregator (`buildCashflowBreakdown`) per bundle builder; a new required bundle field means updating ALL 5 builders; the CASHFLOW 12 MESI block (`lib/utils/cashflowBlock.ts`, 2026-11) is its own read beside the bundle, in the `userContent` of every surface that asks a model but the budget review, under one note (2026-11-07). `system` is byte-identical per mode — never interpolate per-request data; `cache_control` deliberately NOT used.
 - A silent cap in a context builder becomes a hallucinated "N/D": a cap either does not exist or is stated in the text the model reads. `ASSISTANT_SYSTEM_CORE` is shared with Registra and `buildEmailAiPrompt`: the ONE form of an answer, its ```assistant-followups tail (cut by the server, stored as `followUps`) and the one-question rule live in `ANSWER_CONTRACT`, never in the core (2026-11-25).
@@ -769,7 +774,7 @@ file used to carry.
 ## 5. Testing and Workflow
 
 > Session rules — one branch and one commit per session, no commit without explicit approval, the
-> guided-verification protocol — live in **WORKFLOW.md**.
+> verification — live in **WORKFLOW.md**.
 
 ### Commands
 - **The dependency gate** (Node 24 first, the whole list): `doc/guide/dipendenze.md` § How an upgrade is done (2026-11-03).
@@ -833,9 +838,9 @@ file used to carry.
   dependency, `ignoreExportsUsedInFile: true`): remaining EXPORT_ONLY findings are deliberate prop surface.
 - Emulators, Playwright, production-build verification and their environment traps: **SETUP.md → Steps 6-7**.
 
-### Guided verification (*collaudo*) → `doc/guide/collaudo.md`
-- WORKFLOW.md § 3 holds the commands, the gates and each tour rule in one line; the why, the history and the measures
-  of each rule (the windows, the mirror, the evidence without Chrome, the spec retirements, the critiques) are the guide (2026-11-18).
+### Verification (*collaudo*) → `doc/guide/collaudo.md`
+- WORKFLOW.md § 3 holds the commands, the gates and each rule in one line; the why, the history and the measures
+  of each rule (the captures, the mirror, the evidence without Chrome, the end of a spec, the critiques) are the guide (2026-11-18).
 
 ### Emulator Exercise Scripts → `doc/guide/e2e-emulatori.md`
 - A collection whose value is in the *wiring* gets an exercise: the unit suites mock Firestore away, so only an exercise
@@ -849,7 +854,7 @@ file used to carry.
 - **A Firestore `DELETE` on a missing document answers 200**: know where each write lands
   (`assetAllocationTargets/{uid}`, not `settings` — 2026-08-30) and confirm with a `GET` before calling a cleanup done.
 - **Reading PRODUCTION is read-only and only one way** (2026-09-06): an in-repo `.mts` calling nothing but `.get()`,
-  refusing to run with `FIRESTORE_EMULATOR_HOST` set, the dump in the scratchpad. A tour on real data is the mirror:
+  refusing to run with `FIRESTORE_EMULATOR_HOST` set, the dump in the scratchpad. Photographs on real data use the mirror:
   `npm run mirror:seed -- <email>` / `npm run mirror:remove` (2026-09-07). `npm run consulente:reset -- <email> [--yes]` deletes ONE
   account's Consulente path and archive in production after a backup, a dry run without `--yes` (2026-11-08; `:emulator` variant).
 - **Stopping the emulators: export FIRST, then kill, then verify the directory's mtime moved** — a 200 with an

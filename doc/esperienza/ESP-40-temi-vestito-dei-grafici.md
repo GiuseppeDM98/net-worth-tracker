@@ -352,19 +352,20 @@ A ring whose figure stands above it (`data-ring-center="above"`) keeps the ornam
 | X1 | `e2e/theme.costume.spec.ts` (two tests more) | Storico in Egeo with a probe stylesheet (`page.addStyleTag`) setting `--costume-chart-grid: rgb(255, 0, 0)`, `-dash: 1 5`, `--costume-chart-line-cap: round`, each `!important`, on `[data-costume-scope]` (the theme's scope block declares the same properties at a higher specificity): the first grid line's computed `stroke`, `stroke-dasharray` and the first curve's `stroke-linecap` are those; in the default theme the same probe changes nothing. FIRE in Egeo: the grid's stroke is `--border`'s colour | strip the gate from the grid rule |
 | X2 | `e2e/theme.costume.spec.ts` (one test more) | Panoramica in Egeo with a probe stylesheet (`page.addStyleTag`) setting `--costume-ring-image: linear-gradient(red, red) !important` on `[data-costume-scope]`: on the first ring without `data-ring-ornament="off"`, read on a screenshot, the pixel straight above the centre at 70 % of the radius is the probe's red; the centre pixel and a pixel at 86 % of the radius (on an arc) are not red | widen the mask's hole to 100 % |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`; detached
-`perf:build`, `perf:serve` and `perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (no route
-more than 0.2 KB gz above its starting value). B.
-`npx playwright test e2e/theme e2e/history e2e/fire e2e/overview e2e/ring-chart e2e/assets.andamento
-e2e/patrimonio e2e/cashflow e2e/pension`, headless, in the app's Terminal panel. C. A
-throwaway Playwright script on the fixtures: every page with a chart (Panoramica, Patrimonio › Andamento,
-Cashflow › Analisi, Rendimenti, Storico, FIRE's five tabs, Previdenza) at 1440 and 390, in Default, one palette
-theme, Egeo and Orbita, light and dark, each with a tooltip open — before and after: the only accepted
-differences are those three FIRE grids in Egeo and Orbita; the console prints no style warning. D. The impeccable detector on Storico in Egeo. E. A
-print preview of Storico from Egeo: the palette's grid, no mark. F. **The owner, in production after the PR to
-`main`**: his charts as before in his theme. G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`; as a long run
+(WORKFLOW.md § 2) `perf:build`, `perf:serve` and
+`perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (no route more than 0.2 KB gz above its
+starting value). B. `npx playwright test e2e/theme e2e/history e2e/fire e2e/overview e2e/ring-chart
+e2e/assets.andamento e2e/patrimonio e2e/cashflow e2e/pension`, headless, in the app's Terminal panel. C. A throwaway
+Playwright script on the fixtures: every page with a chart (Panoramica, Patrimonio › Andamento, Cashflow › Analisi,
+Rendimenti, Storico, FIRE's five tabs, Previdenza) at 1440 and 390, in Default, one palette theme, Egeo and Orbita,
+light and dark, each with a tooltip open — before and after: the only accepted differences are those three FIRE
+grids in Egeo and Orbita; the console prints no style warning. D. The impeccable detector on Storico in Egeo. E. A
+print preview of Storico from Egeo: the palette's grid, no mark. F. **Before and after** (obligation 5), on the
+production build: the charts of the phase C pages, identical in the default theme. G. Throwaway scripts deleted;
+processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -382,7 +383,7 @@ No rules, no index, no migration, no environment variable.
 - DESIGN.md, by hand: **The Costume Rule** (363), after «a glow on the primary action» → adds «a dress for the
   charts (the grid, the stroke's caps, a bar's outline, the tooltip, an ornament inside a ring that never
   reaches its figure nor its arcs, a mark on the hero curve's points) that changes no colour of the data».
-- CLAUDE.md — «Latest» replaced. `doc/esperienza/README.md` § 6 — the row of 40 to `implemented`.
+- CLAUDE.md — «Latest» replaced. `doc/esperienza/README.md` § 6 — the row of 40 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -392,61 +393,36 @@ No rules, no index, no migration, no environment variable.
   (adopted (h)); doc/guide/grafici.md § Per-page blind spots says the Sankey's tooltip wears no costume.
 - The 3px HTML bars' «head» → not planned: a head on three pixels is not seen.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-40-temi-vestito-dei-grafici.md
+`/implementa doc/esperienza/ESP-40-temi-vestito-dei-grafici.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md (§ Il costume, com'è dopo ESP-39), doc/guide/panoramica.md e
-  doc/guide/patrimonio.md (la curva dell'eroe), la Ring Rule e la Costume Rule in DESIGN.md,
-  doc/guide/grafici.md (la porta di recharts, i tooltip), doc/guide/velocita.md e
-  doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — one dress for twenty chart files through CSS on a library's
+classes, a shared tooltip contract and the hero curve's parts, under a zero-pixel bound.
+Estimated size: M (1 new source file, about 29 touched — twenty-one of them only swap a tooltip's dress for a
+spread or a style —, 5 Vitest files, 3 E2E tests, 3 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
+Leggi doc/guide/temi.md (§ Il costume, com'è dopo ESP-39), doc/guide/panoramica.md e
+doc/guide/patrimonio.md (la curva dell'eroe), la Ring Rule e la Costume Rule in DESIGN.md,
+doc/guide/grafici.md (la porta di recharts, i tooltip), doc/guide/velocita.md e
+doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini.
 
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
-
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-39 sia implementata e ritirata (la sua
-riga non è più nell'indice § 6, `COSTUME_SCOPE_PROPERTIES` ha quarantaquattro nomi e `CostumeParts` esiste:
-questa spec aggiunge quindici proprietà alla lista e un campo a `CostumeParts`; se non lo è, fermati e dimmelo). Due: fai gli screenshot «prima» del § 7.C sulle fixture: con ogni proprietà a
-«off» nessun grafico cambia di un pixel, salvo le tre griglie FIRE in Egeo e Orbita del § 2.
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-39 sia unita (il suo file non è più in
+doc/esperienza/, `COSTUME_SCOPE_PROPERTIES` ha quarantaquattro nomi e `CostumeParts` esiste: questa
+spec aggiunge quindici proprietà alla lista e un campo a `CostumeParts`; se non lo è, fermati e
+dimmelo). Due: fai gli screenshot «prima» del § 7.C sulle fixture: con ogni proprietà a «off» nessun
+grafico cambia di un pixel, salvo le tre griglie FIRE in Egeo e Orbita del § 2.
 
 Implementa la spec così com'è scritta, nell'ordine: le quindici proprietà con i loro «off» e il CSS
 sulle classi di recharts con U1, `components/ui/charts/chartTip.ts` e le copie locali che spariscono
 con U2 (trova le dichiarazioni dove stanno oggi: i grafici a richiesta ne hanno spostate alcune),
-`CostumeChart` e la curva dell'eroe con U3, l'ornamento dell'anello con U4, poi X1 e X2; poi
-il budget, il confronto pixel per pixel, i documenti del § 9 e la riga 40 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
-prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
-Il codice del § 4 è già scritto nella spec: copialo.
+`CostumeChart` e la curva dell'eroe con U3, l'ornamento dell'anello con U4, poi X1 e X2; poi il
+budget, il confronto pixel per pixel, i documenti del § 9 e la riga 40 di doc/esperienza/README.md §
+6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite
+gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto
+nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 
@@ -455,22 +431,3 @@ tooltip cambia in Default; la console stampa un avviso di stile shorthand/longha
 si sbianca con un filtro (il filtro non è mai `url(#`); il tooltip di un grafico perde il bordo o il
 raggio che aveva; l'svg della curva dell'eroe nella tessera di Patrimonio si deforma; una rotta sale
 di più di 0,2 KB gz.
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — one dress for twenty chart files through CSS on a library's
-classes, a shared tooltip contract and the hero curve's parts, under a zero-pixel bound.
-Estimated size: M (1 new source file, about 29 touched — twenty-one of them only swap a tooltip's dress for a
-spread or a style —, 5 Vitest files, 3 E2E tests, 3 documents).

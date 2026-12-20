@@ -43,7 +43,8 @@
   «Aggiungi» 44px tall in landscape) and `e2e/patrimonio.tablet.spec.ts` (the overview request aborted: no stage, Strumenti
   spans the plain grid at 768 and in landscape — seen red with `tablet:col-span-2` taken off, the defect of the retirement).
   Read with `contextOptions: { reducedMotion: 'reduce' }`, or Framer's entrance moves the boxes. Hall of Fame, Analisi,
-  Centri and Divisione have their own fixtures and no tablet project: the tour looks at them.
+  Centri and Divisione have their own fixtures and no tablet project: a session that touches them captures them at 768
+  and 1024 in its own before and after.
 - **Patrimonio, Analisi and Storico are composed at 390: a spec opens the row before it reads inside it** (since
   2026-10-14): `#patrimonio-strumenti-trigger` before an `AssetRow` exists (`assets.rows.mobile.spec.ts`, the 390 case of
   `assets.composite-chip.spec.ts` — a `desktop` project resized, but the composition reads the width), `#analisi-flusso-trigger`

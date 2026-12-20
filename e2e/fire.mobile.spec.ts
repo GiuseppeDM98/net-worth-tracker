@@ -211,4 +211,41 @@ test.describe('FIRE, composto per un telefono', () => {
     await expect(panel.locator('#whatif-prima-dopo-trigger')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Tipo di evento' })).toBeVisible();
   });
+
+  // Fino al 2026-12-19 la nota di una riga aperta non poteva restringersi: quella di «Parametri»,
+  // scritta per la tessera a 1440, finiva sopra il titolo. Si misura il testo, non le scatole.
+  test('Monte Carlo: a righe aperte la nota a fianco non copre il titolo, e si legge intera', async ({ page }) => {
+    await gotoFire(page);
+    await page.getByRole('tab', { name: 'Monte Carlo' }).click();
+    await expect(trigger(page, 'mc-parametri')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('tabpanel', { name: 'Monte Carlo' }).getByRole('button', { name: 'Apri tutte' }).click();
+    await expect(trigger(page, 'mc-parametri')).toHaveAttribute('aria-expanded', 'true');
+    // Il telefono, e l'indice stretto del tablet in orizzontale.
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1024, height: 768 }]) {
+      await page.setViewportSize(viewport);
+      await atRest(page);
+      expect((await trigger(page, 'mc-parametri').boundingBox())!.width).toBeLessThanOrEqual(360);
+      const rows = await page.getByRole('tabpanel', { name: 'Monte Carlo' }).locator('h3 > button[aria-expanded="true"]').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const textBox = (node: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect();
+          };
+          const [title, side] = [...button.children];
+          const aside = side.querySelector('span');
+          const box = button.getBoundingClientRect();
+          const asideBox = aside && textBox(aside);
+          return {
+            text: button.textContent,
+            gap: asideBox ? asideBox.left - textBox(title).right : null,
+            inside: !asideBox || (asideBox.top >= box.top && asideBox.bottom <= box.bottom && asideBox.right <= box.right),
+          };
+        }),
+      );
+      // Senza questa riga un selettore che non trova la nota passerebbe da solo.
+      expect(rows.find((row) => row.text?.startsWith('Parametri'))?.gap, JSON.stringify(rows)).toBeGreaterThanOrEqual(8);
+      expect(rows.filter((row) => (row.gap !== null && row.gap < 8) || !row.inside)).toEqual([]);
+    }
+  });
 });

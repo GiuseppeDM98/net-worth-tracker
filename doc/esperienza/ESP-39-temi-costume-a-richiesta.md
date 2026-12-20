@@ -549,22 +549,22 @@ export function rowOf<T>(table: Partial<Record<Costume, T>>, costume: Costume): 
 | X2 | `e2e/theme.egeo.spec.ts`, `e2e/theme.orbita.spec.ts` (extended) | the verdict headline's box, the first tile's radius, border width and colour, the eyebrow's size, tracking and case, the wordmark's size: a primary button's and a sidebar row's radius: each equal to the value recorded before this spec's CSS (written in the spec file as a table) | set `--costume-eyebrow-size: 11px` in Egeo |
 | X3 | `e2e/theme.costume{,.mobile,.tablet}.spec.ts`, `e2e/theme.costume.hof.spec.ts`, `e2e/theme.egeo{,.mobile}.spec.ts`, `e2e/theme.orbita{,.mobile}.spec.ts`, `e2e/shell.boot*.spec.ts` | green on `COSTUMES` from the registry, on `costumeFaceOf` and `rowOf`, and on the probes that wait for the art (§ 5) | name Geist in Egeo's `--costume-heading-font` |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. Detached:
-`npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf
---serve-url=http://localhost:3200` — no route more than 0.3 KB gz above its value on the starting commit (a
-ceiling that would be crossed: doc/guide/velocita.md § Il ratchet e il tetto alzato), and the two costume
-modules are chunks no route loads first: the temple's `d` (`M2 8 L11 2 L20 8`) and the planet's `rotate(-24 11
-11)` are each found in exactly one file of `.next-perf/static/chunks/` (`grep -rl`), and neither file is among
-the initial chunks `perf:budget` reads for any route. B. `npx playwright
-test e2e/theme e2e/shell.boot e2e/settings`, headless, in the app's Terminal panel. C. A throwaway Playwright
-script on the fixtures: Panoramica, Storico, Cashflow and Impostazioni at 1440 and 390, Egeo and Orbita, light
-and dark, before (the starting commit) and after — the screenshots compared pixel by pixel: the only accepted
-difference is none. A dialog and a drawer in each. D. The impeccable detector on the Panoramica in Egeo. E. A
-print preview of the Consulente's book from Egeo: Geist, no cap, no emblem. F. **The owner, in production after
-the PR to `main`**: his theme as before; with Egeo, a reload of Panoramica — the temple beside «Panoramica», the
-label still. G. Throwaway scripts deleted; processes stopped by PID.
+A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+(WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
+`npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.3 KB gz above
+its value on the starting commit (a ceiling that would be crossed: doc/guide/velocita.md § Il ratchet e il tetto
+alzato), and the two costume modules are chunks no route loads first: the temple's `d` (`M2 8 L11 2 L20 8`) and the
+planet's `rotate(-24 11 11)` are each found in exactly one file of `.next-perf/static/chunks/` (`grep -rl`), and
+neither file is among the initial chunks `perf:budget` reads for any route. B.
+`npx playwright test e2e/theme e2e/shell.boot e2e/settings`, headless, in the app's Terminal panel. C. A throwaway
+Playwright script on the fixtures: Panoramica, Storico, Cashflow and Impostazioni at 1440 and 390, Egeo and Orbita,
+light and dark, before (the starting commit) and after — the screenshots compared pixel by pixel: the only accepted
+difference is none. A dialog and a drawer in each. D. The impeccable detector on the Panoramica in Egeo. E. A print
+preview of the Consulente's book from Egeo: Geist, no cap, no emblem. F. **Before and after** (obligation 5), on the
+production build: the default theme identical; with Egeo, a reload of Panoramica — the temple beside «Panoramica»,
+the label still. G. Throwaway scripts deleted; processes stopped by PID.
 
 ## 8. Putting it into service
 
@@ -588,7 +588,7 @@ No rules, no index, no migration, no environment variable. The stored theme ids 
   most ONE companion face for its eyebrows». Radius line (286): «set by a costume theme inside the dashboard» →
   «set, and shaped, by a costume theme inside the dashboard».
 - CLAUDE.md — «Latest» replaced; the Themes line: «a costume's parts on demand (`components/costumes/`)».
-- `doc/esperienza/README.md` § 6 — the row of 39 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 39 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -599,47 +599,21 @@ No rules, no index, no migration, no environment variable. The stored theme ids 
 - The toasts, the landing, the access pages, the emails, the PDF: no costume (decision 80; temi.md § Per-page
   blind spots).
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-39-temi-costume-a-richiesta.md
+`/implementa doc/esperienza/ESP-39-temi-costume-a-richiesta.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/temi.md per intero (§ Il costume è il contratto che questa spec allarga),
-  doc/guide/shell.md, doc/guide/velocita.md (il budget e il registro dei tetti), la Costume Rule e
-  la Two-Font Rule in DESIGN.md e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei
-  domini
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Opus 5.5**, effort **medium** — a shared contract (forty-four scope properties, the lazy
+module per costume, the store) that eleven later specs build on, with a zero-pixel and a 0.3 KB
+bound.
+Estimated size: L (2 new source files, about 12 touched, 1 new Vitest file and 6 rewritten or
+extended, 9 E2E files, 4 documents).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/temi.md per intero (§ Il costume è il contratto che questa spec allarga),
+doc/guide/shell.md, doc/guide/velocita.md (il budget e il registro dei tetti), la Costume Rule e la
+Two-Font Rule in DESIGN.md e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini.
 
 Due cose PRIMA di scrivere codice. Uno: misura il punto di partenza — `npm run perf:build`, `npm run
 perf:serve` e `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` sul commit di
@@ -651,8 +625,8 @@ Implementa la spec così com'è scritta, nell'ordine: la lista delle proprietà 
 U1, i due moduli dei costumi (§ 4.2) con U2, i caricatori e lo store in ColorThemeContext (§ 4.3)
 con U4, i componenti dell'emblema (§ 4.4) con U3, il CSS (§ 4.5), i test che nominavano un tema (§
 4.6) con U5, poi X1–X3; poi il budget, il confronto pixel per pixel, i documenti del § 9 (DESIGN.md
-a mano, prima/dopo) e la riga 39 di doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6
-va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel
+a mano, prima/dopo) e la riga 39 di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va
+visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel
 fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
@@ -661,23 +635,3 @@ Fermati e chiedimi se: uno screenshot di Egeo o di Orbita differisce di un pixel
 rotta sale di più di 0,3 KB gz o nasce un chunk condiviso nuovo; l'etichetta accanto all'emblema si
 sposta quando l'emblema arriva; un test che nominava un tema a mano non si lascia derivare dal
 registro; DESIGN.md dice una cosa diversa da quella che il § 9 cita come «prima».
-
-Collaudo: § 7 (A–E da te, con script usa-e-getta; F la faccio io quando mi dici «pronto»). Un
-branch, un commit, solo dopo il mio OK con il riassunto del diff. SESSION_NOTES.md non si committa.
-Con il commit in develop ricordami la PR develop → main (regola dell'indice § 8): la mia fase F è in
-produzione, dopo il merge.
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Opus 5.5**, effort **medium** — a shared contract (forty-four scope properties, the lazy
-module per costume, the store) that eleven later specs build on, with a zero-pixel and a 0.3 KB
-bound.
-Estimated size: L (2 new source files, about 12 touched, 1 new Vitest file and 6 rewritten or
-extended, 9 E2E files, 4 documents).

@@ -523,7 +523,11 @@ on a phone, and from the row under the Assistente's conversation).
   at the document flipped the page to the report's «in corso» view after the strategy — spinners gone, «Ricomincia il
   percorso» offered mid-run (the chain kept going in the unmounted hook's closure and the report did arrive).
   `ConsulenteClient` owns `useConsulenteRun` and hands it to the wizard; `pageShowsReport` (lib/utils/
-  allocationAdviceDocument.ts, with `isRunStale`) keeps the run's screen while the run is `running` or `failed`.
+  allocationAdviceDocument.ts, with `isRunStale`) keeps the run's screen while the run is `running` or `failed`. One life per account
+  (2026-12-19): after a switch and back the document, read again at the mount, says where the run is. Opened by `?rivedi=1`, the page hides the
+  plan that was there and never a run born after the opening (`redoAtOfReviewLink`, the server's date against the browser's clock); the parameter
+  leaves the address when the run starts. After a failed stage «Torna al riepilogo» shows the failed document, with
+  «Riprendi», and not the summary.
 - **The E2E spec opens over a finished report** (2026-10-20: two real runs on the E2E account at :3100 left a `ready`
   document in the emulators, and the full Playwright run went red twice on «Passo 1 di 8»): `openConsulente` waits for
   step 1, the book or «Ricomincia il percorso»: over the book it goes to `?rivedi=1` (since 2026-11-08 «Rifai il

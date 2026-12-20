@@ -1,6 +1,6 @@
 /**
  * The production MIRROR: the owner's real data in the local emulators, under a throwaway identity,
- * for a guided tour that shows what a change does to the figures the owner actually reads
+ * to photograph what a change does to the figures the owner actually reads
  * (WORKFLOW.md § 3, obligation 5). The account is a standard; the data is not — it is re-read
  * from production on every seed, because a month later it has changed.
  *

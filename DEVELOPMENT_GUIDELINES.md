@@ -220,6 +220,19 @@ Unit tests cover logic. Integration tests cover wiring. E2E tests cover critical
 
 ---
 
+### Browser Suites
+A suite that drives a browser fails for two reasons that are not bugs: tests that share data, and waits that guess. (Measured 2026-12-17 on two repositories: both were behind most of the runs that had to be repeated.)
+
+**Rules**:
+- One worker, one set of data. The project, the database and the saved session come from one helper that reads the worker's index; no test file names them
+- A test never reads what another file wrote. It plants its own data, or uses a seed nobody writes to
+- Wait for a condition (a row, a response, an enabled button), never for a number of milliseconds
+- The whole run goes against a production build: a development server compiles while you measure it. A one-worker smoke run may stay on the development server, where `WORKFLOW.md` says so
+- `trace` only on the first retry, when more than two workers share the machine
+- The worker count is measured: the fastest whole run that is green twice in a row
+
+---
+
 ## 🔀 Git & Versioning
 
 ### Commit Messages

@@ -13,7 +13,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { SANKEY_SIGNATURE, probeChunks } from './chunkProbe';
-import { expectAccumuloTabLandsInPlace, expectDividendsTabLandsInPlace } from './lazyTabLanding';
+import { expectAccumuloTabLandsInPlace, expectDividendsTabLandsInPlace, expectPageLandsInPlace } from './lazyTabLanding';
 
 test('Analisi at 390 draws the Flusso as a bar and rows and never downloads the Sankey', async ({ page }) => {
   const sankey = probeChunks(page, SANKEY_SIGNATURE);
@@ -34,6 +34,21 @@ test('Cashflow › Dividendi at 390 lands on the placeholder the page drew for i
   test.setTimeout(120_000);
   await expectDividendsTabLandsInPlace(page);
 });
+
+// The bar has two shapes and three heights: both tablets and the desktop are measured here too, by viewport.
+for (const [name, url, tablist] of [
+  ['Cashflow', '/dashboard/cashflow', 'Sezioni di Cashflow'],
+  ['Patrimonio', '/dashboard/assets', 'Sezioni di Patrimonio'],
+  ['Allocazione', '/dashboard/allocation', 'Sezioni di Allocazione'],
+  ['Impostazioni', '/dashboard/settings', 'Sezioni delle Impostazioni'],
+]) {
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) {
+    test(`${name} at ${width}: the content starts where its placeholder did`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await expectPageLandsInPlace(page, url, tablist);
+    });
+  }
+}
 
 test('Allocazione › Accumulo at 390 lands where the page drew its placeholder, the tab bar on screen', async ({ page }) => {
   await expectAccumuloTabLandsInPlace(page);

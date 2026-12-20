@@ -16,7 +16,7 @@
  * `lib/utils/allocationAdvice{Draft,Apply}.ts`, the words `allocationAdviceNarrative.ts`.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
@@ -34,7 +34,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { Button } from '@/components/ui/button';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
-import { pageShowsReport } from '@/lib/utils/allocationAdviceDocument';
+import { pageShowsReport, redoAtOfReviewLink } from '@/lib/utils/allocationAdviceDocument';
 import { clearStoredDraft } from '@/lib/utils/allocationAdviceDraft';
 import { bookPageUrl } from '@/lib/utils/allocationAdviceBook';
 import { ConsulenteWizard } from './ConsulenteWizard';
@@ -53,20 +53,30 @@ interface ConsulenteClientProps {
 /** One tall cell: the path's card. */
 const SKELETON_CELLS: TileSkeletonCell[] = [{ span: 12, rows: 2 }];
 
-export function ConsulenteClient({ configured, startFresh = false, initialPage = null }: ConsulenteClientProps) {
+/**
+ * One life per ACCOUNT (2026-12-19): kept across a switch, the path wrote the first account's answers into the
+ * second one's draft, and «Riprova» ran on the second with them (doc/guide/account-condiviso-demo.md).
+ */
+export function ConsulenteClient(props: ConsulenteClientProps) {
+  const { ownerId } = useActiveAccount();
+  // The clock is read once, when the page opens: a render must not read it (react-hooks/purity). Here, above the
+  // key: a run started before a switch is still newer than the opening when its account comes back.
+  const [openedAt] = useState(() => Date.now());
+  return <ConsulenteForAccount key={ownerId} {...props} openedAt={openedAt} />;
+}
+
+function ConsulenteForAccount({ configured, startFresh = false, initialPage = null, openedAt }: ConsulenteClientProps & { openedAt: number }) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const settingsQuery = useSettings(ownerId);
   const assetsQuery = useAssets(ownerId);
   const goalsQuery = useGoalData(ownerId);
-  const adviceQuery = useAllocationAdvice(ownerId, { enabled: !!ownerId && !isDemo });
+  const adviceQuery = useAllocationAdvice(ownerId, { enabled: !!ownerId && !isDemo, refetchOnMount: 'always' });
 
   // «Rifai il percorso» from a finished report: the wizard opens over the stored document,
   // which stays until a new run replaces it.
   const [redo, setRedo] = useState<{ documentUpdatedAt: number } | null>(null);
-  // The clock is read once, when the page opens: a render must not read it (react-hooks/purity).
-  const [openedAt] = useState(() => Date.now());
   // The book's page, by id and for ONE document (2026-11-08): it survives the running view and a
   // revision (same `createdAt`); a document newer than the page's opening opens on its cover.
   const [bookPage, setBookPage] = useState<{ id: string; createdAt: number } | null>(null);
@@ -75,6 +85,15 @@ export function ConsulenteClient({ configured, startFresh = false, initialPage =
   // and the query rereads it after every stage (pageShowsReport). A finished run clears the draft.
   const onFinished = useCallback(() => clearStoredDraft(typeof window !== 'undefined' ? window.localStorage : null, ownerId ?? ''), [ownerId]);
   const run = useConsulenteRun(ownerId ?? '', onFinished);
+  // Once a run starts here, the review link has done its work: a reload must show the run, not hide it again.
+  const runStarted = run.state.kind === 'running';
+  useEffect(() => {
+    if (!runStarted) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('rivedi')) return;
+    url.searchParams.delete('rivedi');
+    window.history.replaceState(null, '', url);
+  }, [runStarted]);
 
   const { loading, loadFailed } = composeReadState([settingsQuery, assetsQuery, goalsQuery, adviceQuery]);
 
@@ -148,7 +167,7 @@ export function ConsulenteClient({ configured, startFresh = false, initialPage =
   const showReport = pageShowsReport({
     document: advice,
     // «Rifai» pressed here, or asked by the link: the document on screen at open is hidden; a newer one shows.
-    redoAt: redo?.documentUpdatedAt ?? (startFresh && advice ? advice.updatedAt.getTime() : null),
+    redoAt: redo?.documentUpdatedAt ?? (startFresh ? redoAtOfReviewLink(advice, openedAt) : null),
     openedAt,
     runActive: run.state.kind === 'running' || run.state.kind === 'failed',
   });

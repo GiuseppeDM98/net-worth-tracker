@@ -601,7 +601,7 @@ export const DRIVER_METHOD_OTHER: ReadonlyArray<{ term: string; text: string }> 
   },
   {
     term: 'Quantità fuori dal registro',
-    text: 'la variazione di uno strumento che né il prezzo né gli acquisti e le vendite del registro spiegano: quote comparse o sparite senza un acquisto o una vendita (uno strumento aggiunto o corretto a mano, una rettifica, l\'apertura del registro), o il valore aggiornato a mano di uno strumento senza quotazione (private equity).',
+    text: 'la variazione di uno strumento che né il prezzo né gli acquisti e le vendite del registro spiegano: quote comparse o sparite senza un acquisto o una vendita (uno strumento aggiunto o corretto a mano, una rettifica che non sia un frazionamento, l\'apertura del registro), o il valore aggiornato a mano di uno strumento senza quotazione (private equity).',
   },
   {
     term: 'Saldi dei conti',

@@ -122,7 +122,8 @@ export function CompravenditaClient() {
   return (
     <PageContainer>
       {header}
-      <CompravenditaWizard ownerId={ownerId} context={context} familyMembers={settingsQuery.data?.familyMembers ?? []} />
+      {/* One life per ACCOUNT: kept across a switch, the first account's draft was written over the second one's. */}
+      <CompravenditaWizard key={ownerId} ownerId={ownerId} context={context} familyMembers={settingsQuery.data?.familyMembers ?? []} />
     </PageContainer>
   );
 }

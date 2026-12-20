@@ -11,10 +11,11 @@ import type { AllocationAdviceDocument } from '@/types/allocationAdvice';
  *
  * @param ownerId - Whose document (`useActiveAccount().ownerId`, never the viewer's uid)
  */
-export function useAllocationAdvice(ownerId: string | undefined, options?: { enabled?: boolean }) {
+export function useAllocationAdvice(ownerId: string | undefined, options?: { enabled?: boolean; refetchOnMount?: 'always' }) {
   return useQuery<AllocationAdviceDocument | null>({
     queryKey: queryKeys.allocationAdvice.all(ownerId || ''),
     queryFn: () => getAllocationAdvice(ownerId!),
     enabled: !!ownerId && (options?.enabled ?? true),
+    refetchOnMount: options?.refetchOnMount ?? true,
   });
 }

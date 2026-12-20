@@ -55,4 +55,31 @@ describe('Tile generated', () => {
     expect(label().className).toContain('text-destructive');
     expect(label().className).not.toContain(AI_GENERATED_EYEBROW_CLASS);
   });
+
+  it('lets an aside wrap beside the eyebrow, closed and open, and break a word longer than the row', () => {
+    const aside = (open: boolean, text: string) => {
+      const { container, unmount } = render(
+        <Tile eyebrow="Mutuo" aside={text} asideWhenClosed={text} collapse={{ ...collapse(false), open }}>
+          <p>testo</p>
+        </Tile>
+      );
+      const side = container.querySelector('h3 button > span:last-child') as HTMLElement;
+      const classes = [side.className, (side.firstElementChild as HTMLElement).className];
+      unmount();
+      return classes;
+    };
+    for (const open of [false, true]) {
+      const [side, words] = aside(open, 'Casa al mare di nonna Pina');
+      expect(side).toContain('min-w-min');
+      expect(side).not.toContain('shrink-0');
+      expect(words).not.toContain('wrap-anywhere');
+      expect(aside(open, 'Fondo_Pensione_Alfa_2045 · 42.000 €')[1]).toContain('wrap-anywhere');
+    }
+    const { container } = render(
+      <Tile eyebrow="Scheda · Assicurazione_casa_vacanze" collapse={collapse(false)}>
+        <p>testo</p>
+      </Tile>
+    );
+    expect((container.querySelector('h3 button > span') as HTMLElement).className).toContain('wrap-anywhere');
+  });
 });

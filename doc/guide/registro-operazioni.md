@@ -36,6 +36,29 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Replay ordering is deterministic and internal** (date → baseline < buy < sell < adjustment → `createdAt` → `id`), and
   this same replay IS the pre-write validation: invalid histories throw `LedgerValidationError` with an Italian
   `userMessage` forwarded verbatim in a 422.
+- **A split is told by its cost** (2026-12-19, `withSplitFactors`, `assetTransactionUtils.ts`). A split and a correction
+  are both typed as a «Rettifica»: a split multiplies the units (11 for 10 at least) and divides the PMC, so units × PMC
+  stays where it was (the PMC within 1% of the exact one, or the exact one rounded to the cent); a correction changes it.
+  Shares merged 1 for N may lose less than one new share, paid in cash: those euros are outside the ledger. It needs the
+  WHOLE ledger, the position before the adjustment. `tradeAwarePriceEffect` then multiplies the units held on that day:
+  the halved price is no fall, and no unit is outside the ledger (until then a 2 for 1 read −50% of market and as much
+  «Quantità fuori dal registro»). Read by the Driver (Storico, the monthly email, the Assistente, the month's jolts) and
+  by the Panoramica and Patrimonio.
+- **The photos rule over a split's date** (`isSplitBetween`, `marketEffect.ts`): it counts between the two photos whose
+  units it changed. Typed today, it is not in last evening's photo; dated the 30th and typed on the 2nd, it is in the next
+  month's: the callers hand in the splits of the month before too (`isCarried`). Each photo is read against the ledger's
+  steps without the split and with it, never against the other photo: the first rule asked which reading brought the units
+  nearer, and a purchase typed late, or a correction a month after, had the split read twice. From 3 for 2 on the unit
+  price must agree (`isPriceSplit`): it moved by a quarter of the split's step at least, or the split was not then.
+- **The splits' blind spots.** Read as a correction: one typed with the old PMC; one that loses a fraction and is not 1
+  for N (3 for 2 on five shares), or rounds it up; one typed two months late or more; one put right by a SECOND
+  adjustment (edit the first). Read as until 2026-12-19, a fall: a split whose units another movement hides — a late entry
+  followed by a sale that brings the units back, a purchase or a sale above a third of the position typed after its
+  photo or found later, a month with no photo between. Read as a split: a correction by a tenth or more that
+  leaves what was paid as it was (100 at 10 € that were 125 at 8 €). Between the adjustment and the first price after the
+  split (or the reverse) the value itself is wrong, and the market with it. The readers of a unit price know no ledger,
+  and there a split is still a fall: Storico › Valore per strumento, Patrimonio › Andamento and Strumenti (the Δ columns
+  and the sparkline), Rendimenti (doc/guide/rendimenti.md), the Assistente's tools on an instrument's history.
 - **A trade date has ONE floor, the asset's own baseline, and the future as its only ceiling** (2026-09-13). Until then
   `assetTransactionsMeta.baselineDate` — the day the account opened the ledger — floored EVERY trade date in both
   dialogs and in `assertDateWithinBounds`, and on a new account that day is the first visit to Patrimonio, so «today»

@@ -79,7 +79,7 @@ installed app on Safari for Mac and Chrome on a Pixel: authentication is not tou
   unchanged: declared blind spots (§ 9).
 - (h) `DEFAULT_THEME_COLORS` is the one source of the manifest's colours, and DESIGN.md's DOM-side hex inventory
   gains `lib/utils/themeColor.ts`, which it omits today.
-- (i) The guided check's devices are the owner's: Safari on a Mac and Chrome on a Pixel.
+- (i) The owner's step is done on his devices: Safari on a Mac and Chrome on a Pixel.
 
 **Overturned**: decision 39 asked «Net Worth Tracker» as `short_name` too; decision 73, taken later the same day
 on the owner's phone, makes it «Net Worth» (a launcher cuts a label past about twelve characters). `standalone`
@@ -272,29 +272,30 @@ service worker», that calls it; the mobile spec is untouched (the manifest does
 | X1 | `e2e/shell.boot.spec.ts` | the new test: the manifest link, the manifest's answer, the three icons' answers, the four metas | remove `appleWebApp` from `metadata` |
 | X2 | same test | `navigator.serviceWorker.getRegistrations()` is empty | register `/sw.js` in an effect |
 
-## 7. Guided verification (WORKFLOW.md § 2)
+## 7. Verification (WORKFLOW.md § 2)
 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx knip`,
 `npx playwright test e2e/shell.boot`, `npm run build` (the route `/manifest.webmanifest` is listed), then
-`npm run perf:budget` on that build (no raised ceiling), `grep -rn "favicon/" app components lib public` empty. B. The icons, with a
-throwaway Playwright script (deleted in G) that draws `icon-maskable-512.png` under a circular mask of radius 40%
-and under a rounded square, and `icon-512.png` on a white and on a dark ground, into scratch screenshots —
-expected: the whole plant and pot inside the circle, nothing clipped; the `any` icon readable on both grounds.
-C. On the production build (`npm run perf:build` + `perf:serve`, :3200) in Chrome's DevTools › Application ›
-Manifest: no error, no warning, «Installability» without issues; the three icons previewed. D. Under the UI:
+`npm run perf:budget` on that build (no raised ceiling), `grep -rn "favicon/" app components lib public` empty. B. The
+icons, with a throwaway Playwright script (deleted in G) that draws `icon-maskable-512.png` under a circular mask of
+radius 40% and under a rounded square, and `icon-512.png` on a white and on a dark ground, into scratch screenshots —
+expected: the whole plant and pot inside the circle, nothing clipped; the `any` icon readable on both grounds. C. On the
+production build (`npm run perf:build` + `perf:serve`, :3200) a throwaway Playwright script reads `Page.getAppManifest`
+and `Page.getInstallabilityErrors` over CDP: no error, no warning; the three icons fetched. D. Under the UI:
 `curl -s localhost:3200/manifest.webmanifest` prints the JSON of § 4.1; `curl -sI` on each icon answers 200 with
 `image/png`. E. What the installed window launches, without installing: with the emulators up, the seed run and
-`npm run dev:emulator`, a throwaway Playwright script opens `/dashboard` signed out and lands on `/login`, signs in
-with the seed's user and lands on `/dashboard` (the `start_url`). The install itself and the standalone window
-are the owner's, in F. F. The owner, on the Vercel preview of the branch (the manifest does not depend
-on the account): the install button in Chrome's address bar on the desktop, «Aggiungi al Dock» from Safari on the
-Mac and «Installa app» from Chrome on the Pixel — the icon, the name under it («Net Worth»), the window without
-the address bar (a title bar, where the system draws one, reads the document's title, «Net Worth Tracker -
-Gestisci il tuo Patrimonio», which this spec does not change), the launcher's maskable crop; then the same in
-production after the PR to `main`, with his account and Google sign-in. If the preview's protection refuses the
-icons and the installed app shows a generic one, the install is still judged there and the icons in production.
-An iPhone is not among F's devices: its steps are ESP-38's. G. The scratch screenshots and the scripts of B and
-E are removed.
+`npm run dev:emulator`, a throwaway Playwright script opens `/dashboard` signed out and lands on `/login`, signs in with
+the seed's user and lands on `/dashboard` (the `start_url`). The install itself and the standalone window are the
+owner's, after the merge. **Before and after** (obligation 5): the manifest as the browser reads it, the icons on a
+light and on a dark ground, the maskable crop. **The owner's step, after the merge** (real devices, obligation 4): on
+the Vercel preview of `develop` (the manifest does not depend on the account), the install button in Chrome's address
+bar on the desktop, «Aggiungi al Dock» from Safari on the Mac and «Installa app» from Chrome on the Pixel — the icon,
+the name under it («Net Worth»), the window without the address bar (a title bar, where the system draws one, reads the
+document's title, «Net Worth Tracker - Gestisci il tuo Patrimonio», which this spec does not change), the launcher's
+maskable crop; then the same in production after the PR to `main`, with his account and Google sign-in. If the preview's
+protection refuses the icons and the installed app shows a generic one, the install is still judged there and the icons
+in production. An iPhone is not among these devices: its steps are ESP-38's. G. The scratch screenshots and the scripts
+of B and E are removed.
 
 ## 8. Putting it into service
 
@@ -332,7 +333,7 @@ is removed and installed again to take the new ones.
 - CLAUDE.md — «Latest» REPLACED whole; the Shell line names the manifest; its length in characters, counted with
   `node`, goes in the session's summary (index § 8, rule 10).
   `Draft Release Temp.md` — the installable app.
-- `doc/esperienza/README.md` § 6 — the row of 21 to `implemented`.
+- `doc/esperienza/README.md` § 6 — the row of 21 to `merged`.
 
 ## 10. Declared out of scope
 
@@ -346,76 +347,32 @@ is removed and installed again to take the new ones.
 - Screenshots in the manifest (`screenshots`) → not planned; the README's screenshots are the last spec of the
   series.
 
-## 11. The prompt that implements it
+## 11. How it is implemented
 
-```
-Ciao, in questa sessione vorrei implementare la spec doc/esperienza/ESP-21-app-installabile.md
+`/implementa doc/esperienza/ESP-21-app-installabile.md`
 
-Contesto, prima di toccare qualsiasi file (le regole del repo cambiano il modo di lavorare):
-- Leggi WORKFLOW.md (regole di sessione e di collaudo; l'ultima sezione dice come si
-  applicano in questo repo)
-- Leggi AGENTS.md (pattern, convenzioni, gotcha)
-- CLAUDE.md (l'indice: che cos'è e dove sta ogni cosa, lo stato corrente) è già nel
-  contesto: usalo per trovare la guida giusta
-- Leggi la spec per intero e l'indice della serie doc/esperienza/README.md (decisioni, contratti
-  condivisi, regole della serie)
-- Leggi doc/guide/shell.md, doc/guide/temi.md (da «`<html>` carries the background»),
-  doc/guide/velocita.md (il budget) e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei domini
-- Tocca la UI (le icone e il colore del chrome): leggi DESIGN.md (The DOM-side hex inventory, i Don't sul
-  colore di marca) e PRODUCT.md
-- Leggi COMMENTS.md e DEVELOPMENT_GUIDELINES.md: il codice che scrivi li segue
+Model: **Sonnet 5.5**, effort **medium** — an S spec in one area (the shell), no shared contract, every criterion
+closed by a test or a named check. Estimated size: S (three new source files, three PNGs, seven files touched, one
+folder deleted, 5 tests).
 
-Prima di tutto: lancia `node ~/.claude/processi-collaudo.mjs` (conta gli script di collaudo e i servizi
-che questo repo usa — emulatori Firebase, server Next — ancora accesi; la seconda riga dell'output
-dice quali servizi ha cercato). Se trova qualcosa non è di
-questa sessione, che è appena iniziata: quelli «di un'altra sessione aperta» non si toccano; quelli
-«di nessuna sessione nota» me li nomini (cosa, da quanto) e li chiudi con `--chiudi --anche-ignote`
-solo dopo il mio sì. Dimmelo in una riga: «processi: nessuno» oppure l'elenco.
+Oltre ai passi del comando, questa spec chiede:
 
-Se il repo ha un lockfile: lancia l'audit del gestore di pacchetti e confrontalo con
-doc/guide/dipendenze.md (regola 8 di WORKFLOW.md). Rispondimi in una riga: invariate dal
-<data>, oppure gli avvisi nuovi; quelli nuovi li registriamo nella guida con una decisione,
-non si aggiorna nulla in questa sessione. Se la guida manca, creala.
-
-Prima della prima modifica: controlla il branch attivo (git branch --show-current) e crea
-il branch di sessione da lì. Mai modificare un file sul branch di integrazione.
-
-Crea SESSION_NOTES.md per tracciare il lavoro (non tracciato: a fine sessione si riversa
-nei documenti e si cancella).
-
-Ogni dubbio o scelta che spetta a me me la chiedi SUBITO con AskUserQuestion, una scelta
-per domanda, a gruppi di quattro: mai un «da decidere» lasciato nel codice, nei documenti o
-nel riassunto. Se serve un comando che solo io posso lanciare (produzione, un login
-interattivo), dammelo una riga alla volta con l'esito atteso.
+Leggi doc/guide/shell.md, doc/guide/temi.md (da «`<html>` carries the background»),
+doc/guide/velocita.md (il budget) e doc/guide/e2e-playwright.md PRIMA di scrivere codice in quei
+domini.
+Tocca la UI (le icone e il colore del chrome): leggi DESIGN.md (The DOM-side hex inventory, i Don't
+sul colore di marca) e PRODUCT.md.
 
 Implementa la spec così com'è scritta, nell'ordine: lo script e le tre icone (§ 4.3: lo lanci una
 volta e committi i PNG), app/manifest.ts (§ 4.1; U1, U2), i metadati del layout (§ 4.2; U3), le
 cancellazioni e i commenti (§ 4.4), il test della shell (§ 4.5; X1, X2), i documenti del § 9 —
 PRODUCT.md nello stesso commit, la voce di DESIGN.md aggiunta A MANO — e la riga 21 di
-doc/esperienza/README.md § 6 a `implemented`. OGNI test del § 6 va visto rosso con la sua mutazione
-prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
+doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
+di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
 
 Nessun modello si chiama in questa sessione.
 
-Fermati e chiedimi se: perf:budget alza un tetto; DevTools › Application › Manifest segnala un
-errore o un avviso (me lo mostri con il testo); l'icona maskable taglia il vaso o le foglie nel
-cerchio (me la mostri: la scala 0,88 è una scelta adottata); la console della shell stampa un avviso
-nuovo dopo i metadati.
-
-Collaudo: § 7 (A–E e G; F la faccio io su Chrome del computer, sul Mac e sul Pixel quando mi dici «pronto», prima
-sull'anteprima poi in produzione). Un branch, un commit, solo dopo il mio OK con il riassunto del
-diff. SESSION_NOTES.md non si committa. Dopo il commit in develop e la mia prova sull'anteprima, ricordami la PR develop → main (regola
-dell'indice § 8).
-
-Oltre ad automatizzare le fasi A–E del collaudo, automatizza anche la F, il giro guidato di
-WORKFLOW.md § 3, sul mirror: all'inizio della sessione, prima di toccare il codice, cattura sulla
-base di partenza le schermate di ciò che cambierà; a lavoro finito ricatturale identiche, con le
-fixture ancora vive. Poi dammi l'esito del collaudo in un artifact che spieghi il collaudo fase per
-fase e, per ogni schermata, mostri il prima e il dopo come una coppia: al clic si aprono insieme a
-schermo intero, alla stessa scala, con un cursore da trascinare per confrontarle e la barra
-spaziatrice per alternarle sullo stesso punto.
-```
-
-Model: **Sonnet 5.5**, effort **medium** — an S spec in one area (the shell), no shared contract, every criterion
-closed by a test or a named check. Estimated size: S (three new source files, three PNGs, seven files touched, one
-folder deleted, 5 tests).
+Fermati e chiedimi se: perf:budget alza un tetto; la lettura del manifest via CDP segnala un errore
+o un avviso (me lo mostri con il testo); l'icona maskable taglia il vaso o le foglie nel cerchio (me
+la mostri: la scala 0,88 è una scelta adottata); la console della shell stampa un avviso nuovo dopo
+i metadati.

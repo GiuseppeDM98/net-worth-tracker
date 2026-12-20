@@ -15,7 +15,7 @@
  *     day (`isItalyDayAfter`, the Tracciamento rule);
  *   - `market` is MEASURED instrument by instrument whenever both snapshots carry `byAsset`: the
  *     held quantity's price move (`attributeSelectedChange`), the ledger's trades from trade price
- *     to the snapshot (`tradeAwarePriceEffect`, shared with the Panoramica), a pension fund's value
+ *     to the snapshot (`tradeAwarePriceEffect`, shared with the Panoramica; a split is no market), a pension fund's value
  *     change net of the contributions paid in (from `startMonth` on — before it the fund's growth
  *     is not attributable and stays in `other`), real estate GROSS of debt (quantity × price, so a
  *     mortgage instalment never reads as the house appreciating);
@@ -38,7 +38,7 @@
  *     market. Real money, recorded — so it has its own name instead of swelling `other` in the
  *     month the statement lands (owner, 2026-09-19);
  *   - `other` is the remainder: a fund's growth before `startMonth` (not attributable),
- *     quantities the ledger does not explain (an adjustment), cash balances typed by hand on a
+ *     quantities the ledger does not explain (a correction), cash balances typed by hand on a
  *     different day than the rows (a credit card is debited the month AFTER its rows, so `other`
  *     swings and gives it back), the gap between the estimated and the withheld tax.
  *     `other` is printed in four parts (2026-11-12, the properties since 2026-12-16):
@@ -62,6 +62,7 @@ import type { Expense } from '@/types/expenses';
 import type { AssetTransaction } from '@/types/assetTransactions';
 import type { PensionContribution } from '@/types/pension';
 import { getItalyDateIso, getItalyMonth, getItalyYear, ITALY_TIMEZONE } from '@/lib/utils/dateHelpers';
+import { isSplit, withSplitFactors, type LedgerTrade } from '@/lib/utils/assetTransactionUtils';
 import { attributeSelectedChange } from '@/lib/utils/snapshotAssetBreakdown';
 import { debtRepaymentsBetween, isLoanRowOf, pensionPaidInAcross, pensionPaidInBetween, tradeAwarePriceEffect, tradeMoneyIn, type PositionValue } from '@/lib/utils/marketEffect';
 import { summarizePeriodSales } from '@/lib/utils/periodSales';
@@ -160,12 +161,19 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
     savingsByMonth.set(index, entry);
   }
 
-  const tradesByMonth = new Map<number, AssetTransaction[]>();
-  for (const trade of context.transactions) {
+  const tradesByMonth = new Map<number, LedgerTrade[]>();
+  for (const trade of withSplitFactors(context.transactions)) {
     const index = monthIndexOf(getItalyYear(trade.date), getItalyMonth(trade.date));
     const list = tradesByMonth.get(index) ?? [];
     list.push(trade);
     tradesByMonth.set(index, list);
+  }
+
+  /** The trades between two snapshots; and the splits of the month before, which its snapshot may not hold (`tradeAwarePriceEffect`). */
+  function tradesBetween(fromIndex: number, toIndex: number): LedgerTrade[] {
+    const trades: LedgerTrade[] = (tradesByMonth.get(fromIndex - 1) ?? []).filter(isSplit).map((trade) => ({ ...trade, isCarried: true }));
+    for (let index = fromIndex; index <= toIndex; index++) trades.push(...(tradesByMonth.get(index) ?? []));
+    return trades;
   }
 
   const pensionFundIds = new Set(context.assets.filter((a) => a.type === 'pensionFund').map((a) => a.id));
@@ -279,11 +287,10 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
     const toIndex = monthIndexOf(current.year, current.month);
     let netSavings = 0;
     let propertyTransfers = 0;
-    const trades: AssetTransaction[] = [];
+    const trades = tradesBetween(fromIndex, toIndex);
     for (let index = fromIndex; index <= toIndex; index++) {
       netSavings += savingsByMonth.get(index)?.total ?? 0;
       propertyTransfers += propertyTransfersByMonth.get(index) ?? 0;
-      trades.push(...(tradesByMonth.get(index) ?? []));
     }
     const sales = trades.some((t) => t.type === 'sell') ? summarizePeriodSales(context.assets, context.transactions, italyRangeOf(fromIndex, toIndex)) : null;
     const taxes = Math.max(sales?.estimatedTax ?? 0, 0);
@@ -304,7 +311,17 @@ export function createGrowthDriverMeter(context: GrowthDriverContext) {
     return { netWorthGrowth, netSavings, market, taxes, debtRepaid, pensionContributions, other, ...split, otherAccounts, isMarketMeasured };
   }
 
-  return { measure, hasCashflowBetween };
+  /**
+   * The market each asset contributed between two snapshots — the very figures `measure` summed — or null
+   * when the pair is not measured instrument by instrument (the month's jolts name what moved).
+   */
+  function marketByAsset(previous: MonthlySnapshot, current: MonthlySnapshot): ReadonlyMap<string, number> | null {
+    if ((previous.byAsset?.length ?? 0) === 0 || (current.byAsset?.length ?? 0) === 0) return null;
+    const trades = tradesBetween(monthIndexOf(previous.year, previous.month) + 1, monthIndexOf(current.year, current.month));
+    return measuredMarket(previous, current, trades).byAsset;
+  }
+
+  return { measure, hasCashflowBetween, marketByAsset };
 }
 
 /** Σ of periods; measured only when every part was. */
