@@ -172,7 +172,7 @@ export function toMonthNoteView(note: MonthNote): MonthNoteView | null {
     accented: note.origin === 'ai' && note.editedText === undefined,
     headline,
     detail: describeShockDetail(primary),
-    also: describeShockAlso(note.facts.shocks),
+    also: describeShockAlso(note.facts.shocks, note.facts.purchases),
     body,
     source: keepsSource ? { label: describeMarketFactSource(fact.sourceDomain), url: fact.sourceUrl } : null,
   };
@@ -521,7 +521,7 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | monthNoteView (new) | an `'ai'` note of the `market-fall` story with a text and a fact: every field of the view, the body «<testo> È il mese in cui <fatto>.», the source label and URL, `accented: true`; `monthNoteEditSeed` equals the body | join the body without the market sentence |
+| U1 | monthNoteView (new) | an `'ai'` note of the `market-fall` story with a text and a fact: every field of the view, the body «<testo> È il mese in cui <fatto>.», the source label and URL, `accented: true`; `monthNoteEditSeed` equals the body; a note whose facts hold a purchase → `also` opens with «Nello stesso mese: acquisto di Casa nuova» | join the body without the market sentence |
 | U2 | monthNoteView | edited keeping the market sentence → the user's text, the source kept, «Scritta dall'AI, rivista», `accented: false`, `origin: 'ai'`; edited dropping it → `source: null` | keep the source whenever `marketFact` exists |
 | U3 | monthNoteView | an `'app'` note → «Rilevato dall'app», `body: null`, not accented, seed `''`; edited → its eyebrow and the text | accent the `'app'` note |
 | U4 | monthNoteView | a removed note → null; `visibleMonthNotes` drops it and sorts newest first across years; `monthNoteViewOf` finds a month and misses another; `applyMonthNoteEdit`, `applyMonthNoteRemoval` (remove, then restore gives back a note with no `removedAt` key) leave the other months untouched | sort oldest first |

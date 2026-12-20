@@ -267,7 +267,7 @@ const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) 
 
 Two documents under `monthNotes/{uid}/months/`, invented and round, written by the seed after the snapshots.
 Each is a whole `MonthNote` written with `set` (no merge): `userId: 'hof-user'`, `year`, `month`, `origin`,
-`facts: { year, month, netWorth: { start, end, delta }, shocks, parts }` (the same year and month inside `facts`:
+`facts: { year, month, netWorth: { start, end, delta }, shocks, purchases: [], parts }` (the same year and month inside `facts`:
 the headline reads them), `text`, `marketFact`, `model`, `writtenAt`; for 2024-11 `netWorth: { start: 300000, end:
 314200, delta: 14200 }`, for 2023-05 `netWorth: { start: 200000, end: 194000, delta: -6000 }` with `parts.savings:
 -6000` and the rest 0.

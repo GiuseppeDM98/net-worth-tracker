@@ -184,6 +184,8 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     and never less than that money itself.
 153. (2026-12-20) A house typed to zero months after a deposit, with no transfer in the month, is not told as sold: its
     price is recorded nowhere, and it stays in the unexplained part.
+154. (2026-12-20) A house bought in the month is said by code in the note, first in the line «Nello stesso mese: acquisto
+    di X; …», and given to the model as a fact (ESP-11).
 56. The market sentence has a fixed form laid by code, «È il mese in cui …» (coincidence, never cause); dropped
     when no reliable source confirms.
 57. A discreet line «Fonte: <dominio>» under it; a written exception to the Assistente's rule.
@@ -566,8 +568,8 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C8 | `fetchBudgetReviewInput(ownerUid, year): Promise<BudgetReviewInput>`; `markBudgetReviewed(ownerUid, year)` | `lib/server/budgetReviewService.ts` | 06 · 07 |
 | C9 | `AssistantMode` `'budget_review'`, `AssistantBudgetReview`, `AssistantBudgetReviewCard`; `buildBudgetReviewTable(review, comments)`, `keepBudgetReviewComment(text, proposal, year)`; extended by 08 (`AssistantProposalState.amount`, the outcome key `budget:N`) | `types/assistant.ts`, `lib/utils/budgetReviewAnswer.ts` | 07 · 08, 09 |
 | C10 | `BUDGET_REVIEW_HREF`, `budgetReviewPrompt(year)`, `budgetReviewRoute(year)`, `hasExpenseBudget(items)` | `lib/utils/budgetReviewInvite.ts` | 09 |
-| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset` | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
-| C12 | `describeShockHeadline`, `describeShockClause`, `describeShockDetail`, `describeShockAlso`, `describeShockMonth`; extended by 11 (`describeMarketFact`, `describeMarketFactSource`) | `lib/utils/monthNoteNarrative.ts` | 10 · 11, 12 |
+| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset`; extended by 11 (`purchases: MonthPurchase[]` in the result) | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
+| C12 | `describeShockHeadline`, `describeShockClause`, `describeShockDetail`, `describeShockAlso`, `describeShockMonth`; extended by 11 (`describeMarketFact`, `describeMarketFactSource`, `describeShockAlso(shocks, purchases)`) | `lib/utils/monthNoteNarrative.ts` | 10 · 11, 12 |
 | C13 | `MonthNote`, `MonthNoteMarketFact` | `types/monthNote.ts` | 11 · 12, 13, 14 |
 | C14 | `monthNoteRef(userId, periodKey)`, `readMonthNote`, `writeMonthNote(note, periodKey)`; the store `monthNotes/{uid}/months/{period}`; extended by 12 (`editMonthNote`, `removeMonthNote`, `restoreMonthNote`, `MonthNoteNotFoundError`) | `lib/server/monthNoteStore.ts` | 11 · 12 |
 | C15 | `formatMonthShockForPrompt`, `formatMarketFactRequest`, `readMonthNoteProse`, `readMarketFactText`, `newsDomainOf` | `lib/utils/monthNoteText.ts` | 11 |

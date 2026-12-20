@@ -4,7 +4,8 @@
 > sentences, the meter's `marketByAsset`) and ESP-06 (the export of `fetchExpenses`). Feeds ESP-12 (edit, remove,
 > restore), ESP-13 and ESP-14 (the surfaces). Adds contracts C13 (`types/monthNote.ts`), C14
 > (`lib/server/monthNoteStore.ts`), C15 (`lib/utils/monthNoteText.ts`). Written on 2026-12-05; every `file:line`
-> is cited @ a17ae44d (the function's name is the anchor). Owner's point 7; decisions 37, 49, 50, 56, 57, 58, 60, 125.
+> is cited @ a17ae44d (the function's name is the anchor). Owner's point 7; decisions 37, 49, 50, 56, 57, 58, 60, 125,
+> 154 (the house bought, added on 2026-12-20).
 
 ## 1. The problem today (evidence on the code)
 
@@ -45,6 +46,9 @@
   mirror copies `dailySnapshots` from production through `PER_USER_MONTH_DOCS` (`scripts/mirrorCollections.ts`, 13);
   `budgetHistory` sits in `TOUR_ONLY_DOCS` (19), written during a tour and only removed by `mirror:remove`. Both
   lists are held by `__tests__/mirrorCollections.test.ts` (13–19: every `match /X/{userId}` must be listed).
+- **Nothing says that a house was BOUGHT.** `lib/utils/monthShock.ts › measureProperties` leaves out a property born
+  or financed in the month (it is no revaluation) and the result keeps no trace of it: the note of a month of deed
+  would tell the notary's costs and never the house, and the model could only guess it from the categories' names.
 - **«A new cron is written in four places»** (doc/guide/server.md:21–23): `vercel.json` with its test,
   README.md § Deployment, SETUP.md § Step 5, DOCKER.md § Cron Jobs.
 - **A script that touches production asks nothing interactively**: a dry run by default, `--yes` to act
@@ -81,6 +85,10 @@ around a fact found on the web, with its source. A command writes the note of on
    and — without `replace` — a month that already has a note. Proof: R5.
 10. A client reads its own account's notes and writes none. Proof: the rules block and `__tests__/mirrorCollections.test.ts` green; phase B.
 11. The server's Driver reads `pensionReturnStartMonth` as Storico does. Proof: U5.
+12. In a month with a jolt, a house bought with a mortgage in that month is named by code, first in the line «Nello
+    stesso mese: acquisto di Casa nuova; …», and is among the facts the model receives; a deposit alone, a second
+    loan on a house already owned and a house typed in by hand are no purchase; a purchase with no jolt writes no
+    note. Proof: U4, U6, S1.
 
 ## 3. Decisions
 
@@ -89,7 +97,8 @@ dall'AI», editable and removable: a written exception to «the AI proposes, the
 checks reject leaves only the code's line, with no AI label) · 50 (demo, AI off: nothing at all) · 56 (the market
 sentence is placed by code — «È il mese in cui …» —, a coincidence and never a cause; dropped without a reliable
 source) · 57 (a line «Fonte: <dominio>» under it) · 58 (up to two searches, a news allowlist, about 0,10 $ a
-market note) · 60 (a manual `npm run` command for one closed month: a probe that spends, on his yes each time).
+market note) · 60 (a manual `npm run` command for one closed month: a probe that spends, on his yes each time) · 154
+(a house bought in the month is said by code, in the line «Nello stesso mese»).
 
 **Adopted, reversible** (declared in the index § 4):
 - (a) Fifth cron `/api/cron/month-notes` at `0 21 * * *` UTC (the same Italian day, an hour after the review).
@@ -113,6 +122,10 @@ market note) · 60 (a manual `npm run` command for one closed month: a probe tha
 - (k) The manual command calls the app's route over HTTP (the same code as the cron); it imports no server module.
 - (l) `fetchSettings` returns `pensionReturnStartMonth`: the Assistente's Driver changes with it, to Storico's.
 - (m) The cron stops claiming after 200 s; an account left out on the third day has no note for that month.
+- (n) A purchase is told only on a certain sign: a loan financing the house born in the month, its value at least
+  doubled, a transfer onto it in the month or the twelve before. A house paid with no mortgage reads like a deposit in
+  the rows, so it is not told: silence, never a wrong «acquisto». No amount in the line, and no note for a purchase
+  alone (it is a fact beside the jolts, not a sixth jolt).
 
 **Overturned while writing** (my own earlier plan): the facts are not read through `buildAssistantMonthContext`
 (its bundle carries the top 5 expenses and today's holdings, not the month's full rows nor each instrument's
@@ -166,7 +179,7 @@ export interface MonthNoteMarketFact {
   sourceDomain: string;
 }
 
-export type MonthNoteFacts = Pick<MonthShockResult, 'year' | 'month' | 'netWorth' | 'shocks' | 'parts'>;
+export type MonthNoteFacts = Pick<MonthShockResult, 'year' | 'month' | 'netWorth' | 'shocks' | 'purchases' | 'parts'>;
 
 /** `monthNotes/{ownerUid}/months/{yyyy-mm}` — written by the server only (the job; the edit route). */
 export interface MonthNote {
@@ -228,6 +241,7 @@ export const MONTH_NOTE_SYSTEM = `Scrivi una nota breve su un mese del patrimoni
 Regole:
 - Da una a tre frasi in italiano, in tutto al massimo ${MONTH_NOTE_MAX_CHARS} caratteri. Dai del tu.
 - Nessuna cifra: né importi, né percentuali, né date o anni in cifre. Le cifre le stampa l'app sopra la tua nota.
+- Se tra i fatti c'è l'acquisto di un immobile, nominalo: è ciò che si ricorderà di quel mese.
 - Non ripetere la prima riga: aggiungi ciò che lega i fatti tra loro — che cosa ha pesato di più, che cosa ha compensato, che cosa è rimasto fermo.
 - Non dire PERCHÉ i mercati si sono mossi e non nominare eventi del mondo (politica, banche centrali, guerre, dazi, inflazione): l'app non li misura.
 - Nessun consiglio, nessun giudizio su chi legge.
@@ -252,7 +266,7 @@ export function formatMonthShockForPrompt(result: MonthShockResult): string {
   ];
   const detail = primary ? describeShockDetail(primary) : null;
   if (detail) lines.push(`Dettaglio: ${detail}`);
-  const also = describeShockAlso(result.shocks);
+  const also = describeShockAlso(result.shocks, result.purchases);
   if (also) lines.push(also);
   lines.push(
     `Le parti del mese: risparmio ${formatSignedEuro(parts.savings)}; mercati ${formatSignedEuro(parts.market)}; imposte ${formatSignedEuro(-parts.taxes)}; previdenza ${formatSignedEuro(parts.pension)}; capitale delle rate ${formatSignedEuro(parts.debtPrincipal)}; immobili ${formatSignedEuro(parts.properties)}; non spiegato ${formatSignedEuro(parts.unexplained)}`,
@@ -299,7 +313,62 @@ export function newsDomainOf(url: string): string | null {
 }
 ```
 
-`lib/utils/monthNoteNarrative.ts` (C12, from ESP-10) gains two sentences:
+`lib/utils/monthShock.ts` (C11, from ESP-10) gains the month's purchases — a fact beside the jolts, which changes
+none of them:
+
+```ts
+/** A house bought in the month is worth at least this many times what it was: a deposit before, the price after. */
+export const SHOCK_PURCHASE_MIN_RISE = 2;
+
+export interface MonthPurchase {
+  assetId: string;
+  name: string;
+}
+
+// MonthShockResult gains, after `shocks`:
+  /** The houses bought in the month with a mortgage; empty when the month was not read. No jolt of their own. */
+  purchases: MonthPurchase[];
+
+/**
+ * The houses bought in the month, on a certain sign only: a loan financing the house born between the two photos,
+ * its value at least doubled (a loan for works on a house already owned is no purchase), and a transfer onto it in
+ * the month or the twelve before (a house typed in by hand with its mortgage has none). One paid with no loan
+ * reads like a deposit, and is not told.
+ */
+function purchasesOf(input: MonthShockInput, index: number, heldRows: readonly Expense[]): MonthPurchase[] {
+  const [before, after] = [rowsById(input.previous.byAsset), rowsById(input.current.byAsset)];
+  const rows = [...heldRows, ...input.expenses.filter((row) => indexOfRow(row) < index)];
+  const isPaidInto = (assetId: string) =>
+    rows.some((row) => row.type === 'transfer' && appliedBalanceEffectsOf(row).some((effect) => effect.assetId === assetId && effect.delta > 0));
+  // A loan's row is negative in a snapshot: born = nothing owed before, something after.
+  const isLoanBorn = (assetId: string) =>
+    input.assets.some((asset) => isLoanAsset(asset) && asset.financedAssetId === assetId && (before.get(asset.id)?.totalValue ?? 0) >= 0 && (after.get(asset.id)?.totalValue ?? 0) < 0);
+  return input.assets
+    .filter((asset) => asset.type === 'realestate')
+    .filter(({ id }) => {
+      const value = grossOf(after.get(id));
+      return value > 0 && value >= SHOCK_PURCHASE_MIN_RISE * grossOf(before.get(id)) && isLoanBorn(id) && isPaidInto(id);
+    })
+    .map(({ id, name }) => ({ assetId: id, name }));
+}
+```
+
+In `detectMonthShocks`, `base` carries `purchases: []` (what the three `skipped` returns give) and the last return
+adds `purchases: purchasesOf(input, index, heldRows)`. `heldRows` follows the photos: a deed typed after its month's
+photo is told in the month whose photo first holds it, as a sale is.
+
+`lib/utils/monthNoteNarrative.ts` (C12, from ESP-10): `describeShockAlso` takes the purchases, told first (no gender,
+decision 150):
+
+```ts
+/** What else the month held — the houses bought, then the other jolts — in one sentence; null when there is nothing. */
+export function describeShockAlso(shocks: readonly MonthShock[], purchases: readonly MonthPurchase[] = []): string | null {
+  const clauses = [...purchases.map((purchase) => `acquisto di ${purchase.name}`), ...shocks.slice(1).map(describeShockClause)];
+  return clauses.length > 0 ? `Nello stesso mese: ${clauses.join('; ')}.` : null;
+}
+```
+
+and it gains two sentences:
 
 ```ts
 /** The market sentence, placed by code around the fact the press reported: a coincidence, never a cause. */
@@ -564,7 +633,7 @@ export async function writeMonthNoteFor(
   const note: MonthNote = {
     userId, year: period.year, month: period.month,
     origin: prose ? 'ai' : 'app',
-    facts: { year: result.year, month: result.month, netWorth: result.netWorth, shocks: result.shocks, parts: result.parts },
+    facts: { year: result.year, month: result.month, netWorth: result.netWorth, shocks: result.shocks, purchases: result.purchases, parts: result.parts },
     text: prose?.text ?? null,
     marketFact,
     model: prose?.model ?? null,
@@ -795,10 +864,11 @@ probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. I
 | U1 | monthNoteSchedule (new) | days 1–3 → the closed month, `isLastAttempt` on day 3 only; day 4 → null; 2 January → December of the year before; `isClosedMonth`: last month true, the running month false, «2026-13» false | `isLastAttempt` on day 2 |
 | U2 | monthNoteText (new) | `readMonthNoteProse`: a clean text kept with its whitespace folded; rejected: empty, 401 characters, «il 3% in più», «**forte**», «vedi https://…», «colpa dei dazi», «la BCE» | drop the digit test |
 | U3 | monthNoteText | `readMarketFactText`: «le borse sono scese dopo l'annuncio di nuovi dazi americani.» kept without its full stop for `down`, rejected for `up`; rejected: `NESSUNO`, 14 and 111 characters, a digit, «il tuo portafoglio»; a clause holding «persone» kept for `up` and one holding «salienti» kept for `down`, «le borse hanno perso terreno per i timori sui dazi» rejected for `up`; `newsDomainOf`: `https://www.reuters.com/x` → `reuters.com`, `https://it.reuters.com/x` → `reuters.com`, `https://notreuters.com/x` → null, `reuters.com.evil.io` → null, a non-URL → null | match the domain with `includes` |
-| U4 | monthNoteText | `formatMonthShockForPrompt` of the `deed` and `two-jolts` stories (`__tests__/fixtures/monthShockStories.ts`): the month, the headline, the detail, «Nello stesso mese», the seven parts; `formatMarketFactRequest(2027, 2, 'down')` names «dal 1 al 28 febbraio 2027» and «scesi». In `__tests__/monthNoteNarrative.test.ts`: `describeMarketFact`, `describeMarketFactSource` | print `parts.taxes` unsigned-positive |
+| U4 | monthNoteText | `formatMonthShockForPrompt` of the `deed` and `two-jolts` stories (`__tests__/fixtures/monthShockStories.ts`): the month, the headline, the detail, «Nello stesso mese», the seven parts; of `purchase-with-costs`: «acquisto di Casa nuova»; `formatMarketFactRequest(2027, 2, 'down')` names «dal 1 al 28 febbraio 2027» and «scesi». In `__tests__/monthNoteNarrative.test.ts`: `describeMarketFact`, `describeMarketFactSource` | print `parts.taxes` unsigned-positive |
+| U6 | monthShock, monthNoteNarrative | `purchases`: the `purchase` story with the deed's costs among its rows (a new story `purchase-with-costs`) → «Casa nuova» beside a `spending` jolt; the `purchase` story alone → «Casa nuova», `shocks: []`; empty for: a deposit alone (a transfer onto a new house, no loan), a loan born on a house already owned (value up by less than double), a house and its mortgage typed in with no transfer, the `sale`, a `gap` month. `describeShockAlso`: a purchase alone, a purchase before a second jolt, none → as today | drop, one at a time: the loan, the doubling, the transfer; tell the jolts first |
 | U5 | assistantMonthContextService | `fetchSettings` returns the stored `pensionReturnStartMonth` | drop the field |
 | M1 | monthNoteModel (new; SDK mocked as `__tests__/spendingReviewEmailService.test.ts`, 22–37) | prose: the request carries `MONTH_NOTE_MODEL`, the beta, `fallbacks`, no tools, the system and the user turn; a clean `end_turn` → `{ text, model }`; `refusal`, `max_tokens`, a text with a digit, a throw → null. Fact: the request carries ONE tool with `allowed_domains` equal to the allowlist and `max_uses` 2; text blocks with a `web_search_result_location` citation on `reuters.com` → the fact; the same with a citation on another host → null; no citation → null; `pause_turn` → null; a throw → null; a text block BEFORE the last `web_search_tool_result` («Cerco notizie…») is not read, nor is its citation; each answer logs one `[month-note] usage:` line | read the citation of any host |
-| S1 | monthNoteService (new; the reader and the model mocked) | `quiet` for a month with no jolt: no model call, no write | call the model before the jolt test |
+| S1 | monthNoteService (new; the reader and the model mocked) | `quiet` for a month with no jolt: no model call, no write; the same for the `purchase` story (a purchase and no jolt) | call the model before the jolt test |
 | S2 | monthNoteService | a `deed` month → `written`, the stored note has `origin: 'ai'`, the facts, the text, `marketFact: null`, `model`; the market lookup is never called | search the web for a spending month |
 | S3 | monthNoteService | the prose null: `isLastAttempt: false` → `retry`, nothing written; `true` → `written-app`, `origin: 'app'`, `text: null`, `model: null`, no market lookup even for a market month | write the `'app'` note on the first day |
 | S4 | monthNoteService | a `market-fall` month → the lookup called once with (`year`, `month`, `'down'`) and its fact stored; `createMarketFactLookup` asks the model once for two accounts of the same month and direction, twice for two directions | key the cache by month alone |
@@ -857,7 +927,9 @@ The `usage` log line is part of this spec (§ 4.3, the `console.info` after each
 
 ## 9. Documentation
 
-- `doc/guide/nota-ai.md` — § Il lavoro: the cron, the gates (days, AI off, demo), the ledger kind, the three
+- `doc/guide/nota-ai.md` — § La regola: the purchases (the three signs, no jolt of their own, the line they open);
+  § Per-page blind spots: a house paid with no mortgage, one whose deposits passed half of the price and one paid
+  whole by the mortgage with no transfer are not told as bought. § Il lavoro: the cron, the gates (days, AI off, demo), the ledger kind, the three
   attempts and the `'app'` note, the two calls with their prompts' rules and their checks, the allowlist, the
   shared market fact, the 200 s budget, the store and its type, the manual command, the cost per note (estimate
   until F writes the measured one); § Per-page blind spots: a quiet month leaves a ledger row and no document; an
@@ -898,7 +970,7 @@ The `usage` log line is part of this spec (§ 4.3, the `console.info` after each
 
 Model: **Opus 5.5**, effort **medium** — an L spec: a new cron, a new store with its rules, three shared
 contracts (C13–C15), a model surface with web search and untrusted output, and a written exception to a repo
-rule. Estimated size: L (9 new source files and 6 new test files, 8 touched, 5 documents of deployment, 17 tests).
+rule. Estimated size: L (9 new source files and 6 new test files, 9 touched, 5 documents of deployment, 18 tests).
 
 Oltre ai passi del comando, questa spec chiede:
 
@@ -908,7 +980,7 @@ cron della revisione delle spese) e l'intestazione di lib/constants/aiModels.ts 
 codice in quei domini; leggi app/api/cron/spending-review/route.ts e
 lib/server/spendingReviewEmailService.ts come modelli.
 
-Implementa la spec così com'è scritta, nell'ordine: il puro (§ 4.1; U1–U4), fetchSettings e gli
+Implementa la spec così com'è scritta, nell'ordine: il puro (§ 4.1; U1–U4, U6), fetchSettings e gli
 export (§ 4.2; U5), il lettore (S5), il modello (§ 4.3; M1), l'archivio e il servizio (§ 4.4;
 S1–S4), la route (§ 4.5; R1–R5), il comando (§ 4.6), regole, mirror e i quattro posti del cron (§
 4.7; V1), i documenti del § 9 e la riga 11 di doc/esperienza/README.md § 6 a `merged`. OGNI test del
