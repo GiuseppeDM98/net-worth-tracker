@@ -47,6 +47,8 @@ export const SHOCK_MIN_HISTORY_MONTHS = 3;
 /** A named part (an instrument, a category) is printed only when it is at least this share of its jolt. */
 export const SHOCK_DETAIL_MIN_SHARE = 0.25;
 export const SHOCK_MAX_PER_MONTH = 3;
+/** A house bought in the month is worth at least this many times what it was: a deposit before, the price after. */
+export const SHOCK_PURCHASE_MIN_RISE = 2;
 
 export type MonthShockKind = 'market' | 'spending' | 'income' | 'property' | 'unexplained';
 
@@ -100,6 +102,11 @@ export interface UnexplainedShock {
 
 export type MonthShock = MarketShock | FlowShock | PropertyShock | UnexplainedShock;
 
+export interface MonthPurchase {
+  assetId: string;
+  name: string;
+}
+
 /**
  * The month's change, part by part: the seven add up to `delta` (taxes are subtracted). `market` is the
  * Driver's but for a property revalued through its price, which is among the `properties`. `savings` and `debtPrincipal`
@@ -143,7 +150,15 @@ export interface MonthShockResult {
   netWorth: { start: number; end: number; delta: number };
   /** Largest first, at most `SHOCK_MAX_PER_MONTH`; empty for an ordinary month. */
   shocks: MonthShock[];
+  /** The houses bought in the month with a mortgage; empty when the month was not read. No jolt of their own. */
+  purchases: MonthPurchase[];
   parts: MonthShockParts;
+  /** False on a pair with no instrument rows: `parts.market` is then the residual of the month, not a measure. */
+  isMarketMeasured: boolean;
+  /** False when the month could not be read for what no row explains: `parts.unexplained` then says nothing. */
+  isRestRead: boolean;
+  /** Signed euros of the rows the photos hold in another month than their date: `parts.savings` has them, the flows do not. */
+  rowsShift: number;
 }
 
 type SnapshotRow = MonthlySnapshot['byAsset'][number];
@@ -492,6 +507,30 @@ function gapsOf(input: MonthShockInput, index: number): PhotoGaps {
   return gaps;
 }
 
+/**
+ * The houses bought in the month, on a certain sign only: a loan financing the house born between the two photos,
+ * its value at least doubled (a loan for works on a house already owned is no purchase), and a transfer onto it in
+ * the month or the twelve before (a house typed in by hand with its mortgage has none). One paid with no loan
+ * reads like a deposit, and is not told; nor is any when a photo lists no asset, where every house looks new.
+ */
+function purchasesOf(input: MonthShockInput, index: number, heldRows: readonly Expense[]): MonthPurchase[] {
+  if (!input.marketByAsset) return [];
+  const [before, after] = [rowsById(input.previous.byAsset), rowsById(input.current.byAsset)];
+  const rows = [...heldRows, ...input.expenses.filter((row) => indexOfRow(row) < index)];
+  const isPaidInto = (assetId: string) =>
+    rows.some((row) => row.type === 'transfer' && appliedBalanceEffectsOf(row).some((effect) => effect.assetId === assetId && effect.delta > 0));
+  // A loan's row is negative in a snapshot: born = nothing owed before, something after.
+  const isLoanBorn = (assetId: string) =>
+    input.assets.some((asset) => isLoanAsset(asset) && asset.financedAssetId === assetId && (before.get(asset.id)?.totalValue ?? 0) >= 0 && (after.get(asset.id)?.totalValue ?? 0) < 0);
+  return input.assets
+    .filter((asset) => asset.type === 'realestate')
+    .filter(({ id }) => {
+      const value = grossOf(after.get(id));
+      return value > 0 && value >= SHOCK_PURCHASE_MIN_RISE * grossOf(before.get(id)) && isLoanBorn(id) && isPaidInto(id);
+    })
+    .map(({ id, name }) => ({ assetId: id, name }));
+}
+
 /** Where to look: the accounts, the loans and the properties are one place, what neither the funds nor the instruments hold. */
 function whereOf(unexplained: number, pension: number, holdings: number): UnexplainedShock['where'] {
   const places: [UnexplainedShock['where'], number][] = [
@@ -548,7 +587,7 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
     savings: drivers.netSavings + shifted, market: drivers.market - propertiesMarket, taxes: drivers.taxes, pension: drivers.pensionContributions,
     debtPrincipal, properties, unexplained,
   };
-  const base = { year: input.year, month: input.month, netWorth, parts };
+  const base = { year: input.year, month: input.month, netWorth, purchases: [], parts, isMarketMeasured: drivers.isMarketMeasured, isRestRead, rowsShift: shifted };
 
   const isPair = monthIndexOf(current.year, current.month) === index && monthIndexOf(previous.year, previous.month) === index - 1;
   if (!isPair) return { ...base, skipped: 'gap', shocks: [] };
@@ -579,5 +618,5 @@ export function detectMonthShocks(input: MonthShockInput): MonthShockResult {
   }
 
   shocks.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
-  return { ...base, skipped: null, shocks: shocks.slice(0, SHOCK_MAX_PER_MONTH) };
+  return { ...base, skipped: null, shocks: shocks.slice(0, SHOCK_MAX_PER_MONTH), purchases: purchasesOf(input, index, heldRows) };
 }

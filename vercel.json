@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/spending-review",
       "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/month-notes",
+      "schedule": "0 21 * * *"
     }
   ]
 }

@@ -79,7 +79,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `lib/server/emailDeliveries.ts`): a run CLAIMS (`status: 'sending'`, a transaction that reads before it writes),
   SENDS, CONFIRMS (`'sent'`). A send that throws, or one with nothing to send (no snapshot), RELEASES the claim for
   the next run; a confirm that fails after the email went out does NOT release — the email would leave twice the
-  same day. A claim older than `EMAIL_CLAIM_STALE_MS` (30 minutes) is a crashed run and can be claimed again.
+  same day. A claim older than `EMAIL_CLAIM_STALE_MS` (30 minutes) is a crashed run and can be claimed again. The kinds:
+  `monthly`, `yearly`, `spending-review` and, since 2026-12-20, `month-note`, which is no email (doc/guide/nota-ai.md).
 - **The window is the period's Italian bounds**: `buildPeriodEmailData` and `emailPeriodComparison` read expenses and
   dividends from `getItalyMonthBoundsUtc(year, startMonth).start` to `getItalyMonthBoundsUtc(year, month).end` — a
   row dated 1 November 00:00 in Rome is November's, one dated 31 October 23:30 is October's, in every zone the

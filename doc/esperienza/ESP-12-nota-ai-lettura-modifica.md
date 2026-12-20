@@ -127,7 +127,7 @@ export interface MonthNoteView {
   also: string | null;
   /** The model's text with the market sentence, or the user's rewrite; null for an untouched `'app'` note. */
   body: string | null;
-  /** «Fonte: reuters.com» while the body carries the market sentence. */
+  /** «Fonte: cnbc.com» while the body carries the market sentence. */
   source: { label: string; url: string } | null;
 }
 
@@ -172,7 +172,7 @@ export function toMonthNoteView(note: MonthNote): MonthNoteView | null {
     accented: note.origin === 'ai' && note.editedText === undefined,
     headline,
     detail: describeShockDetail(primary),
-    also: describeShockAlso(note.facts.shocks),
+    also: describeShockAlso(note.facts.shocks, note.facts.purchases),
     body,
     source: keepsSource ? { label: describeMarketFactSource(fact.sourceDomain), url: fact.sourceUrl } : null,
   };
@@ -521,7 +521,7 @@ export function useMonthNoteActions(ownerId: string | undefined, uid: string | u
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | monthNoteView (new) | an `'ai'` note of the `market-fall` story with a text and a fact: every field of the view, the body «<testo> È il mese in cui <fatto>.», the source label and URL, `accented: true`; `monthNoteEditSeed` equals the body | join the body without the market sentence |
+| U1 | monthNoteView (new) | an `'ai'` note of the `market-fall` story with a text and a fact: every field of the view, the body «<testo> È il mese in cui <fatto>.», the source label and URL, `accented: true`; `monthNoteEditSeed` equals the body; a note whose facts hold a purchase → `also` opens with «Nello stesso mese: acquisto di Casa nuova» | join the body without the market sentence |
 | U2 | monthNoteView | edited keeping the market sentence → the user's text, the source kept, «Scritta dall'AI, rivista», `accented: false`, `origin: 'ai'`; edited dropping it → `source: null` | keep the source whenever `marketFact` exists |
 | U3 | monthNoteView | an `'app'` note → «Rilevato dall'app», `body: null`, not accented, seed `''`; edited → its eyebrow and the text | accent the `'app'` note |
 | U4 | monthNoteView | a removed note → null; `visibleMonthNotes` drops it and sorts newest first across years; `monthNoteViewOf` finds a month and misses another; `applyMonthNoteEdit`, `applyMonthNoteRemoval` (remove, then restore gives back a note with no `removedAt` key) leave the other months untouched | sort oldest first |
@@ -560,8 +560,8 @@ until ESP-13. PR `develop` → `main` at the end of this spec.
 - `doc/guide/nota-ai.md` — § Leggere e cambiare una nota: the view (what is code, what is the model's, what the
   user rewrites), the four eyebrows and the accent, the source that follows its sentence, the soft removal and
   its undo, the route and who may call it, the query key and its persistence; blind spots: a co-owner's removal
-  shows after the reread; with the AI switched off the route refuses (the flag is read on the server in two
-  places, the cron and this route); a removed note comes back only from the toast, for ten seconds; an edit never touches the headline; a removed month is never written again by the job.
+  shows after the reread; with the AI switched off the route refuses (the flag is read on the server by
+  the cron, this route and the yearly email's invite); a removed note comes back only from the toast, for ten seconds; an edit never touches the headline; a removed month is never written again by the job.
 - DESIGN.md and `.impeccable/design.json` — § 4.5.
 - `doc/guide/assistente.md` (488) and `doc/guide/assistente-risposta.md` (38) — after «never listed under the
   answer»: «(the month note is the one exception: a «Fonte: <dominio>» line under its market sentence,

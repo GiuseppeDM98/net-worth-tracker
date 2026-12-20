@@ -4,7 +4,7 @@
 
 ## Files
 
-- **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review}/route.ts`, `/api/portfolio/snapshot`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
+- **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review,month-notes}/route.ts`, `/api/portfolio/snapshot`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
 
 ## Server Layer and API Authorization
 - **A route that writes, or calls the model, refuses the demo with `assertNotDemo(decodedToken, ownerUserId?)`**
@@ -20,10 +20,11 @@
   `decodedToken.uid`; viewer-scoped routes (sharing management) just read the token uid.
 - Server-owned materialized docs are mutated only via a private authenticated route; cron routes use `CRON_SECRET`, and
   `/api/portfolio/snapshot` must keep accepting `cronSecret`.
-- **Four crons** (`vercel.json`, held by `__tests__/vercelConfig.test.ts`): `/api/cron/monthly-snapshot` and
+- **Five crons** (`vercel.json`, held by `__tests__/vercelConfig.test.ts`): `/api/cron/monthly-snapshot` and
   `/api/cron/daily-dividend-processing` at `0 18 * * *` UTC, `/api/cron/periodic-emails` at `0 19 * * *` (2026-11-28,
   an hour later, the same Italian day; doc/guide/email-pdf.md), `/api/cron/spending-review` at `0 20 * * *`
-  (2026-11-29, one cron per email family in its own hour). The snapshot, the emails' and the review's routes declare
+  (2026-11-29, one cron per email family in its own hour), `/api/cron/month-notes` at `0 21 * * *` (2026-12-20, the AI's
+  note on a month's jolts, no email: doc/guide/nota-ai.md). All but the dividends' routes declare
   `export const maxDuration = 300;`, read from their SOURCE by the test (importing a cron route drags its whole module
   graph). The snapshot cron sends no email since that day. **A new cron is written in four places** (2026-11-29):
   `vercel.json` with its test, README.md § Deployment, SETUP.md § Step 5 (the JSON and its list) and DOCKER.md § Cron
@@ -92,13 +93,15 @@
 
 - **The snapshot cron also refreshes the shared rate cache, and it cannot fail it** (2026-12-07): after the
   snapshots, `refreshBtpYieldIfStale` (the ten-year BTP's monthly yield, the ECB Data Portal, no key —
-  doc/guide/rendimenti.md § the risk-free rate of a period), in its own `try/catch` with a log line. No fifth cron: the series moves once a month. `GET /api/benchmarks/btp-yield`
+  doc/guide/rendimenti.md § the risk-free rate of a period), in its own `try/catch` with a log line. No cron of its own: the series moves once a month. `GET /api/benchmarks/btp-yield`
   reads `ecb-rate-cache/italy-10y` for any signed-in user and never calls the portal; the collection's rule
   (`read: isAuthenticated(); write: false`) already covered the document.
 - **The emails' cron walks the accounts one after the other** (2026-11-28): inside 300 s, for the accounts there are;
   only one account's two comments of 1 January run side by side. Parallel per account is out of scope until the
   accounts outgrow the minutes. The spending review's cron (2026-11-29) does the same: one model request per account,
-  one after the other, inside its own 300 s.
+  one after the other, inside its own 300 s. The month notes' cron (2026-12-20) may make two requests per account: it
+  stops claiming after 200 s. It reads `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` on the server, as the yearly email's invite does (`readBudgetReviewInviteYear`), and its POST
+  (`npm run month-note`) answers a development server only, 404 elsewhere, before the secret is read.
 - **The ESM-only trap and the audit count are in `CLAUDE.md` § Known Issues, the Vercel region in § Data & Integrations**: the functions
   in `fra1` beside Firestore in `eur3` (held by `__tests__/vercelConfig.test.ts`), the `ERR_REQUIRE_ESM` of PR #436
   and its `overrides`, and the `npm audit` count; the advisories and their decisions are in `doc/guide/dipendenze.md`.

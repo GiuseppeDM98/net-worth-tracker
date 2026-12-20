@@ -7,7 +7,7 @@
 
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { cachedFormatCurrencyEUR, formatSignedPercentIt } from '@/lib/utils/formatters';
-import type { MonthShock, MonthShockDetail, MonthShockResult } from '@/lib/utils/monthShock';
+import type { MonthPurchase, MonthShock, MonthShockDetail, MonthShockResult } from '@/lib/utils/monthShock';
 
 const euro = (value: number) => cachedFormatCurrencyEUR(Math.abs(value), true);
 const listOf = (items: readonly string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`);
@@ -63,8 +63,18 @@ export function describeShockDetail(shock: MonthShock): string | null {
   }
 }
 
-/** The other jolts of the same month, in one sentence; null when the largest is alone. */
-export function describeShockAlso(shocks: readonly MonthShock[]): string | null {
-  const others = shocks.slice(1);
-  return others.length > 0 ? `Nello stesso mese: ${others.map(describeShockClause).join('; ')}.` : null;
+/** What else the month held — the houses bought, then the other jolts — in one sentence; null when there is nothing. */
+export function describeShockAlso(shocks: readonly MonthShock[], purchases: readonly MonthPurchase[] = []): string | null {
+  const clauses = [...purchases.map((purchase) => `acquisto di ${purchase.name}`), ...shocks.slice(1).map(describeShockClause)];
+  return clauses.length > 0 ? `Nello stesso mese: ${clauses.join('; ')}.` : null;
+}
+
+/** The market sentence, placed by code around the fact the press reported: a coincidence, never a cause. */
+export function describeMarketFact(fact: string): string {
+  return `È il mese in cui ${fact}.`;
+}
+
+/** «Fonte: ansa.it». */
+export function describeMarketFactSource(domain: string): string {
+  return `Fonte: ${domain}`;
 }

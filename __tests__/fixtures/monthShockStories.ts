@@ -208,6 +208,14 @@ const saleSpec = (): StorySpec => ({
   typed: { casa: 15000 - 50000, mutuo: -50000 },
 });
 
+/** A second house: 10.000 € of deposit in November, then 40.000 € of the account's and 100.000 € of a mortgage of 110.000 €. */
+export const purchaseSpec = (): StorySpec => ({
+  holdings: [...withHolding(household(), 'conto', { quantity: 90000 }), property('casa-nuova', 'Casa nuova', 10000), loan('mutuo-nuovo', 'Mutuo nuovo', 0, 'casa-nuova')],
+  history: [...historyOf(12), transferBetween('2026-11-20', 'conto', 'casa-nuova', 10000)],
+  rows: [...ordinaryMonth(DECEMBER), transferBetween('2026-12-16', 'conto', 'casa-nuova', 40000)],
+  typed: { 'casa-nuova': 100000, conto: 10000, 'mutuo-nuovo': 110000 },
+});
+
 const STORIES = {
   ordinary: () => buildStory({ rows: [spend('2026-12-10', 'Spesa', 1300), spend('2026-12-12', 'Bollette', 1300), EARNED], prices: { 'etf-mondo': 1.01, 'etf-europa': 1.01 } }),
   'market-fall': () => buildStory({ prices: ETF_FALL }),
@@ -241,13 +249,9 @@ const STORIES = {
   // A property typed as 1 × its value, as the form wrote it once: its revaluation is a PRICE move.
   'revaluation-by-price': () => buildStory({ holdings: withHolding(household(), 'casa', { quantity: 1, price: 130000 }), prices: { casa: 145 / 130 } }),
   'debt-corrected': () => buildStory({ typed: { mutuo: -20000 } }),
-  purchase: () =>
-    buildStory({
-      holdings: [...withHolding(household(), 'conto', { quantity: 90000 }), property('casa-nuova', 'Casa nuova', 10000), loan('mutuo-nuovo', 'Mutuo nuovo', 0, 'casa-nuova')],
-      history: [...historyOf(12), transferBetween('2026-11-20', 'conto', 'casa-nuova', 10000)],
-      rows: [...ordinaryMonth(DECEMBER), transferBetween('2026-12-16', 'conto', 'casa-nuova', 40000)],
-      typed: { 'casa-nuova': 100000, conto: 10000, 'mutuo-nuovo': 110000 },
-    }),
+  purchase: () => buildStory(purchaseSpec()),
+  // The same deed with its costs among the rows: a jolt of spending beside the house.
+  'purchase-with-costs': () => buildStory({ ...purchaseSpec(), rows: [...deedRows(), transferBetween('2026-12-16', 'conto', 'casa-nuova', 40000)] }),
   // A mortgage already open gives 50.000 € more, straight into the works.
   'mortgage-grown': () => buildStory({ typed: { casa: 50000, mutuo: 50000 } }),
   // A split of two for one, recorded as an adjustment: twice the units at half the price.

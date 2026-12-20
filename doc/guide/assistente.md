@@ -212,7 +212,8 @@ in doc/guide/assistente-contesto.md (split on 2026-12-17).
   `projectedValueAtDeadline` ship with `assumedAnnualReturn` and are labelled **projections** — a required pace without
   its return assumption cannot be audited, and a model without them multiplies contribution × months, ignoring
   compounding. Present only for goals with BOTH a target and a deadline; absent otherwise, never zero.
-- **THE PROPOSAL PROTOCOL: the AI never writes.** It emits ONE fenced ```goal-proposal block of pure JSON; the write
+- **THE PROPOSAL PROTOCOL: the AI never writes.** (The one exception, outside the Assistente: the month's note, written
+  unasked into its own labelled store, doc/guide/nota-ai.md.) It emits ONE fenced ```goal-proposal block of pure JSON; the write
   happens only on the user's Conferma, through `POST /api/goals` — or, since 2026-10-20, `PATCH /api/goals` when the
   block carries `goalId` (the id the OBIETTIVI block prints): the card reads «Modifica di un obiettivo», every row
   before → after, and the route rewrites that goal in place (`updateInvestmentGoal`, transactional, colour and creation
