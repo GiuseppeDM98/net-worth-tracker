@@ -201,7 +201,7 @@ RESEND_FROM_EMAIL=onboarding@resend.dev
 - `FIREBASE_SERVICE_ACCOUNT_KEY`: Paste the entire content of the downloaded JSON file
 - `CRON_SECRET`: Generate a random string (e.g., use `openssl rand -hex 32`)
 - `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS`: Set to `true` to enable dummy data generation in Settings page (for development, testing, or demo purposes). **Warning**: Test data is saved to the same Firebase collections as real data. You can delete all dummy data using the "Elimina Tutti i Dati Dummy" button in Settings. See [README.md](./README.md) for full feature documentation. **Recommended**: Keep `false` in production environments.
-- `ANTHROPIC_API_KEY` (optional): Enables AI-powered performance analysis. If omitted, the rest of the app still works normally.
+- `ANTHROPIC_API_KEY` (optional): Enables AI-powered performance analysis, the AI assistant and the month's note. If omitted, the rest of the app still works normally.
 - `NEXT_PUBLIC_PERSIST_QUERIES` (optional): `false` disables the persisted query cache (the pages then start from a skeleton on every load, as before 2026-09-29). Unset or any other value keeps it on. Build-time, like every `NEXT_PUBLIC_*` variable.
 - `RESEND_API_KEY` (optional): Enables monthly email summaries. Create a free API key at [resend.com/api-keys](https://resend.com/api-keys). If omitted, the email feature is silently disabled.
 - `RESEND_FROM_EMAIL` (optional): Sender address for monthly emails. Options:
@@ -591,6 +591,10 @@ The current `vercel.json` file contains:
     {
       "path": "/api/cron/spending-review",
       "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/month-notes",
+      "schedule": "0 21 * * *"
     }
   ]
 }
@@ -601,6 +605,7 @@ The current `vercel.json` file contains:
 - `/api/cron/daily-dividend-processing`: Scrapes recent dividends, creates matching cashflow entries when payment dates are reached, and schedules next bond coupons
 - `/api/cron/periodic-emails`: On the 1st (the 2nd and 3rd catch up) sends each account's monthly email for the month just closed, and on 1 January the yearly too, each period once (doc/guide/email-pdf.md)
 - `/api/cron/spending-review`: On the same days, the «Revisione delle spese» of the month just closed for each account that turned it on, once (doc/guide/email-pdf.md § Revisione delle spese)
+- `/api/cron/month-notes`: On the same days, the AI's note on the month just closed for each account whose month had a jolt, once; it calls the model, so it does nothing without `ANTHROPIC_API_KEY` (doc/guide/nota-ai.md § Il lavoro)
 - `schedule`: When to run (cron syntax format, UTC)
 
 #### Cron Schedule Format

@@ -189,7 +189,11 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 56. The market sentence has a fixed form laid by code, «È il mese in cui …» (coincidence, never cause); dropped
     when no reliable source confirms.
 57. A discreet line «Fonte: <dominio>» under it; a written exception to the Assistente's rule.
-58. Web search: up to two searches on an allowlist of news sites; about 0,10 $ per market note.
+58. Web search: up to two searches on an allowlist of news sites; about 0,10 $ per market note (measured: 0,06 $).
+155. (2026-12-20, narrows 58) `reuters.com` and `apnews.com` refuse the crawler and fail the whole search: off the list,
+    `euronews.com` on it.
+156. (2026-12-20, narrows 57) The source is the address the model writes under its sentence, kept only when the search
+    returned that very address and its site is on the list: the API's citations never came.
 60. A manual command for a month already closed (one month at a time): a probe that SPENDS, with the owner's yes
     each time.
 125. (2026-12-06, narrows 60) The manual command is local only: `npm run month-note` takes no `--url`, and the
@@ -231,7 +235,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     732: the risk-free reference of Rendimenti («Risk-free di riferimento», Allocazione) is 1.3 KB gz of the
     route's own code, the method note that scrolls inside itself 0.1 in the shared chunk (741.9 → 743.3). ESP-22 still cures the import and closes on ≤ 732 with the ceiling untouched;
     ESP-27 starts from 743.3. No other spec changes: the spending review's closing line and the ECB series ride
-    the snapshot cron (no fifth cron before ESP-11).
+    the snapshot cron (no cron of its own).
 145. (2026-12-06) A click on «Panoramica» inside the app stays immediate, as today: the page from the browser's
     copy, the server's answer bringing the figures up to date in silence. Only a document load waits for the HTML.
 
@@ -485,8 +489,8 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
 | 09 | Budget review, the invites (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-17; the owner's check in production done on 2026-12-19 |
-| 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19 · the rule has no caller yet; the splits of the same commit owe a look in production: Storico › Driver della crescita on a month with a split |
-| 11 | [The AI's note, written](ESP-11-nota-ai-scrittura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
+| 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19; the owner's check in production done on 2026-12-20 |
+| 11 | The AI's note, written (`git log -- doc/esperienza`) | Opus 5.5 · medium | L | merged on 2026-12-20 · owed to production, the owner's, in this order: (1) `npx firebase deploy --only firestore:rules` (additive: `monthNotes`), expected «released rules»; (2) the PR `develop` → `main`, which starts the fifth cron; (3) on 1 January 2027 after 23:00, the Vercel log of `/api/cron/month-notes`: one line `[cron] month-notes 2026-12: notes { written, quiet, skipped, errors, left }`, errors and left at 0 |
 | 12 | [The AI's note, read and changed](ESP-12-nota-ai-lettura-modifica.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
 | 13 | [The AI's note on Hall of Fame](ESP-13-nota-ai-hall-of-fame.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 4 decisioni |
 | 14 | [The AI's note on Storico](ESP-14-nota-ai-storico.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 17 rilievi, 1 decisione |
@@ -568,11 +572,11 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C8 | `fetchBudgetReviewInput(ownerUid, year): Promise<BudgetReviewInput>`; `markBudgetReviewed(ownerUid, year)` | `lib/server/budgetReviewService.ts` | 06 · 07 |
 | C9 | `AssistantMode` `'budget_review'`, `AssistantBudgetReview`, `AssistantBudgetReviewCard`; `buildBudgetReviewTable(review, comments)`, `keepBudgetReviewComment(text, proposal, year)`; extended by 08 (`AssistantProposalState.amount`, the outcome key `budget:N`) | `types/assistant.ts`, `lib/utils/budgetReviewAnswer.ts` | 07 · 08, 09 |
 | C10 | `BUDGET_REVIEW_HREF`, `budgetReviewPrompt(year)`, `budgetReviewRoute(year)`, `hasExpenseBudget(items)` | `lib/utils/budgetReviewInvite.ts` | 09 |
-| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset`; extended by 11 (`purchases: MonthPurchase[]` in the result) | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
+| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset`; extended by 11 (`purchases: MonthPurchase[]`, `isMarketMeasured`, `isRestRead`, `rowsShift` in the result) | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
 | C12 | `describeShockHeadline`, `describeShockClause`, `describeShockDetail`, `describeShockAlso`, `describeShockMonth`; extended by 11 (`describeMarketFact`, `describeMarketFactSource`, `describeShockAlso(shocks, purchases)`) | `lib/utils/monthNoteNarrative.ts` | 10 · 11, 12 |
 | C13 | `MonthNote`, `MonthNoteMarketFact` | `types/monthNote.ts` | 11 · 12, 13, 14 |
 | C14 | `monthNoteRef(userId, periodKey)`, `readMonthNote`, `writeMonthNote(note, periodKey)`; the store `monthNotes/{uid}/months/{period}`; extended by 12 (`editMonthNote`, `removeMonthNote`, `restoreMonthNote`, `MonthNoteNotFoundError`) | `lib/server/monthNoteStore.ts` | 11 · 12 |
-| C15 | `formatMonthShockForPrompt`, `formatMarketFactRequest`, `readMonthNoteProse`, `readMarketFactText`, `newsDomainOf` | `lib/utils/monthNoteText.ts` | 11 |
+| C15 | `formatMonthShockForPrompt`, `formatMarketFactRequest`, `readMonthNoteProse(raw, names)`, `namesIn`, `readMarketFactText`, `readMarketFactAnswer`, `marketFactDirection`, `newsDomainOf` | `lib/utils/monthNoteText.ts` | 11 |
 | C16 | `MonthNoteView` (with `origin`), `toMonthNoteView`, `visibleMonthNotes`, `monthNoteViewOf(views, year, month)`, `monthNoteEditSeed(note)`, `isMonthNotesShown(isDemo, flag?)`; `describeMonthNoteName(view: Pick<MonthNoteView, 'origin' \| 'period'>)`, `describeMonthNotesEyebrow(count)`; `MONTH_NOTE_EDIT_MAX_CHARS = 600`, `applyMonthNoteEdit`, `applyMonthNoteRemoval` | `lib/utils/monthNoteView.ts` | 12 · 13, 14 |
 | C17 | `useMonthNotes(ownerId, shown)`, `useMonthNoteActions(ownerId, uid): MonthNoteActions`; a write patches the cached list, then invalidates | `lib/hooks/useMonthNotes.ts` | 12 · 13, 14 |
 | C18 | `MonthNoteDialog` (one `ResponsiveModal`, the reading and the edit; it keeps its view until the exit has played) | `components/month-notes/MonthNoteDialog.tsx` | 12 · 13, 14, 28 |
@@ -661,7 +665,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 11–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 12–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 
@@ -673,7 +677,7 @@ served ESP-01…09 and 22; `git log -- doc/esperienza/`):
 - **the contracts C1–C47 are searched only in the files of the spec's commit**: in the rest of the repository those
   letters are SVG paths and test names older than the series;
 - **a Firestore rule is published by hand**, the additive one before the deploy of the code (`npx firebase deploy --only
-  firestore:rules`): only ESP-11 carries one, with the fifth cron of `vercel.json`; a new cron is written in four places
+  firestore:rules`): only ESP-11 carried one, with the fifth cron of `vercel.json`; a new cron is written in four places
   (`doc/guide/server.md`);
 - **a rollback flag on in production** (`NEXT_PUBLIC_SERVER_SESSION=false` for 35 and 36,
   `NEXT_PUBLIC_PERSIST_QUERIES=false` for 34) means the spec is not in service: its row of § 6 says so;

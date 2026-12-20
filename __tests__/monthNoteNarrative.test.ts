@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { detectMonthShocks } from '@/lib/utils/monthShock';
-import { describeShockAlso, describeShockClause, describeShockDetail, describeShockHeadline, describeShockMonth } from '@/lib/utils/monthNoteNarrative';
+import { describeMarketFact, describeMarketFactSource, describeShockAlso, describeShockClause, describeShockDetail, describeShockHeadline, describeShockMonth } from '@/lib/utils/monthNoteNarrative';
 import { buildStory, fund, household, story, type StoryName } from './fixtures/monthShockStories';
 
 const plain = (text: string | null) => text?.replace(/[\u00a0\u202f]/g, ' ') ?? null;
@@ -67,5 +67,19 @@ describe('the other jolts of the month', () => {
     expect(plain(describeShockAlso(detectMonthShocks(story('two-jolts')).shocks))).toBe('Nello stesso mese: i mercati hanno tolto 9600 € agli investimenti (−8,0%).');
     expect(describeShockAlso(detectMonthShocks(story('deed')).shocks)).toBeNull();
     expect(describeShockAlso([])).toBeNull();
+  });
+
+  // The jolts told first: the house is at the end of the line.
+  it('follow the house bought, which comes first', () => {
+    const { shocks, purchases } = detectMonthShocks(story('purchase-with-costs'));
+    expect(describeShockAlso(shocks, purchases)).toBe('Nello stesso mese: acquisto di Casa nuova.');
+    expect(plain(describeShockAlso(detectMonthShocks(story('two-jolts')).shocks, purchases))).toBe('Nello stesso mese: acquisto di Casa nuova; i mercati hanno tolto 9600 € agli investimenti (−8,0%).');
+  });
+});
+
+describe('the market sentence', () => {
+  it('is a coincidence with its source, never a cause', () => {
+    expect(describeMarketFact('le borse sono scese con i nuovi dazi americani')).toBe('È il mese in cui le borse sono scese con i nuovi dazi americani.');
+    expect(describeMarketFactSource('cnbc.com')).toBe('Fonte: cnbc.com');
   });
 });

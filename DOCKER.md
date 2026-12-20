@@ -93,7 +93,7 @@ Next.js `NEXT_PUBLIC_*` variables are inlined into the JavaScript bundle **at bu
 | `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED` | No | Enable email allowlist (default: `false`) |
 | `NEXT_PUBLIC_REGISTRATION_WHITELIST` | No | Comma-separated allowed emails |
 | `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` | No | Enable dummy data in Settings (default: `false`) |
-| `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` | No | Enable AI assistant (default: `true`) |
+| `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` | No | Enable AI assistant and the month's note (default: `true`) |
 
 When using docker-compose, these are picked up from `.env.local` via the `args` block in `docker-compose.yml` only if you pass the env file explicitly:
 
@@ -148,13 +148,14 @@ docker compose --env-file .env.local down
 
 ## Cron Jobs
 
-Vercel runs the four cron jobs of `vercel.json` automatically. In a Docker deployment you need to trigger them yourself.
+Vercel runs the five cron jobs of `vercel.json` automatically. In a Docker deployment you need to trigger them yourself.
 
-The four endpoints (all `GET`):
+The five endpoints (all `GET`):
 - `GET /api/cron/monthly-snapshot` — creates monthly portfolio snapshots for all users
 - `GET /api/cron/daily-dividend-processing` — processes dividend data and creates cashflow entries
 - `GET /api/cron/periodic-emails` — the monthly and yearly emails; it acts only on the 1st–3rd of a month (once per period), so run it daily
 - `GET /api/cron/spending-review` — the monthly «Revisione delle spese» email; same days, same rule
+- `GET /api/cron/month-notes` — the AI's note on the month just closed, when it had a jolt; same days, same rule; needs `ANTHROPIC_API_KEY`
 
 Each requires the `Authorization: Bearer $CRON_SECRET` header.
 
@@ -162,7 +163,7 @@ Each requires the `Authorization: Bearer $CRON_SECRET` header.
 
 Use a free service like [cron-job.org](https://cron-job.org) or [easycron.com](https://www.easycron.com):
 
-1. Create four jobs with the following settings:
+1. Create five jobs with the following settings:
 
 | Job | URL | Schedule (UTC) |
 |-----|-----|----------------|
@@ -170,6 +171,7 @@ Use a free service like [cron-job.org](https://cron-job.org) or [easycron.com](h
 | Daily Dividends | `https://your-domain.com/api/cron/daily-dividend-processing` | `0 18 * * *` |
 | Periodic Emails | `https://your-domain.com/api/cron/periodic-emails` | `0 19 * * *` |
 | Spending Review | `https://your-domain.com/api/cron/spending-review` | `0 20 * * *` |
+| Month Notes | `https://your-domain.com/api/cron/month-notes` | `0 21 * * *` |
 
 2. Add an HTTP header to each job:
    ```
@@ -182,11 +184,12 @@ Use a free service like [cron-job.org](https://cron-job.org) or [easycron.com](h
 # Edit the server crontab
 crontab -e
 
-# Add these four lines (replace YOUR_URL and YOUR_SECRET)
+# Add these five lines (replace YOUR_URL and YOUR_SECRET)
 0 18 28-31 * * curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/monthly-snapshot
 0 18 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/daily-dividend-processing
 0 19 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/periodic-emails
 0 20 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/spending-review
+0 21 * * *   curl -s -X GET -H "Authorization: Bearer YOUR_SECRET" https://YOUR_URL/api/cron/month-notes
 ```
 
 ### Option C — cron sidecar in docker-compose
@@ -206,6 +209,7 @@ Add a lightweight cron container to `docker-compose.yml`:
              echo '0 18 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/daily-dividend-processing' >> /etc/crontabs/root &&
              echo '0 19 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/periodic-emails' >> /etc/crontabs/root &&
              echo '0 20 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/spending-review' >> /etc/crontabs/root &&
+             echo '0 21 * * * wget -qO- --header=\"Authorization: Bearer $$CRON_SECRET\" $$APP_URL/api/cron/month-notes' >> /etc/crontabs/root &&
              crond -f -l 2"
     restart: unless-stopped
 ```

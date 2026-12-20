@@ -1,5 +1,6 @@
 /**
- * The ledger of the periodic emails' sends: one document per (account, kind, period).
+ * The ledger of what a cron does once per (account, kind, period): the periodic emails' sends and, since 2026-12-20,
+ * the month's note (kind `month-note`, no email), for which «sent» reads «the month was read», with a note or without.
  *
  * The cron runs daily and the first three days of a month are its window, so without a record a second
  * run on the same day sent again and a failed run never sent (2026-11-28). A run CLAIMS the period

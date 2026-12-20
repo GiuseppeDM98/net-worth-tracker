@@ -245,7 +245,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Server-only: what the cron sent, so a period leaves once (2026-11-23).
+    // Server-only: what the crons did once per period, an email sent or a month's note (2026-11-23).
     match /emailDeliveries/{deliveryId} {
       allow read, write: if false;
     }
@@ -254,6 +254,13 @@ service cloud.firestore {
     // Percorso annidato sotto lo uid, come budgetHistory: la rule non tocca resource.data e un mese
     // mai scritto risponde null.
     match /dailySnapshots/{userId}/months/{month} {
+      allow read: if canAccess(userId);
+      allow write: if false;
+    }
+
+    // Note dell'AI sui mesi movimentati - una per mese, scritte SOLO dal server (il cron month-notes,
+    // Admin SDK): il client le legge, mai le scrive. Percorso annidato sotto lo uid, come budgetHistory.
+    match /monthNotes/{userId}/months/{month} {
       allow read: if canAccess(userId);
       allow write: if false;
     }

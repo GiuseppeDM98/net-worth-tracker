@@ -186,7 +186,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   adds its fields; Registra added its own in 2026-11), read since 2026-11-19 by the Consulente's plan stage too, which
   added `investmentCashAssetId` and `idealAllocation` (doc/guide/consulente-piano.md).
   `pensionReturnStartMonth` joined it on 2026-10-14 (the email names the month's pension contributions only from
-  there, doc/guide/email-pdf.md).
+  there, doc/guide/email-pdf.md); the EIGHTH returns it since 2026-12-20, for the Driver of the Assistente and of the
+  month's note.
 - **«Email periodiche» has three rows** (2026-11-28; the third 2026-11-29, doc/guide/email-pdf.md): «Mensile» («Il 1°
   di ogni mese, sul mese appena chiuso»), «Annuale» («Il 1° gennaio, sull'anno appena chiuso») and «Revisione delle
   spese» (`spendingReviewEmailEnabled`, off by default; «Il 1° di ogni mese: le spese del mese appena chiuso, riga per

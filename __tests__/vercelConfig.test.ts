@@ -3,7 +3,7 @@
  *
  * A stray comma in this file breaks the deploy silently, and the Hobby plan
  * rejects more than one region, so the file is held here: valid JSON, ONE
- * European region next to Firestore (eur3), and the four crons intact.
+ * European region next to Firestore (eur3), and the five crons intact.
  *
  * The region is pinned by name on purpose: moving or removing it (the
  * rollback) is a deliberate change, and this expectation changes in the same
@@ -54,15 +54,16 @@ describe('vercel.json', () => {
   /**
    * The periodic emails leave from a cron of their own an hour after the snapshots (2026-11-28): Vercel
    * fires a daily cron anywhere inside its hour, and 19:00 UTC is still the same Italian day. The
-   * spending review an hour after them (2026-11-29): one cron per email family, each in its own hour.
-   * Seen red with the fourth entry removed from `vercel.json`.
+   * spending review an hour after them (2026-11-29): one cron per email family, each in its own hour; the
+   * month notes last (2026-12-20). Seen red with the fourth and with the fifth entry removed from `vercel.json`.
    */
-  it('keeps the four crons, the emails an hour after the snapshots, the spending review an hour after them', () => {
+  it('keeps the five crons: the emails an hour after the snapshots, the spending review an hour after them, the month notes an hour after the review', () => {
     expect(config.crons).toEqual([
       { path: '/api/cron/monthly-snapshot', schedule: '0 18 * * *' },
       { path: '/api/cron/daily-dividend-processing', schedule: '0 18 * * *' },
       { path: '/api/cron/periodic-emails', schedule: '0 19 * * *' },
       { path: '/api/cron/spending-review', schedule: '0 20 * * *' },
+      { path: '/api/cron/month-notes', schedule: '0 21 * * *' },
     ]);
   });
 
@@ -78,9 +79,9 @@ describe('vercel.json', () => {
   /**
    * A cron route without `maxDuration` stops at the plan's default; an email with its comment written
    * at effort high takes minutes. Read from the SOURCE: importing a cron route drags its whole module
-   * graph. Seen red with the line removed from any of the three routes.
+   * graph. Seen red with the line removed from any of the four routes.
    */
-  it.each(['monthly-snapshot', 'periodic-emails', 'spending-review'])('gives the %s cron 300 seconds', (route) => {
+  it.each(['monthly-snapshot', 'periodic-emails', 'spending-review', 'month-notes'])('gives the %s cron 300 seconds', (route) => {
     const source = readFileSync(path.resolve(__dirname, `../app/api/cron/${route}/route.ts`), 'utf8');
     expect(source).toContain('export const maxDuration = 300;');
   });

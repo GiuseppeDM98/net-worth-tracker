@@ -12,7 +12,7 @@ import type { Asset } from '@/types/assets';
 import type { Expense } from '@/types/expenses';
 import { detectMonthShocks, type MonthShock, type MonthShockInput } from '@/lib/utils/monthShock';
 import {
-  STORY_NAMES, account, buildStory, earn, fund, household, instalment, instrument, loan, measured, monthsBefore, ordinaryMonth, property, snapshotOf, spend, story, tradeOf, transferBetween, withHolding,
+  STORY_NAMES, account, buildStory, earn, fund, household, instalment, instrument, loan, measured, monthsBefore, ordinaryMonth, property, purchaseSpec, snapshotOf, spend, story, tradeOf, transferBetween, withHolding,
 } from './fixtures/monthShockStories';
 
 const DECEMBER = '2026-12';
@@ -551,6 +551,52 @@ describe('the unexplained part', () => {
     for (const name of ['sale', 'sale-after-deposit', 'cash-payoff', 'instalment', 'purchase'] as const) {
       expect(detectMonthShocks(story(name)).parts.unexplained, name).toBe(0);
     }
+  });
+});
+
+describe('a house bought in the month', () => {
+  const CASA_NUOVA = [{ assetId: 'casa-nuova', name: 'Casa nuova' }];
+  const purchasesOf = (input: MonthShockInput) => detectMonthShocks(input).purchases;
+
+  it('is told beside the jolts, and is none of its own', () => {
+    expect(detectMonthShocks(story('purchase-with-costs'))).toMatchObject({ shocks: [{ kind: 'spending', amount: 10000 }], purchases: CASA_NUOVA });
+    expect(detectMonthShocks(story('purchase'))).toMatchObject({ shocks: [], purchases: CASA_NUOVA });
+  });
+
+  it('is told with no deposit before it, and when the transfer was paid in the year before', () => {
+    const spec = purchaseSpec();
+    expect(purchasesOf(buildStory({ ...spec, holdings: withHolding(spec.holdings!, 'casa-nuova', { quantity: 0 }), history: history(2500, 3000) }))).toEqual(CASA_NUOVA);
+    expect(purchasesOf(buildStory({ ...spec, rows: ordinaryMonth(DECEMBER), typed: { ...spec.typed, 'casa-nuova': 140000, conto: -30000 } }))).toEqual(CASA_NUOVA);
+  });
+
+  // The loan's birth dropped: the deposit of a house still to buy reads as its purchase.
+  it('needs the loan: a deposit alone is none', () => {
+    const deposit = buildStory({ holdings: [...household(), property('casa-nuova', 'Casa nuova', 0)], rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-16`, 'conto', 'casa-nuova', 10000)] });
+    expect(purchasesOf(deposit)).toEqual([]);
+  });
+
+  // SHOCK_PURCHASE_MIN_RISE dropped: works paid with a loan read as a purchase of the home.
+  it('needs the value doubled: a loan for works on a house already owned is none', () => {
+    const works = buildStory({
+      holdings: [...household(), loan('mutuo-lavori', 'Mutuo lavori', 0, 'casa')],
+      rows: [...ordinaryMonth(DECEMBER), transferBetween(`${DECEMBER}-16`, 'conto', 'casa', 10000)],
+      typed: { casa: 50000, 'mutuo-lavori': 50000 },
+    });
+    expect(purchasesOf(works)).toEqual([]);
+  });
+
+  // The transfer dropped: a house of ten years ago, typed in today, is bought this month.
+  it('needs a transfer onto it: a house typed in by hand with its mortgage is none', () => {
+    const typedIn = buildStory({ holdings: [...household(), property('casa-nuova', 'Casa nuova', 0), loan('mutuo-nuovo', 'Mutuo nuovo', 0, 'casa-nuova')], typed: { 'casa-nuova': 150000, 'mutuo-nuovo': 110000 } });
+    expect(purchasesOf(typedIn)).toEqual([]);
+  });
+
+  // The `marketByAsset` guard dropped: against a photo that lists no asset every mortgaged house is new.
+  it('is never read against a photo that lists no asset, on a sale, nor in a month that is not read', () => {
+    const { previous, current, assets, expenses } = story('purchase');
+    expect(purchasesOf(measured({ ...previous, byAsset: [] }, current, [...assets], [...expenses]))).toEqual([]);
+    expect(purchasesOf(story('sale'))).toEqual([]);
+    expect(purchasesOf({ ...story('purchase'), previous: snapshotOf(2026, 10, previous.byAsset) })).toEqual([]);
   });
 });
 

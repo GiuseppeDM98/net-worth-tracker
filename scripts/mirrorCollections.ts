@@ -10,7 +10,7 @@ export const USER_COLLECTIONS = ['assets', 'expenses', 'expenseCategories', 'mon
 export const PER_USER_DOCS = ['users', 'assetAllocationTargets', 'assetTransactionsMeta', 'budgets', 'hall-of-fame', 'performance-cache', 'dashboardOverviewSummaries', 'goalBasedInvesting', 'accumulationPlanLocks', 'modelPortfolios'];
 
 /** One document per account whose rows are a `months` subcollection, copied from production (2026-11-23). */
-export const PER_USER_MONTH_DOCS = ['dailySnapshots'];
+export const PER_USER_MONTH_DOCS = ['dailySnapshots', 'monthNotes'];
 
 /**
  * One document per account that the app writes DURING a tour and the seed never reads from production:

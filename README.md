@@ -103,6 +103,7 @@ The app integrates with Yahoo Finance for real-time price updates and includes a
 - **Composizione**: one tile answering how your wealth is split, on two cuts of the same euro — **Asset class** or **Liquid vs illiquid** — chosen with a single toggle. A 100%-stacked area shows how the mix drifted month by month (band thickness *is* the share, so the flat top edge is a permanent check that the parts add up), with a ranked breakdown underneath giving each class its value in euro, its share, and how that share moved against the same month a year earlier. Hovering a month opens that month's balance sheet. Anything the monthly snapshots cannot attribute to a class is labelled "Non attribuito" rather than quietly dropped. Each snapshot also records how your pension funds were split across asset classes that month, so the Previdenza band is separated from Azioni/Obbligazioni using the split that was true at the time; months recorded before this fall back to your fund's current split, and the note on the tile says from which month the figure is measured rather than estimated
 - **Driver della crescita**: for every year since your cashflow is complete, where the year's growth came from — what you saved (income minus spending already happened), what the market did (measured instrument by instrument, the quotes you traded counted from their trade price, the same figure as the Panoramica), the tax withheld on your sales, the mortgage principal repaid, what went into your pension funds, and what none of these explains, named by cause — the value of a property (the share of a house its mortgage paid, for one), pension-fund growth not yet tracked, quantities outside the ledger, account balances — as a ledger behind each year: the parts are rows that add up, to the euro, to the growth they close on, so you read the arithmetic instead of trusting a sentence (the sentence names the two engines, the heavier first, then the causes of the rest, or their net when taxes, mortgage or pension contributions are among them); «Dal {anno}» sums every year as one more row; then the last twelve months as bars, every part in the hover; a year in which the market took is said in words, never as a share
 - **Valore per strumento**: pick any recorded month to see each holding's value that month (read straight from the saved snapshot, so currency/real-estate/price rules are already applied), its share, and its change on the previous month split into a **price effect** (market movement) and a **quantity effect** (your buys, sells and deposits); a change moved mostly by quantities is a flow, so it carries no gain/loss colour (a 38.000 € sale is not a loss); sort by value or by any of the three changes; tick instruments to total them and chart that subset's combined value across every month on record — the table has the whole tile until you tick something, then the selection takes its place beside it and follows you down the list; from the keyboard the instruments are one Tab stop, the arrows move between them
+- **The AI's note on an out-of-the-ordinary month** (since 2026-12-20): on the first days of a month the app reads the month just closed, and when it held a jolt — a market fall or rise, an extraordinary expense or income, a house sold or revalued, a change nothing explains — it writes one note by itself: the figures by the app, one to three sentences by Claude Sonnet 5.5 and, for a market month, what the press wrote of it with its source. An ordinary month gets none. The note is stored and no page shows it yet
 - A "Dettaglio" section under the tiles keeps the year-over-year variation, savings vs market month by month over the whole history, the **Labor & Investments** recap (earned from work, saved from work, other income, then the Driver's own market, sale taxes, mortgage, pension contributions and the same named causes of the rest, adding up to the growth, plus the monthly chart — with a setup prompt linking to Settings when labor categories are not yet configured) and your notes
 
 ### FIRE Planning
@@ -185,7 +186,7 @@ Copy `.env.local.example` to `.env.local` and fill in your values:
 | `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED` | No | Enable email whitelist for registration |
 | `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` | No | Enable test snapshot generation in Settings |
 | `NEXT_PUBLIC_PERSIST_QUERIES` | No | `false` switches off the on-device cache of the last successful reads (pages then start from a skeleton on every load); unset keeps it on |
-| `ANTHROPIC_API_KEY` | No | Enables AI-powered performance analysis |
+| `ANTHROPIC_API_KEY` | No | Enables AI-powered performance analysis, the AI assistant and the month's note |
 | `RESEND_API_KEY` | No | Enables automatic monthly portfolio summary emails (via [Resend](https://resend.com)) |
 | `RESEND_FROM_EMAIL` | No | Sender address for monthly emails (e.g. `onboarding@resend.dev` for personal use) |
 | `NEXT_PUBLIC_DEMO_USER_ID` | No | Firebase UID of the shared demo account |
@@ -332,13 +333,14 @@ and a pension fund unlocking inside the projection's horizon). Note: the emulato
 
 1. Import the repository on [vercel.com](https://vercel.com)
 2. Add all environment variables from `.env.local`
-3. Deploy — the four cron jobs (snapshots, dividends, the two email families), and the region the functions run in (`fra1`, next to Firestore), are configured in `vercel.json`
+3. Deploy — the five cron jobs (snapshots, dividends, the two email families, the month notes), and the region the functions run in (`fra1`, next to Firestore), are configured in `vercel.json`
 
-Four cron jobs run daily:
+Five cron jobs run daily:
 - `/api/cron/monthly-snapshot` (18:00 UTC) — Automatic monthly portfolio snapshots; it also refreshes the ten-year BTP's yield (ECB Data Portal) Rendimenti reads
 - `/api/cron/daily-dividend-processing` (18:00 UTC) — Dividend data processing
 - `/api/cron/periodic-emails` (19:00 UTC) — The monthly and yearly emails, on the first days of a month
 - `/api/cron/spending-review` (20:00 UTC) — The monthly «Revisione delle spese», on the first days of a month
+- `/api/cron/month-notes` (21:00 UTC) — The AI's note on the month just closed, on the first days of a month, when it had a jolt; needs `ANTHROPIC_API_KEY`
 
 > For detailed instructions, see [VERCEL_SETUP.md](VERCEL_SETUP.md).
 

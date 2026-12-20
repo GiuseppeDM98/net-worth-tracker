@@ -103,6 +103,7 @@ import {
   buildAssistantYtdContext,
   fetchCashflowBlockInputs,
   fetchRegisterInputs,
+  fetchSettings,
 } from '@/lib/services/assistantMonthContextService';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { getItalyDateIso, getItalyMonthBoundsUtc } from '@/lib/utils/dateHelpers';
@@ -1158,6 +1159,12 @@ describe('the split of the change in the analysis bundle', () => {
     pensionGetMock.mockResolvedValue({ docs: [{ id: 'c1', data: () => ({ userId: 'user1', assetId: 'fund', source: 'tfr', amount: 700, taxYear: 2026, deductible: false, date: new Date('2026-09-30T10:00:00.000Z'), createdAt: new Date('2026-10-13T10:00:00.000Z') }) }] });
     const bundle = await buildAssistantMonthContext('user1', { year: 2026, month: 10 });
     expect(bundle.netWorthDrivers).toMatchObject({ total: 700, pensionContributions: 700 });
+  });
+
+  // The field left out of `fetchSettings`: the fund is read from its first contribution, and Storico from the stored month.
+  it("should start the pension funds' return at the stored month, as Storico does", async () => {
+    mockSettings(undefined, { pensionReturnStartMonth: '2026-11' });
+    expect((await fetchSettings('user1'))?.pensionReturnStartMonth).toBe('2026-11');
   });
 
   it('should carry none without the snapshot before the period', async () => {

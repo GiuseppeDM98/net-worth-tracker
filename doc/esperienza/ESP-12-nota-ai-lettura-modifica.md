@@ -127,7 +127,7 @@ export interface MonthNoteView {
   also: string | null;
   /** The model's text with the market sentence, or the user's rewrite; null for an untouched `'app'` note. */
   body: string | null;
-  /** «Fonte: reuters.com» while the body carries the market sentence. */
+  /** «Fonte: cnbc.com» while the body carries the market sentence. */
   source: { label: string; url: string } | null;
 }
 
@@ -560,8 +560,8 @@ until ESP-13. PR `develop` → `main` at the end of this spec.
 - `doc/guide/nota-ai.md` — § Leggere e cambiare una nota: the view (what is code, what is the model's, what the
   user rewrites), the four eyebrows and the accent, the source that follows its sentence, the soft removal and
   its undo, the route and who may call it, the query key and its persistence; blind spots: a co-owner's removal
-  shows after the reread; with the AI switched off the route refuses (the flag is read on the server in two
-  places, the cron and this route); a removed note comes back only from the toast, for ten seconds; an edit never touches the headline; a removed month is never written again by the job.
+  shows after the reread; with the AI switched off the route refuses (the flag is read on the server by
+  the cron, this route and the yearly email's invite); a removed note comes back only from the toast, for ten seconds; an edit never touches the headline; a removed month is never written again by the job.
 - DESIGN.md and `.impeccable/design.json` — § 4.5.
 - `doc/guide/assistente.md` (488) and `doc/guide/assistente-risposta.md` (38) — after «never listed under the
   answer»: «(the month note is the one exception: a «Fonte: <dominio>» line under its market sentence,
