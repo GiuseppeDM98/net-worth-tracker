@@ -7,7 +7,7 @@
  * invested capital) on top of that state.
  *
  * Design constraints (repo conventions — do not break):
- *   - ZERO Firebase imports. Types only, plus getItalyYear from dateHelpers (itself pure). The
+ *   - ZERO Firebase imports. Types only, plus the Italian calendar of dateHelpers (itself pure). The
  *     tests import this module without mocking @/lib/firebase/config — same posture as
  *     allocationUtils.ts. Keeping the money math here (not in the service layer) is a system
  *     invariant of the ledger design.
@@ -24,7 +24,7 @@
  */
 
 import type { AssetTransaction } from '@/types/assetTransactions';
-import { getItalyDateIso, getItalyYear } from '@/lib/utils/dateHelpers';
+import { getItalyDateIso, getItalyMonth, getItalyYear } from '@/lib/utils/dateHelpers';
 import { roundToCents } from '@/lib/utils/cents';
 import { accruedInterestOf } from '@/lib/utils/accruedRows';
 
@@ -114,6 +114,95 @@ export function sortTransactionsForReplay(transactions: AssetTransaction[]): Ass
     if (createdDiff !== 0) return createdDiff;
 
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Splits
+// ---------------------------------------------------------------------------
+
+/** What an adjustment that was a split did, and the units a photo shows without it and with it. */
+export interface SplitReading {
+  factor: number;
+  before: number[];
+  after: number[];
+}
+
+/** A trade as the market readings take it. `isCarried`: dated before the two valuations it is handed to. */
+export type LedgerTrade = AssetTransaction & { split?: SplitReading; isCarried?: boolean };
+
+export const isSplit = (trade: LedgerTrade) => trade.split !== undefined;
+
+/** How far from the old cost a split may land. */
+const SPLIT_COST_TOLERANCE = 0.01;
+/** 11 for 10, the smallest split read as one: under it an adjustment is a count put right. */
+const SPLIT_MIN_FACTOR = 1.1;
+/** The PMC must move too: units added at the same PMC are a correction, however small the PMC. */
+const SPLIT_MIN_PMC_MOVE = 1.05;
+const magnitude = (factor: number) => Math.max(factor, 1 / factor) + EPSILON;
+
+/**
+ * The factor of a split, undefined for a correction. Both are typed as a «Rettifica»; what tells them
+ * apart is the COST: a split multiplies the units and divides the PMC by the same factor, a correction
+ * changes what was paid. An instrument with no unit before the adjustment has nothing to split.
+ */
+function splitFactorOf(before: { quantity: number; cost: number }, after: AssetTransaction): number | undefined {
+  if (!(before.quantity > EPSILON) || !(before.cost > 0) || !(after.quantity > 0) || !(after.pricePerUnit > 0)) return undefined;
+  const pmcFactor = before.cost / before.quantity / after.pricePerUnit;
+  // A reverse split of shares pays in cash the fraction of a new one it cannot give: 105, 1 for 10, leave 10.
+  const merged = Math.round(1 / pmcFactor);
+  const lost = before.quantity / merged - after.quantity;
+  const isWhole = Number.isInteger(before.quantity) && Number.isInteger(after.quantity);
+  if (isWhole && merged >= 2 && Math.abs(1 / pmcFactor / merged - 1) <= SPLIT_COST_TOLERANCE && lost >= 0 && lost < 1) return 1 / merged;
+
+  const factor = after.quantity / before.quantity;
+  if (magnitude(factor) < SPLIT_MIN_FACTOR || magnitude(pmcFactor) < SPLIT_MIN_PMC_MOVE) return undefined;
+  const exactPmc = before.cost / after.quantity;
+  const isSameCost = Math.abs(after.pricePerUnit - exactPmc) <= SPLIT_COST_TOLERANCE * exactPmc;
+  return isSameCost || Math.abs(after.pricePerUnit - roundToCents(exactPmc)) <= EPSILON ? factor : undefined;
+}
+
+/**
+ * The units one instrument's photo may show without the split at `position` and with it: the ledger's
+ * steps in the split's month up to it, then from it to the end of the next month, where a late trade may land.
+ */
+function unitsAround(trades: readonly AssetTransaction[], units: readonly number[], position: number): Pick<SplitReading, 'before' | 'after'> {
+  const monthOf = (trade: AssetTransaction) => getItalyYear(trade.date) * 12 + getItalyMonth(trade.date);
+  const month = monthOf(trades[position]);
+  const start = trades.findIndex((trade) => monthOf(trade) === month);
+  const last = trades.findLastIndex((trade) => monthOf(trade) <= month + 1);
+  return { before: [units[start - 1] ?? 0, ...units.slice(start, position)], after: units.slice(position, last + 1) };
+}
+
+/** The ledger with its splits named (`splitFactorOf`); pass the WHOLE ledger, the position before each is read from it. */
+export function withSplitFactors(transactions: AssetTransaction[]): LedgerTrade[] {
+  const byAsset = new Map<string, { trades: AssetTransaction[]; units: number[]; cost: number }>();
+  const splits = new Map<AssetTransaction, { factor: number; position: number }>();
+  const ordered = sortTransactionsForReplay(transactions);
+  for (const trade of ordered) {
+    const ledger = byAsset.get(trade.assetId) ?? { trades: [], units: [], cost: 0 };
+    byAsset.set(trade.assetId, ledger);
+    const quantity = ledger.units[ledger.units.length - 1] ?? 0;
+    const traded = trade.quantity * trade.pricePerUnit;
+    const factor = trade.type === 'adjustment' ? splitFactorOf({ quantity, cost: ledger.cost }, trade) : undefined;
+    if (factor !== undefined) splits.set(trade, { factor, position: ledger.trades.length });
+    ledger.trades.push(trade);
+    if (trade.type === 'buy') {
+      ledger.units.push(quantity + trade.quantity);
+      ledger.cost += traded;
+    } else if (trade.type === 'sell') {
+      ledger.units.push(quantity - trade.quantity);
+      ledger.cost = quantity > 0 ? ledger.cost * (1 - trade.quantity / quantity) : 0;
+    } else {
+      ledger.units.push(trade.quantity);
+      ledger.cost = traded;
+    }
+  }
+  return ordered.map((trade) => {
+    const split = splits.get(trade);
+    if (!split) return trade;
+    const { trades, units } = byAsset.get(trade.assetId)!;
+    return { ...trade, split: { factor: split.factor, ...unitsAround(trades, units, split.position) } };
   });
 }
 

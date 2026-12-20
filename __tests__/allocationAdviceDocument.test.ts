@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { betweenStageRows, headStageBusy, isSamePathRequest, mergeInstrumentHalves, settleCutRevision, STAGE_HANDOVER_MS, storedRunView } from '@/lib/utils/allocationAdviceDocument';
-import { isRunStale, isStageCut, mapAllocationAdviceData, pageShowsReport, priorPlanOf, resumeStageOf, RUN_ABANDONED_AFTER_MS, runStageStates, STAGE_CUT_AFTER_MS, stageOfRunStage } from '@/lib/utils/allocationAdviceDocument';
+import { isRunStale, isStageCut, mapAllocationAdviceData, pageShowsReport, priorPlanOf, redoAtOfReviewLink, resumeStageOf, RUN_ABANDONED_AFTER_MS, runStageStates, STAGE_CUT_AFTER_MS, stageOfRunStage } from '@/lib/utils/allocationAdviceDocument';
 
 const AT = new Date('2026-10-20T10:00:00.000Z');
 
@@ -81,6 +81,17 @@ describe('pageShowsReport (2026-10-20)', () => {
     expect(pageShowsReport({ document: doc('running'), redoAt: null, openedAt: AT.getTime() + RUN_ABANDONED_AFTER_MS + 1, runActive: false })).toBe(false);
     expect(pageShowsReport({ document: doc('running', null), redoAt: null, openedAt: now, runActive: false })).toBe(false);
     expect(isRunStale(doc('ready'), AT.getTime() + RUN_ABANDONED_AFTER_MS + 1)).toBe(false);
+  });
+
+  // 2026-12-19. Mutation: the `redoAt` of whatever document is there now — the run started from the review's link
+  // ended on «La proposta è pronta.» and its report never took the page.
+  it('opened by the review link, hides the plan that was there and shows the run started on the page', () => {
+    const before = AT.getTime() - 1;
+    const shows = (status: string, openedAt: number) => pageShowsReport({ document: doc(status), redoAt: redoAtOfReviewLink(doc(status), openedAt), openedAt, runActive: false });
+    expect(shows('applied', now)).toBe(false);
+    expect(shows('ready', before)).toBe(true);
+    expect(shows('running', before)).toBe(true);
+    expect(redoAtOfReviewLink(null, now)).toBeNull();
   });
 
   it('hides the document «Rifai il percorso» was pressed on, and shows a newer one', () => {

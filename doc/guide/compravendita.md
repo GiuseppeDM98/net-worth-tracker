@@ -155,7 +155,9 @@
   carries its name (`AssetRef.name` — the tour read «riducono il debito di il prestito della polizza»).
 - **NOT atomic across steps**: the steps run in plan order and the first failure stops the run; the page says which
   step failed and how many landed (`describePartialFailure`) and disables «Conferma» — a second press would write the
-  landed steps again. Every reader the steps touch is invalidated either way (assets, overview, expenses, centres).
+  landed steps again. The draft leaves the browser at «Conferma», before the first write (2026-12-19): the path left and
+  opened again mid-run starts empty, and the outcome is then a toast. A failure never gives it back — a step can have
+  written its row before failing — so the event is entered again for what is missing. Offline «Conferma» writes nothing. Every reader the steps touch is invalidated either way (assets, overview, expenses, centres).
 
 ## The plain transfer out of a property (the expense form)
 

@@ -13,7 +13,7 @@
   inside a page component means a simple row selection remounts the whole table (`cn` is NOT auto-imported in pages).
   **The worked example is Impostazioni** (2026-10-08): one 4100-line component with 70 `useState`s re-ran whole on every
   keystroke (286 components per key on one machine, compiler on — it cannot split a component); now an orchestrator
-  under 500 lines holding ONE `useReducer` draft, each tab a module-level CONTROLLED view of its slice (`slice` in,
+  holding ONE `useReducer` draft, each tab a module-level CONTROLLED view of its slice (`slice` in,
   `onChange(patch)` out, no form state of its own because Radix unmounts an inactive panel), so a keystroke re-renders
   that view and the page, never the other tabs (`npm run perf:census -- --scenario=settings,allocation`;
   doc/guide/impostazioni.md).

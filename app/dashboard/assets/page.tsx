@@ -579,6 +579,15 @@ export default function AssetsPage() {
     }
   };
 
+  // The skeleton waits for EVERY query the active tab reads (a cold ledger meta or snapshot read
+  // would otherwise flash "registro non attivo" or empty Δ columns). Andamento reads the assets and
+  // the snapshots only: it waits for neither the overview nor the instalments.
+  const waiting =
+    activeTab === 'andamento'
+      ? loadingAssets || loadingSnapshots
+      : loadingAssets || loadingOverview || loadingSnapshots || isLedgerMetaLoading || loadingMortgage;
+
+  // Drawn while the page waits too, the ones that need the data off: arriving with it, they made the header's row taller.
   const headerActions = (
     <>
       <Button
@@ -586,7 +595,7 @@ export default function AssetsPage() {
         variant="outline"
         className="h-9"
         onClick={handleUpdatePrices}
-        disabled={isDemo || updatingPrices || instruments.length === 0}
+        disabled={isDemo || waiting || updatingPrices || instruments.length === 0}
         title={isDemo ? 'Non disponibile in modalità demo' : undefined}
         aria-label={updatingPrices ? 'Aggiornamento prezzi in corso' : 'Aggiorna prezzi'}
       >
@@ -604,7 +613,7 @@ export default function AssetsPage() {
         type="button"
         className="h-9"
         onClick={(event) => openCreate(event.currentTarget)}
-        disabled={isDemo}
+        disabled={isDemo || waiting}
         title={isDemo ? 'Non disponibile in modalità demo' : undefined}
         aria-label="Aggiungi asset"
       >
@@ -615,21 +624,15 @@ export default function AssetsPage() {
   );
 
   // ─── Loading and errors ───────────────────────────────────────────────────────
-  // The skeleton waits for EVERY query the active tab reads (a cold ledger meta or snapshot read
-  // would otherwise flash "registro non attivo" or empty Δ columns); a failed fetch is not an empty
-  // set, so an error is an alert, never a skeleton that never lifts. Andamento reads the assets and
-  // the snapshots only: it waits for neither the overview nor the instalments.
-  const waiting =
-    activeTab === 'andamento'
-      ? loadingAssets || loadingSnapshots
-      : loadingAssets || loadingOverview || loadingSnapshots || isLedgerMetaLoading || loadingMortgage;
+  // A failed fetch is not an empty set, so an error is an alert, never a skeleton that never lifts.
   if (waiting) {
     return (
       <PageContainer>
-        <PageHeader label="Patrimonio" title="Strumenti e conti" freshness={freshness} emblem="patrimonio" />
+        <PageHeader label="Patrimonio" title="Strumenti e conti" actions={headerActions} freshness={freshness} emblem="patrimonio" />
         {/* The tab bar's row exists from the first frame, on either tab. */}
         <PageTabs tabs={ASSETS_TABS} value={activeTab} onValueChange={handleTabChange} layoutId="assets-tab" ariaLabel="Sezioni di Patrimonio" loading>
-          {activeTab === 'andamento' ? <AndamentoTabSkeleton /> : <TileGridSkeleton cells={SKELETON_CELLS} />}
+          {/* The grid carries its panel's own margin, as the other skeleton does. */}
+          {activeTab === 'andamento' ? <AndamentoTabSkeleton /> : <TileGridSkeleton className="mt-4" cells={SKELETON_CELLS} />}
         </PageTabs>
       </PageContainer>
     );

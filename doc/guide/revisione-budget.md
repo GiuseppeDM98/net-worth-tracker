@@ -14,7 +14,7 @@
   constants, and re-exported the calendar `budgetReviewYear`, `budgetReviewWindow`, `isBudgetReviewInvited`, which live
   in `lib/utils/budgetReviewWindow.ts`, a module that imports nothing, since 2026-12-17); the year's bounds
   `getItalyYearBoundsUtc` in `lib/utils/dateHelpers.ts`; `expenseMatchesItem` exported by `lib/utils/budgetUtils.ts`
-  (the review names an item's payoff rows with it).
+  (the review names an item's payoff rows with it); the typical month's median in `lib/utils/median.ts`, shared.
 - **The applier**: `lib/utils/budgetReviewApply.ts` (`applyBudgetReviewProposal`, `ceilingNeededFor`) — apart from the
   rule so a browser chunk that applies a proposal never imports `spendingReview.ts`.
 - **The sentences**: `lib/utils/budgetNarrative.ts` § «Revisione annuale» (`describeBudgetReviewMove`, `…Reason`,

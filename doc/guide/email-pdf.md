@@ -219,7 +219,7 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
 - **Code computes, the model only proposes.** `buildSpendingReview` reads the month and up to twelve months before it
   with the Assistente's queries (`totalsBy`, `listRows`, the `QueryClock` with its `cashflowHistoryStartYear` floor):
   classification by `type`, transfers never counted, a refund counted as spending, the Italian day. It gives the
-  total against the «typical month» (the MEDIAN of the monthly totals from the first month that holds a spending row,
+  total against the «typical month» (the MEDIAN, `lib/utils/median.ts`, of the monthly totals from the first month that holds a spending row,
   the empty months after it at zero — a median, so one month with a car repair does not raise the bar), each category
   against its own average (matched by ID: a rename keeps the history), what rose, what is new, the subcategories with
   four rows or more («Voci che si ripetono»), the largest rows, the committed total (rows of a series or an

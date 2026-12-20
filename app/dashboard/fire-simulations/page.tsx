@@ -27,7 +27,7 @@
 
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Flame, Dices, Mountain, Target, Lightbulb } from 'lucide-react';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useAssets } from '@/lib/hooks/useAssets';
@@ -115,11 +115,15 @@ export default function FireSimulationsPage() {
             aria-labelledby={undefined}
             className="mt-0"
           >
+            {/* One life per ACCOUNT: kept across a switch, Monte Carlo and the Calcolatore showed the first account's
+                figures and «Salva scenari» wrote them into the second. */}
+            <Fragment key={ownerId}>
             {tab.value === 'fire'       && <FireCalculatorTab />}
             {tab.value === 'coast'      && <CoastFireTab fallback={<TileGridSkeleton cells={COAST_TAB_SKELETON_CELLS} />} />}
             {tab.value === 'whatif'     && <WhatIfAnalysisTab fallback={<TileGridSkeleton cells={WHAT_IF_TAB_SKELETON_CELLS} />} />}
             {tab.value === 'montecarlo' && <MonteCarloTab fallback={<TileGridSkeleton cells={MONTE_CARLO_TAB_SKELETON_CELLS} />} />}
             {tab.value === 'goals'      && <GoalBasedInvestingTab fallback={<TileGridSkeleton cells={GOALS_TAB_SKELETON_CELLS} />} />}
+            </Fragment>
           </TabsContent>
         ))}
       </PageTabs>

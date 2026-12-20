@@ -563,7 +563,8 @@ export default function AllocationPage() {
         {header}
         {/* The tab bar's row exists from the first frame, on either tab. */}
         <PageTabs tabs={ALLOCATION_TABS} value={activeTab} onValueChange={handleTabChange} layoutId="allocation-tab" ariaLabel="Sezioni di Allocazione" loading>
-          {activeTab === 'accumulo' ? <AccumuloTabSkeleton /> : <TileGridSkeleton cells={SKELETON_CELLS} />}
+          {/* The grid carries its panel's own margin, as the other skeleton does. */}
+          {activeTab === 'accumulo' ? <AccumuloTabSkeleton /> : <TileGridSkeleton className="mt-4" cells={SKELETON_CELLS} />}
         </PageTabs>
       </PageContainer>
     );
@@ -799,7 +800,9 @@ export default function AllocationPage() {
             aria-labelledby={undefined}
           >
             {ownerId && (
+              // One life per account: a quantity typed on «Questo mese» never crosses to another account's plan.
               <AccumuloTab
+                key={ownerId}
                 fallback={<AccumuloTabSkeleton />}
                 ownerId={ownerId}
                 allAssets={allAssets}

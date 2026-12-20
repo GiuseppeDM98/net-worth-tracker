@@ -88,7 +88,7 @@ export function useAssistantThreads(userId: string | undefined) {
 
 export function useAssistantThread(threadId: string | undefined, userId: string | undefined) {
   return useQuery({
-    queryKey: queryKeys.assistant.thread(threadId || ''),
+    queryKey: queryKeys.assistant.thread(userId || '', threadId || ''),
     queryFn: () => fetchThread(threadId!, userId!),
     enabled: !!threadId && !!userId,
   });

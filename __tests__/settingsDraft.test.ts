@@ -254,6 +254,31 @@ describe('settingsDraftReducer', () => {
     expect(draft.slices.allocazione.classes.crypto.targetPercentage).toBe(7.5);
   });
 
+  it('a fresher read of the same account keeps the open groups open, any other reset closes them', () => {
+    const read = { type: 'reset', document: FULL_PAGE_SETTINGS, fallbackTargets: DEFAULT_TARGETS } as const;
+    const loaded = settingsDraftReducer(createSettingsDraft(), read);
+    const { equity } = loaded.slices.allocazione.classes;
+    const open = settingsDraftReducer(loaded, {
+      type: 'allocazione/setClass',
+      assetClass: 'equity',
+      patch: { expanded: true, subTargets: [{ ...equity.subTargets[0], expanded: true }, equity.subTargets[1]] },
+    });
+    // The fresher document holds the same rows in the other order: an open list follows its name.
+    const entry = FULL_PAGE_SETTINGS.targets.equity;
+    const document = { ...FULL_PAGE_SETTINGS, targets: { ...FULL_PAGE_SETTINGS.targets, equity: { ...entry, subTargets: Object.fromEntries(Object.entries(entry.subTargets!).reverse()) } } };
+
+    const reread = settingsDraftReducer(open, { ...read, document, keepOpen: true });
+    expect(reread.slices.allocazione.classes.equity.expanded).toBe(true);
+    expect(reread.slices.allocazione.classes.bonds.expanded).toBe(false);
+    expect(reread.slices.allocazione.classes.equity.subTargets.map((row) => [row.name, row.expanded])).toEqual([
+      [equity.subTargets[1].name, false],
+      [equity.subTargets[0].name, true],
+    ]);
+    expect(isSliceDirty('allocazione', reread.slices, reread.saved)).toBe(false);
+
+    expect(settingsDraftReducer(open, read).slices.allocazione.classes.equity.expanded).toBe(false);
+  });
+
   it('re-settles the formula pair on every allocation edit while the switch is on', () => {
     const loaded = settingsDraftReducer(createSettingsDraft(), { type: 'reset', document: FULL_PAGE_SETTINGS, fallbackTargets: DEFAULT_TARGETS });
     const on = settingsDraftReducer(loaded, { type: 'allocazione/set', patch: { autoCalculate: true } });

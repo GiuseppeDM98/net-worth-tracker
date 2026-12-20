@@ -13,6 +13,7 @@ import { EXPENSE_TYPE_LABELS, type Expense, type ExpenseCategory } from '@/types
 import { budgetItemLabel, expenseMatchesItem, getMonthlyActualsForItem } from '@/lib/utils/budgetUtils';
 import { REVIEW_RISE_MIN_EUR, REVIEW_RISE_MIN_SHARE } from '@/lib/utils/spendingReview';
 import { roundToCents } from '@/lib/utils/cents';
+import { median } from '@/lib/utils/median';
 import { getItalyDateIso, getItalyMonthYear, toDate } from '@/lib/utils/dateHelpers';
 
 /** A monthly amount must have been respected in this share of the counted months. */
@@ -118,13 +119,6 @@ export interface BudgetReviewInput {
 const ceilToStep = (value: number, step: number): number => Math.max(0, Math.ceil(roundToCents(value) / step - 1e-9) * step);
 const sum = (values: readonly number[]): number => roundToCents(values.reduce((total, value) => total + value, 0));
 
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return roundToCents(sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2);
-}
-
 /** The first month (1–12) of `year` that holds a row of any kind; null when the year has none. */
 function firstMonthWithRows(expenses: readonly Expense[], year: number): number | null {
   let first: number | null = null;
@@ -218,7 +212,7 @@ function reviewItem(item: BudgetItem, year: number, view: YearView, all: readonl
     counted: view.counted,
     months,
     total,
-    median: median(months),
+    median: roundToCents(median(months)),
     overMonths: months.filter((value) => value > item.amount).length,
     coveredAtTarget: monthly && outcome.kind === 'proposal' ? months.filter((value) => value <= outcome.target).length : null,
     previousTotal: previousEnough ? sum(previousMonths) : null,
@@ -254,9 +248,9 @@ function newBudgetLines(input: BudgetReviewInput, view: YearView): BudgetReviewN
     // The PERIOD follows the months with spending, not the amount: `coverageAmount` is already above zero with
     // spending in four months of twelve, and a budget for those is annual.
     if (monthsWithSpend >= Math.ceil(BUDGET_REVIEW_COVERAGE * view.counted - 1e-9)) {
-      lines.push({ categoryId: category.id, categoryName: category.name, period: 'monthly', target: monthlyTarget, counted: view.counted, total, monthsWithSpend, median: median(months), coveredAtTarget: months.filter((value) => value <= monthlyTarget).length });
+      lines.push({ categoryId: category.id, categoryName: category.name, period: 'monthly', target: monthlyTarget, counted: view.counted, total, monthsWithSpend, median: roundToCents(median(months)), coveredAtTarget: months.filter((value) => value <= monthlyTarget).length });
     } else if (view.counted === 12) {
-      lines.push({ categoryId: category.id, categoryName: category.name, period: 'annual', target: ceilToStep(total, BUDGET_REVIEW_ANNUAL_STEP), counted: 12, total, monthsWithSpend, median: median(months), coveredAtTarget: null });
+      lines.push({ categoryId: category.id, categoryName: category.name, period: 'annual', target: ceilToStep(total, BUDGET_REVIEW_ANNUAL_STEP), counted: 12, total, monthsWithSpend, median: roundToCents(median(months)), coveredAtTarget: null });
     }
   }
   return lines

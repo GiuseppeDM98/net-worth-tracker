@@ -171,11 +171,15 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     history.
 52. Market: ±7% of the invested part (market-priced instruments only), floor max(1.000 €, 1%); only when the
     market is MEASURED.
-53. A house: a rule of its own («Casa venduta/rivalutata X € sopra (sotto) il valore registrato»); never in the
-    month of a purchase, with a dated effect pending, or on a cancelled loan.
+53. A house: a rule of its own, in words with no gender (decision 150); never in the month of a purchase, with a dated
+    effect pending, or on a cancelled loan.
 54. Extraordinary income: symmetric to spending; a sale's transfers do not count.
 55. Unexplained: a note when the unexplained part is ≥ 5% of the previous net worth; it says what does not add up
     and where to look, never a why.
+150. (2026-12-19) A property's sentence takes no gender: «vendita di X a P, D sopra (sotto) il valore registrato»,
+    «il nuovo valore di X è D sopra (sotto) quello registrato» — its name is the user's word, «Casa» or «Garage».
+151. (2026-12-19) A loan's debt corrected by hand is not a revaluation: a property not sold counts for its gross value
+    alone, the correction stays in the unexplained part.
 56. The market sentence has a fixed form laid by code, «È il mese in cui …» (coincidence, never cause); dropped
     when no reliable source confirms.
 57. A discreet line «Fonte: <dominio>» under it; a written exception to the Assistente's rule.
@@ -474,8 +478,8 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 
 | # | Spec | Model · effort | Size | Status |
 | --- | --- | --- | --- | --- |
-| 09 | Budget review, the invites (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-17 · owes: the owner's check of the Assistente in production (the invite loaded on demand, on `main` since that day) |
-| 10 | [The AI's note, the rule](ESP-10-nota-ai-regola.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
+| 09 | Budget review, the invites (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-17; the owner's check in production done on 2026-12-19 |
+| 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19 · the rule has no caller yet; the splits of the same commit owe a look in production: Storico › Driver della crescita on a month with a split |
 | 11 | [The AI's note, written](ESP-11-nota-ai-scrittura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
 | 12 | [The AI's note, read and changed](ESP-12-nota-ai-lettura-modifica.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
 | 13 | [The AI's note on Hall of Fame](ESP-13-nota-ai-hall-of-fame.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 4 decisioni |
@@ -558,7 +562,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C8 | `fetchBudgetReviewInput(ownerUid, year): Promise<BudgetReviewInput>`; `markBudgetReviewed(ownerUid, year)` | `lib/server/budgetReviewService.ts` | 06 · 07 |
 | C9 | `AssistantMode` `'budget_review'`, `AssistantBudgetReview`, `AssistantBudgetReviewCard`; `buildBudgetReviewTable(review, comments)`, `keepBudgetReviewComment(text, proposal, year)`; extended by 08 (`AssistantProposalState.amount`, the outcome key `budget:N`) | `types/assistant.ts`, `lib/utils/budgetReviewAnswer.ts` | 07 · 08, 09 |
 | C10 | `BUDGET_REVIEW_HREF`, `budgetReviewPrompt(year)`, `budgetReviewRoute(year)`, `hasExpenseBudget(items)` | `lib/utils/budgetReviewInvite.ts` | 09 |
-| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult`; the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset` | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
+| C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset` | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
 | C12 | `describeShockHeadline`, `describeShockClause`, `describeShockDetail`, `describeShockAlso`, `describeShockMonth`; extended by 11 (`describeMarketFact`, `describeMarketFactSource`) | `lib/utils/monthNoteNarrative.ts` | 10 · 11, 12 |
 | C13 | `MonthNote`, `MonthNoteMarketFact` | `types/monthNote.ts` | 11 · 12, 13, 14 |
 | C14 | `monthNoteRef(userId, periodKey)`, `readMonthNote`, `writeMonthNote(note, periodKey)`; the store `monthNotes/{uid}/months/{period}`; extended by 12 (`editMonthNote`, `removeMonthNote`, `restoreMonthNote`, `MonthNoteNotFoundError`) | `lib/server/monthNoteStore.ts` | 11 · 12 |
@@ -651,7 +655,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 10–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 11–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 

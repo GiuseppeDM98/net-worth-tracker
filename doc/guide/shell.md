@@ -38,6 +38,14 @@ rules below name.
   value; a component mounted AFTER login is not hydrating and still reads the real value on its first render.
   `e2e/shell.boot.spec.ts` and `shell.boot.mobile.spec.ts` assert the console carries no hydration message at 1440
   and 390, and that a stored theme is on `<html>` at the first frame (the `<head>` script, doc/guide/temi.md).
+- **The placeholder of `PageTabs loading` has the size of the bar** (2026-12-19): a pill of 52px with its margins on a
+  phone and a portrait tablet, the underline bar's height elsewhere; a size changed in `PageTabBar` changes there too.
+  **Two more things move the content when the data lands, and a page with `PageTabs loading` owes both**: the grid that
+  waits carries its panel's margin (`mt-4`; Patrimonio and Allocazione lacked it), and the header draws its `actions`
+  from the first frame, the ones that need the data `disabled` (Patrimonio, Impostazioni: arriving late, they made the
+  row taller). Held on the four pages, frame by frame at 390, 768, 1024 and 1440, by `expectPageLandsInPlace`
+  (`e2e/bundle.lazy.mobile.spec.ts`): the top of the content, not what is under it, so a verdict longer than its
+  placeholder still pushes the tiles.
 - **A `PageTabs` panel names ITSELF** (2026-09-21): `PageTabBar` renders plain buttons, not Radix
   `TabsTrigger`s, so every `TabsContent` was born with an `aria-labelledby` naming a trigger id that
   does not exist and had an EMPTY accessible name. A panel takes `id={pageTabPanelId(layoutId,

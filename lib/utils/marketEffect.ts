@@ -9,6 +9,7 @@
 
 import type { AssetTransaction } from '@/types/assetTransactions';
 import type { PensionContribution } from '@/types/pension';
+import { isSplit, sortTransactionsForReplay, type LedgerTrade } from '@/lib/utils/assetTransactionUtils';
 import { valueEffectMonth } from '@/lib/utils/pensionReturn';
 import { feeOutsideCashflow } from '@/lib/utils/tradeFeeExpense';
 
@@ -29,25 +30,30 @@ export interface PositionValue {
  * baseline, an adjustment, a hand-edited quantity — moves no money the ledger knows, so it is
  * valued at the current unit price and kept OUT of the market (it lands in «altre variazioni»; Storico's Driver names it «Quantità fuori dal registro»).
  *
+ * A SPLIT is an adjustment too, and no market: it multiplies the units held on its day (`split`,
+ * `withSplitFactors`), so the price divided by as much is not a fall (2026-12-19). It counts between the
+ * two valuations whose units it changed, whatever its date: one typed after the photo of its month is in
+ * the next. `isSplitBetween` asks the units, so the splits of the month before are handed in too (`isCarried`).
+ *
  * `trades` must already be scoped to the window between the two valuations. Returns null when the
- * instrument has no BUY/SELL in it (the caller keeps `q_prev × Δu`), and for a position closed
+ * instrument has no BUY/SELL and no split in it (the caller keeps `q_prev × Δu`), and for a position closed
  * with an unexplained remainder (no price left to value it at).
  */
 export function tradeAwarePriceEffect(
   previous: PositionValue | undefined,
   current: PositionValue | undefined,
-  trades: AssetTransaction[]
+  trades: LedgerTrade[]
 ): number | null {
-  const moneyTrades = trades.filter((t) => (t.type === 'buy' && !t.isBaseline) || t.type === 'sell');
-  if (moneyTrades.length === 0) return null;
-
-  let tradedQuantity = 0;
-  for (const trade of moneyTrades) tradedQuantity += trade.type === 'buy' ? trade.quantity : -trade.quantity;
-  const moneyIn = tradeMoneyIn(moneyTrades);
-
   const previousQuantity = previous?.quantity ?? 0;
   const currentQuantity = current?.quantity ?? 0;
-  const unexplainedQuantity = currentQuantity - previousQuantity - tradedQuantity;
+  const inOrder = sortTransactionsForReplay(trades.filter((t) => (t.type === 'buy' && !t.isBaseline) || t.type === 'sell' || isSplit(t)));
+  const readTrades = inOrder.filter((t) => !isSplit(t) || (isSplitBetween(previousQuantity, currentQuantity, t) && isPriceSplit(previous, current, t)));
+  if (readTrades.length === 0) return null;
+
+  const expectedQuantity = unitsAfter(previousQuantity, readTrades);
+  const moneyIn = tradeMoneyIn(readTrades);
+
+  const unexplainedQuantity = currentQuantity - expectedQuantity;
   const currentUnit = current && current.quantity > 0 ? current.totalValue / current.quantity : null;
   // Float noise from quantities like 0.1 + 0.2 is not a quantity the ledger failed to explain.
   const hasUnexplained = Math.abs(unexplainedQuantity) > 1e-9;
@@ -55,6 +61,44 @@ export function tradeAwarePriceEffect(
 
   const valueChange = (current?.totalValue ?? 0) - (previous?.totalValue ?? 0);
   return valueChange - moneyIn - (hasUnexplained ? unexplainedQuantity * currentUnit! : 0);
+}
+
+/** The units the trades leave, in the ledger's order: a split multiplies those held when it came, not the ones bought after. */
+function unitsAfter(start: number, trades: LedgerTrade[]): number {
+  return trades.reduce((units, trade) => {
+    if (trade.split) return units * trade.split.factor;
+    return units + (trade.type === 'buy' ? trade.quantity : -trade.quantity);
+  }, start);
+}
+
+/**
+ * Whether a split happened between two valuations: the earlier photo shows the units without it, the later
+ * one with it. Each photo is read against the ledger's own steps and not against the other, so a trade typed
+ * late or a correction is not taken for the split. On a tie the date decides.
+ */
+function isSplitBetween(previousQuantity: number, currentQuantity: number, { split, isCarried }: LedgerTrade): boolean {
+  const distance = (units: number[], quantity: number) => Math.min(...units.map((step) => Math.abs(step - quantity)));
+  const lead = (quantity: number) => distance(split!.before, quantity) - distance(split!.after, quantity);
+  const isHeldBefore = isCarried ? lead(previousQuantity) >= 0 : lead(previousQuantity) > 0;
+  return !isHeldBefore && lead(currentQuantity) >= 0;
+}
+
+/** From 3 for 2 on, a split shows in the unit price whatever the market did; a smaller one is within a month's noise. */
+const PRICE_WITNESS_MIN_FACTOR = 1.5;
+/** A quarter of the split's own step: a 2 for 1 is believed up to a gain of two thirds in the same month. */
+const PRICE_WITNESS_MIN_STEP = 0.25;
+
+/**
+ * Whether the unit price moved the way the split pushes it. The ledger is today's and a photo is of its day:
+ * a forgotten purchase typed later, or a sale that brings the units back, can make the units alone say «split»
+ * between two photos at one price. Without two prices there is nothing to ask.
+ */
+function isPriceSplit(previous: PositionValue | undefined, current: PositionValue | undefined, { split }: LedgerTrade): boolean {
+  const step = Math.log(split!.factor);
+  if (Math.abs(step) < Math.log(PRICE_WITNESS_MIN_FACTOR)) return true;
+  if (!previous || !current || !(previous.quantity > 0 && current.quantity > 0 && previous.totalValue > 0 && current.totalValue > 0)) return true;
+  const move = Math.log(current.totalValue / current.quantity / (previous.totalValue / previous.quantity));
+  return -move / step >= PRICE_WITNESS_MIN_STEP;
 }
 
 /**

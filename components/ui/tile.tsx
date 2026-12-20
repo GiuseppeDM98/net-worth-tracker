@@ -149,6 +149,13 @@ function RowAnswerText({ segments }: { segments: Narrative }) {
 /** The curve of every row's opening: the 400/35 spring over 300 ms (`--ease-spring`, globals.css). */
 const ROW_MOTION_CLASS = 'motion-safe:duration-300 motion-safe:ease-spring';
 
+/**
+ * Eyebrow and aside share a row's width, each shrinking to its longest word and no further: neither runs
+ * over the other, neither is squeezed into a column. A name the reader typed may be one word the row has
+ * no width for («Fondo_Pensione_…»): that one breaks inside.
+ */
+const rowTextClass = (text: string) => (/\S{19}/.test(text) ? 'min-w-24 wrap-anywhere' : 'min-w-min');
+
 interface TileRowShellProps {
   collapse: TileCollapse;
   /** The trigger's label, already styled — the eyebrow, or an error notice's red eyebrow with its icon. */
@@ -198,14 +205,14 @@ export function TileRowShell({ collapse, eyebrow, ariaLabel, asideWhenClosed, as
               id={sectionTriggerId(id)}
               aria-expanded={open}
               aria-controls={sectionPanelId(id)}
-              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-5 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-5 py-2 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               {eyebrow}
-              <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">
-                {asideText && <span className={cn('text-[10px] text-muted-foreground', answer && ASIDE_YIELDS_TO_ANSWER_CLASS)}>{asideText}</span>}
+              <span className="flex min-w-min items-center justify-end gap-2">
+                {asideText && <span className={cn('text-right text-[10px] text-muted-foreground', rowTextClass(asideText), answer && ASIDE_YIELDS_TO_ANSWER_CLASS)}>{asideText}</span>}
                 {answer && <RowAnswerText segments={answer} />}
                 <ChevronDown
-                  className={cn('h-4 w-4 text-muted-foreground motion-safe:transition-transform', ROW_MOTION_CLASS, open && 'rotate-180')}
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform', ROW_MOTION_CLASS, open && 'rotate-180')}
                   aria-hidden="true"
                 />
               </span>
@@ -255,7 +262,7 @@ export function Tile(props: TileProps) {
     const asideControl = asideText === undefined ? aside : undefined;
     // The red of a failed read wins over the accent of a generated row.
     const label = (
-      <span className={cn(TILE_EYEBROW_CLASS, 'flex min-w-0 items-center gap-1.5', generated && !collapse.failed && AI_GENERATED_EYEBROW_CLASS, collapse.failed && 'text-destructive')}>
+      <span className={cn(TILE_EYEBROW_CLASS, 'flex items-center gap-1.5', rowTextClass(eyebrow), generated && !collapse.failed && AI_GENERATED_EYEBROW_CLASS, collapse.failed && 'text-destructive')}>
         {collapse.failed && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         <span className="min-w-0"><HeadingText text={eyebrow} /></span>
         {collapse.failed && <span className="sr-only">, lettura fallita</span>}

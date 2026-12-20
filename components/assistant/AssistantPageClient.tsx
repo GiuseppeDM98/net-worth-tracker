@@ -149,7 +149,22 @@ function modeToRoute({ mode, monthContext }: Pick<AssistantMessage, 'mode' | 'mo
   return { intent: mode, period: { kind: 'month', year: monthContext.year, month: monthContext.month }, webSearch: false };
 }
 
-export function AssistantPageClient({ assistantConfigured }: AssistantPageClientProps) {
+/**
+ * One life per ACCOUNT (2026-12-19): kept across a switch, the conversation stayed on screen and a card proposed on
+ * the first account was written into the second by «Conferma» (doc/guide/account-condiviso-demo.md). The address
+ * keeps the first account's `?thread=`, so it is honoured only until the READER switches: the account resolving
+ * at load (`loading`, the shared-accounts discovery) is no switch.
+ */
+export function AssistantPageClient(props: AssistantPageClientProps) {
+  const { ownerId, loading } = useActiveAccount();
+  const [life, setLife] = useState({ ownerId, loading, switched: false });
+  if (life.ownerId !== ownerId || life.loading !== loading) {
+    setLife({ ownerId, loading, switched: life.switched || (life.ownerId !== ownerId && !life.loading) });
+  }
+  return <AssistantForAccount key={ownerId} {...props} ignoreLinkedThread={life.switched} />;
+}
+
+function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: AssistantPageClientProps & { ignoreLinkedThread: boolean }) {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const conversationEndRef = useRef<HTMLDivElement>(null);
@@ -177,7 +192,16 @@ export function AssistantPageClient({ assistantConfigured }: AssistantPageClient
   const reviewWindowOpen = isBudgetReviewReadDue(todayIso, assistantConfigured && !isDemo);
 
   // The open conversation: the URL's `?thread=` at mount, then the user's pick or a stream's new thread.
-  const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(() => searchParams.get('thread') ?? undefined);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(() => (ignoreLinkedThread ? undefined : searchParams.get('thread') ?? undefined));
+  // A conversation that answers after its account was left never writes its id in the address of the next one.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    if (ignoreLinkedThread) writeThreadParam(undefined);
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [ignoreLinkedThread]);
   const [draft, setDraft] = useState('');
   // `?mode=registra` (Cashflow's link), read once: the register suggestions lead, the reads start early.
   const [registerFirst] = useState(() => searchParams.get('mode') === 'registra');
@@ -218,6 +242,7 @@ export function AssistantPageClient({ assistantConfigured }: AssistantPageClient
     ownerId,
     selectedThreadId,
     onThreadIdResolved: (threadId) => {
+      if (!mountedRef.current) return;
       setSelectedThreadId(threadId);
       writeThreadParam(threadId);
     },

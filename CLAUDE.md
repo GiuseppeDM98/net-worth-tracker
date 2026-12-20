@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-17): **doc/guide/assistente.md split** (index § 5, after ESP-09): the context the model reads (the context service, the prompt builders, the portfolio block, the last 30 days) moved whole to doc/guide/assistente-contesto.md, a stub in its place, 501 → 376 lines. Before it the same day, ESP-09 retired with the invite's read and card loaded on demand (767,6 KB gz on a ceiling of 768): the owner's production check on the Assistente is redone after that deploy. Open: doc/esperienza/ (README § 6). Next: ESP-10, the AI's note.
+- Latest (2026-12-19): **the rule of the month's note** (doc/guide/nota-ai.md): which jolts a closed month holds, and their sentences — pure modules no page or job calls yet, no model. With it, **a split is no market** in the Driver and the Panoramica (doc/guide/registro-operazioni.md). Open: doc/esperienza/ (README § 6). Next: ESP-11, the note written.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

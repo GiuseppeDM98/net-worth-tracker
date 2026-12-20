@@ -257,6 +257,8 @@ export function formatMonthShockForPrompt(result: MonthShockResult): string {
   lines.push(
     `Le parti del mese: risparmio ${formatSignedEuro(parts.savings)}; mercati ${formatSignedEuro(parts.market)}; imposte ${formatSignedEuro(-parts.taxes)}; previdenza ${formatSignedEuro(parts.pension)}; capitale delle rate ${formatSignedEuro(parts.debtPrincipal)}; immobili ${formatSignedEuro(parts.properties)}; non spiegato ${formatSignedEuro(parts.unexplained)}`,
   );
+  // ESP-10 (2026-12-19): spending and income are told by the row's date, `savings` by what the photo holds; a row
+  // typed after its photo is in the first and not in the second. Say so in the prompt when the two disagree.
   return lines.join('\n');
 }
 
@@ -361,7 +363,7 @@ export async function readMonthShockInput(userId: string, year: number, month: n
     year, month, previous, current,
     drivers: meter.measure(previous, current),
     marketByAsset: meter.marketByAsset(previous, current),
-    assets, expenses,
+    assets, expenses, transactions: documents.transactions,
     cashflowHistoryStartYear: settings?.cashflowHistoryStartYear,
   };
 }
@@ -800,7 +802,7 @@ probe that spends).». Exit 0 on a 200, 1 otherwise with the answer's `error`. I
 | S2 | monthNoteService | a `deed` month → `written`, the stored note has `origin: 'ai'`, the facts, the text, `marketFact: null`, `model`; the market lookup is never called | search the web for a spending month |
 | S3 | monthNoteService | the prose null: `isLastAttempt: false` → `retry`, nothing written; `true` → `written-app`, `origin: 'app'`, `text: null`, `model: null`, no market lookup even for a market month | write the `'app'` note on the first day |
 | S4 | monthNoteService | a `market-fall` month → the lookup called once with (`year`, `month`, `'down'`) and its fact stored; `createMarketFactLookup` asks the model once for two accounts of the same month and direction, twice for two directions | key the cache by month alone |
-| S5 | monthNoteService, monthNoteReader (new; `server-only`, `@/lib/firebase/config` and `@/lib/services/assistantMonthContextService` mocked — the five fetchers answer invented fixtures and record their arguments; `fakeAdminDb` has no `where`, `orderBy` nor subcollection, so it is not used here) | the reader returns null without the previous snapshot; reads the expenses from the first day of the month twelve before to the month's end; passes the stored pension start to the meter; `no-snapshot` from the service; `dryRun` → `dry`, no model, no write | read the month's expenses alone |
+| S5 | monthNoteService, monthNoteReader (new; `server-only`, `@/lib/firebase/config` and `@/lib/services/assistantMonthContextService` mocked — the five fetchers answer invented fixtures and record their arguments; `fakeAdminDb` has no `where`, `orderBy` nor subcollection, so it is not used here) | the reader returns null without the previous snapshot; reads the expenses from the first day of the month twelve before to the month's end; passes the stored pension start to the meter and the whole ledger to the rule (`transactions`); `no-snapshot` from the service; `dryRun` → `dry`, no model, no write | read the month's expenses alone |
 | R1 | cronMonthNotes (new; as `__tests__/cronSpendingReview.test.ts`) | 401 without the secret; day 4 → zero reads; `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` → zero reads; no key → zero reads; the demo uid counted `skipped`, never claimed | read the users before the gate |
 | R2 | cronMonthNotes | `written` → claimed with `month-note` and confirmed; `quiet` → confirmed; a second run → `skipped` (the claim refuses) | release a quiet month |
 | R3 | cronMonthNotes | `retry` and `no-snapshot` → released, counted `skipped`; `isLastAttempt` passed true on day 3 only | confirm a `retry` |
@@ -820,7 +822,8 @@ Every test that imports a `lib/server/monthNote*.ts` module mocks `server-only` 
 A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`.
 B. On the emulators (`dev:emulator` on :3000, a throwaway seed with the `deed` household of `__tests__/fixtures/monthShockStories.ts` written through the
 Admin SDK — invented figures, every date of the story (snapshots, rows, history) moved back by the same number of
-months so that its month is the last closed one: the command refuses a month not closed yet): `npm run month-note -- <fixture email> <yyyy-mm>` prints the dry run with the
+months, `createdAt` and `updatedAt` of rows, trades and snapshots included (the rule reads what each photo held by
+them), so that its month is the last closed one: the command refuses a month not closed yet): `npm run month-note -- <fixture email> <yyyy-mm>` prints the dry run with the
 headline of the deed; a client read of `monthNotes/{uid}/months/{yyyy-mm}` as another account is denied, as the
 owner allowed, a client write denied (a throwaway script on the rules emulator). C. The writing by hand on the
 emulators with NO model: a throwaway `scripts/<x>.tmp.mts` run with `npx tsx --conditions=react-server`, the

@@ -319,7 +319,13 @@ function HeaderActions({
   );
 }
 
+/** One life per ACCOUNT (2026-12-19): a custom range measured on the first account read as the second's after a switch. */
 export default function PerformancePage() {
+  const { ownerId } = useActiveAccount();
+  return <PerformanceForAccount key={ownerId} />;
+}
+
+function PerformanceForAccount() {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
