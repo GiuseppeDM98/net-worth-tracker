@@ -10,8 +10,7 @@
 Three pages mount, closed, dialogs whose code is in their first load:
 
 - **Hall of Fame** — `app/dashboard/hall-of-fame/page.tsx` imports `HallOfFameNoteDialog` and
-  `HallOfFameNoteViewDialog` (104–105) and mounts the second always (376), the first behind `data &&`
-  (390–391): 34.5 KB gz of the route's 628.1 (ceiling 629) — computed in the planning session on the analyzer's
+  `HallOfFameNoteViewDialog` and mounts the second always, the first behind `data &&`: 34.5 KB gz of the route's 628.1 (ceiling 629) — computed in the planning session on the analyzer's
   export, not a file of the photograph; the proof of the after is the route's weight read by `perf:budget`.
   The note sessions add a third, `MonthNoteDialog` (`components/month-notes/MonthNoteDialog.tsx`), mounted
   closed in the page's `dialogs` — and the same on Storico.
@@ -28,7 +27,7 @@ Three pages mount, closed, dialogs whose code is in their first load:
 
 | Route | Today (KB gz) | Expected | Ceiling |
 | --- | --- | --- | --- |
-| `/dashboard/hall-of-fame` | 628.1 | ≈ 594 | 629 → ≈ 606 after `--write` |
+| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 637 → the measure + 2% after `--write` |
 | `/dashboard/assistant` | 764.8 | ≈ 737 | 765 → ≈ 752 after `--write` |
 | `/dashboard/history` | 784.3 | lower; measured, no threshold (the split from the chart is not in the photograph) | 788 → the measure + 2% after `--write`, only if lower |
 
@@ -63,13 +62,13 @@ are under the series' threshold: measured, not moved.
 
 `components/hall-of-fame/lazyHallOfFameDialogs.tsx` (new), in the shape of `components/assets/lazyAssetDialogs.tsx`:
 `LazyHallOfFameNoteDialog`, `LazyHallOfFameNoteViewDialog`, `LazyMonthNoteDialog`
-(`import('@/components/month-notes/MonthNoteDialog')`), `HALL_OF_FAME_DIALOGS` — when the note session crossed the
-route's ceiling it already created this module with `LazyMonthNoteDialog` alone: the module is then extended,
-never duplicated. In the page: 104–105 import
-them; beside the states (177, 179) `const noteViewMounted = useOpenedOnce(noteViewOpen);`,
+(`import('@/components/month-notes/MonthNoteDialog')`), `HALL_OF_FAME_DIALOGS` — the note session did NOT create this module (2026-12-21: the
+static import stayed and the ceiling was raised to 637, because `LazyMonthNoteDialog` alone pushed
+`/dashboard/primi-passi` over its ceiling; measure every route after the change). In the page: import
+them; beside the two dialogs' states `const noteViewMounted = useOpenedOnce(noteViewOpen);`,
 `const noteEditMounted = useOpenedOnce(noteEditOpen);`, `usePreloadWhenIdle(HALL_OF_FAME_DIALOGS, !loading);` —
-above `if (loading)` (414); at 376 `{noteViewMounted && <LazyHallOfFameNoteViewDialog fallback={null} … />}`, at
-390 `{data && noteEditMounted && <LazyHallOfFameNoteDialog fallback={null} … />}`; the month note's dialog,
+above `if (loading)`; `{noteViewMounted && <LazyHallOfFameNoteViewDialog fallback={null} … />}`, then
+`{data && noteEditMounted && <LazyHallOfFameNoteDialog fallback={null} … />}`; the month note's dialog,
 wherever the page's `dialogs` render it: `const monthNoteMounted = useOpenedOnce(monthNoteOpen);` and
 `{monthNoteMounted && <LazyMonthNoteDialog fallback={null} … />}` inside its `RowActionsHold`, the same props.
 
@@ -113,7 +112,7 @@ assistantModals: { text: 'Riprendi una conversazione', module: 'components/assis
 
 ## 5. Constraints and traps
 
-- **Hall of Fame passes from the view to the edit in one handler** (`onEditClick`, 382–386): the edit dialog's
+- **Hall of Fame passes from the view to the edit in one handler** (`onEditClick`): the edit dialog's
   first mount is already open, with `editingNote` set — its fields must carry the note (phase C).
 - **`AssistantModals` is three modals in one component**: one flag for the three; the «⋯» menu returns the focus
   through `modalReturnRef` (637) as today.

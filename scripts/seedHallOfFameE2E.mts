@@ -13,6 +13,10 @@
  * base account has a handful of snapshots of the running year, and the figures of every other
  * spec would move if it grew a history.
  *
+ * THE TWO MONTH NOTES (`monthNotes/{uid}/months`, written whole, so a spec that rewrote one is
+ * healed): novembre 2024, the model's, a market jolt with its source; maggio 2023, the app's,
+ * a spending jolt.
+ *
  * WHAT IT DOES NOT WRITE: the `hall-of-fame/{uid}` document. The specs press «Aggiorna i
  * record» themselves, so the REAL route builds it through the whole data path — a document
  * written here would prove the seed, not the app. The seed deletes a previous document, so the
@@ -129,6 +133,8 @@ async function clearPreviousRun(): Promise<void> {
     snap.docs.forEach((doc) => batch.delete(doc.ref));
     await batch.commit();
   }
+  const months = await db.collection('monthNotes').doc(HOF_UID).collection('months').get();
+  await Promise.all(months.docs.map((doc) => doc.ref.delete()));
   // The rankings are the app's to build: the suite starts from «I record cominciano dal secondo snapshot».
   await db.collection('hall-of-fame').doc(HOF_UID).delete();
 }
@@ -197,11 +203,64 @@ async function seedData(): Promise<void> {
   console.info(`  ✓ ${months().length} snapshots + ${months().length * 2} expense rows (net worth ends at ${netWorth} €)`);
 }
 
+const parts = (values: Partial<Record<'savings' | 'market', number>>) => ({
+  savings: 0,
+  market: 0,
+  taxes: 0,
+  pension: 0,
+  debtPrincipal: 0,
+  properties: 0,
+  unexplained: 0,
+  ...values,
+});
+
+async function seedMonthNotes(): Promise<void> {
+  const months = db.collection('monthNotes').doc(HOF_UID).collection('months');
+  await months.doc('2024-11').set({
+    userId: HOF_UID,
+    year: 2024,
+    month: 11,
+    origin: 'ai',
+    facts: {
+      year: 2024,
+      month: 11,
+      netWorth: { start: 300_000, end: 314_200, delta: 14_200 },
+      shocks: [{ kind: 'market', amount: 11_000, base: 137_500, share: 0.08, movers: [{ label: 'ETF Azionario Mondo', amount: 9_000 }] }],
+      purchases: [],
+      parts: parts({ savings: 3_200, market: 11_000 }),
+    },
+    text: 'I mercati hanno spinto il mese più del risparmio, che è rimasto nella norma.',
+    marketFact: { text: 'le borse sono salite dopo le elezioni americane', sourceUrl: 'https://www.cnbc.com/markets/', sourceDomain: 'cnbc.com' },
+    model: 'claude-sonnet-5-5',
+    writtenAt: new Date(Date.UTC(2024, 11, 1, 11)),
+  });
+  await months.doc('2023-05').set({
+    userId: HOF_UID,
+    year: 2023,
+    month: 5,
+    origin: 'app',
+    facts: {
+      year: 2023,
+      month: 5,
+      netWorth: { start: 200_000, end: 194_000, delta: -6_000 },
+      shocks: [{ kind: 'spending', total: 9_000, typical: 3_000, amount: 6_000, rows: [{ label: 'Casa', amount: 6_000 }] }],
+      purchases: [],
+      parts: parts({ savings: -6_000 }),
+    },
+    text: null,
+    marketFact: null,
+    model: null,
+    writtenAt: new Date(Date.UTC(2023, 5, 1, 11)),
+  });
+  console.info('  ✓ 2 month notes');
+}
+
 async function main(): Promise<void> {
   console.info(`\nSeeding the Hall of Fame E2E fixture (project ${PROJECT_ID}) …`);
   await seedAuthUser();
   await clearPreviousRun();
   await seedData();
+  await seedMonthNotes();
   console.info('Done.\n');
 }
 

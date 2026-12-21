@@ -492,7 +492,7 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19; the owner's check in production done on 2026-12-20 |
 | 11 | The AI's note, written (`git log -- doc/esperienza`) | Opus 5.5 · medium | L | merged on 2026-12-20 · in production: the rules and the PR `develop` → `main` done (closed on 2026-12-21) · owed, the owner's: on 1 January 2027 after 23:00, the Vercel log of `/api/cron/month-notes`: one line `[cron] month-notes 2026-12: notes { written, quiet, skipped, errors, left }`, errors and left at 0 |
 | 12 | The AI's note, read and changed (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-21, with the three fixes of its control reading · in production: the PR `develop` → `main` the same day (no rule, no index, no migration; nothing on a page calls the route until 13) |
-| 13 | [The AI's note on Hall of Fame](ESP-13-nota-ai-hall-of-fame.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 4 decisioni |
+| 13 | The AI's note on Hall of Fame (spec retired: `git log -- doc/esperienza/ESP-13-nota-ai-hall-of-fame.md`) | Sonnet 5.5 · medium | M | unita il 2026-12-21; the route's ceiling raised to 637 KB gz with the owner's ok (the dialog stays a static import) |
 | 14 | [The AI's note on Storico](ESP-14-nota-ai-storico.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 17 rilievi, 1 decisione |
 | 15 | [The verdict's drawing on a phone](ESP-15-verdetti-disegno.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 10 rilievi, 1 decisione |
 | 16 | [The closed verdict's contract](ESP-16-verdetti-contratto.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 9 rilievi, 0 decisioni |
@@ -665,7 +665,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 13–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 14–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 

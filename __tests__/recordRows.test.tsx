@@ -58,7 +58,7 @@ describe('RecordRows — the savings rate keeps its minus (HF1)', () => {
 
 describe('HallOfFameDettaglio — the savings table', () => {
   it('prints «−30,0%» for the same month', () => {
-    render(<HallOfFameDettaglio summary={SUMMARY} notes={[]} onNoteClick={() => {}} onAddNote={() => {}} />);
+    render(<HallOfFameDettaglio summary={SUMMARY} notes={[]} onNoteClick={() => {}} onAddNote={() => {}} monthNotes={[]} onMonthNoteClick={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Dettaglio/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Risparmio' }));
     const march = screen.getAllByRole('row').find((row) => flat(row.textContent).includes('marzo 2026'))!;

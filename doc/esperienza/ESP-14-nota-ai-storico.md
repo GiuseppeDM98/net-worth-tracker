@@ -80,7 +80,7 @@ series' rule 10 (index § 8); the contrast is choice (f) below.
   at one); with both, today's sentence followed by « L'app ne ha scritte n.» (« L'app ne ha scritta una.» at one).
 - (j) After «Rimuovi» the focus goes to the Note tile's «Aggiungi una nota» (the dialog's host passes another
   `returnFocusTo` once the note is removed); a note that disappears while its dialog is open leaves it open,
-  and the dialog says so, as on Hall of Fame (changed on 2026-12-21: ESP-13, decision (h)).
+  and the dialog says so, as on Hall of Fame (changed on 2026-12-21 by the Hall of Fame session, doc/guide/nota-ai.md).
 - (k) If the page's first-load figure passes its ceiling, `MonthNoteDialog` is loaded on demand (§ 5).
 
 ## 4. Solution
@@ -351,7 +351,8 @@ const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) 
   (Storico's margin is under 4 KB gz), `MonthNoteDialog` is loaded through `lazyComponent`
   (`components/ui/lazy-component.tsx`) declared in a new `components/history/lazyHistoryDialogs.tsx` as
   `LazyMonthNoteDialog`, the module ESP-28 extends with the page's other dialogs; the figure is re-measured; the
-  ceiling is not raised, and if it is still passed the session stops and asks.
+  ceiling is not raised, and if it is still passed the session stops and asks. Measure EVERY route after it: on
+  Hall of Fame the same dialog loaded lazily pushed `/dashboard/primi-passi` over its ceiling (2026-12-21).
 - **Out-of-DOM surfaces**: the PDF's Storico section (`components/pdf/sections/HistorySection.tsx`) and the CSV
   print no note today and stay so.
 - **No owner data**: the E2E plants an invented note; screenshots on the fixture.

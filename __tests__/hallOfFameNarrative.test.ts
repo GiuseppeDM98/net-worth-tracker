@@ -386,6 +386,15 @@ describe('the tile readings', () => {
     expect(plain(describeNotes({ total: 0, periodCount: 0, latest: null, rows: [] }))).toBe('Nessuna nota, per ora.');
   });
 
+  it('counts the app\'s notes beside the user\'s', () => {
+    const none: NotesSummary = { total: 0, periodCount: 0, latest: null, rows: [] };
+    expect(plain(describeNotes(none, 1))).toBe("Nessuna nota tua; una nota dell'app.");
+    expect(plain(describeNotes(none, 3))).toBe("Nessuna nota tua; 3 note dell'app.");
+    const two: NotesSummary = { ...none, total: 2, periodCount: 2 };
+    expect(plain(describeNotes(two, 1))).toBe("Hai annotato 2 periodi. L'app ne ha scritta una.");
+    expect(plain(describeNotes(two, 4))).toBe("Hai annotato 2 periodi. L'app ne ha scritte 4.");
+  });
+
   it('names what the full ranking is showing, and what is still running', () => {
     const board = {
       period: 'monthly',
@@ -527,6 +536,12 @@ describe('describeClosedNotesAside', () => {
     expect(describeClosedNotesAside(summary(0))).toBe('nessuna nota');
     expect(describeClosedNotesAside(summary(1))).toBe('una nota');
     expect(describeClosedNotesAside(summary(4))).toBe('4 note');
+  });
+
+  it("counts the app's month notes with the user's", () => {
+    expect(describeClosedNotesAside(summary(0), 1)).toBe('una nota');
+    expect(describeClosedNotesAside(summary(0), 2)).toBe('2 note');
+    expect(describeClosedNotesAside(summary(1), 2)).toBe('3 note');
   });
 });
 

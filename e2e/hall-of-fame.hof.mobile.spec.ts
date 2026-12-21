@@ -108,4 +108,37 @@ test.describe('Hall of Fame (phone)', () => {
     const fits = await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().width > 20);
     expect(fits).toBe(true);
   });
+
+  /** A row with a marker must not push its figure out of the column of the rows without one. */
+  for (const width of [390, 375, 360]) {
+    test(`keeps the figures of a ranking in one column beside a marker, at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openPage(page);
+      const record = page.getByRole('region', { name: 'Record del patrimonio' });
+      await expect(record.locator('[data-month-note-marker="2024-11"]')).toBeVisible();
+      const rights = await record.getByRole('listitem').evaluateAll((rows) =>
+        rows.map((row) => Math.round(row.querySelector('span.font-mono.text-right')!.getBoundingClientRect().right)),
+      );
+      expect(rights.length).toBeGreaterThan(1);
+      expect(new Set(rights).size).toBe(1);
+    });
+  }
+
+  /** One marker per row under a thumb: the month's note is read from the Note row's list. */
+  test('opens the month note from the Note row, and keeps the table to one marker', async ({ page }) => {
+    await openPage(page);
+    // The closed row counts the app's two notes, plus the one the desktop spec may have left.
+    await expect(page.locator('#hof-note-trigger')).toContainText(/[23] note$/);
+    await page.locator('#hof-note-trigger').click();
+    await page.getByRole('region', { name: 'Note sui record' }).getByRole('button', { name: /^Nota dell'AI su novembre 2024: / }).click();
+    const drawer = page.getByRole('dialog', { name: 'Nota del mese' });
+    await expect(drawer).toContainText('Novembre 2024');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+
+    await page.getByRole('button', { name: /^Dettaglio/ }).click();
+    const table = page.getByRole('region', { name: 'Classifica completa' });
+    await expect(table.locator('[data-month-note-marker="2024-11"]')).toBeAttached();
+    await expect(table.locator('[data-month-note-marker="2024-11"]')).toBeHidden();
+  });
 });

@@ -425,9 +425,15 @@ export function describeNotePeriod(year: number, month?: number): string {
  *
  * "The most recent" is the most recent PERIOD annotated, never the last note written: the
  * stored note timestamps are not normalised anywhere, and the period is what the reader sees.
+ * `appNotes` is how many months the app noted itself (doc/guide/nota-ai.md): counted apart, never
+ * as the user's.
  */
-export function describeNotes(summary: NotesSummary): Narrative {
-  if (summary.total === 0) return [prose('Nessuna nota, per ora.')];
+export function describeNotes(summary: NotesSummary, appNotes = 0): Narrative {
+  if (summary.total === 0) {
+    if (appNotes === 0) return [prose('Nessuna nota, per ora.')];
+    if (appNotes === 1) return [prose("Nessuna nota tua; una nota dell'app.")];
+    return [prose('Nessuna nota tua; '), figure(`${appNotes}`), prose(" note dell'app.")];
+  }
 
   const narrative: Narrative = [
     prose('Hai annotato '),
@@ -441,6 +447,8 @@ export function describeNotes(summary: NotesSummary): Narrative {
     narrative.push(prose('; il più recente è '), prose(summary.latest.longLabel));
   }
   narrative.push(prose('.'));
+  if (appNotes === 1) narrative.push(prose(" L'app ne ha scritta una."));
+  if (appNotes > 1) narrative.push(prose(" L'app ne ha scritte "), figure(`${appNotes}`), prose('.'));
   return narrative;
 }
 
@@ -448,11 +456,13 @@ export function describeNotes(summary: NotesSummary): Narrative {
  * «nessuna nota» / «una nota» / «4 note» — what the closed Note row says beside its eyebrow on a
  * phone (The Closed-Row Rule: words, never an amount). A count of notes is not a figure of the
  * census (only € and % are: doc/guide/prima-schermata.md), so it may stand on a closed row.
+ * The row counts what it holds: the user's notes and the app's month notes (`appNotes`) together.
  */
-export function describeClosedNotesAside(summary: NotesSummary): string {
-  if (summary.total === 0) return 'nessuna nota';
-  if (summary.total === 1) return 'una nota';
-  return `${summary.total} note`;
+export function describeClosedNotesAside(summary: NotesSummary, appNotes = 0): string {
+  const total = summary.total + appNotes;
+  if (total === 0) return 'nessuna nota';
+  if (total === 1) return 'una nota';
+  return `${total} note`;
 }
 
 /** What each ranking is, in the singular and in the plural. */

@@ -17,3 +17,9 @@ export function monthNoteOf(name: StoryName = 'market-fall', overrides: Partial<
 
 /** The app's own note: the model's text failed its checks. */
 export const appNoteOf = (overrides: Partial<MonthNote> = {}): MonthNote => monthNoteOf('deed', { origin: 'app', text: null, marketFact: null, model: null, ...overrides });
+
+/** The same note filed under another month, for a page whose rows hold that month. */
+export function monthNoteAt(year: number, month: number, overrides: Partial<MonthNote> = {}): MonthNote {
+  const note = monthNoteOf('market-fall', overrides);
+  return { ...note, year, month, facts: { ...note.facts, year, month } };
+}

@@ -79,7 +79,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
     its route refuses the demo. Run it again whenever the demo should start over: it is idempotent.
 - The public landing (`app/page.tsx`) auto-logs into the demo account; `useDemoMode()` compares `user.uid` with
   `NEXT_PUBLIC_DEMO_USER_ID` and **gates every mutation** (buttons disabled with a named `aria-label`, handlers return
-  early). The snapshots and notes of that account are shared by every visitor: a write that slips through is visible
+  early). Two exceptions on Hall of Fame: the «+» on a ranking row is not drawn at all, and the app's month notes are
+  not read. The snapshots and notes of that account are shared by every visitor: a write that slips through is visible
   to all of them. The assistant is blocked there outright.
 - **«Is this uid the demo?» is ONE pure rule, `isDemoUid(uid, demoUid?)`** (`lib/utils/demoAccount.ts`, 2026-09-29):
   `useDemoMode` asks it about the viewer, `AuthContext` about the profile it would backfill, and the query persister
