@@ -199,7 +199,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 125. (2026-12-06, narrows 60) The manual command is local only: `npm run month-note` takes no `--url`, and the
     POST of `/api/cron/month-notes` answers 404 outside a development server. Online only the cron's GET stays:
     no new surface open to everyone.
-126. (2026-12-06) The labels of a note that changed hands are neutral: «Scritta dall'AI, rivista» · «Rilevato
+126. (2026-12-06) The labels of a note that changed hands are neutral: «Scritta dall'AI, testo cambiato» («rivista» until 2026-12-21, the owner's change) · «Rilevato
     dall'app, con una nota».
 127. (2026-12-06) The hollow ring of 38 marks Hall of Fame's rows too: in the AI colour while the text is the
     model's, untouched; grey once it was rewritten, and on a note the app detected.
@@ -490,8 +490,8 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | --- | --- | --- | --- | --- |
 | 09 | Budget review, the invites (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-17; the owner's check in production done on 2026-12-19 |
 | 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19; the owner's check in production done on 2026-12-20 |
-| 11 | The AI's note, written (`git log -- doc/esperienza`) | Opus 5.5 · medium | L | merged on 2026-12-20 · owed to production, the owner's, in this order: (1) `npx firebase deploy --only firestore:rules` (additive: `monthNotes`), expected «released rules»; (2) the PR `develop` → `main`, which starts the fifth cron; (3) on 1 January 2027 after 23:00, the Vercel log of `/api/cron/month-notes`: one line `[cron] month-notes 2026-12: notes { written, quiet, skipped, errors, left }`, errors and left at 0 |
-| 12 | [The AI's note, read and changed](ESP-12-nota-ai-lettura-modifica.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 15 rilievi, 1 decisione |
+| 11 | The AI's note, written (`git log -- doc/esperienza`) | Opus 5.5 · medium | L | merged on 2026-12-20 · in production: the rules and the PR `develop` → `main` done (closed on 2026-12-21) · owed, the owner's: on 1 January 2027 after 23:00, the Vercel log of `/api/cron/month-notes`: one line `[cron] month-notes 2026-12: notes { written, quiet, skipped, errors, left }`, errors and left at 0 |
+| 12 | The AI's note, read and changed (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-21, with the three fixes of its control reading · in production: the PR `develop` → `main` the same day (no rule, no index, no migration; nothing on a page calls the route until 13) |
 | 13 | [The AI's note on Hall of Fame](ESP-13-nota-ai-hall-of-fame.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 4 decisioni |
 | 14 | [The AI's note on Storico](ESP-14-nota-ai-storico.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 17 rilievi, 1 decisione |
 | 15 | [The verdict's drawing on a phone](ESP-15-verdetti-disegno.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 10 rilievi, 1 decisione |
@@ -575,11 +575,11 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C11 | `detectMonthShocks(input: MonthShockInput): MonthShockResult` (the input takes the whole ledger, `transactions`, since 2026-12-19); the `SHOCK_*` thresholds; `median(values)`; the Driver's meter gains `marketByAsset`; extended by 11 (`purchases: MonthPurchase[]`, `isMarketMeasured`, `isRestRead`, `rowsShift` in the result) | `lib/utils/monthShock.ts`, `lib/utils/median.ts`, `lib/utils/growthDrivers.ts` | 10 · 11 |
 | C12 | `describeShockHeadline`, `describeShockClause`, `describeShockDetail`, `describeShockAlso`, `describeShockMonth`; extended by 11 (`describeMarketFact`, `describeMarketFactSource`, `describeShockAlso(shocks, purchases)`) | `lib/utils/monthNoteNarrative.ts` | 10 · 11, 12 |
 | C13 | `MonthNote` (with `marketFactPending?`, the cron's own: never shown, and an edit or a removal stops it), `MonthNoteMarketFact` | `types/monthNote.ts` | 11 · 12, 13, 14 |
-| C14 | `monthNoteRef(userId, periodKey)`, `readMonthNote`, `writeMonthNote(note, periodKey)`, `settleMarketFact`, `withdrawMonthNote`; the store `monthNotes/{uid}/months/{period}`; extended by 12 (`editMonthNote`, `removeMonthNote`, `restoreMonthNote`, `MonthNoteNotFoundError`) | `lib/server/monthNoteStore.ts` | 11 · 12 |
+| C14 | `monthNoteRef(userId, periodKey)`, `readMonthNote`, `writeMonthNote(note, periodKey)`, `settleMarketFact`, `withdrawMonthNote`; the store `monthNotes/{uid}/months/{period}`; and, since 12, the three writes of a person (`editMonthNote`, `removeMonthNote`, `restoreMonthNote`, `MonthNoteNotFoundError`) | `lib/server/monthNoteStore.ts` | 11 · 12 |
 | C15 | `formatMonthShockForPrompt`, `formatMarketFactRequest`, `readMonthNoteProse(raw, names)`, `namesIn`, `readMarketFactText`, `readMarketFactAnswer`, `marketFactDirection`, `newsDomainOf` | `lib/utils/monthNoteText.ts` | 11 |
 | C16 | `MonthNoteView` (with `origin`), `toMonthNoteView`, `visibleMonthNotes`, `monthNoteViewOf(views, year, month)`, `monthNoteEditSeed(note)`, `isMonthNotesShown(isDemo, flag?)`; `describeMonthNoteName(view: Pick<MonthNoteView, 'origin' \| 'period'>)`, `describeMonthNotesEyebrow(count)`; `MONTH_NOTE_EDIT_MAX_CHARS = 600`, `applyMonthNoteEdit`, `applyMonthNoteRemoval` | `lib/utils/monthNoteView.ts` | 12 · 13, 14 |
-| C17 | `useMonthNotes(ownerId, shown)`, `useMonthNoteActions(ownerId, uid): MonthNoteActions`; a write patches the cached list, then invalidates | `lib/hooks/useMonthNotes.ts` | 12 · 13, 14 |
-| C18 | `MonthNoteDialog` (one `ResponsiveModal`, the reading and the edit; it keeps its view until the exit has played) | `components/month-notes/MonthNoteDialog.tsx` | 12 · 13, 14, 28 |
+| C17 | `useMonthNotes(ownerId, shown)`, `useMonthNoteActions(ownerId, uid): MonthNoteActions`; a write patches the cached list, then invalidates; a refused one invalidates alone | `lib/hooks/useMonthNotes.ts` | 12 · 13, 14 |
+| C18 | `MonthNoteDialog` (one `ResponsiveModal`, the reading and the edit; it keeps the last view it was given, and stays open while a write is in flight: `ResponsiveModal`'s `dismissible`) | `components/month-notes/MonthNoteDialog.tsx` | 12 · 13, 14, 28 |
 | C19 | `stripCellSpans(figures: readonly StripFigure[]): StripSpan[]`, `minStripSpan(figure)` | `lib/utils/verdictStrip.ts` | 15 · 16 |
 | C20 | `verdictHeight` in `CEILING_METRICS`, zero tolerance, on the 63 entries | `scripts/mobileCensus.mjs`, `lib/utils/mobileBudget.ts` | 15 · 16…20 |
 | C21 | «Il perché» for the visit: `nextSectionsForAll(known, open)`, `resolveOpenSections` with `restId` never remembered | `lib/utils/mobileSections.ts`, `lib/hooks/useMobileSections.ts` | 15 · 19 |
@@ -665,7 +665,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 12–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 13–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 

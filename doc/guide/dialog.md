@@ -7,8 +7,9 @@
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **Dialog e form trasversali**: `components/ui/{responsive-modal,modal-status-line}.tsx` (`ModalWidth` sm/md/lg/xl), `lib/utils/modalOrigin.ts` (`resolveCenteredModalOrigin`), `lib/utils/dialogNarrative.ts` (`describeFormRefusal`, `describeExpenseDeleteConsequence`, `describeSeriesDeleteReading`, `describeMovementDetailReading`, `describeMovementsFilterReading`, `describeSnapshotOverwrite`), `lib/hooks/useArmedDelete.ts`, `components/expenses/SeriesDeleteDialog.tsx` (`resolveSeriesDeleteMode` = the ONE rule for «solo questa o tutte?»), `lib/constants/aiModels.ts`; `components/layout/LogoutDialog.tsx` stays an `AlertDialog` — doc/guide/dialog.md
-- **The mounts**: 48 in 46 files (`grep -rnw '<ResponsiveModal' components app`, re-measured 2026-11-21 after the PAC editor was deleted: a session that adds or deletes a modal runs the grep again, the figure is never derived from the written one — the word match, or
-  the props type in `responsive-modal.tsx` counts too); the latest is «Vai a una pagina», the index of the
+- **The mounts**: 49 in 47 files (`grep -rnw '<ResponsiveModal' components app`, re-measured 2026-12-21 with the month's note: a session that adds or deletes a modal runs the grep again, the figure is never derived from the written one — the word match, or
+  the props type in `responsive-modal.tsx` counts too); the latest is «Nota del mese»
+  (`components/month-notes/MonthNoteDialog.tsx`, mounted by no page yet: doc/guide/nota-ai.md); before it «Vai a una pagina», the index of the
   Consulente's book (`components/allocation/consulente/ConsulenteBook.tsx`: rows of 44px, no footer, `returnFocusTo`
   the new page's headline, because the opener slides away with its page).
 - **Dropdowns as sheets, fields without autofill** (2026-11-06): `components/ui/popper-sheet.ts` (`usePopperSheet`, the
@@ -120,6 +121,11 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   pivot 253px from the button). Pinned by `e2e/modal.origin.spec.ts` and `e2e/panoramica.snapshot.spec.ts`, open AND
   close; read the geometry on an OPEN settled frame — a closing panel at scale 0.95 is displaced by 0.05 × its
   distance from the pivot, which reads as an 18px error that is not one.
+- **`dismissible={false}` while a write whose failure can only speak in the modal is in flight** (2026-12-21,
+  `MonthNoteDialog`): the X, Escape, a click outside and a drag do nothing. Never a host that ignores `onClose` by itself: a
+  drawer dragged meanwhile stays where the finger lets it go (measured at 390: 385px lower, most of it off the screen).
+  It wants a request that ends by itself, or the modal is a trap. Escape and the drag are pinned by
+  `__tests__/responsiveModalCostume.test.tsx` › «dismissible».
 - **A modal mounted only while it is needed unmounts in `onExitComplete`, never at `onClose`** (2026-10-07,
   Patrimonio's `AssetDialog` and `CashAccountDialog`): the host keeps `{ open, mounted }` (or `{ open, record }`, a
   record set meaning mounted), `open` drives the

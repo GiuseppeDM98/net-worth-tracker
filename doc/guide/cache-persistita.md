@@ -18,7 +18,7 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
 
 ### What is persisted, and what is out by design
 
-- ONLY the keys of `PERSISTED_QUERY_PREFIXES` — the thirteen owner collections read through the hooks of
+- ONLY the keys of `PERSISTED_QUERY_PREFIXES` — the fourteen owner collections read through the hooks of
   AGENTS.md § React Query and Derived State, plus the ledger's meta document Patrimonio gates its trades on — only
   successful reads, and NEVER the demo uid (`isDemoUid`, `lib/utils/demoAccount.ts`, the ONE rule `useDemoMode` reads
   too); out by design: the assistant, benchmarks/FX/the ECB deposit rate, the Esposizione's profiles, the budget history,
@@ -50,6 +50,10 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   `ColorThemeContext` keeps its own read of the same document, outside React Query, by choice (2026-12-15): the
   theme is read before any page, the tile only while it could show.
 
+- **The months' notes** (2026-12-21): `['month-notes', ownerId]`, one read of `monthNotes/{uid}/months`. Persisted so that a marker or a
+  row does not arrive after the page it sits on. A new key: no `PERSIST_CACHE_VERSION` bump. Never read, so never persisted,
+  in demo or with the AI switched off.
+
 ### Retention: `maxAge` and `gcTime`
 
 - `maxAge` 24 h, and the same 24 h as `gcTime` set PER PREFIX by `applyPersistedQueryDefaults` — the global ten
@@ -61,7 +65,7 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
 - **Bump `PERSIST_CACHE_VERSION` (the `buster`) on any change that RENAMES, REMOVES or retypes a field of a persisted
   payload** — everything under `PERSISTED_QUERY_PREFIXES`: an asset (the mortgage instalments under its key too), an
   expense, a snapshot, a category, the settings document, a contribution, a trade, the ledger's meta document, a cost
-  centre, the Hall of Fame rankings, a goal, a receipt, an accumulation plan (`accumulation-plans`, persisted since 2026-11-17 so the Piano's note is on a
+  centre, the Hall of Fame rankings, a month's note, a goal, a receipt, an accumulation plan (`accumulation-plans`, persisted since 2026-11-17 so the Piano's note is on a
   warm load's first paint), the overview, Rendimenti's `PerformanceData` and its yields, a month of the daily archive,
   the BTP's yield, the viewer's preferences (the list is `PERSISTED_QUERY_PREFIXES`, which wins over this sentence) —
   or a client restores the old shape and reads it

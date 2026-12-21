@@ -11,7 +11,7 @@
  * bare, with the eyebrow printed bare, with the frame attribute dropped from `dialog.tsx` and from `drawer.tsx`,
  * and with `AIAnalysisDialog` printing `verdict.headline` bare.
  */
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
@@ -134,5 +134,40 @@ describe.each([
     // The headline without its full stop, then the tone dot.
     expect(title.textContent).toBe("Il portafoglio rende il 5% l'anno.");
     expect(figuresOf(title)).toEqual(['5%']);
+  });
+});
+
+/**
+ * A modal that cannot be dismissed while a write is in flight (2026-12-21). On a phone the refusal must stop the drag
+ * itself: vaul captures the pointer when a drag starts, and leaves the sheet where the finger lets it go.
+ * Seen red with `dismissible` not handed to the Drawer, and with the `onOpenChange` gate dropped from the Dialog (vaul refuses by itself).
+ */
+describe('ResponsiveModal — dismissible', () => {
+  const capture = vi.fn();
+  const open = (matches: boolean, dismissible?: boolean) => {
+    stubMatchMedia(matches);
+    HTMLElement.prototype.setPointerCapture = capture.mockClear();
+    const onClose = vi.fn();
+    render(<ResponsiveModal open onClose={onClose} title="Nota" dismissible={dismissible}><p>Corpo</p></ResponsiveModal>);
+    return onClose;
+  };
+
+  it.each([false, true])('should close on Escape by default and not when refused (drawer: %s)', (matches) => {
+    for (const [dismissible, calls] of [[undefined, 1], [false, 0]] as const) {
+      const onClose = open(matches, dismissible);
+      fireEvent.keyDown(screen.getAllByRole('dialog').at(-1)!, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledTimes(calls);
+      cleanup();
+    }
+  });
+
+  it('should not let a drawer be dragged when refused', () => {
+    open(true);
+    fireEvent.pointerDown(screen.getByText('Corpo'));
+    expect(capture).toHaveBeenCalled();
+    cleanup();
+    open(true, false);
+    fireEvent.pointerDown(screen.getByText('Corpo'));
+    expect(capture).not.toHaveBeenCalled();
   });
 });

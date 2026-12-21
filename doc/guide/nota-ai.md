@@ -1,10 +1,11 @@
-# La nota del mese: la regola e il lavoro che la scrive
+# La nota del mese: la regola, il lavoro che la scrive, la lettura e la modifica
 
 > **When to open this guide** — you are editing `lib/utils/monthShock.ts` (which «scossoni» a closed month holds) or
 > `lib/utils/monthNoteNarrative.ts` (their Italian sentences), the cron `/api/cron/month-notes`, `lib/server/monthNote*.ts`,
-> `lib/utils/monthNoteText.ts` (the two prompts and what is kept of their answers) or `npm run month-note`. Since
-> 2026-12-20 the note is WRITTEN, into a store of its own; no page shows it yet (doc/esperienza/README.md § 5). The
-> Driver it is read on is `doc/guide/storico.md`.
+> `lib/utils/monthNoteText.ts` (the two prompts and what is kept of their answers), `npm run month-note`, or how a note is
+> read and changed (`lib/utils/monthNoteView.ts`, `components/month-notes/`, `/api/month-notes/[period]`). Since
+> 2026-12-20 the note is WRITTEN, into a store of its own; since 2026-12-21 the client can read and change it, but no page
+> mounts it yet: Hall of Fame, then Storico (doc/esperienza/README.md § 5). The Driver it is read on is `doc/guide/storico.md`.
 
 ## Files
 
@@ -19,6 +20,10 @@
   `monthNoteService.ts` (read → rule → model → store), `monthNoteStore.ts`; `lib/utils/monthNoteText.ts` (pure: prompts and
   checks); `types/monthNote.ts`; `scripts/monthNote.mts`. Tests: `__tests__/monthNote{Schedule,Text,Reader,Model,Store,Service}.test.ts`,
   `__tests__/cronMonthNotes.test.ts`.
+- **The reading and the changes** (§ Leggere e cambiare una nota): `lib/utils/monthNoteView.ts` (pure), `lib/services/monthNotesService.ts`,
+  `lib/hooks/useMonthNotes.ts` (`useMonthNotes`, `useMonthNoteActions`), `components/month-notes/{MonthNoteReading,MonthNoteDialog}.tsx`,
+  `app/api/month-notes/[period]/route.ts` over `monthNoteStore.ts`. Tests: `__tests__/{monthNoteView,monthNotesRoute,monthNotesService}.test.ts`,
+  `__tests__/{useMonthNotes,monthNoteDialog}.test.tsx`, on the notes of `__tests__/fixtures/monthNotes.ts`.
 - **What they share**: `lib/utils/median.ts` (0 on an empty list; also `spendingReview.ts` and `budgetReview.ts`, where
   each had its own until 2026-12-19) and `GrowthDriverMeter.marketByAsset` (`growthDrivers.ts`).
 - **Tests**: `__tests__/{monthShock,monthNoteNarrative,median}.test.ts` on the stories of
@@ -144,8 +149,56 @@ the instruments and the ledger · Previdenza), never a why.
   and keeps its note: a row was corrected, or an instrument deleted since. `--remove` takes it away (`removedAt`, the document stays). `npm run dev` writes on the database of `.env.local`, which may be production: every result names the
   database, and a write on one that is not the emulators is refused without `--real`.
 
+## Leggere e cambiare una nota
+
+(2026-12-21; the owner's decisions of 2026-12-05 and 2026-12-06)
+
+- **What is whose.** `toMonthNoteView` renders the headline, the detail and «Nello stesso mese» from the facts, at read
+  time: the code's, never editable. The BODY is the model's text followed by «È il mese in cui …»; «Modifica» opens on it
+  and what the user saves takes its place (`editedText`; the model's text stays in the document).
+- **Four eyebrows, the same for every member of the account** (`editedBy` is stored, never printed): «Scritta dall'AI» ·
+  «Scritta dall'AI, testo cambiato» · «Rilevato dall'app» · «Rilevato dall'app, con una nota». Only the first wears the AI's
+  accent (DESIGN.md → The AI-Accent Rule). The accessible name follows who wrote the note first, for good:
+  «Nota dell'AI su …», «Nota dell'app su …».
+- **The source follows its sentence**: «Fonte: <dominio>» stays while the body holds the market sentence word for word; an
+  edit that drops or touches it drops the source.
+- **Nothing at all** in demo and with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` (`isMonthNotesShown`): the client does not read,
+  the route answers 403.
+- **The three writes**, `PATCH` (1 to 600 characters, trimmed: an empty text is a removal, not an edit), `DELETE`, `POST` on `/api/month-notes/[period]`: the owner or a
+  member of the account, each in a transaction, the last one wins. Only the last text is kept, with who and when: no history.
+  Removal asks no confirmation, the toast is the way back; it is soft (`removedAt`, `removedBy`): the job never writes the
+  month again and `POST` takes it back. A removed note cannot be edited (404). `assertNotDemo` is spelled out in each
+  handler, not in a helper they share: `__tests__/demoGuard.test.ts` reads the handlers one by one.
+- **The cache**: `['month-notes', ownerId]`, persisted (doc/guide/cache-persistita.md). The server answers first, then the cached list is
+  patched and reread behind; a refusal patches nothing and rereads too, because the note may be gone or the write may have
+  landed after its deadline.
+- **The dialog keeps itself open while a write is in flight** (`dismissible`, doc/guide/dialog.md): its failure has nowhere else to
+  speak. So a request ends by itself after 20 s (`WRITE_TIMEOUT_MS`; an expired token is renewed first, under Firebase Auth's own
+  limit) and the text is still in the field.
+- **A write that lands after its deadline is told as failed, then recovered from the reread**: the same text can be saved again, and closing
+  on a note that went away offers «Annulla» all the same, from the editing too. Not after a refusal alone (`mayHaveLanded`): there the
+  note went away by another hand. With no network the dialog names it (`unavailable`). If the write lands after the reread too, the list stays old until the next one; and a
+  removal told as failed offers no «Annulla» when the dialog was closed before the reread came.
+- **The dialog holds the last note it was given**: the host's `view` turns null as soon as the cache drops the note, here or from
+  another member. While reading, it then says «Questa nota è stata rimossa.» and offers no write; while editing the text stays and
+  «Salva» is refused («Questo elemento non esiste più…»). It does not clear it in `onExitComplete`, which also
+  comes when a rotation swaps the drawer for the dialog: the text being typed went with it. «Modifica» seeds the text again, from
+  what the note holds at that moment.
+- **The second click of a double one that began elsewhere is ignored** on «Rimuovi» and «Chiudi»: a double click on «Annulla» landed on them,
+  since the reading footer takes the place of the editing one. One that began on the same button is a retry, and
+  counts, until the window starts leaving: from then on a click on any of the footer's writes is dropped.
+- **A host** passes the note's `view` and `seed`, its name for the eyebrow, and `returnFocusTo`: the opener while the note exists, an
+  element that stays once `view` is null, or after a removal the focus falls on `body`. `open` is the page's own state, never tied to
+  `view`: a dialog closed by the page loses the text being typed and the «Annulla» of a late removal. It wraps the dialog in `RowActionsHold` with the notes' query.
+
 ## Per-page blind spots
 
+- **A removed note comes back only from the toast**, for ten seconds («Riprova» gives ten more when the undo fails); there is no list of
+  the removed ones. After that, `npm run month-note … --yes --replace` writes the month afresh.
+- **`--replace` starts the note afresh**: it drops a person's rewrite, or brings a removed month back, and does not say so.
+- **A co-owner's change shows after the reread**: until then this browser holds the copy it read last.
+- **The words under «Scritta dall'AI, testo cambiato» may be wholly the user's**, and a figure typed there is not checked against
+  the app's lines above it.
 - **A house is not told as bought** when it was paid with no mortgage (its rows read as a deposit's), when its deposits
   had passed half of the price, when the mortgage paid all of it with no transfer, or when a photo lists no asset.
 - **A quiet month leaves a ledger row and no document**: «no note» does not say whether the month was read.

@@ -4,7 +4,7 @@
 
 ## Files
 
-- **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review,month-notes}/route.ts`, `/api/portfolio/snapshot`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
+- **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review,month-notes}/route.ts`, `/api/portfolio/snapshot`, `/api/month-notes/[period]`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
 
 ## Server Layer and API Authorization
 - **A route that writes, or calls the model, refuses the demo with `assertNotDemo(decodedToken, ownerUserId?)`**
@@ -18,6 +18,9 @@
   handler body. Firestore rules do not protect Admin SDK calls, so enforce record-level ownership after loading the doc.
 - **Owner-scoped routes authorize with `assertCanAccessAccount(decodedToken, ownerUserId)`**, never a fallback to
   `decodedToken.uid`; viewer-scoped routes (sharing management) just read the token uid.
+- **`PATCH`/`DELETE`/`POST /api/month-notes/[period]`** (2026-12-21) edit, remove and restore a month's note for an account: the
+  body through its zod schema, then `assertCanAccessAccount`, then `assertNotDemo` in each handler; 403 with the AI switched
+  off (doc/guide/nota-ai.md § Leggere e cambiare una nota).
 - Server-owned materialized docs are mutated only via a private authenticated route; cron routes use `CRON_SECRET`, and
   `/api/portfolio/snapshot` must keep accepting `cronSecret`.
 - **Five crons** (`vercel.json`, held by `__tests__/vercelConfig.test.ts`): `/api/cron/monthly-snapshot` and
@@ -100,7 +103,7 @@
   only one account's two comments of 1 January run side by side. Parallel per account is out of scope until the
   accounts outgrow the minutes. The spending review's cron (2026-11-29) does the same: one model request per account,
   one after the other, inside its own 300 s. The month notes' cron (2026-12-20) may make two requests per account: it
-  stops claiming after 200 s. It reads `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` on the server, as the yearly email's invite does (`readBudgetReviewInviteYear`), and its POST
+  stops claiming after 200 s. It reads `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` on the server, as the yearly email's invite (`readBudgetReviewInviteYear`) and `/api/month-notes/[period]` do, and its POST
   (`npm run month-note`) answers a development server only, 404 elsewhere, before the secret is read.
 - **The ESM-only trap and the audit count are in `CLAUDE.md` § Known Issues, the Vercel region in § Data & Integrations**: the functions
   in `fra1` beside Firestore in `eur3` (held by `__tests__/vercelConfig.test.ts`), the `ERR_REQUIRE_ESM` of PR #436

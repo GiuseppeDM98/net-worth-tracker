@@ -13,7 +13,8 @@ export async function authenticatedFetch(
   const currentUser = auth.currentUser;
 
   if (!currentUser) {
-    throw new Error('Utente non autenticato');
+    // The code is what `describeWriteError` turns into a sentence.
+    throw Object.assign(new Error('Utente non autenticato'), { code: 'unauthenticated' });
   }
 
   const idToken = await currentUser.getIdToken();
