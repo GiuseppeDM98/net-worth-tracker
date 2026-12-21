@@ -9,17 +9,12 @@ import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { useRowActionsHeld } from '@/components/ui/row-actions-hold';
 import { Textarea } from '@/components/ui/textarea';
 import type { MonthNoteActions } from '@/lib/hooks/useMonthNotes';
+import { mayHaveLanded } from '@/lib/services/monthNotesService';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { MONTH_NOTE_EDIT_MAX_CHARS, type MonthNoteView } from '@/lib/utils/monthNoteView';
 
 /** The toast is the only way back from a removal: sonner's four seconds are short for a screen reader. */
 const REMOVED_TOAST_MS = 10_000;
-
-/**
- * The second click of a double one on «Annulla»: the reading footer has just taken its place, with «Rimuovi»
- * under the pointer on a desktop and «Chiudi» under the finger on a phone.
- */
-const isSecondClick = (event: MouseEvent<HTMLButtonElement>) => event.detail > 1;
 
 interface MonthNoteDialogProps {
   open: boolean;
@@ -44,6 +39,9 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
   const [startedFrom, setStartedFrom] = useState(seed);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A removal told as failed whose outcome is unknown: it outlives `failure`, which «Modifica» clears.
+  const [hasUnsettledRemoval, setHasUnsettledRemoval] = useState(false);
+  const [clicked, setClicked] = useState<'close' | 'remove' | null>(null);
   const [lastView, setLastView] = useState(view);
   const [wasOpen, setWasOpen] = useState(open);
 
@@ -58,6 +56,8 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
     setMode('reading');
     setText(seed);
     setFailure(null);
+    setHasUnsettledRemoval(false);
+    setClicked(null);
   }
 
   const shown = view ?? lastView;
@@ -75,14 +75,28 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
   const close = () => {
     onOpenChange(false);
     // This removal was told as failed, and the note went away all the same.
-    if (isGone && failure !== null) offerUndo();
+    if (view === null && hasUnsettledRemoval) offerUndo();
+  };
+
+  /**
+   * The second click of a double one that began elsewhere, on «Annulla» above all: the reading footer has just taken its
+   * place, with «Rimuovi» under the pointer on a desktop and «Chiudi» under the finger on a phone. One that began on
+   * the same button is a retry, unless the window is already leaving: its buttons take clicks to the end of the exit.
+   */
+  const isStrayClick = (event: MouseEvent<HTMLButtonElement>, target: 'close' | 'remove') => {
+    if (!open) return true;
+    if (event.detail > 1) return clicked !== target;
+    setClicked(target);
+    return false;
   };
 
   const startEditing = () => {
+    if (!open) return;
     // Seeded here and not only at the opening: a reread may have brought another member's text meanwhile.
     setText(seed);
     setStartedFrom(seed);
     setFailure(null);
+    setClicked(null);
     setMode('editing');
   };
 
@@ -92,6 +106,7 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
   };
 
   const save = async () => {
+    if (!open) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -112,7 +127,7 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
   };
 
   const remove = async (event: MouseEvent<HTMLButtonElement>) => {
-    if (isSecondClick(event)) return;
+    if (isStrayClick(event, 'remove')) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -120,6 +135,7 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
       onOpenChange(false);
       offerUndo();
     } catch (error) {
+      if (mayHaveLanded(error)) setHasUnsettledRemoval(true);
       setFailure(describeWriteError(error));
     }
     setBusy(false);
@@ -151,7 +167,7 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
           </>
         ) : (
           <>
-            <Button key="close" type="button" variant="ghost" onClick={(event) => !isSecondClick(event) && close()} disabled={busy}>
+            <Button key="close" type="button" variant="ghost" onClick={(event) => !isStrayClick(event, 'close') && close()} disabled={busy}>
               Chiudi
             </Button>
             <Button key="remove" type="button" variant="ghost" onClick={remove} disabled={busy || held || isGone}>

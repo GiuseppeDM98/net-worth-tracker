@@ -176,15 +176,17 @@ the instruments and the ledger · Previdenza), never a why.
   speak. So a request ends by itself after 20 s (`WRITE_TIMEOUT_MS`; an expired token is renewed first, under Firebase Auth's own
   limit) and the text is still in the field.
 - **A write that lands after its deadline is told as failed, then recovered from the reread**: the same text can be saved again, and closing
-  on a note that went away offers «Annulla» all the same. If the write lands after the reread too, the list stays old until the next one; and a
+  on a note that went away offers «Annulla» all the same, from the editing too. Not after a refusal alone (`mayHaveLanded`): there the
+  note went away by another hand. With no network the dialog names it (`unavailable`). If the write lands after the reread too, the list stays old until the next one; and a
   removal told as failed offers no «Annulla» when the dialog was closed before the reread came.
 - **The dialog holds the last note it was given**: the host's `view` turns null as soon as the cache drops the note, here or from
   another member. While reading, it then says «Questa nota è stata rimossa.» and offers no write; while editing the text stays and
   «Salva» is refused («Questo elemento non esiste più…»). It does not clear it in `onExitComplete`, which also
   comes when a rotation swaps the drawer for the dialog: the text being typed went with it. «Modifica» seeds the text again, from
   what the note holds at that moment.
-- **The second click of a double one is ignored** on «Rimuovi» and «Chiudi»: a double click on «Annulla» landed on them, since the
-  reading footer takes the place of the editing one.
+- **The second click of a double one that began elsewhere is ignored** on «Rimuovi» and «Chiudi»: a double click on «Annulla» landed on them,
+  since the reading footer takes the place of the editing one. One that began on the same button is a retry, and
+  counts, until the window starts leaving: from then on a click on any of the footer's writes is dropped.
 - **A host** passes the note's `view` and `seed`, its name for the eyebrow, and `returnFocusTo`: the opener while the note exists, an
   element that stays once `view` is null, or after a removal the focus falls on `body`. `open` is the page's own state, never tied to
   `view`: a dialog closed by the page loses the text being typed and the «Annulla» of a late removal. It wraps the dialog in `RowActionsHold` with the notes' query.

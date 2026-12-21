@@ -2,7 +2,7 @@
  * The client's side of the month notes (lib/services/monthNotesService.ts): the stored dates come back as dates, and a
  * refused write carries the code `describeWriteError` turns into a sentence.
  * Seen red (2026-12-21) with the dates left as Timestamps with the code dropped, and
- * with no deadline on the request.
+ * with no deadline on the request; no network left without its code (2026-12-21).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
@@ -51,6 +51,21 @@ describe('the month notes on the client', () => {
     expect(await sentenceOf(404)).toMatch(/^Questo elemento non esiste più/);
     expect(await sentenceOf(400)).toMatch(/^Alcuni dati non sono validi/);
     expect(await sentenceOf(500)).not.toMatch(/month note|written/);
+  });
+
+  it('names the network when the request never left', async () => {
+    for (const error of [new TypeError('Failed to fetch'), Object.assign(new Error('x'), { code: 'auth/network-request-failed' })]) {
+      authenticatedFetch.mockRejectedValueOnce(error);
+      expect(await removeMonthNote('u1', '2026-12').then(() => 'written', describeWriteError)).toBe('Nessuna connessione. Controlla la rete e riprova.');
+    }
+  });
+
+  it('names the session when it ended under the page', async () => {
+    const { authenticatedFetch: real } = await vi.importActual<typeof import('@/lib/utils/authFetch')>('@/lib/utils/authFetch');
+    authenticatedFetch.mockImplementationOnce(real);
+    expect(await removeMonthNote('u1', '2026-12').then(() => 'written', describeWriteError)).toMatch(/^La sessione è scaduta/);
+    authenticatedFetch.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'auth/user-token-expired' }));
+    expect(await removeMonthNote('u1', '2026-12').then(() => 'written', describeWriteError)).toMatch(/^La sessione è scaduta/);
   });
 
   it('gives up on a server that never answers', async () => {

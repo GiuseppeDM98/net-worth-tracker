@@ -6,7 +6,8 @@
  * again by «Modifica»; the double click on «Annulla» reaching «Rimuovi» or «Chiudi»;
  * the last view dropped at the close, or at the swap of a rotation; «Salva» measured on the live text; a note gone and still
  * offered to the writes, or closed on without its «Annulla»; `busy` off the three writes; no «Riprova» after a
- * failed undo; `returnFocusTo`, `maxLength` or the headline over the field dropped.
+ * failed undo; the late removal's «Annulla» lost through «Modifica», or offered after a refusal; a quick second «Rimuovi»
+ * swallowed after a failure, or acting on a window already leaving; `returnFocusTo`, `maxLength` or the headline over the field dropped.
  */
 import { useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -258,6 +259,23 @@ describe('removing', () => {
     const leaving = screen.getByRole('dialog');
     expect(leaving.dataset.state).toBe('closed');
     expect(leaving.textContent).toContain('i mercati hanno tolto');
+    // The second click of a double one lands on a window already leaving.
+    for (const name of ['Rimuovi', 'Chiudi', 'Modifica']) for (const detail of [1, 2]) await act(async () => { fireEvent.click(button(name), { detail }); });
+    expect([actions.remove, toast, onOpenChange].map((mock) => mock.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(screen.queryByLabelText('Testo della nota')).toBeNull();
+    style.remove();
+  });
+
+  it('writes nothing from a window already leaving', async () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = '[role=dialog][data-state=open] { animation-name: enter } [role=dialog][data-state=closed] { animation-name: exit }';
+    render(<Host note={monthNoteOf()} />);
+    await press('Modifica');
+    type('Mio.');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog').dataset.state).toBe('closed');
+    await press('Salva');
+    expect(actions.edit).not.toHaveBeenCalled();
     style.remove();
   });
 
@@ -289,6 +307,37 @@ describe('removing', () => {
     expect(toast.mock.calls[0][1].action.label).toBe('Annulla');
   });
 
+  it('offers it through «Modifica» too, from the editing and from the reading', async () => {
+    for (const leave of [() => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }), async () => { await press('Annulla'); await press('Chiudi'); }]) {
+      toast.mockClear();
+      actions.remove.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'deadline-exceeded' }));
+      const { rerender, unmount } = render(<Host note={monthNoteOf()} />);
+      await press('Rimuovi');
+      await press('Modifica');
+      rerender(<Host note={null} />);
+      await act(async () => { await leave(); });
+      expect(toast.mock.calls[0]?.[1].action.label).toBe('Annulla');
+      unmount();
+    }
+  });
+
+  it("does not offer to undo another member's removal after a refused one", async () => {
+    actions.remove.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'permission-denied' }));
+    const { rerender } = render(<Host note={monthNoteOf()} />);
+    await press('Rimuovi');
+    rerender(<Host note={null} />);
+    await press('Chiudi');
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('takes a quick second click on «Rimuovi» after a failure', async () => {
+    actions.remove.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'unavailable' }));
+    render(<Host note={monthNoteOf()} />);
+    for (const detail of [1, 2]) await act(async () => { fireEvent.click(button('Rimuovi'), { detail }); });
+    expect(actions.remove).toHaveBeenCalledTimes(2);
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('does not close under a write in flight: its failure has nowhere else to speak', async () => {
     const write = pendingWrite();
     actions.remove.mockReturnValue(write.promise);
@@ -304,7 +353,11 @@ describe('removing', () => {
   });
 
   it('ignores the second click of a double one on «Annulla»', async () => {
+    actions.remove.mockRejectedValueOnce(new Error('x'));
     render(<Host note={monthNoteOf()} />);
+    // An earlier click on «Rimuovi» does not make the stray one its own.
+    await press('Rimuovi');
+    actions.remove.mockClear();
     await press('Modifica');
     await press('Annulla');
     for (const name of ['Rimuovi', 'Chiudi']) await act(async () => { fireEvent.click(button(name), { detail: 2 }); });

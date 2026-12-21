@@ -17,6 +17,24 @@ export async function getMonthNotes(ownerId: string): Promise<MonthNote[]> {
 /** The dialog stays closed to every other gesture while a write is in flight: a request that never answers must end. */
 const WRITE_TIMEOUT_MS = 20_000;
 
+/** A request that got no answer, as the code `describeWriteError` reads. `fetch` throws a bare TypeError with no network. */
+function toAnswerless(error: unknown): unknown {
+  const authCode = String((error as { code?: unknown } | null)?.code);
+  const code =
+    error instanceof DOMException && error.name === 'TimeoutError' ? 'deadline-exceeded'
+    : error instanceof TypeError || authCode === 'auth/network-request-failed' ? 'unavailable'
+    // The token could not be renewed: the session was revoked, and Firebase Auth signs out by itself.
+    : ['auth/user-token-expired', 'auth/user-disabled'].includes(authCode) ? 'unauthenticated'
+    : null;
+  return code ? Object.assign(new Error(`month note: ${code}`), { code }) : error;
+}
+
+/** Whether a failed write may have landed all the same: yes, unless it was refused. */
+export function mayHaveLanded(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return !['not-found', 'unauthenticated', 'permission-denied', 'invalid-argument'].includes(String(code));
+}
+
 async function send(method: 'PATCH' | 'DELETE' | 'POST', ownerId: string, periodKey: string, body: Record<string, unknown> = {}): Promise<void> {
   const response = await authenticatedFetch(`/api/month-notes/${periodKey}`, {
     method,
@@ -24,8 +42,7 @@ async function send(method: 'PATCH' | 'DELETE' | 'POST', ownerId: string, period
     body: JSON.stringify({ userId: ownerId, ...body }),
     signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
   }).catch((error: unknown) => {
-    const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
-    throw timedOut ? Object.assign(new Error(`month note ${method} timed out`), { code: 'deadline-exceeded' }) : error;
+    throw toAnswerless(error);
   });
   if (response.ok) return;
   // The status as the code `describeWriteError` reads: the dialog prints WRITE_ERROR_TEXT's sentence, no new words.
