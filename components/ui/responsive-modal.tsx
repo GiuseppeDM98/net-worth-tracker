@@ -122,6 +122,12 @@ export interface ResponsiveModalProps {
    */
   returnFocusTo?: React.RefObject<HTMLElement | null>;
   /**
+   * `false` while a write whose failure can only speak in this modal is in flight: the X, Escape, a click
+   * outside and a drag do nothing. A caller that ignored `onClose` by itself would leave a dragged
+   * drawer where the finger let it go, most of it off the screen (measured 2026-12-21, vaul 1.1.2).
+   */
+  dismissible?: boolean;
+  /**
    * Called once the closing animation has finished and the content has left the DOM — the moment
    * a caller that mounts the modal only while it is needed may unmount it (Patrimonio's
    * `AssetDialog` and `CashAccountDialog`). Unmounting at `onClose` instead would cut the
@@ -158,6 +164,7 @@ export function ResponsiveModal({
   triggerOrigin,
   dialogClassName,
   returnFocusTo,
+  dismissible = true,
   onExitComplete,
 }: Readonly<ResponsiveModalProps>) {
   const isMobile = useMediaQuery('(max-width: 768px)');
@@ -204,7 +211,7 @@ export function ResponsiveModal({
       // upward when an input receives focus; without this, the drawer moves up
       // when the keyboard opens and doesn't fully restore when it closes,
       // leaving the footer buttons stuck away from the bottom edge.
-      <Drawer open={open} onOpenChange={(v) => !v && onClose()} noBodyStyles repositionInputs={false}>
+      <Drawer open={open} onOpenChange={(v) => !v && onClose()} dismissible={dismissible} noBodyStyles repositionInputs={false}>
         <DrawerContent onEscapeKeyDown={refuseEscapeWhileArmed} onCloseAutoFocus={handleCloseAutoFocus} {...costumeScopeProps}>
           <DrawerHeader className="border-b px-4 pb-3 pt-2 text-left">
             {eyebrow && <p className={TILE_EYEBROW_CLASS}><HeadingText text={eyebrow} /></p>}
@@ -237,7 +244,7 @@ export function ResponsiveModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && dismissible && onClose()}>
       <DialogContent
         {...costumeScopeProps}
         onEscapeKeyDown={refuseEscapeWhileArmed}

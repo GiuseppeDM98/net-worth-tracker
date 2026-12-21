@@ -22,7 +22,7 @@
  * the TYPE of a field in a persisted payload — everything under `PERSISTED_QUERY_PREFIXES`: an
  * asset (the mortgage instalments under its key too), an expense, a snapshot, a category, the
  * settings document, a contribution, a trade, the ledger's meta document, a cost centre, the Hall
- * of Fame rankings, a goal, a dividend receipt, an accumulation plan, the overview payload, Rendimenti's
+ * of Fame rankings, a month's note, a goal, a dividend receipt, an accumulation plan, the overview payload, Rendimenti's
  * `PerformanceData` and its dividend yields, a month of the daily archive, the viewer's preferences document. A client that restores an
  * older shape would read it as truth until the refetch lands. A new optional field whose absence means the default does not need it
  * (AGENTS.md § Caching, beside `CACHE_MATH_VERSION`).
@@ -83,6 +83,7 @@ export const PERSISTED_QUERY_PREFIXES: readonly (readonly string[])[] = [
   ['asset-transactions-meta'],
   ['cost-centers'],
   ['hall-of-fame'],
+  ['month-notes'],
   ['goal-data'],
   ['dividend-receipts'],
   // The accumulation plans: Allocazione's Piano note and the Accumulo tab never arrive after the figures.

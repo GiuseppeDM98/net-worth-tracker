@@ -39,6 +39,7 @@ describe('isPersistableQuery', () => {
       queryKeys.assetTransactions.meta(OWNER),
       queryKeys.costCenters.all(OWNER),
       queryKeys.hallOfFame.all(OWNER),
+      queryKeys.monthNotes.all(OWNER),
       queryKeys.goals.all(OWNER),
       queryKeys.dividendReceipts.all(OWNER),
       // The plans: the Piano note and the Accumulo tab on the first paint of a warm load.
@@ -85,6 +86,7 @@ describe('isPersistableQuery', () => {
     expect(isPersistableQuery(queryKeys.expenses.all(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.dashboard.overview(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.settings.all(DEMO), DEMO)).toBe(false);
+    expect(isPersistableQuery(queryKeys.monthNotes.all(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.performance.data(DEMO, 'v8-cache-key'), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.performance.yields(DEMO, 'ytd'), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.dailySnapshots.month(DEMO, '2026-11'), DEMO)).toBe(false);
@@ -130,6 +132,7 @@ describe('every key builder under a persisted prefix', () => {
     'expenses.range',
     'goals.all',
     'hallOfFame.all',
+    'monthNotes.all',
     'pensionContributions.all',
     'pensionContributions.byAsset',
     'performance.data',
