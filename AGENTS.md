@@ -187,7 +187,7 @@ holds it): how it was learned is `git log`'s.
 - **A page or a component never calls a read service: it reads a HOOK** (2026-09-29). One key per collection in
   `lib/query/queryKeys.ts`, one hook apiece in `lib/hooks/`: `useAssets`, `useSnapshots`, `useExpenses` (and its windows),
   `useExpenseCategories`, `useSettings` (the ONE `['settings', ownerId]`), `usePensionContributions`,
-  `useAssetTransactions`, `useCostCenters`, `useGoalData`, `useDividendReceipts`, `useHallOfFame`,
+  `useAssetTransactions`, `useCostCenters`, `useGoalData`, `useDividendReceipts`, `useHallOfFame`, `useMonthNotes`,
   `useMortgageInstalments`, `useDashboardOverview`, `useBudgetConfigQuery`. **A service that computes from collections takes them as an
   argument** (2026-10-04, `getAllPerformanceData(userId, forceRefresh, inputs?)`). An imperative read (a refresh, a
   dialog reading once after a write, the CSV import before it commits) goes through the hook's exported
@@ -484,7 +484,8 @@ file used to carry.
 - Il resto — the mobile composition (§ Composizione mobile), baselines, attribution (`buildMonthAssetBreakdown`), each Driver part, `summarizeLaborMetrics`/`laborWindowsOf`, the manual-snapshot cross-validation, Recharts in a flex tile, the container-query table, the two-column grid — in `doc/guide/storico.md`.
 
 ### La nota del mese → `doc/guide/nota-ai.md`
-- The cron `month-notes` writes it (2026-12-20) into `monthNotes/{uid}/months/{yyyy-mm}` (the server writes, the account reads), shown by no page yet; by hand `npm run month-note`, on a development server alone. The model's text and its source are stored only through the checks of `monthNoteText.ts`.
+- The cron `month-notes` writes it (2026-12-20) into `monthNotes/{uid}/months/{yyyy-mm}` (the server writes, the account reads), mounted on no page yet; by hand `npm run month-note`, on a development server alone. The model's text and its source are stored only through the checks of `monthNoteText.ts`.
+- Read through `useMonthNotes` and `toMonthNoteView` (`monthNoteView.ts`), changed only through `/api/month-notes/[period]` (2026-12-21): the headline and the figures are the code's, a person rewrites the body; a removal is soft.
 - Pure: `detectMonthShocks` (`lib/utils/monthShock.ts`) finds a closed month's jolts (market, spending, income, property, unexplained), `monthNoteNarrative.ts` says them.
 - The identity `Δ = savings + market − taxes + pension + debtPrincipal + properties + unexplained` holds in every month; a property not sold counts its GROSS value, a debt corrected by hand stays unexplained (owner, 2026-12-19).
 - The photo rules over the date for savings, properties and the unexplained part: a row typed after the photo of its month counts where the next photo holds it. Spending and income are told by the row's own date.

@@ -376,4 +376,5 @@ No composition, by design: the page's content is a conversation (DESIGN.md → T
 - **A thread past 100 messages shows its LAST 100** (since 2026-11-16, `getAssistantThreadDetail` reads `orderBy createdAt desc, limit 100` and reverses the page; its oldest 100 until then): the page, the history replayed to the model and the router's previous turn all read the thread's end, and nothing before it.
 - **Memory is the account's**: the owner and a co-owner share the categorisation rules; two wordings of one subject («palestra», «la palestra») stay two rules.
 - **An answer saved before the deploy of 2026-11-26 has no chips** (no `followUps` stored; the curated ones are gone). A tail that is not the last thing in the text is cut out and gives none; an answer cut by the token limit INSIDE its tail is saved up to the fence, without chips and without the truncation notice (one cut before it keeps the notice). The server-side fallback model may be the one that writes the tail: the same contract reads it.
-- **The web sources are cited in the sentence, never listed under the answer** (a list is a later spec, if ever).
+- **The web sources are cited in the sentence, never listed under the answer** (a list is a later spec, if ever). The month's note is
+  the one exception: a «Fonte: <dominio>» line under its market sentence (doc/guide/nota-ai.md).

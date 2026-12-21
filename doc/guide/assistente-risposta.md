@@ -36,7 +36,8 @@
   threshold from memory: without the search, «da verificare» beside it and the sum on its data. The router turns the
   web on for a question on a rule of law (`router.ts`; `assistantRouter` › «turns the web on for a rule of law»). An analysis with the macro preference off carries
   `WEB_OFF_LINE` («In questa richiesta non hai la ricerca web.»), which forbids nothing. The sources are cited in the
-  sentence, never listed under the answer.
+  sentence, never listed under the answer (the month's note is the one exception: a «Fonte: <dominio>» line under its
+  market sentence, doc/guide/nota-ai.md).
 - **The model**: Opus 5.5 at its default effort `medium` (`ASSISTANT_MODEL`, owner's decision of 2026-11-23), the same
   request otherwise: adaptive thinking, the server-side fallback, `web_search_20260209`, no `tool_choice` (Opus 5.5
   refuses a forced one: the router stays on Haiku 5.5). Pinned by `anthropicStream` › «runs on Opus 5.5 at effort medium».

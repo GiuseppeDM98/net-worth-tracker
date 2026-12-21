@@ -79,8 +79,8 @@ series' rule 10 (index § 8); the contrast is choice (f) below.
   and n of the app, «Nessuna nota tua; n note dell'app su m rilevazioni.» («una nota dell'app su m rilevazioni»
   at one); with both, today's sentence followed by « L'app ne ha scritte n.» (« L'app ne ha scritta una.» at one).
 - (j) After «Rimuovi» the focus goes to the Note tile's «Aggiungi una nota» (the dialog's host passes another
-  `returnFocusTo` once the note is removed); a note that disappears while its dialog is open closes it for good,
-  as on Hall of Fame.
+  `returnFocusTo` once the note is removed); a note that disappears while its dialog is open leaves it open,
+  and the dialog says so, as on Hall of Fame (changed on 2026-12-21: ESP-13, decision (h)).
 - (k) If the page's first-load figure passes its ceiling, `MonthNoteDialog` is loaded on demand (§ 5).
 
 ## 4. Solution
@@ -296,13 +296,12 @@ const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) 
   queryClient.invalidateQueries({ queryKey: queryKeys.monthNotes.all(ownerId) }); }}` (the page's own rule, 212:
   «Riprova» invalidates the key, never a bare refetch), `onOpenMonthNote={handleMonthNoteClick}` and
   `notesAddRef={notesAddRef}` (`const notesAddRef = useRef<HTMLButtonElement | null>(null);`) (647).
-- Right after `openMonthNote`, settled during render (AGENTS.md § React Compiler and the hooks rules, answer 3):
-  `if (monthNoteOpen && openMonthNoteView === null) setMonthNoteOpen(false);` (decision (j)).
+- `open` is `monthNoteOpen` alone, never tied to the view (decision (j)).
 - In `dialogs` (479–486), after the existing `RowActionsHold`:
   ```tsx
   <RowActionsHold queries={[monthNotesQuery]}>
     <MonthNoteDialog
-      open={monthNoteOpen && openMonthNoteView !== null}
+      open={monthNoteOpen}
       onOpenChange={setMonthNoteOpen}
       view={openMonthNoteView}
       seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}

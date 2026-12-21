@@ -85,8 +85,10 @@ the Note tile) · 129 (with no ranking the page stays its empty verdict: the app
 - (g) The demo gates of the user's notes are closed here (the heir of the first jury's finding) — in the UI: the
   rules refuse the demo's writes already (since 2026-12-07, `__tests__/firestoreRulesDemo.test.ts`,
   `e2e/demo.rules.spec.ts`), so these gates spare the visitor a button that fails, they are not the protection.
-- (h) A note that disappears while its dialog is open — removed by another member, on another device — closes the
-  dialog for good: restored later, it does not reopen by itself.
+- (h) A note that disappears while its dialog is open — removed by another member, on another device — leaves the
+  dialog open: it says «Questa nota è stata rimossa.» and offers no write, and a text being typed stays (changed on
+  2026-12-21, when the dialog was built: closing it by itself threw the text away, and with it the «Annulla» of a
+  removal that landed past its deadline). Closed, it does not reopen by itself.
 - (i) After «Rimuovi» the focus goes to the Note tile's cell (the dialog's host passes another
   `returnFocusTo` once the note is removed).
 
@@ -211,7 +213,7 @@ const monthNoteActions = useMonthNoteActions(ownerId, user?.uid);
 const [monthNoteOpen, setMonthNoteOpen] = useState(false);
 const [monthNotePeriod, setMonthNotePeriod] = useState<{ year: number; month: number } | null>(null);
 
-// The open note is read from the live list, so an edit shows at once and a removal empties the dialog.
+// The open note is read from the live list, so an edit shows at once; the dialog keeps the last view it was given.
 const openMonthNoteView = monthNotePeriod ? monthNoteViewOf(monthNoteViews, monthNotePeriod.year, monthNotePeriod.month) : null;
 const openMonthNote = monthNotePeriod ? monthNotes.find((note) => note.year === monthNotePeriod.year && note.month === monthNotePeriod.month) : undefined;
 
@@ -229,9 +231,8 @@ const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) 
   monthNotesQuery.refetch()}`, `onOpenMonthNote={handleMonthNoteClick}`, and its reading becomes
   `reading={describeNotes(summary.notes, monthNoteViews.length)}`. A failed reread over a restored list keeps the
   list (doc/guide/stati.md: an additive reading shows what it showed before).
-- Right after `openMonthNote`, settled during render (AGENTS.md § React Compiler and the hooks rules, answer 3):
-  `if (monthNoteOpen && openMonthNoteView === null) setMonthNoteOpen(false);` — a note that disappears while its
-  dialog is open closes it for good (decision (h)).
+- `open` is `monthNoteOpen` alone, never tied to the view: the dialog handles a note that disappears (decision (h),
+  doc/guide/nota-ai.md § Leggere e cambiare una nota).
 - The Note tile's cell (the `div` at 586) takes `ref={noteCellRef}`, `tabIndex={-1}` and `data-hof-note-cell`
   (`const noteCellRef = useRef<HTMLDivElement | null>(null);`, `outline-none` on the cell): where the focus goes
   when the opener is gone.
@@ -239,7 +240,7 @@ const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) 
   ```tsx
   <RowActionsHold queries={[monthNotesQuery]}>
     <MonthNoteDialog
-      open={monthNoteOpen && openMonthNoteView !== null}
+      open={monthNoteOpen}
       onOpenChange={setMonthNoteOpen}
       view={openMonthNoteView}
       seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
@@ -319,7 +320,7 @@ The seed's header names the two notes; the `hof@example.com` row of the fixture 
 | D4 | hallOfFamePage (new, `.test.tsx`; the data hooks mocked) | demo → `useMonthNotes` called with `shown: false`, no marker, no block; the flag `'false'` → the same | read the notes in demo |
 | D5 | hallOfFamePage (D4's file); hallOfFameNoteViewDialog (new, `.test.tsx`) | demo → the rows draw no «+», «Modifica» is disabled with its demo name, `HallOfFameNoteDialog` is mocked with a stub that records its props; the test calls the recorded `onSave({ text: 'x', sections: ['bestMonthsByNetWorthGrowth'], year: 2024, month: 3 })` and `onDelete('n1')` and asserts `addHallOfFameNote`, `updateHallOfFameNote`, `deleteHallOfFameNote` were never called | gate the button and not the handler |
 | X1 | `e2e/hall-of-fame.hof.spec.ts` | the November 2024 row of «Record del patrimonio»: hover → «Nota dell'AI su novembre 2024» → the dialog «Hall of Fame · Novembre 2024» with «Scritta dall'AI», the headline «Novembre 2024: i mercati hanno aggiunto 11.000 € agli investimenti (+8,0%).», the text, «È il mese in cui le borse sono salite dopo le elezioni americane.», the link «Fonte: cnbc.com»; the Note tile lists «Mesi movimentati · 2» with May 2023 as «Nota dell'app su maggio 2023» | — |
-| X2 | `e2e/hall-of-fame.hof.spec.ts` | «Modifica» → a new text → «Salva»: the dialog shows «Scritta dall'AI, rivista» and the text, the document `monthNotes/hof-user/months/2024-11` holds `editedText` (a new helper `readMonthNote(id)` beside `readDocument`: the same `OWNER_HEADERS`, `` fetch(`${FIRESTORE}/monthNotes/${UID}/months/${id}`) ``, status 200, its `fields`), the row's marker keeps its name «Nota dell'AI su novembre 2024» and loses the accent class; after «Salva» and «Chiudi» the focus is back on the marker; «Rimuovi»: the dialog closes, the marker and the row are gone, the toast «Nota rimossa», the focus on `[data-hof-note-cell]`; «Annulla»: both back, the document has no `removedAt` | — |
+| X2 | `e2e/hall-of-fame.hof.spec.ts` | «Modifica» → a new text → «Salva»: the dialog shows «Scritta dall'AI, testo cambiato» and the text, the document `monthNotes/hof-user/months/2024-11` holds `editedText` (a new helper `readMonthNote(id)` beside `readDocument`: the same `OWNER_HEADERS`, `` fetch(`${FIRESTORE}/monthNotes/${UID}/months/${id}`) ``, status 200, its `fields`), the row's marker keeps its name «Nota dell'AI su novembre 2024» and loses the accent class; after «Salva» and «Chiudi» the focus is back on the marker; «Rimuovi»: the dialog closes, the marker and the row are gone, the toast «Nota rimossa», the focus on `[data-hof-note-cell]`; «Annulla»: both back, the document has no `removedAt` | — |
 | X3 | `e2e/hall-of-fame.hof.mobile.spec.ts` | at 390: the Note row opened, «Nota dell'AI su novembre 2024» in its list opens the dialog as a drawer; in the Dettaglio's table the AI marker is not visible; no horizontal overflow (the file's guard) | — |
 
 X2 runs last in its file and restores what it changed (the edit is undone by re-seeding the one document through
@@ -358,7 +359,7 @@ job writes (ESP-11). PR `develop` → `main` at the end of this spec.
   dell'AI su …», «Mesi annotati dall'app»); § Per-page blind spots: a month annotated by the app and by the user
   shows one marker on touch; a yearly row never shows the month's note; a failed read of the month notes is told
   in the Note tile only; with no ranking the page is its empty verdict and shows no app note (decision 129); a
-  note removed elsewhere closes its open dialog for good; the closed Note row's aside counts the user's notes
+  note removed elsewhere leaves its open dialog, which says so; the closed Note row's aside counts the user's notes
   only, the tile's reading both.
 - DESIGN.md (by hand) and `.impeccable/design.json` `narrative.rules[32].body` — in The AI-Accent Rule, after
   ESP-12's month-note sentence: «On Hall of Fame the marker of a month note and its row in the Note tile carry

@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module), held green in `Europe/Rome`, in the machine's zone AND under `TZ=UTC` (since 2026-10-08); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Run Vitest under `TZ=Europe/Rome` too — every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-20): **the month's note, written** (doc/guide/nota-ai.md): a fifth cron reads the month just closed and, when it had a jolt, stores ONE note of the AI's (`monthNotes`), its market fact with a verified source; no page shows it yet. Open: doc/esperienza/ (README § 6, ESP-11's steps in production among them). Next: ESP-12, the note read and changed.
+- Latest (2026-12-21): **the month's note, read and changed** (doc/guide/nota-ai.md § Leggere e cambiare una nota): one view, one dialog and one route to edit, remove and restore it; mounted on no page yet. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-13, the note on Hall of Fame.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
@@ -48,7 +48,7 @@ One line per area: the question it answers, then where it is described (README.m
 - **Hall of Fame**: «quali sono stati i mesi e gli anni migliori?» — the first page composed for a phone (2026-10-10, § Composizione mobile). doc/guide/hall-of-fame.md.
 - **Impostazioni**: six tabs, six controlled views of ONE draft (`useReducer` + `lib/utils/settingsDraft.ts`), one Save per page. doc/guide/impostazioni.md (§ Settings — the FIVE places).
 - **States**: loading · nothing recorded · measured zero · failed read, and «old but present» (2026-09-29), during which a row's write actions wait (`components/ui/row-actions-hold.tsx`, 2026-11-26). doc/guide/stati.md; DESIGN → The Absence-Has-Three-Names Rule.
-- **Dialogs and forms**: 48 modals on `ResponsiveModal` (2026-11-21). doc/guide/dialog.md; DESIGN → The Modal-Is-A-Tile Rule.
+- **Dialogs and forms**: 49 modals on `ResponsiveModal` (2026-12-21). doc/guide/dialog.md; DESIGN → The Modal-Is-A-Tile Rule.
 - **Periodic emails · PDF export**: monthly, yearly, the spending review with AI cuts. doc/guide/email-pdf.md; DESIGN → The Out-Of-DOM Token Rule.
 - **Themes**: sixteen theme blocks × nine chart slots (Egeo, 2026-11-22, the first costume: Marcellus, frieze, an emblem per page; Orbita, 2026-11-22: starry ground, Chakra Petch, planet, the Panoramica's resource bar at ≥ 1440); a theme is a palette or a costume (`COLOR_THEME_META`, `data-costume` + `data-costume-scope`, the dashboard, its dialogs — a modal is a tile, 2026-11-23 — and its portalled surfaces only). doc/guide/temi.md (§ Il costume).
 
