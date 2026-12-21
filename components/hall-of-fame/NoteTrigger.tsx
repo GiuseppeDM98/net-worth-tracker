@@ -1,9 +1,11 @@
 'use client';
 
-import { NotebookPen, Plus } from 'lucide-react';
+import { Circle, NotebookPen, Plus } from 'lucide-react';
 import type { HallOfFameNote, HallOfFameSectionKey } from '@/types/hall-of-fame';
 import { getNotesForPeriod } from '@/lib/services/hallOfFameService';
 import { describeNotePeriod } from '@/lib/utils/hallOfFameNarrative';
+import { AI_GENERATED_EYEBROW_CLASS } from '@/lib/constants/aiAccent';
+import { describeMonthNoteName, type MonthNoteView } from '@/lib/utils/monthNoteView';
 import { cn } from '@/lib/utils';
 
 /** What a row hands the note form: the period and the ranking it was opened from. */
@@ -30,10 +32,11 @@ interface NoteTriggerProps {
    * header that promises a marker only a mouse can reveal promises an empty column.
    */
   alwaysVisible?: boolean;
+  className?: string;
 }
 
 /**
- * The 44px-on-touch, 28px-on-pointer box of both markers: a row is 47px tall on a phone, so the
+ * The 44px-on-touch, 28px-on-pointer box of every marker: a row is 47px tall on a phone, so the
  * thumb target fits it. The 28px is this row's own exception, gated on the POINTER and not on the
  * width: doc/guide/accessibilita.md § Accessibility names `h-11 → desktop:h-8` as the idiom and `desktop:h-7` as
  * never a target.
@@ -66,6 +69,7 @@ export function NoteTrigger({
   onNoteClick,
   onAddNote,
   alwaysVisible = false,
+  className,
 }: NoteTriggerProps) {
   const matching = getNotesForPeriod(notes, sectionKey, year, month);
   const period = describeNotePeriod(year, month);
@@ -83,6 +87,7 @@ export function NoteTrigger({
           !alwaysVisible && HOVER_ONLY_CLASS,
           // On the tiles the add affordance is a mouse gesture: on touch the Dettaglio has it.
           !alwaysVisible && '[@media(pointer:coarse)]:hidden',
+          className,
         )}
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -97,9 +102,61 @@ export function NoteTrigger({
       aria-label={
         matching.length > 1 ? `Leggi le ${matching.length} note di ${period}` : `Leggi la nota di ${period}`
       }
-      className={cn(MARKER_CLASS, 'text-warning-foreground', !alwaysVisible && HOVER_ONLY_CLASS)}
+      className={cn(MARKER_CLASS, 'text-warning-foreground', !alwaysVisible && HOVER_ONLY_CLASS, className)}
     >
       <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * Holds a marker's place on a row without one, so the columns of a list stay aligned: under a mouse the ring's
+ * (`mouse`, 28px), under a thumb the one 44px marker another row of the list draws (`touch`).
+ */
+export function MonthNoteSlot({ mouse, touch = false, className }: { mouse: boolean; touch?: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-month-note-slot
+      className={cn(
+        'shrink-0',
+        mouse ? 'w-7' : 'hidden',
+        touch ? '[@media(pointer:coarse)]:block [@media(pointer:coarse)]:w-11' : '[@media(pointer:coarse)]:hidden',
+        className,
+      )}
+    />
+  );
+}
+
+interface MonthNoteTriggerProps {
+  view: MonthNoteView;
+  onOpen: (view: MonthNoteView, trigger: HTMLElement | null) => void;
+  /** On touch a row draws one marker: the user's own note, or «+», wins. */
+  hiddenOnTouch: boolean;
+  alwaysVisible?: boolean;
+  className?: string;
+}
+
+/**
+ * The marker of the month's note (doc/guide/nota-ai.md): a hollow ring, in the AI's accent only
+ * while the model's text is untouched (DESIGN.md → The AI-Accent Rule).
+ */
+export function MonthNoteTrigger({ view, onOpen, hiddenOnTouch, alwaysVisible = false, className }: MonthNoteTriggerProps) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => onOpen(view, event.currentTarget)}
+      aria-label={describeMonthNoteName(view)}
+      data-month-note-marker={view.periodKey}
+      className={cn(
+        MARKER_CLASS,
+        view.accented ? AI_GENERATED_EYEBROW_CLASS : 'text-muted-foreground',
+        !alwaysVisible && HOVER_ONLY_CLASS,
+        hiddenOnTouch && '[@media(pointer:coarse)]:hidden',
+        className,
+      )}
+    >
+      <Circle className="h-3.5 w-3.5" aria-hidden="true" />
     </button>
   );
 }

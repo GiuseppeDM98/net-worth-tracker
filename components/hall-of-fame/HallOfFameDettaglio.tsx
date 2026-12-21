@@ -34,14 +34,20 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { SegmentedPill } from '@/components/ui/segmented-pill';
 import { Tile, TILE_CELL_CLASS, TILE_EYEBROW_CLASS, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { TileMethodNote } from '@/components/ui/tile-method-note';
-import { NoteTrigger, type NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
-import { formatRecordPercentage } from '@/components/hall-of-fame/RecordRows';
+import { MonthNoteSlot, MonthNoteTrigger, NoteTrigger, type NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
+import { formatRecordPercentage, monthNoteOfRow } from '@/components/hall-of-fame/RecordRows';
+import { getNotesForPeriod } from '@/lib/services/hallOfFameService';
+import type { MonthNoteView } from '@/lib/utils/monthNoteView';
 
 interface HallOfFameDettaglioProps {
   summary: HallOfFameSummary;
   notes: HallOfFameNote[];
   onNoteClick: (note: HallOfFameNote, trigger: HTMLElement | null) => void;
-  onAddNote: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** Absent in demo: a row draws no «+». */
+  onAddNote?: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** The app's notes on the months that jolted. */
+  monthNotes: readonly MonthNoteView[];
+  onMonthNoteClick: (view: MonthNoteView, trigger: HTMLElement | null) => void;
 }
 
 const PERIOD_OPTIONS: ReadonlyArray<{ value: RecordPeriod; label: string }> = [
@@ -76,7 +82,7 @@ const PILL_CLASS =
 
 const MINUS = '−';
 
-export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: HallOfFameDettaglioProps) {
+export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote, monthNotes, onMonthNoteClick }: HallOfFameDettaglioProps) {
   const [open, setOpen] = useState(false);
   const [period, setPeriod] = useState<RecordPeriod>('monthly');
   const [category, setCategory] = useState<RecordCategory>('growth');
@@ -86,6 +92,7 @@ export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: 
   const reading = useMemo(() => describeFullRanking({ board, notedCount }), [board, notedCount]);
 
   const isMonthly = period === 'monthly';
+  const holdsMonthSlot = Boolean(board?.rows.some((row) => monthNoteOfRow(monthNotes, row.year, row.month)));
   const signedValue = category === 'growth' || category === 'decline' || category === 'savings';
   const signedPercentage = category === 'growth' || category === 'decline';
   // Only a net-worth ranking prints the base it was measured against.
@@ -106,7 +113,7 @@ export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: 
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [open, period, category, showBase, showPercentage]);
+  }, [open, period, category, showBase, showPercentage, holdsMonthSlot]);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
@@ -198,7 +205,7 @@ export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: 
                             {isMonthly ? 'Patrimonio prima' : 'Patrimonio a inizio anno'}
                           </th>
                         )}
-                        <th scope="col" className={cn(TILE_SUB_EYEBROW_CLASS, 'w-[56px] pb-2 text-right')}>
+                        <th scope="col" className={cn(TILE_SUB_EYEBROW_CLASS, holdsMonthSlot ? 'w-[76px]' : 'w-[56px]', 'pb-2 text-right')}>
                           Nota
                         </th>
                       </tr>
@@ -206,6 +213,7 @@ export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: 
                     <tbody>
                       {board.rows.map((row, index) => {
                         const partial = describePartialYearChip(row);
+                        const monthNote = monthNoteOfRow(monthNotes, row.year, row.month);
                         return (
                           <tr key={row.key} className="group border-t border-border">
                             <th
@@ -243,7 +251,7 @@ export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: 
                               </td>
                             )}
                             <td className="py-[5px] text-right">
-                              <span className="flex justify-end">
+                              <span className="flex items-center justify-end">
                                 <NoteTrigger
                                   notes={notes}
                                   sectionKey={board.sectionKey}
@@ -253,6 +261,16 @@ export function HallOfFameDettaglio({ summary, notes, onNoteClick, onAddNote }: 
                                   onAddNote={onAddNote}
                                   alwaysVisible
                                 />
+                                {holdsMonthSlot && !monthNote && <MonthNoteSlot mouse />}
+                                {monthNote && (
+                                  <MonthNoteTrigger
+                                    view={monthNote}
+                                    onOpen={onMonthNoteClick}
+                                    alwaysVisible
+                                    // The note or the «+» takes the one place on touch.
+                                    hiddenOnTouch={Boolean(onAddNote) || getNotesForPeriod(notes, board.sectionKey, row.year, row.month).length > 0}
+                                  />
+                                )}
                               </span>
                             </td>
                           </tr>

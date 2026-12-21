@@ -86,8 +86,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   its `AlertTriangle` as the trigger, open on every visit until the reader closes it, message, reassurance and «Riprova»
   in the panel; `live={!sections.compact}` drops its `role="alert"` there, because the page's ONE live node for failed
   reads is `PageRest`'s `describeFailedSections` («Una sezione non è stata letta: Benchmark.» / «2 sezioni non sono state
-  lette: Benchmark, Contributi.» / `null`). At 1440 nothing changes: `collapse` is `undefined`, `live` true. Hall of Fame
-  has one payload and renders neither a row nor an announcement for a failure; the first row in error is Dividendi's
+  lette: Benchmark, Contributi.» / `null`). At 1440 nothing changes: `collapse` is `undefined`, `live` true. Hall of Fame's
+  rankings are one payload, with neither a row nor an announcement for a failure (its second read, the app's month
+  notes, says a first failed read inside the Note tile, `role="status"` with «Riprova», outside `PageRest`'s count); the first row in error is Dividendi's
   Rendimento (since 2026-10-12), then Rendimenti's Benchmark and Plusvalenze realizzate (since 2026-10-14: every one
   of the six model series failed, or the ledger's meta failed with no document to show — `ErrorNotice` in the cell at
   every width, a failed row below `desktop:`; doc/guide/rendimenti.md § Composizione mobile), then Allocazione's

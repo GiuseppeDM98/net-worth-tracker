@@ -8,6 +8,7 @@ import { Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { RecordRows } from '@/components/hall-of-fame/RecordRows';
 import { RecordBars } from '@/components/hall-of-fame/RecordBars';
+import type { MonthNoteView } from '@/lib/utils/monthNoteView';
 import type { NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
 
 interface RecordPatrimonioTileProps {
@@ -20,7 +21,11 @@ interface RecordPatrimonioTileProps {
   footer: Narrative | null;
   notes: HallOfFameNote[];
   onNoteClick: (note: HallOfFameNote, trigger: HTMLElement | null) => void;
-  onAddNote: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** Absent in demo: a row draws no «+». */
+  onAddNote?: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** The app's notes on the months that jolted. */
+  monthNotes: readonly MonthNoteView[];
+  onMonthNoteClick: (view: MonthNoteView, trigger: HTMLElement | null) => void;
 }
 
 /**
@@ -47,6 +52,8 @@ export function RecordPatrimonioTile({
   notes,
   onNoteClick,
   onAddNote,
+  monthNotes,
+  onMonthNoteClick,
 }: RecordPatrimonioTileProps) {
   return (
     <Tile eyebrow="Record del patrimonio" aside={aside} reading={reading} ariaLabel="Record del patrimonio">
@@ -61,6 +68,8 @@ export function RecordPatrimonioTile({
               sectionKey={board.sectionKey}
               onNoteClick={onNoteClick}
               onAddNote={onAddNote}
+              monthNotes={monthNotes}
+              onMonthNoteClick={onMonthNoteClick}
               labelClassName="min-w-[78px]"
               ariaLabel="I mesi con la crescita di patrimonio più alta"
             />

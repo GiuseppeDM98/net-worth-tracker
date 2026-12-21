@@ -484,7 +484,7 @@ file used to carry.
 - Il resto — the mobile composition (§ Composizione mobile), baselines, attribution (`buildMonthAssetBreakdown`), each Driver part, `summarizeLaborMetrics`/`laborWindowsOf`, the manual-snapshot cross-validation, Recharts in a flex tile, the container-query table, the two-column grid — in `doc/guide/storico.md`.
 
 ### La nota del mese → `doc/guide/nota-ai.md`
-- The cron `month-notes` writes it (2026-12-20) into `monthNotes/{uid}/months/{yyyy-mm}` (the server writes, the account reads), mounted on no page yet; by hand `npm run month-note`, on a development server alone. The model's text and its source are stored only through the checks of `monthNoteText.ts`.
+- The cron `month-notes` writes it (2026-12-20) into `monthNotes/{uid}/months/{yyyy-mm}` (the server writes, the account reads), shown on Hall of Fame (not yet on Storico); by hand `npm run month-note`, on a development server alone. The model's text and its source are stored only through the checks of `monthNoteText.ts`.
 - Read through `useMonthNotes` and `toMonthNoteView` (`monthNoteView.ts`), changed only through `/api/month-notes/[period]` (2026-12-21): the headline and the figures are the code's, a person rewrites the body; a removal is soft.
 - Pure: `detectMonthShocks` (`lib/utils/monthShock.ts`) finds a closed month's jolts (market, spending, income, property, unexplained), `monthNoteNarrative.ts` says them.
 - The identity `Δ = savings + market − taxes + pension + debtPrincipal + properties + unexplained` holds in every month; a property not sold counts its GROSS value, a debt corrected by hand stays unexplained (owner, 2026-12-19).

@@ -8,6 +8,7 @@ import { Tile, type TileCollapse } from '@/components/ui/tile';
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { TileMethodNote } from '@/components/ui/tile-method-note';
 import { RecordRows } from '@/components/hall-of-fame/RecordRows';
+import type { MonthNoteView } from '@/lib/utils/monthNoteView';
 import type { NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
 
 interface RecordBoardTileProps {
@@ -36,7 +37,11 @@ interface RecordBoardTileProps {
   method?: ReactNode;
   notes: HallOfFameNote[];
   onNoteClick: (note: HallOfFameNote, trigger: HTMLElement | null) => void;
-  onAddNote: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** Absent in demo: a row draws no «+». */
+  onAddNote?: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** Passed by the monthly tiles only: a year has no month note. */
+  monthNotes?: readonly MonthNoteView[];
+  onMonthNoteClick?: (view: MonthNoteView, trigger: HTMLElement | null) => void;
   ariaLabel: string;
 }
 
@@ -64,6 +69,8 @@ export function RecordBoardTile({
   notes,
   onNoteClick,
   onAddNote,
+  monthNotes,
+  onMonthNoteClick,
   ariaLabel,
 }: RecordBoardTileProps) {
   const hasRows = !!board && board.total > 0;
@@ -80,6 +87,8 @@ export function RecordBoardTile({
             sectionKey={board.sectionKey}
             onNoteClick={onNoteClick}
             onAddNote={onAddNote}
+            monthNotes={monthNotes}
+            onMonthNoteClick={onMonthNoteClick}
             labelClassName={labelClassName}
             ariaLabel={ariaLabel}
           />
