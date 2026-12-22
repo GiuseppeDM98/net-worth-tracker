@@ -366,7 +366,7 @@ test('a run still going shows its stage rows with the typical duration and no cl
   const active = stages.locator('li[data-state="active"]');
   await expect(active).toHaveCount(1);
   await expect(active).toContainText('Cerco gli strumenti');
-  await expect(active).toContainText('di solito ~2 min');
+  await expect(active).toContainText('di solito ~1 min');
   await expect(active).not.toContainText(/\d+:\d\d/);
   await expect(bookCard(page)).toHaveCount(0);
 });
@@ -438,6 +438,22 @@ test('a correction going in another request: the page says so, and «Applica» a
   await expect(card.getByRole('button', { name: 'Applica alle impostazioni' })).toBeDisabled();
 });
 
+// Red with the page reading a chain as over between two steps: it stopped rereading and gave «Applica» back.
+test('between the two halves asked by another tab: «Applica» waits, and comes back by itself when nobody goes on', async ({ page }) => {
+  test.setTimeout(90_000);
+  await plant('ready', 'headings', { supervisor: 'light', betweenHalves: true, revisions: 'none' });
+  await openReport(page, '?pagina=supervisore');
+  const card = bookCard(page);
+  await expect(card.locator('[data-supervisor="running"]')).toContainText('Il supervisore sta rileggendo gli obiettivi e le scelte del report.');
+  await rail(page).getByRole('button', { name: 'Applica' }).click();
+  const apply = card.getByRole('button', { name: 'Applica alle impostazioni' });
+  await expect(apply).toBeDisabled();
+  // The 20 s of the handover, on the page's clock of 15 s.
+  await expect(apply).toBeEnabled({ timeout: 45_000 });
+  await rail(page).getByRole('button', { name: 'Il supervisore' }).click();
+  await expect(card.getByRole('button', { name: 'Completa la rilettura' })).toBeEnabled();
+});
+
 test('a reading asked from the page: a serious point is corrected once, reread, and the plan rewritten', async ({ page }) => {
   // Its own fake: the reading finds the serious point. The path was never revised: the reading may correct.
   await page.unroute('**/api/allocation-advice/run');
@@ -452,8 +468,8 @@ test('a reading asked from the page: a serious point is corrected once, reread, 
   await expect(launch).toHaveClass(/var\(--ai-glow\)/);
   await launch.click();
 
-  // The chain decides each request from the document: the reading, the two halves of its correction, the second reading, the plan.
-  await expect.poll(() => tail.stages, { timeout: 30_000 }).toEqual(['supervisor', 'remedies', 'correction', 'recheck', 'plan']);
+  // The chain decides each request from the document: the reading's two halves, the two of its correction, the second reading, the plan.
+  await expect.poll(() => tail.stages, { timeout: 30_000 }).toEqual(['supervisor', 'supervisor2', 'remedies', 'correction', 'recheck', 'plan']);
   await expect(card.locator('[data-supervisor]')).toHaveAttribute('data-supervisor', 'ready', { timeout: 15_000 });
   const fixed = card.locator('[data-finding="P1"]');
   await expect(fixed.locator('[data-finding-outcome]')).toHaveText(`Corretto: ${SUPERVISOR_OUTCOME_NOTE}`);
@@ -490,9 +506,10 @@ test('after the user’s revision the judgement lapsed: the page says so, and a 
   await expect(card).toContainText('Dopo una tua modifica segnala soltanto');
   await card.getByRole('button', { name: 'Fai rileggere il report' }).click();
   await expect(card.locator('[data-finding="P1"]')).toBeVisible({ timeout: 15_000 });
+  await expect(card.locator('[data-finding="P2"]')).toBeVisible({ timeout: 15_000 });
   await atRest(page);
-  // The serious point is on the page, and no correction was asked.
-  expect(tail.stages).toEqual(['supervisor']);
+  // Both halves were read, the serious point is on the page, and no correction was asked.
+  expect(tail.stages).toEqual(['supervisor', 'supervisor2']);
   await expect(card.locator('[data-finding="P1"]').getByRole('button', { name: 'Chiedi questa modifica' })).toBeVisible();
 });
 

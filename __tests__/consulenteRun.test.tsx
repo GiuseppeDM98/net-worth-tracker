@@ -29,12 +29,12 @@ describe('ConsulenteRun', () => {
   it('shows the active stage with what it usually takes and a clock the reader does not hear', () => {
     const { container } = render(<ConsulenteRun state={{ kind: 'running', answers, interview: null, stage: 'strategy', stageStartedAt: Date.now() - 61_000 }} onRetry={noop} onBack={noop} />);
     expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
-    expect(statesOf(container)).toEqual(['done', 'done', 'active', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(statesOf(container)).toEqual(['done', 'done', 'active', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
     // The strategy is its numbers, then their text: two rows, each named for what it does.
     expect(Array.from(container.querySelectorAll(ROWS))[3].textContent).toContain('Scrivo la proposta');
     const active = container.querySelector(`${ROWS}[data-state="active"]`) as HTMLElement;
     expect(active.textContent).toContain('Propongo la strategia');
-    expect(active.textContent).toContain('di solito ~2 min');
+    expect(active.textContent).toContain('di solito ~1 min');
     expect(active.className).toContain('var(--ai-accent)');
     const done = container.querySelector(`${ROWS}[data-state="done"]`) as HTMLElement;
     // The rows only some runs have are not listed until the run enters them: never a row left waiting.
@@ -53,7 +53,7 @@ describe('ConsulenteRun', () => {
     const { container } = render(
       <ConsulenteRun state={{ kind: 'failed', answers, interview: null, error: 'Ricerca interrotta: ornitorinco.', retryable: true, resumeFrom: 'instruments' }} onRetry={noop} onBack={noop} />
     );
-    expect(statesOf(container)).toEqual(['done', 'done', 'done', 'done', 'failed', 'pending', 'pending', 'pending', 'pending']);
+    expect(statesOf(container)).toEqual(['done', 'done', 'done', 'done', 'failed', 'pending', 'pending', 'pending', 'pending', 'pending']);
     expect(screen.getByRole('status').textContent).toBe('Il percorso non si è concluso.');
     expect(screen.getByText('Ricerca interrotta: ornitorinco.')).not.toBeNull();
     expect(container.querySelector('ol[aria-label="Le fasi"]:not([aria-hidden])')?.textContent).not.toMatch(/\d+:\d\d/);
@@ -70,13 +70,13 @@ describe('ConsulenteRun', () => {
   it('lists the two halves of the correction and the second reading only once the run entered them, after the supervisor, and keeps them', () => {
     const labels = (container: HTMLElement) => Array.from(container.querySelectorAll(ROWS)).map((li) => li.querySelector('p')?.textContent?.replace(/, (fatto|in corso|non riuscito)$/, ''));
     const correcting = render(<ConsulenteRun state={{ kind: 'running', answers, interview: null, stage: 'remedies', stageStartedAt: Date.now(), conditional: ['remedies'] }} onRetry={noop} onBack={noop} />);
-    expect(labels(correcting.container).slice(-3)).toEqual(['Il supervisore rilegge', 'Verifico i punti del supervisore', 'Scrivo il piano operativo']);
+    expect(labels(correcting.container).slice(-3)).toEqual(['Il supervisore rilegge i conti', 'Verifico i punti del supervisore', 'Scrivo il piano operativo']);
     expect(statesOf(correcting.container).slice(-3)).toEqual(['done', 'active', 'pending']);
     expect(screen.getByRole('status').textContent).toBe('Verifico i punti del supervisore.');
     correcting.unmount();
-    const planning = render(<ConsulenteRun state={{ kind: 'running', answers, interview: null, stage: 'plan', stageStartedAt: Date.now(), conditional: ['remedies', 'correction', 'recheck'] }} onRetry={noop} onBack={noop} />);
-    expect(labels(planning.container).slice(-5)).toEqual(['Il supervisore rilegge', 'Verifico i punti del supervisore', 'Riscrivo il report corretto', 'Il supervisore rilegge il report corretto', 'Scrivo il piano operativo']);
-    expect(statesOf(planning.container)).toEqual([...Array(11).fill('done'), 'active']);
+    const planning = render(<ConsulenteRun state={{ kind: 'running', answers, interview: null, stage: 'plan', stageStartedAt: Date.now(), conditional: ['supervisor2', 'remedies', 'correction', 'recheck'] }} onRetry={noop} onBack={noop} />);
+    expect(labels(planning.container).slice(-6)).toEqual(['Il supervisore rilegge i conti', 'Il supervisore rilegge le scelte', 'Verifico i punti del supervisore', 'Riscrivo il report corretto', 'Il supervisore rilegge il report corretto', 'Scrivo il piano operativo']);
+    expect(statesOf(planning.container)).toEqual([...Array(12).fill('done'), 'active']);
   });
 
   // Mutation: the rows read from the stage alone — a reading that failed shows a check while the plan is written.

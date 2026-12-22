@@ -785,13 +785,13 @@ describe('describeReturnMetrics / describeDrawdownDetail / describeYields', () =
 
 describe('describeReportAuthor', () => {
   it('names the requested model when it wrote the report, or before the stream says', () => {
-    expect(describeReportAuthor('claude-sonnet-5-5', 'claude-sonnet-5-5')).toBe('claude-sonnet-5-5');
-    expect(describeReportAuthor(null, 'claude-sonnet-5-5')).toBe('claude-sonnet-5-5');
+    expect(describeReportAuthor('claude-sonnet-5-6', 'claude-sonnet-5-6')).toBe('claude-sonnet-5-6');
+    expect(describeReportAuthor(null, 'claude-sonnet-5-6')).toBe('claude-sonnet-5-6');
   });
 
   it('names the fallback model, and why, when another model wrote it', () => {
-    expect(describeReportAuthor('claude-sonnet-5', 'claude-sonnet-5-5')).toBe(
-      'claude-sonnet-5 (claude-sonnet-5-5 aveva rifiutato la richiesta)',
+    expect(describeReportAuthor('claude-sonnet-5', 'claude-sonnet-5-6')).toBe(
+      'claude-sonnet-5 (claude-sonnet-5-6 aveva rifiutato la richiesta)',
     );
   });
 });

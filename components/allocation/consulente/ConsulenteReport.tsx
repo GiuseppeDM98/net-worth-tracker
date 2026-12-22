@@ -36,7 +36,7 @@ import { useAllocationAdvice } from '@/lib/hooks/useAllocationAdvice';
 import { useConsulenteRevision } from './useConsulenteRevision';
 import { useConsulentePlan } from './useConsulentePlan';
 import { useConsulenteSupervisor } from './useConsulenteSupervisor';
-import { buildSupervisorPage, supervisorStepRunning } from '@/lib/utils/adviceSupervisor';
+import { buildSupervisorPage, chainHandover, supervisorStepRunning } from '@/lib/utils/adviceSupervisor';
 import { ConsulenteStoredRun } from './ConsulenteStoredRun';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { useSettings } from '@/lib/hooks/useSettings';
@@ -152,14 +152,17 @@ export function ConsulenteReport({ ownerId, document: storedDocument, assets, go
   // Today's Italian day once per mount: the applied verdict says when the review is near or due.
   const [todayIso] = useState(() => getItalyDateIso());
   const storedPlan = document.operatingPlan ?? null;
+  // Another page's chain: a step of it is on, or one landed a moment ago and the next is about to be asked. Not after a
+  // chain of this page that ended on an error: nobody goes on with it.
+  const supervisedElsewhere = supervisorStepRunning(document, now) || (supervisorRun.state.kind === 'idle' && chainHandover(document, now) !== null);
   const watching =
     // A path stopped between two stages, or cut on one, has nothing left to wait for.
     (document.status === 'running' && storedRunView(document, now).kind === 'going') ||
-    (!supervising && supervisorStepRunning(document, now)) ||
+    (!supervising && supervisedElsewhere) ||
     (planWriter.state !== 'running' && !supervising && storedPlan?.status === 'running' && now - storedPlan.startedAt.getTime() <= STAGE_CUT_AFTER_MS);
   // The supervisor's chain is on: this page's, or a step another request left going (a reload, another tab).
   // «Applica», the revision and the plan wait either way — the report under them is about to be replaced.
-  const supervisorOn = supervising || supervisorStepRunning(document, now);
+  const supervisorOn = supervising || supervisedElsewhere;
   useEffect(() => {
     if (!watching) return;
     const timer = setInterval(() => {

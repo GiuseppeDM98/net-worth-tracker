@@ -135,6 +135,19 @@ describe('useAssistantStreaming — a register stream', () => {
 // with `chatContext: 'none'` kept in the body, with the `route` handler leaving the retry's ref
 // alone, and with the placeholders born `'chat'`.
 describe('useAssistantStreaming — the status of the tools (2026-11-26)', () => {
+  // Red with a stream that ends without `done` read as an answer: a cut one stayed on screen as finished, its slot still «streaming».
+  it('a stream cut before `done` is an interrupted answer: the text stays, the reader is told', async () => {
+    authenticatedFetchMock.mockImplementation(async () => sseResponse(REGISTER_STREAM.slice(0, 3)));
+    const { result } = setup();
+    await act(async () => {
+      await result.current.submit();
+    });
+    expect(result.current.isInterrupted).toBe(true);
+    expect(result.current.streamingMessageId).toBeUndefined();
+    expect(result.current.renderedMessages[1].content).toBe('Ti propongo ');
+    expect(toastErrorMock).toHaveBeenCalledWith('La risposta si è interrotta prima della fine: riprova.');
+  });
+
   it('a `status: computing` event is the hook\'s `streamStatus` while the stream is open', async () => {
     const encoder = new TextEncoder();
     let finish: () => void = () => undefined;

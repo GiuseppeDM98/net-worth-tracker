@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import nextConfig from '../next.config';
 import { SNAPSHOT_CRON_UTC_HOUR } from '@/lib/utils/primiPassiNarrative';
 
 const config = JSON.parse(
@@ -21,7 +22,7 @@ const config = JSON.parse(
 
 const manifest = JSON.parse(
   readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'),
-) as { engines?: { node?: string }; overrides?: Record<string, string> };
+) as { engines?: { node?: string }; overrides?: Record<string, string | Record<string, string>> };
 
 describe('package.json on Vercel', () => {
   /**
@@ -43,6 +44,18 @@ describe('package.json on Vercel', () => {
    */
   it('keeps jwks-rsa on 3.x, the last major whose jose firebase-admin can require on a Vercel Function', () => {
     expect(manifest.overrides?.['jwks-rsa']).toBe('^3.2.2');
+  });
+
+  /**
+   * `cheerio` asks for parse5 7, vulnerable below 8.1.1 (GHSA-wp8c-jm64-5g84, 2026-12-22); parse5 8 is ESM-only,
+   * so it is safe on a Vercel Function only while Next BUNDLES the two: declared external, `cheerio` would
+   * `require()` it at run time and every scraper route would be a 500, as with `jose` above. Seen red with the
+   * override removed and with `cheerio` made external.
+   */
+  it('keeps parse5 on the cured major under cheerio, and both inside the bundle', () => {
+    expect(manifest.overrides?.cheerio).toEqual({ parse5: '^8.1.1' });
+    expect(nextConfig.serverExternalPackages ?? []).not.toEqual(expect.arrayContaining(['cheerio']));
+    expect(nextConfig.serverExternalPackages ?? []).not.toEqual(expect.arrayContaining(['parse5']));
   });
 });
 
@@ -81,6 +94,11 @@ describe('vercel.json', () => {
    * at effort high takes minutes. Read from the SOURCE: importing a cron route drags its whole module
    * graph. Seen red with the line removed from any of the four routes.
    */
+  it.each(['ai/analyze-performance', 'ai/assistant/stream', 'allocation-advice/run', 'user/monthly-email/send'])('gives the %s route, which waits for a model, 300 seconds', (route) => {
+    const source = readFileSync(path.resolve(__dirname, `../app/api/${route}/route.ts`), 'utf8');
+    expect(source).toContain('export const maxDuration = 300;');
+  });
+
   it.each(['monthly-snapshot', 'periodic-emails', 'spending-review', 'month-notes'])('gives the %s cron 300 seconds', (route) => {
     const source = readFileSync(path.resolve(__dirname, `../app/api/cron/${route}/route.ts`), 'utf8');
     expect(source).toContain('export const maxDuration = 300;');

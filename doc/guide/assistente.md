@@ -98,13 +98,13 @@ in doc/guide/assistente-contesto.md (split on 2026-12-17).
   mid-stream and wipes the buffer; post-stream invalidation uses a local `resolvedThreadId` updated from `meta`.
 - **`max_tokens` budgets thinking AND text together** (`ASSISTANT_CHAT_MAX_TOKENS` 64 000, `ASSISTANT_STRUCTURED_MAX_TOKENS`
   32 000 since 2026-10-20, owner's decision: a consultative question on the allocation ended on TRUNCATION_NOTICE at
-  12 000 with Sonnet 5.5 at effort `high`; the route declares `maxDuration = 300`; unchanged with Opus 5.5 at `medium`,
+  12 000 with Sonnet 5.5 at effort `high`; the route declares `maxDuration = 300`; unchanged with Opus at `medium`,
   2026-11-25) — re-check whenever the data block
   grows. **Read `stop_reason` from the terminal `message_delta`** and append `TRUNCATION_NOTICE`: a limit either does
   not exist or announces itself.
 - **The stream runs with the server-side fallback** (2026-10-12, owner's decision): `anthropic.beta.messages.create` with
-  `betas: [SERVER_SIDE_FALLBACK_BETA]` + `fallbacks: 'default'` (`lib/constants/aiModels.ts`, sdk ≥ 0.115). A `cyber` or
-  `frontier_llm` decline is re-run on Sonnet 5 inside the same stream — the text already streamed stays, the answer goes
+  `betas: [SERVER_SIDE_FALLBACK_BETA]` + `fallbacks: 'default'` (`lib/constants/aiModels.ts`, sdk ≥ 0.115). A decline of a
+  category that has a route (on Opus 5.6 the docs name `cryptanalysis`, to Opus 5.5) is re-run on another model inside the same stream — the text already streamed stays, the answer goes
   on, a `fallback` content block marks the switch and the log names both models; the other categories still end on
   `stop_reason: 'refusal'`, which is why `REFUSAL_NOTICE` stays. The history replayed is TEXT only, so a fallback turn needs
   no block stripping; a future replay of thinking or tool blocks owes the echo rules of the fallback docs. Pinned by

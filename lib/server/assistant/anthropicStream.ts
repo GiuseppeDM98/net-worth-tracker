@@ -164,6 +164,12 @@ const TRUNCATION_NOTICE =
 /** The whole answer when the tool loop ended on its limit with nothing written (2026-11-26). */
 const TOOL_LIMIT_NOTICE = '*Non sono riuscito a chiudere i conti: riprova con una domanda più stretta.*';
 
+/** Under a text that stopped for any other reason than its end — a search paused too often, a limit, a reason unknown today (2026-12-22). */
+const INTERRUPTED_NOTICE = '\n\n_(Risposta interrotta prima della fine: chiedimi di continuare o riprova.)_';
+
+/** The whole answer when it ended without a word, whatever the reason (2026-12-22). */
+const EMPTY_ANSWER_NOTICE = '*Non è arrivata nessuna risposta: riprova.*';
+
 /**
  * The whole answer when the model declined (`stop_reason: 'refusal'`, an HTTP 200 with no
  * text): the Sonnet 5.x generation declines in more categories than before, and an empty
@@ -250,8 +256,8 @@ export async function streamAssistantResponse({
     // registers. Note the ceiling is not purely free headroom: unused tokens are never
     // billed, but a larger budget also lets adaptive thinking reason longer, which is
     // billed and adds latency. Both values sit inside the model's 128K output limit; the
-    // route declares `maxDuration = 300` so a long answer is not cut by the platform. Opus 5.5
-    // since 2026-11-23 (owner's decision), at its default effort `medium`: the budgets are unchanged.
+    // route declares `maxDuration = 300` so a long answer is not cut by the platform. Opus
+    // since 2026-11-23 (owner's decision), 5.6 since 2026-12-22, at its default effort `medium`: the budgets are unchanged.
     const isStructuredAnalysis = ['month_analysis', 'year_analysis', 'ytd_analysis', 'history_analysis'].includes(mode);
     const chatMaxTokens = mode === 'register' ? ASSISTANT_REGISTER_MAX_TOKENS : ASSISTANT_CHAT_MAX_TOKENS;
     const { system, userContent } = buildPrompt(mode, prompt, contextBundle, month, preferences, memoryItems, todayContext, cashflowBlock, registerBlock);
@@ -306,6 +312,9 @@ export async function streamAssistantResponse({
       type: 'web_search_20260209',
       name: 'web_search',
       max_uses: isStructuredAnalysis ? 2 : 3,
+      // Not through the code that filters the results, this tool's default (owner, 2026-12-22): three of its runs
+      // hung for 90 s each and one answer took 311 s, past the route's 300.
+      allowed_callers: ['direct'],
     } satisfies Anthropic.Beta.BetaWebSearchTool20260209;
 
     if (!toolContext || mode === 'register') {
@@ -333,7 +342,7 @@ export async function streamAssistantResponse({
       for await (const chunk of stream) handleEvent(chunk);
     } else {
       // The tool loop (2026-11-26, doc/guide/assistente-strumenti.md § The tools): each round is a full request —
-      // the model asks, the code answers — until it writes. No tool_choice (a 400 on Opus 5.5), no strict.
+      // the model asks, the code answers — until it writes. No tool_choice (a 400 on Opus 5.6), no strict.
       const messages: Anthropic.Beta.BetaMessageParam[] = buildMessagesArray(mode, userContent, conversationHistory);
       // ONE list for every request of the answer: a thinking block already in `messages` was written against it.
       const tools = [...(enableWebSearch ? [webSearchTool] : []), ...ASSISTANT_TOOL_DEFINITIONS];
@@ -410,6 +419,17 @@ export async function streamAssistantResponse({
     } else if (stopReason === 'refusal' && text.length === 0) {
       onText(REFUSAL_NOTICE);
       text = REFUSAL_NOTICE;
+    } else if (text.length === 0) {
+      // Any other end without a word, a stop reason unknown today included: an empty answer would be saved
+      // and sent back as history on the next question (2026-12-22).
+      console.warn(`[assistant] empty answer: stop_reason ${stopReason}`);
+      onText(EMPTY_ANSWER_NOTICE);
+      text = EMPTY_ANSWER_NOTICE;
+    } else if (stopReason !== 'end_turn') {
+      // Saved as it stands, a fragment would read as the whole answer, here and in the next question's history.
+      console.warn(`[assistant] answer interrupted: stop_reason ${stopReason}`);
+      onText(INTERRUPTED_NOTICE);
+      text += INTERRUPTED_NOTICE;
     }
 
     onStatus('saving');

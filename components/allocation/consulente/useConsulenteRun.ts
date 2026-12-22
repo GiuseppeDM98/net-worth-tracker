@@ -6,7 +6,7 @@
  * stream to its `done` before the next, and moves `state` stage by stage. Two parts since 2026-12-08:
  * the HEAD (diagnosis · strategy · instruments · instruments2 · review), where a stage that fails or is cut
  * is remembered as `resumeFrom` and «Riprova» (`retry`) restarts there, on the persisted document, never
- * from scratch; and the TAIL on the finished report (`runConsulenteTail`: the supervisor, the correction and
+ * from scratch; and the TAIL on the finished report (`runConsulenteTail`: the supervisor in two halves, the correction and
  * the second reading it may ask, the operating plan), which reads the document after every request to know
  * what is due and never fails the run.
  *
@@ -40,7 +40,7 @@ import type { AllocationAdviceAnswers } from '@/lib/utils/allocationAdvicePropos
 
 /**
  * The interview rides with the answers (2026-11-08): «Riprova» on a failed diagnosis resends it.
- * `conditional`: the rows this run entered that not every run has — the correction and the second
+ * `conditional`: the rows this run entered that not every run has — the reading's second half, the correction and the second
  * reading (2026-12-08); absent or empty, the screen lists the rows every run has. `failed`: the steps of the
  * tail that did not land — the run goes on past them, and their rows keep the mark (2026-12-08).
  */
@@ -89,6 +89,7 @@ export async function requestStage(
 
 const TAIL_NOT_STARTED: Record<AllocationAdviceTailStage, string> = {
   supervisor: 'La lettura del supervisore non è partita.',
+  supervisor2: 'La seconda parte della lettura del supervisore non è partita.',
   remedies: 'La verifica dei punti del supervisore non è partita.',
   correction: 'La correzione non è partita.',
   recheck: 'La seconda lettura del supervisore non è partita.',

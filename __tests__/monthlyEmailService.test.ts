@@ -305,7 +305,7 @@ describe('generateEmailAiComment', () => {
   /** The message read whole: a thinking block, then the text, then why it stopped. */
   function answer(text: string, stopReason: string) {
     return {
-      model: 'claude-sonnet-5-5',
+      model: 'claude-sonnet-5-6',
       content: [
         { type: 'thinking', thinking: '', signature: 'sig' },
         { type: 'text', text },
@@ -333,6 +333,15 @@ describe('generateEmailAiComment', () => {
     const params = anthropicStreamMock.mock.calls[0][0] as { system: string; messages: { content: string }[] };
     expect(params.messages[0].content).toContain('--- CASHFLOW 12 MESI (x) ---\nX');
     expect(params.system).not.toContain('CASHFLOW 12 MESI');
+  });
+
+  it('searches the web directly when the macro context is on: its filtering code can hang for 90 s a run (seen red 2026-12-22)', async () => {
+    respond(answer('Il patrimonio è cresciuto di 5000 €.', 'end_turn'));
+    vi.mocked(getAssistantMemoryDocument).mockReset().mockResolvedValueOnce({ preferences: makePreferences({ includeMacroContext: true }), items: [] } as never);
+
+    await generateEmailAiComment('user-1', makeMonthlyData(), makeComparison());
+
+    expect(anthropicStreamMock.mock.calls[0][0]).toMatchObject({ tools: [{ name: 'web_search', allowed_callers: ['direct'] }] });
   });
 
   it('sends none of the Assistente\'s tools: the comment has the web search alone, as before (2026-11-26)', async () => {
@@ -370,14 +379,14 @@ describe('generateEmailAiComment', () => {
     expect(comment).toBe('Il patrimonio è cresciuto di 5000 €.');
   });
 
-  it('streams the request to Sonnet 5.5, never through create', async () => {
+  it('streams the request to Sonnet 5.6, never through create', async () => {
     respond(answer('Il patrimonio è cresciuto di 5000 €.', 'end_turn'));
 
     const comment = await generateEmailAiComment('user-1', makeMonthlyData(), makeComparison());
 
     expect(comment).toBe('Il patrimonio è cresciuto di 5000 €.');
     expect(anthropicCreateMock).not.toHaveBeenCalled();
-    expect(anthropicStreamMock.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 16000, output_config: { effort: 'high' } });
+    expect(anthropicStreamMock.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-6', max_tokens: 16000, output_config: { effort: 'high' } });
   });
 
   it('gives the yearly comment 24000 tokens, above the non-streamed ceiling', async () => {
@@ -386,7 +395,7 @@ describe('generateEmailAiComment', () => {
     const comment = await generateEmailAiComment('user-1', makeMonthlyData({ periodType: 'yearly', month: 12, year: 2025 }), makeComparison());
 
     expect(comment).toBe('Il 2025 è cresciuto di 5000 €.');
-    expect(anthropicStreamMock.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 24000 });
+    expect(anthropicStreamMock.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-6', max_tokens: 24000 });
   });
 
   it('asks for the default server-side fallback', async () => {

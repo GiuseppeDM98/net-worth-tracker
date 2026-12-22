@@ -69,8 +69,8 @@
 ## The stage
 
 - **A fifth stage, «Scrivo il piano operativo»** (owner, 2026-11-19: a NEW stage after the review, its figures in
-  ONE structured object): after the review, Opus 5.5 at
-  effort `medium`, 16 000 output tokens, a structured output; «di solito ~2 min» (51 and 106 s on the two real paths of 2026-12-08). It translates the finished report
+  ONE structured object): after the review, Opus 5.6 at
+  effort `medium`, 16 000 output tokens, a structured output; «di solito ~1 min» (36 s on 2026-12-22 on Opus 5.6, an invented account; 51 and 106 s on the two real paths of 2026-12-08). It translates the finished report
   into ONE object: the monthly inflow, the months, one row per instrument (buy at a quota, stop buying, sell how many
   shares in which month), a review month, where it departs from the report. The run's fourth stage on the server
   (`runAllocationAdvice`), the client's fifth request (`ALLOCATION_ADVICE_RUN_STAGES`). **Since 2026-12-08 it is

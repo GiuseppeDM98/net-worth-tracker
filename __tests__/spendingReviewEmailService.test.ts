@@ -132,7 +132,7 @@ function answer(payload: unknown, stop: string = 'end_turn') {
   streamMock.mockReturnValue({
     finalMessage: () =>
       Promise.resolve({
-        model: 'claude-sonnet-5-5',
+        model: 'claude-sonnet-5-6',
         stop_reason: stop,
         content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload) }],
       }),
@@ -164,7 +164,7 @@ describe('the request', () => {
     await send();
     expect(createMock).not.toHaveBeenCalled();
     const params = streamMock.mock.calls[0][0] as Record<string, unknown> & { output_config: { format: { type: string } }; messages: { content: string }[] };
-    expect(params.model).toBe('claude-sonnet-5-5');
+    expect(params.model).toBe('claude-sonnet-5-6');
     expect(params.system).toBe(SPENDING_REVIEW_SYSTEM);
     expect(params.output_config.format.type).toBe('json_schema');
     expect(params).toMatchObject({ max_tokens: 16000, thinking: { type: 'adaptive' }, output_config: { effort: 'high' } });

@@ -1,7 +1,7 @@
 /**
  * The contract between the Consulente's agents and the app, in ONE place (2026-10-20): the
- * answers the path collects, the proposal Opus 5.5 returns beside its markdown as a structured
- * output (`allocationAdviceAnswerSchema`, since 2026-10-23), the candidates Sonnet 5.5 writes in
+ * answers the path collects, the proposal Opus 5.6 returns beside its markdown as a structured
+ * output (`allocationAdviceAnswerSchema`, since 2026-10-23), the candidates Sonnet 5.6 writes in
  * a fenced ```instrument-candidates block — web search answers with citations, which structured
  * outputs refuse (400) — and the parser that lifts that block out of the prose.
  *
@@ -82,7 +82,7 @@ export const allocationAdviceAnswersSchema = z.object({
 export type AllocationAdviceAnswers = z.infer<typeof allocationAdviceAnswersSchema>;
 export type AnswerGoal = z.infer<typeof answerGoalSchema>;
 
-// ─── The interview (Opus 5.5, 2026-11-08) ────────────────────────────────────
+// ─── The interview (Opus 5.6, 2026-11-08) ────────────────────────────────────
 // The critical friend before the strategy: up to three rounds of 0–4 questions on what the data
 // or the answers make doubtful (2026-11-08, doc/guide/consulente.md § The run). The question shape is the shared
 // `lib/utils/questionSet.ts`; here the round and what the draft, the body and the document hold.
@@ -141,7 +141,7 @@ export function parseInterviewRound(text: string): { round: { note: string; sati
   };
 }
 
-// ─── The proposal (Opus 5.5) ──────────────────────────────────────────────────
+// ─── The proposal (Opus 5.6) ──────────────────────────────────────────────────
 
 export const proposalSubTargetSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -321,7 +321,7 @@ export function parseAllocationNumbers(text: string): { proposal: AllocationAdvi
   return checkedProposal((parsed as { proposal: unknown }).proposal);
 }
 
-// ─── The instrument candidates (Sonnet 5.5) ──────────────────────────────────
+// ─── The instrument candidates (Sonnet 5.6) ──────────────────────────────────
 
 export const instrumentCandidateSchema = z.object({
   name: z.string().trim().min(1).max(160),

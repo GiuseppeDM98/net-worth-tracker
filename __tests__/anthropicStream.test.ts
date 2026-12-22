@@ -139,8 +139,8 @@ describe('streamAssistantResponse server-side fallback', () => {
     });
   });
 
-  it('runs on Opus 5.5 at effort medium, with the fallback and no forced tool', async () => {
-    // Opus 5.5 since 2026-11-25 (the owner's decision of 2026-11-23); the model refuses a forced
+  it('runs on Opus 5.6 at effort medium, with the fallback and no forced tool', async () => {
+    // Opus since 2026-11-25 (the owner's decision of 2026-11-23), 5.6 since 2026-12-22; the model refuses a forced
     // `tool_choice`. Seen RED with the effort left at `high`.
     async function* empty() {}
     const create = vi
@@ -158,7 +158,7 @@ describe('streamAssistantResponse server-side fallback', () => {
     });
 
     const request = create.mock.calls[0][0] as unknown as Record<string, unknown>;
-    expect(request).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' }, fallbacks: 'default' });
+    expect(request).toMatchObject({ model: 'claude-opus-5-6', output_config: { effort: 'medium' }, fallbacks: 'default' });
     expect(request).not.toHaveProperty('tool_choice');
   });
 });
@@ -301,7 +301,7 @@ describe('streamAssistantResponse — the status follows the stream', () => {
   });
 
   it('starts a new paragraph where the text resumes after a search', async () => {
-    async function* stream() { for (const chunk of [text('Cerco il contesto.'), search, text('**In sintesi**')]) yield chunk; }
+    async function* stream() { for (const chunk of [text('Cerco il contesto.'), search, text('**In sintesi**'), { type: 'message_delta', delta: { stop_reason: 'end_turn' } }]) yield chunk; }
     vi.spyOn(Anthropic.Beta.Messages.prototype, 'create').mockResolvedValue(stream() as never);
     const onText = vi.fn();
     const result = await streamAssistantResponse({
@@ -402,6 +402,31 @@ describe('streamAssistantResponse — the tool loop', () => {
     });
     return { result, onStatus, onText };
   }
+
+  /** Seen red (2026-12-22) with the last branch removed: the empty answer was saved and sent back as history. */
+  it.each(['schema_enforcement_failed', 'end_turn'])('never answers with nothing: %s without a word asks to retry', async (stopReason) => {
+    script([turn(stopReason, [thinking])]);
+    const { result, onText } = answer();
+    expect((await result).text).toBe('*Non è arrivata nessuna risposta: riprova.*');
+    expect(onText).toHaveBeenCalledWith('*Non è arrivata nessuna risposta: riprova.*');
+  });
+
+  /** Red with the notice's branch removed: a fragment was saved as the whole answer (2026-12-22). */
+  it.each(['pause_turn', 'schema_enforcement_failed', 'refusal'])('says the answer is incomplete when %s stops it after some text', async (stopReason) => {
+    const notice = '\n\n_(Risposta interrotta prima della fine: chiedimi di continuare o riprova.)_';
+    const part = turn(stopReason, [text('Uno')]);
+    script(stopReason === 'pause_turn' ? Array.from({ length: 10 }, () => part) : [part]);
+    const { result, onText } = answer();
+    expect((await result).text.endsWith(`Uno${notice}`)).toBe(true);
+    expect(onText).toHaveBeenLastCalledWith(notice);
+  });
+
+  /** Seen red (2026-12-22) without the field: the runs of the filtering code hung for 90 s each, 311 s in all. */
+  it('searches the web directly, in the tool loop', async () => {
+    script([turn('end_turn', [text('Uno.')])]);
+    await answer({ enableWebSearch: true }).result;
+    expect(sent[0].tools[0]).toMatchObject({ name: 'web_search', allowed_callers: ['direct'] });
+  });
 
   const toolResults = (request: SentRequest) => request.messages.at(-1)!.content as { type: string; tool_use_id: string; content: string; is_error?: boolean }[];
 

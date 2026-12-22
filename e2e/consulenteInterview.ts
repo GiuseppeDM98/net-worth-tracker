@@ -13,13 +13,13 @@
  * (`ready` with the summary «Piano finto n. N», N counting the plan requests, or `failed` with an
  * error event); a revise writes a new report instant and drops the plan first.
  *
- * The supervisor (2026-12-08): its four stages write on the emulator what the route would — the reading
+ * The supervisor (2026-12-08): its five stages write on the emulator what the route would — the reading in its two halves
  * (`options.supervisor`: the light point alone, or the serious one too), the remedies, the corrected report, the second
  * reading's outcome — and answer `done`; the page's chain reads the document back and decides the next.
  */
 
 import type { Page } from '@playwright/test';
-import { FAKE_PLAN_ERROR, writeOperatingPlan, writeRevisedReport, writeSupervisorCorrection, writeSupervisorReading, writeSupervisorRecheck, writeSupervisorRemedies } from './consulenteReport';
+import { FAKE_PLAN_ERROR, writeOperatingPlan, writeRevisedReport, writeSupervisorCorrection, writeSupervisorReading, writeSupervisorRecheck, writeSupervisorRemedies, writeSupervisorSecond } from './consulenteReport';
 
 export const sse = (events: object[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
 export const stream = (events: object[]) => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse(events) });
@@ -169,7 +169,7 @@ export interface FakeRunRecorder {
  * (`FAKE_ROUNDS`), or `REVISION_ROUND` when the body carries a revision; `delayRoundMs(n)` holds
  * round n before answering. A `diagnosis` request fails on the decoy; a `revise` request completes;
  * a `plan` request writes the plan (`options.plan`, default `ready`) and answers it; the supervisor's
- * four write theirs (`options.supervisor`, default the light point alone); any other stage answers `done`.
+ * five write theirs (`options.supervisor`, default the light point alone); any other stage answers `done`.
  */
 export async function installFakeRun(
   page: Page,
@@ -214,8 +214,9 @@ export async function installFakeRun(
       return;
     }
     const tail = (body as { stage: string }).stage;
-    if (tail === 'supervisor' || tail === 'remedies' || tail === 'correction' || tail === 'recheck') {
+    if (tail === 'supervisor' || tail === 'supervisor2' || tail === 'remedies' || tail === 'correction' || tail === 'recheck') {
       if (tail === 'supervisor') await writeSupervisorReading(options.supervisor ?? 'light');
+      if (tail === 'supervisor2') await writeSupervisorSecond();
       if (tail === 'remedies') await writeSupervisorRemedies();
       if (tail === 'correction') await writeSupervisorCorrection();
       if (tail === 'recheck') await writeSupervisorRecheck();

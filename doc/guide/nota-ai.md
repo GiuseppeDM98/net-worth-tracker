@@ -112,13 +112,13 @@ the instruments and the ledger · Previdenza), never a why.
   with what there is: without the text, `origin: 'app'` — the code's
   lines, no market sentence, no AI label; without the search alone, no market sentence.
 - **Every request has a deadline** (2026-12-20): 40 s the prose, 50 s the search, the retry included, raced in `answerWithin`;
-  the probes' whole calls took 4 to 11 s (2026-12-20, the dev server's log). The SDK's own `timeout` is ten minutes: past 300 s the function dies with no note, no
+  the probes' whole calls took 4 to 11 s (2026-12-20, the dev server's log); on Sonnet 5.6 the prose 5–7 s, the search 6–10 s (2026-12-22). The SDK's own `timeout` is ten minutes: past 300 s the function dies with no note, no
   release and no log line, and on day 3 the month is lost.
 - **The store** `monthNotes/{ownerUid}/months/{yyyy-mm}` (`MonthNote`): written by the server only, read by whoever can access
   the account (`firestore.rules`). It holds the FACTS, not the lines: headline and details are rendered at read time. The
   model's words reach this one place, never `monthly-snapshots.note` nor Hall of Fame's notes: the written exception
   to «the AI never writes» (owner, doc/guide/assistente.md).
-- **Two calls** to Sonnet 5.5 (`MONTH_NOTE_MODEL`, adaptive, `high`), both read only on `end_turn`. **The prose**: no tools; kept by
+- **Two calls** to Sonnet 5.6 (`MONTH_NOTE_MODEL`, adaptive, `high`), both read only on `end_turn`. **The prose**: no tools; kept by
   `readMonthNoteProse` when it is one to three sentences, 400 characters at most, with no figure (digits or words),
   Markdown, list, link or world event (`MONTH_NOTE_WORLD_WORDS`). A name the user gave («Trilocale 2», `namesIn`) is blanked
   before the checks, and a number of a name passes after a word of the same name («S&P 500» of «Vanguard S&P 500 UCITS
@@ -131,7 +131,8 @@ the instruments and the ledger · Previdenza), never a why.
   it, the address of its source; `readMarketFactAnswer` keeps the fact only when the search of that same answer returned
   exactly that address and its host is on the list. The API's citations were the first design and never came: asked
   for one bare clause, the model cited nothing, with the results filtered by its code and without
-  (`allowed_callers: ['direct']`, kept so that it reads the addresses themselves). Then 15–110 characters, no figure, no word
+  (`allowed_callers: ['direct']`, kept so that it reads the addresses themselves). Then 15–120 characters
+  (the prompt asks for 110: `MARKET_FACT_ASKED_MAX_CHARS`; good clauses were thrown away for one letter, 2026-12-22), no figure, no word
   about the reader, and ONE form (`saysTheMarketsWent`): the markets open the clause and their own verb says at once that
   they went the month's way, with a cause right after it (`GOES_ON`: «hanno perso il timore dei dazi» is no fall), and no «ma», «poi», opposite verb,
   second market, other month or outlet's name in the rest. Words of direction looked for anywhere were
@@ -184,8 +185,8 @@ the instruments and the ledger · Previdenza), never a why.
   «Salva» is refused («Questo elemento non esiste più…»). It does not clear it in `onExitComplete`, which also
   comes when a rotation swaps the drawer for the dialog: the text being typed went with it. «Modifica» seeds the text again, from
   what the note holds at that moment.
-- **The second click of a double one that began elsewhere is ignored** on «Rimuovi» and «Chiudi»: a double click on «Annulla» landed on them,
-  since the reading footer takes the place of the editing one. One that began on the same button is a retry, and
+- **The second click of a double one that began elsewhere is ignored** on «Rimuovi», «Chiudi» and, since 2026-12-22, «Modifica»: a double click on
+  «Annulla» or on «Salva» landed on them, since the reading footer takes the place of the editing one. One that began on the same button is a retry, and
   counts, until the window starts leaving: from then on a click on any of the footer's writes is dropped.
 - **A host** passes the note's `view` and `seed`, its name for the eyebrow, and `returnFocusTo`: the opener while the note exists, an
   element that stays once `view` is null, or after a removal the focus falls on `body`. `open` is the page's own state, never tied to
@@ -193,6 +194,10 @@ the instruments and the ledger · Previdenza), never a why.
 
 ## Per-page blind spots
 
+- **A «Rimuovi» that failed without network leaves its «Annulla» pending** until a save goes through or the window opens again: if another
+  member removes the note meanwhile, «Chiudi» offers an «Annulla» that brings it back (known since 2026-12-21, left so on 2026-12-22).
+- **A «Rimuovi» that timed out could still land after a «Salva»** (the server's `removeMonthNote` checks no version): the note just
+  saved goes away with no «Annulla». It takes a removal in flight for longer than the 20 s of the client and the typing after it.
 - **A removed note comes back only from the toast**, for ten seconds («Riprova» gives ten more when the undo fails); there is no list of
   the removed ones. After that, `npm run month-note … --yes --replace` writes the month afresh.
 - **`--replace` starts the note afresh**: it drops a person's rewrite, or brings a removed month back, and does not say so.

@@ -21,7 +21,7 @@
 
 import { test, expect } from '@playwright/test';
 import { clearDraft, next, openConsulente, walkGoals, walkToSummary } from './consulentePath';
-import { bookCard, plant, rememberHeld, restoreHeld, storedOperatingPlanStatus, writeOperatingPlan, writeSupervisorReading } from './consulenteReport';
+import { bookCard, plant, rememberHeld, restoreHeld, storedOperatingPlanStatus, writeOperatingPlan, writeSupervisorReading, writeSupervisorSecond } from './consulenteReport';
 
 test.beforeAll(rememberHeld);
 test.afterAll(restoreHeld);
@@ -149,6 +149,10 @@ test('runs the stages on a faked route, a failed stage retried from itself, then
   const supervisorHeld = new Promise<void>((resolve) => {
     releaseSupervisor = resolve;
   });
+  let releaseSecond: () => void = () => {};
+  const secondHeld = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
   const sse = (events: object[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
   const stream = (events: object[]) => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse(events) });
 
@@ -170,10 +174,14 @@ test('runs the stages on a faked route, a failed stage retried from itself, then
         await route.fulfill(stream([{ type: 'stage', stage: 'instruments' }, { type: 'done' }]));
       }
     } else if (body.stage === 'supervisor') {
-      // Held, so the row is seen on; then the fake writes a reading with a light point alone: no correction is due.
+      // Held, so the row is seen on; the light point comes with the second half, alone: no correction is due.
       await supervisorHeld;
       await writeSupervisorReading('light');
       await route.fulfill(stream([{ type: 'stage', stage: 'supervisor' }, { type: 'done' }]));
+    } else if (body.stage === 'supervisor2') {
+      await secondHeld;
+      await writeSupervisorSecond();
+      await route.fulfill(stream([{ type: 'stage', stage: 'supervisor2' }, { type: 'done' }]));
     } else if (body.stage === 'plan') {
       // The last request (2026-11-19): the fake writes the plan on the emulator, then answers.
       await writeOperatingPlan('ready', 'Piano finto della corsa.');
@@ -196,15 +204,15 @@ test('runs the stages on a faked route, a failed stage retried from itself, then
   const card = page.getByRole('region', { name: 'Corsa del Consulente' });
   await expect(card.getByRole('status')).toHaveText('Il percorso non si è concluso.');
   await expect(card).toContainText('Ricerca finta interrotta: ornitorinco.');
-  // The nine rows every run has (the strategy is its numbers, then their text): the two halves of the correction
-  // and the second reading are rows only of a run that enters them.
+  // The ten rows every run has (the strategy is its numbers, then their text; the supervisor reads in two halves): the
+  // two halves of the correction and the second reading are rows only of a run that enters them.
   const rows = card.locator('ol[aria-label="Le fasi"] > li');
-  await expect(rows).toHaveCount(9);
+  await expect(rows).toHaveCount(10);
   for (const done of [0, 1, 2, 3]) await expect(rows.nth(done)).toHaveAttribute('data-state', 'done');
   await expect(rows.nth(2)).toContainText('Propongo la strategia');
   await expect(rows.nth(3)).toContainText('Scrivo la proposta');
   await expect(rows.nth(4)).toHaveAttribute('data-state', 'failed');
-  for (const pending of [5, 6, 7, 8]) await expect(rows.nth(pending)).toHaveAttribute('data-state', 'pending');
+  for (const pending of [5, 6, 7, 8, 9]) await expect(rows.nth(pending)).toHaveAttribute('data-state', 'pending');
   await expect(card.getByRole('button', { name: 'Riprova' })).toBeVisible();
 
   // «Riprova» restarts from the instruments, whose request is held: the row is active with its
@@ -221,16 +229,22 @@ test('runs the stages on a faked route, a failed stage retried from itself, then
   // The tail on the finished report: the supervisor's row lights when its request is sent, and the run's
   // screen stays although the document is already «ready».
   await expect(rows.nth(7)).toHaveAttribute('data-state', 'active', { timeout: 15_000 });
-  await expect(rows.nth(7)).toContainText('Il supervisore rilegge');
+  await expect(rows.nth(7)).toContainText('Il supervisore rilegge i conti');
   await expect(rows.nth(6)).toHaveAttribute('data-state', 'done');
   await expect(rows.nth(8)).toHaveAttribute('data-state', 'pending');
-  await expect(rows).toHaveCount(9);
+  // Its second half waits on a row of its own, announced from the start.
+  await expect(rows).toHaveCount(10);
   releaseSupervisor();
+  await expect(rows.nth(7)).toHaveAttribute('data-state', 'done', { timeout: 15_000 });
+  await expect(rows.nth(8)).toHaveAttribute('data-state', 'active');
+  await expect(rows.nth(8)).toContainText('Il supervisore rilegge le scelte');
+  await expect(rows.nth(9)).toHaveAttribute('data-state', 'pending');
+  releaseSecond();
 
   // The run ends on the book: the cover's verdict, the page of the supervisor with its light point, the plan's page.
   await expect(bookCard(page)).toBeVisible({ timeout: 30_000 });
   await expect(bookCard(page).getByRole('heading', { level: 2 })).toContainText('La proposta è pronta');
-  expect(order).toEqual(['diagnosis', 'strategy', 'explanation', 'instruments', 'instruments', 'instruments2', 'review', 'supervisor', 'plan']);
+  expect(order).toEqual(['diagnosis', 'strategy', 'explanation', 'instruments', 'instruments', 'instruments2', 'review', 'supervisor', 'supervisor2', 'plan']);
   expect(carriesAnswers).toEqual({
     'diagnosis#1': true,
     'strategy#2': false,
@@ -240,7 +254,8 @@ test('runs the stages on a faked route, a failed stage retried from itself, then
     'instruments2#6': false,
     'review#7': false,
     'supervisor#8': false,
-    'plan#9': false,
+    'supervisor2#9': false,
+    'plan#10': false,
   });
   // The document read after the run carries the plan the fake wrote.
   expect(await storedOperatingPlanStatus()).toBe('ready');
