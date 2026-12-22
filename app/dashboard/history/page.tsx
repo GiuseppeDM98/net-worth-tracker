@@ -20,7 +20,8 @@
  *                     → «Il resto della pagina» → Composizione, Raddoppi, Driver, Valore per strumento
  *                     as closed rows (`useMobileSections`; doc/guide/storico.md § Composizione mobile).
  *
- * DATA: snapshots, assets, settings, expenses, the ledger and the pension contributions come
+ * DATA: snapshots, assets, settings, expenses, the ledger and the pension contributions (and,
+ * outside the page's one read state, the app's month notes) come
  * from React Query keys (2026-09-29: one read per session, no `Promise.all`) — five of them the
  * ones every page shares, and the expenses WHOLE (`useExpenses`), by declared need: the Driver
  * splits the growth of every year recorded, so this page has no window to read. It shares that
@@ -31,7 +32,7 @@
  * component. A snapshot is a frozen photograph: nothing here recomputes a stored value.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,6 +40,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { useMonthNoteActions, useMonthNotes } from '@/lib/hooks/useMonthNotes';
+import { isMonthNotesShown, monthNoteEditSeed, monthNoteViewOf, type MonthNoteView } from '@/lib/utils/monthNoteView';
+import { LazyMonthNoteDialog } from '@/components/history/lazyHistoryDialogs';
 import { useSnapshots } from '@/lib/hooks/useSnapshots';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { useSettings } from '@/lib/hooks/useSettings';
@@ -81,6 +85,7 @@ import {
   summarizeLaborMetrics,
   summarizeMonthlyMoves,
   withMonthDeltas,
+  withMonthNotes,
   type LaborMetrics,
 } from '@/lib/utils/storicoSummary';
 import {
@@ -95,6 +100,7 @@ import {
   describeMonthBreakdown,
   describeStoricoClosedAnswers,
   describeStoricoHeader,
+  describeMonthNoteLegend,
 } from '@/lib/utils/storicoNarrative';
 import { resolveCompositionSeries } from '@/lib/utils/historyComposition';
 import { buildMonthAssetBreakdown, buildSelectedAssetTrend, getAvailableSnapshotMonths, summarizeSelection } from '@/lib/utils/snapshotAssetBreakdown';
@@ -230,6 +236,18 @@ export default function HistoryPage() {
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
   const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(new Set());
 
+  // The app's note on a month that jolted (doc/guide/nota-ai.md). Its read is no part of the page's:
+  // a failure is one line in Dettaglio › Note. `open` is the page's state, never tied to the view —
+  // a removed note leaves the dialog on the last one while the toast offers «Annulla».
+  const monthNotesShown = isMonthNotesShown(isDemo);
+  const { query: monthNotesQuery, notes: monthNotes, views: monthNoteViews } = useMonthNotes(ownerId, monthNotesShown);
+  const monthNoteActions = useMonthNoteActions(ownerId, user?.uid);
+  const [monthNoteOpen, setMonthNoteOpen] = useState(false);
+  const [monthNotePeriod, setMonthNotePeriod] = useState<{ year: number; month: number } | null>(null);
+  const monthNoteOpenerRef = useRef<HTMLElement | null>(null);
+  // After «Rimuovi» the row is gone: the focus goes to the Note tile's «Aggiungi una nota».
+  const notesAddRef = useRef<HTMLButtonElement | null>(null);
+
   /** CSV of the whole history: date, total, liquid, illiquid. */
   const handleExportCSV = () => {
     if (snapshots.length === 0) {
@@ -279,7 +297,22 @@ export default function HistoryPage() {
   const verdict = useMemo(() => buildStoricoVerdict({ growth, moves, pace, lastDoubling: lastDoubling ? lastDoubling.endDate : null }), [growth, moves, pace, lastDoubling]);
 
   const netWorthHistory = useMemo(() => prepareNetWorthHistoryData(ordered), [ordered]);
-  const evolutionPoints = useMemo(() => withMonthDeltas(netWorthHistory), [netWorthHistory]);
+  // Two memos: a read of the notes that brings none must hand the chart the same array.
+  const deltaPoints = useMemo(() => withMonthDeltas(netWorthHistory), [netWorthHistory]);
+  const evolutionPoints = useMemo(() => withMonthNotes(deltaPoints, monthNoteViews), [deltaPoints, monthNoteViews]);
+  // Only the notes on a recorded month are rings: the legend and the Note tile’s ring sentence count those.
+  const ringedMonthNotes = useMemo(() => evolutionPoints.flatMap((point) => (point.monthNote ? [point.monthNote] : [])), [evolutionPoints]);
+  const monthNoteLegend = useMemo(() => describeMonthNoteLegend(ringedMonthNotes), [ringedMonthNotes]);
+  const openMonthNoteView = monthNotePeriod ? monthNoteViewOf(monthNoteViews, monthNotePeriod.year, monthNotePeriod.month) : null;
+  const openMonthNote = monthNotePeriod ? monthNotes.find((note) => note.year === monthNotePeriod.year && note.month === monthNotePeriod.month) : undefined;
+  // An event handler, not render: the ref is written on a click (React Compiler).
+  const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) => {
+    monthNoteOpenerRef.current = trigger;
+    // A chunk that failed with the page is asked for again, and a second failure is said.
+    LazyMonthNoteDialog.preload().catch(() => toast.error('La nota non si è aperta: ricarica la pagina.'));
+    setMonthNotePeriod({ year: view.year, month: view.month });
+    setMonthNoteOpen(true);
+  };
   const notes = useMemo(
     () =>
       ordered
@@ -482,6 +515,18 @@ export default function HistoryPage() {
       <RowActionsHold queries={[snapshotsQuery]}>
         <SnapshotSearchDialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen} snapshots={snapshots} onSave={handleSaveNote} />
       </RowActionsHold>
+      <RowActionsHold queries={[monthNotesQuery]}>
+        <LazyMonthNoteDialog
+          fallback={null}
+          open={monthNoteOpen}
+          onOpenChange={setMonthNoteOpen}
+          view={openMonthNoteView}
+          seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
+          context="Storico"
+          actions={monthNoteActions}
+          returnFocusTo={openMonthNoteView ? monthNoteOpenerRef : notesAddRef}
+        />
+      </RowActionsHold>
     </>
   );
 
@@ -569,6 +614,7 @@ export default function HistoryPage() {
               pace={pace}
               points={evolutionPoints}
               noteCount={notes.length}
+              monthNoteLegend={monthNoteLegend}
               onAddNote={() => !isDemo && setNoteDialogOpen(true)}
               disabled={isDemo}
             />
@@ -648,6 +694,15 @@ export default function HistoryPage() {
         snapshotCount={growth.snapshotCount}
         onAddNote={() => !isDemo && setNoteDialogOpen(true)}
         disabled={isDemo}
+        monthNotes={monthNoteViews}
+        ringedNoteCount={ringedMonthNotes.length}
+        // `errorUpdateCount`, not `isError`: a retry with no data is «pending» again, and «Riprova» must not unmount under the finger.
+        monthNotesFailed={monthNotesShown && monthNotesQuery.errorUpdateCount > 0 && monthNotesQuery.data === undefined}
+        onRetryMonthNotes={() => {
+          if (ownerId) void queryClient.invalidateQueries({ queryKey: queryKeys.monthNotes.all(ownerId) });
+        }}
+        onOpenMonthNote={handleMonthNoteClick}
+        notesAddRef={notesAddRef}
       />
 
       {/* Below desktop the three actions are 44px buttons AFTER the content: exports and a past snapshot

@@ -354,7 +354,7 @@ A ring whose figure stands above it (`data-ring-center="above"`) keeps the ornam
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`; as a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`; as a long run
 (WORKFLOW.md § 2) `perf:build`, `perf:serve` and
 `perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (no route more than 0.2 KB gz above its
 starting value). B. `npx playwright test e2e/theme e2e/history e2e/fire e2e/overview e2e/ring-chart
@@ -421,7 +421,7 @@ con U2 (trova le dichiarazioni dove stanno oggi: i grafici a richiesta ne hanno 
 `CostumeChart` e la curva dell'eroe con U3, l'ornamento dell'anello con U4, poi X1 e X2; poi il
 budget, il confronto pixel per pixel, i documenti del § 9 e la riga 40 di doc/esperienza/README.md §
 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite
-gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto
+gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il codice del § 4 è già scritto
 nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.

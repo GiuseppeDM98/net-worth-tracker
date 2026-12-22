@@ -28,6 +28,7 @@ import { runningSinceMonth, STORICO_SECTION_IDS, type AllTimeHigh, type Doubling
 import type { MonthAssetBreakdown } from '@/lib/utils/snapshotAssetBreakdown';
 import type { GrowthDrivers, MonthlyGrowthDrivers } from '@/lib/utils/growthDrivers';
 import { isMaterialOtherChange } from '@/lib/utils/salesNarrative';
+import { describeMonthNoteName, type MonthNoteView } from '@/lib/utils/monthNoteView';
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
 
@@ -800,11 +801,49 @@ export function describeLaborTaxes(metrics: Pick<LaborMetrics, 'totalInvestmentG
 /** Said only when the settings carry no dividend category: those receipts never become a cashflow row, so they stay inside «Mercato». */
 export const DIVIDENDS_OUTSIDE_CASHFLOW = 'Senza una categoria «dividendi» nelle Impostazioni gli incassi non passano dal cashflow e restano dentro «Mercato».';
 
-/** «4 note su 83 rilevazioni; l'ultima a febbraio 2025.» — counted on snapshots, since a gappy history has fewer of them than months. */
-export function describeNotes(count: number, snapshotCount: number, last: PeriodMonth | null): Narrative {
-  if (count === 0 || !last) return [prose('Nessuna nota: segna qui un evento che spiega un salto del grafico.')];
-  if (count === 1) return [prose('Una nota su '), figure(String(snapshotCount)), prose(` rilevazioni, ${atPeriodMonth(last)}.`)];
-  return [figure(String(count)), prose(' note su '), figure(String(snapshotCount)), prose(` rilevazioni; l'ultima ${atPeriodMonth(last)}.`)];
+/** «4 note su 83 rilevazioni; l'ultima a febbraio 2025.» — counted on snapshots, since a gappy history has fewer of them than months. `appNotes`: every note the app wrote; `allRecorded` false when some month of theirs has no snapshot, and then no ratio is claimed. */
+export function describeNotes(count: number, snapshotCount: number, last: PeriodMonth | null, appNotes = 0, allRecorded = true): Narrative {
+  if (count === 0 || !last) {
+    if (appNotes === 0) return [prose('Nessuna nota: segna qui un evento che spiega un salto del grafico.')];
+    if (!allRecorded) {
+      return appNotes === 1
+        ? [prose("Nessuna nota tua; l'app ne ha scritta una.")]
+        : [prose("Nessuna nota tua; l'app ne ha scritte "), figure(String(appNotes)), prose('.')];
+    }
+    return appNotes === 1
+      ? [prose("Nessuna nota tua; una nota dell'app su "), figure(String(snapshotCount)), prose(' rilevazioni.')]
+      : [prose('Nessuna nota tua; '), figure(String(appNotes)), prose(" note dell'app su "), figure(String(snapshotCount)), prose(' rilevazioni.')];
+  }
+  const own: Narrative =
+    count === 1
+      ? [prose('Una nota su '), figure(String(snapshotCount)), prose(` rilevazioni, ${atPeriodMonth(last)}.`)]
+      : [figure(String(count)), prose(' note su '), figure(String(snapshotCount)), prose(` rilevazioni; l'ultima ${atPeriodMonth(last)}.`)];
+  if (appNotes === 1) return [...own, prose(" L'app ne ha scritta una.")];
+  return appNotes > 1 ? [...own, prose(" L'app ne ha scritte "), figure(String(appNotes)), prose('.')] : own;
+}
+
+/** One legend entry per ink of ring the curve draws. */
+export interface MonthNoteLegendEntry {
+  label: string;
+  accented: boolean;
+}
+
+/**
+ * The legend's entries for the app's rings: the accented one («nota dell'AI», a model's untouched
+ * text) and the muted one — «nota riscritta» while every muted ring is a model's note someone
+ * rewrote, «nota dell'app» as soon as one never carried a model's text. Empty with none.
+ */
+export function describeMonthNoteLegend(views: readonly Pick<MonthNoteView, 'accented' | 'origin'>[]): MonthNoteLegendEntry[] {
+  const entries: MonthNoteLegendEntry[] = [];
+  if (views.some((view) => view.accented)) entries.push({ label: "nota dell'AI", accented: true });
+  const muted = views.filter((view) => !view.accented);
+  if (muted.length > 0) entries.push({ label: muted.every((view) => view.origin === 'ai') ? 'nota riscritta' : "nota dell'app", accented: false });
+  return entries;
+}
+
+/** The row's accessible name in Dettaglio › Note: «Nota dell'AI su novembre 2024: <headline>». */
+export function describeMonthNoteRow(view: Pick<MonthNoteView, 'origin' | 'period' | 'headline'>): string {
+  return describeMonthNoteName(view) + ': ' + view.headline;
 }
 
 // ─── The closed rows' answers (landscape index) ───────────────────────────────

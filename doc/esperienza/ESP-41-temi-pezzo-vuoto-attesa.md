@@ -429,7 +429,7 @@ mocks every test under the provider needs (`@/lib/firebase/config`, `AuthContext
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
 `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.2 KB gz above
 its value on the starting commit (the estimate; a ceiling that would be crossed follows doc/guide/velocita.md § Il
@@ -525,7 +525,7 @@ toglie con la modifica inversa); poi il budget (`perf:build`, `perf:serve`,
 `perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`) e `mobile:census` +
 `mobile:budget`, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 41 di
 doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
-di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il
+di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il
 codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.

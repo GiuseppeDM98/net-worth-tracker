@@ -209,7 +209,7 @@ comment (17–19): with two or more, the first contributor's sentence and «Il p
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
+A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
 green; the two surfaces' `verdictHeight` before and after in `doc/guide/prima-schermata-misure.md`. B.
 `npx playwright test e2e/fire e2e/pension`, headless, in the app's Terminal panel. C. A throwaway Playwright

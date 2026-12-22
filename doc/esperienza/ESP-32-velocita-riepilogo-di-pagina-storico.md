@@ -528,7 +528,7 @@ history summary' }`. No fallback to the token's uid, ever.
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route above its ceiling),
 emulators + `perf:serve` + `e2e:seed:census` + `misura.mjs --step=seed`, then with the copied script `--step=times
 --runs=3 --profiles=4g-lento,4g-buono --scenarios=primo,secondo --surfaces=storico,panoramica --summary=stale
@@ -593,7 +593,7 @@ doc/guide/cache-persistita.md, doc/guide/velocita.md, doc/guide/e2e-playwright.m
 doc/guide/e2e-emulatori.md e il README di perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice
 in quei domini.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-29, ESP-14 e ESP-20 siano unite (i loro
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-29, ESP-14 (unita il 2026-12-22) e ESP-20 siano unite (i loro
 file non sono più in doc/esperienza/; app/dashboard/history/page.tsx disegna `composeClosedVerdict`
 e `withMonthNotes`); poi `npm run perf:build` e `npm run perf:budget -- --dist=.next-perf` su
 develop: è il tuo «prima», tieni l'output. Due: di' che giorno del mese è oggi in Italia (il

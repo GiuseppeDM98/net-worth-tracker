@@ -401,7 +401,7 @@ being their `sentence` without `...lifetimeClause(center), prose('.')`. At 1440:
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
+A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
 green; the three surfaces' `verdictHeight` before and after in `doc/guide/prima-schermata-misure.md`. B.
 `npx playwright test e2e/cashflow e2e/mobile-composition.cashflow`, headless, in the app's Terminal panel. C. A

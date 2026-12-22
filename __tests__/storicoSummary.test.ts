@@ -51,7 +51,9 @@ import {
   STORICO_SECTION_IDS,
   STORICO_TRAILING_BLOCK,
   type DriverYear,
+  withMonthNotes,
 } from '@/lib/utils/storicoSummary';
+import type { MonthNoteView } from '@/lib/utils/monthNoteView';
 
 /** A minimal snapshot: only the fields the module reads. */
 function snap(year: number, month: number, totalNetWorth: number): MonthlySnapshot {
@@ -248,6 +250,22 @@ describe('withMonthDeltas', () => {
     ]);
     expect(points.map((p) => p.month)).toEqual([1, 2, 3, 5]);
     expect(points.map((p) => p.delta)).toEqual([null, 10, -5, null]);
+  });
+});
+
+describe('withMonthNotes', () => {
+  const point = (year: number, month: number) => ({ year, month, date: `${month}/${year}`, totalNetWorth: 1000, delta: null });
+  const view = { year: 2025, month: 10, periodKey: '2025-10' } as MonthNoteView;
+
+  it('should attach a note to its own year and month alone', () => {
+    const points = [point(2024, 10), point(2025, 10)];
+    expect(withMonthNotes(points, [view]).map((p) => p.monthNote)).toEqual([undefined, view]);
+  });
+
+  it('should drop a note whose month has no point, and leave the points alone without notes', () => {
+    const points = [point(2024, 9)];
+    expect(withMonthNotes(points, [view])).toEqual(points);
+    expect(withMonthNotes(points, [])).toEqual(points);
   });
 });
 

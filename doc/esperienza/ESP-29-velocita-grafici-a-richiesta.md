@@ -11,7 +11,7 @@
 - **Of the app's 18 pages, two have recharts in their first JavaScript**: Storico and FIRE. The others already
   reach it only through `import()` (a static walk from every `app/**/page.tsx` finds a route to `recharts` from
   `app/dashboard/history/page.tsx` and `app/dashboard/fire-simulations/page.tsx` alone).
-- **Storico** (784.3 KB gz, ceiling 788): five modules import the door `components/ui/charts/recharts.ts` —
+- **Storico** (784.3 KB gz, ceiling 793): five modules import the door `components/ui/charts/recharts.ts` —
   `components/history/tiles/EvoluzioneTile.tsx` (17), `ComposizioneTile.tsx` (19), `ValoreStrumentoTile.tsx`
   (26), `components/history/StoricoDettaglio.tsx` (18) and `components/dashboard/LaborMetricsChart.tsx` (20,
   mounted by the Dettaglio, 368). The recharts family on the route: 146.8 KB gz of its first load
@@ -33,7 +33,7 @@
 | | Today | Expected |
 | --- | --- | --- |
 | `/dashboard/history` initial JS (KB gz) | 784.3 | ≈ 634 (less what ESP-28 took) |
-| Ceiling | 788 | `ceilingFromMeasure` of the measured after (≈ 647, less 1.02 × what ESP-28 took), after `--write` |
+| Ceiling | 793 | `ceilingFromMeasure` of the measured after (≈ 647, less 1.02 × what ESP-28 took), after `--write` |
 | `/dashboard/fire-simulations` initial JS | 747.2 | ≈ 597 |
 | Ceiling | 748 | ≈ 609 after `--write` |
 | Auth, `4g-lento` — Storico / FIRE | 5824 / 5538 ms | ≈ 4830 / ≈ 4550 ms (estimates, at ≈ 6.6 ms per KB gz on this profile; the bound is criterion 5's) |
@@ -193,7 +193,7 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
             x={point.date}
             y={point.totalNetWorth}
             className="evoluzione-note-dot"
-            shape={(dot: { cx?: number; cy?: number }) => <EvolutionNoteMarker cx={dot.cx} cy={dot.cy} payload={point} />}
+            shape={(dot: { cx?: number; cy?: number }) => <EvolutionNoteMarker cx={dot.cx} cy={dot.cy} payload={point} layer={layer} />}
           />
         ))}
       </AreaChart>
@@ -204,6 +204,8 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
 
 `components/ui/charts/recharts.ts` gains `ReferenceDot` in the import and `export const ReferenceDot =
 RechartsReferenceDot;` (the door's own rule: «add a primitive here when a chart needs one»).
+
+Two passes of `ReferenceDot`, every `layer="ring"` first and every `layer="note"` after (`(['ring', 'note'] as const).flatMap(…)`, the key carrying the layer): month by month, the next month's ring covers the user's dot on a phone (the order is held by `e2e/history.mobile.spec.ts`).
 
 `EvolutionNoteMarker` and `MONTH_NOTE_RING` move verbatim from `EvoluzioneTile.tsx` into the plot's file, still
 exported, and the test that imports the marker follows it; `[data-month-note-ring]` of `e2e/history.spec.ts`
@@ -266,7 +268,7 @@ yet: these are the first.
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (criterion 5;
 `libraryCopies` 1), `npm run perf:budget -- --dist=.next-perf --write`; emulators + `perf:serve` +
 `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder

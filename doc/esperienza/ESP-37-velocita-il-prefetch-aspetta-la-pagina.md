@@ -179,7 +179,7 @@ The component's comment says what it now holds. Next's link registers itself aga
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
 `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (the estimate: no route moves more than
 0.5 KB gz; a ceiling that would be crossed follows doc/guide/velocita.md § Il ratchet e il tetto alzato — up to 1 KB

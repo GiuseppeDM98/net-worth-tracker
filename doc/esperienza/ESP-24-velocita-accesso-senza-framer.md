@@ -134,7 +134,7 @@ has anything to govern on these two pages.
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (`/login` and
 `/register` at least 50 KB gz below the «before» taken on `develop` at the start of the session; every other route
 unchanged ± 1), `npm run perf:budget -- --dist=.next-perf --write` (only the entries of `/login` and `/register` are

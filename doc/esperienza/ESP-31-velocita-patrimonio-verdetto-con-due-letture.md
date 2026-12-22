@@ -135,7 +135,7 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2), on `develop` first and then on the branch, the same day, same machine: `npm run perf:build`,
 emulators + `perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new
 folder `perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`, `node

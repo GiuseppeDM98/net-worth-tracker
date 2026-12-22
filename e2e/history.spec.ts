@@ -20,6 +20,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
+import { HEADLINE, plantMonthNote } from './storicoMonthNote';
 
 const TILE = 'section[aria-label="Valore per strumento"]';
 
@@ -115,4 +116,55 @@ test('ogni tessera è un heading sotto il verdetto', async ({ page }) => {
   }
   // The eyebrow's metrics are the class's, not the element's: a browser default on `h3` would show here.
   expect(await page.getByRole('heading', { level: 3, name: 'Evoluzione', exact: true }).evaluate((el) => getComputedStyle(el).fontSize)).toBe('10px');
+});
+
+test.describe('the app note on a month', () => {
+  let planted: Awaited<ReturnType<typeof plantMonthNote>>;
+  test.beforeAll(async () => {
+    planted = await plantMonthNote();
+  });
+  test.afterAll(async () => {
+    await planted.remove();
+  });
+
+  test('a hollow ring, its lines in the tooltip, and the row in Dettaglio that rewrites and removes it', async ({ page }) => {
+    await openStorico(page);
+    // By CSS: with the dialog open the page is aria-hidden and no role query reaches it.
+    const evoluzione = page.locator('section[aria-label="Evoluzione del patrimonio"]');
+    const ring = evoluzione.locator(`[data-month-note-ring="${planted.periodKey}"]`);
+    await expect(ring).toHaveCount(1);
+    await expect(ring).toHaveAttribute('stroke', 'var(--ai-accent)');
+    await expect(evoluzione.getByText("nota dell'AI")).toBeVisible();
+
+    await ring.scrollIntoViewIfNeeded();
+    await atRest(page);
+    await ring.hover({ force: true });
+    await expect(evoluzione.locator('.recharts-tooltip-wrapper')).toContainText("Scritta dall'AI");
+    await expect(evoluzione.locator('.recharts-tooltip-wrapper')).toContainText('del fenicottero');
+    await expect(evoluzione.locator('.recharts-tooltip-wrapper')).toContainText(HEADLINE);
+
+    await page.getByRole('button', { name: /^Dettaglio/ }).click();
+    const note = page.locator('section').filter({ has: page.locator('h3', { hasText: /^Note$/ }) });
+    await expect(note.getByRole('heading', { name: 'Mesi movimentati · 1' })).toBeVisible();
+    await note.getByRole('button', { name: /^Nota dell'AI su / }).click();
+
+    const dialog = page.getByRole('dialog', { name: /nota/i });
+    await expect(dialog).toContainText(/Storico · \S+ \d{4}/);
+    await dialog.getByRole('button', { name: 'Modifica' }).click();
+    await dialog.getByRole('textbox', { name: 'Testo della nota' }).fill('Il mese del fenicottero.');
+    await dialog.getByRole('button', { name: 'Salva', exact: true }).click();
+    await expect(dialog).toContainText("Scritta dall'AI, testo cambiato");
+    await expect(ring).toHaveAttribute('stroke', 'var(--muted-foreground)');
+    await expect(evoluzione.getByText('nota riscritta')).toBeVisible();
+    await expect(evoluzione.getByText("nota dell'AI")).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Rimuovi' }).click();
+    await expect(ring).toHaveCount(0);
+    await expect(note.getByRole('heading', { name: /Mesi movimentati/ })).toHaveCount(0);
+    await expect(note.getByRole('button', { name: 'Aggiungi una nota' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'Annulla' }).click();
+    await expect(ring).toHaveCount(1);
+    await expect(note.getByRole('heading', { name: 'Mesi movimentati · 1' })).toBeVisible();
+  });
 });

@@ -70,6 +70,16 @@ describe('Hall of Fame — the month note (D4)', () => {
     await waitFor(() => expect(screen.getByText(/sui mesi movimentati non si sono caricate/)).toBeTruthy());
   });
 
+  it('keeps saying a failed first read while «Riprova» reads again', async () => {
+    services.getMonthNotes.mockRejectedValueOnce(new Error('offline')).mockReturnValue(new Promise(() => {}));
+    page();
+    await waitFor(() => expect(screen.getByText(/sui mesi movimentati non si sono caricate/)).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(services.getMonthNotes).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Riprova' })).toBeTruthy();
+  });
+
   it('keeps an emptied list without a notice when the reread fails', async () => {
     services.getMonthNotes.mockResolvedValueOnce([]).mockRejectedValue(new Error('offline'));
     const client = page();

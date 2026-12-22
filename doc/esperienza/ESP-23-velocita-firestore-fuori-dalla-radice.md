@@ -391,7 +391,7 @@ The test prints the chain in its failure message (`expect(staticRouteTo(…)).to
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
+A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npm run build`. A trial `npm run perf:build` + `npm run perf:budget -- --dist=.next-perf --top=40` is run right
 after §§ 4.1–4.4, before the rest: a `/dashboard/*` route that rises by more than 1 KB gz there is a stop (the
 SDK now enters each page through its own services, and the bundler may split it otherwise). Then, as a long run (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the
