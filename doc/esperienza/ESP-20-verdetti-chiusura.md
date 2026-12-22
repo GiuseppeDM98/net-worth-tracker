@@ -409,7 +409,7 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
+A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npm run build`; the census chain, then `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget`
 green; in `doc/guide/prima-schermata-misure.md` the closing table of the series — the 21 surfaces at 390, 768
 and 1024, `verdictHeight` before the drawing of 2026-12 (its recorded first measure) and today, every row ≤. It

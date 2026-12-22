@@ -237,7 +237,7 @@ is `@/components/ui/button`. The file's header (4–8) gains «and the tile that
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
 `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (the estimate: no route moves more than
 0.2 KB gz). B. `npx playwright test e2e/settings e2e/shell.boot e2e/theme.costume`, headless, in the app's Terminal
@@ -304,8 +304,7 @@ mostra cifre mie: non entra in nessun file; ogni immagine di collaudo è sulle f
 Implementa la spec così com'è scritta, nell'ordine: il modulo puro con U1 (§ 4.1) e lo script nel
 head, l'hook (§ 4.2), la frase con U3 (§ 4.3), la tessera e la griglia con U2 (§ 4.4), X1; poi
 `perf:budget`, i documenti del § 9 e la riga 38 di doc/esperienza/README.md § 6 a `merged`. OGNI
-test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto
-TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec:
+test del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec:
 copialo. I testi in italiano sono quelli dei §§ 4.3 e 4.4, parola per parola.
 
 Nessun modello si chiama in questa sessione.

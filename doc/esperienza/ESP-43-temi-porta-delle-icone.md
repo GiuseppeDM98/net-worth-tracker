@@ -497,7 +497,7 @@ commit stops the session before the codemod: the base is not green (index § 5).
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint` (the new rule green on the whole tree), Vitest under the three zones,
+A. `npx tsc --noEmit`, `npm run lint` (the new rule green on the whole tree), Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`,
 `npx knip`, `npm run build`; `__tests__/reactCompilerCoverage.test.ts` is in that run and names no function of
 `components/icons/`. As a long run (WORKFLOW.md § 2), three times — on the starting commit, right after the codemod
 and at the end: `npm run perf:build`, `npm run perf:serve`,
@@ -581,8 +581,7 @@ tetti); poi la regola di lint, il selettore E2E e lo script del foglio (§ 4.5) 
 rossi sulla sonda del § 7.D; poi i tetti e la riga nel registro, il confronto pixel per pixel, i
 documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 43 di doc/esperienza/README.md § 6 a
 `merged`; la corsa E2E intera una volta, per ultima, nei cancelli. OGNI test del § 6 va visto rosso
-con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della
-macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec: copialo.
+con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 

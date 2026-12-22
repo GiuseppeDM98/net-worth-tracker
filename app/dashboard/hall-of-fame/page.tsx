@@ -651,7 +651,7 @@ export default function HallOfFamePage() {
             collapse={sections.collapse(HOF_SECTION_IDS.note)}
             monthNotes={monthNoteViews}
             // Nothing ever read: a failed reread keeps what it showed, the empty list included.
-            monthNotesFailed={monthNotesShown && monthNotesQuery.isError && monthNotesQuery.data === undefined}
+            monthNotesFailed={monthNotesShown && monthNotesQuery.errorUpdateCount > 0 && monthNotesQuery.data === undefined}
             onRetryMonthNotes={() => void monthNotesQuery.refetch()}
             onOpenMonthNote={handleMonthNoteClick}
           />

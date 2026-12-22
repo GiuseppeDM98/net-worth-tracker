@@ -11,14 +11,14 @@
  * `storicoNarrative.ts`, so no figure can disagree with the grid.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import { ChevronDown, MessageSquare, Settings } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { PeriodMonth } from '@/lib/utils/storicoSummary';
-import { buildLaborOtherRows, describeLabor, describeLaborTaxes, describeLaborWindow, describeMonthlyDrivers, describeNotes, describeOtherIncome, describeYearlyVariation, DIVIDENDS_OUTSIDE_CASHFLOW, DRIVER_MONTHLY_NO_BAR_NOTE, formatPeriodMonth, OTHER_ROW_CAPTIONS, type LaborMetricsInput, type MonthlyDriverRow, type YearlyVariationRow } from '@/lib/utils/storicoNarrative';
+import { buildLaborOtherRows, describeLabor, describeLaborTaxes, describeLaborWindow, describeMonthlyDrivers, describeMonthNoteRow, describeNotes, describeOtherIncome, describeYearlyVariation, DIVIDENDS_OUTSIDE_CASHFLOW, DRIVER_MONTHLY_NO_BAR_NOTE, formatPeriodMonth, OTHER_ROW_CAPTIONS, type LaborMetricsInput, type MonthlyDriverRow, type YearlyVariationRow } from '@/lib/utils/storicoNarrative';
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
@@ -29,7 +29,9 @@ import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tile, TILE_CELL_CLASS, TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { Tile, TILE_CELL_CLASS, TILE_EYEBROW_CLASS, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
+import { AI_GENERATED_EYEBROW_CLASS } from '@/lib/constants/aiAccent';
+import { describeMonthNotesEyebrow, type MonthNoteView } from '@/lib/utils/monthNoteView';
 import { TileMethodNote } from '@/components/ui/tile-method-note';
 import { SeriesLegend } from '@/components/ui/series-legend';
 import { AsideToggle } from '@/components/ui/aside-toggle';
@@ -69,6 +71,16 @@ interface StoricoDettaglioProps {
   onAddNote: () => void;
   /** Demo mode: the note dialog would write into the shared demo snapshots. */
   disabled?: boolean;
+  /** The app's notes on the months that jolted, newest first; empty draws no block. */
+  monthNotes: readonly MonthNoteView[];
+  /** Their read failed with nothing to show: one line says so. */
+  monthNotesFailed: boolean;
+  onRetryMonthNotes: () => void;
+  onOpenMonthNote: (view: MonthNoteView, trigger: HTMLElement | null) => void;
+  /** How many of them are rings on the curve (a month with no snapshot has a row and no ring). */
+  ringedNoteCount: number;
+  /** «Aggiungi una nota»: where the focus goes after a note is removed. */
+  notesAddRef?: RefObject<HTMLButtonElement | null>;
 }
 
 const TOOLTIP_CONTENT_STYLE = { backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--costume-control-frame-radius, 8px)', color: 'var(--card-foreground)', fontSize: 12 } as const;
@@ -386,13 +398,16 @@ function LaborTile({ labor, startYear }: { labor: LaborTileData | null; startYea
 
 // ─── Note ─────────────────────────────────────────────────────────────────────
 
-function NotesTile({ notes, snapshotCount, onAddNote, disabled }: { notes: StoricoNote[]; snapshotCount: number; onAddNote: () => void; disabled: boolean }) {
-  const reading: Narrative = describeNotes(notes.length, snapshotCount, notes[0] ?? null);
+type NotesTileProps = Pick<StoricoDettaglioProps, 'notes' | 'snapshotCount' | 'onAddNote' | 'monthNotes' | 'monthNotesFailed' | 'onRetryMonthNotes' | 'onOpenMonthNote' | 'notesAddRef' | 'ringedNoteCount'> & { disabled: boolean };
+
+function NotesTile({ notes, snapshotCount, onAddNote, disabled, monthNotes, monthNotesFailed, onRetryMonthNotes, onOpenMonthNote, notesAddRef, ringedNoteCount }: NotesTileProps) {
+  const reading: Narrative = describeNotes(notes.length, snapshotCount, notes[0] ?? null, monthNotes.length, ringedNoteCount === monthNotes.length);
   return (
     <Tile
       eyebrow="Note"
       aside={
         <button
+          ref={notesAddRef}
           type="button"
           onClick={onAddNote}
           disabled={disabled}
@@ -415,14 +430,48 @@ function NotesTile({ notes, snapshotCount, onAddNote, disabled }: { notes: Stori
           ))}
         </div>
       )}
-      <p className="mt-auto border-t border-border pt-3.5 text-[11px] leading-[1.45] text-muted-foreground">Le note sono i punti ambrati sul grafico Evoluzione: un evento che spiega un salto, scritto nel mese in cui è successo.</p>
+      {monthNotesFailed ? (
+        <p role="status" className="mt-4 text-[13px] text-muted-foreground">
+          Le note dell{"'"}app sui mesi movimentati non si sono caricate.{' '}
+          <button type="button" onClick={onRetryMonthNotes} className="underline underline-offset-2 hover:text-foreground">
+            Riprova
+          </button>
+        </p>
+      ) : (
+        monthNotes.length > 0 && (
+          <>
+            <h4 className={cn(TILE_SUB_EYEBROW_CLASS, 'mt-4')}>{describeMonthNotesEyebrow(monthNotes.length)}</h4>
+            <ul className="mt-1.5 flex flex-col divide-y divide-border border-t border-border" aria-label="Mesi annotati dall'app">
+              {monthNotes.map((view) => (
+                <li key={view.periodKey}>
+                  <button
+                    type="button"
+                    onClick={(event) => onOpenMonthNote(view, event.currentTarget)}
+                    aria-label={describeMonthNoteRow(view)}
+                    className="flex min-h-[44px] w-full flex-col items-start gap-1 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <span className={cn('font-mono text-[11px] tabular-nums', view.accented ? AI_GENERATED_EYEBROW_CLASS : 'text-muted-foreground')}>
+                      {view.period.toLowerCase()} · {view.eyebrow}
+                    </span>
+                    <span className="text-[13px] leading-[1.45] text-foreground">{view.headline}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      )}
+      <p className="mt-auto border-t border-border pt-3.5 text-[11px] leading-[1.45] text-muted-foreground">
+        Le note sono i punti ambrati sul grafico Evoluzione: un evento che spiega un salto, scritto nel mese in cui è successo.
+        {ringedNoteCount > 0 && " Gli anelli sono i mesi che l'app ha annotato da sola."}
+      </p>
     </Tile>
   );
 }
 
 // ─── The disclosure ───────────────────────────────────────────────────────────
 
-export function StoricoDettaglio({ currentYear, startYear, yearlyVariation, monthlyDrivers, driverYears, labor, notes, snapshotCount, onAddNote, disabled = false }: StoricoDettaglioProps) {
+export function StoricoDettaglio({ currentYear, startYear, yearlyVariation, monthlyDrivers, driverYears, labor, notes, snapshotCount, onAddNote, disabled = false, monthNotes, monthNotesFailed, onRetryMonthNotes, onOpenMonthNote, notesAddRef, ringedNoteCount }: StoricoDettaglioProps) {
   const [open, setOpen] = useState(false);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
@@ -449,7 +498,18 @@ export function StoricoDettaglio({ currentYear, startYear, yearlyVariation, mont
             <LaborTile labor={labor} startYear={startYear} />
           </div>
           <div className={cn(TILE_CELL_CLASS, 'tablet:col-span-2 desktop:col-span-5')}>
-            <NotesTile notes={notes} snapshotCount={snapshotCount} onAddNote={onAddNote} disabled={disabled} />
+            <NotesTile
+              notes={notes}
+              snapshotCount={snapshotCount}
+              onAddNote={onAddNote}
+              disabled={disabled}
+              monthNotes={monthNotes}
+              monthNotesFailed={monthNotesFailed}
+              onRetryMonthNotes={onRetryMonthNotes}
+              onOpenMonthNote={onOpenMonthNote}
+              ringedNoteCount={ringedNoteCount}
+              notesAddRef={notesAddRef}
+            />
           </div>
         </div>
       </CollapsibleContent>

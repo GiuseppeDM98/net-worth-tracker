@@ -4,7 +4,7 @@
  * EVOLUZIONE — the dominant tile of Storico: the value today, the three grouped chips (the
  * growth since the first snapshot, the wealth CAGR named as such, the last twelve months), then
  * the net-worth series as the element that stretches when the tile spans two rows, with the
- * notes as markers on the line and a tooltip that names the month, its change and its note.
+ * notes as markers on the line and a tooltip that names the month, its change and its notes.
  *
  * Every figure comes from `storicoSummary.ts` (growth, pace, the per-month deltas); the words
  * from `storicoNarrative.ts`. The chart is Recharts (the app's rule for a plotted series with a
@@ -17,11 +17,12 @@ import { MessageSquare, TrendingDown, TrendingUp } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { EvolutionPoint, GrowthPace, GrowthSummary } from '@/lib/utils/storicoSummary';
-import { formatPeriodMonth } from '@/lib/utils/storicoNarrative';
+import { formatPeriodMonth, type MonthNoteLegendEntry } from '@/lib/utils/storicoNarrative';
 import { cachedFormatCurrencyEUR, formatSignedEuro, formatSignedPercentIt, printedSign } from '@/lib/utils/formatters';
 import { formatCurrencyCompact, formatPercentage } from '@/lib/services/chartService';
 import { signChipClass, signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
+import { AI_GENERATED_EYEBROW_CLASS } from '@/lib/constants/aiAccent';
 import { LIFTED_FIGURE_CLASS, Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { OverviewAnimatedCurrency } from '@/components/dashboard/OverviewAnimatedCurrency';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -34,6 +35,8 @@ interface EvoluzioneTileProps {
   /** Chronological, with each month's change (`withMonthDeltas`). */
   points: EvolutionPoint[];
   noteCount: number;
+  /** The legend's entries for the app's rings, one per ink (`describeMonthNoteLegend`); empty draws none. */
+  monthNoteLegend?: readonly MonthNoteLegendEntry[];
   onAddNote: () => void;
   /** Demo mode: the note dialog would write into the shared demo snapshots. */
   disabled?: boolean;
@@ -92,17 +95,37 @@ function signedPct(value: number): string {
 
 // ─── Chart pieces (module-level: an inline component is a new type every render) ──
 
-/** A note is a marker on the line; a month without one draws nothing. */
-function NoteDot(props: { cx?: number; cy?: number; payload?: EvolutionPoint }) {
-  const { cx, cy, payload } = props;
-  if (cx === undefined || cy === undefined || !payload?.note) return null;
-  return <circle cx={cx} cy={cy} r={4.5} fill="var(--warning-foreground)" stroke="var(--card)" strokeWidth={2} />;
+const MONTH_NOTE_RING = { alone: 5.5, aroundDot: 8, stroke: 1.5 } as const;
+
+/** A note is a marker on the line: the user's a filled amber dot, the app's a hollow ring (the AI's accent while the words are the model's). A month without one draws nothing. */
+export function EvolutionNoteMarker(props: { cx?: number; cy?: number; payload?: EvolutionPoint; layer?: 'ring' | 'note' }) {
+  const { cx, cy, payload, layer } = props;
+  if (cx === undefined || cy === undefined || !payload) return null;
+  const { note, monthNote } = payload;
+  if (!note && !monthNote) return null;
+  return (
+    <g>
+      {monthNote && layer !== 'note' && (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={note ? MONTH_NOTE_RING.aroundDot : MONTH_NOTE_RING.alone}
+          fill="var(--card)"
+          stroke={monthNote.accented ? 'var(--ai-accent)' : 'var(--muted-foreground)'}
+          strokeWidth={MONTH_NOTE_RING.stroke}
+          data-month-note-ring={monthNote.periodKey}
+        />
+      )}
+      {note && layer !== 'ring' && <circle cx={cx} cy={cy} r={4.5} fill="var(--warning-foreground)" stroke="var(--card)" strokeWidth={2} />}
+    </g>
+  );
 }
 
-const renderNoteDot = (props: { key?: React.Key | null; cx?: number; cy?: number; payload?: EvolutionPoint }) => {
-  const { key, ...rest } = props;
-  return <NoteDot key={key ?? undefined} {...rest} />;
-};
+// Two passes: every ring first, then every amber dot — months are a few pixels apart on a phone, and a
+// ring drawn point by point covered the dot of the month before.
+type NoteDotProps = { key?: React.Key | null; cx?: number; cy?: number; payload?: EvolutionPoint };
+const renderRingDot = ({ key, ...rest }: NoteDotProps) => <EvolutionNoteMarker key={key ?? undefined} {...rest} layer="ring" />;
+const renderUserDot = ({ key, ...rest }: NoteDotProps) => <EvolutionNoteMarker key={key ?? undefined} {...rest} layer="note" />;
 
 const TOOLTIP_STYLE = {
   backgroundColor: 'var(--card)',
@@ -118,8 +141,8 @@ interface EvolutionTooltipProps {
   payload?: Array<{ payload?: EvolutionPoint }>;
 }
 
-/** The month, its value, its change against the previous month and — when there is one — its note. */
-function EvolutionTooltip({ active, payload }: EvolutionTooltipProps) {
+/** The month, its value, its change against the previous month and — when there are any — the user's note and the app's. */
+export function EvolutionTooltip({ active, payload }: EvolutionTooltipProps) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
   return (
@@ -132,6 +155,15 @@ function EvolutionTooltip({ active, payload }: EvolutionTooltipProps) {
         </span>
       )}
       {point.note && <span className="whitespace-pre-line border-t border-border pt-1 text-card-foreground">{point.note}</span>}
+      {point.monthNote && (
+        <span className="flex flex-col gap-1 border-t border-border pt-1">
+          <span className={cn('font-mono text-[10px] font-semibold uppercase tracking-[0.08em]', point.monthNote.accented ? AI_GENERATED_EYEBROW_CLASS : 'text-muted-foreground')}>
+            {point.monthNote.eyebrow}
+          </span>
+          <span className="font-medium text-card-foreground">{point.monthNote.headline}</span>
+          {point.monthNote.body && <span className="line-clamp-4 text-card-foreground">{point.monthNote.body}</span>}
+        </span>
+      )}
     </div>
   );
 }
@@ -141,7 +173,7 @@ const yearOfTick = (date: string) => `20${date.slice(3)}`;
 
 // ─── Tile ─────────────────────────────────────────────────────────────────────
 
-export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount, onAddNote, disabled = false, id, liftedFigures = [], className }: EvoluzioneTileProps) {
+export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount, monthNoteLegend = [], onAddNote, disabled = false, id, liftedFigures = [], className }: EvoluzioneTileProps) {
   const lifted = (block: EvoluzioneLiftedBlock) => liftedFigures.includes(block);
   // The twelve months' chip keeps its percentage when its euro is lifted; without a percentage (no
   // positive base a year back) the lifted euro was all it held, and it hides whole — an empty
@@ -210,10 +242,20 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
             <p className={TILE_SUB_EYEBROW_CLASS}>
               Andamento · <span className="font-mono tabular-nums">{growth.snapshotCount}</span> rilevazioni
             </p>
-            {noteCount > 0 && (
-              <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground" aria-hidden="true">
-                <span className="inline-block h-2 w-2 rounded-full" style={{ background: 'var(--warning-foreground)' }} />
-                con nota
+            {(noteCount > 0 || monthNoteLegend.length > 0) && (
+              <span className="flex items-center gap-3 text-[10px] text-muted-foreground" aria-hidden="true">
+                {noteCount > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: 'var(--warning-foreground)' }} />
+                    con nota
+                  </span>
+                )}
+                {monthNoteLegend.map((entry) => (
+                  <span key={entry.label} className="flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-full border-[1.5px] bg-card" style={{ borderColor: entry.accented ? 'var(--ai-accent)' : 'var(--muted-foreground)' }} />
+                    {entry.label}
+                  </span>
+                ))}
               </span>
             )}
           </div>
@@ -247,8 +289,22 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
                     stroke="var(--chart-1)"
                     strokeWidth={2}
                     fill={`url(#${gradientId})`}
-                    dot={renderNoteDot}
+                    dot={renderRingDot}
                     activeDot={{ r: 4, strokeWidth: 1.5, stroke: 'var(--foreground)', fill: 'var(--chart-1)' }}
+                    isAnimationActive={!prefersReducedMotion}
+                    animationDuration={600}
+                    animationEasing="ease-out"
+                  />
+                  {/* The user's dots over every ring: the same series, nothing else drawn. */}
+                  <Area
+                    type="monotone"
+                    dataKey="totalNetWorth"
+                    stroke="none"
+                    fill="none"
+                    dot={renderUserDot}
+                    activeDot={false}
+                    tooltipType="none"
+                    legendType="none"
                     isAnimationActive={!prefersReducedMotion}
                     animationDuration={600}
                     animationEasing="ease-out"
@@ -272,7 +328,7 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
           className="inline-flex min-h-11 items-center gap-1 text-[11px] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 desktop:min-h-8"
         >
           <MessageSquare className="h-3 w-3" aria-hidden="true" />
-          <span className="font-mono tabular-nums">{noteCount}</span> {noteCount === 1 ? 'nota' : 'note'} · aggiungi una nota
+          <span className="font-mono tabular-nums">{noteCount}</span> {noteCount === 1 ? 'nota tua' : 'note tue'} · aggiungi una nota
         </button>
       </div>
     </Tile>

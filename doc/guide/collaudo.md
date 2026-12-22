@@ -156,8 +156,8 @@ The app **is** locally runnable; there is no fallback to declare.
 
 - **Branches**: `develop` is the integration branch, `main` the default; a session branches off
   whatever is active (usually `develop`) and merges into it by PR, with the owner's one «ok» (2026-12-17). **A series of
-  specs lands on `develop`, one session at a time, and reaches `main` together after its last spec, by a PR the owner
-  opens** (owner, 2026-10-12, for the mobile-composition series; the PERF series went to `main` on its own, PR #446; the
+  specs lands on `develop`, one session at a time, and reaches `main` together after its last spec, by a PR the session opens and merges after a yes of the owner
+  that names `main`** (WORKFLOW.md § 3, 2026-12-22; owner, 2026-10-12, for the mobile-composition series; the PERF series went to `main` on its own, PR #446; the
   series of 2026-11-23 on the data the app keeps went to `main` spec by spec, so that the owner tried each novelty at
   once — owner, 2026-11-23 — and so does `doc/esperienza/`). While a series is open, its index's status table says what
   each spec still owes to production.

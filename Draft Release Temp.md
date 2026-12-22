@@ -4,6 +4,7 @@
 
 ## ✨ New Features
 
+- **Storico — the month's note** — Added the app's note on a month that moved a lot: a ring on the «Evoluzione» chart, the note in that point's tooltip, and a list «Mesi movimentati» in Dettaglio › Note, where you read it, rewrite it or remove it.
 - **Hall of Fame — the month's note** — Added the app's note on a month that moved a lot: a ring on its ranking row and a list «Mesi movimentati» in the Note tile, where you read it, rewrite it or remove it, with «Annulla» to take it back.
 - **Panoramica — Primi passi** — Added for a new account a tile with the three first steps (an instrument, a Cashflow row, a snapshot), what is still missing («Mancano la prima voce del Cashflow e il primo snapshot.») and «Comincia», which opens a path of one screen per step; it ends by itself once the steps are done or at the third monthly snapshot, and «Nascondi» hides it for good on every device. An account with nothing recorded no longer reads zeros: it says «Non hai ancora registrato nessuno strumento.» and «Nessun movimento registrato.».
 - **Patrimonio — un fondo di più classi scritto come esposizione** — Added to the instrument form «Esposizione per 100 € investiti»: a fund that holds several classes, with or without leverage, is typed as what 100 € buy (90 of shares and 60 of bonds), and its leverage is read from those figures. «Leva» now takes two decimals (1,75) and the ISIN can be stored on commodities and crypto too.

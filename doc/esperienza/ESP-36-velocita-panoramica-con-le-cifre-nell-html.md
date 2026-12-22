@@ -414,7 +414,7 @@ chunks: string[] }[]): string[]` in `lib/utils/perfBudget.ts`, fed with the serv
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build` (the route list
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build` (the route list
 shows `/dashboard` as `ƒ`, every other dashboard route as before). As a long run (WORKFLOW.md § 2):
 `npm run perf:build`, `perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`;
 `npm run perf:bench` on `develop` and on the branch, its warm lap on «Panoramica» read for the table's last row and

@@ -423,11 +423,14 @@ describe('the bars, pills and chips of the pages read the costume radii', () => 
     'components/assets/AssetMovementsDialog.tsx',
     'components/expenses/ExpenseDialog.tsx',
   ];
+  // Two dots in the Evoluzione legend: the user's note and the app's ring.
+  const TWO_ROUND_THINGS = [
+    { file: 'components/history/tiles/EvoluzioneTile.tsx', stays: ['inline-block h-2 w-2 rounded-full', 'inline-block h-2 w-2 rounded-full border-[1.5px] bg-card'] },
+  ];
   // The one round thing each of these keeps in every theme: a dot, a knob, a spinner, a round icon button.
   const ONE_ROUND_THING = [
     { file: 'components/goals/tiles/ObiettiviTile.tsx', stays: 'h-2.5 w-2.5 shrink-0 rounded-full' },
     { file: 'app/dashboard/settings/page.tsx', stays: 'h-1.5 w-1.5 shrink-0 rounded-full' },
-    { file: 'components/history/tiles/EvoluzioneTile.tsx', stays: 'inline-block h-2 w-2 rounded-full' },
     { file: 'components/settings/tabs/AspettoTab.tsx', stays: 'absolute right-2 top-2 h-2 w-2 rounded-full' },
     { file: 'components/allocation/TargetTick.tsx', stays: 'size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full' },
     { file: 'components/settings/tabs/GeneraleTab.tsx', stays: 'h-3 w-3 animate-spin rounded-full' },
@@ -437,6 +440,13 @@ describe('the bars, pills and chips of the pages read the costume radii', () => 
 
   it.each(NO_LITERAL_FILES)('%s has no literal pill end nor literal chip radius', (file) => {
     expect(literals(file), file).toEqual([]);
+  });
+
+  it.each(TWO_ROUND_THINGS)('$file keeps two round dots and no other literal', ({ file, stays }) => {
+    const hits = literals(file);
+    expect(hits, file).toHaveLength(2);
+    expect(hits[0]).toContain(stays[0]);
+    expect(hits[1]).toContain(stays[1]);
   });
 
   it.each(ONE_ROUND_THING)('$file keeps one round thing and no other literal', ({ file, stays }) => {

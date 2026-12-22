@@ -279,7 +279,7 @@ verdict={closedVerdict} …>` (627); the empty-state `PageVerdict` (589) keeps `
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
+A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npm run build`; the build → serve → census chain (`npm run mobile:census -- --email=census@example.com`), then
 `npm run mobile:budget -- --tighten` on the reference machine, `mobile:budget` and `perf:budget` green; the three surfaces' `verdictHeight`
 before and after in `doc/guide/prima-schermata-misure.md`. B. `npx playwright test e2e/overview e2e/allocation

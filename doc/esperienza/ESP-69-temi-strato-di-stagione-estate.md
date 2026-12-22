@@ -318,7 +318,7 @@ the sand's `oklch(0.89 0.055 85)`, which no other source file and no CSS holds, 
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
 `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.1 KB gz of
 JavaScript above the starting commit, the summer's module a chunk no route loads first, the root CSS larger by this
@@ -406,8 +406,7 @@ lettura di Aspetto (§ 4.5) con U4; la firma del chunk (§ 4.6) e X1, X2, X3; po
 il censimento e i budget (X4), la misura del § 7.A, il giro di TUTTE le pagine del § 7.C (l'elenco
 delle cose finite sopra una parola me lo mostri com'è, con gli screenshot), i documenti del § 9
 (DESIGN.md a mano, prima/dopo) e la riga 69 di doc/esperienza/README.md § 6 a `merged`. OGNI test
-del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto
-TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il codice e i tre data URI sono scritti
+del § 6 va visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il codice e i tre data URI sono scritti
 nella spec: copiali interi, non riscriverli.
 
 Nessun modello si chiama in questa sessione.

@@ -5,7 +5,7 @@
 > `lib/utils/monthNoteText.ts` (the two prompts and what is kept of their answers), `npm run month-note`, or how a note is
 > read and changed (`lib/utils/monthNoteView.ts`, `components/month-notes/`, `/api/month-notes/[period]`). Since
 > 2026-12-20 the note is WRITTEN, into a store of its own; since 2026-12-21 the client can read and change it, and Hall of Fame
-> shows it (doc/guide/hall-of-fame.md); Storico is next (doc/esperienza/README.md § 5). The Driver it is read on is `doc/guide/storico.md`.
+> shows it (doc/guide/hall-of-fame.md), and since 2026-12-22 Storico too (doc/guide/storico.md): the whole series is implemented. The Driver it is read on is `doc/guide/storico.md`.
 
 ## Files
 
@@ -137,6 +137,10 @@ the instruments and the ledger · Previdenza), never a why.
   they went the month's way, with a cause right after it (`GOES_ON`: «hanno perso il timore dei dazi» is no fall), and no «ma», «poi», opposite verb,
   second market, other month or outlet's name in the rest. Words of direction looked for anywhere were
   the first two versions, and read the cause's: «il calo dell'inflazione ha spinto le borse» passed in a month of falls.
+  A clause that tells a STRETCH of the month («tra la seconda e la terza settimana», «fra lunedì e venerdì») is refused too
+  (`PART_OF_MONTH`, 2026-12-22): «È il mese in cui …» would tell it as the whole month. Its limit: it reads any «tra X e Y»
+  whose two ends are an order or a day word, so a good cause in that shape is lost as well («tra le prime tensioni e le
+  ultime notizie»).
   A refused clause is a failed search, so it is asked again the next day; only the model's «NESSUNO» closes the month.
 - **One host that refuses the crawler fails the whole search** with a 400 that names it: `reuters.com` and `apnews.com` do
   (2026-12-20), so they are not on the list; `euronews.com` took their place (owner). Try a new host with one real call.
@@ -191,6 +195,10 @@ the instruments and the ledger · Previdenza), never a why.
 - **A host** passes the note's `view` and `seed`, its name for the eyebrow, and `returnFocusTo`: the opener while the note exists, an
   element that stays once `view` is null, or after a removal the focus falls on `body`. `open` is the page's own state, never tied to
   `view`: a dialog closed by the page loses the text being typed and the «Annulla» of a late removal. It wraps the dialog in `RowActionsHold` with the notes' query.
+
+## Storico
+
+The ring on the Evoluzione curve, the tooltip's block and Dettaglio › Note's list and dialog: `doc/guide/storico.md`.
 
 ## Per-page blind spots
 

@@ -551,7 +551,7 @@ export function rowOf<T>(table: Partial<Record<Costume, T>>, costume: Costume): 
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
 `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.3 KB gz above
 its value on the starting commit (a ceiling that would be crossed: doc/guide/velocita.md § Il ratchet e il tetto
@@ -626,8 +626,7 @@ U1, i due moduli dei costumi (§ 4.2) con U2, i caricatori e lo store in ColorTh
 con U4, i componenti dell'emblema (§ 4.4) con U3, il CSS (§ 4.5), i test che nominavano un tema (§
 4.6) con U5, poi X1–X3; poi il budget, il confronto pixel per pixel, i documenti del § 9 (DESIGN.md
 a mano, prima/dopo) e la riga 39 di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va
-visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel
-fuso della macchina e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec: copialo.
+visto rosso con la sua mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il codice del § 4 è già scritto nella spec: copialo.
 
 Nessun modello si chiama in questa sessione.
 

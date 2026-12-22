@@ -27,9 +27,9 @@ Three pages mount, closed, dialogs whose code is in their first load:
 
 | Route | Today (KB gz) | Expected | Ceiling |
 | --- | --- | --- | --- |
-| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 637 → the measure + 2% after `--write` |
+| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 638 → the measure + 2% after `--write` |
 | `/dashboard/assistant` | 764.8 | ≈ 737 | 765 → ≈ 752 after `--write` |
-| `/dashboard/history` | 784.3 | lower; measured, no threshold (the split from the chart is not in the photograph) | 788 → the measure + 2% after `--write`, only if lower |
+| `/dashboard/history` | 784.3 | lower; measured, no threshold (the split from the chart is not in the photograph) | 793 → the measure + 2% after `--write`, only if lower |
 
 The three «today» are the photograph's: the session's «before» is read on `develop` at its start, with the note
 sessions' dialog in it, and the two thresholds of criterion 4 are read against that.
@@ -136,7 +136,7 @@ assistantModals: { text: 'Riprendi una conversazione', module: 'components/assis
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (criterion 4 against
 the session's «before»), `npm run perf:budget -- --dist=.next-perf --write`; emulators + `perf:serve` +
 `e2e:seed:census`, `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new folder

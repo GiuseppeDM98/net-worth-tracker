@@ -136,7 +136,7 @@ transactionDialog: { text: 'Il rateo non può essere negativo', module: 'compone
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf --top=40` (the route at least 90
 KB gz under the «before» taken on `develop` at the start of the session; no other route above its ceiling),
 `npm run perf:budget -- --dist=.next-perf --write` (the diff of `perf/budget.json` is the `/dashboard/assets` entry

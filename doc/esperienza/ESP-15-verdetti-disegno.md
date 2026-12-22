@@ -466,7 +466,7 @@ bullet does (451).
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`,
+A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npm run build`; `npm run mobile:census -- --selftest`; then § 4.7 in its order — the two censuses, the table, the
 register lines, `mobile:budget` and `perf:budget` green, the profile build (`--profile --no-mangling`) and the two scenarios read in `byName`.
 B. The whole E2E suite, headless, in the app's Terminal panel (`npm run test:e2e`): the strip is on every

@@ -506,7 +506,7 @@ undefined, `restLabel` is «il mese del record», `splitVerdict(verdict).restLab
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`;
+A. Invariance: `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`;
 the build → serve → `npm run mobile:census -- --email=census@example.com` chain, then `npm run mobile:budget`
 green and `git diff --stat perf/mobile-budget.json` empty; `npm run perf:budget` green (`perf:serve` stopped
 before `perf:build`) with `perf/budget.json` untouched; the profile build and `npm run perf:census -- --mobile

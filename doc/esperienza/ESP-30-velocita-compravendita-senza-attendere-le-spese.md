@@ -132,7 +132,7 @@ In the reducer's `case 'next'` (234), first line:
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run (WORKFLOW.md § 2):
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run (WORKFLOW.md § 2):
 `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` (no route above its ceiling; nothing to write),
 emulators + `perf:serve` + `e2e:seed:census`; `perf/misure/2026-12-05-a17ae44d/misura.mjs` copied into the new
 folder `perf/misure/<date>-<commit>/` (index § 7, C27) and the copy run: `--step=seed`, then

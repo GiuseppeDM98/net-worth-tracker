@@ -379,7 +379,7 @@ error or a missing subject. No Playwright spec is added to the suite: the suite 
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip` (the two scripts are entries of
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip` (the two scripts are entries of
 `package.json`), `npm run build`. B. The whole run, as a long run (WORKFLOW.md § 2), from the 10th of the month on:
 emulators, `perf:build` with the key that is no key, `perf:serve` without `--env-local`, `npm run screenshots`; its
 last lines — 78 files, the total — in the session's notes. A second run on the same day: the same 78 names, no gate
