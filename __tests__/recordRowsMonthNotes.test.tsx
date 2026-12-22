@@ -2,6 +2,8 @@
  * The month note's ring on a ranked row and in the Dettaglio's «Nota» column (ESP-13 D1, D2): its name, the AI's accent
  * only on the model's untouched text, one marker per row on touch.
  * Seen red (2026-12-21) with: the slot held on no row; the note looked up only under the growth ranking; the ring never hidden on touch.
+ * Seen red (2026-12-22) with: each column's slot lost under the mouse alone, the touch one left; the slot without its width;
+ * a yearly row that looks its note up by the year alone. That the figures then line up is e2e/hall-of-fame.hof.spec.ts.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +26,12 @@ const SUMMARY = summarizeHallOfFame(hallOfFameData(), { year: 2026, month: 8 });
 const VIEWS = visibleMonthNotes([monthNoteAt(2024, 11)]);
 const NAME = "Nota dell'AI su novembre 2024";
 const HIDDEN_ON_TOUCH = '[@media(pointer:coarse)]:hidden';
+/** A slot's box under the mouse and under a thumb: the same element stays drawn when only one of the two is lost. */
+const slotWidths = () =>
+  [...document.querySelectorAll('[data-month-note-slot]')].map((slot) => ({
+    mouse: slot.classList.contains('w-7') && !slot.classList.contains('hidden'),
+    touch: slot.classList.contains('[@media(pointer:coarse)]:w-11') && !slot.classList.contains(HIDDEN_ON_TOUCH),
+  }));
 const USER_NOTE = { id: 'n1', text: 'x', sections: ['bestMonthsByNetWorthGrowth'], year: 2024, month: 11 } as unknown as HallOfFameNote;
 
 function rows(category: 'growth' | 'income', views = VIEWS, notes: HallOfFameNote[] = []) {
@@ -58,7 +66,7 @@ describe('the ring on a ranked row (D1)', () => {
 
   it('holds its place on the other rows of the same ranking, and on none where no row has a note', () => {
     const noted = rows('growth');
-    expect(document.querySelectorAll('[data-month-note-slot]')).toHaveLength(1);
+    expect(slotWidths()).toEqual([{ mouse: true, touch: true }]);
     noted.unmount();
     rows('growth', []);
     expect(document.querySelectorAll('[data-month-note-slot]')).toHaveLength(0);
@@ -66,14 +74,16 @@ describe('the ring on a ranked row (D1)', () => {
 
   it("keeps the user note's column on the other rows where no «+» holds it", () => {
     rows('growth', [], [USER_NOTE]);
-    const items = screen.getAllByRole('listitem');
-    expect(document.querySelectorAll('[data-month-note-slot]')).toHaveLength(items.length - 1);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(slotWidths()).toEqual([{ mouse: true, touch: true }]);
   });
 
-  it('is not drawn on a yearly ranking', () => {
+  it('is not drawn on a yearly ranking, the year of the note included', () => {
     const board = getBoard(SUMMARY, 'annual', 'growth')!;
     render(<RecordRows rows={board.rows} category="growth" monthNotes={VIEWS} onMonthNoteClick={() => {}} ariaLabel="Anni" />);
+    expect(screen.getByRole('listitem').textContent).toContain('2024');
     expect(screen.queryByRole('button')).toBeNull();
+    expect(slotWidths()).toEqual([]);
   });
 });
 
@@ -104,7 +114,10 @@ describe('one marker per row on touch (D2)', () => {
     render(<HallOfFameDettaglio summary={SUMMARY} notes={[]} onNoteClick={() => {}} monthNotes={VIEWS} onMonthNoteClick={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Dettaglio/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Annuale' }));
+    expect(screen.getByRole('columnheader', { name: 'Anno' })).toBeTruthy();
+    expect(screen.getByRole('table').textContent).toContain('2024');
     expect(document.querySelector('[data-month-note-marker]')).toBeNull();
+    expect(slotWidths()).toEqual([]);
   });
 
   it('keeps it on touch where no «+» and no user note take the place', () => {

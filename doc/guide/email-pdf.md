@@ -157,16 +157,19 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   server-tool loop paused: each is a fragment, and an email cannot say «incompleto» the way Rendimenti's dialog does, so
   it goes out WITHOUT the AI tile, as when the call fails (the log says why). The call runs with the server-side fallback
   (`betas: [SERVER_SIDE_FALLBACK_BETA]` + `fallbacks: 'default'` on `anthropic.beta.messages`, `lib/constants/aiModels.ts`):
-  a `cyber` or `frontier_llm` decline is rewritten by the fallback model in the same call, and the email names no
+  a decline of a category that has a route (the table in that file) is rewritten by the fallback model in the same call, and the email names no
   model; the log line says which one wrote the comment. Pinned by `generateEmailAiComment` in
   `__tests__/monthlyEmailService.test.ts` (exported for that; refusal and cut seen red before the fix).
-- **Sonnet 5.5, streamed, read whole** (owner, 2026-11-28; Opus 5.5 from 2026-11-23): `EMAIL_ANALYSIS_MODEL =
-  'claude-sonnet-5-5'`, adaptive thinking, `effort: 'high'`, through `anthropic.beta.messages.stream({…}).finalMessage()`. The SDK refuses a
+- **Sonnet 5.6, streamed, read whole** (owner, 2026-12-22; Sonnet 5.5 from 2026-11-28, Opus 5.5 from 2026-11-23): `EMAIL_ANALYSIS_MODEL =
+  'claude-sonnet-5-6'`, adaptive thinking, `effort: 'high'`, through `anthropic.beta.messages.stream({…}).finalMessage()`. The SDK refuses a
   NON-streamed request above 21.333 `max_tokens` («Streaming is required»), and the yearly asks 24.000: sent with
   `create`, it would always leave without its comment. Pinned by the spy on `stream` (`create` answers nothing).
   Why not Opus: on the mirror (phase F, 2026-11-28) Opus 5.5 at `high` took 168–204 s for a monthly and 174 s for a
   yearly, and on 1 January the cron sends both in ONE call under `maxDuration = 300` — the yearly would be killed,
   left «sending», and sent on the 2nd by the stale claim (or twice, if the kill fell between Resend and the confirm).
+  Sonnet 5.6, monthly and yearly together as the cron sends them (2026-12-22, an invented account): 45 and 71 s at `high`, 26 and
+  28 s at `medium`; the owner kept `high`. With the web search on, 55 and 79 s: it is asked directly (`allowed_callers: ['direct']`,
+  owner, 2026-12-22), because the search's own filter code could stop for 90 s at a time (doc/guide/assistente-strumenti.md).
 - **The AI comment reads the CASHFLOW 12 MESI block** (owner, 2026-11-07, doc/guide/assistente-contesto.md §
   Prompt builders): `generateEmailAiComment` reads it at the send instant through `readCashflowBlockForPrompt`; it closes
   the periodic user turn, `system` untouched. A failed read sends the email WITHOUT the comment and spends no call —
@@ -245,7 +248,7 @@ recipients: the month just closed, row by row, with three to five cuts proposed 
   spending lines over their ceiling — a monthly line against the month («nel mese»), an annual one against the year
   up to that month («nell'anno fino a ottobre»); income targets are not in it. An unreadable budget drops the tile,
   never the email.
-- **The request**: one `beta.messages.stream` to `EMAIL_ANALYSIS_MODEL` (Sonnet 5.5), adaptive thinking, effort
+- **The request**: one `beta.messages.stream` to `EMAIL_ANALYSIS_MODEL` (Sonnet 5.6), adaptive thinking, effort
   `high`, `max_tokens` 16.000 (`SPENDING_REVIEW_MAX_TOKENS`, the monthly's value of `EMAIL_AI_MAX_TOKENS`), the answer as `output_config.format` json_schema — NO `tool_choice` (refused with
   adaptive thinking), no tool loop: the static system `SPENDING_REVIEW_SYSTEM` and one message holding the review and
   every row of the month (at most `REVIEW_ROWS_CAP` = 400, the omission declared, «IMPEGNI RICORRENTI: non

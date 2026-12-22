@@ -55,7 +55,7 @@ function supervisorStepOrNull(value: unknown): SupervisorStep | null {
   return { ...(stored as unknown as SupervisorStep), startedAt: toDate(stored.startedAt as Date), finishedAt: dateOrNull(stored.finishedAt) };
 }
 
-/** The supervisor's reading as stored (2026-12-08): its dates and its two steps' through `toDate`; null when absent. */
+/** The supervisor's reading as stored (2026-12-08): its dates and its steps' through `toDate`; null when absent. */
 function supervisorOrNull(value: unknown): AllocationAdviceSupervisor | null {
   if (!value || typeof value !== 'object') return null;
   const stored = value as Data;
@@ -65,6 +65,8 @@ function supervisorOrNull(value: unknown): AllocationAdviceSupervisor | null {
     startedAt: toDate(stored.startedAt as Date),
     finishedAt: dateOrNull(stored.finishedAt),
     reportFinishedAt: toDate(stored.reportFinishedAt as Date),
+    // Absent stays absent: a reading written before the two halves is whole.
+    ...('second' in stored ? { second: supervisorStepOrNull(stored.second) } : {}),
     remedies: remediesOrNull(stored.remedies),
     correction: supervisorStepOrNull(stored.correction),
     recheck: supervisorStepOrNull(stored.recheck),
@@ -142,7 +144,8 @@ export function stageOfRunStage(stage: AllocationAdviceRunStage): AllocationAdvi
  * done (`null`: all pending, the run is opening); `failed` marks `stage` failed; `done` marks all
  * done. ONE reading for the run's screen, the rail and the report's «in corso» view. The rows are the ones
  * every run has plus, after the supervisor's, the conditional ones this run entered (`conditional`, and
- * `stage` itself): a correction no reading asked is never a row left waiting (2026-12-08). `failed`: the steps
+ * `stage` itself): a correction no reading asked is never a row left waiting (2026-12-08). The reading's second half waits
+ * from the start, since every whole reading has it (2026-12-22), and goes only when the run went past it unasked. `failed`: the steps
  * of the tail that did not land while the run went on — a tail's failure never stops the run, and its row keeps
  * the mark instead of the check of a row left behind (2026-12-08).
  */
@@ -152,7 +155,8 @@ export function runStageStates(at: {
   conditional?: readonly AllocationAdviceStage[];
   failed?: readonly AllocationAdviceStage[];
 }): { stage: AllocationAdviceStage; state: StageRowState }[] {
-  const entered = ALLOCATION_ADVICE_CONDITIONAL_STAGES.filter((stage) => stage === at.stage || at.conditional?.includes(stage));
+  const isReadingAhead = at.status !== 'done' && (at.stage === null || (ALLOCATION_ADVICE_STAGES.includes(at.stage) && at.stage !== 'plan'));
+  const entered = ALLOCATION_ADVICE_CONDITIONAL_STAGES.filter((stage) => stage === at.stage || at.conditional?.includes(stage) || (stage === 'supervisor2' && isReadingAhead));
   const stages = ALLOCATION_ADVICE_STAGES.flatMap((stage) => (stage === 'supervisor' ? [stage, ...entered] : [stage]));
   const reached = at.status === 'done' ? stages.length : at.stage === null ? -1 : stages.indexOf(at.stage);
   return stages.map((stage, index) => ({

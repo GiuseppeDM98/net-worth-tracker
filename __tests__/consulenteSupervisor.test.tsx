@@ -169,6 +169,15 @@ describe('the page «Il supervisore»', () => {
     expect(card().textContent).toContain(SUPERVISOR_COPY.noFindings);
   });
 
+  // Red with the sentence printed whenever the list is empty, and with the half's note dropped: the paper has no button to say it.
+  it('half a reading with no point says what is missing, on the card and on paper, never that there is none', () => {
+    const { container } = renderBook({ document: makeDocument({ supervisor: reading({ second: null }) }) });
+    for (const page of [card(), container.querySelector('[data-book-print]') as HTMLElement]) {
+      expect(page.textContent).toContain(SUPERVISOR_COPY.halfRead);
+      expect(page.textContent).not.toContain(SUPERVISOR_COPY.noFindings);
+    }
+  });
+
   // Mutation: the outcome dropped from the row — the user could not tell a corrected point from an open one.
   it('after the correction: who asked it, the outcome beside each point, the second reading’s own points marked; a fixed point carries no button', () => {
     const findings = [
@@ -279,7 +288,7 @@ describe('a path this page did not start', () => {
     expect(view.textContent).toContain(RUN_RESUME_COPY.cutHeadline);
     expect(view.textContent).toContain(RUN_RESUME_COPY.cut('instruments'));
     const rows = within(screen.getByRole('list', { name: 'Le fasi' })).getAllByRole('listitem');
-    expect(rows.map((row) => row.getAttribute('data-state'))).toEqual(['done', 'done', 'done', 'done', 'failed', 'pending', 'pending', 'pending', 'pending']);
+    expect(rows.map((row) => row.getAttribute('data-state'))).toEqual(['done', 'done', 'done', 'done', 'failed', 'pending', 'pending', 'pending', 'pending', 'pending']);
     await user.click(screen.getByRole('button', { name: RUN_RESUME_COPY.resume }));
     expect(onResume).toHaveBeenCalledWith('instruments');
   });
@@ -299,7 +308,7 @@ describe('a path this page did not start', () => {
     expect(view.textContent).toContain(RUN_RESUME_COPY.cutHeadline);
     expect(view.textContent).toContain(RUN_RESUME_COPY.between('explanation'));
     const rows = within(screen.getByRole('list', { name: 'Le fasi' })).getAllByRole('listitem');
-    expect(rows.map((row) => row.getAttribute('data-state'))).toEqual(['done', 'done', 'done', 'done', 'pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(rows.map((row) => row.getAttribute('data-state'))).toEqual(['done', 'done', 'done', 'done', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
     await user.click(screen.getByRole('button', { name: RUN_RESUME_COPY.resume }));
     expect(onResume).toHaveBeenCalledWith('instruments');
   });

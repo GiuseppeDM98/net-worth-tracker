@@ -13,6 +13,12 @@ import {
 import { PERFORMANCE_ANALYSIS_MODEL, SERVER_SIDE_FALLBACK_BETA } from '@/lib/constants/aiModels';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
+/** A report takes minutes (149 s measured with three searches, 2026-12-22): without this the plan's default decides. */
+export const maxDuration = 300;
+
+/** How many times a report paused by the server's search loop is sent back before it is told as incomplete. */
+const PAUSE_RESUMES_MAX = 3;
+
 const ANALYZE_RATE_LIMIT_MAX = 10;
 const ANALYZE_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 
@@ -47,15 +53,21 @@ const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY!,
 });
 
+/** One request of the report: its events as they come, and the turn the SDK rebuilds from them. */
+interface ReportStream {
+  events: AsyncIterator<Anthropic.Beta.BetaRawMessageStreamEvent>;
+  finalMessage: () => Promise<Anthropic.Beta.BetaMessage>;
+}
+
 /**
- * Calls the Anthropic API with the performance analysis config.
- * May throw — caller catches and maps the error to an HTTP response.
+ * Opens one request of the report and resolves once the API has answered.
+ * May throw — the caller maps the first request's error to an HTTP response, a resume's to an SSE line.
  *
  * MODEL CONFIG:
  * - PERFORMANCE_ANALYSIS_MODEL (lib/constants/aiModels.ts) for optimal cost/quality balance
  * - Adaptive thinking at effort `high` for deeper financial reasoning
- * - web_search_20260209: Claude autonomously searches for market events (max 3 uses); the
- *   variant with dynamic filtering, the one the Sonnet 5.x generation is documented on
+ * - web_search_20260209: Claude autonomously searches for market events (max 3 uses),
+ *   called directly and not through the code that filters its results: one of those runs hung for 90 s (2026-12-22)
  *
  * - Server-side fallback (`fallbacks: 'default'`, 2026-10-12): a policy decline is re-run on the
  *   fallback model inside the same stream, so the report may be written — in part or whole — by
@@ -64,8 +76,8 @@ const anthropic = new Anthropic({
  * `signal` is the SDK's own request option: aborting it closes the upstream HTTP stream, which is
  * what stops the generation (and its billing) when the reader walks away.
  */
-async function callAnthropicForPerformanceAnalysis(prompt: string, signal: AbortSignal) {
-  return anthropic.beta.messages.create(
+async function openReportStream(messages: Anthropic.Beta.BetaMessageParam[], signal: AbortSignal): Promise<ReportStream> {
+  const stream = anthropic.beta.messages.stream(
     {
       model: PERFORMANCE_ANALYSIS_MODEL,
       betas: [SERVER_SIDE_FALLBACK_BETA],
@@ -79,13 +91,17 @@ async function callAnthropicForPerformanceAnalysis(prompt: string, signal: Abort
           type: 'web_search_20260209',
           name: 'web_search',
           max_uses: 3, // limit to keep latency reasonable
+          allowed_callers: ['direct'],
         },
       ],
-      messages: [{ role: 'user', content: prompt }],
-      stream: true,
+      messages,
     },
     { signal }
   );
+  // Listening before the wait: the events that arrive with the answer would be lost to a later iterator.
+  const events = stream[Symbol.asyncIterator]();
+  await stream.withResponse();
+  return { events, finalMessage: () => stream.finalMessage() };
 }
 
 interface AnthropicFailure {
@@ -118,7 +134,7 @@ function readStringField(value: object | undefined, key: string): string | undef
  * WHOLE response envelope under `error.error`, so there `error.error.type` is the constant
  * `'error'` and the body that matters sits at `error.error.error`. A raw envelope
  * `{ error: { type, message } }` holds it one level up. Both are unwrapped so an overload
- * is recognised from the real SDK error and from the mocks alike; the thrown value's own
+ * is recognised in both; the thrown value's own
  * `message` stays the fallback, and a non-object yields the default sentence downstream.
  */
 function readAnthropicFailure(error: unknown): AnthropicFailure {
@@ -157,15 +173,26 @@ const TRUNCATED_EMPTY_MESSAGE =
 const TRUNCATED_PARTIAL_MESSAGE =
   'Il report ha raggiunto la lunghezza massima e si è interrotto: il testo qui sotto è incompleto. Clicca «Rigenera» per riprovare.';
 
+/** Any other end that is not the model's own (2026-12-22): a pause past its resumes, or a reason this route does not know. */
+const INTERRUPTED_EMPTY_MESSAGE =
+  'Il report si è interrotto prima di essere scritto. Clicca «Rigenera» per riprovare.';
+const INTERRUPTED_PARTIAL_MESSAGE =
+  'Il report si è interrotto prima della fine: il testo qui sotto è incompleto. Clicca «Rigenera» per riprovare.';
+
 /** The `{ error }` sentence a stop reason owes the reader, or null for a finished report. */
 function describeIncompleteReport(stopReason: string | null, hasWrittenText: boolean): string | null {
   if (stopReason === 'refusal') return hasWrittenText ? REFUSAL_PARTIAL_MESSAGE : REFUSAL_EMPTY_MESSAGE;
   if (stopReason === 'max_tokens') return hasWrittenText ? TRUNCATED_PARTIAL_MESSAGE : TRUNCATED_EMPTY_MESSAGE;
+  // No reason at all is a connection closed halfway: the SDK's iterator ends without an error (2026-12-22).
+  if (stopReason !== 'end_turn') return hasWrittenText ? INTERRUPTED_PARTIAL_MESSAGE : INTERRUPTED_EMPTY_MESSAGE;
   return null;
 }
 
 /**
- * Wraps an Anthropic stream in a ReadableStream formatted as Server-Sent Events.
+ * Wraps the report's requests in a ReadableStream formatted as Server-Sent Events.
+ *
+ * A `pause_turn` is the server's search loop stopping halfway (2026-12-22): the turn goes back as it came,
+ * after the same question, and the model goes on writing. Until then a paused report closed as a finished one.
  *
  * SSE FORMAT: `data: {JSON}\n\n` chunks, terminated by `data: [DONE]\n\n`.
  * Tool use and thinking blocks are silently skipped — only text_delta chunks
@@ -180,11 +207,12 @@ function describeIncompleteReport(stopReason: string | null, hasWrittenText: boo
  * upstream generation ran to its end after the client had gone (8–14 s, paid for) and the next
  * `enqueue` threw «Invalid state: Controller is already closed» into the log. `upstream` is the
  * one abort switch: the request's own signal and this stream's `cancel()` both flip it, the SDK
- * iterator then ends WITHOUT throwing, and nothing is written to a consumer that is no longer
+ * iterator then throws its abort error into the `catch` below, and nothing is written to a consumer that is no longer
  * there — no SSE line, no log line.
  */
 function buildPerformanceSseStream(
-  anthropicStream: AsyncIterable<Anthropic.Beta.BetaRawMessageStreamEvent>,
+  firstRequest: ReportStream,
+  question: Anthropic.Beta.BetaMessageParam[],
   upstream: AbortController
 ): ReadableStream {
   const encoder = new TextEncoder();
@@ -193,8 +221,20 @@ function buildPerformanceSseStream(
       try {
         let hasWrittenText = false;
         let stopReason: string | null = null;
-        for await (const chunk of anthropicStream) {
+        const messages = [...question];
+        let report = firstRequest;
+        let resumes = 0;
+        for (;;) {
+          const { value: chunk, done } = await report.events.next();
           if (upstream.signal.aborted) return;
+          if (done) {
+            if (stopReason !== 'pause_turn' || resumes >= PAUSE_RESUMES_MAX) break;
+            resumes += 1;
+            messages.push({ role: 'assistant', content: (await report.finalMessage()).content });
+            report = await openReportStream(messages, upstream.signal);
+            stopReason = null;
+            continue;
+          }
           if (chunk.type === 'message_start') {
             controller.enqueue(
               encoder.encode(`data: ${JSON.stringify({ model: chunk.message.model })}\n\n`)
@@ -300,9 +340,10 @@ export async function POST(request: NextRequest) {
     if (request.signal.aborted) upstream.abort();
     else request.signal.addEventListener('abort', () => upstream.abort(), { once: true });
 
-    let anthropicStream;
+    const question: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
+    let firstRequest: ReportStream;
     try {
-      anthropicStream = await callAnthropicForPerformanceAnalysis(prompt, upstream.signal);
+      firstRequest = await openReportStream(question, upstream.signal);
     } catch (apiError: unknown) {
       // Closed before the first byte: nobody reads this response, and it is not an error to log.
       // 499 is the de-facto «client closed request» status.
@@ -321,7 +362,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return new NextResponse(buildPerformanceSseStream(anthropicStream, upstream), {
+    return new NextResponse(buildPerformanceSseStream(firstRequest, question, upstream), {
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',

@@ -92,7 +92,7 @@ export function describeLossScenario(pct: number, eur: number): Narrative {
 
 /** «Chiedi una modifica» on the report (2026-10-20): what it does, in the tile's words. */
 export const REVISION_COPY = {
-  reading: 'Una richiesta rilancia solo la revisione e il piano operativo (Opus 5.5, due o tre minuti): strategia e strumenti restano, il report e la proposta vengono riscritti e «Applica» scrive quelli nuovi.',
+  reading: 'Una richiesta rilancia solo la revisione e il piano operativo (Opus 5.6, due o tre minuti): strategia e strumenti restano, il report e la proposta vengono riscritti e «Applica» scrive quelli nuovi.',
   label: 'Cosa vuoi cambiare',
   placeholder: 'es. vorrei liberarmi degli ETF obbligazionari e concentrarmi sui bond singoli, per arrivare a 50.000 € in titoli di Stato',
   running: 'Rivedo il report con la tua richiesta. Intanto puoi leggere le altre pagine.',
@@ -174,20 +174,22 @@ export function describeInterviewAside(interview: AllocationAdviceInterview | nu
 export const STAGE_COPY: Record<AllocationAdviceStage, { label: string; detail: string }> = {
   context: { label: 'Leggo il portafoglio', detail: 'Strumenti, allocazione, registro, obiettivi, previdenza, famiglia.' },
   // The strategy in three calls (2026-12-08): the reading in prose, the proposal's numbers, then their text.
-  diagnosis: { label: 'Leggo la situazione', detail: 'Opus 5.5 mette in fila orizzonti, uscite in arrivo, vincoli e cosa regge del piano di oggi.' },
-  strategy: { label: 'Propongo la strategia', detail: 'Opus 5.5 decide i numeri: classi, percentuali, obiettivi.' },
-  explanation: { label: 'Scrivo la proposta', detail: 'Opus 5.5 spiega le scelte, sui numeri appena decisi.' },
+  diagnosis: { label: 'Leggo la situazione', detail: 'Opus 5.6 mette in fila orizzonti, uscite in arrivo, vincoli e cosa regge del piano di oggi.' },
+  strategy: { label: 'Propongo la strategia', detail: 'Opus 5.6 decide i numeri: classi, percentuali, obiettivi.' },
+  explanation: { label: 'Scrivo la proposta', detail: 'Opus 5.6 spiega le scelte, sui numeri appena decisi.' },
   // The search in two requests (2026-12-08), a half of the sub-targets each.
-  instruments: { label: 'Cerco gli strumenti, prima metà', detail: 'Sonnet 5.5 verifica sul web quotazione, ISIN e costi sulla tua borsa.' },
+  instruments: { label: 'Cerco gli strumenti, prima metà', detail: 'Sonnet 5.6 verifica sul web quotazione, ISIN e costi sulla tua borsa.' },
   instruments2: { label: 'Cerco gli strumenti, seconda metà', detail: 'Gli altri sotto-target, con le loro ricerche.' },
-  review: { label: 'Rivedo il tutto', detail: 'Opus 5.5 unisce strategia e strumenti nel report finale.' },
-  supervisor: { label: 'Il supervisore rilegge', detail: 'Fable 5.2 rilegge il report sui tuoi dati; se trova un punto serio lo fa correggere, una volta.' },
+  review: { label: 'Rivedo il tutto', detail: 'Opus 5.6 unisce strategia e strumenti nel report finale.' },
+  supervisor: { label: 'Il supervisore rilegge i conti', detail: 'Fable 5.2 controlla cifre e fatti del report sui tuoi dati.' },
+  // The reading's second half (2026-12-22): announced from the start, its request sent when the first landed.
+  supervisor2: { label: 'Il supervisore rilegge le scelte', detail: "Fable 5.2 controlla che obiettivi, vincoli e rischi siano coperti; se nelle due letture c'è un punto serio lo fa correggere, una volta." },
   // The three rows only some runs have: named for what they are, shown from the moment the run enters them.
   // The correction is two requests (2026-12-08): the points verified on the data, then the report rewritten.
-  remedies: { label: 'Verifico i punti del supervisore', detail: 'Opus 5.5 controlla ogni punto sui dati e decide cosa cambia.' },
-  correction: { label: 'Riscrivo il report corretto', detail: 'Opus 5.5 riscrive il report con le correzioni decise.' },
+  remedies: { label: 'Verifico i punti del supervisore', detail: 'Opus 5.6 controlla ogni punto sui dati e decide cosa cambia.' },
+  correction: { label: 'Riscrivo il report corretto', detail: 'Opus 5.6 riscrive il report con le correzioni decise.' },
   recheck: { label: 'Il supervisore rilegge il report corretto', detail: 'Fable 5.2 dice, punto per punto, se la correzione lo ha risolto.' },
-  plan: { label: 'Scrivo il piano operativo', detail: 'Opus 5.5 traduce il report in versamento, mesi, quote e vendite.' },
+  plan: { label: 'Scrivo il piano operativo', detail: 'Opus 5.6 traduce il report in versamento, mesi, quote e vendite.' },
 };
 
 export function describeRunHeadline(stage: AllocationAdviceStage | null): string {
@@ -214,20 +216,21 @@ export const RUN_RESUME_COPY = {
   restart: 'Ricomincia il percorso',
 } as const;
 
-/** What a stage usually takes, in minutes: the real path measured on 2026-12-08, each stage rounded to the minute (doc/guide/consulente.md § The measures). */
+/** What a stage usually takes, in minutes: a path measured on the 5.6 models on 2026-12-22, each stage rounded to the minute (an invented account, lighter than a real one: doc/guide/consulente.md § The measures). */
 export const STAGE_TYPICAL_MINUTES: Record<AllocationAdviceStage, number> = {
   context: 0,
-  diagnosis: 2,
-  strategy: 2,
-  explanation: 2,
-  instruments: 2,
-  instruments2: 1,
-  review: 2,
+  diagnosis: 1,
+  strategy: 1,
+  explanation: 1,
+  instruments: 1,
+  instruments2: 2,
+  review: 1,
   supervisor: 3,
-  remedies: 2,
-  correction: 2,
-  recheck: 2,
-  plan: 2,
+  supervisor2: 3,
+  remedies: 1,
+  correction: 1,
+  recheck: 1,
+  plan: 1,
 };
 
 /** «di solito ~N min»; null when N is 0 (the context: the row prints no duration). */

@@ -135,7 +135,7 @@ function supervisorField(now: Stamp, reportFinishedAt: Stamp, findings: object[]
   return { status: 'ready', error: null, summary: SUPERVISOR_SUMMARY, findings, model: 'fable-finto', startedAt: now, finishedAt: now, reportFinishedAt, canCorrect, remedies: null, correction: null, recheck: null };
 }
 
-/** What the faked supervisor stage writes: a reading on the report the document holds; it may correct only on a path nobody revised. */
+/** What the faked supervisor's first half writes: a reading on the report the document holds, its second half still to ask; it may correct only on a path nobody revised. */
 export async function writeSupervisorReading(kind: 'light' | 'serious') {
   const { db, Timestamp } = await admin();
   const ref = db.collection('allocationAdvice').doc(UID);
@@ -143,8 +143,18 @@ export async function writeSupervisorReading(kind: 'light' | 'serious') {
   if (!snap.exists || !snap.get('report')) return;
   const now = Timestamp.fromDate(new Date());
   const canCorrect = snap.get('status') === 'ready' && ((snap.get('revisions') as unknown[] | undefined) ?? []).length === 0;
-  const findings = kind === 'serious' ? [SUPERVISOR_SERIOUS, SUPERVISOR_LIGHT] : [SUPERVISOR_LIGHT];
-  await ref.update({ supervisor: supervisorField(now, snap.get('report.finishedAt') as Stamp, findings, canCorrect) });
+  const findings = kind === 'serious' ? [SUPERVISOR_SERIOUS] : [];
+  await ref.update({ supervisor: { ...supervisorField(now, snap.get('report.finishedAt') as Stamp, findings, canCorrect), second: null } });
+}
+
+/** What the faked second half writes: the light point after the first's, and the reading is whole. */
+export async function writeSupervisorSecond() {
+  const { db, Timestamp } = await admin();
+  const ref = db.collection('allocationAdvice').doc(UID);
+  const snap = await ref.get();
+  if (!snap.exists || !snap.get('supervisor')) return;
+  const now = Timestamp.fromDate(new Date());
+  await ref.update({ 'supervisor.findings': [...(snap.get('supervisor.findings') as object[]), SUPERVISOR_LIGHT], 'supervisor.second': supervisorStep(now) });
 }
 
 /** What the faked first half of the correction writes: the remedies on the reading, nothing of the report. */
@@ -200,6 +210,8 @@ export interface PlantOptions {
   supervisor?: 'light' | 'serious';
   /** With `supervisor`: the correction's first half left `running` a moment ago by another request (a reload, another tab). */
   correcting?: boolean;
+  /** With `supervisor`: another page's chain between the two halves — the first landed now, the second about to be asked. */
+  betweenHalves?: boolean;
   /** `'none'`: a path nobody revised — the only one a reading may correct. Default: the user's «meno cripto». */
   revisions?: 'user' | 'none';
   /** A `running` document whose stage was last heard of this long ago. */
@@ -214,7 +226,8 @@ export interface PlantOptions {
 
 export async function plant(status: ReportStatus, variant: ReportVariant = 'headings', options: PlantOptions = {}) {
   const { db, Timestamp } = await admin();
-  const now = Timestamp.fromDate(new Date());
+  // A minute ago: a report or a step that landed just now with the next one due reads as a chain still going (`chainHandover`).
+  const now = Timestamp.fromDate(new Date(Date.now() - (options.betweenHalves ? 0 : 60_000)));
   const heard = Timestamp.fromDate(new Date(Date.now() - (options.silentMs ?? 0)));
   const answers = {
     age: 35,
@@ -294,6 +307,7 @@ export async function plant(status: ReportStatus, variant: ReportVariant = 'head
     options.supervisor && document.report
       ? {
           ...supervisorField(now, now, options.supervisor === 'serious' ? [SUPERVISOR_SERIOUS, SUPERVISOR_LIGHT] : [SUPERVISOR_LIGHT], options.correcting === true),
+          ...(options.betweenHalves ? { second: null } : {}),
           remedies: options.correcting ? { status: 'running', error: null, model: null, startedAt: now, finishedAt: null, markdown: null } : null,
         }
       : null;

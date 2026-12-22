@@ -37,7 +37,7 @@ function document(overrides: Partial<AllocationAdviceDocument> = {}): Allocation
     startedAt: NOW,
     strategy: null,
     instruments: null,
-    report: { markdown: '# Report', proposal: PROPOSAL, model: 'claude-opus-5-5', finishedAt: NOW },
+    report: { markdown: '# Report', proposal: PROPOSAL, model: 'claude-opus-5-6', finishedAt: NOW },
     error: null,
     applied: null,
     interview: null,
@@ -163,15 +163,15 @@ describe('the exchange list (2026-10-20)', () => {
 
 describe('the stages’ typical durations (2026-11-07)', () => {
   it('names every stage, the conditional ones too', () => {
-    expect(STAGE_COPY.strategy).toEqual({ label: 'Propongo la strategia', detail: 'Opus 5.5 decide i numeri: classi, percentuali, obiettivi.' });
-    expect(STAGE_COPY.explanation).toEqual({ label: 'Scrivo la proposta', detail: 'Opus 5.5 spiega le scelte, sui numeri appena decisi.' });
-    // The measure of 2026-12-08 on a real path (doc/guide/consulente.md § The measures), each rounded to the minute.
-    expect(STAGE_TYPICAL_MINUTES).toEqual({ context: 0, diagnosis: 2, strategy: 2, explanation: 2, instruments: 2, instruments2: 1, review: 2, supervisor: 3, remedies: 2, correction: 2, recheck: 2, plan: 2 });
+    expect(STAGE_COPY.strategy).toEqual({ label: 'Propongo la strategia', detail: 'Opus 5.6 decide i numeri: classi, percentuali, obiettivi.' });
+    expect(STAGE_COPY.explanation).toEqual({ label: 'Scrivo la proposta', detail: 'Opus 5.6 spiega le scelte, sui numeri appena decisi.' });
+    // The measure of 2026-12-22 on the 5.6 models (doc/guide/consulente.md § The measures), each rounded to the minute.
+    expect(STAGE_TYPICAL_MINUTES).toEqual({ context: 0, diagnosis: 1, strategy: 1, explanation: 1, instruments: 1, instruments2: 2, review: 1, supervisor: 3, supervisor2: 3, remedies: 1, correction: 1, recheck: 1, plan: 1 });
   });
 
   it('prints «di solito ~N min», and nothing for the context', () => {
-    expect(describeStageTypical('strategy')).toBe('di solito ~2 min');
-    expect(describeStageTypical('instruments2')).toBe('di solito ~1 min');
+    expect(describeStageTypical('strategy')).toBe('di solito ~1 min');
+    expect(describeStageTypical('instruments2')).toBe('di solito ~2 min');
     expect(describeStageTypical('supervisor')).toBe('di solito ~3 min');
     expect(describeStageTypical('context')).toBeNull();
   });

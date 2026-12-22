@@ -68,7 +68,7 @@
     "lucide-react": "^0.553.0",
     "next": "^16.4.6",
     "next-themes": "^0.4.6",
-    "papaparse": "^5.5.4",
+    "papaparse": "^5.7.2",
     "radix-ui": "^1.4.3",
     "react": "^19.2.2",
     "react-day-picker": "^10.0.1",
@@ -86,6 +86,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "cheerio": {
+      "parse5": "^8.1.1"
+    },
     "jwks-rsa": "^3.2.2",
     "minimatch": ">=10.2.1",
     "postcss": "^8.5.14"

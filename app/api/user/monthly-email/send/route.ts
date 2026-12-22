@@ -29,6 +29,9 @@ import {
 } from '@/lib/utils/emailSchedule';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 
+/** An email with its comment written at effort high takes minutes, as in the cron's route. */
+export const maxDuration = 300;
+
 export async function POST(request: NextRequest) {
   try {
     const authHeader = request.headers.get('authorization');

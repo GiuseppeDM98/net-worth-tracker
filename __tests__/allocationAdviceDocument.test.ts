@@ -123,14 +123,25 @@ describe('the run’s stage rows (2026-11-07)', () => {
       { stage: 'instruments2', state: 'pending' },
       { stage: 'review', state: 'pending' },
       { stage: 'supervisor', state: 'pending' },
+      { stage: 'supervisor2', state: 'pending' },
       { stage: 'plan', state: 'pending' },
     ]);
-    expect(states(runStageStates({ status: 'running', stage: 'instruments' }))).toEqual(['done', 'done', 'done', 'done', 'active', 'pending', 'pending', 'pending', 'pending']);
-    expect(states(runStageStates({ status: 'failed', stage: 'strategy' }))).toEqual(['done', 'done', 'failed', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
-    expect(states(runStageStates({ status: 'running', stage: 'explanation' }))).toEqual(['done', 'done', 'done', 'active', 'pending', 'pending', 'pending', 'pending', 'pending']);
-    expect(states(runStageStates({ status: 'failed', stage: 'review' }))).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'failed', 'pending', 'pending']);
+    expect(states(runStageStates({ status: 'running', stage: 'instruments' }))).toEqual(['done', 'done', 'done', 'done', 'active', 'pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(states(runStageStates({ status: 'failed', stage: 'strategy' }))).toEqual(['done', 'done', 'failed', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(states(runStageStates({ status: 'running', stage: 'explanation' }))).toEqual(['done', 'done', 'done', 'active', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(states(runStageStates({ status: 'failed', stage: 'review' }))).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'failed', 'pending', 'pending', 'pending']);
     expect(states(runStageStates({ status: 'running', stage: 'plan' }))).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'active']);
     expect(states(runStageStates({ status: 'done', stage: null }))).toEqual(Array(9).fill('done'));
+  });
+
+  // Red with the second half listed only once entered (a path under way announced one reading of two), and with it always listed.
+  it('announces the reading’s second half from the start, and drops it when the run went past it unasked', () => {
+    const holds = (at: Parameters<typeof runStageStates>[0]) => runStageStates(at).some((row) => row.stage === 'supervisor2');
+    expect(holds({ status: 'running', stage: 'instruments' })).toBe(true);
+    expect(holds({ status: 'running', stage: 'supervisor' })).toBe(true);
+    expect(holds({ status: 'running', stage: 'plan', failed: ['supervisor'] })).toBe(false);
+    expect(holds({ status: 'done', stage: null })).toBe(false);
+    expect(holds({ status: 'done', stage: null, conditional: ['supervisor2'] })).toBe(true);
   });
 
   // Mutation: the conditional rows always listed — a run with no correction would show two rows left waiting.
@@ -229,6 +240,11 @@ describe('the diagnosis and the supervisor on the document (2026-12-08: null whe
     expect(document.revisions).toEqual([{ request: 'Correzione chiesta dal supervisore: x', at: AT, by: 'supervisor' }, { request: 'meno cripto', at: AT }]);
     expect(document.supervisor).toMatchObject({ startedAt: AT, finishedAt: AT2, reportFinishedAt: AT2, correction: { startedAt: AT2, finishedAt: AT2 }, recheck: { status: 'running', startedAt: AT2, finishedAt: null } });
     expect(document.supervisor?.findings).toHaveLength(1);
+    // A reading written before the two halves has no `second`, and stays so: null would read as a half still to ask.
+    expect(document.supervisor).not.toHaveProperty('second');
+    const halves = (second: unknown) => mapAllocationAdviceData('u1', { status: 'ready', answers: {}, stage: 'review', createdAt: AT, updatedAt: AT, supervisor: { status: 'ready', startedAt: stamp(AT), finishedAt: null, reportFinishedAt: stamp(AT), second } }).supervisor?.second;
+    expect(halves(null)).toBeNull();
+    expect(halves(step)).toMatchObject({ status: 'ready', startedAt: AT2, finishedAt: AT2 });
   });
 
   it('maps an older document to diagnosis null and supervisor null', () => {

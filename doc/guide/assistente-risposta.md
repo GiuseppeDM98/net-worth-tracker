@@ -38,9 +38,9 @@
   `WEB_OFF_LINE` («In questa richiesta non hai la ricerca web.»), which forbids nothing. The sources are cited in the
   sentence, never listed under the answer (the month's note is the one exception: a «Fonte: <dominio>» line under its
   market sentence, doc/guide/nota-ai.md).
-- **The model**: Opus 5.5 at its default effort `medium` (`ASSISTANT_MODEL`, owner's decision of 2026-11-23), the same
-  request otherwise: adaptive thinking, the server-side fallback, `web_search_20260209`, no `tool_choice` (Opus 5.5
-  refuses a forced one: the router stays on Haiku 5.5). Pinned by `anthropicStream` › «runs on Opus 5.5 at effort medium».
+- **The model**: Opus 5.6 at its default effort `medium` (`ASSISTANT_MODEL`; Opus by the owner's decision of 2026-11-23, 5.6 since 2026-12-22), the same
+  request otherwise: adaptive thinking, the server-side fallback, `web_search_20260209`, no `tool_choice` (Opus 5.6
+  refuses a forced one: the router stays on Haiku 5.5). Pinned by `anthropicStream` › «runs on Opus 5.6 at effort medium».
 
 ## The answer's tail (2026-11-25)
 - **«Continua con» is written by the model for THAT answer**: the answer ends with a ```assistant-followups block holding

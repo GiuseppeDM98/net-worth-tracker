@@ -19,10 +19,13 @@ import {
   nextTailStage,
   pathCanCorrect,
   remediesDue,
+  secondHalfDue,
   sortFindings,
+  chainHandover,
   supervisorOf,
   supervisorPhase,
 } from '@/lib/utils/adviceSupervisor';
+import { STAGE_HANDOVER_MS } from '@/lib/utils/allocationAdviceDocument';
 import { SUPERVISOR_MAX_FINDINGS, parseSupervisorAnswer, parseSupervisorRecheck } from '@/lib/utils/adviceSupervisorSchema';
 import type { AllocationAdviceDocument, AllocationAdviceSupervisor, SupervisorFinding } from '@/types/allocationAdvice';
 
@@ -134,6 +137,96 @@ describe('the one correction of a path', () => {
       ['P2 (medio) — Punto P2. Perché pesa: Pesa perché P2. Da verificare: Verifica P2.', 'P3 (grave) — Punto P3. Perché pesa: Pesa perché P3. Da verificare: Verifica P3.'].join('\n')
     );
     expect(describeCorrectionRevision(points)).toBe('Correzione chiesta dal supervisore: Punto P2. Punto P3.');
+  });
+});
+
+// Owner, 2026-12-22: the reading in two requests. Mutation: `readingWhole` read as `status === 'ready'` — the path's one
+// correction spent on half the points.
+describe('the reading in two halves', () => {
+  const serious = [finding('P1', 'grave')];
+  const at = { supervise: true, now: NOW };
+
+  it('the second is due once the first landed, again after one that failed, never on a whole reading', () => {
+    expect(secondHalfDue(document({ supervisor: supervisor({ second: null }) }))).toBe(true);
+    expect(secondHalfDue(document({ supervisor: supervisor({ second: step('failed') }) }))).toBe(true);
+    expect(secondHalfDue(document({ status: 'applied', supervisor: supervisor({ second: null }) }))).toBe(true);
+    expect(secondHalfDue(document({ supervisor: supervisor({ second: step('ready') }) }))).toBe(false);
+    expect(secondHalfDue(document({ supervisor: supervisor({ status: 'failed', error: 'no', second: null }) }))).toBe(false);
+    expect(secondHalfDue(document({ supervisor: supervisor({ second: null, reportFinishedAt: LATER }) }))).toBe(false);
+    expect(secondHalfDue(document({ supervisor: supervisor({ second: step('failed'), remedies: remedies('ready') }) }))).toBe(false);
+    // Written in one request, before the halves: whole.
+    expect(secondHalfDue(document({ supervisor: supervisor() }))).toBe(false);
+  });
+
+  it('no correction starts on half a reading; the chain asks the half, then the correction on the points of both', () => {
+    for (const second of [null, step('running'), step('failed')]) expect(remediesDue(document({ supervisor: supervisor({ findings: serious, second }) }))).toBe(false);
+    expect(nextTailStage(document({ supervisor: supervisor({ findings: serious, second: null }) }), ['supervisor'], at)).toBe('supervisor2');
+    expect(nextTailStage(document({ supervisor: supervisor({ findings: serious, second: step('ready') }) }), ['supervisor', 'supervisor2'], at)).toBe('remedies');
+  });
+
+  it('a second half that failed or was cut never holds the plan back; one still going holds the chain', () => {
+    expect(nextTailStage(document({ supervisor: supervisor({ findings: serious, second: step('failed') }) }), ['supervisor', 'supervisor2'], at)).toBe('plan');
+    const going = document({ supervisor: supervisor({ findings: serious, second: step('running') }) });
+    expect(nextTailStage(going, ['supervisor', 'supervisor2'], at)).toBeNull();
+    expect(nextTailStage(going, ['supervisor', 'supervisor2'], { ...at, now: AT.getTime() + 301_000, cut: ['supervisor2'] })).toBe('plan');
+    expect(supervisorPhase(going.supervisor!, NOW)).toEqual({ kind: 'running', step: 'supervisor2' });
+    expect(supervisorPhase(going.supervisor!, AT.getTime() + SUPERVISOR_STEP_CUT_AFTER_MS + 1)).toEqual({ kind: 'cut', step: 'supervisor2' });
+  });
+
+  it('the page keeps the first half and offers to complete it, whether it was left unasked, failed or was cut', () => {
+    const complete = { kind: 'finish', label: SUPERVISOR_COPY.finish.supervisor2.label, note: SUPERVISOR_COPY.finish.supervisor2.note };
+    const pageOf = (second: ReturnType<typeof step> | null, now = NOW) => buildSupervisorPage(document({ supervisor: supervisor({ findings: serious, second }) }), now, { kind: 'idle' });
+    expect(pageOf(null)).toMatchObject({ state: 'ready', notes: [{ text: SUPERVISOR_COPY.halfRead, tone: 'muted' }], action: complete });
+    expect(pageOf(step('failed'))).toMatchObject({ state: 'ready', notes: [{ text: SUPERVISOR_COPY.secondHalfFailed('no'), tone: 'warning' }], action: complete });
+    expect(pageOf(step('running'), AT.getTime() + SUPERVISOR_STEP_CUT_AFTER_MS + 1)).toMatchObject({ state: 'cut', notes: [{ text: SUPERVISOR_COPY.cut.supervisor2, tone: 'warning' }], action: complete });
+    expect(pageOf(step('running'))).toMatchObject({ state: 'running', action: null });
+    for (const second of [null, step('failed')]) expect(pageOf(second).findings).toHaveLength(1);
+  });
+
+  // Red with the guard on the first half's error alone: the same sentence stood twice.
+  it('says the error of a second half once, when this browser asked it', () => {
+    const page = buildSupervisorPage(document({ supervisor: supervisor({ findings: serious, second: step('failed') }) }), NOW, { kind: 'failed', error: 'no' });
+    expect(page.notes.map((note) => note.text)).toEqual([SUPERVISOR_COPY.secondHalfFailed('no')]);
+    const recheck = buildSupervisorPage(document({ supervisor: supervisor({ findings: serious, second: step('ready'), remedies: remedies('ready'), correction: step('ready'), recheck: step('failed') }) }), NOW, { kind: 'failed', error: 'no' });
+    expect(recheck.notes.map((note) => note.text)).toEqual(['no', SUPERVISOR_COPY.corrected(1)]);
+  });
+
+  // Red with `noFindings` read from an empty list alone: «Nessun punto» was said of half a reading.
+  it('says there is no point only of a whole reading', () => {
+    const none = (second: ReturnType<typeof step> | null | undefined) => buildSupervisorPage(document({ supervisor: supervisor({ findings: [], second }) }), NOW, { kind: 'idle' }).noFindings;
+    expect([null, step('failed'), step('running')].map(none)).toEqual([false, false, false]);
+    expect([undefined, step('ready')].map(none)).toEqual([true, true]);
+  });
+
+  // Red with the condition dropped: a report applied, or of a path already corrected, would be promised a rewriting.
+  it('promises a correction after the second half only when one may follow', () => {
+    const noteOf = (extra: Partial<AllocationAdviceDocument>, canCorrect = true) => buildSupervisorPage(document({ supervisor: supervisor({ findings: serious, second: null, canCorrect }), ...extra }), NOW, { kind: 'idle' }).action?.note;
+    expect(noteOf({})).toBe(SUPERVISOR_COPY.finish.supervisor2.note);
+    expect(noteOf({ status: 'applied' })).toBe(SUPERVISOR_COPY.flagsOnly.applied);
+    expect(noteOf({ revisions: [{ request: 'meno cripto', at: AT }] }, false)).toBe(SUPERVISOR_COPY.flagsOnly.revised);
+  });
+
+  // Red with the handover never recognised: another tab stopped rereading between two steps and gave «Applica» back.
+  it('a step that landed a moment ago with the next one unasked is a chain still going, for a few seconds', () => {
+    const soon = AT.getTime() + STAGE_HANDOVER_MS;
+    const at = (extra: Partial<AllocationAdviceSupervisor>, now = soon) => chainHandover(document({ supervisor: supervisor({ findings: serious, ...extra }) }), now);
+    expect(at({ second: null })).toBe('supervisor2');
+    expect(at({ second: null }, soon + 1)).toBeNull();
+    expect(at({ second: step('ready') })).toBe('remedies');
+    expect(at({ second: step('ready'), remedies: remedies('ready') })).toBe('correction');
+    expect(at({ second: step('ready'), remedies: remedies('ready'), correction: step('ready') })).toBe('recheck');
+    expect(at({ findings: [], second: step('ready') })).toBe('plan');
+    // The report just written: the reading of a path, the plan alone after a user's revision.
+    expect(chainHandover(document(), soon)).toBe('supervisor');
+    expect(chainHandover(document({ revisions: [{ request: 'meno cripto', at: AT }] }), soon)).toBe('plan');
+    // A step that failed is not asked again: the chain goes on to the plan.
+    expect(at({ second: step('failed') })).toBe('plan');
+    expect(at({ second: step('ready'), remedies: remedies('ready'), correction: step('ready'), recheck: step('failed') })).toBe('plan');
+    // Nothing due: the chain is over. A browser an hour late does not wait an hour.
+    expect(chainHandover(document({ supervisor: supervisor({ second: step('ready') }), operatingPlan: { status: 'ready', plan: null, error: null, model: 'm', startedAt: AT, finishedAt: AT, reportFinishedAt: AT } }), soon)).toBeNull();
+    expect(at({ second: null }, AT.getTime() - 3_600_000)).toBeNull();
+    const page = buildSupervisorPage(document({ supervisor: supervisor({ findings: serious, second: null }) }), soon, { kind: 'idle' });
+    expect(page).toMatchObject({ state: 'running', action: null });
   });
 });
 
@@ -434,6 +527,10 @@ describe('parseSupervisorAnswer', () => {
     expect(parsed?.summary).toBe('Il report regge, con due riserve.');
     expect(parsed?.findings).toEqual([{ id: 'P1', ...point }, { id: 'P2', ...point, severity: 'lieve' }]);
     expect(parsed?.refused).toEqual([]);
+  });
+
+  it('numbers a second half after the points of the first', () => {
+    expect(parseSupervisorAnswer(JSON.stringify({ summary: 's', findings: [point] }), 3)?.findings[0].id).toBe('P4');
   });
 
   it('a reading with no point is a reading', () => {

@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * The RUN's screen: the stages as rows that light up in turn — the eight every run has and, after the supervisor's, the
- * correction and the second reading only when this run entered them (2026-12-08) —, the page's one live region
+ * The RUN's screen: the stages as rows that light up in turn — the ones every run has and, after the supervisor's, its
+ * second half (2026-12-22), the correction and the second reading only when this run entered them (2026-12-08) —, the page's one live region
  * saying which is on, the rail's fills beside the card (2026-11-07). Presentational —
  * the stream and its state are `useConsulenteRun`, started by the gesture that asked for the
  * run; a drop of the connection leaves the document where the run was, and the query that
  * reads it (`useAllocationAdvice`) rereads so the report shows what landed.
  *
- * The active row shows what the stage usually takes («di solito ~2 min») and the time it has
+ * The active row shows what the stage usually takes («di solito ~1 min») and the time it has
  * taken, counted from `stageStartedAt` on this browser; the elapsed is `aria-hidden` and the
  * headline stays the ONE live region — a clock announced every second would be noise.
  */

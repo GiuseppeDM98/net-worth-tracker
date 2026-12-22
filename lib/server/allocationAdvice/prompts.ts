@@ -1,7 +1,7 @@
 /**
- * The prompts of the Consulente (2026-10-20): the strategy (Opus 5.5), the instrument search
- * (Sonnet 5.5 with web search), the review (Opus 5.5) and, since 2026-11-08, the interview
- * round that precedes the strategy and a revision (Opus 5.5, `buildInterviewPrompt`). Pure
+ * The prompts of the Consulente (2026-10-20): the strategy (Opus 5.6), the instrument search
+ * (Sonnet 5.6 with web search), the review (Opus 5.6) and, since 2026-11-08, the interview
+ * round that precedes the strategy and a revision (Opus 5.6, `buildInterviewPrompt`). Pure
  * string builders, unit-tested; the orchestration is `run.ts`.
  *
  * Each builder returns `{ system, userContent }` like the assistant's (`prompts.ts` there):
@@ -181,7 +181,7 @@ const CONSULENTE_CORE = [
 const DURATION_IS_THE_PLANS =
   "Non stimare in quanti mesi le classi arrivano ai nuovi target né quanto durerà l'accumulo verso di essi: la durata la scrive il piano operativo con i conti dell'app; di' che si trova nella pagina «Il piano operativo». I mesi e le rate di un piano già attivo, quelli del blocco PIANO DI ACCUMULO, puoi citarli.";
 
-// ─── 1. Strategy (Opus 5.5): the diagnosis, then the proposal (2026-12-08) ─────
+// ─── 1. Strategy (Opus 5.6): the diagnosis, then the proposal (2026-12-08) ─────
 // One call wrote both until the run of 2026-12-08, cut at 32 000 tokens after four minutes: reading a lived
 // portfolio AND turning it into a proposal that sums did not fit one answer. Now the first call only reads —
 // horizons, outflows, constraints, what holds — and the second, with that text in front, only decides.
@@ -502,7 +502,7 @@ export function buildExplanationPrompt(context: string, diagnosisMarkdown: strin
   };
 }
 
-// ─── 0. The interview (Opus 5.5, 2026-11-08) ─────────────────────────────────
+// ─── 0. The interview (Opus 5.6, 2026-11-08) ─────────────────────────────────
 // The critical friend before the strategy (2026-11-08, doc/guide/consulente.md § The run): up to three rounds of
 // 0–4 questions, each born from a figure or an answer; the same stage asks ONE round about a
 // written «Chiedi una modifica». No advice, no proposal: the contract overrides the core's
@@ -608,7 +608,7 @@ function formatInnerWeights(sentences: readonly string[] | undefined): string {
   return ["--- PESI INTERNI CHE CAMBIANO (calcolati dall'app sulla proposta qui sopra rispetto ai target di oggi: quello che «Applica» riscrive dentro le classi) ---", ...sentences].join('\n');
 }
 
-// ─── 2. Instruments (Sonnet 5.5 + web search) ────────────────────────────────
+// ─── 2. Instruments (Sonnet 5.6 + web search) ────────────────────────────────
 
 const CANDIDATES_SCHEMA_TEXT = [
   '```instrument-candidates',
@@ -710,7 +710,7 @@ export function formatProposalExposure(exposure: ProposalExposure | null): strin
   ].join('\n');
 }
 
-// ─── 3. Review (Opus 5.5) ─────────────────────────────────────────────────────
+// ─── 3. Review (Opus 5.6) ─────────────────────────────────────────────────────
 
 const REVIEW_CONTRACT = [
   '# Cosa devi produrre',
@@ -877,6 +877,25 @@ const SUPERVISOR_CONTRACT = [
   `La risposta è UN oggetto JSON con due campi, in quest'ordine: \`summary\` — una o due frasi per l'utente, in seconda persona, sul report nel suo insieme — e \`findings\`, i punti dal più pesante: al massimo ${SUPERVISOR_MAX_FINDINGS}, quelli oltre vengono scartati.`,
 ].join('\n');
 
+/**
+ * The reading is two requests (owner, 2026-12-22: in one it took 253 of the function's 300 s, on data half the size of
+ * a real path's). Each half hunts its own kinds of mistake among the core's; the second reads the first's points.
+ */
+const SUPERVISOR_HALF: Record<1 | 2, string> = {
+  1: [
+    '# La tua metà: i conti e i fatti',
+    "La lettura è divisa in due richieste, e questa è la prima. Tra i generi di errore descritti sopra cerca questi: gli impegni che convivono contati come se uno sostituisse l'altro; le affermazioni senza il tempo o la cifra che le renderebbe verificabili; i fatti dati per certi che i dati non danno; il testo, la proposta strutturata, le sezioni e i blocchi dell'app che dicono cose diverse. Rifai i conti da cui il piano dipende.",
+    "Gli obiettivi scoperti, la destinazione del risparmio, le risposte dell'utente e i rischi taciuti li legge la seconda richiesta: non cercarli qui. `summary` riguarda i conti e i fatti.",
+    '',
+  ].join('\n'),
+  2: [
+    '# La tua metà: gli obiettivi e le scelte',
+    "La lettura è divisa in due richieste, e questa è la seconda. Tra i generi di errore descritti sopra cerca questi: un obiettivo o un acquisto senza importo o senza copertura alla sua data; la rata o il risparmio mandati dove nessun obiettivo chiede; una risposta o un vincolo dell'utente ignorati o contraddetti; un rischio concreto di questo piano che il report tace; e ciò che non rientra in nessun genere.",
+    "I conti e i fatti li ha già letti la prima richiesta: i suoi punti sono sotto «PUNTI GIÀ SEGNALATI». Non ripeterli e non rifare quei conti: usane le cifre. Se un punto nuovo dipende da uno di quelli, dillo con il suo codice. `summary` riguarda il report nel suo insieme e tiene conto anche di quei punti.",
+    '',
+  ].join('\n'),
+};
+
 const SUPERVISOR_RECHECK_CONTRACT = [
   '# La seconda lettura',
   "Hai già letto questo report una volta e hai segnalato dei punti; chi l'ha scritto lo ha riscritto su tua richiesta. Adesso leggi il report CORRETTO.",
@@ -915,11 +934,18 @@ function supervisorBody(context: string, report: string, blocks: SupervisorBlock
   ];
 }
 
-/** The first reading: the context the strategy read, the instruments, the app's blocks, the finished report. */
-export function buildSupervisorPrompt(context: string, report: string, blocks: SupervisorBlocks): AssistantPromptParts {
+/**
+ * A half of the first reading: the context the strategy read, the instruments, the app's blocks, the finished report —
+ * and, for the second half, the points of the first (`found`; absent for the first).
+ */
+export function buildSupervisorPrompt(context: string, report: string, blocks: SupervisorBlocks, found?: readonly SupervisorFinding[]): AssistantPromptParts {
   return {
-    system: `${SUPERVISOR_CORE}\n${SUPERVISOR_CONTRACT}`,
-    userContent: [...supervisorBody(context, report, blocks), 'Rileggi il report e scrivi i punti, come descritto.'].join('\n'),
+    system: `${SUPERVISOR_CORE}\n${SUPERVISOR_HALF[found ? 2 : 1]}\n${SUPERVISOR_CONTRACT}`,
+    userContent: [
+      ...supervisorBody(context, report, blocks),
+      ...(found ? ['--- PUNTI GIÀ SEGNALATI (dalla prima richiesta) ---', found.length > 0 ? describeCorrectionRequest(found) : 'Nessuno.', ''] : []),
+      'Rileggi il report per la tua metà e scrivi i punti, come descritto.',
+    ].join('\n'),
   };
 }
 
@@ -1038,7 +1064,7 @@ export function buildCorrectionPrompt(
   return { system: `${CONSULENTE_CORE}\n${REVIEW_CONTRACT}${CORRECTION_CONTRACT}`, userContent };
 }
 
-// ─── 4. The operating plan (Opus 5.5, 2026-11-19) ────────────────────────────
+// ─── 4. The operating plan (Opus 5.6, 2026-11-19) ────────────────────────────
 // The «Piano» stage translates the finished report into ONE structured object: the monthly inflow,
 // the months, a row per instrument by the KEY of the DATI PER IL PIANO OPERATIVO block, the review
 // month. The app checks it (`reconcileOperatingPlan`); the instalments stay the engine's.

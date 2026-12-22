@@ -63,6 +63,8 @@ export interface AIAnalysisDialogProps {
   returnFocusTo?: React.RefObject<HTMLElement | null>;
 }
 
+const CUT_REPORT_MESSAGE = 'Il report si è interrotto prima della fine. Clicca «Rigenera» per riprovare.';
+
 const TONE_DOT_CLASS: Record<VerdictTone, string> = {
   positive: 'text-positive',
   neutral: 'text-muted-foreground',
@@ -171,8 +173,9 @@ export function AIAnalysisDialog({
         }
       }
 
+      // The route closes every report on `[DONE]`: a stream that ends without it was cut by the platform.
       setLoading(false);
-      setStatus({ phase: 'success' });
+      setStatus({ phase: 'error', message: CUT_REPORT_MESSAGE });
     };
 
     try {

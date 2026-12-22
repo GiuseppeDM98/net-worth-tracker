@@ -8,8 +8,8 @@
 import { z } from 'zod';
 import type { SupervisorFinding, SupervisorSeverity } from '@/types/allocationAdvice';
 
-/** How many points a reading keeps; the ones past it are cut and logged. */
-export const SUPERVISOR_MAX_FINDINGS = 12;
+/** How many points each HALF of a reading keeps (12 for the whole one until 2026-12-22); the ones past it are cut and logged. */
+export const SUPERVISOR_MAX_FINDINGS = 6;
 /** How many NEW points the second reading may add to the first's. */
 export const SUPERVISOR_MAX_NEW_FINDINGS = 4;
 const TEXT_MAX = 700;
@@ -22,7 +22,7 @@ const findingShape = z.object({
   severity: z.enum(['lieve', 'medio', 'grave']),
 });
 
-/** First reading: `summary` first, so the model judges the whole before it lists. */
+/** A half of the first reading: `summary` first, so the model judges the whole before it lists. */
 export const supervisorAnswerSchema = z.object({ summary: z.string(), findings: z.array(findingShape) });
 
 /** Second reading: an outcome per point the correction was asked to fix, then what the correction itself broke. */
@@ -60,12 +60,15 @@ function readFindings(raw: unknown[], max: number, refused: string[]): Omit<Supe
   return kept.slice(0, max);
 }
 
-/** The first reading; null when the text is not the answer object. The ids «P1», «P2»… are the app's. */
-export function parseSupervisorAnswer(text: string): { summary: string; findings: SupervisorFinding[]; refused: string[] } | null {
+/**
+ * A half of the first reading; null when the text is not the answer object. The ids «P1», «P2»… are the app's:
+ * `firstCount`, how many points the half before holds, so the second's are numbered after them.
+ */
+export function parseSupervisorAnswer(text: string, firstCount = 0): { summary: string; findings: SupervisorFinding[]; refused: string[] } | null {
   const json = parseJsonObject(text);
   if (!json || !Array.isArray(json.findings)) return null;
   const refused: string[] = [];
-  const findings = readFindings(json.findings, SUPERVISOR_MAX_FINDINGS, refused).map((finding, index) => ({ id: `P${index + 1}`, ...finding }));
+  const findings = readFindings(json.findings, SUPERVISOR_MAX_FINDINGS, refused).map((finding, index) => ({ id: `P${firstCount + index + 1}`, ...finding }));
   return { summary: cut(json.summary), findings, refused };
 }
 

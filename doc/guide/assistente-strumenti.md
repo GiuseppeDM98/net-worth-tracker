@@ -59,9 +59,15 @@
   sent back as it is, three times at most. **The cap**: `ASSISTANT_TOOL_ROUNDS_MAX` = 8 rounds, or
   `ASSISTANT_TOOL_DEADLINE_MS` = 200 s from the first request (read when a request ENDS, against `maxDuration =
   300`); past either, the calls are answered «Limite di calcoli raggiunto…» as `is_error` for two closing requests,
-  then the loop stops — with no text written the answer is «*Non sono riuscito a chiudere i conti…*». **ONE `tools`
+  then the loop stops — with no text written the answer is «*Non sono riuscito a chiudere i conti…*». **A text that
+  ends on anything but `end_turn`** (a pause too many, the cap on the rounds, a reason unknown today) carries `INTERRUPTED_NOTICE`; `max_tokens`, and a refusal with no text, keep notices of their own, and on the
+  client a stream that ends without `done` is an interrupted answer (2026-12-22). **ONE `tools`
   list per answer**: never changed between rounds (the thinking blocks are bound to it); no `tool_choice`
-  (a 400 on Opus 5.5). Without a context the request is the single `create` of before.
+  (a 400 on Opus 5.6). Without a context the request is the single `create` of before.
+- **The web search is called directly** (`allowed_callers: ['direct']`, owner, 2026-12-22; Rendimenti's report too): by default
+  this tool runs inside code that filters its results, and on real calls four of those runs hung for 90 s each — one answer took
+  311 s, past the route's 300; directly, the same question took 16 s and Rendimenti's report 48 s instead of 149. The
+  Consulente keeps the filter: up to thirty searches a request, and none of its runs hung.
 - **The prompt**: `TOOLS_SECTION` («# Gli strumenti sui tuoi dati»), joined by `buildAssistantSystem` after
   `ANSWER_CONTRACT` — never in `ASSISTANT_SYSTEM_CORE`, which Registra and the emails read. Static: no date, no name.
 - **The status**: `onStatus('computing')` before the tools run, `'writing'` again at the text that follows; the

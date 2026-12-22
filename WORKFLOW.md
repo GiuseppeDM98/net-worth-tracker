@@ -204,7 +204,7 @@ changes from repo to repo and is the only part to rewrite when the tooling chang
 | --- | --- |
 | Collaudo count (first gate) | `node ~/.claude/processi-collaudo.mjs` — zero collaudo trees and forgotten services (the Firebase emulators, the Next `dev`/`start` server), or the gates do not start (§ 2) |
 | Types | `npx tsc --noEmit` |
-| Unit tests | `TZ=Europe/Rome npx vitest run` (or `npm test -- <file>`) |
+| Unit tests | `TZ=Europe/Rome npx vitest run`, then `TZ=UTC npx vitest run` (one area: `npm test -- <file>`). Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22) |
 | Lint | `npm run lint` (flat ESLint config, `eslint.config.mjs`) |
 | Build | `npm run build` |
 | Browser tests | `npm run test:e2e` (Playwright; needs Java ≥ 21 and the emulators up) — the whole suite once, last, with the documents done, on a production build it makes first when the code changed (since 2026-11-16), on four workers (since 2026-11-26); while working, the touched area's specs on `next dev`, one worker: `npx playwright test e2e/<area>` (Obligation 4, below) |
@@ -311,8 +311,10 @@ The why and the measures of each rule: `doc/guide/collaudo.md` § Obligation 4.
 
 - **Branches**: `develop` is the integration branch, `main` the default; a session branches off
   whatever is active (usually `develop`). **The owner's «ok» goes as far as `develop`** (2026-12-17): commit, push, PR,
-  merge commit, session branch deleted. `develop` → `main` is production, a PR the owner opens: after the
-  last spec of a series (2026-10-12), or spec by spec where its index says so, as `doc/esperienza/` does.
+  merge commit, session branch deleted. `develop` → `main` is production: **the session opens that PR and merges it,
+  after a yes of the owner that names `main`** (owner, 2026-12-22; a yes given beforehand, with the «ok», counts); after
+  the merge it waits for the deploy on Vercel and looks at the real site. When: after the last spec of a series
+  (2026-10-12), or spec by spec where its index says so, as `doc/esperienza/` does.
 - **The session that implements a spec deletes it**, in the same commit (2026-12-17): the lessons home, every pointer
   rewritten; **the LAST spec of a series takes its whole folder**. The full rule: the guide § Where things are recorded.
 - **The outcome of a verification**: `SESSION_NOTES.md` during the session (untracked, deleted by the documents step);

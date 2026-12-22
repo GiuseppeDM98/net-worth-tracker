@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe('the request', () => {
-  it('asks Sonnet 5.5 once, with the fallback, adaptive thinking, effort high, the format and no tools', async () => {
+  it('asks Sonnet 5.6 once, with the fallback, adaptive thinking, effort high, the format and no tools', async () => {
     const subject = review(2026, 400);
     streamMock.mockReturnValue({ finalMessage: () => Promise.resolve(message(JSON.stringify({ comments: [{ ref: 'b1', text: 'Una frase.' }] }))) });
     const comments = await requestBudgetReviewComments(subject);
@@ -76,7 +76,7 @@ describe('the request', () => {
       output_config: { effort: 'high', format: { type: 'json_schema' } },
       messages: [{ role: 'user', content: formatBudgetReviewForPrompt(subject) }],
     });
-    expect(BUDGET_REVIEW_MODEL).toBe('claude-sonnet-5-5');
+    expect(BUDGET_REVIEW_MODEL).toBe('claude-sonnet-5-6');
     expect(request.output_config.format.schema).toBeTruthy();
     expect(request).not.toHaveProperty('tools');
     expect(request).not.toHaveProperty('tool_choice');

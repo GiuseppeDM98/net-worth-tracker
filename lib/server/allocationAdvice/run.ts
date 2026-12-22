@@ -47,7 +47,7 @@ import {
   type ConsulentePromptParts,
   type SupervisorBlocks,
 } from './prompts';
-import { correctionDue, correctionPoints, describeCorrectionRevision, nextTailStage, pathCanCorrect, remediesDue, supervisorOf, supervisorStepRunning } from '@/lib/utils/adviceSupervisor';
+import { correctionDue, correctionPoints, describeCorrectionRevision, nextTailStage, pathCanCorrect, remediesDue, secondHalfDue, supervisorOf, supervisorStepRunning } from '@/lib/utils/adviceSupervisor';
 import { parseSupervisorAnswer, parseSupervisorRecheck, supervisorAnswerSchema, supervisorRecheckSchema } from '@/lib/utils/adviceSupervisorSchema';
 import { describeInnerWeightChange, innerWeightChanges } from '@/lib/utils/adviceInnerWeights';
 import { computeProposalExposure, planAppliedTargets } from '@/lib/utils/proposalExposure';
@@ -109,8 +109,8 @@ import { DAILY_BLOCK_DAYS, formatDailyBlockForPrompt } from '@/lib/utils/dailyBl
 
 /**
  * The Consulente's run (2026-10-20): the context, then the model calls in series — the
- * strategy on Opus 5.5, the instruments on Sonnet 5.5 with web search, the review on Opus 5.5
- * and, since 2026-11-19, the operating plan on Opus 5.5 — each persisted as soon as it lands, so a reload mid-run shows where the run is and a run
+ * strategy on Opus 5.6, the instruments on Sonnet 5.6 with web search, the review on Opus 5.6
+ * and, since 2026-11-19, the operating plan on Opus 5.6 — each persisted as soon as it lands, so a reload mid-run shows where the run is and a run
  * the platform cut leaves what it had reached. Each call is its OWN request from the client
  * (`runAllocationAdviceStage`): see the note above it.
  *
@@ -129,7 +129,7 @@ import { DAILY_BLOCK_DAYS, formatDailyBlockForPrompt } from '@/lib/utils/dailyBl
  * models opt into the server-side fallback (aiModels.ts).
  *
  * The interview (2026-11-08; doc/guide/consulente.md § The run) is a request of its own,
- * `runInterviewRound`: one call on Opus 5.5 that reads the strategy's context and answers a round
+ * `runInterviewRound`: one call on Opus 5.6 that reads the strategy's context and answers a round
  * of questions as a structured output. It never enters `runAllocationAdviceStage` and writes
  * nothing — the rounds live in the browser's draft until the strategy's body carries them.
  */
@@ -141,7 +141,7 @@ import { DAILY_BLOCK_DAYS, formatDailyBlockForPrompt } from '@/lib/utils/dailyBl
 export const ALLOCATION_ADVICE_MAX_TOKENS = 32000;
 /** The diagnosis is prose with no structure to close: the same budget, most of it reasoning. */
 export const ALLOCATION_ADVICE_DIAGNOSIS_MAX_TOKENS = 32000;
-/** The supervisor's two readings: a list of points, and the reasoning of a model whose thinking is always on. */
+/** The supervisor's readings, each half of the first included: a list of points, and the reasoning of a model whose thinking is always on. */
 export const ALLOCATION_ADVICE_SUPERVISOR_MAX_TOKENS = 32000;
 /** An interview round is a note and at most four questions: half the strategy's budget, most of it reasoning. */
 export const ALLOCATION_ADVICE_INTERVIEW_MAX_TOKENS = 16000;
@@ -720,7 +720,7 @@ async function runReview(document: AllocationAdviceDocument, onStage: (stage: Al
 
 /**
  * «Chiedi una modifica» (2026-10-20): the review again, on the same strategy and instruments,
- * with the previous report and every request so far — a couple of minutes on Opus 5.5 instead
+ * with the previous report and every request so far — a couple of minutes on Opus 5.6 instead
  * of a whole new run. The report and its proposal are replaced; the requests stay on the document.
  */
 async function runRevise(document: AllocationAdviceDocument, request: string, interview: AllocationAdviceInterview | null, onStage: (stage: AllocationAdviceStage) => void, now: Date): Promise<void> {
@@ -762,7 +762,7 @@ async function runRevise(document: AllocationAdviceDocument, request: string, in
   await writeHead(document, 'review', { report: document.report, revisions: document.revisions, revisionInterview: document.revisionInterview, status: 'ready', operatingPlan: null, supervisor: null });
 }
 
-// ─── The supervisor, three requests of their own (2026-12-08) ──────────────────
+// ─── The supervisor, requests of their own (2026-12-08) ────────────────────────
 //
 // Like the plan they write their OWN status (`document.supervisor`) and nothing of the document's: never
 // `enterStage`, never `status`, `stage`, `error`, never `updatedAt`. The one exception is the correction
@@ -773,6 +773,9 @@ async function runRevise(document: AllocationAdviceDocument, request: string, in
 const SUPERVISOR_NO_REPORT = "Non c'è un report finito da far rileggere. Avvia la ricerca.";
 const SUPERVISOR_UNREADABLE = 'Il supervisore non ha scritto una lettura leggibile. Premi «Fai rileggere il report»: di norma la seconda volta rientra.';
 const SUPERVISOR_UNEXPECTED = 'La lettura del supervisore si è interrotta per un errore imprevisto. Premi «Fai rileggere il report».';
+const SECOND_HALF_NOT_DUE = 'Non c\'è una rilettura da completare su questo report.';
+const SECOND_HALF_UNREADABLE = 'Il supervisore non ha scritto una lettura leggibile.';
+const SECOND_HALF_UNEXPECTED = 'La lettura si è interrotta per un errore imprevisto.';
 const SUPERVISOR_BUSY = 'Il supervisore sta ancora lavorando su questo report: attendi che finisca, poi riprova.';
 const CORRECTION_NOT_DUE = "Su questo report non c'è una correzione da fare.";
 const REMEDIES_UNREADABLE = 'La verifica dei punti non ha prodotto un testo: resta il report di prima, con i punti segnalati.';
@@ -832,7 +835,7 @@ async function readSupervisorMaterial(document: AllocationAdviceDocument, propos
   };
 }
 
-/** The first reading: the points on the finished report. Every reading starts clean — the correction and the second reading of one before go. */
+/** The first half of the first reading (2026-12-22): the sums and the facts. Every reading starts clean — the correction and the second reading of one before go. */
 async function runSupervisor(document: AllocationAdviceDocument, onStage: (stage: AllocationAdviceStage) => void, now: Date): Promise<void> {
   const { report, instruments } = document;
   if ((document.status !== 'ready' && document.status !== 'applied') || !report?.proposal || !instruments) {
@@ -849,6 +852,7 @@ async function runSupervisor(document: AllocationAdviceDocument, onStage: (stage
     reportFinishedAt: report.finishedAt,
     // An applied report is never rewritten behind the settings it wrote.
     canCorrect: document.status === 'ready' && pathCanCorrect(document),
+    second: null,
     remedies: null,
     correction: null,
     recheck: null,
@@ -871,6 +875,42 @@ async function runSupervisor(document: AllocationAdviceDocument, onStage: (stage
     const message = tailFailure(error, 'supervisor', SUPERVISOR_UNEXPECTED);
     await patchSupervisor(document, { status: 'failed', error: message, ...base, finishedAt: new Date() });
     throw new AllocationAdviceStageError('supervisor', message, true);
+  }
+}
+
+/**
+ * The reading's second half (2026-12-22): the goals and the choices, with the first half's points under its eyes. Its
+ * points join them, its summary replaces the first's; a half that fails leaves the first standing, to be asked again.
+ */
+async function runSupervisorSecond(document: AllocationAdviceDocument, onStage: (stage: AllocationAdviceStage) => void, now: Date): Promise<void> {
+  const { report, instruments } = document;
+  const supervisor = supervisorOf(document);
+  if (!supervisor || !secondHalfDue(document) || !report?.proposal || !instruments) throw new AllocationAdviceStageError('supervisor2', SECOND_HALF_NOT_DUE, false);
+  const { context, blocks } = await readSupervisorMaterial(document, report.proposal, instruments, now);
+  const step: SupervisorStep = { status: 'running', error: null, model: null, startedAt: now, finishedAt: null };
+  await claimStep('supervisor2', document, { ...supervisor, second: step }, (live) => secondHalfDue(live) && !supervisorStepRunning(live, now.getTime()));
+  onStage('supervisor2');
+  try {
+    const answer = await callModel('supervisor2', {
+      model: ALLOCATION_ADVICE_SUPERVISOR_MODEL,
+      effort: ALLOCATION_ADVICE_SUPERVISOR_EFFORT,
+      format: SUPERVISOR_FORMAT,
+      maxTokens: ALLOCATION_ADVICE_SUPERVISOR_MAX_TOKENS,
+      prompt: buildSupervisorPrompt(context, withBlock(report.markdown, ALLOCATION_PROPOSAL_BLOCK, report.proposal), blocks, supervisor.findings),
+    });
+    const parsed = parseSupervisorAnswer(answer.text, supervisor.findings.length);
+    if (!parsed) throw new AllocationAdviceStageError('supervisor2', SECOND_HALF_UNREADABLE, true);
+    for (const reason of parsed.refused) console.warn('[consulente] supervisor point refused', reason);
+    await patchSupervisor(document, {
+      ...supervisor,
+      summary: parsed.summary || supervisor.summary,
+      findings: [...supervisor.findings, ...parsed.findings],
+      second: { ...step, status: 'ready', model: answer.model, finishedAt: new Date(), usage: answer.usage },
+    });
+  } catch (error) {
+    const message = tailFailure(error, 'supervisor2', SECOND_HALF_UNEXPECTED);
+    await patchSupervisor(document, { ...supervisor, second: { ...step, status: 'failed', error: message, finishedAt: new Date() } });
+    throw new AllocationAdviceStageError('supervisor2', message, true);
   }
 }
 
@@ -1143,7 +1183,7 @@ export interface RunInterviewRoundArgs {
  * One round of the interview: reads the document (`getAllocationAdviceAdmin`, null for a
  * first-time user — the plan in force, or the report a revision is about) and, for a new path, the
  * archive (`readPreviousPaths`, 2026-11-08), builds the strategy's
- * context, calls Opus 5.5 with `interviewRoundSchema` as the structured output and hands the
+ * context, calls Opus 5.6 with `interviewRoundSchema` as the structured output and hands the
  * round to `onRound`. It never writes: no `setAllocationAdviceAdmin`, no
  * `patchAllocationAdviceAdmin`, no `enterStage` — the rounds live in the browser's draft until
  * the strategy's body carries them (no server draft of the interview, 2026-11-01). A failure rejects with an
@@ -1189,7 +1229,7 @@ export async function runInterviewRound({ userId, answers, previousRounds, revis
  * Runs ONE stage for `userId`: the diagnosis creates the document from `answers`, the others
  * continue the persisted one; `revise` reruns the review on a finished report with `request`. Resolves with the document as it stands after the stage; rejects
  * with an `AllocationAdviceStageError` after persisting the failure (stage, words, retryable) — on the document
- * for the head's stages and `revise`, on its own status for a tail's (the supervisor's three, the plan).
+ * for the head's stages and `revise`, on its own status for a tail's (the supervisor's five, the plan).
  */
 export async function runAllocationAdviceStage({ userId, stage, answers, document: given, request, interview = null, onStage, now = new Date() }: RunAllocationAdviceStageArgs): Promise<AllocationAdviceDocument> {
   let document: AllocationAdviceDocument;
@@ -1243,7 +1283,7 @@ export async function runAllocationAdviceStage({ userId, stage, answers, documen
   // A step of the supervisor going in another request (a reload leaves the page free): no revision, no other
   // reading starts beside it — two requests would each write the report from their own copy. Refused before
   // the `try`: the document is not touched.
-  if ((stage === 'revise' || stage === 'supervisor' || stage === 'recheck' || stage === 'plan') && supervisorStepRunning(document, now.getTime())) {
+  if ((stage === 'revise' || stage === 'supervisor' || stage === 'supervisor2' || stage === 'recheck' || stage === 'plan') && supervisorStepRunning(document, now.getTime())) {
     throw new AllocationAdviceStageError(documentStageOf(stage), SUPERVISOR_BUSY, true);
   }
 
@@ -1255,6 +1295,7 @@ export async function runAllocationAdviceStage({ userId, stage, answers, documen
     else if (stage === 'instruments2') await runInstruments(document, 2, onStage, now);
     else if (stage === 'review') await runReview(document, onStage, now);
     else if (stage === 'supervisor') await runSupervisor(document, onStage, now);
+    else if (stage === 'supervisor2') await runSupervisorSecond(document, onStage, now);
     else if (stage === 'remedies') await runRemedies(document, onStage, now);
     else if (stage === 'correction') await runCorrection(document, onStage, now);
     else if (stage === 'recheck') await runRecheck(document, onStage, now);
@@ -1284,7 +1325,7 @@ export async function runAllocationAdviceStage({ userId, stage, answers, documen
 
 /**
  * Every stage in sequence, for a caller with no ceiling on its time: the head to the report, then the tail as
- * the document asks it (`nextTailStage`) — the supervisor, the two halves of its correction and its second
+ * the document asks it (`nextTailStage`) — the two halves of the supervisor's reading, the two halves of its correction and its second
  * reading when a point calls them, the plan. A tail's failure never fails the run.
  */
 export async function runAllocationAdvice({ userId, answers, onStage, now = new Date() }: RunAllocationAdviceArgs): Promise<AllocationAdviceDocument> {

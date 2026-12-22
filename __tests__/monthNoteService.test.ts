@@ -20,7 +20,7 @@ vi.mock('@/lib/server/monthNoteStore', () => ({ writeMonthNote: mocks.writeMonth
 import { completeMarketFact, createMarketFactLookup, writeMonthNoteFor } from '@/lib/server/monthNoteService';
 
 const NOW = new Date('2027-01-01T21:30:00Z');
-const PROSE = { text: 'Il rogito ha pesato più di tutto.', model: 'claude-sonnet-5-5' };
+const PROSE = { text: 'Il rogito ha pesato più di tutto.', model: 'claude-sonnet-5-6' };
 const FACT = { text: 'le borse sono scese con i nuovi dazi', sourceUrl: 'https://www.cnbc.com/x', sourceDomain: 'cnbc.com' };
 const marketFact = vi.fn();
 const run = (options: { isLastAttempt?: boolean; comesBack?: boolean; dryRun?: boolean } = {}) =>
