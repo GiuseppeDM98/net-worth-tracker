@@ -179,7 +179,7 @@ component (in the module) only draws its model. The slot is 64px high (`COLOR_TH
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run (WORKFLOW.md § 2):
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run (WORKFLOW.md § 2):
 `npm run perf:build`, `npm run perf:serve`, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200`
 — no route more than 0.3 KB gz above the starting commit (the estimate; a ceiling that would be crossed follows
 doc/guide/velocita.md § Il ratchet e il tetto alzato); the costume's module is a chunk no route loads first; the root CSS grows by this costume's blocks only
@@ -258,7 +258,7 @@ il selettore da `costumi/cyberpunk.piece.ts.txt` (§ 4.4, § 4.5) con U2, U3 e U
 muove (§ 4.6) con gli altri test U del § 6; poi X1 e X2, la misura del § 7.A, il confronto col comp
 del § 7.C, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e la riga 64 di
 doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
-di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC. Il
+di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC. Il
 codice è già scritto nei file del dossier: copialo, non riscriverlo; un valore che ti sembra
 sbagliato me lo dici, non lo ritocchi.
 

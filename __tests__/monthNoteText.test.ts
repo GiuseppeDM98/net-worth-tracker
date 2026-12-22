@@ -137,7 +137,7 @@ describe('the market fact kept', () => {
     ['down', 'Wall Street calò per i timori sui nuovi dazi'],
     ['down', 'le borse sono scese tra i timori di una recessione americana'],
     // Two good clauses of the real calls of 2026-12-22, dropped until then: «tra il» was not listed, and 111 characters were one too many.
-    ['down', "le borse sono scese tra il caso Huang in Nvidia e i dubbi sulla tenuta del boom dell'intelligenza artificiale"],
+    ['down', "le borse sono scese tra il caso Ghiro in Nvidia e i dubbi sulla tenuta del boom dell'intelligenza artificiale"],
     ['down', "le borse sono scese tra i timori sull'intelligenza artificiale e lo scandalo che ha coinvolto il capo di Nvidia"],
     ['up', 'le borse sono salite tra la tregua sui dazi e i conti delle grandi banche'],
     // A word of time inside a cause is no stretch of the month.

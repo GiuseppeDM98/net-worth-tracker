@@ -24,6 +24,7 @@ import type { GrowthDrivers } from '@/lib/utils/growthDrivers';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
 import type { DriverLedgerRow } from '@/lib/utils/storicoNarrative';
+import type { MonthNoteView } from '@/lib/utils/monthNoteView';
 
 export interface PeriodMonth {
   year: number;
@@ -208,6 +209,8 @@ export interface EvolutionPoint extends PeriodMonth {
   date: string;
   totalNetWorth: number;
   note?: string;
+  /** The note the app wrote on this month; absent for a month it never annotated. */
+  monthNote?: MonthNoteView;
   /** Change against the previous CALENDAR month; `null` on the first point or after a gap. */
   delta: number | null;
 }
@@ -220,6 +223,17 @@ export function withMonthDeltas<T extends PeriodMonth & { totalNetWorth: number 
     // Change against the previous CALENDAR month: null on the first point and after a gap.
     const delta = previous && monthSpan(previous, point) === 1 ? point.totalNetWorth - previous.totalNetWorth : null;
     return { ...point, delta };
+  });
+}
+
+/** The points with the app's month notes attached by (year, month). */
+export function withMonthNotes(points: readonly EvolutionPoint[], views: readonly MonthNoteView[]): EvolutionPoint[] {
+  // The same array with nothing to add: a new one would cut the curve's entrance short.
+  if (views.length === 0) return points as EvolutionPoint[];
+  const byMonth = new Map(views.map((view) => [`${view.year}-${view.month}`, view]));
+  return points.map((point) => {
+    const monthNote = byMonth.get(`${point.year}-${point.month}`);
+    return monthNote ? { ...point, monthNote } : point;
   });
 }
 

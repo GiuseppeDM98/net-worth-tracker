@@ -285,7 +285,7 @@ browser half off. Build-time.»
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf` — every route within 0.3 KB gz
 of its figure on `develop`; a route that sat within those tenths of its ceiling follows doc/guide/velocita.md § Il
 ratchet e il tetto alzato (up to 1 KB gz the ceiling rises with its `raisedBy` and the register's row, beyond that

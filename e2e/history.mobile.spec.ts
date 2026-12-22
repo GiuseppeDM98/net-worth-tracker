@@ -19,6 +19,7 @@
 
 import { test, expect } from '@playwright/test';
 import { atRest } from './atRest';
+import { plantMonthNote } from './storicoMonthNote';
 
 test('Storico non scorre in orizzontale a 390px, Dettaglio aperto', async ({ page }) => {
   await page.goto('/dashboard/history', { waitUntil: 'load' });
@@ -71,4 +72,51 @@ test('a 390px «Seleziona tutti» ha 44px di area e le esportazioni vengono DOPO
   });
   expect(order.exportTop).not.toBeNull();
   expect(order.exportTop!).toBeGreaterThan(order.lastTileTop!);
+});
+
+test.describe('the app note on a month, at 390px', () => {
+  let planted: Awaited<ReturnType<typeof plantMonthNote>>;
+  test.beforeAll(async () => {
+    planted = await plantMonthNote({ withUserNote: true });
+  });
+  test.afterAll(async () => {
+    await planted.remove();
+  });
+
+  test('both legend entries stay on the sub-eyebrow’s line and the row opens a drawer', async ({ page }) => {
+    await page.goto('/dashboard/history', { waitUntil: 'load' });
+    const evoluzione = page.getByRole('region', { name: 'Evoluzione del patrimonio' });
+    await expect(evoluzione.getByText("nota dell'AI")).toBeVisible({ timeout: 60_000 });
+    await expect(evoluzione.getByText('con nota')).toBeVisible();
+    await atRest(page);
+
+    // Every ring is painted first, then the user's dots: a ring of the next month must not cover a dot.
+    const marks = await evoluzione.locator('circle[data-month-note-ring], circle[fill="var(--warning-foreground)"]').evaluateAll((circles) => circles.map((c) => (c.hasAttribute('data-month-note-ring') ? 'ring' : 'dot')));
+    expect(marks).toContain('dot');
+    expect(marks.lastIndexOf('ring')).toBeLessThan(marks.indexOf('dot'));
+
+    const line = await evoluzione.evaluate((tile) => {
+      const eyebrow = Array.from(tile.querySelectorAll('p')).find((p) => p.textContent?.startsWith('Andamento'))!;
+      const row = eyebrow.parentElement!;
+      const box = eyebrow.getBoundingClientRect();
+      const entries = Array.from(row.querySelectorAll(':scope > span > span')).map((s) => s.getBoundingClientRect());
+      return {
+        entries: entries.length,
+        inside: entries.every((e) => e.top >= box.top - 2 && e.top < box.bottom),
+        rowHeight: row.getBoundingClientRect().height,
+        entryHeight: entries[0].height,
+        overflow: document.querySelector('main')!.scrollWidth - document.querySelector('main')!.clientWidth,
+      };
+    });
+    expect(line.entries).toBe(2);
+    expect(line.inside, 'the legend sits on the sub-eyebrow’s line').toBe(true);
+    expect(line.rowHeight).toBeLessThan(line.entryHeight * 2);
+    expect(line.overflow).toBe(0);
+
+    await page.getByRole('button', { name: /^Dettaglio/ }).click();
+    const row = page.getByRole('button', { name: /^Nota dell'AI su / });
+    await row.scrollIntoViewIfNeeded();
+    await row.click();
+    await expect(page.locator('[data-vaul-drawer]')).toContainText('Storico ·');
+  });
 });

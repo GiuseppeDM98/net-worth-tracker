@@ -274,7 +274,7 @@ service worker», that calls it; the mobile spec is untouched (the manifest does
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite under the three zones, `npx knip`,
+A. Invariance: `npx tsc --noEmit`, `npm run lint`, the whole Vitest suite twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`,
 `npx playwright test e2e/shell.boot`, `npm run build` (the route `/manifest.webmanifest` is listed), then
 `npm run perf:budget` on that build (no raised ceiling), `grep -rn "favicon/" app components lib public` empty. B. The
 icons, with a throwaway Playwright script (deleted in G) that draws `icon-maskable-512.png` under a circular mask of
@@ -299,8 +299,8 @@ of B and E are removed.
 
 ## 8. Putting it into service
 
-No rule, no index, no migration, no environment variable. With the commit in `develop`, the owner opens the PR
-`develop` → `main`. An app installed BEFORE this deploy keeps the name and the icon the browser gave it then: it
+No rule, no index, no migration, no environment variable. With the commit in `develop`, the session opens the PR `develop` → `main` and merges it after a yes of the owner
+that names `main` (WORKFLOW.md § 3). An app installed BEFORE this deploy keeps the name and the icon the browser gave it then: it
 is removed and installed again to take the new ones.
 
 ## 9. Documentation
@@ -368,7 +368,7 @@ volta e committi i PNG), app/manifest.ts (§ 4.1; U1, U2), i metadati del layout
 cancellazioni e i commenti (§ 4.4), il test della shell (§ 4.5; X1, X2), i documenti del § 9 —
 PRODUCT.md nello stesso commit, la voce di DESIGN.md aggiunta A MANO — e la riga 21 di
 doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua mutazione prima
-di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e sotto TZ=UTC.
+di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e sotto TZ=UTC.
 
 Nessun modello si chiama in questa sessione.
 

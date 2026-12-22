@@ -375,7 +375,7 @@ the seasonal layers' switch through `ColorThemeContext`, on the account».
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:serve`,
 `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` — no route more than 0.3 KB gz of
 JavaScript above the starting commit (before and after in the session's notes);
@@ -459,7 +459,7 @@ mese (§ 4.3) con U3; la lettura (§ 4.4) con U5; Aspetto (§ 4.5) con U4; l'hel
 X2 e X2b; poi il censimento e i budget (X3), la misura del § 7.A, l'anno in striscia e le tre
 mezzanotti del § 7.C, il primo paint del § 7.E, i documenti del § 9 (DESIGN.md a mano, prima/dopo) e
 la riga 70 di doc/esperienza/README.md § 6 a `merged`. OGNI test del § 6 va visto rosso con la sua
-mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome, nel fuso della macchina e
+mutazione prima di tenerlo; l'intera suite gira sotto TZ=Europe/Rome e
 sotto TZ=UTC.
 
 Nessun modello si chiama in questa sessione.

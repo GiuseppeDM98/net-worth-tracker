@@ -47,6 +47,8 @@ import {
   describeMonthBreakdown,
   describeMonthlyDrivers,
   describeNotes,
+  describeMonthNoteLegend,
+  describeMonthNoteRow,
   describePreviousMonthShort,
   describeEmptySelection,
   describeStoricoHeader,
@@ -651,6 +653,34 @@ describe('Dettaglio readings', () => {
     expect(plain(describeNotes(4, 83, { year: 2025, month: 2 }))).toBe("4 note su 83 rilevazioni; l'ultima a febbraio 2025.");
     expect(plain(describeNotes(1, 83, { year: 2024, month: 3 }))).toBe('Una nota su 83 rilevazioni, a marzo 2024.');
     expect(plain(describeNotes(0, 83, null))).toBe('Nessuna nota: segna qui un evento che spiega un salto del grafico.');
+  });
+});
+
+describe('the app notes on Storico', () => {
+  const view = (origin: 'ai' | 'app', accented: boolean) => ({ origin, accented });
+
+  it('should count the app notes beside the user ones', () => {
+    expect(plain(describeNotes(0, 83, null, 0))).toBe('Nessuna nota: segna qui un evento che spiega un salto del grafico.');
+    expect(plain(describeNotes(0, 83, null, 1))).toBe("Nessuna nota tua; una nota dell'app su 83 rilevazioni.");
+    expect(plain(describeNotes(0, 83, null, 3))).toBe("Nessuna nota tua; 3 note dell'app su 83 rilevazioni.");
+    expect(plain(describeNotes(4, 83, { year: 2025, month: 2 }, 2))).toBe("4 note su 83 rilevazioni; l'ultima a febbraio 2025. L'app ne ha scritte 2.");
+    expect(plain(describeNotes(1, 83, { year: 2024, month: 3 }, 1))).toBe("Una nota su 83 rilevazioni, a marzo 2024. L'app ne ha scritta una.");
+  });
+
+  it('should claim no ratio when a noted month has no snapshot', () => {
+    expect(plain(describeNotes(0, 2, null, 1, false))).toBe("Nessuna nota tua; l'app ne ha scritta una.");
+    expect(plain(describeNotes(0, 2, null, 3, false))).toBe("Nessuna nota tua; l'app ne ha scritte 3.");
+  });
+
+  it('should give one legend entry per ink of ring', () => {
+    expect(describeMonthNoteLegend([])).toEqual([]);
+    expect(describeMonthNoteLegend([view('ai', true)])).toEqual([{ label: "nota dell'AI", accented: true }]);
+    expect(describeMonthNoteLegend([view('ai', true), view('ai', false)])).toEqual([{ label: "nota dell'AI", accented: true }, { label: 'nota riscritta', accented: false }]);
+    expect(describeMonthNoteLegend([view('app', false), view('ai', false)])).toEqual([{ label: "nota dell'app", accented: false }]);
+  });
+
+  it('should name a row by the note origin and its headline', () => {
+    expect(describeMonthNoteRow({ origin: 'ai', period: 'Novembre 2024', headline: 'Titolo.' })).toBe("Nota dell'AI su novembre 2024: Titolo.");
   });
 });
 

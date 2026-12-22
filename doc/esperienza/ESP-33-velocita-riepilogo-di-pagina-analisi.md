@@ -297,7 +297,7 @@ with `--summary=`; index § 7, C27) into its new folder; the copy deletes `anali
 
 ## 7. Verification (WORKFLOW.md § 2)
 
-A. `npx tsc --noEmit`, `npm run lint`, Vitest under the three zones, `npx knip`, `npm run build`. As a long run
+A. `npx tsc --noEmit`, `npm run lint`, Vitest twice, under `TZ=Europe/Rome` and under `TZ=UTC`, `npx knip`, `npm run build`. As a long run
 (WORKFLOW.md § 2): `npm run perf:build`, `npm run perf:budget -- --dist=.next-perf`, emulators + `perf:serve` +
 `e2e:seed:census` + `--step=seed`, then with the measure's script `--step=times --runs=3
 --profiles=4g-lento,4g-buono --scenarios=primo,secondo --surfaces=analisi,panoramica --summary=stale
