@@ -189,6 +189,18 @@ test.describe('Hall of Fame', () => {
     await page.keyboard.press('Escape');
   });
 
+  /** The twin of the phone's test: under the mouse the ring's column is held by a slot of its own width on the other rows. */
+  test('keeps the figures of a ranking in one column beside a marker, under the mouse', async ({ page }) => {
+    await openPage(page);
+    const record = page.getByRole('region', { name: 'Record del patrimonio' });
+    await expect(record.locator('[data-month-note-marker="2024-11"]')).toBeAttached();
+    const rights = await record.getByRole('listitem').evaluateAll((rows) =>
+      rows.map((row) => Math.round(row.querySelector('span.font-mono.text-right')!.getBoundingClientRect().right)),
+    );
+    expect(rights.length).toBeGreaterThan(1);
+    expect(new Set(rights).size).toBe(1);
+  });
+
   /**
    * The phone composition leaves 1440 alone (since 2026-10-10): no row trigger in the
    * grid (the «Dettaglio» has its own `aria-expanded`), the strip and «Il resto della pagina» not

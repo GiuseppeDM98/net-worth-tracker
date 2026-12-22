@@ -115,7 +115,7 @@ The app **is** locally runnable; there is no fallback to declare.
   one of the fourteen projects of `playwright.config.ts` (SETUP.md § What it covers; the full table in
   doc/guide/e2e-playwright.md). A throwaway spec
   must match that project's `testMatch` to be collected, and must be deleted at the end.
-- **Automated suites are yours to run, always**: `npx tsc --noEmit`, `TZ=Europe/Rome npx vitest run`
+- **Automated suites are yours to run, always**: `npx tsc --noEmit`, Vitest twice (`TZ=Europe/Rome` and `TZ=UTC`)
   and `npx playwright test`. **Playwright runs in two levels** (2026-11-13, decided by the agent on the owner's
   delegation after that day's measures: a whole run 18,2 min, an area 1–4 min; 11,8 min on the production build since
   2026-11-16 — doc/guide/e2e-suite.md § The suite's speed): while working, the specs of the area touched, in every project that collects them (each guide's

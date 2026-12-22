@@ -618,8 +618,9 @@ export async function generateEmailAiComment(
         thinking: { type: 'adaptive' },
         output_config: { effort: 'high' },
         // Macro context is the only thing the search is for (the system core scopes it to
-        // market movements), so the preference that governs it governs the tool. The version
-        // with dynamic filtering, as on the assistant and Rendimenti's analysis (2026-10-12).
+        // market movements), so the preference that governs it governs the tool. Called
+        // directly, as on the assistant and Rendimenti's analysis (2026-12-22): through the code that filters the results
+        // a run can hang for 90 s, and on 1 January two emails share one call's 300 s.
         ...(preferences.includeMacroContext
           ? {
               tools: [
@@ -627,6 +628,7 @@ export async function generateEmailAiComment(
                   type: 'web_search_20260209',
                   name: 'web_search',
                   max_uses: 3,
+                  allowed_callers: ['direct'],
                 } satisfies Anthropic.Beta.BetaWebSearchTool20260209,
               ],
             }

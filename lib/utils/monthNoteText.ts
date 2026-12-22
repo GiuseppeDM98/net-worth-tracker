@@ -15,7 +15,9 @@ export const MONTH_NOTE_MAX_SENTENCES = 3;
 /** Thinking and text together, as the monthly email and the spending review. */
 export const MONTH_NOTE_MAX_TOKENS = 16000;
 export const MARKET_FACT_MIN_CHARS = 15;
-export const MARKET_FACT_MAX_CHARS = 110;
+/** What the model is asked, and what is kept: a clause a few letters past the request is a good one (2026-12-22). */
+export const MARKET_FACT_ASKED_MAX_CHARS = 110;
+export const MARKET_FACT_MAX_CHARS = 120;
 export const MARKET_FACT_MAX_SEARCHES = 2;
 export const MARKET_FACT_NONE = 'NESSUNO';
 /** The shares must have made at least this part of a market jolt for the press's word on the stock markets to fit it. */
@@ -57,7 +59,10 @@ const SAID = {
 // another month, or names its source: the nouns alone («dopo il calo dell'inflazione») may follow, they are a cause's.
 const TURN = "ma|mentre|scors[aoie]|archivi\\p{L}*|brillant\\p{L}*|seguit[aei]|wall street|piazza affari|nasdaq|bors[ae]|mercati|mercato azionario|rally|bilancio|giorno|resto|tornat[aeio]|e (?:(?:affondat|precipitat|scivolat|arretrat|crollat|calat|volat|schizzat|balzat|rimbalzat|cresciut|risalit|ridisces)[aei]|cedut[aei])|listin[oi]|indici|però|poi|prima|fino|finché|salvo|tranne|tuttavia|invece|avvio|finale|chiu[ds]\\p{L}*|finit[aeio]|(?:inizio|metà|fine) (?:del )?mese|secondo|come (?:riporta|scrive|riferisce)\\p{L}*|fonte|ansa|cnbc|euronews|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|percentual\\p{L}*|un (?:terzo|quarto|quinto|decimo)";
 // What may follow the verb: its measure, then the cause. «Hanno perso il timore dei dazi» opens as a fall and is none.
-const GOES_ON = /^(?:,? (?:(?:le |parte delle )?perdite|(?:il )?terreno(?: perduto)?|quota|\p{L}+mente|(?:i guadagni )?(?:di inizio |dell['’])anno|(?:più che )?da (?:\p{L}+ ){0,3}anni|(?:dai|ai) (?:record|massimi|minimi)(?: storici)?(?: da \p{L}+)?))?,? (?:dopo|tra (?:i|gli|le)|in risposta|spint[aei]|trainat[aei]|per|con|sotto|grazie|complic[ei]|a causa|a seguito|in seguito|in scia|sulla scia|in attesa|nel timore|nell['’]attesa|su(?:i|gli|l|lla|lle))(?!\p{L})|^ sull['’]/iu;
+/** «tra la seconda e la terza settimana»: a stretch of the month, which «È il mese in cui …» would tell as the month (2026-12-22). */
+const MONTH_POINT = "(?:il |lo |la |i |gli |le |l['’])?(?:prim[aeio]|second[ao]|terz[ao]|quart[ao]|ultim[aeio]|penultim[ao]|metà|inizio|fine|(?:lune|marte|mercole|giove|vener)d[ìi]|sabato|domenica|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|tredici|quattordici|quindici|sedici|diciassette|diciotto|diciannove|vent\\p{L}*|trent\\p{L}*)";
+const PART_OF_MONTH = new RegExp(`(?<!\\p{L})[tf]ra ${MONTH_POINT}(?: \\p{L}+){0,2} ed? ${MONTH_POINT}(?!\\p{L})`, 'iu');
+const GOES_ON = /^(?:,? (?:(?:le |parte delle )?perdite|(?:il )?terreno(?: perduto)?|quota|\p{L}+mente|(?:i guadagni )?(?:di inizio |dell['’])anno|(?:più che )?da (?:\p{L}+ ){0,3}anni|(?:dai|ai) (?:record|massimi|minimi)(?: storici)?(?: da \p{L}+)?))?,? (?:dopo|tra (?:il|lo|la|l|i|gli|le)|in risposta|spint[aei]|trainat[aei]|per|con|sotto|grazie|complic[ei]|a causa|a seguito|in seguito|in scia|sulla scia|in attesa|nel timore|nell['’]attesa|su(?:i|gli|l|lla|lle))(?!\p{L})|^ sull['’]/iu;
 const TURNS = {
   down: new RegExp(`(?<!\\p{L})(?:${TURN}|(?<!dai )massim[io]|riguadagn\\p{L}*|(?:ri)?sal(?:it|ir|end|gon)\\p{L}*|rimbalz\\p{L}*|recuper\\p{L}*|balz\\p{L}*|guadagn(?:at|and|ar)\\p{L}*|ripres[aeio]|ripart\\p{L}*|positiv\\p{L}*|in (?:\\p{L}+ )?(?:rialzo|verde|crescita)|${VERBS.up})(?!\\p{L})`, 'iu'),
   up: new RegExp(`(?<!\\p{L})(?:${TURN}|(?<!dai )minim[io]|(?:ri)?(?:di)?s(?:ces|cend)\\p{L}*|croll(?:at|and|ar)\\p{L}*|cal(?:at|and|ar)\\p{L}*|cadut\\p{L}*|perdend\\p{L}*|perder\\p{L}*|negativ\\p{L}*|in (?:\\p{L}+ )?(?:calo|ribasso|rosso|perdita)|${VERBS.down})(?!\\p{L})`, 'iu'),
@@ -83,7 +88,7 @@ Regole:
 
 export const MARKET_FACT_SYSTEM = `Cerca sul web che cosa hanno scritto agenzie e giornali finanziari sui mercati azionari mondiali in un mese dato.
 
-Rispondi con UNA sola proposizione in italiano che completi la frase «È il mese in cui …»: senza punto finale, tra ${MARKET_FACT_MIN_CHARS} e ${MARKET_FACT_MAX_CHARS} caratteri, senza cifre. Dice come sono andate le borse e l'evento a cui la stampa le ha accostate, per esempio: «le borse sono scese dopo l'annuncio di nuovi dazi americani». Non parlare di chi legge né del suo portafoglio. Scrivi la proposizione appoggiandoti a una fonte che hai trovato. Nella riga sotto scrivi soltanto l'indirizzo completo di quella fonte, copiato dai risultati della ricerca.
+Rispondi con UNA sola proposizione in italiano che completi la frase «È il mese in cui …»: senza punto finale, tra ${MARKET_FACT_MIN_CHARS} e ${MARKET_FACT_ASKED_MAX_CHARS} caratteri, senza cifre. Dice come sono andate le borse e l'evento a cui la stampa le ha accostate, per esempio: «le borse sono scese dopo l'annuncio di nuovi dazi americani». Non parlare di chi legge né del suo portafoglio. Scrivi la proposizione appoggiandoti a una fonte che hai trovato. Nella riga sotto scrivi soltanto l'indirizzo completo di quella fonte, copiato dai risultati della ricerca.
 
 Se le fonti non indicano un evento chiaro per quel mese, rispondi solo: ${MARKET_FACT_NONE}`;
 
@@ -197,7 +202,7 @@ function saysTheMarketsWent(direction: 'down' | 'up', text: string): boolean {
   const opening = text.match(SAID[direction])?.[0];
   if (opening === undefined) return false;
   const rest = text.slice(opening.length);
-  return GOES_ON.test(rest) && !TURNS[direction].test(rest) && !LEFT_HANGING.test(rest);
+  return GOES_ON.test(rest) && !PART_OF_MONTH.test(rest) && !TURNS[direction].test(rest) && !LEFT_HANGING.test(rest);
 }
 
 /**

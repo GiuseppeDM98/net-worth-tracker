@@ -1279,7 +1279,7 @@ describe('the supervisor, its second reading and the correction it asks', () => 
     expect(text).toContain("NOTA: la ricerca non ha prodotto un blocco strutturato valido; c'è solo il suo testo.");
     expect(text.indexOf('BLOCCO-ESPOSIZIONE')).toBeLessThan(text.indexOf('--- IL REPORT DA RILEGGERE ---'));
     expect(text.indexOf('BLOCCO-QUOTAZIONI')).toBeLessThan(text.indexOf('--- IL REPORT DA RILEGGERE ---'));
-    expect(text.endsWith('--- IL REPORT DA RILEGGERE ---\nIL REPORT\n\nRileggi il report e scrivi i punti, come descritto.')).toBe(true);
+    expect(text.endsWith('--- IL REPORT DA RILEGGERE ---\nIL REPORT\n\nRileggi il report per la tua metà e scrivi i punti, come descritto.')).toBe(true);
     // The strategy's text and the diagnosis argue for the mistake: no slot for them.
     expect(text).not.toContain('STRATEGIA PROPOSTA');
     expect(text).not.toContain('LA DIAGNOSI');
@@ -1311,8 +1311,25 @@ describe('the supervisor, its second reading and the correction it asks', () => 
     // The first real reading (the mirror, 2026-12-08) flagged the ceiling the Consulente's core hands the author:
     // the supervisor has the same fact, so the figure the app gave is never a point.
     expect(system).toContain("Un fatto che l'app ha dato all'autore: il tetto ordinario di deduzione dei contributi a un fondo pensione è di €5.300 l'anno dal 2026 (€5.164,57 fino al 2025)");
-    expect(system).toContain('al massimo 12, quelli oltre vengono scartati');
+    expect(system).toContain('al massimo 6, quelli oltre vengono scartati');
     expect(system).toContain('un report senza punti è una risposta buona quanto una lista');
+  });
+
+  // Owner, 2026-12-22: the reading in two requests. Between them the halves name every kind of the list, each once.
+  // Mutation: the second half without the first's points — it would say them again.
+  it('is read in two halves, each on its own kinds of mistake, the second with the points of the first', () => {
+    const first = buildSupervisorPrompt('C', 'R', BLOCKS);
+    const second = buildSupervisorPrompt('C', 'R', BLOCKS, POINTS);
+    expect(first.system).toContain('# La tua metà: i conti e i fatti');
+    expect(first.userContent).not.toContain('PUNTI GIÀ SEGNALATI');
+    expect(second.system).toContain('# La tua metà: gli obiettivi e le scelte');
+    expect(second.system).not.toContain('# La tua metà: i conti e i fatti');
+    expect(second.userContent).toContain('--- PUNTI GIÀ SEGNALATI (dalla prima richiesta) ---\nP1 (grave) — Le due rate convivono.');
+    expect(buildSupervisorPrompt('C', 'R', BLOCKS, []).userContent).toContain('--- PUNTI GIÀ SEGNALATI (dalla prima richiesta) ---\nNessuno.');
+    for (const kind of ['impegni che convivono', 'senza il tempo o la cifra', 'fatti dati per certi', 'la proposta strutturata']) expect(first.system.split('# La tua metà')[1], kind).toContain(kind);
+    for (const kind of ['senza copertura', 'dove nessun obiettivo chiede', 'ignorati o contraddetti', 'che il report tace', 'non rientra in nessun genere']) expect(second.system.split('# La tua metà')[1], kind).toContain(kind);
+    // The second reading, on the corrected report, is one request on every kind.
+    expect(buildSupervisorRecheckPrompt('C', 'R', POINTS, BLOCKS).system).not.toContain('# La tua metà');
   });
 
   it('the second reading carries the corrected report and the points sent to correction, and is told there is no other correction', () => {

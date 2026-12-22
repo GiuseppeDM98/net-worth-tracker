@@ -30,7 +30,7 @@ vi.mock('@/lib/firebase/admin', () => {
 import { readMonthNote, settleMarketFact, withdrawMonthNote, writeMonthNote } from '@/lib/server/monthNoteStore';
 
 const NOTE: MonthNote = {
-  userId: 'u1', year: 2026, month: 12, origin: 'ai', text: 'Il notaio ha pesato.', marketFact: null, model: 'claude-sonnet-5-5',
+  userId: 'u1', year: 2026, month: 12, origin: 'ai', text: 'Il notaio ha pesato.', marketFact: null, model: 'claude-sonnet-5-6',
   facts: { year: 2026, month: 12, netWorth: { start: 100000, end: 90000, delta: -10000 }, shocks: [], purchases: [], parts: { savings: -10000, market: 0, taxes: 0, pension: 0, debtPrincipal: 0, properties: 0, unexplained: 0 } },
   writtenAt: new Date('2027-01-01T21:00:00Z'),
 };

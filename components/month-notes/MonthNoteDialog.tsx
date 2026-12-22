@@ -41,7 +41,7 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
   const [busy, setBusy] = useState(false);
   // A removal told as failed whose outcome is unknown: it outlives `failure`, which «Modifica» clears.
   const [hasUnsettledRemoval, setHasUnsettledRemoval] = useState(false);
-  const [clicked, setClicked] = useState<'close' | 'remove' | null>(null);
+  const [clicked, setClicked] = useState<'close' | 'remove' | 'edit' | null>(null);
   const [lastView, setLastView] = useState(view);
   const [wasOpen, setWasOpen] = useState(open);
 
@@ -79,19 +79,19 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
   };
 
   /**
-   * The second click of a double one that began elsewhere, on «Annulla» above all: the reading footer has just taken its
-   * place, with «Rimuovi» under the pointer on a desktop and «Chiudi» under the finger on a phone. One that began on
+   * The second click of a double one that began elsewhere, on «Annulla» or «Salva»: the reading footer has just taken its
+   * place, with «Rimuovi» or «Modifica» under the pointer on a desktop and «Chiudi» under the finger on a phone. One that began on
    * the same button is a retry, unless the window is already leaving: its buttons take clicks to the end of the exit.
    */
-  const isStrayClick = (event: MouseEvent<HTMLButtonElement>, target: 'close' | 'remove') => {
+  const isStrayClick = (event: MouseEvent<HTMLButtonElement>, target: 'close' | 'remove' | 'edit') => {
     if (!open) return true;
     if (event.detail > 1) return clicked !== target;
     setClicked(target);
     return false;
   };
 
-  const startEditing = () => {
-    if (!open) return;
+  const startEditing = (event: MouseEvent<HTMLButtonElement>) => {
+    if (isStrayClick(event, 'edit')) return;
     // Seeded here and not only at the opening: a reread may have brought another member's text meanwhile.
     setText(seed);
     setStartedFrom(seed);
@@ -111,6 +111,8 @@ export function MonthNoteDialog({ open, onOpenChange, view, seed, context, actio
     setFailure(null);
     try {
       await actions.edit(periodKey, text);
+      // The note is there, with this text: the removal told as failed had not landed, and its «Annulla» is owed no more.
+      setHasUnsettledRemoval(false);
       setMode('reading');
       toast.success('Nota salvata');
     } catch (error) {

@@ -231,7 +231,7 @@ async function seedMonthNotes(): Promise<void> {
     },
     text: 'I mercati hanno spinto il mese più del risparmio, che è rimasto nella norma.',
     marketFact: { text: 'le borse sono salite dopo le elezioni americane', sourceUrl: 'https://www.cnbc.com/markets/', sourceDomain: 'cnbc.com' },
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     writtenAt: new Date(Date.UTC(2024, 11, 1, 11)),
   });
   await months.doc('2023-05').set({

@@ -66,7 +66,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 1. The series is `doc/esperienza/`, `ESP-NN`, in the form of `doc/dati/`.
 2. `websocket-driver` `<0.8.3` (two high) is registered in `doc/guide/dipendenze.md`; its cure is a later session's,
    with a waiver. No upgrade here. (Cured on 2026-12-07, 0.8.3: the audit reads 32 again.)
-3. The series reaches `main` spec by spec (a PR `develop` → `main` the owner opens after each spec's merge).
+3. The series reaches `main` spec by spec (a PR `develop` → `main` after each spec's merge, opened and merged by the session on the owner's yes that names `main` since 2026-12-22).
 4. No progress bar on GitHub: no milestone, no issue, no badge, no «Closes #N»; the progress is § 6 of this file.
 59. Order: Primi passi → the budget review → the AI's note → the short verdicts → the installable app → Velocità →
     the themes → the screenshots. Amended by 82: ESP-22 (the green base) runs before everything.
@@ -136,7 +136,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 
 **Point 6 — the yearly budget review** (ESP-05…09)
 26. The review lives in a CONVERSATION OF THE ASSISTENTE (mode «Revisione budget», a card per budget: Conferma /
-    Modifica / Ignora; the numbers by code, Sonnet 5.5 writes the words behind a filter). Without the AI and in the
+    Modifica / Ignora; the numbers by code, Sonnet 5.6 writes the words behind a filter). Without the AI and in the
     demo there is no review.
 27. The monthly amount: the lowest multiple of 10 € respected in ≥ 75% of the months, the median quoted as «mese
     tipico»; a proposal only if it moves ≥ 20 € and ≥ 15%; none with fewer than six recorded months.
@@ -393,7 +393,7 @@ below name the ones a later spec, a contract of § 7 or a guide meets.
 | --- | --- |
 | 01–04 | The browser test is a simulated payload plus a throwaway emulator user; `PathCard` unchanged; the 22 choices of the jury's list, the `localStorage` closing (decision 9) and the tile's full-width row (ESP-03) excepted; Rendimenti's and Hall of Fame's link to Storico only on an account with fewer than two snapshots. |
 | 05–09 | The invites only with an expense budget; «Non ora» per browser and on the tile only; `?revisione=budget` sends once; the review's system prompt is its own; `reviewedYear` is written by the SERVER; `useBudgetConfig` never seeds from the cache; the E2E clock stopped on 15 January 2026. A change of a budget's period counts as «il budget di oggi» too (it extends decision 35); a new budget's period is read on the months with spending; a card whose budget cannot be read has a state of its own, with «Riprova»; the email's line is a tile of its own in the yearly email, never in the monthly. |
-| 10–14 | |Δ| ≥ 10% is not a trigger; `MONTH_NOTE_MODEL` (Sonnet 5.5), plain text; the model writes no figure (a validator); after three failed tries the note keeps the code's headline under «Rilevato dall'app»; NO per-account switch («Rimuovi» is the switch); no web tool when the main driver is a property. A property that went to zero is `sold` only when a transfer left it, and a row of the previous snapshot with no asset today blocks the property and the unexplained jolt; a note's name follows its origin; a write is a patch of the cached list plus an invalidation; with the AI off the routes answer 403; the words of decision 130. |
+| 10–14 | |Δ| ≥ 10% is not a trigger; `MONTH_NOTE_MODEL` (Sonnet 5.6 since 2026-12-22), plain text; the model writes no figure (a validator); after three failed tries the note keeps the code's headline under «Rilevato dall'app»; NO per-account switch («Rimuovi» is the switch); no web tool when the main driver is a property. A property that went to zero is `sold` only when a transfer left it, and a row of the previous snapshot with no asset today blocks the property and the unexplained jolt; a note's name follows its origin; a write is a patch of the cached list plus an invalidation; with the AI off the routes answer 403; the words of decision 130. |
 | 15 | `verdictHeight` enters `mobile:budget` as a zero-tolerance ceiling, recorded at today's values before any builder changes; the loading skeleton unchanged. The premise of decision 22 was overturned while writing: the scope line is 12–13px already. |
 | 16 | The rule of decision 17 is applied by the PAGE (`composeClosedVerdict`), never by the builder; «a figure» is a `mono` segment holding a digit that is not a bare year; a lead holding a `binding` segment is never dropped while the model has no binding line; the contract is checked on recorded data only; «Il perché» is always named. |
 | 17–20 | The principle of decision 24 — at 1440 the punctuation only, words and order identical — covers every cut the rule requires: Obiettivi («; » → «. », ESP-19) and Storico («: il mese migliore» → «. Il mese migliore», ESP-20). ESP-17: the sale's line never names the instrument, a tax of zero keeps its line, Patrimonio's first sentence always stays, the orphans' line names up to two, Allocazione's `restLabel`. ESP-20: `titleOnlyRestLabel` (C26), Hall of Fame's labels included; «i numeri» on the four FIRE tabs; the composer acts on a measured absence too; the wiring held by a source scan, call by call. |
@@ -492,7 +492,7 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 10 | The AI's note, the rule (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-19; the owner's check in production done on 2026-12-20 |
 | 11 | The AI's note, written (`git log -- doc/esperienza`) | Opus 5.5 · medium | L | merged on 2026-12-20 · in production: the rules and the PR `develop` → `main` done (closed on 2026-12-21) · owed, the owner's: on 1 January 2027 after 23:00, the Vercel log of `/api/cron/month-notes`: one line `[cron] month-notes 2026-12: notes { written, quiet, skipped, errors, left }`, errors and left at 0 |
 | 12 | The AI's note, read and changed (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-21, with the three fixes of its control reading · in production: the PR `develop` → `main` the same day (no rule, no index, no migration; nothing on a page calls the route until 13) |
-| 13 | The AI's note on Hall of Fame (spec retired: `git log -- doc/esperienza/ESP-13-nota-ai-hall-of-fame.md`) | Sonnet 5.5 · medium | M | unita il 2026-12-21; the route's ceiling raised to 637 KB gz with the owner's ok (the dialog stays a static import) |
+| 13 | The AI's note on Hall of Fame (spec retired: `git log -- doc/esperienza/ESP-13-nota-ai-hall-of-fame.md`) | Sonnet 5.5 · medium | M | unita il 2026-12-21, **in produzione dal 2026-12-22**; la prova sul telefono vero non si fa (owner, 2026-12-22): ciò che emerge si vede in produzione; the route's ceiling raised to 637 KB gz with the owner's ok (the dialog stays a static import) |
 | 14 | [The AI's note on Storico](ESP-14-nota-ai-storico.md) | Sonnet 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 17 rilievi, 1 decisione |
 | 15 | [The verdict's drawing on a phone](ESP-15-verdetti-disegno.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 10 rilievi, 1 decisione |
 | 16 | [The closed verdict's contract](ESP-16-verdetti-contratto.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 9 rilievi, 0 decisioni |
@@ -636,7 +636,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
    --serve-url=http://localhost:3200`. A spec's «≤ N KB» is its estimate: the ceilings follow
    `doc/guide/velocita.md` § Il ratchet e il tetto alzato (up to 1 KB gz a ceiling rises unasked, with `raisedBy` and its row in
    the register; beyond, the session stops).
-9. **Tests**: Vitest green under `Europe/Rome`, the machine's zone and `TZ=UTC`; every test of a spec's § 6 is seen
+9. **Tests**: Vitest green twice, under `TZ=Europe/Rome` and under `TZ=UTC`; every test of a spec's § 6 is seen
    red once with its mutation; date fixtures at noon.
 10. **Documents**: tracked documents in English (Italian for quoted UI text, page names, the owner's words, the
     prompt). CLAUDE.md stays an index; while the series runs it may pass 20.000 characters (decision 113): every
@@ -649,8 +649,8 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
     agents that did not write it, moves its rules, files and blind spots into the guides and deletes it, all in one
     commit on the owner's one «ok»; the session after implements the following spec. The last spec deletes the
     folder. The three sessions of § 5 that split a guide run between two implementations.
-14. **`develop` → `main` after EVERY spec** (decision 3): once a spec is merged into `develop`, the owner opens the PR
-    `develop` → `main`. The checks on the owner's production account follow that merge; until they are done they stay in
+14. **`develop` → `main` after EVERY spec** (decision 3): once a spec is merged into `develop`, the session opens and merges the
+    PR `develop` → `main` on the owner's yes that names `main` (2026-12-22, WORKFLOW.md § 3). The checks on the owner's production account follow that merge; until they are done they stay in
     the spec's row of § 6.
 15. **Velocità** (the owner's rules of point 2): measure before touching; a ceiling goes down only with a measure;
     every spec carries its before (the photograph), its expected after and its bound, and measures the after

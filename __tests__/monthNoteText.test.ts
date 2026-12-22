@@ -136,6 +136,15 @@ describe('the market fact kept', () => {
     ['down', 'le borse hanno ceduto i guadagni di inizio anno per i timori sui dazi'],
     ['down', 'Wall Street calò per i timori sui nuovi dazi'],
     ['down', 'le borse sono scese tra i timori di una recessione americana'],
+    // Two good clauses of the real calls of 2026-12-22, dropped until then: «tra il» was not listed, and 111 characters were one too many.
+    ['down', "le borse sono scese tra il caso Huang in Nvidia e i dubbi sulla tenuta del boom dell'intelligenza artificiale"],
+    ['down', "le borse sono scese tra i timori sull'intelligenza artificiale e lo scandalo che ha coinvolto il capo di Nvidia"],
+    ['up', 'le borse sono salite tra la tregua sui dazi e i conti delle grandi banche'],
+    // A word of time inside a cause is no stretch of the month.
+    ['up', 'le borse sono salite tra la tregua e la settimana delle trimestrali'],
+    ['down', 'le borse sono scese tra i primi segnali di recessione americana'],
+    ['down', 'le borse sono scese tra la fine della tregua e i nuovi dazi'],
+    ['up', "le borse sono salite tra l'accordo sui dazi e i conti delle grandi banche"],
     ['down', 'le borse sono scese per le tensioni commerciali tra Cina e Stati Uniti'],
     ['down', 'le borse sono scese per i timori su inflazione e crescita'],
     ['down', "le borse sono scese dai massimi storici dopo l'annuncio dei dazi"],
@@ -244,6 +253,13 @@ describe('the market fact kept', () => {
     'le borse sono scese di un quinto dopo i nuovi dazi',
     "le borse sono scese dopo l'annuncio di",
     'le borse mondiali sono scese',
+    // Red with PART_OF_MONTH dropped: a stretch of the month told as the month.
+    'le borse sono scese tra la seconda e la terza settimana per i nuovi dazi',
+    'le borse sono salite tra il dieci e il venti del mese per i tagli dei tassi',
+    'le borse sono scese tra il primo e il quindici per i nuovi dazi',
+    'le borse sono scese per i dazi fra la seconda e la terza settimana',
+    'le borse sono scese per i dazi tra lunedì e venerdì',
+    'le borse sono scese tra i primi e gli ultimi giorni per i nuovi dazi',
     'le borse sono scese per i nuovi dazi, come riporta ANSA',
     'le borse sono scese per i nuovi dazi - ANSA',
   ])('in any other form is refused both ways: %s', (clause) => {
@@ -256,7 +272,7 @@ describe('the market fact kept', () => {
     ['the word for none with a full stop', `${MARKET_FACT_NONE}.`],
     ['nothing', null],
     ['14 characters', 'a'.repeat(MARKET_FACT_MIN_CHARS - 1)],
-    ['111 characters', 'a'.repeat(MARKET_FACT_MAX_CHARS + 1)],
+    ['121 characters', `le borse sono scese per ${'a'.repeat(MARKET_FACT_MAX_CHARS + 1 - 24)}`],
     ['a digit', 'le borse sono scese del 9 per cento con i dazi'],
     ['Markdown', 'le borse sono **scese** con i nuovi dazi'],
     ['the reader', 'le borse sono scese e il tuo portafoglio con loro'],

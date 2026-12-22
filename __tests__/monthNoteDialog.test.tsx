@@ -352,6 +352,29 @@ describe('removing', () => {
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('ignores the second click of a double one on «Salva», and takes a new «Modifica»', async () => {
+    render(<Host note={monthNoteOf()} />);
+    await press('Modifica');
+    type('Un testo mio.');
+    await act(async () => { fireEvent.click(button('Salva'), { detail: 1 }); });
+    await act(async () => { fireEvent.click(button('Modifica'), { detail: 2 }); });
+    expect(screen.queryByLabelText('Testo della nota')).toBeNull();
+    await act(async () => { fireEvent.click(button('Modifica'), { detail: 1 }); });
+    expect(field()).toBeTruthy();
+  });
+
+  it('owes no «Annulla» for a removal told as failed once a save went through', async () => {
+    actions.remove.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { rerender } = render(<Host note={monthNoteOf()} />);
+    await press('Rimuovi');
+    await press('Modifica');
+    type('Un testo mio.');
+    await press('Salva');
+    rerender(<Host note={null} />);
+    await press('Chiudi');
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   it('ignores the second click of a double one on «Annulla»', async () => {
     actions.remove.mockRejectedValueOnce(new Error('x'));
     render(<Host note={monthNoteOf()} />);

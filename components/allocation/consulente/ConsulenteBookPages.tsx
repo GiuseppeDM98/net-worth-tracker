@@ -497,7 +497,7 @@ export function supervisorPieces(input: SupervisorBookInput, carry: { disabled: 
             ))}
           </ul>
         ) : (
-          model.summary !== null && <p className="mt-2 text-[13px] leading-[1.45] text-foreground">{SUPERVISOR_COPY.noFindings}</p>
+          model.noFindings && <p className="mt-2 text-[13px] leading-[1.45] text-foreground">{SUPERVISOR_COPY.noFindings}</p>
         )}
         {carry && model.action && <p className="mt-4 border-t border-border pt-3.5 text-[12px] leading-[1.45] text-muted-foreground">{model.action.note}</p>}
       </div>

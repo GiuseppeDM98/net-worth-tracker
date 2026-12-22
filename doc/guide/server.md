@@ -29,7 +29,7 @@
   (2026-11-29, one cron per email family in its own hour), `/api/cron/month-notes` at `0 21 * * *` (2026-12-20, the AI's
   note on a month's jolts, no email: doc/guide/nota-ai.md). All but the dividends' routes declare
   `export const maxDuration = 300;`, read from their SOURCE by the test (importing a cron route drags its whole module
-  graph). The snapshot cron sends no email since that day. **A new cron is written in four places** (2026-11-29):
+  graph); so do the four routes whose model call, on a request of the user's, can take minutes (2026-12-22, the same test). The snapshot cron sends no email since that day. **A new cron is written in four places** (2026-11-29):
   `vercel.json` with its test, README.md § Deployment, SETUP.md § Step 5 (the JSON and its list) and DOCKER.md § Cron
   Jobs (the three options) — no gate reads the last two, and both fell behind twice (2026-11-28, 2026-11-29).
 - **Validation**: `lib/server/validation.ts` owns the reusable schemas and `parseOr400` — never cast with `as { … }`

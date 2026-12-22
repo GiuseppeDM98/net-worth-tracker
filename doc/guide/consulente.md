@@ -45,13 +45,13 @@
   `runInterviewRound`, which persists nothing; the OBBLIGAZIONI block and the previous paths read beside the
   context, 2026-11-08, the PIANO DI ACCUMULO block too since 2026-11-12), `accumulationPlan.ts` (Admin, its read), `store.ts` (Admin, `allocationAdvice/{uid}` and the archive `allocationAdvice/{uid}/history`);
   `lib/utils/allocationAdviceBonds.ts` (pure: which holdings are the bond part, which cost a profile read, the block);
-  `app/api/allocation-advice/run/route.ts` (SSE, `maxDuration = 300`, 12 model requests an hour per warm instance:
-  interview rounds, strategy, revise, plan), `applied/route.ts`.
+  `app/api/allocation-advice/run/route.ts` (SSE, `maxDuration = 300`, 60 model requests an hour per warm instance,
+  every one counted), `applied/route.ts`.
 - **Client**: `lib/services/allocationAdviceService.ts` (the read under the rules), `lib/hooks/useAllocationAdvice.ts`
   (`queryKeys.allocationAdvice.all`), `lib/services/assetService.ts → updateAssetAllocationRole` (the ONLY field
   «Applica» touches on an asset), `firestore.rules` (`read: canAccess`, `write: false`).
-- **Models**: `lib/constants/aiModels.ts` → `ALLOCATION_ADVICE_STRATEGY_MODEL` (Opus 5.5: the interview, the
-  strategy, the review, the operating plan) and `ALLOCATION_ADVICE_INSTRUMENTS_MODEL` (Sonnet 5.5).
+- **Models**: `lib/constants/aiModels.ts` → `ALLOCATION_ADVICE_STRATEGY_MODEL` (Opus 5.6: the interview, the
+  strategy, the review, the operating plan) and `ALLOCATION_ADVICE_INSTRUMENTS_MODEL` (Sonnet 5.6).
 - **Suites to run after a change here**: `questionSet`, `allocationAdviceInterview`, `allocationAdviceProposal`, `allocationAdviceBook`,
   `allocationAdviceDraft`, `allocationAdviceDocument`, `allocationAdviceBonds`, `allocationAdviceApply`, `allocationAdviceNarrative`,
   `allocationAdviceHandoff`, `targetInstruments`, `instrumentMatch`, `proposalExposure`,
@@ -120,7 +120,7 @@
 ## The run
 
 - **The requests of a path, in order** (2026-12-08): `diagnosis → strategy → explanation → instruments → instruments2 → review` —
-  the HEAD, which moves the document and whose failure is the path's — then `supervisor → [remedies → correction →
+  the HEAD, which moves the document and whose failure is the path's — then `supervisor → supervisor2 → [remedies → correction →
   recheck] → plan`, the TAIL on the finished report, each on a status of its own and never failing the run
   (doc/guide/consulente-supervisore.md; the plan, 2026-11-19: doc/guide/consulente-piano.md). A request is named
   after the row it lights.
@@ -146,8 +146,8 @@
   (owner, 2026-12-08): the diagnosis answers in prose and the numbers with a structured format, and a changed
   `output_config.format` invalidates the cache — a breakpoint would only add the write's premium. The effort is
   NOT lowered to make a call fit (owner, 2026-12-08: «puntiamo alla massima qualità», one path a year): a stage
-  too long for its request is split. **Opus 5.5's fast mode is a lever nobody pulled**: it would shorten every
-  Opus stage at a higher price per token, and is not in the code. Nor is a task budget
+  too long for its request is split. **Opus's fast mode is a lever nobody pulled**, and since
+  2026-12-22 not one here: the Claude API serves it on Opus 5.5 and not on 5.6 (docs read that day). Nor is a task budget
   (`output_config.task_budget`): it would make a stage fit by trimming it.
 - **The search is two requests** (owner, 2026-12-08): `instruments` and `instruments2`, half of the sub-targets
   each (`instrumentSleeveHalves`), 30 web searches each (`ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES`; at 20 in one
@@ -181,8 +181,8 @@
   when the path was three calls: 7,1 minutes in all — strategy 2,6, instruments 2,7, review 1,7 — and a report of ~11 000 characters; the measures of 2026-12-08 are in § The measures below): the context is the YTD bundle
   of the Assistente (`buildAssistantYtdContext` + `formatBundleForPrompt`, portfolio block included) and the
   CASHFLOW 12 MESI block, read beside it before the strategy stage (2026-11), and the PIANO DI ACCUMULO block (below); the strategy
-  on Opus 5.5 (effort `medium`, `max_tokens` 32 000, no tool); the instruments on Sonnet 5.5 (effort `high`) with
-  `web_search_20260209` (`max_uses` 30 per request, `ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES`); the review on Opus 5.5. Every call's
+  on Opus 5.6 (effort `medium`, `max_tokens` 32 000, no tool); the instruments on Sonnet 5.6 (effort `high`) with
+  `web_search_20260209` (`max_uses` 30 per request, `ALLOCATION_ADVICE_WEB_SEARCH_MAX_USES`); the review on Opus 5.6. Every call's
   `usage` (tokens in and out, web searches, seconds) is saved on the object its stage writes (`AllocationAdviceUsage`,
   2026-12-08): the measures read it, no page shows it. Each call is a stream read to the
   end by the SDK's accumulator (`beta.messages.stream(...).finalMessage()`): `stop_reason` and the model that
@@ -192,8 +192,8 @@
   on the server side) is resumed by sending the paused response back as an assistant message, up to
   `ALLOCATION_ADVICE_MAX_CONTINUATIONS` times, with the texts joined (2026-10-23; before, the pause failed the stage).
 - **The run says how long a stage usually takes** (2026-11-07): each row of `StageRows` prints
-  `STAGE_COPY[stage].detail` and «di solito ~N min» (`STAGE_TYPICAL_MINUTES`, from § The measures: 2 for every
-  stage but the second half of the search, 1, and the supervisor's first reading, 3; nothing for the context); the active row adds the
+  `STAGE_COPY[stage].detail` and «di solito ~N min» (`STAGE_TYPICAL_MINUTES`, from § The measures, the path on the 5.6 models: 1 for every
+  stage but the second half of the search, 2, and each half of the supervisor's reading, 3; nothing for the context); the active row adds the
   elapsed time («m:ss», `aria-hidden`, from `stageStartedAt`, stamped by `useConsulenteRun` at every `stage` event)
   and the accent on its frame; a failed run marks the stages before `resumeFrom` done and that one failed
   (`runStageStates`). `PathRail` in run mode fills one segment per stage when it becomes active: stage status, never
@@ -338,7 +338,7 @@
   must be turned on in Vercel → Settings → Functions), and the third run on the mirror lasted 396 s in one request,
   with the strategy alone at 210 s. So `runAllocationAdviceStage` runs ONE stage (`AllocationAdviceRunStage`: `diagnosis`,
   which creates the document from the answers and includes the context · `strategy` · `instruments` · `instruments2` ·
-  `review` · `supervisor` · `remedies` · `correction` · `recheck` · `plan`, which read the persisted document —
+  `review` · `supervisor` · `supervisor2` · `remedies` · `correction` · `recheck` · `plan`, which read the persisted document —
   `document` passed in memory by the whole run, read from the store by the route — plus `revise`) and the route
   (`maxDuration = 300`, body `{ userId, stage, answers?, request?, interview?, revision? }`, the rate limit counts
   EVERY model request — the interview rounds and each stage: 60 an hour per warm instance, owner 2026-12-08) streams
@@ -373,7 +373,30 @@
 
 ## The measures
 
-One real path on the mirror, 2026-12-08, the three-request strategy, Opus 5.5 at effort `medium`, the supervisor on
+**On the 5.6 models** (2026-12-22): one path on an INVENTED account, whose context is about half a real one's, so a real
+path may take longer. Opus 5.6 at effort `medium`, Sonnet 5.6 and Fable 5.2 at `high`; the list prices are the 5.5 ones:
+
+| Request | Model | Seconds | Tokens in / out | Cost |
+|---|---|---|---|---|
+| `diagnosis` | Opus 5.6 | 81 | 12,5k / 10,0k | 0,25 $ |
+| `strategy` | Opus 5.6 | 58 | 23,6k / 7,1k | 0,24 $ |
+| `explanation` | Opus 5.6 | 53 | 24,0k / 6,7k | 0,23 $ |
+| `instruments` | Sonnet 5.6, 11 searches | 68 | 131,9k / 10,2k | 0,48 $ |
+| `instruments2` | Sonnet 5.6, 12 searches | 115 | 244,9k / 16,8k | 0,78 $ |
+| `review` | Opus 5.6 | 89 | 27,1k / 12,5k | 0,36 $ |
+| `supervisor` | Fable 5.2 | 191 | 29,1k / 19,2k | 1,00 $ |
+| `supervisor2` | Fable 5.2 | 173 | 31,1k / 17,1k | 0,93 $ |
+| `remedies` | Opus 5.6 | 52 | 43,6k / 6,5k | 0,30 $ |
+| `correction` | Opus 5.6 | 82 | 50,2k / 12,6k | 0,45 $ |
+| `recheck` | Fable 5.2 | 52 | 31,8k / 5,2k | 0,46 $ |
+| `plan` | Opus 5.6 | 36 | 23,2k / 4,1k | 0,17 $ |
+
+- **The supervisor whole, in one request**, on the same report: 253 s, 28,6k / 25,2k, 1,24 $, four points. In two halves
+  (owner, 2026-12-22) nine, two of the `medio` ones new: the longest request is 191 s of 300, for 0,69 $ more a path. The
+  two halves were read on the report before its correction; `remedies`, `correction` and `recheck` follow the whole reading.
+- **A path**: nine requests, about 14 minutes and 4,4 $; twelve with the correction, about 18 minutes and 5,7 $. An interview round 20 s.
+
+**On the 5.5 models**, one real path on the mirror, 2026-12-08, the three-request strategy, Opus 5.5 at effort `medium`, the supervisor on
 Fable 5.2 at `high`. Seconds, tokens in and out, the cost at the list price (Fable 5.2 8/40 $ per million tokens,
 Opus 5.5 4/20, Sonnet 5.5 2/10, a web search 0,01 $):
 
@@ -397,7 +420,7 @@ Opus 5.5 4/20, Sonnet 5.5 2/10, a web search 0,01 $):
 - **A path it corrects, with the second reading**: eleven requests, about 21 minutes, about 6,8 $.
 - **Before** (the path of production, 2026-12-08): four requests, about 10 minutes, the strategy alone 4,4 — and cut
   at 32 000 tokens. No `usage` was saved then: about 2–2,5 $ by the same prices.
-- **Every request ends well inside its 300 s**: the longest is the supervisor's first reading, 179 s; the ceiling
+- **Every request ended inside its 300 s**: the longest was the supervisor's reading, 179 s; the ceiling
   of tokens out (32 000) is used for a little more than half (18,5k, the correction).
 - **The interview is not in the table**: up to three requests of about half a minute each, before the path.
 - The figures come from `usage` on each stage's object (`AllocationAdviceUsage`, with `textChars`): a new measure
@@ -423,7 +446,7 @@ Opus 5.5 4/20, Sonnet 5.5 2/10, a web search 0,01 $):
   `stage: 'revise'` with `request` (1–1000 characters; one round of questions about it first, «Salta le domande»
   available; the round and the revise each take a slot; the round stored as `revisionInterview`, printed by
   `buildRevisionPrompt` after the requests and shown under the last request — 2026-11-01); `runRevise` requires a
-  finished report, re-enters `stage: 'review'`, calls Opus 5.5 with `buildRevisionPrompt` — strategy and instruments
+  finished report, re-enters `stage: 'review'`, calls Opus 5.6 with `buildRevisionPrompt` — strategy and instruments
   with the blocks put back, the previous report, ALL the requests in order (the last is the new one), the review's
   contract plus the section «La tua richiesta», ALWAYS written since 2026-12-03 (what changed, or why not) — and replaces
   `report` (revised proposal, or the previous one if the block is malformed), appends to `document.revisions`
@@ -544,7 +567,7 @@ on a phone, and from the row under the Assistente's conversation).
   `EXCHANGE_OPTIONS` plus `EXCHANGE_OTHER`; «Altra…» is LOCAL state so the field stays open while the text is empty
   (`answers.exchange` is '' until typed, and step 3 does not pass), and a draft that comes back with an unlisted
   exchange reopens it (`isListedExchange`). The free text goes to the instrument agent as written.
-- **The run costs money and takes minutes** (eight requests on a path with no correction, eleven with one —
+- **The run costs money and takes minutes** (nine requests on a path with no correction, twelve with one —
   § The measures): «Puoi lasciare la
   pagina» is true — every stage is saved — but the closed SSE connection does not stop the server; whoever reopens
   sees the saved stage and the page rereads the document while it is `running`. A run cut by the platform stays
@@ -564,13 +587,13 @@ on a phone, and from the row under the Assistente's conversation).
 - **The rules are inert until they are deployed** (`npx firebase deploy --only firestore:rules`; done by the owner on 2026-10-20, the Consulente tried in production; the `history` rule of 2026-11-08 deployed by the retirement session on the owner's call — a merge deploys nothing): before the deploy
   the page does not read the document (permission-denied → the read fails and the page says so).
 - **The run's E2E specs fake the route**: one `page.route` handler per spec — `e2e/consulenteInterview.ts` scripts the
-  interview's rounds and records the diagnosis and revise bodies (a diagnosis answers with an error so the chain stops, a revise completes; the supervisor's four stages write on the emulator what the route would), `allocation.consulente.spec.ts` scripts its stages, the retry, the supervisor's reading and the plan the fake writes
+  interview's rounds and records the diagnosis and revise bodies (a diagnosis answers with an error so the chain stops, a revise completes; the supervisor's five stages write on the emulator what the route would), `allocation.consulente.spec.ts` scripts its stages, the retry, the supervisor's reading and the plan the fake writes
   (`doc/guide/e2e-playwright.md` § Browser-Driven E2E); no test spends, and the real run is made once per change on
   the mirror (2026-10-20 with the owner's key; the outcomes in that session's SESSION_NOTES and in the commit).
 - **The interview writes nothing**: its rounds live in the draft until the strategy, and a cleared storage loses them.
 - **A round abandoned** («Salta il colloquio» while it is asked, or leaving the page) **still costs its slot**; its
   late answer is ignored. So does the revision's round lost to a reload (§ The report).
-- **Sixty requests an hour** (owner, 2026-12-08: every model request counts; twelve, counted on some stages only, until then): a path with three rounds and a correction is fourteen, a revision with its round three.
+- **Sixty requests an hour** (owner, 2026-12-08: every model request counts; twelve, counted on some stages only, until then): a path with three rounds and a correction is fifteen, a revision with its round three.
 - **«Rifai il percorso» drops an interview the document on screen already used** (`reopenStoredDraft`): only rounds
   asked after that document's `updatedAt` survive.
 - **What was decided against** (owner, 2026-11-01): the interview never follows the report (it improves the input of

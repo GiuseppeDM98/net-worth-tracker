@@ -11,7 +11,7 @@ export function monthNoteOf(name: StoryName = 'market-fall', overrides: Partial<
   const { year, month, netWorth, shocks, purchases, parts } = detectMonthShocks(story(name));
   return {
     userId: 'u1', year, month, origin: 'ai', facts: { year, month, netWorth, shocks, purchases, parts },
-    text: WRITTEN, marketFact: FACT, model: 'claude-sonnet-5-5', writtenAt: new Date('2027-01-01T21:00:00Z'), ...overrides,
+    text: WRITTEN, marketFact: FACT, model: 'claude-sonnet-5-6', writtenAt: new Date('2027-01-01T21:00:00Z'), ...overrides,
   };
 }
 

@@ -47,7 +47,7 @@
 - **Suites to run after a change here**: the four above, `budgetReviewService`, `budgetHistory`, `budgetHistoryService`,
   `budgetService` and `useBudgetConfig` for the data, plus `budgetUtils`, `negativeIncome` and `spendingReview`
   (the two thresholds are imported from it), for the Assistente's mode the suites of § L'Assistente › Tests, for
-  the card those of § La card › Tests and for the invites those of § Gli inviti › Tests, under `TZ=Europe/Rome`, the machine's zone and `TZ=UTC`.
+  the card those of § La card › Tests and for the invites those of § Gli inviti › Tests, under `TZ=Europe/Rome` and under `TZ=UTC`.
 
 ## La regola
 
@@ -161,13 +161,13 @@ the message; the page draws the table as cards (§ La card), the text stays the 
 - **1–3 January**: `describeBudgetReviewTooEarly`, no read, no model, no table, no mark.
 - **No proposal** (nothing to change, a year under six counted months, no rows): code's answer alone, no model call;
   the year is marked.
-- **The model**: `BUDGET_REVIEW_MODEL` (Sonnet 5.5), ONE call per review with proposals, through
+- **The model**: `BUDGET_REVIEW_MODEL` (Sonnet 5.6), ONE call per review with proposals, through
   `lib/server/assistant/budgetReviewComments.ts`: the static `BUDGET_REVIEW_SYSTEM` (byte-identical for every account,
   no date), adaptive thinking, effort `high`, a `json_schema` format, 8.000 output tokens, `stop_reason` read (only
   `end_turn` counts). It is given each proposal's facts (`formatBudgetReviewForPrompt`) and may write ONE optional
   sentence per proposal; a failed call leaves code's reasons and the line `BUDGET_REVIEW_NO_COMMENT_LINE`. The system
   is its own, not `ASSISTANT_SYSTEM_CORE` plus a contract (2026-12-05): cheaper, and the core's `goal-proposal`
-  protocol has no place in a JSON answer; `high` is Sonnet 5.5's default effort (no effort sweep, owner, 2026-10-23).
+  protocol has no place in a JSON answer; `high` is written because Sonnet 5.6 defaults to `medium` (no effort sweep, owner, 2026-10-23).
 - **The gate** (`keepBudgetReviewComment`, `lib/utils/budgetReviewAnswer.ts`) drops a sentence that is empty or over
   240 characters, breaks the line (a newline or a backtick), cites a number that is not one of ITS proposal's facts
   (exactly, or rounded to the euro), or contradicts the direction (a raise described as a cut, or the reverse).

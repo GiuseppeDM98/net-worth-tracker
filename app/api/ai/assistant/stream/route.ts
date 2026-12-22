@@ -73,7 +73,7 @@ import { checkRateLimit } from '@/lib/server/rateLimit';
 
 /**
  * The platform's ceiling on this function, in seconds. The chat answers with up to 64 000
- * output tokens (anthropicStream.ts) and Sonnet 5.5 reasons before it writes, so a long
+ * output tokens (anthropicStream.ts) and Opus 5.6 reasons before it writes, so a long
  * consultative answer can run minutes: Vercel's default duration would cut the stream before
  * `stop_reason` arrives and the reader would see a broken answer, not TRUNCATION_NOTICE.
  */

@@ -89,6 +89,11 @@ async function openStreamBody(response: Response): Promise<NonNullable<Response[
   return response.body;
 }
 
+/** The route closes every answer on `done` or `error`: a stream that ends with neither was cut (2026-12-22). */
+function assertAnswerClosed(isClosed: boolean): void {
+  if (!isClosed) throw userFacingError('La risposta si è interrotta prima della fine: riprova.');
+}
+
 /** Reads the SSE body to its end, handing each parsed event to `onEvent` in order; a throw from it stops the read. */
 async function forEachSseEvent(
   body: NonNullable<Response['body']>,
@@ -291,7 +296,9 @@ export function useAssistantStreaming({
 
       // The read loop is module-level (`forEachSseEvent`): a loop inside the try would keep the hook
       // from compiling under the React Compiler. Each event is handled here, in order.
+      let isAnswerClosed = false;
       await forEachSseEvent(body, (event) => {
+        if (event.type === 'done') isAnswerClosed = true;
         if (event.type === 'meta' && event.threadId) {
           onThreadIdResolved(event.threadId);
           resolvedThreadId = event.threadId;
@@ -374,6 +381,8 @@ export function useAssistantStreaming({
           throw userFacingError(event.error);
         }
       });
+
+      assertAnswerClosed(isAnswerClosed);
 
       if (ownerId) {
         await invalidateAssistantThread(queryClient, ownerId, resolvedThreadId);

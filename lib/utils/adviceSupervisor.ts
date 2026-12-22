@@ -4,11 +4,13 @@
  * why it weighs, what to verify, how serious. The rules that are not the model's live here, pure:
  *
  * - a reading belongs to ONE report (`supervisorOf`): a user's «Chiedi una modifica» drops it;
+ * - a reading is TWO requests (2026-12-22): the sums and the facts, then the goals and the choices, which reads the
+ *   first's points and adds its own (`secondHalfDue`); no correction starts on half a reading;
  * - a path gets ONE automatic correction (`pathCanCorrect`, `remediesDue`, `correctionDue`): every point that
  *   is not «lieve» goes back to the author in TWO requests — the remedies in prose, then the report rewritten
  *   on them — and a second reading says point by point whether it was fixed;
- * - the requests on the finished report follow one order (`nextTailStage`): the supervisor, the two halves of
- *   its correction, its second reading, the operating plan — none of them ever fails the run.
+ * - the requests on the finished report follow one order (`nextTailStage`): the two halves of the supervisor's
+ *   reading, the two of its correction, its second reading, the operating plan — none of them ever fails the run.
  *
  * The page «Il supervisore» of the book is read here too (`buildSupervisorPage`, `SUPERVISOR_COPY`): what it
  * says and which ONE button it offers, from the document and from the chain this browser is running.
@@ -18,7 +20,7 @@
  */
 
 import { formatDate } from '@/lib/utils/formatters';
-import type { StageRowState } from '@/lib/utils/allocationAdviceDocument';
+import { STAGE_HANDOVER_MS, type StageRowState } from '@/lib/utils/allocationAdviceDocument';
 import type {
   AllocationAdviceDocument,
   AllocationAdviceStage,
@@ -56,12 +58,27 @@ export function correctionPoints(supervisor: AllocationAdviceSupervisor): Superv
   return supervisor.findings.filter((finding) => finding.severity !== 'lieve' && finding.pass !== 2);
 }
 
+/** Whether the reading is whole: both halves in, or written in one before 2026-12-22 (no `second`). */
+function readingWhole(supervisor: AllocationAdviceSupervisor): boolean {
+  return supervisor.status === 'ready' && (supervisor.second === undefined || supervisor.second?.status === 'ready');
+}
+
+/**
+ * The reading's second half (2026-12-22: the whole reading in one request took 253 of the function's 300 s): due once the
+ * first landed, and due again after a half that failed or was cut — never once a correction worked on the points.
+ */
+export function secondHalfDue(document: AllocationAdviceDocument): boolean {
+  const supervisor = supervisorOf(document);
+  if (document.status !== 'ready' && document.status !== 'applied') return false;
+  return supervisor !== null && supervisor.status === 'ready' && !readingWhole(supervisor) && !supervisor.remedies && !supervisor.correction;
+}
+
 /** The reading on the page when it may still have its report corrected; null otherwise. */
 function correctable(document: AllocationAdviceDocument): AllocationAdviceSupervisor | null {
   const supervisor = supervisorOf(document);
   // An applied report is never rewritten, whatever the reading said while it was still `ready`.
   if (document.status !== 'ready') return null;
-  return supervisor !== null && supervisor.status === 'ready' && supervisor.canCorrect && supervisor.correction === null && correctionPoints(supervisor).length > 0 ? supervisor : null;
+  return supervisor !== null && readingWhole(supervisor) && supervisor.canCorrect && supervisor.correction === null && correctionPoints(supervisor).length > 0 ? supervisor : null;
 }
 
 /**
@@ -89,7 +106,7 @@ export function describeCorrectionRevision(points: readonly SupervisorFinding[])
   return `Correzione chiesta dal supervisore: ${points.map((point) => point.what).join(' ')}`;
 }
 
-export type SupervisorStepName = Extract<AllocationAdviceStage, 'supervisor' | 'remedies' | 'correction' | 'recheck'>;
+export type SupervisorStepName = Extract<AllocationAdviceStage, 'supervisor' | 'supervisor2' | 'remedies' | 'correction' | 'recheck'>;
 
 export type SupervisorPhase =
   | { kind: 'absent' }
@@ -105,6 +122,7 @@ export function supervisorPhase(supervisor: AllocationAdviceSupervisor | null, n
   const going = (step: SupervisorStepName, startedAt: Date): SupervisorPhase => ({ kind: now - startedAt.getTime() > SUPERVISOR_STEP_CUT_AFTER_MS ? 'cut' : 'running', step });
   if (supervisor.status === 'running') return going('supervisor', supervisor.startedAt);
   if (supervisor.status === 'failed') return { kind: 'failed', error: supervisor.error ?? '' };
+  if (supervisor.second?.status === 'running') return going('supervisor2', supervisor.second.startedAt);
   if (supervisor.correction?.status === 'running') return going('correction', supervisor.correction.startedAt);
   // Read after the second half: remedies left `running` under a correction that landed are history.
   if (!supervisor.correction && supervisor.remedies?.status === 'running') return going('remedies', supervisor.remedies.startedAt);
@@ -118,6 +136,31 @@ export function supervisorPhase(supervisor: AllocationAdviceSupervisor | null, n
  */
 export function supervisorStepRunning(document: AllocationAdviceDocument, now: number): boolean {
   return supervisorPhase(supervisorOf(document), now).kind === 'running';
+}
+
+/** The step of the supervisor the document still owes, by its name; null when it owes none. */
+function supervisorStepDue(document: AllocationAdviceDocument, now: number): Exclude<SupervisorStepName, 'supervisor'> | null {
+  const next = nextTailStage(document, [], { supervise: false, now });
+  return next === 'supervisor' || next === 'plan' ? null : next;
+}
+
+/**
+ * The few seconds between a step of the tail that landed — the report itself the first — and the request of the next,
+ * on a page that did not start the chain (2026-12-22): nothing is `running`, yet the page that chains the requests is
+ * about to ask. Read as over, a second tab stopped rereading and gave «Applica» back on a report about to be corrected.
+ * A step already on the document, failed included, is never the next: the chain goes on without it. Null when nothing is
+ * due, or past `STAGE_HANDOVER_MS`: the page that chained them is gone. The distance is read
+ * both ways, so a browser whose clock runs late does not wait for as long as it is late.
+ */
+export function chainHandover(document: AllocationAdviceDocument, now: number): SupervisorStepName | 'plan' | null {
+  const supervisor = supervisorOf(document);
+  const steps = { supervisor, supervisor2: supervisor?.second, remedies: supervisor?.remedies, correction: supervisor?.correction, recheck: supervisor?.recheck };
+  const written = (Object.keys(steps) as SupervisorStepName[]).filter((step) => steps[step]);
+  // The chain that follows a path asks the reading; the one that follows a user's revision, the plan alone.
+  const due = nextTailStage(document, written, { supervise: pathCanCorrect(document) ? 'unread' : false, now });
+  if (!due || !document.report) return null;
+  const landed = [document.report, ...Object.values(steps)].map((step) => step?.finishedAt?.getTime() ?? 0);
+  return Math.abs(now - Math.max(...landed)) <= STAGE_HANDOVER_MS ? due : null;
 }
 
 /** The operating plan is due when none was written on the report on the page. */
@@ -151,6 +194,7 @@ export function nextTailStage(
   // 330 that say so on the document) holds nothing: the chain goes on.
   const phase = supervisorPhase(supervisor, opts.now);
   if (phase.kind === 'running' && !opts.cut?.includes(phase.step)) return null;
+  if (!asked.includes('supervisor2') && secondHalfDue(document)) return 'supervisor2';
   if (!asked.includes('remedies') && remediesDue(document)) return 'remedies';
   if (!asked.includes('correction') && correctionDue(document)) return 'correction';
   // A second reading that failed or was cut is asked again by a page that resumes: the route accepts it.
@@ -196,7 +240,8 @@ export const SUPERVISOR_COPY = {
     corrected: 'La correzione di questo percorso è già stata chiesta: segnala soltanto.',
   },
   running: {
-    supervisor: 'Il supervisore sta rileggendo il report.',
+    supervisor: 'Il supervisore sta rileggendo i conti e i fatti del report.',
+    supervisor2: 'Il supervisore sta rileggendo gli obiettivi e le scelte del report.',
     remedies: 'Il Consulente sta verificando i punti segnalati sui dati.',
     correction: 'Il Consulente sta riscrivendo il report con le correzioni.',
     recheck: 'Il supervisore sta rileggendo il report corretto.',
@@ -204,15 +249,21 @@ export const SUPERVISOR_COPY = {
   elsewhere: "Avviato da un'altra scheda o prima di un ricaricamento: la pagina lo rilegge finché non finisce.",
   cut: {
     supervisor: 'La rilettura si è interrotta prima della fine.',
+    supervisor2: 'La seconda parte della rilettura si è interrotta prima della fine: quello che leggi qui sotto è solo la prima.',
     remedies: 'La verifica dei punti si è interrotta prima della fine: il report è quello di prima.',
     correction: 'La correzione si è interrotta prima della fine: il report è quello di prima.',
     recheck: 'La seconda lettura si è interrotta prima della fine.',
   },
   corrected: (points: number) =>
     `Il supervisore ha fatto correggere ${points === 1 ? '1 punto' : `${points} punti`}: il report che leggi è quello corretto, e accanto a ogni punto c'è l'esito della seconda lettura.`,
-  correctionFailed: (error: string) => `La correzione chiesta dal supervisore non è riuscita (${error}) Il report è quello di prima e i punti restano aperti.`,
+  correctionFailed: (error: string) => `La correzione chiesta dal supervisore non è riuscita: il report è quello di prima e i punti restano aperti. ${error}`,
   recheckFailed: 'La seconda lettura non è riuscita: i punti corretti restano senza esito.',
+  secondHalfFailed: (error: string) => `La seconda parte della rilettura non è riuscita: quello che leggi qui è solo la prima. ${error}`,
   finish: {
+    supervisor2: {
+      label: 'Completa la rilettura',
+      note: "Se completi la rilettura, il supervisore passa agli obiettivi e alle scelte. Poi, se fra i punti delle due parti ce n'è uno medio o grave, fa riscrivere il report e il piano operativo, una volta sola: finora non è stato corretto niente.",
+    },
     remedies: {
       label: 'Fai correggere i punti',
       note: 'Il supervisore ha chiesto una correzione che non è partita: il Consulente verifica i punti medi e gravi e riscrive il report, poi il supervisore lo rilegge.',
@@ -223,6 +274,7 @@ export const SUPERVISOR_COPY = {
     },
     recheck: { label: 'Fai rileggere il report corretto', note: 'Il report è stato corretto, ma il supervisore non lo ha ancora riletto.' },
   },
+  halfRead: 'È la prima parte della rilettura, i conti e i fatti: mancano gli obiettivi e le scelte.',
   noFindings: 'Nessun punto da segnalare.',
   findingsLabel: 'I punti del supervisore',
   severity: { grave: 'Grave', medio: 'Medio', lieve: 'Lieve' },
@@ -254,6 +306,8 @@ export interface SupervisorPageModel {
   notes: SupervisorPageNote[];
   /** By weight; the points of the reading on the page, kept while a correction runs on them. */
   findings: SupervisorFinding[];
+  /** «Nessun punto» is said of a WHOLE reading alone: half a reading may still raise one (2026-12-22). */
+  noFindings: boolean;
   /** The rows of the chain this browser runs; null when it runs none. */
   rows: { stage: AllocationAdviceStage; state: StageRowState }[] | null;
   /** The page's ONE button: a new reading, or the step a closed tab left unasked. */
@@ -277,12 +331,16 @@ export function buildSupervisorPage(document: AllocationAdviceDocument, now: num
   const launchNote = document.status === 'applied' ? SUPERVISOR_COPY.flagsOnly.applied : pathCanCorrect(document) ? SUPERVISOR_COPY.willCorrect : userRevised ? SUPERVISOR_COPY.flagsOnly.revised : SUPERVISOR_COPY.flagsOnly.corrected;
   const launch = (label: string): SupervisorPageModel['action'] => ({ kind: 'launch', label, note: launchNote });
   const finished = document.report !== null && (document.status === 'ready' || document.status === 'applied');
-  const pending = finished ? nextTailStage(document, [], { supervise: false, now }) : null;
-  const finish: SupervisorPageModel['action'] = pending === 'remedies' || pending === 'correction' || pending === 'recheck' ? { kind: 'finish', ...SUPERVISOR_COPY.finish[pending] } : null;
+  const pending = finished ? supervisorStepDue(document, now) : null;
+  // The second half of a reading that may not correct only flags, as a new reading would.
+  const finish: SupervisorPageModel['action'] = pending ? { kind: 'finish', ...SUPERVISOR_COPY.finish[pending], ...(pending === 'supervisor2' && !(supervisor?.canCorrect && document.status === 'ready') ? { note: launchNote } : {}) } : null;
+  const handover = run.kind === 'idle' ? chainHandover(document, now) : null;
   // Either half of the correction that failed left the old report.
   const correctionFailure = supervisor?.correction?.status === 'failed' ? supervisor.correction : !supervisor?.correction && supervisor?.remedies?.status === 'failed' ? supervisor.remedies : null;
 
-  if (run.kind === 'failed' && !(phase.kind === 'failed' && phase.error === run.error)) notes.push({ text: run.error, tone: 'destructive' });
+  // A step that failed on the document says its own sentence below, the same this browser's chain ended on.
+  const told = [phase.kind === 'failed' ? phase.error : null, correctionFailure?.error, supervisor?.second?.status === 'failed' ? supervisor.second.error : null];
+  if (run.kind === 'failed' && !told.includes(run.error)) notes.push({ text: run.error, tone: 'destructive' });
 
   let state: SupervisorPageModel['state'];
   let action: SupervisorPageModel['action'] = null;
@@ -291,6 +349,9 @@ export function buildSupervisorPage(document: AllocationAdviceDocument, now: num
   } else if (phase.kind === 'running') {
     state = 'running';
     notes.push({ text: SUPERVISOR_COPY.running[phase.step], tone: 'muted' }, { text: SUPERVISOR_COPY.elsewhere, tone: 'muted' });
+  } else if (handover && handover !== 'plan') {
+    state = 'running';
+    notes.push({ text: SUPERVISOR_COPY.running[handover], tone: 'muted' }, { text: SUPERVISOR_COPY.elsewhere, tone: 'muted' });
   } else if (phase.kind === 'cut') {
     state = 'cut';
     notes.push({ text: SUPERVISOR_COPY.cut[phase.step], tone: 'warning' });
@@ -307,7 +368,9 @@ export function buildSupervisorPage(document: AllocationAdviceDocument, now: num
     state = 'ready';
     if (supervisor?.correction?.status === 'ready') notes.push({ text: SUPERVISOR_COPY.corrected(correctionPoints(supervisor).length), tone: 'foreground' });
     if (correctionFailure) notes.push({ text: SUPERVISOR_COPY.correctionFailed(correctionFailure.error ?? ''), tone: 'warning' });
-    if (supervisor?.recheck?.status === 'failed') notes.push({ text: SUPERVISOR_COPY.recheckFailed, tone: 'warning' });
+    if (supervisor?.second === null) notes.push({ text: SUPERVISOR_COPY.halfRead, tone: 'muted' });
+    if (supervisor?.second?.status === 'failed') notes.push({ text: SUPERVISOR_COPY.secondHalfFailed(supervisor.second.error ?? ''), tone: 'warning' });
+    if (supervisor?.recheck?.status === 'failed' && !(run.kind === 'failed' && run.error === supervisor.recheck.error)) notes.push({ text: SUPERVISOR_COPY.recheckFailed, tone: 'warning' });
     // A correction that failed left the path uncorrected: a new reading may still ask it.
     action = finish ?? (correctionFailure ? launch(SUPERVISOR_COPY.relaunch) : null);
   }
@@ -318,6 +381,7 @@ export function buildSupervisorPage(document: AllocationAdviceDocument, now: num
     summary: read ? supervisor.summary : null,
     notes,
     findings: read ? sortFindings(supervisor.findings) : [],
+    noFindings: read && readingWhole(supervisor) && supervisor.findings.length === 0,
     rows:
       run.kind === 'running'
         ? run.entered.map((stage) => ({ stage, state: stage === run.stage ? ('active' as const) : ('done' as const) }))
