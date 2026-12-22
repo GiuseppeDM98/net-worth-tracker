@@ -6,7 +6,9 @@ import { formatPercentage } from '@/lib/services/chartService';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
-import { NoteTrigger, type NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
+import { MonthNoteSlot, MonthNoteTrigger, NoteTrigger, type NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
+import { getNotesForPeriod } from '@/lib/services/hallOfFameService';
+import { monthNoteViewOf, type MonthNoteView } from '@/lib/utils/monthNoteView';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 interface RecordRowsProps {
@@ -21,6 +23,9 @@ interface RecordRowsProps {
   onNoteClick?: (note: HallOfFameNote, trigger: HTMLElement | null) => void;
   /** Lets a row without a note open the form with its period and ranking already written. */
   onAddNote?: (prefill: NotePrefill, trigger: HTMLElement | null) => void;
+  /** The app's notes; a monthly row whose month has one shows its ring beside the user's marker. */
+  monthNotes?: readonly MonthNoteView[];
+  onMonthNoteClick?: (view: MonthNoteView, trigger: HTMLElement | null) => void;
   /**
    * MINIMUM width of the period column, so the bars of a board start on one vertical line. It
    * is a floor and never a ceiling: «2026 · ORA» used to be cut to «20…» inside a fixed 58px
@@ -72,6 +77,18 @@ function barColorOf(category: RecordCategory): string {
 const MINUS = '−';
 
 /**
+ * The month note's column, and on touch the one 44px column of any marker, overlap the gap before them and the
+ * tile's padding: at full width they did not fit beside the figures (a phone, the 3/12 tiles at 1440).
+ */
+const MONTH_COLUMN_CLASS = '-ml-2.5 -mr-3';
+const TOUCH_COLUMN_CLASS = '[@media(pointer:coarse)]:-ml-2 [@media(pointer:coarse)]:-mr-3.5';
+
+/** The app's note of a ranked row: monthly rows only, a yearly row has no month. */
+export function monthNoteOfRow(views: readonly MonthNoteView[] | undefined, year: number, month: number | undefined): MonthNoteView | null {
+  return views && month ? monthNoteViewOf(views, year, month) : null;
+}
+
+/**
  * The ranked rows of a record board: position · period · 3px bar · figure · percentage.
  *
  * The bar encodes the RANK — the leading row fills the track — so a ranking where nothing
@@ -90,6 +107,8 @@ export function RecordRows({
   sectionKey,
   onNoteClick,
   onAddNote,
+  monthNotes,
+  onMonthNoteClick,
   labelClassName,
   ariaLabel,
 }: RecordRowsProps) {
@@ -100,13 +119,27 @@ export function RecordRows({
   const barColor = barColorOf(category);
   const maxValue = Math.max(...shown.map((row) => Math.abs(row.value)), 0);
   const labelWidth = labelClassName ?? 'min-w-[72px]';
+  const holdsMonthSlot = Boolean(onMonthNoteClick) && shown.some((row) => monthNoteOfRow(monthNotes, row.year, row.month));
+
+  // On touch a row draws one marker at most, the user's note or the ring (the «+» is a mouse gesture).
+  const hasUserNote = (row: (typeof shown)[number]) =>
+    Boolean(notes && sectionKey && getNotesForPeriod(notes, sectionKey, row.year, row.month).length > 0);
+  const hasTouchMarker = (row: (typeof shown)[number]) =>
+    hasUserNote(row) || Boolean(onMonthNoteClick && monthNoteOfRow(monthNotes, row.year, row.month));
+  const holdsTouchSlot = shown.some(hasTouchMarker);
+
+  // Without a «+» (demo) the user's marker holds no place on the other rows: a slot does.
+  const holdsNoteSlot = !onAddNote && shown.some(hasUserNote);
+
+  const columnClass = cn(holdsMonthSlot && MONTH_COLUMN_CLASS, TOUCH_COLUMN_CLASS);
 
   return (
     <ul className="flex flex-col divide-y divide-border" aria-label={ariaLabel}>
       {shown.map((row, index) => {
         const partial = describePartialYearChip(row);
+        const monthNote = monthNoteOfRow(monthNotes, row.year, row.month);
         return (
-          <li key={row.key} className="group flex items-center gap-2.5 py-[9px]">
+          <li key={row.key} className={cn('group flex items-center gap-2.5 py-[9px]', holdsTouchSlot && '[@media(pointer:coarse)]:gap-2')}>
             <span className="w-[14px] shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
               {index + 1}
             </span>
@@ -117,7 +150,12 @@ export function RecordRows({
               {partial && <span className={cn(TILE_SUB_EYEBROW_CLASS, 'shrink-0 normal-case tracking-normal')}>{partial}</span>}
             </span>
 
-            <div className={cn('h-[3px] min-w-[28px] flex-1 overflow-hidden bg-muted', COSTUME_PILL_RADIUS_CLASS)} role="presentation">
+            <div className={cn(
+                'h-[3px] min-w-[28px] flex-1 overflow-hidden bg-muted',
+                holdsMonthSlot && 'min-w-3',
+                holdsTouchSlot && '[@media(pointer:coarse)]:min-w-3',
+                COSTUME_PILL_RADIUS_CLASS,
+              )} role="presentation">
               <div
                 className={cn('h-full', COSTUME_PILL_RADIUS_CLASS)}
                 style={{
@@ -151,6 +189,24 @@ export function RecordRows({
                 month={row.month}
                 onNoteClick={onNoteClick}
                 onAddNote={onAddNote}
+                className={TOUCH_COLUMN_CLASS}
+              />
+            )}
+
+            {((holdsMonthSlot && !monthNote) || (holdsNoteSlot && !hasUserNote(row)) || (holdsTouchSlot && !hasTouchMarker(row))) && (
+              <MonthNoteSlot
+                mouse={(holdsMonthSlot && !monthNote) || (holdsNoteSlot && !hasUserNote(row))}
+                touch={holdsTouchSlot && !hasTouchMarker(row)}
+                className={columnClass}
+              />
+            )}
+            {monthNote && onMonthNoteClick && (
+              <MonthNoteTrigger
+                view={monthNote}
+                onOpen={onMonthNoteClick}
+                className={columnClass}
+                // On touch the user's own marker is the one drawn (the «+» is already a mouse gesture there).
+                hiddenOnTouch={hasUserNote(row)}
               />
             )}
           </li>

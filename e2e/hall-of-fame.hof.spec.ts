@@ -15,8 +15,11 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { FIRESTORE_DOCUMENTS } from './emulator';
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { getFirestore, type DocumentData } from 'firebase-admin/firestore';
+import { FIRESTORE_DOCUMENTS, PROJECT_ID, pointAdminAtEmulator } from './emulator';
 
+pointAdminAtEmulator();
 const UID = 'hof-user';
 const FIRESTORE = FIRESTORE_DOCUMENTS;
 /** Without this header the emulator answers as an anonymous client and every read is silently empty. */
@@ -46,6 +49,13 @@ async function readDocument(): Promise<Record<string, unknown>> {
   const response = await fetch(`${FIRESTORE}/hall-of-fame/${UID}`, { headers: OWNER_HEADERS });
   expect(response.status).toBe(200);
   return ((await response.json()) as { fields: Record<string, unknown> }).fields;
+}
+
+/** The stored month note, as the emulator's REST API prints its fields. */
+async function readMonthNote(id: string): Promise<Record<string, { stringValue?: string; timestampValue?: string }>> {
+  const response = await fetch(`${FIRESTORE}/monthNotes/${UID}/months/${id}`, { headers: OWNER_HEADERS });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { fields: Record<string, { stringValue?: string; timestampValue?: string }> }).fields;
 }
 
 test.describe('Hall of Fame', () => {
@@ -216,5 +226,81 @@ test.describe('Hall of Fame', () => {
     await expect(tile).toContainText('I 5 anni con le spese più alte, dal più alto.');
     // The two pills pick a value the tile reads: a radiogroup, not a tablist promising a panel.
     await expect(tile.getByRole('radiogroup', { name: 'Categoria della classifica' })).toBeVisible();
+  });
+});
+
+/**
+ * THE APP'S NOTE ON A MONTH THAT JOLTED (doc/guide/nota-ai.md), seeded by `seedHallOfFameE2E.mts`. The second test
+ * rewrites and removes novembre 2024; the document is put back as it was read.
+ */
+test.describe('Hall of Fame — the month note', () => {
+  const NAME = "Nota dell'AI su novembre 2024";
+  let noteRef: FirebaseFirestore.DocumentReference;
+  let seeded: DocumentData;
+
+  test.beforeAll(async () => {
+    const app = getApps()[0] ?? initializeApp({ projectId: PROJECT_ID });
+    noteRef = getFirestore(app).doc(`monthNotes/${UID}/months/2024-11`);
+    seeded = (await noteRef.get()).data()!;
+  });
+  test.afterAll(async () => {
+    await noteRef.set(seeded);
+  });
+
+  test('reads the note from the ring of its row, and lists both months in the Note tile', async ({ page }) => {
+    await openPage(page);
+    const row = page.getByRole('region', { name: 'Record del patrimonio' }).getByRole('listitem').filter({ hasText: 'nov 2024' });
+    await row.hover();
+    await row.getByRole('button', { name: NAME }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Nota del mese' });
+    await expect(dialog).toContainText('Hall of Fame · Novembre 2024');
+    await expect(dialog).toContainText("Scritta dall'AI");
+    await expect(dialog).toContainText('Novembre 2024: i mercati hanno aggiunto 11.000 € agli investimenti (+8,0%).');
+    await expect(dialog).toContainText('I mercati hanno spinto il mese più del risparmio, che è rimasto nella norma.');
+    await expect(dialog).toContainText('È il mese in cui le borse sono salite dopo le elezioni americane.');
+    await expect(dialog.getByRole('link', { name: /Fonte: cnbc\.com/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const notes = page.getByRole('region', { name: 'Note sui record' });
+    await expect(notes.getByRole('heading', { name: 'Mesi movimentati · 2' })).toBeVisible();
+    await expect(notes.getByRole('button', { name: /^Nota dell'app su maggio 2023: / })).toBeVisible();
+  });
+
+  test('rewrites it, removes it and takes the removal back', async ({ page }) => {
+    await openPage(page);
+    const record = page.getByRole('region', { name: 'Record del patrimonio' });
+    const row = record.getByRole('listitem').filter({ hasText: 'nov 2024' });
+    const marker = row.getByRole('button', { name: NAME });
+    const dialog = page.getByRole('dialog', { name: /nota/i });
+    const openFromRow = async () => {
+      await row.hover();
+      await marker.click();
+      await expect(dialog).toBeVisible();
+    };
+
+    await openFromRow();
+    await dialog.getByRole('button', { name: 'Modifica' }).click();
+    await dialog.getByRole('textbox', { name: 'Testo della nota' }).fill('Il mese del fenicottero.');
+    await dialog.getByRole('button', { name: 'Salva', exact: true }).click();
+    await expect(dialog).toContainText("Scritta dall'AI, testo cambiato");
+    expect((await readMonthNote('2024-11')).editedText?.stringValue).toBe('Il mese del fenicottero.');
+    await dialog.getByRole('button', { name: 'Chiudi' }).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(marker).toBeFocused();
+    await expect(marker).not.toHaveClass(/--ai-accent/);
+
+    await openFromRow();
+    await dialog.getByRole('button', { name: 'Rimuovi' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Nota rimossa')).toBeVisible();
+    await expect(marker).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Mesi movimentati · 1' })).toBeVisible();
+    await expect(page.locator('[data-hof-note-cell]')).toBeFocused();
+
+    await page.getByRole('button', { name: 'Annulla' }).click();
+    await expect(marker).toBeAttached();
+    await expect(page.getByRole('heading', { name: 'Mesi movimentati · 2' })).toBeVisible();
+    await expect.poll(async () => 'removedAt' in (await readMonthNote('2024-11'))).toBe(false);
   });
 });

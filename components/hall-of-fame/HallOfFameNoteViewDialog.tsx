@@ -19,6 +19,8 @@ interface HallOfFameNoteViewDialogProps {
   triggerOrigin?: string;
   /** The control that opened the window, to give the focus back to on close (doc/guide/dialog.md). */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Demo mode: the note is read, never changed. */
+  disabled?: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ export function HallOfFameNoteViewDialog({
   onEditClick,
   triggerOrigin,
   returnFocusTo,
+  disabled = false,
 }: HallOfFameNoteViewDialogProps) {
   // «Modifica» waits while the notes on screen are a restored copy being reread: the form would start from it.
   const held = useRowActionsHeld();
@@ -61,7 +64,12 @@ export function HallOfFameNoteViewDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Chiudi
           </Button>
-          <Button type="button" onClick={onEditClick} disabled={held}>
+          <Button
+            type="button"
+            onClick={onEditClick}
+            disabled={held || disabled}
+            aria-label={disabled ? 'Modifica — non disponibile in modalità demo' : undefined}
+          >
             Modifica
           </Button>
         </>

@@ -4,8 +4,8 @@
 > `lib/utils/monthNoteNarrative.ts` (their Italian sentences), the cron `/api/cron/month-notes`, `lib/server/monthNote*.ts`,
 > `lib/utils/monthNoteText.ts` (the two prompts and what is kept of their answers), `npm run month-note`, or how a note is
 > read and changed (`lib/utils/monthNoteView.ts`, `components/month-notes/`, `/api/month-notes/[period]`). Since
-> 2026-12-20 the note is WRITTEN, into a store of its own; since 2026-12-21 the client can read and change it, but no page
-> mounts it yet: Hall of Fame, then Storico (doc/esperienza/README.md § 5). The Driver it is read on is `doc/guide/storico.md`.
+> 2026-12-20 the note is WRITTEN, into a store of its own; since 2026-12-21 the client can read and change it, and Hall of Fame
+> shows it (doc/guide/hall-of-fame.md); Storico is next (doc/esperienza/README.md § 5). The Driver it is read on is `doc/guide/storico.md`.
 
 ## Files
 

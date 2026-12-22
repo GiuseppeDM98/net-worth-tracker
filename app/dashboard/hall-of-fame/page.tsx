@@ -22,7 +22,7 @@
  *                     Note as closed rows → Dettaglio → the two actions (2026-10-10). The rows are
  *                     `useMobileSections`' (doc/guide/hall-of-fame.md § Composizione mobile).
  *
- * DATA: one document, `hall-of-fame/{userId}`, written by `updateHallOfFame` — the rankings are
+ * DATA: the rankings are one document, `hall-of-fame/{userId}`, written by `updateHallOfFame` — the rankings are
  * pre-calculated so the page never reads the whole history. What a record IS lives in the pure
  * `lib/utils/hallOfFameRecords.ts`, shared with the periodic email; what a tile SHOWS is derived
  * from the stored rankings in `hallOfFameSummary.ts`. No component computes a figure.
@@ -34,6 +34,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { useHallOfFame } from '@/lib/hooks/useHallOfFame';
 import { useFreshness } from '@/lib/hooks/useFreshness';
+import { useMonthNoteActions, useMonthNotes } from '@/lib/hooks/useMonthNotes';
+import { isMonthNotesShown, monthNoteEditSeed, monthNoteViewOf, type MonthNoteView } from '@/lib/utils/monthNoteView';
+import { monthPeriodKey } from '@/lib/utils/emailSchedule';
 import { resolveCenteredModalOrigin } from '@/lib/utils/modalOrigin';
 import { Loader2, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -105,6 +108,7 @@ import { NoteTile } from '@/components/hall-of-fame/tiles/NoteTile';
 import { HallOfFameDettaglio } from '@/components/hall-of-fame/HallOfFameDettaglio';
 import { HallOfFameNoteDialog } from '@/components/hall-of-fame/HallOfFameNoteDialog';
 import { HallOfFameNoteViewDialog } from '@/components/hall-of-fame/HallOfFameNoteViewDialog';
+import { MonthNoteDialog } from '@/components/month-notes/MonthNoteDialog';
 import type { NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
 
 /** The grid's geometry, for the skeleton: the same spans as the tiles below. */
@@ -191,6 +195,21 @@ export default function HallOfFamePage() {
   // animates too, and an origin that changes mid-animation is tweened, not swapped.
   const [noteOrigin, setNoteOrigin] = useState<string | undefined>(undefined);
 
+  // The app's note on a month that jolted (doc/guide/nota-ai.md). Its read is no part of the page's:
+  // a failure is one line in the Note tile. `open` is the page's state, never tied to the view —
+  // a removed note leaves the dialog on the last one while the toast offers «Annulla».
+  const monthNotesShown = isMonthNotesShown(isDemo);
+  const { query: monthNotesQuery, notes: monthNotes, views: monthNoteViews } = useMonthNotes(ownerId, monthNotesShown);
+  const monthNoteActions = useMonthNoteActions(ownerId, user?.uid);
+  const [monthNoteOpen, setMonthNoteOpen] = useState(false);
+  const [monthNotePeriod, setMonthNotePeriod] = useState<{ year: number; month: number } | null>(null);
+  const openMonthNoteView = monthNotePeriod ? monthNoteViewOf(monthNoteViews, monthNotePeriod.year, monthNotePeriod.month) : null;
+  const openMonthNote = openMonthNoteView
+    ? monthNotes.find((note) => monthPeriodKey(note.year, note.month) === openMonthNoteView.periodKey)
+    : undefined;
+  // After «Rimuovi» the marker is gone: the focus goes to the Note tile.
+  const noteCellRef = useRef<HTMLDivElement | null>(null);
+
   // ─── The numbers (pure layer) ───────────────────────────────────────────────
   const today = useMemo(() => getItalyMonthYear(), []);
   const summary = useMemo(() => summarizeHallOfFame(data, today), [data, today]);
@@ -276,7 +295,7 @@ export default function HallOfFamePage() {
     year: number;
     month?: number;
   }) => {
-    if (!user || !ownerId) return;
+    if (!user || !ownerId || isDemo) return;
     if (note.id) {
       await updateHallOfFameNote(ownerId, note.id, { text: note.text, sections: note.sections });
     } else {
@@ -291,7 +310,7 @@ export default function HallOfFamePage() {
   };
 
   const handleNoteDelete = async (noteId: string) => {
-    if (!user || !ownerId) return;
+    if (!user || !ownerId || isDemo) return;
     await deleteHallOfFameNote(ownerId, noteId);
     await reloadData();
   };
@@ -305,6 +324,12 @@ export default function HallOfFamePage() {
     rememberOpener(trigger);
     setViewingNote(note);
     setNoteViewOpen(true);
+  };
+
+  const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) => {
+    rememberOpener(trigger);
+    setMonthNotePeriod({ year: view.year, month: view.month });
+    setMonthNoteOpen(true);
   };
 
   /** From a header button or the Note tile: the form opens empty. */
@@ -374,6 +399,7 @@ export default function HallOfFamePage() {
   );
 
   const dialogs = (
+    <>
     <RowActionsHold queries={[hallOfFameQuery]}>
       <HallOfFameNoteViewDialog
         open={noteViewOpen}
@@ -388,6 +414,7 @@ export default function HallOfFamePage() {
         }}
         triggerOrigin={noteOrigin}
         returnFocusTo={noteOpenerRef}
+        disabled={isDemo}
       />
       {data && (
         <HallOfFameNoteDialog
@@ -410,6 +437,18 @@ export default function HallOfFamePage() {
         />
       )}
     </RowActionsHold>
+    <RowActionsHold queries={[monthNotesQuery]}>
+      <MonthNoteDialog
+        open={monthNoteOpen}
+        onOpenChange={setMonthNoteOpen}
+        view={openMonthNoteView}
+        seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
+        context="Hall of Fame"
+        actions={monthNoteActions}
+        returnFocusTo={openMonthNoteView ? noteOpenerRef : noteCellRef}
+      />
+    </RowActionsHold>
+    </>
   );
 
   // ─── Loading and empty states ───────────────────────────────────────────────
@@ -513,7 +552,9 @@ export default function HallOfFamePage() {
             footer={describeWorstMonth(declineMonths?.top ?? null, summary.stats?.sinceWorstMonth ?? null)}
             notes={notes}
             onNoteClick={handleNoteClick}
-            onAddNote={handleAddNoteForRow}
+            onAddNote={isDemo ? undefined : handleAddNoteForRow}
+            monthNotes={monthNoteViews}
+            onMonthNoteClick={handleMonthNoteClick}
           />
         </div>
 
@@ -533,7 +574,9 @@ export default function HallOfFamePage() {
             footer={describeIncomeAverage(summary.stats)}
             notes={notes}
             onNoteClick={handleNoteClick}
-            onAddNote={handleAddNoteForRow}
+            onAddNote={isDemo ? undefined : handleAddNoteForRow}
+            monthNotes={monthNoteViews}
+            onMonthNoteClick={handleMonthNoteClick}
             ariaLabel="I mesi con le entrate più alte"
           />
         </div>
@@ -562,7 +605,9 @@ export default function HallOfFamePage() {
             }
             notes={notes}
             onNoteClick={handleNoteClick}
-            onAddNote={handleAddNoteForRow}
+            onAddNote={isDemo ? undefined : handleAddNoteForRow}
+            monthNotes={monthNoteViews}
+            onMonthNoteClick={handleMonthNoteClick}
             ariaLabel="I mesi in cui hai messo da parte di più"
           />
         </div>
@@ -585,20 +630,30 @@ export default function HallOfFamePage() {
             footer={describeWorstYear(declineYears?.top ?? null)}
             notes={notes}
             onNoteClick={handleNoteClick}
-            onAddNote={handleAddNoteForRow}
+            onAddNote={isDemo ? undefined : handleAddNoteForRow}
             ariaLabel="Gli anni con la crescita di patrimonio più alta"
           />
         </div>
 
-        <div className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(HOF_SECTION_IDS.note), 'desktop:col-span-12')}>
+        <div
+          ref={noteCellRef}
+          tabIndex={-1}
+          data-hof-note-cell
+          className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(HOF_SECTION_IDS.note), 'outline-none desktop:col-span-12')}
+        >
           <NoteTile
-            reading={describeNotes(summary.notes)}
+            reading={describeNotes(summary.notes, monthNoteViews.length)}
             summary={summary.notes}
             notes={notes}
             onOpenNote={handleNoteClick}
             onAddNote={handleAddNote}
             disabled={isDemo}
             collapse={sections.collapse(HOF_SECTION_IDS.note)}
+            monthNotes={monthNoteViews}
+            // Nothing ever read: a failed reread keeps what it showed, the empty list included.
+            monthNotesFailed={monthNotesShown && monthNotesQuery.isError && monthNotesQuery.data === undefined}
+            onRetryMonthNotes={() => void monthNotesQuery.refetch()}
+            onOpenMonthNote={handleMonthNoteClick}
           />
         </div>
         </div>
@@ -608,7 +663,14 @@ export default function HallOfFamePage() {
       </div>
       </RowAnswers>
 
-      <HallOfFameDettaglio summary={summary} notes={notes} onNoteClick={handleNoteClick} onAddNote={handleAddNoteForRow} />
+      <HallOfFameDettaglio
+        summary={summary}
+        notes={notes}
+        onNoteClick={handleNoteClick}
+        onAddNote={isDemo ? undefined : handleAddNoteForRow}
+        monthNotes={monthNoteViews}
+        onMonthNoteClick={handleMonthNoteClick}
+      />
 
       {/* Below desktop the two actions close the page as 44px buttons, after the Dettaglio: the
           first screen is the verdict's and THE tile's (2026-10-10). */}

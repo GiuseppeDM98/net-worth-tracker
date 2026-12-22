@@ -259,7 +259,7 @@ measures in `doc/guide/collaudo.md` (moved there whole on 2026-11-18).
   | `centri@example.com` | `test-user-centri` | Centri di Costo ON — `npm run e2e:seed:centri` |
   | `degraded@example.com` | `test-user-degraded` | The states in which a return is *not* a measure |
   | `split@example.com` | `test-user-split` | Cashflow › Divisione ON — `npm run e2e:seed:split` |
-  | `hof@example.com` | `hof-user` | Hall of Fame, 47 monthly snapshots, no rankings document — `npm run e2e:seed:hof` |
+  | `hof@example.com` | `hof-user` | Hall of Fame, 47 monthly snapshots, two month notes, no rankings document — `npm run e2e:seed:hof` |
   | `census@example.com` | `census-user` | The first-screen budget's fixture (2026-10-10) — `npm run mobile:census` re-seeds it and its Hall of Fame (`npm run e2e:seed:census` alone does not) |
 
   What each fixture plants: the guide, § Obligation 5, «Getting in».
