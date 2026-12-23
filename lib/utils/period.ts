@@ -33,13 +33,22 @@ export const MONTH_NAMES_SHORT = [
 
 // ─── Public helpers ───────────────────────────────────────────────────────────
 
+/**
+ * «gen–ago», «gennaio» — January to `throughMonth`, the name of that window on Tracciamento, Dividendi and Analisi. In January it
+ * is one month, not a range: until 2026-12-23 each of the three built the two ends by itself and printed «gen–gen».
+ */
+export function monthsFromJanuary(throughMonth: number): string {
+  if (throughMonth === 1) return MONTH_NAMES[0].toLowerCase();
+  return `${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[throughMonth - 1].toLowerCase()}`;
+}
+
 /** Human-readable label for a Period. */
 export function periodLabel(period: Period): string {
   if (period.kind === 'month') return `${MONTH_NAMES[period.month - 1]} ${period.year}`;
   if (period.kind === 'year') return String(period.year);
   // «2026 · gen–ago» — never the bare year, which is the WHOLE year and a different period.
   if (period.kind === 'ytd') {
-    return `${period.year} · ${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[period.throughMonth - 1].toLowerCase()}`;
+    return `${period.year} · ${monthsFromJanuary(period.throughMonth)}`;
   }
   const from = format(period.from, 'd MMM yyyy', { locale: it });
   const to = format(period.to, 'd MMM yyyy', { locale: it });

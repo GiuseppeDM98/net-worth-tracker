@@ -171,11 +171,52 @@ describe('the ytd mode in words', () => {
   });
 });
 
+describe('a closed year against the year before', () => {
+  it('should take its article when the two are in line', () => {
+    const flat = { ...PACING, expenses: { current: 31_200, previous: 31_200, delta: 0, deltaPercent: 0 } };
+    const verdict = buildAnalisiVerdict({ ...INPUT, period: PAST_YEAR, pacing: flat, baseline: '2024', anomalies: [], anomalyMonth: null });
+    expect(plain(verdict.sentence)).toContain('hai speso 31.200 €, in linea con il 2024.');
+  });
+});
+
+describe('the first day of a running month', () => {
+  const FIRST = { kind: 'singleMonth', month: 1, inProgress: true, throughDay: 1 } as const;
+
+  it('should count one day in the singular', () => {
+    expect(describeBaseline(FIRST, 2026)).toBe('gennaio 2026 (primo giorno)');
+    expect(describeMissingBaseline(FIRST, 2026)).toBe('Nessun movimento nel primo giorno di gennaio 2026: nessun confronto.');
+    const reading = describeComparison({ subject: describeAnalisiSubject(CURRENT_MONTH, TODAY, 2024), scope: FIRST, comparisonYear: 2025, expenses: PACING.expenses, rows: [] });
+    expect(plain(reading!)).toContain(', sul primo giorno');
+  });
+});
+
+describe('a January that has just begun', () => {
+  const JANUARY = { kind: 'sameMonths', upToMonth: 1 } as const;
+
+  it('should say the empty window with the month and its preposition', () => {
+    expect(describeMissingBaseline(JANUARY, 2026)).toBe('Nessun movimento a gennaio 2026: nessun confronto.');
+  });
+
+  it('should count one month in the singular in the dossier reading', () => {
+    const input = { label: 'Regali', parentLabel: null, isIncome: false, subject: describeAnalisiSubject(CURRENT, TODAY, 2024), periodTotal: 900, shareOfPeriod: 0.5, shareOfParent: null, monthlyAverage: null, hasHistory: true, historyStartYear: 2024 };
+    const january = { amount: 120, percent: 25, sameMonths: true, comparisonYear: 2025, livedTotal: 600, livedMonths: 1 };
+    expect(plain(describeEntityFocus({ ...input, delta: january }))).toContain('; nel primo mese 600 €, +25,0% sullo stesso mese del 2025.');
+    expect(plain(describeEntityFocus({ ...input, delta: { ...january, amount: 0, percent: 0 } }))).toContain('; nel primo mese 600 €, in linea con lo stesso mese del 2025.');
+  });
+
+  it('should name the window of the Confronto by its month', () => {
+    const reading = describeComparison({ subject: describeAnalisiSubject(CURRENT, TODAY, 2024), scope: JANUARY, comparisonYear: 2025, expenses: PACING.expenses, rows: [] });
+    expect(plain(reading!)).toContain('(gennaio) hai speso');
+  });
+});
+
 describe('describeBaseline', () => {
   it('should name the same months, the whole year or the single month of the comparison year', () => {
     expect(describeBaseline({ kind: 'sameMonths', upToMonth: 8 }, 2025)).toBe('gen–ago 2025');
     expect(describeBaseline({ kind: 'sameMonths', upToMonth: 12 }, 2025)).toBe('2025');
     expect(describeBaseline({ kind: 'fullYear' }, 2024)).toBe('2024');
+    // January is one month, not a range.
+    expect(describeBaseline({ kind: 'sameMonths', upToMonth: 1 }, 2026)).toBe('gennaio 2026');
     expect(describeBaseline({ kind: 'singleMonth', month: 8, inProgress: true }, 2025)).toBe('agosto 2025 (mese in corso)');
     // Cut at today's day on both sides: the baseline names the days, not a partial window.
     expect(describeBaseline({ kind: 'singleMonth', month: 8, inProgress: true, throughDay: 14 }, 2025)).toBe('agosto 2025 (primi 14 giorni)');
@@ -245,7 +286,7 @@ describe('buildAnalisiVerdict', () => {
   it('should conjugate a closed year in the past and compare it with the year before', () => {
     const verdict = buildAnalisiVerdict({ ...INPUT, period: PAST_YEAR, baseline: '2024', anomalies: [], anomalyMonth: null });
     expect(verdict.headline).toBe('Nel 2025 hai speso più del 2024.');
-    expect(plain(verdict.sentence)).toBe('Nel 2025 hai speso 31.200 €, +4,2% su 2024. Casa pesa un terzo e Vacanze è la categoria cresciuta di più (+1100 €).');
+    expect(plain(verdict.sentence)).toBe('Nel 2025 hai speso 31.200 €, +4,2% sul 2024. Casa pesa un terzo e Vacanze è la categoria cresciuta di più (+1100 €).');
   });
 
   it('should drop the month count clause for a month and name the anomalies without repeating the month', () => {

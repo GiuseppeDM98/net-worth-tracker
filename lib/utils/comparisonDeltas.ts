@@ -23,6 +23,7 @@
 import { Expense, ExpenseType, EXPENSE_TYPE_LABELS } from '@/types/expenses';
 import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
 import { MONTH_NAMES } from '@/lib/constants/months';
+import { monthsFromJanuary } from '@/lib/utils/period';
 
 /**
  * Which months of the two years are compared. Months are 1-12.
@@ -254,15 +255,14 @@ function buildBaselineLabel(comparisonYear: number, scope: ComparisonMonthScope)
       // A cut at December covers the whole year: saying "same months" would only
       // make the reader wonder what was left out.
       if (scope.upToMonth === 12) return `vs ${comparisonYear}`;
-      const lastMonthAbbrev = MONTH_NAMES[scope.upToMonth - 1].slice(0, 3).toLowerCase();
-      return `vs ${comparisonYear} (stessi mesi, gen–${lastMonthAbbrev})`;
+      return `vs ${comparisonYear} (${scope.upToMonth === 1 ? 'stesso mese' : 'stessi mesi'}, ${monthsFromJanuary(scope.upToMonth)})`;
     }
     case 'singleMonth': {
       // The running month is compared on the same days of the baseline month («1–14 set»);
       // without a day to cut at, the caption declares the partial window instead, so
       // "−54% vs Agosto 2025" cannot read as a final verdict.
       const month = MONTH_NAMES[scope.month - 1];
-      if (scope.inProgress && scope.throughDay !== undefined) return `vs ${month} ${comparisonYear} (1–${scope.throughDay} ${month.slice(0, 3).toLowerCase()})`;
+      if (scope.inProgress && scope.throughDay !== undefined) return `vs ${month} ${comparisonYear} (${scope.throughDay === 1 ? '1' : `1–${scope.throughDay}`} ${month.slice(0, 3).toLowerCase()})`;
       return `vs ${month} ${comparisonYear}${scope.inProgress ? ' (mese in corso)' : ''}`;
     }
     case 'fullYear':

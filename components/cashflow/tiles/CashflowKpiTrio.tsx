@@ -1,7 +1,7 @@
 import type { PeriodCashflowTotals } from '@/lib/utils/tracciamentoSummary';
 import { cachedFormatCurrencyEUR, formatEuroMinus, withTypographicMinus } from '@/lib/utils/formatters';
 import { formatNumber, formatPercentage } from '@/lib/services/chartService';
-import { printedDelta } from '@/lib/utils/cashflowNarrative';
+import { baselineAfter, printedDelta } from '@/lib/utils/cashflowNarrative';
 import { cn } from '@/lib/utils';
 import { LIFTED_FIGURE_CLASS, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 
@@ -22,7 +22,7 @@ function DeltaLine({ delta, positiveGood, previousLabel }: { delta: number | nul
   const lineClass = 'text-[11px] text-muted-foreground';
   // Decided on the printed figure: a 0,04% change prints as 0,0% and reads as no change.
   const printed = printedDelta(delta);
-  if (printed === 0) return <p className={lineClass}>{previousLabel ? `come ${previousLabel}` : 'invariate'}</p>;
+  if (printed === 0) return <p className={lineClass}>{previousLabel ? baselineAfter('come', previousLabel) : 'invariate'}</p>;
   return (
     <p className={lineClass}>
       <span className={cn('font-mono tabular-nums', deltaClass(delta, positiveGood))}>

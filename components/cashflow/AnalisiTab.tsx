@@ -153,6 +153,7 @@ import { ClassificaTile } from '@/components/cashflow/analisi/tiles/ClassificaTi
 import { CambiatoTile } from '@/components/cashflow/analisi/tiles/CambiatoTile';
 import { EntrateTile } from '@/components/cashflow/analisi/tiles/EntrateTile';
 import { summarizeSpendingRoles } from '@/lib/utils/spendingRoles';
+import { baselineAfter } from '@/lib/utils/cashflowNarrative';
 import { SchedaTile, type SchedaFocus } from '@/components/cashflow/analisi/tiles/SchedaTile';
 import { ENTITY_DOSSIER_LAZY_CHARTS } from '@/components/cashflow/EntityDossier';
 import { usePreloadWhenIdle } from '@/components/ui/lazy-component';
@@ -542,10 +543,10 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
   const movers = useMemo(() => (comparisonRows ? resolveCategoryMovers(comparisonRows) : { grown: null, shrunk: null }), [comparisonRows]);
   const changes = useMemo(() => (pacing && comparisonRows ? summarizeCategoryChanges(comparisonRows, pacing.expenses.delta) : null), [pacing, comparisonRows]);
   // «Anno corrente» compares twelve months against twelve while some of them are still only in
-  // the calendar (the owner's Same-Basis call, 2026-08-30): the delta's caption says how many,
-  // right where the red is printed — a −32% on income with three salaries still to come.
+  // the calendar (the owner's Same-Basis call, 2026-08-30): the aside of «Cosa è
+  // cambiato» says how many, beside the movers they weigh on.
   const monthsAhead = periodMode === 'current' && selectedMonth === null && selectedYear === today.year ? 12 - today.month : 0;
-  const comparisonPhrase = baseline ? (monthsAhead > 0 ? `su ${baseline} (${monthsAhead} ${monthsAhead === 1 ? 'mese' : 'mesi'} ancora in calendario)` : `su ${baseline}`) : null;
+  const comparisonPhrase = baseline ? `${baselineAfter('su', baseline)}${monthsAhead > 0 ? ` (${monthsAhead} ${monthsAhead === 1 ? 'mese' : 'mesi'} ancora in calendario)` : ''}` : null;
 
   // ─── The phone composition (2026-10-14; THE tile «Dove vanno i soldi» since 2026-11-12) ───
   // The rows present: «Cosa è cambiato» with a comparison or the month's anomalies, the Scheda with a

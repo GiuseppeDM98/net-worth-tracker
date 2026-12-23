@@ -253,6 +253,11 @@ describe('computeTotalsPacing', () => {
     expect(pacing?.income.delta).toBe(200);
     expect(pacing?.income.deltaPercent).toBeCloseTo(11.1111, 3);
     expect(pacing?.baselineLabel).toBe('vs 2024 (stessi mesi, gen–ago)');
+    // In January the window is one month, never «gen–gen».
+    const january = [on(2024, 1, { type: 'income', amount: 900, categoryId: 'cat-stip', categoryName: 'Stipendio' })];
+    expect(computeTotalsPacing(january, 2025, 2024, { kind: 'sameMonths', upToMonth: 1 }, monthOf)?.baselineLabel).toBe('vs 2024 (stesso mese, gennaio)');
+    expect(computeTotalsPacing(january, 2025, 2024, { kind: 'singleMonth', month: 1, inProgress: true, throughDay: 31 }, monthOf)?.baselineLabel).toBe('vs Gennaio 2024 (1–31 gen)');
+    expect(computeTotalsPacing(january, 2025, 2024, { kind: 'singleMonth', month: 1, inProgress: true, throughDay: 1 }, monthOf)?.baselineLabel).toBe('vs Gennaio 2024 (1 gen)');
   });
 
   it('should return null when the comparison year window has no rows at all', () => {

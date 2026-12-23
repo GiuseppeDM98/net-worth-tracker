@@ -145,6 +145,8 @@ describe('describeComparisonPhrase', () => {
 
   it('compares a running year with the SAME months of the previous year', () => {
     expect(describeComparisonPhrase('year', NOW)).toBe('su gen–ago 2025');
+    // In January the same months are one month, never «gen–gen».
+    expect(describeComparisonPhrase('year', new Date(2027, 0, 20, 12))).toBe('su gennaio 2026');
   });
 
   it('names the twelve months before a trailing window', () => {

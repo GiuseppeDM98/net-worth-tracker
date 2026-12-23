@@ -148,7 +148,7 @@ test.describe('Analisi, composed for a phone', () => {
     await expect(periodo.getByText(/^2000\s?€$/)).toBeHidden();
     await expect(periodo.getByText(/^780\s?€$/)).toBeHidden();
     await expect(periodo.getByText(/^1220\s?€$/)).toBeHidden();
-    // The spending delta is the first sentence's pacing (−13,3% su 2025): lifted; the income delta stays.
+    // The spending delta is the first sentence's pacing (−13,3% sul 2025): lifted; the income delta stays.
     await expect(verdictOf(page).getByText(/−13,3%/)).toBeVisible();
     await expect(periodo.getByText('↓ 13,3%')).toBeHidden();
     await expect(periodo.getByText('↑ 5,3%')).toBeVisible();
