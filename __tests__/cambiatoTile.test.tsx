@@ -33,7 +33,7 @@ describe('CambiatoTile', () => {
   it('P1: starts a rise at the centre and ends a fall there, each row a button named by its text', () => {
     const onSelect = vi.fn();
     const { container } = render(
-      <CambiatoTile aside="su 2025" reading={null} changes={CHANGES} anomaliesReading={null} footer="Cessate: Palestra. Tutte le voci nel Confronto annuale." onSelect={onSelect} />,
+      <CambiatoTile aside="sul 2025" reading={null} changes={CHANGES} anomaliesReading={null} footer="Cessate: Palestra. Tutte le voci nel Confronto annuale." onSelect={onSelect} />,
     );
     const list = screen.getByRole('list', { name: 'Categorie che si sono mosse' });
     const buttons = within(list).getAllByRole('button');

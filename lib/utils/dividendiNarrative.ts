@@ -43,7 +43,7 @@ import { articleForPercent, ofThePercent, pluralArticleFor } from '@/lib/utils/p
 import type { DividendType } from '@/types/dividend';
 import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { MONTH_NAMES } from '@/lib/constants/months';
-import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
+import { monthsFromJanuary } from '@/lib/utils/period';
 
 /** Months of the trailing window and of the yield window — stated, never implied. */
 const TRAILING_MONTHS = 12;
@@ -143,7 +143,7 @@ export function describeComparisonPhrase(period: DividendPeriod, now: Date): str
     case 'month':
       return `su ${monthInSentence(month === 1 ? 12 : month - 1)}`;
     case 'year':
-      return `su ${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[month - 1].toLowerCase()} ${year - 1}`;
+      return `su ${monthsFromJanuary(month)} ${year - 1}`;
     case 'rolling12':
       return `sui ${TRAILING_MONTHS} mesi prima`;
     case 'all':

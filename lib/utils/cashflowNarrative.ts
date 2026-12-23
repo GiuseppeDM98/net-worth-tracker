@@ -33,7 +33,7 @@ import { formatNumberIt as formatNumber, formatPercentageIt as formatPercentage 
 import { articleForPercent, ofThePercent, pluralArticleFor } from '@/lib/utils/patrimonioNarrative';
 import { getItalyDate, getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { MONTH_NAMES } from '@/lib/constants/months';
-import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
+import { MONTH_NAMES_SHORT, monthsFromJanuary } from '@/lib/utils/period';
 import { TRACKING_SECTION_IDS, comparedDaysOfPreviousMonth, isYearToDate, resolveAnchorMonth, settleTotals } from '@/lib/utils/tracciamentoSummary';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 
@@ -86,7 +86,16 @@ export function printedDelta(delta: number): number {
  */
 function sameMonthsLastYear(period: Period, now: Date): string {
   const anchor = resolveAnchorMonth(period, now);
-  return `${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[anchor.month - 1].toLowerCase()} ${anchor.year - 1}`;
+  return `${monthsFromJanuary(anchor.month)} ${anchor.year - 1}`;
+}
+
+/**
+ * «sul 2024», «con il 2024», «come il 2024», «su gen–ago 2025» — a period compared against, after the word before it: a bare
+ * year takes the article, a month does not («su 2024» is not Italian).
+ */
+export function baselineAfter(word: 'su' | 'con' | 'come', baseline: string): string {
+  if (!/^\d{4}$/.test(baseline)) return `${word} ${baseline}`;
+  return word === 'su' ? `sul ${baseline}` : `${word} il ${baseline}`;
 }
 
 // ─── The period as a grammatical subject ──────────────────────────────────────

@@ -25,13 +25,13 @@ import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import type { SavingsReading } from '@/lib/utils/savingsRate';
 import { formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, monthWithPrepositionA, ofThePercent } from '@/lib/utils/patrimonioNarrative';
-import { describeCategoryShare, describeCategoryShareAnswer, printedDelta, scheduledScope, scheduledSentence } from '@/lib/utils/cashflowNarrative';
+import { baselineAfter, describeCategoryShare, describeCategoryShareAnswer, printedDelta, scheduledScope, scheduledSentence } from '@/lib/utils/cashflowNarrative';
 import type { CategoryRanking } from '@/lib/utils/tracciamentoSummary';
 import { ANALISI_SECTION_IDS } from '@/lib/utils/analisiSummary';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { formatStripFigure, type StripFigure } from '@/lib/utils/verdictStrip';
 import { MONTH_NAMES } from '@/lib/constants/months';
-import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
+import { monthsFromJanuary } from '@/lib/utils/period';
 
 // ─── Segment helpers ──────────────────────────────────────────────────────────
 
@@ -139,20 +139,25 @@ export function describeAnalisiSubject(period: AnalisiPeriod, today: MonthRef, h
   };
 }
 
+/** «primi 14 giorni», «primo giorno» — the days a running month is compared on; on the 1st there is one. */
+function firstDays(days: number): string {
+  return days === 1 ? 'primo giorno' : `primi ${days} giorni`;
+}
+
 /**
- * «gen–ago 2025», «2025», «agosto 2025» — the baseline of a comparison, in words that fit
- * after «su». The scope comes from `resolveComparisonScope`, so it cannot disagree with the
+ * «gen–ago 2025», «2025», «agosto 2025» — the baseline of a comparison, bare: a sentence reads
+ * it through `baselineAfter`, which adds the article a year takes. The scope comes from `resolveComparisonScope`, so it cannot disagree with the
  * figures the pacing was computed on.
  */
 export function describeBaseline(scope: ComparisonMonthScope, comparisonYear: number): string {
   switch (scope.kind) {
     case 'sameMonths':
       if (scope.upToMonth === 12) return String(comparisonYear);
-      return `${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[scope.upToMonth - 1].toLowerCase()} ${comparisonYear}`;
+      return `${monthsFromJanuary(scope.upToMonth)} ${comparisonYear}`;
     case 'singleMonth':
       // The running month is compared on the same days of the baseline month («primi 14
       // giorni»); without a day to cut at, the baseline says the window is partial instead.
-      if (scope.inProgress && scope.throughDay !== undefined) return `${monthInSentence(scope.month)} ${comparisonYear} (primi ${scope.throughDay} giorni)`;
+      if (scope.inProgress && scope.throughDay !== undefined) return `${monthInSentence(scope.month)} ${comparisonYear} (${firstDays(scope.throughDay)})`;
       return `${monthInSentence(scope.month)} ${comparisonYear}${scope.inProgress ? ' (mese in corso)' : ''}`;
     case 'fullYear':
       return String(comparisonYear);
@@ -170,9 +175,10 @@ export function describeMissingBaseline(scope: ComparisonMonthScope, comparisonY
   const where = (() => {
     switch (scope.kind) {
       case 'sameMonths':
+        if (scope.upToMonth === 1) return `${monthWithPrepositionA(1)} ${comparisonYear}`;
         return scope.upToMonth === 12 ? `nel ${comparisonYear}` : `in ${describeBaseline(scope, comparisonYear)}`;
       case 'singleMonth':
-        if (scope.inProgress && scope.throughDay !== undefined) return `nei primi ${scope.throughDay} giorni di ${monthInSentence(scope.month)} ${comparisonYear}`;
+        if (scope.inProgress && scope.throughDay !== undefined) return `ne${scope.throughDay === 1 ? 'l' : 'i'} ${firstDays(scope.throughDay)} di ${monthInSentence(scope.month)} ${comparisonYear}`;
         return `${monthWithPrepositionA(scope.month)} ${comparisonYear}`;
       case 'fullYear':
         return `nel ${comparisonYear}`;
@@ -314,8 +320,8 @@ export function buildAnalisiVerdict(input: AnalisiVerdictInput): PageVerdictMode
 
   const pacing = resolveSpendingPacing(input.pacing);
   if (pacing && input.baseline) {
-    if (pacing.printed === 0) sentence.push(prose(`, in linea con ${input.baseline}`));
-    else sentence.push(prose(', '), signed(signedPercent(pacing.delta), spendingSign(pacing.delta)), prose(` su ${input.baseline}`));
+    if (pacing.printed === 0) sentence.push(prose(`, in linea ${baselineAfter('con', input.baseline)}`));
+    else sentence.push(prose(', '), signed(signedPercent(pacing.delta), spendingSign(pacing.delta)), prose(` ${baselineAfter('su', input.baseline)}`));
   }
 
   // The first sentence ends here: the total and its pacing — what a phone keeps under the title
@@ -846,13 +852,15 @@ export function describeEntityFocus(input: EntityFocusInput): Narrative {
   if (input.delta) {
     const { amount, percent, sameMonths, comparisonYear, livedTotal, livedMonths } = input.delta;
     const sign: 'positive' | 'negative' = isIncome ? (amount >= 0 ? 'positive' : 'negative') : spendingSign(amount);
-    const against = sameMonths ? `sugli stessi mesi del ${comparisonYear}` : `sul ${comparisonYear}`;
+    // In January the lived window is one month: «nel primo mese … sullo stesso mese», never «nei primi 1 mesi».
+    const oneMonth = livedMonths === 1;
+    const against = sameMonths ? `${oneMonth ? 'sullo stesso mese' : 'sugli stessi mesi'} del ${comparisonYear}` : `sul ${comparisonYear}`;
     // The delta's own window, named with its figure when the total above spans more months.
     const ownWindow = sameMonths && livedTotal !== undefined && livedMonths !== undefined && Math.round(livedTotal) !== Math.round(input.periodTotal);
-    if (ownWindow) narrative.push(prose(`; nei primi ${livedMonths} mesi `), figure(euro(livedTotal)), prose(', '));
+    if (ownWindow) narrative.push(prose(oneMonth ? '; nel primo mese ' : `; nei primi ${livedMonths} mesi `), figure(euro(livedTotal)), prose(', '));
     else narrative.push(prose('; '));
     if (percent === null) narrative.push(signed(signedEuro(amount), sign), prose(` ${against}, dove non c'era`));
-    else if (printedDelta(percent) === 0) narrative.push(prose(`in linea con ${sameMonths ? `gli stessi mesi del ${comparisonYear}` : `il ${comparisonYear}`}`));
+    else if (printedDelta(percent) === 0) narrative.push(prose(`in linea con ${sameMonths ? `${oneMonth ? 'lo stesso mese' : 'gli stessi mesi'} del ${comparisonYear}` : `il ${comparisonYear}`}`));
     else narrative.push(signed(signedPercent(percent), sign), prose(` ${against}`));
   }
 
@@ -896,7 +904,7 @@ export function describeComparison(input: ComparisonInput): Narrative | null {
   const comparisonOf = scope.kind === 'singleMonth' ? `di ${monthInSentence(scope.month)} ${comparisonYear}` : `del ${comparisonYear}`;
   const comparisonPlain = scope.kind === 'singleMonth' ? `${monthInSentence(scope.month)} ${comparisonYear}` : `nel ${comparisonYear}`;
 
-  const window = scope.kind === 'sameMonths' && scope.upToMonth < 12 ? ` (${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[scope.upToMonth - 1].toLowerCase()})` : '';
+  const window = scope.kind === 'sameMonths' && scope.upToMonth < 12 ? ` (${monthsFromJanuary(scope.upToMonth)})` : '';
   const opening = `${subject.subject}${window} hai speso `;
   const printed = printedDelta(expenses.deltaPercent);
   const narrative: Narrative = [prose(opening)];
@@ -911,7 +919,7 @@ export function describeComparison(input: ComparisonInput): Narrative | null {
       signed(signedPercent(expenses.deltaPercent), spendingSign(expenses.delta)),
       prose(')'),
     );
-    if (scope.kind === 'singleMonth' && scope.inProgress) narrative.push(prose(scope.throughDay !== undefined ? `, sui primi ${scope.throughDay} giorni` : ', a mese in corso'));
+    if (scope.kind === 'singleMonth' && scope.inProgress) narrative.push(prose(scope.throughDay !== undefined ? `, su${scope.throughDay === 1 ? 'l' : 'i'} ${firstDays(scope.throughDay)}` : ', a mese in corso'));
   }
 
   const grown = rows.filter((row) => row.delta > 0).sort((a, b) => b.delta - a.delta);

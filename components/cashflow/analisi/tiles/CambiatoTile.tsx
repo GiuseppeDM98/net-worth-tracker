@@ -12,7 +12,7 @@ import { TileMethodNote } from '@/components/ui/tile-method-note';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 interface CambiatoTileProps {
-  /** AnalisiTab's `comparisonPhrase` («su 2025»), or the anomaly month without a comparison; the same words closed. */
+  /** AnalisiTab's `comparisonPhrase` («sul 2025»), or the anomaly month without a comparison; the same words closed. */
   aside: string;
   /** `describeCategoryChanges`, or the anomaly sentence alone without a comparison. */
   reading: Narrative | null;

@@ -20,6 +20,8 @@ import { atRest } from './atRest';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const PREVIOUS_YEAR = CURRENT_YEAR - 1;
+// The running year's window in the Scheda's «Per anno»: in January it is one month.
+const SAME_MONTHS = new Date().getMonth() === 0 ? 'stesso mese' : 'stessi mesi';
 
 /**
  * Match an exact euro amount as the tiles print it (compact, no cents) — Intl uses a
@@ -68,8 +70,9 @@ test('opens with the verdict and states the seeded KPI totals with their YoY pac
   const verdict = page.getByRole('region', { name: 'Verdetto del periodo' });
   await expect(verdict.getByRole('heading', { level: 2 })).toHaveText(`Nel ${CURRENT_YEAR} spendi meno dell'anno scorso.`);
   await expect(verdict).toContainText(/hai speso 780[\s\u00a0]*€/);
-  await expect(verdict).toContainText(`−13,3% su ${PREVIOUS_YEAR}`);
-  await expect(verdict).not.toContainText('su gen–');
+  await expect(verdict).toContainText(`−13,3% sul ${PREVIOUS_YEAR}`);
+  await expect(verdict).not.toContainText(/su gen(–|naio)/);
+  await expect(page.getByRole('region', { name: 'Cosa è cambiato' })).toContainText(`sul ${PREVIOUS_YEAR}`);
 
   // G0 — January-only fixture: Entrate 2000, Spese 780, Risparmio 1220 — the transfer row (+150)
   // must be inside none of them. The rows print no savings rate: the reading says it.
@@ -159,7 +162,7 @@ test('drills category → Scheda → subcategory transactions, writing the focus
   await expect(dossierHero(page, String(CURRENT_YEAR)).getByText(/^380[\s ]*€$/)).toBeVisible();
   const casaYears = perYearTable(page);
   await expect(casaYears.getByText('YTD')).toBeVisible();
-  await expect(casaYears.getByText(new RegExp(`\\+40[\\s\\u00a0]*€ \\(\\+11,8%\\) vs ${PREVIOUS_YEAR} stessi mesi`))).toBeVisible();
+  await expect(casaYears.getByText(new RegExp(`\\+40[\\s\\u00a0]*€ \\(\\+11,8%\\) vs ${PREVIOUS_YEAR} ${SAME_MONTHS}`))).toBeVisible();
   await expect(page.getByText(`Sottocategorie · ${CURRENT_YEAR}`)).toBeVisible();
   await expect(page).toHaveURL(/focusType=fixed/);
   await expect(page).toHaveURL(/focusCat=e2e-cat-casa/);
@@ -171,7 +174,7 @@ test('drills category → Scheda → subcategory transactions, writing the focus
 
   await expect(dossierHero(page, String(CURRENT_YEAR)).getByText(/^300[\s ]*€$/)).toBeVisible();
   const condYears = perYearTable(page);
-  await expect(condYears.getByText(new RegExp(`\\+50[\\s\\u00a0]*€ \\(\\+20,0%\\) vs ${PREVIOUS_YEAR} stessi mesi`))).toBeVisible();
+  await expect(condYears.getByText(new RegExp(`\\+50[\\s\\u00a0]*€ \\(\\+20,0%\\) vs ${PREVIOUS_YEAR} ${SAME_MONTHS}`))).toBeVisible();
   // The oldest tracked year has no baseline — said in words, never a fabricated zero nor a dash.
   await expect(condYears.getByText(String(PREVIOUS_YEAR), { exact: true })).toBeVisible();
   await expect(condYears.getByText('primo anno registrato')).toBeVisible();
@@ -335,7 +338,7 @@ test('breaks a category year row down by subcategory, with the previous year alo
   await gotoAnalisi(page, '?focusType=fixed&focusCat=e2e-cat-casa');
 
   const casaYears = perYearTable(page);
-  await expect(casaYears.getByText(new RegExp(`\\+40[\\s\\u00a0]*€ \\(\\+11,8%\\) vs ${PREVIOUS_YEAR} stessi mesi`))).toBeVisible();
+  await expect(casaYears.getByText(new RegExp(`\\+40[\\s\\u00a0]*€ \\(\\+11,8%\\) vs ${PREVIOUS_YEAR} ${SAME_MONTHS}`))).toBeVisible();
 
   // The newest row opens by default: "this year vs last year" is the question the focus exists
   // to answer, so it must not need a click. Every year row keeps its own breakdown mounted (the
@@ -360,7 +363,7 @@ test('breaks a category year row down by subcategory, with the previous year alo
   await openToggle.click();
   await expect.poll(async () => (await breakdown.boundingBox())?.height ?? 0).toBeLessThan(2);
   await expect(casaYears.getByRole('button', { expanded: true })).toHaveCount(0);
-  await expect(casaYears.getByText(new RegExp(`\\+40[\\s\\u00a0]*€ \\(\\+11,8%\\) vs ${PREVIOUS_YEAR} stessi mesi`))).toBeVisible();
+  await expect(casaYears.getByText(new RegExp(`\\+40[\\s\\u00a0]*€ \\(\\+11,8%\\) vs ${PREVIOUS_YEAR} ${SAME_MONTHS}`))).toBeVisible();
 });
 
 test('offers no subcategory breakdown once the focus IS a subcategory', async ({ page }) => {

@@ -101,8 +101,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   the Confronto's monthly bars (`mensileData`, built in the section). **An empty baseline window is SAID**: `describeMissingBaseline`
   prints «Nessun movimento nei primi 14 giorni di marzo 2025: nessun confronto.» in the Periodo where the caption would stand
   (a month recorded in one batch late in the month has nothing in its first days). **«Anno corrente» keeps its twelve-against-twelve
-  delta (the Same-Basis call of 2026-08-30) and now names its cost where the red is printed**: the Periodo reading's comparison
-  is «su 2025 (3 mesi ancora in calendario)» (`comparisonPhrase` in `AnalisiTab`) while the year runs. Pinned by
+  delta (the Same-Basis call of 2026-08-30) and now names its cost beside the movers**: the aside of «Cosa è cambiato»
+  is «sul 2025 (3 mesi ancora in calendario)» (`comparisonPhrase` in `AnalisiTab`) while the year runs; a year takes its
+  article after «su», «con» and «come» (`baselineAfter` in `cashflowNarrative.ts`, 2026-12-23). Pinned by
   `comparisonDeltas.test.ts` and `analisiNarrative.test.ts`.
 - **The Flusso is legible on a real-size account or it is not a Flusso** (2026-09-14): the plot's height comes from its widest column
   (`countSankeyLayers` → `resolveSankeyHeight`: a 26px row per node, floor 500, cap 1100 — one variant, the Sankey is not drawn in a cell below 608px; a fixed
