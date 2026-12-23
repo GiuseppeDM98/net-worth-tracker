@@ -10,7 +10,9 @@
  * Binding-Clause Rule; doc/guide/hall-of-fame.md § Composizione mobile): the record's figures
  * close the first, the running year and month make the second, `leadLength` points at the
  * boundary. Falsified that day: the two-sentence cases went red with «; il» put back in place of
- * «. Il» (the lead no longer ended on «.» and the rest did not open on a capital).
+ * «. Il» (the lead no longer ended on «.» and the rest did not open on a capital). The phone's
+ * closed contract (lib/utils/closedVerdict.ts) is asserted on every recorded case since 2026-12-23,
+ * seen red that day with `restLabel` dropped from the builder's returns.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -44,9 +46,19 @@ import {
   describeYearRecords,
   type HallOfFameVerdictInput,
 } from '@/lib/utils/hallOfFameNarrative';
-import { HOF_SECTION_IDS, type NotesSummary, type RecordBoard, type RecordEntry } from '@/lib/utils/hallOfFameSummary';
-import type { HallOfFameStats } from '@/types/hall-of-fame';
+import {
+  getBoard,
+  HOF_SECTION_IDS,
+  selectHallOfFameStrip,
+  summarizeHallOfFame,
+  type NotesSummary,
+  type RecordBoard,
+  type RecordEntry,
+} from '@/lib/utils/hallOfFameSummary';
+import type { HallOfFameData, HallOfFameStats } from '@/types/hall-of-fame';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
+import type { StripFigure } from '@/lib/utils/verdictStrip';
 
 /** The screen prints a no-break space before €; the tests read it as a normal one. */
 const plain = (narrative: Narrative | null) => (narrative ? narrativeToText(narrative).replace(/ /g, ' ') : null);
@@ -147,7 +159,8 @@ describe('buildHallOfFameVerdict', () => {
 
     expect(plain(verdict.sentence)).toBe('In quel mese il patrimonio è salito di +8240 €, il +4,1% in un mese.');
     expect(verdict.leadLength).toBeUndefined();
-    expect(verdict.restLabel).toBeUndefined();
+    // Named all the same: a page whose strip prints its figures may send the sentence behind the tap.
+    expect(verdict.restLabel).toBe('il mese del record');
     expect(splitVerdict(verdict).restLabel).toBeNull();
   });
 
@@ -210,6 +223,81 @@ describe('buildHallOfFameVerdict', () => {
     expect(verdict.headline).toBe('I record cominciano dal secondo snapshot.');
     expect(verdict.tone).toBe('neutral');
     expect(plain(verdict.sentence)).toContain('Ogni mese viene confrontato con quello prima');
+  });
+});
+
+describe("buildHallOfFameVerdict — a phone's closed verdict", () => {
+  const STRIP: StripFigure[] = [
+    { label: "Quest'anno", value: 1500, format: 'signed-currency', opens: HOF_SECTION_IDS.anni },
+    { label: 'Entrate record', value: 6000, format: 'currency', opens: HOF_SECTION_IDS.entrate },
+    { label: 'Risparmio record', value: 2500, format: 'signed-currency', opens: HOF_SECTION_IDS.risparmio },
+  ];
+  const NO_YEAR = { currentYear: null, currentYearRank: null };
+  const NO_MONTH = { currentMonth: null, currentMonthRank: null };
+  const RUNNING = monthEntry({ key: '2026-08', year: 2026, month: 8, label: 'ago 2026', longLabel: 'agosto 2026', isCurrent: true });
+
+  it.each<[string, Partial<HallOfFameVerdictInput>]>([
+    ['the running year and month', {}],
+    ['the running month only', NO_YEAR],
+    ['the running year only', NO_MONTH],
+    ['no second sentence', { ...NO_YEAR, ...NO_MONTH }],
+    ['no percentage', { bestMonth: monthEntry({ percentage: null }) }],
+    ['the running month as the record', { bestMonth: RUNNING, currentMonth: RUNNING, currentMonthRank: 1 }],
+    ['the worst month alone', { ...NO_YEAR, ...NO_MONTH, bestMonth: null, bestYear: null }],
+  ])('keeps the first sentence beside a strip of other amounts: %s', (_, overrides) => {
+    const verdict = buildHallOfFameVerdict({ ...FULL_VERDICT, ...overrides });
+
+    expect(composeClosedVerdict(verdict, STRIP)).toBe(verdict);
+    expect(closedVerdictViolations(verdict, STRIP)).toEqual([]);
+  });
+
+  it('names the worst month behind the tap when the strip prints its only figure', () => {
+    const worstMonth = monthEntry({ value: -2500, percentage: null });
+    const verdict = buildHallOfFameVerdict({ ...FULL_VERDICT, ...NO_YEAR, ...NO_MONTH, bestMonth: null, bestYear: null, worstMonth });
+    const closed = composeClosedVerdict(verdict, STRIP);
+
+    expect(closed.leadLength).toBe(0);
+    expect(splitVerdict(closed).restLabel).toBe('il mese peggiore');
+    expect(closedVerdictViolations(closed, STRIP)).toEqual([]);
+  });
+
+  it('leaves the title alone when the strip prints the record: a first year that is all in one month', () => {
+    const month = { year: 2026, month: 4, monthYear: '04/2026', netWorthDiff: 8240, previousNetWorth: 0, totalIncome: 3400, totalExpenses: 1200 };
+    const year = { year: 2026, netWorthDiff: 8240, startOfYearNetWorth: 0, totalIncome: 6700, totalExpenses: 2350, monthsCovered: 2 };
+    const data = {
+      userId: 'u1',
+      notes: [],
+      bestMonthsByNetWorthGrowth: [month],
+      bestMonthsByIncome: [month],
+      worstMonthsByNetWorthDecline: [],
+      worstMonthsByExpenses: [month],
+      bestMonthsBySavings: [month],
+      bestYearsByNetWorthGrowth: [year],
+      bestYearsByIncome: [year],
+      worstYearsByNetWorthDecline: [],
+      worstYearsByExpenses: [year],
+      bestYearsBySavings: [year],
+    } as unknown as HallOfFameData;
+    const summary = summarizeHallOfFame(data, { year: 2026, month: 8 });
+    const months = getBoard(summary, 'monthly', 'growth')!;
+    const years = getBoard(summary, 'annual', 'growth')!;
+    const strip = selectHallOfFameStrip(summary);
+    const verdict = buildHallOfFameVerdict({
+      hasRecords: summary.hasRecords,
+      bestMonth: months.top,
+      worstMonth: null,
+      currentMonth: months.current,
+      currentMonthRank: months.currentRank,
+      bestYear: years.top,
+      currentYear: years.current,
+      currentYearRank: years.currentRank,
+    });
+    const closed = composeClosedVerdict(verdict, strip);
+
+    expect(closed).toEqual({ ...verdict, leadLength: 0 });
+    expect(closedVerdictViolations(closed, strip)).toEqual([]);
+    expect(splitVerdict(closed).restLabel).toBe("l'anno in corso");
+    expect(plain(splitVerdict(closed).rest)).toBe('In quel mese il patrimonio è salito di +8240 €. Il 2026 è finora il tuo anno migliore, con +8240 €.');
   });
 });
 

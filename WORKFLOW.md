@@ -22,7 +22,12 @@
    change of documents alone, summarise the diff), then ask. Branches and edits need no approval.
    **That one OK closes the session** (2026-12-17): commit, push, pull request, merge into the
    integration branch, session branch deleted, as far as section 3 goes. «Ok, solo commit» stops
-   at the commit. Production is never part of it.
+   at the commit. Production is not part of it: it starts only on a yes of the owner that names it
+   (2026-12-23), also given beforehand or by naming the production branch. The session then does it,
+   following section 3: it waits for the deploy, looks at the live site and records it in the
+   documents with a docs-only commit of its own, as is a fix asked or found after the OK: rule 3
+   holds up to the OK. Only the steps that need a secret of the owner, or that the machine's
+   permissions reserve to the owner, stay the owner's.
 
 2. **One branch per session.** Before starting implementation work, create a new branch from the
    branch that is active at the start of the session, or from the integration branch (section 3) if that
@@ -40,7 +45,8 @@
 5. **Questions and proposals are asked interactively** (2026-09-11). A decision that is the owner's —
    which layers to build, on which surfaces, a wording — goes through the agent's interactive
    question tool, in groups of four, one topic at a time, multi-select where the options are not
-   exclusive, the recommended option first; never a numbered list of questions in prose.
+   exclusive, the recommended option first; never a numbered list of questions in prose. Each option
+   says what it entails: a step left to the owner, a cost, what will be seen.
 
 6. **Figures in tests are invented and round, never the owner's** (2026-10-12). A unit-test
    fixture, an E2E decoy or a seed carries amounts like 2500, 1120, 50: the owner's real data never
@@ -82,7 +88,7 @@
    remote means a session was not closed.
 
 10. **The commit's «Model: … · effort …» line is never asked** (2026-11-18, 2026-12-17). A session
-    that implements a spec writes the model and effort the spec names; without a spec it writes its
+    that implements a spec writes its own model and the effort the spec names; without a spec it writes its
     own model, and the effort only if it knows it. The owner says so if they changed either.
 
 ---
@@ -111,10 +117,11 @@ section by hand.
 4. **Automate every check.** Drive a real browser with a test identity, and verify against the
    database or the HTTP response, never the look of the page alone. See a new check fail once before
    you trust it. A guard takes the pair: one's own resource accepted, someone else's refused, same
-   shape. **Only these steps are the owner's**: production · a real login (OAuth, MFA, a protected
-   preview) · a real phone or device · a call to a paid model or service · paper · hardware or
-   secrets. A spec names the step and its reason. A text that asks more of the owner is out of date:
-   this list wins, and the session corrects it in the files it edits anyway.
+   shape. **Only these steps are the owner's**: the yes to production, and those of its steps that
+   need a secret of the owner · a real login (OAuth, MFA, a protected preview) · a real phone or
+   device · a call to a paid model or service · paper · hardware or secrets. A spec names the step
+   and its reason. A text that asks more of the owner is out of date: this list wins, and the
+   session corrects it in the files it edits anyway.
 
 5. **Show the before and the after in one artifact, then ask for the OK.** Before the first
    edit, capture on the starting code every screen that will change. At the end, capture them again

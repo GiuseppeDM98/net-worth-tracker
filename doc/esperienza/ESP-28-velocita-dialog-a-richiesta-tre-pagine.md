@@ -27,7 +27,7 @@ Three pages mount, closed, dialogs whose code is in their first load:
 
 | Route | Today (KB gz) | Expected | Ceiling |
 | --- | --- | --- | --- |
-| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 638 → the measure + 2% after `--write` |
+| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 639 → the measure + 2% after `--write` |
 | `/dashboard/assistant` | 764.8 | ≈ 737 | 765 → ≈ 752 after `--write` |
 | `/dashboard/history` | 784.3 | lower; measured, no threshold (the split from the chart is not in the photograph) | 793 → the measure + 2% after `--write`, only if lower |
 

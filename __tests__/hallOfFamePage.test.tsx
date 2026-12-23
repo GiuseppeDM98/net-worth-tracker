@@ -1,7 +1,8 @@
 /**
  * Hall of Fame's wiring of the month note and the demo gates (ESP-13 D4, D5). The note reads go through the real hook,
  * so what is asserted is that nothing is asked. Seen red (2026-12-21) with: the notes read in demo; the gate on the
- * «Modifica» button alone, the save and delete handlers left open.
+ * «Modifica» button alone, the save and delete handlers left open. And the phone's closed verdict (2026-12-23): seen red
+ * with the builder's own `verdict` handed to `PageVerdict`, and with the empty state's instruction composed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,6 +35,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import HallOfFamePage from '@/app/dashboard/hall-of-fame/page';
 import { hallOfFameData } from './fixtures/hallOfFame';
 import { monthNoteAt } from './fixtures/monthNotes';
+import { COMPACT_QUERY } from '@/lib/hooks/useCompactLayout';
+import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { sectionPanelId, VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 
 const USER_NOTE = { id: 'n1', text: 'Il fenicottero.', sections: ['bestMonthsByNetWorthGrowth'], year: 2024, month: 3 };
 
@@ -99,6 +103,74 @@ describe('Hall of Fame — the month note (D4)', () => {
     expect(services.getMonthNotes).not.toHaveBeenCalled();
     expect(document.querySelector('[data-month-note-marker]')).toBeNull();
     expect(screen.queryByRole('heading', { name: /Mesi movimentati/ })).toBeNull();
+  });
+});
+
+describe("Hall of Fame — the phone's closed verdict", () => {
+  const matchMedia = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === COMPACT_QUERY })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = matchMedia;
+  });
+
+  /** One recorded month in the running year: with a net worth of zero before it, its growth IS the strip's «Quest'anno». */
+  const firstYear = (previousNetWorth: number) => {
+    const { year } = getItalyMonthYear();
+    const month = { year, month: 1, monthYear: `01/${year}`, netWorthDiff: 8240, previousNetWorth, totalIncome: 3400, totalExpenses: 1200 };
+    return hallOfFameData({
+      bestMonthsByNetWorthGrowth: [month] as never,
+      bestYearsByNetWorthGrowth: [{ ...month, startOfYearNetWorth: previousNetWorth }] as never,
+    });
+  };
+  const panel = () => document.getElementById(sectionPanelId(VERDICT_REST_SECTION))!;
+
+  it('sends the first sentence behind «Il perché» when the strip already prints its only figure', async () => {
+    state.data = firstYear(0);
+    page();
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: "Il perché · l'anno in corso" })).toBeTruthy();
+    expect(panel().textContent).toMatch(/^In quel mese il patrimonio è salito di/);
+  });
+
+  it('keeps the instruction of an account with one snapshot in view: a yearly row, no month yet', async () => {
+    const { year } = getItalyMonthYear();
+    const row = { year, netWorthDiff: 0, startOfYearNetWorth: 5000, totalIncome: 2000, totalExpenses: 1200 };
+    state.data = hallOfFameData({
+      bestMonthsByNetWorthGrowth: [],
+      bestMonthsByIncome: [],
+      bestYearsByNetWorthGrowth: [],
+      bestYearsByIncome: [row] as never,
+    });
+    page();
+    await act(async () => {});
+    expect(screen.getByRole('list', { name: 'Le cifre del verdetto' })).toBeTruthy();
+    expect(document.body.textContent).toContain('Ogni mese viene confrontato con quello prima');
+    expect(screen.queryByRole('button', { name: /^Il perché/ })).toBeNull();
+  });
+
+  it('composes the verdict of an account that has only fallen: the worst month behind the tap, named', async () => {
+    const { year } = getItalyMonthYear();
+    const month = { year, month: 1, monthYear: `01/${year}`, netWorthDiff: -2500, previousNetWorth: 0, totalIncome: 100, totalExpenses: 2600 };
+    state.data = hallOfFameData({
+      bestMonthsByNetWorthGrowth: [],
+      bestYearsByNetWorthGrowth: [],
+      worstMonthsByNetWorthDecline: [month] as never,
+      bestMonthsBySavings: [month] as never,
+    });
+    page();
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Il perché · il mese peggiore' })).toBeTruthy();
+    expect(panel().textContent).toMatch(/^Il mese peggiore è/);
+  });
+
+  it('keeps it in view while it says a percentage the strip does not', async () => {
+    state.data = firstYear(100_000);
+    page();
+    await act(async () => {});
+    expect(panel().textContent).not.toContain('In quel mese');
+    expect(document.body.textContent).toContain('In quel mese il patrimonio è salito di');
   });
 });
 

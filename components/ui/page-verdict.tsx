@@ -44,7 +44,7 @@ interface PageVerdictProps {
   /**
    * The verdict's «Il perché», the visit's state in the page's controller
    * (`useMobileSections().collapse(VERDICT_REST_SECTION)`). Without it the whole `sentence` is
-   * printed at every width and `leadLength`/`restLabel` are ignored (the Assistente).
+   * printed at every width and `leadLength`, `restLabel` and `bindingLine` are ignored (the Assistente).
    */
   restCollapse?: TileCollapse;
 }
@@ -68,7 +68,7 @@ const SENTENCE_CLASS = 'text-[14px] leading-[1.6] text-muted-foreground desktop:
 /**
  * The verdict, in ONE DOM in reading order on every width — no `order-*`, no `contents`
  * (DESIGN.md → The First-Screen Rule and Page Verdict): title → axis → first sentence → strip →
- * scope → «Il perché» → the rest. Below `desktop:` the first sentence stands alone and the rest
+ * binding line → scope → «Il perché» → the rest. Below `desktop:` the first sentence stands alone and the rest
  * opens under the button (The Binding-Clause Rule, `splitVerdict`). At 1440 the controller hands
  * the page no `restCollapse` (`useMobileSections` answers `undefined` there), so the branch below
  * renders the one `<p>` of every width; the `desktop:` classes of the split branch keep it right
@@ -127,6 +127,13 @@ export function PageVerdict({ verdict, ariaLabel, axis, strip, scope, restCollap
             </span>
           )}
           {strip}
+          {split.bindingLine && (
+            // The binding clause in one line (The Binding-Clause Rule): outside «Il perché», open or
+            // closed; never at 1440, where the paragraph is whole.
+            <div data-verdict-binding="" className="mt-1.5 desktop:hidden">
+              <NarrativeText segments={split.bindingLine} className="text-[13px] leading-[1.45] text-muted-foreground" figureClassName="font-medium" />
+            </div>
+          )}
           {scope && <div className="desktop:hidden">{scope}</div>}
           {hasRest && restCollapse && (
             <button

@@ -496,7 +496,7 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 13 | The AI's note on Hall of Fame (spec retired: `git log -- doc/esperienza/ESP-13-nota-ai-hall-of-fame.md`) | Sonnet 5.5 · medium | M | unita il 2026-12-21, **in produzione dal 2026-12-22**; la prova sul telefono vero non si fa (owner, 2026-12-22): ciò che emerge si vede in produzione; the route's ceiling raised to 637 KB gz with the owner's ok (the dialog stays a static import) |
 | 14 | The AI's note on Storico (spec retired: `git log -- doc/esperienza/ESP-14-nota-ai-storico.md`) | Sonnet 5.6 · medium | M | unita il 2026-12-22 · in production since 2026-12-22 (PR 740); ceilings raised with the owner's ok to 793 KB gz (Storico) and 638 (Hall of Fame) |
 | 15 | The verdict's drawing on a phone (spec retired: `git log -- doc/esperienza/ESP-15-verdetti-disegno.md`) | Opus 5.6 · medium | L | unita il 2026-12-23, **in produzione dal 2026-12-23** (no rule, no index, no migration); weight ceilings raised by 1 KB gz on Patrimonio (772) and Cashflow (806) |
-| 16 | [The closed verdict's contract](ESP-16-verdetti-contratto.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 9 rilievi, 0 decisioni |
+| 16 | The closed verdict's contract (spec retired: `git log -- doc/esperienza/ESP-16-verdetti-contratto.md`) | Opus 5.6 · medium | M | merged on 2026-12-23 · owed: the PR `develop` → `main`, on the owner's yes that names `main` (no rule, no index, no migration); weight ceiling raised by 1 KB gz on Hall of Fame (639) |
 | 17 | [The binding lines](ESP-17-verdetti-clausole-vincolanti.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
 | 18 | [Budget, Dividendi, Centri di Costo](ESP-18-verdetti-budget-dividendi-centri.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
 | 19 | [Obiettivi and Previdenza](ESP-19-verdetti-obiettivi-previdenza.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
@@ -584,7 +584,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C19 | `stripCellSpans(figures: readonly StripFigure[]): StripSpan[]`, `minStripSpan(figure)` | `lib/utils/verdictStrip.ts` | 15 · 16 |
 | C20 | `verdictHeight` in `CEILING_METRICS`, zero tolerance, on the 63 entries | `scripts/mobileCensus.mjs`, `lib/utils/mobileBudget.ts` | 15 · 16…20 |
 | C21 | «Il perché» for the visit: `nextSectionsForAll(known, open)`, `resolveOpenSections` with `restId` never remembered; as built the rest is a state of the hook, a stored `perche` of before is ignored | `lib/utils/mobileSections.ts`, `lib/hooks/useMobileSections.ts` | 15 · 19 |
-| C22 | `composeClosedVerdict(verdict: PageVerdictModel, strip: readonly StripFigure[]): PageVerdictModel`; `closedVerdictViolations(model, strip): ClosedVerdictViolation[]`; `LEAD_MAX_CHARS = 160`, `BINDING_LINE_MAX_CHARS = 90`, `BINDING_LINE_MAX_FIGURES = 2`; extended by 19 (`plainLength` exported). Every stage that draws a verdict before the page's own reads draws the composed one | `lib/utils/closedVerdict.ts` | 16 · 17, 18, 19, 20, 31, 32, 33, 36 |
+| C22 | `composeClosedVerdict(verdict: PageVerdictModel, strip: readonly StripFigure[]): PageVerdictModel`; `closedVerdictViolations(model, strip): ClosedVerdictViolation[]`; `LEAD_MAX_CHARS = 160`, `BINDING_LINE_MAX_CHARS = 90`, `BINDING_LINE_MAX_FIGURES = 2`; extended by 19 (`plainLength` exported). Every stage that draws a verdict before the page's own reads draws the composed one. As built: a page whose strip stands beside an EMPTY STATE's instruction (nothing to rank or compare yet, though rows may exist: how to begin) does not compose it (`hasMovedMonth` on Hall of Fame; The First-Screen Rule keeps it whole); a measured absence (the page has its data, one figure cannot be measured) is composed | `lib/utils/closedVerdict.ts` | 16 · 17, 18, 19, 20, 31, 32, 33, 36 |
 | C23 | `PageVerdictModel.bindingLine?: Narrative`; `SplitVerdict.bindingLine` | `lib/utils/narrative.ts` | 16 · 17, 18 |
 | C24 | The registry: `CONTRACT_CHECKED`, `CONTRACT_EXEMPT`, `CONTRACT_PENDING` with `PENDING_CEILING` (22, lowered by each of 17, 18 and 19 by the builders it settles — 3, 4, 3 —; gone with 20) | `__tests__/closedVerdictRegistry.test.ts` | 16 · 17, 18, 19, 20 |
 | C25 | `describeSalesBindingLine(sales, split?): Narrative \| null`; `describeOrphansBindingLine(orphans): Narrative \| null` | `lib/utils/salesNarrative.ts`, `lib/utils/allocazioneNarrative.ts` | 17 |
@@ -666,7 +666,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 16–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 17–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 
@@ -698,7 +698,7 @@ served ESP-01…09 and 22; `git log -- doc/esperienza/`):
   (decisions 56, 57); do not write a note in the demo or with the AI off (decision 50); do not add a per-account
   switch; do not open the manual command to a deployment (decision 125).
 - **Do not shrink the verdict's headline** (decision 20), and do not let a builder read the strip: the page
-  composes (ESP-16).
+  composes (`composeClosedVerdict`).
 - **Do not register a service worker or cache offline** (decision 41); do not touch the sign-in (decision 43);
   do not show an install banner or call the browser's prompt before a press (decision 75); no `viewport-fit`.
 - **Do not let an API route accept the session cookie**: the Bearer token is the identity of every route

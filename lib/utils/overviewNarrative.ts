@@ -31,7 +31,7 @@ import {
   saleCarriesMonthSplit,
 } from '@/lib/utils/salesNarrative';
 
-import type { Narrative, NarrativeSegment, VerdictTone } from '@/lib/utils/narrative';
+import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { MonthFlows } from '@/lib/utils/marketEffect';
 import type { CategoryRanking } from '@/lib/utils/tracciamentoSummary';
 import type { DashboardOverviewCategoryAmount, DashboardOverviewExpenseStats } from '@/types/dashboardOverview';
@@ -119,24 +119,9 @@ export function resolveLivedCashflow(stats: DashboardOverviewExpenseStats | null
 }
 
 /**
- * The Panoramica's verdict: a `PageVerdictModel` (lib/utils/narrative.ts). `leadLength` and
- * `restLabel` are read only where a phone cuts it (`PageVerdict` with a `restCollapse`); the
- * Assistente renders the same object whole.
+ * The Panoramica's verdict: a `PageVerdictModel` (lib/utils/narrative.ts).
  */
-export interface OverviewVerdict {
-  headline: string;
-  tone: VerdictTone;
-  sentence: Narrative;
-  /**
-   * Where a phone cuts the sentence (since 2026-10-11; The Binding-Clause Rule, doc/guide/panoramica.md
-   * § Composizione mobile): `0` — title only, the strip restates the first sentence — or, when the
-   * headline names the tax on a sale, the end of the sale clause, so the tax stays on the first
-   * screen. Absent when nothing would be left behind «Il perché».
-   */
-  leadLength?: number;
-  /** What «Il perché» opens: «il patrimonio, il risparmio e il mercato del mese» (`overviewRestLabel`). */
-  restLabel?: string;
-}
+export type OverviewVerdict = PageVerdictModel;
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
 

@@ -831,8 +831,8 @@ export function describeAccumuloVerdict(input: AccumuloVerdictInput): PageVerdic
     mono(cachedFormatCurrencyEUR(input.planTotalEur, true)),
     { text: '.' },
     // The band re-entry is a sentence of its own: below `desktop:` it goes behind «Il perché» (The
-    // Binding-Clause Rule). The first sentence restates ONE strip cell, «Investito», so it is not a
-    // lead of length 0.
+    // Binding-Clause Rule). The first sentence carries the plan's total, a figure the strip does not
+    // print, so it is not a lead of length 0.
     ...(input.reentry ? ([{ text: ` ${input.reentry}` }] as Narrative) : []),
   ];
   const tone = input.lateCount > 0 ? 'warning' : input.installmentClosed ? 'positive' : 'neutral';
