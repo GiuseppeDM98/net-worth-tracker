@@ -29,6 +29,7 @@ import {
   summarizeSinceWorstMonth,
 } from '@/lib/utils/hallOfFameRecords';
 import type { MonthlySnapshot } from '@/types/assets';
+import type { Expense } from '@/types/expenses';
 
 function snap(year: number, month: number, totalNetWorth: number): MonthlySnapshot {
   return {
@@ -79,6 +80,46 @@ describe('calculateYearlyRecords', () => {
 
     expect(records.find((r) => r.year === 2024)?.monthsCovered).toBe(1);
     expect(records.find((r) => r.year === 2025)?.monthsCovered).toBe(2);
+  });
+
+  describe('a year still to come', () => {
+    const instalment = (iso: string, amount = -500) =>
+      ({ id: iso, userId: 'u1', type: 'debt', amount, date: new Date(`${iso}T12:00:00Z`) }) as Expense;
+    const snapshots = [snap(2025, 12, 1000), snap(2026, 6, 1300)];
+    const expenses = [
+      instalment('2024-03-10'), instalment('2026-06-10'), instalment('2026-12-28'),
+      instalment('2027-06-10', -9000), instalment('2028-06-10', -9000),
+    ];
+
+    it('is no record, however many instalments are scheduled in it', () => {
+      const records = calculateYearlyRecords(snapshots, expenses, 2026);
+
+      // 2024 holds only expenses too, but it was lived: it stays.
+      expect(records.map((r) => r.year)).toEqual([2024, 2025, 2026]);
+      // The running year stays whole: its scheduled December row counts.
+      expect(records.at(-1)?.totalExpenses).toBe(1000);
+
+      const rankings = buildHallOfFameRankings([], records);
+      expect(rankings.stats.yearCount).toBe(3);
+      expect(rankings.worstYearsByExpenses[0].year).toBe(2026);
+    });
+
+    it('enters the records the day it begins', () => {
+      expect(calculateYearlyRecords(snapshots, expenses, 2027).map((r) => r.year)).toEqual([2024, 2025, 2026, 2027]);
+    });
+
+    it('is read on the Italian clock when no year is given', () => {
+      vi.useFakeTimers();
+      try {
+        // Already 2027 in Rome, still 2026 in UTC.
+        vi.setSystemTime(new Date('2026-12-31T23:30:00Z'));
+        expect(calculateYearlyRecords(snapshots, expenses).at(-1)?.year).toBe(2027);
+        vi.setSystemTime(new Date('2026-12-31T22:30:00Z'));
+        expect(calculateYearlyRecords(snapshots, expenses).at(-1)?.year).toBe(2026);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 
