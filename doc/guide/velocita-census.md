@@ -51,7 +51,9 @@ componenti. **Misurato il 2026-12-23** (stesso fixture, mediane di 3, `--profile
 1 commit, 0,55 ms; `hall-of-fame` lo stesso giorno **22** (i 2 in più di ottobre sono i due `RowActionsHold` del 2026-11-26).
 La prima corsa ne leggeva 16 e 25, con Anni e Note a ogni tap: `describeWorstYear` fuori dalla cache del compiler (un
 `useMemo` a mano, come le altre due letture) e «Riprova» di Note che chiudeva sull'oggetto della query, nuovo a ogni
-render — si passa `refetch`, che è stabile. Il JSON
+render — si passa `refetch`, che è stabile. **Con il verdetto chiuso composto dalla pagina** (2026-12-23, `composeClosedVerdict`):
+gli stessi 22 e 12; su un account in cui la prima frase cade — il compositore crea un modello nuovo, il compiler lo tiene in
+cache — 21 e 11, `PageVerdict` mai fra i componenti di un tap su una riga: nessun `useMemo` a mano. Il JSON
 porta anche `byName` intero per run: un host che deve renderizzare una volta invece di due si legge per nome (build
 `--no-mangling`). Le colonne sono PER TASTO (per cambio, in `tabs` e `nav`; per caricamento, in `mount`):
 

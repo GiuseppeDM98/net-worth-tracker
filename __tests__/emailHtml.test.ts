@@ -2,12 +2,14 @@
  * The email's one way back to the app (`emailAppLink`): a button to `{appUrl}/dashboard` only on an
  * https:// app URL — a dev or emulator URL in a real inbox is a link to nowhere. And the AI comment's
  * markdown (`emailMarkdownToHtml`): a table as a table, a list with no empty line between its items.
+ * And the verdict: whole, whatever a phone would cut (seen red on 2026-12-23 with `bindingLine`
+ * interpolated in the template).
  */
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { emailAppLink, emailMarkdownToHtml } from '@/lib/server/emailHtml';
+import { emailAppLink, emailMarkdownToHtml, emailVerdict } from '@/lib/server/emailHtml';
 import { EMAIL_APP_LINK_LABEL } from '@/lib/utils/emailNarrative';
 
 describe('emailAppLink', () => {
@@ -20,6 +22,21 @@ describe('emailAppLink', () => {
 
   it.each([undefined, '', 'http://localhost:3000'])('renders nothing for the app URL %s', (appUrl) => {
     expect(emailAppLink(appUrl)).toBe('');
+  });
+});
+
+describe('emailVerdict', () => {
+  it('prints the whole sentence, whatever the model says of a phone', () => {
+    const verdict = {
+      headline: 'Dicembre è in calo.',
+      tone: 'negative' as const,
+      sentence: [{ text: 'Il patrimonio vale ' }, { text: '50.000 €', mono: true }, { text: '.' }, { text: ' Hai pagato 300 € di tasse.', binding: true }],
+    };
+    const html = emailVerdict({ eyebrow: 'Riepilogo mensile', scope: 'Dicembre 2026', verdict });
+    const phone = { ...verdict, leadLength: 0, restLabel: 'le tasse', bindingLine: [{ text: 'Ornitorinco: 300 €' }] };
+
+    expect(html).toContain('Hai pagato 300 € di tasse.');
+    expect(emailVerdict({ eyebrow: 'Riepilogo mensile', scope: 'Dicembre 2026', verdict: phone })).toBe(html);
   });
 });
 

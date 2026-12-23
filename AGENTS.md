@@ -354,6 +354,11 @@ holds it): how it was learned is `git log`'s.
   `grep -rnE "/ ?\(?[A-Za-z_.]*([Ii]ncome|[Ii]nflows?)\)? ?\* ?100" lib components app`, which prints only
   `savingsRate.ts`, `savingsRateBadge.ts` (last month ≥ 30%, positive by construction), `landingSampleData.ts`, the
   income variation of `dashboardOverviewService.ts` and `whatIfSummary.ts` (a share of income lost, not a rate).
+- **A phone's closed verdict is `lib/utils/closedVerdict.ts`** (2026-12-23): the PAGE applies `composeClosedVerdict(verdict,
+  strip)` — never the builder, never on an empty state's instruction —, the builder's test asserts
+  `closedVerdictViolations` empty, and a new `export function build<Page>Verdict` joins `CONTRACT_CHECKED` or, with its
+  reason, `CONTRACT_EXEMPT` in `__tests__/closedVerdictRegistry.test.ts`, or the suite is red. Wired page by page: the
+  builders still in `CONTRACT_PENDING`, which only shrinks, keep their own cut. The rule: DESIGN.md → The Binding-Clause Rule.
 - **Declare N fixed hook instances with `enabled: false` for the inactive ones — never loop over hooks.**
 - **Yahoo module asymmetry** — funds `topHoldings` → `sectorWeightings`, stocks `assetProfile` → `sector`, the two
   maps in `lib/constants/exposureSectors.ts`, two MODULES of one per-ticker document since 2026-09-28:

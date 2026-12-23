@@ -153,6 +153,7 @@ export function buildHallOfFameVerdict(input: HallOfFameVerdictInput): PageVerdi
           ...(worstMonth.percentage !== null ? [prose(', il '), signedPercent(worstMonth.percentage)] : []),
           prose('.'),
         ],
+        restLabel: 'il mese peggiore',
       };
     }
     return {
@@ -173,7 +174,7 @@ export function buildHallOfFameVerdict(input: HallOfFameVerdictInput): PageVerdi
     : `Il tuo mese migliore è ${bestMonth.longLabel}.`;
 
   // The first sentence closes on the record's figures — a phone shows it alone (The Binding-Clause
-  // Rule, since 2026-10-10); the running year and month follow as a SECOND sentence at
+  // Rule, since 2026-10-10), unless the strip already prints them (`composeClosedVerdict`); the running year and month follow as a SECOND sentence at
   // every width («; il 2026» became «. Il 2026» on 2026-10-10: the cut needs a full stop, at 1440 too).
   const sentence: Narrative = [prose('In quel mese il patrimonio è salito di '), signedCurrency(bestMonth.value)];
   if (bestMonth.percentage !== null) {
@@ -203,8 +204,9 @@ export function buildHallOfFameVerdict(input: HallOfFameVerdictInput): PageVerdi
     );
   }
 
-  // Without a running year nor month there is no second sentence: no cut, no «Il perché».
-  if (!hasYear && !hasMonth) return { headline, tone: 'positive', sentence };
+  // Without a running year nor month there is no second sentence: no cut. The label names the
+  // sentence for a page whose strip sends it behind «Il perché» (`composeClosedVerdict`).
+  if (!hasYear && !hasMonth) return { headline, tone: 'positive', sentence, restLabel: 'il mese del record' };
 
   sentence.push(prose('.'));
   const restLabel = hasYear && hasMonth ? "l'anno e il mese in corso" : hasYear ? "l'anno in corso" : 'il mese in corso';

@@ -72,6 +72,7 @@ import {
   STAGE_WRAPPER_CLASS,
   VERDICT_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import {
   buildHallOfFameVerdict,
@@ -271,6 +272,12 @@ export default function HallOfFamePage() {
       }),
     [summary.hasRecords, growthMonths, declineMonths, growthYears],
   );
+  // What a phone draws (The Binding-Clause Rule): the first sentence stays only while it says a
+  // figure the strip does not. The same object when nothing changes — no row re-renders. With no
+  // month that rose or fell (one snapshot, or flat ones) the verdict is the instruction of an empty
+  // state, and stays whole (The First-Screen Rule), though the yearly boards already have a row.
+  const hasMovedMonth = Boolean(growthMonths?.top || declineMonths?.top);
+  const closedVerdict = hasMovedMonth ? composeClosedVerdict(verdict, strip) : verdict;
 
   // ─── Actions ────────────────────────────────────────────────────────────────
   const handleRecalculate = async () => {
@@ -532,7 +539,7 @@ export default function HallOfFamePage() {
       <div ref={stageRef} className={STAGE_CLASS}>
       <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sui record"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
           restCollapse={sections.collapse(VERDICT_REST_SECTION)}
