@@ -454,7 +454,7 @@ describe('buildAssistantMonthContext', () => {
     expect(bundle.allocationChanges[0].assetClass).toBe('Azioni');
     expect(bundle.allocationChanges[0].absoluteChange).toBe(20_000);
     // Changes should be in descending absolute order
-    const abs = bundle.allocationChanges.map((c) => Math.abs(c.absoluteChange));
+    const abs = bundle.allocationChanges.map((c) => Math.abs(c.absoluteChange!));
     for (let i = 0; i < abs.length - 1; i++) {
       expect(abs[i]).toBeGreaterThanOrEqual(abs[i + 1]);
     }
@@ -1100,8 +1100,7 @@ describe('the pension contributions of the period', () => {
   });
 
   it('should give the year, the window and the history their own months', async () => {
-    expect((await buildAssistantYearContext('user1', 2026)).portfolio.pension[0].paidInPeriod).toMatchObject({ label: 'tutto il 2026', total: 700 });
-    expect((await buildAssistantYearContext('user1', 2025)).portfolio.pension[0].paidInPeriod).toMatchObject({ total: 0 });
+    expect((await buildAssistantYearContext('user1', 2025)).portfolio.pension[0].paidInPeriod).toMatchObject({ label: 'tutto il 2025', total: 0 });
     const q3 = await buildAssistantPeriodRangeContext('user1', { year: 2026, startMonth: 7, endMonth: 9, label: 'Q3 2026' });
     expect(q3.portfolio.pension[0].paidInPeriod).toMatchObject({ label: 'luglio–settembre 2026', total: 0 });
     const q4 = await buildAssistantPeriodRangeContext('user1', { year: 2026, startMonth: 10, endMonth: 12, label: 'Q4 2026' });
@@ -1109,6 +1108,18 @@ describe('the pension contributions of the period', () => {
     // A contribution recorded in 2025 belongs to the history, not to the running year.
     pensionGetMock.mockResolvedValue({ docs: [CONTRIBUTION, { id: 'c0', data: () => ({ userId: 'user1', assetId: 'fund', source: 'voluntary', amount: 300, taxYear: 2025, deductible: true, date: new Date('2025-06-30T10:00:00.000Z'), createdAt: new Date('2025-07-10T10:00:00.000Z') }) }] });
     expect((await buildAssistantHistoryContext('user1', 2020)).portfolio.pension[0].paidInPeriod).toMatchObject({ label: 'tutta la storia (dal 2020)', total: 1000 });
+  });
+
+  it('should name a year by its months while it runs, whole once it is closed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const [now, label, total] of [['2026-11-16', 'gennaio–novembre 2026', 700], ['2026-01-20', 'gennaio 2026', 0], ['2027-01-20', 'tutto il 2026', 700]] as const) {
+        vi.setSystemTime(new Date(`${now}T10:00:00.000Z`));
+        expect((await buildAssistantYearContext('user1', 2026)).portfolio.pension[0].paidInPeriod, now).toMatchObject({ label, total });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('should read the running year from January to the Italian month of today', async () => {
@@ -1173,9 +1184,28 @@ describe('the split of the change in the analysis bundle', () => {
     expect((await fetchSettings('user1'))?.pensionReturnStartMonth).toBe('2026-11');
   });
 
-  it('should carry none without the snapshot before the period', async () => {
-    mockSnapshots([makeSnapshotDoc(2026, 10, 10_500)]);
-    expect((await buildAssistantMonthContext('user1', { year: 2026, month: 10 })).netWorthDrivers).toBeNull();
+  // Red on 2026-12-23: the only snapshot was both ends, and the model read «Variazione assoluta: 0 €».
+  it('should not measure a history of one snapshot against itself', async () => {
+    mockSnapshots([makeSnapshotDoc(2025, 12, 9_000), makeSnapshotDoc(2026, 1, 9_500, { equity: 9_500 })]);
+    const alone = await buildAssistantHistoryContext('user1', 2026);
+    expect(alone.netWorth).toEqual({ start: null, end: 9_500, delta: null, deltaPct: null });
+    expect(alone.netWorthDrivers).toBeNull();
+    expect(alone.allocationChanges).toEqual([{ assetClass: 'equity', previousValue: null, currentValue: 9_500, absoluteChange: null, percentagePointsChange: null, pension: null }]);
+    expect(alone.dataQuality.hasPreviousBaseline).toBe(false);
+    expect(alone.dataQuality.notes).toContain('Nessuno snapshot precedente nel periodo: variazione non calcolabile.');
+
+    // Two snapshots of the same value are a measured zero, and stay one.
+    mockSnapshots([makeSnapshotDoc(2026, 1, 9_500), makeSnapshotDoc(2026, 2, 9_500)]);
+    const flat = await buildAssistantHistoryContext('user1', 2026);
+    expect(flat.netWorth).toMatchObject({ start: 9_500, end: 9_500, delta: 0 });
+    expect(flat.dataQuality.notes).not.toContain('Nessuno snapshot precedente nel periodo: variazione non calcolabile.');
+  });
+
+  it('should carry none without the snapshot before the period, and rank the classes by value', async () => {
+    mockSnapshots([makeSnapshotDoc(2026, 10, 10_500, { cash: 500, equity: 10_000 })]);
+    const bundle = await buildAssistantMonthContext('user1', { year: 2026, month: 10 });
+    expect(bundle.netWorthDrivers).toBeNull();
+    expect(bundle.allocationChanges.map((c) => [c.assetClass, c.absoluteChange])).toEqual([['equity', null], ['cash', null]]);
   });
 });
 

@@ -29,7 +29,7 @@
  *   passing includeDummySnapshots = true, intended for test accounts only.
  * - Dividends are separated from other income using dividendIncomeCategoryId
  *   from the user's settings, matching the pattern in performanceService.ts.
- * - allocationChanges is capped at the top 5 by absolute change to keep the
+ * - allocationChanges is capped at the top 5 by absolute change (by value without a baseline) to keep the
  *   context bundle lean for the prompt builder.
  * - Sub-category allocation is built by cross-referencing snapshot byAsset values
  *   with live asset records. Uses current asset metadata for all periods — close
@@ -751,7 +751,8 @@ function buildNetWorthFields(
 }
 
 /**
- * Computes allocationChanges (top 5 by absolute change) between two snapshots.
+ * Computes allocationChanges (top 5 by absolute change) between two snapshots; with no snapshot to
+ * start from, the classes of the closing one (top 5 by value) and no change.
  */
 function buildAllocationChanges(
   currentSnapshot: MonthlySnapshot | null,
@@ -792,7 +793,8 @@ function buildAllocationChanges(
   for (const assetClass of assetClasses) {
     const currentValue = currentByClass[assetClass] ?? 0;
     const previousValue = previousByClass[assetClass] ?? null;
-    const absoluteChange = currentValue - (previousValue ?? 0);
+    // Without a baseline there is no change: counted from zero, the whole patrimony read as the period's gain (2026-12-23).
+    const absoluteChange = hasPreviousBaseline ? currentValue - (previousValue ?? 0) : null;
 
     let percentagePointsChange: number | null = null;
     if (hasPreviousBaseline && previousSnapshot) {
@@ -815,7 +817,8 @@ function buildAllocationChanges(
     });
   }
 
-  allocationChanges.sort((a, b) => Math.abs(b.absoluteChange) - Math.abs(a.absoluteChange));
+  const weight = (row: (typeof allocationChanges)[number]) => Math.abs(row.absoluteChange ?? row.currentValue ?? 0);
+  allocationChanges.sort((a, b) => weight(b) - weight(a));
   allocationChanges.splice(MAX_ALLOCATION_CHANGES);
 
   return allocationChanges;
@@ -827,7 +830,7 @@ function buildAllocationChanges(
  * Builds the full AssistantMonthContextBundle for the given user and month.
  *
  * Fetches all user snapshots, the month's cashflow, settings, and asset metadata in parallel
- * to minimise latency. Allocation changes are sorted by absolute value and
+ * to minimise latency. Allocation changes are sorted by absolute change (by value without a baseline) and
  * capped at MAX_ALLOCATION_CHANGES.
  *
  * @param userId - Firebase UID of the authenticated user
@@ -946,7 +949,7 @@ export async function buildAssistantYearContext(
   includeDummySnapshots = false
 ): Promise<AssistantMonthContextBundle> {
   const now = new Date();
-  const { year: italyCurrentYear } = getItalyMonthYear(now);
+  const { year: italyCurrentYear, month: italyCurrentMonth } = getItalyMonthYear(now);
   const isCurrentYear = year === italyCurrentYear;
 
   // The whole calendar year, Italian days: a running year keeps its future-dated rows, as
@@ -1002,7 +1005,10 @@ export async function buildAssistantYearContext(
 
   const portfolioFields = buildPortfolioFields(
     assets, portfolioDocuments, yearExpenses, settings, goalData, now,
-    portfolioPeriod({ year, month: 1 }, { year, month: 12 }, `tutto il ${year}`)
+    // A running year reaches today's month and says so: «tutto il 2027» in January would be twelve months of nothing.
+    isCurrentYear
+      ? portfolioPeriod({ year, month: 1 }, { year, month: italyCurrentMonth }, monthSpan(year, 1, italyCurrentMonth))
+      : portfolioPeriod({ year, month: 1 }, { year, month: 12 }, `tutto il ${year}`)
   );
 
   // selector.month = 0 signals "year-level" period to prompt builders and the context card
@@ -1307,7 +1313,7 @@ export async function buildAssistantPeriodRangeContext(
  * Builds the context bundle for a total-history analysis, starting from the user's
  * configured cashflowHistoryStartYear setting (defaults to current year - 5 if not set).
  *
- * Baseline: first available snapshot at or after startYear
+ * Baseline: first available snapshot at or after startYear; none when that is the closing one
  * End: latest available snapshot
  * Cashflow: all transactions from Jan 1 of startYear to now
  *
@@ -1344,10 +1350,13 @@ export async function buildAssistantHistoryContext(
     (s) => s.year >= startYear && (!s.isDummy || includeDummySnapshots)
   );
 
-  // Baseline = first snapshot in or after startYear
-  const previousSnapshot = windowSnapshots.length > 0 ? windowSnapshots[0] : null;
   // End = latest snapshot overall
   const currentSnapshot = findLatestSnapshotAtOrBeforeYear(allSnapshots, currentYear, includeDummySnapshots);
+  // Baseline = first snapshot in or after startYear, unless it is the closing one: a snapshot measured
+  // against itself gave the model «Variazione assoluta: 0 €», a comparison nobody made (2026-12-23).
+  const firstSnapshot = windowSnapshots.length > 0 ? windowSnapshots[0] : null;
+  const isClosingOne = firstSnapshot?.year === currentSnapshot?.year && firstSnapshot?.month === currentSnapshot?.month;
+  const previousSnapshot = isClosingOne ? null : firstSnapshot;
 
   const hasSnapshot = currentSnapshot !== null;
   const hasPreviousBaseline = previousSnapshot !== null;
@@ -1359,6 +1368,9 @@ export async function buildAssistantHistoryContext(
   ];
   if (!hasSnapshot) {
     notes.push('Nessuno snapshot patrimoniale trovato nel periodo.');
+  }
+  if (hasSnapshot && !hasPreviousBaseline) {
+    notes.push('Nessuno snapshot precedente nel periodo: variazione non calcolabile.');
   }
 
   const breakdown = buildCashflowBreakdown(historyExpenses, {

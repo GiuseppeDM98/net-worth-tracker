@@ -294,6 +294,18 @@ describe('the portfolio tools answer with their query', () => {
     expect(result.json).not.toHaveProperty('notes');
   });
 
+  it('dividendi_cedole counts its notes in the singular and in the plural', async () => {
+    const notesFor = async (copies: number) => {
+      const rows = Array.from({ length: copies }, (_, i) => ({ ...PORTFOLIO.dividends[0], id: `n-${i}`, isProvisional: true, currency: 'USD', netAmountEur: undefined, grossAmountEur: undefined, taxAmountEur: undefined }));
+      const ctx = context({ portfolio: () => Promise.resolve({ ...PORTFOLIO, dividends: rows }) } as never);
+      return (await runAssistantTool('dividendi_cedole', { from: '2026-01-01', to: '2026-12-31', groupBy: 'year' }, ctx)).content;
+    };
+    expect(await notesFor(1)).toContain('1 riga in valuta senza controvalore in euro: contata al suo importo');
+    expect(await notesFor(1)).toContain('1 cedola provvisoria:');
+    expect(await notesFor(2)).toContain('2 righe in valuta senza controvalore in euro: contate al loro importo');
+    expect(await notesFor(2)).toContain('2 cedole provvisorie:');
+  });
+
   it('patrimonio_storia returns the months, and a pension fund by month with no unit price', async () => {
     expect((await ask('patrimonio_storia', { fromMonth: '2026-01', toMonth: '2026-12' })).json).toEqual({
       points: [{ month: '2026-09', netWorth: 1000, liquid: 500, byClass: { Azioni: 1000 } }],

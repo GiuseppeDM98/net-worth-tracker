@@ -170,6 +170,9 @@ describe('assistant prompt data block', () => {
       // Assert — a silent cap is what made the assistant answer "N/D" in the first place
       expect(content).toContain('50 sottocategorie minori omesse per brevità');
       expect(content).toContain('le categorie sopra sono comunque complete');
+
+      const byOne = [{ ...oversized[0] }, { ...oversized[1] }, { ...oversized[2] }, { ...oversized[3], subCategories: oversized[3].subCategories.slice(0, 1) }];
+      expect(render(makeBundle({ expensesByCategory: byOne }))).toContain('(1 sottocategoria minore omessa per brevità');
     });
 
     it('should still list every category when subcategory rows are capped', () => {
@@ -629,15 +632,33 @@ describe('assistant prompt data block', () => {
       const content = render(makeBundle({ portfolio: { ...base, dividends: { ...base.dividends, received: [...base.dividends.received, rateo(-60), rateo(40)] } } }));
       expect(content).toContain('2026-03-10 · rateo pagato con un acquisto, non un incasso · BTP Esempio: netto -60,00 € (lordo -60,00 €)');
       expect(content).toContain('2026-03-10 · rateo incassato con una vendita · BTP Esempio: netto 40,00 €');
-      expect(content).toContain('REGISTRO (3 incassati ratei di cedola compresi, 1 annunciati)');
+      expect(content).toContain('REGISTRO (3 incassati ratei di cedola compresi, 1 annunciato)');
+      expect(render(makeBundle({ portfolio: { ...base, dividends: { ...base.dividends, received: [rateo(40)] } } }))).toContain('REGISTRO (1 incassato rateo di cedola compreso, 1 annunciato)');
+    });
+
+    it('should agree with what the caps left out, one or many', () => {
+      const base = portfolio();
+      const cut = (omitted: number) =>
+        render(makeBundle({ portfolio: { ...base, ledger: { ...base.ledger, rows: [...base.ledger.rows, ...base.ledger.rows], omittedRows: omitted }, dividends: { ...base.dividends, announced: [], omittedReceived: omitted } } }));
+      expect(cut(1)).toContain("(l'operazione più vecchia è omessa; sotto le 2 più recenti)");
+      expect(cut(1)).toContain("(l'incasso più vecchio è omesso)");
+      expect(cut(1)).toContain('REGISTRO (2 incassati, 0 annunciati)');
+      expect(cut(3)).toContain('(le 3 operazioni più vecchie sono omesse; sotto le 2 più recenti)');
+      expect(cut(3)).toContain('(i 3 incassi più vecchi sono omessi)');
+
+      const oneShare = render(makeBundle({ portfolio: { ...base, holdings: [{ ...base.holdings[0], quantity: 1, maturityIso: '2030-03-01', finalPremium: { ratePct: 1, units: 1 } }], ledger: { ...base.ledger, rows: [{ ...base.ledger.rows[0], quantity: 1 }] } } as never }));
+      expect(oneShare).toContain('| 1 quota |');
+      expect(oneShare).toContain('su 1 quota, perso');
+      expect(oneShare).toContain('): 1 quota a 118,00 €');
+      expect(oneShare).not.toMatch(/\b1 quote\b/);
     });
 
     it('should declare what the ledger cap left out and keep received and announced dividends apart', () => {
       const content = render(makeBundle({ portfolio: portfolio() }));
       expect(content).toContain('--- REGISTRO OPERAZIONI (acquisti, vendite, rettifiche; 5 in tutto) ---');
-      expect(content).toContain('(le 4 operazioni più vecchie sono omesse; sotto le 1 più recenti)');
+      expect(content).toContain('(le 4 operazioni più vecchie sono omesse; sotto la più recente)');
       expect(content).toContain('2026-09-10 · vendita · ETF Mondo (MONDO.MI): 20 quote a 118,00 € = 2360 €, commissioni 2,00 € (già fra le spese)');
-      expect(content).toContain('--- DIVIDENDI E CEDOLE: REGISTRO (1 incassati, 1 annunciati) ---');
+      expect(content).toContain('--- DIVIDENDI E CEDOLE: REGISTRO (1 incassato, 1 annunciato) ---');
       expect(content).toContain('2026-09-01 · incassato · BTP Esempio: netto 65,63 € (lordo 75,00 €)');
       expect(content).toContain('2027-03-01 · annunciato, non ancora incassato · BTP Esempio: netto 65,63 € (lordo 75,00 €) — provvisorio');
       expect(content).toContain('  BTP Esempio: tasso annuo 3,0% | semestrale | scadenza 2030-03-01 | prossima cedola 2027-03-01 (0,02 € per unità)');
@@ -1042,6 +1063,13 @@ describe('the analysis data block — income subcategories, the funds by class, 
     ] }));
     expect(content).toContain('  › di cui fondi pensione: Δ +1500 €, di cui versati +1100 € (ripartiti con la composizione del fondo); il resto della classe: Δ −200 €');
     expect(content.match(/di cui fondi pensione/g)).toHaveLength(1);
+  });
+
+  it('should give the classes with no change when there is no snapshot to start from', () => {
+    const content = render(makeBundle({ allocationChanges: [{ assetClass: 'bonds', previousValue: null, currentValue: 31_300, absoluteChange: null, percentagePointsChange: null, pension: null }] }));
+    expect(content).toContain('senza uno snapshot di partenza la variazione non è calcolabile) ---\nObbligazioni: 31.300 €\n');
+    expect(content).not.toContain('VARIAZIONI ALLOCAZIONE');
+    expect(content).not.toContain('Δ');
   });
 
   it('should never let the model call a search it ran unavailable', () => {

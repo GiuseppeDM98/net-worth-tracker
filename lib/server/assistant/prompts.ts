@@ -302,6 +302,12 @@ function quantityUnit(type: string): string {
   return type === 'cash' || type === 'realestate' || type === 'pensionFund' || type === 'loan' ? '€' : 'quote';
 }
 
+/** «1 quota», «20 quote», «0,5 quote», «1200 €». */
+function countedQuantity(value: number, unit: string = 'quote'): string {
+  const printed = quantity(value);
+  return `${printed} ${unit === 'quote' && printed === '1' ? 'quota' : unit}`;
+}
+
 /**
  * The portfolio block (2026-10-20): what the owner asked the assistant to SEE — every
  * instrument, the allocation on the page's base, the ledger, the registers, the household.
@@ -335,7 +341,7 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
     parts.push(`${assetClassLabel(row.assetClass)}${row.subCategory ? ` › ${row.subCategory}` : ' (senza sottocategoria)'}`);
     parts.push(HOLDING_ROLE_LABELS[row.role]);
     // An instrument created empty for a plan and never bought (2026-11-12): named, never read as held.
-    parts.push(row.neverBought ? `0 ${quantityUnit(row.type)}, mai comprato` : `${quantity(row.quantity)} ${quantityUnit(row.type)}`);
+    parts.push(row.neverBought ? `0 ${quantityUnit(row.type)}, mai comprato` : countedQuantity(row.quantity, quantityUnit(row.type)));
     parts.push(`valore ${eur(row.valueEur)}`);
     if (row.costPerUnitEur !== undefined) parts.push(`PMC ${eurCents(row.costPerUnitEur)}`);
     if (row.gainEur !== undefined && row.gainPct !== undefined) parts.push(`G/P ${eur(row.gainEur)} (${pct(row.gainPct)})`);
@@ -343,7 +349,7 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
     if (row.finalPremium && row.maturityIso) {
       const { ratePct, units, grossEur } = row.finalPremium;
       const gross = grossEur !== undefined ? ` (${eurCents(grossEur)} lordi)` : '';
-      parts.push(`premio finale ${quantity(ratePct)}% alla scadenza ${row.maturityIso} su ${quantity(units)} quote${gross}, perso sulle quote vendute prima, non dovuto su un nuovo acquisto`);
+      parts.push(`premio finale ${quantity(ratePct)}% alla scadenza ${row.maturityIso} su ${countedQuantity(units)}${gross}, perso sulle quote vendute prima, non dovuto su un nuovo acquisto`);
     }
     if (row.owner) parts.push(`intestatario: ${row.owner}`);
     parts.push(row.isLiquid ? 'liquido' : 'illiquido');
@@ -422,24 +428,27 @@ export function formatPortfolioForPrompt(portfolio: AssistantPortfolioContext): 
     lines.push('Nessuna operazione registrata: gli strumenti sono stati inseriti con il loro PMC, senza registro.');
   }
   if (ledger.omittedRows > 0) {
-    lines.push(`(le ${ledger.omittedRows} operazioni più vecchie sono omesse; sotto le ${ledger.rows.length} più recenti)`);
+    const omitted = ledger.omittedRows === 1 ? "l'operazione più vecchia è omessa" : `le ${ledger.omittedRows} operazioni più vecchie sono omesse`;
+    lines.push(`(${omitted}; sotto ${ledger.rows.length === 1 ? 'la più recente' : `le ${ledger.rows.length} più recenti`})`);
   }
   for (const row of ledger.rows) {
     lines.push(
-      `${row.dateIso} · ${ledgerTypeLabel(row.type)}${row.isBaseline ? ' (posizione iniziale di migrazione)' : ''} · ${row.assetName}${row.ticker ? ` (${row.ticker})` : ''}: ${quantity(row.quantity)} quote a ${eurCents(row.priceEur)} = ${eur(row.amountEur)}${row.feesEur > 0 ? `, commissioni ${eurCents(row.feesEur)}${row.feeIsSpendingRow ? ' (già fra le spese)' : ''}` : ''}`
+      `${row.dateIso} · ${ledgerTypeLabel(row.type)}${row.isBaseline ? ' (posizione iniziale di migrazione)' : ''} · ${row.assetName}${row.ticker ? ` (${row.ticker})` : ''}: ${countedQuantity(row.quantity)} a ${eurCents(row.priceEur)} = ${eur(row.amountEur)}${row.feesEur > 0 ? `, commissioni ${eurCents(row.feesEur)}${row.feeIsSpendingRow ? ' (già fra le spese)' : ''}` : ''}`
     );
   }
   lines.push('');
 
   // Dividends: received and announced never one figure.
+  const receivedCount = dividends.received.length + dividends.omittedReceived;
+  const accruedCount = dividends.received.filter((row) => row.kind === ACCRUED_DIVIDEND_TYPE).length;
   lines.push(
-    `--- DIVIDENDI E CEDOLE: REGISTRO (${dividends.received.length + dividends.omittedReceived} incassati${dividends.received.some((row) => row.kind === ACCRUED_DIVIDEND_TYPE) ? ' ratei di cedola compresi' : ''}, ${dividends.announced.length} annunciati) ---`
+    `--- DIVIDENDI E CEDOLE: REGISTRO (${receivedCount} ${receivedCount === 1 ? 'incassato' : 'incassati'}${accruedCount === 0 ? '' : accruedCount === 1 ? ' rateo di cedola compreso' : ' ratei di cedola compresi'}, ${dividends.announced.length} ${dividends.announced.length === 1 ? 'annunciato' : 'annunciati'}) ---`
   );
   if (dividends.received.length === 0 && dividends.announced.length === 0) {
     lines.push('Nessun dividendo o cedola nel registro.');
   }
   if (dividends.omittedReceived > 0) {
-    lines.push(`(i ${dividends.omittedReceived} incassi più vecchi sono omessi)`);
+    lines.push(dividends.omittedReceived === 1 ? "(l'incasso più vecchio è omesso)" : `(i ${dividends.omittedReceived} incassi più vecchi sono omessi)`);
   }
   for (const row of dividends.received) {
     lines.push(
@@ -639,7 +648,7 @@ export function formatBundleForPrompt(
 
     if (omittedSubRows > 0) {
       lines.push(
-        `(${omittedSubRows} sottocategorie minori omesse per brevità, totale ${eur(omittedSubTotal)}; le categorie sopra sono comunque complete)`
+        `(${omittedSubRows === 1 ? '1 sottocategoria minore omessa' : `${omittedSubRows} sottocategorie minori omesse`} per brevità, totale ${eur(omittedSubTotal)}; le categorie sopra sono comunque complete)`
       );
     }
     lines.push('');
@@ -722,13 +731,20 @@ export function formatBundleForPrompt(
   // and the data-integrity rules then push it toward an invented "N/D".
   lines.push(...formatGoalsSection(bundle.goals ? { ...bundle.goals, coverage: bundle.portfolio.goalCoverage } : null));
 
-  // Top-5 movers section: shows which classes changed most this period.
+  // Top-5 movers section: shows which classes changed most this period, or the largest ones without a baseline.
   // allocationChanges is already capped at 5 by the context builder.
   if (allocationChanges.length > 0) {
-    lines.push('--- VARIAZIONI ALLOCAZIONE (top 5 per variazione assoluta) ---');
+    const measured = allocationChanges.some((change) => change.absoluteChange !== null);
+    lines.push(measured
+      ? '--- VARIAZIONI ALLOCAZIONE (top 5 per variazione assoluta) ---'
+      : '--- ALLOCAZIONE A FINE PERIODO (top 5 per valore; senza uno snapshot di partenza la variazione non è calcolabile) ---');
     for (const change of allocationChanges) {
       const prev = change.previousValue !== null ? eur(change.previousValue) : 'N/D';
       const curr = change.currentValue !== null ? eur(change.currentValue) : 'N/D';
+      if (change.absoluteChange === null) {
+        lines.push(`${assetClassLabel(change.assetClass)}: ${curr}`);
+        continue;
+      }
       const abs = eur(change.absoluteChange);
       const pp =
         change.percentagePointsChange !== null
