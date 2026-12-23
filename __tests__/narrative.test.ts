@@ -1,10 +1,13 @@
 /**
  * Tests for lib/utils/narrative.ts — `splitVerdict`, where a phone cuts a verdict (The
- * Binding-Clause Rule, since 2026-10-10: a `binding` clause past the cut cancels the cut).
+ * Binding-Clause Rule, since 2026-10-10: a `binding` clause past the cut cancels the cut, unless the
+ * model carries its `bindingLine`).
  *
  * Falsified on 2026-10-10: the `binding` case went red with the `rest.some(binding)` branch
  * removed; the `leadLength: 0` case went red with the check rewritten as `if (!model.leadLength)`
- * (a zero then read as «no cut» and the whole sentence became the lead).
+ * (a zero then read as «no cut» and the whole sentence became the lead). On 2026-12-23 the
+ * `bindingLine` case went red with `splitVerdict` answering the whole whenever a binding segment is
+ * past the cut.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -55,6 +58,35 @@ describe('splitVerdict', () => {
     expect(split.lead).toBe(sentence);
     expect(split.rest).toEqual([]);
     expect(split.restLabel).toBeNull();
+  });
+
+  it('should keep the cut and hand the line back when the model carries one for the clause past it', () => {
+    const sentence: Narrative = [...SENTENCE.slice(0, 3), { text: ' Le tasse sulla vendita sono già tolte.', binding: true }];
+    const bindingLine: Narrative = [{ text: 'Tasse già tolte.' }];
+    const split = splitVerdict(model({ sentence, leadLength: 3, restLabel: 'le tasse', bindingLine }));
+
+    expect(narrativeToText(split.lead)).toBe('In quel mese il patrimonio è salito di +8240 €.');
+    expect(narrativeToText(split.rest)).toBe(' Le tasse sulla vendita sono già tolte.');
+    expect(split.restLabel).toBe('le tasse');
+    expect(split.bindingLine).toBe(bindingLine);
+  });
+
+  it('should read an empty binding line as absent: the cut is cancelled', () => {
+    const sentence: Narrative = [...SENTENCE.slice(0, 3), { text: ' Le tasse sulla vendita sono già tolte.', binding: true }];
+    const split = splitVerdict(model({ sentence, leadLength: 3, restLabel: 'le tasse', bindingLine: [] }));
+
+    expect(split).toEqual({ lead: sentence, rest: [], restLabel: null, bindingLine: null });
+  });
+
+  it('should hand no line back while the binding clause is in the lead, or when nothing is cut', () => {
+    const bindingLine: Narrative = [{ text: 'Tasse già tolte.' }];
+    const sentence: Narrative = [{ text: 'Tasse già tolte.', binding: true }, { text: ' Il resto è mercato.' }];
+
+    const cut = splitVerdict(model({ sentence, leadLength: 1, restLabel: 'il mercato', bindingLine }));
+    expect(cut.rest).toHaveLength(1);
+    expect(cut.bindingLine).toBeNull();
+    expect(splitVerdict(model({ sentence, bindingLine })).bindingLine).toBeNull();
+    expect(splitVerdict(model({ sentence, leadLength: 9, bindingLine })).bindingLine).toBeNull();
   });
 
   it('should keep a binding clause BEFORE the cut in the lead and still cut after it', () => {

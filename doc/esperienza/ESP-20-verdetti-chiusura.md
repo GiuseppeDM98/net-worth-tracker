@@ -76,14 +76,16 @@ and widens only `figuresAboveFold` and `figuresOutsideVerdict`).
 - (c) The other new labels: Accumulo «quanto hai investito» (+ «e il rientro nella banda»); Analisi «le spese
   del periodo», «le entrate del periodo»; Andamento «il migliore e il peggiore» / «il migliore», «dove
   guardare», «il peso di oggi» / «il peso a fine {anno}»; Tracciamento «le cifre e dove chiude il periodo»;
-  Divisione «il conto e quanto resta a ciascuno», «il conto», «il periodo»; Rendimenti «rendimento, drawdown e
+  Divisione «il conto e quanto resta a ciascuno», «il conto», «il periodo»; Rendimenti «rendimento, calo peggiore e
   mesi positivi», «quando si misura»; Storico «la crescita», «le tappe», «l'ultimo anno»; Hall of Fame «il record
   e l'anno in corso», «il record e il mese in corso», «il record, l'anno e il mese in corso» (§ 4.1).
 - (d) Storico's cut moves to the parenthesis; the principle of decision 24 covers its full stop (the index § 4
   lists it beside Obiettivi's).
-- (e) The composer acts on a measured absence too — Rendimenti without a measurable return, Divisione with
+- (e) The composer acts on a measured absence too (the page has its data, one figure cannot be measured); a verdict that
+  is the instruction of an empty state (nothing to rank or compare yet, though rows may exist: how to begin) is never
+  composed, strip or not (Hall of Fame's `hasMovedMonth`) — Rendimenti without a measurable return, Divisione with
   nothing to split, Andamento with no price: the title alone, the sentence behind a named «Il perché». Only a
-  page that passes no strip keeps its sentence whole (`composeClosedVerdict` with no cell answers the SAME
+  page that passes no strip, or an empty state's instruction, keeps its sentence whole (`composeClosedVerdict` with no cell answers the SAME
   object).
 - (f) The closed rows' answers of the landscape index are unchanged: Divisione's Quota and What If's «Prima e
   dopo» keep their scope (`null`), the Calcolatore's Base keeps its window.
@@ -366,7 +368,8 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 - **The Binding-Clause Rule**: here it means Storico alone. Its binding segment stays inside the lead, so no
   binding line is written; a lead with it is never dropped. No other of the twelve builders marks a segment
   `binding`: on the FIRE tabs the lock is the `scope` line, on Rendimenti the measured base is.
-- **The First-Screen Rule**: an empty state passes no strip and keeps its sentence whole; the tests pass the
+- **The First-Screen Rule**: an empty state keeps its sentence whole — it passes no strip, or the page does not
+  compose it (Hall of Fame with one snapshot, `hasMovedMonth`); the tests pass the
   contract the recorded cases only (the contract is checked on a page WITH data).
 - **The Lifted-Figure Rule**: here it means two readers. Analisi's `trio` lift hides «Spese» and its delta
   because the first sentence prints them: the composer drops that sentence only when it has no printed pacing
@@ -399,7 +402,7 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
 | U8 | andamentoNarrative | priced with a worst: `restLabel` «il migliore e il peggiore»; one priced instrument: «il migliore»; no price with rows: composed `leadLength` 0, «dove guardare»; classes: «il peso di oggi», «il peso a fine 2025»; two months missing: `sentence` `[]`; the contract on the priced, the no-price and the measured-class cases | drop `restLabel` from the return at 64–70 |
 | U9 | cashflowNarrative | calendar and a lived part (382–390) with `selectTracciamentoStrip`: the SAME object; the same case with a comparison that takes the lead over 160 characters: composed `leadLength` 0, «le cifre e dove chiude il periodo»; the contract on the three data returns; 362–380 unchanged | drop the label at 489 |
 | U10 | expenseSplitNarrative | two people (370–377) with `selectSplitStrip`: the SAME object; four people with long names (a lead over 160): composed `leadLength` 0, «il conto e quanto resta a ciascuno»; nothing to split with a computed basis: composed `leadLength` 0, «il periodo»; the contract on the three; 379–391 unchanged | drop the label at 281 |
-| U11 | performanceNarrative | without a model and without a Sharpe ratio, with `selectPerformanceStrip`: composed `leadLength` 0, «rendimento, drawdown e mesi positivi»; with a Sharpe ratio (299–311): the SAME object; no measurable return: composed `leadLength` 0, «quando si misura»; with a model (290–297): the SAME object; the contract on the four | drop the label at 430 |
+| U11 | performanceNarrative | without a model and without a Sharpe ratio, with `selectPerformanceStrip`: composed `leadLength` 0, «rendimento, calo peggiore e mesi positivi»; with a Sharpe ratio (299–311): the SAME object; no measurable return: composed `leadLength` 0, «quando si misura»; with a model (290–297): the SAME object; the contract on the four | drop the label at 430 |
 | U12 | storicoNarrative | the full case (670–678 rewritten): the lead is «Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi).», the rest opens « Il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022.», `restLabel` «le tappe e l'ultimo anno»; only a doubling: the rest opens « L'ultimo raddoppio»; no milestone and a pace: «l'ultimo anno»; no milestone and no pace: no `leadLength`, `titleOnlyRestLabel` «la crescita»; the binding segment is inside the lead (680–686 unchanged); the test at 688–691 rewritten: FULL without a pace has `leadLength` equal to the growth sentence's length and `restLabel` «le tappe», and only without a milestone and without a pace is `leadLength` undefined; with `selectStoricoStrip`: the SAME object on the full case and the contract on every case with two snapshots or more; the plain sentences of 111–164 rewritten with «. Il mese migliore» / «. L'ultimo raddoppio» and nothing else | push the milestones before `leadLength` again |
 | U13 | closedVerdictRegistry | the twelve keys in `CONTRACT_CHECKED`; no `CONTRACT_PENDING`; the wiring scan (§ 4.11) | remove `composeClosedVerdict(` from `MonteCarloTab.tsx`; add `export function buildFooVerdict` to a file of `lib/utils` |
 | U14 | hallOfFameNarrative | the three cut cases: `titleOnlyRestLabel` «il record, l'anno e il mese in corso», «il record e l'anno in corso», «il record e il mese in corso», `restLabel` unchanged; the return without a second sentence has no `titleOnlyRestLabel`; a record without a percentage whose value prints as the running year's, composed with `selectHallOfFameStrip`'s cells: `leadLength` 0, `restLabel` «il record e l'anno in corso» | return `restLabel` as the title-only label |
@@ -444,7 +447,8 @@ series (ESP-15…20).
 - `doc/guide/prima-schermata.md` — a page that draws a strip composes (`composeClosedVerdict`), held by the
   registry; `doc/guide/prima-schermata-misure.md` — the closing table of § 7 A in the place of the section
   «L'altezza del verdetto»; the fixture table from the JSON.
-- `doc/guide/hall-of-fame.md` — § Composizione mobile: the three title-only labels of § 4.1 and when they are read.
+- `doc/guide/hall-of-fame.md` — § Composizione mobile: the three title-only labels of § 4.1 and when they are read; the
+  blind spot «When the title stands alone…» leaves its § Per-page blind spots.
 - AGENTS.md — the registry's rule in its final form: a new `build*Verdict` enters `CONTRACT_CHECKED` with its
   test or `CONTRACT_EXEMPT` with its reason; `titleOnlyRestLabel` beside `restLabel` in the verdict's contract.
 - DESIGN.md — nothing. CLAUDE.md — «Latest» replaced; Key Files unchanged (`lib/utils/closedVerdict.ts` is

@@ -402,12 +402,12 @@ function buildSentence(input: PerformanceVerdictInput, gap: number | null): Narr
 const CLAUSE_PREFIX = '; ';
 
 /**
- * Where a phone cuts the paragraph (DESIGN.md → The Binding-Clause Rule; every strip cell counts),
+ * Where a phone cuts the paragraph (DESIGN.md → The Binding-Clause Rule),
  * on the strip's two cells — the return and the gap against the model:
  *
- *   - with the model, the first sentence would reprint BOTH cells («+2,1%», «0,4 punti»): title
- *     only (`leadLength: 0`), the whole paragraph behind «Il perché»;
- *   - without it, the first sentence reprints one cell: the paragraph is cut at its first «;»,
+ *   - with the model, the first sentence would reprint BOTH cells («+2,1%», «0,4 punti»): title only,
+ *     decided HERE (`leadLength: 0`) though the Sharpe is a figure the strip does not print, the whole paragraph behind «Il perché»;
+ *   - without it, the paragraph is cut at its first «;»,
  *     which becomes a full stop — at 1440 too, so the two widths read one punctuation — and the
  *     clause after it opens with a capital («Il calo peggiore…», «Mai sotto il massimo…»; a
  *     clause that opens with a figure stays as it is). The Sharpe clause sits before that «;»

@@ -293,7 +293,7 @@ describe('buildPerformanceVerdict — the cut for a phone', () => {
     expect(v.restLabel).toBe('rendimento, rischio, calo peggiore e mesi positivi');
     // The paragraph itself is untouched (the first two expectations of this file hold its text).
     expect(plain(v.sentence)).toContain('e il rendimento compensa il rischio (Sharpe 1,08); il calo peggiore dal massimo');
-    expect(splitVerdict(v)).toEqual({ lead: [], rest: v.sentence, restLabel: 'rendimento, rischio, calo peggiore e mesi positivi' });
+    expect(splitVerdict(v)).toEqual({ lead: [], rest: v.sentence, bindingLine: null, restLabel: 'rendimento, rischio, calo peggiore e mesi positivi' });
   });
 
   it('without the model the first «;» becomes a full stop and the next clause a capital, at 1440 too', () => {
