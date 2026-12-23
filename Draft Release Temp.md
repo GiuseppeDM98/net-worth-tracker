@@ -73,6 +73,7 @@
 - **Percorsi guidati — gli importi scritti all'italiana** — Fixed the amounts of Compravendita and of the plan of accumulation, where a thousands dot was taken for the decimal mark: «12.345,67», «12345,67» and «12345.67» are now the same figure, shown under the field as it was read.
 - **Patrimonio — un'obbligazione che cambia tipo** — Fixed coupons and the final premium, which went on being announced after you changed a bond's type to another one (an ETF, for example).
 - **Patrimonio — un ISIN già posseduto** — Fixed «Nuovo asset» on an instrument you already have with payments recorded: it replaced the held one's quantity and price; now it is refused and names the instrument to record the operation on.
+- **Cashflow › Dividendi — il confronto sui 12 mesi** — Fixed the wording of the comparison on «12 mesi»: it now reads «sui 12 mesi prima».
 - **Cashflow › Dividendi — eliminare un pagamento dal telefono** — Fixed the payment's detail, which on a phone could edit but not delete.
 - **Export PDF — l'anno intero** — Fixed the annual report, whose returns started from January's snapshot and missed the first month; they now start from December, as Rendimenti does.
 - **Impostazioni › Allocazione — «Liquidità» sul telefono** — Fixed the «fisso €» switch, which covered the class's name.

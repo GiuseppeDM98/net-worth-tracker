@@ -132,20 +132,20 @@ export function describeDividendPeriod(period: DividendPeriod, now: Date): Divid
 }
 
 /**
- * How the previous window is named — «luglio», «gen–ago 2025», «i 12 mesi prima» — or null
+ * How the previous window is named, its preposition included — «su luglio», «su gen–ago 2025», «sui 12 mesi prima» — or null
  * when there is none. A running year is compared with the SAME months of the previous year
  * (`computeNetComparison` shifts `now` back twelve months and re-filters by year), so the
  * label must say so: «sul 2025» over eight months would be a lie in one word.
  */
-export function describeComparisonLabel(period: DividendPeriod, now: Date): string | null {
+export function describeComparisonPhrase(period: DividendPeriod, now: Date): string | null {
   const { year, month } = getItalyMonthYear(now);
   switch (period) {
     case 'month':
-      return monthInSentence(month === 1 ? 12 : month - 1);
+      return `su ${monthInSentence(month === 1 ? 12 : month - 1)}`;
     case 'year':
-      return `${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[month - 1].toLowerCase()} ${year - 1}`;
+      return `su ${MONTH_NAMES_SHORT[0].toLowerCase()}–${MONTH_NAMES_SHORT[month - 1].toLowerCase()} ${year - 1}`;
     case 'rolling12':
-      return `i ${TRAILING_MONTHS} mesi prima`;
+      return `sui ${TRAILING_MONTHS} mesi prima`;
     case 'all':
       return null;
   }
@@ -212,15 +212,15 @@ function resolveHeadline(input: DividendiVerdictInput, subject: DividendPeriodSu
 }
 
 /** ", +18,0% su gen–ago 2025" / ", invariato su …" — or nothing at all. */
-function comparisonClause(comparison: DividendNetComparison, label: string | null): Narrative {
-  if (comparison.deltaPct === null || !label) return [];
+function comparisonClause(comparison: DividendNetComparison, phrase: string | null): Narrative {
+  if (comparison.deltaPct === null || !phrase) return [];
   const printed = printedDelta(comparison.deltaPct);
-  if (printed === 0) return [prose(`, invariato su ${label}`)];
+  if (printed === 0) return [prose(`, invariato ${phrase}`)];
   const rising = comparison.deltaPct > 0;
   return [
     prose(', '),
     signed(`${rising ? '+' : '−'}${formatPercentage(printed, 1)}`, rising ? 'positive' : 'negative'),
-    prose(` su ${label}`),
+    prose(` ${phrase}`),
   ];
 }
 
@@ -287,7 +287,7 @@ export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdict
     };
   }
 
-  const comparison = comparisonClause(input.comparison, describeComparisonLabel(input.period, input.now));
+  const comparison = comparisonClause(input.comparison, describeComparisonPhrase(input.period, input.now));
   const sentence: Narrative = [
     prose(`${capitalise(subject.inPeriod)} hai incassato `),
     figure(euro(input.summary.net)),

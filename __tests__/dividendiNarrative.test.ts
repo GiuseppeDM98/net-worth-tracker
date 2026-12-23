@@ -39,7 +39,7 @@ import type {
 import {
   buildDividendiVerdict,
   describeDividendPeriod,
-  describeComparisonLabel,
+  describeComparisonPhrase,
   describeConcentration,
   describeDpsGrowth,
   describeFilteredDividends,
@@ -138,21 +138,21 @@ describe('describeDividendPeriod', () => {
   });
 });
 
-describe('describeComparisonLabel', () => {
+describe('describeComparisonPhrase', () => {
   it('names the previous month by name', () => {
-    expect(describeComparisonLabel('month', NOW)).toBe('luglio');
+    expect(describeComparisonPhrase('month', NOW)).toBe('su luglio');
   });
 
   it('compares a running year with the SAME months of the previous year', () => {
-    expect(describeComparisonLabel('year', NOW)).toBe('gen–ago 2025');
+    expect(describeComparisonPhrase('year', NOW)).toBe('su gen–ago 2025');
   });
 
   it('names the twelve months before a trailing window', () => {
-    expect(describeComparisonLabel('rolling12', NOW)).toBe('i 12 mesi prima');
+    expect(describeComparisonPhrase('rolling12', NOW)).toBe('sui 12 mesi prima');
   });
 
   it('has no predecessor for the whole history', () => {
-    expect(describeComparisonLabel('all', NOW)).toBeNull();
+    expect(describeComparisonPhrase('all', NOW)).toBeNull();
   });
 });
 
@@ -277,6 +277,13 @@ describe('buildDividendiVerdict', () => {
     expect(verdict.headline).toBe('Il flusso di dividendi tiene.');
     expect(verdict.tone).toBe('neutral');
     expect(plain(verdict.sentence)).toContain('invariato su gen–ago 2025');
+  });
+
+  // Seen red with «su » written before the label by the clause: «su i 12 mesi prima».
+  it('contracts the preposition before the twelve months, rising and unchanged', () => {
+    const rolling = { ...VERDICT_INPUT, period: 'rolling12' as const };
+    expect(plain(buildDividendiVerdict(rolling).sentence)).toContain('Negli ultimi 12 mesi hai incassato 3116 € netti, +18,0% sui 12 mesi prima, da 7 strumenti.');
+    expect(plain(buildDividendiVerdict({ ...rolling, comparison: { current: 3116, previous: 3115, deltaPct: 0.000321 } }).sentence)).toContain(', invariato sui 12 mesi prima, da');
   });
 
   it('drops the comparison entirely when there is no comparable predecessor', () => {
