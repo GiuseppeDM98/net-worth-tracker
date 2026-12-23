@@ -14,7 +14,7 @@
  * this module instead, so the row still opens and only the memory is lost at the reload.
  */
 
-/** The verdict's «Il perché» is a row of the controller too, so the memory remembers it. */
+/** The id of the verdict's «Il perché» — its panel's id, never a row of the memory since 2026-12: it opens for the visit. */
 export const VERDICT_REST_SECTION = 'perche';
 
 export const sectionTriggerId = (id: string): string => `${id}-trigger`;
@@ -48,7 +48,7 @@ export function serializeSections(ids: Iterable<string>): string {
 export interface ResolveOpenSectionsInput {
   /** What the memory holds; `null` when the page was never touched on this browser. */
   stored: readonly string[] | null;
-  /** Every id the page can open: its rows plus the verdict's rest. */
+  /** Every row of the page; the verdict's rest is not among them (it opens for the visit, since 2026-12). */
   known: readonly string[];
   /** The rows open on a first visit. */
   defaults: readonly string[];
@@ -73,17 +73,9 @@ export function resolveOpenSections({ stored, known, defaults, failed, dismissed
   return open;
 }
 
-/**
- * What «Apri tutte» / «Chiudi tutte» writes: every known row, or none — the verdict's rest
- * (`restId`) is not a row of the page and stays exactly as it was.
- */
-export function nextSectionsForAll(
-  current: ReadonlySet<string>,
-  known: readonly string[],
-  open: boolean,
-  restId: string,
-): string[] {
-  return known.filter((id) => (id === restId ? current.has(id) : open));
+/** What «Apri tutte» / «Chiudi tutte» writes: every row, or none. */
+export function nextSectionsForAll(known: readonly string[], open: boolean): string[] {
+  return open ? [...known] : [];
 }
 
 // ── The store ─────────────────────────────────────────────────────────────────────────────────

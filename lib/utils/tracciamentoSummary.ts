@@ -39,7 +39,7 @@ export const TRACKING_SECTION_IDS = {
   movimenti: 'trk-movimenti',
 } as const;
 
-/** The verdict's «Il perché» of this tab, a row of its controller (`useMobileSections`' `restId`). */
+/** The verdict's «Il perché» of this tab: the visit's state, held by `useMobileSections` (`restId`), never in its memory. */
 export const TRACKING_REST_ID = 'trk-perche';
 
 /** The block of `CashflowPeriodoTile` the strip lifts: the trio's three values, never its rate or deltas. */

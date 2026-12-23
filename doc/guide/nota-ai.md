@@ -165,6 +165,9 @@ the instruments and the ledger · Previdenza), never a why.
   «Scritta dall'AI, testo cambiato» · «Rilevato dall'app» · «Rilevato dall'app, con una nota». Only the first wears the AI's
   accent (DESIGN.md → The AI-Accent Rule). The accessible name follows who wrote the note first, for good:
   «Nota dell'AI su …», «Nota dell'app su …».
+- **One unreadable note never takes the page down** (2026-12-23): a note stored without a field the code takes for granted
+  (`facts`, `shocks`, `movers`, `rows`) is skipped by `toMonthNoteView`, the others stay, and the console names its year and
+  month, never its content; a removed one is skipped first, silently. The app writes none like it.
 - **The source follows its sentence**: «Fonte: <dominio>» stays while the body holds the market sentence word for word; an
   edit that drops or touches it drops the source.
 - **Nothing at all** in demo and with `NEXT_PUBLIC_ASSISTANT_AI_ENABLED=false` (`isMonthNotesShown`): the client does not read,

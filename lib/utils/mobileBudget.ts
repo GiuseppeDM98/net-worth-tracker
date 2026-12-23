@@ -7,7 +7,7 @@
  * `scripts/mobileBudget.mts` reads the files and git, this module decides. Every metric has a
  * direction and zero tolerance (the fixture `census@example.com` is deterministic, so a drift of
  * one is a finding, never noise — doc/guide/prima-schermata.md, since 2026-10-10):
- *   - a CEILING (`screens`, `figuresAboveFold`, `figuresOutsideVerdict`) may not be exceeded;
+ *   - a CEILING (`screens`, `figuresAboveFold`, `figuresOutsideVerdict`, `verdictHeight`) may not be exceeded;
  *   - a FLOOR (`tilesAboveFold`, `tilesFullyAboveFold`) may not be missed;
  *   - `firstClosedRowAbovePill` is a three-state ratchet: `null` (no closed row on the page yet)
  *     accepts only `null`, `true` stays `true`, and `false` is an exception registered only with
@@ -24,7 +24,7 @@ export type MobileViewport = (typeof MOBILE_VIEWPORTS)[number];
 /** The account the budget is measured on (since 2026-10-10, doc/guide/prima-schermata.md): never the mirror. */
 export const CENSUS_ACCOUNT = 'census@example.com';
 
-export const CEILING_METRICS = ['screens', 'figuresAboveFold', 'figuresOutsideVerdict'] as const;
+export const CEILING_METRICS = ['screens', 'figuresAboveFold', 'figuresOutsideVerdict', 'verdictHeight'] as const;
 export const FLOOR_METRICS = ['tilesAboveFold', 'tilesFullyAboveFold'] as const;
 export type CeilingMetric = (typeof CEILING_METRICS)[number];
 export type FloorMetric = (typeof FLOOR_METRICS)[number];
@@ -38,6 +38,8 @@ export interface MobileMetrics {
   tilesFullyAboveFold: number;
   figuresAboveFold: number;
   figuresOutsideVerdict: number;
+  /** The verdict's box in px with «Il perché» closed; 0 where the surface has no verdict. A ceiling since 2026-12. */
+  verdictHeight: number;
   /** `null` while the page has no closed row (`TileRowShell`, since 2026-10-10). */
   firstClosedRowAbovePill: boolean | null;
   overflowX: boolean;
@@ -103,6 +105,8 @@ export type MobileViolation =
   | { kind: 'closed-row-unregistered'; surface: string; viewport: MobileViewport; metric: 'firstClosedRowAbovePill'; measured: boolean }
   | { kind: 'closed-row-regressed'; surface: string; viewport: MobileViewport; metric: 'firstClosedRowAbovePill'; measured: boolean | null; limit: boolean }
   | { kind: 'closed-row-false-without-reason'; surface: string; viewport: MobileViewport; metric: 'firstClosedRowAbovePill' }
+  | { kind: 'metric-not-recorded'; surface: string; viewport: MobileViewport; metric: CeilingMetric }
+  | { kind: 'metric-not-measured'; surface: string; viewport: MobileViewport; metric: NumericMetric }
   | { kind: 'missing' | 'unsettled' | 'not-measured'; surface: string; viewport: MobileViewport; metric: null }
   | { kind: 'no-budget'; surface: string; viewport: MobileViewport; metric: null }
   | { kind: 'widened-without-reason'; surface: string; viewport: MobileViewport; metric: MobileMetric }
@@ -143,10 +147,24 @@ function compareEntry(
 ): MobileViolation[] {
   const violations: MobileViolation[] = [];
   for (const metric of CEILING_METRICS) {
+    // An entry written before the metric existed: red until `--tighten` records it, never a silent pass.
+    if (typeof entry[metric] !== 'number') {
+      violations.push({ kind: 'metric-not-recorded', surface, viewport, metric });
+      continue;
+    }
+    // A run of a script older than the metric: `undefined > limit` is false, a pass nobody measured.
+    if (typeof measured[metric] !== 'number') {
+      violations.push({ kind: 'metric-not-measured', surface, viewport, metric });
+      continue;
+    }
     const limit = entry[metric] + (tolerance[metric] ?? 0);
     if (measured[metric] > limit) violations.push({ kind: 'over-ceiling', surface, viewport, metric, measured: measured[metric], limit: entry[metric] });
   }
   for (const metric of FLOOR_METRICS) {
+    if (typeof measured[metric] !== 'number') {
+      violations.push({ kind: 'metric-not-measured', surface, viewport, metric });
+      continue;
+    }
     const limit = entry[metric] - (tolerance[metric] ?? 0);
     if (measured[metric] < limit) violations.push({ kind: 'under-floor', surface, viewport, metric, measured: measured[metric], limit: entry[metric] });
   }
@@ -168,7 +186,8 @@ function compareEntry(
 /** The metrics of `entry` that are WORSE than in `previous`, in each metric's direction. */
 function widenedMetrics(entry: MobileBudgetEntry, previous: MobileBudgetEntry): MobileMetric[] {
   const widened: MobileMetric[] = [];
-  for (const metric of CEILING_METRICS) if (entry[metric] > previous[metric]) widened.push(metric);
+  // A metric HEAD does not know is being recorded, not widened.
+  for (const metric of CEILING_METRICS) if (typeof previous[metric] === 'number' && entry[metric] > previous[metric]) widened.push(metric);
   for (const metric of FLOOR_METRICS) if (entry[metric] < previous[metric]) widened.push(metric);
   if (CLOSED_ROW_RANK(entry.firstClosedRowAbovePill) < CLOSED_ROW_RANK(previous.firstClosedRowAbovePill)) {
     widened.push('firstClosedRowAbovePill');
@@ -284,7 +303,7 @@ export function compareCensusToBudget(
 /**
  * Why `mobile:budget -- --tighten` must refuse this run, or null when it may write: the budget
  * is born and moves only on the census fixture, only from a run where every surface settled, only
- * from a COMPLETE run (a `--surfaces`/`--viewports` subset would tighten a few entries and then go
+ * from a run that carries every metric (an older script's lacks the new ones), only from a COMPLETE run (a `--surfaces`/`--viewports` subset would tighten a few entries and then go
  * red on the rest, 2026-10-10), and never from a run in which Yahoo answered a profile — the
  * figures of the Esposizione would be the network's, not the seed's.
  */
@@ -292,6 +311,8 @@ export function tightenRefusal(run: CensusRun, budget: MobileBudget): string | n
   if (run.email !== CENSUS_ACCOUNT) return `la corsa è di ${run.email}: il budget si misura solo su ${CENSUS_ACCOUNT}`;
   const broken = run.results.filter((row) => row.status !== 'ok' || !row.metrics);
   if (broken.length > 0) return `superfici non misurate: ${broken.map((row) => `${row.surface}@${row.viewport} (${row.status})`).join(', ')}`;
+  const stale = run.results.filter((row) => [...CEILING_METRICS, ...FLOOR_METRICS].some((metric) => typeof row.metrics?.[metric] !== 'number'));
+  if (stale.length > 0) return `la corsa non ha tutte le metriche (${stale[0].surface}@${stale[0].viewport}): è di uno script precedente, si rilancia mobile:census`;
   const yahooRows = run.results.filter((row) => row.diagnostics?.profilesSource === 'yahoo');
   if (run.yahooCalled || yahooRows.length > 0) {
     const where = yahooRows.length > 0 ? ` (${yahooRows.map((row) => `${row.surface}@${row.viewport}`).join(', ')})` : ' (nel giro di riscaldamento)';
@@ -315,13 +336,15 @@ function tightenClosedRow(measured: boolean | null, current: boolean | null | un
 /** One entry after a measure: every metric moves only in its good direction, to the exact measure. */
 function tightenEntry(measured: MobileMetrics, current: MobileBudgetEntry | undefined): MobileBudgetEntry {
   const pick = <M extends NumericMetric>(metric: M, better: (a: number, b: number) => number) =>
-    current ? better(measured[metric], current[metric]) : measured[metric];
+    // A value the entry does not have yet takes the measure.
+    current && typeof current[metric] === 'number' ? better(measured[metric], current[metric]) : measured[metric];
   return {
     screens: pick('screens', Math.min),
     tilesAboveFold: pick('tilesAboveFold', Math.max),
     tilesFullyAboveFold: pick('tilesFullyAboveFold', Math.max),
     figuresAboveFold: pick('figuresAboveFold', Math.min),
     figuresOutsideVerdict: pick('figuresOutsideVerdict', Math.min),
+    verdictHeight: pick('verdictHeight', Math.min),
     firstClosedRowAbovePill: tightenClosedRow(measured.firstClosedRowAbovePill, current?.firstClosedRowAbovePill),
     // A horizontal overflow is never a budget: it stays false even if a run measured one.
     overflowX: false,
@@ -367,6 +390,10 @@ export function describeMobileViolation(v: MobileViolation): string {
       return `${where}: firstClosedRowAbovePill ${v.measured} peggiore del budget ${v.limit}`;
     case 'closed-row-false-without-reason':
       return `${where}: firstClosedRowAbovePill false senza «raisedBy»`;
+    case 'metric-not-measured':
+      return `${where}: ${v.metric} non è nella corsa — è di uno script precedente, si rilancia mobile:census`;
+    case 'metric-not-recorded':
+      return `${where}: ${v.metric} non è nel budget — si registra con --tighten su una corsa completa`;
     case 'missing':
       return `${where}: superficie mancante (la tab non c'è o non è quella selezionata)`;
     case 'unsettled':

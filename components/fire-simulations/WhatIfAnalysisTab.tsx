@@ -391,7 +391,7 @@ export function WhatIfAnalysisTab() {
   );
 
   // ─── The phone composition (2026-10-15) ──────────────────────────────────────
-  // The rows and «Il perché» from the controller (one memory per tab); the strip from the event's
+  // The rows and «Il perché» from the controller (one memory per tab, the rows'); the strip from the event's
   // hit today and at the FIRE year; the lock as the scope line only with the bridge on and below
   // `desktop:` — the bridge note in the paragraph says it at 1440.
   const whatIfSections = hasBaseline && impact && event && summary ? WHAT_IF_SECTIONS : NO_SECTIONS;

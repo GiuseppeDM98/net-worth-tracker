@@ -695,7 +695,7 @@ export function FireCalculatorTab() {
   );
 
   // ─── The phone composition (2026-10-15) ──────────────────────────────────────
-  // The rows and the verdict's «Il perché» from the controller (one memory per tab, `tab: 'fire'`);
+  // The rows and the verdict's «Il perché» from the controller (one memory per tab, the rows', `tab: 'fire'`);
   // the strip read from the target and the allowance the tiles print; the lock as the scope line
   // only below `desktop:` (at 1440 the paragraph says it). Both cells open a row: `reveal` IS the handler.
   const sections = useMobileSections({ route: 'fire-simulations', tab: 'fire', sections: FIRE_SECTIONS });

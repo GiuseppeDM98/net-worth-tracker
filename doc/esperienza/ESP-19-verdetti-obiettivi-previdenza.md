@@ -193,7 +193,7 @@ comment (17–19): with two or more, the first contributor's sentence and «Il p
   groups, so with no fund in the red the sentence is byte-identical to today's.
 - **The FIRE page keeps every tab's controller apart** (doc/guide/fire.md § Composizione mobile): the id
   `obv-perche` is the tab's own, as `trk-perche` and `bud-perche` are on Cashflow.
-- **«Il perché» is the visit's** (ESP-15): the new `restId` is never a row of the memory.
+- **«Il perché» is the visit's** (2026-12-23; `useMobileSections`' `restId`, DESIGN.md → The Closed-Row Rule): the new `restId` is never a row of the memory.
 - **The census** runs only from day 5 to the second-to-last day of the month; the chain is a long run (WORKFLOW.md § 2).
 - **No owner data. No dependency upgrade.**
 

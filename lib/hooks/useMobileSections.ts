@@ -12,9 +12,12 @@
  * and `sections.reveal(id)` from a strip cell. At 1440 `collapse()` is `undefined` and every tile is
  * the tile of today.
  *
+ * The verdict's «Il perché» is not a row of the memory (since 2026-12): it is this visit's state,
+ * held here while the page (or the tab) stays mounted, so the next visit finds it closed.
+ *
  * TWO RULES OF ENGINEERING, both for the React Compiler:
- *   - `collapse(id)` answers the SAME object until that row's `open`, `mounted` or `failed` changes,
- *     or every tile re-renders on every tap. The cache is a state settled DURING render (AGENTS.md § React Compiler and the hooks rules,
+ *   - `collapse(id)` answers the SAME object until that row's `open`, `mounted` or `failed` changes
+ *     (the verdict's rest too), or every tile re-renders on every tap. The cache is a state settled DURING render (AGENTS.md § React Compiler and the hooks rules,
  *     pattern 3), never a ref read in render (`react-hooks/refs`).
  *   - a gesture handler is born once per id and holds NO render value that can go stale: it reads
  *     the memory from the store at EVENT time and knows only the key and the defaults it was born
@@ -53,7 +56,7 @@ export interface SectionSpec {
 export interface MobileSections {
   /** Below `desktop:`. When false every method is inert and `collapse()` is `undefined`. */
   compact: boolean;
-  /** The `TileCollapse` of a row (or of the verdict's rest); `undefined` at 1440 and for an unknown id. */
+  /** The `TileCollapse` of a row, or of the verdict's rest (the visit's, never remembered); `undefined` at 1440 and for an unknown id. */
   collapse(id: string): TileCollapse | undefined;
   /**
    * Opens a row, scrolls it into view and puts the focus on its trigger — what a strip cell does.
@@ -94,11 +97,12 @@ export interface UseMobileSectionsOptions {
 
 type SetIds = Dispatch<SetStateAction<ReadonlySet<string>>>;
 
-/** One row's object and what its handler was born with — a different key or defaults means a new handler. */
+/** One row's object and what its handler was born with — a different key, defaults or rest id means a new handler. */
 interface CachedRow {
   collapse: TileCollapse;
   key: string;
   defaults: readonly string[];
+  restId: string;
 }
 
 const getServerSnapshot = () => null;
@@ -118,7 +122,7 @@ function returnFocusFromPanel(id: string): void {
  * the reader chose so far (the memory, or the defaults on a first visit) plus or minus this row.
  * A failed row's auto-open is not in that list, so closing it persists nothing about it.
  */
-function createSectionHandler(id: string, key: string, defaults: readonly string[], setVisited: SetIds, setDismissed: SetIds) {
+function createSectionHandler(id: string, key: string, defaults: readonly string[], restId: string, setVisited: SetIds, setDismissed: SetIds) {
   return (nextOpen: boolean): void => {
     if (!nextOpen) returnFocusFromPanel(id);
     // Opened once in this visit: mounted from now on, closed or not (The Closed-Row Rule).
@@ -132,6 +136,8 @@ function createSectionHandler(id: string, key: string, defaults: readonly string
       return next;
     });
     const chosen = new Set(parseStoredSections(readStoredSections(key)) ?? defaults);
+    // A device that remembered «Il perché» before 2026-12 forgets it at its first write.
+    chosen.delete(restId);
     if (nextOpen) chosen.add(id);
     else chosen.delete(id);
     writeStoredSections(key, chosen);
@@ -145,6 +151,7 @@ interface RebuildInput {
   failed: ReadonlySet<string>;
   key: string;
   defaults: readonly string[];
+  restId: string;
   setVisited: SetIds;
   setDismissed: SetIds;
 }
@@ -152,10 +159,10 @@ interface RebuildInput {
 /**
  * The cache of rows: the previous map when nothing changed, otherwise a new map that keeps every
  * `TileCollapse` whose `open`/`mounted`/`failed` are unchanged, and every handler born with the
- * same key and defaults.
+ * same key, defaults and rest id.
  */
 function rebuildRows(previous: ReadonlyMap<string, CachedRow>, input: RebuildInput): ReadonlyMap<string, CachedRow> {
-  const { known, open, visited, failed, key, defaults, setVisited, setDismissed } = input;
+  const { known, open, visited, failed, key, defaults, restId, setVisited, setDismissed } = input;
   let changed = previous.size !== known.length;
   const next = new Map<string, CachedRow>();
   for (const id of known) {
@@ -163,14 +170,14 @@ function rebuildRows(previous: ReadonlyMap<string, CachedRow>, input: RebuildInp
     const isOpen = open.has(id);
     const isMounted = isOpen || visited.has(id);
     const hasFailed = failed.has(id);
-    const sameBinding = prev !== undefined && prev.key === key && prev.defaults === defaults;
+    const sameBinding = prev !== undefined && prev.key === key && prev.defaults === defaults && prev.restId === restId;
     if (prev && sameBinding && prev.collapse.open === isOpen && prev.collapse.mounted === isMounted && prev.collapse.failed === hasFailed) {
       next.set(id, prev);
       continue;
     }
     changed = true;
-    const onOpenChange = sameBinding ? prev.collapse.onOpenChange : createSectionHandler(id, key, defaults, setVisited, setDismissed);
-    next.set(id, { key, defaults, collapse: { id, open: isOpen, mounted: isMounted, failed: hasFailed, onOpenChange } });
+    const onOpenChange = sameBinding ? prev.collapse.onOpenChange : createSectionHandler(id, key, defaults, restId, setVisited, setDismissed);
+    next.set(id, { key, defaults, restId, collapse: { id, open: isOpen, mounted: isMounted, failed: hasFailed, onOpenChange } });
   }
   return changed ? next : previous;
 }
@@ -191,27 +198,35 @@ export function useMobileSections({
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
 
-  const known = [...sections.map((section) => section.id), restId];
+  const [restOpen, setRestOpen] = useState(false);
+
+  const rowIds = sections.map((section) => section.id);
   const failedIds = sections.filter((section) => section.failed).map((section) => section.id);
   const failed = new Set(failedIds);
-  const open = resolveOpenSections({ stored, known, defaults: defaultOpen, failed: failedIds, dismissed });
-  const rows = known.filter((id) => id !== restId);
-  const openRows = rows.filter((id) => open.has(id));
+  const open = resolveOpenSections({ stored, known: rowIds, defaults: defaultOpen, failed: failedIds, dismissed });
+  const openRows = rowIds.filter((id) => open.has(id));
   const eyebrows = Object.fromEntries(sections.map((section) => [section.id, section.eyebrow]));
 
   // Pattern (3) of AGENTS.md § React Compiler and the hooks rules: the cache settles during render, before any return.
   const [rowsCache, setRowsCache] = useState<ReadonlyMap<string, CachedRow>>(() => new Map());
-  const current = rebuildRows(rowsCache, { known, open, visited, failed, key, defaults: defaultOpen, setVisited, setDismissed });
+  const current = rebuildRows(rowsCache, { known: rowIds, open, visited, failed, key, defaults: defaultOpen, restId, setVisited, setDismissed });
   if (current !== rowsCache) setRowsCache(current);
 
-  const collapse = (id: string): TileCollapse | undefined => (compact ? current.get(id)?.collapse : undefined);
+  // The verdict's rest: this visit's state, never the memory's. Pattern (3) again: ONE object until `open` changes,
+  // and its handler is the state's own setter — born once, holding no render value.
+  const [restRow, setRestRow] = useState<TileCollapse>(() => ({ id: restId, open: false, mounted: true, failed: false, onOpenChange: setRestOpen }));
+  const rest: TileCollapse =
+    restRow.id === restId && restRow.open === restOpen ? restRow : { id: restId, open: restOpen, mounted: true, failed: false, onOpenChange: setRestOpen };
+  if (rest !== restRow) setRestRow(rest);
+
+  const collapse = (id: string): TileCollapse | undefined => (!compact ? undefined : id === restId ? rest : current.get(id)?.collapse);
 
   // `reveal` closes over nothing that changes on a tap (not `open`, not the cache): a page hands it
   // to its strip as `onOpen`, and a handler reborn on every tap would re-render the verdict and the
   // strip each time. What it needs of the moment it reads from the store. `setAll` may read this
   // render's open rows: `PageRest`, its only holder, re-renders on every tap anyway.
   const reveal = (id: string): void => {
-    createSectionHandler(id, key, defaultOpen, setVisited, setDismissed)(true);
+    createSectionHandler(id, key, defaultOpen, restId, setVisited, setDismissed)(true);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // `scroll-mt-24` on the section keeps the row under the sticky navbar; the focus does not scroll again.
     document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
@@ -219,20 +234,18 @@ export function useMobileSections({
   };
 
   const setAll = (nextOpen: boolean): void => {
-    if (!nextOpen) rows.forEach(returnFocusFromPanel);
+    if (!nextOpen) rowIds.forEach(returnFocusFromPanel);
     // Opened once in this visit, a row keeps its content closed. «Apri tutte» opens them all; «Chiudi
     // tutte» must count the rows open at LOAD (the memory, a default, a failed read) as opened too,
     // or their content unmounts with no closing transition (seen on 2026-10-10, the retirement:
     // `visited` starts empty on every mount while `open` comes from the store).
-    setVisited((prev) => new Set([...prev, ...(nextOpen ? rows : openRows)]));
+    setVisited((prev) => new Set([...prev, ...(nextOpen ? rowIds : openRows)]));
     // «Chiudi tutte» dismisses every failed row for this visit; «Apri tutte» lets them all open again.
     setDismissed(nextOpen ? new Set() : new Set(failedIds));
-    // The rest is never a failed row, so what the reader chose is what is open: read it from the store.
-    const chosen = new Set(parseStoredSections(readStoredSections(key)) ?? defaultOpen);
-    writeStoredSections(key, nextSectionsForAll(chosen, known, nextOpen, restId));
+    writeStoredSections(key, nextSectionsForAll(rowIds, nextOpen));
   };
 
-  const allOpen = rows.every((id) => open.has(id));
+  const allOpen = rowIds.every((id) => open.has(id));
   const announcement = compact ? describeFailedSections(sections.filter((section) => section.failed).map((section) => section.eyebrow)) : null;
 
   return { compact, collapse, reveal, allOpen, setAll, announcement, eyebrows };

@@ -52,6 +52,11 @@
  *              (the composition's own measure): a tap must re-render that row, `PageRest` and the page
  *              that holds the controller — never another tile, nor `PageVerdict` or `VerdictStrip`;
  *              read `byName` on a `--no-mangling` build to see who ran.
+ *   hall-of-fame-perche  A tap on the verdict's «Il perché», same page and same width (`--mobile`
+ *              required), added 2026-12-23 with the rest held as the visit's state. A tap renders the page
+ *              that holds the controller, `PageVerdict` with what it prints, and `PageRest` — never a
+ *              tile, never `VerdictStrip`; at most 20 components, read by hand like the others. Runs on
+ *              `census@example.com`, whose 47 snapshots give Hall of Fame's verdict a rest.
  * Never saves anything: the typed values are dropped with the context.
  *
  * Prerequisites, in the owner's terminals: `npm run emulators`, the mirror
@@ -304,6 +309,25 @@ const scenarioRunners = {
     return record(page, cdp, 4, async () => {
       for (let i = 0; i < 4; i++) {
         await anni.click();
+        await page.waitForTimeout(400);
+      }
+    });
+  },
+  async 'hall-of-fame-perche'(page, cdp) {
+    if (!MOBILE) throw new Error('hall-of-fame-perche: «Il perché» exists only below 1440 — run with --mobile');
+    await page.goto(`${BASE}/dashboard/hall-of-fame`, { waitUntil: 'load' });
+    await page.waitForFunction(isPageSettled, { previousHeading: null, needsEuro: true }, { timeout: 30_000, polling: 100 });
+    const perche = page.locator('main button[aria-controls="perche-panel"]');
+    await perche.waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForTimeout(1_000);
+    // Two taps first, as `hall-of-fame` does: every measured tap toggles a state already visited.
+    await perche.click();
+    await page.waitForTimeout(600);
+    await perche.click();
+    await page.waitForTimeout(600);
+    return record(page, cdp, 4, async () => {
+      for (let i = 0; i < 4; i++) {
+        await perche.click();
         await page.waitForTimeout(400);
       }
     });

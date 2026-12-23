@@ -53,10 +53,25 @@ export function monthNoteEditSeed(note: MonthNote): string {
   return note.editedText ?? writtenBodyOf(note) ?? '';
 }
 
-/** Null for a removed note and for one whose facts hold no jolt. */
+/**
+ * Null for a removed note, for one whose facts hold no jolt, and for one that cannot be rendered: a document stored
+ * without a list or an object the code reads into (`facts`, `shocks`, `movers`, `rows`) costs its own month, never the
+ * page's other notes. It is no check of the fields: a missing amount does not throw. The warning names the month alone —
+ * the note's content is the user's.
+ */
 export function toMonthNoteView(note: MonthNote): MonthNoteView | null {
+  if (note.removedAt) return null;
+  try {
+    return buildMonthNoteView(note);
+  } catch {
+    console.warn(`[month-notes] unreadable note skipped: ${note.year}-${note.month}`);
+    return null;
+  }
+}
+
+function buildMonthNoteView(note: MonthNote): MonthNoteView | null {
   const headline = describeShockHeadline(note.facts);
-  if (note.removedAt || !headline) return null;
+  if (!headline) return null;
   const [primary] = note.facts.shocks;
   const body = note.editedText ?? writtenBodyOf(note);
   const fact = note.marketFact;

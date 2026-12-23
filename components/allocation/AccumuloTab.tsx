@@ -50,6 +50,7 @@ import { selectClassStripRows } from '@/lib/utils/accumulationPlanUtils';
 import { buildModelBasis, comparePlanToModel, isModelStale } from '@/lib/utils/modelPortfolio';
 import { buildIdealAllocationInput, listIdealObjectives } from '@/lib/utils/settingsNarrative';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { splitVerdict } from '@/lib/utils/narrative';
 import { useMobileSections } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
 import {
@@ -87,6 +88,9 @@ import { PianiConclusiTile } from '@/components/allocation/tiles/PianiConclusiTi
 import { ObiettiviTile } from '@/components/allocation/tiles/ObiettiviTile';
 import { ObiettiviDialog } from '@/components/allocation/ObiettiviDialog';
 import { DEPS } from '@/components/allocation/tiles/accumuloShared';
+
+/** Where the focus goes when a cell opens «Il perché» and the verdict has none. */
+const ACCUMULO_VERDICT_ID = 'acc-verdetto';
 
 interface AccumuloTabProps {
   ownerId: string;
@@ -203,6 +207,7 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
   const tablet = useTabletComposition({ sections, order: sectionSpecs.map((section) => section.id) });
   const strip = useMemo(() => selectAccumuloStrip({ verdictInput, trajectory, currentIndex: clampedIndex }), [verdictInput, trajectory, clampedIndex]);
   const restCollapse = sections.collapse(VERDICT_REST_SECTION);
+  const hasRest = splitVerdict(verdict).rest.length > 0;
   const stripEyebrows = { ...sections.eyebrows, [ACCUMULO_SECTION_IDS.mese]: 'questo mese', [VERDICT_REST_SECTION]: 'il perché' };
   const rowAnswers = useMemo(
     () =>
@@ -219,11 +224,13 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
 
   /**
    * What a strip cell opens: «Rata» THE tile (it never closes: the page scrolls to it), «Investito» the
-   * Classi del piano row through the controller, the class cell the verdict's «Il perché».
+   * Classi del piano row through the controller, the class cell the verdict's «Il perché» —
+   * or, when the verdict has no rest, the verdict itself takes the focus.
    */
   const handleStripOpen = (section: string) => {
     if (section === VERDICT_REST_SECTION) {
-      restCollapse?.onOpenChange(true);
+      if (restCollapse && hasRest) restCollapse.onOpenChange(true);
+      else document.getElementById(ACCUMULO_VERDICT_ID)?.focus({ preventScroll: true });
       return;
     }
     if (section === ACCUMULO_SECTION_IDS.mese) {
@@ -266,7 +273,7 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
       <RowAnswers value={rowAnswers}>
         <div className={STAGE_WRAPPER_CLASS}>
           <div ref={composed ? stageRef : undefined} className={composed ? STAGE_CLASS : 'space-y-4'}>
-            <div data-stage="verdict" className={cn('pt-1', composed && VERDICT_CELL_CLASS)}>
+            <div data-stage="verdict" id={ACCUMULO_VERDICT_ID} tabIndex={-1} className={cn('pt-1 outline-none', composed && VERDICT_CELL_CLASS)}>
               <PageVerdict
                 verdict={verdict}
                 ariaLabel="Verdetto sul piano di accumulo"

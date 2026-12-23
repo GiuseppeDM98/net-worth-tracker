@@ -6,7 +6,8 @@
  *
  * Each block was seen red with its mutation (2026-11-30): the view not read from storage (the view switch); the tab
  * failing with the daily read, and `measure` passed straight for a row with no market price (the line's caption); `days`
- * = the day of the year alone (the window); the owner passed whatever the year (the past year).
+ * = the day of the year alone (the window); the owner passed whatever the year (the past year); `hasRest` taken off
+ * `handleStripOpen` (the cell that opens «Il perché», 2026-12-23: the focus stayed on the cell).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -40,6 +41,19 @@ vi.mock('@/components/ui/select', () => ({
   SelectValue: () => null,
   SelectContent: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
+
+const verdictOverride = vi.hoisted(() => ({ noRest: false }));
+vi.mock('@/lib/utils/andamentoNarrative', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/utils/andamentoNarrative')>();
+  return {
+    ...real,
+    // A verdict with nothing behind «Il perché», the shape `splitVerdict` leaves whole.
+    buildAndamentoVerdict: (...args: Parameters<typeof real.buildAndamentoVerdict>) => {
+      const verdict = real.buildAndamentoVerdict(...args);
+      return verdictOverride.noRest ? { ...verdict, leadLength: undefined } : verdict;
+    },
+  };
+});
 
 import { AndamentoTab } from '@/components/assets/AndamentoTab';
 
@@ -111,6 +125,7 @@ beforeEach(() => {
   window.localStorage.clear();
   navigation.search = '';
   layout.compact = false;
+  verdictOverride.noRest = false;
   archive.read.mockReset();
   archive.read.mockResolvedValue(null);
 });
@@ -147,6 +162,29 @@ describe('the view switch', () => {
     renderTab({ year: 2026, month: 3 });
     expect(screen.getByRole('region', { name: /Matrice delle classi/ })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Classi' }).getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('the strip cell that opens «Il perché»', () => {
+  const cell = () => within(screen.getByRole('list', { name: 'Le cifre del verdetto' })).getByRole('button', { name: /, apre il perché$/ });
+
+  it('opens it when the verdict has a rest', () => {
+    layout.compact = true;
+    renderTab({ year: 2026, month: 3 });
+    const perche = screen.getByRole('button', { name: /^Il perché/ });
+    expect(perche.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(cell());
+    expect(perche.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.id).not.toBe('and-verdetto');
+  });
+
+  it('hands the focus to the verdict when there is none', () => {
+    layout.compact = true;
+    verdictOverride.noRest = true;
+    renderTab({ year: 2026, month: 3 });
+    expect(screen.queryByRole('button', { name: /^Il perché/ })).toBeNull();
+    fireEvent.click(cell());
+    expect(document.activeElement?.id).toBe('and-verdetto');
   });
 });
 

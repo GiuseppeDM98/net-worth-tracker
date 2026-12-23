@@ -58,8 +58,8 @@ strip decided, and the registry has two lists.
    and Andamento's `hasRest`). Proof: U13 (the wiring scan), X1, X2, X3.
 6. The registry has two lists, `CONTRACT_CHECKED` and `CONTRACT_EXEMPT`: `CONTRACT_PENDING` and `PENDING_CEILING`
    are gone, and a source that draws `<VerdictStrip figures=` without `composeClosedVerdict(` is red. Proof: U13.
-7. On the reference machine, every `verdictHeight` of the 63 entries is ≤ the value measured before ESP-15's
-   drawing; `mobile:budget` and `perf:budget` are green; the before/after table of the 21 surfaces closes the
+7. On the reference machine, every `verdictHeight` of the 63 entries is ≤ the «prima» of 2026-12-23
+   (`doc/guide/prima-schermata-misure.md`, «L'altezza del verdetto»); `mobile:budget` and `perf:budget` are green; the before/after table of the 21 surfaces closes the
    series' verdicts in `doc/guide/prima-schermata-misure.md`. Proof: § 7 A.
 
 ## 3. Decisions
@@ -318,9 +318,9 @@ changes), right after its `strip`, and passes the composed model to the `PageVer
 
 | Page | The line, after | `verdict={closedVerdict}` at | Also |
 | --- | --- | --- | --- |
-| `components/allocation/AccumuloTab.tsx` | the `strip` (204) | 270–275 | ESP-15's `hasRest` reads `splitVerdict(closedVerdict)` and sits under it |
+| `components/allocation/AccumuloTab.tsx` | the `strip` (204) | 270–275 | `hasRest` (2026-12-23) reads `splitVerdict(closedVerdict)` and sits under it |
 | `components/cashflow/AnalisiTab.tsx` | the `strip` (836) | 861–868 | 840 reads `splitVerdict(closedVerdict).lead` |
-| `components/assets/AndamentoTab.tsx` | the `strip` (342) | 368–374 | ESP-15's `hasRest` reads `splitVerdict(closedVerdict)` and sits under it |
+| `components/assets/AndamentoTab.tsx` | the `strip` (342) | 368–374 | `hasRest` (2026-12-23) reads `splitVerdict(closedVerdict)` and sits under it |
 | `components/cashflow/ExpenseTrackingTab.tsx` | the `strip` (929) | 990–998 | — |
 | `components/fire-simulations/CoastFireTab.tsx` | the `strip` (299) | 453–459 | 413 keeps `verdict` |
 | `components/cashflow/ExpenseSplitTab.tsx` | the `strip` (163) | 205–213 | — |
@@ -414,7 +414,7 @@ A. Invariance and measures: `npx tsc --noEmit`, `npm run lint`, Vitest twice, un
 green; in `doc/guide/prima-schermata-misure.md` the closing table of the series — the 21 surfaces at 390, 768
 and 1024, `verdictHeight` before the drawing of 2026-12 (its recorded first measure) and today, every row ≤. It
 REPLACES the section «L'altezza del verdetto» and its rows written by the sessions in between: one table, not
-two, and the file stays under 500 lines (the session that splits it follows this one, index § 5). B.
+two (the file is past 500 lines since 2026-12-23: the session that splits it follows this one, index § 5). B.
 `npx playwright test e2e/coast e2e/fire e2e/history e2e/mobile-composition e2e/assets e2e/accumulo e2e/analisi
 e2e/cashflow e2e/performance`, headless, in the app's Terminal panel; then the full run, green. C. A throwaway
 Playwright script on the emulator at 390 and 1440 over the eleven pages: screenshots side by side; at 1440 the
@@ -502,6 +502,6 @@ Fermati e chiedimi se: a 1440 la frase di una delle undici pagine cambia in qual
 punto di Storico prima di «Il mese migliore» o «L'ultimo raddoppio»; `closedVerdictViolations` dà un
 codice su un caso registrato che la spec non nomina; un test E2E esistente si aspetta sotto il titolo
 una frase che ora finisce dietro «Il perché» (mi mostri il file, la riga e la frase); una
-`verdictHeight` cresce sul censimento o supera il valore di prima di ESP-15; una voce del budget
+`verdictHeight` cresce sul censimento o supera il «prima» del 2026-12-23 in doc/guide/prima-schermata-misure.md; una voce del budget
 peggiora su una metrica che non sia figuresAboveFold o figuresOutsideVerdict; il test di cablaggio
 del registro trova un file che disegna la striscia e che la spec non elenca.

@@ -7,8 +7,8 @@
  *
  * What a browser alone can prove here: the first screen holds the title, the first sentence,
  * the strip and THE tile's reading ABOVE the pill; a never-opened row has an EMPTY panel; a row
- * opens and closes with the grid transition; the memory survives a reload, «Il perché» as a row
- * of it, and «Chiudi tutte» keeps the content of rows open at load; a strip cell opens its row
+ * opens and closes with the grid transition; the memory survives a reload, «Il perché» never in it
+ * (it opens for the visit), and «Chiudi tutte» keeps the content of rows open at load; a strip cell opens its row
  * and hands it the focus; «Apri tutte» spares «Il perché»; reduced motion means no transition;
  * the DOM order is the vertical order at 390 AND at 1440, with no `order-*` left in the grid;
  * nothing runs off `main`. The words and the arithmetic are Vitest's
@@ -32,12 +32,15 @@
  * Added in the retirement of the spec, the same day, each seen red: (9) «Chiudi tutte» after a
  * reload with every row remembered open — with `setAll(false)` leaving the rows out of the visit
  * the panels had 0 children; (10) the first screen measured against the pill's top — a strip cell
- * at 600px put the verdict at 831 against 767; (11) «Il perché» remembered — with `restId` dropped
- * from `known` the button did not exist after the reload.
+ * at 600px put the verdict at 831 against 767; (11) «Il perché» for the visit
+ * (2026-12-23, the rest no longer a row of the memory) — with its handler writing the store like a row's, the
+ * tap left `["perche"]` and the reload found it open; (12) the strip packed (2026-12-23) — with every cell a
+ * quarter wide «Quest'anno» ran past its cell at 360.
  */
 
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
+import { expectStripFits, PHONES } from './verdictStripFit';
 
 /** The house floor for a touch target (PRODUCT.md → Accessibility & Inclusion). */
 const TOUCH_FLOOR = 44;
@@ -181,18 +184,31 @@ test.describe('Hall of Fame, composed for a phone', () => {
     expect(await panelHeight(page, 'hof-anni')).toBe(0);
   });
 
-  test('«Il perché» is remembered across a reload, as a row of the memory', async ({ page }) => {
+  test('the strip holds what it prints at 390 and at 360', async ({ page }) => {
+    await openPage(page);
+    for (const phone of PHONES) {
+      await page.setViewportSize(phone);
+      expect(await expectStripFits(page, `Hall of Fame @ ${phone.width}`)).toHaveLength(3);
+    }
+  });
+
+  test('«Il perché» opens for the visit: nothing written, closed again after a reload, an old memory of it ignored', async ({ page }) => {
     await openPage(page);
     await perche(page).click();
     await expect(perche(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('region', { name: 'Verdetto sui record' }).getByText(/Il 2026 è finora/)).toBeVisible();
-    // The rest is a row of the controller (`restId`, part of `known`): the memory keeps it as one.
-    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('["perche"]');
+    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
 
     await page.reload({ waitUntil: 'load' });
     await expect(page.getByRole('heading', { level: 2, name: 'Il tuo mese migliore è marzo 2024' })).toBeVisible({ timeout: 30_000 });
-    await expect(perche(page)).toHaveAttribute('aria-expanded', 'true');
-    for (const id of ROW_IDS) await expect(trigger(page, id)).toHaveAttribute('aria-expanded', 'false');
+    await expect(perche(page)).toHaveAttribute('aria-expanded', 'false');
+
+    // A device that remembered it before 2026-12-23: the row beside it opens, «Il perché» does not.
+    await page.evaluate((key) => localStorage.setItem(key, '["perche","hof-anni"]'), STORAGE_KEY);
+    await page.reload({ waitUntil: 'load' });
+    await expect(page.getByRole('heading', { level: 2, name: 'Il tuo mese migliore è marzo 2024' })).toBeVisible({ timeout: 30_000 });
+    await expect(trigger(page, 'hof-anni')).toHaveAttribute('aria-expanded', 'true');
+    await expect(perche(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('«Quest\'anno» opens the Anni row, scrolls it into view and hands it the focus', async ({ page }) => {
