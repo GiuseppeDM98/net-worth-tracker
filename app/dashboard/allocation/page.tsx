@@ -25,8 +25,9 @@
  *                     Esposizione(12)
  *                     Previdenza(12, only with a pension fund)
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule,
- *                     since 2026-10-15): the verdict's title → the first sentence → the strip of
- *                     two figures («Fuori posizione», the largest drift) → «Il perché» →
+ *                     since 2026-10-15): the verdict's title → the first sentence, unless the strip
+ *                     repeats it → the strip of two figures («Fuori posizione», the largest
+ *                     drift) → the unreachable targets in one line → «Il perché» →
  *                     Bilanciamento open, its KPI value lifted into the strip → «Il resto della
  *                     pagina» → Per classe, Piano, Esposizione, Previdenza as closed rows
  *                     (`useMobileSections`, doc/guide/allocazione.md § Composizione mobile) →
@@ -80,6 +81,7 @@ import {
   VERDICT_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import {
@@ -496,6 +498,7 @@ export default function AllocationPage() {
       }),
     [hasAssets, excludedGroup.total, balanceScore, balanceSummary, band, offTarget, leverageReading, nextMoney, orphanedTargets],
   );
+  const closedVerdict = composeClosedVerdict(verdict, strip);
 
   const headerDescription = describeAllocazioneHeader({
     marketValue: bandedAllocation?.marketValue ?? 0,
@@ -641,7 +644,7 @@ export default function AllocationPage() {
       <div ref={stageRef} className={STAGE_CLASS}>
       <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sull'allocazione"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
           restCollapse={sections.collapse(VERDICT_REST_SECTION)}

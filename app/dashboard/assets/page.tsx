@@ -14,8 +14,8 @@
  *                     [Mutuo(12) — one per loan with instalments linked to it]
  *                     Strumenti(12)
  *   Below desktop:    ONE sequence, the DOM above (The First-Screen Rule; since 2026-10-14):
- *                     title → the verdict's first sentence → G/P and Liquidità as a strip → «Il
- *                     perché» → Patrimonio, open, its chips lifted and its curve at 120px → «Il
+ *                     title → the verdict's first sentence → G/P and Liquidità as a strip →
+ *                     the tax on a sale in one line → «Il perché» → Patrimonio, open, its chips lifted and its curve at 120px → «Il
  *                     resto della pagina» → Movimenti, Liquidità, Classi, Rendimento, [Mutuo],
  *                     Strumenti as closed rows (`useMobileSections`; doc/guide/patrimonio.md
  *                     § Composizione mobile).
@@ -81,6 +81,7 @@ import {
   VERDICT_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import {
@@ -751,7 +752,7 @@ export default function AssetsPage() {
             />
           ) : (
             <PageVerdict
-              verdict={verdict}
+              verdict={composeClosedVerdict(verdict, strip)}
               ariaLabel="Verdetto del portafoglio"
               strip={<VerdictStrip figures={strip} onOpen={sections.reveal} eyebrows={sections.eyebrows} />}
               restCollapse={sections.collapse(VERDICT_REST_SECTION)}

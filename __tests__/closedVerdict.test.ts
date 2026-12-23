@@ -52,6 +52,15 @@ function sentenceOf(length: number): Narrative {
 const leadWith = (text: string, extra: Partial<Narrative[number]> = {}): Narrative => [{ text: 'Vale ' }, { text, mono: true, ...extra }, { text: '.' }];
 
 describe('composeClosedVerdict', () => {
+  // Seen red on 2026-12-23 with the cells read as a set of figures.
+  it('should let a cell stand for one figure of the lead, not for another subject\'s equal one', () => {
+    const gap = (label: string): StripFigure => ({ label, value: 3.3, format: 'pp', opens: label });
+    const lead: Narrative = [{ text: 'Le azioni pesano ' }, { text: '3,3 pp', mono: true }, { text: ' più e le obbligazioni ' }, { text: '3,3 pp', mono: true }, { text: ' meno.' }];
+    const verdict = model({ sentence: [...lead, ...REST], leadLength: lead.length });
+    expect(composeClosedVerdict(verdict, [gap('Azioni sopra')])).toBe(verdict);
+    expect(composeClosedVerdict(verdict, [gap('Azioni sopra'), gap('Obbligazioni sotto')]).leadLength).toBe(0);
+  });
+
   it('should answer the same object when the lead says a figure the strip does not', () => {
     const verdict = model();
     expect(narrativeToText(LEAD)).toHaveLength(70);

@@ -139,7 +139,7 @@ describe('selectOverviewStrip', () => {
     expect(strip.map((figure) => figure.label)).toEqual(['Questo mese', 'Da inizio anno', 'Messo da parte finora']);
     expect(strip.map((figure) => figure.opens)).toEqual([VERDICT_REST_SECTION, OVERVIEW_PATRIMONIO_ID, OVERVIEW_SECTION_IDS.cashflow]);
     expect(validateStrip(strip, [...ROW_IDS, OVERVIEW_PATRIMONIO_ID, VERDICT_REST_SECTION])).toEqual([]);
-    // Without «Il perché» (the cut cancelled by a binding clause) the first cell's target is one the
+    // Without «Il perché» (a sentence with nothing past its lead) the first cell's target is one the
     // controller does not know — `validateStrip` says so, and the PAGE answers it: `handleStripOpen`
     // puts the focus on the verdict's box instead (app/dashboard/page.tsx). Written in the retirement
     // of 2026-10-11, where this line was a copy of the one above.

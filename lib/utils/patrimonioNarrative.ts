@@ -27,6 +27,7 @@ import {
   describeMonthSplit,
   describePurchases,
   describeSales,
+  describeSalesBindingLine,
   taxedGrowthHeadline,
   saleCarriesMonthSplit,
 } from '@/lib/utils/salesNarrative';
@@ -269,7 +270,8 @@ export function formatHoldingCounts(instrumentCount: number, accountCount: numbe
  * (a sentence of its own: its chip is lifted whole from THE tile, so its euro lives here, in brackets after
  * the percentage, at 1440 too), the market — a sentence of its own at every width, «; sul
  * mercato» until then — the month's split and the sale. The sale's tax and counterfactual are
- * `binding` (`describeSales`): that month the whole paragraph stays under the title.
+ * `binding` (`describeSales`): they wait behind «Il perché» and their line stands under the strip
+ * (`describeSalesBindingLine`).
  */
 export function buildPatrimonioVerdict(input: PatrimonioVerdictInput): PatrimonioVerdict {
   const { headline, tone } = resolveHeadline(input);
@@ -326,7 +328,8 @@ export function buildPatrimonioVerdict(input: PatrimonioVerdictInput): Patrimoni
 
   if (sentence.length <= leadLength) return { headline, tone, sentence };
   const restLabel = patrimonioRestLabel({ year: yearly !== null, market: hasDriver || hasSplit, sale: Boolean(input.sales) });
-  return { headline, tone, sentence, leadLength, restLabel };
+  const bindingLine = describeSalesBindingLine(input.sales, split);
+  return { headline, tone, sentence, leadLength, restLabel, ...(bindingLine ? { bindingLine } : {}) };
 }
 
 /**

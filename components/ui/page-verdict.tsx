@@ -130,7 +130,7 @@ export function PageVerdict({ verdict, ariaLabel, axis, strip, scope, restCollap
           {split.bindingLine && (
             // The binding clause in one line (The Binding-Clause Rule): outside «Il perché», open or
             // closed; never at 1440, where the paragraph is whole.
-            <div data-verdict-binding="" className="mt-1.5 desktop:hidden">
+            <div data-verdict-binding="" className="my-1.5 desktop:hidden">
               <NarrativeText segments={split.bindingLine} className="text-[13px] leading-[1.45] text-muted-foreground" figureClassName="font-medium" />
             </div>
           )}

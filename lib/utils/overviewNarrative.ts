@@ -27,6 +27,7 @@ import {
   describeMonthSplit,
   describePurchases,
   describeSales,
+  describeSalesBindingLine,
   taxedGrowthHeadline,
   saleCarriesMonthSplit,
 } from '@/lib/utils/salesNarrative';
@@ -435,6 +436,7 @@ export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdi
     sentence.push(prose(', nuovo massimo storico'));
   }
   sentence.push(prose('.'));
+  const firstSentenceLength = sentence.length;
 
   // A taxed sale closes on the month without the tax, in three exact parts, which replaces the
   // two-part market-vs-flows split (its «tuoi movimenti» mixed the savings with the tax); the
@@ -458,11 +460,10 @@ export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdi
     if (purchases.length > 0) saleClause.push(prose(' '), ...purchases);
   }
   if (taxIsTheStory) sentence.push(...saleClause);
-  // Where a phone cuts (doc/guide/panoramica.md § Composizione mobile): after the sale when the
-  // headline names its tax — the tax is binding, and a cut before it would be cancelled by
-  // `splitVerdict` — otherwise under the title (The Binding-Clause Rule: the first sentence would
-  // restate the strip's euro and percentage).
-  const leadLength = taxIsTheStory ? sentence.length : 0;
+  // Where a phone cuts (doc/guide/panoramica.md § Composizione mobile): under the title, because the
+  // first sentence would restate the strip's euro and percentage. Without either variation the strip
+  // prints neither, and the first sentence — the total, which no cell prints — stays.
+  const leadLength = input.monthlyVariation || input.yearlyVariation ? 0 : firstSentenceLength;
 
   // The strip's cell «Messo da parte finora» carries the same figure, rounded the same way
   // (doc/guide/panoramica.md § Composizione mobile).
@@ -493,22 +494,22 @@ export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdi
     sentence.push(...saleClause);
   }
 
-  // The cut exists only with something behind it (a sentence that ends at the lead has no
-  // «Il perché»); in a taxed month that is not the story the sale's binding clause sits past
-  // the cut and `splitVerdict` keeps the whole paragraph on the phone (The Binding-Clause Rule).
-  if (sentence.length <= leadLength) return { headline, tone, sentence };
+  // What waits behind «Il perché» (The Binding-Clause Rule); a taxed sale's clause waits there too,
+  // while its line stands under the strip (`describeSalesBindingLine`).
   const restLabel = overviewRestLabel({
     savings: hasSavingsClause,
     market: driverClause !== null || hasMonthSplit,
-    sale: saleClause.length > 0 && !taxIsTheStory,
+    sale: saleClause.length > 0,
   });
-  return { headline, tone, sentence, leadLength, restLabel };
+  const bindingLine = describeSalesBindingLine(input.sales, split);
+  return { headline, tone, sentence, leadLength, restLabel, ...(bindingLine ? { bindingLine } : {}) };
 }
 
 /**
- * The subjects behind «Il perché» on a phone: always «il patrimonio», then, in this order, «il
+ * The subjects behind «Il perché» on a phone: always «il patrimonio» (also in the month
+ * without variations, whose first sentence stays in view), then, in this order, «il
  * risparmio» (the savings clause), «il mercato» (the driver or the month's split) and «la
- * vendita» (a sale clause past the cut), joined by commas and a final «e», closed by «del mese»
+ * vendita» (a sale clause), joined by commas and a final «e», closed by «del mese»
  * — «il patrimonio, il risparmio e il mercato del mese»; with none of the three «il patrimonio
  * del mese».
  */

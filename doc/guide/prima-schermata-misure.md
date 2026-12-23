@@ -277,6 +277,8 @@ primo avvio (verdetto senza striscia, LA tessera, «Primi passi» aperta) la ten
 
 2026-12-23, `perf:build` su :3200, `census@example.com`, develop @626b76c6 con la sola metrica contro il branch della striscia, stessa macchina (Windows, Node 24), stesso giorno.
 
+**Le righe vincolanti di Panoramica, Patrimonio e Allocazione** (2026-12-23, stessa macchina, stesso giorno): nessuna delle 63 misure si muove, e le tre superfici restano a 144 · 204 · 176 px a 390, 142 · 164 · 164 a 768, 142 · 187 · 164 a 1024 — il fixture non ha una vendita nel mese né un target irraggiungibile, quindi nessun `--tighten`.
+
 ## Registro delle voci allargate (`raisedBy`)
 
 Una voce di `perf/mobile-budget.json` si allarga solo a mano, con l'OK del proprietario, e porta la ragione nel suo
