@@ -55,9 +55,10 @@ strip decided, and the registry has two lists.
    sentences of the ten test files of U2–U11 stay as they are; § 7 C.
 5. Each of the eleven pages draws `composeClosedVerdict(verdict, strip)` below `desktop:`, and every reader of the
    first sentence reads the composed model (Analisi's `printedFigures`, Storico's `hasRest` and lifts, Accumulo's
-   and Andamento's `hasRest`). Proof: U13 (the wiring scan), X1, X2, X3.
+   and Andamento's `hasRest`). Proof: U13 (the wiring scan), X1, X2, X3, X4.
 6. The registry has two lists, `CONTRACT_CHECKED` and `CONTRACT_EXEMPT`: `CONTRACT_PENDING` and `PENDING_CEILING`
-   are gone, and a source that draws `<VerdictStrip figures=` without `composeClosedVerdict(` is red. Proof: U13.
+   are gone, and a source that draws `<VerdictStrip figures=` without `composeClosedVerdict(`, or passes another model to the
+   element that draws it, is red. Proof: U13.
 7. On the reference machine, every `verdictHeight` of the 63 entries is ≤ the «prima» of 2026-12-23
    (`doc/guide/prima-schermata-misure.md`, «L'altezza del verdetto»); `mobile:budget` and `perf:budget` are green; the before/after table of the 21 surfaces closes the
    series' verdicts in `doc/guide/prima-schermata-misure.md`. Proof: § 7 A.
@@ -359,10 +360,23 @@ The line is `const closedVerdict = composeClosedVerdict(verdict, strip);`, in it
       .filter((file) => readFileSync(file, 'utf8').includes('<VerdictStrip figures='));
     expect(drawers.length).toBeGreaterThan(0);
     for (const file of drawers) {
-      expect(readFileSync(file, 'utf8'), path.relative(ROOT, file)).toContain('composeClosedVerdict(');
+      const source = readFileSync(file, 'utf8');
+      expect(source, path.relative(ROOT, file)).toContain('composeClosedVerdict(');
+      // The model handed to the element that draws the strip, not only the call: `verdict={verdict}` is red.
+      let checked = 0;
+      for (const [element] of source.matchAll(/<(?:Page|Overview)Verdict\b[\s\S]*?\/>/g)) {
+        if (!element.includes('<VerdictStrip')) continue;
+        checked += 1;
+        expect(element, path.relative(ROOT, file)).toMatch(/verdict=\{(?:closedVerdict\}|composeClosedVerdict\()/);
+      }
+      // A self-closing prop written before `strip` would cut the match short and skip the element.
+      expect(checked, path.relative(ROOT, file)).toBeGreaterThan(0);
     }
   });
 ```
+
+  (the second half added on 2026-12-23: with the first alone, a page that composes and then passes the builder's
+  model stayed green)
 
 ### 4.12 Allocazione — `lib/utils/allocazioneNarrative.ts` (added on 2026-12-23)
 
@@ -415,8 +429,9 @@ The builder is in `CONTRACT_CHECKED` already and its page composes: the counts o
 | U10 | expenseSplitNarrative | two people (370–377) with `selectSplitStrip`: the SAME object; four people with long names (a lead over 160): composed `leadLength` 0, «il conto e quanto resta a ciascuno»; nothing to split with a computed basis: composed `leadLength` 0, «il periodo»; the contract on the three; 379–391 unchanged | drop the label at 281 |
 | U11 | performanceNarrative | without a model and without a Sharpe ratio, with `selectPerformanceStrip`: composed `leadLength` 0, «rendimento, calo peggiore e mesi positivi»; with a Sharpe ratio (299–311): the SAME object; no measurable return: composed `leadLength` 0, «quando si misura»; with a model (290–297): the SAME object; the contract on the four | drop the label at 430 |
 | U12 | storicoNarrative | the full case (670–678 rewritten): the lead is «Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi).», the rest opens « Il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022.», `restLabel` «le tappe e l'ultimo anno»; only a doubling: the rest opens « L'ultimo raddoppio»; no milestone and a pace: «l'ultimo anno»; no milestone and no pace: no `leadLength`, `titleOnlyRestLabel` «la crescita»; the binding segment is inside the lead (680–686 unchanged); the test at 688–691 rewritten: FULL without a pace has `leadLength` equal to the growth sentence's length and `restLabel` «le tappe», and only without a milestone and without a pace is `leadLength` undefined; with `selectStoricoStrip`: the SAME object on the full case and the contract on every case with two snapshots or more; the plain sentences of 111–164 rewritten with «. Il mese migliore» / «. L'ultimo raddoppio» and nothing else | push the milestones before `leadLength` again |
-| U13 | closedVerdictRegistry | the twelve keys in `CONTRACT_CHECKED`; no `CONTRACT_PENDING`; the wiring scan (§ 4.11) | remove `composeClosedVerdict(` from `MonteCarloTab.tsx`; add `export function buildFooVerdict` to a file of `lib/utils` |
+| U13 | closedVerdictRegistry | the twelve keys in `CONTRACT_CHECKED`; no `CONTRACT_PENDING`; the wiring scan (§ 4.11) | remove `composeClosedVerdict(` from `MonteCarloTab.tsx`; pass `verdict={verdict}` on Allocazione; add `export function buildFooVerdict` to a file of `lib/utils` |
 | U15 | allocazioneNarrative | one class off target with next money, composed with `selectAllocazioneStrip`: `leadLength` 0, «gli scarti dal target e i prossimi soldi»; in band with nothing else: «le soglie»; two classes off by the same points: the SAME object | drop the label from the return |
+| X4 | `e2e/mobile-composition.patrimonio.mobile.spec.ts` | one test added at 390, the overview patched with a taxed month (`sale`, `e2e/overviewFixture.ts`): `[data-verdict-binding]` reads the sale's line, «pagato circa» is hidden until «Il perché» is tapped (added on 2026-12-23: the line is proved on the Panoramica's page only) | drop `bindingLine` from `buildPatrimonioVerdict` |
 | U14 | hallOfFameNarrative | the three cut cases: `titleOnlyRestLabel` «il record, l'anno e il mese in corso», «il record e l'anno in corso», «il record e il mese in corso», `restLabel` unchanged; the return without a second sentence has no `titleOnlyRestLabel`; a record without a percentage whose value prints as the running year's, composed with `selectHallOfFameStrip`'s cells: `leadLength` 0, `restLabel` «il record e l'anno in corso» | return `restLabel` as the title-only label |
 | X1 | `e2e/coast.mobile.spec.ts` | one test added, on the file's account at 390: «al numero Coast FIRE di oggi» is hidden, a button whose name starts «Il perché · i numeri» is closed, a tap shows the sentence | — |
 | X2 | `e2e/mobile-composition.history.mobile.spec.ts` | one test added at 390: «versamenti inclusi» in view, «Il mese migliore» hidden until the button whose name starts «Il perché · le tappe» is tapped; the test at 66–72 unchanged. No E2E file asserts the sentence at 1440 today: U12 holds its text, § 7 C its drawing | — |
@@ -485,7 +500,7 @@ series (ESP-15…20).
 
 Model: **Opus 5.5**, effort **medium** — eleven areas, an extension of a shared contract, the registry made
 enforcing, one reversal of a tested cut and the closing measure of the series on the first-screen budget; the
-builders' code is written here. Estimated size: L (23 files of code, 15 tests, 3 E2E files, one census chain, 18
+builders' code is written here. Estimated size: L (23 files of code, 15 tests, 4 E2E files, one census chain, 18
 documents).
 
 Oltre ai passi del comando, questa spec chiede:
@@ -506,7 +521,7 @@ questa spec.
 
 Implementa la spec così com'è scritta, nell'ordine: il contratto (§ 4.1; U1), i quattro tab di FIRE
 (§ 4.2; U2–U5), Accumulo, Analisi, Andamento, Tracciamento, Divisione, Rendimenti (§ 4.3–4.8;
-U6–U11), Storico (§ 4.9; U12), le undici pagine (§ 4.10), il registro (§ 4.11; U13), Allocazione (§ 4.12; U15), i tre E2E, poi
+U6–U11), Storico (§ 4.9; U12), le undici pagine (§ 4.10), il registro (§ 4.11; U13), Allocazione (§ 4.12; U15), i quattro E2E, poi
 il censimento e `npm run mobile:budget -- --tighten`, i due budget verdi, la tabella di chiusura, i
 documenti del § 9 e la riga 20 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo del § 6
 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella spec:
