@@ -106,6 +106,22 @@ export interface BudgetVerdictInput {
   now: Date;
 }
 
+/** The calendar's amount inside a total: never behind a tap without its line (The Binding-Clause Rule). */
+const bound = (segments: Narrative): Narrative => segments.map((segment) => ({ ...segment, binding: true }));
+
+/**
+ * The calendar in ONE line, for under a phone's strip when the sentence waits behind «Il perché»:
+ * «Contati anche 1200 € già in calendario, entro il 30»; when only the calendar crosses the
+ * ceiling, the day first — «Lo superi il 28, con 1200 € già in calendario» (the cell «Supererai»
+ * says by how much). `null` with nothing in the calendar.
+ */
+export function describeBudgetBindingLine(c: CeilingSummary): Narrative | null {
+  if (c.scheduled <= 0) return null;
+  const ahead = c.exceeded && c.crossedOn !== null && c.crossedOn > c.calendar.dayOfMonth;
+  if (ahead) return [prose('Lo superi '), ...dayRef('il', c.crossedOn!), prose(', con '), figure(euro(c.scheduled)), prose(' già in calendario')];
+  return [prose('Contati anche '), figure(euro(c.scheduled)), prose(` già in calendario, entro il ${c.calendar.daysInMonth}`)];
+}
+
 function ceilingVerdict(c: CeilingSummary, now: Date): PageVerdictModel {
   const month = monthInSentence(now);
   const { calendar } = c;
@@ -128,9 +144,7 @@ function ceilingVerdict(c: CeilingSummary, now: Date): PageVerdictModel {
         ? [
             prose('hai speso '),
             signed(euro(c.spentToDate), 'negative'),
-            prose(' e hai altri '),
-            figure(euro(c.scheduled)),
-            prose(' in calendario ('),
+            ...bound([prose(' e hai altri '), figure(euro(c.scheduled)), prose(' in calendario (')]),
             figure(euro(c.spent)),
             prose(' su '),
             figure(euro(c.ceiling)),
@@ -166,9 +180,7 @@ function ceilingVerdict(c: CeilingSummary, now: Date): PageVerdictModel {
           ...daysLeftClause(calendar),
           prose('hai speso '),
           figure(euro(c.spentToDate)),
-          prose(' e hai altri '),
-          figure(euro(c.scheduled)),
-          prose(' già in calendario ('),
+          ...bound([prose(' e hai altri '), figure(euro(c.scheduled)), prose(' già in calendario (')]),
           figure(euro(c.spent)),
           prose(' su '),
           figure(euro(c.ceiling)),
@@ -269,25 +281,40 @@ function categoriesVerdict(risk: BudgetRiskSummary, now: Date): PageVerdictModel
   }
 
   const worst = risk.atRisk[0];
+  const sentence: Narrative = [
+    prose(`Nessun tetto complessivo: ${withPrepositionA(month)} `),
+    count(n),
+    prose(` ${pluralize(n, 'categoria', 'categorie')} su `),
+    count(total),
+    prose(n === 1 ? ' chiude oltre il suo budget al ritmo attuale, ' : ' chiudono oltre il loro budget al ritmo attuale, '),
+    prose(n === 1 ? `${worst.label} (` : `${worst.label} di più (`),
+    signed(`+${euro(worst.overBy)}`, 'negative'),
+    prose(').'),
+  ];
+  // On a phone the invitation to set a ceiling waits behind «Il perché».
+  const leadLength = sentence.length;
+  sentence.push(prose(' Impostane uno nelle impostazioni per leggere il mese nel suo insieme.'));
   return {
     headline: `${n} budget su ${total} ${pluralize(n, 'rischia', 'rischiano')} di sforare.`,
     tone: 'warning',
-    sentence: [
-      prose(`Nessun tetto complessivo: ${withPrepositionA(month)} `),
-      count(n),
-      prose(` ${pluralize(n, 'categoria', 'categorie')} su `),
-      count(total),
-      prose(n === 1 ? ' chiude oltre il suo budget al ritmo attuale, ' : ' chiudono oltre il loro budget al ritmo attuale, '),
-      prose(n === 1 ? `${worst.label} (` : `${worst.label} di più (`),
-      signed(`+${euro(worst.overBy)}`, 'negative'),
-      prose('). Impostane uno nelle impostazioni per leggere il mese nel suo insieme.'),
-    ],
+    sentence,
+    leadLength,
+    restLabel: 'il tetto complessivo',
   };
 }
 
 /** The page's opening sentence: the ceiling when there is one, the category budgets otherwise. */
 export function buildBudgetVerdict(input: BudgetVerdictInput): PageVerdictModel {
-  if (input.ceiling) return ceilingVerdict(input.ceiling, input.now);
+  if (input.ceiling) {
+    // One sentence, never cut here: the tab's strip decides whether a phone keeps it
+    // (`composeClosedVerdict`); behind «Il perché» it is named, and the calendar keeps its line.
+    const bindingLine = describeBudgetBindingLine(input.ceiling);
+    return {
+      ...ceilingVerdict(input.ceiling, input.now),
+      restLabel: input.ceiling.exceeded ? 'lo sforamento' : input.ceiling.projection === null ? 'il mese finora' : 'il ritmo del mese',
+      ...(bindingLine ? { bindingLine } : {}),
+    };
+  }
   if (!input.hasItems) {
     return {
       headline: 'Nessun budget impostato.',

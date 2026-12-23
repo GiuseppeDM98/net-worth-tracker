@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  cutOnlyWhenLong,
   BINDING_LINE_MAX_CHARS,
   LEAD_MAX_CHARS,
   closedVerdictViolations,
@@ -131,6 +132,17 @@ describe('composeClosedVerdict', () => {
   it('should keep a lead with a figure when every cell of the strip is absent', () => {
     const verdict = model();
     expect(composeClosedVerdict(verdict, [ABSENT])).toBe(verdict);
+  });
+});
+
+describe('cutOnlyWhenLong', () => {
+  it('should leave a paragraph of 160 characters whole and keep the cut of one of 161', () => {
+    const lead = sentenceOf(100);
+    const cutAt = (total: number) => model({ sentence: [...lead, ...sentenceOf(total - 100)], leadLength: lead.length, restLabel: 'il resto' });
+    const whole = cutAt(LEAD_MAX_CHARS);
+    expect(cutOnlyWhenLong(whole)).toEqual({ headline: whole.headline, tone: whole.tone, sentence: whole.sentence });
+    const long = cutAt(LEAD_MAX_CHARS + 1);
+    expect(cutOnlyWhenLong(long)).toBe(long);
   });
 });
 

@@ -8,8 +8,9 @@
  *
  *   Below desktop:    ONE sequence, the desktop DOM (DESIGN.md → The First-Screen Rule;
  *                     composed since 2026-10-12): title → [periodo · +] in the verdict's
- *                     axis slot → the verdict, whole (no strip, no cut: received
- *                     and announced are never one figure, and the Rendimento is not on the axis)
+ *                     axis slot → the verdict; on a phone, past 160 characters,
+ *                     one sentence with a figure and the rest behind «Il perché» (no strip: received and announced are never
+ *                     one figure, and the Rendimento is not on the axis)
  *                     → Incasso netto, open → «Il resto della pagina» → Affidabilità, Rendimento,
  *                     Chi paga di più, Per anno, Pagamenti as closed rows (Pagamenti open by
  *                     default while a provisional coupon asks for a rate) → Dettaglio. With
@@ -379,6 +380,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
     sections: nothingRecorded ? NO_SECTIONS : statsError ? DIVIDEND_SECTIONS_STATS_FAILED : DIVIDEND_SECTIONS,
     defaultOpen: provisionalCoupons.length > 0 ? PAGAMENTI_OPEN_BY_DEFAULT : undefined,
     restId: DIVIDENDS_REST_ID,
+    restOnPhoneOnly: true,
   });
   // At 768 the same rows on two columns; on a tablet in landscape the index beside the verdict and
   // THE tile (lib/utils/tabletComposition.ts).
@@ -686,7 +688,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
           With nothing recorded there is no grid: the stage stays a plain column. */}
       <div className={STAGE_WRAPPER_CLASS}>
       <div ref={stageRef} className={nothingRecorded ? 'space-y-4' : STAGE_CLASS}>
-      {/* ── Verdict, whole at every width (no strip, no cut — see the header), the axis under its
+      {/* ── Verdict (on a phone, past 160 characters, one sentence and the rest behind «Il perché»), the axis under its
           title below `desktop:` and a second instance of the pill beside it from there ──────── */}
       <div data-stage="verdict" className={cn('flex items-start justify-between gap-6 pt-1', !nothingRecorded && VERDICT_CELL_CLASS)}>
         <div className="min-w-0 flex-1">

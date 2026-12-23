@@ -134,6 +134,15 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     vale …»); in every other month the title alone.
 157. (2026-12-23) Decision 17, two equal figures: a cell of the strip stands for ONE figure of the first sentence. With
     two classes off target by the same points Allocazione keeps its sentence, which names the second.
+158. (2026-12-23, narrows 18) Dividendi and Centri di Costo: a paragraph of at most 160 characters in all stays whole on a phone
+    (measured: «Il perché» takes 44px to hide a line or two). It holds for Obiettivi and Previdenza too, «a meno che la spec non
+    dica cose diverse» (the note at the head of ESP-19).
+159. (2026-12-23) Budget, Dividendi and Centri di Costo are cut below 768 only; on a tablet the sentence is whole, as before
+    (measured: cut, most were 21–44px taller, doc/guide/prima-schermata-misure.md § L'altezza del verdetto). Obiettivi and Previdenza
+    too, as 158; the other pages keep cutting there.
+160. (2026-12-23, an exception to 25) Budget at 390 with a long sentence: `verdictHeight` 155 → 162.
+161. (2026-12-23, an exception to 24) Centri di Costo, one centre over and another at risk: «Orto supererà il suo tetto …», at 1440 too,
+    and the label «gli altri centri e un tetto a rischio» («un tetto a rischio» when the one over is the most expensive too).
 133. (2026-12-06) Obiettivi, a first group longer than 160 characters: in view the count and the FIRST goal of the
     group, the rest behind «Il perché».
 
@@ -499,8 +508,8 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 14 | The AI's note on Storico (spec retired: `git log -- doc/esperienza/ESP-14-nota-ai-storico.md`) | Sonnet 5.6 · medium | M | unita il 2026-12-22 · in production since 2026-12-22 (PR 740); ceilings raised with the owner's ok to 793 KB gz (Storico) and 638 (Hall of Fame) |
 | 15 | The verdict's drawing on a phone (spec retired: `git log -- doc/esperienza/ESP-15-verdetti-disegno.md`) | Opus 5.6 · medium | L | unita il 2026-12-23, **in produzione dal 2026-12-23** (no rule, no index, no migration); weight ceilings raised by 1 KB gz on Patrimonio (772) and Cashflow (806) |
 | 16 | The closed verdict's contract (spec retired: `git log -- doc/esperienza/ESP-16-verdetti-contratto.md`) | Opus 5.6 · medium | M | merged on 2026-12-23, **in production since 2026-12-23** (PR 746; no rule, no index, no migration); weight ceiling raised by 1 KB gz on Hall of Fame (639) |
-| 17 | The binding lines (spec retired: `git log -- doc/esperienza/ESP-17-verdetti-clausole-vincolanti.md`) | Opus 5.6 · medium | M | merged on 2026-12-23 · owed to production: the PR `develop` → `main` (no rule, no index, no migration), on the owner's yes; weight ceilings raised by 1 KB gz on Panoramica (645) and Rendimenti (670) |
-| 18 | [Budget, Dividendi, Centri di Costo](ESP-18-verdetti-budget-dividendi-centri.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
+| 17 | The binding lines (spec retired: `git log -- doc/esperienza/ESP-17-verdetti-clausole-vincolanti.md`) | Opus 5.6 · medium | M | merged on 2026-12-23, **in production since 2026-12-23** (PR 748; no rule, no index, no migration); weight ceilings raised by 1 KB gz on Panoramica (645) and Rendimenti (670) |
+| 18 | Budget, Dividendi, Centri di Costo (spec retired: `git log -- doc/esperienza/ESP-18-verdetti-budget-dividendi-centri.md`) | Opus 5.6 · medium | L | merged on 2026-12-23, amended by decisions 158–161 · owed to production: the PR `develop` → `main` on the owner's yes (no rule, no index, no migration), then a look at the three tabs on a phone width |
 | 19 | [Obiettivi and Previdenza](ESP-19-verdetti-obiettivi-previdenza.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
 | 20 | [The last twelve verdicts, the registry closed](ESP-20-verdetti-chiusura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 8 rilievi, 0 decisioni |
 | 21 | [Installable app](ESP-21-app-installabile.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
@@ -585,8 +594,8 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C18 | `MonthNoteDialog` (one `ResponsiveModal`, the reading and the edit; it keeps the last view it was given, and stays open while a write is in flight: `ResponsiveModal`'s `dismissible`) | `components/month-notes/MonthNoteDialog.tsx` | 12 · 13, 14, 28 |
 | C19 | `stripCellSpans(figures: readonly StripFigure[]): StripSpan[]`, `minStripSpan(figure)` | `lib/utils/verdictStrip.ts` | 15 · 16 |
 | C20 | `verdictHeight` in `CEILING_METRICS`, zero tolerance, on the 63 entries | `scripts/mobileCensus.mjs`, `lib/utils/mobileBudget.ts` | 15 · 16…20 |
-| C21 | «Il perché» for the visit: `nextSectionsForAll(known, open)`, `resolveOpenSections` with `restId` never remembered; as built the rest is a state of the hook, a stored `perche` of before is ignored | `lib/utils/mobileSections.ts`, `lib/hooks/useMobileSections.ts` | 15 · 19 |
-| C22 | `composeClosedVerdict(verdict: PageVerdictModel, strip: readonly StripFigure[]): PageVerdictModel`; `closedVerdictViolations(model, strip): ClosedVerdictViolation[]`; `LEAD_MAX_CHARS = 160`, `BINDING_LINE_MAX_CHARS = 90`, `BINDING_LINE_MAX_FIGURES = 2`; extended by 19 (`plainLength` exported). Every stage that draws a verdict before the page's own reads draws the composed one. As built: a page whose strip stands beside an EMPTY STATE's instruction (nothing to rank or compare yet, though rows may exist: how to begin) does not compose it (`hasMovedMonth` on Hall of Fame; The First-Screen Rule keeps it whole); a measured absence (the page has its data, one figure cannot be measured) is composed. The Panoramica too: not composed with `nothingRecorded`. Since 17 a cell stands for ONE figure of the first sentence: a second subject's equal figure is new | `lib/utils/closedVerdict.ts` | 16 · 17, 18, 19, 20, 31, 32, 33, 36 |
+| C21 | «Il perché» for the visit: `nextSectionsForAll(known, open)`, `resolveOpenSections` with `restId` never remembered; as built the rest is a state of the hook, a stored `perche` of before is ignored. Since 18 the option `restOnPhoneOnly`: from 768 `collapse(restId)` is `undefined` and the sentence whole | `lib/utils/mobileSections.ts`, `lib/hooks/useMobileSections.ts` | 15 · 19 |
+| C22 | `composeClosedVerdict(verdict: PageVerdictModel, strip: readonly StripFigure[]): PageVerdictModel`; `closedVerdictViolations(model, strip): ClosedVerdictViolation[]`; `LEAD_MAX_CHARS = 160`, `BINDING_LINE_MAX_CHARS = 90`, `BINDING_LINE_MAX_FIGURES = 2`; extended by 19 (`plainLength` exported). Every stage that draws a verdict before the page's own reads draws the composed one. As built: a page whose strip stands beside an EMPTY STATE's instruction (nothing to rank or compare yet, though rows may exist: how to begin) does not compose it (`hasMovedMonth` on Hall of Fame; The First-Screen Rule keeps it whole); a measured absence (the page has its data, one figure cannot be measured) is composed. The Panoramica too: not composed with `nothingRecorded`. Since 17 a cell stands for ONE figure of the first sentence: a second subject's equal figure is new. Since 18 `cutOnlyWhenLong(verdict)`, called by a builder with no strip: the cut dropped while the paragraph fits 160 characters | `lib/utils/closedVerdict.ts` | 16 · 17, 18, 19, 20, 31, 32, 33, 36 |
 | C23 | `PageVerdictModel.bindingLine?: Narrative`; `SplitVerdict.bindingLine` | `lib/utils/narrative.ts` | 16 · 17, 18 |
 | C24 | The registry: `CONTRACT_CHECKED`, `CONTRACT_EXEMPT`, `CONTRACT_PENDING` with `PENDING_CEILING` (22, lowered by each of 17, 18 and 19 by the builders it settles — 3, 4, 3 —; gone with 20) | `__tests__/closedVerdictRegistry.test.ts` | 16 · 17, 18, 19, 20 |
 | C25 | `describeSalesBindingLine(sales, split?): Narrative \| null`; `describeOrphansBindingLine(orphans): Narrative \| null` | `lib/utils/salesNarrative.ts`, `lib/utils/allocazioneNarrative.ts` | 17 |
@@ -668,7 +677,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 18–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 19–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 

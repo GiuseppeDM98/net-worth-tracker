@@ -8,7 +8,7 @@
  * What a browser alone can prove here: the strip is the trio of THE tile, lifted — three cells
  * with the values, the tile's own figures hidden; the calendar's scope line appears when a row
  * is still ahead; the «+» saves and opens Movimenti on the row it wrote, the focus on it; a
- * Budget cell opens its row; a row stays open across tabs and a reload, remembered per tab; the
+ * Budget cell opens its row, and «Supererai» the sentence behind «Il perché»; a row stays open across tabs and a reload, remembered per tab; the
  * rows of Dividendi follow the DOM with no `order-*` left; a failed Rendimento read is an open
  * row that closes red, with ONE live node; reduced motion means no transition; nothing runs off
  * `main`. The words and the arithmetic are Vitest's.
@@ -85,14 +85,14 @@ async function removeDecoyExpenses(): Promise<void> {
 }
 
 /**
- * A 50 € expense on the LAST day of the running month, at noon UTC: still ahead of «today»
+ * An expense (50 € unless a test asks for more) on the LAST day of the running month, at noon UTC: still ahead of «today»
  * whatever the day the suite runs — except on that last day itself, which the census fixture
  * refuses as well (`scripts/mobileCensus.mjs`). Noon, not the late evening (2026-10-12, the
  * spec's retirement): 22:30 UTC on a last day under summer time is 00:30 of the NEXT month in
  * Rome, and `periodToRange` reads the local month — from March to September the decoy would
  * have left the period and the scope assertion below would have gone red.
  */
-async function plantScheduledExpense(): Promise<void> {
+async function plantScheduledExpense(amount = 50): Promise<void> {
   const now = new Date();
   const date = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 0, 12, 0)).toISOString();
   const res = await fetch(`${FIRESTORE}/expenses/${SCHEDULED_DECOY_ID}`, {
@@ -104,7 +104,7 @@ async function plantScheduledExpense(): Promise<void> {
         type: { stringValue: 'variable' },
         categoryId: { stringValue: 'seed-cat-food' },
         categoryName: { stringValue: 'Alimentari' },
-        amount: { doubleValue: -50 },
+        amount: { doubleValue: -amount },
         currency: { stringValue: 'EUR' },
         notes: { stringValue: `spesa ${DECOY} in calendario` },
         date: { timestampValue: date },
@@ -117,11 +117,11 @@ async function plantScheduledExpense(): Promise<void> {
 }
 
 /**
- * The base account has no budget document: a ceiling of 1000 € is written whole, and deleted after. The closed
+ * The base account has no budget document: a ceiling (1000 € unless a test asks for more) is written whole, and deleted after. The closed
  * Italian year is written as reviewed: between 4 January and the end of February the yearly review's invite
  * stays out of this suite.
  */
-async function plantCeiling(): Promise<void> {
+async function plantCeiling(amount = 1000): Promise<void> {
   const now = new Date().toISOString();
   const closedYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).slice(0, 4)) - 1;
   const res = await fetch(`${FIRESTORE}/budgets/${USER_ID}`, {
@@ -131,7 +131,7 @@ async function plantCeiling(): Promise<void> {
       fields: {
         userId: { stringValue: USER_ID },
         items: { arrayValue: {} },
-        overallMonthlyAmount: { doubleValue: 1000 },
+        overallMonthlyAmount: { doubleValue: amount },
         alertsEnabled: { booleanValue: true },
         reviewedYear: { integerValue: String(closedYear) },
         updatedAt: { timestampValue: now },
@@ -331,9 +331,61 @@ test.describe('Cashflow › Tracciamento, composed for a phone', () => {
 });
 
 test.describe('Cashflow › Budget, composed for a phone, with a ceiling of 1000 €', () => {
-  test.beforeAll(plantCeiling);
+  test.beforeAll(() => plantCeiling());
   test.afterAll(removeCeiling);
   test.beforeEach(removeDecoyExpenses);
+
+  // Seen red on 2026-12-23 with the tab drawing the builder's verdict, not the composed one (the whole
+  // sentence in view, no «Il perché»), and with «Supererai» only moving the focus.
+  test('the sentence stays while it is short and adds a figure; past 160 characters it waits behind «Il perché», the calendar in one line, and «Supererai» opens it', async ({ page }) => {
+    // Two cold loads of the tab.
+    test.setTimeout(120_000);
+    await openBudget(page);
+    const verdict = page.getByRole('region', { name: 'Verdetto sul budget' });
+    await expect(verdict.getByText(/hai speso 1120\s?€ su 1000\s?€/)).toBeVisible();
+    await expect(verdict.getByRole('button', { name: /^Il perché/ })).toHaveCount(0);
+    await expect(verdict.locator('[data-verdict-binding]')).toHaveCount(0);
+
+    // On the month's last Italian day nothing can still be ahead: that half waits for another day.
+    const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).split('-').map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    if (d === lastDay) return;
+    try {
+      await plantScheduledExpense(50_000);
+      await plantCeiling(40_000);
+      await page.reload({ waitUntil: 'load' });
+      const supererai = strip(page, 'Budget').getByRole('button', { name: /^Supererai/ });
+      await expect(supererai).toBeVisible({ timeout: 45_000 });
+      await expect(supererai).toHaveAccessibleName(/, apre il perché$/);
+      await expect(strip(page, 'Budget').getByRole('button')).toHaveCount(2);
+      await expect(verdict.locator('[data-verdict-binding]')).toHaveText(new RegExp(`^Lo superi il ${lastDay}, con 50\\.000\\s?€ già in calendario$`));
+      const perche = verdict.getByRole('button', { name: 'Il perché · lo sforamento', exact: true });
+      await expect(perche).toHaveAttribute('aria-expanded', 'false');
+      const sentence = verdict.locator('#bud-perche-panel');
+      await expect(sentence).toBeHidden();
+
+      // The first tap opens the sentence, the second finds it open: the focus lands on the verdict both times.
+      for (let tap = 0; tap < 2; tap++) {
+        await supererai.click();
+        await expect(perche).toHaveAttribute('aria-expanded', 'true');
+        await expect(sentence).toBeVisible();
+        await expect(sentence).toContainText(new RegExp(`^Lo superi il ${lastDay} con le spese già in calendario; `));
+        await expect(page.locator('#bud-verdetto')).toBeFocused();
+      }
+
+      // A tablet prints the sentence whole, no line and no button (owner, 2026-12-23): «Supererai» opens the verdict.
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await expect(perche).toHaveCount(0);
+      await expect(verdict.locator('[data-verdict-binding]')).toHaveCount(0);
+      await expect(verdict.getByText(new RegExp(`Lo superi il ${lastDay} con le spese già in calendario; `))).toBeVisible();
+      await expect(supererai).toHaveAccessibleName(/, apre il verdetto$/);
+      await supererai.click();
+      await expect(page.locator('#bud-verdetto')).toBeFocused();
+    } finally {
+      await removeDecoyExpenses();
+      await plantCeiling();
+    }
+  });
 
   test('the two cells open the right row: «Fine mese» Categorie a rischio, «Oltre» Avvisi; the Tetto\'s KPIs never overlap', async ({ page }) => {
     await openBudget(page);

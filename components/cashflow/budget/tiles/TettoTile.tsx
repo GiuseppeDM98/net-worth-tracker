@@ -34,8 +34,8 @@ interface TettoTileProps {
   /**
    * The KPI blocks the phone's strip already prints (`liftedBlocks(strip, id).filter(
    * isTettoLiftedBlock)`): each hides WHOLE below `desktop:` — label, value and caption, because
-   * the caption («tolte le spese in calendario») qualified a figure the verdict already qualifies
-   * (The Lifted-Figure Rule; doc/guide/cashflow-budget.md § Composizione mobile). «Al giorno» is never lifted.
+   * the caption («tolte le spese in calendario») qualified a figure the verdict's sentence, or its binding line,
+   * already qualifies (The Lifted-Figure Rule; doc/guide/cashflow-budget.md § Composizione mobile). «Al giorno» is never lifted.
    */
   liftedFigures?: readonly TettoLiftedBlock[];
   className?: string;

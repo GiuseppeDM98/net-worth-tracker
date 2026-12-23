@@ -7,6 +7,8 @@
  *    (measured on a lived account, 2026-09-18).
  * 2. Nothing the page prints leaves `main` sideways, and every control of the detail is a
  *    44px target — «Mostra altre» was 36.
+ * 3. Past 160 characters the list's verdict and a centre's are ONE sentence with a figure (since 2026-12-23),
+ *    the other facts behind «Il perché», named by what they are.
  *
  * Runs on the Centri fixture account (`centri-mobile` project — scripts/seedCostCentersE2E.mts).
  *
@@ -47,6 +49,44 @@ test.describe('Centri di Costo — mobile', () => {
     await expect(page.getByRole('region', { name: 'Verdetto sui centri di costo' })).toBeVisible();
     await expect(page.locator('#cdc-centri-trigger')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('region', { name: 'Centri', exact: true }).getByRole('button', { name: /^Apri Fenicottero/ })).toBeVisible();
+  });
+
+  // Seen red on 2026-12-23 with `leadLength` dropped from the two builders (the whole paragraph in view, no button).
+  test('the list and the detail keep one sentence in view, the rest behind «Il perché»', async ({ page }) => {
+    await page.goto('/dashboard/cashflow?tab=cost-centers');
+    const list = page.getByRole('region', { name: 'Verdetto sui centri di costo' });
+    await expect(list).toBeVisible({ timeout: 60_000 });
+    await expect(list.getByText(/^2 centri attivi per .* in totale: .*\.$/)).toBeVisible();
+    // Whatever the day, the idle centre is behind; the ceiling with it, until 31 December books the instalment.
+    const listWhy = list.getByRole('button', { name: /^Il perché · (il tetto e )?(i centri fermi|il centro fermo)$/ });
+    await expect(listWhy).toHaveAttribute('aria-expanded', 'false');
+    await expect(list.locator('#cdc-perche-panel')).toBeHidden();
+    await listWhy.click();
+    await expect(list.locator('#cdc-perche-panel')).toBeVisible();
+    await expect(list.locator('#cdc-perche-panel')).toContainText(/ferm[oi] da /);
+
+    // From 1 to 14 January Fenicottero's only booked row (15 January) is still ahead: no lifetime cost. On 31
+    // December its instalment is booked, and a ceiling crossed for real reads within 160 characters: whole.
+    const [, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).split('-').map(Number);
+    if ((month === 1 && day < 15) || (month === 12 && day === 31)) return;
+    await page.goto('/dashboard/cashflow?tab=cost-centers&center=e2e-cc-fenicottero');
+    const detail = page.getByRole('region', { name: 'Verdetto su Fenicottero' });
+    await expect(detail).toBeVisible({ timeout: 60_000 });
+    await expect(detail.getByText(/su 1000\s?€, .*\.$/)).toBeVisible();
+    const detailWhy = detail.getByRole('button', { name: 'Il perché · il costo di sempre', exact: true });
+    await expect(detailWhy).toHaveAttribute('aria-expanded', 'false');
+    await expect(detail.locator('#cdc-centro-perche-panel')).toBeHidden();
+    await detailWhy.click();
+    await expect(detail.locator('#cdc-centro-perche-panel')).toBeVisible();
+    await expect(detail.locator('#cdc-centro-perche-panel')).toContainText(/In tutto ti è costato .* da gennaio \d{4}\./);
+
+    // A tablet prints the whole paragraph, on the detail and on the list (owner, 2026-12-23).
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(detailWhy).toHaveCount(0);
+    await expect(detail.getByText(/100\s?€ oltre\. In tutto ti è costato /)).toBeVisible();
+    await page.goto('/dashboard/cashflow?tab=cost-centers');
+    await expect(list.getByText(/^2 centri attivi per .* ferm[oi] da /)).toBeVisible({ timeout: 60_000 });
+    await expect(listWhy).toHaveCount(0);
   });
 
   test('the detail neither overflows main nor ships a target under 44px', async ({ page }) => {

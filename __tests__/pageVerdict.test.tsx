@@ -70,6 +70,25 @@ describe('PageVerdict — the binding line', () => {
     expect(line).toBeNull();
   });
 
+  // Seen red with the cut branch's `div` outside a fragment: React rebuilt the strip and the focus fell on the body.
+  it('should keep the strip, and the focus on its cell, when a page that cuts on a phone only is turned on its side', () => {
+    const view = (cut: boolean) => (
+      <PageVerdict
+        verdict={VERDICT}
+        ariaLabel="Verdetto del mese"
+        strip={<VerdictStrip figures={[{ label: 'Questo mese', value: -1200, format: 'signed-currency', opens: 'perche' }]} onOpen={() => {}} />}
+        restCollapse={cut ? { id: 'perche', open: false, mounted: true, failed: false, onOpenChange: () => {} } : undefined}
+      />
+    );
+    const { rerender } = render(view(true));
+    const cell = screen.getByRole('button', { name: /^Questo mese/ });
+    cell.focus();
+    rerender(view(false));
+    expect(document.activeElement).toBe(cell);
+    rerender(view(true));
+    expect(document.activeElement).toBe(cell);
+  });
+
   it('should be absent without a collapse: one paragraph with the whole sentence', () => {
     const { container, line } = draw(VERDICT, null);
     expect(line).toBeNull();

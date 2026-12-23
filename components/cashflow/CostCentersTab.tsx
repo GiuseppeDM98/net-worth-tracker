@@ -10,9 +10,9 @@
  * names it («quest'anno», «ultimi 12 mesi», the ceiling's own month or year).
  *
  *   Below desktop:    ONE sequence, the desktop DOM (DESIGN.md → The First-Screen Rule;
- *                     composed since 2026-10-12): verdict (whole, never cut; no strip —
- *                     Totale's three figures each name their window) → [Nuovo
- *                     centro] → Totale, open → «Il resto della pagina» → Centri, Dormienti as
+ *                     composed since 2026-10-12): verdict (on a phone, past 160 characters, one
+ *                     sentence with a figure and the rest behind «Il perché»; no strip — Totale's three figures each name their
+ *                     window) → [Nuovo centro] → Totale, open → «Il resto della pagina» → Centri, Dormienti as
  *                     closed rows → Archiviati as it is. The detail is composed the same way
  *                     (`CostCenterDetail`), its memory per page, never per centre.
  *   Desktop (12 col): Totale (5, 2 rows) | Centri (7)
@@ -198,7 +198,7 @@ export function CostCentersTab({ active }: CostCentersTabProps) {
 
   // The list's rows below `desktop:` (The Closed-Row Rule, since 2026-10-12); the detail has a
   // controller of its own, so Back finds the list's rows as they were (memory per page).
-  const sections = useMobileSections({ route: 'cashflow', tab: 'cost-centers', sections: COST_CENTERS_SECTIONS, restId: COST_CENTERS_REST_ID });
+  const sections = useMobileSections({ route: 'cashflow', tab: 'cost-centers', sections: COST_CENTERS_SECTIONS, restId: COST_CENTERS_REST_ID, restOnPhoneOnly: true });
   // At 768 the same rows on two columns; on a tablet in landscape the index beside the verdict and
   // THE tile (lib/utils/tabletComposition.ts).
   const stageRef = useTabletStage();
@@ -314,7 +314,7 @@ export function CostCentersTab({ active }: CostCentersTabProps) {
       {/* The verdict's box holds the verdict and, below desktop, the add button under it: in
           landscape the two are the left column's top, never a loose cell of the stage. */}
       <div data-stage="verdict" className={cn('space-y-4', composed && VERDICT_CELL_CLASS)}>
-      {/* ── Verdict (whole at every width: no strip, no cut — see the header). A failed read is the
+      {/* ── Verdict (on a phone, past 160 characters, one sentence and the rest behind «Il perché»). A failed read is the
           verdict's `pending` notice, not a sentence above it: until 2026-10-12 the verdict of the
           EMPTY summary («Nessun centro di costo.») stood over a notice saying the page would
           wrongly claim exactly that. ────────────────────────────────────────────── */}

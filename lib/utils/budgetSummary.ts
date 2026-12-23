@@ -51,7 +51,7 @@ export const BUDGET_SECTION_IDS = {
 
 export type BudgetSectionId = (typeof BUDGET_SECTION_IDS)[keyof typeof BUDGET_SECTION_IDS];
 
-/** The verdict's «Il perché» of this tab (never shown: a Budget verdict is one sentence, never cut). */
+/** The verdict's «Il perché» of this tab: the whole sentence when the strip or its length sends it there, or the invitation to set a ceiling. */
 export const BUDGET_REST_ID = 'bud-perche';
 
 /** The three KPI blocks of `TettoTile` a strip cell can lift; «Al giorno» is never lifted. */
@@ -59,14 +59,15 @@ export type TettoLiftedBlock = 'fine-mese' | 'restano' | 'oltre';
 
 /**
  * The two cells under the title on a phone, both KPIs of the Tetto lifted whole (label, value and
- * caption: the caption «tolte le spese in calendario» qualified a figure the verdict already
- * qualifies). «Fine mese» is the projection (`~`, red once it lands over the ceiling,
+ * caption: what «tolte le spese in calendario» said is in the verdict's sentence, or in its binding
+ * line when the sentence waits behind «Il perché»). «Fine mese» is the projection (`~`, red once it lands over the ceiling,
  * «dal quarto giorno» while there is no pace) and opens Categorie a rischio; beside it, under the
  * ceiling, «Restano» opens Per categoria. Over the ceiling the second cell is The Risk-vs-Fact Rule
  * in the strip: «Oltre» when the booked rows crossed it (`crossedOn` today or
  * before) opens Avvisi, where the fact is listed; «Supererai» when only the calendar crosses it
- * (`crossedOn` after today) puts the focus on the verdict, whose first words say the day («Lo
- * superi il 28 con le spese già in calendario») — the owner's call of 2026-10-12: a first draft sent it to
+ * (`crossedOn` after today) opens the verdict, whose first words say the day («Lo superi il 28
+ * con le spese già in calendario»): it opens «Il perché» when the sentence waits there, and puts the
+ * focus on the verdict either way — the owner's call of 2026-10-12: a first draft sent it to
  * Categorie a rischio, where «Fine mese» already goes, and `validateStrip` refuses two cells on
  * one row. `[]` without a ceiling: the strip has nothing to lift.
  */
