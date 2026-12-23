@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { formatStripFigure, type StripFigure } from '@/lib/utils/verdictStrip';
+import { formatStripFigure, stripCellSpans, type StripFigure, type StripSpan } from '@/lib/utils/verdictStrip';
 import { NarrativeSegments } from '@/components/ui/narrative-text';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 
@@ -20,19 +20,22 @@ interface VerdictStripProps {
   eyebrows?: Readonly<Record<string, string>>;
 }
 
-/**
- * A value longer than this takes a row of its own below `tablet:`: «+123.456,78 €» does not fit a
- * third of 358px (2026-10-10); from 768 a third is ~240px and every cell shares the one row
- * (2026-10-16). A `null` cell's `reason` counts the same way («nessuno snapshot prima di questo
- * mese» is a wide cell too; first seen on the Panoramica, 2026-10-11).
- */
-const WIDE_CELL_CHARS = 9;
+/** Literal classes: Tailwind reads them from the source. */
+const SPAN_CLASS: Record<StripSpan, string> = {
+  full: 'max-tablet:col-span-12',
+  half: 'max-tablet:col-span-6',
+  third: 'max-tablet:col-span-4',
+  quarter: 'max-tablet:col-span-3',
+};
 
 /**
  * The figures of a phone's first screen, under the verdict's first sentence (The First-Screen
- * Rule): 1–3 cells in a row, 4 as 2×2 below `tablet:`, a wide cell on a row of its own with the
- * others moving down — below `tablet:` only; from 768 every cell is on one row. Each cell is a button that opens the section explaining it; a `null` figure
- * prints its `reason`, never a zero. Hidden from `desktop:` by its own class: the page does not
+ * Rule). Below `tablet:` the cells are packed on twelve columns — a row holds one cell, two halves,
+ * three thirds, a half and two quarters or four quarters, by what each cell prints
+ * (`stripCellSpans`, computed for a 360px phone) — with the figures at 18px, 16px in a cell
+ * narrower than 100px, on one bottom edge: a label on two lines never lowers its figure. From 768
+ * every cell is on one row, at 22px. Each cell is a button that opens the section explaining it; a
+ * `null` figure prints its `reason`, never a zero. Hidden from `desktop:` by its own class: the page does not
  * branch on the width to mount it.
  *
  * The `ul[aria-label="Le cifre del verdetto"]` is what the census counts OUTSIDE the verdict
@@ -40,28 +43,23 @@ const WIDE_CELL_CHARS = 9;
  */
 export function VerdictStrip({ figures, onOpen, eyebrows }: VerdictStripProps) {
   if (figures.length === 0) return null;
-  const twoByTwo = figures.length === 4;
+  const spans = stripCellSpans(figures);
 
   return (
-    <ul aria-label="Le cifre del verdetto" className="my-2 flex flex-wrap gap-2 desktop:hidden">
-      {figures.map((figure) => {
+    <ul aria-label="Le cifre del verdetto" className="mt-2 mb-2 flex gap-2 max-tablet:mb-0 max-tablet:grid max-tablet:grid-cols-12 desktop:hidden">
+      {figures.map((figure, index) => {
         const segment = formatStripFigure(figure);
-        const text = segment?.text ?? figure.reason ?? '';
-        const wide = text.length > WIDE_CELL_CHARS;
         const target = eyebrows?.[figure.opens] ?? figure.label;
         return (
-          <li
-            key={figure.opens}
-            className={cn('@container min-w-0 flex-1', wide ? 'basis-full tablet:basis-0' : twoByTwo ? 'basis-[calc(50%-0.25rem)] tablet:basis-0' : 'basis-0')}
-          >
+          <li key={figure.opens} data-span={spans[index]} className={cn('@container min-w-0 flex-1 basis-0', SPAN_CLASS[spans[index]])}>
             <button
               type="button"
               onClick={() => onOpen(figure.opens)}
-              className="flex min-h-11 w-full flex-col items-start justify-center gap-0.5 rounded-lg py-1 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 w-full flex-col items-start justify-center gap-0.5 max-tablet:h-full max-tablet:justify-end rounded-lg py-1 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className={TILE_SUB_EYEBROW_CLASS}>{figure.label}</span>
+              <span className={cn(TILE_SUB_EYEBROW_CLASS, 'max-w-full [overflow-wrap:anywhere]')}>{figure.label}</span>
               {segment ? (
-                <span className="text-[22px] leading-none tabular-nums @max-[110px]:text-[18px]">
+                <span className="leading-none tabular-nums max-tablet:text-[18px] max-tablet:@max-[100px]:text-[16px] tablet:text-[22px] tablet:@max-[110px]:text-[18px]">
                   {/* The unit at `ml-[0.2em]` after the figure: `NarrativeSegments` splits it (narrative-text.tsx). */}
                   <NarrativeSegments segments={[segment]} />
                 </span>

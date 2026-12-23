@@ -45,6 +45,7 @@ import { useDailySnapshots } from '@/lib/hooks/useDailySnapshots';
 import { usePensionContributions } from '@/lib/hooks/usePensionContributions';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { splitVerdict } from '@/lib/utils/narrative';
 import { describeReadFailure } from '@/lib/utils/statesNarrative';
 import { cn } from '@/lib/utils';
 import { PageVerdict } from '@/components/ui/page-verdict';
@@ -120,6 +121,8 @@ function readPeriodParam(param: string | null): AndamentoPeriod | null {
   const year = Number(param);
   return param && Number.isInteger(year) ? year : null;
 }
+/** Where the focus goes when a cell opens «Il perché» and the verdict has none. */
+const ANDAMENTO_VERDICT_ID = 'and-verdetto';
 const STRIP_EYEBROWS = { [ANDAMENTO_TILE_ID]: 'gli strumenti', [VERDICT_REST_SECTION]: 'il perché' };
 const CLASS_STRIP_EYEBROWS = { [ANDAMENTO_TILE_ID]: 'le classi', [VERDICT_REST_SECTION]: 'il perché' };
 
@@ -275,14 +278,6 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
     setClassMeasure(next);
     writeStored(CLASS_MEASURE_STORAGE_KEY, next);
   };
-  const handleStripOpen = (section: string) => {
-    if (section === VERDICT_REST_SECTION) {
-      restCollapse?.onOpenChange(true);
-      return;
-    }
-    revealTile();
-  };
-
   if (snapshotsQuery.isLoading) return <AndamentoTabSkeleton />;
 
   if (snapshotsQuery.isError) {
@@ -339,6 +334,15 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
   const verdict = isClasses
     ? buildClassVerdict(classMatrix, isCurrentYear)
     : buildAndamentoVerdict(summary, matrix.rows.length, history ? { from: matrix.months[0] } : period, isCurrentYear);
+  const hasRest = splitVerdict(verdict).rest.length > 0;
+  const handleStripOpen = (section: string) => {
+    if (section === VERDICT_REST_SECTION) {
+      if (restCollapse && hasRest) restCollapse.onOpenChange(true);
+      else document.getElementById(ANDAMENTO_VERDICT_ID)?.focus({ preventScroll: true });
+      return;
+    }
+    revealTile();
+  };
   const strip = isClasses ? selectClassStrip(classMatrix, ANDAMENTO_TILE_ID) : selectAndamentoStrip(summary, ANDAMENTO_TILE_ID);
   const yearAxis = (
     <Select value={history ? HISTORY_VALUE : String(period)} onValueChange={changePeriod}>
@@ -365,13 +369,15 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
           instances of the year control, the same state (DESIGN.md → Page Verdict). The view is ONE instance,
           where the width says: beside the year, or under the verdict. */}
       <div className="flex flex-col gap-3 pt-1 desktop:flex-row desktop:items-start desktop:justify-between desktop:gap-6">
-        <PageVerdict
-          verdict={verdict}
-          ariaLabel={isClasses ? "Verdetto sull'andamento delle classi" : "Verdetto sull'andamento degli strumenti"}
-          axis={yearAxis}
-          strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={isClasses ? CLASS_STRIP_EYEBROWS : STRIP_EYEBROWS} />}
-          restCollapse={restCollapse}
-        />
+        <div id={ANDAMENTO_VERDICT_ID} tabIndex={-1} className="outline-none">
+          <PageVerdict
+            verdict={verdict}
+            ariaLabel={isClasses ? "Verdetto sull'andamento delle classi" : "Verdetto sull'andamento degli strumenti"}
+            axis={yearAxis}
+            strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={isClasses ? CLASS_STRIP_EYEBROWS : STRIP_EYEBROWS} />}
+            restCollapse={restCollapse}
+          />
+        </div>
         <div className="hidden items-center gap-3 desktop:flex">
           {!compact && viewPill}
           {yearAxis}

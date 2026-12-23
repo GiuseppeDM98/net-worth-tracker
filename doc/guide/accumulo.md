@@ -289,7 +289,7 @@ Below `desktop:` the tab follows the shared small-screen composition (DESIGN.md 
 verdict cut after the first sentence («Il perché · il rientro nella banda» closed), a strip of three cells
 (Rata · Investito · la classe più lontana dalla banda, or «tutte in soglia»), THE tile **Questo mese** open, and
 «Il resto della pagina» with closed rows in DOM order: **Classi del piano** and, when one exists, **Piani conclusi**.
-Memory key `mobile-sections:allocation:accumulo` (the tab's own, not Bilanciamento's). At 768 two columns; in
+Memory key `mobile-sections:allocation:accumulo` (the tab's own, not Bilanciamento's). The class cell opens «Il perché» or, on a verdict with no rest, puts the focus on the verdict (`#acc-verdetto`, 2026-12-23). At 768 two columns; in
 landscape the stage and the icon rail. At 1440 nothing changes: two columns, no rows. **The two columns end on one line** (owner, 2026-11-18, as Bilanciamento's Piano and Per classe): the model's cell has no `desktop:self-start` and fills the `1fr` row to the right box's bottom edge; when the model's column is the taller, the box's last tile, Criteri del modello, grows (`desktop:flex-1`); without a plan the box takes the model's row alone (no `row-span-2`). Held by `e2e/accumulo.spec.ts` › «le due colonne finiscono sulla stessa riga», seen red at 82 and 145 px. With no row (no plan) there is no index and no stage: the grid of before, the empty tile across the page at every width (`PLAIN_GRID_CLASS`, `leadCellClass`; 2026-11-17, `e2e/accumulo.tablet.spec.ts`).
 
 ## Files

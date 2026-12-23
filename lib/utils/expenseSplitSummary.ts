@@ -50,7 +50,7 @@ import { RING_CATEGORY_COLORS, isRingWhole, type RingSegment } from '@/lib/utils
 /** THE tile and the Quota row of Divisione below `desktop:`; the people's rows are `splitMemberSectionId`. */
 export const SPLIT_SECTION_IDS = { comune: 'spl-comune', quota: 'spl-quota' } as const;
 
-/** The verdict's «Il perché» of this tab, a row of its controller. */
+/** The verdict's «Il perché» of this tab: the visit's state, held by the controller, never in its memory. */
 export const SPLIT_REST_ID = 'spl-perche';
 
 /** One row per person: the member id keeps it stable across renames, the prefix unique among the tabs. */

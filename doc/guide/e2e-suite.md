@@ -42,6 +42,8 @@
     run and twice in six alone (0,36 px), the cause was the READ — separate `boundingBox()` calls land in different
     frames while the page above the strip still settles; the three boxes are now read in one `evaluate` (one frame)
     and polled. Green ×15 alone on the production build; seen red with every cell `basis-full` in `verdict-strip.tsx`.
+    Since 2026-12-23 the test is «a six-figure variation takes half the row beside two narrow cells…» (one row, read by
+    `expectStripFits` of `e2e/verdictStripFit.ts`, still one evaluate and polled); `basis-full` was the class of then.
     The rule for any «two boxes share a line» check: one evaluate, never two `boundingBox()`.
   - The «remembered across a reload» tests of `mobile-composition.patrimonio.mobile.spec.ts` and `overview.mobile.spec.ts`
     (2026-10-15/16): `apiResponse.json: Response has been disposed` — the response a probe holds across `page.reload()`,

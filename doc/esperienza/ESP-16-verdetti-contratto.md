@@ -87,7 +87,7 @@ clause itself waits behind «Il perché»; amends The Binding-Clause Rule).
 - (j) Hall of Fame is the page wired here, as it was the sample page of the composition (doc/guide/hall-of-fame.md).
 - (k) On a page with no strip the check holds the 160 characters and nothing else: decision 18's «one sentence»
   is written by the builders (ESP-18, ESP-19), not counted here — no code for a lead of several sentences.
-- (l) The binding line keeps its `mt-1.5` under the strip, whose own bottom margin ESP-15 removed: the height it
+- (l) The binding line keeps its `mt-1.5` under the strip, which has no bottom margin below `tablet:` (since 2026-12-23): the height it
   adds is measured by `verdictHeight` in the session that first writes a line (ESP-17).
 
 **Overturned**: none.
@@ -453,7 +453,7 @@ Each change in the form «(amended <date of the session> — before: …; after:
   strip does not print and fits 160 characters (The Binding-Clause Rule; amended <date> — before: unless that
   sentence would reprint two or more of the strip's cells) —»; and «the scope line counts as verdict» → «the
   scope line and the binding line count as verdict». The same in `narrative.rules[28].body`.
-- **Page Verdict bullet** (514), as ESP-15 left it: «· `strip` (…) · `scope` ·» → «· `strip` (…) · binding line
+- **Page Verdict bullet** (514), as it reads since 2026-12-23: «· `strip` (…) · `scope` ·» → «· `strip` (…) · binding line
   (`bindingLine`) · `scope` ·». The same in `components[0].description`.
 - The check (texts patched with the Edit tool, never inside a shell string):
   `node -e "const md=require('fs').readFileSync('DESIGN.md','utf8');const j=require('./.impeccable/design.json');console.log(md.includes(j.narrative.rules[31].body), md.includes(j.narrative.rules[28].body), md.includes(j.components[0].description.slice(-200)), md.includes('composeClosedVerdict'))"`

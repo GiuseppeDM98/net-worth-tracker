@@ -2,6 +2,7 @@
  * What a surface prints of a stored month note (lib/utils/monthNoteView.ts). Invented figures.
  * Seen red (2026-12-21) with: the body joined without the market sentence; the source kept whenever there is a fact;
  * the app's note accented; the oldest month first; an absent flag read as off, the variable not read; the removal's fields kept by its undo.
+ * Seen red (2026-12-23) with: the `try` removed (each of the four broken notes); the removal checked after the build (the removed one).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -77,6 +78,41 @@ describe('the list', () => {
     const without = applyMonthNoteRemoval(notes, '2026-12', true, 'u2', NOW);
     expect(without).toEqual([march, { ...december, removedAt: NOW, removedBy: 'u2' }]);
     expect(applyMonthNoteRemoval(without, '2026-12', false, 'u2', NOW)).toStrictEqual(notes);
+  });
+});
+
+describe('a note stored without a field the code takes for granted', () => {
+  const good = monthNoteOf('market-fall', { year: 2026, month: 3 });
+  /** A copy of a stored note, broken by hand: the type forbids what Firestore can hold. */
+  const broken = (name: Parameters<typeof monthNoteOf>[0], breakIt: (facts: Record<string, unknown>, primary: Record<string, unknown>) => void) => {
+    const note = structuredClone(monthNoteOf(name));
+    const facts = note.facts as unknown as Record<string, unknown>;
+    breakIt(facts, (facts.shocks as Record<string, unknown>[])[0]);
+    return note;
+  };
+  const withoutFacts = () => {
+    const note = structuredClone(monthNoteOf());
+    delete (note as Partial<typeof note>).facts;
+    return note;
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['facts', withoutFacts],
+    ['shocks', () => broken('market-fall', (facts) => delete facts.shocks)],
+    ['movers', () => broken('market-fall', (_facts, primary) => delete primary.movers)],
+    ['rows', () => broken('deed', (_facts, primary) => delete primary.rows)],
+  ])('without «%s» it is skipped alone, and the console names its month only', (_field, note) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(visibleMonthNotes([note(), good]).map((view) => view.periodKey)).toEqual(['2026-03']);
+    expect(warn.mock.calls).toEqual([['[month-notes] unreadable note skipped: 2026-12']]);
+  });
+
+  it('removed too, it says nothing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(toMonthNoteView({ ...withoutFacts(), removedAt: NOW, removedBy: 'u1' })).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

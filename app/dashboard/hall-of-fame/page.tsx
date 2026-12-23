@@ -200,6 +200,8 @@ export default function HallOfFamePage() {
   // a removed note leaves the dialog on the last one while the toast offers «Annulla».
   const monthNotesShown = isMonthNotesShown(isDemo);
   const { query: monthNotesQuery, notes: monthNotes, views: monthNoteViews } = useMonthNotes(ownerId, monthNotesShown);
+  // `refetch` alone: the query object is new on every render, and a closure over it re-rendered the Note tile on every tap.
+  const { refetch: rereadMonthNotes } = monthNotesQuery;
   const monthNoteActions = useMonthNoteActions(ownerId, user?.uid);
   const [monthNoteOpen, setMonthNoteOpen] = useState(false);
   const [monthNotePeriod, setMonthNotePeriod] = useState<{ year: number; month: number } | null>(null);
@@ -232,17 +234,20 @@ export default function HallOfFamePage() {
   const savingMonths = getBoard(summary, 'monthly', 'savings');
   const growthYears = getBoard(summary, 'annual', 'growth');
   const declineYears = getBoard(summary, 'annual', 'decline');
-  // Two readings memoized BY HAND (the one place in this page): the compiler left
+  // Three readings memoized BY HAND (the one place in this page): the compiler left
   // `describeIncomeRecords(…)` and `describeSavingsRecords(…)` outside its cache — a new `Narrative`
   // on every render, so the Entrate and Risparmio rows re-rendered on every tap of another row
   // (`perf:census -- --mobile --scenario=hall-of-fame`, 2026-10-10: 35 components per tap) — while
-  // the identical calls to `describeNetWorthRecords` and `describeWorstYear` are cached. Seen in
+  // the identical call to `describeNetWorthRecords` is cached. Seen in
   // the compiled output, not guessed; the deps are the calls' only inputs, so the compiler keeps them.
+  // `describeWorstYear` joined them on 2026-12-23: Anni re-rendered on every tap on «Il perché».
   const incomeTop = incomeMonths?.top ?? null;
   const averageMonthlyIncome = summary.stats?.averageMonthlyIncome ?? null;
   const incomeReading = useMemo(() => describeIncomeRecords({ top: incomeTop, averageMonthlyIncome }), [incomeTop, averageMonthlyIncome]);
   const savingsTop = savingMonths?.top ?? null;
   const savingsReading = useMemo(() => describeSavingsRecords(savingsTop), [savingsTop]);
+  const worstYear = declineYears?.top ?? null;
+  const worstYearReading = useMemo(() => describeWorstYear(worstYear), [worstYear]);
   // What each closed row answers in the landscape index (2026-10-16), memoized by hand for the same
   // reason: a new map on every render would re-render every row of the context.
   const stats = summary.stats;
@@ -627,7 +632,7 @@ export default function HallOfFamePage() {
             limit={BOARD_PREVIEW_SIZE}
             labelClassName="min-w-[58px]"
             emptyCopy="Nessun anno chiuso in crescita, per ora."
-            footer={describeWorstYear(declineYears?.top ?? null)}
+            footer={worstYearReading}
             notes={notes}
             onNoteClick={handleNoteClick}
             onAddNote={isDemo ? undefined : handleAddNoteForRow}
@@ -652,7 +657,7 @@ export default function HallOfFamePage() {
             monthNotes={monthNoteViews}
             // Nothing ever read: a failed reread keeps what it showed, the empty list included.
             monthNotesFailed={monthNotesShown && monthNotesQuery.errorUpdateCount > 0 && monthNotesQuery.data === undefined}
-            onRetryMonthNotes={() => void monthNotesQuery.refetch()}
+            onRetryMonthNotes={() => void rereadMonthNotes()}
             onOpenMonthNote={handleMonthNoteClick}
           />
         </div>

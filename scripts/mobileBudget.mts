@@ -12,8 +12,8 @@
  *   npm run mobile:budget
  *   npm run mobile:budget -- --tighten   writes the exact measure where it is better; never widens.
  *                                        Refused unless the run is census@example.com's, complete
- *                                        (every budget entry measured), every surface settled and
- *                                        no profile came from Yahoo.
+ *                                        (every budget entry measured, every metric in each row),
+ *                                        every surface settled and no profile came from Yahoo.
  * Exit 1 on any violation, or on a refused `--tighten`.
  */
 import { execFileSync } from 'node:child_process';
@@ -76,7 +76,7 @@ const verdict = compareCensusToBudget(run.results, budget, readCommittedBudget()
 // The table: one line per measured surface × viewport
 const targetOf = new Map<string, FirstScreenTarget>(verdict.targets.map((t) => [`${t.surface}@${t.viewport}`, t]));
 const TARGET_LABEL = { met: 'sì', 'not-yet': 'non ancora', none: '—' } as const;
-console.log('\nsuperficie | viewport | screens | tessere (inizio/intere) | cifre (piega/fuori verdetto) | riga chiusa | overflowX | esito | obiettivo');
+console.log('\nsuperficie | viewport | screens | verdetto px | tessere (inizio/intere) | cifre (piega/fuori verdetto) | riga chiusa | overflowX | esito | obiettivo');
 for (const row of run.results) {
   const key = `${row.surface}@${row.viewport}`;
   const bad = verdict.violations.some((v) => `${v.surface}@${v.viewport}` === key);
@@ -87,6 +87,7 @@ for (const row of run.results) {
       row.surface,
       row.viewport,
       m ? m.screens : row.status,
+      m ? m.verdictHeight : '-',
       m ? `${m.tilesAboveFold}/${m.tilesFullyAboveFold}` : '-',
       m ? `${m.figuresAboveFold}/${m.figuresOutsideVerdict}` : '-',
       m ? String(m.firstClosedRowAbovePill) : '-',

@@ -30,6 +30,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openOverview, patchOverview, sale } from './overviewFixture';
 import { atRest } from './atRest';
+import { expectStripFits, PHONES } from './verdictStripFit';
 
 /** The house floor for a touch target (PRODUCT.md → Accessibility & Inclusion). */
 const TOUCH_FLOOR = 44;
@@ -104,10 +105,9 @@ test.describe('Panoramica, composed for a phone', () => {
 
     // The first screen ENDS at the pill: the title, the verdict (title only, the cells, «Il perché»)
     // and THE tile's hero and curve sit above it. The first closed row does NOT (owner, 2026-10-11,
-    // the exception of DESIGN.md → The First-Screen Rule extended to this page: the strip takes two
-    // rows whenever the month's euro has four digits — «+3000,00 €» is a wide cell, longer than nine
-    // characters (DESIGN.md → Page Verdict) — and the period picker is 44px, so
-    // Sintesi ends ~110px under the pill; `perf/mobile-budget.json` registers `firstClosedRowAbovePill: false`
+    // the exception of DESIGN.md → The First-Screen Rule extended to this page: THE tile has no curve
+    // left to yield and the period picker is 44px, so Sintesi ends ~90px under the pill even with the
+    // strip on one row; `perf/mobile-budget.json` registers `firstClosedRowAbovePill: false`
     // with its `raisedBy`). What is held here is the order: the row starts after THE tile ends.
     const pillTop = await page.locator('nav[data-nav="pill"]').evaluate((el) => el.getBoundingClientRect().top);
     expect(pillTop).toBeGreaterThan(600);
@@ -188,7 +188,7 @@ test.describe('Panoramica, composed for a phone', () => {
     await expect(perche(page)).toBeVisible();
     await expect(perche(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(verdict.getByText(/Hai messo da parte/)).toBeHidden();
-    // The strip still prints the month: −10.000,00 € is a wide cell, on a row of its own.
+    // The strip still prints the month: −10.000,00 € takes half a row (DESIGN.md → Page Verdict).
     await expect(cell(page, /^Questo mese/)).toContainText(/−10\.000,00\s?€/);
   });
 
@@ -284,36 +284,22 @@ test.describe('Panoramica, composed for a phone', () => {
     expect(measurement.scrollWidth).toBe(measurement.clientWidth);
   });
 
-  test('a cell with a six-figure variation takes a row of its own, and the strip still fits', async ({ page }) => {
+  test('a six-figure variation takes half the row beside two narrow cells, and every figure fits', async ({ page }) => {
     await patchOverview(page, { variations: { monthly: { value: 123456.78, percentage: 65 }, yearly: { value: 25000, percentage: 15 } } });
     await openOverview(page);
-    const first = cell(page, /^Questo mese/);
-    await expect(first).toContainText(/\+123\.456,78\s?€/);
-    // The page above the strip still settles after the figures show (1,3–1,6 px on 2026-10-16, 1,02 px on
-    // 2026-11-13, 0,36 px twice on 2026-11-18): separate boundingBox() calls read the cells in different frames,
-    // so two cells on one line read apart. The three boxes are read in ONE evaluate — one frame, one layout —
-    // and polled until the second row shares its line; the test fails only if it never does.
-    const readBoxes = () =>
-      stripOf(page).evaluate((list) =>
-        Array.from(list.querySelectorAll('button, [role="button"]'))
-          .slice(0, 3)
-          .map((el) => {
-            const r = el.getBoundingClientRect();
-            return { y: r.y, width: r.width, height: r.height };
-          }),
-      );
-    let boxes = await readBoxes();
-    await expect
-      .poll(async () => {
-        boxes = await readBoxes();
-        return boxes.length === 3 && boxes[1].y === boxes[2].y;
-      })
-      .toBe(true);
-    expect(boxes[0]!.width).toBeGreaterThan(boxes[1]!.width * 1.8);
-    expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1);
-    expect(boxes[1]!.y).toBe(boxes[2]!.y);
-    const main = await page.locator('main').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
-    expect(main.scrollWidth).toBe(main.clientWidth);
+    await expect(cell(page, /^Questo mese/)).toContainText(/\+123\.456,78\s?€/);
+    // The one surface that draws a quarter: `expectStripFits` holds its 16px. Seen red on 2026-12-23 without the 16px.
+    for (const phone of PHONES) {
+      await page.setViewportSize(phone);
+      const cells = await expectStripFits(page, `Panoramica @ ${phone.width}`);
+      expect(cells, `three cells at ${phone.width}`).toHaveLength(3);
+      expect(new Set(cells.map((c) => c.top)).size, `one row at ${phone.width}`).toBe(1);
+      expect(cells[1].width, `a quarter at ${phone.width}`).toBeLessThan(100);
+      expect(cells[2].width, `a quarter at ${phone.width}`).toBeLessThan(100);
+      expect(cells[0].width).toBeGreaterThan(cells[1].width * 1.8);
+      const main = await page.locator('main').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+      expect(main.scrollWidth).toBe(main.clientWidth);
+    }
   });
 });
 

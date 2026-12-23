@@ -64,7 +64,7 @@ the block inside the sized box moves to a `…Plot.tsx` of its own. A section cl
 the chart, so the code must be there when the data lands. The +130 ms that AGENTS.md records for a preload
 during the Firestore wait is paid against ≈ 1 s of earlier Auth on a phone. It runs on an account with nothing
 to plot too (fewer than two snapshots, no projection): rare, and the code serves the second snapshot.
-(c) The notes are `ReferenceDot`s (one per noted month), a primitive added to the door.
+(c) The notes are `ReferenceDot`s (two per noted month, one a pass: the rings, then the dots), a primitive added to the door.
 (d) The placeholder is an empty box (`aria-hidden`), not a drawn skeleton: it stands for the instant between
 the data and the chunk on a load whose plot chunk is not in the HTTP cache.
 
@@ -113,7 +113,7 @@ In `app/dashboard/history/page.tsx`, beside the other hooks and above `if (loadi
  * figure, the chips and the reading from the page's first JavaScript; the plot arrives while the
  * browser is idle and draws in the box the tile holds for it.
  *
- * A note is a `ReferenceDot`, one per month that has one — the user's or the app's — drawn by
+ * A note is two `ReferenceDot`s on its month, the ring under the dot — the user's or the app's — drawn by
  * `EvolutionNoteMarker`, which lives here: until 2026-12 the Area's `dot` renderer ran for every month
  * on every frame of the entrance (47 points × 40 frames) to draw nothing.
  */
@@ -187,15 +187,18 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
           animationDuration={600}
           animationEasing="ease-out"
         />
-        {noted.map((point) => (
-          <ReferenceDot
-            key={point.date}
-            x={point.date}
-            y={point.totalNetWorth}
-            className="evoluzione-note-dot"
-            shape={(dot: { cx?: number; cy?: number }) => <EvolutionNoteMarker cx={dot.cx} cy={dot.cy} payload={point} layer={layer} />}
-          />
-        ))}
+        {(['ring', 'note'] as const).flatMap((layer) =>
+          noted.map((point) => (
+            <ReferenceDot
+              key={`${layer}-${point.date}`}
+              x={point.date}
+              y={point.totalNetWorth}
+              className="evoluzione-note-dot"
+              zIndex={layer === 'ring' ? 600 : 601}
+              shape={(dot: { cx?: number; cy?: number }) => <EvolutionNoteMarker cx={dot.cx} cy={dot.cy} payload={point} layer={layer} />}
+            />
+          )),
+        )}
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -205,7 +208,7 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
 `components/ui/charts/recharts.ts` gains `ReferenceDot` in the import and `export const ReferenceDot =
 RechartsReferenceDot;` (the door's own rule: «add a primitive here when a chart needs one»).
 
-Two passes of `ReferenceDot`, every `layer="ring"` first and every `layer="note"` after (`(['ring', 'note'] as const).flatMap(…)`, the key carrying the layer): month by month, the next month's ring covers the user's dot on a phone (the order is held by `e2e/history.mobile.spec.ts`).
+Two passes of `ReferenceDot`, every `layer="ring"` first and every `layer="note"` after (`(['ring', 'note'] as const).flatMap(…)`, the key carrying the layer): month by month, the next month's ring covers the user's dot on a phone (the order is held by `e2e/history.mobile.spec.ts`). The `zIndex` is what keeps it: recharts 3.8 portals every `ReferenceDot` into the group of its `zIndex` (`es6/zIndex/ZIndexLayer.js`, 600 by default) and appends there whatever mounts later, so with one value a ring that arrives after the curve — the app's notes are read apart from the page's `loading`, «Annulla» puts one back — would land over the dots already drawn.
 
 `EvolutionNoteMarker` and `MONTH_NOTE_RING` move verbatim from `EvoluzioneTile.tsx` into the plot's file, still
 exported, and the test that imports the marker follows it; `[data-month-note-ring]` of `e2e/history.spec.ts`
@@ -261,10 +264,10 @@ yet: these are the first.
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/rechartsOnDemand.test.ts` (new; `staticRouteTo` of `__tests__/staticImportGraph.ts`, C28) | for every `page.tsx` under `app/` (listed from the disk), `staticRouteTo('recharts', page)` is null | import `EvoluzionePlot` statically in `EvoluzioneTile.tsx` |
-| U2 | `__tests__/evoluzionePlot.test.tsx` (new, `dom`; the door mocked with elements that record their props, and `@/lib/services/chartService` mocked with its `formatCurrencyCompact`, as `__tests__/evoluzioneTileChips.test.ts` does) | 6 points, 2 with a note and 1 with a `monthNote` alone → 3 `ReferenceDot`s at those months' `date` and `totalNetWorth`, each `shape` rendering `EvolutionNoteMarker` with that point; `Area` receives `dot={false}`; no note → none | filter `points` with `() => true` |
+| U2 | `__tests__/evoluzionePlot.test.tsx` (new, `dom`; the door mocked with elements that record their props, and `@/lib/services/chartService` mocked with its `formatCurrencyCompact`, as `__tests__/evoluzioneTileChips.test.ts` does) | 6 points, 2 with a note and 1 with a `monthNote` alone → 6 `ReferenceDot`s, the three `layer="ring"` before the three `layer="note"`, at those months' `date` and `totalNetWorth`, `zIndex` 600 and 601, each `shape` rendering `EvolutionNoteMarker` with that point; `Area` receives `dot={false}`; no note → none | filter `points` with `() => true` |
 | U3 | `__tests__/useOpenedOnce.test.tsx` (unchanged) | unchanged | its own (return `open` alone) |
 | X1 | `e2e/bundle.lazy.spec.ts` (two tests added) | Storico and FIRE: no script at `DOMContentLoaded` carries `recharts-wrapper`; with the chunk held, the first figure is printed and the plot's box has its final height (`boundingBox().height` equal before and after release); released → an `svg.recharts-surface` inside the box, `layout-shift` 0 | import `EvoluzionePlot` statically in the tile (the absence at `DOMContentLoaded` turns red); `PlotPlaceholder` without `h-full` is not a mutation of this test (the box is the tile's) |
-| X2 | `e2e/history.notes-dots.spec.ts` (new) | on the base account (`test@example.com`) the test plants a note on each of its two snapshots through the Admin SDK in `beforeAll` and removes them in `afterAll` (the plant-and-remove pattern, doc/guide/e2e-playwright.md; no seed writes a note): `.evoluzione-note-dot` counts 2, hovering the first shows its note in the tooltip, and with the notes removed the count is 0; «Dettaglio» opened draws its two bar charts | filter `points` with `() => true` in the plot |
+| X2 | `e2e/history.notes-dots.spec.ts` (new) | on the base account (`test@example.com`) the test plants a note on each of its two snapshots through the Admin SDK in `beforeAll` and removes them in `afterAll` (the plant-and-remove pattern, doc/guide/e2e-playwright.md; no seed writes a note): `.evoluzione-note-dot` counts 4 (two per month), hovering `.evoluzione-note-dot circle` (a pass with nothing to draw is an empty group, which Playwright cannot hover) shows its note in the tooltip, and with the notes removed the count is 0; «Dettaglio» opened draws its two bar charts | filter `points` with `() => true` in the plot |
 
 ## 7. Verification (WORKFLOW.md § 2)
 

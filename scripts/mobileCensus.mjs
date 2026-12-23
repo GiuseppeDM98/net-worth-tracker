@@ -209,6 +209,7 @@ export function measureFirstScreen({ figurePattern, withTexts }) {
       tilesFullyAboveFold: tiles.filter((tile) => tile.bottom <= fold).length,
       figuresAboveFold,
       figuresOutsideVerdict,
+      verdictHeight: verdict ? Math.round(verdict.getBoundingClientRect().height) : 0,
       firstClosedRowAbovePill: firstClosed ? firstClosed.bottom <= pillTop : null,
       overflowX: main.scrollWidth > main.clientWidth,
     },
@@ -464,7 +465,7 @@ function printRow(row) {
   const d = row.diagnostics;
   console.log(
     `[${row.viewport}] ${row.surface.padEnd(22)} screens=${m.screens} tiles=${m.tilesAboveFold}/${m.tilesFullyAboveFold} ` +
-      `figures=${m.figuresAboveFold} fuori=${m.figuresOutsideVerdict} riga=${m.firstClosedRowAbovePill} overflowX=${m.overflowX} ` +
+      `figures=${m.figuresAboveFold} fuori=${m.figuresOutsideVerdict} verdetto=${m.verdictHeight}px riga=${m.firstClosedRowAbovePill} overflowX=${m.overflowX} ` +
       `(pill ${d.pillTop}, main ${d.mainTop}, charts ${d.charts}${d.savingsRateBadge ? ', BADGE' : ''}${d.profilesSource ? `, profili ${d.profilesSource}` : ''})`,
   );
 }
@@ -490,7 +491,7 @@ const SELFTEST_HTML = `<!doctype html><html><body style="margin:0">
   <div class="fixed bg-positive/10" style="position:fixed;top:300px;right:0">77 %</div>
   <div style="height:2000px"></div>
 </main>
-<div style="position:fixed;left:0;right:0;bottom:0;height:76px"><nav aria-label="Navigazione principale" style="height:76px">pill</nav></div>
+<div style="position:fixed;left:0;right:0;bottom:0;height:76px"><nav data-nav="pill" aria-label="Navigazione principale" style="height:76px">pill</nav></div>
 </body></html>`;
 
 const SELFTEST_EXPECTED = {
@@ -501,6 +502,8 @@ const SELFTEST_EXPECTED = {
   // 2026-10-10 — seen red at 2 and 2 with the unit node ignored, and at 4 with the attribute ignored.
   figuresOutsideVerdict: 3,
   verdictFigures: 3,
+  // The VISIBLE verdict's `height:200px`, never the hidden one's 0.
+  verdictHeight: 200,
   firstClosedRowAbovePill: true,
 };
 
@@ -514,6 +517,7 @@ async function selftest() {
     const actual = {
       figuresOutsideVerdict: metrics.figuresOutsideVerdict,
       verdictFigures: diagnostics.verdict?.figures ?? null,
+      verdictHeight: metrics.verdictHeight,
       firstClosedRowAbovePill: metrics.firstClosedRowAbovePill,
     };
     const failures = Object.entries(SELFTEST_EXPECTED).filter(([key, value]) => actual[key] !== value);

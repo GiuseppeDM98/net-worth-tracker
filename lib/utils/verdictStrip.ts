@@ -2,8 +2,8 @@
  * The strip under a phone's verdict: at most four figures, each READ from a tile's `*Summary`
  * (never recomputed), each opening the row that explains it (The First-Screen Rule, written into
  * DESIGN.md on 2026-10-17; the contract is this module's exports since 2026-10-10: The
- * Lifted-Figure Rule, the printed zero of AGENTS.md § Layout and Color Tokens, the wide cell of
- * DESIGN.md → Page Verdict).
+ * Lifted-Figure Rule, the printed zero of AGENTS.md § Layout and Color Tokens, the packing of the
+ * cells below `tablet:` of DESIGN.md → Page Verdict).
  *
  * A page's `select<Page>Strip(summary)` builds the figures; `VerdictStrip` renders them;
  * `formatStripFigure` is the ONE formatter, so a cell prints exactly what the tile's reading
@@ -125,6 +125,68 @@ export function formatStripFigure(figure: StripFigure): NarrativeSegment | null 
       : (figure.tone ?? (isSignedFormat(format) ? (negative ? 'negative' : 'positive') : undefined));
 
   return toneSign ? { text, mono: true, sign: toneSign } : { text, mono: true };
+}
+
+export type StripSpan = 'full' | 'half' | 'third' | 'quarter';
+
+/** Columns of the phone's twelve-column strip. */
+const SPAN_COLUMNS: Record<StripSpan, number> = { full: 12, half: 6, third: 4, quarter: 3 };
+
+/**
+ * The longest printed FIGURE each span holds, in glyphs (spaces not counted: the unit sits at 0.2em). Computed at
+ * 360px — 328px of content, 8px gaps, a mono glyph 0.6em wide: a quarter is 76px (7 glyphs at 16px), a third
+ * 104px (9 at 18px), a half 160px (14 at 18px). The caps are held by
+ * __tests__/verdictStrip.test.ts; that what is drawn fits, by e2e/verdict-strip.mobile.spec.ts and, for a quarter,
+ * e2e/overview.mobile.spec.ts.
+ */
+export const STRIP_FIGURE_MAX_GLYPHS = { quarter: 7, third: 9, half: 14 } as const;
+
+/** The longest REASON of a `null` cell each span holds on two lines of 13px, in characters. */
+export const STRIP_REASON_MAX_CHARS = { quarter: 18, third: 24, half: 44 } as const;
+
+/** The narrowest span that holds what the cell prints: its figure, or its reason. */
+export function minStripSpan(figure: StripFigure): StripSpan {
+  const segment = formatStripFigure(figure);
+  const length = segment ? segment.text.replace(/\s/g, '').length : (figure.reason ?? '').length;
+  const caps = segment ? STRIP_FIGURE_MAX_GLYPHS : STRIP_REASON_MAX_CHARS;
+  if (length <= caps.quarter) return 'quarter';
+  if (length <= caps.third) return 'third';
+  if (length <= caps.half) return 'half';
+  return 'full';
+}
+
+/**
+ * The span of each cell below `tablet:`, in the cells' own order (the DOM order is the reading order). Rows are
+ * filled greedily: a cell joins the row while the row's needs fit twelve columns; then the row is drawn whole —
+ * one cell full, two as halves, three as thirds (or a half and two quarters when one needs the half), four as
+ * quarters. Three and one read worse than two and two: a lone figure on its own row.
+ */
+export function stripCellSpans(figures: readonly StripFigure[]): StripSpan[] {
+  const needs = figures.map((figure) => SPAN_COLUMNS[minStripSpan(figure)]);
+  const rows: number[][] = [];
+  let used = 0;
+  needs.forEach((need, index) => {
+    const row = rows[rows.length - 1];
+    if (!row || used + need > 12) {
+      rows.push([index]);
+      used = need;
+    } else {
+      row.push(index);
+      used += need;
+    }
+  });
+  if (rows.length === 2 && rows[0].length === 3 && rows[1].length === 1 && needs.every((need) => need <= 6)) {
+    rows.splice(0, 2, [0, 1], [2, 3]);
+  }
+  const spans: StripSpan[] = [];
+  for (const row of rows) {
+    const half = row.findIndex((index) => needs[index] === 6);
+    row.forEach((index, position) => {
+      spans[index] =
+        row.length === 1 ? 'full' : row.length === 2 ? 'half' : row.length === 4 ? 'quarter' : half === -1 ? 'third' : position === half ? 'half' : 'quarter';
+    });
+  }
+  return spans;
 }
 
 /**
