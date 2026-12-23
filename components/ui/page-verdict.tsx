@@ -42,7 +42,7 @@ interface PageVerdictProps {
    */
   scope?: ReactNode;
   /**
-   * The verdict's «Il perché» as a row of the page's controller
+   * The verdict's «Il perché», the visit's state in the page's controller
    * (`useMobileSections().collapse(VERDICT_REST_SECTION)`). Without it the whole `sentence` is
    * printed at every width and `leadLength`/`restLabel` are ignored (the Assistente).
    */

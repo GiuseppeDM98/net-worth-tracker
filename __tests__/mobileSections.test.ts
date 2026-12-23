@@ -3,9 +3,10 @@
  * ids the DOM uses (The Closed-Row Rule, since 2026-10-10).
  *
  * Falsified on 2026-10-10: «a failed read opens against the memory» went red with the `∪ failed`
- * loop removed from `resolveOpenSections`; «setAll leaves the rest as it was» went red with
- * `nextSectionsForAll` treating `restId` like any row; «a storage that throws» went red with the
+ * loop removed from `resolveOpenSections`; «a storage that throws» went red with the
  * try/catch around `localStorage.getItem` removed (the read threw instead of answering `null`).
+ * On 2026-12-23, «Il perché» out of the memory: «a rest remembered before» went red with the `known`
+ * filter removed, «every row, or none» with the rest added to what «Apri tutte» writes.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +24,7 @@ import {
   writeStoredSections,
 } from '@/lib/utils/mobileSections';
 
-const KNOWN = ['hof-entrate', 'hof-risparmio', 'hof-anni', 'hof-note', VERDICT_REST_SECTION];
+const KNOWN = ['hof-entrate', 'hof-risparmio', 'hof-anni', 'hof-note'];
 
 describe('mobileSectionsKey and the DOM ids', () => {
   it('should name the route, and the tab when there is one', () => {
@@ -72,8 +73,8 @@ describe('resolveOpenSections', () => {
     expect([...resolve({ stored: ['hof-anni', 'patrimonio-mutuo-gone'] })]).toEqual(['hof-anni']);
   });
 
-  it('should remember the verdict rest as a row', () => {
-    expect(resolve({ stored: [VERDICT_REST_SECTION] }).has(VERDICT_REST_SECTION)).toBe(true);
+  it('should ignore a verdict rest remembered before 2026-12: it opens for the visit', () => {
+    expect([...resolve({ stored: [VERDICT_REST_SECTION, 'hof-anni'] })]).toEqual(['hof-anni']);
   });
 
   it('should open a failed read whatever the memory says', () => {
@@ -91,22 +92,9 @@ describe('resolveOpenSections', () => {
 });
 
 describe('nextSectionsForAll', () => {
-  it('should open every row and leave a closed rest closed', () => {
-    const next = nextSectionsForAll(new Set(['hof-anni']), KNOWN, true, VERDICT_REST_SECTION);
-
-    expect(next).toEqual(['hof-entrate', 'hof-risparmio', 'hof-anni', 'hof-note']);
-  });
-
-  it('should close every row and leave an open rest open', () => {
-    const next = nextSectionsForAll(new Set(['hof-anni', VERDICT_REST_SECTION]), KNOWN, false, VERDICT_REST_SECTION);
-
-    expect(next).toEqual([VERDICT_REST_SECTION]);
-  });
-
-  it('should open every row and keep an open rest open', () => {
-    const next = nextSectionsForAll(new Set([VERDICT_REST_SECTION]), KNOWN, true, VERDICT_REST_SECTION);
-
-    expect(next).toEqual(KNOWN);
+  it('should write every row, or none', () => {
+    expect(nextSectionsForAll(KNOWN, true)).toEqual(['hof-entrate', 'hof-risparmio', 'hof-anni', 'hof-note']);
+    expect(nextSectionsForAll(KNOWN, false)).toEqual([]);
   });
 });
 

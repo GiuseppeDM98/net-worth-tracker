@@ -120,7 +120,8 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 19. A binding clause becomes a short line under the strip written by code (≤ 90 characters, ≤ 2 figures); the
     clause waits behind «Il perché». Amends The Binding-Clause Rule.
 20. The verdict's headline stays 24px on a phone.
-21. The strip is packed in thirds and quarters (figures at 18px, 16px on narrow phones).
+21. The strip is packed in thirds and quarters (figures at 18px, 16px on narrow phones; built on 2026-12-23 as halves,
+    thirds and quarters, 16px in a cell under 100px).
 22. Typography: the scope line at 13px, the margin under the strip removed, the sentence's leading stays 1,6.
 23. «Il perché» is remembered for the visit only.
 24. At 1440 Centri and Dividendi may change their punctuation only («; » / «, e » → «. » and a capital).
@@ -493,8 +494,8 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 11 | The AI's note, written (`git log -- doc/esperienza`) | Opus 5.5 · medium | L | merged on 2026-12-20 · in production: the rules and the PR `develop` → `main` done (closed on 2026-12-21) · owed, the owner's: on 1 January 2027 after 23:00, the Vercel log of `/api/cron/month-notes`: one line `[cron] month-notes 2026-12: notes { written, quiet, skipped, errors, left }`, errors and left at 0 |
 | 12 | The AI's note, read and changed (`git log -- doc/esperienza`) | Opus 5.5 · medium | M | merged on 2026-12-21, with the three fixes of its control reading · in production: the PR `develop` → `main` the same day (no rule, no index, no migration; nothing on a page calls the route until 13) |
 | 13 | The AI's note on Hall of Fame (spec retired: `git log -- doc/esperienza/ESP-13-nota-ai-hall-of-fame.md`) | Sonnet 5.5 · medium | M | unita il 2026-12-21, **in produzione dal 2026-12-22**; la prova sul telefono vero non si fa (owner, 2026-12-22): ciò che emerge si vede in produzione; the route's ceiling raised to 637 KB gz with the owner's ok (the dialog stays a static import) |
-| 14 | The AI's note on Storico (spec retired: `git log -- doc/esperienza/ESP-14-nota-ai-storico.md`) | Sonnet 5.6 · medium | M | unita il 2026-12-22 · owed: the PR `develop` → `main`, opened by a session after the owner's yes (no rule, no index, no migration); ceilings raised with the owner's ok to 793 KB gz (Storico) and 638 (Hall of Fame) |
-| 15 | [The verdict's drawing on a phone](ESP-15-verdetti-disegno.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 10 rilievi, 1 decisione |
+| 14 | The AI's note on Storico (spec retired: `git log -- doc/esperienza/ESP-14-nota-ai-storico.md`) | Sonnet 5.6 · medium | M | unita il 2026-12-22 · in production since 2026-12-22 (PR 740); ceilings raised with the owner's ok to 793 KB gz (Storico) and 638 (Hall of Fame) |
+| 15 | The verdict's drawing on a phone (spec retired: `git log -- doc/esperienza/ESP-15-verdetti-disegno.md`) | Opus 5.6 · medium | L | unita il 2026-12-23 · owed: the PR `develop` → `main`, opened by a session after the owner's yes (no rule, no index, no migration); then CLAUDE.md «Latest» drops it; weight ceilings raised by 1 KB gz on Patrimonio (772) and Cashflow (806) |
 | 16 | [The closed verdict's contract](ESP-16-verdetti-contratto.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 9 rilievi, 0 decisioni |
 | 17 | [The binding lines](ESP-17-verdetti-clausole-vincolanti.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
 | 18 | [Budget, Dividendi, Centri di Costo](ESP-18-verdetti-budget-dividendi-centri.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
@@ -582,7 +583,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 | C18 | `MonthNoteDialog` (one `ResponsiveModal`, the reading and the edit; it keeps the last view it was given, and stays open while a write is in flight: `ResponsiveModal`'s `dismissible`) | `components/month-notes/MonthNoteDialog.tsx` | 12 · 13, 14, 28 |
 | C19 | `stripCellSpans(figures: readonly StripFigure[]): StripSpan[]`, `minStripSpan(figure)` | `lib/utils/verdictStrip.ts` | 15 · 16 |
 | C20 | `verdictHeight` in `CEILING_METRICS`, zero tolerance, on the 63 entries | `scripts/mobileCensus.mjs`, `lib/utils/mobileBudget.ts` | 15 · 16…20 |
-| C21 | «Il perché» for the visit: `nextSectionsForAll(known, open)`, `resolveOpenSections` with `restId` never remembered | `lib/utils/mobileSections.ts`, `lib/hooks/useMobileSections.ts` | 15 · 19 |
+| C21 | «Il perché» for the visit: `nextSectionsForAll(known, open)`, `resolveOpenSections` with `restId` never remembered; as built the rest is a state of the hook, a stored `perche` of before is ignored | `lib/utils/mobileSections.ts`, `lib/hooks/useMobileSections.ts` | 15 · 19 |
 | C22 | `composeClosedVerdict(verdict: PageVerdictModel, strip: readonly StripFigure[]): PageVerdictModel`; `closedVerdictViolations(model, strip): ClosedVerdictViolation[]`; `LEAD_MAX_CHARS = 160`, `BINDING_LINE_MAX_CHARS = 90`, `BINDING_LINE_MAX_FIGURES = 2`; extended by 19 (`plainLength` exported). Every stage that draws a verdict before the page's own reads draws the composed one | `lib/utils/closedVerdict.ts` | 16 · 17, 18, 19, 20, 31, 32, 33, 36 |
 | C23 | `PageVerdictModel.bindingLine?: Narrative`; `SplitVerdict.bindingLine` | `lib/utils/narrative.ts` | 16 · 17, 18 |
 | C24 | The registry: `CONTRACT_CHECKED`, `CONTRACT_EXEMPT`, `CONTRACT_PENDING` with `PENDING_CEILING` (22, lowered by each of 17, 18 and 19 by the builders it settles — 3, 4, 3 —; gone with 20) | `__tests__/closedVerdictRegistry.test.ts` | 16 · 17, 18, 19, 20 |
@@ -665,7 +666,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 14–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 16–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 

@@ -83,7 +83,16 @@ oltre 60 s è `unsettled`. Una tab assente, o che non risulta selezionata, è `m
 | `figuresAboveFold` | cifre (€ o %) SULLO SCHERMO che iniziano entro `main.clientHeight`, verdetto compreso | tetto |
 | `figuresOutsideVerdict` | cifre sullo schermo che FINISCONO sopra il bordo alto della pill, fuori dalla `section` visibile `page-verdict` (lo `scope` conta dentro, la striscia `ul[aria-label="Le cifre del verdetto"]` fuori); senza verdetto, tutte | tetto; obiettivo ≤ 5 a 390 |
 | `firstClosedRowAbovePill` | la prima riga chiusa della composizione (`TileRowShell`, dal 2026-10-10: `section.rounded-2xl[id]` → `h3 > button[aria-expanded="false"]` con `aria-controls` = `<id>-panel`) finisce sopra la pill; `null` finché non ce n'è | `null` accetta solo `null`; `true` resta `true`; `false` solo con `raisedBy` |
+| `verdictHeight` | l'altezza in px della `section` `page-verdict` con «Il perché» chiuso (dal 2026-12-23); `0` dove la superficie non ha un verdetto | tetto; una voce senza il valore è rossa (`metric-not-recorded`, si registra con `--tighten` su una corsa completa), una corsa senza il valore pure (`metric-not-measured`, è di uno script precedente) |
 | `overflowX` | `main.scrollWidth > main.clientWidth` | sempre `false` |
+
+Il telefono più stretto per cui l'app è composta è largo 360 px: sotto non è promesso nulla (DESIGN.md → Small-Screen
+Composition). Il censimento misura a 390; a 360 la striscia la tiene `e2e/verdict-strip.mobile.spec.ts` su quattro superfici.
+
+**Una `verdictHeight` rossa su una superficie che il diff non tocca** (2026-12-23): un verdetto nomina mesi e anni, e in un
+altro giorno può prendere una riga in più a codice fermo. Si prova sul codice di partenza lo stesso giorno (lo `stash`, una
+build, la sola superficie); uguale lì, la voce si allarga con un `raisedBy` che nomina il giorno e la sua riga di registro, e
+si va avanti. Senza quella prova un verdetto più alto ferma la sessione.
 
 **Una cifra divisa in due nodi di testo è UNA cifra, solo se l'unità è lo span di `NarrativeSegments`** (2026-10-10):
 `NarrativeSegments` disegna l'unità in uno span `[data-figure-unit]` («+11.967» e «€» sono due nodi), e il census — che
@@ -99,7 +108,7 @@ ignorando il nodo dell'unità, e a 4 ignorando l'attributo.
 `fixed` diverso dalla pill (il `SavingsRateBadge`), area non nulla dentro ogni antenato con `overflow` non `visible` fra
 il nodo e `main`. `aria-hidden` non esclude: è una cifra che l'occhio vede. La pill è `nav[data-nav="pill"]` (dal 2026-10-16: la rail di icone di un tablet
 in orizzontale porta lo stesso landmark «Navigazione principale» e viene prima nel DOM); in orizzontale la pill è nascosta e la prima schermata finisce col fondo di `main` (768 a 1024×768: nessuna barra, `mainTop` 0). Diagnostica nel JSON,
-non vincolante: `mainTop`, `pillTop`, `headerHeight`, il verdetto (top, altezza, cifre), `charts`, le tessere per indice,
+non vincolante: `mainTop`, `pillTop`, `headerHeight`, il verdetto (top e cifre; la sua altezza è la metrica `verdictHeight`), `charts`, le tessere per indice,
 il `SavingsRateBadge`, `spendingRoles` (lo stato dell'interruttore 50/30/20 letto dal gruppo «Raggruppa il flusso» di
 Analisi, `null` a interruttore spento: sul mirror il Flusso a 390 cambia forma con lui), il `source` del `Server-Timing`
 di `/api/portfolio/instrument-profiles` per superficie e, a livello di corsa, **`yahooCalled`**: vero se UNA risposta
@@ -108,13 +117,13 @@ e scritto in cache, e la visita misurata legge poi `cache` (2026-10-10; prima il
 giro e la guardia era cieca). Sul fixture `yahooCalled` fa uscire 1 il census e `--tighten` rifiuta la corsa: si
 corregge nel seed, il budget non si prende.
 
-**Il ratchet**: tolleranza zero (`tolerance: {}`), perché il fixture è deterministico. `npm run mobile:budget -- --tighten`
+**Il ratchet**: tolleranza zero (`tolerance: {}`), perché il fixture è deterministico. Dopo un `--tighten` si rimette a mano al valore di HEAD ogni metrica che il lavoro non ha mosso: una che oscilla sarebbe rossa alla corsa dopo (2026-12-23). `npm run mobile:budget -- --tighten`
 scrive il misurato ESATTO dove è migliore e non allarga mai; si rifiuta (esce 1, `tightenRefusal`) se `last-run.json`
 non è di `census@example.com`, se una superficie è `missing` o `unsettled`, se Yahoo ha risposto a un profilo
-(`yahooCalled` o un `source=yahoo` di riga) o se la corsa è parziale — ogni voce di `budget.json` deve essere stata
+(`yahooCalled` o un `source=yahoo` di riga), se a una riga manca una metrica (corsa di uno script precedente) o se la corsa è parziale — ogni voce di `budget.json` deve essere stata
 misurata (2026-10-10: prima un `--tighten` su `--surfaces` scriveva il file e POI andava rosso su «non misurata»).
 Dopo una stretta il `raisedBy` resta sulla voce (può scusare una metrica che la misura non ha stretto; `perfBudget` lo
-toglie quando abbassa un tetto: scelta diversa, voluta). **Allargare** si fa a mano, con l'OK del proprietario (senza chiederlo solo per le voci che il lavoro nomina, dopo «Il confronto con `develop` dello stesso giorno», qui sopra):
+toglie quando abbassa un tetto: scelta diversa, voluta). **Allargare** si fa a mano, con l'OK del proprietario (senza chiederlo solo per le voci che il lavoro nomina, dopo «Il confronto con `develop` dello stesso giorno», qui sopra, e per una `verdictHeight` provata uguale sul codice di partenza):
 `"raisedBy": "<data>: perché"` sulla voce (superficie × viewport), concatenato ai motivi che la voce già portava e mai
 sovrascritto, e una riga in `doc/guide/prima-schermata-misure.md` § Registro delle voci allargate, nello stesso commit;
 `mobile:budget` confronta con `git show HEAD:perf/mobile-budget.json` e un valore allargato senza un `raisedBy`

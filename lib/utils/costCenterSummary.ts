@@ -51,7 +51,7 @@ export const COST_CENTER_SECTION_IDS = {
   centroMovimenti: 'cdc-centro-movimenti',
 } as const;
 
-/** The verdict's «Il perché» of the list and of the detail — two controllers, two memories (`cost-centers`, `cost-centers-center`). */
+/** The verdict's «Il perché» of the list and of the detail — two controllers (`cost-centers`, `cost-centers-center`), the visit's state in each, never in its memory. */
 export const COST_CENTERS_REST_ID = 'cdc-perche';
 export const COST_CENTER_DETAIL_REST_ID = 'cdc-centro-perche';
 

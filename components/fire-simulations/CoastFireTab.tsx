@@ -290,7 +290,7 @@ export function CoastFireTab() {
   const verdict = useMemo(() => buildCoastVerdict({ target, incompleteReason, pace, lock }), [target, incompleteReason, pace, lock]);
 
   // ─── The phone composition (2026-10-15) ──────────────────────────────────────
-  // The rows and «Il perché» from the controller (one memory per tab); the strip from the target
+  // The rows and «Il perché» from the controller (one memory per tab, the rows'); the strip from the target
   // and the scenario rows the tiles print; the lock as the scope line only below `desktop:`.
   const sections = useMobileSections({ route: 'fire-simulations', tab: 'coast', sections: COAST_SECTIONS });
   const stageRef = useTabletStage();

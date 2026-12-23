@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { primaryNav, secondaryHrefs, assistantNavItem } from '@/lib/constants/navigation';
-import { MOBILE_VIEWPORTS, type MobileBudget } from '@/lib/utils/mobileBudget';
+import { CEILING_METRICS, FLOOR_METRICS, MOBILE_VIEWPORTS, type MobileBudget } from '@/lib/utils/mobileBudget';
 
 const budget: MobileBudget = JSON.parse(readFileSync(resolve(__dirname, '../perf/mobile-budget.json'), 'utf-8'));
 const sorted = (xs: Iterable<string>) => [...xs].sort();
@@ -51,7 +51,7 @@ describe('perf/mobile-budget.json — budget entries', () => {
   });
 
   it('carries aggregate numbers only: every entry is metrics plus an optional raisedBy', () => {
-    const allowed = new Set(['screens', 'tilesAboveFold', 'tilesFullyAboveFold', 'figuresAboveFold', 'figuresOutsideVerdict', 'firstClosedRowAbovePill', 'overflowX', 'raisedBy']);
+    const allowed = new Set<string>([...CEILING_METRICS, ...FLOOR_METRICS, 'firstClosedRowAbovePill', 'overflowX', 'raisedBy']);
     for (const entries of Object.values(budget.budget)) {
       for (const entry of Object.values(entries)) {
         for (const field of Object.keys(entry ?? {})) expect(allowed.has(field), field).toBe(true);

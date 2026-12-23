@@ -13,7 +13,7 @@ interface OverviewVerdictProps {
   verdict: OverviewVerdictModel;
   /** `<VerdictStrip>` of the phone composition (since 2026-10-11); absent at 1440, where the page passes none. */
   strip?: ReactNode;
-  /** The verdict's «Il perché» as a row of the page's controller; absent at 1440. */
+  /** The verdict's «Il perché», the visit's state in the page's controller; absent at 1440. */
   restCollapse?: TileCollapse;
 }
 

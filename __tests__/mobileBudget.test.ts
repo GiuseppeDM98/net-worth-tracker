@@ -6,10 +6,13 @@
  * Seen red on 2026-10-10 with the ceiling comparison of `compareEntry` inverted (`>` → `<`): six
  * cases failed, the green-when-better one first. On 2026-10-16 the column at 768/1024: the
  * old «not yet» put back turned both tablet cases red, a «met» whatever the entry the 768 one.
+ * On 2026-12-23 the verdict's height: out of `CEILING_METRICS`, the taller verdict passed; compared as a number, an
+ * entry without it passed; tightened with `Math.max`, a lower measure was not taken.
  */
 import { describe, it, expect } from 'vitest';
 import {
   compareCensusToBudget,
+  describeMobileViolation,
   tightenBudget,
   tightenRefusal,
   type CensusRow,
@@ -26,6 +29,7 @@ const METRICS: MobileMetrics = {
   tilesFullyAboveFold: 0,
   figuresAboveFold: 16,
   figuresOutsideVerdict: 4,
+  verdictHeight: 240,
   firstClosedRowAbovePill: null,
   overflowX: false,
 };
@@ -96,6 +100,56 @@ describe('compareCensusToBudget — each metric in its direction', () => {
     const verdict = compareCensusToBudget([row({ overflowX: true })], makeBudget({ overflowX: true }));
 
     expect(verdict.violations.map((v) => v.kind)).toEqual(['overflow-x']);
+  });
+});
+
+/** An entry written before the metric existed. */
+function withoutVerdictHeight(): MobileBudget {
+  const budget = makeBudget();
+  delete (budget.budget.panoramica['390'] as Partial<MobileBudgetEntry>).verdictHeight;
+  return budget;
+}
+
+describe('the height of the verdict', () => {
+  it('fails a verdict one pixel over its ceiling, and accepts the same height', () => {
+    expect(compareCensusToBudget([row({ verdictHeight: 241 })], makeBudget()).violations).toEqual([
+      { kind: 'over-ceiling', surface: 'panoramica', viewport: '390', metric: 'verdictHeight', measured: 241, limit: 240 },
+    ]);
+    expect(compareCensusToBudget([row({ verdictHeight: 240 })], makeBudget()).ok).toBe(true);
+  });
+
+  it('fails an entry that never recorded it', () => {
+    const { violations } = compareCensusToBudget([row()], withoutVerdictHeight());
+
+    expect(violations).toEqual([{ kind: 'metric-not-recorded', surface: 'panoramica', viewport: '390', metric: 'verdictHeight' }]);
+    expect(describeMobileViolation(violations[0])).toContain('verdictHeight non è nel budget');
+  });
+
+  it.each(['verdictHeight', 'tilesAboveFold'] as const)('fails a run that never measured %s, and never tightens on one', (metric) => {
+    const old = row();
+    delete (old.metrics as Partial<NonNullable<CensusRow['metrics']>>)[metric];
+    const { ok, violations } = compareCensusToBudget([old], makeBudget());
+
+    expect(ok).toBe(false);
+    expect(violations).toEqual([{ kind: 'metric-not-measured', surface: 'panoramica', viewport: '390', metric }]);
+    expect(describeMobileViolation(violations[0])).toContain(`${metric} non è nella corsa`);
+    expect(tightenRefusal({ email: 'census@example.com', at: '', results: [old] }, makeBudget())).toContain('panoramica@390');
+  });
+
+  it('does not take the first recording for a widening, and wants a reason for a later one', () => {
+    expect(compareCensusToBudget([row()], makeBudget(), withoutVerdictHeight()).ok).toBe(true);
+
+    const raised = compareCensusToBudget([row()], makeBudget({ verdictHeight: 260 }), makeBudget());
+    expect(raised.violations.map((v) => [v.kind, v.metric])).toEqual([['widened-without-reason', 'verdictHeight']]);
+  });
+
+  it('is recorded by a tightening, then only ever lowered', () => {
+    const run = (verdictHeight: number): CensusRun => ({ email: 'census@example.com', at: '2026-12-23T10:00:00Z', results: [row({ verdictHeight })] });
+    const heightAfter = (measured: number, budget: MobileBudget) => tightenBudget(run(measured), budget).budget.panoramica['390']!.verdictHeight;
+
+    expect(heightAfter(240, withoutVerdictHeight())).toBe(240);
+    expect(heightAfter(200, makeBudget())).toBe(200);
+    expect(heightAfter(260, makeBudget())).toBe(240);
   });
 });
 

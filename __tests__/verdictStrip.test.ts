@@ -7,6 +7,9 @@
  * on the signed value (Intl prints the hyphen-minus, U+002D); «a null value prints nothing» went
  * red returning «0 €» for `null`; «a null cell lifts nothing» went red with the `value !== null`
  * filter removed from `liftedBlocks`.
+ *
+ * The packing (2026-12-23): «a figure by its glyphs» went red counting the space before «€»; «four cells
+ * two and two» went red with the rule that splits three and one removed from `stripCellSpans`.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -14,6 +17,8 @@ import {
   formatStripFigure,
   liftedBlocks,
   MAX_STRIP_FIGURES,
+  minStripSpan,
+  stripCellSpans,
   validateStrip,
   type StripFigure,
 } from '@/lib/utils/verdictStrip';
@@ -134,6 +139,62 @@ describe('validateStrip', () => {
     expect(validateStrip([cell({ label: 'Vuota', opens: 'hof-anni', value: null })], sections)).toEqual([
       '«Vuota» has no value and no reason',
     ]);
+  });
+});
+
+describe('minStripSpan', () => {
+  it('should take the span from the glyphs of the figure, the space before the unit not counted', () => {
+    // «1234 €» 5 · «12.345 €» 7 · «+12.345 €» 8 · «+123.456 €» 9 · «+1.234.567 €» 11
+    expect(minStripSpan(cell({ value: 1234 }))).toBe('quarter');
+    expect(minStripSpan(cell({ value: 12_345 }))).toBe('quarter');
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 12_345 }))).toBe('third');
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 123_456 }))).toBe('third');
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 1_234_567 }))).toBe('half');
+  });
+
+  it('should hold ten to fourteen glyphs in a half, and give fifteen a row', () => {
+    // «+3000,00 €» 9 · «+12.345,67 €» 11 · «+1.234.567,89 €» 14 · «+12.345.678,90 €» 15
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 3000, decimals: 2 }))).toBe('third');
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 12_345.67, decimals: 2 }))).toBe('half');
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 1_234_567.89, decimals: 2 }))).toBe('half');
+    expect(minStripSpan(cell({ format: 'signed-currency', value: 12_345_678.9, decimals: 2 }))).toBe('full');
+  });
+
+  it('should take the span of a cell with no figure from the length of its reason', () => {
+    const reason = (length: number) => minStripSpan(cell({ value: null, reason: 'x'.repeat(length) }));
+    expect([18, 19, 24, 25, 44, 45].map(reason)).toEqual(['quarter', 'third', 'third', 'half', 'half', 'full']);
+  });
+});
+
+describe('stripCellSpans', () => {
+  const euro = (value: number, decimals = 2) => cell({ format: 'signed-currency', value, decimals });
+  const percent = (value: number, decimals: number) => cell({ format: 'percent', value, decimals });
+  const short = percent(45, 0);
+
+  it('should draw three short cells as thirds, two as halves, one on the whole row, none as nothing', () => {
+    expect(stripCellSpans([euro(3000), cell({ format: 'signed-percent', value: 12.34, decimals: 2 }), short])).toEqual(['third', 'third', 'third']);
+    expect(stripCellSpans([euro(9183.42), percent(12.3, 1)])).toEqual(['half', 'half']);
+    expect(stripCellSpans([short])).toEqual(['full']);
+    expect(stripCellSpans([])).toEqual([]);
+  });
+
+  it('should give the half to the long cell of three, wherever it sits, and quarters to the others', () => {
+    const long = euro(123_456.78);
+    const signed = cell({ format: 'signed-percent', value: 12.34, decimals: 2 });
+    expect(stripCellSpans([long, signed, short])).toEqual(['half', 'quarter', 'quarter']);
+    expect(stripCellSpans([signed, long, short])).toEqual(['quarter', 'half', 'quarter']);
+    expect(stripCellSpans([signed, short, long])).toEqual(['quarter', 'quarter', 'half']);
+  });
+
+  it('should draw four short cells as quarters, and four that would fall three and one as two and two', () => {
+    expect(stripCellSpans([short, short, short, short])).toEqual(['quarter', 'quarter', 'quarter', 'quarter']);
+    // Needs (4, 3, 3, 3): thirteen columns, so the fourth would sit alone on its row.
+    expect(stripCellSpans([euro(3000), short, short, short])).toEqual(['half', 'half', 'half', 'half']);
+  });
+
+  it('should leave a cell that needs the whole row on its own, among four', () => {
+    expect(stripCellSpans([short, short, short, euro(12_345_678.9)])).toEqual(['third', 'third', 'third', 'full']);
+    expect(stripCellSpans([euro(12_345_678.9), short, short, short])).toEqual(['full', 'third', 'third', 'third']);
   });
 });
 

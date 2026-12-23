@@ -100,6 +100,7 @@
 
 ## 🔧 Improvements
 
+- **On a phone — the figures under the title** — Improved the strip of figures under every page's title: two, three or four figures share one row wherever they fit, so the first tile starts higher (up to 100 pixels on Previdenza). «Il perché» opens for the visit and is closed again the next time.
 - **Impostazioni › Allocazione — rinominare una sottocategoria** — Changed: renaming a subcategory in the targets renames it on the instruments that carry it when you save, and says how many («"World" ora è "Globale" anche su 3 strumenti.»).
 - **«Come si calcola» — la nota resta nello schermo** — Changed every tile's method note to take at most the room it has and scroll inside itself: on a phone a long note no longer runs past the edge.
 - **Self-hosting — `FRED_API_KEY` non serve più** — Removed the ECB deposit rate history (FRED) and its endpoint `/api/benchmarks/ecb-rates`, which no page read any more: `FRED_API_KEY` can be deleted from the environment.

@@ -18,7 +18,7 @@ npm run perf:census -- --scenario=mount,nav --route=history,fire-simulations,das
 npm run perf:census -- --mobile --scenario=hall-of-fame                                 # un tap su una riga chiusa (dal 2026-10-10)
 ```
 
-Otto scenari (i cinque di default qui, poi i tre aggiunti), ognuno in un contesto nuovo con il login vero, nulla salvato: **settings** (10 tasti in «Anno inizio
+Nove scenari (i cinque di default qui, poi i quattro aggiunti), ognuno in un contesto nuovo con il login vero, nulla salvato: **settings** (10 tasti in «Anno inizio
 storico cashflow» di Impostazioni › Preferenze, un input controllato della pagina), **allocation** (dal 2026-10-08,
 PR #439: 10 tasti in «Target Criptovalute» di Impostazioni › Allocazione, la tab più grande — Crypto perché la formula
 non la possiede mai, quindi il campo è abilitato su ogni account), **expense** (10 tasti in «Importo» di
@@ -43,8 +43,15 @@ pagina intera — `PageVerdict`, `VerdictStrip` e i tre `RecordBoardTile` a ogni
 compilato: `handleStripOpen` chiudeva su `sections` (nuovo a ogni render → `onOpen` nuovo → striscia e verdetto
 ri-renderizzati: ora la pagina passa `reveal` stesso, che il hook tiene stabile), e il compiler lasciava
 `describeIncomeRecords` e `describeSavingsRecords` fuori dalla cache accanto a chiamate identiche che cachava (un
-`useMemo` a mano, AGENTS.md § React Compiler and the hooks rules). I 20 di oggi: la pagina, `PageContainer`, `PageHeader`, `PageRest`, la riga toccata
-(`RecordBoardTile` → `Tile` → `TileRowShell` → i primitivi Radix del `Collapsible`). Il JSON
+`useMemo` a mano, AGENTS.md § React Compiler and the hooks rules). I 20 di allora: la pagina, `PageContainer`, `PageHeader`, `PageRest`, la riga toccata
+(`RecordBoardTile` → `Tile` → `TileRowShell` → i primitivi Radix del `Collapsible`). Dal 2026-12-23
+**hall-of-fame-perche** (`--mobile` obbligatorio): quattro tap su «Il perché» del verdetto, sullo stesso modello; un tap
+ri-renderizza la pagina, `PageVerdict` con ciò che stampa e `PageRest`, mai una tessera né `VerdictStrip`, al massimo 20
+componenti. **Misurato il 2026-12-23** (stesso fixture, mediane di 3, `--profile --no-mangling`): **12 componenti per tap**,
+1 commit, 0,55 ms; `hall-of-fame` lo stesso giorno **22** (i 2 in più di ottobre sono i due `RowActionsHold` del 2026-11-26).
+La prima corsa ne leggeva 16 e 25, con Anni e Note a ogni tap: `describeWorstYear` fuori dalla cache del compiler (un
+`useMemo` a mano, come le altre due letture) e «Riprova» di Note che chiudeva sull'oggetto della query, nuovo a ogni
+render — si passa `refetch`, che è stabile. Il JSON
 porta anche `byName` intero per run: un host che deve renderizzare una volta invece di due si legge per nome (build
 `--no-mangling`). Le colonne sono PER TASTO (per cambio, in `tabs` e `nav`; per caricamento, in `mount`):
 
