@@ -17,7 +17,9 @@
 
 ## Context service (`lib/services/assistantMonthContextService.ts`)
 - Runs server-side — `adminDb` directly, never the client SDK. `selector.month`: `>0` monthly, `0` year, `-1` YTD, `-2`
-  history.
+  history. A history whose only snapshot is the closing one has no baseline (`start` and `delta` null, a note says why): measured
+  against itself it gave the model a change of 0 € nobody measured (2026-12-23). In every period without a baseline
+  `allocationChanges` carries the closing values and `absoluteChange` null: from zero, the whole patrimony read as a gain.
 - **Every mode must map to its own builder in `stream/route.ts`** — a mode with a prompt builder but no branch silently
   falls through to the monthly builder and is answered on one month of data.
 - **`buildAssistantPeriodRangeContext` is the FIFTH builder** (any run of months inside one year: quarters, semesters,
@@ -75,7 +77,7 @@
   «versati nel fondo pensione»), each with its competence date and the day it was recorded, and one prompt rule —
   take the paid-in out before blaming the market for a fund's change or its class's (owner, 2026-11-16: September's
   contributions recorded in October read as an unexplained October jump of the bond class). Each builder passes its
-  months through `portfolioPeriod` (`assistantMonthContextService.ts`); the portfolio of today carries none;
+  months through `portfolioPeriod`, a running year up to today's month («gennaio–novembre 2026») (`assistantMonthContextService.ts`); the portfolio of today carries none;
   and every analysis bundle carries `netWorthDrivers` (2026-11-16, owner: «Il sistema non scompone la variazione»):
   the period's change split as Storico's Driver splits it (`buildAssistantNetWorthDrivers`,
   `lib/utils/assistantNetWorthDrivers.ts`, over `buildMonthlyGrowthDrivers` + `sumGrowthDrivers`), from the snapshot
