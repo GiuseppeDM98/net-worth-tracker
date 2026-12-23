@@ -1116,6 +1116,12 @@ describe('the pension contributions of the period', () => {
     vi.setSystemTime(new Date('2026-11-16T10:00:00.000Z'));
     try {
       expect((await buildAssistantYtdContext('user1')).portfolio.pension[0].paidInPeriod).toMatchObject({ label: 'gennaio–novembre 2026', total: 700 });
+      // In January the running year is one month, never «gennaio–gennaio».
+      vi.setSystemTime(new Date('2027-01-20T10:00:00.000Z'));
+      expect((await buildAssistantYtdContext('user1')).portfolio.pension[0].paidInPeriod).toMatchObject({ label: 'gennaio 2027', total: 0 });
+      // The same for a history that begins this year.
+      expect((await buildAssistantHistoryContext('user1', 2027)).dataQuality.notes[0]).toContain('da 2027 ad oggi (1 anno).');
+      expect((await buildAssistantHistoryContext('user1', 2026)).dataQuality.notes[0]).toContain('da 2026 ad oggi (2 anni).');
     } finally {
       vi.useRealTimers();
     }
