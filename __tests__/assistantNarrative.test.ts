@@ -295,6 +295,16 @@ describe('buildAssistantPeriodVerdict — a year, the year to date, the history'
     );
   });
 
+  it('says a history of one snapshot has nothing before it, never a change of zero', () => {
+    const input = period({
+      selector: { year: 2026, month: -2 },
+      netWorth: { start: null, end: 110_000, delta: null, deltaPct: null },
+      dataQuality: { hasSnapshot: true, hasCashflowData: true, isPartialMonth: true },
+    });
+    expect(plain(buildAssistantPeriodVerdict(input, TODAY).sentence)).toContain('nessuna rilevazione precedente nel periodo con cui misurare la variazione.');
+    expect(plain(describePeriodNetWorth(input, TODAY)!)).toContain('oggi; nessuna rilevazione precedente nel periodo.');
+  });
+
   it('reads a shrinking history as a decrease', () => {
     const verdict = buildAssistantPeriodVerdict(
       period({
@@ -710,6 +720,7 @@ describe('Registra — the verdict and the panel (2026-11)', () => {
     expect(describeRegisterFacts(summary({ recent: { rows: 4, cut: 0 } })).at(-1)).toBe('ultime 4 righe lette');
     expect(describeRegisterFacts(summary({ recent: { rows: 1, cut: 0 } })).at(-1)).toBe('ultima 1 riga letta');
     expect(describeRegisterFacts(summary({ recent: { rows: 300, cut: 10 } })).at(-1)).toBe('ultime 300 righe lette (10 più vecchie omesse)');
+    expect(describeRegisterFacts(summary({ recent: { rows: 300, cut: 1 } })).at(-1)).toBe('ultime 300 righe lette (1 più vecchia omessa)');
     expect(describeRegisterFacts(summary({ recent: { rows: 0, cut: 0 } })).at(-1)).toBe('nessuna riga negli ultimi dodici mesi');
   });
 

@@ -17,7 +17,7 @@ export function formatDailyBlockForPrompt(points: readonly DailyPoint[] | null):
   const header = `--- ULTIMI ${DAILY_BLOCK_DAYS} GIORNI (dall'archivio giornaliero: sintesi del patrimonio netto a fine giornata; sono gli ultimi giorni fino a oggi, qualunque periodo tu stia leggendo) ---`;
   if (points === null) return [header, "L'archivio giornaliero non è stato letto: usa la storia mensile."];
   if (points.length < DAILY_BLOCK_MIN_POINTS) {
-    return [header, `L'archivio giornaliero ha ${points.length} giorni: troppo pochi per una lettura. Usa la storia mensile.`];
+    return [header, `L'archivio giornaliero ha ${points.length} ${points.length === 1 ? 'giorno' : 'giorni'}: troppo pochi per una lettura. Usa la storia mensile.`];
   }
   const first = points[0];
   const last = points[points.length - 1];

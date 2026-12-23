@@ -471,7 +471,7 @@ function formatMonth(month: NonNullable<AssistantRegisterContext['month']>): str
       const period = budget.period === 'annual' ? 'annuale, da inizio anno' : 'mensile';
       lines.push(`- ${budget.label}: ${eur(budget.spent)} / ${eur(budget.ceiling)} (${formatNumberIt(budget.ratio * 100, 0)}%) · ${period}`);
     }
-    if (month.budgetsCut > 0) lines.push(`(e altri ${month.budgetsCut} budget non elencati)`);
+    if (month.budgetsCut > 0) lines.push(month.budgetsCut === 1 ? '(e un altro budget non elencato)' : `(e altri ${month.budgetsCut} budget non elencati)`);
     if (month.overall) {
       lines.push(`Tetto complessivo: ${eur(month.overall.spent)} / ${eur(month.overall.ceiling)} (${formatNumberIt(month.overall.ratio * 100, 0)}%) · mensile`);
     }
@@ -548,9 +548,9 @@ export function formatRegisterContextForPrompt(ctx: AssistantRegisterContext): s
   } else if (ctx.recent.read === 0) {
     lines.push(`Nessuna riga registrata dal ${ctx.recent.sinceIso} a oggi.`);
   } else {
-    lines.push(`Dal ${ctx.recent.sinceIso} a oggi, dalla più recente: ${ctx.recent.read} righe lette (una serie ricorrente è una riga sola).`);
+    lines.push(`Dal ${ctx.recent.sinceIso} a oggi, dalla più recente: ${rowCount(ctx.recent.read)} ${ctx.recent.read === 1 ? 'letta' : 'lette'} (una serie ricorrente è una riga sola).`);
     if (ctx.recent.cut > 0) {
-      lines.push(`(le ${ctx.recent.cut} righe più vecchie sono omesse; sotto le ${REGISTER_RECENT_ROWS_CAP} più recenti)`);
+      lines.push(`(${ctx.recent.cut === 1 ? 'la riga più vecchia è omessa' : `le ${ctx.recent.cut} righe più vecchie sono omesse`}; sotto le ${REGISTER_RECENT_ROWS_CAP} più recenti)`);
     }
     for (const row of ctx.recent.rows) lines.push(formatRecentRow(row));
   }

@@ -239,6 +239,10 @@ describe('buildAssistantRegisterContext — recent rows', () => {
     expect(ctx.recent?.rows[0].dateIso).toBe('2026-11-01');
     expect(ctx.recent?.rows.some((r) => r.note?.startsWith('vecchia'))).toBe(false);
     expect(formatRegisterContextForPrompt(ctx)).toContain('(le 10 righe più vecchie sono omesse; sotto le 300 più recenti)');
+    expect(formatRegisterContextForPrompt(ctx)).toContain('310 righe lette (');
+    const byOne = formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ recentExpenses: all.slice(0, REGISTER_RECENT_ROWS_CAP + 1) })));
+    expect(byOne).toContain('(la riga più vecchia è omessa; sotto le 300 più recenti)');
+    expect(formatRegisterContextForPrompt(buildAssistantRegisterContext(input({ recentExpenses: all.slice(0, 1) })))).toContain('1 riga letta (');
     expect(summarizeRegisterContext(ctx).recent).toEqual({ rows: 300, cut: 10 });
   });
 
@@ -323,6 +327,8 @@ describe('buildAssistantRegisterContext — IL MESE', () => {
     expect(ctx.month?.budgets).toHaveLength(REGISTER_MONTH_BUDGET_ROWS_CAP);
     expect(ctx.month?.budgetsCut).toBe(3);
     expect(formatRegisterContextForPrompt(ctx)).toContain('(e altri 3 budget non elencati)');
+    const byOne = buildAssistantRegisterContext(input({ month: { stats: null, budget: budget(items.slice(0, REGISTER_MONTH_BUDGET_ROWS_CAP + 1)), budgetFailed: false } }));
+    expect(formatRegisterContextForPrompt(byOne)).toContain('(e un altro budget non elencato)');
   });
 
   it('says «nessuno configurato» for a document with no expense budget and no ceiling', () => {

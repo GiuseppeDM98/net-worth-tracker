@@ -266,7 +266,7 @@ export function buildAssistantPeriodVerdict(input: AssistantPeriodInput, today: 
       };
     }
     const headline = kind === 'history' ? `Il tuo patrimonio dal ${selector.year}.` : `Il tuo patrimonio nel ${selector.year}.`;
-    const missing = kind === 'history' ? 'nessuna prima rilevazione' : running ? 'nessuna rilevazione a inizio anno' : "nessuna rilevazione dell'anno prima";
+    const missing = kind === 'history' ? 'nessuna rilevazione precedente nel periodo' : running ? 'nessuna rilevazione a inizio anno' : "nessuna rilevazione dell'anno prima";
     return {
       headline,
       tone: 'neutral',
@@ -396,7 +396,7 @@ export function describeRegisterFacts(summary: AssistantRegisterSummary): string
     `Divisione ${summary.membersEnabled ? 'attiva' : 'non attiva'}`,
   ];
   if (summary.recent) {
-    const cut = summary.recent.cut > 0 ? ` (${summary.recent.cut} più vecchie omesse)` : '';
+    const cut = summary.recent.cut > 0 ? ` (${summary.recent.cut} ${plural(summary.recent.cut, 'più vecchia omessa', 'più vecchie omesse')})` : '';
     facts.push(
       summary.recent.rows === 0
         ? 'nessuna riga negli ultimi dodici mesi'
@@ -431,7 +431,7 @@ export function describePeriodNetWorth(input: AssistantPeriodInput, today: Assis
     if (kind === 'month') {
       return [amount(netWorth.end), prose(` a fine ${monthSubject(selector, today, false)}; nessuna rilevazione del mese prima.`)];
     }
-    if (kind === 'history') return [amount(netWorth.end), prose(' oggi; nessuna prima rilevazione.')];
+    if (kind === 'history') return [amount(netWorth.end), prose(' oggi; nessuna rilevazione precedente nel periodo.')];
     if (running) return [amount(netWorth.end), prose(' oggi; nessuna rilevazione a inizio anno.')];
     return [amount(netWorth.end), prose(` a fine ${selector.year}; nessuna rilevazione dell'anno prima.`)];
   }

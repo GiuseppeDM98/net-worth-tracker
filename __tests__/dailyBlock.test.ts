@@ -42,6 +42,7 @@ describe('formatDailyBlockForPrompt', () => {
 
     expect(lines).toHaveLength(2);
     expect(lines[1]).toBe("L'archivio giornaliero ha 4 giorni: troppo pochi per una lettura. Usa la storia mensile.");
+    expect(formatDailyBlockForPrompt(points(1))[1]).toContain('ha 1 giorno: troppo pochi');
     expect(formatDailyBlockForPrompt(points(5))[1]).toContain('Dal 2026-11-01');
   });
 

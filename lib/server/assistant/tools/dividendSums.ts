@@ -34,8 +34,8 @@ export const dividendSums = defineAssistantTool({
     const instrumentIds = resolveNamedInstruments(input.instruments, reads.assets);
     const { unconverted, provisional, ...sums } = dividendTotals(reads.dividends, reads.assets, { ...period, instrumentIds }, input.groupBy, context.todayIso);
     const notes = [
-      ...(unconverted > 0 ? [`${unconverted} righe in valuta senza controvalore in euro: contate al loro importo in valuta, come nel resto dell'app.`] : []),
-      ...(provisional > 0 ? [`${provisional} cedole provvisorie: l'importo cambia quando l'inflazione è definitiva.`] : []),
+      ...(unconverted > 0 ? [`${unconverted === 1 ? '1 riga in valuta senza controvalore in euro: contata al suo' : `${unconverted} righe in valuta senza controvalore in euro: contate al loro`} importo in valuta, come nel resto dell'app.`] : []),
+      ...(provisional > 0 ? [`${provisional === 1 ? '1 cedola provvisoria' : `${provisional} cedole provvisorie`}: l'importo cambia quando l'inflazione è definitiva.`] : []),
     ];
     return { period, today: context.todayIso, ...sums, unconverted, provisional, ...(notes.length > 0 ? { notes } : {}) };
   },

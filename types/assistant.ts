@@ -316,7 +316,8 @@ export interface AssistantMonthContextBundle {
     assetClass: string;
     previousValue: number | null;
     currentValue: number | null;
-    absoluteChange: number;
+    /** Null without a snapshot to start from. */
+    absoluteChange: number | null;
     percentagePointsChange: number | null;
     /**
      * The pension funds inside the class (2026-11-16): their change, from both snapshots'
