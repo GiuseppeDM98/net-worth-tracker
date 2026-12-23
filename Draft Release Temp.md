@@ -48,6 +48,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Hall of Fame — gli anni futuri** — Fixed: years still to come that hold only scheduled expenses, such as a mortgage's instalments, are no longer counted among the «anni a confronto» nor ranked. Your records update with the next snapshot, or at once with «Aggiorna i record».
 - **Rendimenti — «Analizza con AI»** — Fixed a report that stopped halfway through its web searches and closed as if it were finished: it now goes on, and a report cut halfway, for whatever reason, says that the text is incomplete.
 - **Assistente — le risposte interrotte** — Fixed an answer cut halfway that looked finished, and an empty one saved in the conversation: the Assistente now says that the answer was interrupted, or that nothing arrived, and asks you to try again.
 - **Assistente — il fondo pensione nella crescita del mese** — Fixed the month's growth the Assistente reads, which counted the pension fund from the first contribution even with «Rendimento del fondo calcolabile da» set to another month: it now reads the same parts as Storico.

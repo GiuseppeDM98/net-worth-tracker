@@ -76,10 +76,17 @@ export function calculateMonthlyRecords(
  * netWorthDiff uses December of the previous year as baseline (so January is in
  * the delta), falling back to the first snapshot of the year when no prior December
  * exists. Expenses are aggregated over the whole calendar year.
+ *
+ * A year still to come is no record: a series of instalments writes its rows years ahead, and
+ * each of those years would be counted among «N anni a confronto» and ranked by its expenses.
+ * The running year stays whole, its scheduled rows included (doc/guide/cashflow.md).
+ *
+ * @param currentYear The running year on the Italian clock; a test pins it.
  */
 export function calculateYearlyRecords(
   snapshots: MonthlySnapshot[],
   expenses: Expense[],
+  currentYear: number = getItalyYear(),
 ): YearlyRecord[] {
   const snapshotsByYear = snapshots.reduce((acc, snapshot) => {
     if (!acc[snapshot.year]) acc[snapshot.year] = [];
@@ -99,8 +106,9 @@ export function calculateYearlyRecords(
     ...Object.keys(snapshotsByYear).map(Number),
     ...Object.keys(expensesByYear).map(Number),
   ]);
+  const livedYears = Array.from(years).filter((year) => year <= currentYear).sort((a, b) => a - b);
 
-  for (const year of Array.from(years).sort((a, b) => a - b)) {
+  for (const year of livedYears) {
     const yearSnapshots = snapshotsByYear[year] ?? [];
     const sorted = [...yearSnapshots].sort((a, b) => a.month - b.month);
     const lastSnapshot = sorted[sorted.length - 1];
