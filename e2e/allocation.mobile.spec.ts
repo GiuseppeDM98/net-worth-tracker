@@ -32,7 +32,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { afterIdle, atRest } from './atRest';
+import { afterIdle, atRest, settledBox } from './atRest';
 
 const TOUCH_FLOOR = 44;
 const STORAGE_KEY = 'mobile-sections:allocation';
@@ -94,7 +94,7 @@ test.describe('Allocazione, composta per un telefono', () => {
     await expect(cells.nth(1)).toContainText(/(sopra|sotto)/);
     await expect(cells.nth(1)).toHaveAccessibleName(/, apre Per classe$/);
     for (let i = 0; i < 2; i++) {
-      const box = (await cells.nth(i).boundingBox())!;
+      const box = await settledBox(cells.nth(i));
       expect(box.height, `cella ${i}`).toBeGreaterThanOrEqual(TOUCH_FLOOR);
     }
 
@@ -138,6 +138,21 @@ test.describe('Allocazione, composta per un telefono', () => {
       return { afterRows: !!(last.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING), beforeDettaglio: !!(action.compareDocumentPosition(dettaglio) & Node.DOCUMENT_POSITION_FOLLOWING) };
     });
     expect(order).toEqual({ afterRows: true, beforeDettaglio: true });
+  });
+
+  test('il verdetto: «Il perché» chiuso quando c\'è altro dopo la prima frase, nessuna riga vincolante senza un target perso', async ({ page }) => {
+    await openAllocazione(page);
+    const verdict = page.getByRole('region', { name: "Verdetto sull'allocazione" });
+    await expect(stripOf(page)).toBeVisible();
+    await expect(verdict.locator('[data-verdict-binding]')).toHaveCount(0);
+
+    // Il fixture base ha classi fuori target e quindi i prossimi soldi, sempre dietro il tocco.
+    const perche = verdict.getByRole('button', { name: /^Il perché · / });
+    await expect(perche).toHaveAttribute('aria-expanded', 'false');
+    await expect(verdict.getByText(/in più compreresti/)).toBeHidden();
+    await perche.click();
+    await expect(perche).toHaveAttribute('aria-expanded', 'true');
+    await expect(verdict.getByText(/in più compreresti/)).toBeVisible();
   });
 
   test('«Fuori posizione» apre il Piano e gli dà il fuoco', async ({ page }) => {

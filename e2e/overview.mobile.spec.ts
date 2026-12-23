@@ -10,8 +10,8 @@
  * names the market; every other tile is a closed row with an empty, inert panel, the first starting
  * after THE tile (under the pill at 390, the owner's call of 2026-10-11, registered in
  * doc/guide/prima-schermata-misure.md § Registro delle voci allargate); the tax on a
- * sale is on the first screen without a tap, and a taxed month that
- * is not the story keeps the whole paragraph with no «Il perché»; the rows are remembered across a
+ * sale is one line under the strip, in the month it explains and in the one it does not, its
+ * sentence behind «Il perché»; the rows are remembered across a
  * reload; the DOM order is the vertical order with no `order-*` left; nothing runs off `main`. The
  * words and the arithmetic are Vitest's (`__tests__/{overviewSummary,overviewNarrative,
  * salesNarrative,narrative}.test.ts`).
@@ -20,15 +20,14 @@
  * (`TileRowShell` rendering it whatever `mounted` says — the first-screen test, panels with
  * children); (2) `onOpen('perche')` doing nothing — «Il perché» never expanded; (3) `reveal` without
  * the `focus()` — the trigger not focused; (4) the «Da inizio anno» cell not changing the period —
- * «1A» still checked; (5) `binding` removed from the tax and (6) `splitVerdict` ignoring `binding` —
- * both on the taxed month that is NOT the story: an «Il perché» appeared (in the taxed STORY the
- * cut already sits after the sale, so the tax is on the first screen with or without the flag);
- * (7) the store write removed from the row handler — nothing remembered after the reload; (8) an
+ * «1A» still checked; (5) on 2026-12-23, `bindingLine` dropped from `buildOverviewVerdict` — both
+ * taxed months: no line, the paragraph whole;
+ * (6) the store write removed from the row handler — nothing remembered after the reload; (7) an
  * `order-1` put back on the Cashflow cell — Cashflow drawn last at 1238px while fourth in the DOM.
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { openOverview, patchOverview, sale } from './overviewFixture';
+import { BASE_EXPENSE_STATS, openOverview, patchOverview, sale } from './overviewFixture';
 import { atRest } from './atRest';
 import { expectStripFits, PHONES } from './verdictStripFit';
 
@@ -54,6 +53,7 @@ const cell = (page: Page, label: RegExp) => stripOf(page).getByRole('button', { 
 const trigger = (page: Page, id: string) => page.locator(`#${id}-trigger`);
 const panel = (page: Page, id: string) => page.locator(`#${id}-panel`);
 const perche = (page: Page) => page.getByRole('button', { name: /^Il perché/ });
+const bindingLine = (page: Page) => verdictOf(page).locator('[data-verdict-binding]');
 const badge = (page: Page) => page.locator('[class*="fixed bottom-4 left-4"]');
 
 test.describe('Panoramica, composed for a phone', () => {
@@ -171,7 +171,7 @@ test.describe('Panoramica, composed for a phone', () => {
       .toBe(true);
   });
 
-  test('a month in the red for the tax on a sale: the tax is on the first screen, the rest behind «Il perché»', async ({ page }) => {
+  test('a month in the red for the tax on a sale: the title names it, its line is under the strip, the sentence behind «Il perché»', async ({ page }) => {
     // Δ −10.000 with the market at +5000 and 20.000 € withheld: `taxes-despite-market`.
     await patchOverview(page, {
       variations: { monthly: { value: -10000, percentage: -5 }, yearly: { value: 25000, percentage: 15 } },
@@ -183,17 +183,23 @@ test.describe('Panoramica, composed for a phone', () => {
 
     const verdict = verdictOf(page);
     await expect(verdict).toContainText('per le tasse sulla vendita di Fenicottero ETF, non per il mercato');
-    await expect(verdict.getByText(/pagato circa 20\.000\s?€ di tasse/)).toBeVisible();
-    await expect(verdict.getByText(/senza, il mese avrebbe fatto/)).toBeVisible();
-    await expect(perche(page)).toBeVisible();
+    await expect(bindingLine(page)).toBeVisible();
+    await expect(bindingLine(page)).toHaveText(/^Tasse sulla vendita: circa 20\.000\s?€ · senza, il mese \+10\.000\s?€$/);
+    await expect(verdict.getByText(/pagato circa/)).toBeHidden();
     await expect(perche(page)).toHaveAttribute('aria-expanded', 'false');
-    await expect(verdict.getByText(/Hai messo da parte/)).toBeHidden();
+    await expect(perche(page)).toContainText('la vendita del mese');
     // The strip still prints the month: −10.000,00 € takes half a row (DESIGN.md → Page Verdict).
     await expect(cell(page, /^Questo mese/)).toContainText(/−10\.000,00\s?€/);
+
+    await perche(page).click();
+    await expect(perche(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(verdict.getByText(/pagato circa/)).toBeVisible();
+    await expect(verdict).toContainText(/pagato circa 20\.000\s?€ di tasse: senza, il mese avrebbe fatto \+10\.000\s?€/);
+    await expect(bindingLine(page)).toBeVisible();
   });
 
-  test('a taxed month that is not the story: no «Il perché», the whole paragraph, «Questo mese» focuses it', async ({ page }) => {
-    // Δ +30.000 with 10.000 € of tax: the sale closes the sentence, binding, so the cut is cancelled.
+  test('a taxed month that is not the story: the title alone, the tax in its line, «Questo mese» opens the rest', async ({ page }) => {
+    // Δ +30.000 with 10.000 € of tax: the sale closes the sentence.
     await patchOverview(page, {
       variations: { monthly: { value: 30000, percentage: 15 }, yearly: { value: 25000, percentage: 15 } },
       monthSales: sale(10000),
@@ -202,13 +208,14 @@ test.describe('Panoramica, composed for a phone', () => {
 
     const verdict = verdictOf(page);
     await expect(verdict).toContainText('sta andando bene');
-    await expect(perche(page)).toHaveCount(0);
-    await expect(verdict.getByText(/Il patrimonio vale/)).toBeVisible();
-    await expect(verdict.getByText(/pagato circa 10\.000\s?€ di tasse/)).toBeVisible();
-    await expect(verdict.getByText(/Hai messo da parte/)).toBeVisible();
+    await expect(bindingLine(page)).toHaveText(/^Tasse sulla vendita: circa 10\.000\s?€ · senza, il mese \+40\.000\s?€$/);
+    await expect(perche(page)).toBeVisible();
+    await expect(verdict.getByText(/Il patrimonio vale/)).toBeHidden();
 
     await cell(page, /^Questo mese/).click();
-    await expect(page.locator('#panoramica-verdetto')).toBeFocused();
+    await expect(perche(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(verdict.getByText(/Il patrimonio vale/)).toBeVisible();
+    await expect(verdict.getByText(/pagato circa/)).toBeVisible();
   });
 
   test('two rows opened are remembered across a reload', async ({ page }) => {
@@ -321,6 +328,19 @@ test.describe('«Primi passi», composed for a phone', () => {
     await expect(page.locator('main [id$="-trigger"]')).toHaveCount(0);
     const main = await page.locator('main').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
     expect(main.scrollWidth).toBe(main.clientWidth);
+  });
+
+  // Seen red on 2026-12-23 with the verdict composed in this state too: «Il perché», without a name, over the instruction.
+  test('a Cashflow row and no instrument: the instruction stays whole beside the cell its row fills', async ({ page }) => {
+    await patchOverview(page, {
+      flags: { ...UNTOUCHED, hasExpenses: true },
+      variations: { monthly: null, yearly: null },
+      expenseStats: { ...BASE_EXPENSE_STATS, currentMonth: { income: 2000, expenses: 1500, net: 500, expensesScheduled: 0, incomeScheduled: 0 } },
+    });
+    await openOverview(page);
+    await expect(cell(page, /^Messo da parte finora/)).toContainText('25%');
+    await expect(verdictOf(page).getByText(/Il patrimonio si conta dal primo/)).toBeVisible();
+    await expect(perche(page)).toHaveCount(0);
   });
 
   test('one instrument held: the tile is the first closed row, «Prossimo: la prima voce»', async ({ page }) => {

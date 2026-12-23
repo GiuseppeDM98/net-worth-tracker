@@ -37,6 +37,7 @@ import {
   describeExposureMethod,
   describeFrozen,
   describeNegativeClassNote,
+  describeOrphansBindingLine,
   describePension,
   describePensionAside,
   describePlan,
@@ -45,8 +46,9 @@ import {
   type AllocazioneVerdictInput,
   ALLOCAZIONE_CLOSED_ASIDES,
 } from '@/lib/utils/allocazioneNarrative';
-import { ALLOCAZIONE_SECTION_IDS, type ClassGap, type HoldingsGroup, type PlanView } from '@/lib/utils/allocazioneSummary';
-import type { RebalanceMove } from '@/lib/utils/allocationUtils';
+import { ALLOCAZIONE_SECTION_IDS, selectAllocazioneStrip, type ClassGap, type HoldingsGroup, type PlanView } from '@/lib/utils/allocazioneSummary';
+import type { OrphanedTarget, RebalanceMove } from '@/lib/utils/allocationUtils';
+import { BINDING_LINE_MAX_CHARS, closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
 import type { ExposureBucket, ExposureCoverage, ExposureNotApplicable } from '@/types/exposure';
 
@@ -1034,8 +1036,37 @@ describe('describeFrozen / describeExcluded', () => {
 
 // ─── The phone's cut (2026-10-15, the composition of the page) ────────────────
 // Seen red one at a time: `leadLength` left `undefined` (no cut: `rest` empty with a next-money
-// clause); the joiner put back to «; » (the lead no longer ends on «.»); `binding` dropped from
-// the orphan sentence (the cut survived an unreachable target).
+// clause); the joiner put back to «; » (the lead no longer ends on «.»). On 2026-12-23:
+// the count from FOUR targets (`orphans.length > 3`: three were named past the line's length and
+// two figures); the cut only with a leverage or a next money (an unreachable target alone came
+// back under the title); `bindingLine` dropped (the whole paragraph came back).
+
+const orphan = (label: string, targetPercentage: number): OrphanedTarget => ({ assetClass: 'realestate', label, targetPercentage, excludedValue: 180000 });
+const HOUSE = orphan('Immobili → Prima casa', 70);
+
+describe('describeOrphansBindingLine', () => {
+  it('names one target or two', () => {
+    expect(plain(describeOrphansBindingLine([HOUSE]))).toBe('Target non raggiungibile: Immobili → Prima casa (70%)');
+    expect(plain(describeOrphansBindingLine([orphan('A', 5), orphan('B', 10)]))).toBe('Target non raggiungibili: A (5%) e B (10%)');
+  });
+
+  it('counts three or more, and names that would pass the length of the line', () => {
+    const counted = '3 target non raggiungibili: valore tutto in asset esclusi';
+    expect(plain(describeOrphansBindingLine([orphan('A', 5), orphan('B', 10), orphan('C', 15)]))).toBe(counted);
+    expect(plain(describeOrphansBindingLine([orphan('X'.repeat(80), 5)]))).toBe('1 target non raggiungibile: valore tutto in asset esclusi');
+    expect(plain(describeOrphansBindingLine([orphan('X'.repeat(40), 5), orphan('Y'.repeat(40), 5)]))).toBe('2 target non raggiungibili: valore tutto in asset esclusi');
+  });
+
+  it('names up to the last character the line holds', () => {
+    const room = BINDING_LINE_MAX_CHARS - 'Target non raggiungibile:  (5%)'.length;
+    expect(plain(describeOrphansBindingLine([orphan('X'.repeat(room), 5)]))).toHaveLength(BINDING_LINE_MAX_CHARS);
+    expect(plain(describeOrphansBindingLine([orphan('X'.repeat(room + 1), 5)]))).toMatch(/^1 target/);
+  });
+
+  it('is null with every target in reach', () => {
+    expect(describeOrphansBindingLine([])).toBeNull();
+  });
+});
 
 describe('buildAllocazioneVerdict — the cut (a full stop, at 1440 too)', () => {
   it('closes the first sentence on a full stop, at 1440 too, and names the rest', () => {
@@ -1053,21 +1084,61 @@ describe('buildAllocazioneVerdict — the cut (a full stop, at 1440 too)', () =>
     );
   });
 
-  it('does not cut a verdict with nothing after the first sentence', () => {
+  it('does not cut a verdict with nothing after the first sentence, and names it for the strip that sends it away', () => {
     const verdict = buildAllocazioneVerdict(verdictInput({ nextMoney: null }));
     expect(verdict.leadLength).toBeUndefined();
-    expect(verdict.restLabel).toBeUndefined();
+    expect(verdict.restLabel).toBe('gli scarti dal target');
     expect(splitVerdict(verdict).rest).toEqual([]);
+    expect(buildAllocazioneVerdict(verdictInput({ isBalanced: true, offTarget: [], nextMoney: null })).restLabel).toBe('le soglie');
   });
 
-  it('keeps an unreachable target on the first screen: the orphan sentence is binding and cancels the cut', () => {
-    const verdict = buildAllocazioneVerdict(
-      verdictInput({ orphans: [{ assetClass: 'realestate', subCategory: 'Prima casa', label: 'Immobili → Prima casa', targetPercentage: 70, excludedValue: 180000 }] }),
+  it('sends an unreachable target behind «Il perché» with the next money, its line in view', () => {
+    const verdict = buildAllocazioneVerdict(verdictInput({ orphans: [HOUSE] }));
+    const split = splitVerdict(verdict);
+    expect(plain(split.lead)).toBe('Le azioni pesano 3,3 pp più del target e le obbligazioni 3,3 pp meno.');
+    expect(plain(split.rest)).toBe(
+      ' Con 1000 € in più compreresti 940 € di obbligazioni e 60 € di liquidità. Il target Immobili → Prima casa (70%) non è raggiungibile: il suo valore è tutto in asset esclusi.',
     );
-    expect(verdict.leadLength).toBeDefined();
-    expect(verdict.sentence.filter((segment) => segment.binding).map((segment) => segment.text).join('')).toContain('non è raggiungibile');
-    expect(splitVerdict(verdict).rest).toEqual([]);
-    expect(plain(splitVerdict(verdict).lead)).toContain('Con 1000 € in più compreresti');
+    expect(plain(split.bindingLine)).toBe('Target non raggiungibile: Immobili → Prima casa (70%)');
+    expect(split.restLabel).toBe('dove vanno i prossimi soldi');
+  });
+
+  it('cuts for an unreachable target alone, and names it', () => {
+    const one = splitVerdict(buildAllocazioneVerdict(verdictInput({ nextMoney: null, orphans: [HOUSE] })));
+    expect(plain(one.rest)).toContain('non è raggiungibile');
+    expect(one.restLabel).toBe('il target non raggiungibile');
+    expect(buildAllocazioneVerdict(verdictInput({ nextMoney: null, orphans: [HOUSE, orphan('Box', 5)] })).restLabel).toBe('i target non raggiungibili');
+  });
+
+  it('respects the closed contract with the page\'s own strip, and leaves the title alone when the strip repeats the drift', () => {
+    const balanced = { isBalanced: true, offTarget: [] };
+    const many = [EQUITY_OVER, BONDS_UNDER, gap({ assetClass: 'trendFollowing', label: 'Trend Following', differencePp: -9.1 }), gap({ assetClass: 'commodity', label: 'Materie Prime', differencePp: 4.4 }), gap({ assetClass: 'crypto', label: 'Criptovalute', differencePp: 5.5 })];
+    const cases: Array<Partial<AllocazioneVerdictInput>> = [
+      {},
+      { nextMoney: null },
+      { offTarget: [EQUITY_OVER] },
+      { offTarget: [EQUITY_OVER], nextMoney: null },
+      { offTarget: many },
+      { ...balanced },
+      { ...balanced, nextMoney: null },
+      { leverage: { current: 1.3, target: 1.5 } },
+      { orphans: [HOUSE] },
+      { ...balanced, nextMoney: null, orphans: [HOUSE, orphan('A', 5), orphan('B', 5)] },
+    ];
+    for (const overrides of cases) {
+      const input = verdictInput(overrides);
+      const strip = selectAllocazioneStrip({ balance: { misallocationPct: input.isBalanced ? 0 : 3.5 }, gaps: input.offTarget });
+      const closed = composeClosedVerdict(buildAllocazioneVerdict(input), strip);
+      expect(closedVerdictViolations(closed, strip), JSON.stringify(overrides)).toEqual([]);
+    }
+
+    const alone = verdictInput({ offTarget: [EQUITY_OVER] });
+    const strip = selectAllocazioneStrip({ balance: { misallocationPct: 3.3 }, gaps: alone.offTarget });
+    expect(composeClosedVerdict(buildAllocazioneVerdict(alone), strip).leadLength).toBe(0);
+
+    // Two classes alone are always off by the same points: the cell names the first, the sentence the second.
+    const pair = buildAllocazioneVerdict(verdictInput());
+    expect(composeClosedVerdict(pair, selectAllocazioneStrip({ balance: { misallocationPct: 3.3 }, gaps: [EQUITY_OVER, BONDS_UNDER] }))).toBe(pair);
   });
 });
 

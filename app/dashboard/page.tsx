@@ -43,6 +43,7 @@ import {
 } from '@/lib/utils/overviewSummary';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { describeCategoryShare } from '@/lib/utils/cashflowNarrative';
@@ -108,8 +109,8 @@ import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarr
  *                     While «Primi passi» shows: Patrimonio(5, 3 rows) | Primi passi(7) on row 1, the
  *                     right block above one row lower (DESIGN.md → The Tile Grid Rule).
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule;
- *                     since 2026-10-11): title → the strip of three figures → «Il perché» →
- *                     Patrimonio, open, its chips lifted and its curve at 120px → «Il resto della
+ *                     since 2026-10-11): title → the strip of three figures → the tax on a
+ *                     sale in one line → «Il perché» → Patrimonio, open, its chips lifted and its curve at 120px → «Il resto della
  *                     pagina» → Sintesi, Cashflow, Composizione, Costi, Obiettivo, Spese, Entrate,
  *                     Asset principali as closed rows (`useMobileSections`; doc/guide/panoramica.md
  *                     § Composizione mobile), «Primi passi» the first of them while it shows. No
@@ -489,12 +490,15 @@ export default function DashboardPage() {
 
   // ─── The phone composition (2026-10-11) ───────────────────────────────────────────
   const strip = selectOverviewStrip(overview);
+  // With nothing recorded the verdict is the instruction of an empty state and stays whole (The
+  // First-Screen Rule), though a Cashflow row already fills a cell.
+  const closedVerdict = verdictInput.nothingRecorded ? verdict : composeClosedVerdict(verdict, strip);
   const asides = describeOverviewAsides(overview, overview.flags.hasExpenses);
   // What each closed row answers in the landscape index (2026-10-16): figures the strip and THE tile do not print.
   const rowAnswers = describeOverviewClosedAnswers(overview, today, overview.flags.hasExpenses);
   const restCollapse = sections.collapse(VERDICT_REST_SECTION);
-  // No «Il perché» when a binding clause (the tax on a sale) cancels the cut: the paragraph is whole.
-  const hasRest = splitVerdict(verdict).rest.length > 0;
+  // No «Il perché» only when the sentence has nothing behind the title.
+  const hasRest = splitVerdict(closedVerdict).rest.length > 0;
   // THE tile hides what the strip prints (The Lifted-Figure Rule): the two chips, the curve's
   // last label (the hero in compact form) and, only when the sentence names the market in words,
   // the «Mercato:» digest.
@@ -507,8 +511,8 @@ export default function DashboardPage() {
   const stripEyebrows = { ...sections.eyebrows, [OVERVIEW_PATRIMONIO_ID]: PATRIMONIO_CELL_EYEBROW, [VERDICT_REST_SECTION]: 'il perché' };
 
   /**
-   * What a strip cell opens: «Questo mese» the verdict's rest (or, with the paragraph already
-   * whole, the focus on it); «Da inizio anno» THE tile on its YTD curve — the tile never closes,
+   * What a strip cell opens: «Questo mese» the verdict's rest (or, with nothing behind the
+   * title, the focus on the verdict); «Da inizio anno» THE tile on its YTD curve — the tile never closes,
    * so the cell changes the window, scrolls to the «Andamento» row after the commit and lands the
    * focus on the checked period; «Messo da parte finora» the Cashflow row through the controller.
    */
@@ -581,7 +585,7 @@ export default function DashboardPage() {
         <div ref={stageRef} className={STAGE_CLASS}>
         <motion.div variants={cardItem} initial={entranceInitial} animate="visible" data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
           <OverviewVerdict
-            verdict={verdict}
+            verdict={closedVerdict}
             strip={firstScreenOnly ? undefined : <VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
             restCollapse={firstScreenOnly ? undefined : restCollapse}
           />

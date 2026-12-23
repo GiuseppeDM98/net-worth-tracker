@@ -27,18 +27,29 @@ export function isFigureSegment(segment: NarrativeSegment): boolean {
   return segment.mono === true && /\d/.test(segment.text) && !/^(19|20)\d{2}$/.test(segment.text.trim());
 }
 
-function stripKeys(strip: readonly StripFigure[]): ReadonlySet<string> {
-  const keys = new Set<string>();
+/** How many cells print each figure. */
+function stripKeys(strip: readonly StripFigure[]): Map<string, number> {
+  const keys = new Map<string, number>();
   for (const figure of strip) {
     const segment = formatStripFigure(figure);
-    if (segment) keys.add(figureKey(segment.text));
+    if (segment) keys.set(figureKey(segment.text), (keys.get(figureKey(segment.text)) ?? 0) + 1);
   }
   return keys;
 }
 
+/**
+ * Whether the lead says a figure no cell prints. Equal figures count as one, whatever they measure,
+ * but a cell stands for ONE occurrence (owner, 2026-12-23): «le azioni 3,3 pp più e le obbligazioni
+ * 3,3 pp meno» beside a cell that prints the first keeps its second.
+ */
 function carriesNewFigure(lead: Narrative, strip: readonly StripFigure[]): boolean {
-  const printed = stripKeys(strip);
-  return lead.some((segment) => isFigureSegment(segment) && !printed.has(figureKey(segment.text)));
+  const unread = stripKeys(strip);
+  return lead.filter(isFigureSegment).some((segment) => {
+    const key = figureKey(segment.text);
+    const cells = unread.get(key) ?? 0;
+    unread.set(key, cells - 1);
+    return cells <= 0;
+  });
 }
 
 function plainLength(narrative: Narrative): number {

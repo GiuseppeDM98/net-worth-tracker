@@ -4,8 +4,8 @@ import { PageVerdict } from '@/components/ui/page-verdict';
 import type { TileCollapse } from '@/components/ui/tile';
 
 /**
- * Where a strip cell lands the focus when there is no «Il perché» to open (the paragraph is
- * whole because a binding clause cancelled the cut): the verdict's own box, focusable by script.
+ * Where a strip cell lands the focus when there is no «Il perché» to open (a sentence with nothing
+ * past its lead; at 1440 the page passes no `restCollapse`): the verdict's own box, focusable by script.
  */
 export const OVERVIEW_VERDICT_ID = 'panoramica-verdetto';
 

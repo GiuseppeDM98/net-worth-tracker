@@ -116,7 +116,8 @@ instant, so a midnight or a month's end between the two cannot change the title 
 `verdictInput`, `verdict`, `strip` from one memo over this function (`header` and `today` from
 `composeOverviewHeader` and `composeOverviewToday` while there is no payload: `snapshotOverwrite`, 317–320, reads
 `today` before the payload). The verdict the page renders is still the composed one
-(`composeClosedVerdict(verdict, strip)`); the stage passes no `restCollapse`, so the two read the same.
+(`composeClosedVerdict(verdict, strip)`, and the builder's own with `verdictInput.nothingRecorded`: an empty state's
+instruction stays whole); the stage passes no `restCollapse`, so the two read the same.
 
 ### 4.2 The two cookies — `lib/utils/panoramicaSeed.ts` (new, pure), `contexts/ActiveAccountContext.tsx`
 

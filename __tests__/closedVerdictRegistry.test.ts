@@ -16,6 +16,9 @@ const BUILDER = /^export function (build\w*Verdict)\b/gm;
 /** A builder whose test asserts the closed contract: key → its test file in `__tests__/`. */
 const CONTRACT_CHECKED: Record<string, string> = {
   'lib/utils/hallOfFameNarrative.ts#buildHallOfFameVerdict': 'hallOfFameNarrative.test.ts',
+  'lib/utils/overviewNarrative.ts#buildOverviewVerdict': 'overviewNarrative.test.ts',
+  'lib/utils/patrimonioNarrative.ts#buildPatrimonioVerdict': 'patrimonioNarrative.test.ts',
+  'lib/utils/allocazioneNarrative.ts#buildAllocazioneVerdict': 'allocazioneNarrative.test.ts',
 };
 
 /** A verdict no composed page draws: key → why the phone's contract does not bind it. */
@@ -33,9 +36,6 @@ const CONTRACT_EXEMPT: Record<string, string> = {
 
 /** Not yet decided: key → the spec of this series that checks or exempts it. Emptied, then deleted, by the last spec of the verdicts. */
 const CONTRACT_PENDING: Record<string, string> = {
-  'lib/utils/overviewNarrative.ts#buildOverviewVerdict': 'ESP-17',
-  'lib/utils/patrimonioNarrative.ts#buildPatrimonioVerdict': 'ESP-17',
-  'lib/utils/allocazioneNarrative.ts#buildAllocazioneVerdict': 'ESP-17',
   'lib/utils/budgetNarrative.ts#buildBudgetVerdict': 'ESP-18',
   'lib/utils/dividendiNarrative.ts#buildDividendiVerdict': 'ESP-18',
   'lib/utils/costCenterNarrative.ts#buildCostCentersVerdict': 'ESP-18',
@@ -58,7 +58,7 @@ const CONTRACT_PENDING: Record<string, string> = {
 };
 
 /** How many builders may still be pending: each spec that checks or exempts builders lowers it by their number; it goes with the list. */
-const PENDING_CEILING = 22;
+const PENDING_CEILING = 19;
 
 function listSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

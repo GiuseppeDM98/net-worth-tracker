@@ -35,7 +35,9 @@ import {
   pluralArticleFor,
   type PatrimonioVerdictInput,
 } from '@/lib/utils/patrimonioNarrative';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
+import type { StripFigure } from '@/lib/utils/verdictStrip';
 import type { MortgageSummary } from '@/lib/utils/mortgageSummary';
 
 // Intl 'it-IT' puts a no-break space before "€" (see AGENTS.md → Italian Localization); the
@@ -398,8 +400,8 @@ describe('describeMortgageYearScope — a partial year says so', () => {
 /**
  * The phone's cut of the verdict (2026-10-14; The Binding-Clause Rule, a full stop where the
  * cut falls, a printed zero unsigned, the year a sentence of its own). Seen red: the market
- * sentence glued back with «; sul mercato» (the lead swallowed it); the `binding` flag dropped
- * from `describeSales` (the rest of a taxed month went behind «Il perché»); the zero signed
+ * sentence glued back with «; sul mercato» (the lead swallowed it); on 2026-12-23
+ * `bindingLine` dropped from the return (the taxed month and the contract); the zero signed
  * again with `value >= 0 ? '+'` («+0,00 €»).
  */
 describe('buildPatrimonioVerdict — the phone composition', () => {
@@ -420,25 +422,50 @@ describe('buildPatrimonioVerdict — the phone composition', () => {
     expect(plain(buildPatrimonioVerdict(AUGUST).sentence)).toContain('3 conti. Sul mercato ha spinto');
   });
 
-  it('should keep the whole paragraph under the title in a month whose sale carries a tax', () => {
-    const verdict = buildPatrimonioVerdict({
-      ...AUGUST,
-      month: 9,
-      monthlyVariation: { value: -5000, percentage: -1.66 },
-      marketEffect: -1100,
-      topMover: { id: 'orni', name: 'Un ETF', delta: -600 },
-      sales: {
-        proceeds: 39000,
-        realizedGain: 15700,
-        estimatedTax: 4100,
-        instruments: [{ id: 'orni', name: 'Un ETF', proceeds: 39000, realizedGain: 15700, estimatedTax: 4100 }],
-        brokenLedgers: 0,
-      },
-    });
-    const split = splitVerdict(verdict);
-    expect(verdict.leadLength).toBeDefined();
-    expect(split.rest).toEqual([]);
-    expect(plain(split.lead)).toBe(plain(verdict.sentence));
+  const TAXED_SEPTEMBER: PatrimonioVerdictInput = {
+    ...AUGUST,
+    month: 9,
+    monthlyVariation: { value: -5000, percentage: -1.66 },
+    marketEffect: -1100,
+    topMover: { id: 'orni', name: 'Un ETF', delta: -600 },
+    sales: {
+      proceeds: 39000,
+      realizedGain: 15700,
+      estimatedTax: 4100,
+      instruments: [{ id: 'orni', name: 'Un ETF', proceeds: 39000, realizedGain: 15700, estimatedTax: 4100 }],
+      brokenLedgers: 0,
+    },
+  };
+
+  it('should send a taxed sale behind «Il perché» and keep its line in view', () => {
+    const split = splitVerdict(buildPatrimonioVerdict(TAXED_SEPTEMBER));
+    expect(plain(split.lead)).toBe('Il portafoglio vale 412.425,85 €: −5000,00 € (−1,66%) su agosto, 16 strumenti e 3 conti.');
+    expect(plain(split.rest)).toContain('pagato circa 4100 € di tasse: senza, il mese avrebbe fatto −900 €');
+    expect(split.restLabel).toBe('mercato e vendita del mese');
+    expect(plain(split.bindingLine!)).toBe('Tasse sulla vendita: circa 4100 € · senza, il mese −900 €');
+    expect(buildPatrimonioVerdict(AUGUST).bindingLine).toBeUndefined();
+  });
+
+  it('should respect the closed contract: the first sentence always carries what the strip does not', () => {
+    const strip: StripFigure[] = [
+      { label: 'G/P non realizzato', value: 6200, format: 'signed-currency', decimals: 2, opens: 'patrimonio-rendimento' },
+      { label: 'Liquidità', value: 24.2, format: 'percent', decimals: 1, opens: 'patrimonio-liquidita' },
+    ];
+    const inputs: PatrimonioVerdictInput[] = [
+      AUGUST,
+      { ...AUGUST, yearlyVariation: YEAR },
+      { ...AUGUST, monthlyVariation: null },
+      { ...AUGUST, marketEffect: null, topMover: null },
+      { ...AUGUST, totalValue: 123_456_789.01, monthlyVariation: { value: -12_345_678.9, percentage: -9.09 }, instrumentCount: 116, accountCount: 13, loanCount: 12 },
+      TAXED_SEPTEMBER,
+      { ...TAXED_SEPTEMBER, yearlyVariation: YEAR },
+      { ...TAXED_SEPTEMBER, sales: { ...TAXED_SEPTEMBER.sales!, realizedGain: -500, estimatedTax: 0 } },
+    ];
+    for (const input of inputs) {
+      const verdict = buildPatrimonioVerdict(input);
+      expect(composeClosedVerdict(verdict, strip), plain(verdict.sentence)).toBe(verdict);
+      expect(closedVerdictViolations(verdict, strip), plain(verdict.sentence)).toEqual([]);
+    }
   });
 
   it('should name what the rest holds, the year first', () => {
