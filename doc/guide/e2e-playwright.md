@@ -77,7 +77,8 @@
   decoy expense at NOON UTC of the month's last day (the scope line; its late evening is 00:30 of the NEXT month in Rome
   under summer time, and `periodToRange` reads the local month — dated 22:30 the assertion would have been red from
   March to September, seen in the spec's retirement), a `budgets/test-user-1` document with a 1000 € ceiling (the base
-  account has none — PATCH, then DELETE and a GET at 404), a coupon in `dividends/` (the base account has none, and the
+  account has none — PATCH, then DELETE and a GET at 404; one test swaps in 40.000 € with a decoy of 50.000 €, and puts
+  the 1000 € back in a `finally`), a coupon in `dividends/` (the base account has none, and the
   rows exist only with a registry); every decoy carries «ornitorinco» in its note and the sweep before and after each
   test finds them by it — **paging the collection with `nextPageToken`**: the emulator holds every fixture account's
   rows (hof alone 94 expenses) and a single `pageSize=300` read left the decoy on the second page, so the next run read

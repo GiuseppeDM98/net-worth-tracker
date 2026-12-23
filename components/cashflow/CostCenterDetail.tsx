@@ -11,7 +11,8 @@
  *                                       | Per sottocategoria (7)
  *                     Movimenti collegati (12)
  *   Below desktop:    ONE sequence, the desktop DOM (The First-Screen Rule; composed since
- *                     2026-10-12): ← Centri di costo → verdict (whole, no strip) →
+ *                     2026-10-12): ← Centri di costo → verdict (on a phone, past 160 characters,
+ *                     one sentence with a figure and the rest behind «Il perché»; no strip) →
  *                     [Collega · Modifica · Archivia · Elimina] at 44px → Costo, open → «Il resto
  *                     della pagina» → Per categoria, Ciclo di vita, Per sottocategoria, Movimenti
  *                     collegati as closed rows, remembered per PAGE (`cost-centers-center`), never
@@ -281,6 +282,7 @@ export function CostCenterDetail({
     tab: 'cost-centers-center',
     sections: hasCategorySplit ? DETAIL_SECTIONS : DETAIL_SECTIONS_WITHOUT_CATEGORIES,
     restId: COST_CENTER_DETAIL_REST_ID,
+    restOnPhoneOnly: true,
   });
   // At 768 the same rows on two columns; on a tablet in landscape the index beside the verdict and
   // THE tile (lib/utils/tabletComposition.ts). The lists ARE the DOM's rows.

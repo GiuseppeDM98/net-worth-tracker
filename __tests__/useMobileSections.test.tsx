@@ -67,6 +67,22 @@ describe('useMobileSections — «Il perché» for the visit', () => {
     expect(stored()).toBe('["row-a","row-b"]');
   });
 
+  // Budget, Dividendi, Centri di Costo (owner, 2026-12-23). Seen red with `restOnPhoneOnly` ignored.
+  it('gives a rest only a phone cuts no disclosure from 768, the rows unchanged', () => {
+    const at = (width: number) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(width < 768px)' && width < 768, addEventListener: () => {}, removeEventListener: () => {} }));
+      const { result } = renderHook(() => useMobileSections({ route: 'prova', sections: ROWS, restOnPhoneOnly: true }));
+      return result.current;
+    };
+    try {
+      expect(at(390).collapse(VERDICT_REST_SECTION)?.open).toBe(false);
+      expect(at(768).collapse(VERDICT_REST_SECTION)).toBeUndefined();
+      expect(at(768).collapse('row-a')?.open).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('leaves it as it is under «Apri tutte» and «Chiudi tutte», which write the rows only', () => {
     localStorage.setItem(KEY, '["perche"]');
     const { result } = mount();

@@ -4,6 +4,10 @@
 > `closedVerdictViolations`, the registry) and on ESP-17, ESP-18, ESP-19 merged (the pending list at 12).
 > Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 5; decisions 17, 24, 25.
 
+> **Measure 768 and 1024 before widening anything** (2026-12-23, decision 159 of the index): on Budget, Dividendi and Centri di Costo the
+> cut made most verdicts 21–44px TALLER on a tablet, where the whole sentence is two or three lines, and the owner kept it whole there
+> (`restOnPhoneOnly`, `useMobileSections`). If a page of this spec grows there, criterion 7 stops the session: propose the same option.
+
 ## 1. The problem today (evidence on the code)
 
 After ESP-19 twelve builders are still in `CONTRACT_PENDING` (`__tests__/closedVerdictRegistry.test.ts`),

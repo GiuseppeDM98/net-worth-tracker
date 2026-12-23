@@ -418,7 +418,7 @@ describe('selectBudgetStrip', () => {
     expect(validateStrip(strip, KNOWN)).toEqual([]);
   });
 
-  it('crossed only by the calendar: «Supererai» puts the focus on the verdict, which names the day (2026-10-12)', () => {
+  it('crossed only by the calendar: «Supererai» opens the verdict, whose sentence names the day (2026-10-12)', () => {
     const ahead = [...august, expense({ amount: -400, date: new Date(2026, 7, 28, 12) })];
     const s = summarizeCeiling(3000, ahead, NOW)!;
     expect(s.exceeded).toBe(true);

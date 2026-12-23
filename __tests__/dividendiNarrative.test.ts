@@ -22,6 +22,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
+import { closedVerdictViolations } from '@/lib/utils/closedVerdict';
 import type {
   CoverageMonth,
   DividendNetComparison,
@@ -172,16 +173,65 @@ describe('buildDividendiVerdict', () => {
     expect(verdict.headline).toBe('Il flusso di dividendi cresce.');
     expect(verdict.tone).toBe('positive');
     expect(plain(verdict.sentence)).toBe(
-      'Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti; i 7 strumenti con costo medio rendono il 4,6% lordo sul costo negli ultimi 12 mesi. Il prossimo pagamento è ENI il 15 settembre.'
+      'Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti. I 7 strumenti con costo medio rendono il 4,6% lordo sul costo negli ultimi 12 mesi. Il prossimo pagamento è ENI il 15 settembre.'
     );
   });
 
-  // A phone never cuts this verdict (since 2026-10-12): one sentence, no strip to restate it.
-  // Seen red on 2026-10-12 with `leadLength` set at the «;» of the yield clause.
-  it('is never cut on a phone, and its closed rows speak in words', () => {
-    const verdict = buildDividendiVerdict(VERDICT_INPUT);
-    expect(verdict.leadLength).toBeUndefined();
-    expect(splitVerdict(verdict).rest).toEqual([]);
+  /** An instrument with no ticker and a long name: the next payment alone takes the paragraph past 160 characters. */
+  const LONG_NEXT: UpcomingPayment = { ...NEXT, assetTicker: '', assetName: 'Fondo immobiliare chiuso a distribuzione semestrale, classe B' };
+  const LONG_NEXT_SENTENCE = ' Il prossimo pagamento è Fondo immobiliare chiuso a distribuzione semestrale, classe B il 15 settembre.';
+
+  // No strip (doc/guide/cashflow-dividendi.md § Composizione mobile): past 160 characters a phone keeps ONE
+  // sentence with a figure, and names what waits behind «Il perché». Seen red with the yield joined by «; » again.
+  it('closes its first sentence at the payers and names the rest by what it holds', () => {
+    const cut = (input: Partial<DividendiVerdictInput>) => {
+      const verdict = buildDividendiVerdict({ ...VERDICT_INPUT, ...input });
+      expect(closedVerdictViolations(verdict, [])).toEqual([]);
+      const { lead, rest, restLabel } = splitVerdict(verdict);
+      return { lead: plain(lead), rest: plain(rest), restLabel };
+    };
+    const LEAD = 'Nel 2026 hai incassato 3116 € netti, +18,0% su gen–ago 2025, da 7 strumenti.';
+    const YIELD_SENTENCE = ' I 7 strumenti con costo medio rendono il 4,6% lordo sul costo negli ultimi 12 mesi.';
+    const NEXT_SENTENCE = ' Il prossimo pagamento è ENI il 15 settembre.';
+
+    expect(cut({})).toEqual({ lead: LEAD, rest: YIELD_SENTENCE + NEXT_SENTENCE, restLabel: 'il rendimento sul costo e il prossimo pagamento' });
+    expect(cut({ next: null, yieldSummary: { ...YIELD, yocGross: 14.61, coverage: 12 } })).toEqual({
+      lead: LEAD,
+      rest: ' I 12 strumenti con costo medio rendono il 14,6% lordo sul costo negli ultimi 12 mesi.',
+      restLabel: 'il rendimento sul costo',
+    });
+    expect(cut({ yieldSummary: null, next: LONG_NEXT })).toEqual({ lead: LEAD, rest: LONG_NEXT_SENTENCE, restLabel: 'il prossimo pagamento' });
+    // Within 160 characters the paragraph stays whole: the button would take more than it hides (owner, 2026-12-23).
+    expect(cut({ yieldSummary: null })).toEqual({ lead: LEAD + NEXT_SENTENCE, rest: '', restLabel: null });
+    expect(cut({ yieldSummary: null, next: null })).toEqual({ lead: LEAD, rest: '', restLabel: null });
+    // The article opens the sentence, so it takes the capital, elided or not.
+    expect(cut({ yieldSummary: { ...YIELD, coverage: 1 } }).rest).toContain(' L’unico strumento con costo medio rende ');
+    expect(cut({ yieldSummary: { ...YIELD, coverage: 8 } }).rest).toContain(' Gli 8 strumenti con costo medio rendono ');
+  });
+
+  it('below zero cuts before the next payment, and keeps «nothing received» whole', () => {
+    const negative: DividendiVerdictInput = { ...VERDICT_INPUT, summary: { ...SUMMARY, net: -89, gross: -89, tax: 0, count: 0 } };
+    const short = buildDividendiVerdict(negative);
+    expect(plain(short.sentence)).toBe('Nel 2026 hai pagato 89 € netti di ratei più di quanto hai incassato. Il prossimo pagamento è ENI il 15 settembre.');
+    expect(short.leadLength).toBeUndefined();
+
+    const verdict = buildDividendiVerdict({ ...negative, next: LONG_NEXT });
+    const { lead, rest, restLabel } = splitVerdict(verdict);
+    expect(plain(lead)).toBe('Nel 2026 hai pagato 89 € netti di ratei più di quanto hai incassato.');
+    expect(plain(rest)).toBe(LONG_NEXT_SENTENCE);
+    expect(restLabel).toBe('il prossimo pagamento');
+    expect(closedVerdictViolations(verdict, [])).toEqual([]);
+    expect(buildDividendiVerdict({ ...negative, next: null }).leadLength).toBeUndefined();
+
+    const empty = { ...VERDICT_INPUT, summary: { ...SUMMARY, net: 0, gross: 0, tax: 0, count: 0 } };
+    for (const input of [empty, { ...empty, upcomingNet: 0 }, { ...empty, next: null }]) {
+      const v = buildDividendiVerdict(input);
+      expect(v.leadLength).toBeUndefined();
+      expect(closedVerdictViolations(v, [])).toEqual([]);
+    }
+  });
+
+  it('speaks in words on its closed rows', () => {
     expect(RENDIMENTO_CLOSED_ASIDE).toBe('ultimi 12 mesi');
     expect(PAGATORI_CLOSED_ASIDE).toBe('in portafoglio');
     expect(describeReliabilityClosedAside(9)).toBe('9 mesi · in portafoglio');
@@ -204,7 +254,7 @@ describe('buildDividendiVerdict', () => {
       yieldSummary: { ...YIELD, yocGross: 1.3, coverage: 1 },
     });
     expect(plain(verdict.sentence)).toBe(
-      "Ad agosto hai incassato 57 € netti da 1 strumento; l’unico strumento con costo medio rende l'1,3% lordo sul costo negli ultimi 12 mesi. Il prossimo pagamento è ENI il 15 settembre."
+      "Ad agosto hai incassato 57 € netti da 1 strumento. L’unico strumento con costo medio rende l'1,3% lordo sul costo negli ultimi 12 mesi. Il prossimo pagamento è ENI il 15 settembre."
     );
   });
 

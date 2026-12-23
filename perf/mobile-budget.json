@@ -246,12 +246,12 @@
         "screens": 1.86,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 15,
+        "figuresAboveFold": 10,
         "figuresOutsideVerdict": 9,
-        "verdictHeight": 155,
+        "verdictHeight": 162,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-12-09: la deriva del giorno del mese — 1,82 su develop e 1,82 su b54788f6^ lo stesso giorno, stessa macchina; la voce ha letto 1,81, 1,83, 1,86 (2026-11-11) e 1,84 a codice fermo; proprietario, 2026-12-05: il tetto a 1,86; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; 2026-10-12: il Tetto del mese (LA tessera) parte a 404 ed è alto 495 anche con i KPI sollevati — lo storico a barre e gli obiettivi di entrata non hanno una curva da accorciare — e finisce a 899 contro la pill a 767: tilesFullyAboveFold 1 → 0; la prima riga chiusa inizia a 967 (registrata false con raisedBy); la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-23: verdictHeight 155 → 162 — la frase oltre i 160 caratteri dietro «Il perché», al suo posto la riga del calendario e il pulsante (proprietario, 2026-12-23); 2026-12-09: la deriva del giorno del mese — 1,82 su develop e 1,82 su b54788f6^ lo stesso giorno, stessa macchina; la voce ha letto 1,81, 1,83, 1,86 (2026-11-11) e 1,84 a codice fermo; proprietario, 2026-12-05: il tetto a 1,86; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; 2026-10-12: il Tetto del mese (LA tessera) parte a 404 ed è alto 495 anche con i KPI sollevati — lo storico a barre e gli obiettivi di entrata non hanno una curva da accorciare — e finisce a 899 contro la pill a 767: tilesFullyAboveFold 1 → 0; la prima riga chiusa inizia a 967 (registrata false con raisedBy); la pill a 44 px dal 2026-10-10"
       },
       "768": {
         "screens": 1.3,
@@ -259,7 +259,7 @@
         "tilesFullyAboveFold": 5,
         "figuresAboveFold": 15,
         "figuresOutsideVerdict": 9,
-        "verdictHeight": 143,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
         "raisedBy": "2026-10-16: riga true → false — la prima riga chiusa finisce 8 px sotto la pill a 947 — a 768 LA tessera sta a tutta larghezza dopo il verdetto, la curva già a 120 px (la riga sotto la pill registrata false, estesa a 768; a 1024 è sopra il fondo di main) — il budget aveva `true`; 2026-10-16: a parità di codice, un giorno dopo, sulla macchina di riferimento (census in 2,0 min) tre corse identiche leggono un centesimo in più di schermate o una tessera intera in meno — il --tighten del 2026-10-15 aveva stretto Patrimonio 1024 1,58 → 1,57 e Budget 768 1,36 → 1,35 senza dichiararlo in doc/guide/prima-schermata-misure.md; nello stesso giro Budget 390, Storico 390 e Impostazioni leggono 0,02 SOTTO il budget: la differenza fra le due macchine del 2026-10-15 è una deriva di ±0,01–0,02 per cella, in entrambi i versi; 2026-10-10: pill a 44 px"
@@ -270,7 +270,7 @@
         "tilesFullyAboveFold": 4,
         "figuresAboveFold": 17,
         "figuresOutsideVerdict": 11,
-        "verdictHeight": 143,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
         "raisedBy": "2026-10-16: figuresAboveFold 15 → 17, figuresOutsideVerdict 9 → 11 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-12: figuresAboveFold 15 → 17 — la striscia di due celle («Fine mese», «Restano»/«Oltre») si disegna fino a 1439 e da 768 i KPI del Tetto tornano interi; la pill a 44 px dal 2026-10-10"
@@ -281,9 +281,9 @@
         "screens": 1.56,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 10,
+        "figuresAboveFold": 8,
         "figuresOutsideVerdict": 5,
-        "verdictHeight": 153,
+        "verdictHeight": 152,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
         "raisedBy": "2026-10-16: screens 1.55 → 1.56 — la testata più alta di 8 px: l'icona Impostazioni di Cashflow e «Crea snapshot» passano da 36 a 44 px, bersagli per il pollice; 2026-10-12: la prima riga chiusa sotto la pill a 390 (registrata false con raisedBy): LA tessera Totale parte a 390 ed è alta 482, la prima riga chiusa inizia a 940 contro la pill a 767; la pill a 44 px dal 2026-10-10"

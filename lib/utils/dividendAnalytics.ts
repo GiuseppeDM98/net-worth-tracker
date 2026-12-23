@@ -47,7 +47,7 @@ export const DIVIDEND_SECTION_IDS = {
   pagamenti: 'dvd-pagamenti',
 } as const;
 
-/** The verdict's «Il perché» of this tab (never shown: a Dividendi verdict is one sentence). */
+/** The verdict's «Il perché» of this tab: the yield on cost and the next payment, after the one sentence a phone shows of a paragraph past 160 characters. */
 export const DIVIDENDS_REST_ID = 'dvd-perche';
 
 // ==================== Money helpers ====================
