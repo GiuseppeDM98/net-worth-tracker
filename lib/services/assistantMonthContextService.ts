@@ -345,6 +345,10 @@ function buildDriverFields(
 }
 
 const monthLower = (month: number) => MONTH_NAMES[month - 1].toLowerCase();
+
+/** «gennaio–novembre 2026», «gennaio 2027» — a stretch of months in the prompt's words; one month is never a range. */
+const monthSpan = (year: number, from: number, to: number) =>
+  from === to ? `${monthLower(from)} ${year}` : `${monthLower(from)}–${monthLower(to)} ${year}`;
 const monthKeyOf = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
 
 /**
@@ -1092,7 +1096,7 @@ export async function buildAssistantYtdContext(
 
   const portfolioFields = buildPortfolioFields(
     assets, portfolioDocuments, ytdExpenses, settings, goalData, now,
-    portfolioPeriod({ year: currentYear, month: 1 }, { year: currentYear, month: currentMonth }, `gennaio–${monthLower(currentMonth)} ${currentYear}`)
+    portfolioPeriod({ year: currentYear, month: 1 }, { year: currentYear, month: currentMonth }, monthSpan(currentYear, 1, currentMonth))
   );
 
   // selector.month = -1 signals "YTD" period
@@ -1283,7 +1287,7 @@ export async function buildAssistantPeriodRangeContext(
       portfolioPeriod(
         { year, month: startMonth },
         { year, month: endMonth },
-        startMonth === endMonth ? `${monthLower(startMonth)} ${year}` : `${monthLower(startMonth)}–${monthLower(endMonth)} ${year}`
+        monthSpan(year, startMonth, endMonth)
       )
     ),
     expenseCategories: buildCategoryTaxonomy(categories),
@@ -1351,7 +1355,7 @@ export async function buildAssistantHistoryContext(
 
   const yearsSpan = currentYear - startYear + 1;
   const notes: string[] = [
-    `Analisi storica totale da ${startYear} ad oggi (${yearsSpan} anni). Anno corrente incluso (dati parziali).`,
+    `Analisi storica totale da ${startYear} ad oggi (${yearsSpan === 1 ? '1 anno' : `${yearsSpan} anni`}). Anno corrente incluso (dati parziali).`,
   ];
   if (!hasSnapshot) {
     notes.push('Nessuno snapshot patrimoniale trovato nel periodo.');
