@@ -43,7 +43,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   sum, so a refund raises the category and a reversed salary lowers income.
 - **The previous period is honest or absent**: month → previous month; a closed year → the previous year; **a year
   still running → the SAME months of the previous year** (`previousPeriod(period, now)` returns a custom Jan 1 → end
-  of the anchor month window, named «su gen–ago 2025» — eight months against twelve read as a drop by construction,
+  of the anchor month window, named «su gen–ago 2025», in January «su gennaio 2026» (`monthsFromJanuary` in `period.ts`, which
+  names that window on Dividendi and Analisi too, 2026-12-23) — eight months against twelve read as a drop by construction,
   which is what the old tab's `null` avoided); custom range → `null`. With a null predecessor every delta, the «su
   luglio» clause and the «vs luglio» captions disappear. A zero base is `null`, never `0%`, and a delta is judged
   on the PRINTED figure (`printedDelta`: 0,04% is «invariate»).

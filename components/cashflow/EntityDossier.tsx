@@ -179,6 +179,7 @@ function SubCategoryDeltaRow({ row, isIncome }: { row: EntitySubCategoryDeltaRow
  */
 function YearRow({
   row,
+  nowMonth,
   isIncome,
   historyStartYear,
   subRows,
@@ -187,6 +188,8 @@ function YearRow({
   onToggle,
 }: {
   row: EntityYearRow;
+  /** Today's month, where the partial row's window ends: in January it is one month. */
+  nowMonth: number;
   isIncome: boolean;
   historyStartYear: number;
   /** Per-subcategory decomposition of THIS row's windows; empty at subcategory level. */
@@ -208,7 +211,7 @@ function YearRow({
     // The oldest tracked year has nothing before it to compare with: said, not dashed.
     if (row.delta === null) return <span className="text-muted-foreground">primo anno registrato</span>;
     const pct = row.deltaPercent !== null ? ` (${signedPercent(row.deltaPercent, row.delta)})` : '';
-    const context = row.isPartial ? ` vs ${row.year - 1} stessi mesi` : ` vs ${row.year - 1}`;
+    const context = row.isPartial ? ` vs ${row.year - 1} ${nowMonth === 1 ? 'stesso mese' : 'stessi mesi'}` : ` vs ${row.year - 1}`;
     return (
       <span className={deltaSignClass(row.delta, isIncome)}>
         {signedCurrency(row.delta)}
@@ -355,7 +358,7 @@ export function EntityDossier({ allExpenses, scope, color, period, periodLabel, 
   const showPeriodAverage = runRate.periodMonthlyAverage !== null && period.month === null;
   // The pace is measured on the months lived, and its chip says how many when the period
   // spans more (a running year): «sui primi 9 mesi», never a twelve-month total over nine.
-  const paceCaption = runRate.livedMonths !== null && runRate.livedMonths > 0 && runRate.livedMonths < 12 ? `sui primi ${runRate.livedMonths} mesi` : undefined;
+  const paceCaption = runRate.livedMonths !== null && runRate.livedMonths > 0 && runRate.livedMonths < 12 ? (runRate.livedMonths === 1 ? 'sul primo mese' : `sui primi ${runRate.livedMonths} mesi`) : undefined;
   // A projection that only restates the calendar total says nothing the hero has not.
   const showProjection = runRate.currentYearProjection !== null && Math.round(runRate.currentYearProjection) !== Math.round(runRate.periodTotal);
 
@@ -396,7 +399,7 @@ export function EntityDossier({ allExpenses, scope, color, period, periodLabel, 
       <DossierChip
         label="Media ultimi 12 mesi"
         value={runRate.trailing12MonthlyAverage}
-        caption={runRate.observedMonths < 12 ? `ultimi ${runRate.observedMonths} mesi` : undefined}
+        caption={runRate.observedMonths < 12 ? (runRate.observedMonths === 1 ? 'ultimo mese' : `ultimi ${runRate.observedMonths} mesi`) : undefined}
       />
       {showProjection && runRate.currentYearProjection !== null && (
         <DossierChip label={`Proiezione ${now.year}`} value={runRate.currentYearProjection} caption="al ritmo attuale, calendario incluso" />
@@ -413,6 +416,7 @@ export function EntityDossier({ allExpenses, scope, color, period, periodLabel, 
           <YearRow
             key={row.year}
             row={row}
+            nowMonth={now.month}
             isIncome={isIncome}
             historyStartYear={historyStartYear}
             subRows={subRowsByYear.get(row.year) ?? []}

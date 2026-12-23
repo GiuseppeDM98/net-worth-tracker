@@ -45,3 +45,13 @@ describe('CashflowKpiTrio — the savings caption', () => {
     expect(captionOf(2000, 2600)).toBe('−30,0% · 0,77×');
   });
 });
+
+describe('CashflowKpiTrio — a figure that did not move', () => {
+  it('gives the year before its article, a month none', () => {
+    const captions = (previousLabel: string) =>
+      render(<CashflowKpiTrio totals={summarizePeriodCashflow(rows(2000, 1000))} incomeDelta={0} expensesDelta={5} previousLabel={previousLabel} />).container.textContent;
+    expect(captions('2024')).toContain('come il 2024');
+    expect(captions('2024')).toContain('vs 2024');
+    expect(captions('luglio')).toContain('come luglio');
+  });
+});

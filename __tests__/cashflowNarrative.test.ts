@@ -30,6 +30,7 @@ import {
   scheduledScope,
   buildCashflowVerdict,
   describeCategoryShare,
+  baselineAfter,
   describeComparisonPhrase,
   describeDeficitMonths,
   describeFlowWindow,
@@ -86,6 +87,13 @@ describe('the ytd period in words', () => {
   it('should compare against the same months of the previous year', () => {
     expect(describeComparisonPhrase(YTD, NOW)).toBe('su gen–ago 2025');
     expect(describePreviousPeriodLabel(YTD, NOW)).toBe('gen–ago 2025');
+  });
+
+  it('should name January as one month, never as a range', () => {
+    const january = new Date(2027, 0, 20, 12);
+    const ytd: Period = { kind: 'ytd', year: 2027, throughMonth: 1 };
+    expect(describeComparisonPhrase(ytd, january)).toBe('su gennaio 2026');
+    expect(describePreviousPeriodLabel(ytd, january)).toBe('gennaio 2026');
   });
 
   it('should open the verdict with its own subject', () => {
@@ -810,5 +818,16 @@ describe('describeTrackingClosedAnswers', () => {
     for (const narrative of Object.values(input())) {
       if (narrative) expect(answer(narrative)!.length).toBeLessThanOrEqual(22);
     }
+  });
+});
+
+describe('baselineAfter', () => {
+  it('should give a bare year its article and leave a month, or a stretch of days, without one', () => {
+    expect(baselineAfter('su', '2024')).toBe('sul 2024');
+    expect(baselineAfter('con', '2024')).toBe('con il 2024');
+    expect(baselineAfter('come', '2024')).toBe('come il 2024');
+    expect(baselineAfter('su', 'gen–ago 2025')).toBe('su gen–ago 2025');
+    expect(baselineAfter('con', 'agosto 2025 (primi 14 giorni)')).toBe('con agosto 2025 (primi 14 giorni)');
+    expect(baselineAfter('come', '1–14 ago')).toBe('come 1–14 ago');
   });
 });

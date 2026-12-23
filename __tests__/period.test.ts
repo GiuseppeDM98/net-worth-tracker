@@ -72,7 +72,7 @@ describe('the ytd kind', () => {
   it('should name itself by its months, never by the bare year', () => {
     // «2026» alone is the WHOLE year — a different period, so the label must differ.
     expect(periodLabel({ kind: 'ytd', year: 2026, throughMonth: 8 })).toBe('2026 · gen–ago');
-    expect(periodLabel({ kind: 'ytd', year: 2026, throughMonth: 1 })).toBe('2026 · gen–gen');
+    expect(periodLabel({ kind: 'ytd', year: 2026, throughMonth: 1 })).toBe('2026 · gennaio');
     expect(periodLabel({ kind: 'year', year: 2026 })).toBe('2026');
   });
 
