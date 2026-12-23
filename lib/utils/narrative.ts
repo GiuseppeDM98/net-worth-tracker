@@ -45,7 +45,7 @@ export interface PageVerdictModel {
   restLabel?: string;
   /**
    * The binding clause in one line — at most 90 characters and two figures, written by the
-   * builder, never by a model: drawn under the strip below `desktop:` while the `binding`
+   * builder, never by a model: drawn under the strip, where the verdict is cut, while the `binding`
    * segments it stands for wait behind «Il perché» (The Binding-Clause Rule). The email, the PDF
    * and the Assistente never read it: their sentence is whole.
    */

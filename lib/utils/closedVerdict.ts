@@ -73,6 +73,16 @@ export function composeClosedVerdict(verdict: PageVerdictModel, strip: readonly 
   return { ...verdict, leadLength: 0 };
 }
 
+/**
+ * The cut of a page with no strip, dropped while the whole paragraph fits `LEAD_MAX_CHARS`: there
+ * «Il perché» takes 44px to hide a line or two (owner, 2026-12-23: Dividendi and Centri di Costo).
+ * Called by the builder, on the model it has already cut.
+ */
+export function cutOnlyWhenLong(verdict: PageVerdictModel): PageVerdictModel {
+  if (verdict.leadLength === undefined || plainLength(verdict.sentence) > LEAD_MAX_CHARS) return verdict;
+  return { headline: verdict.headline, tone: verdict.tone, sentence: verdict.sentence };
+}
+
 export type ClosedVerdictViolation =
   | 'cut-cancelled'
   | 'cut-off-boundary'

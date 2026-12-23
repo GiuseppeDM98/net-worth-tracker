@@ -19,6 +19,7 @@
  * `cachedFormatCurrencyEUR` (nbsp before €, four-digit amounts ungrouped).
  */
 
+import { cutOnlyWhenLong } from '@/lib/utils/closedVerdict';
 import { narrativeToText, type Narrative, type NarrativeSegment, type PageVerdictModel } from '@/lib/utils/narrative';
 import type { CostCenterCategorySlice, CostCenterSubCategorySlice } from '@/types/costCenters';
 import { COST_CENTER_SECTION_IDS, type CenterBudgetSummary, type CenterMonthStack, type CenterSummary, type CostCentersSummary } from '@/lib/utils/costCenterSummary';
@@ -127,14 +128,15 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
 }
 
-function dormantClause(summary: CostCentersSummary): Narrative {
+/** What stands still, one clause per kind — each a sentence of its own in the list's verdict. */
+function dormantClauses(summary: CostCentersSummary): Narrative[] {
   const idle = summary.dormant.filter((center) => center.idleDays !== null);
   const never = summary.dormant.filter((center) => center.idleDays === null);
-  const out: Narrative = [];
-  if (idle.length === 1) out.push(prose(`; ${idle[0].center.name} è fermo da `), count(idle[0].idleDays!), prose(' giorni'));
-  else if (idle.length > 1) out.push(prose('; '), count(idle.length), prose(` centri sono fermi da oltre ${DORMANT_THRESHOLD_DAYS} giorni`));
-  if (never.length === 1) out.push(prose(`; ${never[0].center.name} non ha ancora spese`));
-  else if (never.length > 1) out.push(prose('; '), count(never.length), prose(' centri non hanno ancora spese'));
+  const out: Narrative[] = [];
+  if (idle.length === 1) out.push([prose(`${idle[0].center.name} è fermo da `), count(idle[0].idleDays!), prose(' giorni')]);
+  else if (idle.length > 1) out.push([count(idle.length), prose(` centri sono fermi da oltre ${DORMANT_THRESHOLD_DAYS} giorni`)]);
+  if (never.length === 1) out.push([prose(`${never[0].center.name} non ha ancora spese`)]);
+  else if (never.length > 1) out.push([count(never.length), prose(' centri non hanno ancora spese')]);
   return out;
 }
 
@@ -161,15 +163,26 @@ function overClause(center: CenterSummary, now: Date): Narrative {
   ];
 }
 
+/** Opens a sentence: without its subject it starts on the window, which takes the capital a name never gets. */
 function riskClause(center: CenterSummary, now: Date, withSubject: boolean): Narrative {
   const budget = center.budget!;
-  return [
-    prose(withSubject ? `${center.center.name} ${windowIn(budget, now)} arriva a ` : `${windowIn(budget, now)} arriva a `),
-    signed(euro(budget.spent), 'negative'),
-    prose(' su '),
-    figure(euro(budget.amount)),
-    prose(` ${BY_CALENDAR}`),
-  ];
+  const window = windowIn(budget, now);
+  const head = withSubject ? `${center.center.name} ${window}` : capitalize(window);
+  return [prose(`${head} arriva a `), signed(euro(budget.spent), 'negative'), prose(' su '), figure(euro(budget.amount)), prose(` ${BY_CALENDAR}`)];
+}
+
+/** `altro` / `altri`: ceilings the calendar will cross while the one in view, another centre's, is crossed already. */
+type RestKind = 'tetto' | 'tetti' | 'altro' | 'altri' | 'caro' | 'fermo' | 'fermi';
+
+const REST_CEILINGS = { tetti: 'i tetti', tetto: 'il tetto', altri: 'i tetti a rischio', altro: 'un tetto a rischio' } as const;
+
+/** What «Il perché» holds on the list: other centres (the dormant ones among them), the ceilings, the dormant centres. */
+function centersRestLabel(kinds: readonly RestKind[], activeCount: number): string {
+  const has = new Set(kinds);
+  const ceiling = (Object.keys(REST_CEILINGS) as (keyof typeof REST_CEILINGS)[]).find((kind) => has.has(kind));
+  const others = has.has('caro') ? pluralize(activeCount - 1, "l'altro centro", 'gli altri centri') : null;
+  const idle = others ? null : has.has('fermi') ? 'i centri fermi' : has.has('fermo') ? 'il centro fermo' : null;
+  return [others, ceiling ? REST_CEILINGS[ceiling] : null, idle].filter(Boolean).join(' e ');
 }
 
 export function buildCostCentersVerdict(summary: CostCentersSummary, now: Date): PageVerdictModel {
@@ -204,50 +217,76 @@ export function buildCostCentersVerdict(summary: CostCentersSummary, now: Date):
   const { over, atRisk } = summary;
   let headline: string;
   let tone: PageVerdictModel['tone'];
-  let body: Narrative;
+  // On a phone a verdict past 160 characters is its first fact (owner, 2026-12-05 and 2026-12-23); every other fact is a sentence
+  // of its own behind «Il perché» («; » and « e » became «. », at 1440 too). A name is printed
+  // as typed: only the clause that opens on the window takes a capital.
+  let lead: Narrative;
+  const more: { kind: RestKind; clause: Narrative }[] = [];
 
   if (over.length >= 2) {
     headline = `${over.length} centri hanno superato il tetto.`;
     tone = 'negative';
-    body = [...topClause(summary, 'è il più caro'), prose(`; ${joinNames(over.map((c) => c.center.name))} hanno superato il tetto`)];
-    if (atRisk.length > 0) body.push(prose(`, ${joinNames(atRisk.map((c) => c.center.name))} lo ${pluralize(atRisk.length, 'supererà', 'supereranno')} ${BY_CALENDAR}`));
+    lead = topClause(summary, 'è il più caro');
+    const clause: Narrative = [prose(`${joinNames(over.map((c) => c.center.name))} hanno superato il tetto`)];
+    if (atRisk.length > 0) clause.push(prose(`, ${joinNames(atRisk.map((c) => c.center.name))} lo ${pluralize(atRisk.length, 'supererà', 'supereranno')} ${BY_CALENDAR}`));
+    more.push({ kind: 'tetti', clause });
   } else if (over.length === 1) {
     const center = over[0];
     headline = `${center.center.name} ha superato il tetto ${windowOf(center.budget!, now)}.`;
     tone = 'negative';
-    body =
-      center === top
-        ? [...overClause(center, now), prose(', '), ...topClause(summary, 'ed è anche il più caro')]
-        : [...overClause(center, now), prose('; '), ...topClause(summary, 'è il più caro')];
-    if (atRisk.length > 0) body.push(prose(`; ${joinNames(atRisk.map((c) => c.center.name))} lo ${pluralize(atRisk.length, 'supererà', 'supereranno')} ${BY_CALENDAR}`));
+    lead = center === top ? [...overClause(center, now), prose(', '), ...topClause(summary, 'ed è anche il più caro')] : overClause(center, now);
+    if (center !== top) more.push({ kind: 'caro', clause: topClause(summary, 'è il più caro') });
+    // «il suo tetto», never «lo»: the sentence stands alone, and the ceiling named above is another centre's (owner, 2026-12-23).
+    if (atRisk.length > 0) {
+      const willCrossOwn = pluralize(atRisk.length, 'supererà il suo tetto', 'supereranno il loro tetto');
+      more.push({ kind: atRisk.length === 1 ? 'altro' : 'altri', clause: [prose(`${joinNames(atRisk.map((c) => c.center.name))} ${willCrossOwn} ${BY_CALENDAR}`)] });
+    }
   } else if (atRisk.length >= 2) {
     headline = `${atRisk.length} centri supereranno il tetto.`;
     tone = 'warning';
-    body = [...topClause(summary, 'è il più caro'), prose(`; ${joinNames(atRisk.map((c) => c.center.name))} supereranno il tetto ${BY_CALENDAR}`)];
+    lead = topClause(summary, 'è il più caro');
+    more.push({ kind: 'tetti', clause: [prose(`${joinNames(atRisk.map((c) => c.center.name))} supereranno il tetto ${BY_CALENDAR}`)] });
   } else if (atRisk.length === 1) {
     const center = atRisk[0];
     headline = `${center.center.name} supererà il tetto ${windowOf(center.budget!, now)}.`;
     tone = 'warning';
-    body =
-      center === top
-        ? [...topClause(summary, 'è il più caro'), prose(' e '), ...riskClause(center, now, false)]
-        : [...topClause(summary, 'è il più caro'), prose('; '), ...riskClause(center, now, true)];
+    lead = topClause(summary, 'è il più caro');
+    more.push({ kind: 'tetto', clause: riskClause(center, now, center !== top) });
   } else {
     headline = `${top.center.name} è il centro più caro.`;
     tone = 'neutral';
-    body = [...topClause(summary, 'pesa')];
-    if (summary.withBudget > 0) body.push(prose(' e nessun tetto è a rischio'));
+    lead = [...topClause(summary, 'pesa')];
+    if (summary.withBudget > 0) lead.push(prose(' e nessun tetto è a rischio'));
   }
+  for (const clause of dormantClauses(summary)) more.push({ kind: summary.dormant.length === 1 ? 'fermo' : 'fermi', clause });
 
-  return { headline, tone, sentence: [...opening, ...body, ...dormantClause(summary), prose('.')] };
+  const sentence: Narrative = [...opening, ...lead, prose('.')];
+  if (more.length === 0) return { headline, tone, sentence };
+  const leadLength = sentence.length;
+  for (const { clause } of more) sentence.push(prose(' '), ...clause, prose('.'));
+  return cutOnlyWhenLong({ headline, tone, sentence, leadLength, restLabel: centersRestLabel(more.map((part) => part.kind), active.length) });
 }
 
 // ─── The detail's verdict ─────────────────────────────────────────────────────
 
-/** «; in tutto ti è costato 5200 € da marzo 2023» — the lifetime clause that closes every budget sentence. */
-function lifetimeClause(center: CenterSummary, leading = '; '): Narrative {
+/** «; in tutto ti è costato 1000 € da settembre 2024» — the lifetime inside the dormant centre's one sentence. */
+function lifetimeClause(center: CenterSummary): Narrative {
   if (center.total === 0 || !center.firstDate) return [];
-  return [prose(`${leading}in tutto ti è costato `), figure(euro(center.total)), prose(` da ${monthYear(center.firstDate)}`)];
+  return [prose('; in tutto ti è costato '), figure(euro(center.total)), prose(` da ${monthYear(center.firstDate)}`)];
+}
+
+/** « In tutto ti è costato 5200 € da marzo 2023.» — the lifetime as a sentence of its own, or nothing. */
+function lifetimeSentence(center: CenterSummary): Narrative {
+  if (center.total === 0 || !center.firstDate) return [];
+  return [prose(' In tutto ti è costato '), figure(euro(center.total)), prose(` da ${monthYear(center.firstDate)}.`)];
+}
+
+/** A budget verdict closed on its full stop; past 160 characters a phone sends the lifetime behind «Il perché». */
+function withLifetime(headline: string, tone: PageVerdictModel['tone'], body: Narrative, center: CenterSummary): PageVerdictModel {
+  const sentence: Narrative = [...body, prose('.')];
+  const lifetime = lifetimeSentence(center);
+  if (lifetime.length === 0) return { headline, tone, sentence };
+  return cutOnlyWhenLong({ headline, tone, sentence: [...sentence, ...lifetime], leadLength: sentence.length, restLabel: 'il costo di sempre' });
 }
 
 function monthDaysLeftClause(now: Date, midSentence: boolean): Narrative {
@@ -270,23 +309,18 @@ function exceededVerdict(center: CenterSummary, now: Date): PageVerdictModel {
       : budget.crossedOn === calendar.dayOfMonth
         ? [prose('Lo hai superato oggi; ')]
         : [prose('Lo hai superato '), ...dayRef('il', budget.crossedOn), prose('; ')];
-  return {
-    headline: `${name} ha superato il tetto ${windowOf(budget, now)}.`,
-    tone: 'negative',
-    sentence: [
-      ...opening,
-      ...windowOpening(budget, now, opening.length > 0),
-      prose(`hai ${spentVerb(budget)} `),
-      signed(euro(budget.spent), 'negative'),
-      prose(' su '),
-      figure(euro(budget.amount)),
-      prose(', '),
-      signed(euro(budget.overBy), 'negative'),
-      prose(' oltre'),
-      ...lifetimeClause(center),
-      prose('.'),
-    ],
-  };
+  const body: Narrative = [
+    ...opening,
+    ...windowOpening(budget, now, opening.length > 0),
+    prose(`hai ${spentVerb(budget)} `),
+    signed(euro(budget.spent), 'negative'),
+    prose(' su '),
+    figure(euro(budget.amount)),
+    prose(', '),
+    signed(euro(budget.overBy), 'negative'),
+    prose(' oltre'),
+  ];
+  return withLifetime(`${name} ha superato il tetto ${windowOf(budget, now)}.`, 'negative', body, center);
 }
 
 /**
@@ -297,51 +331,41 @@ function riskVerdict(center: CenterSummary, now: Date): PageVerdictModel {
   const budget = center.budget!;
   const opening: Narrative =
     budget.crossedOn !== null ? [prose('Lo superi '), ...dayRef('il', budget.crossedOn), prose(` ${BY_CALENDAR}; `)] : [prose(`Lo superi ${BY_CALENDAR}; `)];
-  return {
-    headline: `${center.center.name} supererà il tetto ${windowOf(budget, now)}.`,
-    tone: 'warning',
-    sentence: [
-      ...opening,
-      ...windowOpening(budget, now, true),
-      prose('hai speso '),
-      figure(euro(budget.spentToDate)),
-      prose(' e ne hai in calendario '),
-      figure(euro(budget.scheduled)),
-      prose(': '),
-      signed(euro(budget.spent), 'negative'),
-      prose(' su '),
-      figure(euro(budget.amount)),
-      prose(', '),
-      signed(euro(budget.overBy), 'negative'),
-      prose(' oltre'),
-      ...lifetimeClause(center),
-      prose('.'),
-    ],
-  };
+  const body: Narrative = [
+    ...opening,
+    ...windowOpening(budget, now, true),
+    prose('hai speso '),
+    figure(euro(budget.spentToDate)),
+    prose(' e ne hai in calendario '),
+    figure(euro(budget.scheduled)),
+    prose(': '),
+    signed(euro(budget.spent), 'negative'),
+    prose(' su '),
+    figure(euro(budget.amount)),
+    prose(', '),
+    signed(euro(budget.overBy), 'negative'),
+    prose(' oltre'),
+  ];
+  return withLifetime(`${center.center.name} supererà il tetto ${windowOf(budget, now)}.`, 'warning', body, center);
 }
 
 function holdingVerdict(center: CenterSummary, now: Date): PageVerdictModel {
   const budget = center.budget!;
   // The share against the calendar («il 32% al 64% dell'anno») is the whole reading of a
   // ceiling that holds: no pace stands behind it, so nothing is said about where it «closes».
-  return {
-    headline: `${center.center.name} resta nel tetto ${windowOf(budget, now)}.`,
-    tone: 'positive',
-    sentence: [
-      ...windowOpening(budget, now, false),
-      prose(`hai ${spentVerb(budget)} `),
-      figure(euro(budget.spent)),
-      prose(' su '),
-      figure(euro(budget.amount)),
-      prose(', '),
-      ...percentWithArticle(budget.usedPct),
-      prose(' '),
-      ...percentWithAt(budget.calendarPct),
-      prose(budget.period === 'monthly' ? ' del mese' : " dell'anno"),
-      ...lifetimeClause(center),
-      prose('.'),
-    ],
-  };
+  const body: Narrative = [
+    ...windowOpening(budget, now, false),
+    prose(`hai ${spentVerb(budget)} `),
+    figure(euro(budget.spent)),
+    prose(' su '),
+    figure(euro(budget.amount)),
+    prose(', '),
+    ...percentWithArticle(budget.usedPct),
+    prose(' '),
+    ...percentWithAt(budget.calendarPct),
+    prose(budget.period === 'monthly' ? ' del mese' : " dell'anno"),
+  ];
+  return withLifetime(`${center.center.name} resta nel tetto ${windowOf(budget, now)}.`, 'positive', body, center);
 }
 
 export function buildCostCenterVerdict(center: CenterSummary, now: Date): PageVerdictModel {

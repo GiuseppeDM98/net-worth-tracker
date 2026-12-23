@@ -22,6 +22,7 @@ npm run perf:build && npm run perf:budget -- --dist=.next-perf # la build del be
 npm run perf:budget -- --write   # abbassa i tetti alla misura di oggi (+2%); non ne alza mai uno
 ```
 
+**Dopo `perf:build` il budget vuole `-- --dist=.next-perf`** (2026-12-23): senza legge `.next`, la build di un altro giorno, e risponde lo stesso — un tetto rosso e due misure «identiche» erano di codice vecchio.
 Le due build non leggono uguale (2026-11-30): `.next` di `npm run build` sta fino a ~0,1 KB gz sopra `.next-perf` sulla
 stessa route (Patrimonio 760,1 contro 760,0, nessun codice nuovo); un rosso di quel decimo solo su `.next` si rilegge su
 `.next-perf` prima di alzare un tetto.

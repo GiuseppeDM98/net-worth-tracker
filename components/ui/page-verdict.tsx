@@ -44,7 +44,8 @@ interface PageVerdictProps {
   /**
    * The verdict's «Il perché», the visit's state in the page's controller
    * (`useMobileSections().collapse(VERDICT_REST_SECTION)`). Without it the whole `sentence` is
-   * printed at every width and `leadLength`, `restLabel` and `bindingLine` are ignored (the Assistente).
+   * printed and `leadLength`, `restLabel` and `bindingLine` are ignored: the Assistente at every width, a page
+   * that cuts on a phone only from `tablet:` (`restOnPhoneOnly`), every page at 1440.
    */
   restCollapse?: TileCollapse;
 }
@@ -70,8 +71,8 @@ const SENTENCE_CLASS = 'text-[14px] leading-[1.6] text-muted-foreground desktop:
  * (DESIGN.md → The First-Screen Rule and Page Verdict): title → axis → first sentence → strip →
  * binding line → scope → «Il perché» → the rest. Below `desktop:` the first sentence stands alone and the rest
  * opens under the button (The Binding-Clause Rule, `splitVerdict`). At 1440 the controller hands
- * the page no `restCollapse` (`useMobileSections` answers `undefined` there), so the branch below
- * renders the one `<p>` of every width; the `desktop:` classes of the split branch keep it right
+ * the page no `restCollapse` (`useMobileSections` answers `undefined` there, and from `tablet:` on a page
+ * that cuts on a phone only), so the first branch below renders the whole sentence in one `<p>`; the `desktop:` classes of the split branch keep it right
  * for a caller that passes `restCollapse` at any width (the strip and the button hidden, the two
  * inline spans reading as the paragraph).
  *
@@ -113,56 +114,63 @@ export function PageVerdict({ verdict, ariaLabel, axis, strip, scope, restCollap
       {axis && <div className="desktop:hidden">{axis}</div>}
       {split === null ? (
         <>
-          <NarrativeText segments={verdict.sentence} className={SENTENCE_CLASS} />
-          {strip}
+          {/* One block, as in the cut below: the strip has its own margin, and the section's gap would add to it. */}
+          <div>
+            <NarrativeText segments={verdict.sentence} className={SENTENCE_CLASS} />
+            {strip}
+          </div>
           {scope && <div className="desktop:hidden">{scope}</div>}
           {scope && <div className="hidden desktop:block">{scope}</div>}
         </>
       ) : (
-        // A `div`, not a `p`: the strip and the button are blocks inside the paragraph's flow.
-        <div className={SENTENCE_CLASS}>
-          {split.lead.length > 0 && (
-            <span>
-              <NarrativeSegments segments={split.lead} />
-            </span>
-          )}
-          {strip}
-          {split.bindingLine && (
-            // The binding clause in one line (The Binding-Clause Rule): outside «Il perché», open or
-            // closed; never at 1440, where the paragraph is whole.
-            <div data-verdict-binding="" className="my-1.5 desktop:hidden">
-              <NarrativeText segments={split.bindingLine} className="text-[13px] leading-[1.45] text-muted-foreground" figureClassName="font-medium" />
-            </div>
-          )}
-          {scope && <div className="desktop:hidden">{scope}</div>}
-          {hasRest && restCollapse && (
-            <button
-              type="button"
-              aria-expanded={restOpen}
-              aria-controls={sectionPanelId(restCollapse.id)}
-              onClick={() => restCollapse.onOpenChange(!restOpen)}
-              className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[13px] font-medium text-foreground active:bg-muted desktop:hidden"
-            >
-              <span>Il perché{split.restLabel ? ` · ${split.restLabel}` : ''}</span>
-              <ChevronDown
-                className={cn('h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-spring', restOpen && 'rotate-180')}
-                aria-hidden="true"
-              />
-            </button>
-          )}
-          {hasRest && restCollapse && (
-            // Inline at 1440 (the paragraph of today); a block under the button on a phone, and
-            // hidden there while closed — the text is in the DOM at every width.
-            <span
-              id={sectionPanelId(restCollapse.id)}
-              data-state={restOpen ? 'open' : 'closed'}
-              className={restOpen ? 'max-desktop:mt-1 max-desktop:block' : 'max-desktop:hidden'}
-            >
-              <NarrativeSegments segments={split.rest} />
-            </span>
-          )}
-          {scope && <div className="hidden desktop:block">{scope}</div>}
-        </div>
+        // A fragment around one `div`, the shape of the branch above: a phone turned on its side goes from one to
+        // the other, and the strip stays the SAME element with the focus on its cell.
+        <>
+          {/* A `div`, not a `p`: the strip and the button are blocks inside the paragraph's flow. */}
+          <div className={SENTENCE_CLASS}>
+            {split.lead.length > 0 && (
+              <span>
+                <NarrativeSegments segments={split.lead} />
+              </span>
+            )}
+            {strip}
+            {split.bindingLine && (
+              // The binding clause in one line (The Binding-Clause Rule): outside «Il perché», open or
+              // closed; never at 1440, where the paragraph is whole.
+              <div data-verdict-binding="" className="my-1.5 desktop:hidden">
+                <NarrativeText segments={split.bindingLine} className="text-[13px] leading-[1.45] text-muted-foreground" figureClassName="font-medium" />
+              </div>
+            )}
+            {scope && <div className="desktop:hidden">{scope}</div>}
+            {hasRest && restCollapse && (
+              <button
+                type="button"
+                aria-expanded={restOpen}
+                aria-controls={sectionPanelId(restCollapse.id)}
+                onClick={() => restCollapse.onOpenChange(!restOpen)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[13px] font-medium text-foreground active:bg-muted desktop:hidden"
+              >
+                <span>Il perché{split.restLabel ? ` · ${split.restLabel}` : ''}</span>
+                <ChevronDown
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-spring', restOpen && 'rotate-180')}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+            {hasRest && restCollapse && (
+              // Inline at 1440 (the paragraph of today); a block under the button on a phone, and
+              // hidden there while closed — the text is in the DOM at every width.
+              <span
+                id={sectionPanelId(restCollapse.id)}
+                data-state={restOpen ? 'open' : 'closed'}
+                className={restOpen ? 'max-desktop:mt-1 max-desktop:block' : 'max-desktop:hidden'}
+              >
+                <NarrativeSegments segments={split.rest} />
+              </span>
+            )}
+            {scope && <div className="hidden desktop:block">{scope}</div>}
+          </div>
+        </>
       )}
     </section>
   );

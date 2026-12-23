@@ -22,10 +22,11 @@ vi.mock('firebase/firestore', () => ({
   deleteField: vi.fn(),
 }));
 
-import { narrativeToText, type Narrative } from '@/lib/utils/narrative';
+import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import type { BudgetAlert, BudgetItem, BudgetRiskSummary } from '@/types/budget';
 import { OVERALL_BUDGET_KEY, type BudgetAllocationValidation } from '@/lib/utils/budgetUtils';
-import { BUDGET_SECTION_IDS, type AnnualBudgetSummary, type CeilingSummary, type IncomeTargetSummary, type SpendingHistory } from '@/lib/utils/budgetSummary';
+import { BUDGET_SECTION_IDS, selectBudgetStrip, type AnnualBudgetSummary, type CeilingSummary, type IncomeTargetSummary, type SpendingHistory } from '@/lib/utils/budgetSummary';
 import {
   buildBudgetVerdict,
   describeAlerts,
@@ -35,6 +36,7 @@ import {
   describeAllocation,
   describeAnnualAside,
   describeAnnualBudgets,
+  describeBudgetBindingLine,
   describeBudgetCounts,
   describeCeiling,
   describeCeilingAside,
@@ -108,6 +110,26 @@ function risk(overrides: Partial<BudgetRiskSummary> = {}): BudgetRiskSummary {
   };
 }
 
+/** 2910 € booked on the 22nd, 1200 € in the calendar: only the calendar crosses the 4000 €, on the 28th. */
+const CROSSED_BY_CALENDAR = ceiling({ spent: 4110, spentToDate: 2910, scheduled: 1200, usedPct: 102.75, exceeded: true, overBy: 110, crossedOn: 28, projection: 5300 });
+
+/** A September on the 14th: 650 € booked, 1300 € still dated after today, under the ceiling. */
+const SEPTEMBER = ceiling({
+  ceiling: 3000,
+  spent: 1950,
+  spentToDate: 650,
+  scheduled: 1300,
+  usedPct: 65,
+  spentToDatePct: 21.67,
+  calendarPct: (14 / 30) * 100,
+  calendar: { dayOfMonth: 14, daysInMonth: 30, daysLeft: 16, canForecast: true },
+  projection: 2693,
+  remaining: 1050,
+  dailyAllowance: 1050 / 16,
+  dailyPace: 650 / 14,
+  sustainablePace: 100,
+});
+
 describe('buildBudgetVerdict', () => {
   it('warns when the pace lands over the ceiling, naming the days left and the overrun', () => {
     const v = buildBudgetVerdict({ ceiling: ceiling(), risk: risk(), hasItems: true, now: NOW });
@@ -140,8 +162,7 @@ describe('buildBudgetVerdict', () => {
   });
 
   it('a crossing that only the scheduled rows produce is in the future tense', () => {
-    const ahead = ceiling({ spent: 4110, spentToDate: 2910, scheduled: 1200, usedPct: 102.75, exceeded: true, overBy: 110, crossedOn: 28, projection: 5300 });
-    const v = buildBudgetVerdict({ ceiling: ahead, risk: risk(), hasItems: true, now: NOW });
+    const v = buildBudgetVerdict({ ceiling: CROSSED_BY_CALENDAR, risk: risk(), hasItems: true, now: NOW });
     expect(v.headline).toBe('Ad agosto supererai il tetto.');
     expect(v.tone).toBe('negative');
     expect(plain(v.sentence)).toBe(
@@ -149,19 +170,75 @@ describe('buildBudgetVerdict', () => {
     );
   });
 
-  // A phone never cuts a Budget verdict (doc/guide/cashflow-budget.md § Composizione mobile): one
-  // sentence that already names the calendar, whole even over the ceiling, where it restates the
-  // two cells.
-  // Seen red on 2026-10-12 with `leadLength` set on the exceeded branch.
-  it('is never cut on a phone, over the ceiling included', () => {
+  // With a ceiling the builder never cuts (doc/guide/cashflow-budget.md § Composizione mobile): the tab's
+  // strip decides (`composeClosedVerdict`), and what goes behind «Il perché» is always named.
+  it('with a ceiling names its rest and marks the calendar, and leaves the cut to the page', () => {
     const over = ceiling({ spent: 4180, spentToDate: 4180, usedPct: 104.5, projection: 5890, remaining: 0, exceeded: true, overBy: 180, crossedOn: 13 });
-    for (const input of [ceiling(), over, ceiling({ spent: 4110, spentToDate: 2910, scheduled: 1200, exceeded: true, overBy: 110, crossedOn: 28 })]) {
+    const early = ceiling({ spent: 210, spentToDate: 210, usedPct: 5.25, projection: null, remaining: 3790, calendar: { dayOfMonth: 2, daysInMonth: 31, daysLeft: 29, canForecast: false } });
+    const cases: [CeilingSummary, string, string | null][] = [
+      [ceiling(), 'il ritmo del mese', null],
+      [over, 'lo sforamento', null],
+      [CROSSED_BY_CALENDAR, 'lo sforamento', ' e hai altri 1200 € in calendario ('],
+      [{ ...over, spentToDate: 4000, scheduled: 180 }, 'lo sforamento', ' e hai altri 180 € in calendario ('],
+      [SEPTEMBER, 'il ritmo del mese', ' e hai altri 1300 € già in calendario ('],
+      [early, 'il mese finora', null],
+    ];
+    for (const [input, label, boundText] of cases) {
       const v = buildBudgetVerdict({ ceiling: input, risk: risk(), hasItems: true, now: NOW });
       expect(v.leadLength).toBeUndefined();
-      expect(v.restLabel).toBeUndefined();
+      expect(v.restLabel).toBe(label);
+      expect(plain(v.sentence.filter((segment) => segment.binding))).toBe(boundText ?? '');
+      // The line exists exactly when a clause is bound.
+      expect(v.bindingLine !== undefined).toBe(boundText !== null);
     }
-    expect(buildBudgetVerdict({ ceiling: null, risk: risk(), hasItems: true, now: NOW }).leadLength).toBeUndefined();
+  });
+
+  // Seen red with a line returned when `scheduled` is 0.
+  it('says the calendar in one line, the day first when only the calendar crosses the ceiling', () => {
+    expect(plain(describeBudgetBindingLine(SEPTEMBER))).toBe('Contati anche 1300 € già in calendario, entro il 30');
+    expect(plain(describeBudgetBindingLine(CROSSED_BY_CALENDAR))).toBe('Lo superi il 28, con 1200 € già in calendario');
+    // Crossed already by what is booked: the day is behind, the line says only what is counted.
+    expect(plain(describeBudgetBindingLine({ ...CROSSED_BY_CALENDAR, crossedOn: 13 }))).toBe('Contati anche 1200 € già in calendario, entro il 31');
+    expect(describeBudgetBindingLine(ceiling())).toBeNull();
+  });
+
+  it('without a ceiling keeps the category most at risk in view and sends the invitation behind «il tetto complessivo»', () => {
+    const v = buildBudgetVerdict({ ceiling: null, risk: risk(), hasItems: true, now: NOW });
+    const { lead, rest, restLabel } = splitVerdict(v);
+    expect(plain(lead)).toMatch(/Ristoranti di più \(\+73 €\)\.$/);
+    expect(plain(rest)).toBe(' Impostane uno nelle impostazioni per leggere il mese nel suo insieme.');
+    expect(restLabel).toBe('il tetto complessivo');
+    // One short sentence stays one: every category in band, and no budget at all.
+    expect(buildBudgetVerdict({ ceiling: null, risk: risk({ atRisk: [] }), hasItems: true, now: NOW }).leadLength).toBeUndefined();
     expect(buildBudgetVerdict({ ceiling: null, risk: risk(), hasItems: false, now: NOW }).leadLength).toBeUndefined();
+  });
+
+  // Seen red with `restLabel` dropped from `buildBudgetVerdict`.
+  it('honours the closed contract with its own strip: whole up to 160 characters, the title and the line past them', () => {
+    const compose = (input: CeilingSummary | null) => {
+      const verdict = buildBudgetVerdict({ ceiling: input, risk: risk(), hasItems: true, now: NOW });
+      const strip = selectBudgetStrip(input);
+      const composed = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(composed, strip)).toEqual([]);
+      return { verdict, composed, length: plain(verdict.sentence)!.length };
+    };
+    const short = compose(ceiling());
+    expect(short.length).toBeLessThanOrEqual(160);
+    expect(short.composed).toBe(short.verdict);
+
+    for (const [input, line] of [
+      [CROSSED_BY_CALENDAR, 'Lo superi il 28, con 1200 € già in calendario'],
+      [SEPTEMBER, 'Contati anche 1300 € già in calendario, entro il 30'],
+    ] as const) {
+      const long = compose(input);
+      expect(long.length).toBeGreaterThan(160);
+      expect(long.composed.leadLength).toBe(0);
+      expect(plain(splitVerdict(long.composed).bindingLine)).toBe(line);
+    }
+
+    const categories = compose(null);
+    expect(categories.composed).toBe(categories.verdict);
+    expect(categories.composed.leadLength).toBeGreaterThan(0);
   });
 
   it('a warning names the day the pace crosses the ceiling', () => {
@@ -429,37 +506,22 @@ describe('dayRef', () => {
 });
 
 describe('speso and in calendario are two figures (The Scheduled-Is-Not-Spent Rule, 2026-09-14)', () => {
-  // The owner's September on the 14th: 656 € booked, 1297 € still dated after today.
-  const september = ceiling({
-    ceiling: 3000,
-    spent: 1953,
-    spentToDate: 656,
-    scheduled: 1297,
-    usedPct: 65.1,
-    spentToDatePct: 21.87,
-    calendarPct: (14 / 30) * 100,
-    calendar: { dayOfMonth: 14, daysInMonth: 30, daysLeft: 16, canForecast: true },
-    projection: 2703,
-    remaining: 1047,
-    dailyAllowance: 1047 / 16,
-    dailyPace: 656 / 14,
-    sustainablePace: 100,
-  });
+  const september = SEPTEMBER;
   const SEPT = new Date(2026, 8, 14, 12);
 
   it('the verdict names both sides and the total they make against the ceiling', () => {
     const v = buildBudgetVerdict({ ceiling: september, risk: risk({ atRisk: [] }), hasItems: true, now: SEPT });
     expect(v.headline).toBe('Il budget di settembre tiene.');
     expect(plain(v.sentence)).toBe(
-      'A 16 giorni dalla fine del mese hai speso 656 € e hai altri 1297 € già in calendario (1953 € su 3000 €, il 65% del tetto): al ritmo attuale chiudi a 2703 €, 297 € sotto.',
+      'A 16 giorni dalla fine del mese hai speso 650 € e hai altri 1300 € già in calendario (1950 € su 3000 €, il 65% del tetto): al ritmo attuale chiudi a 2693 €, 307 € sotto.',
     );
   });
 
   it('an exceeded ceiling keeps the two sides apart too', () => {
-    const over = { ...september, spent: 3153, scheduled: 2497, usedPct: 105.1, exceeded: true, overBy: 153, crossedOn: 12, projection: 3903 };
+    const over = { ...september, spent: 3150, scheduled: 2500, usedPct: 105, exceeded: true, overBy: 150, crossedOn: 12, projection: 3893 };
     const v = buildBudgetVerdict({ ceiling: over, risk: risk(), hasItems: true, now: SEPT });
     expect(plain(v.sentence)).toBe(
-      'Lo hai superato il 12; a 16 giorni dalla fine del mese hai speso 656 € e hai altri 2497 € in calendario (3153 € su 3000 €), 153 € oltre, e al ritmo attuale chiudi a 3903 €.',
+      'Lo hai superato il 12; a 16 giorni dalla fine del mese hai speso 650 € e hai altri 2500 € in calendario (3150 € su 3000 €), 150 € oltre, e al ritmo attuale chiudi a 3893 €.',
     );
   });
 

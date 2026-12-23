@@ -358,7 +358,9 @@ holds it): how it was learned is `git log`'s.
   strip)` — never the builder, never on an empty state's instruction —, the builder's test asserts
   `closedVerdictViolations` empty, and a new `export function build<Page>Verdict` joins `CONTRACT_CHECKED` or, with its
   reason, `CONTRACT_EXEMPT` in `__tests__/closedVerdictRegistry.test.ts`, or the suite is red. Wired page by page: the
-  builders still in `CONTRACT_PENDING`, which only shrinks, keep their own cut. The rule: DESIGN.md → The Binding-Clause Rule.
+  builders still in `CONTRACT_PENDING`, which only shrinks, keep their own cut. With no strip the builder cuts, and
+  Dividendi's and Centri di Costo's pass their model through `cutOnlyWhenLong` (whole up to 160 characters); a page that
+  cuts on a phone only passes `restOnPhoneOnly` to `useMobileSections`. The rule: DESIGN.md → The Binding-Clause Rule.
 - **Declare N fixed hook instances with `enabled: false` for the inactive ones — never loop over hooks.**
 - **Yahoo module asymmetry** — funds `topHoldings` → `sectorWeightings`, stocks `assetProfile` → `sector`, the two
   maps in `lib/constants/exposureSectors.ts`, two MODULES of one per-ticker document since 2026-09-28:

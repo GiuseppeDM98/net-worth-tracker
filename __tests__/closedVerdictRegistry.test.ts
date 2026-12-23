@@ -19,6 +19,10 @@ const CONTRACT_CHECKED: Record<string, string> = {
   'lib/utils/overviewNarrative.ts#buildOverviewVerdict': 'overviewNarrative.test.ts',
   'lib/utils/patrimonioNarrative.ts#buildPatrimonioVerdict': 'patrimonioNarrative.test.ts',
   'lib/utils/allocazioneNarrative.ts#buildAllocazioneVerdict': 'allocazioneNarrative.test.ts',
+  'lib/utils/budgetNarrative.ts#buildBudgetVerdict': 'budgetNarrative.test.ts',
+  'lib/utils/dividendiNarrative.ts#buildDividendiVerdict': 'dividendiNarrative.test.ts',
+  'lib/utils/costCenterNarrative.ts#buildCostCentersVerdict': 'costCenterNarrative.test.ts',
+  'lib/utils/costCenterNarrative.ts#buildCostCenterVerdict': 'costCenterNarrative.test.ts',
 };
 
 /** A verdict no composed page draws: key → why the phone's contract does not bind it. */
@@ -36,10 +40,6 @@ const CONTRACT_EXEMPT: Record<string, string> = {
 
 /** Not yet decided: key → the spec of this series that checks or exempts it. Emptied, then deleted, by the last spec of the verdicts. */
 const CONTRACT_PENDING: Record<string, string> = {
-  'lib/utils/budgetNarrative.ts#buildBudgetVerdict': 'ESP-18',
-  'lib/utils/dividendiNarrative.ts#buildDividendiVerdict': 'ESP-18',
-  'lib/utils/costCenterNarrative.ts#buildCostCentersVerdict': 'ESP-18',
-  'lib/utils/costCenterNarrative.ts#buildCostCenterVerdict': 'ESP-18',
   'lib/utils/goalsNarrative.ts#buildGoalsVerdict': 'ESP-19',
   'lib/utils/pensionNarrative.ts#buildPensionVerdict': 'ESP-19',
   'lib/utils/pensionNarrative.ts#buildPensionLoadErrorVerdict': 'ESP-19',
@@ -58,7 +58,7 @@ const CONTRACT_PENDING: Record<string, string> = {
 };
 
 /** How many builders may still be pending: each spec that checks or exempts builders lowers it by their number; it goes with the list. */
-const PENDING_CEILING = 19;
+const PENDING_CEILING = 15;
 
 function listSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

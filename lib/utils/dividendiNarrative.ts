@@ -19,6 +19,7 @@
  * `cachedFormatCurrencyEUR` (no-break space before €, four-digit amounts ungrouped).
  */
 
+import { cutOnlyWhenLong } from '@/lib/utils/closedVerdict';
 import { narrativeToText, type Narrative, type NarrativeSegment, type PageVerdictModel, type VerdictTone } from '@/lib/utils/narrative';
 import type {
   CoverageMonth,
@@ -224,15 +225,12 @@ function comparisonClause(comparison: DividendNetComparison, label: string | nul
 }
 
 /**
- * ". Il prossimo pagamento è ENI il 15 settembre." — or nothing. «Pagamento», never «stacco»: the
- * date printed is `paymentDate`, and the ex-date comes days before it (2026-12-16).
+ * « Il prossimo pagamento è ENI il 15 settembre.» — a sentence of its own, or nothing. «Pagamento»,
+ * never «stacco»: the date printed is `paymentDate`, and the ex-date comes days before it (2026-12-16).
  */
-function nextPaymentClause(next: UpcomingPayment | null, now: Date): Narrative {
+function nextPaymentSentence(next: UpcomingPayment | null, now: Date): Narrative {
   if (!next) return [];
-  return [
-    prose(`. Il prossimo pagamento è ${next.assetTicker || next.assetName} il `),
-    figure(dayAndMonth(next.paymentDate, now)),
-  ];
+  return [prose(` Il prossimo pagamento è ${next.assetTicker || next.assetName} il `), figure(dayAndMonth(next.paymentDate, now)), prose('.')];
 }
 
 /**
@@ -246,17 +244,15 @@ export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdict
   // Below zero: what the rateos cost beyond the income, then what is coming. No comparison — a
   // percentage against a positive window would read as a fall — and no yield clause.
   if (input.summary.net < 0) {
-    return {
-      headline,
-      tone,
-      sentence: [
-        prose(`${capitalise(subject.inPeriod)} hai pagato `),
-        figure(euro(input.summary.net)),
-        prose(' netti di ratei più di quanto hai incassato'),
-        ...nextPaymentClause(input.next, input.now),
-        prose('.'),
-      ],
-    };
+    const sentence: Narrative = [
+      prose(`${capitalise(subject.inPeriod)} hai pagato `),
+      figure(euro(input.summary.net)),
+      prose(' netti di ratei più di quanto hai incassato'),
+      prose('.'),
+    ];
+    const next = nextPaymentSentence(input.next, input.now);
+    if (next.length === 0) return { headline, tone, sentence };
+    return cutOnlyWhenLong({ headline, tone, sentence: [...sentence, ...next], leadLength: sentence.length, restLabel: 'il prossimo pagamento' });
   }
 
   // Nothing received: the sentence is about what is coming, not about a zero.
@@ -308,27 +304,33 @@ export function buildDividendiVerdict(input: DividendiVerdictInput): PageVerdict
       prose(` ${pluralize(input.payerCount, 'strumento', 'strumenti')}`),
     );
   }
-  // The yield is NOT on the period axis: it is TTM on the instruments still held that have a
-  // cost basis (the Rendimento tile's window). Until 2026-09-14 the clause read «; rendono
-  // l'1,3% lordo sul costo» right after «da 3 strumenti» — the same figure in all four periods,
-  // on a different population, with nothing saying so. It now names both.
-  if (input.yieldSummary?.yocGross != null) {
-    const coverage = input.yieldSummary.coverage;
+  // On a phone a verdict past 160 characters is this first sentence (owner, 2026-12-05 and 2026-12-23): the yield — TTM on the
+  // instruments still held that have a cost basis, another axis and another population, named as
+  // such since 2026-09-14 — and the next payment are sentences of their own behind «Il perché»
+  // («; i 7 strumenti» became «. I 7 strumenti», at 1440 too).
+  sentence.push(prose('.'));
+  const leadLength = sentence.length;
+
+  const hasYield = input.yieldSummary?.yocGross != null;
+  if (hasYield) {
+    const coverage = input.yieldSummary!.coverage;
     if (coverage === 1) {
-      sentence.push(prose('; l’unico strumento con costo medio rende '));
+      sentence.push(prose(' L’unico strumento con costo medio rende '));
     } else {
-      sentence.push(prose(`; ${pluralArticleFor(coverage)} `), figure(String(coverage)), prose(' strumenti con costo medio rendono '));
+      sentence.push(prose(` ${capitalise(pluralArticleFor(coverage))} `), figure(String(coverage)), prose(' strumenti con costo medio rendono '));
     }
     sentence.push(
-      ...percentWithArticle(input.yieldSummary.yocGross, 1),
+      ...percentWithArticle(input.yieldSummary!.yocGross!, 1),
       prose(' lordo sul costo negli ultimi '),
       figure(String(TRAILING_MONTHS)),
-      prose(' mesi'),
+      prose(' mesi.'),
     );
   }
-  sentence.push(...nextPaymentClause(input.next, input.now), prose('.'));
+  sentence.push(...nextPaymentSentence(input.next, input.now));
 
-  return { headline, tone, sentence };
+  if (sentence.length === leadLength) return { headline, tone, sentence };
+  const restLabel = hasYield && input.next ? 'il rendimento sul costo e il prossimo pagamento' : hasYield ? 'il rendimento sul costo' : 'il prossimo pagamento';
+  return cutOnlyWhenLong({ headline, tone, sentence, leadLength, restLabel });
 }
 
 // ─── Tile readings ────────────────────────────────────────────────────────────

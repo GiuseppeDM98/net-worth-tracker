@@ -30,6 +30,7 @@
 import { useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
 import type { TileCollapse } from '@/components/ui/tile';
 import { useCompactLayout } from '@/lib/hooks/useCompactLayout';
+import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import {
   mobileSectionsKey,
   nextSectionsForAll,
@@ -56,7 +57,7 @@ export interface SectionSpec {
 export interface MobileSections {
   /** Below `desktop:`. When false every method is inert and `collapse()` is `undefined`. */
   compact: boolean;
-  /** The `TileCollapse` of a row, or of the verdict's rest (the visit's, never remembered); `undefined` at 1440 and for an unknown id. */
+  /** The `TileCollapse` of a row, or of the verdict's rest (the visit's, never remembered); `undefined` at 1440, for an unknown id, and for a `restOnPhoneOnly` rest from 768. */
   collapse(id: string): TileCollapse | undefined;
   /**
    * Opens a row, scrolls it into view and puts the focus on its trigger — what a strip cell does.
@@ -93,6 +94,12 @@ export interface UseMobileSectionsOptions {
   defaultOpen?: readonly string[];
   /** The id of the verdict's «Il perché»; `<prefisso>-perche` where two verdicts share a DOM. */
   restId?: string;
+  /**
+   * The verdict is cut below `tablet:` only: from 768 `collapse(restId)` is `undefined` and the
+   * sentence is whole, two or three lines that «Il perché» would not shorten (owner, 2026-12-23: Budget,
+   * Dividendi, Centri di Costo). The rows are closed on a tablet as everywhere.
+   */
+  restOnPhoneOnly?: boolean;
 }
 
 type SetIds = Dispatch<SetStateAction<ReadonlySet<string>>>;
@@ -104,6 +111,9 @@ interface CachedRow {
   defaults: readonly string[];
   restId: string;
 }
+
+/** The query of Tailwind's `max-tablet:`, for a rest that only a phone cuts (`restOnPhoneOnly`). */
+const PHONE_QUERY = '(width < 768px)';
 
 const getServerSnapshot = () => null;
 const NO_DEFAULTS: readonly string[] = [];
@@ -188,8 +198,10 @@ export function useMobileSections({
   sections,
   defaultOpen = NO_DEFAULTS,
   restId = VERDICT_REST_SECTION,
+  restOnPhoneOnly = false,
 }: UseMobileSectionsOptions): MobileSections {
   const compact = useCompactLayout();
+  const phone = useMediaQuery(PHONE_QUERY);
   const key = mobileSectionsKey(route, tab);
   // The raw string is the snapshot (stable between reads); the parse is this render's.
   const raw = useSyncExternalStore(subscribeStoredSections, () => readStoredSections(key), getServerSnapshot);
@@ -219,7 +231,8 @@ export function useMobileSections({
     restRow.id === restId && restRow.open === restOpen ? restRow : { id: restId, open: restOpen, mounted: true, failed: false, onOpenChange: setRestOpen };
   if (rest !== restRow) setRestRow(rest);
 
-  const collapse = (id: string): TileCollapse | undefined => (!compact ? undefined : id === restId ? rest : current.get(id)?.collapse);
+  const restCollapse = restOnPhoneOnly && !phone ? undefined : rest;
+  const collapse = (id: string): TileCollapse | undefined => (!compact ? undefined : id === restId ? restCollapse : current.get(id)?.collapse);
 
   // `reveal` closes over nothing that changes on a tap (not `open`, not the cache): a page hands it
   // to its strip as `onOpen`, and a handler reborn on every tap would re-render the verdict and the

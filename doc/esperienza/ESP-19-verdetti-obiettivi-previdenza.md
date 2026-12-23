@@ -3,6 +3,16 @@
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-16 (`composeClosedVerdict`, the
 > registry). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 5; decisions 18, 25, 61, 133.
 
+> **Two rules born after this spec bind it** (owner, 2026-12-23, decisions 158 and 159 of the index: «valgono le stesse regole a meno
+> che la spec non dica cose diverse»): a paragraph of at most 160 characters stays whole (`cutOnlyWhenLong`,
+> `lib/utils/closedVerdict.ts`), and the cut exists below 768 only (`restOnPhoneOnly`, `useMobileSections`), because «Il perché»
+> takes 44px. They bind the models with NO strip: Obiettivi, and Previdenza with two contributors or more. One contributor is where the
+> spec says otherwise: the title alone (`leadLength: 0`) beside its three cells, so its model never passes through `cutOnlyWhenLong`
+> (it would drop the cut and the label) and its controller keeps the tablet's cut (`restOnPhoneOnly` true only without a strip). The
+> spec's samples follow the rules: count U1's and X1's (one within 160 characters is asserted whole, or takes longer names), and § 7 C
+> photographs 1024 with the sentence whole. Read criteria 2 and 3 and the code of § 4.1 and § 4.2 WITH these two additions: written before
+> them, that code calls neither.
+
 ## 1. The problem today (evidence on the code)
 
 - **Obiettivi's verdict is one sentence with a clause per goal, whole on a phone.** `lib/utils/goalsNarrative.ts ›
@@ -276,7 +286,7 @@ Implementa la spec così com'è scritta, nell'ordine: Obiettivi (§ 4.1; U1, X1)
 U2, X2), il registro (U3), poi il censimento e `npm run mobile:budget -- --tighten`, i due budget
 verdi, i documenti del § 9 e la riga 19 di doc/esperienza/README.md § 6 a `merged`. OGNI test nuovo
 del § 6 va visto rosso con la sua mutazione prima di tenerlo. Il codice del § 4 è già scritto nella
-spec: copialo. I dati di X1 e di X2 si piantano nell'emulatore con nomi e cifre inventati, mai dal
+spec: copialo, con le due aggiunte della nota in testa. I dati di X1 e di X2 si piantano nell'emulatore con nomi e cifre inventati, mai dal
 mirror. Le suite E2E e la catena build → serve → censimento si lanciano headless, con `corsa.mjs`
 (WORKFLOW.md § 2); `perf:serve` si ferma prima di ogni `perf:build`.
 

@@ -8,10 +8,11 @@
  * says so — the Off-Axis Tile Rule).
  *
  *   Below desktop:    ONE sequence, the desktop DOM (DESIGN.md → The First-Screen Rule;
- *                     composed since 2026-10-12): verdict (one sentence, never cut — no
- *                     `leadLength`) → the strip of two, «Fine mese» and «Restano» / «Oltre» /
+ *                     composed since 2026-10-12): verdict (its sentence only when it
+ *                     carries a figure the strip does not print and fits 160 characters, else
+ *                     behind «Il perché», the calendar in one line; whole from 768) → the strip of two, «Fine mese» and «Restano» / «Oltre» /
  *                     «Supererai», the Tetto's KPIs lifted (The Risk-vs-Fact Rule in the strip;
- *                     «Supererai» opens the verdict, which names the day) → [Aggiungi budget ·
+ *                     «Supererai» opens the verdict's sentence, which names the day) → [Aggiungi budget ·
  *                     impostazioni] → Tetto del mese, open → «Il resto della pagina» → Categorie a
  *                     rischio, Avvisi, Budget annuali, Per categoria as closed rows → the yearly
  *                     review's invite (4 January – end of February; never a row) → Impostazioni.
@@ -105,6 +106,8 @@ import {
 } from '@/lib/utils/tabletComposition';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { splitVerdict } from '@/lib/utils/narrative';
 import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarrative';
 import { BUDGET_SKELETON_CELLS } from '@/lib/constants/cashflowTabSkeletons';
 import { cn } from '@/lib/utils';
@@ -254,7 +257,7 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
   const hasCeiling = ceiling !== null;
   const hasAnnual = annual.rows.length > 0;
   const budgetSections = useMemo(() => resolveBudgetSections({ hasCeiling, hasItems, hasAnnual }), [hasCeiling, hasItems, hasAnnual]);
-  const sections = useMobileSections({ route: 'cashflow', tab: 'budget', sections: budgetSections, restId: BUDGET_REST_ID });
+  const sections = useMobileSections({ route: 'cashflow', tab: 'budget', sections: budgetSections, restId: BUDGET_REST_ID, restOnPhoneOnly: true });
   // At 768 the same rows on two columns; on a tablet in landscape the index beside the verdict and
   // THE tile (lib/utils/tabletComposition.ts). The specs ARE the DOM's rows.
   const stageRef = useTabletStage();
@@ -327,10 +330,13 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
   const addButtonLabel = isDemo ? 'Aggiungi budget — non disponibile in modalità demo' : 'Aggiungi budget';
 
   // ─── The phone composition (2026-10-12) ───────────────────────────────────────────
-  // The strip is two KPIs of the Tetto, lifted whole; «Supererai» opens no row but puts the focus
-  // on the verdict (it names the day; 2026-10-12), which the controller does not know: its words
-  // come from here.
+  // The strip is two KPIs of the Tetto, lifted whole; «Supererai» opens no row but the
+  // verdict's sentence (it names the day), which the controller does not know: its words come
+  // from here.
   const strip = selectBudgetStrip(ceiling);
+  const closedVerdict = composeClosedVerdict(verdict, strip);
+  const restCollapse = sections.collapse(BUDGET_REST_ID);
+  const hasRest = restCollapse !== undefined && splitVerdict(closedVerdict).rest.length > 0;
   const tettoLifted = liftedBlocks(strip, BUDGET_SECTION_IDS.tetto).filter(isTettoLiftedBlock);
   const closedAsides = describeBudgetClosedAsides(budget.alertsEnabled);
   // What the closed rows answer in the landscape index, from the figures the tiles already hold.
@@ -342,9 +348,12 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
     validation: budget.validation,
     monthlyExpenseCount,
   });
-  const stripEyebrows = { ...sections.eyebrows, [VERDICT_REST_SECTION]: 'il verdetto' };
+  const stripEyebrows = { ...sections.eyebrows, [VERDICT_REST_SECTION]: hasRest ? 'il perché' : 'il verdetto' };
   const handleStripOpen = (section: string) => {
     if (section === VERDICT_REST_SECTION) {
+      // «Supererai»: the day is in the sentence — behind «Il perché» when a phone holds it there.
+      // Open already or not, the focus lands on the verdict: a second tap is never a tap on nothing.
+      if (hasRest) restCollapse?.onOpenChange(true);
       document.getElementById(BUDGET_VERDICT_ID)?.focus({ preventScroll: true });
       return;
     }
@@ -387,13 +396,13 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
       {/* The verdict's box holds the verdict and, below desktop, the add row under it: in
           landscape the two are the left column's top, never a loose cell of the stage. */}
       <div data-stage="verdict" className={cn('space-y-4', hasItems && VERDICT_CELL_CLASS)}>
-      {/* ── Verdict (one sentence, never cut: no `leadLength`); the box takes the focus from «Supererai» ── */}
+      {/* ── Verdict (composed with the strip: `composeClosedVerdict`); the box takes the focus from «Supererai» ── */}
       <div id={BUDGET_VERDICT_ID} tabIndex={-1} className="pt-1 outline-none">
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sul budget"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
-          restCollapse={sections.collapse(BUDGET_REST_ID)}
+          restCollapse={restCollapse}
         />
       </div>
 

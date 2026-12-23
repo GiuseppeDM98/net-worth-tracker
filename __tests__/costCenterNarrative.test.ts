@@ -16,6 +16,7 @@ vi.mock('firebase/firestore', () => ({
 import type { Expense } from '@/types/expenses';
 import type { CostCenter } from '@/types/costCenters';
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
+import { closedVerdictViolations } from '@/lib/utils/closedVerdict';
 import { COST_CENTER_SECTION_IDS, summarizeCenter, summarizeCostCenters, buildCenterMonthStack } from '@/lib/utils/costCenterSummary';
 import { buildCategoryComposition, buildSubCategoryComposition } from '@/lib/utils/costCenterUtils';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
@@ -149,23 +150,103 @@ describe('buildCostCentersVerdict', () => {
     expect(v.headline).toBe('Automobile supererà il tetto di agosto.');
     expect(v.tone).toBe('warning');
     expect(plain(v.sentence)).toBe(
-      '3 centri attivi per 10.300 € in totale: Automobile è il più caro (5200 €, il 50%) e ad agosto arriva a 260 € su 250 € con le spese già in calendario; Bici è fermo da 120 giorni.',
+      '3 centri attivi per 10.300 € in totale: Automobile è il più caro (5200 €, il 50%). Ad agosto arriva a 260 € su 250 € con le spese già in calendario. Bici è fermo da 120 giorni.',
     );
   });
 
-  // A phone never cuts these verdicts (since 2026-10-12): no strip (doc/guide/centri-di-costo.md), and «con le
-  // spese già in calendario» stays visible because nothing is hidden — even where the sentence has
-  // two («Nessuna spesa nei centri di costo.», `HOW_TO_LINK`). The closed rows speak in words.
-  // Seen red on 2026-10-12 with `leadLength` set half-way through the list's sentence.
-  it('is never cut on a phone, list and detail alike, and its closed rows speak in words', () => {
-    for (const v of [buildCostCentersVerdict(list(), NOW), buildCostCentersVerdict(list({ auto: { budgetAmount: undefined, budgetPeriod: undefined }, bici: { archivedAt: day('2026-05-01') } }), NOW)]) {
-      expect(v.leadLength).toBeUndefined();
-      expect(splitVerdict(v).rest).toEqual([]);
+  // No strip (doc/guide/centri-di-costo.md § Composizione mobile): past 160 characters a phone keeps the first
+  // fact, and names what waits behind «Il perché»; «con le spese già in calendario» travels with its figure, so
+  // nothing is `binding`. Seen red with every clause capitalised («Bici» for a centre typed «bici»).
+  it('closes its first sentence on the first fact and names the rest by what it holds', () => {
+    const cut = (summary: ReturnType<typeof list>) => {
+      const v = buildCostCentersVerdict(summary, NOW);
+      expect(closedVerdictViolations(v, [])).toEqual([]);
       expect(v.sentence.some((segment) => segment.binding)).toBe(false);
-    }
-    const detail = buildCostCenterVerdict(summarizeCenter(center({ budgetAmount: 250, budgetPeriod: 'monthly' }), AUTO_ROWS, NOW), NOW);
-    expect(detail.leadLength).toBeUndefined();
-    expect(splitVerdict(detail).rest).toEqual([]);
+      const { lead, rest, restLabel } = splitVerdict(v);
+      return { lead: plain(lead), rest: plain(rest), restLabel };
+    };
+    const OPENING = '3 centri attivi per 10.300 € in totale: ';
+    const TOP = `${OPENING}Automobile è il più caro (5200 €, il 50%).`;
+    const IDLE = ' Bici è fermo da 120 giorni.';
+    const CASA_AT_RISK = { casa: { budgetAmount: 2700, budgetPeriod: 'annual' as const } };
+
+    // One at risk, the most expensive or not.
+    expect(cut(list())).toEqual({ lead: TOP, rest: ` Ad agosto arriva a 260 € su 250 € con le spese già in calendario.${IDLE}`, restLabel: 'il tetto e il centro fermo' });
+    expect(cut(list({ auto: { budgetAmount: undefined, budgetPeriod: undefined }, ...CASA_AT_RISK }, [], CASA_ROWS_WITH_INSTALMENT))).toEqual({
+      lead: TOP,
+      rest: ` Casa al mare nel 2026 arriva a 2950 € su 2700 € con le spese già in calendario.${IDLE}`,
+      restLabel: 'il tetto e il centro fermo',
+    });
+    const LONG_NAME = { name: 'Automobile di famiglia usata' };
+    const NO_IDLE = { bici: { archivedAt: day('2026-05-01') } };
+    expect(cut(list({ auto: LONG_NAME, ...NO_IDLE })).restLabel).toBe('il tetto');
+    // Within 160 characters the paragraph stays whole: the button would take more than it hides (owner, 2026-12-23).
+    expect(cut(list(NO_IDLE))).toMatchObject({ rest: '', restLabel: null });
+    // Two at risk.
+    expect(cut(list(CASA_AT_RISK, [], CASA_ROWS_WITH_INSTALMENT))).toEqual({
+      lead: TOP,
+      rest: ` Automobile e Casa al mare supereranno il tetto con le spese già in calendario.${IDLE}`,
+      restLabel: 'i tetti e il centro fermo',
+    });
+    expect(cut(list({ auto: LONG_NAME, ...CASA_AT_RISK, ...NO_IDLE }, [], CASA_ROWS_WITH_INSTALMENT)).restLabel).toBe('i tetti');
+    // One over: the most expensive (alone in the lead), or another (the most expensive goes behind).
+    expect(cut(list({ auto: { budgetAmount: 200 } }))).toEqual({
+      lead: `${OPENING}Automobile è a 260 € su 200 € ad agosto, 60 € oltre, ed è anche il più caro (5200 €, il 50%).`,
+      rest: IDLE,
+      restLabel: 'il centro fermo',
+    });
+    expect(cut(list({ casa: { budgetAmount: 2500, budgetPeriod: 'annual' } }))).toEqual({
+      lead: `${OPENING}Casa al mare è a 2650 € su 2500 € nel 2026, 150 € oltre.`,
+      rest: ` Automobile è il più caro (5200 €, il 50%). Automobile supererà il suo tetto con le spese già in calendario.${IDLE}`,
+      restLabel: 'gli altri centri e un tetto a rischio',
+    });
+    // Nobody else at risk; two others at risk.
+    const CASA_OVER = { casa: { budgetAmount: 2500, budgetPeriod: 'annual' as const } };
+    expect(cut(list({ auto: { name: 'Automobile di famiglia', budgetAmount: undefined, budgetPeriod: undefined }, ...CASA_OVER })).restLabel).toBe('gli altri centri');
+    // Two centres in all: behind the tap there is one other.
+    const pair = cut(list({ auto: { name: 'Automobile di famiglia' }, ...CASA_OVER, ...NO_IDLE }));
+    expect(pair.restLabel).toBe("l'altro centro e un tetto a rischio");
+    const orto = { center: center({ id: 'orto', name: 'Orto', budgetAmount: 150, budgetPeriod: 'annual' }), expenses: [expense({ date: day('2026-08-03'), amount: -100 }), expense({ date: day('2026-11-03'), amount: -100 })] };
+    const two = cut(list(CASA_OVER, [orto]));
+    expect(two.rest).toContain(' Automobile e Orto supereranno il loro tetto con le spese già in calendario.');
+    expect(two.restLabel).toBe('gli altri centri e i tetti a rischio');
+    // The one over is the most expensive too: what is behind is ANOTHER centre's ceiling, never «il tetto».
+    expect(cut(list({ auto: { budgetAmount: 200 } }, [orto]))).toMatchObject({
+      rest: ` Orto supererà il suo tetto con le spese già in calendario.${IDLE}`,
+      restLabel: 'un tetto a rischio e il centro fermo',
+    });
+    // Two over.
+    expect(cut(list({ auto: { budgetAmount: 200 }, casa: { budgetAmount: 2500, budgetPeriod: 'annual' } }))).toEqual({
+      lead: TOP,
+      rest: ` Automobile e Casa al mare hanno superato il tetto.${IDLE}`,
+      restLabel: 'i tetti e il centro fermo',
+    });
+    // Two over and a third at risk; two idle and two never used, each kind a sentence of its own.
+    const extra = (id: string, name: string, expenses: Expense[], partial: Partial<CostCenter> = {}) => ({ center: center({ id, name, ...partial }), expenses });
+    const crowded = list({ auto: { budgetAmount: 200 }, casa: { budgetAmount: 2500, budgetPeriod: 'annual' } }, [
+      extra('orto', 'Orto', [expense({ date: day('2026-08-03'), amount: -100 }), expense({ date: day('2026-11-03'), amount: -100 })], { budgetAmount: 150, budgetPeriod: 'annual' }),
+      extra('barca', 'Barca', [expense({ date: day('2025-05-03'), amount: -50 })]),
+      extra('uno', 'Uno', []),
+      extra('due', 'Due', []),
+    ]);
+    const many = cut(crowded);
+    expect(many.rest).toBe(
+      ' Automobile e Casa al mare hanno superato il tetto, Orto lo supererà con le spese già in calendario. 2 centri sono fermi da oltre 90 giorni. 2 centri non hanno ancora spese.',
+    );
+    expect(many.restLabel).toBe('i tetti e i centri fermi');
+    // Every ceiling holds; a name keeps the case it was typed in, even opening a sentence.
+    expect(cut(list({ auto: { budgetAmount: 800 }, bici: { name: 'bici da corsa con il cambio elettronico' } }))).toEqual({
+      lead: `${OPENING}Automobile pesa 5200 € (il 50%) e nessun tetto è a rischio.`,
+      rest: ' bici da corsa con il cambio elettronico è fermo da 120 giorni.',
+      restLabel: 'il centro fermo',
+    });
+    // No second fact, no cut.
+    const alone = buildCostCentersVerdict(list({ auto: { budgetAmount: undefined, budgetPeriod: undefined }, bici: { archivedAt: day('2026-05-01') } }), NOW);
+    expect(alone.leadLength).toBeUndefined();
+    expect(closedVerdictViolations(alone, [])).toEqual([]);
+  });
+
+  it('speaks in words on its closed rows', () => {
     expect(CENTRI_CLOSED_ASIDE).toBe(plain(CENTRI_ASIDE));
     expect(DORMIENTI_CLOSED_ASIDE).toBe('senza spese da tempo');
     expect(CATEGORIE_CLOSED_ASIDE).toBe('in totale');
@@ -185,7 +266,7 @@ describe('buildCostCentersVerdict', () => {
     expect(v.headline).toBe('Automobile ha superato il tetto di agosto.');
     expect(v.tone).toBe('negative');
     expect(plain(v.sentence)).toBe(
-      '3 centri attivi per 10.300 € in totale: Automobile è a 260 € su 200 € ad agosto, 60 € oltre, ed è anche il più caro (5200 €, il 50%); Bici è fermo da 120 giorni.',
+      '3 centri attivi per 10.300 € in totale: Automobile è a 260 € su 200 € ad agosto, 60 € oltre, ed è anche il più caro (5200 €, il 50%). Bici è fermo da 120 giorni.',
     );
   });
 
@@ -193,7 +274,7 @@ describe('buildCostCentersVerdict', () => {
     const v = buildCostCentersVerdict(list({ auto: { budgetAmount: 800 } }), NOW);
     expect(v.headline).toBe('Automobile è il centro più caro.');
     expect(v.tone).toBe('neutral');
-    expect(plain(v.sentence)).toBe('3 centri attivi per 10.300 € in totale: Automobile pesa 5200 € (il 50%) e nessun tetto è a rischio; Bici è fermo da 120 giorni.');
+    expect(plain(v.sentence)).toBe('3 centri attivi per 10.300 € in totale: Automobile pesa 5200 € (il 50%) e nessun tetto è a rischio. Bici è fermo da 120 giorni.');
   });
 
   it('drops the ceiling clause without any ceiling and the dormant clause without any dormant center', () => {
@@ -209,7 +290,7 @@ describe('buildCostCentersVerdict', () => {
     );
     expect(v.headline).toBe('Casa al mare supererà il tetto del 2026.');
     expect(plain(v.sentence)).toBe(
-      '3 centri attivi per 10.300 € in totale: Automobile è il più caro (5200 €, il 50%); Casa al mare nel 2026 arriva a 2950 € su 2700 € con le spese già in calendario; Bici è fermo da 120 giorni.',
+      '3 centri attivi per 10.300 € in totale: Automobile è il più caro (5200 €, il 50%). Casa al mare nel 2026 arriva a 2950 € su 2700 € con le spese già in calendario. Bici è fermo da 120 giorni.',
     );
   });
 
@@ -241,7 +322,7 @@ describe('buildCostCentersVerdict', () => {
 
   it('names a never-used center instead of inventing an idle count', () => {
     const v = buildCostCentersVerdict(list({ auto: { budgetAmount: 800 }, bici: { archivedAt: day('2026-05-01') } }, [{ center: center({ id: 'nuovo', name: 'Nuovo' }), expenses: [] }]), NOW);
-    expect(plain(v.sentence)).toBe('3 centri attivi per 9300 € in totale: Automobile pesa 5200 € (il 56%) e nessun tetto è a rischio; Nuovo non ha ancora spese.');
+    expect(plain(v.sentence)).toBe('3 centri attivi per 9300 € in totale: Automobile pesa 5200 € (il 56%) e nessun tetto è a rischio. Nuovo non ha ancora spese.');
   });
 });
 
@@ -351,7 +432,7 @@ describe('buildCostCenterVerdict', () => {
     expect(v.headline).toBe('Automobile supererà il tetto di agosto.');
     expect(v.tone).toBe('warning');
     expect(plain(v.sentence)).toBe(
-      'Lo superi il 28 con le spese già in calendario; a 9 giorni dalla fine del mese hai speso 210 € e ne hai in calendario 50 €: 260 € su 250 €, 10 € oltre; in tutto ti è costato 5200 € da marzo 2023.',
+      'Lo superi il 28 con le spese già in calendario; a 9 giorni dalla fine del mese hai speso 210 € e ne hai in calendario 50 €: 260 € su 250 €, 10 € oltre. In tutto ti è costato 5200 € da marzo 2023.',
     );
 
     // A year has no crossing day (the guide's declared blind spot): the cause is named, not the date.
@@ -359,8 +440,36 @@ describe('buildCostCenterVerdict', () => {
     expect(annual.headline).toBe('Automobile supererà il tetto del 2026.');
     expect(annual.tone).toBe('warning');
     expect(plain(annual.sentence)).toBe(
-      'Lo superi con le spese già in calendario; da gennaio hai speso 1860 € e ne hai in calendario 50 €: 1910 € su 1900 €, 10 € oltre; in tutto ti è costato 5200 € da marzo 2023.',
+      'Lo superi con le spese già in calendario; da gennaio hai speso 1860 € e ne hai in calendario 50 €: 1910 € su 1900 €, 10 € oltre. In tutto ti è costato 5200 € da marzo 2023.',
     );
+  });
+
+  // Seen red with the lifetime joined by «; » again.
+  it('at risk closes its first sentence on the ceiling and sends the whole cost behind «il costo di sempre»', () => {
+    const detail = (partial: Partial<CostCenter>, rows = AUTO_ROWS) => buildCostCenterVerdict(summarizeCenter(center(partial), rows, NOW), NOW);
+    for (const partial of [{ budgetAmount: 250, budgetPeriod: 'monthly' }, { budgetAmount: 1900, budgetPeriod: 'annual' }] as const) {
+      const v = detail(partial);
+      const { lead, rest, restLabel } = splitVerdict(v);
+      expect(plain(lead)).toMatch(/^Lo superi .* 10 € oltre\.$/);
+      expect(plain(rest)).toBe(' In tutto ti è costato 5200 € da marzo 2023.');
+      expect(restLabel).toBe('il costo di sempre');
+      expect(closedVerdictViolations(v, [])).toEqual([]);
+    }
+    // Exceeded and holding say the same two facts within 160 characters: whole.
+    for (const budgetAmount of [200, 800]) {
+      const v = detail({ budgetAmount, budgetPeriod: 'monthly' });
+      expect(plain(v.sentence)).toMatch(/\. In tutto ti è costato 5200 € da marzo 2023\.$/);
+      expect(v.leadLength).toBeUndefined();
+      expect(closedVerdictViolations(v, [])).toEqual([]);
+    }
+    // Nothing booked yet, an instalment ahead past the ceiling: no lifetime, no cut.
+    const booked = summarizeCenter(center({ budgetAmount: 250, budgetPeriod: 'monthly' }), AUTO_ROWS, NOW);
+    expect(buildCostCenterVerdict({ ...booked, total: 0 }, NOW).leadLength).toBeUndefined();
+    // One short sentence stays one: the dormant centre, the centre without a ceiling.
+    for (const v of [detail({ name: 'Bici' }, BICI_ROWS), detail({})]) {
+      expect(v.leadLength).toBeUndefined();
+      expect(closedVerdictViolations(v, [])).toEqual([]);
+    }
   });
 
   it('ranks a risk above dormancy, so the detail and the list name the same center for the same reason', () => {
@@ -378,7 +487,7 @@ describe('buildCostCenterVerdict', () => {
     const crossed = buildCostCenterVerdict(summarizeCenter(center({ budgetAmount: 200, budgetPeriod: 'monthly' }), AUTO_ROWS, NOW), NOW);
     expect(crossed.headline).toBe('Automobile ha superato il tetto di agosto.');
     expect(crossed.tone).toBe('negative');
-    expect(plain(crossed.sentence)).toBe('Lo hai superato il 18; a 9 giorni dalla fine del mese hai impegnato 260 € su 200 €, 60 € oltre; in tutto ti è costato 5200 € da marzo 2023.');
+    expect(plain(crossed.sentence)).toBe('Lo hai superato il 18; a 9 giorni dalla fine del mese hai impegnato 260 € su 200 €, 60 € oltre. In tutto ti è costato 5200 € da marzo 2023.');
   });
 
   it('judges a holding ceiling with the calendar, and an annual one on the year', () => {
@@ -386,13 +495,13 @@ describe('buildCostCenterVerdict', () => {
     expect(monthly.headline).toBe('Automobile resta nel tetto di agosto.');
     expect(monthly.tone).toBe('positive');
     expect(plain(monthly.sentence)).toBe(
-      'A 9 giorni dalla fine del mese hai impegnato 260 € su 800 €, il 33% al 71% del mese; in tutto ti è costato 5200 € da marzo 2023.',
+      'A 9 giorni dalla fine del mese hai impegnato 260 € su 800 €, il 33% al 71% del mese. In tutto ti è costato 5200 € da marzo 2023.',
     );
 
     const annual = buildCostCenterVerdict(summarizeCenter(center({ budgetAmount: 6000, budgetPeriod: 'annual' }), AUTO_ROWS, NOW), NOW);
     expect(annual.headline).toBe('Automobile resta nel tetto del 2026.');
     expect(plain(annual.sentence)).toBe(
-      'Da gennaio hai impegnato 1910 € su 6000 €, il 32% al 64% dell’anno; in tutto ti è costato 5200 € da marzo 2023.',
+      'Da gennaio hai impegnato 1910 € su 6000 €, il 32% al 64% dell’anno. In tutto ti è costato 5200 € da marzo 2023.',
     );
   });
 
