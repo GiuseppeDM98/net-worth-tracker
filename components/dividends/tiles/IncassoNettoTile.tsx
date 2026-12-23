@@ -22,8 +22,8 @@ interface IncassoNettoTileProps {
   net: number;
   count: number;
   comparison: DividendNetComparison;
-  /** How the previous window is named ("gen–ago 2025"); null when there is none. */
-  comparisonLabel: string | null;
+  /** How the previous window is named, preposition included ("su gen–ago 2025"); null when there is none. */
+  comparisonPhrase: string | null;
   /** The months the bars draw, oldest first. */
   months: MonthlyNetPoint[];
   highlightKey: string | null;
@@ -53,7 +53,7 @@ export function IncassoNettoTile({
   net,
   count,
   comparison,
-  comparisonLabel,
+  comparisonPhrase,
   months,
   highlightKey,
   windowLabel,
@@ -98,7 +98,7 @@ export function IncassoNettoTile({
       {/* Grouped chips: the change, then what is announced — same kind of fact, one row. */}
       {(printed !== null || upcomingNet > 0) && (
         <div className="mt-4 flex flex-col gap-2.5 tablet:flex-row tablet:flex-wrap tablet:items-start tablet:gap-x-2.5 tablet:gap-y-2">
-          {printed !== null && comparisonLabel && (
+          {printed !== null && comparisonPhrase && (
             <div className="flex min-w-0 flex-col gap-1.5">
               <span
                 className={cn(
@@ -118,7 +118,7 @@ export function IncassoNettoTile({
                   </>
                 )}
               </span>
-              <span className="text-[11px] text-muted-foreground">su {comparisonLabel}</span>
+              <span className="text-[11px] text-muted-foreground">{comparisonPhrase}</span>
             </div>
           )}
           {upcomingNet > 0 && (
