@@ -124,7 +124,7 @@ import {
   PAGATORI_CLOSED_ASIDE,
   RENDIMENTO_CLOSED_ASIDE,
   buildDividendiVerdict,
-  describeComparisonLabel,
+  describeComparisonPhrase,
   describeConcentration,
   describeDividendPeriod,
   describeMonthlyWindow,
@@ -296,7 +296,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
   }, [ranking]);
 
   const subject = describeDividendPeriod(period, now);
-  const comparisonLabel = describeComparisonLabel(period, now);
+  const comparisonPhrase = describeComparisonPhrase(period, now);
 
   const verdict = useMemo(
     () =>
@@ -754,7 +754,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
                 net={summary.net}
                 count={summary.count}
                 comparison={comparison}
-                comparisonLabel={comparisonLabel}
+                comparisonPhrase={comparisonPhrase}
                 months={monthly.points}
                 highlightKey={monthly.highlightKey}
                 windowLabel={describeMonthlyWindow(period, monthly.points.length)}
