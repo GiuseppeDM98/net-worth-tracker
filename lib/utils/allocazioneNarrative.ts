@@ -22,7 +22,8 @@ import { cachedFormatCurrencyEUR, formatEuroMinus, formatSignedEuro } from '@/li
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, atThePercent } from '@/lib/utils/patrimonioNarrative';
-import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
+import { BINDING_LINE_MAX_CHARS } from '@/lib/utils/closedVerdict';
+import { narrativeToText, type Narrative, type NarrativeSegment, type PageVerdictModel, type VerdictTone } from '@/lib/utils/narrative';
 import type { ExposureBucket, ExposureCoverage, ExposureNotApplicable } from '@/types/exposure';
 import { ASSET_CLASS_LABELS, bandForTarget, deriveAction } from '@/lib/utils/allocationUtils';
 import type { OrphanedTarget, RebalanceBand, RebalanceMove } from '@/lib/utils/allocationUtils';
@@ -213,6 +214,26 @@ function orphanSentence(orphans: OrphanedTarget[]): Narrative {
   return [prose(' I target '), ...joinList(names), prose(' non sono raggiungibili: il loro valore è tutto in asset esclusi.')];
 }
 
+/**
+ * The unreachable targets in ONE line, for under a phone's strip (The Binding-Clause Rule):
+ * «Target non raggiungibile: Immobili → Prima casa (70%)», two joined by «e»; from three, or
+ * when the names pass the line's length, the count — «3 target non raggiungibili: valore tutto
+ * in asset esclusi». `null` with none.
+ */
+export function describeOrphansBindingLine(orphans: OrphanedTarget[]): Narrative | null {
+  if (orphans.length === 0) return null;
+  const one = orphans.length === 1;
+  const counted: Narrative = [
+    figure(String(orphans.length)),
+    prose(one ? ' target non raggiungibile: valore tutto in asset esclusi' : ' target non raggiungibili: valore tutto in asset esclusi'),
+  ];
+  if (orphans.length > 2) return counted;
+
+  const names = orphans.map((orphan) => [prose(`${orphan.label} (`), figure(`${Math.round(orphan.targetPercentage)}%`), prose(')')]);
+  const named: Narrative = [prose(one ? 'Target non raggiungibile: ' : 'Target non raggiungibili: '), ...joinList(names)];
+  return narrativeToText(named).length <= BINDING_LINE_MAX_CHARS ? named : counted;
+}
+
 export function buildAllocazioneVerdict(input: AllocazioneVerdictInput): PageVerdictModel {
   if (!input.hasAssets) {
     if (input.excludedValue > 0) {
@@ -235,25 +256,51 @@ export function buildAllocazioneVerdict(input: AllocazioneVerdictInput): PageVer
   const score = Math.round(input.score);
   const headline = `Allineato ${atThePercent(score, 0)}${score}%.`;
 
+  const inBand = input.isBalanced || input.offTarget.length === 0;
+
   // The first sentence is the drift — what a phone shows under the title; the leverage and the
   // next money follow as sentences of their own («. La leva è…», «. Con 1000 € in più…»), at
   // 1440 too: the cut needs a full stop, not a «;».
-  const lead: Narrative =
-    input.isBalanced || input.offTarget.length === 0
-      ? [prose(input.band.type === 'rule525' ? 'Tutte le classi rispettano la regola 5/25' : `Tutte le classi sono ${bandClause(input.band)}`)]
-      : driftClause(input.offTarget);
+  const lead: Narrative = inBand
+    ? [prose(input.band.type === 'rule525' ? 'Tutte le classi rispettano la regola 5/25' : `Tutte le classi sono ${bandClause(input.band)}`)]
+    : driftClause(input.offTarget);
   lead.push(prose('.'));
 
   const leverage = leverageClause(input.leverage);
   const next = nextMoneyClause(input.nextMoney);
   const rest: Narrative = [...asSentence(leverage), ...asSentence(next)];
-  const restLabel = leverage.length > 0 && next.length > 0 ? 'la leva e i prossimi soldi' : leverage.length > 0 ? 'la leva' : next.length > 0 ? 'dove vanno i prossimi soldi' : null;
+  // What «Il perché» holds: the leverage and the next money first; then the targets out of
+  // reach; with nothing after the first sentence, the sentence itself — the strip may send it
+  // behind the tap (`composeClosedVerdict`).
+  const restLabel =
+    leverage.length > 0 && next.length > 0
+      ? 'la leva e i prossimi soldi'
+      : leverage.length > 0
+        ? 'la leva'
+        : next.length > 0
+          ? 'dove vanno i prossimi soldi'
+          : input.orphans.length === 1
+            ? 'il target non raggiungibile'
+            : input.orphans.length > 1
+              ? 'i target non raggiungibili'
+              : inBand
+                ? 'le soglie'
+                : 'gli scarti dal target';
 
-  // An unreachable target changes the meaning of every figure above: it stays on the first
-  // screen (`binding`, The Binding-Clause Rule), so the cut is cancelled by `splitVerdict`.
+  // An unreachable target changes the meaning of every figure above (`binding`): its sentence
+  // waits behind «Il perché» and its line stands under the strip (The Binding-Clause Rule).
   const orphans = orphanSentence(input.orphans).map((segment) => ({ ...segment, binding: true }));
+  const bindingLine = describeOrphansBindingLine(input.orphans);
   const sentence: Narrative = [...lead, ...rest, ...orphans];
-  return restLabel ? { headline, tone, sentence, leadLength: lead.length, restLabel } : { headline, tone, sentence };
+  const hasMore = rest.length > 0 || orphans.length > 0;
+  return {
+    headline,
+    tone,
+    sentence,
+    restLabel,
+    ...(hasMore ? { leadLength: lead.length } : {}),
+    ...(bindingLine ? { bindingLine } : {}),
+  };
 }
 
 /** A clause as a sentence of its own: a leading space, a capital, a full stop; nothing from nothing. */

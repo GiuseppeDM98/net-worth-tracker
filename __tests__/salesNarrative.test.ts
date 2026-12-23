@@ -14,11 +14,13 @@ import {
   describeMonthSplit,
   describePurchases,
   describeSales,
+  describeSalesBindingLine,
   isMaterialOtherChange,
   taxedGrowthHeadline,
 } from '@/lib/utils/salesNarrative';
 import type { PeriodSalesSummary } from '@/lib/utils/periodSales';
 import { narrativeToText, type Narrative } from '@/lib/utils/narrative';
+import { BINDING_LINE_MAX_CHARS, BINDING_LINE_MAX_FIGURES, isFigureSegment } from '@/lib/utils/closedVerdict';
 
 const plain = (narrative: Narrative) => narrativeToText(narrative).replace(/ /g, ' ');
 const text = (segment: { text: string }) => segment.text.replace(/ /g, ' ');
@@ -83,7 +85,7 @@ describe('describeSales', () => {
 
   /**
    * The Binding-Clause Rule (since 2026-10-11): the tax and the counterfactual are the clauses
-   * a phone never hides behind a tap. Falsified on 2026-10-11 with the `binding` wrapper removed
+   * a phone never hides behind a tap ALONE. Falsified on 2026-10-11 with the `binding` wrapper removed
    * from the tax: this test and `e2e/overview.mobile.spec.ts` (the taxed month) went red.
    */
   it('should bind the tax and the month without it, and nothing else', () => {
@@ -401,5 +403,75 @@ describe('describeSales — an immaterial tax', () => {
   it('should state the tax paid and drop the month without it', () => {
     const split = { delta: -877, marketEffect: -1941, savings: 3692, flows: null };
     expect(plain(describeSales(SMALL_SALE, split))).toBe('Hai venduto ORNI per 3700 € con una plusvalenza di 20 € e pagato circa 2 € di tasse.');
+  });
+});
+
+/**
+ * The line that stands under a phone's strip while the sale's bound clause waits behind «Il perché»
+ * (DESIGN.md → The Binding-Clause Rule). Seen red on 2026-12-23 with the loss guard answering `null`
+ * without looking at `hasGainsAndLosses`: the mixed sale with a net loss lost its line, and the
+ * «exactly when» case with it.
+ */
+describe('describeSalesBindingLine', () => {
+  const SPLIT = { delta: -5000, marketEffect: -1100, savings: 500 };
+  const TWO: PeriodSalesSummary = {
+    ...SEPTEMBER_SALE,
+    instruments: [SEPTEMBER_SALE.instruments[0], { id: 'b', name: 'B', proceeds: 100, realizedGain: 10, estimatedTax: 2.6 }],
+  };
+  const LOSS: PeriodSalesSummary = { ...SEPTEMBER_SALE, realizedGain: -1200, estimatedTax: 0 };
+  const NO_RATE: PeriodSalesSummary = { ...SEPTEMBER_SALE, estimatedTax: null };
+  const WITHHELD: PeriodSalesSummary = { ...SEPTEMBER_SALE, estimatedTax: 4170, taxIsWithheld: true };
+  const ZERO_TAX: PeriodSalesSummary = { ...SEPTEMBER_SALE, estimatedTax: 0 };
+  const MIXED_NET_LOSS: PeriodSalesSummary = { ...TWO, realizedGain: -840, realizedGains: 160, realizedLosses: -1000, estimatedTax: 40 };
+  const MIXED_NO_RATE: PeriodSalesSummary = { ...MIXED_NET_LOSS, estimatedTax: null };
+  /** A net gain with a loss inside, the tax withheld on the gains alone. */
+  const MIXED_NET_GAIN: PeriodSalesSummary = { ...TWO, realizedGain: 10, realizedGains: 160, realizedLosses: -150, estimatedTax: 25, taxIsWithheld: true };
+  const SMALL_SALE: PeriodSalesSummary = { ...SEPTEMBER_SALE, proceeds: 1000, realizedGain: 100, estimatedTax: 26 };
+  const line = (sales: PeriodSalesSummary | null, split?: typeof SPLIT) => {
+    const narrative = describeSalesBindingLine(sales, split);
+    return narrative && plain(narrative);
+  };
+
+  it('should say the tax and the month without it, the figure the sentence prints', () => {
+    expect(line(SEPTEMBER_SALE, SPLIT)).toBe('Tasse sulla vendita: circa 4160 € · senza, il mese −840 €');
+    expect(plain(describeSales(SEPTEMBER_SALE, SPLIT))).toContain('senza, il mese avrebbe fatto −840 € (');
+  });
+
+  it('should stop at the tax without a split, or with a tax too small to change the month', () => {
+    expect(line(SEPTEMBER_SALE)).toBe('Tasse sulla vendita: circa 4160 €');
+    expect(line({ ...SEPTEMBER_SALE, estimatedTax: 30 }, { ...SPLIT, delta: 90000 })).toBe('Tasse sulla vendita: circa 30 €');
+  });
+
+  it('should say «sulle vendite» for more than one instrument, and drop «circa» on a withheld tax', () => {
+    expect(line(TWO)).toBe('Tasse sulle vendite: circa 4160 €');
+    expect(line(WITHHELD)).toBe('Tasse sulla vendita: 4170 €');
+  });
+
+  it('should keep a line for a tax at zero beside a gain, and for a net loss that paid a tax', () => {
+    expect(line(ZERO_TAX)).toBe('Tasse sulla vendita: circa 0 €');
+    expect(line(MIXED_NET_LOSS)).toBe('Tasse sulle vendite: circa 40 €');
+    const taxed = { ...MIXED_NET_LOSS, estimatedTax: 4000 };
+    expect(line(taxed, SPLIT)).toBe('Tasse sulle vendite: circa 4000 € · senza, il mese −1000 €');
+    expect(plain(describeSales(taxed, SPLIT))).toContain('senza le tasse, il mese avrebbe fatto −1000 € (');
+  });
+
+  it('should be null without a sale, on a loss and without a rate', () => {
+    expect(describeSalesBindingLine(undefined)).toBeNull();
+    for (const sales of [null, LOSS, NO_RATE, MIXED_NO_RATE]) expect(describeSalesBindingLine(sales, SPLIT)).toBeNull();
+  });
+
+  it('should exist exactly when the sentence binds a clause, within the line\'s length and figures', () => {
+    const longName = { ...SEPTEMBER_SALE, instruments: [{ ...SEPTEMBER_SALE.instruments[0], name: 'Fenicottero '.repeat(12) }] };
+    const huge = { ...WITHHELD, taxIsWithheld: false, estimatedTax: 123_456_789 };
+    const all = { SEPTEMBER_SALE, TWO, LOSS, NO_RATE, WITHHELD, ZERO_TAX, MIXED_NET_LOSS, MIXED_NET_GAIN, MIXED_NO_RATE, SMALL_SALE, longName, huge };
+    for (const [name, sales] of Object.entries(all)) {
+      for (const split of [undefined, SPLIT]) {
+        const binding = describeSalesBindingLine(sales, split);
+        expect(binding !== null, name).toBe(describeSales(sales, split).some((segment) => segment.binding));
+        if (!binding) continue;
+        expect(plain(binding).length, name).toBeLessThanOrEqual(BINDING_LINE_MAX_CHARS);
+        expect(binding.filter(isFigureSegment).length, name).toBeLessThanOrEqual(BINDING_LINE_MAX_FIGURES);
+      }
+    }
   });
 });

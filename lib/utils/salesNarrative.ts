@@ -29,10 +29,10 @@ function signedCompactEuro(value: number): NarrativeSegment {
 }
 
 /**
- * The clauses a phone must never hide behind a tap (DESIGN.md → The
+ * The clauses a phone never hides behind a tap ALONE (DESIGN.md → The
  * Binding-Clause Rule; since 2026-10-11): the tax paid on a sale and the month without it change the
- * meaning of the variation already printed, so each of their segments is `binding` and
- * `splitVerdict` cancels any cut that would leave them in the rest. The proceeds, the gain, a loss
+ * meaning of the variation already printed, so each of their segments is `binding`: past the cut
+ * they wait behind «Il perché» while `describeSalesBindingLine` stands under the strip. The proceeds, the gain, a loss
  * and a missing rate are facts beside the figure, not readings of it: they stay plain. The email
  * ignores the flag (it has no cut); Patrimonio's verdict reads it too since 2026-10-14.
  */
@@ -370,6 +370,27 @@ function describeMixedSales(narrative: Narrative, sales: PeriodSalesSummary, spl
 /** Whether `describeSales` carries the month without the tax, so the caller drops its own split. */
 export function saleCarriesMonthSplit(sales: PeriodSalesSummary | null | undefined, split: MonthSplit | undefined): boolean {
   return split !== undefined && isMaterialSalesTax(sales?.estimatedTax ?? null, split.delta);
+}
+
+/**
+ * The sale's tax in ONE line, for under a phone's strip (DESIGN.md → The Binding-Clause Rule,
+ * since 2026-12): «Tasse sulla vendita: circa 4000 € · senza, il mese +4200 €». A line exactly
+ * when `describeSales` binds a clause — a tax beside a gain, at zero too — so the clause can
+ * wait behind «Il perché»; `null` on a loss and on a missing rate, which bind nothing. The
+ * second half follows the sentence's own rule (`isMaterialSalesTax`, a split to take the tax
+ * from). Never the instrument's name: the line is at most 90 characters whatever was typed.
+ */
+export function describeSalesBindingLine(sales: PeriodSalesSummary | null | undefined, split?: MonthSplit): Narrative | null {
+  if (!sales || sales.estimatedTax === null) return null;
+  if (!hasGainsAndLosses(sales) && sales.realizedGain <= 0) return null;
+
+  const object = sales.instruments.length === 1 ? 'sulla vendita' : 'sulle vendite';
+  const line: Narrative = [
+    prose(`Tasse ${object}: ${sales.taxIsWithheld ? '' : 'circa '}`),
+    figure(cachedFormatCurrencyEUR(sales.estimatedTax, true)),
+  ];
+  if (!split || !isMaterialSalesTax(sales.estimatedTax, split.delta)) return line;
+  return [...line, prose(' · senza, il mese '), signedCompactEuro(split.delta + sales.estimatedTax)];
 }
 
 /**

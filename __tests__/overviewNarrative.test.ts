@@ -41,6 +41,9 @@ import {
   type OverviewVerdictInput,
 } from '@/lib/utils/overviewNarrative';
 import { splitVerdict } from '@/lib/utils/narrative';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import type { StripFigure } from '@/lib/utils/verdictStrip';
 import { readSavings } from '@/lib/utils/savingsRate';
 import type { DashboardOverviewExpenseStats } from '@/types/dashboardOverview';
 
@@ -639,13 +642,21 @@ describe('projectMonthEndSpending', () => {
 /**
  * Where a phone cuts the verdict (since 2026-10-11; The Binding-Clause Rule and doc/guide/panoramica.md).
  * Falsified on 2026-10-11, one at a time: «title only» went red with `leadLength` set to the
- * first sentence's length; the taxed-story cut went red moved one segment earlier (the tax's
- * `binding` segment past the cut cancelled it, no «Il perché» at all) and one later (the savings
- * clause's first segment landed in the lead); the whole-paragraph case went red with `binding`
- * removed from `describeSales`; the unsigned zero went red (in the retirement, the same day) with
+ * first sentence's length. On 2026-12-23, when a taxed sale moved behind «Il perché» with its line
+ * under the strip: the story's case and the sale alone went red with `leadLength` put back to the
+ * end of the sale clause; every taxed month and the contract's case with `bindingLine` dropped; the
+ * month without variations with `leadLength` always 0. The unsigned zero went red (in the retirement, the same day) with
  * the `isPrintedZero` branch removed from `signed` («+0,00 €»).
  */
 describe('buildOverviewVerdict — the phone cut', () => {
+  const TAXED_SALE = {
+    proceeds: 10000,
+    realizedGain: 2000,
+    estimatedTax: 520,
+    instruments: [{ id: 'a', name: 'A', proceeds: 10000, realizedGain: 2000, estimatedTax: 520 }],
+    brokenLedgers: 0,
+  };
+
   it('should cut under the title: the strip restates the first sentence, the rest is «Il perché»', () => {
     const verdict = buildOverviewVerdict(AUGUST);
     expect(verdict.leadLength).toBe(0);
@@ -657,9 +668,7 @@ describe('buildOverviewVerdict — the phone cut', () => {
     expect(split.restLabel).toBe('il patrimonio, il risparmio e il mercato del mese');
   });
 
-  it('should cut AFTER the sale when the headline names its tax: the tax stays on the first screen', () => {
-    // The flat month: the lead is the first sentence, the sale and the purchases; the savings and
-    // the market go behind «Il perché».
+  it('should leave the title alone when the headline names the tax: the sale behind «Il perché», its line in view', () => {
     const SEPTEMBER_FLAT: OverviewVerdictInput = {
       month: 9,
       totalValue: 300000,
@@ -682,19 +691,21 @@ describe('buildOverviewVerdict — the phone cut', () => {
     const verdict = buildOverviewVerdict(SEPTEMBER_FLAT);
     expect(verdict.headline).toContain('è in pari');
     const split = splitVerdict(verdict);
-    expect(plain(split.lead)).toBe(
+    expect(verdict.leadLength).toBe(0);
+    expect(split.lead).toEqual([]);
+    // The order at 1440 is unchanged: the sale right after the first sentence, then the savings and the market.
+    expect(plain(split.rest)).toBe(
       'Il patrimonio vale 300.000,00 €: +100,00 € (+0,03%) su agosto, +11,11% da inizio anno (+30.000,00 €). ' +
         'Hai venduto ORNI per 40.000 € con una plusvalenza di 16.000 € e pagato circa 4160 € di tasse: ' +
         'senza, il mese avrebbe fatto +4260 € (+2000 € dal mercato, +2000 € risparmiati, +260 € di altre variazioni). ' +
-        'Nello stesso mese hai comprato 2 strumenti per 30.000 €.',
+        'Nello stesso mese hai comprato 2 strumenti per 30.000 €. ' +
+        'Hai messo da parte il 40% delle entrate finora; sul mercato hanno spinto soprattutto le azioni (+1500 €).',
     );
-    expect(plain(split.rest)).toBe(' Hai messo da parte il 40% delle entrate finora; sul mercato hanno spinto soprattutto le azioni (+1500 €).');
-    expect(split.restLabel).toBe('il patrimonio, il risparmio e il mercato del mese');
-    // The cut sits on a segment boundary, right after the sale clause.
-    expect(verdict.leadLength).toBe(verdict.sentence.findIndex((segment) => segment.text.startsWith(' Hai messo da parte')));
+    expect(split.restLabel).toBe('il patrimonio, il risparmio, il mercato e la vendita del mese');
+    expect(plain(split.bindingLine!)).toBe('Tasse sulla vendita: circa 4160 € · senza, il mese +4260 €');
   });
 
-  it('should keep the whole paragraph on a phone when a taxed sale is not the story (its clause is binding)', () => {
+  it('should do the same when a taxed sale is not the story', () => {
     const verdict = buildOverviewVerdict({
       ...AUGUST,
       sales: {
@@ -708,9 +719,10 @@ describe('buildOverviewVerdict — the phone cut', () => {
     expect(verdict.headline).toBe('Agosto sta andando bene.');
     expect(verdict.leadLength).toBe(0);
     const split = splitVerdict(verdict);
-    expect(split.rest).toEqual([]);
-    expect(split.restLabel).toBeNull();
-    expect(plain(split.lead)).toContain('pagato circa 520 € di tasse');
+    expect(split.lead).toEqual([]);
+    expect(plain(split.rest)).toContain('pagato circa 520 € di tasse');
+    expect(split.restLabel).toBe('il patrimonio, il risparmio, il mercato e la vendita del mese');
+    expect(plain(split.bindingLine!)).toBe('Tasse sulla vendita: circa 520 € · senza, il mese +4640 €');
   });
 
   it('should hide a sale without tax behind «Il perché» and name it in the label', () => {
@@ -727,10 +739,10 @@ describe('buildOverviewVerdict — the phone cut', () => {
     });
     expect(verdict.restLabel).toBe('il patrimonio, il risparmio, il mercato e la vendita del mese');
     expect(splitVerdict(verdict).rest.length).toBeGreaterThan(0);
+    expect(verdict.bindingLine).toBeUndefined();
   });
 
-  it('should set no cut when the sentence ends at the lead', () => {
-    // The taxed story with nothing after the sale: no savings, no market.
+  it('should name the sale alone when nothing else follows the first sentence', () => {
     const verdict = buildOverviewVerdict({
       month: 9,
       totalValue: 300000,
@@ -748,8 +760,54 @@ describe('buildOverviewVerdict — the phone cut', () => {
         brokenLedgers: 0,
       },
     });
-    expect(verdict.leadLength).toBeUndefined();
-    expect(verdict.restLabel).toBeUndefined();
+    expect(verdict.leadLength).toBe(0);
+    expect(verdict.restLabel).toBe('il patrimonio e la vendita del mese');
+    // No split without a measured market: the line stops at the tax, like the sentence.
+    expect(plain(verdict.bindingLine!)).toBe('Tasse sulla vendita: circa 4160 €');
+  });
+
+  it('should keep the first sentence with neither a monthly nor a yearly variation: nothing else prints the total', () => {
+    const first = { ...AUGUST, monthlyVariation: null, yearlyVariation: null, isNewATH: false };
+    const verdict = buildOverviewVerdict(first);
+    expect(plain(splitVerdict(verdict).lead)).toBe('Il patrimonio vale 412.380,52 €.');
+    expect(splitVerdict(verdict).rest.length).toBeGreaterThan(0);
+    expect(composeClosedVerdict(verdict, [])).toBe(verdict);
+    expect(closedVerdictViolations(verdict, [])).toEqual([]);
+    // The one cell such a month can fill is the savings': the total is still said nowhere else in the verdict.
+    const savings: StripFigure[] = [{ label: 'Messo da parte finora', value: 40, format: 'percent', decimals: 0, opens: 'panoramica-cashflow' }];
+    expect(composeClosedVerdict(verdict, savings)).toBe(verdict);
+
+    const taxed = buildOverviewVerdict({ ...first, sales: TAXED_SALE });
+    expect(plain(splitVerdict(taxed).lead)).toBe('Il patrimonio vale 412.380,52 €.');
+    expect(plain(splitVerdict(taxed).bindingLine!)).toBe('Tasse sulla vendita: circa 520 €');
+  });
+
+  it('should leave the title alone with the year\'s variation only: its cell prints the percentage', () => {
+    const verdict = buildOverviewVerdict({ ...AUGUST, monthlyVariation: null });
+    expect(verdict.leadLength).toBe(0);
+    expect(plain(splitVerdict(verdict).rest)).toMatch(/^Il patrimonio vale 412\.380,52 €, \+8,29% da inizio anno/);
+  });
+
+  it('should respect the closed contract in every month that has a monthly variation', () => {
+    const inputs: OverviewVerdictInput[] = [
+      AUGUST,
+      { ...AUGUST, savingsRate: null, topMover: null },
+      { ...AUGUST, savingsRate: -12 },
+      { ...AUGUST, monthlyVariation: { value: -2100, percentage: -0.5 }, marketEffect: -2600 },
+      { ...AUGUST, monthlyVariation: { value: 0, percentage: 0 }, yearlyVariation: null },
+      { ...AUGUST, marketEffect: null, topMover: null },
+      { ...AUGUST, sales: TAXED_SALE },
+      { ...AUGUST, monthlyVariation: { value: -400, percentage: -0.1 }, marketEffect: 100, sales: TAXED_SALE },
+      { ...AUGUST, sales: { ...TAXED_SALE, realizedGain: -200, estimatedTax: 0 } },
+      { ...AUGUST, sales: { ...TAXED_SALE, estimatedTax: null } },
+    ];
+    for (const input of inputs) {
+      const strip: StripFigure[] = [
+        { label: 'Questo mese', value: input.monthlyVariation!.value, format: 'signed-currency', decimals: 2, opens: VERDICT_REST_SECTION },
+      ];
+      const verdict = buildOverviewVerdict(input);
+      expect(closedVerdictViolations(composeClosedVerdict(verdict, strip), strip), plain(verdict.sentence)).toEqual([]);
+    }
   });
 
   it('should print a zero without a sign and without a colour, −0,004 included', () => {
