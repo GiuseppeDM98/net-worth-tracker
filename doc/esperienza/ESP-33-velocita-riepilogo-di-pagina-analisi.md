@@ -6,6 +6,11 @@
 > (Velocità), move 2; **decision 65**. The «before» is the photograph `perf/misure/2026-12-05-a17ae44d/`
 > (`tempi-4g-lento.json`, `tempi-4g-buono.json`).
 
+> **The registry scans this page** (2026-12-24, contract C24 of the index): `__tests__/closedVerdictRegistry.test.ts` wants, in a file that
+> holds `<VerdictStrip figures=`, the text `composeClosedVerdict(` and `verdict={closedVerdict}` (or the call) on the element that draws the
+> strip. Here the composition moves to `lib/utils/analisiFirstScreen.ts` and the page passes `firstScreen.verdict`: both halves are red. Widen the
+> scan in this commit (a model already composed by a pure module, held by that module's test).
+
 ## 1. The problem today (evidence on the code)
 
 - **Analisi prints its first figure 16822 ms after navigation on `4g-lento`**, 11806 ms after Auth (5016); on

@@ -44,6 +44,16 @@ export interface PageVerdictModel {
    */
   restLabel?: string;
   /**
+   * The label of «Il perché» when the page's strip sends the WHOLE sentence behind it
+   * (`composeClosedVerdict`); absent, `restLabel` names it. Read by the composer only.
+   */
+  titleOnlyRestLabel?: string;
+  /**
+   * The sentence is one line (two at most on a phone) and stays in view beside a strip, even when it says no new figure: «Il perché»
+   * would take more room than the line it hides (owner, 2026-12-24). Read by the composer and its checker.
+   */
+  staysWhole?: boolean;
+  /**
    * The binding clause in one line — at most 90 characters and two figures, written by the
    * builder, never by a model: drawn under the strip, where the verdict is cut, while the `binding`
    * segments it stands for wait behind «Il perché» (The Binding-Clause Rule). The email, the PDF

@@ -63,7 +63,7 @@ export function plainLength(narrative: Narrative): number {
  * back when nothing changes, so a page that composes in render re-renders nothing.
  */
 export function composeClosedVerdict(verdict: PageVerdictModel, strip: readonly StripFigure[]): PageVerdictModel {
-  if (strip.length === 0) return verdict;
+  if (strip.length === 0 || verdict.staysWhole) return verdict;
 
   const lead = verdict.leadLength === undefined ? verdict.sentence : verdict.sentence.slice(0, verdict.leadLength);
   if (lead.length === 0) return verdict;
@@ -71,12 +71,22 @@ export function composeClosedVerdict(verdict: PageVerdictModel, strip: readonly 
   if (lead.some((segment) => segment.binding) && !verdict.bindingLine?.length) return verdict;
   if (plainLength(lead) <= LEAD_MAX_CHARS && carriesNewFigure(lead, strip)) return verdict;
 
-  return { ...verdict, leadLength: 0 };
+  return verdict.titleOnlyRestLabel
+    ? { ...verdict, leadLength: 0, restLabel: verdict.titleOnlyRestLabel }
+    : { ...verdict, leadLength: 0 };
+}
+
+/** «a», «a e b», «a, b e c» — the label of «Il perché» from what stands behind it; `null` with nothing. */
+export function restLabelOf(parts: readonly (string | null | false | undefined)[]): string | null {
+  const named = parts.filter((part): part is string => typeof part === 'string' && part.length > 0);
+  if (named.length === 0) return null;
+  if (named.length === 1) return named[0];
+  return `${named.slice(0, -1).join(', ')} e ${named[named.length - 1]}`;
 }
 
 /**
- * The cut of a page with no strip, dropped while the whole paragraph fits `LEAD_MAX_CHARS`: there
- * «Il perché» takes 44px to hide a line or two (owner, 2026-12-23).
+ * The cut of a page with no strip — and Storico's, which has one, without a last year (owner, 2026-12-24) —, dropped while the
+ * whole paragraph fits `LEAD_MAX_CHARS`: there «Il perché» takes 44px to hide a line or two (owner, 2026-12-23).
  * Called by the builder, on the model it has already cut.
  */
 export function cutOnlyWhenLong(verdict: PageVerdictModel): PageVerdictModel {
@@ -114,7 +124,7 @@ export function closedVerdictViolations(model: PageVerdictModel, strip: readonly
 
   if (hasLead && hasRest && !/[.!?…]$/.test(leadText)) found.push('cut-off-boundary');
   if (leadText.length > LEAD_MAX_CHARS) found.push('lead-too-long');
-  if (strip.length > 0 && hasLead && !carriesNewFigure(split.lead, strip)) found.push('lead-repeats-strip');
+  if (strip.length > 0 && hasLead && !model.staysWhole && !carriesNewFigure(split.lead, strip)) found.push('lead-repeats-strip');
   if (strip.length === 0 && hasLead && hasRest && !split.lead.some(isFigureSegment)) found.push('lead-without-figure');
   if (strip.length === 0 && !hasLead && hasRest) found.push('title-only-without-strip');
   if (hasRest && !split.restLabel) found.push('missing-rest-label');

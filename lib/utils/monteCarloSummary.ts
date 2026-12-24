@@ -316,8 +316,10 @@ export interface PlanWithdrawalTax {
 
 export interface MonteCarloPlan {
   initialPortfolio: number;
-  /** The pension capital the lock keeps out of the starting portfolio (0 without the lock). */
+  /** The pension capital the lock keeps out of the starting portfolio (0 without the lock; the tab passes 0 for an amount typed by hand). */
   lockedValue: number;
+  /** The home the FIRE setting keeps out of the starting portfolio, its mortgage with it. */
+  excludesHome: boolean;
   annualWithdrawal: number;
   isIndexed: boolean;
   years: number;
@@ -340,10 +342,11 @@ const ALLOCATION_LABELS: { key: AllocationKey; label: string; field: keyof Monte
   { key: 'commodities', label: 'materie prime', field: 'commoditiesPercentage' },
 ];
 
-export function summarizeMonteCarloPlan(params: MonteCarloParams, inflows: MonteCarloCapitalInflow[], lockedValue: number, ctx: MonteCarloContext): MonteCarloPlan {
+export function summarizeMonteCarloPlan(params: MonteCarloParams, inflows: MonteCarloCapitalInflow[], lockedValue: number, ctx: MonteCarloContext, excludesHome = false): MonteCarloPlan {
   return {
     initialPortfolio: params.initialPortfolio,
     lockedValue,
+    excludesHome,
     annualWithdrawal: params.annualWithdrawal,
     isIndexed: params.withdrawalAdjustment === 'inflation',
     years: params.retirementYears,

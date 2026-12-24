@@ -118,6 +118,10 @@
   inside a `try` and `route.continue()` on the disposed one rather than widening a timeout. `e2e/cashflow.dividendi.spec.ts` › «the form
   refuses in the reading line…», red on 2026-11-08 with the same timeout, was not this race: the combobox's own, closed
   on 2026-11-19 (above).
+- **`e2e/bundle.lazy.spec.ts` › Rendimenti «opening it draws them with no placeholder» was red ONCE** (2026-12-24, a full run), then **traced and
+  fixed — NOT a flake but a race of the test**: it waited for the one chunk that carries the chart's words, while the import asks for several;
+  pressed with another still on the wire, «Dettaglio» draws the placeholder. Reproduced every time by holding the other chunks 2,5 s, on that
+  day's code and on the commit before alike; the test and its twin on Analisi now wait for `pending()` at 0.
 - **Touch no file of the repo while `npm run test:e2e` builds** (2026-11-30, measured at a spec's closing gate): the build is stamped with
   the code as it stood when it started, and the server refuses a stamp that no longer matches — «The build in
   .next-e2e-build is not the build of the code as it stands», «Process from config.webServer was not able to start»,

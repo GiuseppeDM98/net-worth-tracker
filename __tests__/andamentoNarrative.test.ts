@@ -12,6 +12,7 @@ vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi
 
 import { buildAndamentoVerdict, buildClassVerdict, selectAndamentoStrip, selectClassStrip } from '@/lib/utils/andamentoNarrative';
 import type { AndamentoSummary, ClassMatrix } from '@/lib/utils/andamentoMatrix';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { narrativeToText } from '@/lib/utils/narrative';
 import { validateStrip } from '@/lib/utils/verdictStrip';
@@ -77,6 +78,40 @@ describe('buildAndamentoVerdict', () => {
 
     const none = buildAndamentoVerdict(summary({}), 2, { from: { year: 2026, month: 7 } }, false);
     expect(none.headline).toBe('Nessuno strumento ha un prezzo da confrontare nello storico.');
+  });
+});
+
+// Seen red on 2026-12-24 with `restLabel` dropped from the priced return.
+describe("the phone's closed verdict of both views, with the page's own strip", () => {
+  const closedOf = (value: AndamentoSummary) => {
+    const strip = selectAndamentoStrip(value, TILE);
+    const model = composeClosedVerdict(buildAndamentoVerdict(value, 3, 2026, true), strip);
+    expect(closedVerdictViolations(model, strip)).toEqual([]);
+    return model;
+  };
+
+  it('should name what the button opens: the best and the worst, or the best alone', () => {
+    const best = { label: 'ETF Alfa', pct: 12.5 };
+    expect(closedOf(summary({ priced: 5, up: 3, down: 2, best, worst: { label: 'Azione Beta', pct: -4 } })).restLabel).toBe('il migliore e il peggiore');
+    expect(closedOf(summary({ priced: 1, up: 1, best })).restLabel).toBe('il migliore');
+    // Nothing priced: one line, whole (owner, 2026-12-24).
+    const none = closedOf(summary({}));
+    expect(none.leadLength).toBeUndefined();
+    expect(narrativeToText(none.sentence)).toBe('Guarda il Valore €.');
+  });
+
+  it('should name the weight of today or of the year\'s end, and hide nothing with two months missing', () => {
+    const closedClass = (matrix: ClassMatrix, isCurrentYear: boolean) => {
+      const strip = selectClassStrip(matrix, TILE);
+      const model = composeClosedVerdict(buildClassVerdict(matrix, isCurrentYear), strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return model;
+    };
+    const rows: Array<[string, number, number]> = [['Azioni', 2.3, 62.3], ['Obbligazioni', -1.7, 28.3]];
+    expect(closedClass(classMatrix(2026, { year: 2025, month: 12 }, rows), true).restLabel).toBe('il peso di oggi');
+    expect(closedClass(classMatrix('all', { year: 2024, month: 11 }, rows), false).restLabel).toBe('il peso di oggi');
+    expect(closedClass(classMatrix(2025, { year: 2024, month: 12 }, rows), false).restLabel).toBe('il peso a fine 2025');
+    expect(closedClass(classMatrix(2026, null, []), true).sentence).toEqual([]);
   });
 });
 

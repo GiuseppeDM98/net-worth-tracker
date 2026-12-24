@@ -13,7 +13,7 @@
  *                     Sensibilità(12)
  *   Below desktop:    ONE sequence, the DOM above (The First-Screen Rule, The Input Tile Rule,
  *                     since 2026-10-15): the verdict's title → the first sentence (the event
- *                     and its clauses) → the strip of two figures (the hit today, the hit at the
+ *                     and its clauses; behind «Il perché» past 160 characters) → the strip of two figures (the hit today, the hit at the
  *                     FIRE year) → the lock as the scope line with the bridge on → «Il perché»
  *                     (the Coast, the bridge note) → Evento open → «Il resto della pagina» → Prima
  *                     e dopo, Delta, Sensibilità as closed rows (`useMobileSections` with `tab:
@@ -107,6 +107,7 @@ import type { WhatIfBaseline, WhatIfEventType, WhatIfScenario } from '@/types/wh
 import { WHAT_IF_TAB_SKELETON_CELLS } from './tabSkeletons';
 import { cn } from '@/lib/utils';
 import { PageVerdict } from '@/components/ui/page-verdict';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { TILE_CELL_CLASS, TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
@@ -402,6 +403,7 @@ export function WhatIfAnalysisTab() {
   const tablet = useTabletComposition({ sections, order: whatIfSections.map((section) => section.id) });
   const { reveal: handleStripOpen } = sections;
   const strip = event && summary ? selectWhatIfStrip({ event, summary, divergence }) : [];
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const lockScope = sections.compact && summary?.isBridge ? describeFireLockScope(lock) : null;
 
   // ─── Loading ─────────────────────────────────────────────────────────────────
@@ -447,7 +449,7 @@ export function WhatIfAnalysisTab() {
       <div ref={stageRef} className={STAGE_CLASS}>
       <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sul What If"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
           scope={lockScope && <FireLockScope text={lockScope} />}

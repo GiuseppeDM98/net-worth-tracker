@@ -47,7 +47,8 @@ import {
   describeTrackingClosedAnswers,
   type CashflowVerdictInput,
 } from '@/lib/utils/cashflowNarrative';
-import { TRACKING_SECTION_IDS, summarizePeriodCashflow, summarizeSavingsHistory } from '@/lib/utils/tracciamentoSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { TRACKING_SECTION_IDS, selectTracciamentoStrip, summarizePeriodCashflow, summarizeSavingsHistory } from '@/lib/utils/tracciamentoSummary';
 import { readSavings } from '@/lib/utils/savingsRate';
 import type { Expense } from '@/types/expenses';
 
@@ -395,6 +396,31 @@ describe('the phone cut of the verdict and the scope line', () => {
     expect(split.restLabel).toBe(TRACKING_REST_LABEL_CLOSING);
     // The cut falls on the sentence boundary: the lead ends with the full stop, the rest opens the next sentence.
     expect(verdict.sentence[verdict.leadLength! - 1].text).toBe('.');
+  });
+
+  // Seen red on 2026-12-24 with the title-only label dropped from the return with a calendar.
+  it('should respect the closed contract with its strip, and name both sentences when the first is too long', () => {
+    const closed = (overrides: Partial<CashflowVerdictInput>) => {
+      const input = { ...INPUT, ...overrides };
+      const strip = selectTracciamentoStrip({ totals: input.totals });
+      const verdict = buildCashflowVerdict(input);
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    const lived = closed({ scheduled: CALENDAR });
+    expect(lived.model).toBe(lived.verdict);
+    expect(closed({}).model.restLabel).toBe(TRACKING_REST_LABEL_FIGURES);
+    expect(closed({ totals: { income: 1850, expenses: 1850, net: 0, savingsRate: 0, coverageRatio: 1, transferCount: 0 }, scheduled: { count: 2, expenses: 1850, income: 1850, throughMonth: 8 } }).model.leadLength).toBe(0);
+
+    // Seven digits on both sides of a deficit and a four-digit comparison: past 160 characters.
+    const long = closed({
+      totals: { income: 1_104_350, expenses: 112_501_060, net: -111_396_710, savingsRate: -1032, coverageRatio: 0.09, transferCount: 0 },
+      delta: { income: 3.19, expenses: 11_889.6 },
+      scheduled: CALENDAR,
+    });
+    expect(narrativeToText(splitVerdict(long.verdict).lead).length).toBeGreaterThan(160);
+    expect(long.model).toMatchObject({ leadLength: 0, restLabel: 'le cifre e dove chiude il periodo' });
   });
 
   it('should not cut a period with no strip: nothing in, nothing out, the one sentence stays whole', () => {

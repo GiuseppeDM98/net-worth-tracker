@@ -84,6 +84,7 @@ import { PageVerdict, type PendingVerdict } from '@/components/ui/page-verdict';
 import { TILE_CELL_CLASS, TILE_FOOTER_ACTION_CLASS, TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { ErrorNotice } from '@/components/ui/error-notice';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { NarrativeText } from '@/components/ui/narrative-text';
@@ -928,6 +929,7 @@ export function ExpenseTrackingTab({
   // calendar (The Binding-Clause Rule, at every width). The cells open the two category rows and the
   // savings history.
   const strip = selectTracciamentoStrip({ totals });
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const scope = describeTrackingScope(period, now, scheduled);
   const liftedFigures = liftedBlocks(strip, TRACKING_SECTION_IDS.periodo).filter(isCashflowPeriodoLiftedBlock);
 
@@ -989,7 +991,7 @@ export function ExpenseTrackingTab({
     <div data-stage="verdict" className={cn('flex items-start justify-between gap-6 pt-1', VERDICT_CELL_CLASS)}>
       <div className="min-w-0 flex-1">
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto del periodo"
           axis={axis}
           pending={pending}

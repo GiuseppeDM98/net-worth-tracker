@@ -45,8 +45,8 @@ interface EvoluzioneTileProps {
   id?: string;
   /**
    * The blocks a phone's verdict already prints, hidden below `desktop:` (The Lifted-Figure Rule;
-   * since 2026-10-14): `'growth'` and `'cagr'` — the first two chips, which the first sentence
-   * restates —, `'trailing'` — the euro of the third chip, the strip's «Ultimi 12 mesi»; its
+   * since 2026-10-14): `'growth'` and `'cagr'` — the first two chips, hidden only while the first
+   * sentence, which restates them, is in view —, `'trailing'` — the euro of the third chip, the strip's «Ultimi 12 mesi»; its
    * percentage stays (only the repeated figure hides). Default none.
    */
   liftedFigures?: readonly EvoluzioneLiftedBlock[];

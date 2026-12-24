@@ -15,6 +15,7 @@
  */
 import type { MonthKey } from '@/types/accumulationPlan';
 import type { LineUiState } from './accumulationPlanMatching';
+import { restLabelOf } from './closedVerdict';
 import type { Narrative, PageVerdictModel } from './narrative';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 import type { ClassTrajectoryPoint, LotPurchases } from './accumulationPlanUtils';
@@ -714,6 +715,8 @@ const mono = (text: string) => ({ text, mono: true });
 
 /** «Il perché · il rientro nella banda»: what stands behind the first sentence below `desktop:`. */
 export const ACCUMULO_REST_LABEL = 'il rientro nella banda';
+/** What the first sentence holds, named when the strip sends it behind «Il perché» too. */
+export const ACCUMULO_FIRST_SENTENCE_LABEL = 'quanto hai investito';
 
 /** The lead of the verdict's sentence: up to its first full stop, when a second sentence follows (`splitVerdict`). */
 function cutAtFirstSentence(sentence: Narrative, restLabel: string | null): Pick<PageVerdictModel, 'leadLength' | 'restLabel'> {
@@ -831,12 +834,18 @@ export function describeAccumuloVerdict(input: AccumuloVerdictInput): PageVerdic
     mono(cachedFormatCurrencyEUR(input.planTotalEur, true)),
     { text: '.' },
     // The band re-entry is a sentence of its own: below `desktop:` it goes behind «Il perché» (The
-    // Binding-Clause Rule). The first sentence carries the plan's total, a figure the strip does not
-    // print, so it is not a lead of length 0.
+    // Binding-Clause Rule). The first sentence carries the plan's total, a figure the strip prints
+    // only on a plan of one instalment: the page decides (`composeClosedVerdict`), never a lead of length 0 here.
     ...(input.reentry ? ([{ text: ` ${input.reentry}` }] as Narrative) : []),
   ];
   const tone = input.lateCount > 0 ? 'warning' : input.installmentClosed ? 'positive' : 'neutral';
-  return { headline, tone, sentence, ...cutAtFirstSentence(sentence, input.reentry ? ACCUMULO_REST_LABEL : null) };
+  return {
+    headline,
+    tone,
+    sentence,
+    ...cutAtFirstSentence(sentence, input.reentry ? ACCUMULO_REST_LABEL : null),
+    titleOnlyRestLabel: restLabelOf([ACCUMULO_FIRST_SENTENCE_LABEL, input.reentry ? ACCUMULO_REST_LABEL : null]) ?? undefined,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────

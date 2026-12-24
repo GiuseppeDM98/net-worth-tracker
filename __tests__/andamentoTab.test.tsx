@@ -42,16 +42,16 @@ vi.mock('@/components/ui/select', () => ({
   SelectContent: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
 
-const verdictOverride = vi.hoisted(() => ({ noRest: false }));
+const verdictOverride = vi.hoisted(() => ({ noPrice: false }));
 vi.mock('@/lib/utils/andamentoNarrative', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/utils/andamentoNarrative')>();
   return {
     ...real,
-    // A verdict with nothing behind «Il perché», the shape `splitVerdict` leaves whole.
-    buildAndamentoVerdict: (...args: Parameters<typeof real.buildAndamentoVerdict>) => {
-      const verdict = real.buildAndamentoVerdict(...args);
-      return verdictOverride.noRest ? { ...verdict, leadLength: undefined } : verdict;
-    },
+    // Rows and no price: one line that stays whole, nothing behind «Il perché».
+    buildAndamentoVerdict: (...args: Parameters<typeof real.buildAndamentoVerdict>) =>
+      verdictOverride.noPrice
+        ? real.buildAndamentoVerdict({ priced: 0, up: 0, down: 0, best: null, worst: null }, args[1], args[2], args[3])
+        : real.buildAndamentoVerdict(...args),
   };
 });
 
@@ -125,7 +125,7 @@ beforeEach(() => {
   window.localStorage.clear();
   navigation.search = '';
   layout.compact = false;
-  verdictOverride.noRest = false;
+  verdictOverride.noPrice = false;
   archive.read.mockReset();
   archive.read.mockResolvedValue(null);
 });
@@ -180,8 +180,9 @@ describe('the strip cell that opens «Il perché»', () => {
 
   it('hands the focus to the verdict when there is none', () => {
     layout.compact = true;
-    verdictOverride.noRest = true;
+    verdictOverride.noPrice = true;
     renderTab({ year: 2026, month: 3 });
+    expect(screen.getByText(/Guarda il Valore €\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Il perché/ })).toBeNull();
     fireEvent.click(cell());
     expect(document.activeElement?.id).toBe('and-verdetto');

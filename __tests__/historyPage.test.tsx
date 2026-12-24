@@ -1,14 +1,17 @@
-/** Storico's gate on the month notes: in demo and with the AI off nothing is read, ringed or listed. */
+/**
+ * Storico's gate on the month notes: in demo and with the AI off nothing is read, ringed or listed. And the chips THE
+ * tile hides on a phone: the growth's two only while the verdict's first sentence, which prints them, is in view.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ demo: false, evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
+const state = vi.hoisted(() => ({ demo: false, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
 const services = vi.hoisted(() => ({ getMonthNotes: vi.fn() }));
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'u1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => state.demo }));
-vi.mock('@/lib/hooks/useSnapshots', () => ({ useSnapshots: () => ({ data: SNAPSHOTS, isLoading: false, isError: false }) }));
+vi.mock('@/lib/hooks/useSnapshots', () => ({ useSnapshots: () => ({ data: state.snapshots ?? SNAPSHOTS, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useAssets', () => ({ useAssets: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: null, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useExpenses', () => ({ useExpenses: () => ({ data: [], isLoading: false, isError: false }) }));
@@ -34,7 +37,8 @@ import { act, render, waitFor } from '@testing-library/react';
 import HistoryPage from '@/app/dashboard/history/page';
 import { monthNoteAt } from './fixtures/monthNotes';
 
-const SNAPSHOTS = [1, 2].map((month) => ({ year: 2030, month, totalNetWorth: month * 1000, liquidNetWorth: month * 1000, illiquidNetWorth: 0, byAsset: [], byAssetClass: {}, assetAllocation: {} }));
+const snapshotAt = (year: number, month: number, value: number) => ({ year, month, totalNetWorth: value, liquidNetWorth: value, illiquidNetWorth: 0, byAsset: [], byAssetClass: {}, assetAllocation: {} });
+const SNAPSHOTS = [1, 2].map((month) => snapshotAt(2030, month, month * 1000));
 
 let client: QueryClient;
 function page() {
@@ -48,12 +52,30 @@ function page() {
 
 beforeEach(() => {
   state.demo = false;
+  state.snapshots = null;
   state.evoluzione = null;
   state.dettaglio = null;
   vi.clearAllMocks();
   services.getMonthNotes.mockResolvedValue([monthNoteAt(2030, 1)]);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+// Seen red on 2026-12-24 with 'growth' and 'cagr' lifted always.
+describe("Storico — the chips the verdict's first sentence restates", () => {
+  it('hides them while the sentence is in view', async () => {
+    page();
+    await act(async () => {});
+    expect(state.evoluzione!.liftedFigures).toEqual(['growth', 'cagr']);
+  });
+
+  it('gives them back when the strip sends the sentence behind «Il perché»', async () => {
+    // Exactly a year from a net worth below zero: no percentage, and the growth IS «Ultimi 12 mesi».
+    state.snapshots = Array.from({ length: 13 }, (_, i) => snapshotAt(2029 + Math.floor(i / 12), (i % 12) + 1, -500 + i * 1000));
+    page();
+    await act(async () => {});
+    expect(state.evoluzione!.liftedFigures).toEqual([]);
+  });
+});
 
 describe('Storico — the month notes', () => {
   it('rings the point, names the legend and lists the month where the notes exist', async () => {

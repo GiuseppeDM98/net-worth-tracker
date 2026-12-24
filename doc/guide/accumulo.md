@@ -286,7 +286,7 @@ with `da=consulente` lands on the tab with the URL cleaned, nothing opened.
 ## Composizione mobile
 
 Below `desktop:` the tab follows the shared small-screen composition (DESIGN.md → Small-Screen Composition):
-verdict cut after the first sentence («Il perché · il rientro nella banda» closed), a strip of three cells
+verdict cut after the first sentence («Il perché · il rientro nella banda» closed; composed with the strip since 2026-12-24: on a plan of one instalment the cells print its two figures and the title stands alone over «quanto hai investito», or «quanto hai investito e il rientro nella banda»), a strip of three cells
 (Rata · Investito · la classe più lontana dalla banda, or «tutte in soglia»), THE tile **Questo mese** open, and
 «Il resto della pagina» with closed rows in DOM order: **Classi del piano** and, when one exists, **Piani conclusi**.
 Memory key `mobile-sections:allocation:accumulo` (the tab's own, not Bilanciamento's). The class cell opens «Il perché» or, on a verdict with no rest, puts the focus on the verdict (`#acc-verdetto`, 2026-12-23). At 768 two columns; in

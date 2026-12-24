@@ -32,7 +32,8 @@ import {
   formatBookedResidual,
 } from '@/lib/utils/expenseSplitNarrative';
 import type { CommonSpending, ExpenseSplitSummary, MemberBalance, SplitBasis } from '@/lib/utils/expenseSplitSummary';
-import { SPLIT_SECTION_IDS, splitMemberSectionId } from '@/lib/utils/expenseSplitSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { SPLIT_SECTION_IDS, selectSplitStrip, splitMemberSectionId } from '@/lib/utils/expenseSplitSummary';
 import { narrativeToText, splitVerdict } from '@/lib/utils/narrative';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { Period } from '@/lib/utils/period';
@@ -363,7 +364,7 @@ describe('buildSplitVerdict', () => {
 
   /**
    * Where a phone cuts it (since 2026-10-12): the first sentence — gross, pool clause, shares —
-   * stands; the residuals and the calendar go behind «Il perché · quanto resta a ciascuno». Seen red
+   * stands up to 160 characters; the residuals and the calendar go behind «Il perché · quanto resta a ciascuno». Seen red
    * on 2026-10-12 with the cut placed after the residual sentence (the rest held the calendar
    * clause alone) and with `leadLength` set on a basis that could not be computed.
    */
@@ -374,6 +375,28 @@ describe('buildSplitVerdict', () => {
     expect(plain(split.rest)).toBe(' A Paolo restano 1500 € dei 2400 € di entrate; a Elena restano 1100 € dei 1600 €.');
     expect(split.restLabel).toBe(SPLIT_REST_LABEL);
     expect(verdict.sentence.some((segment) => segment.binding)).toBe(false);
+  });
+
+  // Seen red on 2026-12-24 with `staysWhole` dropped from the return with nothing to split.
+  it('respects the closed contract with its strip: the account named when the first sentence goes behind the tap', () => {
+    const closed = (value: ExpenseSplitSummary) => {
+      const strip = selectSplitStrip(value);
+      const verdict = buildSplitVerdict({ summary: value, period: AUGUST, now: NOW });
+      const model = composeClosedVerdict(verdict, strip);
+      expect(strip.length).toBeGreaterThan(0);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    const two = closed(summary({ common: pool({ total: 2410, income: 300 }) }));
+    expect(two.model).toBe(two.verdict);
+
+    const four = ['Massimiliano', 'Mariantonietta', 'Pierfrancesco', 'Annamaria'].map((name) =>
+      balance({ name, income: 2500, share: 0.25, commonShare: 2500, personalSpending: 0, remaining: 1000 }),
+    );
+    expect(closed(summary({ common: pool({ total: 12_000, income: 2000 }), members: four })).model).toMatchObject({ leadLength: 0, restLabel: 'il conto e quanto resta a ciascuno' });
+
+    const nothing = closed(summary({ common: pool({ total: 0, rowCount: 0 }), members: [{ ...PAOLO, commonShare: 0, personalSpending: 0 }, { ...ELENA, commonShare: 0, personalSpending: 0 }] }));
+    expect(nothing.model).toBe(nothing.verdict);
   });
 
   it('does not cut a verdict with nothing behind the tap: no basis, or nothing to divide', () => {

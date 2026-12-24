@@ -22,7 +22,7 @@ import { cachedFormatCurrencyEUR, formatEuroMinus, formatSignedEuro } from '@/li
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, atThePercent } from '@/lib/utils/patrimonioNarrative';
-import { BINDING_LINE_MAX_CHARS } from '@/lib/utils/closedVerdict';
+import { BINDING_LINE_MAX_CHARS, restLabelOf } from '@/lib/utils/closedVerdict';
 import { narrativeToText, type Narrative, type NarrativeSegment, type PageVerdictModel, type VerdictTone } from '@/lib/utils/narrative';
 import type { ExposureBucket, ExposureCoverage, ExposureNotApplicable } from '@/types/exposure';
 import { ASSET_CLASS_LABELS, bandForTarget, deriveAction } from '@/lib/utils/allocationUtils';
@@ -287,6 +287,16 @@ export function buildAllocazioneVerdict(input: AllocazioneVerdictInput): PageVer
                 ? 'le soglie'
                 : 'gli scarti dal target';
 
+  // The same button when the strip sends the first sentence behind the tap too: it names that sentence first.
+  const titleOnlyRestLabel =
+    restLabelOf([
+      inBand ? 'le soglie' : 'gli scarti dal target',
+      leverage.length > 0 && 'la leva',
+      next.length > 0 && 'i prossimi soldi',
+      input.orphans.length === 1 && 'il target non raggiungibile',
+      input.orphans.length > 1 && 'i target non raggiungibili',
+    ]) ?? undefined;
+
   // An unreachable target changes the meaning of every figure above (`binding`): its sentence
   // waits behind «Il perché» and its line stands under the strip (The Binding-Clause Rule).
   const orphans = orphanSentence(input.orphans).map((segment) => ({ ...segment, binding: true }));
@@ -298,6 +308,7 @@ export function buildAllocazioneVerdict(input: AllocazioneVerdictInput): PageVer
     tone,
     sentence,
     restLabel,
+    titleOnlyRestLabel,
     ...(hasMore ? { leadLength: lead.length } : {}),
     ...(bindingLine ? { bindingLine } : {}),
   };

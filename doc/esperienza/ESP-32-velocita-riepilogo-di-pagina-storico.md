@@ -6,6 +6,11 @@
 > Analisi). It introduces the contract ESP-33 reuses (index § 7 «A page summary»). The «before» is the photograph
 > `perf/misure/2026-12-05-a17ae44d/` (`tempi-4g-lento.json`, `tempi-4g-buono.json`).
 
+> **The registry scans this page** (2026-12-24, contract C24 of the index): `__tests__/closedVerdictRegistry.test.ts` wants, in a file that
+> holds `<VerdictStrip figures=`, the text `composeClosedVerdict(` and `verdict={closedVerdict}` (or the call) on the element that draws the
+> strip. `summaryClosedVerdict` is red for its name alone: name it `closedVerdict` in the stage, or widen the scan in this commit. A paragraph of at
+> most 160 characters without a last year stays whole: there the lead does not stand over «Il perché» (decision 162).
+
 ## 1. The problem today (evidence on the code)
 
 - **Storico is the slowest first figure of the app**: on `4g-lento` 19285 ms after navigation, 13461 ms after
