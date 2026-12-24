@@ -48,8 +48,8 @@ import { fireWindows } from '@/lib/utils/expenseWindows';
 import { useSettings } from '@/lib/hooks/useSettings';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { calculateAssetValue, calculateFIRENetWorth, calculateIlliquidFIRENetWorth, calculateLiquidFIRENetWorth, filterFireEligibleAssets } from '@/lib/services/assetService';
-import { resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
-import { resolvePortfolioTaxProfile } from '@/lib/utils/withdrawalTax';
+import { lockedFundIds, resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
+import { resolvePortfolioTaxProfile, resolveWithdrawalTax } from '@/lib/utils/withdrawalTax';
 import {
   calculateFIRESensitivityMatrix,
   computeAnnualCashflowData,
@@ -217,7 +217,7 @@ export function WhatIfAnalysisTab() {
   const now = useMemo(() => new Date(), []);
   const taxProfile = useMemo(() => {
     if (!assets) return null;
-    const lockedIds = new Set((pensionLockState?.funds ?? []).filter((info) => info.isLocked).map((info) => info.fund.id));
+    const lockedIds = lockedFundIds(pensionLockState);
     return resolvePortfolioTaxProfile(
       filterFireEligibleAssets(assets, includePrimaryResidence).filter((asset) => !lockedIds.has(asset.id)),
       calculateAssetValue,
@@ -228,10 +228,10 @@ export function WhatIfAnalysisTab() {
       userAge: settings?.userAge,
       pensions: normalizeCoastFirePensions(settings?.coastFirePensions),
       taxBrackets: normalizeCoastFireTaxBrackets(settings?.coastFireTaxBrackets),
-      withdrawalTax: taxProfile ? { basisToday: taxProfile.basisToday, rate: taxProfile.rate } : undefined,
+      withdrawalTax: resolveWithdrawalTax(netWorth, taxProfile),
       now,
     }),
-    [settings?.userAge, settings?.coastFirePensions, settings?.coastFireTaxBrackets, taxProfile, now],
+    [settings?.userAge, settings?.coastFirePensions, settings?.coastFireTaxBrackets, netWorth, taxProfile, now],
   );
   const illiquidNetWorth = assets ? Math.max(0, calculateIlliquidFIRENetWorth(assets, includePrimaryResidence) - pensionLockedValue) : 0;
   const withdrawalRate = settings?.withdrawalRate ?? 4;

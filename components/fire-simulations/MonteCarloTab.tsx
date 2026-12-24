@@ -53,8 +53,8 @@ import { leavesHomeOut, resolveFireMarketMix } from '@/lib/services/fireMarketMi
 import { getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
 import { buildParamsFromScenario, getDefaultMarketParameters, getDefaultMonteCarloScenarios, runMonteCarloSimulation, type AnnualInflow } from '@/lib/services/monteCarloService';
 import { calculateCoastFireNetRealAnnualPension, normalizeCoastFirePensions, normalizeCoastFireTaxBrackets } from '@/lib/services/fireService';
-import { resolvePortfolioTaxProfile } from '@/lib/utils/withdrawalTax';
-import { resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
+import { resolvePortfolioTaxProfile, resolveWithdrawalTax } from '@/lib/utils/withdrawalTax';
+import { lockedFundIds, resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
 import { DEFAULT_MONTE_CARLO_SIMULATIONS } from '@/lib/utils/monteCarloParams';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
 import { summarizeLock } from '@/lib/utils/fireSummary';
@@ -219,7 +219,7 @@ export function MonteCarloTab() {
   const now = useMemo(() => new Date(), []);
   const taxProfile = useMemo(() => {
     if (!assets) return null;
-    const lockedIds = new Set((pensionLockState?.funds ?? []).filter((info) => info.isLocked).map((info) => info.fund.id));
+    const lockedIds = lockedFundIds(pensionLockState);
     return resolvePortfolioTaxProfile(eligibleAssets.filter((asset) => !lockedIds.has(asset.id)), calculateAssetValue);
   }, [assets, eligibleAssets, pensionLockState]);
 
@@ -255,15 +255,11 @@ export function MonteCarloTab() {
   // reading, a fund would count twice, in the capital and at its unlock, or not at all. A price reread does not
   // reseed, and what the reader typed stays — the starting capital net of
   // the locked funds, the planned expenses, the allocation normalized onto the four MC classes
-  // (`resolveFireMarketMix`, shared with the Ventaglio: the home out with the setting; a locked fund keeps its weight).
+  // (`resolveFireMarketMix`, shared with the Ventaglio: the home out with the setting; a locked fund out).
   // Deferred so the effect body itself sets no state (react-hooks/set-state-in-effect).
   const didSeedRef = useRef(false);
   const didAutoRunRef = useRef(false);
-  const lockedFunds = (pensionLockState?.funds ?? [])
-    .filter((info) => info.isLocked)
-    .map((info) => info.fund.id)
-    .sort()
-    .join();
+  const lockedFunds = [...lockedFundIds(pensionLockState)].sort().join();
   const [seed, setSeed] = useState<(FireCapitalReading & { form: MonteCarloForm; scenarios: MonteCarloScenarios }) | null>(null);
   useEffect(() => {
     if (isLoadingAssets || isLoadingSettings || !assets) return;
@@ -271,7 +267,7 @@ export function MonteCarloTab() {
     if (didSeedRef.current && !readingMoved) return;
     const timer = setTimeout(() => {
       didSeedRef.current = true;
-      const allocation = resolveFireMarketMix(assets, includePrimaryResidence) ?? {
+      const allocation = resolveFireMarketMix(assets, includePrimaryResidence, lockedFundIds(pensionLockState)) ?? {
         equityPercentage: 60,
         bondsPercentage: 40,
         realEstatePercentage: 0,
@@ -305,7 +301,7 @@ export function MonteCarloTab() {
       });
     }, 0);
     return () => clearTimeout(timer);
-  }, [isLoadingAssets, isLoadingSettings, assets, settings, totalNetWorth, includePrimaryResidence, lockedFunds, seed, form, scenarios]);
+  }, [isLoadingAssets, isLoadingSettings, assets, settings, totalNetWorth, includePrimaryResidence, pensionLockState, lockedFunds, seed, form, scenarios]);
 
   // ─── The params the run reads (numbers from the strings) ─────────────────────
   const params = useMemo<MonteCarloParams | null>(() => {
@@ -328,8 +324,8 @@ export function MonteCarloTab() {
       numberOfSimulations: Math.min(50000, Math.max(1000, parseIntField(form.numberOfSimulations, DEFAULT_SIMULATIONS))),
       capitalInflows: pensionInflows.length > 0 ? pensionInflows : undefined,
       annualInflows: statePensionInflows.length > 0 ? statePensionInflows : undefined,
-      // The typed capital keeps the portfolio's gain share: basis = capital × (1 − gain share).
-      withdrawalTax: taxProfile ? { basisToday: initialPortfolio * (1 - taxProfile.gainShare), rate: taxProfile.rate } : undefined,
+      // The typed capital keeps the portfolio's gain share: basis = capital × basis ÷ value of the instruments.
+      withdrawalTax: resolveWithdrawalTax(initialPortfolio, taxProfile),
     };
   }, [form, pensionInflows, statePensionInflows, taxProfile]);
 

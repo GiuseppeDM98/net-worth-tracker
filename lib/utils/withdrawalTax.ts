@@ -30,8 +30,6 @@ export interface WithdrawalTaxProfile {
   basisToday: number;
   /** The value-weighted capital-gains rate over the unrealised gains, in percent. */
   rate: number;
-  /** Share of today's value that is unrealised gain, 0..1. */
-  gainShare: number;
   /** Value of the instruments whose basis is known (cash and pension funds count as basis). */
   coveredValue: number;
   /** Value of the instruments with no EUR cost basis: treated as basis, and declared. */
@@ -46,6 +44,19 @@ export interface WithdrawalTaxProfile {
 export function resolveGainShare(capital: number, basis: number): number {
   if (capital <= 0) return 0;
   return Math.min(1, Math.max(0, 1 - basis / capital));
+}
+
+/**
+ * The basis behind a plan's capital, as the engines take it. The capital of the FIRE pages is NET of the debts, the
+ * profile is read on the instruments alone: the capital carries the instruments' own share of basis, the same with a
+ * loan as without (owner, 2026-12-24). Handed over as it was, the whole basis stood against the net figure and a loan
+ * ate the gain and the tax with it, down to 0%; a debt taken off the basis too would read 100% of gain on a net worth
+ * near zero. A portfolio at a loss keeps a basis above its capital. Undefined without a profile: tax not modelled.
+ */
+export function resolveWithdrawalTax(capital: number, profile: WithdrawalTaxProfile | null): { basisToday: number; rate: number } | undefined {
+  if (!profile) return undefined;
+  const value = profile.coveredValue + profile.uncoveredValue;
+  return { basisToday: value > 0 ? Math.max(0, capital) * (profile.basisToday / value) : 0, rate: profile.rate };
 }
 
 /** `1 / (1 − gainShare × rate)`: what a net euro costs in gross sales. 1 without gain or rate. */
@@ -94,7 +105,7 @@ export function resolvePortfolioTaxProfile(assets: Asset[], valueOf: (asset: Ass
   for (const asset of assets) {
     if (asset.quantity <= 0) continue;
     const value = valueOf(asset);
-    if (value <= 0) continue;
+    if (value <= 0) continue; // a debt too: `resolveWithdrawalTax`
     if (isValueItsOwnBasis(asset)) {
       basisToday += value;
       coveredValue += value;
@@ -120,11 +131,9 @@ export function resolvePortfolioTaxProfile(assets: Asset[], valueOf: (asset: Ass
   }
 
   if (!sawBasis) return null;
-  const totalValue = coveredValue + uncoveredValue;
   return {
     basisToday,
     rate: positiveGains > 0 ? weightedRate / positiveGains : DEFAULT_CAPITAL_GAINS_RATE,
-    gainShare: resolveGainShare(totalValue, basisToday),
     coveredValue,
     uncoveredValue,
     uncoveredCount,

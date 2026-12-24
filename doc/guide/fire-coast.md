@@ -62,7 +62,7 @@
   `calculateCoastFIREMetrics` and the needs' `portfolioNeedMultiplier`, doc/guide/fire.md § The tax on withdrawals is ONE rule): each scenario reads the
   gain share on the capital grown to the target at its OWN real return — a coaster adds no basis — so the required capital at the target
   is `max(E − P, 0) / (1 − g·τ)` per year and at steady state, and the Coast number today discounts it as before. The tab reads the same
-  profile as the Calcolatore (FIRE-eligible assets minus the locked funds) and the Ipotesi line declares it («tasse sui prelievi comprese
+  profile as the Calcolatore (FIRE-eligible assets minus the locked funds, `resolveWithdrawalTax`) and the Ipotesi line declares it («tasse sui prelievi comprese
   (26% sulla plusvalenza)» / «non stimate (nessun PMC in euro)», `withdrawalTaxRate` on `CoastBasisInput`; a caller that passes nothing
   prints the line of before). Without a profile the walk is byte-identical (multiplier 1).
 - The lock is `summarizeLock(pensionLockState, { currentYear, ritaUnlockAge })` — the same `FireLock` the Calcolatore

@@ -56,8 +56,8 @@ import {
   type PensionCapitalInflowToday,
 } from '@/lib/services/fireService';
 import { calculateAssetValue, calculateFIRENetWorth, calculateLiquidFIRENetWorth, filterFireEligibleAssets } from '@/lib/services/assetService';
-import { resolvePortfolioTaxProfile } from '@/lib/utils/withdrawalTax';
-import { resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
+import { resolvePortfolioTaxProfile, resolveWithdrawalTax } from '@/lib/utils/withdrawalTax';
+import { lockedFundIds, resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
 import { summarizeLock } from '@/lib/utils/fireSummary';
 import { describeFireLockScope } from '@/lib/utils/fireNarrative';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
@@ -219,13 +219,13 @@ export function CoastFireTab() {
   // FIRE-eligible assets minus the locked funds — so the Coast number and the Calcolatore's agree.
   const taxProfile = useMemo(() => {
     if (!assets) return null;
-    const lockedIds = new Set((pensionLockState?.funds ?? []).filter((info) => info.isLocked).map((info) => info.fund.id));
+    const lockedIds = lockedFundIds(pensionLockState);
     return resolvePortfolioTaxProfile(
       filterFireEligibleAssets(assets, includePrimaryResidence).filter((asset) => !lockedIds.has(asset.id)),
       calculateAssetValue,
     );
   }, [assets, includePrimaryResidence, pensionLockState]);
-  const withdrawalTax = useMemo(() => (taxProfile ? { basisToday: taxProfile.basisToday, rate: taxProfile.rate } : undefined), [taxProfile]);
+  const withdrawalTax = useMemo(() => resolveWithdrawalTax(currentNetWorth, taxProfile), [currentNetWorth, taxProfile]);
 
   // Custom expenses when the toggle is on and the value parses to a positive number; otherwise
   // the last complete year's actuals from the query.

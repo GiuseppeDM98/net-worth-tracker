@@ -108,7 +108,7 @@ if (!verdict.ok) {
   console.error('\n[mobile:budget] ROSSO:');
   for (const v of verdict.violations) console.error(`  - ${describeMobileViolation(v)}`);
   console.error('  Una voce si allarga solo a mano, con l\'OK del proprietario: «raisedBy»: «<data>: perché» sulla voce');
-  console.error('  (superficie × viewport) e una riga nel registro di doc/guide/prima-schermata-misure.md, nello stesso commit.');
+  console.error('  (superficie × viewport) e una riga in doc/guide/prima-schermata-registro.md, nello stesso commit.');
   process.exit(1);
 }
 console.log(`\n[mobile:budget] verde: ${run.results.length} misure dentro il budget.`);

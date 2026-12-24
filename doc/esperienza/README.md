@@ -154,8 +154,10 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 165. (2026-12-24) Monte Carlo starts from the FIRE capital of the other tabs: the home follows `includePrimaryResidenceInFIRE`,
      its mortgage with it. Until then it was the whole net worth.
 166. (2026-12-24) The mix of returns follows the same assets, in Monte Carlo and in the Calcolatore's Ventaglio and
-     Distribuzione (`resolveFireMarketMix`); a locked pension fund still weighs in it (not
-     decided: found that day, left as it was).
+     Distribuzione (`resolveFireMarketMix`); a locked pension fund weighed in it until 167.
+167. (2026-12-24) A locked pension fund is out of the mix of returns, as it is out of the capital; the mix is one for the whole run.
+168. (2026-12-24) The withdrawal tax reads the instruments' own gain share, the same with a debt as without: with a loan the FIRE
+     and the Coast number rise (`resolveWithdrawalTax`).
 133. (2026-12-06) Obiettivi, a first group longer than 160 characters: in view the count and the FIRST goal of the
     group, the rest behind «Il perché».
 
@@ -496,12 +498,12 @@ Inside the numbering:
 
 **Three sessions that implement no spec** split a guide the series takes past 500 lines (decisions 114, 115).
 Each runs after the spec it follows and before the next implementation, on a branch and a
-commit of its own:
+commit of its own (the second on `develop`, owner):
 
 - **after 09** — `doc/guide/assistente.md` (done on 2026-12-17: the context the model reads went to
   `doc/guide/assistente-contesto.md`);
-- **after 20** — `doc/guide/prima-schermata-misure.md` (ESP-20's closing table has taken the place of the section
-  «L'altezza del verdetto» by then);
+- **after 20** — `doc/guide/prima-schermata-misure.md` (done on 2026-12-24: the register of the widened entries went to
+  `doc/guide/prima-schermata-registro.md`);
 - **after 43** — `doc/guide/temi.md` into `temi.md`, `temi-costumi.md` and `temi-icone.md`: the costume specs
   (44–67) stop if the two new guides do not exist.
 
@@ -524,7 +526,7 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 17 | The binding lines (spec retired: `git log -- doc/esperienza/ESP-17-verdetti-clausole-vincolanti.md`) | Opus 5.6 · medium | M | merged on 2026-12-23, **in production since 2026-12-23** (PR 748; no rule, no index, no migration); weight ceilings raised by 1 KB gz on Panoramica (645) and Rendimenti (670) |
 | 18 | Budget, Dividendi, Centri di Costo (spec retired: `git log -- doc/esperienza/ESP-18-verdetti-budget-dividendi-centri.md`) | Opus 5.6 · medium | L | merged on 2026-12-23, amended by decisions 158–161, **in production since 2026-12-23** (PR 750; no rule, no index, no migration): Dividendi seen live at 390, 768 and 1440 on the demo account, which has no budget and no centres |
 | 19 | Obiettivi and Previdenza (spec retired: `git log -- doc/esperienza/ESP-19-verdetti-obiettivi-previdenza.md`) | Opus 5.6 · medium | M | merged on 2026-12-24, **in production since 2026-12-24** (PR 760, and PR 761 for the room of the last year on FIRE's axes; no rule, no index, no migration), with every axis label saying its tick's own value and the goals past their deadline (doc/guide/grafici.md § Recharts, fire-obiettivi.md). Looked at live at 390 and at 1440 (not at 768) on the demo account, which has no goal and no pension fund: the cut itself is the owner's to see on their phone |
-| 20 | The last twelve verdicts, the registry closed (spec retired: `git log -- doc/esperienza/ESP-20-verdetti-chiusura.md`) | Opus 5.6 · medium | L | merged on 2026-12-24, amended by decisions 162–166; to production: the PR `develop` → `main` (no rule, no index, no migration), then the eleven pages looked at live at 390 and 1440 on the demo account; weight ceilings raised by 1 KB gz on Patrimonio (773), Storico (794), Allocazione (624), Cashflow (807) and FIRE (751) |
+| 20 | The last twelve verdicts, the registry closed (spec retired: `git log -- doc/esperienza/ESP-20-verdetti-chiusura.md`) | Opus 5.6 · medium | L | merged on 2026-12-24, amended by decisions 162–166, **in production since 2026-12-24** (PR 763; no rule, no index, no migration): ten of the eleven pages seen live at 390 and 1440 on the demo account, which has Divisione off and no home, so Monte Carlo's was checked on the capital it shares with the Calcolatore; weight ceilings raised by 1 KB gz on Patrimonio (773), Storico (794), Allocazione (624), Cashflow (807) and FIRE (751) |
 | 21 | [Installable app](ESP-21-app-installabile.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
 | 23 | [Velocità: Firestore out of the root layout](ESP-23-velocita-firestore-fuori-dalla-radice.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
 | 24 | [Velocità: Accesso e Registrazione without framer-motion](ESP-24-velocita-accesso-senza-framer.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |

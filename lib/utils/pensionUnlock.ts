@@ -91,6 +91,11 @@ function wholeYearsUntil(now: Date, unlock: Date): number {
   }
 }
 
+/** The ids of the funds still locked: what the FIRE capital, its tax basis and its mix leave out. */
+export function lockedFundIds(state: PensionLockState | null): ReadonlySet<string> {
+  return new Set((state?.funds ?? []).filter((info) => info.isLocked).map((info) => info.fund.id));
+}
+
 /**
  * Resolve the lock state of every pension fund in `assets` at `now`.
  *

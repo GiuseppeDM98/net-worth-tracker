@@ -364,7 +364,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   resolves `--font-sans` on `<html>`, so the sans fell back to `system-ui` (Segoe UI and SF masked it). They are on
   `<html>` now; `e2e/shell.boot{,.mobile}.spec.ts` hold the body's computed family and a loaded face named exactly
   `Geist` (next/font also registers «Geist Fallback» and «__nextjs-Geist»), seen red with the variables back on
-  `<body>`. The font moved 27 of the 60 first-screen entries (doc/guide/prima-schermata-misure.md § Registro) and turned two
+  `<body>`. The font moved 27 of the 60 first-screen entries (doc/guide/prima-schermata-registro.md § Registro) and turned two
   Accumulo specs red, both seen green with the variables back on `<body>`: at 390 the empty verdict «Nessun piano di
   accumulo aperto.» took two lines and the tile landed 28px under its placeholder (now «Nessun piano di accumulo.»,
   owner); in landscape the empty tile, 3,5px shorter, made the stack sticky, and the stage check now measures it stuck
