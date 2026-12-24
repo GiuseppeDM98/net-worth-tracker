@@ -95,7 +95,7 @@ export function MonteCarloFanChart({ percentiles, startCalendarYear, unlockCalen
 
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={rows} margin={{ left: 4, right: 8, top: 8, bottom: 4 }} role="img" aria-label={ariaLabel} accessibilityLayer={false}>
+      <ComposedChart data={rows} margin={{ left: 4, right: 16, top: 8, bottom: 4 }} role="img" aria-label={ariaLabel} accessibilityLayer={false}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
         <YAxis width="auto" tickFormatter={(value) => formatCurrencyTick(Number(value))} tick={CHART_TICK_STYLE} />

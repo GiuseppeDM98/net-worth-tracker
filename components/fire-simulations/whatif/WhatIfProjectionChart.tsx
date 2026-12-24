@@ -93,7 +93,7 @@ export function WhatIfProjectionChart({
     <ResponsiveContainer width="100%" height={height}>
       <LineChart
         data={series}
-        margin={{ left: 0, right: 8, bottom: 4 }}
+        margin={{ left: 0, right: 16, bottom: 4 }}
         role="img"
         aria-label={`Grafico prima e dopo: il patrimonio del piano di oggi (linea grigia) e dopo l'evento (linea colorata) nello scenario base, con la linea tratteggiata del numero FIRE${
           targetsDiffer ? ' di entrambi i piani' : ''

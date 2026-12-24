@@ -49,7 +49,7 @@
 - **`fontSize` on `<Legend>` is silently dropped** — size it through `wrapperStyle`. **`interval="preserveStartEnd"`
   leaves the last tick too little room** — reserve `margin.right`; a negative `margin.left` clips «100%» to «0%»,
   and a cropped number reads as a wrong number. Recharts does move the last date inside, by the width it
-  measures in the page's font: the label is in Geist Mono, wider, and the svg clips the difference (4–5px). Held by
+  measures in the page's font: the label is in Geist Mono, wider, and the svg clips the difference (4–5px of a month, about one of a year): 20 for «dic 26», 16 for a year. Held by
   `e2e/chart-labels.mobile.spec.ts` (2026-12-24), left and right edge, at 390 and at 1440, on the plots its `PAGES` open: Analisi (the
   Dettaglio by month, the Confronto annuale, a category's Scheda), FIRE's Calcolatore in both views, Coast FIRE, Monte Carlo and its
   Dettaglio, Storico with an instrument chosen, Patrimonio › Andamento, Rendimenti. Not opened, so not held: What If, Obiettivi, Storico's

@@ -104,8 +104,9 @@ async function readAxes(page: Page) {
       return [...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].flatMap((label) => {
         const { left, right } = label.getBoundingClientRect();
         const over = Math.max(right - box.right, box.left - left);
-        // Under a pixel is the rounding of a centred text, not a missing letter.
-        return over > 1 ? [`${name}: «${label.textContent}», ${over.toFixed(1)}px`] : [];
+        // On the right half a pixel is rounding: a whole one let «2076» pass at 0,6 and «2031» be cut. On the left a
+        // whole one, because Recharts rounds the width of an `auto` axis, up to half a pixel under its label.
+        return right - box.right > 0.5 || box.left - left > 1 ? [`${name}: «${label.textContent}», ${over.toFixed(1)}px`] : [];
       });
     });
     return { charts: charts.length, cut };

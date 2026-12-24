@@ -188,7 +188,7 @@ export function FIREProjectionChart({
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={yearlyData}
-            margin={{ top: 12, left: marginLeft, bottom: 4 }}
+            margin={{ top: 12, right: 16, left: marginLeft, bottom: 4 }}
             role="img"
             aria-label={`Grafico proiezione scenari: patrimonio anno per anno negli scenari Orso, Base e Toro, con la linea tratteggiata del numero FIRE dello scenario base${markers.length > 0 ? " e una linea verticale in ogni anno in cui uno scenario raggiunge il proprio numero FIRE" : ''}; i target Orso e Toro sono nel tooltip`}
             accessibilityLayer={false}

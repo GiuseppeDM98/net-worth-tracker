@@ -160,7 +160,7 @@ export function FireFanChart({ result, startCalendarYear, verdict, height }: Fir
       <ResponsiveContainer width="100%" height="100%">
       <ComposedChart
         data={rows}
-        margin={{ left: 10, bottom: 4 }}
+        margin={{ left: 10, right: 16, bottom: 4 }}
         role="img"
         aria-label={
           `Ventaglio Monte Carlo del patrimonio: bande dei percentili 10–90 e 25–75 e mediana, ` +
