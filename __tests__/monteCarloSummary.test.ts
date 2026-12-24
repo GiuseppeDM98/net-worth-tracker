@@ -27,6 +27,8 @@ import {
   parseItalianNumber,
   resolveP10DepletionYear,
   resolveSuccessTone,
+  isFireCapitalOf,
+  reseedForm,
   summarizeMonteCarloPlan,
   summarizeMonteCarloRun,
   summarizeScenarios,
@@ -381,5 +383,47 @@ describe('selectMonteCarloStrip', () => {
     expect(rateDecimals(84.21)).toBe(1);
     const [, bear] = selectMonteCarloStrip({ run, comparison: { ...comparison, rows: comparison.rows.map((row) => (row.key === 'bear' ? { ...row, successRate: 95.04 } : row)) } });
     expect(text(bear)).toBe('95%');
+  });
+});
+
+// Seen red on 2026-12-24 with today's total alone, and with the home and the locked funds ignored.
+describe('isFireCapitalOf', () => {
+  const SEED = { capital: 488_600, includesHome: false, lockedFunds: 'fund-1' };
+
+  it('should hold for the seeded capital after a price has moved the total, and for the new total', () => {
+    const today = { ...SEED, capital: 488_601 };
+    expect(isFireCapitalOf(488_600, SEED, today)).toBe(true);
+    expect(isFireCapitalOf(488_601, SEED, today)).toBe(true);
+  });
+
+  it('should not hold for an amount typed by hand, nor for the old capital once the home or a lock has moved', () => {
+    expect(isFireCapitalOf(500_000, SEED, SEED)).toBe(false);
+    expect(isFireCapitalOf(488_600, SEED, { ...SEED, capital: 738_600, includesHome: true })).toBe(false);
+    expect(isFireCapitalOf(488_600, SEED, { ...SEED, capital: 520_000, lockedFunds: '' })).toBe(false);
+    expect(isFireCapitalOf(488_600, null, { ...SEED, capital: 488_601 })).toBe(false);
+  });
+});
+
+// Seen red on 2026-12-24 with the whole form replaced.
+describe('reseedForm', () => {
+  const SEEDED = { initialPortfolio: '100.000', retirementYears: '30' };
+  const NEXT = { initialPortfolio: '130.000', retirementYears: '30' };
+
+  it('should take the new capital on a plan nobody touched', () => {
+    expect(reseedForm(SEEDED, SEEDED, NEXT, [])).toEqual({ form: NEXT, untouched: true });
+  });
+
+  it('should keep what the reader typed, and refresh the rest', () => {
+    expect(reseedForm({ ...SEEDED, initialPortfolio: '500.000' }, SEEDED, NEXT, [])).toEqual({ form: { initialPortfolio: '500.000', retirementYears: '30' }, untouched: false });
+    expect(reseedForm({ ...SEEDED, retirementYears: '40' }, SEEDED, NEXT, [])).toEqual({ form: { initialPortfolio: '130.000', retirementYears: '40' }, untouched: false });
+  });
+
+  // Seen red on 2026-12-24 field by field: 70 / 16 / 37 / 8 is 131, and «Esegui» was off.
+  it('should keep the four shares together when one of them was changed', () => {
+    const shares = (equity: string, bonds: string, realEstate: string, commodities: string) => ({ equity, bonds, realEstate, commodities });
+    const typed = shares('70', '16', '0', '14');
+    const group = ['equity', 'bonds', 'realEstate', 'commodities'] as const;
+    expect(reseedForm(typed, shares('66', '20', '0', '14'), shares('42', '13', '37', '8'), group).form).toEqual(typed);
+    expect(reseedForm(shares('66', '20', '0', '14'), shares('66', '20', '0', '14'), shares('42', '13', '37', '8'), group).form).toEqual(shares('42', '13', '37', '8'));
   });
 });

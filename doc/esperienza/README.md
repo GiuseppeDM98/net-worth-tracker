@@ -154,7 +154,8 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 165. (2026-12-24) Monte Carlo starts from the FIRE capital of the other tabs: the home follows `includePrimaryResidenceInFIRE`,
      its mortgage with it. Until then it was the whole net worth.
 166. (2026-12-24) The mix of returns follows the same assets, in Monte Carlo and in the Calcolatore's Ventaglio and
-     Distribuzione (`resolveFireMarketMix`); a locked pension fund still weighs in it.
+     Distribuzione (`resolveFireMarketMix`); a locked pension fund still weighs in it (not
+     decided: found that day, left as it was).
 133. (2026-12-06) Obiettivi, a first group longer than 160 characters: in view the count and the FIRST goal of the
     group, the rest behind «Il perché».
 

@@ -215,8 +215,10 @@ async function saveFlag(field: 'includePrimaryResidenceInFIRE' | 'respectPension
 
 // The base account's home is worth 250.000 €. Seen red on 2026-12-24 with the whole net worth as the starting capital
 // (the two readings equal), with the mix read from every asset («Immobili» above 0 without
-// the home), and with the Calcolatore's two saves leaving the cache to the reread (Monte Carlo opened on the setting of before).
+// the home), and with the home's save leaving the cache to the reread (Monte Carlo opened on the setting of before),
+// and with the plan seeded once for good (the fund missing from the plan one way, counted twice the other).
 test('Monte Carlo parte dal patrimonio FIRE: la casa di abitazione segue l\'impostazione del Calcolatore', async ({ page }) => {
+  test.setTimeout(90_000); // four saves, each with its reread held back
   const read = await fetch(`${FIRESTORE_DOCUMENTS}/assetAllocationTargets/test-user-1`, { headers: { Authorization: 'Bearer owner' } });
   const saved = (await read.json()).fields ?? {};
   const before: boolean | undefined = saved.includePrimaryResidenceInFIRE?.booleanValue;
@@ -240,7 +242,7 @@ test('Monte Carlo parte dal patrimonio FIRE: la casa di abitazione segue l\'impo
     await expect(plan).toContainText('Parti da 500.000');
     await expect(plan).not.toContainText(/casa di abitazione|fondo pensione bloccato/);
 
-    // Switched on in the Calcolatore, Monte Carlo opens on it at the first try (the plan is seeded once).
+    // Switched on in the Calcolatore, Monte Carlo opens on it at the first try.
     await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Calcolatore FIRE' }).click();
     const residence = page.getByRole('switch', { name: /Includi casa di abitazione/ });
     await page.getByRole('button', { name: /^Parametri/ }).click();
@@ -258,14 +260,24 @@ test('Monte Carlo parte dal patrimonio FIRE: la casa di abitazione segue l\'impo
     await expect(page.locator('#mc-realEstatePercentage')).not.toHaveValue('0');
     await expect(plan).not.toContainText('casa di abitazione');
 
-    // The pension lock too: off, the fund is in the capital at the first opening.
+    // The pension lock, Monte Carlo opened BEFORE its save is confirmed: seeded on the old one, the untouched plan takes
+    // the fund in when the switch arrives, and runs again by itself.
     const locked = await capital.inputValue();
     await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Calcolatore FIRE' }).click();
     await page.getByRole('switch', { name: 'Considera il fondo pensione come capitale bloccato fino allo sblocco' }).click();
-    await expect(page.getByText('Fondo pensione considerato disponibile')).toBeVisible({ timeout: 15_000 });
     await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Monte Carlo' }).click();
-    await expect(capital).toHaveValue(/\d/, { timeout: 30_000 });
-    expect(await capital.inputValue()).not.toBe(locked);
+    await expect(capital).toHaveValue(locked, { timeout: 30_000 });
+    await expect(page.getByText('Fondo pensione considerato disponibile')).toBeVisible({ timeout: 15_000 });
+    await expect(capital).not.toHaveValue(locked);
+    await expect(plan).toContainText('Ultima esecuzione con questi parametri', { timeout: 30_000 });
+
+    // And back on, the direction where the fund would count twice: the capital is the one without it again.
+    const available = await capital.inputValue();
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Calcolatore FIRE' }).click();
+    await page.getByRole('switch', { name: 'Considera il fondo pensione come capitale bloccato fino allo sblocco' }).click();
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Monte Carlo' }).click();
+    await expect(capital).toHaveValue(available, { timeout: 30_000 });
+    await expect(capital).toHaveValue(locked, { timeout: 15_000 });
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await saveFlag('includePrimaryResidenceInFIRE', before);

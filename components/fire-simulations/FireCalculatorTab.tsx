@@ -720,7 +720,7 @@ export function FireCalculatorTab() {
       }),
     onSuccess: (_result, saved) => {
       toast.success('Impostazioni FIRE salvate con successo');
-      // Into the cache at once: Monte Carlo seeds its plan ONCE, when its tab opens, and would keep the setting of before.
+      // Into the cache at once: the next save spreads it, and Monte Carlo opens on it.
       queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, respectPensionLockInFire: respectPensionLockIn, ...saved } : current));
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
     },
@@ -737,7 +737,6 @@ export function FireCalculatorTab() {
     onMutate: (active) => setRespectPensionLockIn(active),
     onSuccess: (_, active) => {
       toast.success(active ? 'Fondo pensione considerato bloccato' : 'Fondo pensione considerato disponibile');
-      // Into the cache at once, for the same reason as the settings above: seeded on the old lock, the fund would count twice.
       queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, respectPensionLockInFire: active } : current));
       // Awaited: the switch stays disabled until the refetched doc carries the new value.
       return queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
@@ -750,15 +749,16 @@ export function FireCalculatorTab() {
   });
 
   const scenarioSaveMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (saved: typeof scenarios) =>
       setSettings(ownerId!, {
         ...settings,
         targets: settings?.targets || getDefaultTargets(),
         respectPensionLockInFire: respectPensionLockIn,
-        fireProjectionScenarios: scenarios,
+        fireProjectionScenarios: saved,
       }),
-    onSuccess: () => {
+    onSuccess: (_result, saved) => {
       toast.success('Parametri scenari salvati con successo');
+      queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, fireProjectionScenarios: saved } : current));
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
     },
     onError: (error) => {
@@ -837,7 +837,7 @@ export function FireCalculatorTab() {
       })}
       scenarios={scenarios}
       onScenariosChange={setScenarios}
-      onSaveScenarios={() => scenarioSaveMutation.mutate()}
+      onSaveScenarios={() => scenarioSaveMutation.mutate(scenarios)}
       onResetScenarios={handleResetScenarios}
       isSavingScenarios={scenarioSaveMutation.isPending}
     />
@@ -1027,7 +1027,8 @@ export function FireCalculatorTab() {
             lock={lock}
             lockCaption={describeLock(lock)}
             onLockChange={(active) => lockMutation.mutate(active)}
-            lockDisabled={isDemo || lockMutation.isPending}
+            // Each save rewrites the whole document from the cache: a second one in flight would undo the first.
+            lockDisabled={isDemo || lockMutation.isPending || settingsMutation.isPending || scenarioSaveMutation.isPending}
             lockDisabledReason={isDemo ? 'non modificabile in demo' : null}
             footer={describeBaseFooter(includePrimaryResidence)}
             currentYear={currentYear}

@@ -283,6 +283,9 @@ Composed for a small screen on 2026-10-14 (its spec, retired on 2026-10-15, is i
 - **The specs**: `e2e/mobile-composition.analisi.mobile.spec.ts` (`analisi-mobile`; a decoy row on the 28th of December carries the scope), the scope at 1440 in `e2e/analisi.spec.ts`; `analisi.mobile.spec.ts` and `bundle.lazy.mobile.spec.ts` open their rows (and «Dettaglio» for the Flusso) first; the rings' fit in the last `describe` of `analisi{,.mobile}.spec.ts` (one planted income row) and in `classifica.tablet.spec.ts` — `ringCenterMaxChars` forced to 12 leaves them green (the fixture's «780 €», «1420 €» fit whole): the falsification that turns them red at 390, 768, 1024 and 1440 is the centre's font drawn ×2,5 (2026-11-15); `__tests__/analisiSummary.test.ts` (`selectAnalisiStrip`, the cell's identity) and `__tests__/analisiNarrative.test.ts` (`describeAnalisiClosedAnswers`); `npm run mobile:budget` holds the surface `analisi` of `perf/mobile-budget.json`.
 
 ## Per-page blind spots
+- **Below 1440 the pill of the chosen period does not show** (seen 2026-12-24, older; not fixed): the control is drawn twice, one copy hidden,
+  with the same `layoutId`, and Framer Motion keeps the last one mounted. The chosen period reads only by its darker text. Same shape in
+  Previdenza and Rendimenti, not checked in the browser.
 - **A category of income that nets below zero is not in «Entrate»** (2026-12-02, a bond's rateo paid in a month with no
   other dividend): it is no part of a whole (DESIGN → The Ring Rule), so the tile's total is the sum of the others and
   can stand above the «Entrate» of Periodo and of the strip, which are net of it, as in Tracciamento. With one category
