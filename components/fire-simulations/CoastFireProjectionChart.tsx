@@ -163,7 +163,7 @@ export function CoastFireProjectionChart({
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
-            margin={{ top: 12, left: marginLeft, bottom: 4 }}
+            margin={{ top: 12, right: 16, left: marginLeft, bottom: 4 }}
             role="img"
             aria-label={
               pace
