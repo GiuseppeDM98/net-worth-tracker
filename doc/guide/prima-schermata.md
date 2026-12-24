@@ -1,6 +1,6 @@
 # La prima schermata (censimento e budget)
 
-> **When to open this guide** — anyone touching the first-screen census (`scripts/mobileCensus.mjs`), its budget (`scripts/mobileBudget.mts`, `lib/utils/mobileBudget.ts`, `perf/mobile-budget.json`), the fixture `census@example.com` (`scripts/seedCensusE2E.mts`), or anyone who changes what a composed page shows on its first screen: such a change closes on `mobile:census` + `mobile:budget` green on the fixture. The record — the baselines, the fixture table, the register of widened entries — is `doc/guide/prima-schermata-misure.md`. In repo since 2026-10-10 (PR #448, the first spec of the mobile-composition series, retired the same day — its text is `git log -- doc/mobile/`); it lived in `doc/guide/velocita.md` until that guide passed 500 lines the same day. The build, the port and the `--` rule are the speed tooling's (`doc/guide/velocita.md` § Il benchmark); `AGENTS.md § Performance tooling` keeps the stub. The body is in Italian, as the speed manual it came from.
+> **When to open this guide** — anyone touching the first-screen census (`scripts/mobileCensus.mjs`), its budget (`scripts/mobileBudget.mts`, `lib/utils/mobileBudget.ts`, `perf/mobile-budget.json`), the fixture `census@example.com` (`scripts/seedCensusE2E.mts`), or anyone who changes what a composed page shows on its first screen: such a change closes on `mobile:census` + `mobile:budget` green on the fixture. The record is `doc/guide/prima-schermata-misure.md` (the baselines, the fixture table) and `doc/guide/prima-schermata-registro.md` (the widened entries). In repo since 2026-10-10 (PR #448, the first spec of the mobile-composition series, retired the same day — its text is `git log -- doc/mobile/`); it lived in `doc/guide/velocita.md` until that guide passed 500 lines the same day. The build, the port and the `--` rule are the speed tooling's (`doc/guide/velocita.md` § Il benchmark); `AGENTS.md § Performance tooling` keeps the stub. The body is in Italian, as the speed manual it came from.
 
 ## Files
 
@@ -19,7 +19,7 @@ Suites to run after a change here: `mobileBudget`, `mobileSurfaces`, `mobileCens
 Dal 2026-10-10 (PR #448) `npm run mobile:census` e `npm run mobile:budget`, sulla STESSA build e la stessa porta del
 benchmark (`perf:build`, `perf:serve`, :3200): misurano la composizione, non il tempo. Le loro misure stanno in
 `doc/guide/prima-schermata-misure.md` (§ Baseline storica, quella del mirror del 2026-09-26; § Il fixture, la tabella del
-fixture; § Registro delle voci allargate); le regole che misurano in DESIGN.md → Small-Screen Composition.
+fixture), le voci allargate in `doc/guide/prima-schermata-registro.md`; le regole che misurano in DESIGN.md → Small-Screen Composition.
 
 ```bash
 npm run emulators                                         # terminale 1
@@ -125,7 +125,7 @@ misurata (2026-10-10: prima un `--tighten` su `--surfaces` scriveva il file e PO
 Dopo una stretta il `raisedBy` resta sulla voce (può scusare una metrica che la misura non ha stretto; `perfBudget` lo
 toglie quando abbassa un tetto: scelta diversa, voluta). **Allargare** si fa a mano, con l'OK del proprietario (senza chiederlo solo per le voci che il lavoro nomina, dopo «Il confronto con `develop` dello stesso giorno», qui sopra, e per una `verdictHeight` provata uguale sul codice di partenza):
 `"raisedBy": "<data>: perché"` sulla voce (superficie × viewport), concatenato ai motivi che la voce già portava e mai
-sovrascritto, e una riga in `doc/guide/prima-schermata-misure.md` § Registro delle voci allargate, nello stesso commit;
+sovrascritto, e una riga in `doc/guide/prima-schermata-registro.md` § Registro delle voci allargate, nello stesso commit;
 `mobile:budget` confronta con `git show HEAD:perf/mobile-budget.json` e un valore allargato senza un `raisedBy`
 NUOVO è rosso. Le metriche in `informational` si stampano e non fanno uscire 1 — anche un allargamento senza `raisedBy` su
 quelle metriche a quelle viewport è solo stampato; **la lista è vuota dal 2026-10-16** (la composizione tablet: 768 e 1024 vincolanti, ogni
@@ -138,7 +138,7 @@ corsa sta dentro la sua voce di budget, metrica per metrica, la riga chiusa comp
 l'obiettivo misurato — e «non ancora» con le metriche oltre (`firstScreenTarget`, `__tests__/mobileBudget.test.ts`, dal
 2026-10-16); «—» per Impostazioni (nessun verdetto). Dal 2026-10-10 Hall of Fame è la prima superficie con righe chiuse; dal 2026-10-15 le ha ogni superficie tranne
 Impostazioni. A 390 tutte e diciotto leggono «non ancora»: diciassette tengono la prima riga chiusa sotto la pill
-(`raisedBy`, `doc/guide/prima-schermata-misure.md` § Registro delle voci allargate), Obiettivi la tiene sopra ma con 9
+(`raisedBy`, `doc/guide/prima-schermata-registro.md` § Registro delle voci allargate), Obiettivi la tiene sopra ma con 9
 cifre fuori dal verdetto.
 
 **Il fixture tiene STATI che non dipendono dal giorno** (2026-10-10, `scripts/seedCensusE2E.mts`): un tetto di Budget
@@ -174,7 +174,7 @@ Divisione senza niente da dividere; il fixture non ha quegli stati e il budget n
   contribution's «Modifica», the shell's quiet texts and the themes' contrast floors landed on a day the fixture refuses, and
   the owner closed the work without the run. A census of a later session that finds a figure moved on Patrimonio, Previdenza or
   Impostazioni starts from that day's commit.
-- **The daily archive's reads were censused on 2026-12-09 on `develop`** (no first screen moved by the archive: the register entry of doc/guide/prima-schermata-misure.md): the hero's «3M» and Rendimenti's «Sui giorni» landed on the last day of November, when the fixture refuses; no first screen reads the archive by construction — the hero opens on «1A», the «Rischio» row is closed on a first visit, the read lives in a chunk loaded only when asked (`useDeferredDailySnapshots`) — and `__tests__/useHeroSparkline.test.tsx` («on «1A» the archive is never read») holds it. That census read red only Andamento's five entries (re-registered the same day) and Impostazioni by one hundredth, the BTP series the fixture did not seed (§ Il censimento, «La serie del BTP»).
+- **The daily archive's reads were censused on 2026-12-09 on `develop`** (no first screen moved by the archive: the register entry of doc/guide/prima-schermata-registro.md): the hero's «3M» and Rendimenti's «Sui giorni» landed on the last day of November, when the fixture refuses; no first screen reads the archive by construction — the hero opens on «1A», the «Rischio» row is closed on a first visit, the read lives in a chunk loaded only when asked (`useDeferredDailySnapshots`) — and `__tests__/useHeroSparkline.test.tsx` («on «1A» the archive is never read») holds it. That census read red only Andamento's five entries (re-registered the same day) and Impostazioni by one hundredth, the BTP series the fixture did not seed (§ Il censimento, «La serie del BTP»).
 
 - **A 1024 una riga chiusa che risponde è una cifra sopra la piega** (2026-10-16): nello stage in orizzontale ogni riga
   dell'indice stampa la sua risposta («liquidabile 13,2%», DESIGN.md → The Closed-Row Rule), e il censimento la conta in
@@ -236,7 +236,7 @@ Divisione senza niente da dividere; il fixture non ha quegli stati e il budget n
 The core's summary of this guide, moved here whole from AGENTS.md (§ 5 → Performance tooling) on 2026-11-17; AGENTS.md keeps a stub.
 
 - **The first-screen census shares the port** (2026-10-10; its manual is `doc/guide/prima-schermata.md`, its record —
-  baselines, the fixture table, every widened entry — `doc/guide/prima-schermata-misure.md`): `npm
+  baselines, the fixture table — `doc/guide/prima-schermata-misure.md`, every widened entry `doc/guide/prima-schermata-registro.md`): `npm
   run mobile:census` measures the composition of 19 surfaces × 390/768/1024 on the same :3200 build, re-seeding its own
   fixture `census@example.com`; `npm run mobile:budget` holds the run against `perf/mobile-budget.json` (zero tolerance,
   it only tightens, a widening carries `raisedBy: "<date>: …"` and KEEPS every reason the entry carried before — concatenated,

@@ -9,7 +9,7 @@
  * the focus on the checked period; THE tile shows neither chip nor «Mercato:» while the sentence
  * names the market; every other tile is a closed row with an empty, inert panel, the first starting
  * after THE tile (under the pill at 390, the owner's call of 2026-10-11, registered in
- * doc/guide/prima-schermata-misure.md § Registro delle voci allargate); the tax on a
+ * doc/guide/prima-schermata-registro.md § Registro delle voci allargate); the tax on a
  * sale is one line under the strip, in the month it explains and in the one it does not, its
  * sentence behind «Il perché»; the rows are remembered across a
  * reload; the DOM order is the vertical order with no `order-*` left; nothing runs off `main`. The
