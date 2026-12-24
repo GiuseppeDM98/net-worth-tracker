@@ -15,6 +15,7 @@
  * PRINTED (`articleForPercent`), and the tense follows whether the period is still running.
  */
 
+import { restLabelOf } from '@/lib/utils/closedVerdict';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { Period } from '@/lib/utils/period';
 import type {
@@ -149,6 +150,8 @@ export interface SplitVerdictInput {
 
 /** The label of «Il perché» on a phone: what the hidden half of the verdict is about (2026-10-12). */
 export const SPLIT_REST_LABEL = 'quanto resta a ciascuno';
+/** What the first sentence holds, named when the strip sends it behind «Il perché» too (`composeClosedVerdict`). */
+const SPLIT_ACCOUNT_LABEL = 'il conto';
 
 /**
  * A person's booked residual as their tile prints it at 32px: the compact euro with the «−»
@@ -268,8 +271,9 @@ function poolClause(common: CommonSpending): Narrative {
  * Where a phone cuts it: the first sentence (the gross, what the common income took off, the
  * shares — the shares are shares of the NET, and the clause is what says so) stands under the
  * title; «quanto resta a ciascuno» — the residuals and where the calendar takes them — goes behind
- * «Il perché». No cut without a residual to hide: a basis that cannot be computed explains itself
- * in one breath.
+ * «Il perché». Past 160 characters (three or four people with long names) the first sentence goes there
+ * too (`composeClosedVerdict`); the one sentence of a period with nothing to split stays whole
+ * (`staysWhole`). A basis that cannot be computed has no strip and explains itself in one breath.
  */
 export function buildSplitVerdict({ summary, period, now }: SplitVerdictInput): PageVerdictModel {
   const subject = describePeriodSubject(period, now);
@@ -278,7 +282,7 @@ export function buildSplitVerdict({ summary, period, now }: SplitVerdictInput): 
   const opening = capitalise(subject.inPeriod);
 
   if (hasNothingToSplit(summary)) {
-    return { headline, tone, sentence: [prose(`${opening} non risulta nessuna spesa, né in comune né personale.`)] };
+    return { headline, tone, sentence: [prose(`${opening} non risulta nessuna spesa, né in comune né personale.`)], staysWhole: true };
   }
 
   const sentence: Narrative = [
@@ -310,8 +314,15 @@ export function buildSplitVerdict({ summary, period, now }: SplitVerdictInput): 
   sentence.push(prose('.'));
   const leadLength = sentence.length;
   const rest: Narrative = [...remainingClause(summary.members), ...calendarClause(summary.members)];
-  if (rest.length === 0) return { headline, tone, sentence };
-  return { headline, tone, sentence: [...sentence, ...rest], leadLength, restLabel: SPLIT_REST_LABEL };
+  if (rest.length === 0) return { headline, tone, sentence, titleOnlyRestLabel: SPLIT_ACCOUNT_LABEL };
+  return {
+    headline,
+    tone,
+    sentence: [...sentence, ...rest],
+    leadLength,
+    restLabel: SPLIT_REST_LABEL,
+    titleOnlyRestLabel: restLabelOf([SPLIT_ACCOUNT_LABEL, SPLIT_REST_LABEL]) ?? undefined,
+  };
 }
 
 /**
@@ -539,7 +550,7 @@ export function describeSplitAside(summary: ExpenseSplitSummary): Narrative | nu
  * hero prints it — neither the residual (the strip's) nor the share of the pool (the verdict's
  * first sentence); the article is its own segment, which the index binds to the figure when elided
  * («se ne va l'80%»). Above 100% it prints as it is, like the tile. Null without income or
- * basis, where «quanto resta» stays. Quota keeps its scope: the shares are the first sentence's,
+ * basis, where «quanto resta» stays. Quota keeps its scope: the shares are the first sentence's (in view or behind «Il perché»),
  * and every other figure of the tile is one per person, not the row's answer.
  */
 export function describeSplitClosedAnswers(summary: ExpenseSplitSummary): RowAnswerMap {

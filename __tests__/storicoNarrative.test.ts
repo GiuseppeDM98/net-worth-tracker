@@ -23,7 +23,8 @@ import type { DoublingMilestone, DoublingTimeSummary } from '@/types/assets';
 import { resolveCompositionSeries, type CompositionSeries } from '@/lib/utils/historyComposition';
 import type { AssetClassHistoryPoint } from '@/lib/services/chartService';
 import type { MonthAssetBreakdown } from '@/lib/utils/snapshotAssetBreakdown';
-import { STORICO_SECTION_IDS, type DriverYear, type GrowthPace, type GrowthSummary, type MonthlyMoves } from '@/lib/utils/storicoSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { selectStoricoStrip, STORICO_SECTION_IDS, type DriverYear, type GrowthPace, type GrowthSummary, type MonthlyMoves } from '@/lib/utils/storicoSummary';
 import {
   buildLaborOtherRows,
   OTHER_ROW_CAPTIONS,
@@ -132,7 +133,7 @@ describe('buildStoricoVerdict — headline and tone', () => {
 describe('buildStoricoVerdict — the sentence', () => {
   it('should carry the growth, the CAGR named as wealth growth, the best month, the last doubling and the pace', () => {
     expect(plain(buildStoricoVerdict(FULL).sentence)).toBe(
-      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi): il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022. Nell'ultimo anno è salito di 34.000 €, sopra la media di 25.600 € l'anno.",
+      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi). Il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022. Nell'ultimo anno è salito di 34.000 €, sopra la media di 25.600 € l'anno.",
     );
   });
 
@@ -160,10 +161,10 @@ describe('buildStoricoVerdict — the sentence', () => {
 
   it('should keep the best month without a doubling, and the doubling without a best month', () => {
     expect(plain(buildStoricoVerdict({ ...FULL, lastDoubling: null, pace: { ...PACE, trailingDelta: null, trailingMonthly: null, verdict: null } }).sentence)).toBe(
-      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi): il mese migliore è stato marzo 2024 (+9840 €).",
+      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi). Il mese migliore è stato marzo 2024 (+9840 €).",
     );
     expect(plain(buildStoricoVerdict({ ...FULL, moves: { ...MOVES, best: null }, pace: { ...PACE, trailingDelta: null, trailingMonthly: null, verdict: null } }).sentence)).toBe(
-      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi): l'ultimo raddoppio ad ottobre 2022.",
+      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi). L'ultimo raddoppio ad ottobre 2022.",
     );
   });
 
@@ -718,17 +719,87 @@ describe('buildStoricoVerdict without a snapshot', () => {
 /**
  * The phone's cut of the verdict (2026-10-14; The Binding-Clause Rule). Seen red: the cut moved before
  * the parenthesis with `binding` dropped from «versamenti inclusi» (the base of the rate went behind
- * «Il perché»).
+ * «Il perché»). On 2026-12-24 the cut moved to the parenthesis' full stop: seen red with the best
+ * month pushed before `leadLength` again.
  */
 describe('buildStoricoVerdict — the phone composition', () => {
-  it('should close the lead on the growth and its best month, the last year behind «Il perché»', () => {
+  const NO_PACE: GrowthPace = { trailingDelta: null, trailingPct: null, trailingMonthly: null, lifetimeMonthly: 2000, verdict: null };
+
+  it('should close the lead on the growth and its rate, the milestones and the last year behind «Il perché»', () => {
     const verdict = buildStoricoVerdict(FULL);
     const split = splitVerdict(verdict);
-    expect(plain(split.lead)).toBe(
-      "Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi): il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022.",
+    expect(plain(split.lead)).toBe("Dal primo snapshot (settembre 2019) il patrimonio è cresciuto di 174.900 € (+236,4%, il 19,4% l'anno, versamenti inclusi).");
+    expect(plain(split.rest)).toBe(
+      " Il mese migliore è stato marzo 2024 (+9840 €), l'ultimo raddoppio ad ottobre 2022. Nell'ultimo anno è salito di 34.000 €, sopra la media di 25.600 € l'anno.",
     );
-    expect(plain(split.rest)).toBe(" Nell'ultimo anno è salito di 34.000 €, sopra la media di 25.600 € l'anno.");
-    expect(split.restLabel).toBe(STORICO_REST_LABEL);
+    expect(split.restLabel).toBe("il mese migliore, l'ultimo raddoppio e l'ultimo anno");
+  });
+
+  // Seen red on 2026-12-24 with `cut` returned without `cutOnlyWhenLong`.
+  it('should leave a paragraph of at most 160 characters whole, its label ready for the strip', () => {
+    const young: StoricoVerdictInput = {
+      growth: { ...GROWTH, first: { year: 2026, month: 2, value: 200000 }, monthsElapsed: 5, snapshotCount: 6, delta: 48900, growthPct: 24.45, cagr: null },
+      moves: MOVES,
+      pace: NO_PACE,
+      lastDoubling: null,
+    };
+    const verdict = buildStoricoVerdict(young);
+    expect(plain(verdict.sentence)).toBe('Dal primo snapshot (febbraio 2026) il patrimonio è cresciuto di 48.900 € (+24,5%). Il mese migliore è stato marzo 2024 (+9840 €).');
+    expect(verdict.leadLength).toBeUndefined();
+    expect(verdict.titleOnlyRestLabel).toBe('la crescita e il mese migliore');
+    const strip = selectStoricoStrip({ pace: young.pace, featured: null, ledger: [], window: null });
+    expect(composeClosedVerdict(verdict, strip)).toBe(verdict);
+    expect(closedVerdictViolations(verdict, strip)).toEqual([]);
+  });
+
+  // Seen red on 2026-12-24 with the short paragraph left whole here too: «Ultimi 12 mesi» opened nothing.
+  it('should keep the last year behind «Il perché» however short, because a strip cell opens it', () => {
+    const falling = buildStoricoVerdict({
+      growth: { ...GROWTH, delta: -8000, growthPct: -10.8, cagr: -1.6 },
+      moves: { ...MOVES, best: null },
+      pace: { trailingDelta: -3200, trailingPct: -4.6, trailingMonthly: -3200 / 12, lifetimeMonthly: -98, verdict: 'losing' },
+      lastDoubling: null,
+    });
+    expect(narrativeToText(falling.sentence).length).toBeLessThanOrEqual(160);
+    expect(plain(splitVerdict(falling).rest)).toBe(" Nell'ultimo anno ha perso 3200 €.");
+  });
+
+  it('should open the rest on what there is: a doubling alone, the last year alone, or nothing', () => {
+    const noBest = { ...MOVES, best: null };
+    const doubling = splitVerdict(buildStoricoVerdict({ ...FULL, moves: noBest }));
+    expect(plain(doubling.rest)).toMatch(/^ L'ultimo raddoppio ad ottobre 2022\. Nell'ultimo anno/);
+    expect(doubling.restLabel).toBe("l'ultimo raddoppio e l'ultimo anno");
+    const paceOnly = splitVerdict(buildStoricoVerdict({ ...FULL, moves: noBest, lastDoubling: null }));
+    expect(plain(paceOnly.rest)).toMatch(/^ Nell'ultimo anno/);
+    expect(paceOnly.restLabel).toBe(STORICO_REST_LABEL);
+    const nothing = buildStoricoVerdict({ ...FULL, moves: noBest, lastDoubling: null, pace: NO_PACE });
+    expect(nothing.leadLength).toBeUndefined();
+    expect(nothing.titleOnlyRestLabel).toBe('la crescita');
+  });
+
+  it('should respect the closed contract with its strip on every history of two snapshots or more', () => {
+    const closed = (input: StoricoVerdictInput) => {
+      const strip = selectStoricoStrip({ pace: input.pace, featured: { row: { year: '2026' }, isRunning: true }, ledger: [{ key: 'savings', value: 6000 }], window: 'gen–lug' });
+      const verdict = buildStoricoVerdict(input);
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    const noPercent = { ...GROWTH, growthPct: null, cagr: null };
+    for (const input of [
+      FULL,
+      { ...FULL, pace: NO_PACE },
+      { ...FULL, moves: { ...MOVES, best: null }, lastDoubling: null, pace: NO_PACE },
+      { ...FULL, growth: { ...GROWTH, delta: -3000, growthPct: -4.05, cagr: -1.2 }, lastDoubling: null },
+      { ...FULL, growth: { ...GROWTH, delta: 0, growthPct: 0, cagr: 0 } },
+      { ...FULL, growth: noPercent },
+    ]) {
+      const { verdict, model } = closed(input);
+      expect(model).toBe(verdict);
+    }
+    // Without a percentage the growth may be the «Ultimi 12 mesi» cell: the title alone, the growth named first.
+    const repeated = closed({ ...FULL, growth: { ...noPercent, delta: 34000 } }).model;
+    expect(repeated).toMatchObject({ leadLength: 0, restLabel: "la crescita, il mese migliore, l'ultimo raddoppio e l'ultimo anno" });
   });
 
   it('should mark «versamenti inclusi» binding, so no cut can leave it behind', () => {
@@ -739,9 +810,11 @@ describe('buildStoricoVerdict — the phone composition', () => {
     expect(early.rest).toEqual([]);
   });
 
-  it('should not cut a verdict without the last year', () => {
-    const verdict = buildStoricoVerdict({ ...FULL, pace: { trailingDelta: null, trailingPct: null, trailingMonthly: null, lifetimeMonthly: 2000, verdict: null } });
-    expect(verdict.leadLength).toBeUndefined();
+  it('should cut a verdict without the last year before its milestones', () => {
+    const verdict = buildStoricoVerdict({ ...FULL, pace: NO_PACE });
+    const growthSentence = verdict.sentence.findIndex((segment) => segment.text === '.') + 1;
+    expect(verdict.leadLength).toBe(growthSentence);
+    expect(verdict.restLabel).toBe("il mese migliore e l'ultimo raddoppio");
   });
 });
 

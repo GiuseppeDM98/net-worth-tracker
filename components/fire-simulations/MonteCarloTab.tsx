@@ -12,7 +12,8 @@
  *   Desktop (12 col): Probabilità(5) | Distribuzione(4) | Scenari a confronto(3)
  *                     Parametri(12)
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule,
- *                     since 2026-10-15): the verdict's title → the first sentence (the base run) →
+ *                     since 2026-10-15): the verdict's title → the first sentence
+ *                     (the base run; behind «Il perché» past 160 characters) →
  *                     the strip of two figures («Mediana», «Orso») → the lock as the scope line
  *                     → «Il perché» (the bear and the bull, the bridge) → Probabilità open,
  *                     its fan at 120px → «Il resto della pagina» → Distribuzione, Scenari,
@@ -24,7 +25,7 @@
  * Probabilità and Distribuzione read Base, the Scenari tile reads all three. The old
  * «Simulazione singola | Confronto scenari» toggle is gone with the mode it switched: the single
  * form's market parameters ARE the Base scenario's. The run is automatic once the auto-filled
- * plan settles (the Ventaglio's precedent) and explicit afterwards: while the typed inputs differ
+ * plan settles (the Ventaglio's precedent; again when it is reseeded untouched) and explicit afterwards: while the typed inputs differ
  * from the ones the shown results were run with, the Parametri footer says so and the figures
  * stay the last run's — never a silent re-run on every keystroke of a 30.000-path simulation.
  *
@@ -47,13 +48,14 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
-import { calculateAssetValue, calculateLiquidNetWorth, calculateTotalValue } from '@/lib/services/assetService';
-import { calculateCurrentAllocation, getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
+import { calculateAssetValue, calculateFIRENetWorth, calculateLiquidFIRENetWorth, filterFireEligibleAssets } from '@/lib/services/assetService';
+import { leavesHomeOut, resolveFireMarketMix } from '@/lib/services/fireMarketMix';
+import { getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
 import { buildParamsFromScenario, getDefaultMarketParameters, getDefaultMonteCarloScenarios, runMonteCarloSimulation, type AnnualInflow } from '@/lib/services/monteCarloService';
 import { calculateCoastFireNetRealAnnualPension, normalizeCoastFirePensions, normalizeCoastFireTaxBrackets } from '@/lib/services/fireService';
 import { resolvePortfolioTaxProfile } from '@/lib/utils/withdrawalTax';
 import { resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
-import { DEFAULT_MONTE_CARLO_SIMULATIONS, deriveMonteCarloAllocation } from '@/lib/utils/monteCarloParams';
+import { DEFAULT_MONTE_CARLO_SIMULATIONS } from '@/lib/utils/monteCarloParams';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
 import { summarizeLock } from '@/lib/utils/fireSummary';
 import { describeFireLockScope } from '@/lib/utils/fireNarrative';
@@ -75,6 +77,9 @@ import {
   buildOverlaySeries,
   buildPercentileRows,
   formatInputAmount,
+  isFireCapitalOf,
+  reseedForm,
+  type FireCapitalReading,
   haveRunInputsChanged,
   MONTE_CARLO_SECTION_IDS,
   parseItalianNumber,
@@ -115,6 +120,7 @@ import type { MonteCarloCapitalInflow, MonteCarloParams, MonteCarloScenarios } f
 import { MONTE_CARLO_TAB_SKELETON_CELLS } from './tabSkeletons';
 import { cn } from '@/lib/utils';
 import { PageVerdict } from '@/components/ui/page-verdict';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { TILE_CELL_CLASS, TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
@@ -162,6 +168,9 @@ function parseFloatField(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** The four shares of the form: they sum to 100, so a new seed moves them together. */
+const ALLOCATION_FORM_KEYS = ['equityPercentage', 'bondsPercentage', 'realEstatePercentage', 'commoditiesPercentage'] as const;
+
 export function MonteCarloTab() {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
@@ -195,20 +204,24 @@ export function MonteCarloTab() {
     [pensionLockState],
   );
 
-  const grossTotalNetWorth = assets ? calculateTotalValue(assets) : 0;
-  const liquidNetWorth = assets ? calculateLiquidNetWorth(assets) : 0;
-  const totalNetWorth = Math.max(0, grossTotalNetWorth - pensionLockedValue);
+  // The FIRE capital of the other tabs (2026-12-24; until then the whole net worth, the home included): the
+  // home and its mortgage are out unless the Calcolatore's setting keeps them in.
+  const includePrimaryResidence = settings?.includePrimaryResidenceInFIRE ?? false;
+  const eligibleAssets = useMemo(() => (assets ? filterFireEligibleAssets(assets, includePrimaryResidence) : []), [assets, includePrimaryResidence]);
+  const excludesHome = !!assets && leavesHomeOut(assets, includePrimaryResidence);
+  const liquidNetWorth = assets ? calculateLiquidFIRENetWorth(assets, includePrimaryResidence) : 0;
+  const totalNetWorth = assets ? Math.max(0, calculateFIRENetWorth(assets, includePrimaryResidence) - pensionLockedValue) : 0;
 
   // What makes the plan honest (2026-09-24): the state pensions saved in Coast FIRE, dated by the
   // saved age and netted through the IRPEF brackets, taken off the withdrawal from their start;
   // and the tax on withdrawals, from the portfolio's cost basis — the capital the plan starts
-  // from (everything but the locked funds), its gain share carried onto whatever amount is typed.
+  // from (the FIRE-eligible assets minus the locked funds), its gain share carried onto whatever amount is typed.
   const now = useMemo(() => new Date(), []);
   const taxProfile = useMemo(() => {
     if (!assets) return null;
     const lockedIds = new Set((pensionLockState?.funds ?? []).filter((info) => info.isLocked).map((info) => info.fund.id));
-    return resolvePortfolioTaxProfile(assets.filter((asset) => !lockedIds.has(asset.id)), calculateAssetValue);
-  }, [assets, pensionLockState]);
+    return resolvePortfolioTaxProfile(eligibleAssets.filter((asset) => !lockedIds.has(asset.id)), calculateAssetValue);
+  }, [assets, eligibleAssets, pensionLockState]);
 
   const currentYear = getItalyYear();
   const currentAge = settings?.userAge ?? null;
@@ -237,22 +250,34 @@ export function MonteCarloTab() {
     });
   }, [userAge, savedPensions, savedTaxBrackets, baseInflationRate, now]);
 
-  // Seed the form ONCE from the portfolio, after the data has loaded — the starting capital net of
+  // Seed the form from the portfolio once the data has loaded, and again when what the capital was read under moves —
+  // the home in or out, which funds are locked (a save confirmed late, a reread, another device): kept on the old
+  // reading, a fund would count twice, in the capital and at its unlock, or not at all. A price reread does not
+  // reseed, and what the reader typed stays — the starting capital net of
   // the locked funds, the planned expenses, the allocation normalized onto the four MC classes
-  // (`deriveMonteCarloAllocation`, shared with the Ventaglio: the two call sites must stay identical).
+  // (`resolveFireMarketMix`, shared with the Ventaglio: the home out with the setting; a locked fund keeps its weight).
   // Deferred so the effect body itself sets no state (react-hooks/set-state-in-effect).
   const didSeedRef = useRef(false);
+  const didAutoRunRef = useRef(false);
+  const lockedFunds = (pensionLockState?.funds ?? [])
+    .filter((info) => info.isLocked)
+    .map((info) => info.fund.id)
+    .sort()
+    .join();
+  const [seed, setSeed] = useState<(FireCapitalReading & { form: MonteCarloForm; scenarios: MonteCarloScenarios }) | null>(null);
   useEffect(() => {
-    if (didSeedRef.current || isLoadingAssets || isLoadingSettings || !assets) return;
+    if (isLoadingAssets || isLoadingSettings || !assets) return;
+    const readingMoved = seed !== null && (seed.includesHome !== includePrimaryResidence || seed.lockedFunds !== lockedFunds);
+    if (didSeedRef.current && !readingMoved) return;
     const timer = setTimeout(() => {
       didSeedRef.current = true;
-      const allocation = deriveMonteCarloAllocation(calculateCurrentAllocation(assets).byAssetClass) ?? {
+      const allocation = resolveFireMarketMix(assets, includePrimaryResidence) ?? {
         equityPercentage: 60,
         bondsPercentage: 40,
         realEstatePercentage: 0,
         commoditiesPercentage: 0,
       };
-      setForm({
+      const seeded: MonteCarloForm = {
         initialPortfolio: formatInputAmount(totalNetWorth),
         retirementYears: String(DEFAULT_RETIREMENT_YEARS),
         annualWithdrawal: String(settings?.plannedAnnualExpenses || DEFAULT_WITHDRAWAL),
@@ -261,11 +286,26 @@ export function MonteCarloTab() {
         bondsPercentage: String(allocation.bondsPercentage),
         realEstatePercentage: String(allocation.realEstatePercentage),
         commoditiesPercentage: String(allocation.commoditiesPercentage),
+      };
+      if (seed && form) {
+        const next = reseedForm(form, seed.form, seeded, ALLOCATION_FORM_KEYS);
+        // A plan nobody has touched, scenarios included, answers by itself as at the first opening; a touched one waits for «Esegui».
+        if (next.untouched && scenarios === seed.scenarios) didAutoRunRef.current = false;
+        setForm(next.form);
+      } else {
+        setForm(seeded);
+        if (settings?.monteCarloScenarios) setScenarios(settings.monteCarloScenarios);
+      }
+      setSeed({
+        capital: Math.round(totalNetWorth),
+        includesHome: includePrimaryResidence,
+        lockedFunds,
+        form: seeded,
+        scenarios: seed?.scenarios ?? settings?.monteCarloScenarios ?? scenarios,
       });
-      if (settings?.monteCarloScenarios) setScenarios(settings.monteCarloScenarios);
     }, 0);
     return () => clearTimeout(timer);
-  }, [isLoadingAssets, isLoadingSettings, assets, settings, totalNetWorth]);
+  }, [isLoadingAssets, isLoadingSettings, assets, settings, totalNetWorth, includePrimaryResidence, lockedFunds, seed, form, scenarios]);
 
   // ─── The params the run reads (numbers from the strings) ─────────────────────
   const params = useMemo<MonteCarloParams | null>(() => {
@@ -327,7 +367,6 @@ export function MonteCarloTab() {
   }, []);
 
   // Auto-run once, when the seeded plan can run — the page opens answered, like the Ventaglio.
-  const didAutoRunRef = useRef(false);
   useEffect(() => {
     if (didAutoRunRef.current || !currentInputs || !canRun) return;
     didAutoRunRef.current = true;
@@ -362,8 +401,14 @@ export function MonteCarloTab() {
   const overlay = useMemo(() => (lastRun ? buildOverlaySeries(lastRun.results, ctx.startCalendarYear) : []), [lastRun, ctx.startCalendarYear]);
   const percentileRows = useMemo(() => (lastRun ? buildPercentileRows(lastRun.results.base.percentiles, ctx.startCalendarYear) : []), [lastRun, ctx.startCalendarYear]);
   // The plan as typed (the Parametri reading) and the plan the shown results ran on (the Dettaglio).
-  const typedPlan = useMemo(() => (params ? summarizeMonteCarloPlan(params, pensionInflows, pensionLockedValue, ctx) : null), [params, pensionInflows, pensionLockedValue, ctx]);
-  const runPlan = useMemo(() => (runParams && lastRun ? summarizeMonteCarloPlan(runParams, lastRun.inputs.inflows, pensionLockedValue, ctx) : null), [runParams, lastRun, pensionLockedValue, ctx]);
+  // What the capital leaves out is said only while it IS the FIRE capital: an amount typed by hand, or «Liquido», is not «il patrimonio senza…».
+  // The seeded one still is after a price moves the total under it, as long as the home and the locked funds have not.
+  const isFireCapital = isFireCapitalOf(params?.initialPortfolio, seed, { capital: Math.round(totalNetWorth), includesHome: includePrimaryResidence, lockedFunds });
+  const typedPlan = useMemo(
+    () => (params ? summarizeMonteCarloPlan(params, pensionInflows, isFireCapital ? pensionLockedValue : 0, ctx, isFireCapital && excludesHome) : null),
+    [params, pensionInflows, isFireCapital, pensionLockedValue, ctx, excludesHome],
+  );
+  const runPlan = useMemo(() => (runParams && lastRun ? summarizeMonteCarloPlan(runParams, lastRun.inputs.inflows, pensionLockedValue, ctx, excludesHome) : null), [runParams, lastRun, pensionLockedValue, ctx, excludesHome]);
   const stale = !!lastRun && !!currentInputs && haveRunInputsChanged(lastRun.inputs, currentInputs);
 
   // ─── The words (pure layer) ───────────────────────────────────────────────────
@@ -389,6 +434,7 @@ export function MonteCarloTab() {
   });
   const { reveal: handleStripOpen } = sections;
   const strip = run ? selectMonteCarloStrip({ run, comparison }) : [];
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const lockScope = sections.compact ? describeFireLockScope(lock) : null;
 
   // ─── Loading: until the seeded plan has run once ─────────────────────────────
@@ -419,7 +465,7 @@ export function MonteCarloTab() {
     <>
       <div data-stage="verdict" className={cn('pt-1', run && VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sul Monte Carlo"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
           scope={lockScope && <FireLockScope text={lockScope} />}

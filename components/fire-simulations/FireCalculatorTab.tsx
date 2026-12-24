@@ -12,7 +12,7 @@
  *                                           | Reddito passivo(4) | Scenari(3)
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule,
  *                     since 2026-10-15): the verdict's title → the first sentence («…ci arrivi nel
- *                     2032, a 44 anni.») → the strip of two figures («Ti mancano», «Rendita oggi»)
+ *                     2032, a 44 anni.», or the title alone) → the strip of two figures («Ti mancano», «Rendita oggi»)
  *                     → the lock as the scope line («Modello ponte: fondo pensione escluso fino
  *                     al 2050», The Binding-Clause Rule) → «Il perché» (what the plan lives on from then, the
  *                     lock sentence) → Traguardo open, its plot at 120px → «Il resto della pagina»
@@ -64,7 +64,7 @@ import { fireWindows } from '@/lib/utils/expenseWindows';
 import { useSnapshots } from '@/lib/hooks/useSnapshots';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { useAssets } from '@/lib/hooks/useAssets';
-import { useSettings } from '@/lib/hooks/useSettings';
+import { settingsQueryOptions, useSettings } from '@/lib/hooks/useSettings';
 import { toast } from 'sonner';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
@@ -77,7 +77,7 @@ import {
 } from '@/lib/services/assetService';
 import { resolveGainShare, resolvePortfolioTaxProfile } from '@/lib/utils/withdrawalTax';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
-import { calculateCurrentAllocation, getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
+import { getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
 import { DEFAULT_INPS_RETIREMENT_AGE, resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
 import {
   calculateCoastFireNetRealAnnualPension,
@@ -95,7 +95,7 @@ import {
   type FireProjectionPensionBridge,
 } from '@/lib/services/fireService';
 import { getDefaultMarketParameters, runAccumulationSimulation, type AccumulationSimulationParams } from '@/lib/services/monteCarloService';
-import { deriveMonteCarloAllocation } from '@/lib/utils/monteCarloParams';
+import { resolveFireMarketMix } from '@/lib/services/fireMarketMix';
 import { createSeededRandom } from '@/lib/utils/seededRandom';
 import { resolveLeverCap, solveSavingsForTail, summarizeFireYearDistribution, summarizeRetirementSurvival } from '@/lib/utils/fireDistribution';
 import {
@@ -156,6 +156,7 @@ import type { Settings } from '@/types/settings';
 import type { FIREProjectionScenarios } from '@/types/assets';
 import { cn } from '@/lib/utils';
 import { PageVerdict } from '@/components/ui/page-verdict';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { Tile, TILE_CELL_CLASS, TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
@@ -517,8 +518,8 @@ export function FireCalculatorTab() {
     );
   }, [currentNetWorth, projectionAnnualExpenses, annualSavings, previewWithdrawalRate, scenarios, pensionBridgeValueToday, pensionBridgeYearsToUnlock, honest]);
 
-  // Fan (Ventaglio) inputs: market exposure from the REAL portfolio via the shared normalizer
-  // (identical to the Monte Carlo tab's), market params from the saved MC base scenario or the
+  // Fan (Ventaglio) inputs: market exposure from the FIRE-eligible assets (`resolveFireMarketMix`,
+  // the Monte Carlo tab's too), market params from the saved MC base scenario or the
   // defaults, expenses inflated with the SAME base-scenario inflation as the deterministic
   // target line. Inflows at TODAY's value, per the MC convention (doc/guide/fire.md § FIRE, What If and Goals).
   const pensionCapitalInflows = useMemo(
@@ -529,7 +530,7 @@ export function FireCalculatorTab() {
   const fanInputs = useMemo<FanSimulationInputs | null>(() => {
     if (!assets || assets.length === 0) return null;
     if (currentNetWorth <= 0 || projectionAnnualExpenses <= 0 || previewWithdrawalRate <= 0) return null;
-    const allocation = deriveMonteCarloAllocation(calculateCurrentAllocation(assets).byAssetClass);
+    const allocation = resolveFireMarketMix(assets, includePrimaryResidence);
     if (!allocation) return null;
     const market = monteCarloBase ?? getDefaultMarketParameters();
     return {
@@ -550,7 +551,7 @@ export function FireCalculatorTab() {
       numberOfSimulations: FAN_SIMULATION_COUNT,
       capitalInflows: pensionCapitalInflows.length > 0 ? pensionCapitalInflows : undefined,
     } satisfies FanSimulationInputs;
-  }, [assets, currentNetWorth, projectionAnnualExpenses, annualSavings, previewWithdrawalRate, scenarios.base.inflationRate, monteCarloBase, pensionCapitalInflows]);
+  }, [assets, includePrimaryResidence, currentNetWorth, projectionAnnualExpenses, annualSavings, previewWithdrawalRate, scenarios.base.inflationRate, monteCarloBase, pensionCapitalInflows]);
 
   // The fan only pays its CPU cost while one of its two views is open (Ventaglio, Distribuzione).
   // Keyed on the same inputs that change the deterministic projection, so an edited parameter
@@ -703,6 +704,7 @@ export function FireCalculatorTab() {
   const tablet = useTabletComposition({ sections, order: FIRE_ORDER });
   const { reveal: handleStripOpen } = sections;
   const strip = target && passiveIncome ? selectFireStrip({ target, passiveIncome }) : [];
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const lockScope = sections.compact ? describeFireLockScope(lock) : null;
 
   // ─── Mutations ───────────────────────────────────────────────────────────────
@@ -716,8 +718,10 @@ export function FireCalculatorTab() {
         respectPensionLockInFire: respectPensionLockIn,
         ...newSettings,
       }),
-    onSuccess: () => {
+    onSuccess: (_result, saved) => {
       toast.success('Impostazioni FIRE salvate con successo');
+      // Into the cache at once: the next save spreads it, and Monte Carlo opens on it.
+      queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, respectPensionLockInFire: respectPensionLockIn, ...saved } : current));
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
     },
     onError: (error) => {
@@ -733,6 +737,7 @@ export function FireCalculatorTab() {
     onMutate: (active) => setRespectPensionLockIn(active),
     onSuccess: (_, active) => {
       toast.success(active ? 'Fondo pensione considerato bloccato' : 'Fondo pensione considerato disponibile');
+      queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, respectPensionLockInFire: active } : current));
       // Awaited: the switch stays disabled until the refetched doc carries the new value.
       return queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
     },
@@ -744,15 +749,16 @@ export function FireCalculatorTab() {
   });
 
   const scenarioSaveMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (saved: typeof scenarios) =>
       setSettings(ownerId!, {
         ...settings,
         targets: settings?.targets || getDefaultTargets(),
         respectPensionLockInFire: respectPensionLockIn,
-        fireProjectionScenarios: scenarios,
+        fireProjectionScenarios: saved,
       }),
-    onSuccess: () => {
+    onSuccess: (_result, saved) => {
       toast.success('Parametri scenari salvati con successo');
+      queryClient.setQueryData(settingsQueryOptions(ownerId || '').queryKey, (current) => (current ? { ...current, fireProjectionScenarios: saved } : current));
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all(ownerId || '') });
     },
     onError: (error) => {
@@ -831,7 +837,7 @@ export function FireCalculatorTab() {
       })}
       scenarios={scenarios}
       onScenariosChange={setScenarios}
-      onSaveScenarios={() => scenarioSaveMutation.mutate()}
+      onSaveScenarios={() => scenarioSaveMutation.mutate(scenarios)}
       onResetScenarios={handleResetScenarios}
       isSavingScenarios={scenarioSaveMutation.isPending}
     />
@@ -965,7 +971,7 @@ export function FireCalculatorTab() {
       <div ref={stageRef} className={STAGE_CLASS}>
       <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sul FIRE"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
           scope={lockScope && <FireLockScope text={lockScope} />}
@@ -1021,7 +1027,8 @@ export function FireCalculatorTab() {
             lock={lock}
             lockCaption={describeLock(lock)}
             onLockChange={(active) => lockMutation.mutate(active)}
-            lockDisabled={isDemo || lockMutation.isPending}
+            // Each save rewrites the whole document from the cache: a second one in flight would undo the first.
+            lockDisabled={isDemo || lockMutation.isPending || settingsMutation.isPending || scenarioSaveMutation.isPending}
             lockDisabledReason={isDemo ? 'non modificabile in demo' : null}
             footer={describeBaseFooter(includePrimaryResidence)}
             currentYear={currentYear}

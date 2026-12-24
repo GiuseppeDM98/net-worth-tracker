@@ -30,7 +30,8 @@ import type {
   RealizedGainsSummary,
   ReturnConsistency,
 } from '@/lib/utils/performanceSummary';
-import { PERFORMANCE_SECTION_IDS, resolveHeroReturn } from '@/lib/utils/performanceSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { PERFORMANCE_SECTION_IDS, resolveHeroReturn, selectPerformanceStrip } from '@/lib/utils/performanceSummary';
 import {
   describeAnalysisBase,
   describePerformanceClosedAnswers,
@@ -316,7 +317,7 @@ describe('buildPerformanceVerdict — the cut for a phone', () => {
     expect(plain(splitVerdict(v).rest)).toBe(' Mai sotto il massimo del periodo; 9 mesi su 12 positivi.');
   });
 
-  it('without a return there is nothing to cut: no leadLength, no label', () => {
+  it('without a return the builder cuts nothing: no leadLength, no label of its own', () => {
     const v = buildPerformanceVerdict({
       ...baseInput,
       heroReturn: { value: null, isPeriodReturn: false, label: 'annualizzato' },
@@ -329,7 +330,7 @@ describe('buildPerformanceVerdict — the cut for a phone', () => {
     expect(plain(v.sentence)).toContain('; il verdetto arriva');
     // The one-segment sentence has no «; » clause to cut, so the guard is seen only through the
     // model: a hero with no figure beside a gap that exists (a de-annualisation that overflowed)
-    // must not become «title only» with a label promising a return. Seen red with the guard
+    // must not leave the builder «title only» with a label promising a return. Seen red with the guard
     // removed on 2026-10-14; without this case it stayed green.
     const overflow = buildPerformanceVerdict({
       ...baseInput,
@@ -339,6 +340,25 @@ describe('buildPerformanceVerdict — the cut for a phone', () => {
     });
     expect(overflow.leadLength).toBeUndefined();
     expect(overflow.restLabel).toBeUndefined();
+  });
+
+  // Seen red on 2026-12-24 with the label dropped from the return without a measurable return.
+  it('respects the closed contract with the strip: the return alone is the strip\'s cell, the Sharpe keeps the sentence', () => {
+    const closed = (overrides: Partial<PerformanceVerdictInput>) => {
+      const input = { ...baseInput, ...overrides };
+      const strip = selectPerformanceStrip({ heroReturn: input.heroReturn, benchmarkGap: resolveBenchmarkGap(input), benchmarkShortName: '60/40', benchmarkLoading: false, hasAttribution: true });
+      const verdict = buildPerformanceVerdict(input);
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    expect(closed({ benchmark: null, sharpeRatio: null }).model).toMatchObject({ leadLength: 0, restLabel: 'rendimento, calo peggiore e mesi positivi' });
+    const unmeasured = closed({ heroReturn: { value: null, isPeriodReturn: false, label: 'annualizzato' }, annualizedReturn: null, quality: { tone: 'neutral', headline: 'Dati insufficienti', detail: '' }, benchmark: null });
+    expect(unmeasured.model).toMatchObject({ leadLength: 0, restLabel: 'quando si misura' });
+    for (const overrides of [{ benchmark: null }, {}]) {
+      const { verdict, model } = closed(overrides);
+      expect(model).toBe(verdict);
+    }
   });
 
   it("today's distance from the peak joins the drawdown clause — only when it prints as a figure", () => {

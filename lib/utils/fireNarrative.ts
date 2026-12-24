@@ -135,16 +135,30 @@ export function fireRestLabel(content: string | null, lockStated: boolean): stri
   return lockStated ? 'il fondo pensione' : null;
 }
 
+/** What the first sentence of a FIRE tab holds, named when the strip sends it behind «Il perché» too. */
+export const FIRE_FIRST_SENTENCE_LABEL = 'i numeri';
+
+/** «i numeri», «i numeri e il fondo pensione», «i numeri, orso, toro e il fondo pensione». */
+export function fireTitleOnlyRestLabel(restLabel: string | null): string {
+  if (restLabel === null) return FIRE_FIRST_SENTENCE_LABEL;
+  return `${FIRE_FIRST_SENTENCE_LABEL}${restLabel.includes(' e ') ? ', ' : ' e '}${restLabel}`;
+}
+
 /**
  * The builders' cut: the first sentence under the title on a phone, the rest behind «Il perché»
  * (The Binding-Clause Rule, `splitVerdict`). `leadLength` only when something follows; the lead
- * is every segment up to and including the first full stop.
+ * is every segment up to and including the first full stop. `titleOnlyRestLabel` always: the
+ * page's strip may send the first sentence behind the tap too (`composeClosedVerdict`).
  */
-export function cutAtFirstSentence(sentence: Narrative, restLabel: string | null): Pick<PageVerdictModel, 'leadLength' | 'restLabel'> {
-  if (restLabel === null) return {};
+export function cutAtFirstSentence(
+  sentence: Narrative,
+  restLabel: string | null,
+): Pick<PageVerdictModel, 'leadLength' | 'restLabel' | 'titleOnlyRestLabel'> {
+  const titleOnlyRestLabel = fireTitleOnlyRestLabel(restLabel);
+  if (restLabel === null) return { titleOnlyRestLabel };
   const leadLength = sentence.findIndex((segment) => segment.text.endsWith('.')) + 1;
-  if (leadLength <= 0 || leadLength >= sentence.length) return {};
-  return { leadLength, restLabel };
+  if (leadLength <= 0 || leadLength >= sentence.length) return { titleOnlyRestLabel };
+  return { leadLength, restLabel, titleOnlyRestLabel };
 }
 
 /** « Il fondo pensione, 48.000 €, resta bloccato fino al 2050 e non conta nel patrimonio di oggi.» */
@@ -213,7 +227,8 @@ export function buildFireVerdict(input: FireVerdictInput): PageVerdictModel {
   }
 
   // Every branch below cuts at its first full stop on a phone: the lock sentence, when stated,
-  // is always in the sequel («Il perché · il fondo pensione»), the scope line keeps it in sight.
+  // is always in the sequel («Il perché · il fondo pensione»), the scope line keeps it in sight. Past
+  // 160 characters (beyond the horizon with the bridge) the first sentence follows it there (`composeClosedVerdict`).
   const lockStated = isLockStated(input.lock);
   const lockOnly = fireRestLabel(null, lockStated);
 
@@ -491,7 +506,7 @@ export function describeTargetFooter(input: TargetFooterInput): Narrative | null
     const beyond: Narrative =
       distribution.neverCount > 0 ? [prose(', la classe grigia i percorsi che non ci arrivano entro il '), year(distribution.horizonCalendarYear)] : [];
     return [
-      prose(`${integer(input.simulationCount)} percorsi con l'allocazione attuale (${input.allocationLabel}), stessi rendimenti a ogni confronto`),
+      prose(`${integer(input.simulationCount)} percorsi con l'allocazione degli asset FIRE (${input.allocationLabel}), stessi rendimenti a ogni confronto`),
       ...border,
       ...beyond,
       prose('.'),
@@ -532,7 +547,7 @@ export function describeTargetFooter(input: TargetFooterInput): Narrative | null
   // all of them: «probabilità entro il 2026: 100%» would be true and say nothing.
   if (input.fan.atStart) {
     return [
-      prose(`FIRE già raggiunto oggi, quindi in tutti i ${integer(input.simulationCount)} percorsi con l'allocazione attuale (${input.allocationLabel}): il ventaglio mostra come il patrimonio può evolvere da qui.`),
+      prose(`FIRE già raggiunto oggi, quindi in tutti i ${integer(input.simulationCount)} percorsi con l'allocazione degli asset FIRE (${input.allocationLabel}): il ventaglio mostra come il patrimonio può evolvere da qui.`),
       ...inflows,
     ];
   }
@@ -541,7 +556,7 @@ export function describeTargetFooter(input: TargetFooterInput): Narrative | null
     year(input.fan.calendarYear),
     prose(input.fan.onHorizon ? ' (orizzonte della simulazione): ' : ': '),
     figure(`${input.fan.probabilityPct}%`),
-    prose(` su ${integer(input.simulationCount)} percorsi con l'allocazione attuale (${input.allocationLabel}).`),
+    prose(` su ${integer(input.simulationCount)} percorsi con l'allocazione degli asset FIRE (${input.allocationLabel}).`),
     ...inflows,
   ];
 }
@@ -662,7 +677,7 @@ export function describeFireDistributionMethod(binWidthYears: number, honest?: F
   const pensionPart = honest?.pensionsConsidered ? 'meno le pensioni statali dal loro avvio' : 'nessuna pensione statale (non ne risulta una datata in Coast FIRE)';
   const taxPart = honest?.taxConsidered ? 'ogni prelievo vende quanto serve a pagare la tassa sulla plusvalenza' : 'nessuna tassa sui prelievi (nessun PMC in euro da cui stimarla)';
   return [
-    "Ogni percorso è una sequenza di rendimenti annui estratti a caso con l'allocazione attuale; il suo anno FIRE è il primo in cui il patrimonio supera quanto serve in quell'anno — lo stesso requisito del verdetto, anno per anno.",
+    "Ogni percorso è una sequenza di rendimenti annui estratti a caso con l'allocazione degli asset FIRE; il suo anno FIRE è il primo in cui il patrimonio supera quanto serve in quell'anno — lo stesso requisito del verdetto, anno per anno.",
     `Le classi raccolgono i percorsi per anno FIRE, ${perBin} per classe; l'ultima, in grigio, quelli che non ci arrivano entro l'orizzonte della simulazione. I percentili sono anni: il 90° è l'anno entro cui nove percorsi su dieci sono FIRE.`,
     "La leva ripete la simulazione con più risparmio, sugli stessi rendimenti estratti, finché anche nove percorsi su dieci sono FIRE entro l'anno del base; la cifra è arrotondata ai 100 € l'anno. Il seme è fisso, quindi la distribuzione non cambia tra un'apertura e l'altra.",
     `Dal FIRE in poi: dal suo anno FIRE ogni percorso smette di risparmiare e preleva le spese, che continuano a crescere con l'inflazione, con gli stessi rendimenti; ${pensionPart}; ${taxPart}.`,

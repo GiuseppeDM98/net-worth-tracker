@@ -250,7 +250,7 @@ export function FireDettaglio({ description, loading, runwayData, runwaySummary,
                 </p>
                 <p>
                   <strong className="font-semibold text-foreground">Ventaglio.</strong> La stessa fase di accumulo simulata {simulationCount.toLocaleString('it-IT')}{' '}
-                  volte con rendimenti casuali derivati dalla tua allocazione: le bande mostrano dove finisce la maggior parte dei percorsi e la probabilità di
+                  volte con rendimenti casuali derivati dall&apos;allocazione degli asset FIRE: le bande mostrano dove finisce la maggior parte dei percorsi e la probabilità di
                   FIRE entro l&apos;anno proiettato. Per il decumulo usa il tab Monte Carlo.
                 </p>
               </div>

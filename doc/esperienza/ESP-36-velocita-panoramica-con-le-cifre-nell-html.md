@@ -7,6 +7,11 @@
 > (figures in the HTML: Panoramica only) **and 145** (the click inside the app stays immediate). The «before» is the
 > photograph `perf/misure/2026-12-05-a17ae44d/` (`tempi-*.json`).
 
+> **The registry scans this page** (2026-12-24, contract C24 of the index): `__tests__/closedVerdictRegistry.test.ts` wants, in a file that
+> holds `<VerdictStrip figures=`, the text `composeClosedVerdict(` and `verdict={closedVerdict}` (or the call) on the element that draws the
+> strip. `PanoramicaSeedStage` draws the strip with `first.verdict` and composes nothing, on purpose (§ 3 (c)), while C22 asks every stage for the
+> composed model: settle which one holds, then widen the scan or compose, in this commit.
+
 ## 1. The problem today (evidence on the code)
 
 - **Panoramica's first figure arrives at 5262 ms on `4g-lento`**, 383 ms after Auth (4879): the answer is a

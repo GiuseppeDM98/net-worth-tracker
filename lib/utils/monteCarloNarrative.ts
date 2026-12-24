@@ -146,7 +146,8 @@ export function buildMonteCarloVerdict(input: MonteCarloVerdictInput): PageVerdi
     : [prose(inThePercent(run.successRate).replace(/^n/, 'N')), figure(ratePct(run.successRate)), prose(' delle '), count(run.simulations), prose(' simulazioni il capitale regge ')];
 
   // The base run is the first sentence; the bear and the bull, then the bridge, follow it —
-  // behind «Il perché» on a phone, the lock kept in sight by the scope line (The Binding-Clause Rule).
+  // behind «Il perché» on a phone, the lock kept in sight by the scope line (The Binding-Clause Rule). With an
+  // age known the first sentence almost always passes 160 characters and waits there too (`composeClosedVerdict`).
   const scenarios = scenariosSentence(input.scenarios);
   const sentence: Narrative = [...opening, ...horizonClause(run), prose('; '), ...outcomesClause(run), prose('.'), ...scenarios, ...bridgeSentence(input.lock)];
   return {
@@ -327,12 +328,15 @@ export function scenarioLabel(key: ScenarioRunSummary['key']): string {
 export const PARAMETRI_ASIDE = 'esplorazione, non salvati · gli scenari si salvano nel profilo';
 
 /**
- * «Parti da 488.600 € — il patrimonio senza i 31.400 € del fondo pensione bloccato — e prelevi
+ * «Parti da 488.600 € — il patrimonio senza la casa di abitazione e senza i 31.400 € del fondo pensione bloccato — e prelevi
  * 22.000 € l'anno, indicizzati all'inflazione, per 35 anni, con il 58% in azioni, …»
  */
 export function describeParametri(plan: MonteCarloPlan): Narrative {
   const out: Narrative = [prose('Parti da '), amount(plan.initialPortfolio)];
-  if (plan.lockedValue > 0) out.push(prose(' — il patrimonio senza i '), amount(plan.lockedValue), prose(' del fondo pensione bloccato —'));
+  const locked: Narrative = plan.lockedValue > 0 ? [prose('senza i '), amount(plan.lockedValue), prose(' del fondo pensione bloccato')] : [];
+  if (plan.excludesHome || locked.length > 0) {
+    out.push(prose(` — il patrimonio ${plan.excludesHome ? 'senza la casa di abitazione' : ''}${plan.excludesHome && locked.length > 0 ? ' e ' : ''}`), ...locked, prose(' —'));
+  }
   out.push(prose(' e prelevi '), amount(plan.annualWithdrawal), prose(plan.isIndexed ? " l'anno, indicizzati all'inflazione, per " : " l'anno, fissi, per "), figure(years(plan.years)));
   if (plan.allocation.length > 0) {
     out.push(prose(', con '));

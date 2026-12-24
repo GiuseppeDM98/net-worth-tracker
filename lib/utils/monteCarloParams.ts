@@ -2,17 +2,17 @@
  * Normalization of the real portfolio allocation onto the 4 Monte Carlo asset classes.
  *
  * Extracted verbatim from the effect that lived inline in MonteCarloTab.tsx so the FIRE
- * Ventaglio view can derive its market exposure from the SAME rule — two call sites
- * that must stay identical, because the divergent copy is the one the user sees
- * (AGENTS.md → Quick-Fix Reference).
+ * Ventaglio view can derive its market exposure from the SAME rule. Both reach it through
+ * `resolveFireMarketMix` (lib/services/fireMarketMix.ts), which hands it the FIRE-eligible
+ * assets alone.
  *
  * Model decisions inherited from the MC tab, unchanged:
  *   - only equity / bonds / realestate / commodity enter the simulation; crypto and cash are
  *     deliberately outside the 4-class model;
  *   - per-class percentages are rounded, classes sorted descending by value, and the rounding
  *     residual goes to the smallest class so the four always sum to exactly 100;
- *   - a portfolio holding none of the 4 classes returns null, meaning "keep whatever
- *     allocation you already had" (the MC tab's effect simply skips the update).
+ *   - a portfolio holding none of the 4 classes returns null: the MC tab seeds 60/40, the
+ *     Calcolatore draws no fan.
  */
 
 /**

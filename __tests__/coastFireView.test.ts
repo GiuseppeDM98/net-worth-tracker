@@ -49,6 +49,7 @@ import {
 import { INACTIVE_LOCK, type FireLock } from '@/lib/utils/fireSummary';
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
 import { formatStripFigure, validateStrip, type StripFigure } from '@/lib/utils/verdictStrip';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import {
   calculateCoastFIREProjection,
@@ -705,6 +706,38 @@ describe('coastFireView — the cut (a full stop at 1440 too, the lock as the sc
     expect(plain(splitVerdict(reached).lead)).toMatch(/richiesti\.$/);
     expect(reached.restLabel).toBe('il fondo pensione');
     expect(buildCoastVerdict({ target: null, incompleteReason: 'Serve un patrimonio FIRE positivo.', pace: null, lock: LOCK }).leadLength).toBeUndefined();
+  });
+});
+
+// Seen red on 2026-12-24 with `fireRestLabel(…)` spread in place of `cutAtFirstSentence(…)`.
+describe("coastFireView — a phone's closed verdict, with the page's own strip", () => {
+  const scenarios = () => summarizeCoastScenarios(buildProjection().scenarios, getDefaultScenarios(), NET_WORTH);
+  const closed = (target: CoastTarget, pace: ReturnType<typeof buildPace>, lock: FireLock) => {
+    const strip = selectCoastStrip({ target, scenarios: scenarios() });
+    const verdict = buildCoastVerdict({ target, incompleteReason: null, pace, lock });
+    const model = composeClosedVerdict(verdict, strip);
+    expect(closedVerdictViolations(model, strip)).toEqual([]);
+    return { verdict, model };
+  };
+
+  it('leaves the title alone past 160 characters, and the button names the numbers first', () => {
+    const { target } = buildTarget();
+    const notYet = closed(target, buildPace()!, LOCK).model;
+    expect(notYet.leadLength).toBe(0);
+    expect(notYet.restLabel).toBe('i numeri, il ritmo e il fondo pensione');
+    expect(closed(target, buildPace()!, INACTIVE_LOCK).model.restLabel).toBe('i numeri e il ritmo');
+
+    const { target: behind } = buildTarget(base0().coastFireNumberToday + 10_000);
+    const reached = closed(behind, null, LOCK).model;
+    expect(reached.leadLength).toBe(0);
+    expect(reached.restLabel).toBe('i numeri e il fondo pensione');
+    expect(closed(behind, null, INACTIVE_LOCK).model.restLabel).toBe('i numeri');
+  });
+
+  it('keeps the first sentence at the target age', () => {
+    const { target } = buildTarget();
+    const { verdict, model } = closed({ ...target, yearsToRetirement: 0, retirementAge: 35 }, null, INACTIVE_LOCK);
+    expect(model).toBe(verdict);
   });
 });
 

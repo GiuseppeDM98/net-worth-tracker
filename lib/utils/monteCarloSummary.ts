@@ -316,8 +316,10 @@ export interface PlanWithdrawalTax {
 
 export interface MonteCarloPlan {
   initialPortfolio: number;
-  /** The pension capital the lock keeps out of the starting portfolio (0 without the lock). */
+  /** The pension capital the lock keeps out of the starting portfolio (0 without the lock; the tab passes 0 for an amount typed by hand). */
   lockedValue: number;
+  /** The home the FIRE setting keeps out of the starting portfolio, its mortgage with it. */
+  excludesHome: boolean;
   annualWithdrawal: number;
   isIndexed: boolean;
   years: number;
@@ -340,10 +342,43 @@ const ALLOCATION_LABELS: { key: AllocationKey; label: string; field: keyof Monte
   { key: 'commodities', label: 'materie prime', field: 'commoditiesPercentage' },
 ];
 
-export function summarizeMonteCarloPlan(params: MonteCarloParams, inflows: MonteCarloCapitalInflow[], lockedValue: number, ctx: MonteCarloContext): MonteCarloPlan {
+/** The FIRE capital as read at one moment, with what it was read under: the home in or out, the funds left out. */
+export interface FireCapitalReading {
+  capital: number;
+  includesHome: boolean;
+  /** The ids of the locked funds, joined: the switch, the ages and a fund's own date all move it. */
+  lockedFunds: string;
+}
+
+/**
+ * Whether the capital in the form is the FIRE capital — today's, or the one the form was seeded with while neither the
+ * home nor the locked funds have moved (a price reread moves the total by a euro, and the plan is still «il patrimonio senza…») —
+ * and not an amount of the reader's own.
+ */
+export function isFireCapitalOf(typed: number | undefined, seeded: FireCapitalReading | null, today: FireCapitalReading): boolean {
+  if (typed === today.capital) return true;
+  return seeded !== null && typed === seeded.capital && seeded.includesHome === today.includesHome && seeded.lockedFunds === today.lockedFunds;
+}
+
+/**
+ * The form after a new seed: a field still as it was seeded takes the new value, one the reader changed stays. The
+ * fields of `together` move as one: the four shares sum to 100, and one of them changed keeps all four.
+ * `untouched` when no field had been changed.
+ */
+export function reseedForm<T extends object>(form: T, seeded: T, next: T, together: readonly (keyof T)[]): { form: T; untouched: boolean } {
+  const keys = Object.keys(next) as (keyof T)[];
+  const isAsSeeded = (key: keyof T) => form[key] === seeded[key];
+  const groupAsSeeded = together.every(isAsSeeded);
+  const merged = { ...form };
+  for (const key of keys) if (together.includes(key) ? groupAsSeeded : isAsSeeded(key)) merged[key] = next[key];
+  return { form: merged, untouched: keys.every(isAsSeeded) };
+}
+
+export function summarizeMonteCarloPlan(params: MonteCarloParams, inflows: MonteCarloCapitalInflow[], lockedValue: number, ctx: MonteCarloContext, excludesHome = false): MonteCarloPlan {
   return {
     initialPortfolio: params.initialPortfolio,
     lockedValue,
+    excludesHome,
     annualWithdrawal: params.annualWithdrawal,
     isIndexed: params.withdrawalAdjustment === 'inflation',
     years: params.retirementYears,

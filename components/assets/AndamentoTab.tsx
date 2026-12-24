@@ -45,6 +45,7 @@ import { useDailySnapshots } from '@/lib/hooks/useDailySnapshots';
 import { usePensionContributions } from '@/lib/hooks/usePensionContributions';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { describeReadFailure } from '@/lib/utils/statesNarrative';
 import { cn } from '@/lib/utils';
@@ -334,7 +335,9 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
   const verdict = isClasses
     ? buildClassVerdict(classMatrix, isCurrentYear)
     : buildAndamentoVerdict(summary, matrix.rows.length, history ? { from: matrix.months[0] } : period, isCurrentYear);
-  const hasRest = splitVerdict(verdict).rest.length > 0;
+  const strip = isClasses ? selectClassStrip(classMatrix, ANDAMENTO_TILE_ID) : selectAndamentoStrip(summary, ANDAMENTO_TILE_ID);
+  const closedVerdict = composeClosedVerdict(verdict, strip);
+  const hasRest = splitVerdict(closedVerdict).rest.length > 0;
   const handleStripOpen = (section: string) => {
     if (section === VERDICT_REST_SECTION) {
       if (restCollapse && hasRest) restCollapse.onOpenChange(true);
@@ -343,7 +346,6 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
     }
     revealTile();
   };
-  const strip = isClasses ? selectClassStrip(classMatrix, ANDAMENTO_TILE_ID) : selectAndamentoStrip(summary, ANDAMENTO_TILE_ID);
   const yearAxis = (
     <Select value={history ? HISTORY_VALUE : String(period)} onValueChange={changePeriod}>
       <SelectTrigger aria-label="Anno" className="h-11 w-[112px] font-mono tabular-nums data-[size=default]:h-11 desktop:h-9 desktop:data-[size=default]:h-9">
@@ -371,7 +373,7 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
       <div className="flex flex-col gap-3 pt-1 desktop:flex-row desktop:items-start desktop:justify-between desktop:gap-6">
         <div id={ANDAMENTO_VERDICT_ID} tabIndex={-1} className="outline-none">
           <PageVerdict
-            verdict={verdict}
+            verdict={closedVerdict}
             ariaLabel={isClasses ? "Verdetto sull'andamento delle classi" : "Verdetto sull'andamento degli strumenti"}
             axis={yearAxis}
             strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={isClasses ? CLASS_STRIP_EYEBROWS : STRIP_EYEBROWS} />}

@@ -200,7 +200,7 @@ export function ParametriTile({
 
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <p className={TILE_SUB_EYEBROW_CLASS}>Allocazione · dal portafoglio</p>
+              <p className={TILE_SUB_EYEBROW_CLASS}>Allocazione · dagli asset FIRE</p>
               <span className={cn('font-mono text-[11px] font-medium tabular-nums', allocationOff ? 'text-destructive' : 'text-foreground')}>
                 {allocationOff ? `${allocationSum.toLocaleString('it-IT', { maximumFractionDigits: 1 })}% — deve fare 100%` : '100%'}
               </span>

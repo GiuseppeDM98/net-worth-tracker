@@ -59,7 +59,8 @@ import {
   describeAnalisiClosedAnswers,
   type AnalisiVerdictInput,
 } from '@/lib/utils/analisiNarrative';
-import { ANALISI_SECTION_IDS, summarizeCategoryChanges } from '@/lib/utils/analisiSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { ANALISI_SECTION_IDS, selectAnalisiStrip, summarizeCategoryChanges } from '@/lib/utils/analisiSummary';
 
 const plain = (narrative: Narrative | null) => (narrative ? narrativeToText(narrative).replace(/ /g, ' ') : null);
 /** The segment whose text prints as `text` (nbsp flattened), to assert its face and sign. */
@@ -807,6 +808,30 @@ describe('buildAnalisiVerdict — the phone composition', () => {
   it('should not cut a verdict with nothing after its first sentence, nor one without spending', () => {
     expect(buildAnalisiVerdict({ ...INPUT, topCategory: null, anomalies: [] }).leadLength).toBeUndefined();
     expect(buildAnalisiVerdict({ ...INPUT, totals: { ...TOTALS, expenses: 0, net: TOTALS.income } }).leadLength).toBeUndefined();
+  });
+
+  // Seen red on 2026-12-24 with `staysWhole` dropped from the return without spending.
+  it('should respect the closed contract with its strip, and name the sentence the strip sends away', () => {
+    const closed = (overrides: Partial<AnalisiVerdictInput>) => {
+      const input = { ...INPUT, ...overrides };
+      const strip = selectAnalisiStrip(input.totals, { notStarted: false });
+      const verdict = buildAnalisiVerdict(input);
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip), JSON.stringify(overrides)).toEqual([]);
+      return { verdict, model };
+    };
+    for (const overrides of [{}, { anomalies: [] }, { topCategory: null }, { topCategory: null, anomalies: [] }]) {
+      const { verdict, model } = closed(overrides);
+      expect(model).toBe(verdict);
+    }
+    // One line, whole though «Entrate» prints its figure (owner, 2026-12-24).
+    const noSpending = closed({ totals: { ...TOTALS, expenses: 0, net: TOTALS.income } });
+    expect(noSpending.model).toBe(noSpending.verdict);
+    // No income and no pacing: the spending IS «Risparmio» without its sign.
+    const NO_INCOME = { totals: { ...TOTALS, income: 0, net: -TOTALS.expenses, savingsRate: null }, pacing: null, baseline: null };
+    expect(closed(NO_INCOME).model).toMatchObject({ leadLength: 0, restLabel: 'le spese, le categorie e il fuori scala' });
+    expect(closed({ ...NO_INCOME, anomalies: [] }).model.restLabel).toBe('le spese e le categorie');
+    expect(closed({ ...NO_INCOME, topCategory: null, anomalies: [] }).model.restLabel).toBe('le spese del periodo');
   });
 });
 

@@ -16,7 +16,7 @@
  *   no plan:     Accumulo (12)                              — the empty state
  *   always:      Portafoglio modello (7) | Criteri (5)      — the model portfolio's own tile
  *   closed plans: Piani conclusi (12)
- * Below `desktop:` ONE sequence, the DOM's: the verdict's title → the first sentence → the strip (Rata ·
+ * Below `desktop:` ONE sequence, the DOM's: the verdict's title → the first sentence (or the title alone) → the strip (Rata ·
  * Investito · the class farthest from its band) → «Il perché» (the band's re-entry) → Questo mese open →
  * «Il resto della pagina» → Portafoglio modello, Classi del piano, Criteri del modello, Piani conclusi as
  * closed rows (`useMobileSections`, memory `mobile-sections:allocation:accumulo`). No `order-*`. At 1440 the
@@ -50,6 +50,7 @@ import { selectClassStripRows } from '@/lib/utils/accumulationPlanUtils';
 import { buildModelBasis, comparePlanToModel, isModelStale } from '@/lib/utils/modelPortfolio';
 import { buildIdealAllocationInput, listIdealObjectives } from '@/lib/utils/settingsNarrative';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { useMobileSections } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
@@ -206,8 +207,9 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
   const stageRef = useTabletStage();
   const tablet = useTabletComposition({ sections, order: sectionSpecs.map((section) => section.id) });
   const strip = useMemo(() => selectAccumuloStrip({ verdictInput, trajectory, currentIndex: clampedIndex }), [verdictInput, trajectory, clampedIndex]);
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const restCollapse = sections.collapse(VERDICT_REST_SECTION);
-  const hasRest = splitVerdict(verdict).rest.length > 0;
+  const hasRest = splitVerdict(closedVerdict).rest.length > 0;
   const stripEyebrows = { ...sections.eyebrows, [ACCUMULO_SECTION_IDS.mese]: 'questo mese', [VERDICT_REST_SECTION]: 'il perché' };
   const rowAnswers = useMemo(
     () =>
@@ -275,7 +277,7 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
           <div ref={composed ? stageRef : undefined} className={composed ? STAGE_CLASS : 'space-y-4'}>
             <div data-stage="verdict" id={ACCUMULO_VERDICT_ID} tabIndex={-1} className={cn('pt-1 outline-none', composed && VERDICT_CELL_CLASS)}>
               <PageVerdict
-                verdict={verdict}
+                verdict={closedVerdict}
                 ariaLabel="Verdetto sul piano di accumulo"
                 strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
                 restCollapse={restCollapse}

@@ -20,7 +20,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { patchOverview } from './overviewFixture';
+import { patchOverview, sale } from './overviewFixture';
 import { atRest } from './atRest';
 
 const TOUCH_FLOOR = 44;
@@ -96,6 +96,17 @@ test.describe('Patrimonio, composed for a phone', () => {
     const verdict = verdictOf(page);
     await expect(verdict.getByText(/Da inizio anno \+15,00% \(\+25\.000,00\s?€\)\./)).toBeVisible();
     await expect(verdict.getByText(/Sul mercato ha spinto soprattutto Fenicottero ETF \(\+1500\s?€\)\./)).toBeVisible();
+  });
+
+  // Seen red on 2026-12-24 with `bindingLine` dropped from `buildPatrimonioVerdict`.
+  test('a month with a taxed sale: its line stands under the strip, the sentence waits behind «Il perché»', async ({ page }) => {
+    await openPatrimonio(page, { ...TOP_MOVER, monthSales: sale(20000) });
+    const verdict = verdictOf(page);
+    await expect(verdict.locator('[data-verdict-binding]')).toHaveText(/^Tasse sulla vendita: circa 20\.000\s?€/);
+    await expect(verdict.getByText(/pagato circa/)).toBeHidden();
+    await perche(page).click();
+    await expect(verdict.getByText(/pagato circa 20\.000\s?€ di tasse/)).toBeVisible();
+    await expect(verdict.locator('[data-verdict-binding]')).toBeVisible();
   });
 
   test('the G/P cell opens Rendimento, whose KPI is lifted and whose percentage stays', async ({ page }) => {

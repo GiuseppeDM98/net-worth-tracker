@@ -47,7 +47,10 @@ test('Rendimenti preloads the Dettaglio\'s plots while idle, so opening it draws
 
   // Nothing opened yet, and the chart's chunk arrives anyway: the idle preload (`usePreloadWhenIdle`).
   await expect.poll(async () => (await underwater.matching()).length, { timeout: 60_000 }).toBeGreaterThan(0);
-  await afterIdle(page); // the chunk evaluated, not only received
+  // The chart's import asks for more than the chunk that carries its name: opened with one still on the wire, it
+  // draws its placeholder (2026-12-24: one red in a full run; seen every time with the other chunks held).
+  await expect.poll(() => underwater.pending(), { timeout: 30_000 }).toBe(0);
+  await afterIdle(page); // the chunks evaluated, not only received
 
   // Watch from before the press whether a placeholder EVER appears in the underwater tile: read after
   // the chart is visible, a count of skeletons is 0 whether or not one was shown first.
@@ -80,7 +83,10 @@ test('Analisi keeps the Flusso out of its first JavaScript, preloads it while id
   await expect.poll(async () => (await flussoTile.matching()).length, { timeout: 60_000 }).toBeGreaterThan(0);
   const initial = await page.evaluate(() => (window as unknown as { __initialScripts: string[] }).__initialScripts ?? []);
   expect((await flussoTile.matching()).filter((url) => initial.includes(url))).toEqual([]);
-  await afterIdle(page); // the chunk evaluated, not only received
+  // The tile's import asks for more than the chunk that carries its name: the race the Rendimenti test above lost
+  // on 2026-12-24, closed here too.
+  await expect.poll(() => flussoTile.pending(), { timeout: 30_000 }).toBe(0);
+  await afterIdle(page); // the chunks evaluated, not only received
 
   // Watch from before the press whether the Flusso's fallback EVER appears in «Dettaglio».
   await page.evaluate(() => {

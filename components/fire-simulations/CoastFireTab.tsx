@@ -14,7 +14,7 @@
  *                                          | Scenari(7)
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule,
  *                     since 2026-10-15): the verdict's title → the first sentence (the gap and the
- *                     walk) → the strip of two figures («Ti mancano» or «Margine», «Nell'orso») →
+ *                     walk; behind «Il perché» past 160 characters) → the strip of two figures («Ti mancano» or «Margine», «Nell'orso») →
  *                     the lock as the scope line (The Binding-Clause Rule) → «Il perché» (the pace, the lock
  *                     sentence) → Traguardo open, its plot at 120px → «Il resto della pagina» →
  *                     Afflussi, Scenari as closed rows (`useMobileSections` with `tab: 'coast'`,
@@ -111,6 +111,7 @@ import {
 import { COAST_TAB_SKELETON_CELLS } from './tabSkeletons';
 import { cn } from '@/lib/utils';
 import { PageVerdict } from '@/components/ui/page-verdict';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { Tile, TILE_CELL_CLASS, TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
@@ -297,6 +298,7 @@ export function CoastFireTab() {
   const tablet = useTabletComposition({ sections, order: COAST_ORDER });
   const { reveal: handleStripOpen } = sections;
   const strip = target ? selectCoastStrip({ target, scenarios: scenarioRows }) : [];
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const lockScope = sections.compact ? describeFireLockScope(lock) : null;
   const ipotesiDescription = describeIpotesi({
     currentAge,
@@ -451,7 +453,7 @@ export function CoastFireTab() {
       <div ref={stageRef} className={STAGE_CLASS}>
       <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sul Coast FIRE"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
           scope={lockScope && <FireLockScope text={lockScope} />}

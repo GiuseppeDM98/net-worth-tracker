@@ -17,6 +17,7 @@ import {
   summarizeBuyingInstalments,
 } from '@/lib/utils/accumuloSummary';
 import { ACCUMULO_CLOSED_ASIDES, describeAccumuloClosedAnswers } from '@/lib/utils/accumulationNarrative';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { formatStripFigure, validateStrip } from '@/lib/utils/verdictStrip';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import type { ClassTrajectoryPoint, PlanDeps } from '@/lib/utils/accumulationPlanUtils';
@@ -249,6 +250,34 @@ describe('the verdict of the active state below desktop:', () => {
     expect(verdict.leadLength).toBe(5);
     expect(verdict.restLabel).toBe('il rientro nella banda');
     expect(flat(narrativeToText(verdict.sentence.slice(0, verdict.leadLength)))).toMatch(/^Rata 3 di 12, investiti finora .* su .*\.$/);
+  });
+
+  // Seen red on 2026-12-24 with the label written only when there is a re-entry.
+  it('should name the first sentence for the strip that sends it behind the tap, and respect the closed contract', () => {
+    const withReentry = { ...base, plan: activePlan([line('a', 1000)]), reentry: 'Nella banda: Azioni da novembre.' };
+    expect(buildAccumuloVerdict(withReentry).titleOnlyRestLabel).toBe('quanto hai investito e il rientro nella banda');
+    expect(buildAccumuloVerdict({ ...withReentry, reentry: '' }).titleOnlyRestLabel).toBe('quanto hai investito');
+
+    const closed = (input: Parameters<typeof buildAccumuloVerdict>[0], trajectory: ClassTrajectoryPoint[]) => {
+      const strip = selectAccumuloStrip({ verdictInput: resolveAccumuloVerdictInput(input), trajectory, currentIndex: input.currentIndex });
+      const verdict = buildAccumuloVerdict(input);
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    // A plan of one instalment, bought: its total is the instalment and the invested amount, a cell each.
+    const single = { ...base, currentIndex: 1, plan: plan({ months: 1, installments: [{ index: 1, month: '2026-10', lines: [line('a', 1000, 'executed'), line('b', 2000)], carryInEur: {} }] }) };
+    expect(closed(single, OUT_OF_BAND).model).toMatchObject({ leadLength: 0, restLabel: 'quanto hai investito' });
+    // The total equal to the invested amount stands on ONE cell: the sentence stays. So does the first plan, with no «Investito» cell.
+    for (const [input, trajectory] of [
+      [withReentry, OUT_OF_BAND],
+      [{ ...withReentry, reentry: '' }, OUT_OF_BAND],
+      [{ ...withReentry, plan: plan({ months: 3, installments: [1, 2, 3].map((index) => ({ index, month: `2026-1${index - 1}` as const, lines: index === 3 ? [] : [line('a', 1000, 'executed')], carryInEur: {} })) }) }, OUT_OF_BAND],
+      [single, []],
+    ] as const) {
+      const { verdict, model } = closed(input, [...trajectory]);
+      expect(model).toBe(verdict);
+    }
   });
 
   it('should not cut a verdict with no re-entry sentence, nor a draft, a finished plan or the empty state', () => {

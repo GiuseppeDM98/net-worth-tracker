@@ -47,6 +47,7 @@ import {
 } from '@/lib/utils/monteCarloNarrative';
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
 import { selectMonteCarloStrip, MONTE_CARLO_SECTION_IDS } from '@/lib/utils/monteCarloSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { formatStripFigure } from '@/lib/utils/verdictStrip';
 import { INACTIVE_LOCK, type FireLock } from '@/lib/utils/fireSummary';
 import type { MonteCarloPlan, MonteCarloRun, ScenarioComparison, ScenarioRunSummary } from '@/lib/utils/monteCarloSummary';
@@ -105,6 +106,7 @@ function makePlan(overrides: Partial<MonteCarloPlan> = {}): MonteCarloPlan {
   return {
     initialPortfolio: 488600,
     lockedValue: 31400,
+    excludesHome: false,
     annualWithdrawal: 22000,
     isIndexed: true,
     years: 35,
@@ -274,6 +276,9 @@ describe('Parametri', () => {
   });
 
   it('drops the lock aside without a locked fund and reads a fixed withdrawal', () => {
+    // The home the FIRE setting keeps out is said, alone and beside the locked fund.
+    expect(plain(describeParametri(makePlan({ excludesHome: true })))).toMatch(/^Parti da 488\.600 € — il patrimonio senza la casa di abitazione e senza i 31\.400 € del fondo pensione bloccato — e prelevi /);
+    expect(plain(describeParametri(makePlan({ excludesHome: true, lockedValue: 0 })))).toMatch(/^Parti da 488\.600 € — il patrimonio senza la casa di abitazione — e prelevi /);
     expect(plain(describeParametri(makePlan({ lockedValue: 0, isIndexed: false, allocation: [{ key: 'equity', label: 'azioni', pct: 60 }, { key: 'bonds', label: 'obbligazioni', pct: 40 }] })))).toBe(
       'Parti da 488.600 € e prelevi 22.000 € l\'anno, fissi, per 35 anni, con il 60% in azioni e il 40% in obbligazioni.',
     );
@@ -321,6 +326,25 @@ describe('buildMonteCarloVerdict — the cut (The Binding-Clause Rule; the lock 
     expect(buildMonteCarloVerdict({ runnable: true, run: makeRun(), scenarios: null, lock: ACTIVE_LOCK }).restLabel).toBe('il fondo pensione');
     expect(buildMonteCarloVerdict({ runnable: true, run: makeRun(), scenarios: null, lock: INACTIVE_LOCK }).leadLength).toBeUndefined();
     expect(buildMonteCarloVerdict({ runnable: true, run: null, scenarios: null, lock: ACTIVE_LOCK }).leadLength).toBeUndefined();
+  });
+
+  it('respects the closed contract with its strip: title only past 160 characters, a shorter one (no age, 1000 simulations) kept', () => {
+    const closed = (run: MonteCarloRun) => {
+      const strip = selectMonteCarloStrip({ run, comparison: makeComparison() });
+      const verdict = buildMonteCarloVerdict({ runnable: true, run, scenarios: makeComparison(), lock: ACTIVE_LOCK });
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    // The other recorded shapes: every simulation holds and no tenth runs out; a median that runs out.
+    closed(makeRun({ successRate: 100, successCount: 10000, failureCount: 0, p10DepletionCalendarYear: null, finalPercentiles: { p10: 118000, p25: 300000, p50: 612400, p75: 1310000, p90: 2096000 } }));
+    closed(makeRun({ medianFinal: 0, p10DepletionCalendarYear: 2040, p10DepletionAge: 60 }));
+    const many = closed(makeRun()).model;
+    expect(many.leadLength).toBe(0);
+    expect(many.restLabel).toBe('i numeri, orso, toro e il fondo pensione');
+    const few = closed(makeRun({ simulations: 1000, successRate: 41, successCount: 410, failureCount: 590, medianFinal: 0, p10DepletionCalendarYear: 2040, p10DepletionAge: null, endAge: null }));
+    expect(narrativeToText(splitVerdict(few.verdict).lead).length).toBeLessThanOrEqual(160);
+    expect(few.model).toBe(few.verdict);
   });
 
   it('prints in the cells the median and the bear rate the verdict prints', () => {

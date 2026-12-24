@@ -1,8 +1,10 @@
 /**
  * Every exported `build*Verdict` under app/, components/ and lib/ is named once: checked (its test asserts the
- * phone's closed contract), exempt (no composed page draws it) or pending. The scan reads the sources: a builder
- * exported with `export const`, or re-exported under another name, is not found — the convention is
- * `export function build<Page>Verdict`.
+ * phone's closed contract) or exempt (no composed page draws it). A new builder enters one of the two lists. The scan
+ * reads the sources: a builder exported with `export const`, or re-exported under another name, is not found — the
+ * convention is `export function build<Page>Verdict`. The pages are scanned too: whoever draws a strip composes the
+ * verdict with it. Seen red on 2026-12-24: `composeClosedVerdict(` taken out of a page; `verdict={verdict}` on the
+ * element that draws the strip; a new builder in no list.
  */
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
@@ -25,6 +27,18 @@ const CONTRACT_CHECKED: Record<string, string> = {
   'lib/utils/costCenterNarrative.ts#buildCostCenterVerdict': 'costCenterNarrative.test.ts',
   'lib/utils/goalsNarrative.ts#buildGoalsVerdict': 'goalsNarrative.test.ts',
   'lib/utils/pensionNarrative.ts#buildPensionVerdict': 'pensionNarrative.test.ts',
+  'lib/utils/accumuloSummary.ts#buildAccumuloVerdict': 'accumuloSummary.test.ts',
+  'lib/utils/analisiNarrative.ts#buildAnalisiVerdict': 'analisiNarrative.test.ts',
+  'lib/utils/andamentoNarrative.ts#buildAndamentoVerdict': 'andamentoNarrative.test.ts',
+  'lib/utils/andamentoNarrative.ts#buildClassVerdict': 'andamentoNarrative.test.ts',
+  'lib/utils/cashflowNarrative.ts#buildCashflowVerdict': 'cashflowNarrative.test.ts',
+  'lib/utils/coastFireView.ts#buildCoastVerdict': 'coastFireView.test.ts',
+  'lib/utils/expenseSplitNarrative.ts#buildSplitVerdict': 'expenseSplitNarrative.test.ts',
+  'lib/utils/fireNarrative.ts#buildFireVerdict': 'fireNarrative.test.ts',
+  'lib/utils/monteCarloNarrative.ts#buildMonteCarloVerdict': 'monteCarloNarrative.test.ts',
+  'lib/utils/performanceNarrative.ts#buildPerformanceVerdict': 'performanceNarrative.test.ts',
+  'lib/utils/storicoNarrative.ts#buildStoricoVerdict': 'storicoNarrative.test.ts',
+  'lib/utils/whatIfNarrative.ts#buildWhatIfVerdict': 'whatIfNarrative.test.ts',
 };
 
 /** A verdict no composed page draws: key → why the phone's contract does not bind it. */
@@ -40,25 +54,6 @@ const CONTRACT_EXEMPT: Record<string, string> = {
   'lib/utils/pdfNarrative.ts#buildReportVerdict': 'the PDF: no strip, no disclosure',
   'lib/utils/pensionNarrative.ts#buildPensionLoadErrorVerdict': 'a failed read: its sentence whole',
 };
-
-/** Not yet decided: key → the spec of this series that checks or exempts it. Emptied, then deleted, by the last spec of the verdicts. */
-const CONTRACT_PENDING: Record<string, string> = {
-  'lib/utils/accumuloSummary.ts#buildAccumuloVerdict': 'ESP-20',
-  'lib/utils/analisiNarrative.ts#buildAnalisiVerdict': 'ESP-20',
-  'lib/utils/andamentoNarrative.ts#buildAndamentoVerdict': 'ESP-20',
-  'lib/utils/andamentoNarrative.ts#buildClassVerdict': 'ESP-20',
-  'lib/utils/cashflowNarrative.ts#buildCashflowVerdict': 'ESP-20',
-  'lib/utils/coastFireView.ts#buildCoastVerdict': 'ESP-20',
-  'lib/utils/expenseSplitNarrative.ts#buildSplitVerdict': 'ESP-20',
-  'lib/utils/fireNarrative.ts#buildFireVerdict': 'ESP-20',
-  'lib/utils/monteCarloNarrative.ts#buildMonteCarloVerdict': 'ESP-20',
-  'lib/utils/performanceNarrative.ts#buildPerformanceVerdict': 'ESP-20',
-  'lib/utils/storicoNarrative.ts#buildStoricoVerdict': 'ESP-20',
-  'lib/utils/whatIfNarrative.ts#buildWhatIfVerdict': 'ESP-20',
-};
-
-/** How many builders may still be pending: each spec that checks or exempts builders lowers it by their number; it goes with the list. */
-const PENDING_CEILING = 12;
 
 function listSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -79,7 +74,7 @@ function scanBuilders(): string[] {
 
 describe('the closed verdict registry', () => {
   const found = scanBuilders();
-  const listed = [...Object.keys(CONTRACT_CHECKED), ...Object.keys(CONTRACT_EXEMPT), ...Object.keys(CONTRACT_PENDING)];
+  const listed = [...Object.keys(CONTRACT_CHECKED), ...Object.keys(CONTRACT_EXEMPT)];
 
   it('should name every exported build*Verdict exactly once', () => {
     expect([...listed].sort()).toEqual(found);
@@ -95,7 +90,23 @@ describe('the closed verdict registry', () => {
     }
   });
 
-  it('should only ever shrink the pending list', () => {
-    expect(Object.keys(CONTRACT_PENDING).length).toBeLessThanOrEqual(PENDING_CEILING);
+  it('should compose the closed verdict wherever a strip is drawn', () => {
+    const drawers = ['app', 'components']
+      .flatMap((dir) => listSources(path.join(ROOT, dir)))
+      .filter((file) => readFileSync(file, 'utf8').includes('<VerdictStrip figures='));
+    expect(drawers.length).toBeGreaterThan(0);
+    for (const file of drawers) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, path.relative(ROOT, file)).toContain('composeClosedVerdict(');
+      // The model handed to the element that draws the strip, not only the call: `verdict={verdict}` is red.
+      let checked = 0;
+      for (const [element] of source.matchAll(/<(?:Page|Overview)Verdict\b[\s\S]*?\/>/g)) {
+        if (!element.includes('<VerdictStrip')) continue;
+        checked += 1;
+        expect(element, path.relative(ROOT, file)).toMatch(/verdict=\{(?:closedVerdict\}|composeClosedVerdict\()/);
+      }
+      // A self-closing prop written before `strip` would cut the match short and skip the element.
+      expect(checked, path.relative(ROOT, file)).toBeGreaterThan(0);
+    }
   });
 });

@@ -48,6 +48,7 @@ export function buildAndamentoVerdict(
       headline: `Nessuno strumento ha un prezzo da confrontare ${history ? 'nello storico' : `nel ${period}`}.`,
       tone: 'neutral',
       sentence: rows > 0 ? [prose('Guarda il Valore €.')] : [],
+      staysWhole: true,
     };
   }
 
@@ -65,8 +66,9 @@ export function buildAndamentoVerdict(
     headline: `${opening} ${upClause(summary.up, summary.priced)}.`,
     tone: summary.up > summary.down ? 'positive' : summary.down > summary.up ? 'negative' : 'neutral',
     sentence,
-    // The sentence reprints the strip's two cells: title only on a phone (The Binding-Clause Rule).
+    // Title only on a phone: the best is the strip's cell, the worst waits behind «Il perché».
     leadLength: 0,
+    restLabel: summary.worst ? 'il migliore e il peggiore' : 'il migliore',
   };
 }
 
@@ -122,6 +124,7 @@ export function buildClassVerdict(matrix: ClassMatrix, isCurrentYear: boolean): 
     tone: 'neutral',
     sentence: [prose(ongoing ? `Ora è al ${end} del patrimonio netto.` : `A fine ${period} era al ${end} del patrimonio netto.`)],
     leadLength: 0,
+    restLabel: ongoing ? 'il peso di oggi' : `il peso a fine ${period}`,
   };
 }
 

@@ -412,11 +412,13 @@ const CLAUSE_PREFIX = '; ';
  *     clause after it opens with a capital («Il calo peggiore…», «Mai sotto il massimo…»; a
  *     clause that opens with a figure stays as it is). The Sharpe clause sits before that «;»
  *     and stays in sight, so the label names only the drawdown and the months (owner, 2026-10-14);
- *   - without a return there is nothing to cut.
+ *     without a Sharpe the first sentence is the strip's own cell, and the page sends it behind the tap;
+ *   - without a return the builder cuts nothing: its one sentence prints no figure, and the page's strip
+ *     sends it whole behind «Il perché · quando si misura» (`composeClosedVerdict`).
  *
  * No clause here is `binding`: the measured base is the verdict's `scope`, visible at every width.
  */
-function cutSentence(sentence: Narrative, hasBenchmark: boolean): Pick<PageVerdictModel, 'sentence' | 'leadLength' | 'restLabel'> {
+function cutSentence(sentence: Narrative, hasBenchmark: boolean): Pick<PageVerdictModel, 'sentence' | 'leadLength' | 'restLabel' | 'titleOnlyRestLabel'> {
   if (hasBenchmark) return { sentence, leadLength: 0, restLabel: 'rendimento, rischio, calo peggiore e mesi positivi' };
 
   const at = sentence.findIndex((segment) => !segment.mono && segment.text.startsWith(CLAUSE_PREFIX));
@@ -429,6 +431,8 @@ function cutSentence(sentence: Narrative, hasBenchmark: boolean): Pick<PageVerdi
     sentence: [...sentence.slice(0, at), prose('.'), ...next, ...sentence.slice(at + 1)],
     leadLength: at + 1,
     restLabel: 'calo peggiore e mesi positivi',
+    // Without a Sharpe the first sentence is the strip's own cell, and the page sends it behind the tap.
+    titleOnlyRestLabel: 'rendimento, calo peggiore e mesi positivi',
   };
 }
 
@@ -437,7 +441,7 @@ export function buildPerformanceVerdict(input: PerformanceVerdictInput): PageVer
   const gap = resolveBenchmarkGap(input);
   const { headline, tone } = resolveHeadline(input, gap);
   const sentence = buildSentence(input, gap);
-  if (input.heroReturn.value === null) return { headline, tone, sentence };
+  if (input.heroReturn.value === null) return { headline, tone, sentence, titleOnlyRestLabel: 'quando si misura' };
   return { headline, tone, ...cutSentence(sentence, !!input.benchmark && gap !== null) };
 }
 

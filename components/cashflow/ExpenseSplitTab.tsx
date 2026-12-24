@@ -23,7 +23,7 @@
  *
  * BELOW DESKTOP (DESIGN.md → The First-Screen Rule; composed since 2026-10-12):
  * ONE sequence, the desktop DOM — title → [periodo] in the verdict's axis slot → the
- * sentence up to the shares → the strip, one cell per person on their booked residual (the
+ * sentence up to the shares (or the title alone) → the strip, one cell per person on their booked residual (the
  * person's hero, lifted; none past four people or without a basis) → the calendar's scope line
  * (The Scheduled-Is-Not-Spent Rule, at every width, 2026-10-10) → «Il perché» → In comune, open →
  * «Il resto della pagina» → Quota and one row per person, closed. The «−» of a deficit is U+2212 in the strip
@@ -45,6 +45,7 @@ import { NarrativeText } from '@/components/ui/narrative-text';
 import { RankedRows, type RankedRow } from '@/components/ui/ranked-rows';
 import { SplitQuotaBody } from '@/components/cashflow/tiles/SplitQuotaBody';
 import { PeriodPicker } from '@/components/ui/period-picker';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
@@ -161,6 +162,7 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
   // The strip: each person's booked residual, their hero lifted; the scope line
   // the calendar's clause, out of the sentence at every width (The Scheduled-Is-Not-Spent Rule).
   const strip = selectSplitStrip(summary);
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const scope = describeSplitScope(summary, period, now);
 
   // The common pool broken down by category, through the ranking Tracciamento already uses:
@@ -203,7 +205,7 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
     <div data-stage="verdict" className={cn('flex items-start justify-between gap-6 pt-1', VERDICT_CELL_CLASS)}>
       <div className="min-w-0 flex-1">
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sulla divisione"
           axis={axis}
           pending={pending}

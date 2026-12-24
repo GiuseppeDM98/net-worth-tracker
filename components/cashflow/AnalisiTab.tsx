@@ -10,7 +10,7 @@
  *                     Cosa è cambiato(5) | Entrate(3) | Periodo(4)   (Entrate 5 · Periodo 7 without Cambiato)
  *                     Scheda(12, only with a focus)
  *   Below desktop:    ONE sequence, the DOM above (The First-Screen Rule): title → the axis → the
- *                     first sentence → Entrate and Risparmio as a strip → the calendar's scope →
+ *                     first sentence (or the title alone) → Entrate and Risparmio as a strip → the calendar's scope →
  *                     «Il perché» → «Dove vanno i soldi», open → «Il resto della pagina» → Spese
  *                     maggiori, Cosa è cambiato, Entrate, Periodo, [Scheda] as closed rows
  *                     (`useMobileSections`; doc/guide/cashflow-analisi.md § Composizione mobile).
@@ -60,6 +60,7 @@ import {
   VERDICT_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
 import { sectionPanelId, sectionTriggerId, VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -835,10 +836,11 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
   // the Flusso its «Risparmio» block, and in a cell narrower than 608px a caption of the bar drops an
   // amount the first screen already prints (2026-10-14). No ring's centre is ever lifted.
   const strip = selectAnalisiStrip(totals, { notStarted: describeAnalisiSubject(period, today, historyStartYear).future });
+  const closedVerdict = composeClosedVerdict(verdict, strip);
   const scheduledScope = describeAnalisiScope({ scheduled, period, today });
   const periodoLifted = liftedBlocks(strip, ANALISI_SECTION_IDS.periodo).filter(isPeriodoLiftedBlock);
   const flussoLifted = liftedBlocks(strip, ANALISI_SECTION_IDS.flusso).filter(isFlussoLiftedBlock);
-  const printedFigures = sections.compact ? collectPrintedFigures(splitVerdict(verdict).lead, strip) : undefined;
+  const printedFigures = sections.compact ? collectPrintedFigures(splitVerdict(closedVerdict).lead, strip) : undefined;
   // What the closed rows answer in the landscape index, from the figures the tiles already hold.
   const rowAnswers = describeAnalisiClosedAnswers({ topExpenses, changes, anomalies, incomeRanking: toRanking(incomeSlices), savings });
   // «Cosa è cambiato»: the comparison's words, or the anomalies' month without one.
@@ -860,7 +862,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
         <div data-stage="verdict" className={cn('flex items-start justify-between gap-6 pt-1', VERDICT_CELL_CLASS)}>
           <div className="min-w-0 flex-1">
             <PageVerdict
-              verdict={verdict}
+              verdict={closedVerdict}
               ariaLabel="Verdetto del periodo"
               axis={periodControls}
               strip={<VerdictStrip figures={strip} onOpen={sections.reveal} eyebrows={sections.eyebrows} />}
