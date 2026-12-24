@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 // @ts-expect-error -- an internal module of Recharts, without types
 import { getNiceTickValues } from 'recharts/lib/util/scale/getNiceTickValues';
-import { formatCurrencyTick, formatTickNumber } from '@/lib/utils/chartTicks';
+import { formatCurrencyTick, formatEuroTick, formatTickNumber } from '@/lib/utils/chartTicks';
 
 const ROOT = path.resolve(__dirname, '..');
 const plain = (text: string) => text.replace(/\u00A0/g, ' ');
@@ -53,6 +53,13 @@ describe('formatCurrencyTick', () => {
   });
 });
 
+describe('formatEuroTick', () => {
+  // Seen red on 2026-12-24 with whole euros: a category of 2 € a month read «0 €, 1 €, 1 €, 2 €, 2 €».
+  it('writes a small amount and a large one out, and never the same label twice', () => {
+    expect([0, 0.5, 1, 1.5, 2, 1200, 30_250].map((value) => plain(formatEuroTick(value)))).toEqual(['0 €', '0,5 €', '1 €', '1,5 €', '2 €', '1200 €', '30.250 €']);
+  });
+});
+
 describe('formatTickNumber', () => {
   it('keeps the decimals a percentage or a number of years needs, and never a minus zero', () => {
     expect([0, -0, 20, 7.5, -12.5, 0.1 + 0.2].map((value) => formatTickNumber(value))).toEqual(['0', '0', '20', '7,5', '−12,5', '0,3']);
@@ -77,7 +84,7 @@ describe('the axes of the app', () => {
 
   it('never round a tick to a whole number, and give an exact euro label the width it needs', () => {
     expect(axes.length).toBeGreaterThan(15);
-    expect(axes.filter(({ props }) => /formatCurrencyCompact|Math\.round|toFixed|formatPercentage|formatValue/.test(props)).map((axis) => axis.where)).toEqual([]);
-    expect(axes.filter(({ props }) => props.includes('formatCurrencyTick') && !props.includes('width="auto"')).map((axis) => axis.where)).toEqual([]);
+    expect(axes.filter(({ props }) => /formatCurrencyCompact|Math\.round|toFixed|formatPercentage|formatValue|formatCurrency\(|[fF]ormatCurrencyEUR/.test(props)).map((axis) => axis.where)).toEqual([]);
+    expect(axes.filter(({ props }) => /formatCurrencyTick|formatEuroTick/.test(props) && !props.includes('width="auto"')).map((axis) => axis.where)).toEqual([]);
   });
 });

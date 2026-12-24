@@ -56,7 +56,8 @@ const TOOLTIP_CONTENT_STYLE = {
 } as const;
 const TOOLTIP_LABEL_STYLE = { fontWeight: 600, color: 'var(--card-foreground)' } as const;
 const TOOLTIP_ITEM_STYLE = { color: 'var(--card-foreground)', fontFamily: 'var(--font-geist-mono)' } as const;
-const CHART_MARGIN = { top: 8, right: 8, left: 0, bottom: 0 } as const;
+/** 20 on the right: the last month can be a tick, and the svg cut it (doc/guide/grafici.md § Recharts). */
+const CHART_MARGIN = { top: 8, right: 20, left: 0, bottom: 0 } as const;
 
 /** What the line draws, and how it is titled: the unit price only for an instrument that has one. */
 export function describeAndamentoLine(measure: AndamentoMeasure, priced: boolean): { title: string; note: string | null; series: 'unitPrice' | 'value' } {

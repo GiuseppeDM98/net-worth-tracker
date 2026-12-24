@@ -9,6 +9,11 @@ export function formatTickNumber(value: number): string {
   return (Math.round(value * 1e8) / 1e8 + 0).toLocaleString('it-IT', { maximumFractionDigits: 8 }).replace(/^-/, '\u2212');
 }
 
+/** The label of a tick in euro written out, never compact and never rounded: «1200 €», «0,5 €», «30.250 €». */
+export function formatEuroTick(value: number): string {
+  return `${formatTickNumber(value)}\u00A0€`;
+}
+
 /**
  * The label of a tick on an axis of euro: compact, and EXACT — «7,5k €», «1,35k €», «8k €», «1,25 Mln €».
  * Recharts puts its ticks at 0, 2500, 5000, 7500: rounded to whole thousands they read 3k, 5k, 8k, and a

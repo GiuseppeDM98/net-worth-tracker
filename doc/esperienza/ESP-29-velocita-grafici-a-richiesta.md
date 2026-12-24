@@ -122,7 +122,7 @@ import { useId } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
-import { formatCurrencyTick } from '@/lib/utils/chartTicks';
+import { formatCurrencyTick, formatEuroTick } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { formatPeriodMonth } from '@/lib/utils/storicoNarrative';
@@ -148,11 +148,10 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
   // One tick per January; with fewer than two years of history Recharts picks its own.
   const januaryTicks = points.filter((p) => p.month === 1).map((p) => p.date);
   const ticks = januaryTicks.length >= 2 ? januaryTicks : undefined;
-  // A narrow range rounds every compact tick to the same «€30k»: below ten thousand euro of span the
-  // ticks print the full amount instead.
+  // Below ten thousand euro of span the ticks are written out («30.250 €»), easier to compare than «30,25k €».
   const values = points.map((p) => p.totalNetWorth);
   const isNarrowRange = values.length > 0 && Math.max(...values) - Math.min(...values) < 10000;
-  const formatTick = (value: number) => (isNarrowRange ? cachedFormatCurrencyEUR(value, true) : formatCurrencyTick(value));
+  const formatTick = (value: number) => (isNarrowRange ? formatEuroTick(value) : formatCurrencyTick(value));
   const noted = points.filter((point) => point.note || point.monthNote);
 
   return (

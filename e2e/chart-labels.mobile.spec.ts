@@ -3,10 +3,10 @@
  * of a tick on the left, the last date on the right (doc/guide/grafici.md § Recharts). Recharts moves the last
  * date inside by the width it MEASURES, in the page's font; the label is in Geist Mono, wider, and the svg clips
  * the difference. The room is `margin.right`, and nothing else says it is missing: until 2026-12-24 «dic 26» lost
- * its last figure under the savings rate, two charts of Andamento storico, FIRE's Dettaglio, the rolling charts, Storico's monthly drivers and the Scheda of a category in Analisi.
+ * its last figure under the savings rate, two charts of Andamento storico, FIRE's Dettaglio, the rolling charts, Storico's monthly drivers, a category's Scheda in Analisi and Patrimonio › Andamento.
  *
  * Only a browser can prove it. The base account has two snapshots and no series worth an axis, so this file plants
- * an account of its own, 26 months up to today; the documents go in `afterAll`, the login (shared by the workers) stays.
+ * an account of its own, 25 months up to today; the documents go in `afterAll`, the login (shared by the workers) stays.
  * Seen red on 2026-12-24 on each of those charts, one margin at a time.
  */
 import { test, expect, type Page } from '@playwright/test';
@@ -18,7 +18,8 @@ pointAdminAtEmulator();
 const UID = 'e2e-chart-labels';
 const EMAIL = 'e2e-chart-labels@example.com';
 const PASSWORD = 'test1234';
-const MONTHS = 26;
+/** 25, not a round two years: Patrimonio's monthly axis prints one month in four from the first, so the last one is printed. */
+const MONTHS = 25;
 const OWNED = ['assets', 'monthly-snapshots', 'expenses', 'expenseCategories'];
 const KEYED = ['assetAllocationTargets', 'dashboardOverviewSummaries', 'performance-cache', 'userPreferences', 'users'];
 
@@ -169,6 +170,15 @@ const PAGES: Array<{ name: string; path: string; charts: number; open: (page: Pa
       await openRows(page);
       await page.getByRole('checkbox', { name: 'Seleziona Fondo Narvalo' }).first().click();
       await openDettaglio(page);
+    },
+  },
+  {
+    name: 'Patrimonio, Andamento',
+    path: '/dashboard/assets?tab=andamento&anno=storico',
+    charts: 1,
+    open: async (page) => {
+      // A phone draws the line inside the row it belongs to; at 1440 the first row's is already there.
+      if (page.viewportSize()!.width < 1440) await page.getByRole('list', { name: 'Strumenti, mese per mese' }).getByRole('button', { name: /Fondo Narvalo/ }).first().click({ timeout: 45_000 });
     },
   },
   {
