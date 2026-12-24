@@ -257,6 +257,7 @@ describe('summarizeMonteCarloPlan', () => {
     expect(plan).toMatchObject({
       initialPortfolio: 488600,
       lockedValue: 31400,
+      excludesHome: false,
       annualWithdrawal: 22000,
       isIndexed: true,
       years: 35,
@@ -293,6 +294,7 @@ describe('summarizeMonteCarloPlan', () => {
     expect(plan.allocation.map((a) => a.key)).toEqual(['equity', 'bonds']);
     expect(plan.isIndexed).toBe(false);
     expect(plan.lockedValue).toBe(0);
+    expect(plan.excludesHome).toBe(false);
     expect(plan.inflows).toEqual([]);
   });
 });

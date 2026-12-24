@@ -20,6 +20,7 @@ import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { articleForPercent, atThePercent, monthWithPrepositionA } from '@/lib/utils/patrimonioNarrative';
+import { cutOnlyWhenLong, restLabelOf } from '@/lib/utils/closedVerdict';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { DoublingMode, DoublingTimeSummary } from '@/types/assets';
 import type { CompositionCut, CompositionSeries } from '@/lib/utils/historyComposition';
@@ -195,24 +196,45 @@ export function buildStoricoVerdict(input: StoricoVerdictInput): PageVerdictMode
     prose(`Dal primo snapshot (${formatPeriodMonth(growth.first)}) il patrimonio ${verb}`),
     growth.delta === 0 ? amount(growth.latest.value) : currencyWithSign(growth.delta),
     ...growthParenthesis(growth),
+    prose('.'),
   ];
-
-  const clauses: Narrative[] = [];
-  if (moves.best) clauses.push([prose(`il mese migliore è stato ${formatPeriodMonth(moves.best)} (`), signedCurrency(moves.best.delta), prose(')')]);
-  if (lastDoubling) clauses.push([prose(`l'ultimo raddoppio ${atPeriodMonth(lastDoubling)}`)]);
-  if (clauses.length > 0) sentence.push(prose(': '), ...joinClauses(clauses, ', '));
-  sentence.push(prose('.'));
-  // Where a phone cuts (2026-10-14; The Binding-Clause Rule): after the first sentence — the growth since
-  // the first snapshot and its best month. The last year's pace goes behind «Il perché».
+  // Where a phone cuts (2026-12; The Binding-Clause Rule): after the growth and its yearly rate, whose
+  // base «versamenti inclusi» stays in view. The best month, the last doubling and the last year's
+  // pace go behind «Il perché».
   const leadLength = sentence.length;
+
+  const milestones: Narrative[] = [];
+  if (moves.best) milestones.push([prose(`Il mese migliore è stato ${formatPeriodMonth(moves.best)} (`), signedCurrency(moves.best.delta), prose(')')]);
+  if (lastDoubling) milestones.push([prose(`${moves.best ? "l'ultimo" : "L'ultimo"} raddoppio ${atPeriodMonth(lastDoubling)}`)]);
   const pacePart = paceSentence(pace);
-  if (pacePart.length === 0) return { headline, tone, sentence };
-  sentence.push(...pacePart);
-  return { headline, tone, sentence, leadLength, restLabel: STORICO_REST_LABEL };
+  const rest: Narrative = [...(milestones.length > 0 ? [prose(' '), ...joinClauses(milestones, ', '), prose('.')] : []), ...pacePart];
+
+  const behind = [moves.best && STORICO_BEST_MONTH_LABEL, lastDoubling && STORICO_DOUBLING_LABEL, pacePart.length > 0 && STORICO_REST_LABEL];
+  const titleOnlyRestLabel = restLabelOf([STORICO_GROWTH_LABEL, ...behind]) ?? undefined;
+  if (rest.length === 0) return { headline, tone, sentence, titleOnlyRestLabel };
+  const cut: PageVerdictModel = {
+    headline,
+    tone,
+    sentence: [...sentence, ...rest],
+    leadLength,
+    restLabel: restLabelOf(behind) ?? undefined,
+    titleOnlyRestLabel,
+  };
+  // The last year always waits behind «Il perché»: the strip's «Ultimi 12 mesi» opens it.
+  if (pacePart.length > 0) return cut;
+  // A history shorter than a year is two or three lines in all: the button would take more room than the
+  // line it hides, so the paragraph stays whole (owner, 2026-12-24).
+  const whole = cutOnlyWhenLong(cut);
+  return whole === cut ? cut : { ...whole, titleOnlyRestLabel };
 }
 
-/** What «Il perché» opens on Storico: the last year's pace. */
+/** What «Il perché» opens on Storico: the last year's pace… */
 export const STORICO_REST_LABEL = "l'ultimo anno";
+/** …the best month and the last doubling, each by its name (owner, 2026-12-24)… */
+const STORICO_BEST_MONTH_LABEL = 'il mese migliore';
+const STORICO_DOUBLING_LABEL = "l'ultimo raddoppio";
+/** …and, when the strip prints the growth too, the first sentence. */
+const STORICO_GROWTH_LABEL = 'la crescita';
 
 /** What a closed row of Storico says beside its eyebrow (The Closed-Row Rule): words, never an amount. */
 export const STORICO_CLOSED_ASIDES = {

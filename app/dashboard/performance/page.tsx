@@ -93,6 +93,7 @@ import { cn } from '@/lib/utils';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PageVerdict } from '@/components/ui/page-verdict';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
 import { RowAnswers } from '@/components/ui/row-answers';
@@ -627,9 +628,6 @@ function PerformanceForAccount() {
   );
 
   // ─── The phone composition (2026-10-14) ──────────────────────────────────────
-  // Before the verdict's memo, not after: `selectPerformanceStrip` takes the gap, which the React
-  // Compiler reads as an alias of the reference row — a call on it AFTER the memo counted as a later
-  // mutation of a dependency, and the memo was dropped («Compilation Skipped», 2026-10-14).
   // The rows PRESENT, each failed read flagged, memoized on the three facts that move them; the
   // controller hands each tile its row and the verdict its «Il perché». A strip cell opens the
   // row that explains it — both cells open a row, so `reveal` IS the handler (a wrapper closing
@@ -671,28 +669,27 @@ function PerformanceForAccount() {
   const liftedFigures: RendimentoLiftedBlock[] = [...liftedBlocks(strip, PERFORMANCE_SECTION_IDS.twr).filter(isRendimentoLiftedBlock), RENDIMENTO_DRAWDOWN_CHIP_BLOCK];
 
   const referenceAnnualized = referenceRow?.annualized;
-  const verdict = useMemo(() => {
-    if (!metrics) return null;
-    // heroReturn and referenceModel are rebuilt here from the deps (the same expressions as above,
-    // `metrics` known to be set), and the quality is read here only: the render's copies are new
-    // objects every render, and the verdict changes only with what decides them.
-    return buildPerformanceVerdict({
-      period: selectedPeriod,
-      nominalPeriodStart: metrics.nominalPeriodStart,
-      startDate: metrics.startDate,
-      endDate: metrics.endDate,
-      numberOfMonths: metrics.numberOfMonths,
-      heroReturn: resolveHeroReturn(metrics.timeWeightedReturn ?? null, metrics.numberOfMonths ?? 0),
-      annualizedReturn: metrics.timeWeightedReturn,
-      quality: summarizePerformance({ timeWeightedReturn: metrics.timeWeightedReturn, sharpeRatio: metrics.sharpeRatio, riskFreeRate: metrics.riskFreeRate }),
-      sharpeRatio: metrics.sharpeRatio,
-      benchmark: referenceAnnualized == null ? null : { name: REFERENCE_BENCHMARK.name, annualized: referenceAnnualized },
-      drawdown: drawdownStory,
-      // Today's distance from the peak — the tile's chip, which the phone lifts into the sequel.
-      drawdownToday: drawdownStatus,
-      consistency,
-    });
-  }, [metrics, selectedPeriod, referenceAnnualized, drawdownStory, drawdownStatus, consistency]);
+  // No `useMemo`: the React Compiler memoizes it, and a manual one here made it give the page up («Existing
+  // memoization could not be preserved»), because `composeClosedVerdict` takes the strip after it.
+  const verdict = metrics
+    ? buildPerformanceVerdict({
+        period: selectedPeriod,
+        nominalPeriodStart: metrics.nominalPeriodStart,
+        startDate: metrics.startDate,
+        endDate: metrics.endDate,
+        numberOfMonths: metrics.numberOfMonths,
+        heroReturn,
+        annualizedReturn: metrics.timeWeightedReturn,
+        quality: summarizePerformance({ timeWeightedReturn: metrics.timeWeightedReturn, sharpeRatio: metrics.sharpeRatio, riskFreeRate: metrics.riskFreeRate }),
+        sharpeRatio: metrics.sharpeRatio,
+        benchmark: referenceAnnualized == null ? null : { name: REFERENCE_BENCHMARK.name, annualized: referenceAnnualized },
+        drawdown: drawdownStory,
+        // Today's distance from the peak — the tile's chip, which the phone lifts into the sequel.
+        drawdownToday: drawdownStatus,
+        consistency,
+      })
+    : null;
+  const closedVerdict = verdict && composeClosedVerdict(verdict, strip);
 
   const rollingCagr = useMemo(() => {
     if (!performanceData || !metrics) return [];
@@ -924,11 +921,11 @@ function PerformanceForAccount() {
           hidden below 1440, and a gap there would add 16px under the verdict in landscape (the box
           is a grid item, so its child's margin does not collapse through it). ─────────────── */}
       <div data-stage="verdict" className={cn('desktop:space-y-4', VERDICT_CELL_CLASS)}>
-      {verdict && (
+      {closedVerdict && (
         <div className="flex items-start justify-between gap-6 pt-1">
           <div className="min-w-0 flex-1">
             <PageVerdict
-              verdict={verdict}
+              verdict={closedVerdict}
               ariaLabel="Verdetto sui rendimenti"
               axis={axis}
               strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}

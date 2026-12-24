@@ -14,6 +14,7 @@
  * typographic one.
  */
 
+import { restLabelOf } from '@/lib/utils/closedVerdict';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { PeriodCashflowTotals, ScheduledSlice } from '@/lib/utils/tracciamentoSummary';
 import type { CategoryDeltaRow, ComparisonMonthScope, PacingSide, TotalsPacing } from '@/lib/utils/comparisonDeltas';
@@ -282,6 +283,9 @@ function anomaliesClause(input: AnalisiVerdictInput): Narrative {
   ];
 }
 
+/** What the first sentence holds, named when the strip sends it behind «Il perché» (`composeClosedVerdict`). */
+const ANALISI_SPENDING_LABEL = 'le spese del periodo';
+
 /**
  * The headline + the sentence under it: the total, the pacing against the SAME window of the
  * previous year (the period's own span — see `resolveComparisonScope`), the heaviest category's
@@ -310,7 +314,7 @@ export function buildAnalisiVerdict(input: AnalisiVerdictInput): PageVerdictMode
   }
   if (totals.expenses <= 0) {
     const noSpending: Narrative = [prose(`${subject.subject} nessuna spesa: entrate `), figure(euro(totals.income)), prose('.')];
-    return { headline, tone, sentence: noSpending };
+    return { headline, tone, sentence: noSpending, staysWhole: true };
   }
 
   // Opening: «Nel 2026 hai speso 31.200 €». A period now always covers its whole calendar
@@ -325,7 +329,7 @@ export function buildAnalisiVerdict(input: AnalisiVerdictInput): PageVerdictMode
   }
 
   // The first sentence ends here: the total and its pacing — what a phone keeps under the title
-  // (The Binding-Clause Rule; the cut needs a full stop, at 1440 too: «; Casa pesa» became «. Casa pesa»).
+  // unless the strip already prints it (The Binding-Clause Rule; the cut needs a full stop, at 1440 too: «; Casa pesa» became «. Casa pesa»).
   sentence.push(prose('.'));
   const leadLength = sentence.length;
 
@@ -350,10 +354,12 @@ export function buildAnalisiVerdict(input: AnalisiVerdictInput): PageVerdictMode
     if (input.topCategory) sentence.push(prose('; '), ...anomalies);
     else sentence.push(prose(' '), ...capitaliseClause(anomalies));
   }
-  if (sentence.length === leadLength) return { headline, tone, sentence };
+  if (sentence.length === leadLength) return { headline, tone, sentence, titleOnlyRestLabel: ANALISI_SPENDING_LABEL };
   sentence.push(prose('.'));
   const restLabel = anomalies.length === 0 ? 'le categorie' : input.topCategory ? 'categorie e fuori scala' : 'il fuori scala';
-  return { headline, tone, sentence, leadLength, restLabel };
+  // With the first sentence behind the tap too, the button names it before the rest: an anomaly never goes unnamed.
+  const titleOnlyRestLabel = restLabelOf(['le spese', input.topCategory && 'le categorie', anomalies.length > 0 && 'il fuori scala']) ?? undefined;
+  return { headline, tone, sentence, leadLength, restLabel, titleOnlyRestLabel };
 }
 
 /** The first prose of a clause with a capital, when the clause opens a sentence and no figure comes before it. */

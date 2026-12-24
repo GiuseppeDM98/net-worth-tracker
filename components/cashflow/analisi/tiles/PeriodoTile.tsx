@@ -34,7 +34,7 @@ interface PeriodoTileProps {
   /**
    * The blocks the page's strip prints, hidden below `desktop:` (The Lifted-Figure Rule): `'trio'` —
    * the three amounts (the strip's «Entrate» and «Risparmio», the first sentence's spending), the
-   * spending delta (the first sentence's pacing, owner's call 2026-10-14) and the caption that names
+   * spending delta (the first sentence's pacing, owner's call 2026-10-14; with that sentence behind «Il perché» there is none, or it reads «invariate», which the headline says) and the caption that names
    * the deltas' baseline, which the first sentence names too. The income delta stays. Default none.
    */
   liftedFigures?: readonly PeriodoLiftedBlock[];

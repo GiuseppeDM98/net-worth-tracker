@@ -212,6 +212,23 @@ test.describe('FIRE, composto per un telefono', () => {
     await expect(page.getByRole('group', { name: 'Tipo di evento' })).toBeVisible();
   });
 
+  // Visto rosso il 2026-12-24 con il modello del costruttore passato al verdetto dei due tab.
+  for (const { tab, region, label, hidden } of [
+    { tab: 'What If', region: 'Verdetto sul What If', label: /^Il perché · i numeri/, hidden: /il patrimonio FIRE scende di/ },
+    { tab: 'Monte Carlo', region: 'Verdetto sul Monte Carlo', label: /^Il perché · i numeri, orso, toro/, hidden: /simulazioni il capitale regge/ },
+  ]) {
+    test(`${tab}: il titolo da solo, i numeri dietro «Il perché» finché non lo si tocca`, async ({ page }) => {
+      await gotoFire(page);
+      await page.getByRole('tab', { name: tab }).click();
+      const verdict = page.getByRole('region', { name: region });
+      const perche = verdict.getByRole('button', { name: label });
+      await expect(perche).toHaveAttribute('aria-expanded', 'false', { timeout: 30_000 });
+      await expect(verdict.getByText(hidden)).toBeHidden();
+      await perche.click();
+      await expect(verdict.getByText(hidden)).toBeVisible();
+    });
+  }
+
   // Fino al 2026-12-19 la nota di una riga aperta non poteva restringersi: quella di «Parametri»,
   // scritta per la tessera a 1440, finiva sopra il titolo. Si misura il testo, non le scatole.
   test('Monte Carlo: a righe aperte la nota a fianco non copre il titolo, e si legge intera', async ({ page }) => {

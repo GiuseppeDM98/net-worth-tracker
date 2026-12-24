@@ -154,6 +154,20 @@ Fame identici, la prima versione): le differenze mese su mese vengono da un resi
 si spostano solo i NOMI dei mesi e le finestre sull'anno solare (Analisi, Storico): la prima corsa di un mese nuovo
 si legge prima di stringere o allargare.
 
+## Il verdetto chiuso: chi disegna la striscia lo compone
+
+Dal 2026-12-24 ogni pagina che disegna `<VerdictStrip>` passa a `PageVerdict` (la Panoramica a `OverviewVerdict`) il modello composto,
+`composeClosedVerdict(verdict, strip)` (`lib/utils/closedVerdict.ts`; DESIGN.md → The Binding-Clause Rule): sotto il titolo resta la prima frase solo se
+dice una cifra che la striscia non stampa e sta in 160 caratteri. Lo tiene `__tests__/closedVerdictRegistry.test.ts`, che legge
+i sorgenti: un costruttore `build*Verdict` sta in `CONTRACT_CHECKED` con il suo test o in `CONTRACT_EXEMPT` con il perché, e
+l'elemento che disegna la striscia riceve `closedVerdict` o la chiamata stessa. **La scansione guarda i nomi**: una striscia vuota
+passata al compositore, o quella di un'altra vista, resterebbe verde. Chi legge «la prima frase» (le cifre sollevate, `hasRest`)
+legge il modello composto. Uno stato vuoto non si compone (The First-Screen Rule).
+
+**Dove la frase è una riga sola resta intera** (`staysWhole`; proprietario, 2026-12-24), senza pulsante, anche se ripete una cifra della
+striscia: il pulsante è più alto della riga che nasconde (44 px contro 22; a 390 quella di Divisione sta su due righe, alta quanto lui). Sono Andamento senza prezzi, Analisi senza spese,
+Divisione senza niente da dividere; il fixture non ha quegli stati e il budget non li vede.
+
 ## Per-page blind spots
 
 - **The work of 4 December 2026 was not censused** (owner, 2026-12-04): a matured bond's «rimborso da registrare», the pension

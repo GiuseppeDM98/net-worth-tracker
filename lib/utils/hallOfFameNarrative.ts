@@ -210,7 +210,9 @@ export function buildHallOfFameVerdict(input: HallOfFameVerdictInput): PageVerdi
 
   sentence.push(prose('.'));
   const restLabel = hasYear && hasMonth ? "l'anno e il mese in corso" : hasYear ? "l'anno in corso" : 'il mese in corso';
-  return { headline, tone: 'positive', sentence, leadLength, restLabel };
+  // The same button when the strip sends the record's sentence behind the tap too: it names both halves.
+  const titleOnlyRestLabel = hasYear && hasMonth ? "il record, l'anno e il mese in corso" : hasYear ? "il record e l'anno in corso" : 'il record e il mese in corso';
+  return { headline, tone: 'positive', sentence, leadLength, restLabel, titleOnlyRestLabel };
 }
 
 // ─── Tile readings ────────────────────────────────────────────────────────────

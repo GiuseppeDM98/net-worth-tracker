@@ -646,7 +646,7 @@ export function isFlussoLiftedBlock(block: string): block is FlussoLiftedBlock {
  * The two figures under the verdict on a phone (The First-Screen Rule): the period's income and
  * what was left of it, exactly as the Periodo rows print them (`currency`: the «−» U+2212 only on
  * a negative net, a printed zero unsigned — `formatEuroMinus`). The spending is in the verdict's
- * first sentence. «Entrate» opens Entrate and lifts the Periodo's amounts — which the strip and the
+ * first sentence, or — when that waits behind «Il perché» — the same amount as one of these two cells, sign aside. «Entrate» opens Entrate and lifts the Periodo's amounts — which the strip and the
  * first sentence all print (The Lifted-Figure Rule) —; «Risparmio» opens the Periodo, whose reading
  * is the savings, and lifts the Flusso's own «Risparmio» figure, which prints the same surplus.
  *

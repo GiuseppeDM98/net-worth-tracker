@@ -37,6 +37,7 @@ import {
 import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
 import { describeFireLockScope } from '@/lib/utils/fireNarrative';
 import { selectWhatIfStrip, WHAT_IF_SECTION_IDS } from '@/lib/utils/whatIfSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { formatStripFigure } from '@/lib/utils/verdictStrip';
 import type { FireLock } from '@/lib/utils/fireSummary';
 import type { MetricPair, SensitivityReading, WhatIfDivergence, WhatIfEvent, WhatIfSummary, WhatIfTimeline } from '@/lib/utils/whatIfSummary';
@@ -511,6 +512,34 @@ describe('buildWhatIfVerdict — the cut (a full stop where it falls; the pensio
     const free = buildWhatIfVerdict({ hasBaseline: true, event: makeEvent(), summary: makeSummary({ isBridge: false }) });
     expect(plain(free.sentence)).not.toContain('modello ponte');
     expect(describeFireLockScope({ ...lock, active: false })).toBeNull();
+  });
+
+  it('respects the closed contract with its strip: a long event behind «i numeri», a short one in view', () => {
+    const divergence: WhatIfDivergence = { calendarYear: 2033, before: 854_600, after: 803_400, gapThen: -51_200 };
+    const closed = (event: WhatIfEvent, summary: WhatIfSummary) => {
+      const strip = selectWhatIfStrip({ event, summary, divergence });
+      const verdict = buildWhatIfVerdict({ hasBaseline: true, event, summary });
+      const model = composeClosedVerdict(verdict, strip);
+      expect(closedVerdictViolations(model, strip)).toEqual([]);
+      return { verdict, model };
+    };
+    const jobLoss = closed(makeEvent(), makeSummary()).model;
+    expect(jobLoss.leadLength).toBe(0);
+    expect(jobLoss.restLabel).toBe('i numeri e il Coast FIRE');
+    expect(closed(makeEvent(), makeSummary({ coast: null })).model.restLabel).toBe('i numeri');
+
+    // A windfall and a purchase, the bridge on.
+    for (const kind of ['windfall', 'majorPurchase'] as const) {
+      const lump = kind === 'windfall' ? 50_000 : -50_000;
+      const { model } = closed(makeEvent({ kind, lumpSum: 50_000, netWorthDelta: lump, netWorthAfter: 412_500 + lump }), makeSummary({ isBridge: true, netWorth: pair(412_500, 412_500 + lump) }));
+      expect(model).toMatchObject({ leadLength: 0, restLabel: 'i numeri, il Coast FIRE e il fondo pensione' });
+    }
+
+    const cashflow = closed(
+      makeEvent({ kind: 'cashflowChange', savingsDelta: -6_000, expensesDelta: 3_000, netWorthDelta: 0, netWorthAfter: 412_500, savingsAfter: 16_200, expensesAfter: 30_600 }),
+      makeSummary({ timeline: makeTimeline({ yearsAfter: 9, calendarAfter: 2035, deltaYears: 2 }), netWorth: pair(412_500, 412_500), fireNumber: pair(690_000, 765_000), monthlyIncome: pair(1_375, 1_375) }),
+    );
+    expect(cashflow.model).toBe(cashflow.verdict);
   });
 
   it('prints in the cells the figures and the direction the sentences print', () => {

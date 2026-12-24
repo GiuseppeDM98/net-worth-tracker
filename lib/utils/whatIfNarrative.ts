@@ -272,7 +272,8 @@ export function buildWhatIfVerdict(input: WhatIfVerdictInput): PageVerdictModel 
   }
 
   // The event and its clauses are the first sentence; the Coast and the bridge note follow it —
-  // behind «Il perché» on a phone, the bridge kept in sight by the scope line (The Binding-Clause Rule).
+  // behind «Il perché» on a phone, the bridge kept in sight by the scope line (The Binding-Clause Rule); past
+  // 160 characters the first sentence waits there too (`composeClosedVerdict`).
   const coast = coastSentence(summary);
   const sentence: Narrative = [prose('Con '), ...eventClause(event), prose(' '), ...joinClauses(clauses), prose('.'), ...coast, ...(summary.isBridge ? BRIDGE_NOTE : [])];
   return {
@@ -597,7 +598,7 @@ export interface WhatIfClosedAnswersInput {
 
 /**
  * What What If's closed rows answer in the landscape index (components/ui/row-answers.tsx;
- * 2026-10-16). Prima e dopo never answers: its two years are the verdict's first sentence and the
+ * 2026-10-16). Prima e dopo never answers: its two years are the verdict's first sentence (in view or behind «Il perché») and the
  * distance then the strip's, and the capitals left are too long to stand alone. Delta answers with
  * the one row neither the verdict nor the strip prints, the progress towards FI, as its row prints it
  * (an event that changes nothing keeps the scope: the verdict already says so). Sensibilità answers

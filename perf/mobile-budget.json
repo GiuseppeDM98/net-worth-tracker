@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-23",
+  "measuredAt": "2026-12-24",
   "account": "census@example.com",
   "tolerance": {},
   "informational": {},
@@ -452,21 +452,21 @@
     },
     "storico": {
       "390": {
-        "screens": 1.88,
+        "screens": 1.84,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 12,
-        "figuresOutsideVerdict": 7,
-        "verdictHeight": 249,
+        "figuresAboveFold": 11,
+        "figuresOutsideVerdict": 8,
+        "verdictHeight": 226,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; 2026-10-14: la prima riga chiusa (Composizione) finisce a 994 contro la pill a 767 — il verdetto è alto 260 (titolo su due righe, il primo enunciato su tre, le due celle), LA tessera (Evoluzione) 495 con la curva già a 120 px e la lettura intera; la riga sotto la pill registrata false con raisedBy, estesa a Storico"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 7 → 8 — il verdetto finisce alla crescita e LA tessera sale sopra la piega; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; 2026-10-14: la prima riga chiusa (Composizione) finisce a 994 contro la pill a 767 — il verdetto è alto 260 (titolo su due righe, il primo enunciato su tre, le due celle), LA tessera (Evoluzione) 495 con la curva già a 120 px e la lettura intera; la riga sotto la pill registrata false con raisedBy, estesa a Storico"
       },
       "768": {
         "screens": 1.24,
         "tilesAboveFold": 5,
         "tilesFullyAboveFold": 5,
-        "figuresAboveFold": 12,
+        "figuresAboveFold": 11,
         "figuresOutsideVerdict": 8,
         "verdictHeight": 187,
         "firstClosedRowAbovePill": true,
@@ -477,7 +477,7 @@
         "screens": 1.23,
         "tilesAboveFold": 5,
         "tilesFullyAboveFold": 5,
-        "figuresAboveFold": 16,
+        "figuresAboveFold": 15,
         "figuresOutsideVerdict": 12,
         "verdictHeight": 187,
         "firstClosedRowAbovePill": true,
@@ -592,104 +592,104 @@
     },
     "fire-coast": {
       "390": {
-        "screens": 1.8,
+        "screens": 1.65,
         "tilesAboveFold": 1,
-        "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 17,
-        "figuresOutsideVerdict": 12,
-        "verdictHeight": 221,
+        "tilesFullyAboveFold": 1,
+        "figuresAboveFold": 13,
+        "figuresOutsideVerdict": 13,
+        "verdictHeight": 132,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-10-15: la prima riga chiusa (Afflussi) finisce sotto la pill a 390 con il grafico del Traguardo già a 120 px; le cifre fuori dal verdetto sono le due celle, l'eroe, il chip e la didascalia del Traguardo e le etichette del grafico («≤ 5» non raggiunto, dichiarato e registrato come misurato); la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 12 → 13 — la prima frase va dietro «Il perché», il verdetto si accorcia e LA tessera sale sopra la piega; 2026-10-15: la prima riga chiusa (Afflussi) finisce sotto la pill a 390 con il grafico del Traguardo già a 120 px; le cifre fuori dal verdetto sono le due celle, l'eroe, il chip e la didascalia del Traguardo e le etichette del grafico («≤ 5» non raggiunto, dichiarato e registrato come misurato); la pill a 44 px dal 2026-10-10"
       },
       "768": {
-        "screens": 1.2,
+        "screens": 1.16,
         "tilesAboveFold": 3,
         "tilesFullyAboveFold": 3,
-        "figuresAboveFold": 22,
-        "figuresOutsideVerdict": 14,
-        "verdictHeight": 187,
+        "figuresAboveFold": 18,
+        "figuresOutsideVerdict": 18,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
-        "raisedBy": "2026-10-16: figuresOutsideVerdict 12 → 14 — il misurato fa da tetto — a 768/1024 la metrica era informativa e l'obiettivo è il misurato del 2026-10-16 (DESIGN.md → The First-Screen Rule); 2026-10-10: pill a 44 px"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 14 → 18 — la prima frase va dietro «Il perché», il verdetto si accorcia e LA tessera sale sopra la piega; 2026-10-16: figuresOutsideVerdict 12 → 14 — il misurato fa da tetto — a 768/1024 la metrica era informativa e l'obiettivo è il misurato del 2026-10-16 (DESIGN.md → The First-Screen Rule); 2026-10-10: pill a 44 px"
       },
       "1024": {
-        "screens": 1.24,
+        "screens": 1.21,
         "tilesAboveFold": 3,
-        "tilesFullyAboveFold": 2,
-        "figuresAboveFold": 18,
-        "figuresOutsideVerdict": 14,
-        "verdictHeight": 187,
+        "tilesFullyAboveFold": 3,
+        "figuresAboveFold": 15,
+        "figuresOutsideVerdict": 15,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
-        "raisedBy": "2026-10-16: figuresAboveFold 17 → 18, figuresOutsideVerdict 13 → 14 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-16: figuresOutsideVerdict 11 → 13 — il misurato fa da tetto — a 768/1024 la metrica era informativa e l'obiettivo è il misurato del 2026-10-16 (DESIGN.md → The First-Screen Rule); 2026-10-10: pill a 44 px"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 14 → 15 — la prima frase va dietro «Il perché», il verdetto si accorcia e LA tessera sale sopra la piega; 2026-10-16: figuresAboveFold 17 → 18, figuresOutsideVerdict 13 → 14 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-16: figuresOutsideVerdict 11 → 13 — il misurato fa da tetto — a 768/1024 la metrica era informativa e l'obiettivo è il misurato del 2026-10-16 (DESIGN.md → The First-Screen Rule); 2026-10-10: pill a 44 px"
       }
     },
     "fire-what-if": {
       "390": {
-        "screens": 1.73,
+        "screens": 1.58,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 17,
-        "figuresOutsideVerdict": 6,
-        "verdictHeight": 244,
+        "figuresAboveFold": 13,
+        "figuresOutsideVerdict": 9,
+        "verdictHeight": 132,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-12-23: la striscia del verdetto impacchettata per il telefono (`stripCellSpans`) — il verdetto è più basso, LA tessera sale e porta una o due cifre in più sopra la piega · 2026-10-15: Evento è un modulo senza curva da cedere: la prima riga chiusa (Prima e dopo) finisce sotto la pill a 390; la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 6 → 9 — la prima frase va dietro «Il perché», il verdetto si accorcia e LA tessera sale sopra la piega; 2026-12-23: la striscia del verdetto impacchettata per il telefono (`stripCellSpans`) — il verdetto è più basso, LA tessera sale e porta una o due cifre in più sopra la piega · 2026-10-15: Evento è un modulo senza curva da cedere: la prima riga chiusa (Prima e dopo) finisce sotto la pill a 390; la pill a 44 px dal 2026-10-10"
       },
       "768": {
-        "screens": 1.26,
-        "tilesAboveFold": 3,
-        "tilesFullyAboveFold": 1,
-        "figuresAboveFold": 21,
+        "screens": 1.2,
+        "tilesAboveFold": 4,
+        "tilesFullyAboveFold": 3,
+        "figuresAboveFold": 13,
         "figuresOutsideVerdict": 13,
-        "verdictHeight": 209,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
         "raisedBy": "2026-10-16: riga null → false — la prima riga chiusa finisce 113 px sotto la pill a 947 — a 768 LA tessera — Evento, un modulo senza curva da accorciare — sta a tutta larghezza dopo il verdetto (la riga sotto la pill registrata false, estesa a 768; a 1024 è sopra il fondo di main); 2026-10-10: pill a 44 px"
       },
       "1024": {
-        "screens": 1.25,
+        "screens": 1.16,
         "tilesAboveFold": 4,
         "tilesFullyAboveFold": 3,
-        "figuresAboveFold": 18,
-        "figuresOutsideVerdict": 10,
-        "verdictHeight": 209,
+        "figuresAboveFold": 13,
+        "figuresOutsideVerdict": 13,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
-        "raisedBy": "2026-11-21: Geist Sans applicato (il font era system-ui fino ad allora: le righe vanno a capo altrove) — figuresOutsideVerdict 8 → 10; 2026-10-16: figuresAboveFold 14 → 18, figuresOutsideVerdict 6 → 8 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-10: pill a 44 px"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 10 → 13 — la prima frase va dietro «Il perché», il verdetto si accorcia e LA tessera sale sopra la piega; 2026-11-21: Geist Sans applicato (il font era system-ui fino ad allora: le righe vanno a capo altrove) — figuresOutsideVerdict 8 → 10; 2026-10-16: figuresAboveFold 14 → 18, figuresOutsideVerdict 6 → 8 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-10: pill a 44 px"
       }
     },
     "fire-monte-carlo": {
       "390": {
-        "screens": 1.83,
+        "screens": 1.65,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 6,
-        "figuresOutsideVerdict": 2,
-        "verdictHeight": 221,
+        "figuresAboveFold": 4,
+        "figuresOutsideVerdict": 3,
+        "verdictHeight": 132,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-12-23: la striscia del verdetto impacchettata per il telefono (`stripCellSpans`) — il verdetto è più basso, LA tessera sale e porta una o due cifre in più sopra la piega · 2026-10-15: la prima riga chiusa (Distribuzione) finisce sotto la pill a 390 con il ventaglio già a 120 px; le cifre fuori dal verdetto sono le due celle; 2026-10-12: screens oscilla fra 4,87 e 4,89 a parità di codice — due corse consecutive sulla stessa build di develop (e450d00e, 2026-10-12, ritiro) leggono prima l'uno e poi l'altro; il --tighten della sessione aveva scritto 4,87 come deriva del giorno; la composizione di Monte Carlo (2026-10-15) rimisura; la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-24: figuresOutsideVerdict 2 → 3 — la prima frase va dietro «Il perché», il verdetto si accorcia e LA tessera sale sopra la piega; 2026-12-23: la striscia del verdetto impacchettata per il telefono (`stripCellSpans`) — il verdetto è più basso, LA tessera sale e porta una o due cifre in più sopra la piega · 2026-10-15: la prima riga chiusa (Distribuzione) finisce sotto la pill a 390 con il ventaglio già a 120 px; le cifre fuori dal verdetto sono le due celle; 2026-10-12: screens oscilla fra 4,87 e 4,89 a parità di codice — due corse consecutive sulla stessa build di develop (e450d00e, 2026-10-12, ritiro) leggono prima l'uno e poi l'altro; il --tighten della sessione aveva scritto 4,87 come deriva del giorno; la composizione di Monte Carlo (2026-10-15) rimisura; la pill a 44 px dal 2026-10-10"
       },
       "768": {
-        "screens": 1.17,
+        "screens": 1.13,
         "tilesAboveFold": 4,
         "tilesFullyAboveFold": 4,
-        "figuresAboveFold": 6,
+        "figuresAboveFold": 4,
         "figuresOutsideVerdict": 3,
-        "verdictHeight": 187,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
         "raisedBy": "2026-10-10: pill a 44 px"
       },
       "1024": {
-        "screens": 1.09,
+        "screens": 1.08,
         "tilesAboveFold": 4,
         "tilesFullyAboveFold": 4,
-        "figuresAboveFold": 8,
+        "figuresAboveFold": 6,
         "figuresOutsideVerdict": 5,
-        "verdictHeight": 187,
+        "verdictHeight": 142,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
         "raisedBy": "2026-10-16: figuresAboveFold 6 → 8, figuresOutsideVerdict 3 → 5 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-16: figuresOutsideVerdict 2 → 3 — il misurato fa da tetto — a 768/1024 la metrica era informativa e l'obiettivo è il misurato del 2026-10-16 (DESIGN.md → The First-Screen Rule); 2026-10-10: pill a 44 px"

@@ -1136,6 +1136,15 @@ describe('buildAllocazioneVerdict — the cut (a full stop, at 1440 too)', () =>
     const strip = selectAllocazioneStrip({ balance: { misallocationPct: 3.3 }, gaps: alone.offTarget });
     expect(composeClosedVerdict(buildAllocazioneVerdict(alone), strip).leadLength).toBe(0);
 
+    // The button names the sentence the strip sent away first. Seen red on 2026-12-24 with the label dropped.
+    expect(composeClosedVerdict(buildAllocazioneVerdict(alone), strip).restLabel).toBe('gli scarti dal target e i prossimi soldi');
+    const inBand = verdictInput({ ...balanced, nextMoney: null });
+    const quiet = selectAllocazioneStrip({ balance: { misallocationPct: 0 }, gaps: [] });
+    expect(composeClosedVerdict(buildAllocazioneVerdict(inBand), quiet)).toMatchObject({ leadLength: 0, restLabel: 'le soglie' });
+    expect(buildAllocazioneVerdict(verdictInput({ leverage: { current: 1.3, target: 1.5 }, orphans: [HOUSE, orphan('A', 5)] })).titleOnlyRestLabel).toBe(
+      'gli scarti dal target, la leva, i prossimi soldi e i target non raggiungibili',
+    );
+
     // Two classes alone are always off by the same points: the cell names the first, the sentence the second.
     const pair = buildAllocazioneVerdict(verdictInput());
     expect(composeClosedVerdict(pair, selectAllocazioneStrip({ balance: { misallocationPct: 3.3 }, gaps: [EQUITY_OVER, BONDS_UNDER] }))).toBe(pair);

@@ -130,7 +130,7 @@ describe("Hall of Fame — the phone's closed verdict", () => {
     state.data = firstYear(0);
     page();
     await act(async () => {});
-    expect(screen.getByRole('button', { name: "Il perché · l'anno in corso" })).toBeTruthy();
+    expect(screen.getByRole('button', { name: "Il perché · il record e l'anno in corso" })).toBeTruthy();
     expect(panel().textContent).toMatch(/^In quel mese il patrimonio è salito di/);
   });
 

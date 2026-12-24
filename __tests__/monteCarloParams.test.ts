@@ -4,8 +4,8 @@ import { deriveMonteCarloAllocation } from '@/lib/utils/monteCarloParams';
 
 /**
  * The util is an EXTRACTION of the normalization that lived inline in MonteCarloTab.tsx —
- * these tests pin the exact behaviour so the two call sites (MonteCarloTab and the FIRE
- * Ventaglio view) can never diverge from what the MC tab always did:
+ * these tests pin the exact behaviour that both FIRE simulations reach through
+ * `resolveFireMarketMix` (lib/services/fireMarketMix.ts):
  *   - only equity/bonds/realestate/commodity enter the 4 MC classes (crypto/cash excluded);
  *   - percentages are rounded per class, sorted descending, and the rounding residual goes
  *     to the SMALLEST class so the total is exactly 100;

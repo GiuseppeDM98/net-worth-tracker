@@ -15,7 +15,7 @@
  *                     Valore per strumento(12)
  *   Below desktop:    ONE sequence, the DOM above (The First-Screen Rule; since 2026-10-14 —
  *                     the `order-*` are gone, the two column wrappers are `contents`): title → the
- *                     first sentence → the last twelve months and the featured year's savings as a
+ *                     first sentence (the whole paragraph while it is short and has no last year) → the last twelve months and the featured year's savings as a
  *                     strip → «Il perché» → Evoluzione, open, its chips lifted and its curve at 120px
  *                     → «Il resto della pagina» → Composizione, Raddoppi, Driver, Valore per strumento
  *                     as closed rows (`useMobileSections`; doc/guide/storico.md § Composizione mobile).
@@ -134,6 +134,7 @@ import {
   VERDICT_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
@@ -444,11 +445,16 @@ export default function HistoryPage() {
           window: featuredDriverYear?.isRunning ? describeRunningWindowShort(featuredDriverYear.row) : null,
         })
       : [];
-  // THE tile hides the chips the first sentence restates (growth, percentage and CAGR) and the euro
-  // of the twelve months the strip prints; its percentage stays (The Lifted-Figure Rule).
-  const evoluzioneLifted: EvoluzioneLiftedBlock[] = [...liftedBlocks(strip, STORICO_EVOLUZIONE_ID).filter(isEvoluzioneLiftedBlock), 'growth', 'cagr'];
+  const closedVerdict = composeClosedVerdict(verdict, strip);
+  // THE tile hides the chips the first sentence restates (growth, percentage and CAGR), only while
+  // that sentence is in view, and the euro of the twelve months the strip prints; its percentage
+  // stays (The Lifted-Figure Rule).
+  const evoluzioneLifted: EvoluzioneLiftedBlock[] = [
+    ...liftedBlocks(strip, STORICO_EVOLUZIONE_ID).filter(isEvoluzioneLiftedBlock),
+    ...(splitVerdict(closedVerdict).lead.length > 0 ? (['growth', 'cagr'] as const) : []),
+  ];
   const stripEyebrows = { ...sections.eyebrows, [VERDICT_REST_SECTION]: STRIP_EYEBROW_REST, [STORICO_EVOLUZIONE_ID]: STRIP_EYEBROW_EVOLUZIONE };
-  const hasRest = splitVerdict(verdict).rest.length > 0;
+  const hasRest = splitVerdict(closedVerdict).rest.length > 0;
   /**
    * «Ultimi 12 mesi» opens «Il perché», which names the pace — or, with less than a year of
    * history, THE tile's curve; the Driver's cell its row.
@@ -584,7 +590,7 @@ export default function HistoryPage() {
       <div ref={stageRef} className={STAGE_CLASS}>
       <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel="Verdetto sullo storico"
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
           restCollapse={restCollapse}

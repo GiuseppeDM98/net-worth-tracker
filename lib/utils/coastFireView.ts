@@ -695,8 +695,9 @@ export function buildCoastVerdict(input: CoastVerdictInput): PageVerdictModel {
     };
   }
 
-  // On a phone the first sentence stands under the title and the pace and the lock go behind
-  // «Il perché» (`cutAtFirstSentence`, the Calcolatore's rule); the scope line keeps the lock in sight.
+  // On a phone the pace and the lock go behind «Il perché» (`cutAtFirstSentence`, the Calcolatore's rule), and
+  // the first sentence with them past 160 characters — most of the time (`composeClosedVerdict`); the scope
+  // line keeps the lock in sight.
   const lockStated = isLockStated(input.lock);
 
   if (target.reached) {

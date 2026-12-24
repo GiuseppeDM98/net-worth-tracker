@@ -535,9 +535,9 @@ export const STORICO_TRAILING_BLOCK = 'trailing';
  * this one at runtime. `featured === null` → no Driver cell. The page draws no strip with fewer
  * than two snapshots.
  *
- * Without the twelve months there is no pace sentence, so no «Il perché» to open: the cell says why
- * and opens THE tile, whose curve shows how short the history is (seen on the base fixture at 390,
- * 2026-10-14 — a cell opening a rest that does not exist is a dead button).
+ * Without the twelve months there is no pace sentence to open: the cell says why and opens THE tile, whose
+ * curve shows how short the history is (seen on the base fixture at 390, 2026-10-14 — a cell opening a rest
+ * that does not exist is a dead button). «Il perché» may stand there all the same, on the milestones alone.
  */
 export function selectStoricoStrip({
   pace,

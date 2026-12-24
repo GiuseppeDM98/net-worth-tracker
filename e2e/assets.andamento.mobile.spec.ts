@@ -84,3 +84,15 @@ test('«Classi»: a closed row shows two figures, opens to twelve cells and a li
   await expect(first.getByRole('img', { name: /(Peso|Valore) di / })).toBeVisible();
   await expectNoOverflow(page);
 });
+
+/** The button names what it holds, and the «Migliore» cell opens it. Seen red on 2026-12-24 with `restLabel` dropped from the builder. */
+test('«Il perché · il migliore e il peggiore» is closed, and the «Migliore» cell opens it — 390', async ({ page }) => {
+  await page.goto('/dashboard/assets?tab=andamento', { waitUntil: 'load' });
+  const perche = page.getByRole('button', { name: 'Il perché · il migliore e il peggiore' });
+  await expect(perche).toHaveAttribute('aria-expanded', 'false', { timeout: 90_000 });
+  await expect(page.getByText(/Il migliore: /)).toBeHidden();
+
+  await page.getByRole('list', { name: 'Le cifre del verdetto' }).getByRole('button', { name: /^Migliore/ }).click();
+  await expect(perche).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(/Il migliore: /)).toBeVisible();
+});

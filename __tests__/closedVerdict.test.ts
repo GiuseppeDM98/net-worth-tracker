@@ -14,6 +14,7 @@ import {
   LEAD_MAX_CHARS,
   closedVerdictViolations,
   composeClosedVerdict,
+  restLabelOf,
 } from '@/lib/utils/closedVerdict';
 import { narrativeToText, type Narrative, type PageVerdictModel } from '@/lib/utils/narrative';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
@@ -52,6 +53,16 @@ function sentenceOf(length: number): Narrative {
 /** A lead of one figure alone. */
 const leadWith = (text: string, extra: Partial<Narrative[number]> = {}): Narrative => [{ text: 'Vale ' }, { text, mono: true, ...extra }, { text: '.' }];
 
+describe('restLabelOf', () => {
+  it('should join what stands behind the tap as an Italian list, the absent parts dropped', () => {
+    expect(restLabelOf([])).toBeNull();
+    expect(restLabelOf([null, false, undefined, ''])).toBeNull();
+    expect(restLabelOf(['il mese migliore', false])).toBe('il mese migliore');
+    expect(restLabelOf(['il mese migliore', "l'ultimo anno"])).toBe("il mese migliore e l'ultimo anno");
+    expect(restLabelOf(['la crescita', null, 'il mese migliore', "l'ultimo anno"])).toBe("la crescita, il mese migliore e l'ultimo anno");
+  });
+});
+
 describe('composeClosedVerdict', () => {
   // Seen red on 2026-12-23 with the cells read as a set of figures.
   it('should let a cell stand for one figure of the lead, not for another subject\'s equal one', () => {
@@ -60,6 +71,25 @@ describe('composeClosedVerdict', () => {
     const verdict = model({ sentence: [...lead, ...REST], leadLength: lead.length });
     expect(composeClosedVerdict(verdict, [gap('Azioni sopra')])).toBe(verdict);
     expect(composeClosedVerdict(verdict, [gap('Azioni sopra'), gap('Obbligazioni sotto')]).leadLength).toBe(0);
+  });
+
+  // Seen red on 2026-12-24 with `{ ...verdict, leadLength: 0 }` returned always.
+  it('should name the button with the title-only label when the whole sentence goes behind it, and only then', () => {
+    const verdict = model({ titleOnlyRestLabel: "il record e l'anno in corso" });
+    const dropped = composeClosedVerdict(verdict, [AMOUNT, PERCENT]);
+    expect(dropped.leadLength).toBe(0);
+    expect(dropped.restLabel).toBe("il record e l'anno in corso");
+    expect(composeClosedVerdict(model(), [AMOUNT, PERCENT]).restLabel).toBe("l'anno in corso");
+    expect(composeClosedVerdict(verdict, [AMOUNT])).toBe(verdict);
+    expect(verdict.restLabel).toBe("l'anno in corso");
+  });
+
+  // Seen red on 2026-12-24 with `staysWhole` ignored by the composer, then by the checker.
+  it('should leave whole a sentence its builder keeps in view, and hold it to the length alone', () => {
+    const line = model({ sentence: leadWith('+9840 €'), leadLength: undefined, restLabel: undefined, staysWhole: true });
+    expect(composeClosedVerdict(line, [AMOUNT])).toBe(line);
+    expect(closedVerdictViolations(line, [AMOUNT])).toEqual([]);
+    expect(closedVerdictViolations(model({ sentence: sentenceOf(161), leadLength: undefined, restLabel: undefined, staysWhole: true }), [AMOUNT])).toEqual(['lead-too-long']);
   });
 
   it('should answer the same object when the lead says a figure the strip does not', () => {

@@ -533,7 +533,7 @@ describe('selectStoricoStrip', () => {
     const [trailing] = strip({ pace: { trailingDelta: null } });
     expect(trailing.value).toBeNull();
     expect(trailing.reason).toBe('meno di un anno di storico');
-    // No twelve months, no pace sentence, no «Il perché»: the cell opens THE tile instead.
+    // No twelve months, no pace sentence behind «Il perché»: the cell opens THE tile instead.
     expect(trailing.opens).toBe(STORICO_EVOLUZIONE_ID);
     expect(validateStrip([trailing], [...KNOWN, STORICO_EVOLUZIONE_ID])).toEqual([]);
     expect(liftedBlocks([trailing], STORICO_EVOLUZIONE_ID)).toEqual([]);

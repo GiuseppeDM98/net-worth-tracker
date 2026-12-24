@@ -81,3 +81,19 @@ test('il tab Coast FIRE non scorre in orizzontale a 390px', async ({ page }) => 
   expect(measurement.offenders, `Elementi oltre il bordo destro di main (${measurement.clientWidth}px)`).toEqual([]);
   expect(measurement.scrollWidth).toBe(measurement.clientWidth);
 });
+
+// Visto rosso il 2026-12-24 con il modello del costruttore (`verdict={verdict}`) passato al verdetto: la frase restava sotto il titolo.
+test('il verdetto lascia il titolo da solo: i numeri stanno dietro «Il perché · i numeri»', async ({ page }) => {
+  await page.goto('/dashboard/fire-simulations', { waitUntil: 'load' });
+  await page.getByRole('tab', { name: 'Coast FIRE' }).click();
+  const verdict = page.getByRole('region', { name: 'Verdetto sul Coast FIRE' });
+  await expect(verdict.getByRole('heading', { level: 2 })).toBeVisible({ timeout: 30_000 });
+
+  const perche = verdict.getByRole('button', { name: /^Il perché · i numeri/ });
+  await expect(perche).toHaveAttribute('aria-expanded', 'false');
+  await expect(verdict.getByText(/al numero Coast FIRE di oggi/)).toBeHidden();
+
+  await perche.click();
+  await expect(perche).toHaveAttribute('aria-expanded', 'true');
+  await expect(verdict.getByText(/al numero Coast FIRE di oggi/)).toBeVisible();
+});

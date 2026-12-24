@@ -21,6 +21,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { FIRESTORE_DOCUMENTS } from './emulator';
 import { plantSecondAccount, removeSecondAccount, switchToOwnAccount, switchToSecondAccount } from './secondAccount';
 
 /**
@@ -202,6 +203,74 @@ test('at 1440 the tabs are the tabs of today: no closed row, no strip, no scope 
   expect(Math.abs(evento.y - primaDopo.y)).toBeLessThan(2);
   const panel = page.getByRole('tabpanel', { name: 'What If' });
   expect((await panel.locator('section.rounded-2xl').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))))[0]).toBe('Evento simulato');
+});
+
+/** One of the page's saved switches, written from outside; `undefined` drops the field. */
+async function saveFlag(field: 'includePrimaryResidenceInFIRE' | 'respectPensionLockInFire', value: boolean | undefined): Promise<void> {
+  const url = `${FIRESTORE_DOCUMENTS}/assetAllocationTargets/test-user-1?updateMask.fieldPaths=${field}`;
+  const fields = value === undefined ? {} : { [field]: { booleanValue: value } };
+  const res = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+  expect(res.ok).toBe(true);
+}
+
+// The base account's home is worth 250.000 €. Seen red on 2026-12-24 with the whole net worth as the starting capital
+// (the two readings equal), with the mix read from every asset («Immobili» above 0 without
+// the home), and with the Calcolatore's two saves leaving the cache to the reread (Monte Carlo opened on the setting of before).
+test('Monte Carlo parte dal patrimonio FIRE: la casa di abitazione segue l\'impostazione del Calcolatore', async ({ page }) => {
+  const read = await fetch(`${FIRESTORE_DOCUMENTS}/assetAllocationTargets/test-user-1`, { headers: { Authorization: 'Bearer owner' } });
+  const saved = (await read.json()).fields ?? {};
+  const before: boolean | undefined = saved.includePrimaryResidenceInFIRE?.booleanValue;
+  const lockBefore: boolean | undefined = saved.respectPensionLockInFire?.booleanValue;
+  const plan = page.getByRole('region', { name: 'Parametri della simulazione' });
+  const capital = page.locator('#mc-initialPortfolio');
+  const openMonteCarlo = async () => {
+    await gotoFire(page);
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Monte Carlo' }).click();
+    await expect(capital).toHaveValue(/\d/, { timeout: 30_000 });
+    return Number((await capital.inputValue()).replace(/\./g, '').replace(',', '.'));
+  };
+  try {
+    await saveFlag('includePrimaryResidenceInFIRE', false);
+    await saveFlag('respectPensionLockInFire', true);
+    const without = await openMonteCarlo();
+    await expect(page.locator('#mc-realEstatePercentage')).toHaveValue('0');
+    await expect(plan).toContainText('il patrimonio senza la casa di abitazione');
+    // An amount of one's own is not «il patrimonio senza…».
+    await capital.fill('500000');
+    await expect(plan).toContainText('Parti da 500.000');
+    await expect(plan).not.toContainText(/casa di abitazione|fondo pensione bloccato/);
+
+    // Switched on in the Calcolatore, Monte Carlo opens on it at the first try (the plan is seeded once).
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Calcolatore FIRE' }).click();
+    const residence = page.getByRole('switch', { name: /Includi casa di abitazione/ });
+    await page.getByRole('button', { name: /^Parametri/ }).click();
+    await residence.click();
+    // The reread after the save is held back: the tab opens on what the save itself wrote in the cache.
+    await page.route('**/google.firestore.v1.Firestore/Listen/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.getByRole('button', { name: /^Salva/ }).first().click();
+    await expect(page.getByText('Impostazioni FIRE salvate con successo')).toBeVisible({ timeout: 15_000 });
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Monte Carlo' }).click();
+    await expect(capital).toHaveValue(/\d/, { timeout: 30_000 });
+    expect(Math.round(Number((await capital.inputValue()).replace(/\./g, '')) - without)).toBe(250_000);
+    await expect(page.locator('#mc-realEstatePercentage')).not.toHaveValue('0');
+    await expect(plan).not.toContainText('casa di abitazione');
+
+    // The pension lock too: off, the fund is in the capital at the first opening.
+    const locked = await capital.inputValue();
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Calcolatore FIRE' }).click();
+    await page.getByRole('switch', { name: 'Considera il fondo pensione come capitale bloccato fino allo sblocco' }).click();
+    await expect(page.getByText('Fondo pensione considerato disponibile')).toBeVisible({ timeout: 15_000 });
+    await page.locator('[role="tablist"]:visible').getByRole('tab', { name: 'Monte Carlo' }).click();
+    await expect(capital).toHaveValue(/\d/, { timeout: 30_000 });
+    expect(await capital.inputValue()).not.toBe(locked);
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await saveFlag('includePrimaryResidenceInFIRE', before);
+    await saveFlag('respectPensionLockInFire', lockBefore);
+  }
 });
 
 // Seen red without the key on the account in the page (2026-12-19), each tab alone: Monte Carlo kept the first

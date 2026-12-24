@@ -135,16 +135,30 @@ export function fireRestLabel(content: string | null, lockStated: boolean): stri
   return lockStated ? 'il fondo pensione' : null;
 }
 
+/** What the first sentence of a FIRE tab holds, named when the strip sends it behind «Il perché» too. */
+export const FIRE_FIRST_SENTENCE_LABEL = 'i numeri';
+
+/** «i numeri», «i numeri e il fondo pensione», «i numeri, orso, toro e il fondo pensione». */
+export function fireTitleOnlyRestLabel(restLabel: string | null): string {
+  if (restLabel === null) return FIRE_FIRST_SENTENCE_LABEL;
+  return `${FIRE_FIRST_SENTENCE_LABEL}${restLabel.includes(' e ') ? ', ' : ' e '}${restLabel}`;
+}
+
 /**
  * The builders' cut: the first sentence under the title on a phone, the rest behind «Il perché»
  * (The Binding-Clause Rule, `splitVerdict`). `leadLength` only when something follows; the lead
- * is every segment up to and including the first full stop.
+ * is every segment up to and including the first full stop. `titleOnlyRestLabel` always: the
+ * page's strip may send the first sentence behind the tap too (`composeClosedVerdict`).
  */
-export function cutAtFirstSentence(sentence: Narrative, restLabel: string | null): Pick<PageVerdictModel, 'leadLength' | 'restLabel'> {
-  if (restLabel === null) return {};
+export function cutAtFirstSentence(
+  sentence: Narrative,
+  restLabel: string | null,
+): Pick<PageVerdictModel, 'leadLength' | 'restLabel' | 'titleOnlyRestLabel'> {
+  const titleOnlyRestLabel = fireTitleOnlyRestLabel(restLabel);
+  if (restLabel === null) return { titleOnlyRestLabel };
   const leadLength = sentence.findIndex((segment) => segment.text.endsWith('.')) + 1;
-  if (leadLength <= 0 || leadLength >= sentence.length) return {};
-  return { leadLength, restLabel };
+  if (leadLength <= 0 || leadLength >= sentence.length) return { titleOnlyRestLabel };
+  return { leadLength, restLabel, titleOnlyRestLabel };
 }
 
 /** « Il fondo pensione, 48.000 €, resta bloccato fino al 2050 e non conta nel patrimonio di oggi.» */
@@ -213,7 +227,8 @@ export function buildFireVerdict(input: FireVerdictInput): PageVerdictModel {
   }
 
   // Every branch below cuts at its first full stop on a phone: the lock sentence, when stated,
-  // is always in the sequel («Il perché · il fondo pensione»), the scope line keeps it in sight.
+  // is always in the sequel («Il perché · il fondo pensione»), the scope line keeps it in sight. Past
+  // 160 characters (beyond the horizon with the bridge) the first sentence follows it there (`composeClosedVerdict`).
   const lockStated = isLockStated(input.lock);
   const lockOnly = fireRestLabel(null, lockStated);
 

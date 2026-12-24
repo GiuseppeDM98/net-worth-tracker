@@ -128,6 +128,7 @@ describe('buildHallOfFameVerdict', () => {
     expect(plain(lead)).toBe('In quel mese il patrimonio è salito di +8240 €, il +4,1% in un mese.');
     expect(plain(rest)).toBe(' Il 2026 è finora il secondo anno migliore, con +41.300 €, e agosto è oggi al 3° posto tra i mesi.');
     expect(restLabel).toBe("l'anno e il mese in corso");
+    expect(verdict.titleOnlyRestLabel).toBe("il record, l'anno e il mese in corso");
     expect(verdict.sentence.some((segment) => segment.binding)).toBe(false);
   });
 
@@ -146,12 +147,14 @@ describe('buildHallOfFameVerdict', () => {
       'In quel mese il patrimonio è salito di +8240 €, il +4,1% in un mese. Agosto è oggi al 3° posto tra i mesi.',
     );
     expect(splitVerdict(verdict).restLabel).toBe('il mese in corso');
+    expect(verdict.titleOnlyRestLabel).toBe('il record e il mese in corso');
   });
 
   it('labels the rest after the year alone when the running month is nowhere', () => {
     const verdict = buildHallOfFameVerdict({ ...FULL_VERDICT, currentMonth: null, currentMonthRank: null });
 
     expect(splitVerdict(verdict).restLabel).toBe("l'anno in corso");
+    expect(verdict.titleOnlyRestLabel).toBe("il record e l'anno in corso");
   });
 
   it('sets no cut when there is neither a running year nor a running month: nothing to hide', () => {
@@ -161,6 +164,7 @@ describe('buildHallOfFameVerdict', () => {
     expect(verdict.leadLength).toBeUndefined();
     // Named all the same: a page whose strip prints its figures may send the sentence behind the tap.
     expect(verdict.restLabel).toBe('il mese del record');
+    expect(verdict.titleOnlyRestLabel).toBeUndefined();
     expect(splitVerdict(verdict).restLabel).toBeNull();
   });
 
@@ -294,9 +298,9 @@ describe("buildHallOfFameVerdict — a phone's closed verdict", () => {
     });
     const closed = composeClosedVerdict(verdict, strip);
 
-    expect(closed).toEqual({ ...verdict, leadLength: 0 });
+    // Seen red on 2026-12-24 with `restLabel` returned as the title-only label.
+    expect(closed).toEqual({ ...verdict, leadLength: 0, restLabel: "il record e l'anno in corso" });
     expect(closedVerdictViolations(closed, strip)).toEqual([]);
-    expect(splitVerdict(closed).restLabel).toBe("l'anno in corso");
     expect(plain(splitVerdict(closed).rest)).toBe('In quel mese il patrimonio è salito di +8240 €. Il 2026 è finora il tuo anno migliore, con +8240 €.');
   });
 });

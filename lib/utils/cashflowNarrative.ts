@@ -299,13 +299,15 @@ export function describeTrackingScope(period: Period, now: Date, scheduled: Sche
 }
 
 /**
- * The two labels of «Il perché» on a phone (The Binding-Clause Rule): the first sentence restates the strip's
+ * The labels of «Il perché» on a phone (The Binding-Clause Rule): the first sentence restates the strip's
  * three figures, so without a calendar the title stands alone and the whole sentence is «le cifre
  * del periodo»; with a calendar and a lived part, the first sentence (what has happened) stands
- * and the second — «dove chiude il periodo» — goes behind the tap.
+ * and the second — «dove chiude il periodo» — goes behind the tap; past 160 characters both do.
  */
 export const TRACKING_REST_LABEL_FIGURES = 'le cifre del periodo';
 export const TRACKING_REST_LABEL_CLOSING = 'dove chiude il periodo';
+/** Both sentences, when the strip or its length sends the first behind the tap too (`composeClosedVerdict`). */
+export const TRACKING_REST_LABEL_WHOLE = 'le cifre e dove chiude il periodo';
 
 /**
  * What the closed rows of Tracciamento say beside their eyebrow (The Closed-Row Rule): words, never
@@ -445,8 +447,8 @@ function calendarSentence(period: Period, now: Date, totals: PeriodCashflowTotal
  * under the title prints the period's three totals, so a sentence that restates them goes whole
  * behind «Il perché» (`leadLength: 0`) — without a calendar, or with the calendar alone (nothing
  * lived yet: the verdict IS the calendar sentence). With a calendar AND a lived part the first
- * sentence judges what happened on figures the strip does not print, and stands; the calendar
- * sentence goes behind the tap. A period with no strip at all (nothing in, nothing out) keeps
+ * sentence judges what happened on figures the strip does not print, and stands up to 160 characters
+ * (`composeClosedVerdict`); the calendar sentence goes behind the tap. A period with no strip at all (nothing in, nothing out) keeps
  * its one sentence whole: the title alone would say less than it (2026-10-12,
  * doc/guide/cashflow-tracciamento.md).
  */
@@ -495,7 +497,14 @@ export function buildCashflowVerdict(input: CashflowVerdictInput): PageVerdictMo
   // «finora» marks the lived part; the ytd subject already says it.
   const opening = `${capitalise(subject.inPeriod)}${input.period.kind === 'ytd' ? '' : ' finora'}`;
   const lived = figuresSentence(opening, subject, settled, input.delta, comparison);
-  return { headline, tone, sentence: [...lived, ...calendar], leadLength: lived.length, restLabel: TRACKING_REST_LABEL_CLOSING };
+  return {
+    headline,
+    tone,
+    sentence: [...lived, ...calendar],
+    leadLength: lived.length,
+    restLabel: TRACKING_REST_LABEL_CLOSING,
+    titleOnlyRestLabel: TRACKING_REST_LABEL_WHOLE,
+  };
 }
 
 // ─── Tile readings ────────────────────────────────────────────────────────────
