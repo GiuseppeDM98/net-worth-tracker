@@ -332,8 +332,8 @@ export function formatNumber(value: number, decimals: number = 2): string {
 }
 
 /**
- * Format currency value in compact format for chart axes.
- * Examples: 1,5 Mln €, 850k €, 250 €
+ * A rounded amount, compact: 1,5 Mln €, 850k €, 250 €. For a figure that is an estimate (a Monte Carlo
+ * bin); an axis takes `formatCurrencyTick`, whose label says its tick's own value.
  *
  * The euro follows the figure with a no-break space, as every other amount in the app
  * (AGENTS.md → Italian Localization). Until 2026-09-22 the ticks read «€850k» — the one place

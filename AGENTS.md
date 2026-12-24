@@ -359,7 +359,7 @@ holds it): how it was learned is `git log`'s.
   `closedVerdictViolations` empty, and a new `export function build<Page>Verdict` joins `CONTRACT_CHECKED` or, with its
   reason, `CONTRACT_EXEMPT` in `__tests__/closedVerdictRegistry.test.ts`, or the suite is red. Wired page by page: the
   builders still in `CONTRACT_PENDING`, which only shrinks, keep their own cut. With no strip the builder cuts, and
-  Dividendi's and Centri di Costo's pass their model through `cutOnlyWhenLong` (whole up to 160 characters); a page that
+  passes its model through `cutOnlyWhenLong` (whole up to 160 characters); a page that
   cuts on a phone only passes `restOnPhoneOnly` to `useMobileSections`. The rule: DESIGN.md → The Binding-Clause Rule.
 - **Declare N fixed hook instances with `enabled: false` for the inactive ones — never loop over hooks.**
 - **Yahoo module asymmetry** — funds `topHoldings` → `sectorWeightings`, stocks `assetProfile` → `sector`, the two
@@ -742,7 +742,7 @@ file used to carry.
 - **The legend is `SeriesLegend`, never Recharts' `<Legend>`** (`components/ui/series-legend.tsx`, 2026-09-20): one entry per series, one word one colour per page, a reference series that is not a part of the total in neutral ink, dashed.
 - **Accessibility and style go on the chart itself**: `role="img"` + `aria-label` + `accessibilityLayer={false}`; `contentStyle`, `labelStyle` AND `itemStyle` as module-level `as const` objects on the card tokens (without `itemStyle` the rows vanish on dark); `tick={CHART_TICK_STYLE}` on every axis (the Mono Mandate).
 - **Parts of one whole are `RingChart`** (2026-11-12, The Ring Rule): hand-written SVG, never a Recharts `<Pie>`; its figure stays inside the hole (`formatRingCenter` + `ringCenterMaxChars`, held by `__tests__/ringChart.test.ts` and `e2e/ringFit.ts`) — doc/guide/grafici.md § The ring.
-- Il resto — a series driving the page (the retired scrub, `useMorphingSeries`), `<Legend content=>` and `formatter`, negative bands and the 100% stack, `stackId`, `fontSize`/`interval`/margins, rolling charts that always render, server-cached colours remapped at render time, the sticky `<thead>` — in doc/guide/grafici.md
+- Il resto — a horizontal `ReferenceLine` that extends the axis (2026-12-24, `__tests__/referenceLineOverflow.test.ts`), a series driving the page (the retired scrub, `useMorphingSeries`), `<Legend content=>` and `formatter`, negative bands and the 100% stack, `stackId`, `fontSize`/`interval`/margins, rolling charts that always render, server-cached colours remapped at render time, the sticky `<thead>` — in doc/guide/grafici.md
 
 ### Navigation → `doc/guide/shell.md`
 - **The shell renders BEFORE Firebase Auth resolves** (2026-09-28): skip link, sidebar, `<main>` and bottom nav sit

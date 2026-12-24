@@ -23,6 +23,7 @@ import {
   InvestmentGoal,
 } from '@/types/goals';
 import { calculateAssetValue } from '@/lib/services/assetService';
+import { roundToCents } from '@/lib/utils/cents';
 import { sliceFraction, type AssetSlice } from '@/lib/utils/assetSlice';
 import { goalAssetValue } from '@/lib/utils/goalAssetValue';
 
@@ -116,6 +117,10 @@ export function calculateGoalProgress(
       actualAllocation[cls as AssetClass] = (val / currentValue) * 100;
     }
   }
+
+  // To the cent, here at the source: quotas can sum to 14.999,999999, and every reader (the verdict, what
+  // is missing, the derived allocation) must agree that 15.000 is reached.
+  currentValue = roundToCents(currentValue);
 
   // Progress metrics are only meaningful when a target amount is set
   const hasTarget = goal.targetAmount != null && goal.targetAmount > 0;

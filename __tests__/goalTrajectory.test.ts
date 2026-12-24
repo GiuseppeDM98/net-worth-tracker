@@ -169,6 +169,13 @@ describe('computeGoalTrajectory', () => {
     expect(t.projectedValueAtDeadline).toBeCloseTo(12000, 0);
   });
 
+  // Seen red on 2026-12-24: «Sei in rotta» over a deadline gone by with 15 € missing.
+  it('has no tolerance once the deadline has gone by', () => {
+    const almost = { currentValue: 19_985, targetAmount: 20_000, now: NOW };
+    expect(computeGoalTrajectory({ ...almost, targetDate: dateInMonths(-6) }).verdict).toBe('offTrack');
+    expect(computeGoalTrajectory({ ...almost, targetDate: dateInMonths(6), annualReturn: 0 }).verdict).toBe('onTrack');
+  });
+
   it('derives the return from the recommended allocation when not overridden', () => {
     const t = computeGoalTrajectory({
       currentValue: 0,

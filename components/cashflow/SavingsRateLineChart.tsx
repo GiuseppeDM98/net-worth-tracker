@@ -8,12 +8,13 @@
  * connectNulls={false} leaves a gap at a month that is not a rate (no income, or a deficit beyond the
  * floor) — "no data" rather than "zero savings" — and a dashed segment bridges it, from the month
  * before to the month after (`buildSavingsRateBridges`; owner, 2026-11-23: the bare gap read as a
- * broken line); the tooltip of the month says which of the two it is. The YAxis scales to the actual
- * data range to prevent the flat-line problem (doc/guide/grafici.md § Recharts).
+ * broken line); the tooltip of the month says which of the two it is. The YAxis scales to the data AND
+ * to the 20% line, and is not forced to zero: the objective is always drawn, at the price of a flatter curve (owner, 2026-12-24; doc/guide/grafici.md § Recharts).
  */
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea, ResponsiveContainer } from '@/components/ui/charts/recharts';
 import { formatPercentage } from '@/lib/services/chartService';
+import { formatTickNumber } from '@/lib/utils/chartTicks';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { SAVINGS_RATE_FLOOR } from '@/lib/utils/savingsRate';
 import { buildSavingsRateBridges } from '@/lib/utils/analisiSummary';
@@ -41,7 +42,7 @@ export function SavingsRateLineChart({
     <ResponsiveContainer width="100%" height={height}>
       <LineChart
         data={data}
-        margin={{ top: 4, right: 16, left: -16, bottom: 0 }}
+        margin={{ top: 4, right: 28, left: 0, bottom: 0 }}
         role="img"
         accessibilityLayer={false}
         aria-label={`Tasso di risparmio per mese, obiettivo ${SAVINGS_TARGET}%. ${data.map((point) => `${point.label}: ${point.rate === null ? gapLabel(point.overspent) : formatPercentage(point.rate, 1)}`).join('; ')}`}
@@ -51,13 +52,13 @@ export function SavingsRateLineChart({
         {/* Axis ticks are figures: the Mono Mandate reaches them only through `tick` (doc/guide/grafici.md § Recharts). */}
         <XAxis dataKey="label" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} interval="preserveStartEnd" />
         <YAxis
-          // Intl prints a hyphen; the page's minus is U+2212 everywhere else.
-          tickFormatter={(v: number) => formatPercentage(v, 0).replace(/^-/, '−')}
+          width="auto"
+          tickFormatter={(v: number) => `${formatTickNumber(v)}%`}
           tick={CHART_TICK_STYLE}
           axisLine={false}
           tickLine={false}
-          // The floor of the savings rate (`SAVINGS_RATE_FLOOR`): a point is never below it, and the
-          // axis never reaches past it on its own rounding.
+          // The floor of the savings rate (`SAVINGS_RATE_FLOOR`): a point is never below it, though
+          // Recharts may round the axis itself a little lower («−105%»).
           domain={[(min: number) => Math.max(Math.floor(min), SAVINGS_RATE_FLOOR), 'auto']}
         />
 
@@ -79,12 +80,15 @@ export function SavingsRateLineChart({
           labelStyle={{ fontWeight: 600, color: 'var(--card-foreground)' }}
         />
 
-        {/* Red tint below target — signals "needs improvement" zone */}
-        <ReferenceArea y1={-100} y2={SAVINGS_TARGET} fill="var(--destructive)" fillOpacity={0.06} />
+        {/* Red tint below target, clipped to the plot: with Recharts' default an area with one end outside
+            the axis is dropped whole, and its low end almost always is (2026-12-24). That end
+            is below any axis: the tint reaches the bottom of the plot. */}
+        <ReferenceArea y1={SAVINGS_RATE_FLOOR * 2} y2={SAVINGS_TARGET} ifOverflow="hidden" fill="var(--destructive)" fillOpacity={0.06} />
 
         {/* Dashed green reference line at 20% target */}
         <ReferenceLine
           y={SAVINGS_TARGET}
+          ifOverflow="extendDomain"
           stroke="var(--positive)"
           strokeDasharray="4 4"
           strokeWidth={1.5}

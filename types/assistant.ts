@@ -385,12 +385,19 @@ export interface AssistantMonthContextBundle {
       recommendedAllocation?: Partial<Record<import('@/types/assets').AssetClass, number>>;
       // Trajectory verdict; absent when it is not computable for that goal.
       verdict?: import('@/lib/utils/goalTrajectory').GoalVerdict;
-      // The three trajectory numbers, present only for a goal that has BOTH a target
-      // and a deadline — there is nothing to project otherwise. They are projections,
+      // The trajectory numbers: the first two only for a goal that has BOTH a target and a
+      // deadline still ahead — there is nothing to project otherwise. They are projections,
       // not measurements: assumedAnnualReturn travels with them precisely so the prompt
       // can say what they rest on. Without it the other two are unfalsifiable.
       requiredMonthlyContribution?: number;
       projectedValueAtDeadline?: number;
+      /** The deadline has gone by with the target not reached: no pace and no value at the deadline. */
+      deadlinePassed?: true;
+      /**
+       * The arrival at today's pace of a goal not yet reached, and the months it lands past its deadline, as
+       * FIRE › Obiettivi prints them (`date` null: never at this pace; `monthsLate` null: in time, in the deadline's own month, no deadline, or never).
+       */
+      projectedArrival?: { date: import('@/lib/utils/goalsSummary').GoalDate | null; monthsLate: number | null };
       assumedAnnualReturn?: number; // % nominal, derived from recommendedAllocation
       // What stands behind the goal (2026-10-20): each assigned instrument with its quota as the
       // user wrote it («50%», «273 quote») and the euro that quota is worth today. The model

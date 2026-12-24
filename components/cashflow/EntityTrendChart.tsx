@@ -46,7 +46,7 @@ export function EntityTrendChart({ data, seriesName, color, height }: EntityTren
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart
         data={data}
-        margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
+        margin={{ top: 4, right: 20, left: 0, bottom: 0 }}
         role="img"
         accessibilityLayer={false}
         aria-label={`${seriesName} per mese, ultimi 24 mesi. ${data.map((point) => `${point.label}: ${formatCurrency(point.value)}${point.prevYearValue !== null ? `, anno precedente ${formatCurrency(point.prevYearValue)}` : ''}`).join('; ')}`}

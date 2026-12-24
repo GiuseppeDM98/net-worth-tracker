@@ -96,6 +96,13 @@ describe('calculateGoalProgress', () => {
     expect(result.remainingAmount).toBe(200000);
   });
 
+  it('rounds what is assigned to the cent, so the noise of a quota is not a missing euro', () => {
+    const goal = makeGoal({ id: 'g', targetAmount: 15_000 });
+    const asset = { ...mockAssets[0], id: 'conto', quantity: 1, currentPrice: 14_999.999999999 } as Asset;
+    const result = calculateGoalProgress(goal, [{ goalId: 'g', assetId: 'conto', percentage: 100 }], [asset]);
+    expect(result).toMatchObject({ currentValue: 15_000, remainingAmount: 0, progressPercentage: 100 });
+  });
+
   it('should calculate correct progress with assignments', () => {
     const assignments = [
       { goalId: 'goal1', assetId: 'asset1', percentage: 50 }, // 50% of €10,000 = €5,000

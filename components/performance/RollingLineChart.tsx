@@ -12,6 +12,7 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { RollingPeriodPerformance } from '@/types/performance';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
+import { formatTickNumber } from '@/lib/utils/chartTicks';
 
 export type RollingCagrPoint = RollingPeriodPerformance & { cagrMA: number | null };
 export type RollingSharpePoint = RollingPeriodPerformance & { sharpeRatioMA: number | null };
@@ -39,10 +40,10 @@ export function RollingLineChart({ data, primaryKey, averageKey, primaryName, fo
   return (
     // A numeric height: with "100%" the first render measures -1 x -1 and Recharts warns twice per chart.
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -12 }} role="img" aria-label={ariaLabel} accessibilityLayer={false}>
+      <LineChart data={data} margin={{ top: 4, right: 28, bottom: 0, left: 0 }} role="img" aria-label={ariaLabel} accessibilityLayer={false}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="periodEndDate" tickFormatter={shortDate} tick={CHART_TICK_STYLE} stroke="var(--border)" interval="preserveStartEnd" />
-        <YAxis tickFormatter={(v: number) => formatValue(v)} tick={CHART_TICK_STYLE} stroke="var(--border)" width={56} />
+        <YAxis tickFormatter={(v: number) => `${formatTickNumber(v)}${primaryKey === 'cagr' ? '%' : ''}`} tick={CHART_TICK_STYLE} stroke="var(--border)" width="auto" />
         <Tooltip
           formatter={(value) => (typeof value === 'number' && Number.isFinite(value) ? formatValue(value) : '—')}
           labelFormatter={(date) => new Date(date as string).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}

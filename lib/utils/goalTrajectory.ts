@@ -52,7 +52,7 @@ const GOAL_PRIORITY_WEIGHTS: Record<GoalPriority, number> = {
 const MS_PER_MONTH = 1000 * 60 * 60 * 24 * 30.44;
 
 export type GoalVerdict =
-  | 'reached' // currentValue >= target
+  | 'reached' // currentValue >= target (to the cent: `calculateGoalProgress`)
   | 'onTrack' // dated goal, current pace reaches target by the deadline
   | 'offTrack' // dated goal, current pace falls short
   | 'noDeadline' // target set but no date — timing can't be judged
@@ -219,9 +219,10 @@ export function computeGoalTrajectory(input: GoalTrajectoryInput): GoalTrajector
     verdict = 'noDeadline';
   } else {
     // On track if the projected value at the deadline covers the target
-    // (1% tolerance to avoid flapping on rounding).
+    // (0.1% tolerance to avoid flapping on rounding). The tolerance is a projection's: once the
+    // deadline has gone by there is only what is there, and a goal not reached is late.
     const onTrack =
-      projectedValueAtDeadline != null && projectedValueAtDeadline >= target * 0.999;
+      monthsToDeadline > 0 && projectedValueAtDeadline != null && projectedValueAtDeadline >= target * 0.999;
     verdict = onTrack ? 'onTrack' : 'offTrack';
   }
 

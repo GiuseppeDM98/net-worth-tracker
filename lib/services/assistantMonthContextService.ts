@@ -53,6 +53,7 @@ import { GoalBasedInvestingData } from '@/types/goals';
 import { buildCashflowBreakdown } from '@/lib/utils/expenseBreakdown';
 import { calculateGoalProgress, deriveTargetAllocationFromGoals } from '@/lib/utils/goalMath';
 import { computeGoalTrajectory } from '@/lib/utils/goalTrajectory';
+import { buildMilestones } from '@/lib/utils/goalsSummary';
 import { getGoalDataAdmin } from '@/lib/server/goalData';
 import { AssetTransaction } from '@/types/assetTransactions';
 import { Dividend } from '@/types/dividend';
@@ -652,6 +653,11 @@ function buildGoalFields(
       recommendedAllocation: goal.recommendedAllocation,
       now,
     });
+    const deadlinePassed = trajectory.verdict === 'offTrack' && trajectory.monthsToDeadline === 0;
+    const deadlineAhead = (trajectory.monthsToDeadline ?? 0) > 0;
+    // The page's own arrival: without it the model divided the gap by the instalment, no return counted
+    // («aprile 2030» beside a page that says agosto 2029; seen on a real answer, 2026-12-24).
+    const milestone = buildMilestones([{ goal, progress, trajectory }]).find((entry) => entry.kind !== 'reached');
 
     return {
       id: goal.id,
@@ -663,13 +669,18 @@ function buildGoalFields(
       // Only dated goals with a target have a trajectory to project. Carrying the
       // required pace is what lets the assistant answer "di quanto sono in ritardo"
       // with a number instead of computing one itself — which the data rules forbid.
-      ...(trajectory.requiredMonthlyContribution != null
+      // Past its deadline a goal has neither: the pace would be the whole gap in one month.
+      ...(deadlinePassed ? { deadlinePassed: true as const } : {}),
+      ...(milestone
+        ? { projectedArrival: { date: milestone.date, monthsLate: milestone.monthsPastDeadline }, assumedAnnualReturn: trajectory.annualReturn }
+        : {}),
+      ...(trajectory.requiredMonthlyContribution != null && deadlineAhead
         ? {
             requiredMonthlyContribution: trajectory.requiredMonthlyContribution,
             assumedAnnualReturn: trajectory.annualReturn,
           }
         : {}),
-      ...(trajectory.projectedValueAtDeadline != null
+      ...(trajectory.projectedValueAtDeadline != null && deadlineAhead
         ? { projectedValueAtDeadline: trajectory.projectedValueAtDeadline }
         : {}),
       ...(goal.targetAmount != null ? { targetAmount: goal.targetAmount } : {}),

@@ -128,7 +128,9 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 25. The census: a verdict session tightens freely and widens by itself ONLY `figuresAboveFold` and
     `figuresOutsideVerdict` (`raisedBy` and a register row); any other worsening stops the session.
 61. Previdenza with two contributors or more: the sentence of the fund IN THE RED comes first, at 1440 too; it is the
-    one under the title.
+    one under the title. (2026-12-24) With none in the red, a fund whose return is measured
+    before one whose return is not; the button says «l'altro fondo» («gli altri fondi» with more than
+    one behind it), never a name.
 131. (2026-12-06) 360px is the narrowest width the app declares (DESIGN.md and the guide).
 132. (2026-12-06) Panoramica with neither a monthly nor a yearly change keeps its first sentence («Il patrimonio
     vale …»); in every other month the title alone.
@@ -136,7 +138,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
     two classes off target by the same points Allocazione keeps its sentence, which names the second.
 158. (2026-12-23, narrows 18) Dividendi and Centri di Costo: a paragraph of at most 160 characters in all stays whole on a phone
     (measured: «Il perché» takes 44px to hide a line or two). It holds for Obiettivi and Previdenza too, «a meno che la spec non
-    dica cose diverse» (the note at the head of ESP-19).
+    dica cose diverse»: Previdenza with one contributor keeps the title alone beside its strip.
 159. (2026-12-23) Budget, Dividendi and Centri di Costo are cut below 768 only; on a tablet the sentence is whole, as before
     (measured: cut, most were 21–44px taller, doc/guide/prima-schermata-misure.md § L'altezza del verdetto). Obiettivi and Previdenza
     too, as 158; the other pages keep cutting there.
@@ -408,7 +410,7 @@ below name the ones a later spec, a contract of § 7 or a guide meets.
 | 10–14 | |Δ| ≥ 10% is not a trigger; `MONTH_NOTE_MODEL` (Sonnet 5.6 since 2026-12-22), plain text; the model writes no figure (a validator); after three failed tries the note keeps the code's headline under «Rilevato dall'app»; NO per-account switch («Rimuovi» is the switch); no web tool when the main driver is a property. A property that went to zero is `sold` only when a transfer left it, and a row of the previous snapshot with no asset today blocks the property and the unexplained jolt; a note's name follows its origin; a write is a patch of the cached list plus an invalidation; with the AI off the routes answer 403; the words of decision 130. |
 | 15 | `verdictHeight` enters `mobile:budget` as a zero-tolerance ceiling, recorded at today's values before any builder changes; the loading skeleton unchanged. The premise of decision 22 was overturned while writing: the scope line is 12–13px already. |
 | 16 | The rule of decision 17 is applied by the PAGE (`composeClosedVerdict`), never by the builder; «a figure» is a `mono` segment holding a digit that is not a bare year; a lead holding a `binding` segment is never dropped while the model has no binding line; the contract is checked on recorded data only; «Il perché» is always named. |
-| 17–20 | The principle of decision 24 — at 1440 the punctuation only, words and order identical — covers every cut the rule requires: Obiettivi («; » → «. », ESP-19) and Storico («: il mese migliore» → «. Il mese migliore», ESP-20). ESP-17: the sale's line never names the instrument, a tax of zero keeps its line, Patrimonio's first sentence always stays, the orphans' line names up to two, Allocazione's `restLabel`. ESP-20: `titleOnlyRestLabel` (C26), Hall of Fame's labels and Allocazione's included; «i numeri» on the four FIRE tabs; the composer acts on a measured absence too; the wiring held by a source scan, call by call. |
+| 17–20 | The principle of decision 24 — at 1440 the punctuation only, words and order identical — covers every cut the rule requires: Obiettivi («; » → «. », ESP-19; except a first group past 160 characters, whose second goal opens a sentence in its full form, decision 133; the order of Previdenza's contributors is decision 61) and Storico («: il mese migliore» → «. Il mese migliore», ESP-20). ESP-17: the sale's line never names the instrument, a tax of zero keeps its line, Patrimonio's first sentence always stays, the orphans' line names up to two, Allocazione's `restLabel`. ESP-20: `titleOnlyRestLabel` (C26), Hall of Fame's labels and Allocazione's included; «i numeri» on the four FIRE tabs; the composer acts on a measured absence too; the wiring held by a source scan, call by call. |
 | 21 | `id: '/'`; 192/512 icons rasterised from `app/icon.svg` by a tracked script (`npm run icons:build`) and a maskable variant on `#ffffff`; no `viewportFit`; `public/favicon/` deleted; `DEFAULT_THEME_COLORS` the one source; the check on the owner's devices (Safari on a Mac, Chrome on a Pixel), in production where the preview's protection refuses the install; the iPhone's steps with ESP-38. |
 | 22 | Impostazioni is cured, not raised; Piano, Patrimonio and `/login` rise by hand within the 1 KB the rule allows; nothing is tightened; Andamento's figure metrics below their ceiling stay. |
 | 23 | Two Firebase modules (`lib/firebase/auth.ts`, `lib/firebase/config.ts`), the tests keep mocking the second; the Firestore half of the user's record becomes a service loaded with `import()`; only the seven importers of `formatPercentage` on the two first loads change; `useCreateSnapshot` in its own file; on Panoramica the shared accounts and the theme sync arrive after the Firestore chunk; the rule held by a walk of the static imports. |
@@ -510,7 +512,7 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 16 | The closed verdict's contract (spec retired: `git log -- doc/esperienza/ESP-16-verdetti-contratto.md`) | Opus 5.6 · medium | M | merged on 2026-12-23, **in production since 2026-12-23** (PR 746; no rule, no index, no migration); weight ceiling raised by 1 KB gz on Hall of Fame (639) |
 | 17 | The binding lines (spec retired: `git log -- doc/esperienza/ESP-17-verdetti-clausole-vincolanti.md`) | Opus 5.6 · medium | M | merged on 2026-12-23, **in production since 2026-12-23** (PR 748; no rule, no index, no migration); weight ceilings raised by 1 KB gz on Panoramica (645) and Rendimenti (670) |
 | 18 | Budget, Dividendi, Centri di Costo (spec retired: `git log -- doc/esperienza/ESP-18-verdetti-budget-dividendi-centri.md`) | Opus 5.6 · medium | L | merged on 2026-12-23, amended by decisions 158–161, **in production since 2026-12-23** (PR 750; no rule, no index, no migration): Dividendi seen live at 390, 768 and 1440 on the demo account, which has no budget and no centres |
-| 19 | [Obiettivi and Previdenza](ESP-19-verdetti-obiettivi-previdenza.md) | Opus 5.5 · medium | M | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
+| 19 | Obiettivi and Previdenza (spec retired: `git log -- doc/esperienza/ESP-19-verdetti-obiettivi-previdenza.md`) | Opus 5.6 · medium | M | merged on 2026-12-24 · owed to production: the PR `develop` → `main` on the owner's yes (no rule, no index, no migration), then Previdenza and Obiettivi looked at live at 390, 768 and 1440 |
 | 20 | [The last twelve verdicts, the registry closed](ESP-20-verdetti-chiusura.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 8 rilievi, 0 decisioni |
 | 21 | [Installable app](ESP-21-app-installabile.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
 | 23 | [Velocità: Firestore out of the root layout](ESP-23-velocita-firestore-fuori-dalla-radice.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
@@ -677,7 +679,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 19–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 20–21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 

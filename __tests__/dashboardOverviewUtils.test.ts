@@ -704,6 +704,14 @@ describe('pickFeaturedGoalProgress', () => {
     });
   });
 
+  // 19.999,9999999 is the noise of a quota, not a missing cent.
+  it('never rounds an open goal to 100, and leaves out one reached to the cent', () => {
+    const goals = [makeGoal({ id: 'g1', targetAmount: 20_000 })];
+    const worth = (value: number) => pickFeaturedGoalProgress(goals, [{ goalId: 'g1', assetId: 'a1', percentage: 100 }], [makeAsset({ id: 'a1', quantity: 1, currentPrice: value })]);
+    expect(worth(19_985)?.progressPercentage).toBe(99);
+    expect(worth(19_999.9999999)).toBeNull();
+  });
+
   it('skips orphaned assignments referencing a deleted asset (contributes €0, not a crash)', () => {
     const goals = [makeGoal({ id: 'g1', targetAmount: 1000 })];
     const assignments: GoalAssetAssignment[] = [

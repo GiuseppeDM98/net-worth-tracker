@@ -15,7 +15,8 @@
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { WhatIfComparisonPoint } from '@/lib/utils/whatIfSummary';
-import { formatCurrency, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 
@@ -103,7 +104,7 @@ export function WhatIfProjectionChart({
       >
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
-        <YAxis width={64} tickFormatter={(value) => formatCurrencyCompact(Number(value))} tick={CHART_TICK_STYLE} />
+        <YAxis width="auto" tickFormatter={(value) => formatCurrencyTick(Number(value))} tick={CHART_TICK_STYLE} />
         <Tooltip content={<ComparisonTooltip afterColor={afterColor} pensionUnlockCalendarYear={pensionUnlockCalendarYear} />} />
         {targetsDiffer && (
           <Line type="monotone" dataKey="targetBefore" stroke={BASELINE_STROKE} strokeWidth={1.5} strokeDasharray="8 4" name="Numero FIRE di oggi" dot={false} connectNulls={false} animationDuration={800} animationEasing="ease-out" />

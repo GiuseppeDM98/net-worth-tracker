@@ -17,7 +17,8 @@ vi.mock('@/lib/services/assetService', () => ({
   calculateAssetValue: (asset: { quantity: number; currentPrice: number }) => asset.quantity * asset.currentPrice,
 }));
 
-import { narrativeToText, type Narrative } from '@/lib/utils/narrative';
+import { closedVerdictViolations, LEAD_MAX_CHARS } from '@/lib/utils/closedVerdict';
+import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
 import { GOALS_SECTION_IDS, type GoalLine, type GoalsOverview, type MilestoneEntry, type TrajectoryView, type DerivedAllocationView, type AssignmentsView } from '@/lib/utils/goalsSummary';
 import {
   ALLOCAZIONE_DERIVATA_ASIDE,
@@ -76,6 +77,7 @@ const FIGLI = line({ id: 'figli', name: 'Figli', verdict: 'noTarget', currentVal
 function overview(goals: GoalLine[], extra: Partial<GoalsOverview> = {}): GoalsOverview {
   const count = (verdict: GoalLine['verdict']) => goals.filter((g) => g.verdict === verdict).length;
   const dated = goals.filter((g) => g.verdict === 'onTrack' || g.verdict === 'offTrack');
+  const paced = dated.filter((g) => (g.monthsToDeadline ?? 0) > 0);
   return {
     goals,
     counts: {
@@ -87,11 +89,12 @@ function overview(goals: GoalLine[], extra: Partial<GoalsOverview> = {}): GoalsO
       noDeadline: count('noDeadline'),
       noTarget: count('noTarget'),
       dated: dated.length,
+      paced: paced.length,
     },
     allocatedTotal: goals.reduce((s, g) => s + g.currentValue, 0),
     allocatedShare: 48.86,
-    requiredMonthlyTotal: dated.reduce((s, g) => s + (g.requiredMonthly ?? 0), 0),
-    plannedMonthlyTotal: dated.reduce((s, g) => s + g.plannedMonthly, 0),
+    requiredMonthlyTotal: paced.reduce((s, g) => s + (g.requiredMonthly ?? 0), 0),
+    plannedMonthlyTotal: paced.reduce((s, g) => s + g.plannedMonthly, 0),
     ...extra,
   };
 }
@@ -130,7 +133,7 @@ describe('buildGoalsVerdict', () => {
     expect(verdict.headline).toBe('Un obiettivo su tre è in ritardo.');
     expect(verdict.tone).toBe('warning');
     expect(plain(verdict.sentence)).toBe(
-      '3 obiettivi in corso e 1 raggiunto: Casa richiede 270 € al mese in più per arrivare a giugno 2029; Auto è in rotta per marzo 2028 e Studi figli per settembre 2034; Fondo emergenza è raggiunto.',
+      '3 obiettivi in corso e 1 raggiunto: Casa richiede 270 € al mese in più per arrivare a giugno 2029. Auto è in rotta per marzo 2028 e Studi figli per settembre 2034. Fondo emergenza è raggiunto.',
     );
   });
 
@@ -175,7 +178,7 @@ describe('buildGoalsVerdict', () => {
     const verdict = buildGoalsVerdict({ enabled: true, overview: overview([PENSIONE, FIGLI, EMERGENZA]) });
     expect(verdict.headline).toBe('Nessun obiettivo in corso ha una scadenza.');
     expect(verdict.tone).toBe('neutral');
-    expect(plain(verdict.sentence)).toBe('2 obiettivi in corso e 1 raggiunto: Pensione non ha una scadenza (al ritmo attuale arriva a marzo 2041); Figli è aperto, senza un importo; Fondo emergenza è raggiunto.');
+    expect(plain(verdict.sentence)).toBe('2 obiettivi in corso e 1 raggiunto: Pensione non ha una scadenza (al ritmo attuale arriva a marzo 2041). Figli è aperto, senza un importo. Fondo emergenza è raggiunto.');
   });
 
   it('a late goal with no contribution asks for the whole pace, not «in più»', () => {
@@ -191,6 +194,90 @@ describe('buildGoalsVerdict', () => {
   it('an undated goal that is never reached drops the arrival clause', () => {
     const verdict = buildGoalsVerdict({ enabled: true, overview: overview([{ ...PENSIONE, projectedDate: null, monthsToTarget: null }]) });
     expect(plain(verdict.sentence)).toBe('1 obiettivo in corso: Pensione non ha una scadenza.');
+  });
+});
+
+// No strip (doc/guide/fire-obiettivi.md § Composizione mobile): a phone keeps the count and the first group, or its
+// first goal alone when the group is long. Seen red with the groups joined by «; », and with the 160 characters ignored.
+describe('buildGoalsVerdict — the cut of a phone', () => {
+  const cut = (goals: GoalLine[]) => {
+    const verdict = buildGoalsVerdict({ enabled: true, overview: overview(goals) });
+    expect(closedVerdictViolations(verdict, [])).toEqual([]);
+    const { lead, rest, restLabel } = splitVerdict(verdict);
+    return { lead: plain(lead), rest: plain(rest), restLabel };
+  };
+  const late = (goal: GoalLine, name: string, requiredMonthly: number): GoalLine => ({ ...goal, name, verdict: 'offTrack', requiredMonthly });
+
+  it('keeps the count and the first group, the other groups behind «gli altri obiettivi»', () => {
+    expect(cut([CASA, AUTO, STUDI, EMERGENZA])).toEqual({
+      lead: '3 obiettivi in corso e 1 raggiunto: Casa richiede 270 € al mese in più per arrivare a giugno 2029.',
+      rest: ' Auto è in rotta per marzo 2028 e Studi figli per settembre 2034. Fondo emergenza è raggiunto.',
+      restLabel: 'gli altri obiettivi',
+    });
+    expect(cut([PENSIONE, FIGLI, EMERGENZA])).toEqual({
+      lead: '2 obiettivi in corso e 1 raggiunto: Pensione non ha una scadenza (al ritmo attuale arriva a marzo 2041).',
+      rest: ' Figli è aperto, senza un importo. Fondo emergenza è raggiunto.',
+      restLabel: 'gli altri obiettivi',
+    });
+  });
+
+  it('opens a sentence on the goal name as typed', () => {
+    // One group behind the tap, two goals in it: the label counts the goals, not the groups.
+    expect(cut([{ ...CASA, name: 'Trilocale' }, { ...AUTO, name: 'casa al mare' }, STUDI])).toMatchObject({
+      rest: ' casa al mare è in rotta per marzo 2028 e Studi figli per settembre 2034.',
+      restLabel: 'gli altri obiettivi',
+    });
+  });
+
+  it('says «l\'altro obiettivo» when one goal alone is behind the tap', () => {
+    const { rest, restLabel } = cut([{ ...CASA, name: 'Trilocale in centro città' }, { ...EMERGENZA, name: 'Fondo per le emergenze di famiglia' }]);
+    expect(rest).toBe(' Fondo per le emergenze di famiglia è raggiunto.');
+    expect(restLabel).toBe("l'altro obiettivo");
+  });
+
+  it('leaves whole a paragraph within 160 characters, its groups still a sentence each', () => {
+    expect(cut([AUTO, EMERGENZA])).toEqual({
+      lead: '1 obiettivo in corso e 1 raggiunto: Auto è in rotta per marzo 2028. Fondo emergenza è raggiunto.',
+      rest: '',
+      restLabel: null,
+    });
+  });
+
+  it('cuts nothing with one group, however many goals it holds', () => {
+    for (const goals of [[CASA], [AUTO, STUDI], [CASA, late(AUTO, 'Auto', 420)], [{ ...PENSIONE, projectedDate: null }]]) {
+      const verdict = buildGoalsVerdict({ enabled: true, overview: overview(goals) });
+      expect(verdict.leadLength).toBeUndefined();
+      expect(verdict.restLabel).toBeUndefined();
+    }
+  });
+
+  it('keeps the first goal alone when its group passes 160 characters, the second in its full form', () => {
+    const goals = [late(CASA, 'Casa', 970), late(AUTO, 'Auto', 420), late(STUDI, 'Studi figli', 300)];
+    const alone = cut(goals);
+    expect(alone).toEqual({
+      lead: '3 obiettivi in corso: Casa richiede 270 € al mese in più per arrivare a giugno 2029.',
+      rest: ' Auto richiede 70 € al mese in più per arrivare a marzo 2028 e Studi figli 50 € al mese in più per arrivare a settembre 2034.',
+      restLabel: 'gli altri obiettivi',
+    });
+    // The group's others come before the other groups.
+    expect(cut([...goals, PENSIONE, EMERGENZA]).rest).toBe(`${alone.rest} Pensione non ha una scadenza (al ritmo attuale arriva a marzo 2041). Fondo emergenza è raggiunto.`);
+  });
+
+  it('counts the goals of a long first group sent behind the tap', () => {
+    const two = [late({ ...CASA, name: 'Trilocale in centro città con terrazza' }, 'Trilocale in centro città con terrazza', 970), late(AUTO, 'Automobile elettrica di famiglia', 420)];
+    expect(cut(two)).toMatchObject({ rest: ' Automobile elettrica di famiglia richiede 70 € al mese in più per arrivare a marzo 2028.', restLabel: "l'altro obiettivo" });
+    expect(cut([...two, EMERGENZA]).restLabel).toBe('gli altri obiettivi');
+  });
+
+  it('keeps a first group of several goals whole up to 160 characters', () => {
+    const { lead, rest } = cut([late(CASA, 'Casa', 970), late(AUTO, 'Auto', 420), STUDI]);
+    expect(lead).toBe('3 obiettivi in corso: Casa richiede 270 € al mese in più per arrivare a giugno 2029 e Auto 70 € al mese in più per arrivare a marzo 2028.');
+    expect(lead!.length).toBeLessThanOrEqual(LEAD_MAX_CHARS);
+    expect(rest).toBe(' Studi figli è in rotta per settembre 2034.');
+  });
+
+  it('keeps the contract on every recorded case', () => {
+    for (const goals of [[CASA], [AUTO], [EMERGENZA], [PENSIONE, FIGLI], [CASA, AUTO, STUDI, PENSIONE, FIGLI, EMERGENZA]]) cut(goals);
   });
 });
 
@@ -262,6 +349,13 @@ describe('describeObiettiviFooter', () => {
   it('says when the plan already covers it, or when nothing is planned', () => {
     expect(plain(describeObiettiviFooter(overview([AUTO, STUDI])))).toBe('Per arrivare a ogni scadenza servono 561 € al mese in tutto; oggi ne versi 600 €.');
     expect(plain(describeObiettiviFooter(overview([{ ...CASA, plannedMonthly: 0 }])))).toBe('Per arrivare alla scadenza servono 970 € al mese; oggi non versi nulla.');
+  });
+
+  it('asks a pace only for the deadlines still ahead, and says so', () => {
+    const passed = { ...CASA, deadline: { year: 2026, month: 6 }, monthsToDeadline: 0, requiredMonthly: 42_000 };
+    expect(describeObiettiviFooter(overview([passed]))).toBeNull();
+    expect(plain(describeObiettiviFooter(overview([passed, AUTO])))).toBe('Per arrivare alla scadenza ancora aperta servono 316 € al mese; oggi ne versi 350 €.');
+    expect(plain(describeObiettiviFooter(overview([passed, AUTO, STUDI])))).toBe('Per arrivare a ogni scadenza ancora aperta servono 561 € al mese in tutto; oggi ne versi 600 €.');
   });
 
   it('has nothing to say without a dated goal in progress', () => {
@@ -357,13 +451,30 @@ describe('resolveTraiettoriaHero and buildTraiettoriaChips', () => {
   });
 });
 
+// Seen red on 2026-12-24 with the lines named whatever the chart draws.
 describe('describeTraiettoriaFooter', () => {
+  /** A chart of `months`: the first and the last of its points. */
+  const seriesTo = (months: number) => [0, months].map((monthIndex) => ({ monthIndex, timestamp: monthIndex, value: 78_000, target: 120_000 }));
+  const DEFAULT_RETURN = "Rendimento nominale del 4% l'anno, il valore predefinito senza un'allocazione consigliata: una stima, non un consiglio.";
+  const plainReturn = { allocation: [], annualReturn: 4 };
+
   it('names the allocation the return comes from and the two dashed lines', () => {
-    expect(plain(describeTraiettoriaFooter(trajectory({})))).toBe('Rendimento nominale dall\'allocazione consigliata (70% obbligazioni, 20% azioni, 10% liquidità): una stima, non un consiglio. Tratteggiata orizzontale: il target; verticale: la scadenza.');
+    expect(plain(describeTraiettoriaFooter(trajectory({ series: seriesTo(34) })))).toBe('Rendimento nominale dall\'allocazione consigliata (70% obbligazioni, 20% azioni, 10% liquidità): una stima, non un consiglio. Tratteggiata orizzontale: il target; verticale: la scadenza.');
   });
 
   it('without a recommended allocation the default return is named, and without a deadline the vertical line is not', () => {
-    expect(plain(describeTraiettoriaFooter(trajectory({ allocation: [], annualReturn: 4, deadline: null })))).toBe('Rendimento nominale del 4% l\'anno, il valore predefinito senza un\'allocazione consigliata: una stima, non un consiglio. Tratteggiata orizzontale: il target.');
+    expect(plain(describeTraiettoriaFooter(trajectory({ ...plainReturn, deadline: null, monthsToDeadline: null, series: seriesTo(49) })))).toBe(`${DEFAULT_RETURN} Tratteggiata orizzontale: il target.`);
+  });
+
+  it('names no line of a chart that is not drawn: an open goal', () => {
+    expect(plain(describeTraiettoriaFooter(trajectory({ ...plainReturn, targetAmount: null, deadline: null, monthsToDeadline: null, series: [] })))).toBe(DEFAULT_RETURN);
+  });
+
+  it('does not name the deadline when the chart leaves it out: passed, or past the projected months', () => {
+    const passed = trajectory({ ...plainReturn, deadline: { year: 2026, month: 6 }, monthsToDeadline: 0, series: seriesTo(32) });
+    expect(plain(describeTraiettoriaFooter(passed))).toBe(`${DEFAULT_RETURN} Tratteggiata orizzontale: il target.`);
+    const beyond = trajectory({ ...plainReturn, deadline: { year: 2090, month: 6 }, monthsToDeadline: 762, series: seriesTo(600) });
+    expect(plain(describeTraiettoriaFooter(beyond))).toBe(`${DEFAULT_RETURN} Tratteggiata orizzontale: il target.`);
   });
 });
 

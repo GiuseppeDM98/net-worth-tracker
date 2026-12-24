@@ -63,7 +63,8 @@ test.describe('Patrimonio, composed for a phone', () => {
     await expect(cells.nth(0)).toHaveAccessibleName(/, apre Rendimento$/);
     await expect(cells.nth(1)).toContainText(/^Liquidità\d+,\d%/);
     await expect(cells.nth(1)).toHaveAccessibleName(/, apre Liquidità$/);
-    for (let i = 0; i < 2; i++) expect((await cells.nth(i).boundingBox())!.height, `cell ${i}`).toBeGreaterThanOrEqual(TOUCH_FLOOR);
+    // Rounded: a 44px cell was read as 43,99997 while it settled (the full run of 2026-12-24).
+    for (let i = 0; i < 2; i++) expect(Math.round((await cells.nth(i).boundingBox())!.height), `cell ${i}`).toBeGreaterThanOrEqual(TOUCH_FLOOR);
 
     // THE tile: the hero stays (The Lifted-Figure Rule); the chips, the digest and the curve's last label go.
     const theTile = page.getByRole('region', { name: 'Patrimonio' });

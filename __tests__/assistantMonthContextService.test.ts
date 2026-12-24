@@ -7,7 +7,7 @@
  * aggregation, and allocation change computation.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // adminDb mock must be hoisted before the service is imported
 const {
@@ -840,6 +840,55 @@ describe('goals block', () => {
     expect(item.assumedAnnualReturn).toBeCloseTo(3.85, 2);
   });
 
+  // The page's figures: Barca, 12.000 € of 20.000, 200 € a month at 4%, seen on 24 December 2026, lands in
+  // August 2029 (32 months). Seen red on 2026-12-24 with a divided gap, which says April 2030.
+  describe('the arrival the page prints', () => {
+    const itemOf = async (extra: Record<string, unknown>, value = 12_000) => {
+      mockSettings(undefined, { goalBasedInvestingEnabled: true });
+      mockAssets([makeAssetDoc('asset1', 'equity', value)]);
+      mockGoalData({
+        goals: [{ id: 'barca', name: 'Barca', priority: 'media', color: '#3B82F6', targetAmount: 20_000, ...extra }],
+        assignments: [{ goalId: 'barca', assetId: 'asset1', percentage: 100 }],
+      });
+      return (await buildAssistantMonthContext('user1', { year: 2025, month: 3 })).goals!.items[0];
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-24T11:00:00.000Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stands in place of a pace once the deadline has gone by', async () => {
+      const item = await itemOf({ targetDate: '2026-06-30', monthlyContribution: 200 });
+      expect(item).toMatchObject({ verdict: 'offTrack', deadlinePassed: true, projectedArrival: { date: { year: 2029, month: 8 }, monthsLate: 38 }, assumedAnnualReturn: 4 });
+      expect(item).not.toHaveProperty('requiredMonthlyContribution');
+      expect(item).not.toHaveProperty('projectedValueAtDeadline');
+    });
+
+    it('says a deadline has gone by a few euro from the target too', async () => {
+      const item = await itemOf({ targetDate: '2026-06-30' }, 19_985);
+      expect(item).toMatchObject({ verdict: 'offTrack', deadlinePassed: true, projectedArrival: { date: { year: 2027, month: 1 }, monthsLate: 7 } });
+    });
+
+    it('travels beside the pace of a deadline ahead, and alone without a deadline', async () => {
+      const ahead = await itemOf({ targetDate: '2028-06-30', monthlyContribution: 200 });
+      expect(ahead).toMatchObject({ projectedArrival: { date: { year: 2029, month: 8 }, monthsLate: 14 } });
+      expect(ahead.requiredMonthlyContribution).toBeGreaterThan(200);
+      expect(ahead).not.toHaveProperty('deadlinePassed');
+      expect((await itemOf({ monthlyContribution: 200 })).projectedArrival).toEqual({ date: { year: 2029, month: 8 }, monthsLate: null });
+    });
+
+    it('is null for a goal its pace never reaches, absent for one reached', async () => {
+      expect((await itemOf({ recommendedAllocation: {} }, 0)).projectedArrival).toEqual({ date: null, monthsLate: null });
+      const reached = await itemOf({ targetDate: '2026-06-30' }, 20_000);
+      expect(reached.verdict).toBe('reached');
+      for (const field of ['projectedArrival', 'requiredMonthlyContribution', 'projectedValueAtDeadline', 'deadlinePassed']) expect(reached).not.toHaveProperty(field);
+    });
+  });
+
   it('leaves the trajectory numbers out of a goal that has nothing to project', async () => {
     // No deadline means no annuity to solve: the fields must be absent, not zero.
     mockSettings(undefined, { goalBasedInvestingEnabled: true });
@@ -861,7 +910,8 @@ describe('goals block', () => {
     const item = bundle.goals!.items[0];
     expect(item).not.toHaveProperty('requiredMonthlyContribution');
     expect(item).not.toHaveProperty('projectedValueAtDeadline');
-    expect(item).not.toHaveProperty('assumedAnnualReturn');
+    // Nothing assigned and nothing paid in: no arrival either, and it is said.
+    expect(item.projectedArrival).toEqual({ date: null, monthsLate: null });
     expect(item.verdict).toBe('noDeadline');
   });
 

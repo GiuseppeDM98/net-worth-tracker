@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { UnderwaterDrawdownData } from '@/types/performance';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/ui/charts/recharts';
 import { formatPercentage } from '@/lib/services/chartService';
+import { formatTickNumber } from '@/lib/utils/chartTicks';
 import { chartShellSettle } from '@/lib/utils/motionVariants';
 import { MONTH_NAMES } from '@/lib/constants/months';
 
@@ -133,7 +134,8 @@ export function UnderwaterDrawdownChart({
           interval="preserveStartEnd"
         />
         <YAxis
-          tickFormatter={(value) => `${value.toFixed(1)}%`}
+          tickFormatter={(value) => `${formatTickNumber(value)}%`}
+          width="auto"
           // Fix 0% at top of chart to anchor the "peak" baseline, with negative
           // values extending downward. This makes the visual metaphor clearer:
           // the further down the chart goes, the deeper the drawdown.

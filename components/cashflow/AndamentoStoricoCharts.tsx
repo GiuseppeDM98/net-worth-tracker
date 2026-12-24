@@ -8,7 +8,8 @@
  */
 
 import { ComposedChart, LineChart, Line, Area, AreaChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from '@/components/ui/charts/recharts';
-import { formatCurrency, formatCurrencyCompact, formatPercentage } from '@/lib/services/chartService';
+import { formatCurrency, formatPercentage } from '@/lib/services/chartService';
+import { formatCurrencyTick, formatTickNumber } from '@/lib/utils/chartTicks';
 import type { buildCategoryTimeSeries, buildTimeBuckets, buildTypeTimeSeries } from '@/lib/utils/cashflowTimeSeries';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 
@@ -38,7 +39,7 @@ export function FlowComposedChart({
 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: 20, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis
           dataKey="label"
@@ -48,7 +49,8 @@ export function FlowComposedChart({
           interval="preserveStartEnd"
         />
         <YAxis
-          tickFormatter={formatCurrencyCompact}
+          width="auto"
+          tickFormatter={formatCurrencyTick}
           tick={CHART_TICK_STYLE}
           axisLine={false}
           tickLine={false}
@@ -106,7 +108,7 @@ export function CategoryLinesChart({
 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={rows} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+      <LineChart data={rows} margin={{ top: 8, right: 20, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis
           dataKey="label"
@@ -116,7 +118,8 @@ export function CategoryLinesChart({
           interval="preserveStartEnd"
         />
         <YAxis
-          tickFormatter={formatCurrencyCompact}
+          width="auto"
+          tickFormatter={formatCurrencyTick}
           tick={CHART_TICK_STYLE}
           axisLine={false}
           tickLine={false}
@@ -170,7 +173,7 @@ export function TypeCompositionChart({
 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={rows} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+      <AreaChart data={rows} margin={{ top: 8, right: 20, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis
           dataKey="label"
@@ -180,7 +183,7 @@ export function TypeCompositionChart({
           interval="preserveStartEnd"
         />
         <YAxis
-          tickFormatter={(v: number) => formatPercentage(v, 0)}
+          tickFormatter={(v: number) => `${formatTickNumber(v)}%`}
           tick={CHART_TICK_STYLE}
           axisLine={false}
           tickLine={false}

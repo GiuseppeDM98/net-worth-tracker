@@ -21,6 +21,7 @@ import { computeGoalTrajectory, type GoalRow, type GoalTrajectory } from '@/lib/
 import { calculateGoalProgress } from '@/lib/utils/goalMath';
 import {
   buildMilestones,
+  goalDateFromDate,
   goalDateFromIso,
   summarizeAssignments,
   summarizeDerivedAllocation,
@@ -105,6 +106,13 @@ const ASSIGNMENTS: GoalAssetAssignment[] = [
   { goalId: 'emergenza', assetId: 'btc', percentage: 100 },
 ];
 
+describe('goalDateFromDate', () => {
+  // The server runs in UTC: half past midnight of 1 September in Italy is still August there.
+  it('reads the month on the Italian clock', () => {
+    expect(goalDateFromDate(new Date('2029-08-31T22:30:00.000Z'))).toEqual({ year: 2029, month: 9 });
+  });
+});
+
 describe('goalDateFromIso', () => {
   it('reads the year and the month straight from the ISO string, never through a timezone', () => {
     expect(goalDateFromIso('2029-06-30')).toEqual({ year: 2029, month: 6 });
@@ -132,13 +140,22 @@ describe('summarizeGoals', () => {
 
   it('counts every verdict and the dated goals still in progress', () => {
     const { counts } = summarizeGoals(rows, 228_000);
-    expect(counts).toEqual({ total: 4, inProgress: 3, reached: 1, onTrack: 2, offTrack: 1, noDeadline: 0, noTarget: 0, dated: 3 });
+    expect(counts).toEqual({ total: 4, inProgress: 3, reached: 1, onTrack: 2, offTrack: 1, noDeadline: 0, noTarget: 0, dated: 3, paced: 3 });
   });
 
   it('sums what is assigned and what the dated goals require against what is planned', () => {
     const overview = summarizeGoals(rows, 228_000);
     expect(overview.allocatedTotal).toBe(111_400);
     expect(overview.allocatedShare).toBeCloseTo(48.86, 2);
+    expect(overview.requiredMonthlyTotal).toBe(970 + 316 + 245);
+    expect(overview.plannedMonthlyTotal).toBe(700 + 350 + 250);
+  });
+
+  // Seen red on 2026-12-24 with the totals over every dated goal: «servono 7960 € al mese» for a deadline gone by.
+  it('leaves a goal past its deadline out of the monthly pace, never out of the dated ones', () => {
+    const passed = row(goal('barca', 'Barca', { targetAmount: 20_000, targetDate: '2026-06-30' }), 12_000, { verdict: 'offTrack', monthsToDeadline: 0, requiredMonthlyContribution: 7_960, currentMonthlyContribution: 200 });
+    const overview = summarizeGoals([...rows, passed], 228_000);
+    expect(overview.counts).toMatchObject({ offTrack: 2, dated: 4, paced: 3 });
     expect(overview.requiredMonthlyTotal).toBe(970 + 316 + 245);
     expect(overview.plannedMonthlyTotal).toBe(700 + 350 + 250);
   });
@@ -238,6 +255,25 @@ describe('buildMilestones', () => {
     expect(casa.date).toEqual({ year: 2030, month: 9 });
     expect(casa.monthsPastDeadline).toBe(15);
     expect(casa.deadline).toEqual({ year: 2029, month: 6 });
+  });
+
+  // Seen red on 2026-12-24 with `monthsToTarget − monthsToDeadline`, 36 and 15.
+  it.each([
+    ['a deadline gone by, from the deadline and not from today', '2026-06-30', 0, 36, '2029-08-26T12:00:00', 38],
+    ['a deadline ahead, between the two printed months', '2029-06-30', 34, 49, '2030-10-01T12:00:00', 16],
+  ])('counts the lateness of %s', (_, targetDate, monthsToDeadline, monthsToTarget, projected, late) => {
+    const rows: GoalRow[] = [row(goal('barca', 'Barca', { targetAmount: 20_000, targetDate }), 12_000, { verdict: 'offTrack', monthsToDeadline, monthsToTarget, projectedDate: new Date(projected) })];
+    expect(buildMilestones(rows)[0].monthsPastDeadline).toBe(late);
+  });
+
+  it('a goal on track is never late, even when its rounded month falls after the deadline', () => {
+    const now = new Date('2026-12-24T12:00:00');
+    const soon = goal('auto', 'Auto', { targetAmount: 18_000, targetDate: '2027-05-31' });
+    const trajectory = computeGoalTrajectory({ currentValue: 12_000, targetAmount: 18_000, targetDate: '2027-05-31', monthlyContribution: 1_000, annualReturn: 0, now });
+    const [entry] = buildMilestones([row(soon, 12_000, trajectory)]);
+    expect(trajectory.verdict).toBe('onTrack');
+    expect(entry.date).toEqual({ year: 2027, month: 6 });
+    expect(entry.monthsPastDeadline).toBeNull();
   });
 
   it('a goal that lands before its deadline carries no lateness', () => {

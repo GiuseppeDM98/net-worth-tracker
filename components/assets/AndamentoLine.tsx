@@ -15,6 +15,7 @@ import { formatDayMonth, type DayTrades, type LineGrain, type LineUnit, type Ser
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { formatCurrency, formatNumberIt } from '@/lib/utils/formatters';
+import { formatCurrencyTick, formatTickNumber } from '@/lib/utils/chartTicks';
 import { columnLabel, describeMonthTrades, MONTH_ABBR } from '@/components/assets/andamentoCells';
 
 /** The reader's choice of grain (owner, 2026-11-30): «Giornaliero» or «Mensile», above the line. */
@@ -56,18 +57,6 @@ const TOOLTIP_CONTENT_STYLE = {
 const TOOLTIP_LABEL_STYLE = { fontWeight: 600, color: 'var(--card-foreground)' } as const;
 const TOOLTIP_ITEM_STYLE = { color: 'var(--card-foreground)', fontFamily: 'var(--font-geist-mono)' } as const;
 const CHART_MARGIN = { top: 8, right: 8, left: 0, bottom: 0 } as const;
-
-/** «12,3 k€» on the axis: four figures in 11px mono, whatever the instrument's size. */
-function formatAxisEuro(value: number): string {
-  const magnitude = Math.abs(value);
-  const sign = value < 0 ? '−' : '';
-  if (magnitude >= 1000) return `${sign}${formatNumberIt(magnitude / 1000, magnitude >= 100_000 ? 0 : 1)} k€`;
-  return `${sign}${formatNumberIt(magnitude, magnitude >= 100 ? 0 : 2)} €`;
-}
-
-function formatAxisWeight(value: number): string {
-  return `${formatNumberIt(value, 0)}%`;
-}
 
 /** What the line draws, and how it is titled: the unit price only for an instrument that has one. */
 export function describeAndamentoLine(measure: AndamentoMeasure, priced: boolean): { title: string; note: string | null; series: 'unitPrice' | 'value' } {
@@ -240,7 +229,7 @@ export function AndamentoLine({ label, title, points, grain, caption, unit, note
   const lineColor = colors[0] ?? 'var(--chart-1)';
   const data = points.map((entry) => ({ ...entry, time: noonOf(entry.iso) }));
   const drawn = data.filter((entry) => entry.point !== null);
-  const format = (value: number) => (unit === 'weight' ? formatAxisWeight(value) : formatAxisEuro(value));
+  const format = (value: number) => (unit === 'weight' ? `${formatTickNumber(value)}%` : formatCurrencyTick(value));
   const read = (value: number) => (unit === 'weight' ? `${formatNumberIt(value, 1)}%` : formatCurrency(value));
   const summary =
     grain === 'daily' && drawn.length > 2
@@ -284,7 +273,7 @@ export function AndamentoLine({ label, title, points, grain, caption, unit, note
               axisLine={false}
               tickLine={false}
             />
-            <YAxis tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={56} tickFormatter={format} domain={['auto', 'auto']} />
+            <YAxis tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" tickFormatter={format} domain={['auto', 'auto']} />
             <Tooltip content={<LineTooltip title={lineTitle(unit)} unit={unit} />} />
             <Line
               type="monotone"

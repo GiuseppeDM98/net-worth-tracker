@@ -15,7 +15,8 @@
 import { useId } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { GoalProjectionPoint } from '@/lib/utils/goalTrajectory';
-import { formatCurrency, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 
 interface GoalProjectionChartProps {
   series: GoalProjectionPoint[];
@@ -60,8 +61,8 @@ export function GoalProjectionChart({ series, deadlineTs, color, height = '100%'
             minTickGap={40}
           />
           <YAxis
-            width={48}
-            tickFormatter={(v) => formatCurrencyCompact(v)}
+            width="auto"
+            tickFormatter={(v) => formatCurrencyTick(v)}
             tick={{ fontSize: 10, fill: 'var(--muted-foreground)', fontFamily: 'var(--font-geist-mono)' }}
             axisLine={false}
             tickLine={false}
@@ -78,7 +79,8 @@ export function GoalProjectionChart({ series, deadlineTs, color, height = '100%'
             }}
           />
           <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2} fill={`url(#${gradientId})`} animationDuration={600} animationEasing="ease-out" />
-          <ReferenceLine y={series[0].target} stroke="var(--muted-foreground)" strokeDasharray="6 4" strokeWidth={1.25} />
+          {/* The axis reaches the target: outside its domain Recharts drops the line, and the gap is what the chart is for. */}
+          <ReferenceLine y={series[0].target} ifOverflow="extendDomain" stroke="var(--muted-foreground)" strokeDasharray="6 4" strokeWidth={1.25} />
           {deadlineTs !== null && <ReferenceLine x={deadlineTs} stroke="var(--muted-foreground)" strokeDasharray="3 3" strokeWidth={1.25} />}
         </AreaChart>
       </ResponsiveContainer>
