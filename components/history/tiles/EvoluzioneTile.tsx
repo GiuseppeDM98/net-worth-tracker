@@ -19,7 +19,8 @@ import type { Narrative } from '@/lib/utils/narrative';
 import type { EvolutionPoint, GrowthPace, GrowthSummary } from '@/lib/utils/storicoSummary';
 import { formatPeriodMonth, type MonthNoteLegendEntry } from '@/lib/utils/storicoNarrative';
 import { cachedFormatCurrencyEUR, formatSignedEuro, formatSignedPercentIt, printedSign } from '@/lib/utils/formatters';
-import { formatCurrencyCompact, formatPercentage } from '@/lib/services/chartService';
+import { formatPercentage } from '@/lib/services/chartService';
+import { formatCurrencyTick, formatEuroTick } from '@/lib/utils/chartTicks';
 import { signChipClass, signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { AI_GENERATED_EYEBROW_CLASS } from '@/lib/constants/aiAccent';
@@ -190,11 +191,10 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
   const ticks = januaryTicks.length >= 2 ? januaryTicks : undefined;
   const GrowthIcon = growth.delta >= 0 ? TrendingUp : TrendingDown;
   const hasChart = points.length >= 2;
-  // A narrow range (8 snapshots a few hundred euro apart) rounds every compact tick to the same
-  // «€30k»: below ten thousand euro of span the ticks print the full amount instead.
+  // Below ten thousand euro of span the ticks are written out («30.250 €»), easier to compare than «30,25k €».
   const values = points.map((p) => p.totalNetWorth);
   const isNarrowRange = values.length > 0 && Math.max(...values) - Math.min(...values) < 10000;
-  const formatTick = (value: number) => (isNarrowRange ? cachedFormatCurrencyEUR(value, true) : formatCurrencyCompact(value));
+  const formatTick = (value: number) => (isNarrowRange ? formatEuroTick(value) : formatCurrencyTick(value));
 
   return (
     <Tile id={id} eyebrow="Evoluzione" aside={aside} reading={reading} className={className} ariaLabel="Evoluzione del patrimonio">
@@ -280,7 +280,7 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="date" ticks={ticks} tickFormatter={ticks ? yearOfTick : undefined} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} minTickGap={24} />
-                  <YAxis tickFormatter={formatTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={isNarrowRange ? 72 : 56} domain={['auto', 'auto']} />
+                  <YAxis tickFormatter={formatTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" domain={['auto', 'auto']} />
                   <Tooltip content={<EvolutionTooltip />} cursor={{ stroke: 'var(--foreground)', strokeOpacity: 0.25, strokeWidth: 1 }} />
                   <Area
                     type="monotone"

@@ -8,7 +8,7 @@
  * said to have none, a pace that never reaches the target gets «nessuna data», a deadline already
  * passed is said as such instead of a pace over zero months (DESIGN.md → The Narrative Honesty
  * Rule). The verdict per goal is the trajectory's own (the projected value at the deadline against
- * the target, 1% tolerance), never contribution ≥ required.
+ * the target, 0.1% tolerance), never contribution ≥ required.
  *
  * No figure on this page wears a sign token: a gap to a target is not a loss and a surplus is not a
  * gain. The headline's tone follows the dated goals: every one on track is positive, some late is
@@ -24,8 +24,9 @@ import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { articleForPercent, atThePercent, monthWithPrepositionA, ofThePercent } from '@/lib/utils/patrimonioNarrative';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
+import { cutOnlyWhenLong, LEAD_MAX_CHARS, plainLength } from '@/lib/utils/closedVerdict';
 import type { GoalContributionSlice } from '@/lib/utils/goalTrajectory';
-import { GOALS_SECTION_IDS, type AssignmentsView, type DerivedAllocationView, type GoalDate, type GoalLine, type GoalsOverview, type MilestoneEntry, type TrajectoryView } from '@/lib/utils/goalsSummary';
+import { GOALS_SECTION_IDS, trajectoryLines, type AssignmentsView, type DerivedAllocationView, type GoalDate, type GoalLine, type GoalsOverview, type MilestoneEntry, type TrajectoryView } from '@/lib/utils/goalsSummary';
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
 
@@ -160,10 +161,17 @@ function sharedClause(names: string[], singular: string, pluralForm: string): Na
   return [prose(`${joinNames(names)} ${names.length === 1 ? singular : pluralForm}`)];
 }
 
+/** One group of the sentence: its goals, and how it says any number of them. */
+interface GoalGroup {
+  goals: GoalLine[];
+  say: (goals: GoalLine[]) => Narrative;
+}
+
 /**
- * «Sono in rotta?» — the headline judges the dated goals, the sentence gives every goal its
- * clause: the late ones with the extra pace their deadline asks, the ones in time with their
- * deadline, the undated with their arrival, the open ones as open, the reached ones last.
+ * «Sono in rotta?» — the headline judges the dated goals, the paragraph gives every goal its
+ * clause, a sentence per group: the late ones with the extra pace their deadline asks, the ones in
+ * time with their deadline, the undated with their arrival, the open ones as open, the reached ones
+ * last. A phone keeps the first sentence and names the rest (doc/guide/fire-obiettivi.md § Composizione mobile).
  */
 export function buildGoalsVerdict({ enabled, overview }: GoalsVerdictInput): PageVerdictModel {
   if (!enabled || !overview) {
@@ -190,28 +198,41 @@ export function buildGoalsVerdict({ enabled, overview }: GoalsVerdictInput): Pag
       ? [count(inProgress), prose(` ${plural(inProgress, 'obiettivo', 'obiettivi')} in corso`), ...(reached > 0 ? [prose(' e '), count(reached), prose(` ${plural(reached, 'raggiunto', 'raggiunti')}`)] : []), prose(': ')]
       : [count(reached), prose(` ${plural(reached, 'obiettivo raggiunto', 'obiettivi raggiunti')}: `)];
 
-  const groups: Narrative[] = [];
+  const groups: GoalGroup[] = [];
   const late = byVerdict('offTrack');
-  if (late.length) groups.push(joinClauses(late.map(lateClause)));
+  if (late.length) groups.push({ goals: late, say: (goals) => joinClauses(goals.map(lateClause)) });
   const inTime = byVerdict('onTrack');
-  if (inTime.length) groups.push(joinClauses(inTime.map(onTrackClause)));
+  if (inTime.length) groups.push({ goals: inTime, say: (goals) => joinClauses(goals.map(onTrackClause)) });
   const undated = byVerdict('noDeadline');
   if (undated.length) {
-    groups.push(undated.some((g) => g.projectedDate) ? joinClauses(undated.map(undatedClause)) : sharedClause(undated.map((g) => g.name), 'non ha una scadenza', 'non hanno una scadenza'));
+    groups.push({
+      goals: undated,
+      say: (goals) => (goals.some((g) => g.projectedDate) ? joinClauses(goals.map(undatedClause)) : sharedClause(goals.map((g) => g.name), 'non ha una scadenza', 'non hanno una scadenza')),
+    });
   }
   const open = byVerdict('noTarget');
-  if (open.length) groups.push(sharedClause(open.map((g) => g.name), 'è aperto, senza un importo', 'sono aperti, senza un importo'));
+  if (open.length) groups.push({ goals: open, say: (goals) => sharedClause(goals.map((g) => g.name), 'è aperto, senza un importo', 'sono aperti, senza un importo') });
   const done = byVerdict('reached');
-  if (done.length) groups.push(sharedClause(done.map((g) => g.name), 'è raggiunto', 'sono raggiunti'));
+  if (done.length) groups.push({ goals: done, say: (goals) => sharedClause(goals.map((g) => g.name), 'è raggiunto', 'sono raggiunti') });
 
-  const sentence: Narrative = [...opening];
-  groups.forEach((group, index) => {
-    if (index > 0) sentence.push(prose('; '));
-    sentence.push(...group);
-  });
-  sentence.push(prose('.'));
-
-  return { headline, tone, sentence };
+  // On a phone the verdict is the count and its FIRST group — the late goals when there are any
+  // (owner, 2026-12-05); every other group is a sentence of its own behind «Il perché» («; »
+  // became «. », at 1440 too). A goal's name opens its sentence as typed.
+  const [first, ...others] = groups;
+  let lead: Narrative = [...opening, ...first.say(first.goals), prose('.')];
+  const behind = others.map((group) => group.say(group.goals));
+  let goalsBehind = others.reduce((total, group) => total + group.goals.length, 0);
+  // A first group of several goals past 160 characters: the count and its first goal stay, the
+  // group's others open the rest as a sentence of their own (owner, 2026-12-06).
+  if (plainLength(lead) > LEAD_MAX_CHARS && first.goals.length > 1) {
+    lead = [...opening, ...first.say(first.goals.slice(0, 1)), prose('.')];
+    behind.unshift(first.say(first.goals.slice(1)));
+    goalsBehind += first.goals.length - 1;
+  }
+  const sentence: Narrative = [...lead];
+  if (behind.length === 0) return { headline, tone, sentence };
+  for (const part of behind) sentence.push(prose(' '), ...part, prose('.'));
+  return cutOnlyWhenLong({ headline, tone, sentence, leadLength: lead.length, restLabel: goalsBehind === 1 ? "l'altro obiettivo" : 'gli altri obiettivi' });
 }
 
 // ─── Obiettivi ────────────────────────────────────────────────────────────────
@@ -276,11 +297,15 @@ export function describeGoalStatus(goal: GoalLine): Narrative | null {
   }
 }
 
-/** «Per arrivare a ogni scadenza servono 1531 € al mese in tutto; oggi ne versi 1300 €.» */
+/**
+ * «Per arrivare a ogni scadenza servono 1531 € al mese in tutto; oggi ne versi 1300 €.» Over the deadlines
+ * still ahead, and it says so when one has gone by; null when none is ahead.
+ */
 export function describeObiettiviFooter(overview: GoalsOverview): Narrative | null {
-  const { dated } = overview.counts;
-  if (dated === 0) return null;
-  const out: Narrative = dated === 1 ? [prose('Per arrivare alla scadenza servono '), amount(overview.requiredMonthlyTotal), prose(' al mese; ')] : [prose('Per arrivare a ogni scadenza servono '), amount(overview.requiredMonthlyTotal), prose(' al mese in tutto; ')];
+  const { dated, paced } = overview.counts;
+  if (paced === 0) return null;
+  const ahead = paced < dated ? ' ancora aperta' : '';
+  const out: Narrative = paced === 1 ? [prose(`Per arrivare alla scadenza${ahead} servono `), amount(overview.requiredMonthlyTotal), prose(' al mese; ')] : [prose(`Per arrivare a ogni scadenza${ahead} servono `), amount(overview.requiredMonthlyTotal), prose(' al mese in tutto; ')];
   if (overview.plannedMonthlyTotal > 0) out.push(prose('oggi ne versi '), amount(overview.plannedMonthlyTotal), prose('.'));
   else out.push(prose('oggi non versi nulla.'));
   return out;
@@ -362,7 +387,7 @@ export function buildTraiettoriaChips(t: TrajectoryView): TraiettoriaChip[] {
   return chips;
 }
 
-/** Where the return comes from, and what the dashed lines are. */
+/** Where the return comes from, and what the dashed lines the chart draws are. */
 export function describeTraiettoriaFooter(t: TrajectoryView): Narrative {
   const out: Narrative = [];
   if (t.allocation.length > 0) {
@@ -375,7 +400,8 @@ export function describeTraiettoriaFooter(t: TrajectoryView): Narrative {
   } else {
     out.push(prose(`Rendimento nominale ${ofThePercent(t.annualReturn, pctDecimals(t.annualReturn))}`), pct(t.annualReturn), prose(" l'anno, il valore predefinito senza un'allocazione consigliata: una stima, non un consiglio."));
   }
-  out.push(prose(t.deadline ? ' Tratteggiata orizzontale: il target; verticale: la scadenza.' : ' Tratteggiata orizzontale: il target.'));
+  const lines = trajectoryLines(t);
+  if (lines.target) out.push(prose(lines.deadline ? ' Tratteggiata orizzontale: il target; verticale: la scadenza.' : ' Tratteggiata orizzontale: il target.'));
   return out;
 }
 
@@ -602,7 +628,7 @@ export function describeVersamento(slices: GoalContributionSlice[], contribution
 export const EXPLAINER: { title: string; body: string }[] = [
   {
     title: 'Il verdetto',
-    body: 'Per ogni obiettivo con un importo e una scadenza il valore assegnato oggi cresce al rendimento atteso, più il versamento mensile, fino alla scadenza: se il valore così proiettato copre il target (con l\'1% di tolleranza) l\'obiettivo è in rotta, altrimenti è in ritardo e la pagina dice quanto servirebbe al mese. Un obiettivo senza scadenza non può essere in ritardo: ha solo una data di arrivo, o nessuna.',
+    body: 'Per ogni obiettivo con un importo e una scadenza il valore assegnato oggi cresce al rendimento atteso, più il versamento mensile, fino alla scadenza: se il valore così proiettato copre il target (con lo 0,1% di tolleranza, finché la scadenza è aperta) l\'obiettivo è in rotta, altrimenti è in ritardo e, finché la scadenza non è passata, la pagina dice quanto servirebbe al mese. Un obiettivo senza scadenza non può essere in ritardo: ha solo una data di arrivo, o nessuna.',
   },
   {
     title: 'Il rendimento atteso',

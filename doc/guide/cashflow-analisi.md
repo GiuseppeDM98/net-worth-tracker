@@ -255,7 +255,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   never called for it). `__tests__/savingsRateTrend.test.ts` pins the points and the bridges
   (`buildSavingsRateTrendPoints`, `buildSavingsRateBridges`: a long gap, the edges, an empty window),
   `analisiNarrative.test.ts` the deficit sentence; the dashed segment and the tooltip label are drawn by
-  `SavingsRateLineChart` and have no test — the repo renders no Recharts chart under jsdom —, seen on the tour of 2026-11-23.
+  `SavingsRateLineChart` and have no test — the repo renders no Recharts chart under jsdom —, seen on the tour of 2026-11-23. The axis always reaches the «20% obiettivo» line, in a period that never comes near it too (owner, 2026-12-24; doc/guide/grafici.md § Recharts), and the red tint is drawn wherever the axis goes below it since the same day.
 
 ## Composizione mobile
 

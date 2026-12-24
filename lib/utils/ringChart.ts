@@ -130,7 +130,7 @@ export function ringCenterMaxChars(size: number): number {
 
 /**
  * The total in the hole, in the first form of at most `maxChars` characters: «31.900 €», «31,9k €»,
- * «32k €»; from a million «1,2 Mln €», «1 Mln €» (the words of the axes' `formatCurrencyCompact`,
+ * «32k €»; from a million «1,2 Mln €», «1 Mln €» (the words of `formatCurrencyCompact`,
  * without its forced decimal; U+00A0 before «€» and «Mln»). '' when none fits: the ring prints the
  * full figure above itself. A ring never draws a signed quantity, so the magnitude is printed.
  */

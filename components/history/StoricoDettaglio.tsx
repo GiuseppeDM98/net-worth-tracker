@@ -22,7 +22,8 @@ import { buildLaborOtherRows, describeLabor, describeLaborTaxes, describeLaborWi
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
-import { formatCurrencyCompact, formatPercentage, type prepareMonthlyLaborMetricsData } from '@/lib/services/chartService';
+import { formatPercentage, type prepareMonthlyLaborMetricsData } from '@/lib/services/chartService';
+import { formatCurrencyTick, formatTickNumber } from '@/lib/utils/chartTicks';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
@@ -114,14 +115,14 @@ function YearlyVariationTile({ rows, currentYear }: { rows: YearlyVariationRow[]
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={rows}
-              margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+              margin={{ top: 4, right: 20, left: 0, bottom: 0 }}
               role="img"
               aria-label={`Variazione del patrimonio per anno. ${rows.map((r) => `${r.year}: ${signed(r.variation)}`).join('; ')}.`}
               accessibilityLayer={false}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="year" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={(v: number) => (unit === 'pct' ? `${Math.round(v)}%` : formatCurrencyCompact(v))} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={52} />
+              <YAxis tickFormatter={(v: number) => (unit === 'pct' ? `${formatTickNumber(v)}%` : formatCurrencyTick(v))} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
               <Tooltip
                 formatter={(value) => (typeof value === 'number' ? format(value) : '—')}
                 labelFormatter={(year) => `Anno ${year}`}
@@ -219,7 +220,7 @@ function MonthlyDriversTile({ rows, years, startYear }: { rows: MonthlyDriverRow
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data}
-              margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+              margin={{ top: 4, right: 20, left: 0, bottom: 0 }}
               role="img"
               aria-label={`Risparmio, mercato e tasse sulle vendite per mese. ${data.map((r) => `${formatPeriodMonth(r)}: risparmio ${signed(r.netSavings)}, mercato ${signed(r.market)}${r.taxes > 0 ? `, tasse ${signed(-r.taxes)}` : ''}`).join('; ')}.`}
               accessibilityLayer={false}
@@ -227,7 +228,7 @@ function MonthlyDriversTile({ rows, years, startYear }: { rows: MonthlyDriverRow
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="period" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isMobile ? 40 : 24} />
-              <YAxis tickFormatter={(v: number) => formatCurrencyCompact(v)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={52} />
+              <YAxis tickFormatter={(v: number) => formatCurrencyTick(v)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
               <Tooltip content={<DriverMonthTooltip />} cursor={CURSOR_FILL} />
               <Bar dataKey="netSavings" name="Risparmio" fill={chartColors[1] ?? 'var(--chart-2)'} isAnimationActive={!prefersReducedMotion} animationDuration={600} animationEasing="ease-out" />
               <Bar dataKey="market" name="Mercato" fill={chartColors[0] ?? 'var(--chart-1)'} isAnimationActive={!prefersReducedMotion} animationDuration={600} animationEasing="ease-out">

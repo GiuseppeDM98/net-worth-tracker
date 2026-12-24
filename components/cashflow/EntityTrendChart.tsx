@@ -10,6 +10,7 @@
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
+import { formatEuroTick } from '@/lib/utils/chartTicks';
 
 // ── Shared chart styles (module-level, as-const — see doc/guide/grafici.md § Recharts) ──
 
@@ -46,7 +47,7 @@ export function EntityTrendChart({ data, seriesName, color, height }: EntityTren
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart
         data={data}
-        margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
+        margin={{ top: 4, right: 20, left: 0, bottom: 0 }}
         role="img"
         accessibilityLayer={false}
         aria-label={`${seriesName} per mese, ultimi 24 mesi. ${data.map((point) => `${point.label}: ${formatCurrency(point.value)}${point.prevYearValue !== null ? `, anno precedente ${formatCurrency(point.prevYearValue)}` : ''}`).join('; ')}`}
@@ -56,7 +57,7 @@ export function EntityTrendChart({ data, seriesName, color, height }: EntityTren
         {/* «150 €», the page's own format — not «€150» with the symbol in front. The axis is as wide as
             its longest tick (`width="auto"`): a fixed 56px under a −16px margin cut «1200 €» to «200 €»
             (owner, 2026-11-15, the mirror tour of Analisi «Classifica»; held by e2e/classifica.tablet.spec.ts). */}
-        <YAxis tickFormatter={(value: number) => formatCurrency(value)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
+        <YAxis tickFormatter={formatEuroTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
         <Tooltip
           // A null baseline (pre-floor month) is a gap, not a zero — the tooltip must
           // not resurrect the fabricated 0 the series refused.

@@ -28,7 +28,7 @@
  */
 
 import { initializeApp, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { BTP_YIELD_CACHE_COLLECTION, BTP_YIELD_CACHE_DOC, btpYieldFixtureDocument } from './btpYieldFixture';
 
@@ -531,6 +531,27 @@ async function seedBtpYield(): Promise<void> {
   await db.collection(BTP_YIELD_CACHE_COLLECTION).doc(BTP_YIELD_CACHE_DOC).set(btpYieldFixtureDocument(now));
 }
 
+/**
+ * What the specs of Previdenza and of Obiettivi leave on this account when killed midway: the documents they
+ * created, listed here by id (a balance one moved is not put back). Their `afterAll` never ran, and on the next run another
+ * spec would read it first: a fund with no member is a second contributor, three goals switch Obiettivi on.
+ */
+async function clearInterruptedSpecs(): Promise<void> {
+  const batch = db.batch();
+  for (const decoy of ['nibbio', 'ornitorinco']) {
+    batch.delete(db.collection('pensionContributions').doc(`e2e-contribution-${decoy}`));
+    batch.delete(db.collection('assets').doc(`e2e-pension-${decoy}`));
+  }
+  batch.delete(db.collection('assets').doc('e2e-goals-conto'));
+  const goals = db.collection('goalBasedInvesting').doc(TEST_UID);
+  const planted = ((await goals.get()).data()?.goals ?? []) as { id: string }[];
+  if (planted.some((goal) => goal.id === 'e2e-goal-0')) {
+    batch.delete(goals);
+    batch.set(db.collection('assetAllocationTargets').doc(TEST_UID), { goalBasedInvestingEnabled: FieldValue.delete() }, { merge: true });
+  }
+  await batch.commit();
+}
+
 async function main(): Promise<void> {
   const scenario = (process.argv[2] ?? 'default') as Scenario;
   await seedBtpYield();
@@ -564,6 +585,7 @@ async function main(): Promise<void> {
 
   console.info(`\nSeeding Previdenza E2E fixture into ${PROJECT_ID} (emulator)…\n`);
   await seedAuthUser(TEST_UID, TEST_EMAIL);
+  await clearInterruptedSpecs();
   await seedFund();
   await seedFamilyMember();
   await seedContributions();

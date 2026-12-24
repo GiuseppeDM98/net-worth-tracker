@@ -10,7 +10,8 @@
 
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { OverlayPoint } from '@/lib/utils/monteCarloSummary';
-import { formatCurrency, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 
@@ -69,7 +70,7 @@ export function ScenarioOverlayChart({ series, height, ariaLabel }: ScenarioOver
       <ComposedChart data={series} margin={{ left: 4, right: 8, top: 8, bottom: 4 }} role="img" aria-label={ariaLabel} accessibilityLayer={false}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
-        <YAxis width={64} tickFormatter={(value) => formatCurrencyCompact(Number(value))} tick={CHART_TICK_STYLE} />
+        <YAxis width="auto" tickFormatter={(value) => formatCurrencyTick(Number(value))} tick={CHART_TICK_STYLE} />
         <Tooltip content={tooltip} />
         <Area dataKey="baseBand" name="10°–90° base" stroke="none" fill={colors.base} fillOpacity={0.1} isAnimationActive={false} activeDot={false} />
         <Line dataKey="bearP50" name="Orso" stroke={colors.bear} strokeWidth={2} dot={false} animationDuration={800} animationEasing="ease-out" />

@@ -12,8 +12,8 @@
  *                                          | Milestone(4) | Allocazione derivata(3)
  *                     Assegnazioni(12)
  *   Below desktop:    ONE sequence, the DOM above (DESIGN.md → The First-Screen Rule,
- *                     since 2026-10-15): the verdict (whole: no strip) → Obiettivi
- *                     open → «Il resto della pagina» → Traiettoria, Milestone, Allocazione
+ *                     since 2026-10-15): the verdict (no strip; on a phone cut at its
+ *                     first group, «Il perché · gli altri obiettivi») → Obiettivi open → «Il resto della pagina» → Traiettoria, Milestone, Allocazione
  *                     derivata, Assegnazioni as closed rows (`useMobileSections` with `tab:
  *                     'goals'`, doc/guide/fire-obiettivi.md § Composizione mobile) → Dettaglio.
  *                     Choosing a goal opens the Traiettoria row where it is, without moving the
@@ -50,7 +50,7 @@ import type { GoalAssetAssignment, InvestmentGoal } from '@/types/goals';
 import type { AssetSlice } from '@/lib/utils/assetSlice';
 import type { Asset } from '@/types/assets';
 import { computeGoalTrajectory, type GoalRow } from '@/lib/utils/goalTrajectory';
-import { buildMilestones, GOALS_SECTION_IDS, summarizeAssignments, summarizeDerivedAllocation, summarizeGoals, summarizeTrajectory, sumAssetValues } from '@/lib/utils/goalsSummary';
+import { buildMilestones, GOALS_REST_ID, GOALS_SECTION_IDS, summarizeAssignments, summarizeDerivedAllocation, summarizeGoals, summarizeTrajectory, sumAssetValues, trajectoryLines } from '@/lib/utils/goalsSummary';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
 import {
@@ -205,12 +205,13 @@ export function GoalBasedInvestingTab() {
   const verdict = useMemo(() => buildGoalsVerdict({ enabled: isEnabled, overview: isEnabled ? overview : null }), [isEnabled, overview]);
 
   // ─── The phone composition (2026-10-15) ──────────────────────────────────────
-  // No strip: the verdict is whole. Choosing a goal opens the Traiettoria row where
+  // No strip: on a phone the verdict keeps its first group, the others behind «Il perché · gli altri
+  // obiettivi»; from 768 it is whole. Choosing a goal opens the Traiettoria row where
   // it stands — no scroll, no focus move: the list is where the reader is (`reveal` is the cells').
   const hasGoalRows = isEnabled && overview.counts.total > 0;
   const hasDerived = derivedAllocation !== null;
   const sectionSpecs = useMemo(() => resolveGoalsSections({ hasGoals: hasGoalRows, hasDerived }), [hasGoalRows, hasDerived]);
-  const sections = useMobileSections({ route: 'fire-simulations', tab: 'goals', sections: sectionSpecs });
+  const sections = useMobileSections({ route: 'fire-simulations', tab: 'goals', sections: sectionSpecs, restId: GOALS_REST_ID, restOnPhoneOnly: true });
   // At 768 the rows on two columns, on a tablet in landscape the index beside the verdict and THE
   // tile (lib/utils/tabletComposition.ts): those the tab renders, in DOM order — the Traiettoria
   // only with a goal selected and its trajectory read.
@@ -336,7 +337,7 @@ export function GoalBasedInvestingTab() {
   const stageContent = (
     <>
       <div data-stage="verdict" className={cn('pt-1', hasGoals && VERDICT_CELL_CLASS)}>
-        <PageVerdict verdict={verdict} ariaLabel="Verdetto sugli obiettivi" />
+        <PageVerdict verdict={verdict} ariaLabel="Verdetto sugli obiettivi" restCollapse={sections.collapse(GOALS_REST_ID)} />
       </div>
 
       {/* ONE sequence, no `order-*` (The First-Screen Rule). Tablet: Obiettivi on two columns, the closed
@@ -379,7 +380,7 @@ export function GoalBasedInvestingTab() {
                     deadlineTs={selectedRow.goal.targetDate ? new Date(selectedRow.goal.targetDate).getTime() : null}
                     color={trajectory.color}
                     height="100%"
-                    ariaLabel={`Traiettoria di ${trajectory.name}: il valore proiettato al ritmo attuale, la linea tratteggiata orizzontale è il target${trajectory.deadline ? ', quella verticale la scadenza' : ''}.`}
+                    ariaLabel={`Traiettoria di ${trajectory.name}: il valore proiettato al ritmo attuale, la linea tratteggiata orizzontale è il target${trajectoryLines(trajectory).deadline ? ', quella verticale la scadenza' : ''}.`}
                   />
                 ) : null
               }

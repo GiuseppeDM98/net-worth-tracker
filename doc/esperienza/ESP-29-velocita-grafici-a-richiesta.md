@@ -122,7 +122,7 @@ import { useId } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
-import { formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrencyTick, formatEuroTick } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { formatPeriodMonth } from '@/lib/utils/storicoNarrative';
@@ -148,11 +148,10 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
   // One tick per January; with fewer than two years of history Recharts picks its own.
   const januaryTicks = points.filter((p) => p.month === 1).map((p) => p.date);
   const ticks = januaryTicks.length >= 2 ? januaryTicks : undefined;
-  // A narrow range rounds every compact tick to the same «€30k»: below ten thousand euro of span the
-  // ticks print the full amount instead.
+  // Below ten thousand euro of span the ticks are written out («30.250 €»), easier to compare than «30,25k €».
   const values = points.map((p) => p.totalNetWorth);
   const isNarrowRange = values.length > 0 && Math.max(...values) - Math.min(...values) < 10000;
-  const formatTick = (value: number) => (isNarrowRange ? cachedFormatCurrencyEUR(value, true) : formatCurrencyCompact(value));
+  const formatTick = (value: number) => (isNarrowRange ? formatEuroTick(value) : formatCurrencyTick(value));
   const noted = points.filter((point) => point.note || point.monthNote);
 
   return (
@@ -172,7 +171,7 @@ export function EvoluzionePlot({ points, growth }: EvoluzionePlotProps) {
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="date" ticks={ticks} tickFormatter={ticks ? yearOfTick : undefined} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} minTickGap={24} />
-        <YAxis tickFormatter={formatTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={isNarrowRange ? 72 : 56} domain={['auto', 'auto']} />
+        <YAxis tickFormatter={formatTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" domain={['auto', 'auto']} />
         <Tooltip content={<EvolutionTooltip />} cursor={{ stroke: 'var(--foreground)', strokeOpacity: 0.25, strokeWidth: 1 }} />
         <Area
           type="monotone"
@@ -264,7 +263,7 @@ yet: these are the first.
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
 | U1 | `__tests__/rechartsOnDemand.test.ts` (new; `staticRouteTo` of `__tests__/staticImportGraph.ts`, C28) | for every `page.tsx` under `app/` (listed from the disk), `staticRouteTo('recharts', page)` is null | import `EvoluzionePlot` statically in `EvoluzioneTile.tsx` |
-| U2 | `__tests__/evoluzionePlot.test.tsx` (new, `dom`; the door mocked with elements that record their props, and `@/lib/services/chartService` mocked with its `formatCurrencyCompact`, as `__tests__/evoluzioneTileChips.test.ts` does) | 6 points, 2 with a note and 1 with a `monthNote` alone → 6 `ReferenceDot`s, the three `layer="ring"` before the three `layer="note"`, at those months' `date` and `totalNetWorth`, `zIndex` 600 and 601, each `shape` rendering `EvolutionNoteMarker` with that point; `Area` receives `dot={false}`; no note → none | filter `points` with `() => true` |
+| U2 | `__tests__/evoluzionePlot.test.tsx` (new, `dom`; the door mocked with elements that record their props, and `@/lib/services/chartService` mocked, as `__tests__/evoluzioneTileChips.test.ts` does) | 6 points, 2 with a note and 1 with a `monthNote` alone → 6 `ReferenceDot`s, the three `layer="ring"` before the three `layer="note"`, at those months' `date` and `totalNetWorth`, `zIndex` 600 and 601, each `shape` rendering `EvolutionNoteMarker` with that point; `Area` receives `dot={false}`; no note → none | filter `points` with `() => true` |
 | U3 | `__tests__/useOpenedOnce.test.tsx` (unchanged) | unchanged | its own (return `open` alone) |
 | X1 | `e2e/bundle.lazy.spec.ts` (two tests added) | Storico and FIRE: no script at `DOMContentLoaded` carries `recharts-wrapper`; with the chunk held, the first figure is printed and the plot's box has its final height (`boundingBox().height` equal before and after release); released → an `svg.recharts-surface` inside the box, `layout-shift` 0 | import `EvoluzionePlot` statically in the tile (the absence at `DOMContentLoaded` turns red); `PlotPlaceholder` without `h-full` is not a mutation of this test (the box is the tile's) |
 | X2 | `e2e/history.notes-dots.spec.ts` (new) | on the base account (`test@example.com`) the test plants a note on each of its two snapshots through the Admin SDK in `beforeAll` and removes them in `afterAll` (the plant-and-remove pattern, doc/guide/e2e-playwright.md; no seed writes a note): `.evoluzione-note-dot` counts 4 (two per month), hovering `.evoluzione-note-dot circle` (a pass with nothing to draw is an empty group, which Playwright cannot hover) shows its note in the tooltip, and with the notes removed the count is 0; «Dettaglio» opened draws its two bar charts | filter `points` with `() => true` in the plot |

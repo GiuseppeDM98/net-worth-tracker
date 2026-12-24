@@ -464,8 +464,9 @@ export function resolvePensionSections(input: { hasFund: boolean; contributionsE
 /**
  * The strip exists for ONE contributor with a measured return and for nobody else
  * (doc/guide/previdenza.md § Composizione mobile): three cells, one per cause, or none — with two
- * contributors the sentence of the one who lost ground must not end behind a tap, and a return
- * that is not a measure has no first cause to lift. The verdict's cut (`buildPensionVerdict`)
+ * contributors the sentence of the one who lost ground comes first and stays under the title
+ * (`buildPensionVerdict`), the others behind «Il perché», and a return that is not a measure has
+ * no first cause to lift. The verdict's cut (`buildPensionVerdict`)
  * reads the same predicate, so «title only» and the three cells always come together.
  */
 export function hasPensionStrip(blocks: readonly PensionMemberBlock[]): boolean {

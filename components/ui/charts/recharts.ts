@@ -18,6 +18,8 @@
  * WARNING: a chart that imports `'recharts'` directly brings the copies back with no other sign —
  * `perf:budget`'s `libraryCopies` is what goes red. Add a primitive here when a chart needs one.
  */
+import { createElement, type ComponentProps } from 'react';
+import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import {
   Area as RechartsArea,
   AreaChart as RechartsAreaChart,
@@ -45,7 +47,18 @@ export const CartesianGrid = RechartsCartesianGrid;
 export const Cell = RechartsCell;
 export const ComposedChart = RechartsComposedChart;
 export const Legend = RechartsLegend;
-export const Line = RechartsLine;
+/**
+ * A line is animated through a `stroke-dasharray` as long as its path. Under «riduci movimento» Recharts
+ * jumps to the end of that animation instead of dropping it, and keeps the length it measured first: when
+ * the plot then changes size (an axis with `width="auto"`, a phone turned) the curve stops short of its last
+ * points for good (seen on 2026-12-24, 31px of «Andamento risparmio»). With no animation there is no dash.
+ * The query is read with the app's own hook: importing framer-motion here split a chunk every route shares,
+ * and the landing went 1,2 KB gz up.
+ */
+export function Line(props: ComponentProps<typeof RechartsLine>) {
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  return createElement(RechartsLine, prefersReducedMotion ? { ...props, isAnimationActive: false } : props);
+}
 export const LineChart = RechartsLineChart;
 export const ReferenceArea = RechartsReferenceArea;
 export const ReferenceLine = RechartsReferenceLine;

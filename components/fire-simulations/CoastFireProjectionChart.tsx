@@ -28,7 +28,7 @@
  */
 
 import { CoastFIREProjectionPoint } from '@/lib/services/fireService';
-import { formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import type { CoastPace } from '@/lib/utils/coastFireView';
 import { useChartColors } from '@/lib/hooks/useChartColors';
@@ -175,8 +175,8 @@ export function CoastFireProjectionChart({
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.5} />
             <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
             <YAxis
-              width={marginLeft <= 20 ? 70 : 100}
-              tickFormatter={(value) => formatCurrencyCompact(Number(value))}
+              width="auto"
+              tickFormatter={(value) => formatCurrencyTick(Number(value))}
               tick={CHART_TICK_STYLE}
             />
             <Tooltip

@@ -16,10 +16,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-// chartService pulls in the client Firebase SDK; the tile needs only its two formatters.
+// chartService pulls in the client Firebase SDK; the tile needs only its one formatter.
 vi.mock('@/lib/services/chartService', async () => {
   const { formatPercentageIt } = await import('@/lib/utils/formatters');
-  return { formatPercentage: (value: number, decimals = 2) => formatPercentageIt(value, decimals), formatCurrencyCompact: (value: number) => String(value) };
+  return { formatPercentage: (value: number, decimals = 2) => formatPercentageIt(value, decimals) };
 });
 
 import { EvoluzioneTile } from '@/components/history/tiles/EvoluzioneTile';

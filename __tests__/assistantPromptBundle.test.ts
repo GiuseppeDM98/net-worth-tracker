@@ -368,6 +368,59 @@ describe('assistant prompt data block', () => {
       expect(content).toContain('valore proiettato alla scadenza al ritmo attuale: 62.000 €');
     });
 
+    it('should say a deadline has gone by, with no pace beside it', () => {
+      const content = render(
+        makeBundle({
+          goals: {
+            enabled: true,
+            goalDrivenAllocationEnabled: false,
+            items: [{ id: 'goal-5', name: 'Barca', targetAmount: 20000, targetDateIso: '2020-06-30', priority: 'media', currentValue: 12000, verdict: 'offTrack', assignments: [], assumedAnnualReturn: 4, deadlinePassed: true, projectedArrival: { date: { year: 2029, month: 8 }, monthsLate: 110 } }, { id: 'goal-6', name: 'Camper', targetAmount: 20000, targetDateIso: '2020-06-30', priority: 'media', currentValue: 12000, verdict: 'offTrack', assignments: [], deadlinePassed: true, projectedArrival: { date: null, monthsLate: null } }],
+          },
+        })
+      );
+
+      expect(content).toContain('scadenza già passata: nessun versamento mensile può più rispettarla');
+      expect(content).toContain('arrivo al target al ritmo attuale: agosto 2029, 110 mesi dopo la scadenza (proiezione, ipotizzando un rendimento nominale del 4');
+      expect(content).toContain('al ritmo attuale non arriva mai al target');
+      expect(content).not.toContain('versamento mensile necessario');
+    });
+
+    it('should never say a goal is 100% reached while something is missing', () => {
+      const goal = { priority: 'media' as const, targetAmount: 20000, assignments: [] };
+      const content = render(
+        makeBundle({
+          goals: { enabled: true, goalDrivenAllocationEnabled: false, items: [{ ...goal, id: 'a', name: 'Moto', currentValue: 19991 }, { ...goal, id: 'b', name: 'Auto', currentValue: 20000 }] },
+        })
+      );
+
+      expect(content).toContain('valore attuale 19.991 € | target 20.000 € (99,9% raggiunto)');
+      expect(content).toContain('valore attuale 20.000 € | target 20.000 € (100,0% raggiunto)');
+    });
+
+    it('should say one month late in the singular, and nothing of a goal in time', () => {
+      const goal = { priority: 'media' as const, currentValue: 5000, targetAmount: 10000, targetDateIso: '2030-06-30', assignments: [] };
+      const content = render(
+        makeBundle({
+          goals: {
+            enabled: true,
+            goalDrivenAllocationEnabled: false,
+            items: [
+              { ...goal, id: 'a', name: 'Moto', verdict: 'offTrack', projectedArrival: { date: { year: 2030, month: 7 }, monthsLate: 1 } },
+              { ...goal, id: 'b', name: 'Auto', verdict: 'onTrack', projectedArrival: { date: { year: 2030, month: 3 }, monthsLate: null } },
+            ],
+          },
+        })
+      );
+
+      expect(content).toContain('luglio 2030, 1 mese dopo la scadenza (proiezione)');
+      expect(content).toContain('marzo 2030 (proiezione)');
+    });
+
+    it('should tell the model what to say of a deadline gone by, where the two figures are absent', () => {
+      expect(ASSISTANT_SYSTEM_CORE).toContain('Se il blocco dice che la scadenza è già passata, i due valori non ci sono');
+      expect(ASSISTANT_SYSTEM_CORE).toContain('non ricavarlo dividendo quanto manca per il contributo');
+    });
+
     it('should say plainly when no further contribution is needed', () => {
       // Arrange — a zero required pace is a statement, not an amount to print as "0 €".
       const bundle = makeBundle({

@@ -281,6 +281,8 @@ primo avvio (verdetto senza striscia, LA tessera, «Primi passi» aperta) la ten
 
 **I verdetti di Budget, Centri e Dividendi dietro «Il perché»** (2026-12-23, stessa macchina, stesso giorno; 662b56f5 contro il branch), prima / dopo a 390 · 768 · 1024: Budget 155 / 162 · 143 / 142 · 143 / 142, Centri 153 / 152 · 80 / 80 · 103 / 103, Dividendi 163 / 163 · 140 / 140 · 140 / 140 (la sua frase sul fixture sta in 160 caratteri e resta intera). Le altre 54 misure identiche. **Il taglio a tutte le larghezze, provato e scartato** (proprietario): «Il perché» occupa 44 px e a 768 e 1024 la frase intera sta su due o tre righe — sul fixture Budget 143 → 167, Centri 80 → 102 a 768 e 103 → 102 a 1024, Dividendi 140 → 162; su cinque account inventati quasi sempre da +21 a +44.
 
+**I verdetti di Obiettivi e Previdenza dietro «Il perché»** (2026-12-24, stessa macchina, stesso giorno; a9370048 contro il branch): 504 valori su 504 identici, quindi nessun `--tighten`; prima e dopo a 390 · 768 · 1024 Obiettivi 80 · 58 · 58, Previdenza 206 · 202 · 202. Il fixture ha UN obiettivo, che non si taglia, e UN contribuente misurato, il cui taglio al solo titolo c'era già: il taglio nuovo si è misurato sulle fotografie a 390, dove il verdetto scende di 23 px con cinque obiettivi, con tre in ritardo e con due contribuenti, di 90 con tre contribuenti. Da 768 la frase resta intera: a 768 e a 1024 tre e quattro righe con cinque obiettivi o con due contribuenti, quattro e sei con tre contribuenti.
+
 ## Registro delle voci allargate (`raisedBy`)
 
 Una voce di `perf/mobile-budget.json` si allarga solo a mano, con l'OK del proprietario, e porta la ragione nel suo

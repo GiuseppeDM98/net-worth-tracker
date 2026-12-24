@@ -18,7 +18,8 @@
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { prepareMonthlyLaborMetricsData } from '@/lib/services/chartService';
-import { formatCurrency, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -60,7 +61,7 @@ export default function LaborMetricsChart({ data, isMobile }: LaborMetricsChartP
           >
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
             <XAxis dataKey="tick" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isMobile ? 40 : 24} />
-            <YAxis tickFormatter={(v: number) => formatCurrencyCompact(v)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={52} />
+            <YAxis tickFormatter={(v: number) => formatCurrencyTick(v)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
             <Tooltip
               formatter={(value) => (typeof value === 'number' ? formatCurrency(value) : '—')}
               labelFormatter={(_, payload) => payload?.[0]?.payload?.period ?? ''}
