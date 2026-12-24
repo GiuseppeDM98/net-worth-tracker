@@ -14,7 +14,8 @@
 import { useMemo } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { PercentilesData } from '@/types/assets';
-import { formatCurrency, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 
@@ -97,7 +98,7 @@ export function MonteCarloFanChart({ percentiles, startCalendarYear, unlockCalen
       <ComposedChart data={rows} margin={{ left: 4, right: 8, top: 8, bottom: 4 }} role="img" aria-label={ariaLabel} accessibilityLayer={false}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
-        <YAxis width={64} tickFormatter={(value) => formatCurrencyCompact(Number(value))} tick={CHART_TICK_STYLE} />
+        <YAxis width="auto" tickFormatter={(value) => formatCurrencyTick(Number(value))} tick={CHART_TICK_STYLE} />
         <Tooltip content={FanTooltip} />
         <Area dataKey="band1090" name="10°–90° percentile" stroke="none" fill={fanColor} fillOpacity={0.1} isAnimationActive={false} activeDot={false} />
         <Area dataKey="band2575" name="25°–75° percentile" stroke="none" fill={fanColor} fillOpacity={0.18} isAnimationActive={false} activeDot={false} />

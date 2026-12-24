@@ -31,7 +31,8 @@ import {
 } from '@/components/ui/charts/recharts';
 import type { AccumulationSimulationResult } from '@/lib/services/monteCarloService';
 import type { FanVerdict } from '@/lib/utils/fireSummary';
-import { formatCurrency, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { SeriesLegend } from '@/components/ui/series-legend';
@@ -173,8 +174,8 @@ export function FireFanChart({ result, startCalendarYear, verdict, height }: Fir
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
         <YAxis
-          width={70}
-          tickFormatter={(value) => formatCurrencyCompact(Number(value))}
+          width="auto"
+          tickFormatter={(value) => formatCurrencyTick(Number(value))}
           tick={CHART_TICK_STYLE}
         />
         <Tooltip content={FanChartTooltip} />

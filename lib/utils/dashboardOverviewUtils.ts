@@ -36,6 +36,7 @@ import {
 } from '@/lib/utils/marketEffect';
 import { appliedBalanceEffectsOf, balanceEffectsOf } from '@/lib/utils/cashSettlement';
 import { getItalyDateIso, isItalyDayAfter } from '@/lib/utils/dateHelpers';
+import { roundToCents } from '@/lib/utils/cents';
 import type { PensionContribution } from '@/types/pension';
 import type { AssetTransaction } from '@/types/assetTransactions';
 
@@ -432,6 +433,7 @@ export function rankGoalProgress(
         // A property net of its loans, as every goal reader values it (lib/utils/goalAssetValue.ts).
         currentValue += goalAssetValueOf(asset, assets) * assignmentFraction(assignment, asset);
       }
+      currentValue = roundToCents(currentValue);
       const progressPercentage = (currentValue / goal.targetAmount!) * 100;
       return { goal, currentValue, progressPercentage };
     })
@@ -449,7 +451,9 @@ export function rankGoalProgress(
     goalColor: goal.color,
     currentValue,
     targetAmount: goal.targetAmount!,
-    progressPercentage,
+    // Every candidate still misses something: 99,9% must not print as «100%» (the server caps it, so the
+    // tile, which the landing loads too, only rounds).
+    progressPercentage: Math.min(progressPercentage, 99),
   }));
 }
 

@@ -23,6 +23,7 @@ import { TRADE_PROPOSAL_LANGUAGE, TRADE_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/
 import { ASSET_PROPOSAL_LANGUAGE, ASSET_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/assetProposalBlock';
 import { LAST_DAY_OF_MONTH, MAX_RECURRENCE_OCCURRENCES } from '@/lib/utils/recurrenceDates';
 import { GoalVerdict } from '@/lib/utils/goalTrajectory';
+import { MONTH_NAMES } from '@/lib/constants/months';
 import { ASSET_CLASS_LABELS, ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
 import {
   HOLDING_ROLE_LABELS,
@@ -212,7 +213,9 @@ function formatGoalsSection(goals: (AssistantMonthContextBundle['goals'] & { cov
     const parts: string[] = [`valore attuale ${eur(goal.currentValue)}`];
 
     if (goal.targetAmount != null) {
-      const progress = goal.targetAmount > 0 ? (goal.currentValue / goal.targetAmount) * 100 : 0;
+      // Never «100,0% raggiunto» while something is missing, as the page (`wholeProgressPct`): one decimal here.
+      const reachedPct = goal.targetAmount > 0 ? (goal.currentValue / goal.targetAmount) * 100 : 0;
+      const progress = reachedPct < 100 ? Math.min(99.9, reachedPct) : reachedPct;
       parts.push(`target ${eur(goal.targetAmount)} (${share(progress)} raggiunto)`);
     } else {
       parts.push('nessun importo target (obiettivo aperto)');
@@ -229,6 +232,20 @@ function formatGoalsSection(goals: (AssistantMonthContextBundle['goals'] & { cov
 
     if (goal.verdict) {
       lines.push(`  › stato: ${GOAL_VERDICT_PROMPT_LABELS[goal.verdict]}`);
+    }
+
+    if (goal.deadlinePassed) lines.push('  › scadenza già passata: nessun versamento mensile può più rispettarla');
+
+    // A projection as the pace below is, with the same return printed beside it.
+    if (goal.projectedArrival) {
+      const { date, monthsLate } = goal.projectedArrival;
+      const assumption = goal.assumedAnnualReturn != null ? ` (proiezione, ipotizzando un rendimento nominale del ${share(goal.assumedAnnualReturn)} annuo)` : ' (proiezione)';
+      const late = monthsLate !== null ? `, ${monthsLate} ${monthsLate === 1 ? 'mese' : 'mesi'} dopo la scadenza` : '';
+      lines.push(
+        date === null
+          ? '  › al ritmo attuale non arriva mai al target'
+          : `  › arrivo al target al ritmo attuale: ${MONTH_NAMES[date.month - 1].toLowerCase()} ${date.year}${late}${assumption}`
+      );
     }
 
     // The required pace, stated as a projection and never as a measurement — the
@@ -856,7 +873,7 @@ export const ASSISTANT_SYSTEM_CORE = [
   '# Obiettivi di investimento (Goal-Based Investing), quando i dati li includono',
   "Quando il messaggio contiene un blocco OBIETTIVI DI INVESTIMENTO, quello elenca gli obiettivi che l'utente ha configurato nella pagina FIRE e Simulazioni: nome, importo target, scadenza, valore già assegnato, contributo mensile pianificato, allocazione consigliata e stato della traiettoria. Sono una cosa diversa dagli obiettivi della memoria persistente: questi hanno numeri e una quota di portafoglio assegnata, quelli sono frasi che l'utente ti ha detto.",
   "L'elenco è ESAUSTIVO. Se il blocco dice che la funzionalità non è attiva, dillo come tale — è una funzionalità opzionale che l'utente non usa, non un dato che ti manca.",
-  "Quando un obiettivo è in ritardo, cita il versamento mensile necessario e il valore proiettato alla scadenza che trovi nel blocco: sono già calcolati con la matematica dell'annualità sull'ipotesi di rendimento indicata lì. Non ricavarli moltiplicando contributo per mesi — quel conto ignora i rendimenti e dà un numero più pessimista del vero. Presentali per quello che sono, proiezioni basate su un rendimento ipotizzato, non misure.",
+  "Quando un obiettivo è in ritardo, cita il versamento mensile necessario e il valore proiettato alla scadenza che trovi nel blocco: sono già calcolati con la matematica dell'annualità sull'ipotesi di rendimento indicata lì. Non ricavarli moltiplicando contributo per mesi — quel conto ignora i rendimenti e dà un numero più pessimista del vero. Presentali per quello che sono, proiezioni basate su un rendimento ipotizzato, non misure. Se il blocco dice che la scadenza è già passata, i due valori non ci sono: di' che la scadenza è passata e quanto manca al target, senza calcolare un versamento per rispettarla. Per dire quando un obiettivo arriva al target, o di quanti mesi è in ritardo, cita la riga dell'arrivo se il blocco la riporta: non ricavarlo dividendo quanto manca per il contributo.",
   "Quando consigli un'allocazione per un obiettivo, ragiona su orizzonte temporale e priorità: più la scadenza è vicina, più la quota di strumenti volatili va ridotta a favore di obbligazioni e liquidità; un obiettivo senza scadenza e a bassa priorità tollera molto più rischio. Motiva sempre la proposta con la scadenza e la priorità di QUELL'obiettivo, non con massime generali.",
   '',
   '## Proporre la creazione o la modifica di un obiettivo',

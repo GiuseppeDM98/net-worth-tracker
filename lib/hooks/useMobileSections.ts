@@ -96,8 +96,8 @@ export interface UseMobileSectionsOptions {
   restId?: string;
   /**
    * The verdict is cut below `tablet:` only: from 768 `collapse(restId)` is `undefined` and the
-   * sentence is whole, two or three lines that «Il perché» would not shorten (owner, 2026-12-23: Budget,
-   * Dividendi, Centri di Costo). The rows are closed on a tablet as everywhere.
+   * sentence is whole, a few lines that «Il perché» would hardly shorten (owner, 2026-12-23). The rows
+   * are closed on a tablet as everywhere.
    */
   restOnPhoneOnly?: boolean;
 }

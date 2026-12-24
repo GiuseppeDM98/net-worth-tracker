@@ -20,6 +20,7 @@ import type { Asset, AssetClass } from '@/types/assets';
 import type { GoalAssetAssignment, GoalPriority, InvestmentGoal } from '@/types/goals';
 import { assignmentFraction, calculateGoalProgress, deriveTargetAllocationFromGoals, goalAssetValueOf } from '@/lib/utils/goalMath';
 import { isGoalAsset } from '@/lib/utils/goalAssetValue';
+import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { sliceBase, sliceUnit, sliceUnitLabel } from '@/lib/utils/assetSlice';
 import {
   buildGoalProjectionSeries,
@@ -46,6 +47,9 @@ export const GOALS_SECTION_IDS = {
   assegnazioni: 'goals-assegnazioni',
 } as const;
 
+/** The verdict's «Il perché» on the Obiettivi tab (its own id: the FIRE tabs share one page). */
+export const GOALS_REST_ID = 'obv-perche';
+
 // ─── Dates ────────────────────────────────────────────────────────────────────
 
 /** A calendar month: the grain of a deadline and of a projected arrival. `month` is 1-12. */
@@ -63,9 +67,10 @@ export function goalDateFromIso(iso: string): GoalDate | null {
   return { year: Number(match[1]), month };
 }
 
-/** The calendar month of a projected date (local time, like the projection that produced it). */
+/** The calendar month of a projected date, on the Italian clock: the page and the server's Assistente say the same month. */
 export function goalDateFromDate(date: Date): GoalDate {
-  return { year: date.getFullYear(), month: date.getMonth() + 1 };
+  const { month, year } = getItalyMonthYear(date);
+  return { year, month };
 }
 
 // ─── Every goal as one line (the Obiettivi tile) ─────────────────────────────
@@ -105,6 +110,8 @@ export interface GoalCounts {
   noTarget: number;
   /** Goals with a target AND a deadline, not yet reached — the only ones a verdict can judge. */
   dated: number;
+  /** The dated goals whose deadline is still ahead — the only ones a monthly pace can bring in time. */
+  paced: number;
 }
 
 export interface GoalsOverview {
@@ -115,7 +122,7 @@ export interface GoalsOverview {
   allocatedTotal: number;
   /** `allocatedTotal` as a share of the portfolio, null when the portfolio is worth nothing. */
   allocatedShare: number | null;
-  /** Over the dated goals: the pace their deadlines require, and the pace planned today. */
+  /** Over the `paced` goals: the pace their deadlines require, and the pace planned today. */
   requiredMonthlyTotal: number;
   plannedMonthlyTotal: number;
 }
@@ -152,6 +159,9 @@ export function summarizeGoals(rows: GoalRow[], portfolioTotal: number): GoalsOv
   const goals = sortGoalRowsByUrgency(rows).map(toGoalLine);
   const count = (verdict: GoalVerdict) => goals.filter((g) => g.verdict === verdict).length;
   const dated = goals.filter(isDated);
+  // Past its deadline a goal has no pace: the annuity over zero months is the whole gap in one instalment
+  // (seen on 2026-12-24, «servono 7960 € al mese» for a deadline six months gone).
+  const paced = dated.filter((g) => (g.monthsToDeadline ?? 0) > 0);
   const allocatedTotal = goals.reduce((sum, g) => sum + g.currentValue, 0);
 
   return {
@@ -165,11 +175,12 @@ export function summarizeGoals(rows: GoalRow[], portfolioTotal: number): GoalsOv
       noDeadline: count('noDeadline'),
       noTarget: count('noTarget'),
       dated: dated.length,
+      paced: paced.length,
     },
     allocatedTotal,
     allocatedShare: portfolioTotal > 0 ? (allocatedTotal / portfolioTotal) * 100 : null,
-    requiredMonthlyTotal: dated.reduce((sum, g) => sum + (g.requiredMonthly ?? 0), 0),
-    plannedMonthlyTotal: dated.reduce((sum, g) => sum + g.plannedMonthly, 0),
+    requiredMonthlyTotal: paced.reduce((sum, g) => sum + (g.requiredMonthly ?? 0), 0),
+    plannedMonthlyTotal: paced.reduce((sum, g) => sum + g.plannedMonthly, 0),
   };
 }
 
@@ -207,6 +218,16 @@ export interface TrajectoryView {
   allocation: TrajectoryAllocationShare[];
   /** The glide path the chart draws, empty without a target. */
   series: GoalProjectionPoint[];
+}
+
+/**
+ * The dashed lines the Traiettoria's chart draws, so its words name no other: none without a chart (an
+ * open goal), no vertical one when the deadline has passed or falls past the projected months.
+ */
+export function trajectoryLines({ series, deadline, monthsToDeadline }: Pick<TrajectoryView, 'series' | 'deadline' | 'monthsToDeadline'>): { target: boolean; deadline: boolean } {
+  const drawn = series.length >= 2;
+  const months = monthsToDeadline ?? 0;
+  return { target: drawn, deadline: drawn && deadline !== null && months > 0 && months <= series[series.length - 1].monthIndex };
 }
 
 /** What the Traiettoria tile shows of one goal, with the series its chart draws. */
@@ -267,7 +288,7 @@ export interface MilestoneEntry {
   /** The projected arrival, null when reached or never. */
   date: GoalDate | null;
   deadline: GoalDate | null;
-  /** How many months after its deadline the goal lands, null when in time or undated. */
+  /** The calendar months between the deadline and the arrival, as the tile prints the two; null when in time or undated. */
   monthsPastDeadline: number | null;
 }
 
@@ -296,9 +317,13 @@ export function buildMilestones(rows: GoalRow[]): MilestoneEntry[] {
     .filter((r) => r.trajectory.projectedDate !== null && r.trajectory.monthsToTarget !== null)
     .sort((a, b) => a.trajectory.monthsToTarget! - b.trajectory.monthsToTarget!)
     .map((r) => {
-      const { monthsToTarget, monthsToDeadline } = r.trajectory;
-      const late = monthsToDeadline !== null && monthsToTarget! > monthsToDeadline ? monthsToTarget! - monthsToDeadline : null;
-      return entry(r, 'dated', goalDateFromDate(r.trajectory.projectedDate!), late);
+      const date = goalDateFromDate(r.trajectory.projectedDate!);
+      const deadline = r.goal.targetDate ? goalDateFromIso(r.goal.targetDate) : null;
+      // From one printed month to the other, never `monthsToTarget − monthsToDeadline`: a deadline gone by
+      // is 0 months away, so that difference counted the lateness from today (32 months for 38). The verdict
+      // decides WHETHER it is late: its month is rounded up, and an arrival some days past is in time.
+      const months = deadline ? (date.year - deadline.year) * 12 + date.month - deadline.month : 0;
+      return entry(r, 'dated', date, r.trajectory.verdict === 'offTrack' && months > 0 ? months : null);
     });
 
   const never = pending.filter((r) => r.trajectory.projectedDate === null).map((r) => entry(r, 'never', null, null));

@@ -211,7 +211,7 @@ in doc/guide/assistente-contesto.md (split on 2026-12-17).
 - **Carry the trajectory numbers, don't make the model compute them**: `requiredMonthlyContribution` and
   `projectedValueAtDeadline` ship with `assumedAnnualReturn` and are labelled **projections** — a required pace without
   its return assumption cannot be audited, and a model without them multiplies contribution × months, ignoring
-  compounding. Present only for goals with BOTH a target and a deadline; absent otherwise, never zero.
+  compounding. Present only for goals with BOTH a target and a deadline still ahead; absent otherwise, never zero. A deadline gone by travels as `deadlinePassed`. Every goal with a target not yet reached carries `projectedArrival`, the month and the months late the page prints (`buildMilestones`; 2026-12-24: without it the model divided the gap by the instalment, no return counted).
 - **THE PROPOSAL PROTOCOL: the AI never writes.** (The one exception, outside the Assistente: the month's note, written
   unasked into its own labelled store, doc/guide/nota-ai.md.) It emits ONE fenced ```goal-proposal block of pure JSON; the write
   happens only on the user's Conferma, through `POST /api/goals` — or, since 2026-10-20, `PATCH /api/goals` when the

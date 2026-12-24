@@ -52,7 +52,8 @@ function carriesNewFigure(lead: Narrative, strip: readonly StripFigure[]): boole
   });
 }
 
-function plainLength(narrative: Narrative): number {
+/** How many characters a sentence prints: what `LEAD_MAX_CHARS` is compared with. */
+export function plainLength(narrative: Narrative): number {
   return narrativeToText(narrative).trim().length;
 }
 
@@ -75,7 +76,7 @@ export function composeClosedVerdict(verdict: PageVerdictModel, strip: readonly 
 
 /**
  * The cut of a page with no strip, dropped while the whole paragraph fits `LEAD_MAX_CHARS`: there
- * «Il perché» takes 44px to hide a line or two (owner, 2026-12-23: Dividendi and Centri di Costo).
+ * «Il perché» takes 44px to hide a line or two (owner, 2026-12-23).
  * Called by the builder, on the model it has already cut.
  */
 export function cutOnlyWhenLong(verdict: PageVerdictModel): PageVerdictModel {

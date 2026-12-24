@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { GoalLine } from '@/lib/utils/goalsSummary';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { wholeProgressPct } from '@/lib/utils/goalProgress';
 import { cn } from '@/lib/utils';
 import { Tile } from '@/components/ui/tile';
 import { NarrativeText } from '@/components/ui/narrative-text';
@@ -45,7 +46,7 @@ function GoalRow({ row, featured, selected, onSelect }: { row: ObiettiviRow; fea
   const { line } = row;
   const verdict = VERDICT_META[line.verdict];
   const progress = line.progressPct !== null ? Math.min(100, Math.max(0, line.progressPct)) : null;
-  const figure = line.progressPct !== null ? `${Math.round(line.progressPct)}%` : cachedFormatCurrencyEUR(line.currentValue, true);
+  const figure = line.progressPct !== null ? `${wholeProgressPct(line.progressPct)}%` : cachedFormatCurrencyEUR(line.currentValue, true);
 
   return (
     <li>
@@ -75,7 +76,7 @@ function GoalRow({ row, featured, selected, onSelect }: { row: ObiettiviRow; fea
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(progress)}
+            aria-valuenow={wholeProgressPct(progress)}
             aria-label={`Avanzamento ${line.name}`}
           >
             <span className={cn('block h-full', COSTUME_PILL_RADIUS_CLASS)} style={{ width: `${progress}%`, background: line.color }} />

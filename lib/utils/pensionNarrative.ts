@@ -27,6 +27,7 @@ import type { RowAnswerMap } from '@/components/ui/row-answers';
 import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
+import { cutOnlyWhenLong } from '@/lib/utils/closedVerdict';
 import type { PensionContributionNature } from '@/types/pension';
 import { ALREADY_IN_VALUE_LABEL } from '@/lib/utils/pensionContributionForm';
 import { hasPensionStrip, PENSION_SECTION_IDS, type FundTodaySummary, type LedgerRow, type LedgerSummary, type PensionMemberBlock, type VersatoSummary } from '@/lib/utils/pensionSummary';
@@ -173,9 +174,25 @@ function resolveHeadline(blocks: PensionMemberBlock[]): { headline: string; tone
   };
 }
 
+/** A block whose measured return is below zero: the fund the headline says «ha perso terreno». */
+function lostGround(block: PensionMemberBlock): boolean {
+  return block.returnState === 'measured' && (block.return?.twr ?? 0) < 0;
+}
+
 /**
- * «Il fondo sta lavorando?» — three causes as three numbers, one sentence per contributor. The
- * market clause is the TWR on the block's trusted window, or the reason it is not a measure; the
+ * The order of the contributors' sentences: a phone keeps the FIRST under the title, so it is the one the
+ * headline is about. The funds that lost ground first (owner, 2026-12-05), the others in the household's
+ * order; with none in the red the measured ones before those whose return is not a measure, or «I fondi
+ * stanno lavorando.» would open on a fund that cannot say it (owner, 2026-12-24).
+ */
+function orderBlocks(blocks: PensionMemberBlock[]): PensionMemberBlock[] {
+  const leads = blocks.some(lostGround) ? lostGround : (block: PensionMemberBlock) => block.returnState === 'measured';
+  return [...blocks.filter(leads), ...blocks.filter((block) => !leads(block))];
+}
+
+/**
+ * «Il fondo sta lavorando?» — three causes as three numbers, one sentence per contributor, in
+ * the order of `orderBlocks`. The market clause is the TWR on the block's trusted window, or the reason it is not a measure; the
  * employer's share and the IRPEF saving are read on the axis year and dropped when nothing is
  * behind them (no employer contribution, no RAL).
  */
@@ -189,17 +206,21 @@ export function buildPensionVerdict({ blocks, taxYear, currentYear }: PensionVer
   }
 
   const { headline, tone } = resolveHeadline(blocks);
-  const sentence: Narrative = [];
-  blocks.forEach((block, index) => {
-    if (index > 0) sentence.push(prose(' '));
-    sentence.push(...blockSentence(block, taxYear, currentYear));
-  });
+  const ordered = orderBlocks(blocks);
+  const sentences = ordered.map((block) => blockSentence(block, taxYear, currentYear));
+  const sentence: Narrative = sentences.flatMap((part, index) => (index > 0 ? [prose(' '), ...part] : part));
+
   // With ONE contributor measured the strip prints the three causes, and the sentence would print
-  // them again: «title only» on a phone (The Binding-Clause Rule, `leadLength: 0`), the sentence whole
-  // behind «Il perché», where it may repeat the cells (The Lifted-Figure Rule). With two or more, or a return
-  // that is not a measure, there is no strip and nothing is cut.
+  // them again: «title only» on a phone (The Binding-Clause Rule, `leadLength: 0`), the sentence
+  // whole behind «Il perché», where it may repeat the cells (The Lifted-Figure Rule).
   if (hasPensionStrip(blocks)) return { headline, tone, sentence, leadLength: 0, restLabel: 'le tre cause' };
-  return { headline, tone, sentence };
+  // One contributor whose return is not a measure: one sentence, nothing to cut.
+  if (ordered.length === 1) return { headline, tone, sentence };
+  // Two or more: the first contributor's sentence, the others behind «Il perché». Never by name: «Il
+  // perché · il fondo di Mario» read as Mario's fault (owner, 2026-12-24).
+  const behind = ordered.slice(1);
+  const restLabel = behind.length === 1 && behind[0].fundIds.length <= 1 ? "l'altro fondo" : 'gli altri fondi';
+  return cutOnlyWhenLong({ headline, tone, sentence, leadLength: sentences[0].length, restLabel });
 }
 
 // ─── The rows below `desktop:` ─────────────────────────────────────────────────

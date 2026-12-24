@@ -9,7 +9,8 @@
  */
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from '@/components/ui/charts/recharts';
-import { formatCurrency as formatCurrencyWithCents, formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrency as formatCurrencyWithCents } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 
@@ -55,7 +56,7 @@ export function MensileBarChart({
     <ResponsiveContainer width="100%" height={height}>
       <BarChart
         data={data}
-        margin={{ top: 4, right: 4, left: -16, bottom: 0 }}
+        margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
         barCategoryGap="20%"
         barGap={2}
         role="img"
@@ -64,7 +65,7 @@ export function MensileBarChart({
       >
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="month" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={formatCurrencyCompact} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
+        <YAxis width="auto" tickFormatter={formatCurrencyTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
         <Tooltip
           formatter={(value, name) => [formatCurrencyWithCents(Number(value ?? 0)), name === 'current' ? currentYear.toString() : comparisonYear.toString()]}
           contentStyle={TOOLTIP_CONTENT_STYLE}
@@ -89,14 +90,14 @@ export function HistoryBarChart({ data, colors, height }: { data: Array<{ year: 
     <ResponsiveContainer width="100%" height={height}>
       <BarChart
         data={data}
-        margin={{ top: 4, right: 4, left: -16, bottom: 0 }}
+        margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
         role="img"
         accessibilityLayer={false}
         aria-label={`Spese per anno. ${data.map((d) => `${d.year}: ${formatCurrency(d.spese)}`).join('; ')}`}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="year" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={formatCurrencyCompact} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
+        <YAxis width="auto" tickFormatter={formatCurrencyTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
         <Tooltip
           formatter={(value) => [formatCurrencyWithCents(Number(value ?? 0)), 'Spese']}
           contentStyle={TOOLTIP_CONTENT_STYLE}

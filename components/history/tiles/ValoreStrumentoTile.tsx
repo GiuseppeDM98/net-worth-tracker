@@ -31,7 +31,8 @@ import { describeEmptySelection, describePreviousMonthShort } from '@/lib/utils/
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { isFlowDominated, type MonthAssetBreakdown, type MonthAssetRow, type SelectedAssetTrendPoint, type SelectionSummary, type SnapshotMonthOption } from '@/lib/utils/snapshotAssetBreakdown';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { formatCurrency, formatCurrencyCompact, formatNumber, formatPercentage } from '@/lib/services/chartService';
+import { formatCurrency, formatNumber, formatPercentage } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { Tile, TILE_SUB_EYEBROW_CLASS, type TileCollapse } from '@/components/ui/tile';
@@ -343,7 +344,7 @@ export function ValoreStrumentoTile({
             <LineChart data={trend} margin={{ top: 8, right: 24, left: 0, bottom: 0 }} role="img" aria-label={`Andamento del valore degli strumenti selezionati, da ${trend[0].label} a ${trend[trend.length - 1].label}: da ${cachedFormatCurrencyEUR(trend[0].total, true)} a ${cachedFormatCurrencyEUR(trend[trend.length - 1].total, true)}.`} accessibilityLayer={false}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="key" tickFormatter={shortTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={32} />
-              <YAxis tickFormatter={(value: number) => formatCurrencyCompact(value)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={52} domain={[(dataMin: number) => Math.min(0, dataMin), 'auto']} />
+              <YAxis tickFormatter={(value: number) => formatCurrencyTick(value)} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" domain={[(dataMin: number) => Math.min(0, dataMin), 'auto']} />
               <Tooltip content={<TrendTooltip />} cursor={{ stroke: 'var(--foreground)', strokeOpacity: 0.25, strokeWidth: 1 }} />
               <Line type="monotone" dataKey="total" name="Selezione" stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 1.5, stroke: 'var(--foreground)', fill: 'var(--chart-1)' }} isAnimationActive={!prefersReducedMotion} animationDuration={600} animationEasing="ease-out" />
             </LineChart>

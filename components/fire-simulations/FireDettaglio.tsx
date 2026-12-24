@@ -23,7 +23,8 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import type { HistoricalFIRERunwayPoint, HistoricalFIRERunwaySummary, MonthlyFIREData } from '@/lib/services/fireService';
 import type { Narrative } from '@/lib/utils/narrative';
 import { CASHFLOW_CHART_READING, EXPLAINER_READING } from '@/lib/utils/fireNarrative';
-import { formatCurrencyCompact, formatPercentage } from '@/lib/services/chartService';
+import { formatPercentage } from '@/lib/services/chartService';
+import { formatCurrencyTick, formatTickNumber } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { fmtCurrency } from '@/lib/utils/chartUtils';
 import { useChartColors } from '@/lib/hooks/useChartColors';
@@ -158,19 +159,20 @@ export function FireDettaglio({ description, loading, runwayData, runwaySummary,
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart
                           data={runwayData}
-                          margin={{ left: 0, right: 8, bottom: 4 }}
+                          margin={{ left: 0, right: 28, bottom: 4 }}
                           role="img"
                           aria-label="Runway FIRE storica: anni di spese coperti dal patrimonio FIRE totale e dai soli asset liquidi, mese per mese, con la linea tratteggiata dell'obiettivo"
                           accessibilityLayer={false}
                         >
                           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                           <XAxis dataKey="monthLabel" tick={CHART_TICK_STYLE} tickMargin={6} />
-                          <YAxis width={44} tickFormatter={(value) => `${Number(value).toFixed(0)}a`} tick={CHART_TICK_STYLE} />
+                          <YAxis width={44} tickFormatter={(value) => `${formatTickNumber(Number(value))}a`} tick={CHART_TICK_STYLE} />
                           <Tooltip content={RunwayTooltip} />
                           {/* A reference line, not a series: neutral ink, dashed (doc/guide/grafici.md § Recharts). */}
                           {runwaySummary.targetYearsOfExpenses !== null && (
                             <ReferenceLine
                               y={runwaySummary.targetYearsOfExpenses}
+                              ifOverflow="extendDomain"
                               stroke="var(--muted-foreground)"
                               strokeWidth={1.5}
                               strokeDasharray="6 4"
@@ -197,14 +199,14 @@ export function FireDettaglio({ description, loading, runwayData, runwaySummary,
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart
                         data={chartData}
-                        margin={{ left: 0, right: 8, bottom: 4 }}
+                        margin={{ left: 0, right: 28, bottom: 4 }}
                         role="img"
                         aria-label="Entrate, uscite e reddito passivo mensile, mese per mese dagli snapshot"
                         accessibilityLayer={false}
                       >
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                         <XAxis dataKey="monthLabel" tick={CHART_TICK_STYLE} tickMargin={6} />
-                        <YAxis width={56} tickFormatter={(value) => formatCurrencyCompact(Number(value))} tick={CHART_TICK_STYLE} />
+                        <YAxis width="auto" tickFormatter={(value) => formatCurrencyTick(Number(value))} tick={CHART_TICK_STYLE} />
                         <Tooltip formatter={fmtCurrency} contentStyle={TOOLTIP_CONTENT_STYLE} labelStyle={TOOLTIP_LABEL_STYLE} itemStyle={TOOLTIP_ITEM_STYLE} />
                         <Line type="monotone" dataKey="income" stroke={chartColors[1]} strokeWidth={2} name="Entrate" dot={false} animationDuration={800} animationEasing="ease-out" />
                         <Line type="monotone" dataKey="expenses" stroke={chartColors[4]} strokeWidth={2} name="Uscite" dot={false} animationDuration={800} animationEasing="ease-out" />

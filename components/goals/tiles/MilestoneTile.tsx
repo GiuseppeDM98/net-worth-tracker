@@ -37,7 +37,7 @@ export function MilestoneTile({ reading, aside, rows, footer, collapse, asideWhe
   return (
     <Tile eyebrow="Milestone" aside={aside} asideWhenClosed={asideWhenClosed} reading={reading} ariaLabel="Milestone" className={className} collapse={collapse}>
       {rows.length > 0 && (
-        <ol className="mt-3.5 flex flex-col" aria-label="Ordine di raggiungimento">
+        <ol className="mt-3.5 flex flex-col pb-3.5" aria-label="Ordine di raggiungimento">
           {rows.map(({ entry, note }, index) => {
             const last = index === rows.length - 1;
             return (

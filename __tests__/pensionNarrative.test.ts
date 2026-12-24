@@ -23,8 +23,9 @@ import {
   formatMonthKey,
   PENSION_CLOSED_ASIDES,
 } from '@/lib/utils/pensionNarrative';
-import { PENSION_SECTION_IDS } from '@/lib/utils/pensionSummary';
-import { narrativeToText, type Narrative } from '@/lib/utils/narrative';
+import { PENSION_SECTION_IDS, selectPensionStrip } from '@/lib/utils/pensionSummary';
+import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { narrativeToText, splitVerdict, type Narrative } from '@/lib/utils/narrative';
 import type {
   FundTodaySummary,
   LedgerRow,
@@ -190,7 +191,7 @@ describe('buildPensionVerdict', () => {
     expect(plain(onePoint.sentence)).toContain('il rendimento non è ancora misurabile: serve un secondo mese di valori dopo agosto 2026');
   });
 
-  it('gives every member a sentence and judges across them', () => {
+  it('gives every member a sentence, the fund that lost ground first, and judges across them', () => {
     const anna: PensionMemberBlock = {
       ...MARIO,
       key: 'm2',
@@ -206,8 +207,8 @@ describe('buildPensionVerdict', () => {
     expect(verdict.headline).toBe('Un fondo su due ha perso terreno.');
     expect(verdict.tone).toBe('warning');
     expect(plain(verdict.sentence)).toBe(
-      'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96%, nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €. ' +
-        'I fondi di Anna valgono 12.000 €: da novembre 2025 il mercato ha reso −1,20% e nel 2026 il fisco restituisce circa 120 €.'
+      'I fondi di Anna valgono 12.000 €: da novembre 2025 il mercato ha reso −1,20% e nel 2026 il fisco restituisce circa 120 €. ' +
+        'Il fondo di Mario vale 31.450 €: da novembre 2025 il mercato ha reso +7,96%, nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €.'
     );
 
     const bothDown = buildPensionVerdict({ blocks: [{ ...MARIO, return: { ...RETURN, twr: -0.5 } }, anna], taxYear: 2026, currentYear: 2026 });
@@ -460,12 +461,86 @@ describe('buildPensionVerdict — title only with one measured contributor (the 
     expect(verdict.restLabel).toBe('le tre cause');
   });
 
-  it('keeps the whole sentence with two contributors or a return that is not a measure', () => {
-    const two = buildPensionVerdict({ blocks: [MARIO, { ...MARIO, key: 'm2', name: 'Anna' }], taxYear: 2026, currentYear: 2026 });
-    expect(two.leadLength).toBeUndefined();
-    expect(two.restLabel).toBeUndefined();
+  it('keeps the whole sentence with a return that is not a measure', () => {
     const suspicious = buildPensionVerdict({ blocks: [{ ...MARIO, returnState: 'suspicious' }], taxYear: 2026, currentYear: 2026 });
     expect(suspicious.leadLength).toBeUndefined();
+  });
+});
+
+// Two contributors or more have no strip: a phone keeps ONE contributor's sentence, the fund that lost ground when one
+// did (owner, 2026-12-05). Seen red with every block sorted by return (the third before the first), and with no sort.
+describe('buildPensionVerdict — one sentence under the title with two contributors or more', () => {
+  const block = (name: string, twr: number, extra: Partial<PensionMemberBlock> = {}): PensionMemberBlock => ({ ...MARIO, key: name, name, return: { ...RETURN, twr }, ...extra });
+  const sentenceOf = (name: string, twr: string) =>
+    `Il fondo di ${name} vale 31.450 €: da novembre 2025 il mercato ha reso ${twr}, nel 2026 il datore ha aggiunto 134 € e il fisco restituisce circa 275 €.`;
+  const cut = (blocks: PensionMemberBlock[]) => {
+    const verdict = buildPensionVerdict({ blocks, taxYear: 2026, currentYear: 2026 });
+    const strip = selectPensionStrip({ blocks, taxYear: 2026 });
+    const composed = composeClosedVerdict(verdict, strip);
+    expect(composed).toBe(verdict);
+    expect(closedVerdictViolations(composed, strip)).toEqual([]);
+    const { lead, rest, restLabel } = splitVerdict(composed);
+    return { lead: plain(lead), rest: plain(rest), restLabel };
+  };
+
+  it('opens on the fund that lost ground, the other behind words that name nobody', () => {
+    expect(cut([block('Mario', 7.96), block('Anna', -1.2)])).toEqual({ lead: sentenceOf('Anna', '−1,20%'), rest: ` ${sentenceOf('Mario', '+7,96%')}`, restLabel: "l'altro fondo" });
+  });
+
+  it('keeps the household order with every fund measured and none in the red', () => {
+    expect(cut([block('Mario', 7.96), block('Anna', 1.2)])).toEqual({ lead: sentenceOf('Mario', '+7,96%'), rest: ` ${sentenceOf('Anna', '+1,20%')}`, restLabel: "l'altro fondo" });
+  });
+
+  it('puts every fund in the red before the others, each group in the household order', () => {
+    expect(cut([block('Mario', -0.5), block('Anna', 3), block('Elena', -1.2)])).toEqual({
+      lead: sentenceOf('Mario', '−0,50%'),
+      rest: ` ${sentenceOf('Elena', '−1,20%')} ${sentenceOf('Anna', '+3,00%')}`,
+      restLabel: 'gli altri fondi',
+    });
+  });
+
+  it('counts the funds behind the tap, not the people', () => {
+    expect(cut([block('Mario', 7.96), block('Anna', 1.2, { fundIds: ['fund-2', 'fund-3'] })]).restLabel).toBe('gli altri fondi');
+  });
+
+  // Owner, 2026-12-24. Seen red with the household's order alone, and with the measured funds moved up beside one in the red.
+  it('opens on a measured fund when none lost ground and the first cannot be measured', () => {
+    const verdict = buildPensionVerdict({ blocks: [block('Mario', 7.96, { returnState: 'suspicious' }), block('Anna', 1.2)], taxYear: 2026, currentYear: 2026 });
+    const { lead, rest } = splitVerdict(verdict);
+    expect(plain(lead)).toBe(sentenceOf('Anna', '+1,20%'));
+    expect(plain(rest)).toMatch(/^ Il fondo di Mario vale 31\.450 €: il rendimento non è misurabile/);
+  });
+
+  it('keeps the household order behind a fund that lost ground, measured or not', () => {
+    const verdict = buildPensionVerdict({ blocks: [block('Mario', 7.96, { returnState: 'suspicious' }), block('Anna', 1.2), block('Elena', -1.2)], taxYear: 2026, currentYear: 2026 });
+    expect([...plain(verdict.sentence)!.matchAll(/Il fondo di (\w+) vale/g)].map((match) => match[1])).toEqual(['Elena', 'Mario', 'Anna']);
+  });
+
+  it('does not call «lost ground» a negative return that is not a measure', () => {
+    const contradictory = block('Anna', -97.33, { returnState: 'contradictory' });
+    expect(cut([block('Mario', 7.96), contradictory]).lead).toBe(sentenceOf('Mario', '+7,96%'));
+  });
+
+  // One sentence has no full stop to be cut on: a long one stays whole under the title (doc/guide/previdenza.md § Per-page blind spots).
+  it('keeps whole a first sentence past 160 characters', () => {
+    const verdict = buildPensionVerdict({ blocks: [block('Mario', 7.96, { returnState: 'suspicious' }), block('Anna', 1.2, { returnState: 'suspicious' })], taxYear: 2026, currentYear: 2026 });
+    const { lead, restLabel } = splitVerdict(verdict);
+    expect(plain(lead)).toMatch(/^Il fondo di Mario vale 31\.450 €: il rendimento non è misurabile .* circa 275 €\.$/);
+    expect(restLabel).toBe("l'altro fondo");
+    expect(closedVerdictViolations(verdict, [])).toEqual(['lead-too-long']);
+  });
+
+  it('leaves whole a paragraph within 160 characters', () => {
+    const idle = (name: string) => block(name, 0, { returnState: 'idle', tax: null, value: 5_000 });
+    expect(cut([idle('Mario'), idle('Anna')])).toEqual({
+      lead: 'Il fondo di Mario vale 5000 €: da novembre 2025 il valore non si è ancora mosso. Il fondo di Anna vale 5000 €: da novembre 2025 il valore non si è ancora mosso.',
+      rest: '',
+      restLabel: null,
+    });
+  });
+
+  it('keeps the contract for one contributor beside its strip', () => {
+    expect(cut([MARIO])).toMatchObject({ lead: '', restLabel: 'le tre cause' });
   });
 });
 

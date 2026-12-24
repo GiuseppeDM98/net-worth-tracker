@@ -24,7 +24,7 @@
  */
 
 import { FIREProjectionYearData } from '@/types/assets';
-import { formatCurrencyCompact } from '@/lib/services/chartService';
+import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -190,14 +190,14 @@ export function FIREProjectionChart({
             data={yearlyData}
             margin={{ top: 12, left: marginLeft, bottom: 4 }}
             role="img"
-            aria-label="Grafico proiezione scenari: patrimonio anno per anno negli scenari Orso, Base e Toro, con la linea tratteggiata del numero FIRE dello scenario base e una linea verticale nell'anno in cui ogni scenario lo raggiunge; i target Orso e Toro sono nel tooltip"
+            aria-label={`Grafico proiezione scenari: patrimonio anno per anno negli scenari Orso, Base e Toro, con la linea tratteggiata del numero FIRE dello scenario base${markers.length > 0 ? " e una linea verticale in ogni anno in cui uno scenario raggiunge il proprio numero FIRE" : ''}; i target Orso e Toro sono nel tooltip`}
             accessibilityLayer={false}
           >
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="calendarYear" tick={CHART_TICK_STYLE} tickMargin={6} />
             <YAxis
-              width={marginLeft <= 20 ? 70 : 100}
-              tickFormatter={(value) => formatCurrencyCompact(Number(value))}
+              width="auto"
+              tickFormatter={(value) => formatCurrencyTick(Number(value))}
               tick={CHART_TICK_STYLE}
             />
             <Tooltip

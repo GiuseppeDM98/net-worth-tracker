@@ -16,7 +16,8 @@
  *                     since 2026-10-15): the verdict's title → the year in its `axis` slot → with
  *                     ONE contributor measured, no sentence but the strip of three causes («Mercato
  *                     da…», «Datore nel…», «Fisco nel…, circa»: the whole sentence behind «Il
- *                     perché»); with two or more, the whole verdict and no strip →
+ *                     perché»); with two or more, no strip but the first contributor's sentence —
+ *                     the fund that lost ground, else one measured — and on a phone the others behind «Il perché» →
  *                     Il fondo oggi open, its curve at 120px → «Il resto della pagina» →
  *                     Rendimento, Anno fiscale, Versato, Versamenti as closed rows — a failed read
  *                     a red row, silent (`useMobileSections`, doc/guide/previdenza.md
@@ -68,6 +69,7 @@ import {
   type LedgerRow,
   type PensionSummaryInput,
 } from '@/lib/utils/pensionSummary';
+import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { useMobileSections } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
 import {
@@ -220,13 +222,16 @@ export function PensionOverview() {
   // and from nothing once a read failed. Every cell opens a row, so `reveal` IS the handler.
   const hasFund = funds.length > 0;
   const sectionSpecs = useMemo(() => resolvePensionSections({ hasFund, contributionsError, snapshotsError }), [hasFund, contributionsError, snapshotsError]);
-  const sections = useMobileSections({ route: 'pension', sections: sectionSpecs });
+  const strip = failures.length > 0 ? [] : selectPensionStrip({ blocks, taxYear: activeYear });
+  const closedVerdict = composeClosedVerdict(verdict, strip);
+  // Without the strip — two contributors or more — the sentence is cut on a phone only; beside its three
+  // cells (one contributor) the title stands alone on a tablet too.
+  const sections = useMobileSections({ route: 'pension', sections: sectionSpecs, restOnPhoneOnly: strip.length === 0 });
   // At 768 the same rows on two columns; on a tablet in landscape the index beside the verdict and
   // THE tile (lib/utils/tabletComposition.ts). The specs ARE the DOM's rows.
   const stageRef = useTabletStage();
   const tablet = useTabletComposition({ sections, order: sectionSpecs.map((section) => section.id) });
   const { reveal: handleStripOpen } = sections;
-  const strip = failures.length > 0 ? [] : selectPensionStrip({ blocks, taxYear: activeYear });
   // What each closed row answers in the landscape index (2026-10-16): read from the same blocks,
   // natures and ledger the tiles print, never a second computation.
   const rowAnswers = useMemo(
@@ -318,7 +323,7 @@ export function PensionOverview() {
         className={cn('flex flex-col gap-3 pt-1 desktop:flex-row desktop:items-start desktop:justify-between desktop:gap-6', VERDICT_CELL_CLASS)}
       >
         <PageVerdict
-          verdict={verdict}
+          verdict={closedVerdict}
           ariaLabel={VERDICT_LABEL}
           axis={yearAxis}
           strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={sections.eyebrows} />}
