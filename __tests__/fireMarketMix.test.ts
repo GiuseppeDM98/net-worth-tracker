@@ -1,7 +1,7 @@
 /**
  * The mix a FIRE simulation runs on follows the FIRE capital: the home the setting keeps out carries no
  * weight in «immobili», and neither does its mortgage (owner, 2026-12-24). One function for Monte Carlo's
- * seed and the Calcolatore's fan; the last test keeps the two tabs on it.
+ * seed and the Calcolatore's fan; the last tests keep the two tabs on it.
  * Seen red on 2026-12-24 with the mix read from every asset, with each tab back on its own computation, and with
  * Monte Carlo's «Liquido» and tax profile back on the whole portfolio.
  */
@@ -12,6 +12,8 @@ import type { Asset } from '@/types/assets';
 
 vi.mock('@/lib/firebase/config', () => ({ db: {}, auth: {} }));
 
+/** No pension fund locked. */
+const NONE: ReadonlySet<string> = new Set();
 const NOW = new Date(2026, 5, 15, 12);
 
 function makeAsset(overrides: Partial<Asset>): Asset {
@@ -39,30 +41,31 @@ const RENTAL = makeAsset({ id: 'rental', type: 'realestate', assetClass: 'reales
 
 describe('resolveFireMarketMix', () => {
   it('should leave the home out of the mix when the setting keeps it out of the FIRE capital', () => {
-    expect(resolveFireMarketMix([ETF, BOND, HOME], false)).toEqual({ equityPercentage: 60, bondsPercentage: 40, realEstatePercentage: 0, commoditiesPercentage: 0 });
+    expect(resolveFireMarketMix([ETF, BOND, HOME], false, NONE)).toEqual({ equityPercentage: 60, bondsPercentage: 40, realEstatePercentage: 0, commoditiesPercentage: 0 });
   });
 
   it('should leave out the mortgage with the home it finances', () => {
     const mortgage = makeAsset({ id: 'mortgage', type: 'loan', assetClass: 'realestate', quantity: 30_000, currentPrice: 1, financedAssetId: 'home' });
-    expect(resolveFireMarketMix([ETF, BOND, HOME, mortgage], false)).toMatchObject({ equityPercentage: 60, bondsPercentage: 40, realEstatePercentage: 0 });
+    expect(resolveFireMarketMix([ETF, BOND, HOME, mortgage], false, NONE)).toMatchObject({ equityPercentage: 60, bondsPercentage: 40, realEstatePercentage: 0 });
   });
 
   it('should weigh the home when the setting keeps it in', () => {
-    expect(resolveFireMarketMix([ETF, BOND, HOME], true)).toEqual({ equityPercentage: 30, bondsPercentage: 20, realEstatePercentage: 50, commoditiesPercentage: 0 });
+    expect(resolveFireMarketMix([ETF, BOND, HOME], true, NONE)).toEqual({ equityPercentage: 30, bondsPercentage: 20, realEstatePercentage: 50, commoditiesPercentage: 0 });
   });
 
   it('should weigh a property that is not the home either way', () => {
-    expect(resolveFireMarketMix([ETF, BOND, RENTAL], false)).toMatchObject({ equityPercentage: 30, bondsPercentage: 20, realEstatePercentage: 50 });
+    expect(resolveFireMarketMix([ETF, BOND, RENTAL], false, NONE)).toMatchObject({ equityPercentage: 30, bondsPercentage: 20, realEstatePercentage: 50 });
   });
 
-  // As it has always been, and declared in the guide: the locked fund weighs in the mix, not in the starting capital.
-  it('should weigh a pension fund by its class', () => {
+  // Seen red on 2026-12-24 with the locked ids ignored: a capital all in bonds was simulated half in equity.
+  it('should weigh a pension fund by its class, and leave it out while it is locked', () => {
     const fund = makeAsset({ id: 'fund', type: 'pensionFund', assetClass: 'equity', currentPrice: 40_000, isLiquid: false });
-    expect(resolveFireMarketMix([BOND, fund], false)).toMatchObject({ equityPercentage: 50, bondsPercentage: 50 });
+    expect(resolveFireMarketMix([BOND, fund], false, NONE)).toMatchObject({ equityPercentage: 50, bondsPercentage: 50 });
+    expect(resolveFireMarketMix([BOND, fund], false, new Set(['fund']))).toMatchObject({ equityPercentage: 0, bondsPercentage: 100 });
   });
 
   it('should answer null when nothing but the home belongs to the four classes', () => {
-    expect(resolveFireMarketMix([HOME], false)).toBeNull();
+    expect(resolveFireMarketMix([HOME], false, NONE)).toBeNull();
   });
 
   // Seen red on 2026-12-24 with the records counted instead of their value.
@@ -75,7 +78,7 @@ describe('resolveFireMarketMix', () => {
 
   it.each(['MonteCarloTab', 'FireCalculatorTab'])('%s should read the mix from here alone', (tab) => {
     const source = readFileSync(`components/fire-simulations/${tab}.tsx`, 'utf8');
-    expect(source).toContain('resolveFireMarketMix(assets, includePrimaryResidence)');
+    expect(source).toContain('resolveFireMarketMix(assets, includePrimaryResidence, lockedFundIds(pensionLockState))');
     expect(source).not.toMatch(/deriveMonteCarloAllocation|calculateCurrentAllocation/);
   });
 

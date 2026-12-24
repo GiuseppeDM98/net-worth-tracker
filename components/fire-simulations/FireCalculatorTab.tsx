@@ -75,10 +75,10 @@ import {
   calculateLiquidFIRENetWorth,
   filterFireEligibleAssets,
 } from '@/lib/services/assetService';
-import { resolveGainShare, resolvePortfolioTaxProfile } from '@/lib/utils/withdrawalTax';
+import { resolveGainShare, resolvePortfolioTaxProfile, resolveWithdrawalTax } from '@/lib/utils/withdrawalTax';
 import { getItalyYear } from '@/lib/utils/dateHelpers';
 import { getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
-import { DEFAULT_INPS_RETIREMENT_AGE, resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
+import { DEFAULT_INPS_RETIREMENT_AGE, lockedFundIds, resolvePensionLockState, resolveRitaUnlockAge } from '@/lib/utils/pensionUnlock';
 import {
   calculateCoastFireNetRealAnnualPension,
   calculateFIREMetrics,
@@ -377,7 +377,7 @@ export function FireCalculatorTab() {
   const now = useMemo(() => new Date(), []);
   const taxProfile = useMemo(() => {
     if (!assets) return null;
-    const lockedIds = new Set((pensionLockState?.funds ?? []).filter((info) => info.isLocked).map((info) => info.fund.id));
+    const lockedIds = lockedFundIds(pensionLockState);
     return resolvePortfolioTaxProfile(
       filterFireEligibleAssets(assets, includePrimaryResidence).filter((asset) => !lockedIds.has(asset.id)),
       calculateAssetValue,
@@ -390,12 +390,12 @@ export function FireCalculatorTab() {
       userAge,
       pensions: normalizeCoastFirePensions(savedPensions),
       taxBrackets: normalizeCoastFireTaxBrackets(savedTaxBrackets),
-      withdrawalTax: taxProfile ? { basisToday: taxProfile.basisToday, rate: taxProfile.rate } : undefined,
+      withdrawalTax: resolveWithdrawalTax(currentNetWorth, taxProfile),
       now,
     }),
-    [userAge, savedPensions, savedTaxBrackets, taxProfile, now],
+    [userAge, savedPensions, savedTaxBrackets, currentNetWorth, taxProfile, now],
   );
-  const gainShareToday = taxProfile ? resolveGainShare(currentNetWorth, taxProfile.basisToday) : 0;
+  const gainShareToday = honest.withdrawalTax ? resolveGainShare(currentNetWorth, honest.withdrawalTax.basisToday) : 0;
   const liquidNetWorth = assets ? calculateLiquidFIRENetWorth(assets, includePrimaryResidence) : 0;
   const illiquidNetWorth = assets ? Math.max(0, calculateIlliquidFIRENetWorth(assets, includePrimaryResidence) - pensionLockedValue) : 0;
 
@@ -518,7 +518,7 @@ export function FireCalculatorTab() {
     );
   }, [currentNetWorth, projectionAnnualExpenses, annualSavings, previewWithdrawalRate, scenarios, pensionBridgeValueToday, pensionBridgeYearsToUnlock, honest]);
 
-  // Fan (Ventaglio) inputs: market exposure from the FIRE-eligible assets (`resolveFireMarketMix`,
+  // Fan (Ventaglio) inputs: market exposure from the FIRE-eligible assets less the locked funds (`resolveFireMarketMix`,
   // the Monte Carlo tab's too), market params from the saved MC base scenario or the
   // defaults, expenses inflated with the SAME base-scenario inflation as the deterministic
   // target line. Inflows at TODAY's value, per the MC convention (doc/guide/fire.md § FIRE, What If and Goals).
@@ -530,7 +530,7 @@ export function FireCalculatorTab() {
   const fanInputs = useMemo<FanSimulationInputs | null>(() => {
     if (!assets || assets.length === 0) return null;
     if (currentNetWorth <= 0 || projectionAnnualExpenses <= 0 || previewWithdrawalRate <= 0) return null;
-    const allocation = resolveFireMarketMix(assets, includePrimaryResidence);
+    const allocation = resolveFireMarketMix(assets, includePrimaryResidence, lockedFundIds(pensionLockState));
     if (!allocation) return null;
     const market = monteCarloBase ?? getDefaultMarketParameters();
     return {
@@ -551,7 +551,7 @@ export function FireCalculatorTab() {
       numberOfSimulations: FAN_SIMULATION_COUNT,
       capitalInflows: pensionCapitalInflows.length > 0 ? pensionCapitalInflows : undefined,
     } satisfies FanSimulationInputs;
-  }, [assets, includePrimaryResidence, currentNetWorth, projectionAnnualExpenses, annualSavings, previewWithdrawalRate, scenarios.base.inflationRate, monteCarloBase, pensionCapitalInflows]);
+  }, [assets, includePrimaryResidence, pensionLockState, currentNetWorth, projectionAnnualExpenses, annualSavings, previewWithdrawalRate, scenarios.base.inflationRate, monteCarloBase, pensionCapitalInflows]);
 
   // The fan only pays its CPU cost while one of its two views is open (Ventaglio, Distribuzione).
   // Keyed on the same inputs that change the deterministic projection, so an edited parameter

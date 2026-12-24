@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  lockedFundIds,
   DEFAULT_INPS_RETIREMENT_AGE,
   resolveRitaUnlockAge,
   resolvePensionUnlockDate,
   resolvePensionLockState,
+  type PensionLockState,
 } from '@/lib/utils/pensionUnlock';
 import { calculatePensionLockedValue } from '@/lib/utils/pensionFire';
 import type { Asset } from '@/types/assets';
@@ -153,6 +155,16 @@ describe('resolvePensionLockState', () => {
     // 2028-01-10 is between +1y and +2y from 2026-08-17 → 2 whole years to be unlocked.
     const state = resolvePensionLockState(assets, {}, NOW, valueOf);
     expect(state.inflows).toEqual([{ yearsFromNow: 2, amount: 1000 }]);
+  });
+});
+
+// Seen red on 2026-12-24 with every fund listed, the unlocked one too.
+describe('lockedFundIds', () => {
+  it('names the locked funds alone, none without a lock state', () => {
+    const info = (id: string, isLocked: boolean) => ({ fund: { id } as Asset, unlockDate: null, value: 1, isLocked });
+    const state: PensionLockState = { funds: [info('a', true), info('b', false)], inflows: [], totalLockedToday: 1 };
+    expect([...lockedFundIds(state)]).toEqual(['a']);
+    expect(lockedFundIds(null).size).toBe(0);
   });
 });
 

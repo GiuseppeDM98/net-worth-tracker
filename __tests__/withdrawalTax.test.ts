@@ -4,9 +4,10 @@
  * and the portfolio's profile (cash and pension funds as basis, uncovered instruments declared).
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '@/types/assets';
-import { DEFAULT_CAPITAL_GAINS_RATE, resolveGainShare, resolvePortfolioTaxProfile, resolveTaxMultiplier, withdrawGross } from '@/lib/utils/withdrawalTax';
+import { DEFAULT_CAPITAL_GAINS_RATE, resolveGainShare, resolvePortfolioTaxProfile, resolveTaxMultiplier, resolveWithdrawalTax, withdrawGross } from '@/lib/utils/withdrawalTax';
 
 function makeAsset(overrides: Partial<Asset> = {}): Asset {
   return {
@@ -75,7 +76,6 @@ describe('resolvePortfolioTaxProfile', () => {
     expect(profile?.uncoveredValue).toBe(0);
     // (400 × 26 + 100 × 12,5) / 500 = 23,3.
     expect(profile?.rate).toBeCloseTo(23.3);
-    expect(profile?.gainShare).toBeCloseTo(500 / 2500);
   });
 
   it('stands the basis on the fiscal cost, purchase fees included', () => {
@@ -106,5 +106,42 @@ describe('resolvePortfolioTaxProfile', () => {
     expect(resolvePortfolioTaxProfile([makeAsset({ id: 'cash', type: 'cash', assetClass: 'cash', quantity: 500, currentPrice: 1 })], valueOf)).toBeNull();
     const profile = resolvePortfolioTaxProfile([makeAsset({ id: 'sold', quantity: 0, averageCost: 50 }), makeAsset({ id: 'held', averageCost: 50 })], valueOf);
     expect(profile?.coveredValue).toBe(1000);
+  });
+});
+
+// Seen red on 2026-12-24 with the profile's basis handed over as it is: 100.000 € of instruments bought at 80.000 € and a
+// loan of 20.000 € read 0% of gain on 80.000 € of capital; and with the debts taken off the basis: 100% beside a loan of 90.000 €.
+describe('resolveWithdrawalTax', () => {
+  const ETF = makeAsset({ quantity: 1000, currentPrice: 100, averageCost: 80 });
+  const loanOf = (amount: number) => makeAsset({ id: 'loan', type: 'loan', assetClass: 'cash', quantity: amount, currentPrice: 1 });
+  const netOf = (asset: Asset) => (asset.type === 'loan' ? -1 : 1) * valueOf(asset);
+
+  it("reads the instruments' gain share on a capital net of the debts, whatever the debt", () => {
+    for (const debt of [0, 20_000, 90_000]) {
+      const capital = 100_000 - debt;
+      const tax = resolveWithdrawalTax(capital, resolvePortfolioTaxProfile([ETF, loanOf(debt)], netOf))!;
+      expect(resolveGainShare(capital, tax.basisToday)).toBeCloseTo(0.2);
+    }
+  });
+
+  it('is the basis itself without a debt, above the capital too when the portfolio is at a loss', () => {
+    expect(resolveWithdrawalTax(100_000, resolvePortfolioTaxProfile([ETF], valueOf))!.basisToday).toBeCloseTo(80_000);
+    const losing = makeAsset({ quantity: 1000, currentPrice: 100, averageCost: 125 });
+    expect(resolveWithdrawalTax(100_000, resolvePortfolioTaxProfile([losing], valueOf))!.basisToday).toBeCloseTo(125_000);
+  });
+
+  it("gives an amount typed by hand the portfolio's own share of basis", () => {
+    expect(resolveWithdrawalTax(500_000, resolvePortfolioTaxProfile([ETF], valueOf))!.basisToday).toBeCloseTo(400_000);
+  });
+
+  it('is absent without a profile, and zero on a capital the debts have eaten', () => {
+    expect(resolveWithdrawalTax(80_000, null)).toBeUndefined();
+    expect(resolveWithdrawalTax(-5_000, resolvePortfolioTaxProfile([ETF, loanOf(105_000)], netOf))!.basisToday).toBe(0);
+  });
+
+  it.each(['FireCalculatorTab', 'CoastFireTab', 'WhatIfAnalysisTab', 'MonteCarloTab'])('%s takes the basis from here alone', (tab) => {
+    const source = readFileSync(`components/fire-simulations/${tab}.tsx`, 'utf8');
+    expect(source).toContain('resolveWithdrawalTax(');
+    expect(source).not.toMatch(/taxProfile\.basisToday/);
   });
 });
