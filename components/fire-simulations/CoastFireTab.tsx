@@ -164,15 +164,15 @@ export function CoastFireTab() {
 
   // ─── Queries ─────────────────────────────────────────────────────────────────
   // Settings and assets from the keys every page shares (2026-09-29).
-  const { data: settings, isLoading: isLoadingSettings, isError: settingsError } = useSettings(ownerId);
-  const { data: assets, isLoading: isLoadingAssets, isError: assetsError } = useAssets(ownerId);
+  const { data: settings, isPending: isLoadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
+  const { data: assets, isPending: isLoadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
 
   // The last full year's expenses and the Calcolatore's savings, both computed in memory from
   // the FIRE page's recent expenses window (January of last year → this December, `fireWindows`):
   // the key the Calcolatore reads, so after it this tab reads nothing.
   const readAt = useMemo(() => new Date(), []);
   const recentWindow = useMemo(() => fireWindows(readAt, null).recent, [readAt]);
-  const { data: recentExpenses, isLoading: isLoadingAnnualExpenses, isError: expensesError } = useExpensesInRange(ownerId, recentWindow);
+  const { data: recentExpenses, isPending: isLoadingAnnualExpenses, isError: expensesError, refetch: rereadExpenses } = useExpensesInRange(ownerId, recentWindow);
   const annualExpenses = useMemo(() => (recentExpenses ? computeLastYearExpenses(recentExpenses, readAt) : undefined), [recentExpenses, readAt]);
 
   // The Calcolatore's savings — the SAME query key, so the two tabs read one figure — is the
@@ -323,7 +323,7 @@ export function CoastFireTab() {
   const hasUnsavedChanges = draft.hasUnsavedChanges;
   const savedUserAge = settings?.userAge;
   useEffect(() => {
-    if (hasSeededConfigRef.current || isLoadingSettings || hasUnsavedChanges) return;
+    if (hasSeededConfigRef.current || isLoadingSettings || settingsError || hasUnsavedChanges) return;
     if (savedUserAge != null) {
       hasSeededConfigRef.current = true;
       return;
@@ -333,7 +333,7 @@ export function CoastFireTab() {
       setIpotesiOpen(true);
     }, 0);
     return () => clearTimeout(timer);
-  }, [isLoadingSettings, hasUnsavedChanges, savedUserAge]);
+  }, [isLoadingSettings, settingsError, hasUnsavedChanges, savedUserAge]);
 
   // After seeding, reopen on a genuine unsaved edit or an incomplete pension to fix.
   // Never auto-close: collapsing after save is disorienting if the user keeps editing.
@@ -358,7 +358,14 @@ export function CoastFireTab() {
     return (
       <ErrorNotice
         className="max-w-[920px]"
+        // Reread in place: a page reload would drop what was typed and not saved.
+        onRetry={() => {
+            if (settingsError) void rereadSettings();
+            if (assetsError) void rereadAssets();
+            if (expensesError) void rereadExpenses();
+        }}
         notice={describeReadFailure({
+          canRetry: true,
           consequence: 'Patrimonio, ipotesi, spese annue e risparmio non sono stati letti: senza di essi non si sa se puoi smettere di versare.',
           untouched: 'Le ipotesi salvate non sono state toccate.',
         })}

@@ -793,7 +793,9 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
                 <ErrorNotice
                   collapse={sections.collapse(DIVIDEND_SECTION_IDS.rendimento)}
                   live={false}
+                  onRetry={() => void onRefresh()}
                   notice={describeReadFailure({
+                    canRetry: true,
                     subject: 'Rendimento',
                     consequence: 'Rendimento sul costo e crescita del dividendo non sono stati letti.',
                     untouched: 'I pagamenti registrati non sono stati toccati.',
@@ -907,7 +909,9 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
           <ErrorNotice
             compact
             live={!sections.compact}
+            onRetry={() => void onRefresh()}
             notice={describeReadFailure({
+              canRetry: true,
               consequence: 'Il dettaglio per strumento non è stato letto: crescita del dividendo e rendimento totale restano fuori.',
             })}
           />

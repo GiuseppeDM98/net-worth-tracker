@@ -51,6 +51,8 @@ export interface RegisterReads {
   asset: AssetProposalRefs;
   /** Any of the five reads (the ledger's meta included) failed: a card cannot check its ids, so it writes nothing. */
   readFailed: boolean;
+  /** Rereads what failed: a page reload would drop the composer and the cards' unsaved fields. */
+  retry: () => void;
   loading: boolean;
   /** The companion tile's summary, computed here; null until the reads have answered. */
   summary: AssistantRegisterSummary | null;
@@ -70,13 +72,16 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
   const freshAskedFor = useRef<string | null>(null);
   const [freshNullFor, setFreshNullFor] = useState<string | null>(null);
   const metaIsNull = metaQuery.data === null;
+  const metaFailed = metaQuery.isError;
   useEffect(() => {
-    if (!enabled || !ownerId || !metaIsNull || freshAskedFor.current === ownerId) return;
+    if (!enabled || !ownerId || !metaIsNull || freshAskedFor.current === ownerId || metaFailed) return;
     freshAskedFor.current = ownerId;
     fetchFreshLedgerMeta(queryClient, ownerId)
       .then((meta) => { if (meta === null) setFreshNullFor(ownerId); })
-      .catch(() => {});
-  }, [enabled, ownerId, metaIsNull, queryClient]);
+      // A failed ask is forgotten and made again once a reread clears the error («Riprova», or the network back):
+      // that reread may return the same `null`, which changes none of the other inputs.
+      .catch(() => { freshAskedFor.current = null; });
+  }, [enabled, ownerId, metaIsNull, queryClient, metaFailed]);
 
   const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
   const assets = assetsQuery.data ?? EMPTY_ASSETS;
@@ -84,7 +89,8 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
   const costCenters = costCentersQuery.data ?? EMPTY_COST_CENTERS;
 
   const readFailed = categoriesQuery.isError || assetsQuery.isError || settingsQuery.isError || costCentersQuery.isError || metaQuery.isError;
-  const loading = categoriesQuery.isLoading || assetsQuery.isLoading || settingsQuery.isLoading || costCentersQuery.isLoading;
+  // Pending, not only fetching: offline a retried read is paused, and empty lists would pass the duplicate check.
+  const loading = enabled && [categoriesQuery, assetsQuery, settingsQuery, costCentersQuery].some((query) => query.isPending && !query.isError);
   const answered = categoriesQuery.data !== undefined && assetsQuery.data !== undefined && settingsQuery.data !== undefined;
 
   // «Today» is the mount's: the summary prints no date, and a render must not read the clock.
@@ -130,7 +136,13 @@ export function useRegisterReads(ownerId: string | undefined, enabled: boolean):
   // Every asset, whatever its type (the duplicate check and the properties a loan may finance), and the household.
   const asset: AssetProposalRefs = { assets, members: refs.members };
 
-  return { refs, trade, asset, readFailed, loading, summary: answered ? summarizeRegisterContext(context) : null };
+  const retry = () => {
+    for (const query of [categoriesQuery, assetsQuery, settingsQuery, costCentersQuery, metaQuery]) {
+      if (query.isError) void query.refetch();
+    }
+  };
+
+  return { refs, trade, asset, readFailed, retry, loading, summary: answered ? summarizeRegisterContext(context) : null };
 }
 
 type RegisterRefsValue = ExpenseProposalRefs & {
@@ -139,6 +151,7 @@ type RegisterRefsValue = ExpenseProposalRefs & {
   readFailed: boolean;
   /** The reads have not answered yet: a card waits, its buttons off. */
   readsLoading: boolean;
+  retryReads: () => void;
   /** Sends a message in the open conversation (a card that answers in prose). */
   submitAnswer: (text: string) => Promise<void>;
 };
@@ -158,6 +171,7 @@ const RegisterRefsContext = createContext<RegisterRefsValue>({
   // Without a provider nothing was read: a card must not write on empty lists.
   readFailed: true,
   readsLoading: false,
+  retryReads: () => {},
   submitAnswer: async () => {},
 });
 
@@ -167,12 +181,13 @@ interface RegisterRefsProviderProps {
   asset: AssetProposalRefs;
   readFailed: boolean;
   readsLoading?: boolean;
+  retryReads?: () => void;
   submitAnswer: (text: string) => Promise<void>;
   children: ReactNode;
 }
 
-export function RegisterRefsProvider({ refs, trade, asset, readFailed, readsLoading = false, submitAnswer, children }: RegisterRefsProviderProps) {
-  const value: RegisterRefsValue = { ...refs, trade, asset, readFailed, readsLoading, submitAnswer };
+export function RegisterRefsProvider({ refs, trade, asset, readFailed, readsLoading = false, retryReads = () => {}, submitAnswer, children }: RegisterRefsProviderProps) {
+  const value: RegisterRefsValue = { ...refs, trade, asset, readFailed, readsLoading, retryReads, submitAnswer };
   return <RegisterRefsContext.Provider value={value}>{children}</RegisterRefsContext.Provider>;
 }
 

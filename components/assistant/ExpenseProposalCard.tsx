@@ -168,7 +168,7 @@ export function ExpenseProposalCard({ proposal, index }: ExpenseProposalCardProp
   const isDemo = useDemoMode();
   const queryClient = useQueryClient();
   const refs = useRegisterRefs();
-  const { readFailed, readsLoading } = refs;
+  const { readFailed, readsLoading, retryReads } = refs;
   const { messageId, threadId, proposals, recordProposal } = useMessageId();
   const { hasQuestionBlock } = useMessageQuestions();
 
@@ -313,9 +313,11 @@ export function ExpenseProposalCard({ proposal, index }: ExpenseProposalCardProp
           compact
           live={false}
           className="mt-3 shadow-none"
+          onRetry={retryReads}
           notice={describeReadFailure({
+            canRetry: true,
             subject: 'Registra',
-            consequence: 'Categorie e conti non sono stati letti: ricarica la pagina prima di confermare.',
+            consequence: 'Categorie e conti non sono stati letti: non puoi ancora confermare.',
           })}
         />
       )}

@@ -155,15 +155,15 @@ export function WhatIfAnalysisTab() {
 
   // ─── Queries ─────────────────────────────────────────────────────────────────
   // Settings and assets from the keys every page shares (2026-09-29).
-  const { data: settings, isLoading: isLoadingSettings, isError: settingsError } = useSettings(ownerId);
-  const { data: assets, isLoading: isLoadingAssets, isError: assetsError } = useAssets(ownerId);
+  const { data: settings, isPending: isLoadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
+  const { data: assets, isPending: isLoadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
 
   // The Calcolatore's cashflow figures, computed in memory from the SAME key — the FIRE page's
   // recent expenses window (January of last year → this December, `fireWindows`) — so the two tabs
   // read one figure. A failed read is the key's `isError`: the notice below.
   const readAt = useMemo(() => new Date(), []);
   const recentWindow = useMemo(() => fireWindows(readAt, null).recent, [readAt]);
-  const { data: recentExpenses, isLoading: isLoadingCashflow, isError: cashflowError } = useExpensesInRange(ownerId, recentWindow);
+  const { data: recentExpenses, isPending: isLoadingCashflow, isError: cashflowError, refetch: rereadCashflow } = useExpensesInRange(ownerId, recentWindow);
   const cashflowData = useMemo(() => (recentExpenses ? computeAnnualCashflowData(recentExpenses, readAt) : undefined), [recentExpenses, readAt]);
 
   // ─── Scenario state (ephemeral) ──────────────────────────────────────────────
@@ -255,13 +255,14 @@ export function WhatIfAnalysisTab() {
   // Seed the selection once, after the data has loaded, without clobbering later user edits.
   // Deferred so the effect body itself sets no state (react-hooks/set-state-in-effect).
   useEffect(() => {
-    if (didInitIncomeSelection.current || isLoadingSettings || isLoadingCashflow) return;
+    // Not on a failed read: «no income source» seeded once would stay after «Riprova».
+    if (didInitIncomeSelection.current || isLoadingSettings || isLoadingCashflow || settingsError || cashflowError) return;
     const timer = setTimeout(() => {
       didInitIncomeSelection.current = true;
       setSelectedIncomeLeaves(defaultIncomeLeaves);
     }, 0);
     return () => clearTimeout(timer);
-  }, [isLoadingSettings, isLoadingCashflow, defaultIncomeLeaves]);
+  }, [isLoadingSettings, isLoadingCashflow, settingsError, cashflowError, defaultIncomeLeaves]);
 
   const selectedAnnualIncome = useMemo(() => sumSelectedIncome(incomeSources, selectedIncomeLeaves), [incomeSources, selectedIncomeLeaves]);
 
@@ -413,7 +414,14 @@ export function WhatIfAnalysisTab() {
     return (
       <ErrorNotice
         className="max-w-[920px]"
+        // Reread in place: a page reload would drop what was typed and not saved.
+        onRetry={() => {
+            if (settingsError) void rereadSettings();
+            if (assetsError) void rereadAssets();
+            if (cashflowError) void rereadCashflow();
+        }}
         notice={describeReadFailure({
+          canRetry: true,
           consequence: 'Patrimonio, ipotesi e cashflow non sono stati letti: senza la base non c’è uno scenario da confrontare.',
           untouched: 'Le ipotesi salvate non sono state toccate.',
         })}

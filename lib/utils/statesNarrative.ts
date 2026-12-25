@@ -47,12 +47,20 @@ export function resolveSurfaceState({ loading, failed }: SurfaceStateInput): Sur
 /** The eyebrow of a failure with no single subject — a whole page's one payload. */
 export const READ_FAILURE_EYEBROW = 'Lettura fallita';
 
-/** The default second sentence: what was not touched. */
-export const READ_FAILURE_REASSURANCE =
-  'Ricarica la pagina per riprovare. Nessun dato registrato è stato toccato.';
+/** What a failed read left alone, when the surface names nothing more precise. */
+const UNTOUCHED_DEFAULT = 'Nessun dato registrato è stato toccato.';
 
-/** The label of the one action a failure can offer. */
+/** The way out, said only where no «Riprova» says it: that button rereads without a reload. */
+const RELOAD_HINT = 'Ricarica la pagina per riprovare.';
+
+/** The default second sentence of a failure with nothing to retry. */
+export const READ_FAILURE_REASSURANCE = `${RELOAD_HINT} ${UNTOUCHED_DEFAULT}`;
+
+/** The label of the action of a failure that can re-run its query. */
 export const RETRY_LABEL = 'Riprova';
+
+/** The action of a failure with nothing to retry: the installed app's window has no reload button. */
+export const RELOAD_LABEL = 'Ricarica';
 
 export interface ReadFailureInput {
   /**
@@ -71,7 +79,7 @@ export interface ReadFailureInput {
    * the sentence that stops a reader reaching for a backup.
    */
   untouched?: string;
-  /** Whether the surface can actually re-run the query; without it no button is offered. */
+  /** Whether the surface can actually re-run the query; without it the notice offers «Ricarica». */
   canRetry?: boolean;
 }
 
@@ -79,7 +87,7 @@ export interface ReadFailureNotice {
   eyebrow: string;
   message: string;
   reassurance: string;
-  /** `null` when the surface has nothing to retry — an action that does nothing is a lie. */
+  /** `null` when the surface has nothing to retry: `ErrorNotice` then offers the page's reload. */
   retryLabel: string | null;
 }
 
@@ -93,9 +101,11 @@ export function describeReadFailure({
   return {
     eyebrow: subject ? `${subject} · lettura fallita` : READ_FAILURE_EYEBROW,
     message: consequence,
-    reassurance: untouched
-      ? `Ricarica la pagina per riprovare. ${untouched}`
-      : READ_FAILURE_REASSURANCE,
+    reassurance: canRetry
+      ? untouched || UNTOUCHED_DEFAULT
+      : untouched
+        ? `${RELOAD_HINT} ${untouched}`
+        : READ_FAILURE_REASSURANCE,
     retryLabel: canRetry ? RETRY_LABEL : null,
   };
 }
