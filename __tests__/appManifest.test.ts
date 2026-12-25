@@ -12,7 +12,7 @@ const PUBLIC = path.resolve(__dirname, '..', 'public');
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 describe('the web manifest', () => {
-  it('should carry the installed app’s name, start and colours', () => {
+  it('should carry the installed app’s name, start and splash colour, and no theme colour', () => {
     const result = manifest();
 
     expect(result).toMatchObject({
@@ -23,9 +23,10 @@ describe('the web manifest', () => {
       scope: '/',
       display: 'standalone',
       lang: 'it',
-      theme_color: DEFAULT_THEME_COLORS.light,
       background_color: DEFAULT_THEME_COLORS.light,
     });
+    // One static colour would paint Android's navigation bar white under a dark app (app/manifest.ts).
+    expect(result).not.toHaveProperty('theme_color');
     // An Android launcher cuts a longer label.
     expect(result.short_name!.length).toBeLessThanOrEqual(12);
     expect(result.icons?.map((icon) => icon.purpose)).toEqual(['any', 'any', 'maskable']);
