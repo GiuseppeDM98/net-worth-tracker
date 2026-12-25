@@ -406,7 +406,7 @@ reason a CSS variable cannot serve, and nowhere else:
   `lib/services/dashboardOverviewService.ts:454,460` (the liquidity split) and
   `lib/services/chartService.ts:116` (the «altri» grey) — waived by name in
   `.impeccable/config.json`'s `ignoreValues`.
-- `lib/utils/themeColor.ts` — `DEFAULT_THEME_COLORS`, the default theme's two backgrounds as `#rrggbb`: what the HTML's `theme-color` metas and the web manifest ship before any script runs, held equal to the tokens by `__tests__/themeColor.test.ts`.
+- `lib/utils/themeColor.ts` — `DEFAULT_THEME_COLORS`, the default theme's two backgrounds as `#rrggbb`: what the HTML's `theme-color` metas and the web manifest's `background_color` ship before any script runs, held equal to the tokens by `__tests__/themeColor.test.ts`.
 
 Everything else is debt, recorded here as fact and not as a fix. One chrome hue of the default
 theme violates **The Zero-Chroma Rule** today: `components/ui/switch.tsx:14` paints the dark ON
