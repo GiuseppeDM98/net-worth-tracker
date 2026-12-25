@@ -216,7 +216,7 @@ holds it): how it was learned is `git log`'s.
   React Query** (a mount-time loader runs once and the tab goes stale until reload); invalidate unconditionally on
   expense save/delete. **`initialData` on a query with a global `staleTime` silently disables its fetch** (5min +
   `refetchOnWindowFocus: false`): use `placeholderData`. Lazy-gate expensive panels with `enabled: !!userId && isOpen`
-  and read **`isLoading`, not `isPending`**, on a disabled query (`isPending` stays true forever).
+  and read **`isLoading`, not `isPending`**, on a disabled query (`isPending` stays true forever). Where a paused «Riprova» must keep waiting, read `isPending` AND the condition that enables the query (`isLoading` is false while paused), never `isPending` alone where the query can be off while the surface is on screen.
 - **An async view must gate on EVERY query it reads** (queries defaulting to `[]` short-circuit into "nothing tracked
   yet" on a cold load; an additive reading with its own fallback is not part of the gate, doc/guide/stati.md) and **a failed fetch is not an empty set**: route `isError` to a `role="alert"` notice first.
 - **State belonging to a subject must be stored WITH its subject**, not reset by an effect (banned by

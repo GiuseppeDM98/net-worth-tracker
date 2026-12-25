@@ -35,7 +35,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   inflow → return → withdrawal. With growth = discount rate the bridge number is insensitive to the unlock year until
   the floor binds, which is why the FIRE tab aggregates multi-fund unlocks on the LATEST year.
 - **Config-first collapse: decide ONCE after the form has settled.** A "collapsed if already configured" panel cannot key
-  on the transient `hasUnsavedChanges` — use a `useRef` seeded-flag set when `!isLoadingSettings && !hasUnsavedChanges`,
+  on the transient `hasUnsavedChanges` — use a `useRef` seeded-flag set when `!isLoadingSettings && !settingsError && !hasUnsavedChanges`,
   and gate the temp-sync effect on `!isLoadingSettings` (not `if (settings)`).
 - **The Ventaglio engine mirrors the deterministic walk BY CONSTRUCTION** (`runAccumulationSimulation`): per year
   inflow → random return → savings (stopped once the path retires), moving target = inflated expenses ÷ WR. At zero
