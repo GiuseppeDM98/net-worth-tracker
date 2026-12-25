@@ -283,7 +283,9 @@ export function FireCalculatorTab() {
   const { data: snapshots, isLoading: isLoadingSnapshots } = useSnapshots(ownerId);
   const expenseWindows = useMemo(() => fireWindows(readAt, snapshots?.[0] ?? null), [readAt, snapshots]);
   const { data: recentExpenses, isPending: isLoadingCashflow, isError: recentExpensesError, refetch: rereadRecent } = useExpensesInRange(ownerId, expenseWindows.recent);
-  const { data: olderExpenses, isLoading: isLoadingOlderExpenses, isError: olderExpensesError, refetch: rereadOlder } = useExpensesInRange(ownerId, expenseWindows.older);
+  const { data: olderExpenses, isPending: isPendingOlder, isError: olderExpensesError, refetch: rereadOlder } = useExpensesInRange(ownerId, expenseWindows.older);
+  // Pending only where there is an older window to read: with no window the query is off.
+  const isLoadingOlderExpenses = expenseWindows.older !== null && isPendingOlder;
   const cashflowError = recentExpensesError || olderExpensesError;
   const cashflowData = useMemo(() => (recentExpenses ? computeAnnualCashflowData(recentExpenses, readAt) : undefined), [recentExpenses, readAt]);
   // The history's rows: the two windows joined — disjoint and contiguous by construction, so no

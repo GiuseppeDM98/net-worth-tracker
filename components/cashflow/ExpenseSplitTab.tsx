@@ -128,7 +128,7 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
   const [now] = useState(() => new Date());
 
   const expensesWindow = useMemo(() => trackingWindow(period), [period]);
-  const { data: windowExpenses = EMPTY_EXPENSES, isLoading: loading, isError: loadFailed, refetch } = useExpensesInRange(ownerId, expensesWindow);
+  const { data: windowExpenses = EMPTY_EXPENSES, isPending: loading, isError: loadFailed, refetch } = useExpensesInRange(ownerId, expensesWindow);
 
   const expenses = useMemo(() => filterExpensesByPeriod(windowExpenses, period), [windowExpenses, period]);
 

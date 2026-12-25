@@ -129,9 +129,9 @@ export function CashflowPageClient({ assistantConfigured }: { assistantConfigure
   const categoriesQuery = useExpenseCategories(ownerId);
   const assetsQuery = useAssets(ownerId);
   const settingsQuery = useSettings(ownerId);
-  const { data: trackingExpenses = EMPTY_EXPENSES, isLoading: expensesLoading, isError: expensesError } = expensesQuery;
-  const { data: categories = [], isLoading: categoriesLoading, isError: categoriesError } = categoriesQuery;
-  const { data: allAssets = [], isLoading: assetsLoading, isError: assetsError } = assetsQuery;
+  const { data: trackingExpenses = EMPTY_EXPENSES, isPending: expensesLoading, isError: expensesError } = expensesQuery;
+  const { data: categories = [], isPending: categoriesLoading, isError: categoriesError } = categoriesQuery;
+  const { data: allAssets = [], isPending: assetsLoading, isError: assetsError } = assetsQuery;
   const { data: settings, isLoading: settingsLoading, isError: settingsError } = settingsQuery;
   // The header's «Aggiornato alle…» while figures restored from the persisted cache are being
   // reread: Tracciamento's window and the three keys every tab paints from.
@@ -172,13 +172,15 @@ export function CashflowPageClient({ assistantConfigured }: { assistantConfigure
   // 2026-10-05 the list was a second request, `/api/dividends`, and a second read of the collection.
   const {
     data: dividends = EMPTY_DIVIDENDS,
-    isLoading: dividendsLoading,
+    isPending: dividendsLoading,
     isError: dividendsError,
   } = useDividendRegistry(ownerId, mountedTabs.has('dividends'));
 
   // The dividends' own read is NOT in here: it is the Dividendi tab's wait alone (below). Until
   // 2026-09-29 it was, so every expense saved put the skeleton over Tracciamento for the length
   // of a dividend read it never uses — the «refresh» the owner saw on the tour.
+  // `isPending`, not `isLoading`: a «Riprova» pressed offline pauses the read, which is not loading
+  // and holds no row — answered «ready», it would draw the empty ledger the notice had just denied.
   const loading = expensesLoading || categoriesLoading;
   // Every tab defaults its data to `[]`, so without this a dropped connection reads as an
   // empty ledger — the one thing a tracker must never say (lib/utils/statesNarrative.ts).
@@ -445,7 +447,7 @@ export function CashflowPageClient({ assistantConfigured }: { assistantConfigure
                 fallback={<DividendsTabSkeleton />}
                 dividends={dividends}
                 assets={dividendAssets}
-                loading={loading || dividendsLoading || assetsLoading}
+                loading={dividendsLoading || assetsLoading}
                 loadFailed={dividendsError || assetsError}
                 onRefresh={handleRefresh}
                 active={effectiveTab === 'dividends'}

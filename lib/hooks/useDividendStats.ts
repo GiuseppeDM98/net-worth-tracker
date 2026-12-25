@@ -72,6 +72,7 @@ export function useDividendStats(ownerId: string | null | undefined, enabled = t
     data: query.data ?? undefined,
     isLoading: query.isLoading,
     isError: query.isError || query.data === null,
+    refetch: query.refetch,
   };
 }
 

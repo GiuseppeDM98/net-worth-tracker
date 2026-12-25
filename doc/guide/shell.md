@@ -218,10 +218,11 @@ A browser installs the site as an app with its own window and icon (2026-12-24).
   of Storico's note that did not open. Where a reload would lose something (the Assistente's cards, «Collega spese», the
   FIRE tabs, Tracciamento, Divisione, Dividendi's measure notices) the notice has «Riprova» instead. Elsewhere
   «Ricarica» resets what was only chosen on screen (a year on Previdenza, an instrument on Andamento, another Cashflow
-  tab's period). A «Riprova» pressed with no network pauses until it returns: the FIRE tabs and the Assistente's cards wait, other
-  surfaces can read empty meanwhile. Words only,
-  with no button: a plan or a path changed meanwhile, the Consulente's plan tick, the desktop «Rendimento» tile of
-  Dividendi, the Assistente's threads and memory alert — there, close and reopen. With no network «Ricarica» leaves
+  tab's period). A «Riprova» pressed with no network pauses until it returns: Tracciamento, Divisione,
+  «Collega spese», the FIRE tabs and the Assistente's cards wait, other surfaces can read empty meanwhile. The desktop
+  «Rendimento» tile of Dividendi has no button of its own: the «Riprova» in place of the Dettaglio rereads it too.
+  Words only, with no button: a plan or a path changed meanwhile, the Consulente's plan tick, the Assistente's threads
+  and memory alert — there, close and reopen. With no network «Ricarica» leaves
   the browser's error page: there is no service worker.
 - **A launch while signed out** opens the shell and then `/login`; after login the app always goes to `/dashboard`,
   whatever page was asked.

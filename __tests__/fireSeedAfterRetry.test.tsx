@@ -18,6 +18,20 @@ describe('a FIRE tab before its reads have answered', () => {
     },
   );
 
+  it.each(['CoastFireTab', 'FireCalculatorTab'])('should keep %s from opening its panel on a failed settings read', (tab) => {
+    expect(source(tab)).toMatch(/isLoadingSettings \|\| settingsError \|\| hasUnsavedChanges\) return;/);
+  });
+
+  it('should keep the goals tab waiting while the goals read is paused', () => {
+    // Every save there rewrites the whole document from memory.
+    expect(source('GoalBasedInvestingTab')).toMatch(/isPending: loadingGoals,/);
+  });
+
+  it('should keep the Calcolatore history waiting while the older window is paused', () => {
+    expect(source('FireCalculatorTab')).toMatch(/expenseWindows\.older !== null && isPendingOlder/);
+    expect(source('FireCalculatorTab')).toMatch(/isLoadingSnapshots \|\| isLoadingOlderExpenses\)/);
+  });
+
   it('should not seed Monte Carlo while the settings read is failed', () => {
     expect(source('MonteCarloTab')).toMatch(/isLoadingAssets \|\| isLoadingSettings \|\| settingsError \|\| !assets\) return;/);
   });
