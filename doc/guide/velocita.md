@@ -218,6 +218,7 @@ riga lo dice con i due numeri. I profili e i due accessi sono quelli del README 
 
 | Data | Sessione | Superficie e profilo | Prima → dopo (mediana di 3) | Cartella della misura |
 |---|---|---|---|---|
+| 2026-12-25 | Accesso e Registrazione senza `framer-motion` | login · register · `4g-lento` e `desktop` · primo accesso | peso: login 308,3 → 266,6 · register 309,3 → 267,1 KB gz (tetti 315 → 272 e 316 → 273; la landing +0,8, 19 → 20 chunk, sotto il suo tetto). Login, contenuto più grande 3304 → 1416 ms (primo contenuto 956), idratata 2778 → 2589; register 3300 → 1424 e 2783 → 2596. La spec stimava −50 KB: `framer-motion` rimasto è 1,3 KB, il `MotionConfig` della radice | `perf/misure/2026-12-25-c896a375/` |
 | 2026-12-25 | Firestore fuori dal root layout | landing · login · register · Panoramica (e Patrimonio, il controllo) · `4g-lento` · primo accesso | peso: / 528,0 → 358,2 · login 479,9 → 308,3 · register 480,9 → 309,3 · Panoramica 645,2 → 465,7 KB gz. Idratata: landing 4171 → 3248, login 3729 → 2778, register 3744 → 2783 ms; Panoramica Auth 4858 → 3566, prima cifra 5172 → 3966. **Il controllo si è mosso**: Patrimonio Auth 5653 → 6926, prima cifra 8750 → 8867 (il prefetch parte prima: «Il prefetch dei link della shell») | `perf/misure/2026-12-25-f684f80e/` |
 | 2026-12-05 | La fotografia | tutte le 19 superfici · `desktop`, `4g-buono`, `4g-lento` · primo e secondo accesso | — (è il «prima» delle sessioni che seguono) | `perf/misure/2026-12-05-a17ae44d/` |
 

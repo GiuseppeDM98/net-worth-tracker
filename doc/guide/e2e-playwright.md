@@ -254,8 +254,8 @@
   revokes the refresh tokens and the parked `storageState`): creation once from `global-setup`, data-only per test.
 - **`storageState` does NOT capture IndexedDB unless asked** (`{ path, indexedDB: true }`) — the Firebase session lives
   there, the file looks valid and every spec lands on `/login`. **Drive the dev server on `localhost`, never
-  `127.0.0.1`**: Next blocks cross-origin dev resources from the bare IP, the page never hydrates and the login form
-  submits natively — indistinguishable from a wrong password.
+  `127.0.0.1`**: Next blocks cross-origin dev resources from the bare IP, the page never hydrates and the login form's
+  buttons stay disabled, so a `click()` on «Accedi» times out (until 2026-12-25 it submitted natively).
 - **And that capture also takes the persisted React Query cache** (since 2026-09-29): the app writes its
   cache to the `nwt-query-cache` database, so a parked session would carry into EVERY spec the figures the setup's
   login happened to read, and the first frame of every spec would be a restore. The six `auth*.setup.ts` strip that
@@ -468,7 +468,7 @@ The core's summary of this guide, moved here whole from AGENTS.md (§ 5 → Brow
   `page.viewportSize().width` (2026-10-16; `desktop` ignores `tablet.`), only `analisi.spec.ts` / `centri.spec.ts` / `split.spec.ts` / `hof.spec.ts` reach those fixtures — and each
   is ALSO excluded from `desktop`/`mobile` by `testIgnore`. A throwaway spec gets its own `playwright.<name>.config.ts`
   and is deleted before the full suite (2026-08-28).
-- **`localhost`, never `127.0.0.1`** (the page never hydrates and the login submits natively), and `storageState`
+- **`localhost`, never `127.0.0.1`** (the page never hydrates and the login buttons stay disabled), and `storageState`
   captures the Firebase session only with `{ path, indexedDB: true }`.
 - **Prove the test can fail before trusting it**, breaking ONE behaviour at a time (2026-09-18). **Assert on Firestore,
   not on pixels**: plant a decoy word absent from the seed, and remove the fixture BY THE APP, not by `curl -X DELETE`

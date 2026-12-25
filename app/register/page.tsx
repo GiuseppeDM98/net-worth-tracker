@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useHydrated } from '@/lib/hooks/useHydrated';
 import { AuthDivider, AuthShell } from '@/components/auth/AuthShell';
 import { AuthField, PasswordReveal } from '@/components/auth/AuthField';
 import { AuthStatusLine } from '@/components/auth/AuthStatusLine';
@@ -42,6 +43,7 @@ export default function RegisterPage() {
   const [pending, setPending] = useState<PendingSource | null>(null);
   const { signUp, signInWithGoogle, user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const hydrated = useHydrated();
 
   // Redirect to dashboard once AuthContext confirms the user is fully loaded.
   // Same race condition fix as in login/page.tsx — see that file for the full explanation.
@@ -98,6 +100,9 @@ export default function RegisterPage() {
   };
 
   const busy = pending !== null;
+  // Every button of the form waits for its handler: before hydration a press is lost, and on the submit it would reload
+  // the page natively. The fields stay open, so typing is kept.
+  const frozen = busy || !hydrated;
   const reading = describeRegisterStatus(status, access);
   const verdict = buildRegisterVerdict(access);
 
@@ -181,7 +186,7 @@ export default function RegisterPage() {
               <PasswordReveal
                 shown={showPassword}
                 onToggle={() => setShowPassword((value) => !value)}
-                disabled={busy}
+                disabled={frozen}
                 fieldLabel="password"
               />
             }
@@ -204,7 +209,7 @@ export default function RegisterPage() {
               <PasswordReveal
                 shown={showConfirmPassword}
                 onToggle={() => setShowConfirmPassword((value) => !value)}
-                disabled={busy}
+                disabled={frozen}
                 fieldLabel="conferma password"
               />
             }
@@ -212,7 +217,7 @@ export default function RegisterPage() {
 
           <PasswordRequirements requirements={requirements} />
 
-          <Button type="submit" className="mt-1.5 h-11 w-full desktop:h-9" disabled={busy}>
+          <Button type="submit" className="mt-1.5 h-11 w-full desktop:h-9" disabled={frozen}>
             {pending === 'form' && <Loader2 className="animate-spin" aria-hidden="true" />}
             {pending === 'form' ? 'Creazione in corso' : 'Crea il profilo'}
           </Button>
@@ -225,7 +230,7 @@ export default function RegisterPage() {
           variant="outline"
           className="mt-4 h-11 w-full desktop:h-9"
           onClick={() => void runAuth('google', signInWithGoogle)}
-          disabled={busy}
+          disabled={frozen}
         >
           {pending === 'google' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GoogleMark />}
           Registrati con Google

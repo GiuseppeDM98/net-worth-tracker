@@ -618,6 +618,7 @@ file used to carry.
 - The tile's reading IS the form's status line (`AuthReading` = words + tone); the container role stays a stable `role="status"`, never swapping to `alert`.
 - `describeAuthError` is the ONE translation and an unknown code never falls through to Firebase's English string (14 codes mapped). A `code` must survive the context layer (`withCode`).
 - `resolveRegistrationAccess` MIRRORS `isRegistrationAllowed`, deroga included — a listed email registers even with registrations off; keep them in step in the same commit.
+- The two pages are on screen before hydration (CSS `auth-rise`): until then every button of the form is off and what was typed is kept (`useHydrated`, `AuthField`, 2026-12-25).
 - Il resto — the password rows, the submit-stays-enabled rule, the demo/Google gating, the blind spots — in `doc/guide/accesso-registrazione.md`.
 
 ### Landing pubblica → `doc/guide/landing.md`
@@ -706,7 +707,7 @@ file used to carry.
 ## 4. UI Patterns
 
 ### Motion → `doc/guide/motion.md`
-- **ONE `<MotionConfig reducedMotion="user">`** (`components/providers/MotionProvider.tsx`, the nested copies went on 2026-09-28/29), the shared variants in `lib/utils/motionVariants.ts`, `useReducedMotion()` once per component — no separate CSS media queries; **every looping animation carries `motion-safe:`** (the ONE placeholder is `components/ui/skeleton.tsx`; `animate-spin` is the exception).
+- **ONE `<MotionConfig reducedMotion="user">`** (`components/providers/MotionProvider.tsx`, the nested copies went on 2026-09-28/29), the shared variants in `lib/utils/motionVariants.ts`, `useReducedMotion()` once per component — no separate CSS media queries for Framer (a new animation written in CSS carries its own `prefers-reduced-motion` query, as `auth-rise` of the two auth pages; doc/guide/motion.md names the ones that do not); **every looping animation carries `motion-safe:`** (the ONE placeholder is `components/ui/skeleton.tsx`; `animate-spin` is the exception).
 - **Page transitions use `template.tsx`, NOT `layout.tsx` + `AnimatePresence`**; a shell-link click is a page SCENE through `lib/utils/viewTransition.ts`, the ONE entry to `document.startViewTransition` (2026-09-12; doc/guide/shell.md § Motion).
 - **No `layout` on a page wrapper, and a `layout`/`layoutId` only where the element is VISIBLE** (2026-10-08, `e2e/motion.layout.spec.ts`): Framer measures it under `display: none` too; a gate is judged by `perf:census`, never by `LayoutCount`. **No `LazyMotion`/`m`** (2026-09-26).
 - **Collapsible technique, by content shape**: sub-rows → CSS `grid-rows-[0fr]↔[1fr]` + `inert`; tall sections → Radix `Collapsible` + CSS; small content → `AnimatePresence`. **A closed TILE of the phone composition is `TileRowShell`** (2026-10-10): Radix `Collapsible` for the toggle, NEVER `CollapsibleContent`; the controller is `useMobileSections`, its `sections` and `defaultOpen` MODULE-LEVEL constants, its memory the ROWS' alone — «Il perché» opens for the visit (2026-12-23, `__tests__/useMobileSections.test.tsx`).
@@ -720,7 +721,7 @@ file used to carry.
   (prev !== x) { setPrev(x); setDep(…) }`, before any early return, dependent state only — how every dialog resets on
   `(open, record)`; (4) `setTimeout(…, 0)` with its cleanup, ONLY for a loader that must raise `loading` before its
   `await`. Deferring a dialog's reset paints a frame of old state. The classic `mounted` guard is banned —
-  `useSyncExternalStore(neverChanges, () => true, () => false)` declares the SSR/hydration split.
+  `useSyncExternalStore(neverChanges, () => true, () => false)` declares the SSR/hydration split (`lib/hooks/useHydrated.ts`).
   **`react-hooks/refs`: a custom hook never RETURNS a ref inside its object** (every read of it during render is
   flagged): take the ref as an argument (`useArmedDelete(ref, onDelete)`, since 2026-08-31); nor is a ref PASSED to a
   function called during render (2026-10-10, `useMobileSections`: «Passing a ref to a function may read its value

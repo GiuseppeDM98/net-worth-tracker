@@ -1,0 +1,388 @@
+{
+  "meta": {
+    "startedAt": "2026-12-25T16:34:27.893Z",
+    "minutes": 0.4,
+    "commit": "c896a375",
+    "account": "census@example.com",
+    "volume": "1518 invented expense rows added by --step=seed",
+    "profile": {
+      "name": "4g-lento",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mobile": true,
+      "cpu": 4,
+      "network": {
+        "latencyMs": 150,
+        "downKbps": 1600,
+        "upKbps": 750
+      }
+    },
+    "runs": 3,
+    "base": "http://localhost:3200",
+    "chromium": "151.0.7922.34",
+    "platform": "win32",
+    "unit": "ms from navigationStart; KB transferred (headers + body as sent)"
+  },
+  "table": [
+    {
+      "surface": "login",
+      "scenario": "primo",
+      "ttfb": 3,
+      "fcp": 956,
+      "lcp": 1416,
+      "hydrated": 2589,
+      "auth": null,
+      "h1": null,
+      "data": null,
+      "verdict": 952,
+      "skeletonGone": null,
+      "ready": 2589,
+      "longTasksMs": 181,
+      "cls": 0,
+      "jsKB": 258.8,
+      "jsKBUntilReady": 46.5,
+      "cssKB": 41.2,
+      "fontKB": 53,
+      "firestoreReqs": 0,
+      "firestoreReqsUntilReady": 0,
+      "authReqs": 0,
+      "apiCalls": 0,
+      "settled": "3/3"
+    },
+    {
+      "surface": "register",
+      "scenario": "primo",
+      "ttfb": 3,
+      "fcp": 964,
+      "lcp": 1424,
+      "hydrated": 2596,
+      "auth": null,
+      "h1": null,
+      "data": null,
+      "verdict": 961,
+      "skeletonGone": null,
+      "ready": 2596,
+      "longTasksMs": 173,
+      "cls": 0,
+      "jsKB": 258.8,
+      "jsKBUntilReady": 46.5,
+      "cssKB": 41.2,
+      "fontKB": 53,
+      "firestoreReqs": 0,
+      "firestoreReqsUntilReady": 0,
+      "authReqs": 0,
+      "apiCalls": 0,
+      "settled": "3/3"
+    }
+  ],
+  "runs": [
+    {
+      "surface": "login",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 2589,
+      "ttfb": 4,
+      "domContentLoaded": 955,
+      "load": 2493,
+      "fcp": 956,
+      "lcp": 1416,
+      "cls": 0,
+      "longTasksMs": 185,
+      "longTaskCount": 1,
+      "marks": {
+        "verdict": 952,
+        "hydrated": 2589
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 7.3,
+          "countUntilReady": 1,
+          "kbUntilReady": 7.3
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.2,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.2
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 15,
+          "kb": 258.8,
+          "countUntilReady": 6,
+          "kbUntilReady": 46.5
+        },
+        "rsc": {
+          "count": 2,
+          "kb": 4.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": []
+    },
+    {
+      "surface": "login",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 2571,
+      "ttfb": 3,
+      "domContentLoaded": 952,
+      "load": 2473,
+      "fcp": 952,
+      "lcp": 1416,
+      "cls": 0,
+      "longTasksMs": 165,
+      "longTaskCount": 1,
+      "marks": {
+        "verdict": 949,
+        "hydrated": 2571
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 7.3,
+          "countUntilReady": 1,
+          "kbUntilReady": 7.3
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.2,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.2
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 15,
+          "kb": 258.8,
+          "countUntilReady": 6,
+          "kbUntilReady": 46.5
+        },
+        "rsc": {
+          "count": 2,
+          "kb": 4.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": []
+    },
+    {
+      "surface": "login",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 2590,
+      "ttfb": 3,
+      "domContentLoaded": 961,
+      "load": 2497,
+      "fcp": 964,
+      "lcp": 1424,
+      "cls": 0,
+      "longTasksMs": 181,
+      "longTaskCount": 1,
+      "marks": {
+        "verdict": 958,
+        "hydrated": 2590
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 7.3,
+          "countUntilReady": 1,
+          "kbUntilReady": 7.3
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.2,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.2
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 15,
+          "kb": 258.8,
+          "countUntilReady": 6,
+          "kbUntilReady": 46.5
+        },
+        "rsc": {
+          "count": 2,
+          "kb": 4.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": []
+    },
+    {
+      "surface": "register",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 2596,
+      "ttfb": 3,
+      "domContentLoaded": 958,
+      "load": 2504,
+      "fcp": 960,
+      "lcp": 1424,
+      "cls": 0,
+      "longTasksMs": 173,
+      "longTaskCount": 1,
+      "marks": {
+        "verdict": 956,
+        "hydrated": 2596
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 7.4,
+          "countUntilReady": 1,
+          "kbUntilReady": 7.4
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.2,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.2
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 15,
+          "kb": 258.8,
+          "countUntilReady": 6,
+          "kbUntilReady": 46.5
+        },
+        "rsc": {
+          "count": 2,
+          "kb": 4.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": []
+    },
+    {
+      "surface": "register",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 2584,
+      "ttfb": 3,
+      "domContentLoaded": 963,
+      "load": 2488,
+      "fcp": 964,
+      "lcp": 1436,
+      "cls": 0,
+      "longTasksMs": 172,
+      "longTaskCount": 1,
+      "marks": {
+        "verdict": 961,
+        "hydrated": 2584
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 7.4,
+          "countUntilReady": 1,
+          "kbUntilReady": 7.4
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.2,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.2
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 15,
+          "kb": 258.8,
+          "countUntilReady": 6,
+          "kbUntilReady": 46.5
+        },
+        "rsc": {
+          "count": 2,
+          "kb": 4.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": []
+    },
+    {
+      "surface": "register",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 2599,
+      "ttfb": 3,
+      "domContentLoaded": 978,
+      "load": 2499,
+      "fcp": 980,
+      "lcp": 1424,
+      "cls": 0,
+      "longTasksMs": 183,
+      "longTaskCount": 1,
+      "marks": {
+        "verdict": 976,
+        "hydrated": 2599
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 7.4,
+          "countUntilReady": 1,
+          "kbUntilReady": 7.4
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.2,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.2
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 15,
+          "kb": 258.8,
+          "countUntilReady": 6,
+          "kbUntilReady": 46.5
+        },
+        "rsc": {
+          "count": 2,
+          "kb": 4.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": []
+    }
+  ]
+}
