@@ -205,9 +205,10 @@ A browser installs the site as an app with its own window and icon (2026-12-24).
   paints the splash before the page loads, when no theme is known. In dark mode the start is therefore light, until the
   `theme-color` metas take over (doc/guide/temi.md § The browser's chrome).
 - **No `theme_color`** (owner, 2026-12-25, seen on an Android phone in dark mode): recent Chrome is reported to paint the installed
-  app's navigation bar with it, one white bar under a dark app. Without it the bar is expected to follow the PHONE's
-  light/dark mode, not the app's theme — from developers' reports and a reading of Chromium by others, not from our own
-  device check, which is owed. An installed app picks the change up at Chrome's next manifest check, or at a reinstall.
+  app's navigation bar with it, one white bar under a dark app. Removing it cured the bar on the owner's Android
+  phone (confirmed by the owner, 2026-12-25). The bar is expected to follow the PHONE's light/dark mode, not the app's
+  theme — from developers' reports and a reading of Chromium by others, not known to have been tried with the two modes
+  different. An installed app picks the change up at Chrome's next manifest check, or at a reinstall.
 - **The icons** are committed PNGs in `public/icons/`, rasterised from `app/icon.svg` by `npm run icons:build`
   (no build runs it): 192 and 512 keep the SVG's transparent ground, the maskable one has an opaque ground and the
   glyph moved and scaled inside the safe circle. Change the icon and run it again; for a new light
