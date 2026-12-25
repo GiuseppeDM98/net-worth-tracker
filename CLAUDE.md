@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module); Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-24): **the app can be installed** — a web manifest (`app/manifest.ts`) with its icons in `public/icons/` (`npm run icons:build`), its own window on `/dashboard`, «Net Worth» under the icon; no service worker, no offline (doc/guide/shell.md § L'app installata). Owed: the owner's check on their devices once it is in production. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-23.
+- Latest (2026-12-24): **the app can be installed** — a web manifest (`app/manifest.ts`) with its icons in `public/icons/` (`npm run icons:build`), its own window on `/dashboard`, «Net Worth» under the icon; no service worker, no offline (doc/guide/shell.md § L'app installata). In production since 2026-12-25; owed: the owner's check on their devices. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-23.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
