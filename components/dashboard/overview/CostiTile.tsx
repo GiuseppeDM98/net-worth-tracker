@@ -1,6 +1,5 @@
 import type { DashboardOverviewCostDriver, DashboardOverviewPayload } from '@/types/dashboardOverview';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { formatPercentage } from '@/lib/services/chartService';
+import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { annualPortfolioCostTotal, describeCosts } from '@/lib/utils/overviewNarrative';
 import { cn } from '@/lib/utils';
 import type { TileCollapse } from '@/components/ui/tile';

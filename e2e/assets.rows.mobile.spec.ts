@@ -41,7 +41,8 @@ async function countInstruments(): Promise<number> {
 }
 
 async function openPatrimonio(page: Page) {
-  await page.goto('/dashboard/assets', { waitUntil: 'load' });
+  // Not «load»: a chunk held back while the page is still loading would never let it fire.
+  await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
   await page.locator('#patrimonio-strumenti-trigger').click({ timeout: 90_000 });
   const rows = page.locator('section#patrimonio-strumenti button[aria-controls^="asset-row-"]');
   await expect(rows.first()).toBeVisible({ timeout: 90_000 });

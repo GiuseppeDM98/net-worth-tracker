@@ -36,7 +36,7 @@ vi.mock('@/lib/firebase/admin', () => {
     adminAuth: {
       verifyIdToken: async (token: string) => {
         if (token === 'falso') throw new Error('bad token');
-        return { uid: token };
+        return { uid: token, registered: true };
       },
     },
   };

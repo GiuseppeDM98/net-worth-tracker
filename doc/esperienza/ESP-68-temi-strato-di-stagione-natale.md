@@ -278,16 +278,20 @@ export const SEASON_LOADER_NAMES = Object.keys(SEASON_LOADERS) as Season[];
 ```
 
 the Firestore sync (line 103 @ a17ae44d; it reads the service through `loadUserPreferences()` since Firestore left the root) gains, beside the theme's line,
-`if (typeof prefs.seasonalLayer === 'boolean') writeSeasonSwitch(prefs.seasonalLayer);` — a preference without
-the field leaves the device's key alone — and the provider declares
+`if (syncedUid.current === uid && !switchedDuringSync.current && typeof prefs.seasonalLayer === 'boolean') writeSeasonSwitch(prefs.seasonalLayer);` — a
+preference without the field leaves the device's key alone; `switchedDuringSync` is a guard of its own beside the theme's
+`pickedDuringSync` (C28), lowered where that one is, with its cases in `__tests__/colorThemeSync.test.tsx` (the switch moved during the sync, the change of user) — and the provider declares
 
 ```ts
   function setSeasonEnabled(on: boolean) {
+    switchedDuringSync.current = true;
     writeSeasonSwitch(on);
     // The demo's switch stays on this device, as its theme does: the rules refuse its write (since 2026-12-07).
     if (user && !isDemoUid(user.uid)) {
       // The service arrives on demand, as for the theme's write: a static import puts Firestore back in the root.
-      void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { seasonalLayer: on }));
+      void loadUserPreferences()
+        .then(({ setUserPreferences }) => setUserPreferences(user.uid, { seasonalLayer: on }))
+        .catch((error) => console.warn('[ColorTheme] The seasonal switch could not be saved to the account:', error));
     }
   }
 ```

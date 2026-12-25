@@ -27,12 +27,12 @@ pages stop loading `framer-motion`.
 
 | | Today | Expected |
 | --- | --- | --- |
-| `/login` initial JS (KB gz), after ESP-23 | ≈ 322 | ≈ 266 |
-| `/register` initial JS (KB gz), after ESP-23 | ≈ 324 | ≈ 268 |
-| `/login` ceiling, after ESP-23 → after `--write` | ≈ 329 | ≈ 272 |
-| `/register` ceiling, after ESP-23 → after `--write` | ≈ 331 | ≈ 274 |
-| `/login` largest contentful paint, `4g-lento` | 4272 ms | ≤ its first contentful paint + 700 ms (≈ 1650) |
-| `/login` hydrated, `4g-lento`, after ESP-23 | ≈ 2730 ms | ≈ 2360 ms |
+| `/login` initial JS (KB gz), measured on 2026-12-25 | 308.3 | ≈ 253 |
+| `/register` initial JS (KB gz), measured on 2026-12-25 | 309.3 | ≈ 254 |
+| `/login` ceiling → after `--write` | 315 | ≈ 259 |
+| `/register` ceiling → after `--write` | 316 | ≈ 260 |
+| `/login` largest contentful paint, `4g-lento`, measured on 2026-12-25 | 3304 ms | ≤ its first contentful paint + 700 ms (≈ 1650) |
+| `/login` hydrated, `4g-lento`, measured on 2026-12-25 | 2778 ms | ≈ 2420 ms |
 
 1. `AuthShell` imports nothing from `framer-motion`; its three blocks carry the class `auth-rise` and their
    delay; the prerendered HTML has no inline `opacity`. Proof: U1, U2.

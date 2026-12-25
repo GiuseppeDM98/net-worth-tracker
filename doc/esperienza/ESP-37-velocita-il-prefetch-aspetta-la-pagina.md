@@ -16,6 +16,10 @@
   1046 ms earlier on Cashflow, 2216 on Storico, 2285 on FIRE, 2379 on Compravendita (its `calm`: the path's first
   screen has no figure), 2481 on Previdenza, 2607 on
   Rendimenti; 210–580 KB of other routes' code are not transferred before it; Auth does not move.
+- **Since 2026-12-25 it costs more** (`perf/misure/2026-12-25-f684f80e/README.md`): with Firestore out of the root layout the
+  shell hydrates earlier, so the prefetch starts while the page's own chunks are still arriving and now moves Auth too:
+  Patrimonio's 7002 ms, 5621 with the prefetch aborted; Allocazione's first figure 7397 ms, 5639 without. The columns
+  below predate it, but for the two rows dated 2026-12-25; criterion 5 re-bases both on the day, Patrimonio and Allocazione included.
 - **The probe is not a design**: with the prefetch off for good, the next page pays its code at the tap.
 
 ## 2. Goal and acceptance criteria
@@ -28,6 +32,8 @@
 | FIRE | 13223 | 10938 | ≤ the day's B + 300 ms |
 | Previdenza | 8713 | 6232 | ≤ the day's B + 300 ms |
 | Compravendita | 14798 | 12419 | ≤ the day's B + 300 ms |
+| Patrimonio, the first figure and Auth | 9109 and 7002 (2026-12-25) | 7385 and 5621 (2026-12-25) | ≤ the day's B + 300 ms |
+| Allocazione, the first figure | 7397 (2026-12-25) | 5639 (2026-12-25) | ≤ the day's B + 300 ms |
 | Accumulo (`?tab=accumulo`), the verdict | measured in § 7 A | — | ≤ the day's before + 300 ms |
 | A tap on a pill link 5 s after the figures → the next page's first figure (scenario `navigazione`) | measured in § 7 A | — | ≤ the day's before + 10% |
 
@@ -187,7 +193,7 @@ gz it rises with its `raisedBy` and the register's row, beyond that the session 
 `e2e:seed:census` + `--step=seed`, then the measure's script — the most recent `misura.mjs` under `perf/misure/`,
 copied (index § 7, C27) — on `develop` first, on the probe build of criterion 5 (`--label=esp-37-sonda`) and on the
 branch after: `--step=times --runs=3 --profiles=4g-lento --scenarios=primo
---surfaces=fire,cashflow,rendimenti,previdenza,storico,compravendita,accumulo --label=esp-37-prima|esp-37-dopo` and
+--surfaces=fire,cashflow,rendimenti,previdenza,storico,compravendita,patrimonio,allocazione,accumulo --label=esp-37-prima|esp-37-dopo` and
 the scenario added to the copy, `--scenarios=navigazione` (signed in on Panoramica at 390, the figures settled, five
 seconds, a tap on the pill's Cashflow link: from the tap to Cashflow's first figure; it starts cold, as `primo` does
 — a new context, IndexedDB cleared, the HTTP cache empty — on the before and on the after); the table of § 2 in the

@@ -124,6 +124,7 @@ async function seedAuthUser(): Promise<void> {
       throw error;
     }
   }
+  await auth.setCustomUserClaims(HOF_UID, { registered: true });
 }
 
 async function clearPreviousRun(): Promise<void> {

@@ -54,7 +54,7 @@ function request(method: string, url: string, body?: unknown): NextRequest {
 describe('/api/account/members', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    verifyIdTokenMock.mockResolvedValue({ uid: OWNER, email: 'owner@example.com', name: 'Owner' });
+    verifyIdTokenMock.mockResolvedValue({ uid: OWNER, registered: true, email: 'owner@example.com', name: 'Owner' });
     docGetMock.mockResolvedValue({ exists: false, data: () => undefined });
     docSetMock.mockResolvedValue(undefined);
     docUpdateMock.mockResolvedValue(undefined);
@@ -75,7 +75,7 @@ describe('/api/account/members', () => {
   });
 
   it('POST grants access to a registered user by email', async () => {
-    getUserByEmailMock.mockResolvedValue({ uid: 'wife-2', email: 'wife@example.com', displayName: 'Wife' });
+    getUserByEmailMock.mockResolvedValue({ uid: 'wife-2', email: 'wife@example.com', displayName: 'Wife', customClaims: { registered: true } });
     const res = await POST(request('POST', 'http://localhost/api/account/members', { email: 'Wife@Example.com' }));
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -88,7 +88,7 @@ describe('/api/account/members', () => {
   });
 
   it('POST rejects adding yourself with 400', async () => {
-    getUserByEmailMock.mockResolvedValue({ uid: OWNER, email: 'owner@example.com', displayName: 'Owner' });
+    getUserByEmailMock.mockResolvedValue({ uid: OWNER, email: 'owner@example.com', displayName: 'Owner', customClaims: { registered: true } });
     const res = await POST(request('POST', 'http://localhost/api/account/members', { email: 'owner@example.com' }));
     expect(res.status).toBe(400);
     expect(docSetMock).not.toHaveBeenCalled();
@@ -100,8 +100,15 @@ describe('/api/account/members', () => {
     expect(res.status).toBe(404);
   });
 
+  it('POST returns the same 404 for an Auth user who is not registered', async () => {
+    getUserByEmailMock.mockResolvedValue({ uid: 'stranger', email: 'ghost@example.com' });
+    const res = await POST(request('POST', 'http://localhost/api/account/members', { email: 'ghost@example.com' }));
+    expect(res.status).toBe(404);
+    expect(docSetMock).not.toHaveBeenCalled();
+  });
+
   it('POST returns 409 when the user is already a member', async () => {
-    getUserByEmailMock.mockResolvedValue({ uid: 'wife-2', email: 'wife@example.com', displayName: 'Wife' });
+    getUserByEmailMock.mockResolvedValue({ uid: 'wife-2', email: 'wife@example.com', displayName: 'Wife', customClaims: { registered: true } });
     docGetMock.mockResolvedValue({
       exists: true,
       data: () => ({ ownerUid: OWNER, memberUids: ['wife-2'], members: [] }),

@@ -15,8 +15,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { adminAuth } from '@/lib/firebase/admin';
-import { assertNotDemo, getApiAuthErrorResponse } from '@/lib/server/apiAuth';
+import { assertNotDemo, getApiAuthErrorResponse, requireFirebaseAuth } from '@/lib/server/apiAuth';
 import { getSettingsAdmin, buildAndSendForPeriod } from '@/lib/server/monthlyEmailService';
 import { buildAndSendSpendingReview } from '@/lib/server/spendingReviewEmailService';
 import { confirmEmailDelivery } from '@/lib/server/emailDeliveries';
@@ -34,13 +33,7 @@ export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.slice(7);
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
+    const decodedToken = await requireFirebaseAuth(request);
     const userId = decodedToken.uid;
 
     // The shared refusal (claim or uid): its 403 is answered by the catch below.

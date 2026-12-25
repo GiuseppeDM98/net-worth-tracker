@@ -226,9 +226,12 @@ interface ColorThemeContextType {
 Every call into `lib/services/userPreferencesService` stays behind `loadUserPreferences()`, the dynamic `import()` this file has since Firestore left the root: no static import comes back. The Firestore sync (line 103 @ a17ae44d), in the `.then((prefs) => …)` that receives the preferences, writes both keys and applies once — the theme worn is computed from the two together, so no intermediate theme is put on `<html>` or fetched:
 
 ```ts
-      if (typeof prefs.monthlyTheme === 'boolean') localStorage.setItem(MONTHLY_THEME_STORAGE_KEY, prefs.monthlyTheme ? 'on' : 'off');
-      if (isColorTheme(prefs.colorTheme)) localStorage.setItem(STORAGE_KEY, prefs.colorTheme);
+      // The guards the sync already has stay (C28): a choice made while it was on its way wins, field by field.
+      const isStale = syncedUid.current !== uid;
+      if (!isStale && !monthlySetDuringSync.current && typeof prefs.monthlyTheme === 'boolean') localStorage.setItem(MONTHLY_THEME_STORAGE_KEY, prefs.monthlyTheme ? 'on' : 'off');
+      if (!isStale && !pickedDuringSync.current && isColorTheme(prefs.colorTheme)) localStorage.setItem(STORAGE_KEY, prefs.colorTheme);
       applyStoredTheme();
+      if (!isStale) syncLanded.current = true;
       // … the seasonal layer's line, unchanged
 ```
 
@@ -236,27 +239,37 @@ Every call into `lib/services/userPreferencesService` stays behind `loadUserPref
 
 ```ts
   function setColorTheme(theme: ColorTheme) {
-    const wasMonthly = readThemeMonth() !== null;
-    if (wasMonthly) localStorage.setItem(MONTHLY_THEME_STORAGE_KEY, 'off');
+    pickedDuringSync.current = true;
+    monthlySetDuringSync.current = true; // A pick turns the switch off: the account's older value must not turn it on again.
+    // Until the sync has landed the account may hold the switch on, unseen by this device: it is turned off there too.
+    const mayBeMonthly = readThemeMonth() !== null || !syncLanded.current;
+    if (mayBeMonthly) localStorage.setItem(MONTHLY_THEME_STORAGE_KEY, 'off');
     writePickedTheme(theme);
     // The demo writes nothing (the gate `setColorTheme` has since 2026-12-07; the rules refuse it): its choice stays on the device.
     if (user && !isDemoUid(user.uid)) {
       // One write: the pick, and the switch it turned off.
       void loadUserPreferences().then(({ setUserPreferences }) =>
-        setUserPreferences(user.uid, wasMonthly ? { colorTheme: theme, monthlyTheme: false } : { colorTheme: theme }),
-      );
+        setUserPreferences(user.uid, mayBeMonthly ? { colorTheme: theme, monthlyTheme: false } : { colorTheme: theme }),
+      ).catch((error) => console.warn('[ColorTheme] The theme could not be saved to the account:', error));
     }
   }
 
   function setMonthlyTheme(on: boolean) {
+    monthlySetDuringSync.current = true;
     writeMonthlySwitch(on);
     if (user && !isDemoUid(user.uid)) {
-      void loadUserPreferences().then(({ setUserPreferences }) => setUserPreferences(user.uid, { monthlyTheme: on }));
+      void loadUserPreferences()
+        .then(({ setUserPreferences }) => setUserPreferences(user.uid, { monthlyTheme: on }))
+        .catch((error) => console.warn('[ColorTheme] The monthly switch could not be saved to the account:', error));
     }
   }
 ```
 
-The provider's value gains the three fields. `useThemeCostume`, `useCostumeParts`, `ThemeColorSync`,
+`monthlySetDuringSync` and `syncLanded` are refs beside `pickedDuringSync`, lowered where that one is; `__tests__/colorThemeSync.test.tsx`
+gains two cases: the switch moved during the sync, and an account with `monthlyTheme: true` whose reader picks a theme before
+the answer (the write carries `monthlyTheme: false`). Its FIRST case, a pick before the answer, changes with it: the expected
+write becomes `{ colorTheme: 'egeo', monthlyTheme: false }` — the one existing expectation this spec moves, X3 and the stops of § 11
+notwithstanding. The provider's value gains the three fields. `useThemeCostume`, `useCostumeParts`, `ThemeColorSync`,
 `useThemePaletteReader` and `theme-costume.tsx` read `colorTheme` and do not change.
 
 ### 4.4 `lib/utils/settingsNarrative.ts`
@@ -365,7 +378,7 @@ the seasonal layers' switch through `ColorThemeContext`, on the account».
 | --- | --- | --- | --- |
 | U1 | `__tests__/colorTheme.test.ts` (extended) | `MONTHLY_THEMES`: twelve entries, none twice, none `'default'`, every `COLOR_THEME_META[id].costume` non-null, as a set equal to `COSTUME_THEMES`; their names in order are Vetta, Velluto, Erbario, Vetrata, Gettone, Egeo, Tramonto, Orbita, Mastro, Notturno, Neon, Déco; `resolveColorTheme('egeo', null)` is `'egeo'`, `('egeo', 3)` `'erbario'`, `('default', 12)` `'deco'`; `monthlyThemeOf(italyMonthOf(d))` on `2026-02-28T22:59:00Z` is `'elegant-luxury'`, on `2026-02-28T23:00:00Z` `'erbario'`, on `2026-12-31T23:00:00Z` `'vetta'` | index the calendar by `month` |
 | U2 | `__tests__/colorTheme.test.ts` (extended; `runInitScript` takes a map of keys and a fixed `Date`; the call that is there today, line 81, `buildColorThemeInitScript(['a', 'b'], ['b'])`, gains `[]` as its third argument — the parameter is required; every existing `runInitScript(name)` becomes `runInitScript({ [COLOR_THEME_STORAGE_KEY]: name })`; the case `should read its own key only`, line 64, becomes `should read its two keys only`: `getItem` called twice, with `COLOR_THEME_STORAGE_KEY` and `MONTHLY_THEME_STORAGE_KEY`, and with no other key) | the shipped script on 15 March: with `monthly-theme` `'on'` and the pick `'egeo'` it sets `data-theme="erbario"` and `data-costume`; with `'on'` and no pick the same; with `'off'`, with no key and with `'x'` it sets the pick, as today; on `2026-02-28T23:00:00Z` with `'on'` it sets `erbario`; a `getItem` that throws sets nothing; `buildColorThemeInitScript(['a', 'b'], ['b'], [])` with `'on'` sets nothing | drop the `-1` in the script |
-| U3 | `__tests__/monthlyThemeStore.test.tsx` (new, `dom`) | with the clock on 15 March (`vi.setSystemTime`), the pick `'egeo'` and the key `'on'`: the provider gives `colorTheme` `'erbario'`, `pickedTheme` `'egeo'`, `themeMonth` 3, the attribute `erbario`, and Erbario's parts arrived (`vi.mock('@/components/costumes/erbario', () => ({ default: ERBARIO_PARTS }))`; a probe that reads `useCostumeParts()` inside a costume scope sees `ERBARIO_PARTS`, awaited with `vi.waitFor`); `setMonthlyTheme(false)` writes `'off'`, wears `'egeo'` and calls `setUserPreferences(uid, { monthlyTheme: false })` (every write awaited with `vi.waitFor`: the service arrives by `import()`); `setColorTheme('orbita')` while on: the key `'off'`, the pick and the attribute `orbita`, ONE call `setUserPreferences(uid, { colorTheme: 'orbita', monthlyTheme: false })`; while off: one call with `{ colorTheme: 'orbita' }` alone; a synced `monthlyTheme: true` writes `'on'` and wears the month's; a preference without the field leaves the key alone; with no key `themeMonth` is `null` on any date | remove the `localStorage.setItem(…, 'off')` from `setColorTheme` |
+| U3 | `__tests__/monthlyThemeStore.test.tsx` (new, `dom`) | with the clock on 15 March (`vi.setSystemTime`), the pick `'egeo'` and the key `'on'`: the provider gives `colorTheme` `'erbario'`, `pickedTheme` `'egeo'`, `themeMonth` 3, the attribute `erbario`, and Erbario's parts arrived (`vi.mock('@/components/costumes/erbario', () => ({ default: ERBARIO_PARTS }))`; a probe that reads `useCostumeParts()` inside a costume scope sees `ERBARIO_PARTS`, awaited with `vi.waitFor`); `setMonthlyTheme(false)` writes `'off'`, wears `'egeo'` and calls `setUserPreferences(uid, { monthlyTheme: false })` (every write awaited with `vi.waitFor`: the service arrives by `import()`); `setColorTheme('orbita')` while on: the key `'off'`, the pick and the attribute `orbita`, ONE call `setUserPreferences(uid, { colorTheme: 'orbita', monthlyTheme: false })`; while off, the sync landed: one call with `{ colorTheme: 'orbita' }` alone; a synced `monthlyTheme: true` writes `'on'` and wears the month's; a preference without the field leaves the key alone; with no key `themeMonth` is `null` on any date | remove the `localStorage.setItem(…, 'off')` from `setColorTheme` |
 | U4 | `__tests__/aspettoTab.test.tsx` (extended; the file renders the real provider: the state is the two keys in `localStorage` and `vi.setSystemTime` on 15 March) | «Tema colori» holds a switch named «Cambia tema ogni mese», checked with the key `'on'` and unchecked without it; a click on the unchecked switch writes `'on'`; with `'on'` and the pick `'egeo'`: the pressed swatch is Erbario's and Egeo's is not, each calendar swatch's second line is its month («Gennaio» … «Dicembre»), Default's is its description, the foot names «a mano»; without the key: the descriptions and today's foot; a click on a swatch stores the pick in both states and, with `'on'`, writes `'off'` | read `pickedTheme` in `isActive` |
 | U5 | `__tests__/settingsNarrative.test.ts` (extended) | `describeColorTheme('Egeo')` is today's sentence; `('Erbario', { month: 3, pickedName: 'Egeo' })` names «marzo» and «Il tuo, Egeo»; `('Erbario', { month: 3, pickedName: 'Erbario' })` has no second sentence | index `MONTH_NAMES` by `month` |
 | X1 | `e2e/theme.monthly.spec.ts` (new) | at 1440 × 1200, an account that picked Egeo (the base account, through `setAccountColorTheme('egeo')` of `e2e/themeEgeo.ts` in `beforeAll`, put back by `restoreColorTheme()` in `afterAll`; `wearMonthlyTheme`'s restore in `finally`), the switch worn, the clock on 15 March: `html[data-theme="erbario"][data-costume]` on the Panoramica; Aspetto: the switch on, Erbario's swatch pressed, the reading names «marzo» and «Egeo»; the clock on 15 April and a reload: `vetrata`; the mode set to dark before and after: the `dark` class unchanged; the switch turned off: `egeo` at once and after a reload; turned on again, then a click on Orbita's swatch: `orbita`, the switch off, and after a reload still `orbita` with the switch off (the account holds `monthlyTheme: false`) | wear `pickedTheme` in the provider (`readPickedTheme` as the worn snapshot) |

@@ -76,7 +76,7 @@ function del(assetId: string) {
 describe('DELETE /api/assets/[assetId]', () => {
   beforeEach(() => {
     store.clear();
-    mocks.verifyIdToken.mockResolvedValue({ uid: OWNER });
+    mocks.verifyIdToken.mockResolvedValue({ uid: OWNER, registered: true });
   });
 
   it('refuses an asset with a trade of the owner: 409, the count, nothing deleted', async () => {

@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 import type { RiskFreeSource } from '@/lib/utils/riskFreeRate';
 
 // Time period types

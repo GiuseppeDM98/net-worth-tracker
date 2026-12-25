@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore, ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getUserPreferences, setUserPreferences } from '@/lib/services/userPreferencesService';
 import { isDemoUid } from '@/lib/utils/demoAccount';
 import {
   COLOR_THEME_ATTRIBUTE,
@@ -16,6 +15,12 @@ import {
 } from '@/lib/constants/colorTheme';
 
 export type { ColorTheme };
+
+/**
+ * The synced theme lives in Firestore, and this file is on the root layout's static graph, which never
+ * loads its SDK (__tests__/firestoreOffTheRoot.test.ts): the service is loaded when it is needed.
+ */
+const loadUserPreferences = () => import('@/lib/services/userPreferencesService');
 
 // The key and the attribute live in `lib/constants/colorTheme.ts` (no 'use client'), because the
 // root layout's pre-hydration script reads the same two strings from a Server Component.
@@ -89,6 +94,10 @@ export function ColorThemeProvider({ children }: { children: ReactNode }) {
   const colorTheme = useSyncExternalStore(subscribe, readStoredTheme, readServerTheme);
   // Tracks the uid whose prefs have already been loaded — avoids re-fetching on rerender
   const syncedUid = useRef<string | null>(null);
+  // Raised by a pick: a sync still on its way must not put the account's older theme back over it — nor
+  // may one that belongs to the user before. The window is the chunk's download plus the read, seconds on
+  // a slow phone line.
+  const pickedDuringSync = useRef(false);
 
   // Keep the document attribute in step with the store — this is what restores the stored
   // theme on the first client render, when no write has happened yet.
@@ -100,22 +109,30 @@ export function ColorThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!uid || syncedUid.current === uid) return;
     syncedUid.current = uid;
+    pickedDuringSync.current = false;
 
-    getUserPreferences(uid).then((prefs) => {
-      // Writing the same value again is a no-op in every sink (storage, attribute, snapshot). A synced
-      // name the registry does not know (chosen on a newer client, a theme rolled back) leaves the
-      // stored theme alone — the acceptance `readStoredTheme` already has; without the guard
-      // `COLOR_THEME_META[theme]` is undefined and the sync throws.
-      if (isColorTheme(prefs.colorTheme)) writeStoredTheme(prefs.colorTheme);
-    });
+    void loadUserPreferences()
+      .then(({ getUserPreferences }) => getUserPreferences(uid))
+      .then((prefs) => {
+        // Writing the same value again is a no-op in every sink (storage, attribute, snapshot). A synced
+        // name the registry does not know (chosen on a newer client, a theme rolled back) leaves the
+        // stored theme alone — the acceptance `readStoredTheme` already has; without the guard
+        // `COLOR_THEME_META[theme]` is undefined and the sync throws.
+        const isStale = pickedDuringSync.current || syncedUid.current !== uid;
+        if (!isStale && isColorTheme(prefs.colorTheme)) writeStoredTheme(prefs.colorTheme);
+      })
+      .catch((error) => console.warn('[ColorTheme] The synced theme could not be read:', error));
   }, [uid]);
 
   function setColorTheme(theme: ColorTheme) {
+    pickedDuringSync.current = true;
     writeStoredTheme(theme);
     // The demo's choice stays in this browser: its account is written by nobody (the rules refuse it),
     // and one visitor's theme must not become the next visitor's.
     if (user && !isDemoUid(user.uid)) {
-      setUserPreferences(user.uid, { colorTheme: theme });
+      void loadUserPreferences()
+        .then(({ setUserPreferences }) => setUserPreferences(user.uid, { colorTheme: theme }))
+        .catch((error) => console.warn('[ColorTheme] The theme could not be saved to the account:', error));
     }
   }
 

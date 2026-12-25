@@ -4,8 +4,9 @@
  * The seeded accounts all have data, so the path would open on its done card: the spec makes an account of its
  * own through the Auth emulator's REST API (Auth is shared by the workers, so the email carries the worker's
  * index) and writes, as an Admin and before the first sign-in, the two documents registration writes
- * (`contexts/AuthContext.tsx › signUp`): `users/{uid}` and the allocation settings with the starting 60/40
- * targets, which `e2e/` cannot import from `lib/` and so repeats here. Every document of the account and the
+ * (`lib/server/registration.ts`): `users/{uid}` and the allocation settings with the starting 60/40
+ * targets, which `e2e/` cannot import from `lib/` and so repeats here. The sign-in passes the list
+ * (off on the test servers), finds them and only adds the claim `registered`. Every document of the account and the
  * account itself go in `afterAll`, and also in `beforeAll`, for a run that died before its cleanup.
  *
  * Seen red by skipping the refresh when a dialog closes: the first screen stays «Da fare» after the account is

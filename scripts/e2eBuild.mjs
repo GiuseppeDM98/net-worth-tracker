@@ -31,6 +31,9 @@ const build = spawnSync('npx next build', {
   shell: true,
   env: {
     ...process.env,
+    // Open, whatever .env.local says: a spec registers an account of its own.
+    NEXT_PUBLIC_REGISTRATIONS_ENABLED: 'true',
+    NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED: 'false',
     NEXT_DIST_DIR: E2E_DIST,
     // The same client configuration `dev:e2e` gives `next dev`: the browser talks to the emulators.
     NEXT_PUBLIC_USE_FIREBASE_EMULATOR: 'true',

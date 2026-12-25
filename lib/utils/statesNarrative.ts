@@ -151,7 +151,7 @@ const ITALY_TIME_FORMAT = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', mi
 const ITALY_DAY_FORMAT = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', timeZone: ITALY_ZONE });
 const ITALY_ISO_DAY_FORMAT = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: ITALY_ZONE });
 
-/** The Italian calendar day as `YYYY-MM-DD` (`en-CA` prints ISO order). No Firebase import here, unlike dateHelpers. */
+/** The Italian calendar day as `YYYY-MM-DD` (`en-CA` prints ISO order). No Firebase import here. */
 function italyIsoDay(date: Date): string {
   return ITALY_ISO_DAY_FORMAT.format(date);
 }

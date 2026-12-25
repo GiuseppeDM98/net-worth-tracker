@@ -30,7 +30,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   - Held by `__tests__/firestoreRulesDemo.test.ts` (the rules' source), `__tests__/demoGuard.test.ts`,
     `e2e/demo.rules.spec.ts` (the emulators: an account of its own takes the claim through the Auth emulator, then is
     refused by the rules and by a route; seen red with `isDemo()` returning false).
-- **The claim is set by the seed; the rules are deployed by hand.** `setCustomUserClaims(uid, { demo: true })` in
+- **The claim is set by the seed; the rules are deployed by hand.** `setCustomUserClaims(uid, { registered: true, demo: true })` in
   `scripts/seedDemoAccount.mts`; it reaches a signed-in browser at its next token refresh, within the hour.
   `firebase deploy --only firestore:rules` is the owner's.
 - **The demo's data is a script (2026-12-07), never typed by hand.** `scripts/demoAccount.ts` builds it — pure, held by
@@ -101,6 +101,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `useDemoMode`, the sharing UI and the choice to hide «Primi passi» — the steps are the owner's (the overview's
   flags), the choice to hide them the viewer's (`userPreferences/{user.uid}`, on every account they see;
   doc/guide/primi-passi.md § La tile).
+- **The discovery is loaded on demand** (2026-12-25): `ActiveAccountContext` reaches `accountAccessService` with `import()`, so the
+  root layout carries no Firestore; a file that does not arrive falls back on the viewer's own account, as a failed read does.
 - **Grant model**: `account-access/{ownerUid}` with `memberUids` read by the rules and the `array-contains` discovery
   query; the rest is denormalized because a member cannot read `users/{ownerUid}`.
 - **Three enforcement layers, kept in sync**: `firestore.rules` (`canAccess(ownerUid)` per collection, `create` uses

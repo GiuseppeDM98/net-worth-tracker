@@ -376,6 +376,11 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
 
 ## Per-page blind spots
 
+- **The account switcher and a theme saved on another device arrive a moment after the figures** (2026-12-25): both read Firestore, whose
+  chunk this page loads after Auth, off its first load. The figures do not wait for them (`ownerId` is synchronous), and without
+  that chunk the page still shows them and «Crea snapshot» still ends well.
+- **In a tab left open across a deploy, «Crea snapshot» may leave the Hall of Fame as it was** (read on the code, 2026-12-25): the rankings'
+  service is a file loaded at that moment, and its failure is silent. «Aggiorna» on Hall of Fame or the monthly cron rewrites them.
 - **The sale's line takes two rows on a narrow phone** (2026-12-23): at 360px «Tasse sulla vendita: circa 4000 € · senza, il mese +4200 €» wraps, and at 390 it does with five-digit amounts on both sides; nothing is cut. Patrimonio draws the same line.
 - **In a month without variations «Il perché» still opens on «il patrimonio»** (2026-12-23), though its sentence is in view: `overviewRestLabel` always names it.
 - **A sale at a loss with a tax typed by hand contradicts itself** (found on 2026-12-23, older than that day): the headline can blame «le tasse sulla vendita» while `describeSales` says «con una minusvalenza di …, senza tasse», and no line stands under the strip, because the sentence binds nothing on a loss; with a material tax the month's split is missing too (`saleCarriesMonthSplit` reads the tax alone). Same on Patrimonio.

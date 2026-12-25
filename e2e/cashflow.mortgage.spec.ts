@@ -108,6 +108,8 @@ test.afterAll(async () => {
   const migrated = await db.collection('assets').where('userId', '==', UID).where('financedAssetId', '==', HOME_ID).get();
   for (const doc of migrated.docs) await doc.ref.delete();
   await db.collection('assets').doc(HOME_ID).update({ outstandingDebt: FieldValue.delete(), debtInterestRate: FieldValue.delete() });
+  // The Panoramica the app computed with the loan in it: these writes go around the app, nothing marks it stale.
+  await db.collection('dashboardOverviewSummaries').doc(UID).delete();
 });
 
 async function openNewDebt(page: Page) {

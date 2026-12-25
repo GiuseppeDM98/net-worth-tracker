@@ -50,10 +50,11 @@ più niente). È una regola, non una misura: `--write` la ricopia com'è. Visto 
 importava `'recharts'` direttamente — e con la firma `recharts-cartesian-grid` di allora rimasto VERDE, perché la
 sparkline non usa quel modulo: la firma va presa dal cuore che OGNI uso della libreria si porta dietro.
 
-**Misurati il 2026-12-05** (`perf/misure/2026-12-05-a17ae44d/`, `composizione.txt`): il modulo di Firestore
-(103,5 KB gz, con `re2js` 41,2 che ne dipende) sta nel grafo del root layout per quattro catene di import e
-`/login` non fa una sola richiesta a Firestore — lo toglie la sessione che porta Firestore fuori dal root
-layout (§ Le sessioni della velocità); `radix-ui` è scosso bene dall'albero (5,2 KB gz su `/login`, 25–36
+**Il modulo di Firestore è fuori dal grafo del root layout dal 2026-12-25** (103,5 KB gz, con `re2js` 41,2 che ne
+dipende): landing, `/login`, `/register` e Panoramica si aprono senza, chi ne ha bisogno alla radice lo carica con
+`import()` (AGENTS.md § Dynamic Imports and Module Hygiene, `__tests__/firestoreOffTheRoot.test.ts`); prima e dopo in
+§ Le sessioni della velocità. Le altre pagine leggono Firestore e lo caricano come prima.
+**Misurati il 2026-12-05** (`perf/misure/2026-12-05-a17ae44d/`, `composizione.txt`): `radix-ui` è scosso bene dall'albero (5,2 KB gz su `/login`, 25–36
 sulle pagine, di circa 89 installati); `date-fns` con il locale e `date-fns-tz` pesa 12,1 (il locale 4,4);
 papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prende.
 
@@ -122,6 +123,7 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 
 | Data | Route | Da → a (KB gz) | PR | Perché |
 |---|---|---|---|---|
+| 2026-12-25 | /dashboard/analisi | Analisi 666 → 667 (666,0 → 666,4) | Firestore fuori dal root layout | **Nessun codice nuovo**: la route scende di 2,3 KB non compressi, e Turbopack ridivide i chunk. Le quattro route senza Firestore scendono di 170–180 KB e i loro tetti con `--write`; la registrazione scritta dal server (`lib/server/registration.ts`) ha tolto altro codice a tutte. Develop @f684f80e contro il ramo, `perf:build` a freddo, stessa macchina (Windows, Node 24), stesso giorno. OK del proprietario 2026-12-25. |
 | 2026-12-24 | /dashboard · /dashboard/assistant | Panoramica 645 → 646 (645,0 → 645,2) · Assistente 770 → 771 (769,8 → 770,4) | L'app installabile | **«Ricarica» e «Riprova» sugli errori di lettura** (doc/guide/shell.md § L'app installata): il pulsante in `ErrorNotice` è nei chunk comuni, le riletture dell'Assistente in `RegisterRefsContext` e nelle sue card. Misure `perf:build` prima (HEAD) e dopo, stessa macchina, stesso giorno; entro 1 KB senza chiedere. |
 | 2026-12-24 | /dashboard/{assets,history,allocation,cashflow,fire-simulations} | Patrimonio 772 → 773 (772,0 → 772,1) · Storico 793 → 794 (792,6 → 793,2) · Allocazione 623 → 624 (622,6 → 623,0) · Cashflow 806 → 807 (805,6 → 806,0) · FIRE 750 → 751 (749,5 → 750,0) | Il verdetto chiuso su tutte le pagine composte | **Codice proprio delle pagine, da +0,1 a +0,6 KB gz**: `composeClosedVerdict` e `restLabelOf` (`lib/utils/closedVerdict.ts`) e i nomi di «Il perché» nei moduli di frasi. Allocazione, Cashflow e FIRE stanno esattamente sul vecchio tetto con `perf:build` e 0,1 sopra con `npm run build`. **Un `useMemo` in più su Rendimenti ne costava 2,6** (669,2 → 671,8: il compilatore di React scrive molto più codice attorno a una memoria fatta a mano); tolta quella del verdetto, che il compilatore memorizza da solo, la pagina legge 669,5 sotto il suo tetto. Codice di partenza contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno; entro 1 KB senza chiedere |
 | 2026-12-23 | /dashboard/analisi | Analisi 665 → 666 (664,9 → 665,3) | Gli articoli e i singolari dei confronti | **Codice proprio della pagina, +0,4 KB gz**: `baselineAfter` (`lib/utils/cashflowNarrative.ts`), `monthsFromJanuary` (`lib/utils/period.ts`) e il singolare di un mese o di un giorno solo. `baselineAfter` in `period.ts` stava nei chunk comuni e portava la landing a 528,1 su 528 e Patrimonio a 772,1 su 772: spostata. «Prima» la `perf:build` di develop dello stesso giorno, «dopo» `perf:build`; stessa macchina (Windows, Node 24); entro 1 KB senza chiedere |
@@ -216,6 +218,7 @@ riga lo dice con i due numeri. I profili e i due accessi sono quelli del README 
 
 | Data | Sessione | Superficie e profilo | Prima → dopo (mediana di 3) | Cartella della misura |
 |---|---|---|---|---|
+| 2026-12-25 | Firestore fuori dal root layout | landing · login · register · Panoramica (e Patrimonio, il controllo) · `4g-lento` · primo accesso | peso: / 528,0 → 358,2 · login 479,9 → 308,3 · register 480,9 → 309,3 · Panoramica 645,2 → 465,7 KB gz. Idratata: landing 4171 → 3248, login 3729 → 2778, register 3744 → 2783 ms; Panoramica Auth 4858 → 3566, prima cifra 5172 → 3966. **Il controllo si è mosso**: Patrimonio Auth 5653 → 6926, prima cifra 8750 → 8867 (il prefetch parte prima: «Il prefetch dei link della shell») | `perf/misure/2026-12-25-f684f80e/` |
 | 2026-12-05 | La fotografia | tutte le 19 superfici · `desktop`, `4g-buono`, `4g-lento` · primo e secondo accesso | — (è il «prima» delle sessioni che seguono) | `perf/misure/2026-12-05-a17ae44d/` |
 
 ## Il benchmark — «quanto ci mette l'app a mostrare un numero?»
@@ -398,7 +401,10 @@ Prima (2026-09-28): condivisi 459,9 · Patrimonio 718,2 · Cashflow 729,2 · Ana
 payload arrivano i chunk client di quella route — a freddo, la finestra di una pagina qualsiasi scaricava ~2057 KB di JS
 (tutte le route, le quattro copie di recharts e il PDF compresi), dal 2026-09-30 ~1030. Un chunk raggiunto SOLO da un
 `import()` (il PDF, il Sankey sul telefono, le icone, le tab di FIRE) non viene prefetchato; uno nel grafo iniziale di
-un'altra route sì. La colonna JS del benchmark lo include: è una traccia, non il budget.
+un'altra route sì. La colonna JS del benchmark lo include: è una traccia, non il budget. **Su una linea lenta il prefetch
+ruba banda alla pagina che si apre** (2026-12-25): da quando la shell idrata senza Firestore, la prima richiesta di un'altra route parte a ~4,1 s, mentre i chunk
+della pagina stanno ancora arrivando — Patrimonio Auth 6926 ms invece di 5653, prima cifra 8867 invece di 8750; con il
+prefetch fermato, su una build di poche ore prima, 5621 e 7385. Accettato dal proprietario lo stesso giorno, fino al prefetch che aspetta la pagina (doc/esperienza/).
 
 **Un servizio condiviso si alleggerisce dividendolo, non con un `import()` nell'hook** (misurato il 2026-12-04): caricare a
 richiesta le scritture dei versamenti di Previdenza ha spezzato i chunk comuni, +0,6 KB gz su ogni route. La divisione statica fra

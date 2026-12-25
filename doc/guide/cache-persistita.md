@@ -48,7 +48,7 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   Panoramica's «Primi passi» of a new account would arrive a read after the page (doc/guide/primi-passi.md § La
   tile). A new key, no shape changed: no `PERSIST_CACHE_VERSION` bump. Read only while the tile could show;
   `ColorThemeContext` keeps its own read of the same document, outside React Query, by choice (2026-12-15): the
-  theme is read before any page, the tile only while it could show.
+  theme is read on every page once Auth has resolved, the tile only while it could show.
 
 - **The months' notes** (2026-12-21): `['month-notes', ownerId]`, one read of `monthNotes/{uid}/months`. Persisted so that a marker or a
   row does not arrive after the page it sits on. A new key: no `PERSIST_CACHE_VERSION` bump. Never read, so never persisted,

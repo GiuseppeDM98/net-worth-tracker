@@ -12,6 +12,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
 import { AUTH_EMULATOR_HOST, BASE_PROJECT_ID, pointAdminAtEmulator } from './emulator';
+import { setClaims } from './registeredAccount';
 
 pointAdminAtEmulator();
 
@@ -49,6 +50,7 @@ async function ensureLogin() {
     body: JSON.stringify({ localId: UID, email: EMAIL, password: PASSWORD }),
   });
   if (!res.ok) expect(await res.text()).toMatch(/DUPLICATE_LOCAL_ID|EMAIL_EXISTS/);
+  await setClaims(UID, { registered: true });
 }
 
 test.beforeAll(async () => {

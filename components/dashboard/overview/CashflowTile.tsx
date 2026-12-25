@@ -1,8 +1,7 @@
 import type { DashboardOverviewExpenseStats } from '@/types/dashboardOverview';
 import type { Narrative } from '@/lib/utils/narrative';
-import { cachedFormatCurrencyEUR, formatEuroMinus, withTypographicMinus } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus, withTypographicMinus, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { readSavings } from '@/lib/utils/savingsRate';
-import { formatPercentage } from '@/lib/services/chartService';
 import {
   atPreviousMonth,
   describeCashflow,
