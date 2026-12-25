@@ -259,6 +259,7 @@ First put in `.env.local` the service account, the production `REGISTRATION_WHIT
 4. `firebase deploy --only firestore:rules`.
 5. Run the list once more. Delete the strangers in the Firebase console: the user in Authentication and `users/{uid}` in Firestore,
    which is what the scheduled jobs go through; «NO USER» is a document left behind by a user already deleted.
+   Whatever else they wrote stays in the other collections, and «no record» does not mean they wrote nothing.
 
 To go back, the old rules first, then the old app: with these rules the old app registers nobody.
 
