@@ -227,3 +227,32 @@ export async function expectRedirectWithoutSession(page: Page): Promise<void> {
   await page.waitForURL(/\/login/, { timeout: 30_000 });
   await expect(page.locator('#email')).toBeVisible();
 }
+
+/**
+ * (g) The site is installable and nothing more: the page links the manifest, the manifest and its
+ * icons answer, the head carries the app's name for the launchers — and no service worker is registered.
+ */
+export async function expectInstallable(page: Page): Promise<void> {
+  await page.goto('/dashboard', { waitUntil: 'load' });
+  await expect(pageHeading(page)).toBeVisible();
+
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(href).toBe('/manifest.webmanifest');
+  const manifest = await page.request.get('/manifest.webmanifest');
+  expect(manifest.status()).toBe(200);
+  const body = (await manifest.json()) as { name: string; short_name: string; start_url: string; display: string; icons: { src: string }[] };
+  expect(body).toMatchObject({ name: 'Net Worth Tracker', short_name: 'Net Worth', start_url: '/dashboard', display: 'standalone' });
+  for (const icon of body.icons) {
+    const response = await page.request.get(icon.src);
+    expect(response.status(), icon.src).toBe(200);
+    expect(response.headers()['content-type'], icon.src).toContain('image/png');
+  }
+
+  await expect(page.locator('meta[name="application-name"]')).toHaveAttribute('content', 'Net Worth Tracker');
+  await expect(page.locator('meta[name="mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Net Worth');
+  await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute('content', 'default');
+
+  const registrations = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+  expect(registrations).toBe(0);
+}

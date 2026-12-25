@@ -197,7 +197,7 @@ export function TradeProposalCard({ proposal, index }: TradeProposalCardProps) {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const queryClient = useQueryClient();
-  const { trade: refs, readFailed, readsLoading } = useRegisterRefs();
+  const { trade: refs, readFailed, readsLoading, retryReads } = useRegisterRefs();
   const { messageId, threadId, proposals, recordProposal } = useMessageId();
   const { hasQuestionBlock } = useMessageQuestions();
 
@@ -430,9 +430,11 @@ export function TradeProposalCard({ proposal, index }: TradeProposalCardProps) {
           compact
           live={false}
           className="mt-3 shadow-none"
+          onRetry={retryReads}
           notice={describeReadFailure({
+            canRetry: true,
             subject: 'Registra',
-            consequence: 'Strumenti e conti non sono stati letti: ricarica la pagina prima di confermare.',
+            consequence: 'Strumenti e conti non sono stati letti: non puoi ancora confermare.',
           })}
         />
       )}

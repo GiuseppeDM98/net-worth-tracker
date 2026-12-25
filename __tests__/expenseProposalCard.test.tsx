@@ -6,7 +6,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -108,6 +108,7 @@ interface HostOptions {
   refs?: Partial<ExpenseProposalRefs>;
   /** The message also holds a valid question block (the contract forbids it; the card waits). */
   withQuestion?: boolean;
+  retryReads?: () => void;
 }
 
 const QUESTION_BLOCK = { index: 0, kept: true, problems: [], question: { id: 'account:debit', kind: 'single' as const, text: 'Da quale conto?', options: [{ value: 'acc-main', label: 'Conto principale' }, { value: 'acc-b', label: 'Conto B' }], allowOther: true } };
@@ -123,7 +124,7 @@ function renderCard(p: ExpenseProposal, options: HostOptions = {}) {
   };
   const tree = (current: AssistantMessage): ReactNode => (
     <QueryClientProvider client={queryClient}>
-      <RegisterRefsProvider refs={{ ...REFS, ...options.refs }} trade={EMPTY_TRADE_REFS} asset={EMPTY_ASSET_REFS} readFailed={options.readFailed ?? false} submitAnswer={async () => {}}>
+      <RegisterRefsProvider refs={{ ...REFS, ...options.refs }} trade={EMPTY_TRADE_REFS} asset={EMPTY_ASSET_REFS} readFailed={options.readFailed ?? false} retryReads={options.retryReads} submitAnswer={async () => {}}>
         <MessageIdProvider message={current} mode="register" recordProposal={recordProposal}>
           <MessageQuestionsProvider blocks={options.withQuestion ? [QUESTION_BLOCK] : []} answerable>
             <ExpenseProposalCard proposal={p} index={options.index ?? 0} />
@@ -262,6 +263,14 @@ describe('ExpenseProposalCard — what closes the buttons', () => {
     expect((screen.getByRole('button', { name: 'Conferma' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Modifica' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Categorie e conti non sono stati letti/)).not.toBeNull();
+  });
+
+  it('rereads on a failed read without reloading the page: a row already written could be confirmed again', () => {
+    const retryReads = vi.fn();
+    renderCard(proposal(), { readFailed: true, retryReads });
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    expect(retryReads).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Ricarica' })).toBeNull();
   });
 
   it('closes «Conferma» in the demo and says why to a screen reader', () => {

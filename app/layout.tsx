@@ -17,11 +17,10 @@
  * - Applied to <html>: Tailwind resolves --font-sans there (the preflight's `html` rule); on
  *   <body> the sans fell back to system-ui until 2026-11-21
  *
- * Favicon Configuration:
- * - Multiple sizes (16x16, 32x32) for browser tabs and bookmarks
- * - SVG icon for modern browsers with scalable quality
- * - Apple touch icon for iOS home screen (180x180)
- * - Safari mask icon with brand color (#10B981 emerald-500)
+ * Icons:
+ * - favicon.ico (16x16, 32x32, 48x48) and icon.svg for browser tabs and bookmarks
+ * - apple-icon.png (180x180) for the iOS home screen
+ * - the installed app's icons (192, 512, maskable 512) are named by app/manifest.ts and live in public/icons/
  */
 import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, Geist, Geist_Mono, Marcellus } from "next/font/google";
@@ -75,6 +74,8 @@ const chakraPetch = Chakra_Petch({ weight: ['500', '600'], subsets: ['latin'], v
 export const metadata: Metadata = {
   title: "Net Worth Tracker - Gestisci il tuo Patrimonio",
   description: "Traccia e monitora il tuo portafoglio di investimenti",
+  applicationName: 'Net Worth Tracker',
+  appleWebApp: { capable: true, title: 'Net Worth', statusBarStyle: 'default' },
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' },

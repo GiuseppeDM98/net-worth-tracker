@@ -12,6 +12,7 @@ interface RegistraContestoTileProps {
   summary: AssistantRegisterSummary | null;
   /** A read of the categories, the accounts, the settings or the centres failed. */
   readFailed: boolean;
+  onRetry: () => void;
 }
 
 const ROLE_LABELS: Record<'addebito' | 'accredito', string> = {
@@ -26,12 +27,14 @@ const ROLE_LABELS: Record<'addebito' | 'accredito', string> = {
  * it read. Computed by code from the hooks the page already loaded, so it is on screen before
  * any message and takes NO AI accent: nothing here was written by the model.
  */
-export function RegistraContestoTile({ summary, readFailed }: RegistraContestoTileProps) {
+export function RegistraContestoTile({ summary, readFailed, onRetry }: RegistraContestoTileProps) {
   if (readFailed) {
     return (
       <ErrorNotice
         compact
+        onRetry={onRetry}
         notice={describeReadFailure({
+          canRetry: true,
           subject: "Cosa conosce l'Assistente",
           consequence: 'Categorie e conti non sono stati letti: una riga proposta non si può confermare.',
           untouched: 'Nessuna riga è stata scritta.',

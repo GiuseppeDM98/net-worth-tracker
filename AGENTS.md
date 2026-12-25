@@ -794,6 +794,7 @@ file used to carry.
   `lib/utils/expenseImport.ts`, or «Failed to resolve package babel-plugin-react-compiler» — `npm install`, then restore
   any lock line rewritten for the platform (`fsevents`'s `dev`). **A dependency RANGE alone is changed by hand** in
   `package.json` + the lock's root entry (2026-09-30: `npm install --package-lock-only` rewrote 66 unrelated lines).
+- `npm run icons:build` — the installed app's PNGs from `app/icon.svg` into `public/icons/`, run by hand and committed (doc/guide/shell.md § L'app installata).
 - `npm test -- <file>` / `npx vitest run <file>`; **`npx tsc --noEmit` before any PR**, again AFTER the tests. **Never
   `git checkout <file>` to undo ONE edit on uncommitted work** (2026-09-24): undo with the tool that made it; a scripted
   falsification that DELETES a line leaves a marker comment, or it cannot be undone (2026-11-07). **`next dev` rewrites

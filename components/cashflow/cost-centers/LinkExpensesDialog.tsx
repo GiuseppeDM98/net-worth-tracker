@@ -98,7 +98,7 @@ export function LinkExpensesDialog({ open, onClose, costCenter, onLink, returnFo
   const { ownerId } = useActiveAccount();
   // Lazy: the account's whole expense list is only read once the dialog is asked for — whole,
   // because any expense ever recorded can be linked to a center (the tab behind it reads the same key).
-  const { data: expenses, isLoading, isError } = useExpenses(open ? (ownerId ?? undefined) : undefined);
+  const { data: expenses, isLoading, isError, refetch } = useExpenses(open ? (ownerId ?? undefined) : undefined);
 
   const [filters, setFilters] = useState<LinkFilters>(DEFAULT_LINK_FILTERS);
   const [selected, setSelected] = useState<ReadonlySet<string>>(NO_KEYS);
@@ -260,7 +260,9 @@ export function LinkExpensesDialog({ open, onClose, costCenter, onLink, returnFo
           </div>
         ) : isError ? (
           <ErrorNotice
+            onRetry={() => void refetch()}
             notice={describeReadFailure({
+              canRetry: true,
               consequence: 'Le spese non sono state lette: senza di esse non c\'è nulla da collegare.',
               untouched: 'Nessuna spesa e nessun centro sono stati toccati.',
             })}

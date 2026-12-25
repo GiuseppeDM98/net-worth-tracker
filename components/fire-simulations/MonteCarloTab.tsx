@@ -178,8 +178,8 @@ export function MonteCarloTab() {
   const isDemo = useDemoMode();
 
   // ─── Queries (the keys every page shares, 2026-09-29) ───────────────────────────
-  const { data: assets, isLoading: isLoadingAssets, isError: assetsError } = useAssets(ownerId);
-  const { data: settings, isLoading: isLoadingSettings, isError: settingsError } = useSettings(ownerId);
+  const { data: assets, isPending: isLoadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
+  const { data: settings, isPending: isLoadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
 
   // ─── The pension lock (governs the whole FIRE page) ──────────────────────────
   // With the lock on, the locked funds leave the starting portfolio and re-enter the simulation
@@ -262,7 +262,8 @@ export function MonteCarloTab() {
   const lockedFunds = [...lockedFundIds(pensionLockState)].sort().join();
   const [seed, setSeed] = useState<(FireCapitalReading & { form: MonteCarloForm; scenarios: MonteCarloScenarios }) | null>(null);
   useEffect(() => {
-    if (isLoadingAssets || isLoadingSettings || !assets) return;
+    // A failed settings read is not «nothing saved»: seeded on it, the saved plan would never be taken after «Riprova».
+    if (isLoadingAssets || isLoadingSettings || settingsError || !assets) return;
     const readingMoved = seed !== null && (seed.includesHome !== includePrimaryResidence || seed.lockedFunds !== lockedFunds);
     if (didSeedRef.current && !readingMoved) return;
     const timer = setTimeout(() => {
@@ -301,7 +302,7 @@ export function MonteCarloTab() {
       });
     }, 0);
     return () => clearTimeout(timer);
-  }, [isLoadingAssets, isLoadingSettings, assets, settings, totalNetWorth, includePrimaryResidence, pensionLockState, lockedFunds, seed, form, scenarios]);
+  }, [isLoadingAssets, isLoadingSettings, settingsError, assets, settings, totalNetWorth, includePrimaryResidence, pensionLockState, lockedFunds, seed, form, scenarios]);
 
   // ─── The params the run reads (numbers from the strings) ─────────────────────
   const params = useMemo<MonteCarloParams | null>(() => {
@@ -441,7 +442,13 @@ export function MonteCarloTab() {
     return (
       <ErrorNotice
         className="max-w-[920px]"
+        // Reread in place: a page reload would drop what was typed and not saved.
+        onRetry={() => {
+            if (assetsError) void rereadAssets();
+            if (settingsError) void rereadSettings();
+        }}
         notice={describeReadFailure({
+          canRetry: true,
           consequence: 'Patrimonio e ipotesi non sono stati letti: la simulazione girerebbe su una base che non esiste.',
           untouched: 'Le ipotesi salvate non sono state toccate.',
         })}

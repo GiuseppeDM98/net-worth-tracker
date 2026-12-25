@@ -8,7 +8,7 @@ import { resolveThemeColor, THEME_COLOR_META_NAME } from '@/lib/utils/themeColor
 /**
  * Keeps every `<meta name="theme-color">` equal to the page's RESOLVED `--background`, so the
  * browser's chrome (Chrome for Android's bars, Safari's tab bar) is the page's colour whatever the
- * light/dark mode — forced or following the system — and whichever of the twelve colour themes is
+ * light/dark mode — forced or following the system — and whichever colour theme is
  * on (lib/utils/themeColor.ts). Renders nothing.
  *
  * Timing is doc/guide/temi.md's: `useEffect` + `requestAnimationFrame`, keyed on the colour theme

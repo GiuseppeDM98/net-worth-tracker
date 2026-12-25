@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module); Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-24): **every composed page cuts its verdict with one rule, and «Il perché» has a name on each** — every page with a strip composes it (`composeClosedVerdict`), held by the registry and by a scan of the pages; Coast, What If and Monte Carlo mostly keep the title alone below 1440, Storico its growth; Monte Carlo and the Ventaglio leave the home out unless the FIRE setting includes it (doc/guide/prima-schermata.md, storico.md, fire.md), a locked fund too, and a loan no longer lowers the withdrawal tax. In production. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-21.
+- Latest (2026-12-24): **the app can be installed** — a web manifest (`app/manifest.ts`) with its icons in `public/icons/` (`npm run icons:build`), its own window on `/dashboard`, «Net Worth» under the icon; no service worker, no offline (doc/guide/shell.md § L'app installata). Owed: the owner's check on their devices once it is in production. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-23.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
@@ -24,7 +24,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Key Features (Active)
 One line per area: the question it answers, then where it is described (README.md for what the user sees).
 
-- **Shell**: prerendered, before Firebase Auth resolves (2026-09-28); skip link, compact `PageHeader`, `PageTabBar`, sidebar, bottom pill + «Altro», the icon rail of a tablet in landscape (2026-10-16); below `desktop:` verdict · axis · strip · one tile · «Il resto della pagina» (DESIGN → The First-Screen Rule). doc/guide/shell.md; DESIGN → §5.
+- **Shell**: prerendered, before Firebase Auth resolves (2026-09-28); skip link, compact `PageHeader`, `PageTabBar`, sidebar, bottom pill + «Altro», the icon rail of a tablet in landscape (2026-10-16), installable as an app (`app/manifest.ts`, 2026-12-24); below `desktop:` verdict · axis · strip · one tile · «Il resto della pagina» (DESIGN → The First-Screen Rule). doc/guide/shell.md; DESIGN → §5.
 - **Shared account · Demo mode**: a co-owner (viewer `user.uid` ≠ owner `ownerId`); the demo gated by `useDemoMode()` and refused by the server (2026-12-07). doc/guide/account-condiviso-demo.md.
 - **Landing** and **Accesso e Registrazione**: the app's tiles on a sample profile; one 420px tile with a generated verdict. doc/guide/landing.md, accesso-registrazione.md.
 - **Panoramica**: «come va il mese?» on a server-owned summary fresh for the Italian day; composed for a phone since 2026-10-11; «Intestatari» (by household member, payload `ownership`) when an asset names one; the hero's «3M» daily from 20 days (2026-11-30). doc/guide/panoramica.md.

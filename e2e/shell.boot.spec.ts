@@ -12,6 +12,7 @@ import {
   expectCleanHydration,
   expectCostumeScopeInDashboard,
   expectGeistSansApplied,
+  expectInstallable,
   expectNoCostumeScopeOutsideDashboard,
   expectRedirectWithoutSession,
   expectShellInHtml,
@@ -40,6 +41,10 @@ test('il testo è in Geist Sans, la faccia caricata', async ({ page }) => {
 
 test('la dashboard porta un solo confine del costume', async ({ page }) => {
   await expectCostumeScopeInDashboard(page);
+});
+
+test('il sito è installabile: manifest, icone e nome, nessun service worker', async ({ page }) => {
+  await expectInstallable(page);
 });
 
 test.describe('senza sessione', () => {

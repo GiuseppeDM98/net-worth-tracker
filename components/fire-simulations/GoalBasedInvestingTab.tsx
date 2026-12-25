@@ -145,10 +145,10 @@ export function GoalBasedInvestingTab() {
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
 
   // ─── Queries (the keys every page shares, 2026-09-29) ───────────────────────────
-  const { data: settings, isLoading: loadingSettings, isError: settingsError } = useSettings(ownerId);
-  const { data: assets = EMPTY_ASSETS, isLoading: loadingAssets, isError: assetsError } = useAssets(ownerId);
+  const { data: settings, isPending: loadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
+  const { data: assets = EMPTY_ASSETS, isPending: loadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
   const goalsQuery = useGoalData(ownerId);
-  const { data: goalData, isLoading: loadingGoals, isError: goalsError } = goalsQuery;
+  const { data: goalData, isPending: loadingGoals, isError: goalsError } = goalsQuery;
   // Every save here rewrites the WHOLE document from `goals` and the assignments in memory: started from a
   // restored copy still being reread it would erase what another device saved since (components/ui/row-actions-hold.tsx).
   const held = useRestoredCopyReread([goalsQuery]);
@@ -285,7 +285,14 @@ export function GoalBasedInvestingTab() {
     return (
       <ErrorNotice
         className="max-w-[920px]"
+        // Reread in place: a page reload would drop the chosen FIRE tab.
+        onRetry={() => {
+          if (settingsError) void rereadSettings();
+          if (assetsError) void rereadAssets();
+          if (goalsError) void goalsQuery.refetch();
+        }}
         notice={describeReadFailure({
+          canRetry: true,
           consequence: 'Obiettivi e strumenti non sono stati letti: senza di essi la pagina direbbe che non hai obiettivi.',
           untouched: 'Gli obiettivi e le assegnazioni registrati non sono stati toccati.',
         })}

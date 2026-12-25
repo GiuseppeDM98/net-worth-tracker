@@ -66,6 +66,12 @@ describe('describeReadFailure', () => {
   });
 
   it('should offer the retry only when the caller can actually retry', () => {
+    expect(describeReadFailure({ consequence: 'x', canRetry: true }).reassurance).toBe(
+      'Nessun dato registrato è stato toccato.',
+    );
+    expect(describeReadFailure({ consequence: 'x', canRetry: true, untouched: 'Nulla è stato scritto.' }).reassurance).toBe(
+      'Nulla è stato scritto.',
+    );
     expect(describeReadFailure({ consequence: 'x' }).retryLabel).toBeNull();
     expect(describeReadFailure({ consequence: 'x', canRetry: true }).retryLabel).toBe(RETRY_LABEL);
   });

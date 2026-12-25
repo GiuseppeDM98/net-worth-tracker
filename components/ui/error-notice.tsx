@@ -1,12 +1,12 @@
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TILE_EYEBROW_CLASS, TILE_SURFACE_CLASS, TileRowShell, type TileCollapse } from '@/components/ui/tile';
-import type { ReadFailureNotice } from '@/lib/utils/statesNarrative';
+import { RELOAD_LABEL, type ReadFailureNotice } from '@/lib/utils/statesNarrative';
 
 interface ErrorNoticeProps {
   /** The words, from `describeReadFailure` — never typed in a component. */
   notice: ReadFailureNotice;
-  /** Wired only where the surface can genuinely re-run the query. */
+  /** Wired only where the surface can genuinely re-run the query; without it the action reloads the page. */
   onRetry?: () => void;
   /** A fact under the rule — usually `describeLastSuccessfulRead`; absent drops the line. */
   footNote?: string | null;
@@ -20,7 +20,7 @@ interface ErrorNoticeProps {
   compact?: boolean;
   /**
    * Below `desktop:` the notice IS the tile's row (The Closed-Row Rule): the red eyebrow is the
-   * trigger, open on every visit until the reader closes it; message, reassurance and «Riprova»
+   * trigger, open on every visit until the reader closes it; message, reassurance and the action
    * sit in the panel. From `useMobileSections().collapse(id)` with `failed: true` on the section.
    */
   collapse?: TileCollapse;
@@ -50,20 +50,21 @@ interface ErrorNoticeProps {
  * written twice, and the two inline copies on Patrimonio.
  */
 export function ErrorNotice({ notice, onRetry, footNote, compact = false, collapse, live = true, className }: ErrorNoticeProps) {
-  const hasFooter = Boolean(onRetry && notice.retryLabel) || Boolean(footNote);
+  const retry = onRetry && notice.retryLabel ? { label: notice.retryLabel, run: onRetry } : null;
+  const action = retry ?? { label: RELOAD_LABEL, run: () => window.location.reload() };
 
-  const footer = hasFooter && (
-    <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3.5 text-[11px] text-muted-foreground">
-      {onRetry && notice.retryLabel && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="inline-flex h-7 items-center rounded-md border border-border px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted max-desktop:h-11"
-        >
-          {notice.retryLabel}
-        </button>
-      )}
+  const footer = (
+    <div className="mt-auto pt-3.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3.5 text-[11px] text-muted-foreground">
+      <button
+        type="button"
+        onClick={action.run}
+        className="inline-flex h-7 items-center rounded-md border border-border px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted max-desktop:h-11"
+      >
+        {action.label}
+      </button>
       {footNote && <span>{footNote}</span>}
+    </div>
     </div>
   );
 

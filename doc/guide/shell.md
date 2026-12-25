@@ -1,6 +1,6 @@
 # Shell
 
-> **When to open this guide** — anyone touching `app/dashboard/layout.tsx` (the shell outside `ProtectedRoute`, `<main>` = `page-main`), `app/dashboard/template.tsx` (the fallback fade), `components/layout/*` (`Sidebar`, `BottomNavigation`, `SecondaryMenuDrawer`, `SceneLink`, `PageHeader`, `PageTabs`, `PageTabBar`, `PageContainer`), `lib/constants/navigation.ts` (the ONE source of the nav arrays), `lib/utils/viewTransition.ts` (the ONE `startViewTransition`), `lib/hooks/useSceneNavigation.ts` (the page scene), `components/ui/sidebar.tsx` (`SIDEBAR_WIDTH_ICON`, the icon rail), `lib/hooks/useMediaQuery.ts`, or adding a route to the nav, a tab bar to a page or a `view-transition-name` to anything. `AGENTS.md` keeps the stub in § Navigation (and the rest of § Motion); here is the full rule, the two page-scene bullets of § Motion included. Files: § *Files* below. Exercised by `e2e/shell.boot.spec.ts` (1440) and `e2e/shell.boot.mobile.spec.ts` (390), whose shared assertions live in `e2e/shellBoot.ts`.
+> **When to open this guide** — anyone touching `app/dashboard/layout.tsx` (the shell outside `ProtectedRoute`, `<main>` = `page-main`), `app/dashboard/template.tsx` (the fallback fade), `components/layout/*` (`Sidebar`, `BottomNavigation`, `SecondaryMenuDrawer`, `SceneLink`, `PageHeader`, `PageTabs`, `PageTabBar`, `PageContainer`), `lib/constants/navigation.ts` (the ONE source of the nav arrays), `lib/utils/viewTransition.ts` (the ONE `startViewTransition`), `lib/hooks/useSceneNavigation.ts` (the page scene), `components/ui/sidebar.tsx` (`SIDEBAR_WIDTH_ICON`, the icon rail), `lib/hooks/useMediaQuery.ts`, `app/manifest.ts` and the installed app's icons, or adding a route to the nav, a tab bar to a page or a `view-transition-name` to anything. `AGENTS.md` keeps the stub in § Navigation (and the rest of § Motion); here is the full rule, the two page-scene bullets of § Motion included. Files: § *Files* below. Exercised by `e2e/shell.boot.spec.ts` (1440) and `e2e/shell.boot.mobile.spec.ts` (390), whose shared assertions live in `e2e/shellBoot.ts`.
 
 ## Files
 
@@ -17,6 +17,8 @@ rules below name.
   `pageTabPanelId`), `components/ProtectedRoute.tsx`, `contexts/AuthContext.tsx`, `lib/hooks/useMediaQuery.ts`,
   `components/ui/{tile,tile-grid-skeleton,skeleton,page-verdict}.tsx` (`TILE_EYEBROW_CLASS`); the «Crea snapshot»
   action in `app/dashboard/page.tsx`
+- **The installed app**: `app/manifest.ts`, `scripts/buildAppIcons.mts` (`npm run icons:build`), `public/icons/`,
+  `__tests__/appManifest.test.ts`
 - **Specs**: `e2e/shell.boot.spec.ts`, `e2e/shell.boot.mobile.spec.ts`, their helper `e2e/shellBoot.ts`;
   `e2e/cashflow.split.spec.ts` (a `PageTabs` panel's name)
 
@@ -192,7 +194,44 @@ is emitted after `max-desktop:landscape:` and beats it on the same property. A c
   figures and popped back at the end) — the pill's container has its own name, later in paint order than `<main>`,
   with no animation in the page scene. A new fixed piece of shell over `<main>` needs the same.
 
+## L'app installata
+
+A browser installs the site as an app with its own window and icon (2026-12-24).
+
+- **The manifest** (`app/manifest.ts`, served as `/manifest.webmanifest`): name «Net Worth Tracker», «Net Worth» under
+  the icon (an Android launcher cuts a longer label), `id` `/`, `start_url` `/dashboard`, `scope` `/`, display
+  `standalone`. `app/layout.tsx › metadata` gives Safari the same short name (`appleWebApp`).
+- **Its two colours are static**, the default theme's light background (`DEFAULT_THEME_COLORS.light`): they paint the
+  splash and the title bar before the page loads, when no theme is known. In dark mode the start is therefore light,
+  until the `theme-color` metas take over (doc/guide/temi.md § The browser's chrome).
+- **The icons** are committed PNGs in `public/icons/`, rasterised from `app/icon.svg` by `npm run icons:build`
+  (no build runs it): 192 and 512 keep the SVG's transparent ground, the maskable one has an opaque ground and the
+  glyph moved and scaled inside the safe circle. Change the icon and run it again; for a new light
+  background change `DEFAULT_THEME_COLORS` first (`__tests__/themeColor.test.ts` holds it to the stylesheet), then run it.
+- **Not there**: a service worker, an offline mode, `viewport-fit=cover` (nothing is drawn under the status bar), an
+  entry in the app that offers the install.
+- **Checked** by `__tests__/appManifest.test.ts` and `expectInstallable` (`e2e/shellBoot.ts`, desktop).
+
 ## Per-page blind spots
+
+- **The installed app has no reload button.** An `ErrorNotice` with no «Riprova» carries «Ricarica», as does the toast
+  of Storico's note that did not open. Where a reload would lose something (the Assistente's cards, «Collega spese», the
+  FIRE tabs, Tracciamento, Divisione, Dividendi's measure notices) the notice has «Riprova» instead. Elsewhere
+  «Ricarica» resets what was only chosen on screen (a year on Previdenza, an instrument on Andamento, another Cashflow
+  tab's period). A «Riprova» pressed with no network pauses until it returns: the FIRE tabs and the Assistente's cards wait, other
+  surfaces can read empty meanwhile. Words only,
+  with no button: a plan or a path changed meanwhile, the Consulente's plan tick, the desktop «Rendimento» tile of
+  Dividendi, the Assistente's threads and memory alert — there, close and reopen. With no network «Ricarica» leaves
+  the browser's error page: there is no service worker.
+- **A launch while signed out** opens the shell and then `/login`; after login the app always goes to `/dashboard`,
+  whatever page was asked.
+- **`AssistantLockedState` goes `router.back()`**, which in a window just opened has nowhere to go.
+- **A `target="_blank"` link** leaves the window for the system browser.
+- **An app installed before a change of name or icon** keeps the old ones: remove it and install it again.
+- **Chrome on Android may show its own install bar** by itself: a temporary exception to «no banner that appears by
+  itself», until the app offers the install from Impostazioni.
+- **Never tried on an iPhone**: Google sign-in (popup only), the file exports and the status bar in the standalone
+  window.
 
 - **The collapsed 1440 sidebar's icon rail (`SIDEBAR_WIDTH_ICON`) has its 44px targets measured with a mouse**; no
   fixture covers a ≥1440px tablet in landscape. (The tablet's own `TabletRail`, 1000–1439, is held by `expectLandscapeShell`.)

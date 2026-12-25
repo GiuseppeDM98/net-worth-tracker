@@ -406,6 +406,7 @@ reason a CSS variable cannot serve, and nowhere else:
   `lib/services/dashboardOverviewService.ts:454,460` (the liquidity split) and
   `lib/services/chartService.ts:116` (the «altri» grey) — waived by name in
   `.impeccable/config.json`'s `ignoreValues`.
+- `lib/utils/themeColor.ts` — `DEFAULT_THEME_COLORS`, the default theme's two backgrounds as `#rrggbb`: what the HTML's `theme-color` metas and the web manifest ship before any script runs, held equal to the tokens by `__tests__/themeColor.test.ts`.
 
 Everything else is debt, recorded here as fact and not as a fix. One chrome hue of the default
 theme violates **The Zero-Chroma Rule** today: `components/ui/switch.tsx:14` paints the dark ON
@@ -698,10 +699,10 @@ an `AlertDialog` on purpose because it interrupts.
                             [message     — 13px/1.45, what was not read]
                             [reassurance — 11px muted, what was NOT touched]
 ──────────────────────────────────────────────
-[Riprova (28px ghost)]  [footNote — the last successful read, or nothing]
+[Riprova | Ricarica (28px ghost)]  [footNote — the last successful read, or nothing]
 ```
 
-Two placements, one component: at the **verdict's** place and width (`max-w-[920px]`) when a whole payload failed, or inside a **cell** when one query did — `TILE_CELL_CLASS` stretches it to the row like any tile. `compact` drops the reassurance for a cell of 4 columns or fewer; a wider cell keeps it. The words come from `describeReadFailure` (`lib/utils/statesNarrative.ts`), never typed in a component, and `canRetry`/`onRetry` travel together so no button is offered that does nothing. It supersedes `PensionErrorNotice`, `CostCenterErrorNotice` and the two inline copies on Patrimonio — one component written four times.
+Two placements, one component: at the **verdict's** place and width (`max-w-[920px]`) when a whole payload failed, or inside a **cell** when one query did — `TILE_CELL_CLASS` stretches it to the row like any tile. `compact` drops the reassurance for a cell of 4 columns or fewer; a wider cell keeps it. The words come from `describeReadFailure` (`lib/utils/statesNarrative.ts`), never typed in a component, and `canRetry`/`onRetry` travel together so no button is offered that does nothing: without the pair the one action is «Ricarica», which reloads the page (2026-12-24, the installed app has no reload button of its own). It supersedes `PensionErrorNotice`, `CostCenterErrorNotice` and the two inline copies on Patrimonio — one component written four times.
 
 ### Toast
 

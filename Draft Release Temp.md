@@ -2,8 +2,11 @@
 
 > Accumulates until the next tag (WORKFLOW.md § Where things are recorded). Grouped by area; one entry per surface, rewritten to its final state.
 
+- **Errori di lettura — «Ricarica»** — Added «Ricarica» to the failed-read boxes that have no «Riprova», and to Storico's «La nota non si è aperta»: the installed app has no reload button of its own. The Assistente's cards, «Collega spese», the FIRE tabs, Tracciamento, Divisione and Dividendi's measure notices offer «Riprova», which rereads in place. Where a box has «Riprova», its text no longer tells you to reload the page.
+
 ## ✨ New Features
 
+- **App installabile** — Added the install from the browser: the app opens in its own window on the Panoramica, with its icon and «Net Worth» under it. It needs a connection.
 - **Storico — the month's note** — Added the app's note on a month that moved a lot: a ring on the «Evoluzione» chart, the note in that point's tooltip, and a list «Mesi movimentati» in Dettaglio › Note, where you read it, rewrite it or remove it.
 - **Hall of Fame — the month's note** — Added the app's note on a month that moved a lot: a ring on its ranking row and a list «Mesi movimentati» in the Note tile, where you read it, rewrite it or remove it, with «Annulla» to take it back.
 - **Panoramica — Primi passi** — Added for a new account a tile with the three first steps (an instrument, a Cashflow row, a snapshot), what is still missing («Mancano la prima voce del Cashflow e il primo snapshot.») and «Comincia», which opens a path of one screen per step; it ends by itself once the steps are done or at the third monthly snapshot, and «Nascondi» hides it for good on every device. An account with nothing recorded no longer reads zeros: it says «Non hai ancora registrato nessuno strumento.» and «Nessun movimento registrato.».
