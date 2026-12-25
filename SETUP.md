@@ -233,7 +233,8 @@ Condivisione account). Three prerequisites, in this order, or the add fails:
    (with `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED=true`) so they can register at all.
 2. **The guest must register first**: the add resolves their email to a Firebase UID, and
    a non-existent user returns a 404 («La persona deve prima registrarsi»). Have them
-   complete `/register` before you add them.
+   complete `/register` before you add them, and ask them whether they did: by email and password the address is not
+   verified, so somebody else who knew it could have registered it first.
 3. **`firestore.rules` must be deployed** (Step 4 of Firebase Setup): enforcement of the
    delegated access lives in the rules; without the deploy the grant document exists but
    reads are denied.

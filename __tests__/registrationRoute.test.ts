@@ -101,6 +101,13 @@ describe('POST /api/auth/register', () => {
     expect(admin.auth.setCustomUserClaims).toHaveBeenCalledExactlyOnceWith(UID, { registered: true });
   });
 
+  it('should take the name from the Auth profile when the request has none: a registration finished later', async () => {
+    authUser({ displayName: 'Capibara' });
+    await register();
+
+    expect(admin.documents.get(`users/${UID}`)).toMatchObject({ displayName: 'Capibara' });
+  });
+
   it('should refuse and delete a user just created whose own address is not on the list, whatever the body says', async () => {
     authUser({ email: 'tapiro@example.com' });
     const response = await register({ email: 'capibara@example.com' });

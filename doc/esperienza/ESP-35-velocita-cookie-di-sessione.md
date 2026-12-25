@@ -55,8 +55,8 @@ cookie minted before the rollback still leaves at the sign-out.
 (g) A document that opens signed out sends one `DELETE` when idle: the browser cannot see an HttpOnly cookie, so
 it cannot know whether an earlier removal failed (offline). The cost is one idle request per signed-out
 document, answered with no Admin call.
-(h) The cookie's `name` claim is the one of the mint: a registration mints before `updateProfile` (`null`), a
-renamed user reads the old name until the renewal. Nothing is done about it here; it is a blind spot of
+(h) The cookie's `name` claim is the one of the mint: a registration has saved its name
+before the token is minted (since 2026-12-25; `null` if that save failed), a renamed user reads the old name until the renewal. Nothing is done about it here; it is a blind spot of
 doc/guide/server.md, and the page that greets by name (ESP-36) repaints with the SDK's name once Auth resolves.
 
 **Overturned.** Nothing.

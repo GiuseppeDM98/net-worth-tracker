@@ -5,7 +5,8 @@
  * Mutations that turn it red: the hold removed; the token not minted again; the session left open on a failure, or
  * closed whoever is in it; the registration asked twice, or shared with a token
  * left as it was; the last announcement ignored; the previous user left on
- * the pages; an unreadable token held; a form that does not wait for the registration.
+ * the pages; an unreadable token held; a form that does not wait for the registration; the name saved after the
+ * request, or without waiting for it.
  */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,6 +226,45 @@ describe('the forms', () => {
     });
 
     expect(sdk.createUserWithEmailAndPassword).not.toHaveBeenCalled();
+  });
+
+  it('should tell the email form that the registration failed, the name typed saved in the profile', async () => {
+    server.mockResolvedValueOnce(accepted).mockResolvedValue(refused);
+    const user = aUser('tapiro', false);
+    sdk.createUserWithEmailAndPassword.mockImplementation(async () => {
+      becomeCurrent(user);
+      return { user };
+    });
+    const pages = render();
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await pages.auth().signUp('tapiro@example.com', 'Test1234!', 'Tapiro Prova').catch((error: unknown) => error);
+    });
+
+    expect(outcome).toMatchObject({ code: 'registration/not-allowed' });
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(sdk.updateProfile).toHaveBeenCalledWith(user, { displayName: 'Tapiro Prova' });
+  });
+
+  it('should ask to be registered once the name is in the profile, or could not be', async () => {
+    const saving = Promise.withResolvers<undefined>();
+    sdk.updateProfile.mockReturnValueOnce(saving.promise);
+    const user = aUser('capibara', false);
+    sdk.createUserWithEmailAndPassword.mockImplementation(async () => {
+      becomeCurrent(user);
+      return { user };
+    });
+    const pages = render();
+    let signingUp: Promise<void> = Promise.resolve();
+    act(() => { signingUp = pages.auth().signUp('capibara@example.com', 'Test1234!', 'Capibara Prova'); });
+    await settled();
+    expect(server.mock.calls.map(([url]) => url)).toEqual(['/api/auth/check-registration']);
+
+    saving.reject(new Error('offline'));
+    await act(() => signingUp);
+    await settled();
+    expect(server).toHaveBeenLastCalledWith('/api/auth/register', expect.anything());
+    expect(pages.uid()).toBe('capibara');
   });
 
   it('should register by email with the name typed, on the document and in the profile', async () => {

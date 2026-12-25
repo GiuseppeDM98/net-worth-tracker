@@ -177,6 +177,9 @@ async function isRegistered(firebaseUser: FirebaseUser): Promise<boolean> {
  */
 async function register(firebaseUser: FirebaseUser): Promise<void> {
   const displayName = namesBySignUp.get((firebaseUser.email ?? '').toLowerCase());
+  // First, and best effort: kept in the Auth profile the name survives a registration that is finished later, on
+  // another page, where the form's is gone (registerUser reads it there).
+  if (displayName) await updateProfile(firebaseUser, { displayName }).catch(() => undefined);
   let response: Response;
   try {
     response = await fetch('/api/auth/register', {
@@ -201,10 +204,6 @@ async function register(firebaseUser: FirebaseUser): Promise<void> {
     await closeSessionOf(firebaseUser);
     throw withCode('The registered token was not minted.', 'auth/network-request-failed');
   }
-
-  if (!displayName) return;
-  // Best effort: `users/{uid}` has the name, and completeDisplayName reads it from there.
-  await updateProfile(firebaseUser, { displayName }).catch(() => undefined);
 }
 
 /** Resolves when the user is registered, now or already; rejects when they are out. */

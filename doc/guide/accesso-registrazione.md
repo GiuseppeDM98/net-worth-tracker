@@ -60,8 +60,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **An account of the emulators needs the claim too**: every seed sets it; one made with `accounts:signUp` takes it from
   `setClaims` (`e2e/registeredAccount.ts`) and signs in again, because a token does not learn a claim. In production
   `npm run users:register` marks the accounts of before (SETUP.md → Step 5c).
-- **The name typed in the form is the one thing the browser adds** (`namesBySignUp`): the server puts it in `users/{uid}`, the context
-  in the Auth profile. `lib/services/userRecordService.ts` only reads it back, loaded on demand: these pages open without the
+- **The name typed in the form is the one thing the browser adds** (`namesBySignUp`): the context saves it in the
+  Auth profile (best effort) before asking to be registered, and the server writes in `users/{uid}` the name of the request or, for a
+  registration finished later, the profile's. `lib/services/userRecordService.ts` only reads it back, loaded on demand: these pages open without the
   Firestore SDK (AGENTS.md § Dynamic Imports).
 - **A code must survive the context layer.** `AuthContext` used to rethrow `new Error(error.message)`, which DROPS
   `code` and leaves the page nothing to map. Use `withCode(message, code)` and, in a catch, rethrow an `Error` as is.
