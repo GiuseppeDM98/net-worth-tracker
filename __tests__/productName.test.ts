@@ -14,6 +14,10 @@ const SOURCE_DIRS = ['app', 'components', 'lib', 'contexts'];
 const OLD_NAME = /portfolio[ -]tracker/i;
 const NEW_NAME_SITES: ReadonlyArray<readonly [string, string]> = [
   ['app/layout.tsx', 'title: "Net Worth Tracker - Gestisci il tuo Patrimonio"'],
+  ['app/layout.tsx', "applicationName: 'Net Worth Tracker'"],
+  ['app/layout.tsx', "title: 'Net Worth'"],
+  ['app/manifest.ts', "name: 'Net Worth Tracker'"],
+  ['app/manifest.ts', "short_name: 'Net Worth'"],
   ['app/dashboard/layout.tsx', '>Net Worth Tracker</span>'],
   ['components/layout/Sidebar.tsx', '<span className="truncate costume-wordmark">Net Worth Tracker</span>'],
   ['components/auth/AuthShell.tsx', '<p className={TILE_EYEBROW_CLASS}>Net Worth Tracker</p>'],

@@ -944,7 +944,9 @@ export function ExpenseTrackingTab({
           kind: 'failed',
           notice: (
             <ErrorNotice
+              onRetry={() => void onRefresh()}
               notice={describeReadFailure({
+                canRetry: true,
                 consequence: 'I movimenti non sono stati letti: il mese non è misurabile, e uno zero qui sarebbe falso.',
                 untouched: 'I movimenti registrati non sono stati toccati.',
               })}

@@ -114,7 +114,7 @@ import { PageVerdict } from '@/components/ui/page-verdict';
 import { TILE_CELL_CLASS } from '@/components/ui/tile';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { ErrorNotice } from '@/components/ui/error-notice';
-import { describeReadFailure } from '@/lib/utils/statesNarrative';
+import { describeReadFailure, RELOAD_LABEL } from '@/lib/utils/statesNarrative';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { ExportPDFButton } from '@/components/dashboard/ExportPDFButton';
 import { CreateManualSnapshotModal } from '@/components/CreateManualSnapshotModal';
@@ -310,7 +310,11 @@ export default function HistoryPage() {
   const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) => {
     monthNoteOpenerRef.current = trigger;
     // A chunk that failed with the page is asked for again, and a second failure is said.
-    LazyMonthNoteDialog.preload().catch(() => toast.error('La nota non si è aperta: ricarica la pagina.'));
+    LazyMonthNoteDialog.preload().catch(() =>
+      toast.error('La nota non si è aperta: ricarica la pagina.', {
+        action: { label: RELOAD_LABEL, onClick: () => window.location.reload() },
+      }),
+    );
     setMonthNotePeriod({ year: view.year, month: view.month });
     setMonthNoteOpen(true);
   };

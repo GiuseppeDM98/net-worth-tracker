@@ -98,7 +98,10 @@ export function LinkExpensesDialog({ open, onClose, costCenter, onLink, returnFo
   const { ownerId } = useActiveAccount();
   // Lazy: the account's whole expense list is only read once the dialog is asked for — whole,
   // because any expense ever recorded can be linked to a center (the tab behind it reads the same key).
-  const { data: expenses, isLoading, isError } = useExpenses(open ? (ownerId ?? undefined) : undefined);
+  const { data: expenses, isPending, isError, refetch } = useExpenses(open ? (ownerId ?? undefined) : undefined);
+
+  // Pending, not loading: a «Riprova» pressed offline pauses the read, and an empty list there is false.
+  const isWaiting = open && isPending;
 
   const [filters, setFilters] = useState<LinkFilters>(DEFAULT_LINK_FILTERS);
   const [selected, setSelected] = useState<ReadonlySet<string>>(NO_KEYS);
@@ -252,7 +255,7 @@ export function LinkExpensesDialog({ open, onClose, costCenter, onLink, returnFo
         </div>
 
         {/* ── The list: a wait, a failed read and an empty set are three different things ── */}
-        {isLoading ? (
+        {isWaiting ? (
           <div className="flex flex-col gap-2" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} className="h-11 w-full" />
@@ -260,7 +263,9 @@ export function LinkExpensesDialog({ open, onClose, costCenter, onLink, returnFo
           </div>
         ) : isError ? (
           <ErrorNotice
+            onRetry={() => void refetch()}
             notice={describeReadFailure({
+              canRetry: true,
               consequence: 'Le spese non sono state lette: senza di esse non c\'è nulla da collegare.',
               untouched: 'Nessuna spesa e nessun centro sono stati toccati.',
             })}

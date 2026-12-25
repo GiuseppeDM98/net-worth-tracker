@@ -10,7 +10,9 @@
  * half here: `app/layout.tsx` ships `DEFAULT_THEME_COLORS` as a light/dark pair keyed on
  * `prefers-color-scheme` — right for the default colour theme in system mode, before hydration —
  * and `ThemeColorSync` (components/providers) rewrites the metas from the RESOLVED `--background`
- * once the theme is known: a forced light/dark mode and the eleven other colour themes included.
+ * once the theme is known: a forced light/dark mode and every other colour theme included.
+ *
+ * `app/manifest.ts` ships the light default too, as the installed app's splash and title-bar colour.
  *
  * `resolveThemeColor` goes through `colorToHex`, the one route from a served token (`oklch()`,
  * `lab()`, `#hex`) to the `#rrggbb` a meta tag accepts everywhere.

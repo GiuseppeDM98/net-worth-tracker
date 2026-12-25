@@ -126,7 +126,7 @@
   `playwright.config.ts`), because below `desktop:` the sidebar is a closed Sheet and the footer is not in the DOM.
   The same fact for any spec: `main`, the skip link and the bottom nav are not proof of a session; the page's `h1`
   or the footer's email are. `e2e/shell.boot{,.mobile}.spec.ts` are the shell's own specs (the HTML without JS, a
-  clean hydration console with a positive `console.error` anchor, the theme at the first frame — their assertions
+  clean hydration console with a positive `console.error` anchor, the theme at the first frame, and on desktop the manifest, its icons and no service worker — their assertions
   are shared in `e2e/shellBoot.ts`, a helper no project collects). **A hydration mismatch is a `pageerror`, not a
   console line** (2026-09-28): React 19 throws «Hydration failed because the server rendered HTML didn't match the
   client» as an uncaught error, so a spec listening on `page.on('console')` alone stayed GREEN with a `typeof

@@ -40,7 +40,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   not know the Italian agreement of a subject it was handed («Classi non è stato letto» is wrong), and a sentence that
   claims nothing is worse than no sentence. The caller knows what it lost. `untouched` is optional and defaults to
   «Nessun dato registrato è stato toccato»; `canRetry` and `onRetry` travel together, so no button is ever offered
-  that does nothing.
+  that does nothing: without the pair the one action is «Ricarica», which reloads the page. The second sentence opens with
+  «Ricarica la pagina per riprovare» only there: beside «Riprova» it says what was not touched and nothing else.
 - **The reassurance is said once per page**: `compact` drops it inside a cell of 4 columns or fewer, because three
   lines in a 3/12 cell make the notice taller than the tiles beside it. On a page where several queries fail together
   at least one of them is wide, so the sentence survives.
@@ -83,7 +84,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Below `desktop:` an `ErrorNotice` IS the tile's closed row, and it is silent** (2026-10-10, `components/ui/error-notice.tsx`):
   with `collapse` (from `useMobileSections().collapse(id)`, the section marked `failed: true`) it takes the row's
   structure — `section[id]` → `h3` → trigger with `aria-controls` — the red eyebrow («Benchmark · lettura fallita») with
-  its `AlertTriangle` as the trigger, open on every visit until the reader closes it, message, reassurance and «Riprova»
+  its `AlertTriangle` as the trigger, open on every visit until the reader closes it, message, reassurance and «Riprova» or «Ricarica»
   in the panel; `live={!sections.compact}` drops its `role="alert"` there, because the page's ONE live node for failed
   reads is `PageRest`'s `describeFailedSections` («Una sezione non è stata letta: Benchmark.» / «2 sezioni non sono state
   lette: Benchmark, Contributi.» / `null`). At 1440 nothing changes: `collapse` is `undefined`, `live` true. Hall of Fame's

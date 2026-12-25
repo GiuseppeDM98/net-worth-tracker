@@ -133,7 +133,7 @@ export function AssetProposalCard({ proposal, index }: AssetProposalCardProps) {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const queryClient = useQueryClient();
-  const { asset: refs, readFailed, readsLoading } = useRegisterRefs();
+  const { asset: refs, readFailed, readsLoading, retryReads } = useRegisterRefs();
   const { messageId, threadId, proposals, recordProposal } = useMessageId();
   const { hasQuestionBlock } = useMessageQuestions();
 
@@ -252,9 +252,11 @@ export function AssetProposalCard({ proposal, index }: AssetProposalCardProps) {
           compact
           live={false}
           className="mt-3 shadow-none"
+          onRetry={retryReads}
           notice={describeReadFailure({
+            canRetry: true,
             subject: 'Registra',
-            consequence: 'Conti e immobili non sono stati letti: ricarica la pagina prima di confermare.',
+            consequence: 'Conti e immobili non sono stati letti: non puoi ancora confermare.',
           })}
         />
       )}

@@ -269,8 +269,8 @@ export function FireCalculatorTab() {
 
   // ─── Queries ─────────────────────────────────────────────────────────────────
   // Settings and assets from the keys every page shares (2026-09-29).
-  const { data: settings, isLoading: isLoadingSettings, isError: settingsError } = useSettings(ownerId);
-  const { data: assets, isLoading: isLoadingAssets, isError: assetsError } = useAssets(ownerId);
+  const { data: settings, isPending: isLoadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
+  const { data: assets, isPending: isLoadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
 
   // The cashflow figures — the last full year, else the running year annualised — computed in
   // memory from the page's RECENT expenses window (January of last year → this December: the key
@@ -282,8 +282,10 @@ export function FireCalculatorTab() {
   const readAt = useMemo(() => new Date(), []);
   const { data: snapshots, isLoading: isLoadingSnapshots } = useSnapshots(ownerId);
   const expenseWindows = useMemo(() => fireWindows(readAt, snapshots?.[0] ?? null), [readAt, snapshots]);
-  const { data: recentExpenses, isLoading: isLoadingCashflow, isError: recentExpensesError } = useExpensesInRange(ownerId, expenseWindows.recent);
-  const { data: olderExpenses, isLoading: isLoadingOlderExpenses, isError: olderExpensesError } = useExpensesInRange(ownerId, expenseWindows.older);
+  const { data: recentExpenses, isPending: isLoadingCashflow, isError: recentExpensesError, refetch: rereadRecent } = useExpensesInRange(ownerId, expenseWindows.recent);
+  const { data: olderExpenses, isPending: isPendingOlder, isError: olderExpensesError, refetch: rereadOlder } = useExpensesInRange(ownerId, expenseWindows.older);
+  // Pending only where there is an older window to read: with no window the query is off.
+  const isLoadingOlderExpenses = expenseWindows.older !== null && isPendingOlder;
   const cashflowError = recentExpensesError || olderExpensesError;
   const cashflowData = useMemo(() => (recentExpenses ? computeAnnualCashflowData(recentExpenses, readAt) : undefined), [recentExpenses, readAt]);
   // The history's rows: the two windows joined — disjoint and contiguous by construction, so no
@@ -431,7 +433,7 @@ export function FireCalculatorTab() {
   const hasSeededSettingsRef = useRef(false);
   const savedWithdrawalRate = settings?.withdrawalRate;
   useEffect(() => {
-    if (hasSeededSettingsRef.current || isLoadingSettings || hasUnsavedChanges) return;
+    if (hasSeededSettingsRef.current || isLoadingSettings || settingsError || hasUnsavedChanges) return;
     if (savedWithdrawalRate != null) {
       hasSeededSettingsRef.current = true;
       return;
@@ -443,7 +445,7 @@ export function FireCalculatorTab() {
       setParametriOpen(true);
     }, 0);
     return () => clearTimeout(timer);
-  }, [isLoadingSettings, hasUnsavedChanges, savedWithdrawalRate]);
+  }, [isLoadingSettings, settingsError, hasUnsavedChanges, savedWithdrawalRate]);
 
   // After seeding, reopen if a genuine unsaved edit appears (keeps the preview state visible).
   useEffect(() => {
@@ -798,7 +800,15 @@ export function FireCalculatorTab() {
     return (
       <ErrorNotice
         className="max-w-[920px]"
+        // Reread in place: a page reload would drop what was typed and not saved.
+        onRetry={() => {
+            if (settingsError) void rereadSettings();
+            if (assetsError) void rereadAssets();
+            if (recentExpensesError) void rereadRecent();
+            if (olderExpensesError) void rereadOlder();
+        }}
         notice={describeReadFailure({
+          canRetry: true,
           consequence: 'Patrimonio, ipotesi e cashflow non sono stati letti: senza di essi la data non è calcolabile.',
           untouched: 'Le ipotesi salvate non sono state toccate.',
         })}

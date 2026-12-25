@@ -252,7 +252,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
   const now = useMemo(() => new Date(), []);
 
   // The server block: YOC, DPS growth, per-instrument total return. Range-free by design.
-  const { data: stats, isLoading: statsLoading, isError: statsError } = useDividendStats(ownerId);
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: rereadStats } = useDividendStats(ownerId);
 
   // The instruments still in the portfolio — the population Affidabilità and Chi paga measure.
   const heldAssetIds = useMemo(() => new Set(assets.filter((a) => a.quantity > 0).map((a) => a.id)), [assets]);
@@ -793,7 +793,9 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
                 <ErrorNotice
                   collapse={sections.collapse(DIVIDEND_SECTION_IDS.rendimento)}
                   live={false}
+                  onRetry={() => void rereadStats()}
                   notice={describeReadFailure({
+                    canRetry: true,
                     subject: 'Rendimento',
                     consequence: 'Rendimento sul costo e crescita del dividendo non sono stati letti.',
                     untouched: 'I pagamenti registrati non sono stati toccati.',
@@ -907,7 +909,9 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
           <ErrorNotice
             compact
             live={!sections.compact}
+            onRetry={() => void rereadStats()}
             notice={describeReadFailure({
+              canRetry: true,
               consequence: 'Il dettaglio per strumento non è stato letto: crescita del dividendo e rendimento totale restano fuori.',
             })}
           />

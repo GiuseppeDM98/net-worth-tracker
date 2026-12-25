@@ -128,7 +128,7 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
   const [now] = useState(() => new Date());
 
   const expensesWindow = useMemo(() => trackingWindow(period), [period]);
-  const { data: windowExpenses = EMPTY_EXPENSES, isLoading: loading, isError: loadFailed } = useExpensesInRange(ownerId, expensesWindow);
+  const { data: windowExpenses = EMPTY_EXPENSES, isPending: loading, isError: loadFailed, refetch } = useExpensesInRange(ownerId, expensesWindow);
 
   const expenses = useMemo(() => filterExpensesByPeriod(windowExpenses, period), [windowExpenses, period]);
 
@@ -187,7 +187,9 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
           kind: 'failed',
           notice: (
             <ErrorNotice
+              onRetry={() => void refetch()}
               notice={describeReadFailure({
+                canRetry: true,
                 consequence: 'I movimenti non sono stati letti: senza di essi non si sa cosa è stato speso in comune.',
                 untouched: 'I movimenti registrati non sono stati toccati.',
               })}

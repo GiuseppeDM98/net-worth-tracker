@@ -6,12 +6,18 @@
 
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME_COLORS, resolveThemeColor } from '@/lib/utils/themeColor';
+import { themeBlockBody, themeBlockHeader } from './themeBlocks';
+
+/** The `--background` the stylesheet authors for the default theme: `:root` in light, `.dark` in dark. */
+function defaultBackground(mode: 'light' | 'dark'): string {
+  const body = themeBlockBody(themeBlockHeader('default', mode));
+  return /--background:\s*([^;]+);/.exec(body ?? '')?.[1] ?? '';
+}
 
 describe('resolveThemeColor', () => {
   it('turns the default theme\'s two --background tokens into the shipped defaults', () => {
-    // `:root` and `.dark` in app/globals.css.
-    expect(resolveThemeColor('oklch(1 0 0)')).toBe(DEFAULT_THEME_COLORS.light);
-    expect(resolveThemeColor('oklch(0.145 0 0)')).toBe(DEFAULT_THEME_COLORS.dark);
+    expect(resolveThemeColor(defaultBackground('light'))).toBe(DEFAULT_THEME_COLORS.light);
+    expect(resolveThemeColor(defaultBackground('dark'))).toBe(DEFAULT_THEME_COLORS.dark);
   });
 
   it('reads the served forms too — lab(), #hex, rgb() — and trims the token', () => {

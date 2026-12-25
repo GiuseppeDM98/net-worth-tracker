@@ -527,7 +527,7 @@ without the link, until the folder goes (a spec discarded whole: decision 146).
 | 18 | Budget, Dividendi, Centri di Costo (spec retired: `git log -- doc/esperienza/ESP-18-verdetti-budget-dividendi-centri.md`) | Opus 5.6 · medium | L | merged on 2026-12-23, amended by decisions 158–161, **in production since 2026-12-23** (PR 750; no rule, no index, no migration): Dividendi seen live at 390, 768 and 1440 on the demo account, which has no budget and no centres |
 | 19 | Obiettivi and Previdenza (spec retired: `git log -- doc/esperienza/ESP-19-verdetti-obiettivi-previdenza.md`) | Opus 5.6 · medium | M | merged on 2026-12-24, **in production since 2026-12-24** (PR 760, and PR 761 for the room of the last year on FIRE's axes; no rule, no index, no migration), with every axis label saying its tick's own value and the goals past their deadline (doc/guide/grafici.md § Recharts, fire-obiettivi.md). Looked at live at 390 and at 1440 (not at 768) on the demo account, which has no goal and no pension fund: the cut itself is the owner's to see on their phone |
 | 20 | The last twelve verdicts, the registry closed (spec retired: `git log -- doc/esperienza/ESP-20-verdetti-chiusura.md`) | Opus 5.6 · medium | L | merged on 2026-12-24, amended by decisions 162–166, **in production since 2026-12-24** (PR 763; no rule, no index, no migration): ten of the eleven pages seen live at 390 and 1440 on the demo account, which has Divisione off and no home, so Monte Carlo's was checked on the capital it shares with the Calcolatore; weight ceilings raised by 1 KB gz on Patrimonio (773), Storico (794), Allocazione (624), Cashflow (807) and FIRE (751) |
-| 21 | [Installable app](ESP-21-app-installabile.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 7 rilievi, 1 decisione |
+| 21 | Installable app (spec retired: `git log -- doc/esperienza/ESP-21-app-installabile.md`) | Sonnet 5.6 · medium | S | merged on 2026-12-24 (no rule, no index, no migration) · owed: the PR `develop` → `main` after the owner's yes, then the owner's check in production: install from Chrome on a computer, «Aggiungi al Dock» in Safari on a Mac and «Installa app» in Chrome on the Pixel, open each, sign in with Google (doc/guide/shell.md § L'app installata) |
 | 23 | [Velocità: Firestore out of the root layout](ESP-23-velocita-firestore-fuori-dalla-radice.md) | Opus 5.5 · medium | L | specified · riletta in modo adversariale il 2026-12-06: 14 rilievi, 0 decisioni |
 | 24 | [Velocità: Accesso e Registrazione without framer-motion](ESP-24-velocita-accesso-senza-framer.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 12 rilievi, 0 decisioni |
 | 25 | [Velocità: Patrimonio's dialogs on demand](ESP-25-velocita-patrimonio-dialog-a-richiesta.md) | Sonnet 5.5 · medium | S | specified · riletta in modo adversariale il 2026-12-06: 11 rilievi, 0 decisioni |
@@ -691,7 +691,7 @@ their approved comps in [comp/](comp/) (`NN-<nome>-panoramica.html`, `NN-<nome>-
 
 ## 9. The specs still to implement, and how a spec is closed
 
-Live specs: 21, then 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
+Live specs: 23–71; a merged spec leaves this line. The adversarial reading of all of them together passed on
 2026-12-06: 896 findings accepted on the 71 specs and 33 decisions of the owner (113–145), each written into its spec and
 into § 3.
 
