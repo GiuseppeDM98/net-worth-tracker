@@ -16,14 +16,15 @@ class ApiAuthError extends Error {
 }
 
 /**
- * Verify the Firebase ID token attached to a private API request.
+ * Verify the Firebase ID token attached to a request, registered or not. Only the route that registers
+ * calls it directly: every other one goes through `requireFirebaseAuth`.
  *
  * Why this exists:
  * - App Router route handlers use the Admin SDK, which bypasses Firestore rules
  * - Any route that trusts client-provided userId/resource IDs must authenticate first
  * - Centralizing this avoids slightly different auth checks across handlers
  */
-export async function requireFirebaseAuth(
+export async function verifyCaller(
   request: NextRequest
 ): Promise<DecodedIdToken> {
   const authorization = request.headers.get('authorization');
@@ -44,6 +45,21 @@ export async function requireFirebaseAuth(
     console.error('[apiAuth] Failed to verify Firebase ID token:', error);
     throw new ApiAuthError(401, 'Invalid or expired Firebase ID token');
   }
+}
+
+/**
+ * The caller of a private route: a valid token of a REGISTERED user. A Firebase user alone is not enough,
+ * because Auth creates one for whoever asks; the claim is written by lib/server/registration.ts and read by
+ * `firestore.rules` too.
+ *
+ * @throws ApiAuthError(401) without a valid token, (403) when its user is not registered
+ */
+export async function requireFirebaseAuth(request: NextRequest): Promise<DecodedIdToken> {
+  const decodedToken = await verifyCaller(request);
+  if (decodedToken.registered !== true) {
+    throw new ApiAuthError(403, 'Authenticated user is not registered');
+  }
+  return decodedToken;
 }
 
 /**

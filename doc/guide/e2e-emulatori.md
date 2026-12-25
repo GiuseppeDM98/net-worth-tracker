@@ -36,6 +36,17 @@
 The archive is read by the client SDK, not through a route (2026-11-30): `page.route` cannot stub it. A spec plants rows through the emulator's REST and removes them in `afterAll`: `e2e/dailyArchiveFixture.ts` (`seedDailyArchive(count)`, `removeDailyArchive(count)`) writes the last `count` Italian days under `dailySnapshots/test-user-1/months/{YYYY-MM}` with the base seed's instruments (`Authorization: Bearer owner`, the pattern of `accumuloFixture.ts`). A tour that wants a FAILED read loads a rules file that denies `dailySnapshots` (`PUT http://127.0.0.1:8080/emulator/v1/projects/demo-net-worth:securityRules`) and loads `firestore.rules` back. Rules overlap as an OR: a catch-all `allow … if true` beside a deny for `dailySnapshots` allows it — the throwaway rules exclude the collection in the one match (`match /{col}/{doc=**} { allow read, write: if col != 'dailySnapshots'; }`).
 
 ## Emulator Exercise Scripts
+- **The browser connects each SDK apart** (2026-12-25): `lib/firebase/auth.ts` connects Auth, `lib/firebase/config.ts` Firestore,
+  each under its own `globalThis` flag (`__firebaseAuthEmulatorConnected`, `__firebaseFirestoreEmulatorConnected`), because
+  the two load at different moments. «Connected to LOCAL emulators» comes from `config.ts`: on `/login` it is not in
+  the console until somebody signs in.
+- **Google sign-in runs on the emulators** (2026-12-25): the popup is the emulator's own page — «Add new account»
+  (`.js-new-account`), `#email-input`, `#sign-in`; an account already there is a row to click. For the refusal start
+  `dev:emulator` with `NEXT_PUBLIC_REGISTRATIONS_ENABLED=true`, `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED=true` and `REGISTRATION_WHITELIST=…` on its command line.
+  To make a file not arrive use CDP `Network.setBlockedURLs`: with `page.route` on the opener the popup stayed open in most of
+  that day's runs, and closed 5 times of 5 without it. Without it the popup still hangs now and then (3 runs in about 250 on
+  2026-12-25): in the one observed with probes the emulator's helper frame (`/emulator/auth/iframe`) never answered the SDK's handshake,
+  and the page received nothing. It is not the app: run it again.
 - **A Firestore write that must FAIL in a check: swap the emulator's rules, never cut the network** (2026-12-15, the
   toast of «Nascondi» on the Panoramica): with the write channel aborted by `page.route` the SDK queues the write and
   retries forever, so the promise never rejects and the error branch never runs. A real refusal does: `PUT
@@ -108,7 +119,7 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   `.next/dev` alone did not cure it. The server the captures run on goes on `NEXT_DIST_DIR=.next-throwaway` too.
 - **A Firestore `DELETE` on a missing document answers 200**, so a phase-G cleanup aimed at the wrong collection reports
   success. Know where each write lands: a registration plants `users/{uid}` AND `assetAllocationTargets/{uid}`
-  (`setSettings` writes there, NOT to a `settings` collection — verified 2026-08-30); a throwaway account that logs in
+  (`lib/server/registration.ts`, NOT a `settings` collection); a throwaway account that logs in
   also leaves `dashboardOverviewSummaries/{uid}` (written on the first dashboard visit). Confirm with
   `listCollectionIds` and a `GET` per candidate, then grep the exported `output-0` for the uid before calling the
   restore done.

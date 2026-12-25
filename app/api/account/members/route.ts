@@ -112,13 +112,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Resolve the email to an existing Firebase user. The person must register
-    // their own account first (their email must also pass the registration
-    // whitelist); we cannot grant access to a uid that does not exist.
-    let memberRecord;
-    try {
-      memberRecord = await adminAuth.getUserByEmail(email);
-    } catch {
+    // Resolve the email to a REGISTERED user: existing in Firebase Auth is not enough, a
+    // refused address may be there too (lib/server/registration.ts).
+    const memberRecord = await adminAuth.getUserByEmail(email).catch(() => null);
+    if (memberRecord?.customClaims?.registered !== true) {
       return NextResponse.json(
         {
           error:

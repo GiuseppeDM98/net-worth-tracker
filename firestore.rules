@@ -3,9 +3,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function: verifica se l'utente è autenticato
+    // Helper function: verifica se l'utente è autenticato E registrato. Firebase Auth crea un utente a
+    // chiunque lo chieda: il custom claim `registered` lo mette solo il server, dopo aver controllato
+    // la lista degli indirizzi (lib/server/registration.ts). Ogni regola passa da qui.
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.get('registered', false) == true;
     }
 
     // Helper function: verifica se l'utente è il proprietario
@@ -173,7 +175,7 @@ service cloud.firestore {
     // La lettura di un documento mancante è ammessa: il lock può nominare un piano cancellato fuori
     // dall'app (console, rimozione di fixture interrotta), e la transazione che lo legge non deve fallire.
     match /accumulationPlans/{planId} {
-      allow read: if resource == null || canAccess(resource.data.userId);
+      allow read: if isAuthenticated() && (resource == null || canAccess(resource.data.userId));
       allow create: if canWrite(request.resource.data.userId);
       allow update: if canWrite(resource.data.userId) &&
                        (!('userId' in request.resource.data) ||

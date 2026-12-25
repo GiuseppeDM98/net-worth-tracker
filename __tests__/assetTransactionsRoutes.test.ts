@@ -256,7 +256,7 @@ describe('Asset trade-ledger routes', () => {
     store.clear();
     mocks.counter.next = 0;
     verifyIdTokenMock.mockReset();
-    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1', registered: true });
     seededAssets = [];
     getUserAssetsAdminMock.mockReset();
     getUserAssetsAdminMock.mockImplementation(async () => seededAssets.map((a) => ({ ...a })));

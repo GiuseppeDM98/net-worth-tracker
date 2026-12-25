@@ -42,7 +42,7 @@ beforeEach(() => {
   // 15 November 2026, evening in Rome.
   vi.setSystemTime(new Date('2026-11-15T19:30:00Z'));
   vi.stubEnv('NEXT_PUBLIC_DEMO_USER_ID', 'demo-user');
-  verifyIdTokenMock.mockResolvedValue({ uid: 'user-a' });
+  verifyIdTokenMock.mockResolvedValue({ uid: 'user-a', registered: true });
   getSettingsAdminMock.mockResolvedValue({
     monthlyEmailEnabled: true,
     yearlyEmailEnabled: true,
@@ -134,8 +134,14 @@ describe('«Invia ora» refuses before any read', () => {
     expect(buildAndSendMock).not.toHaveBeenCalled();
   });
 
+  it('answers 403 to an Auth user who is not registered, reading nothing', async () => {
+    verifyIdTokenMock.mockResolvedValue({ uid: 'user-a' });
+    expect((await send({ periodType: 'monthly' })).status).toBe(403);
+    expect(getSettingsAdminMock).not.toHaveBeenCalled();
+  });
+
   it('answers 403 to the demo account', async () => {
-    verifyIdTokenMock.mockResolvedValue({ uid: 'demo-user' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'demo-user', registered: true });
     const response = await send({ periodType: 'monthly' });
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: 'Non disponibile in demo' });

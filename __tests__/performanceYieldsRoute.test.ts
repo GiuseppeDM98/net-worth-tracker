@@ -121,7 +121,7 @@ beforeEach(() => {
   for (const collection of Object.values(collections)) collection.clear();
   for (const name of Object.keys(readsByCollection)) delete readsByCollection[name];
   verifyIdTokenMock.mockReset();
-  verifyIdTokenMock.mockResolvedValue({ uid: OWNER });
+  verifyIdTokenMock.mockResolvedValue({ uid: OWNER, registered: true });
   // Both accounts hold the same documents: the 403 below cannot be an empty account's answer.
   seed(OWNER);
   seed(STRANGER);

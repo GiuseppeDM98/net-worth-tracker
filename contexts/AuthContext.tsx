@@ -1,30 +1,20 @@
 /**
- * Authentication Context for Net Worth Tracker
+ * Authentication Context Provider
  *
- * Manages user authentication state using Firebase Auth + Firestore dual-storage pattern.
+ * Provides authentication state and methods to the entire application.
  *
- * Architecture:
- * - displayName is stored in BOTH Firebase Auth profile AND Firestore document
- *   - Google OAuth users: displayName set in Firebase Auth profile automatically
- *   - Email/password users: displayName stored in Firestore only
- *   - The gate opens on what Auth knows (`setLoading(false)` in the `onAuthStateChanged`
- *     callback, nothing awaited, since 2026-09-28); the Firestore fallback lands afterwards and is
- *     copied into the Auth profile once, so the next sign-in needs no read (`resolveDisplayName`)
+ * Supports:
+ * - Email/password authentication (sign in, sign up)
+ * - Google OAuth authentication
  *
- * - User creation is a two-step process:
- *   1. Create Firebase Auth user (email/password or Google OAuth)
- *   2. Create Firestore document with user data (email, displayName, createdAt)
- *   3. Set default asset allocation (60% equity, 40% bonds)
+ * Existing in Firebase Auth is not being registered: Auth creates a user for whoever asks. A user reaches the
+ * pages when their token carries the claim `registered` (or cannot be read); whoever lacks it is held while
+ * /api/auth/register decides on the server (lib/server/registration.ts). The pages go to the dashboard as soon
+ * as `user` exists, so a refused one stays on the form and reads why. The hold lives on what Auth announces, not
+ * on a popup: a reload, a second tab or a late answer from Google pass through it too.
  *
- * - Registration validation:
- *   - Server-side whitelist checked via /api/auth/check-registration
- *   - For Google OAuth: validation happens AFTER signInWithPopup (Firebase limitation)
- *   - If registration denied: cleanup both Auth user AND orphan Firestore doc
- *
- * - Race condition handling:
- *   - Google OAuth can succeed but registration check fail
- *   - Must cleanup orphan Firestore documents to allow retry
- *   - See signInWithGoogle() for detailed cleanup logic
+ * What needs the Firestore SDK lives in lib/services/userRecordService.ts, reached only through `import()`: this
+ * file is on the root layout's static graph, which never loads it (__tests__/firestoreOffTheRoot.test.ts)
  */
 'use client';
 
@@ -32,6 +22,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -46,13 +37,16 @@ import {
   GoogleAuthProvider,
   updateProfile,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, deleteDoc, type DocumentReference } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase/config';
+import { auth } from '@/lib/firebase/auth';
 import { User } from '@/types/assets';
-import { getDefaultTargets, setSettings } from '@/lib/services/assetAllocationService';
-import { waitForAuthTokenRefresh, retryFirestoreOperation } from '@/lib/utils/authHelpers';
 import { resolveDisplayName, type UserDocumentName } from '@/lib/utils/authProfile';
 import { isDemoUid } from '@/lib/utils/demoAccount';
+
+/**
+ * The Firestore half of the user's record, loaded when it runs. Module-level: an `import()` written
+ * inside a component makes the React Compiler skip it whole.
+ */
+const loadUserRecords = () => import('@/lib/services/userRecordService');
 
 /**
  * Authentication context interface
@@ -83,6 +77,30 @@ function withCode(message: string, code: string): Error & { code: string } {
 }
 
 /**
+ * Hands the pages what Auth knows, nobody included, and opens the gate — nothing is awaited in front of
+ * the shell. React batches the two calls into ONE commit, so the sidebar's profile and the page arrive
+ * together (the benchmark's auth marker counts on it, scripts/perfBenchmark.mjs).
+ */
+function admitUser(
+  firebaseUser: FirebaseUser | null,
+  setUser: Dispatch<SetStateAction<User | null>>,
+  setLoading: Dispatch<SetStateAction<boolean>>,
+): void {
+  setUser(
+    firebaseUser && {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      displayName: firebaseUser.displayName,
+    },
+  );
+  setLoading(false);
+
+  if (firebaseUser && !firebaseUser.displayName) {
+    void completeDisplayName(firebaseUser, setUser);
+  }
+}
+
+/**
  * The displayName fallback for email/password users, run AFTER the gate has opened.
  *
  * Google users carry the name in the Auth profile; email/password users only in `users/{uid}`.
@@ -98,8 +116,7 @@ async function completeDisplayName(
 ): Promise<void> {
   let userDocument: UserDocumentName | null = null;
   try {
-    const userSnap = await getDoc(doc(db, 'users', firebaseUser.uid));
-    userDocument = userSnap.exists() ? (userSnap.data() as UserDocumentName) : null;
+    userDocument = await (await loadUserRecords()).readUserDocumentName(firebaseUser.uid);
   } catch (error) {
     console.error('Error fetching user displayName from Firestore:', error);
     return;
@@ -128,74 +145,81 @@ async function completeDisplayName(
   }
 }
 
+/** The name typed in the registration form, by email: Auth announces the new user before anyone can add it. */
+const namesBySignUp = new Map<string, string>();
+
+/** The registrations under way, by uid: the listener and the form that started the sign-in await the same one. */
+const registrations = new Map<string, Promise<void>>();
+
 /**
- * The registration half of `signInWithGoogle`, for a Google user with no `users/{uid}` document:
- * check the whitelist, clean up on a refusal, create the document and the default allocation.
- * Module-level because it throws inside a try: keeps `AuthProvider` compilable by the React Compiler.
+ * Signs out this user and nobody else: while their registration is being decided the form can be left and
+ * reopened, and somebody else may have come in.
  */
-async function registerGoogleUser(googleUser: FirebaseUser, userRef: DocumentReference): Promise<void> {
+async function closeSessionOf(firebaseUser: FirebaseUser): Promise<void> {
+  if (auth.currentUser?.uid === firebaseUser.uid) await firebaseSignOut(auth);
+}
+
+/**
+ * Whether the token in memory says the user is registered: the network is asked only when it has expired. A token that cannot be read (offline, expired) lets them in: what they
+ * may read is decided by the rules and the server, not here.
+ */
+async function isRegistered(firebaseUser: FirebaseUser): Promise<boolean> {
   try {
-    const response = await fetch('/api/auth/check-registration', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: googleUser.email }),
-    });
-
-    if (!response.ok) {
-      // Registration is not allowed - cleanup everything
-      // Why cleanup? Race condition: Firebase Auth succeeded but registration denied.
-      // Without cleanup, user can't retry (Auth user exists but Firestore doesn't).
-      // We must delete BOTH Auth user AND any orphan Firestore doc.
-      try {
-        // First, check if a Firestore document was created (race condition)
-        // Another process might have created it between our check and now
-        const orphanDocSnap = await getDoc(userRef);
-        if (orphanDocSnap.exists()) {
-          await deleteDoc(userRef);
-          console.log(`[CLEANUP] Deleted orphan Firestore document for user: ${googleUser.uid}`);
-        }
-
-        // Delete the Firebase Auth user
-        await googleUser.delete();
-      } catch (deleteError) {
-        console.error('[CLEANUP_ERROR]', deleteError);
-        // If we couldn't delete the user, sign them out
-        // Prevents stuck state where user sees authenticated UI but has no permissions
-        await firebaseSignOut(auth);
-      }
-
-      const body = await response.json().catch(() => ({}));
-      throw withCode(
-        body.message || 'Registrations are currently closed.',
-        typeof body.code === 'string' ? body.code : 'registration/not-allowed',
-      );
-    }
-
-    // Registration is allowed - wait for token refresh first
-    console.log('[AuthContext] Google OAuth: Waiting for authentication token refresh...');
-    await waitForAuthTokenRefresh(googleUser);
-
-    // Create Firestore document
-    await setDoc(userRef, {
-      email: googleUser.email,
-      displayName: googleUser.displayName || '',
-      createdAt: new Date(),
-    });
-
-    // Set default asset allocation (60% equity, 40% bonds)
-    // Wrapped in retry logic as additional safety net for permission synchronization
-    await retryFirestoreOperation(async () => {
-      await setSettings(googleUser.uid, {
-        targets: getDefaultTargets(),
-      });
-    });
-  } catch (error: unknown) {
-    // Re-throw AS IS: wrapping in a fresh Error would drop the `code` the page needs
-    // to say the failure in words (see withCode above).
-    throw error instanceof Error
-      ? error
-      : new Error('Unable to verify registration permissions.');
+    return (await firebaseUser.getIdTokenResult()).claims.registered === true;
+  } catch {
+    return true;
   }
+}
+
+/**
+ * Asks the server to register a user who is not, then mints the token that carries the claim. Any failure closes
+ * the session: the next sign-in starts again from here. Refused, they are out.
+ */
+async function register(firebaseUser: FirebaseUser): Promise<void> {
+  const displayName = namesBySignUp.get((firebaseUser.email ?? '').toLowerCase());
+  // First, and best effort: kept in the Auth profile the name survives a registration that is finished later, on
+  // another page, where the form's is gone (registerUser reads it there).
+  if (displayName) await updateProfile(firebaseUser, { displayName }).catch(() => undefined);
+  let response: Response;
+  try {
+    response = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
+      body: JSON.stringify({ displayName }),
+    });
+  } catch {
+    await closeSessionOf(firebaseUser);
+    throw withCode('The registration was not answered.', 'auth/network-request-failed');
+  }
+
+  if (!response.ok) {
+    const { code } = await response.json().catch(() => ({}));
+    await closeSessionOf(firebaseUser);
+    throw withCode(`Registration failed: ${response.status}`, typeof code === 'string' ? code : 'registration/failed');
+  }
+
+  try {
+    await firebaseUser.getIdToken(true);
+  } catch {
+    await closeSessionOf(firebaseUser);
+    throw withCode('The registered token was not minted.', 'auth/network-request-failed');
+  }
+}
+
+/** Resolves when the user is registered, now or already; rejects when they are out. */
+async function ensureRegistered(firebaseUser: FirebaseUser): Promise<void> {
+  if (await isRegistered(firebaseUser)) return;
+
+  const underWay = registrations.get(firebaseUser.uid);
+  if (underWay) {
+    await underWay;
+    // A second sign-in of the same user has a token of its own, minted before the claim.
+    if (!(await isRegistered(firebaseUser))) await firebaseUser.getIdToken(true);
+    return;
+  }
+  const registration = register(firebaseUser).finally(() => registrations.delete(firebaseUser.uid));
+  registrations.set(firebaseUser.uid, registration);
+  return registration;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -226,52 +250,44 @@ export const useAuth = () => {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  // Which announcement of Auth is the last: a registration that ends after another one hands over nobody.
+  const lastAnnouncement = useRef(0);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
-      if (!firebaseUser) {
-        setUser(null);
-        setLoading(false);
-        return;
-      }
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      lastAnnouncement.current += 1;
+      const announcement = lastAnnouncement.current;
+      const isLast = () => announcement === lastAnnouncement.current;
 
-      // Unblock on what Auth already knows — nothing is awaited in front of the shell. React
-      // batches the two calls into ONE commit, so the sidebar's profile and the page arrive
-      // together (the benchmark's auth marker counts on it, scripts/perfBenchmark.mjs).
-      setUser({
-        uid: firebaseUser.uid,
-        email: firebaseUser.email,
-        displayName: firebaseUser.displayName,
-      });
-      setLoading(false);
-
-      if (!firebaseUser.displayName) {
-        void completeDisplayName(firebaseUser, setUser);
+      if (firebaseUser && !(await isRegistered(firebaseUser))) {
+        // Whoever the pages had is no longer the one Auth reads as.
+        if (isLast()) setUser(null);
+        const isIn = await ensureRegistered(firebaseUser).then(() => true, () => false);
+        // A failure closes the session, and Auth announces nobody.
+        if (!isIn) return;
       }
+      if (isLast()) admitUser(firebaseUser, setUser, setLoading);
     });
 
     return () => unsubscribe();
   }, []);
 
   /**
-   * Sign in existing user with email and password
+   * Sign in existing user with email and password. Existing in Auth is not enough: a user made around the app,
+   * or left half-way by a registration, is registered or refused here.
    */
   const signIn = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email, password);
+    const { user: firebaseUser } = await signInWithEmailAndPassword(auth, email, password);
+    await ensureRegistered(firebaseUser);
   };
 
   /**
    * Register new user with email and password
    *
-   * Two-step process:
-   * 1. Check registration permissions (server-side whitelist)
-   * 2. Create Firebase Auth user
-   * 3. Create Firestore user document
-   * 4. Set default asset allocation
+   * The first check asks before anything exists, so that a refused address leaves no Auth user behind. It is a
+   * courtesy: what decides is /api/auth/register, on the address of the Auth user.
    */
   const signUp = async (email: string, password: string, displayName?: string) => {
-    // Step 1: Check registration permissions (server-side whitelist)
-    // Why check before creating user? Prevents orphan Auth users if registration denied.
     let response: Response;
     try {
       response = await fetch('/api/auth/check-registration', {
@@ -289,69 +305,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw withCode(
-        body.message || 'Registrations are currently closed.',
-        typeof body.code === 'string' ? body.code : 'registration/not-allowed',
+        body.message || 'Unable to verify registration permissions.',
+        typeof body.code === 'string' ? body.code : 'registration/failed',
       );
     }
 
-    // Step 2: Create Firebase Auth user
+    if (displayName) namesBySignUp.set(email.trim().toLowerCase(), displayName);
     const { user: firebaseUser } = await createUserWithEmailAndPassword(auth, email, password);
-
-    // Step 3: Wait for Auth token refresh to ensure Firestore permissions are synchronized
-    // This prevents PERMISSION_DENIED errors when creating user documents
-    console.log('[AuthContext] Waiting for authentication token refresh...');
-    await waitForAuthTokenRefresh(firebaseUser);
-
-    // Step 4: Update Firebase Auth profile with displayName if provided
-    if (displayName) {
-      await updateProfile(firebaseUser, {
-        displayName: displayName,
-      });
-    }
-
-    // Step 5: Create Firestore user document with metadata
-    await setDoc(doc(db, 'users', firebaseUser.uid), {
-      email: firebaseUser.email,
-      displayName: displayName || '',
-      createdAt: new Date(),
-    });
-
-    // Step 6: Set default asset allocation (60% equity, 40% bonds)
-    // Wrapped in retry logic as additional safety net for permission synchronization
-    await retryFirestoreOperation(async () => {
-      await setSettings(firebaseUser.uid, {
-        targets: getDefaultTargets(),
-      });
-    });
+    await ensureRegistered(firebaseUser);
   };
 
   /**
-   * Sign in or register with Google OAuth
+   * Sign in or register with Google
    *
-   * Complex flow with race condition handling:
-   * 1. Trigger Google OAuth popup (Firebase limitation: cannot validate before this)
-   * 2. Check if Firestore document exists (determines new vs returning user)
-   * 3. For new users: validate registration permissions
-   * 4. If denied: cleanup both Firebase Auth user AND any orphan Firestore doc
-   * 5. If allowed: create Firestore document and set default allocation
-   *
-   * Why registration check happens AFTER OAuth?
-   * Firebase signInWithPopup creates Auth user immediately - we can't prevent this.
-   * We must cleanup if registration is denied to allow user to retry later.
+   * The popup creates the Auth user of a new address before anyone has checked it (a Firebase limitation).
    */
   const signInWithGoogle = async () => {
-    const provider = new GoogleAuthProvider();
-    const result = await signInWithPopup(auth, provider);
-
-    // Check if this is a new user (first time signing in with Google)
-    // Why check Firestore doc existence? If it doesn't exist, this is a registration.
-    const userRef = doc(db, 'users', result.user.uid);
-    const userSnap = await getDoc(userRef);
-
-    // If user doesn't exist, this is a registration, so check permissions
-    if (!userSnap.exists() && result.user.email) {
-      await registerGoogleUser(result.user, userRef);
-    }
+    const { user: firebaseUser } = await signInWithPopup(auth, new GoogleAuthProvider());
+    await ensureRegistered(firebaseUser);
   };
 
   /**

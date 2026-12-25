@@ -65,10 +65,13 @@ function runSeed(projectId: string, scriptFile: string, args: string[], failure:
 
 const OWNER_HEADERS = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
+/** Raised when `scripts/seedEmulator.ts` changes what a project already seeded this month lacks. */
+const BASE_SEED_VERSION = 2;
+
 /** The month the base seed dates its rows on: the machine's, as `scripts/seedEmulator.ts` reads it. */
 function seedMonth(): string {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}·${BASE_SEED_VERSION}`;
 }
 
 /** Where a project remembers which month its base seed was laid in. Read by nothing in the app. */

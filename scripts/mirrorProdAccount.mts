@@ -117,6 +117,7 @@ async function childSeed() {
   } catch {
     await auth.createUser({ uid: MIRROR_UID, email: MIRROR_EMAIL, password: MIRROR_PASSWORD, displayName: 'Mirror' });
   }
+  await auth.setCustomUserClaims(MIRROR_UID, { registered: true });
 
   let batch = db.batch();
   let pending = 0;

@@ -7,12 +7,11 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
-import { updateHallOfFame } from '@/lib/services/hallOfFameService';
 import { Button } from '@/components/ui/button';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { Camera } from 'lucide-react';
 import { toast } from 'sonner';
-import { useCreateSnapshot } from '@/lib/hooks/useSnapshots';
+import { useCreateSnapshot } from '@/lib/hooks/useCreateSnapshot';
 import { DASHBOARD_OVERVIEW_STALE_TIME_MS, useDashboardOverview } from '@/lib/hooks/useDashboardOverview';
 import { useFreshness } from '@/lib/hooks/useFreshness';
 import { SavingsRateBadge } from '@/components/ui/SavingsRateBadge';
@@ -121,6 +120,12 @@ import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarr
  * Data still flows through the single overview payload (`useDashboardOverview`); the verdict
  * and every reading are derived from it, nothing is fetched separately.
  */
+
+/**
+ * The rankings are rewritten only after «Crea snapshot», through a service that reads Firestore; this page
+ * needs none of its SDK to open (__tests__/firestoreOffTheRoot.test.ts).
+ */
+const loadHallOfFame = () => import('@/lib/services/hallOfFameService');
 
 const ITALIAN_LONG_DATE = new Intl.DateTimeFormat('it-IT', {
   weekday: 'long',
@@ -394,7 +399,7 @@ export default function DashboardPage() {
       toast.dismiss('snapshot-creation');
       toast.success(result.message);
       try {
-        await updateHallOfFame(ownerId);
+        await (await loadHallOfFame()).updateHallOfFame(ownerId);
       } catch {
         /* non-critical */
       }

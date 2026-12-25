@@ -55,8 +55,8 @@ cookie minted before the rollback still leaves at the sign-out.
 (g) A document that opens signed out sends one `DELETE` when idle: the browser cannot see an HttpOnly cookie, so
 it cannot know whether an earlier removal failed (offline). The cost is one idle request per signed-out
 document, answered with no Admin call.
-(h) The cookie's `name` claim is the one of the mint: a registration mints before `updateProfile` (`null`), a
-renamed user reads the old name until the renewal. Nothing is done about it here; it is a blind spot of
+(h) The cookie's `name` claim is the one of the mint: a registration has saved its name
+before the token is minted (since 2026-12-25; `null` if that save failed), a renamed user reads the old name until the renewal. Nothing is done about it here; it is a blind spot of
 doc/guide/server.md, and the page that greets by name (ESP-36) repaints with the SDK's name once Auth resolves.
 
 **Overturned.** Nothing.
@@ -128,6 +128,8 @@ export async function readServerSession(cookieValue: string | undefined, options
   if (!cookieValue) return null;
   try {
     const decoded = await adminAuth.verifySessionCookie(cookieValue, options.checkRevoked ?? false);
+    // As `requireFirebaseAuth`: an Auth user is not a registered one (doc/guide/accesso-registrazione.md).
+    if (decoded.registered !== true) return null;
     return {
       uid: decoded.uid,
       email: decoded.email ?? null,
@@ -144,6 +146,7 @@ export async function readServerSession(cookieValue: string | undefined, options
 /** A cookie for the bearer of this ID token; throws when the token is invalid, expired or revoked. */
 export async function mintServerSession(idToken: string): Promise<{ cookie: string; uid: string; maxAgeSeconds: number }> {
   const decoded = await adminAuth.verifyIdToken(idToken, true);
+  if (decoded.registered !== true) throw new Error('The user is not registered');
   const lifetime = sessionLifetimeMs(isDemoUid(decoded.uid));
   const cookie = await adminAuth.createSessionCookie(idToken, { expiresIn: lifetime });
   return { cookie, uid: decoded.uid, maxAgeSeconds: lifetime / 1000 };
@@ -229,6 +232,12 @@ cancelIdle.current = whenIdle(() => void import('@/lib/utils/serverSessionClient
 ```
 
 The effect's cleanup calls `cancelIdle.current?.()` before `unsubscribe()`.
+
+**Since 2026-12-25 the callback is async and holds whoever is not registered** (`contexts/AuthContext.tsx`, the custom claim
+`registered`): a user reaches the pages through `admitUser`, the callback's last line, when their token carries the claim or cannot be read (offline). The lines
+above go there: never before the wait, or a cookie is minted for somebody who may be refused. A session cookie carries the claims of the
+token it was made from, and `readServerSession` asks for `registered`, so ESP-36, which reads through it, needs nothing more. U3 and U7 gain
+the case of a user without it. The line numbers above are older than that day.
 
 `whenIdle(run): () => void` (the returned function cancels) is the scheduling of `usePreloadWhenIdle` (`components/ui/lazy-component.tsx:91-97`:
 `requestIdleCallback` with `timeout: 4000`, else `setTimeout` 1500) moved to `lib/utils/whenIdle.ts` and used by

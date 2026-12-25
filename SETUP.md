@@ -233,13 +233,34 @@ Condivisione account). Three prerequisites, in this order, or the add fails:
    (with `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED=true`) so they can register at all.
 2. **The guest must register first**: the add resolves their email to a Firebase UID, and
    a non-existent user returns a 404 («La persona deve prima registrarsi»). Have them
-   complete `/register` before you add them.
+   complete `/register` before you add them, and ask them whether they did: by email and password the address is not
+   verified, so somebody else who knew it could have registered it first.
 3. **`firestore.rules` must be deployed** (Step 4 of Firebase Setup): enforcement of the
    delegated access lives in the rules; without the deploy the grant document exists but
    reads are denied.
 
 The guest's theme stays their own; everything else (data, mutations) operates on the
 owner's account via the account switcher in the sidebar.
+
+### Step 5c: Upgrading an instance that already has users (since 2026-12-25)
+
+A user must be **registered**, not just exist in Firebase Auth: the server marks them when they sign up, and
+`firestore.rules` and the API refuse whoever has no mark. A new installation needs nothing. One that already has users
+follows this order. Once the app is deployed, whoever is not marked signs in only if they could register today: with the
+whitelist on, or registrations closed, a forgotten user is locked out until you mark them. Their data are not touched.
+First put in `.env.local` the service account, the production `REGISTRATION_WHITELIST` and, with a demo, `NEXT_PUBLIC_DEMO_USER_ID`.
+
+1. `npm run users:register -- --full` lists every account and what is known of it, and writes nothing. Pick the ones you
+   **know**: you, whoever uses your account, the demo. No fact of the line proves it for you, not even «on the list» or «member of».
+   Mark them by their uid, and check that each now reads «MARKED»:
+   `npm run users:register -- --full --write <uid> <uid>`
+2. **Wait an hour** (a browser already open learns the mark within it), then deploy the app.
+3. Run the list again: somebody you know may have registered meanwhile from the old app. If you mark them, wait another hour.
+4. `firebase deploy --only firestore:rules`.
+5. Run the list once more. Delete the strangers in the Firebase console: the user in Authentication and `users/{uid}` in Firestore,
+   which is what the scheduled jobs go through; «NO USER» is a document left behind by a user already deleted.
+
+To go back, the old rules first, then the old app: with these rules the old app registers nobody.
 
 ### Step 6 (Optional but recommended): Local testing with the Firebase Emulator Suite
 

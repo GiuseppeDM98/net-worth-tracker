@@ -111,14 +111,18 @@ describe('useThemeCostume and the emblem', () => {
 });
 
 describe('the costume attribute on <html>', () => {
-  it('should be set for a costume theme and removed for a palette theme', () => {
+  // The two empty `act` let each `import()` of the preferences' service settle before the next: Vitest hands
+  // the REAL module to the second of two concurrent imports of a mocked one from the same file.
+  it('should be set for a costume theme and removed for a palette theme', async () => {
     render(
       <ColorThemeProvider>
         <ThemeButtons />
       </ColorThemeProvider>,
     );
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', { name: 'cyberpunk' }));
     expect(document.documentElement.hasAttribute('data-costume')).toBe(true);
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', { name: 'default' }));
     expect(document.documentElement.hasAttribute('data-costume')).toBe(false);
   });

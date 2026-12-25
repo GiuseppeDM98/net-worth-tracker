@@ -276,6 +276,8 @@ holds it): how it was learned is `git log`'s.
   doc/guide/rendimenti.md). **A changed FORMULA is the one input no signature sees — bump `CACHE_MATH_VERSION`** (`v9`);
   verifying by hand, press **Aggiorna** (`forceRefresh`) first; a new optional field needs no bump if paired with
   `?force=true`; wire «Aggiorna» to `refresh()`, never to a bare `refetch()`.
+- **`isAuthenticated()` means registered** (2026-12-25): the custom claim `registered`, which only the server writes; a user of Firebase Auth
+  without it reads and writes nothing (doc/guide/accesso-registrazione.md, `e2e/registration.rules.spec.ts`).
 - **Global shared cache** (benchmark, FX, ECB): natural key as doc id, no `userId`, `read: isAuthenticated(); write:
   false`; client `staleTime` = server TTL minus headroom. **A shared per-ticker cache the client NEVER reads**
   (`instrument-profile-cache`, 2026-09-28): rules `if false`, Admin SDK only, ONLY the external source's answers
@@ -335,6 +337,12 @@ holds it): how it was learned is `git log`'s.
   `authFetch` + `dashboardOverviewInvalidation` — check the precedent. **Functions that call `new Date()` internally are
   untestable**: pass `now: Date`. **shadcn vendored surface policy**: `components/ui/**` is knip-ignored and standard
   shadcn API stays even at zero references; only custom additions made in this repo get deleted.
+- **`firebase/firestore` never on the static graph of the root layout, the public pages, the dashboard's shell or the
+  Panoramica** (2026-12-25, `__tests__/firestoreOffTheRoot.test.ts`, on the walker `__tests__/staticImportGraph.ts`):
+  `lib/firebase/auth.ts` for Auth, `lib/firebase/config.ts` for `db`, and a module-level `const loadX = () => import(…)`
+  called in an effect or a handler for a service the root needs. A write behind such a loader says what happens when the
+  file does not arrive. A test mocks `@/lib/firebase/config`, never
+  `@/lib/firebase/auth` (`__tests__/firebaseAuthSetup.ts` hands over its `auth`); without that mock it hangs to its timeout.
 - **CSS custom property liveness — the 5-check sweep.** A token is live if ANY holds: `var(--name` in `.ts/.tsx/.css`;
   if mapped via `@theme`, the **generated utility name** appears (grep `bg-X`, not the variable); `getPropertyValue`; an
   internal chain; the vendored-surface contract. A confirmed-dead token leaves **every** theme block in one commit.
@@ -803,7 +811,9 @@ file used to carry.
 - **Tailwind scans every non-ignored file, `doc/` and `SESSION_NOTES.md` included** (2026-11-13): an arbitrary `rounded` class that holds a `var(--costume-control-*,…)`, quoted in a spec, made the CSS fail to compile and every page answer 500 in dev — a test's comment too (2026-11-22, a placeholder radius in `themeCostume.test.ts`'s header). Quote such a class broken up, or describe it in words; once removed, restart `next dev` (its cache keeps the broken rule). Pinned by nothing: a dev server that 500s on every page is the symptom.
 - **Components and hooks are tested under jsdom** (2026-11-07): `.test.tsx` in the `dom` project of `vitest.config.ts`
   (Testing Library, `@testing-library/user-event`, `__tests__/domSetup.ts`: cleanup, `ResizeObserver`, `matchMedia`), no
-  jest-dom. An `aria-hidden` element has NO accessible name: take it by `querySelector`, then
+  jest-dom. **Two concurrent `import()` of one mocked module from the same file: Vitest hands the REAL module to the second**
+  (2026-12-25; green tests, a run red on «Unhandled Rejection»): let the first settle, `await act(async () => {})` or
+  `vi.dynamicImportSettled()` (`__tests__/costumeScope.test.tsx`). An `aria-hidden` element has NO accessible name: take it by `querySelector`, then
   check it is among `getAllByRole(…, { hidden: true })` (`__tests__/pathRail.test.tsx`).
   Clocks: `vi.useFakeTimers` on a noon fixture, `{ toFake: ['Date'] }` + `vi.setSystemTime` for a hook's `Date.now()`
   (`__tests__/useConsulenteRun.test.tsx`). A Radix `Select` opens on `fireEvent.pointerDown` with `hasPointerCapture`,

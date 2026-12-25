@@ -185,6 +185,7 @@ Copy `.env.local.example` to `.env.local` and fill in your values:
 | `NEXT_PUBLIC_APP_URL` | Yes | Your deployed application URL |
 | `NEXT_PUBLIC_REGISTRATIONS_ENABLED` | No | Toggle new user registration (default: `true`) |
 | `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED` | No | Enable email whitelist for registration |
+| `REGISTRATION_WHITELIST` | No | The allowed emails, comma-separated (server-only) |
 | `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` | No | Enable test snapshot generation in Settings |
 | `NEXT_PUBLIC_PERSIST_QUERIES` | No | `false` switches off the on-device cache of the last successful reads (pages then start from a skeleton on every load); unset keeps it on |
 | `ANTHROPIC_API_KEY` | No | Enables AI-powered performance analysis, the AI assistant and the month's note |
@@ -412,7 +413,8 @@ with the authenticated Playwright fixtures, and shows the before and the after i
 ## Known Issues
 
 - Currency conversion depends on the Frankfurter API (falls back to 24h-cached rates); non-EUR assets created before the FX update will show native price as EUR until the next price refresh
-- Demo account setup: create the Firebase user and set the three `NEXT_PUBLIC_DEMO_*` env vars (in `.env.local` too), then `npm run demo:seed` shows what it would write and `npm run demo:seed -- --write` marks the account read-only on its first run and, run again an hour later (the life of a visitor's token), fills it with invented data; deploy `firestore.rules` for that mark to hold (doc/guide/account-condiviso-demo.md)
+- Demo account setup: create the Firebase user and set the three `NEXT_PUBLIC_DEMO_*` env vars (in `.env.local` too), then `npm run demo:seed` shows what it would write and `npm run demo:seed -- --write` marks the account read-only on its first run and, run again an hour later (the life of a visitor's token), fills it with invented data; deploy `firestore.rules` for that mark to hold. Run it before anybody tries the demo: an address off the whitelist is refused and its new user deleted (doc/guide/account-condiviso-demo.md)
+- Upgrading an instance that has users from before 2026-12-25: follow SETUP.md → Step 5c before deploying the new version, the app included
 
 ## License
 

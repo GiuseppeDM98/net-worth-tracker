@@ -58,7 +58,7 @@ describe('PATCH /api/ai/assistant/threads/[threadId]/messages/[messageId]', () =
 
   beforeEach(() => {
     vi.clearAllMocks();
-    verifyIdTokenMock.mockResolvedValue({ uid: USER_ID });
+    verifyIdTokenMock.mockResolvedValue({ uid: USER_ID, registered: true });
     accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });
     setAssistantMessageProposalMock.mockImplementation(async (_u: string, _t: string, _m: string, _k: string, state: object) => ({ ...state, at }));
   });

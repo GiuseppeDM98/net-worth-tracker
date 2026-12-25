@@ -2,14 +2,16 @@
  * One Firestore project per Playwright worker — and never outside the emulators.
  *
  * The whole E2E run gives every worker its own Firestore project (lib/firebase/emulatorProject.ts).
- * The override lives in the two modules the app creates its Firebase apps in, so what this file
+ * The override lives in the two modules the app creates its Firebase apps in (lib/firebase/auth.ts,
+ * which config.ts imports, and admin.ts), so what this file
  * holds is the half that matters to production: without the emulator flag (the browser) and without
  * FIRESTORE_EMULATOR_HOST (the server) the project is the configured one, whatever port serves the
  * page and whatever `E2E_FIRESTORE_PROJECT` says. The two modules are imported for real, with only
  * the Firebase SDKs replaced by recorders.
  *
  * Seen red on 2026-11-26: the client reading the port without the flag (3 red), the Admin module
- * reading `E2E_FIRESTORE_PROJECT` without the emulator host (2 red).
+ * reading `E2E_FIRESTORE_PROJECT` without the emulator host (2 red). On 2026-12-25: one flag shared by
+ * the two emulator connections, raised by the auth module (Firestore never connected).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -59,6 +61,8 @@ describe('the rule, as pure functions', () => {
 // ── The browser's module, imported for real ──────────────────────────────────────────────────────
 
 const clientApp = vi.hoisted(() => ({
+  connectAuthEmulator: vi.fn(),
+  connectFirestoreEmulator: vi.fn(),
   initializeApp: vi.fn((config: { projectId?: string }) => ({ options: config })),
 }));
 
@@ -67,11 +71,13 @@ vi.mock('firebase/app', () => ({
   getApps: () => [],
   getApp: () => ({}),
 }));
-vi.mock('firebase/auth', () => ({ getAuth: () => ({}), connectAuthEmulator: vi.fn() }));
+vi.mock('firebase/auth', () => ({ getAuth: () => ({}), connectAuthEmulator: clientApp.connectAuthEmulator }));
+// The setup file replaces the auth module in every test; here it is the one under test.
+vi.unmock('@/lib/firebase/auth');
 vi.mock('firebase/firestore', () => ({
   getFirestore: () => ({}),
   initializeFirestore: () => ({}),
-  connectFirestoreEmulator: vi.fn(),
+  connectFirestoreEmulator: clientApp.connectFirestoreEmulator,
   memoryLocalCache: () => ({}),
   persistentLocalCache: () => ({}),
   persistentMultipleTabManager: () => ({}),
@@ -109,6 +115,11 @@ function serveOnPort(port: string): void {
 beforeEach(() => {
   vi.resetModules();
   clientApp.initializeApp.mockClear();
+  clientApp.connectAuthEmulator.mockClear();
+  clientApp.connectFirestoreEmulator.mockClear();
+  // An earlier case with the emulator flag on leaves them raised in this realm.
+  Reflect.deleteProperty(globalThis, '__firebaseAuthEmulatorConnected');
+  Reflect.deleteProperty(globalThis, '__firebaseFirestoreEmulatorConnected');
   adminSdk.apps.length = 0;
   adminSdk.initializeApp.mockClear();
   adminSdk.getFirestore.mockClear();
@@ -163,6 +174,46 @@ describe('lib/firebase/config.ts — the browser', () => {
     await import('@/lib/firebase/config');
 
     expect(clientApp.initializeApp.mock.calls[0][0].projectId).toBe('demo-net-worth');
+  });
+});
+
+describe('the two emulator connections', () => {
+  it('connects each SDK once, and not again when the modules are loaded a second time', async () => {
+    vi.stubEnv('NEXT_PUBLIC_FIREBASE_PROJECT_ID', 'demo-net-worth');
+    vi.stubEnv('NEXT_PUBLIC_USE_FIREBASE_EMULATOR', 'true');
+    serveOnPort('3000');
+
+    await import('@/lib/firebase/config');
+
+    expect(clientApp.connectAuthEmulator).toHaveBeenCalledTimes(1);
+    expect(clientApp.connectFirestoreEmulator).toHaveBeenCalledTimes(1);
+
+    // Fast Refresh evaluates the modules again in the same realm: the globalThis flags outlive them.
+    vi.resetModules();
+    await import('@/lib/firebase/config');
+
+    expect(clientApp.connectAuthEmulator).toHaveBeenCalledTimes(1);
+    expect(clientApp.connectFirestoreEmulator).toHaveBeenCalledTimes(1);
+  });
+
+  it('connects Auth alone when only the auth module is loaded', async () => {
+    vi.stubEnv('NEXT_PUBLIC_USE_FIREBASE_EMULATOR', 'true');
+    serveOnPort('3000');
+
+    await import('@/lib/firebase/auth');
+
+    expect(clientApp.connectAuthEmulator).toHaveBeenCalledTimes(1);
+    expect(clientApp.connectFirestoreEmulator).not.toHaveBeenCalled();
+  });
+
+  it('connects neither without the flag', async () => {
+    vi.stubEnv('NEXT_PUBLIC_USE_FIREBASE_EMULATOR', '');
+    serveOnPort('3000');
+
+    await import('@/lib/firebase/config');
+
+    expect(clientApp.connectAuthEmulator).not.toHaveBeenCalled();
+    expect(clientApp.connectFirestoreEmulator).not.toHaveBeenCalled();
   });
 });
 

@@ -2,8 +2,7 @@
 
 import type { ReactNode } from 'react';
 import type { PieChartData } from '@/types/assets';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { formatPercentage } from '@/lib/services/chartService';
+import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { describeComposition } from '@/lib/utils/overviewNarrative';
 import { compositionRing } from '@/lib/utils/compositionRing';
 import { RING_REST_KEY } from '@/lib/utils/ringChart';

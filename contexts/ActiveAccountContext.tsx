@@ -25,8 +25,13 @@ import React, {
   useState,
 } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getSharedAccounts } from '@/lib/services/accountAccessService';
 import { AccessibleAccount } from '@/types/account';
+
+/**
+ * The discovery reads Firestore, and this file is on the root layout's static graph, which never loads
+ * its SDK (__tests__/firestoreOffTheRoot.test.ts): the service is loaded when the effect runs.
+ */
+const loadAccountAccess = () => import('@/lib/services/accountAccessService');
 
 interface ActiveAccountContextType {
   /** The logged-in user's own uid (identity behind the token). */
@@ -139,7 +144,8 @@ export function ActiveAccountProvider({
 
     let cancelled = false;
 
-    getSharedAccounts(viewerId)
+    loadAccountAccess()
+      .then(({ getSharedAccounts }) => getSharedAccounts(viewerId))
       .then((shared) => {
         if (cancelled) return;
         setDiscovery({ viewerId, sharedAccounts: shared });

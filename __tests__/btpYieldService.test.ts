@@ -58,7 +58,7 @@ const fetchMock = vi.fn();
 const answer = (body: string, status = 200) => ({ ok: status >= 200 && status < 300, status, text: async () => body });
 
 beforeEach(() => {
-  verifyIdTokenMock.mockReset().mockResolvedValue({ uid: 'user-1' });
+  verifyIdTokenMock.mockReset().mockResolvedValue({ uid: 'user-1', registered: true });
   docGetMock.mockReset().mockResolvedValue({ exists: false });
   docSetMock.mockReset().mockResolvedValue(undefined);
   fetchMock.mockReset().mockResolvedValue(answer(CSV));

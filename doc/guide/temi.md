@@ -16,7 +16,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `[data-theme="name"]` for light, `.dark[data-theme="name"]` for dark; `ColorThemeContext` lives inside `AuthProvider`.
   **The theme is an external store** (2026-09-06): `useSyncExternalStore` over localStorage with `'default'` as the
   server snapshot; the `data-theme` attribute is a pure effect on the value, `writeStoredTheme` applies it before the
-  re-render, and the Firestore sync depends on `uid` alone (rewriting an equal value is a no-op in every sink).
+  re-render, and the Firestore sync depends on `uid` alone (rewriting an equal value is a no-op in every sink). **The sync and
+  the save load `userPreferencesService` on demand** (2026-12-25, `loadUserPreferences`: Firestore stays off the root
+  layout), and the sync gives way to a pick made while it was on its way and to a change of user
+  (`pickedDuringSync`, `__tests__/colorThemeSync.test.tsx`); each synced field needs that guard.
 - **The theme is on `<html>` BEFORE the first paint** (2026-09-28): `app/layout.tsx` inlines
   `COLOR_THEME_INIT_SCRIPT` in `<head>` — a plain function that reads the storage key, accepts only a name from the
   list and sets the attribute — the way next-themes puts `.dark` there. Since that day the dashboard shell is in the
@@ -189,7 +192,8 @@ mechanism has a neutral default, and the palette themes are held to render exact
   `select`, `dropdown-menu`, `tooltip`, `sheet` (so the phone-landscape sidebar too), `drawer`, `dialog` and
   `alert-dialog`. React context crosses the portal; outside the dashboard the hook returns an empty object. The
   primitives now import `ColorThemeContext → AuthContext → Firebase`: a component test that renders one mocks
-  `@/lib/firebase/config`, `AuthContext` and `userPreferencesService` (seven test files gained the three mocks).
+  `@/lib/firebase/config`, `AuthContext` and `userPreferencesService` (seven test files gained the three mocks; the
+  third serves the sync and a pick, no longer the import).
   Held by `__tests__/costumePortals.test.tsx` (Popover, DropdownMenu, Tooltip, Sheet, Dialog, AlertDialog in jsdom)
   and `e2e/theme.costume{,.mobile}.spec.ts` (Select and Drawer).
 - **Three radii** (2026-11-22): `--costume-control-frame-radius` (a card-like box that is not a tile, and the popper
@@ -463,6 +467,9 @@ floor from a drawing: LIGHTNESS alone moved, hue and chroma never.
 
 ## Per-page blind spots
 
+- **A theme picked and the page reloaded at once can go back to the one before** (seen on 2026-12-25, older than that day): the sync
+  reads the document before the save has landed. The same if the service's file never arrives: the pick stays on screen, a
+  warning in the console, and the next load brings back the account's theme.
 - **The AI accent keeps its hue close to two themes' primaries** (2026-11-06): Midnight Bloom's `--primary` (hue 283) sits 22°
   from it, Cyberpunk's (341) 36°.
 - **The AI accent on a `bg-muted/40` sub-tile over the card would read 4,48:1 in Egeo light and 4,39:1 in Egeo dark**:

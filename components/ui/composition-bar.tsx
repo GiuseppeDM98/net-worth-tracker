@@ -11,7 +11,7 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { formatPercentage } from '@/lib/services/chartService';
+import { formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 export interface CompositionBarSegment {

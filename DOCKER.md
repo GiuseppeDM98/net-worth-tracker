@@ -91,7 +91,6 @@ Next.js `NEXT_PUBLIC_*` variables are inlined into the JavaScript bundle **at bu
 | `NEXT_PUBLIC_APP_URL` | Yes | Your deployed URL (e.g. `https://app.yourdomain.com`) |
 | `NEXT_PUBLIC_REGISTRATIONS_ENABLED` | No | Allow new signups (default: `true`) |
 | `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED` | No | Enable email allowlist (default: `false`) |
-| `NEXT_PUBLIC_REGISTRATION_WHITELIST` | No | Comma-separated allowed emails |
 | `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` | No | Enable dummy data in Settings (default: `false`) |
 | `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` | No | Enable AI assistant and the month's note (default: `true`) |
 
@@ -112,6 +111,7 @@ Without `--env-file .env.local`, Docker Compose only uses `.env` automatically f
 | `FIREBASE_ADMIN_CLIENT_EMAIL` | Yes* | Service account email (alternative) |
 | `FIREBASE_ADMIN_PRIVATE_KEY` | Yes* | Private key (alternative) |
 | `CRON_SECRET` | Yes | Random secret for authenticating cron calls |
+| `REGISTRATION_WHITELIST` | No | Comma-separated allowed emails, read when the allowlist is enabled |
 | `RESEND_API_KEY` | No | Resend API key for monthly email summaries. Get one free at [resend.com](https://resend.com). If omitted, the email feature is disabled. |
 | `RESEND_FROM_EMAIL` | No | Sender address for monthly emails (e.g. `onboarding@resend.dev` for personal use, or a verified custom domain address for multi-user deployments). |
 

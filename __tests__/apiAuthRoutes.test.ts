@@ -281,7 +281,7 @@ describe('Private API route auth', () => {
     vi.clearAllMocks();
     process.env.CRON_SECRET = 'test-cron-secret';
 
-    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1', registered: true });
     // Default: no delegated-access grant exists, so a caller acting on another
     // user's account is denied (403) unless a test opts into membership.
     accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });

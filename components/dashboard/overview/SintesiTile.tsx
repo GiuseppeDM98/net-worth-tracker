@@ -1,6 +1,5 @@
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
-import { cachedFormatCurrencyEUR, withTypographicMinus } from '@/lib/utils/formatters';
-import { formatPercentage } from '@/lib/services/chartService';
+import { cachedFormatCurrencyEUR, withTypographicMinus, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { describeLiquidity } from '@/lib/utils/overviewNarrative';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';

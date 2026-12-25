@@ -9,14 +9,13 @@
  * is what the user reads FIRST, so it must never claim something the data cannot support
  * (a month that fell while the market gained is not "the market's fault").
  *
- * Percentages go through chartService's it-IT formatter (comma decimals) like every other
- * pure module that feeds a screen — see AGENTS.md → Italian Localization.
+ * Percentages go through `formatters`' it-IT formatter (comma decimals), like every other pure
+ * module that feeds a screen — see AGENTS.md → Italian Localization.
  */
 
-import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { readSavings, type SavingsReading } from '@/lib/utils/savingsRate';
 import { projectMonthEndWithScheduled } from '@/lib/utils/spendingProjection';
-import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { articleForPercent, atThePercent } from '@/lib/utils/patrimonioNarrative';
 import { PENSION_BAND_KEY } from '@/lib/utils/historyComposition';

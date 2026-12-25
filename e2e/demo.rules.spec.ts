@@ -14,7 +14,8 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { AUTH_EMULATOR_HOST, BASE_PROJECT_ID, FIRESTORE_DOCUMENTS } from './emulator';
+import { AUTH_EMULATOR_HOST, FIRESTORE_DOCUMENTS } from './emulator';
+import { setClaims } from './registeredAccount';
 
 const FIRESTORE = FIRESTORE_DOCUMENTS;
 const AUTH = `http://${AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1`;
@@ -43,16 +44,6 @@ async function signIn(): Promise<Session> {
   return session as Session;
 }
 
-/** The claims of the account, as the Admin SDK's `setCustomUserClaims` writes them. */
-async function setClaims(uid: string, claims: Record<string, unknown>): Promise<void> {
-  const res = await fetch(`${AUTH}/projects/${BASE_PROJECT_ID}/accounts:update`, {
-    method: 'POST',
-    headers: ADMIN,
-    body: JSON.stringify({ localId: uid, customAttributes: JSON.stringify(claims) }),
-  });
-  expect(res.ok, `set claims: ${res.status}`).toBe(true);
-}
-
 const asUser = (idToken: string) => ({ Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' });
 
 /** A category of the account, written as an end user: create when absent, update when present. */
@@ -70,7 +61,7 @@ test.describe('the demo account is read-only', () => {
   test.beforeAll(async () => {
     // A run that died before its `afterAll` left the account behind, perhaps with the claim on.
     account = (await credentials('signUp')) ?? (await signIn());
-    await setClaims(account.uid, {});
+    await setClaims(account.uid, { registered: true });
     account = await signIn();
   });
 
@@ -88,7 +79,7 @@ test.describe('the demo account is read-only', () => {
     // The control: the rule is not simply closed to everyone.
     expect((await writeCategory(account, 'Alfa')).status).toBe(200);
 
-    await setClaims(account.uid, { demo: true });
+    await setClaims(account.uid, { registered: true, demo: true });
     const demo = await signIn();
     account = demo;
 

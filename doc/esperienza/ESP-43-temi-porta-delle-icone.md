@@ -466,7 +466,7 @@ commit stops the session before the codemod: the base is not green (index § 5).
   calls it at import fails a server render («attempted to call … from the server»). The seven moved files of
   § 1 without the directive import client references and render them: that is allowed.
 - **An icon imports nothing of the theme's context.** `ColorThemeContext` imports `AuthContext`, and with it
-  `lib/firebase/config`: an icon that read a hook from there would pull Firebase into every test that renders a
+  `lib/firebase/auth`: an icon that read a hook from there would pull Firebase into every test that renders a
   tile. `costumeIcon.tsx` reads `./glyphStore` (React and types): a component test that renders an icon needs no
   mock and gets lucide's glyph. U2 holds that no module of `components/icons/` imports from `@/contexts/`.
 - **The store is module state, written by one provider.** `setActiveIconSet` is called by `ColorThemeProvider`
