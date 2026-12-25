@@ -166,7 +166,7 @@ describe('GET /api/dividends/stats', () => {
     readsByCollection.clear();
     failingCollections.clear();
     seedFixture();
-    verifyIdTokenMock.mockResolvedValue({ uid: OWNER });
+    verifyIdTokenMock.mockResolvedValue({ uid: OWNER, registered: true });
     accountAccessGetMock.mockResolvedValue({ exists: false, data: () => undefined });
   });
 
@@ -216,7 +216,7 @@ describe('GET /api/dividends/stats', () => {
     expect((await dividendStatsRoute(request(`userId=${OWNER}`))).status).toBe(200);
     readsByCollection.clear();
 
-    verifyIdTokenMock.mockResolvedValue({ uid: 'someone-else' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'someone-else', registered: true });
     const refused = await dividendStatsRoute(request(`userId=${OWNER}`));
     expect(refused.status).toBe(403);
     expect(readsByCollection.size).toBe(0);

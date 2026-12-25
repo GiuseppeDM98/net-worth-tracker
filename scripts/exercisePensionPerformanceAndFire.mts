@@ -107,6 +107,7 @@ async function seedAuthUser(): Promise<void> {
       throw error;
     }
   }
+  await adminAuth.setCustomUserClaims(TEST_UID, { registered: true });
 }
 
 async function seedAssets(): Promise<void> {

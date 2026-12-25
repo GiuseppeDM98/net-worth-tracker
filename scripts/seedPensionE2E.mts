@@ -218,6 +218,7 @@ async function seedAuthUser(uid: string, email: string): Promise<void> {
     if (code !== 'auth/uid-already-exists' && code !== 'auth/email-already-exists') throw error;
     await auth.updateUser(uid, { email, password: TEST_PASSWORD });
   }
+  await auth.setCustomUserClaims(uid, { registered: true });
   console.info(`  ✓ Auth user ${email}`);
 }
 

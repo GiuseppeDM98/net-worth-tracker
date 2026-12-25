@@ -1,5 +1,3 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
@@ -8,28 +6,14 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
-import { clientProjectId } from './emulatorProject';
+import { app, auth, USES_EMULATOR } from './auth';
 
-// On the emulators a page served on :3100+N belongs to Playwright worker N and reads that worker's
-// Firestore project (lib/firebase/emulatorProject.ts). The flag is compared HERE, as a literal the
-// bundler inlines: a production build keeps the baked project whatever port serves it.
-const USES_EMULATOR = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
-
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: clientProjectId(
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    USES_EMULATOR,
-    typeof window === 'undefined' ? undefined : window.location.port,
-  ),
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
-
-// Initialize Firebase only if it hasn't been initialized yet
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+/**
+ * Firestore, on the app of ./auth. Whoever imports this module loads the Firestore SDK: the root layout,
+ * the public pages and the Panoramica reach it only through an `import()`
+ * (__tests__/firestoreOffTheRoot.test.ts). `auth` is re-exported for scripts/exercisePension*.mts,
+ * and because the tests' mock of this module is where they say who is signed in (__tests__/firebaseAuthSetup.ts).
+ */
 
 function createFirestoreInstance() {
   if (typeof window === 'undefined') {
@@ -56,21 +40,16 @@ function createFirestoreInstance() {
   }
 }
 
-// Initialize Firebase services
-export const auth = getAuth(app);
+export { auth };
 export const db = createFirestoreInstance();
 
-// ── Local Emulator Suite ──────────────────────────────────────────────────────
-// When NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true (set by the `dev:emulator` npm script), route Auth
-// and Firestore to the local emulators instead of the cloud project. This keeps development and
-// manual testing entirely off production data. Ports match firebase.json. The globalThis guard
-// prevents a double-connect on Fast Refresh (connect* throws once the SDK has issued a request).
+// ── Local Emulator Suite: Firestore ─────────────────────────────────────────────
+// The other half of ./auth's block, with a flag of its own (the two modules load at different moments).
 if (USES_EMULATOR) {
-  const globalWithFlag = globalThis as typeof globalThis & { __firebaseEmulatorsConnected?: boolean };
-  if (!globalWithFlag.__firebaseEmulatorsConnected) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  const globalWithFlag = globalThis as typeof globalThis & { __firebaseFirestoreEmulatorConnected?: boolean };
+  if (!globalWithFlag.__firebaseFirestoreEmulatorConnected) {
     connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    globalWithFlag.__firebaseEmulatorsConnected = true;
+    globalWithFlag.__firebaseFirestoreEmulatorConnected = true;
     console.info('[firebase] Connected to LOCAL emulators (Auth :9099, Firestore :8080).');
   }
 }

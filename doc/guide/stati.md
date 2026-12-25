@@ -115,7 +115,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   refetches behind them. That is a fourth state beside the three absences, and it has its own sentence: «Aggiornato
   alle 18:42, sto rileggendo…» — `describeFreshness` (`statesNarrative.ts`): the hour alone on the same Italian
   calendar day, «ieri» the day before, «il 27 settembre» further back; Italy's clock through `Intl` with a `timeZone`,
-  whatever the machine's zone, and no Firebase import (`dateHelpers` carries `Timestamp` as a value). `null` when
+  whatever the machine's zone, and no Firebase import. `null` when
   nothing on screen is old — the clause disappears, never a placeholder.
 - **Every load rereads what it restored.** The restore marks the restored queries invalidated (`onSuccess` of the
   provider, `refetchType: 'none'`): every hook that mounts on them, and every `fetchQuery`, refetches whatever their

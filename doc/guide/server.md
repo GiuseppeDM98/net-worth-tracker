@@ -69,6 +69,9 @@
   parsed by `fxRateQuerySchema` (`isoDateSchema` stays private to `validation.ts`), the answer `{ rate, isLatest }` from
   `resolveEcbRateToEur` — the rate the trade's save will use — and 503 when no rate can be read. The trade form's
   preview (`useFxRate`) is its only reader; pinned by `__tests__/fxRateRoute.test.ts`.
+- **`requireFirebaseAuth` asks for a REGISTERED user** (2026-12-25): the custom claim `registered`, written by
+  `lib/server/registration.ts`; without it 403. A route test mocks `verifyIdToken` with `{ uid, registered: true }`. The why:
+  accesso-registrazione.md.
 - **`REGISTRATION_WHITELIST` has no `NEXT_PUBLIC_` prefix**, and `lib/constants/appConfig.ts` must stay client-safe.
 - **A Vercel Function never `require()`s an ESM-only package — whatever the Node version** (2026-10-08): Vercel starts
   Node with `--no-experimental-require-module`, so `firebase-admin@14 → jwks-rsa@4 → jose@6` (pure ESM, loaded by

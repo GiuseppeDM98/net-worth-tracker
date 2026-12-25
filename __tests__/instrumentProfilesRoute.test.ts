@@ -87,7 +87,7 @@ describe('GET /api/portfolio/instrument-profiles', () => {
     vi.clearAllMocks();
     cacheStore.clear();
     assetsByUser.clear();
-    verifyIdTokenMock.mockResolvedValue({ uid: 'owner-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'owner-1', registered: true });
     accountAccessGetMock.mockResolvedValue({ exists: false, data: () => undefined });
     assetsByUser.set('owner-1', [
       assetDoc('a-etf', { userId: 'owner-1', ticker: 'VWCE.DE', name: 'All-World', type: 'etf', assetClass: 'equity', currency: 'EUR', quantity: 10, currentPrice: 100 }),
@@ -155,14 +155,14 @@ describe('GET /api/portfolio/instrument-profiles', () => {
   });
 
   it('refuses another account without a grant with 403', async () => {
-    verifyIdTokenMock.mockResolvedValue({ uid: 'member-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'member-1', registered: true });
     const response = await instrumentProfilesRoute(request(`${ROUTE}?userId=owner-1`));
     expect(response.status).toBe(403);
     expect(quoteSummaryMock).not.toHaveBeenCalled();
   });
 
   it('serves a delegate WITH a grant the owner’s tickers, not their own', async () => {
-    verifyIdTokenMock.mockResolvedValue({ uid: 'member-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'member-1', registered: true });
     accountAccessGetMock.mockResolvedValue({ exists: true, data: () => ({ memberUids: ['member-1'] }) });
     const response = await instrumentProfilesRoute(request(`${ROUTE}?userId=owner-1`));
     expect(response.status).toBe(200);

@@ -10,15 +10,9 @@
  *
  * Rendered to a string with react-dom/server: no DOM is needed to read markup.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-
-// chartService pulls in the client Firebase SDK; the bar only needs its it-IT percentage.
-vi.mock('@/lib/services/chartService', async () => {
-  const { formatPercentageIt } = await import('@/lib/utils/formatters');
-  return { formatPercentage: (value: number, decimals = 2) => formatPercentageIt(value, decimals) };
-});
 
 import { CompositionBar } from '@/components/ui/composition-bar';
 

@@ -79,7 +79,7 @@ function makeRequest(url: string, method: 'GET' | 'DELETE' = 'GET', withAuth = t
 beforeEach(() => {
   vi.clearAllMocks();
   // Default: valid token for USER_ID; individual tests override with mockRejectedValueOnce/Once
-  verifyIdTokenMock.mockResolvedValue({ uid: USER_ID });
+  verifyIdTokenMock.mockResolvedValue({ uid: USER_ID, registered: true });
   // Default: no delegated-access grant, so cross-account calls are denied (403).
   accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });
   isAssistantStoreErrorMock.mockReturnValue(false);
@@ -97,7 +97,7 @@ describe('GET /api/ai/assistant/threads/[threadId]', () => {
   });
 
   it('returns 403 when userId mismatches token uid', async () => {
-    verifyIdTokenMock.mockResolvedValueOnce({ uid: 'other-user' });
+    verifyIdTokenMock.mockResolvedValueOnce({ uid: 'other-user', registered: true });
     const req = makeRequest(`${BASE_URL}?userId=${USER_ID}`);
     const res = await getThreadRoute(req, { params: Promise.resolve({ threadId: THREAD_ID }) });
     expect(res.status).toBe(403);
@@ -124,7 +124,7 @@ describe('DELETE /api/ai/assistant/threads/[threadId]', () => {
   });
 
   it('returns 403 when userId mismatches token uid', async () => {
-    verifyIdTokenMock.mockResolvedValueOnce({ uid: 'other-user' });
+    verifyIdTokenMock.mockResolvedValueOnce({ uid: 'other-user', registered: true });
     const req = makeRequest(`${BASE_URL}?userId=${USER_ID}`, 'DELETE');
     const res = await deleteThreadRoute(req, { params: Promise.resolve({ threadId: THREAD_ID }) });
     expect(res.status).toBe(403);

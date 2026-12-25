@@ -220,13 +220,13 @@ async function main() {
   if (door.state === 'open') {
     // Revoke, THEN the claim: a run that dies between the two leaves no claim, and the next one starts here again.
     await adminAuth.revokeRefreshTokens(uid);
-    await adminAuth.setCustomUserClaims(uid, { ...claims, demo: true });
+    await adminAuth.setCustomUserClaims(uid, { ...claims, registered: true, demo: true });
     const until = new Date(Date.now() + DEMO_DOOR_MS);
     console.info(`\nset the claim demo:true and revoked the refresh tokens. NO ROW WAS WRITTEN: a visitor already signed in can write until ${until.toLocaleTimeString('it-IT')}.`);
     console.info('Run npm run demo:seed -- --write again after that time (with firestore.rules deployed) to replace the data.');
     return;
   }
-  await adminAuth.setCustomUserClaims(uid, { ...claims, demo: true });
+  await adminAuth.setCustomUserClaims(uid, { ...claims, registered: true, demo: true });
   console.info('\nset the claim demo:true');
 
   const { removeUndefinedDeep } = await import('@/lib/utils/firestoreData');

@@ -1,5 +1,5 @@
 /**
- * «Crea snapshot» (lib/hooks/useSnapshots.ts, `useCreateSnapshot`): the same POST files today's row of
+ * «Crea snapshot» (lib/hooks/useCreateSnapshot.ts): the same POST files today's row of
  * the daily archive, so its success invalidates the daily keys beside the snapshots, the assets and the
  * overview (2026-11-23).
  *
@@ -15,9 +15,8 @@ const authenticatedFetch = vi.fn(async () => ({
   json: async () => ({ success: true, message: 'ok', snapshotId: 'owner-1-2026-4', data: { dailyWritten: true } }),
 }) as unknown as Response);
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: () => authenticatedFetch() }));
-vi.mock('@/lib/services/snapshotService', () => ({ getUserSnapshots: vi.fn(async () => []) }));
 
-import { useCreateSnapshot } from '@/lib/hooks/useSnapshots';
+import { useCreateSnapshot } from '@/lib/hooks/useCreateSnapshot';
 
 describe('useCreateSnapshot', () => {
   it('should invalidate the daily archive of the account on success', async () => {

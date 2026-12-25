@@ -199,7 +199,7 @@ describe('Assistant private API routes', () => {
     vi.clearAllMocks();
     process.env.ANTHROPIC_API_KEY = 'test-key';
 
-    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1', registered: true });
     // Default: no delegated-access grant, so cross-account calls are denied (403).
     accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });
     fetchCashflowBlockInputsMock.mockResolvedValue({
@@ -873,7 +873,7 @@ describe('Assistant private API routes', () => {
     });
 
     it('a co-owner reads the OWNER\'s block, never their own (2026-11-07)', async () => {
-      verifyIdTokenMock.mockResolvedValue({ uid: 'co-owner' });
+      verifyIdTokenMock.mockResolvedValue({ uid: 'co-owner', registered: true });
       accountAccessDocGetMock.mockResolvedValue({ exists: true, data: () => ({ memberUids: ['co-owner'] }) });
       const response = await streamRequest({ mode: 'ytd_analysis' });
       expect(response.status).toBe(200);
@@ -1449,7 +1449,7 @@ describe('Assistant private API routes', () => {
 
       it('refuses the demo with 403 before the thread, the router and the review', async () => {
         vi.stubEnv('NEXT_PUBLIC_DEMO_USER_ID', 'demo-uid');
-        verifyIdTokenMock.mockResolvedValue({ uid: 'demo-uid' });
+        verifyIdTokenMock.mockResolvedValue({ uid: 'demo-uid', registered: true });
         const response = await streamRequest({ mode: 'auto', userId: 'demo-uid', route: REVIEW_ROUTE });
         expect(response.status).toBe(403);
         await expect(response.json()).resolves.toEqual({ error: 'Non disponibile in demo' });

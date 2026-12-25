@@ -15,6 +15,7 @@
  */
 
 import { expect, test } from '@playwright/test';
+import { setClaims } from './registeredAccount';
 import { FIRESTORE_DOCUMENTS } from './emulator';
 
 const FIRESTORE = FIRESTORE_DOCUMENTS;
@@ -77,9 +78,9 @@ async function signUpOrIn(email: string): Promise<{ uid: string; idToken: string
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }),
   });
-  if (!res.ok) return signIn(email);
-  const body = (await res.json()) as { localId: string; idToken: string };
-  return { uid: body.localId, idToken: body.idToken };
+  const uid = res.ok ? ((await res.json()) as { localId: string }).localId : (await signIn(email)).uid;
+  await setClaims(uid, { registered: true });
+  return signIn(email);
 }
 
 /** A month document of the archive, read as an end user (the rule decides). */

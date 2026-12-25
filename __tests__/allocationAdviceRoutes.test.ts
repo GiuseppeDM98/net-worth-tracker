@@ -82,7 +82,7 @@ describe('POST /api/allocation-advice/run', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.ANTHROPIC_API_KEY = 'test-key';
-    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1', registered: true });
     accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });
   });
 
@@ -297,7 +297,7 @@ describe('POST /api/allocation-advice/run', () => {
 describe('POST /api/allocation-advice/applied', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1' });
+    verifyIdTokenMock.mockResolvedValue({ uid: 'user-1', registered: true });
     accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });
     patchAdviceMock.mockResolvedValue(undefined);
   });

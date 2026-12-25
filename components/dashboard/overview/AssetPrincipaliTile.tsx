@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import type { DashboardOverviewTopAsset } from '@/types/dashboardOverview';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { formatPercentage } from '@/lib/services/chartService';
+import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { getMetricValueColor } from '@/lib/utils/metricColors';
 import { describeNetOfDebtCaption } from '@/lib/utils/patrimonioNarrative';
 import { cn } from '@/lib/utils';

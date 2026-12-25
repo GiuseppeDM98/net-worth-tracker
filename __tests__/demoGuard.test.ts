@@ -77,6 +77,7 @@ const MUTATING = ['POST', 'PUT', 'PATCH', 'DELETE'];
  */
 const DEMO_OPEN: Record<string, string> = {
   'auth/check-registration#POST': 'asked before anyone is signed in: no account, no token',
+  'auth/register#POST': 'registers the caller: on the demo it writes the claim every account needs, and no data',
   'performance/yields#POST': 'a read sent as a POST: it computes the yields and writes nothing',
   'dashboard/overview/invalidate#POST': 'marks the server-owned summary stale: none of the account’s data changes',
 };

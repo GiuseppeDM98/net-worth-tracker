@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 
 // Target timezone for Italian investors

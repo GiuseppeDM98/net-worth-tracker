@@ -108,6 +108,7 @@ async function seedAccount(): Promise<void> {
   } catch {
     await auth.createUser({ uid: UID, email: EMAIL, password: PASSWORD, emailVerified: true });
   }
+  await auth.setCustomUserClaims(UID, { registered: true });
   console.info(`  ✓ account ${EMAIL}`);
 }
 

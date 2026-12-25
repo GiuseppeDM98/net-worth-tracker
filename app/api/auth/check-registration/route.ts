@@ -4,8 +4,8 @@ import { isRegistrationAllowed } from '@/lib/server/registrationPolicy';
 /**
  * POST /api/auth/check-registration
  *
- * Server-side validation endpoint to check if a user is allowed to register.
- * This provides a security layer that cannot be bypassed by client-side code manipulation.
+ * Tells the registration form, before it creates an Auth user, whether an address may register. A courtesy to
+ * whoever would be refused: the decision is /api/auth/register's, on the address of the Auth user.
  *
  * Request body:
  * {

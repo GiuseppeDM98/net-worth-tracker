@@ -1,4 +1,4 @@
-import { auth } from '@/lib/firebase/config';
+import { auth } from '@/lib/firebase/auth';
 
 /**
  * Attach the current Firebase ID token to private API requests.

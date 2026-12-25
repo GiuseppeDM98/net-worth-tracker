@@ -24,7 +24,7 @@ function request(query: string, token: string | null = 'valid-token'): NextReque
 }
 
 beforeEach(() => {
-  verifyIdTokenMock.mockReset().mockResolvedValue({ uid: 'user-1' });
+  verifyIdTokenMock.mockReset().mockResolvedValue({ uid: 'user-1', registered: true });
   resolveEcbMock.mockReset().mockResolvedValue({ rate: 0.9123, isLatest: false });
 });
 
