@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FlaskConical, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useHydrated } from '@/lib/hooks/useHydrated';
 import { AuthDivider, AuthShell } from '@/components/auth/AuthShell';
 import { AuthField, PasswordReveal } from '@/components/auth/AuthField';
 import { AuthStatusLine } from '@/components/auth/AuthStatusLine';
@@ -36,6 +37,7 @@ export default function LoginPage() {
   const [pending, setPending] = useState<PendingSource | null>(null);
   const { signIn, signInWithGoogle, user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const hydrated = useHydrated();
 
   // Redirect to dashboard once AuthContext has the user.
   // Why not router.push() immediately after signIn()? signInWithEmailAndPassword
@@ -82,6 +84,9 @@ export default function LoginPage() {
   };
 
   const busy = pending !== null;
+  // Every button of the form waits for its handler: before hydration a press is lost, and on the submit it would reload
+  // the page natively. The fields stay open, so typing is kept.
+  const frozen = busy || !hydrated;
   const reading = describeLoginStatus(status);
 
   return (
@@ -126,13 +131,13 @@ export default function LoginPage() {
               <PasswordReveal
                 shown={showPassword}
                 onToggle={() => setShowPassword((value) => !value)}
-                disabled={busy}
+                disabled={frozen}
                 fieldLabel="password"
               />
             }
           />
 
-          <Button type="submit" className="mt-1.5 h-11 w-full desktop:h-9" disabled={busy}>
+          <Button type="submit" className="mt-1.5 h-11 w-full desktop:h-9" disabled={frozen}>
             {pending === 'form' && <Loader2 className="animate-spin" aria-hidden="true" />}
             {pending === 'form' ? 'Accesso in corso' : 'Accedi'}
           </Button>
@@ -146,7 +151,7 @@ export default function LoginPage() {
             variant="outline"
             className="h-11 w-full desktop:h-9"
             onClick={() => void runAuth('google', signInWithGoogle)}
-            disabled={busy}
+            disabled={frozen}
           >
             {pending === 'google' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GoogleMark />}
             Accedi con Google
@@ -158,7 +163,7 @@ export default function LoginPage() {
               variant="outline"
               className="h-11 w-full desktop:h-9"
               onClick={() => void runAuth('demo', () => signIn(DEMO_EMAIL, DEMO_PASSWORD))}
-              disabled={busy}
+              disabled={frozen}
             >
               {pending === 'demo' ? (
                 <Loader2 className="animate-spin" aria-hidden="true" />

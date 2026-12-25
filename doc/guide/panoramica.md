@@ -59,7 +59,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   navigation, measured on the mirror). A module-level `tileGridEntrance.played` is set once the grid has rendered, and a
   later mount reads it in a `useState` initializer: `initial={false}`, the tiles there at once. A skeleton or a failed
   read does not count as played; a reload starts a new session. Pinned by `e2e/motion.layout.spec.ts` (seen red with the
-  cascade forced). Patrimonio, the landing and `AuthShell` keep the shared variants on every opening.
+  cascade forced). Patrimonio and the landing keep the shared variants on every opening; the two auth pages rise by CSS (`auth-rise`, doc/guide/accesso-registrazione.md).
 - **At 1440, while «Primi passi» shows** (2026-12-15, doc/guide/primi-passi.md § La tile): THE tile spans three rows
   instead of two and «Primi passi» is a seven-column cell on the first row beside it; Sintesi, Cashflow and the rest
   move one row lower. The grid is sparse (no `grid-flow-dense`): a full-width row after THE tile would have left

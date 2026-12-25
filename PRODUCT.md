@@ -114,7 +114,7 @@ What **is** binding is the de-facto house standard, enforced by review:
 - AA text contrast (4.5:1), and 3:1 for non-text identity signals — the cost-center palette was migrated off raw hex precisely because two of eight failed that floor in light mode.
 - Touch targets 44×44px; everything keyboard-operable, with explicit keyboard handlers wherever a non-interactive element takes an `onClick`.
 - `aria-label` never `title`; Radix Dialog/Drawer descriptions; correct `tablist`/`tab`/`tabpanel` wiring; `role="group"`/`radiogroup`; table `scope`; `aria-live` on streaming output.
-- `prefers-reduced-motion` honoured through a single source of truth (Framer `useReducedMotion` / `MotionConfig reducedMotion="user"`), plus a global `.animate-spin` kill and `matchMedia` checks in imperative animations.
+- `prefers-reduced-motion` honoured through a single source of truth (Framer `useReducedMotion` / `MotionConfig reducedMotion="user"`), plus media queries on the app's own CSS animations (the access pages' entrance, the popper sheets, the Assistente's wait; not the `animate-in` of the dialog and menu primitives), a global `.animate-spin` kill and `matchMedia` checks in imperative animations.
 - Sign colour always through `getMetricValueColor()`; chart colour through `useChartColors()`, whose luminance guard falls back when OKLCH L > 0.82 in light or < 0.30 in dark.
 
 **No open accessibility defect is known**: the last one — `PageTabBar`'s icon-only tabs below 1440px had no accessible name — was closed on 2026-08-22 (`aria-label` on every tab, the tablist named through `ariaLabel`).

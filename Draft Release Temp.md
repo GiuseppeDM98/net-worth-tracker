@@ -115,6 +115,7 @@
 
 ## 🔧 Improvements
 
+- **Accesso and Registrazione — on screen at once** — Improved the two pages: the form shows as soon as the page is read, about two seconds sooner on a slow phone line. What you type before it is ready is kept, and the buttons switch on once it is.
 - **Accesso, Registrazione, the public page and the Panoramica — a faster first opening** — Improved how soon these pages answer on a slow connection: they download between a quarter and just over a third less before they are ready.
 - **Coast FIRE, What If, Monte Carlo, Storico on a phone or a tablet — a shorter verdict** — Improved the first screen: the long sentence under the title of the three FIRE tabs waits behind «Il perché», so the first tile starts up to about 110 pixels higher; Storico, with more than a year of history, keeps how much you have grown and opens the best month and the last year with a tap. The button now says more of what it holds: «Il perché · i numeri, il ritmo e il fondo pensione», and on Patrimonio › Andamento, where it had no name, «Il perché · il migliore e il peggiore».
 - **Panoramica, Patrimonio, Allocazione on a phone or a tablet — a shorter verdict** — Improved the first screen in a month with a taxed sale, or with a target nothing can reach: it is one line under the figures («Tasse sulla vendita: circa 4000 € · senza, il mese +4200 €», «Target non raggiungibile: Immobili → Prima casa (70%)»), and the full sentence opens with «Il perché».

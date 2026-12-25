@@ -1,0 +1,655 @@
+
+/: iniziale 358.8 KB gz, su richiesta 180.9 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+next (client runtime) | 81.2 | 204.8 | 40.8
+react + react-dom + scheduler | 68.8 | 237.9 | 0
+framer-motion | 55 | 125.7 | 0
+app: lib/utils | 31.1 | 82.3 | 0
+firebase (auth) | 21.3 | 81.7 | 0
+app: components/ui | 14.4 | 34.2 | 0
+@tanstack (query, persist) | 11.1 | 30.1 | 0
+app: components/dashboard | 9.9 | 24.9 | 0
+sonner, vaul, cmdk | 8.1 | 33.4 | 0
+firebase (app, util, component, logger) | 8 | 25.2 | 0
+npm: tailwind-merge | 7.3 | 26.4 | 0
+date-fns | 5 | 13.2 | 0
+radix-ui | 4.8 | 10.7 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.3 | 12.4 | 0
+app: lib/constants | 3.4 | 8.1 | 0
+app: contexts | 3.4 | 8 | 0
+app: app | 2.8 | 8.3 | 0
+lucide-react | 2.6 | 4.2 | 0
+npm: date-fns-tz | 2.5 | 6.2 | 0
+app: components/layout | 2.1 | 5.1 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+firebase (firestore) | 0 | 0 | 99.6
+npm: re2js | 0 | 0 | 39.6
+
+/login: iniziale 266.6 KB gz, su richiesta 193.5 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+next (client runtime) | 86.9 | 204.8 | 43.6
+react + react-dom + scheduler | 73.6 | 237.9 | 0
+firebase (auth) | 22.8 | 81.7 | 0
+@tanstack (query, persist) | 11.9 | 30.1 | 0
+app: components/ui | 10.9 | 24.5 | 0
+sonner, vaul, cmdk | 8.6 | 33.4 | 0
+firebase (app, util, component, logger) | 8.6 | 25.2 | 0
+npm: tailwind-merge | 7.8 | 26.4 | 0
+app: lib/utils | 5.8 | 13.2 | 0
+radix-ui | 5.3 | 11 | 0
+app: [turbopack] | 4.8 | 11 | 0
+app: contexts | 3.5 | 7.7 | 0
+app: components/auth | 2.5 | 5.4 | 0
+lucide-react | 2.1 | 3.3 | 0
+app: app | 2 | 4.4 | 0
+idb-keyval, idb | 1.5 | 3.4 | 0
+npm: next-themes | 1.4 | 3.2 | 0
+framer-motion | 1.3 | 2 | 0
+app: lib/constants | 1.1 | 2.3 | 0
+firebase (firestore) | 0 | 0 | 106.5
+npm: re2js | 0 | 0 | 42.4
+
+/register: iniziale 267.3 KB gz, su richiesta 192.8 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+next (client runtime) | 86.6 | 204.8 | 43.5
+react + react-dom + scheduler | 73.4 | 237.9 | 0
+firebase (auth) | 22.7 | 81.7 | 0
+@tanstack (query, persist) | 11.9 | 30.1 | 0
+app: components/ui | 10.9 | 24.5 | 0
+sonner, vaul, cmdk | 8.6 | 33.4 | 0
+firebase (app, util, component, logger) | 8.6 | 25.2 | 0
+npm: tailwind-merge | 7.8 | 26.4 | 0
+app: lib/utils | 5.8 | 13.1 | 0
+radix-ui | 5.3 | 11 | 0
+app: [turbopack] | 4.8 | 11 | 0
+app: contexts | 3.5 | 7.7 | 0
+app: components/auth | 2.9 | 6 | 0
+app: app | 2.7 | 6.8 | 0
+lucide-react | 2.2 | 3.4 | 0
+idb-keyval, idb | 1.5 | 3.4 | 0
+npm: next-themes | 1.4 | 3.2 | 0
+framer-motion | 1.3 | 2 | 0
+app: lib/constants | 1.2 | 2.4 | 0
+firebase (firestore) | 0 | 0 | 106.1
+npm: re2js | 0 | 0 | 42.2
+
+/dashboard: iniziale 465.8 KB gz, su richiesta 191 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+next (client runtime) | 80 | 204.8 | 40.2
+react + react-dom + scheduler | 67.7 | 237.9 | 0
+framer-motion | 56.1 | 129.4 | 0
+app: lib/utils | 48 | 133.1 | 4.2
+app: components/ui | 32.8 | 89 | 0
+radix-ui | 23.9 | 66.1 | 0
+firebase (auth) | 21 | 81.7 | 0
+app: components/dashboard | 15.9 | 40.4 | 1.1
+sonner, vaul, cmdk | 15.3 | 62 | 0
+@tanstack (query, persist) | 14.9 | 40.5 | 1.4
+app: components/layout | 10.8 | 29.8 | 0
+app: app | 8.4 | 24 | 0
+firebase (app, util, component, logger) | 7.9 | 25.2 | 0
+floating-ui (radix popper) | 7.8 | 20.8 | 0
+npm: tailwind-merge | 7.2 | 26.4 | 0
+app: lib/hooks | 7 | 13.5 | 0.5
+lucide-react | 6.1 | 10.7 | 0
+date-fns | 5 | 13.2 | 0
+app: [turbopack] | 4.4 | 11 | 0
+date-fns/locale | 4.3 | 12.4 | 0
+app: contexts | 3.5 | 8.2 | 0
+app: lib/constants | 2.7 | 6.3 | 0
+npm: date-fns-tz | 2.5 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+app: lib/services | 0 | 0 | 6.3
+firebase (firestore) | 0 | 0 | 98
+npm: re2js | 0 | 0 | 39
+
+/dashboard/assets: iniziale 769.2 KB gz, su richiesta 225.6 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.5 | 376.2 | 0
+next (client runtime) | 88.2 | 226.8 | 34.9
+react + react-dom + scheduler | 69.4 | 237.9 | 0
+app: components/assets | 60.7 | 195.3 | 21.6
+app: lib/utils | 57.5 | 149.2 | 9.1
+framer-motion | 57.5 | 129.4 | 0
+npm: re2js | 40 | 144.3 | 0
+app: components/ui | 38.5 | 101.8 | 1.4
+radix-ui | 34.9 | 96.2 | 0
+zod | 32.9 | 117.2 | 0
+firebase (auth) | 21.5 | 81.7 | 0
+app: lib/services | 16 | 60.6 | 2.5
+sonner, vaul, cmdk | 15.7 | 62 | 0
+@tanstack (query, persist) | 15.4 | 40.6 | 2.8
+app: components/layout | 12.7 | 33.8 | 0
+app: app | 10.5 | 30.2 | 0
+app: lib/hooks | 9.9 | 19.3 | 1.2
+npm: react-hook-form | 9.9 | 31.9 | 0
+lucide-react | 8.9 | 15.4 | 0
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: components/dashboard | 7.4 | 17.3 | 0.2
+date-fns | 5.1 | 13.2 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 3.1 | 6.8 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+recharts (+ d3, victory-vendor, redux) | 0 | 0 | 151.1
+
+/dashboard/assets/compravendita: iniziale 606 KB gz, su richiesta 37.8 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 101.1 | 376.2 | 0
+next (client runtime) | 88.8 | 226.8 | 35.1
+react + react-dom + scheduler | 69.9 | 237.9 | 0
+framer-motion | 57.9 | 129.4 | 0
+npm: re2js | 40.3 | 144.3 | 0
+radix-ui | 34 | 92.6 | 0
+app: lib/utils | 31.3 | 88.1 | 0.9
+app: components/ui | 26.8 | 72 | 0
+firebase (auth) | 21.6 | 81.7 | 0
+@tanstack (query, persist) | 15.5 | 40.6 | 0
+app: lib/services | 14.8 | 57.4 | 1.8
+app: components/assets | 13.3 | 41.1 | 0
+app: components/layout | 11.2 | 29.8 | 0
+sonner, vaul, cmdk | 8.2 | 33.4 | 0
+firebase (app, util, component, logger) | 8.2 | 25.2 | 0
+floating-ui (radix popper) | 8.1 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+lucide-react | 6.2 | 10.4 | 0
+app: [turbopack] | 4.6 | 11 | 0
+date-fns | 4.4 | 12.2 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: lib/hooks | 3.7 | 6.8 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 2.8 | 6.3 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+app: app | 1.4 | 3.5 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+
+/dashboard/cashflow: iniziale 804.8 KB gz, su richiesta 223.9 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100 | 376.2 | 0
+next (client runtime) | 87.8 | 226.8 | 34.7
+react + react-dom + scheduler | 69.1 | 237.9 | 0
+framer-motion | 57.2 | 129.4 | 0
+app: components/ui | 53.9 | 152.4 | 0.5
+app: lib/utils | 48.3 | 130.7 | 41.6
+app: components/expenses | 46.2 | 141.8 | 0
+npm: re2js | 39.8 | 144.3 | 0
+radix-ui | 34.7 | 96.2 | 1.3
+app: components/cashflow | 33.7 | 93.9 | 65
+zod | 32.7 | 117 | 0
+firebase (auth) | 21.4 | 81.7 | 0
+sonner, vaul, cmdk | 19.5 | 73.5 | 0
+react-day-picker | 17.3 | 42 | 0
+@tanstack (query, persist) | 15.3 | 40.6 | 0
+app: lib/services | 15.1 | 59.5 | 3.3
+app: components/layout | 12.7 | 34 | 0
+lucide-react | 10.7 | 18.3 | 21.6
+npm: react-hook-form | 9.9 | 31.9 | 0
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+app: lib/hooks | 8.1 | 16.4 | 2.2
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+date-fns | 6.8 | 15.6 | 0
+app: lib/constants | 5.1 | 12.3 | 0.2
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+app: [client-fs] | 2.5 | 12.5 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+npm: @date-fns/tz | 1.8 | 4.7 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+app: app | 1.4 | 3.5 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: components/dashboard | 1.3 | 3 | 9.2
+app: lib/query | 1.1 | 3 | 0
+app: components/dividends | 0 | 0 | 44.2
+
+/dashboard/analisi: iniziale 666.2 KB gz, su richiesta 301.6 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.4 | 376.2 | 0
+next (client runtime) | 88.2 | 226.8 | 34.9
+react + react-dom + scheduler | 69.4 | 237.9 | 0
+framer-motion | 57.4 | 129.4 | 0
+app: lib/utils | 47.2 | 127.5 | 11.1
+npm: re2js | 40 | 144.3 | 0
+app: components/cashflow | 39.3 | 104.9 | 13
+app: components/ui | 36.9 | 100.2 | 1.4
+radix-ui | 32.9 | 91.6 | 0
+firebase (auth) | 21.5 | 81.7 | 0
+sonner, vaul, cmdk | 19.6 | 73.5 | 0
+@tanstack (query, persist) | 14.4 | 38.3 | 0
+app: lib/services | 13.2 | 53.7 | 1.8
+app: components/layout | 11.1 | 29.8 | 0
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: lib/hooks | 6.5 | 12.9 | 0.2
+lucide-react | 6.4 | 10.8 | 0
+date-fns | 5.1 | 13.2 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 3 | 7.3 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+app: app | 2.1 | 5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+recharts (+ d3, victory-vendor, redux) | 0 | 0 | 186
+npm: @react-spring/core | 0 | 0 | 6.7
+npm: lodash | 0 | 0 | 20.8
+
+/dashboard/performance: iniziale 668.2 KB gz, su richiesta 250.1 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 99.9 | 376.2 | 0
+next (client runtime) | 90.2 | 231.6 | 34.7
+react + react-dom + scheduler | 69.1 | 237.9 | 0
+framer-motion | 57.7 | 130.3 | 0
+app: lib/utils | 49.1 | 133.6 | 0.8
+npm: re2js | 39.8 | 144.3 | 0
+app: components/ui | 31.4 | 82.4 | 0.9
+app: components/performance | 31.3 | 84.6 | 6.6
+radix-ui | 26.6 | 72.3 | 0
+firebase (auth) | 21.4 | 81.7 | 0
+app: lib/services | 19.4 | 71.9 | 1.1
+sonner, vaul, cmdk | 15.6 | 62 | 0
+@tanstack (query, persist) | 15.3 | 40.6 | 1.4
+app: app | 11.8 | 35.7 | 0
+app: components/layout | 11 | 29.8 | 0
+app: lib/hooks | 10.7 | 21 | 0.5
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+lucide-react | 6.9 | 11.9 | 0.1
+date-fns | 5 | 13.2 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: lib/constants | 3.7 | 9 | 0
+app: contexts | 3.6 | 8.2 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+app: lib/query | 1.6 | 4 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+recharts (+ d3, victory-vendor, redux) | 0 | 0 | 150.3
+npm: property-information | 0 | 0 | 6.3
+npm: micromark-core-commonmark | 0 | 0 | 8.7
+npm: mdast-util-to-hast | 0 | 0 | 5.3
+
+/dashboard/history: iniziale 792.7 KB gz, su richiesta 501.9 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+recharts (+ d3, victory-vendor, redux) | 142.9 | 376.6 | 0
+firebase (firestore) | 95.1 | 376.2 | 0
+next (client runtime) | 83.5 | 226.8 | 33.1
+react + react-dom + scheduler | 65.7 | 237.9 | 1.3
+framer-motion | 54.4 | 129.4 | 0
+app: lib/utils | 46.9 | 134.7 | 24.4
+npm: re2js | 37.8 | 144.3 | 0
+app: components/ui | 36 | 100.5 | 0
+radix-ui | 34.7 | 101 | 0
+app: components/history | 29.4 | 90.2 | 0
+firebase (auth) | 20.3 | 81.7 | 0
+app: lib/services | 14.9 | 59.5 | 14
+sonner, vaul, cmdk | 14.8 | 62 | 0
+@tanstack (query, persist) | 14.6 | 40.6 | 0
+app: components/layout | 10.5 | 29.8 | 0
+app: app | 9.3 | 25.8 | 0
+app: lib/hooks | 8 | 17.1 | 0
+firebase (app, util, component, logger) | 7.7 | 25.2 | 0
+floating-ui (radix popper) | 7.6 | 20.8 | 0
+npm: tailwind-merge | 7 | 26.4 | 0
+lucide-react | 6.9 | 12.2 | 0
+date-fns | 4.8 | 13.2 | 0
+app: [turbopack] | 4.3 | 11 | 0
+date-fns/locale | 4.1 | 12.4 | 0
+app: components/pdf | 4 | 12.3 | 17.7
+app: components/CreateManualSnapshotModal.tsx | 3.6 | 12 | 0
+app: contexts | 3.4 | 8.2 | 0
+app: lib/constants | 2.7 | 6.5 | 0.2
+npm: date-fns-tz | 2.4 | 6.2 | 0
+npm: react-remove-scroll | 2.2 | 5.5 | 0
+app: components/dashboard | 2.1 | 4.9 | 0
+idb-keyval, idb | 1.3 | 3.4 | 0
+npm: next-themes | 1.2 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+npm: @react-pdf/pdfkit | 0 | 0 | 70.8
+npm: @react-pdf/layout | 0 | 0 | 9.4
+npm: @react-pdf/reconciler | 0 | 0 | 65.2
+npm: restructure | 0 | 0 | 5
+npm: fontkit | 0 | 0 | 57.2
+npm: unicode-properties | 0 | 0 | 9.8
+npm: fflate | 0 | 0 | 8.2
+npm: @react-pdf/render | 0 | 0 | 8.8
+npm: @react-pdf/textkit | 0 | 0 | 7.4
+npm: yoga-layout | 0 | 0 | 43.7
+npm: @react-pdf/image | 0 | 0 | 6.7
+
+/dashboard/hall-of-fame: iniziale 637.6 KB gz, su richiesta 36 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.8 | 376.2 | 0
+next (client runtime) | 88.5 | 226.8 | 35
+react + react-dom + scheduler | 69.6 | 237.9 | 0
+framer-motion | 57.6 | 129.4 | 0
+npm: re2js | 40.1 | 144.3 | 0
+app: lib/utils | 40 | 108.2 | 0
+radix-ui | 34.5 | 95.4 | 0
+app: components/ui | 33.2 | 87.6 | 0
+firebase (auth) | 21.5 | 81.7 | 0
+sonner, vaul, cmdk | 15.7 | 62 | 0
+app: lib/services | 14.4 | 56.2 | 1
+@tanstack (query, persist) | 14.4 | 38.2 | 0
+app: components/hall-of-fame | 14 | 35.9 | 0
+app: components/layout | 11.1 | 29.8 | 0
+app: app | 8.4 | 22.9 | 0
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+lucide-react | 6.4 | 10.9 | 0
+date-fns | 5.1 | 13.2 | 0
+app: lib/hooks | 5 | 9.7 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 3 | 7.4 | 0
+app: components/month-notes | 2.7 | 6.3 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+
+/dashboard/allocation: iniziale 622.5 KB gz, su richiesta 290 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.4 | 376.2 | 0
+next (client runtime) | 88.2 | 226.8 | 34.9
+react + react-dom + scheduler | 69.4 | 237.9 | 0
+framer-motion | 57.5 | 129.4 | 0
+app: lib/utils | 43.7 | 121.5 | 81
+npm: re2js | 40 | 144.3 | 0
+app: components/ui | 28.6 | 76 | 18
+radix-ui | 27.5 | 74.3 | 8.7
+firebase (auth) | 21.5 | 81.7 | 0
+app: components/allocation | 18.3 | 45.6 | 37.2
+@tanstack (query, persist) | 15.4 | 40.6 | 0
+app: components/layout | 12.7 | 33.9 | 0
+app: lib/services | 9.1 | 35.2 | 11.8
+app: app | 8.2 | 22.4 | 0
+sonner, vaul, cmdk | 8.1 | 33.4 | 11.5
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: lib/hooks | 7.3 | 13.9 | 4.3
+lucide-react | 6.9 | 12 | 2.2
+app: [turbopack] | 4.5 | 11 | 0
+date-fns | 4.4 | 12.2 | 0.7
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 3.1 | 6.8 | 0.5
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+app: components/assets | 0 | 0 | 32
+zod | 0 | 0 | 33.2
+npm: react-hook-form | 0 | 0 | 9.9
+
+/dashboard/allocation/piano: iniziale 685.2 KB gz, su richiesta 95.4 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.8 | 376.2 | 0
+next (client runtime) | 88.6 | 226.8 | 35
+app: lib/utils | 73.9 | 207.3 | 10.9
+react + react-dom + scheduler | 69.7 | 237.9 | 0
+framer-motion | 57.7 | 129.4 | 0
+npm: re2js | 40.1 | 144.3 | 0
+radix-ui | 33.9 | 92.7 | 0.9
+zod | 33.3 | 117.9 | 0
+app: components/ui | 28.4 | 75.6 | 4.9
+firebase (auth) | 21.6 | 81.7 | 0
+app: lib/services | 16.3 | 61.5 | 2.6
+@tanstack (query, persist) | 15.4 | 40.8 | 0
+app: components/allocation | 11.9 | 33.3 | 0
+app: components/layout | 11.1 | 29.8 | 0
+sonner, vaul, cmdk | 8.2 | 33.4 | 7.6
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8.1 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: lib/hooks | 6.1 | 12 | 0
+lucide-react | 6 | 10.1 | 1.5
+date-fns | 5.1 | 13.3 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 3.1 | 6.9 | 0.2
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+app: app | 1.4 | 3.5 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+app: components/assets | 0 | 0 | 20.9
+npm: react-hook-form | 0 | 0 | 10
+
+/dashboard/allocation/consulente: iniziale 737 KB gz (stima: pagina non prerenderizzata), su richiesta 111.8 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.4 | 376.2 | 0
+next (client runtime) | 88.2 | 226.8 | 34.9
+react + react-dom + scheduler | 69.4 | 237.9 | 0
+framer-motion | 57.4 | 129.4 | 0
+app: lib/utils | 48.6 | 133.2 | 65.8
+npm: re2js | 40 | 144.3 | 0
+app: components/ui | 36.5 | 99.1 | 0
+app: components/allocation | 35.3 | 101 | 2.9
+radix-ui | 33.7 | 92.9 | 0
+zod | 33.1 | 118.1 | 0
+firebase (auth) | 21.5 | 81.7 | 0
+sonner, vaul, cmdk | 15.7 | 62 | 0
+@tanstack (query, persist) | 15.3 | 40.6 | 0
+app: components/layout | 11.1 | 29.8 | 0
+npm: micromark-core-commonmark | 8.7 | 26.2 | 0
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: lib/services | 7.2 | 29.4 | 5.7
+lucide-react | 6.4 | 10.9 | 0
+npm: property-information | 6.3 | 17.6 | 0
+npm: mdast-util-to-hast | 5.3 | 10.3 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns | 4.4 | 12.2 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+npm: micromark | 3.8 | 8.9 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/hooks | 3.6 | 6.2 | 0.9
+app: lib/constants | 2.9 | 6.5 | 0.8
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: mdast-util-from-markdown | 2.4 | 9.5 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+npm: hast-util-to-jsx-runtime | 2 | 5.5 | 0
+npm: vfile | 1.9 | 4.8 | 0
+npm: micromark-extension-gfm-table | 1.8 | 5.4 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+app: app | 1.4 | 3.5 | 0
+npm: unified | 1.4 | 3.9 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+npm: micromark-util-subtokenize | 1.2 | 3.3 | 0
+npm: @ungap/structured-clone | 1.2 | 2.7 | 0
+app: lib/query | 1.1 | 3 | 0
+npm: micromark-extension-gfm-autolink-literal | 1.1 | 3.6 | 0
+npm: micromark-extension-gfm-footnote | 1 | 3.9 | 0
+
+/dashboard/fire-simulations: iniziale 749.9 KB gz, su richiesta 181.9 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+recharts (+ d3, victory-vendor, redux) | 142.6 | 376.6 | 0
+firebase (firestore) | 94.8 | 376.2 | 0
+next (client runtime) | 83.3 | 226.8 | 32.9
+react + react-dom + scheduler | 65.5 | 237.9 | 0
+framer-motion | 54.2 | 129.4 | 0
+npm: re2js | 37.7 | 144.3 | 0
+app: lib/utils | 35.5 | 100.5 | 44.4
+app: components/fire-simulations | 30.1 | 89.1 | 45.9
+app: components/ui | 28.8 | 78.2 | 7.9
+radix-ui | 27.1 | 76.6 | 7.1
+firebase (auth) | 20.3 | 81.7 | 0
+app: lib/services | 19.5 | 76.3 | 3.1
+@tanstack (query, persist) | 14.5 | 40.6 | 0
+app: components/layout | 12 | 33.8 | 0
+sonner, vaul, cmdk | 7.7 | 33.4 | 7.1
+firebase (app, util, component, logger) | 7.7 | 25.2 | 0
+floating-ui (radix popper) | 7.6 | 20.8 | 0
+npm: tailwind-merge | 7 | 26.4 | 0
+lucide-react | 6.8 | 12.2 | 1.8
+app: lib/hooks | 6 | 12.4 | 2.7
+date-fns | 4.8 | 13.2 | 0
+app: components/dashboard | 4.4 | 10.8 | 0
+app: [turbopack] | 4.3 | 11 | 0
+date-fns/locale | 4.1 | 12.4 | 0
+app: contexts | 3.4 | 8.2 | 0
+app: lib/constants | 2.7 | 6.5 | 0
+npm: date-fns-tz | 2.4 | 6.2 | 0
+app: app | 2.3 | 6.1 | 0
+npm: react-remove-scroll | 2.2 | 5.5 | 0
+idb-keyval, idb | 1.3 | 3.4 | 0
+npm: next-themes | 1.2 | 3.2 | 0
+app: lib/query | 1 | 3 | 0
+app: components/monte-carlo | 0 | 0 | 11.7
+app: components/goals | 0 | 0 | 17.1
+
+/dashboard/pension: iniziale 611.5 KB gz, su richiesta 123.6 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.4 | 376.2 | 0
+next (client runtime) | 88.2 | 226.8 | 34.9
+react + react-dom + scheduler | 69.4 | 237.9 | 0
+framer-motion | 57.4 | 129.4 | 0
+npm: re2js | 40 | 144.3 | 0
+app: lib/utils | 29.9 | 75.8 | 14.2
+app: components/ui | 27 | 71.7 | 7.6
+radix-ui | 24.5 | 66.1 | 7.8
+app: lib/services | 22.1 | 79.9 | 1.8
+firebase (auth) | 21.5 | 81.7 | 0
+app: components/pension | 17 | 46 | 6.1
+@tanstack (query, persist) | 15.4 | 40.6 | 0
+app: components/layout | 11.1 | 29.8 | 0
+sonner, vaul, cmdk | 8.1 | 33.4 | 7.5
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: lib/hooks | 6.7 | 13.2 | 0
+lucide-react | 6.6 | 11.2 | 0.1
+date-fns | 5.1 | 13.2 | 0
+app: components/dashboard | 4.7 | 10.7 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/constants | 2.8 | 6.3 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+app: app | 1.9 | 4.8 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+zod | 0 | 0 | 32.8
+npm: react-hook-form | 0 | 0 | 9.9
+
+/dashboard/settings: iniziale 734.6 KB gz, su richiesta 68.5 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 100.6 | 376.2 | 0
+next (client runtime) | 88.4 | 226.8 | 35
+react + react-dom + scheduler | 69.6 | 237.9 | 0
+framer-motion | 57.6 | 129.4 | 0
+npm: re2js | 40.1 | 144.3 | 0
+app: components/settings | 37.8 | 117 | 0.9
+app: lib/utils | 37 | 104.1 | 8.9
+radix-ui | 34.9 | 96.2 | 0
+zod | 32.9 | 117 | 0
+app: components/ui | 31 | 84.1 | 0
+firebase (auth) | 21.5 | 81.7 | 0
+app: components/expenses | 18.6 | 51.3 | 0
+app: lib/services | 16.4 | 62.8 | 2.2
+sonner, vaul, cmdk | 15.7 | 62 | 0
+@tanstack (query, persist) | 15.4 | 40.6 | 0
+app: components/layout | 12.8 | 33.8 | 0
+npm: react-hook-form | 9.9 | 31.9 | 0
+lucide-react | 8.5 | 14.4 | 21.3
+firebase (app, util, component, logger) | 8.1 | 25.2 | 0
+floating-ui (radix popper) | 8 | 20.8 | 0
+npm: tailwind-merge | 7.4 | 26.4 | 0
+app: app | 6.8 | 18.5 | 0
+papaparse | 5.9 | 18.5 | 0
+app: lib/constants | 5 | 11.2 | 0
+app: [turbopack] | 4.5 | 11 | 0
+date-fns | 4.4 | 12.2 | 0
+date-fns/locale | 4.4 | 12.4 | 0
+app: contexts | 3.6 | 8.2 | 0
+app: lib/hooks | 3.4 | 6.3 | 0
+npm: date-fns-tz | 2.6 | 6.2 | 0
+app: [client-fs] | 2.4 | 12.2 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+app: components/CreateDummySnapshotModal.tsx | 2.3 | 6.7 | 0
+app: components/DeleteDummyDataDialog.tsx | 1.7 | 4.2 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+app: lib/query | 1.1 | 3 | 0
+
+/dashboard/assistant: iniziale 769.9 KB gz, su richiesta 199.4 KB gz
+famiglia | iniziale gz KB | iniziale raw KB | su richiesta gz KB
+firebase (firestore) | 98.2 | 376.2 | 0
+next (client runtime) | 86.2 | 226.8 | 34.1
+react + react-dom + scheduler | 67.9 | 237.9 | 0
+app: lib/utils | 61.3 | 167 | 35.8
+framer-motion | 56.2 | 129.4 | 0
+app: components/assistant | 43.8 | 115.4 | 11.7
+npm: re2js | 39.1 | 144.3 | 0
+app: components/ui | 36.5 | 99 | 5
+radix-ui | 33.8 | 94.6 | 2.9
+zod | 32.4 | 118 | 0
+firebase (auth) | 21 | 81.7 | 0
+app: lib/services | 15.6 | 61.1 | 5
+@tanstack (query, persist) | 15.4 | 41.7 | 0
+sonner, vaul, cmdk | 15.3 | 62 | 0
+app: components/layout | 10.8 | 29.8 | 0
+app: lib/hooks | 9.2 | 21.1 | 1.7
+lucide-react | 8.9 | 15.8 | 21.8
+npm: micromark-core-commonmark | 8.5 | 26.2 | 0
+firebase (app, util, component, logger) | 7.9 | 25.2 | 0
+floating-ui (radix popper) | 7.8 | 20.8 | 0
+npm: tailwind-merge | 7.2 | 26.4 | 0
+npm: property-information | 6.2 | 17.6 | 0
+date-fns | 6 | 15.4 | 0
+npm: mdast-util-to-hast | 5.2 | 10.3 | 0
+app: components/dashboard | 4.6 | 10.7 | 0
+app: [turbopack] | 4.4 | 11 | 0
+date-fns/locale | 4.3 | 12.4 | 0
+npm: micromark | 3.7 | 8.9 | 0
+app: contexts | 3.5 | 8.2 | 0
+app: lib/constants | 3 | 6.8 | 1.9
+npm: date-fns-tz | 2.5 | 6.2 | 0
+npm: mdast-util-from-markdown | 2.4 | 9.5 | 0
+npm: react-remove-scroll | 2.3 | 5.5 | 0
+npm: hast-util-to-jsx-runtime | 1.9 | 5.5 | 0
+npm: vfile | 1.9 | 4.8 | 0
+npm: micromark-extension-gfm-table | 1.7 | 5.4 | 0
+idb-keyval, idb | 1.4 | 3.4 | 0
+app: app | 1.4 | 3.5 | 0
+npm: unified | 1.4 | 3.9 | 0
+npm: next-themes | 1.3 | 3.2 | 0
+npm: micromark-util-subtokenize | 1.2 | 3.3 | 0
+npm: @ungap/structured-clone | 1.2 | 2.7 | 0
+app: lib/query | 1.1 | 3 | 0
+npm: micromark-extension-gfm-autolink-literal | 1.1 | 3.6 | 0
+npm: micromark-extension-gfm-footnote | 1 | 3.9 | 0

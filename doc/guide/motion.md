@@ -4,12 +4,12 @@
 
 ## Files
 
-- **Motion**: `lib/utils/motionVariants.ts` (the shared variants), `components/providers/MotionProvider.tsx` (the ONE `<MotionConfig reducedMotion="user">`), `app/dashboard/template.tsx` + `lib/utils/viewTransition.ts` (page scenes, the ONE entry to `document.startViewTransition`), `lib/utils/useCountUp.ts`, `components/ui/tile.tsx` (`TileRowShell`, `TileCollapse`), `lib/hooks/useMobileSections.ts` (the controller of the composed rows), `components/ui/skeleton.tsx` (the ONE placeholder), `--ease-spring` in `app/globals.css`; tests `__tests__/mobileSections.test.ts`, `e2e/motion.layout.spec.ts`, `e2e/motion.layout.mobile.spec.ts`, `e2e/mobile-composition.hof.mobile.spec.ts`; the measure is `npm run perf:census` (doc/guide/velocita-census.md), never `LayoutCount`.
+- **Motion**: `lib/utils/motionVariants.ts` (the shared variants), `components/providers/MotionProvider.tsx` (the ONE `<MotionConfig reducedMotion="user">`), `app/dashboard/template.tsx` + `lib/utils/viewTransition.ts` (page scenes, the ONE entry to `document.startViewTransition`), `lib/utils/useCountUp.ts`, `components/ui/tile.tsx` (`TileRowShell`, `TileCollapse`), `lib/hooks/useMobileSections.ts` (the controller of the composed rows), `components/ui/skeleton.tsx` (the ONE placeholder), `--ease-spring` and `auth-rise` in `app/globals.css`; tests `__tests__/mobileSections.test.ts`, `e2e/motion.layout.spec.ts`, `e2e/motion.layout.mobile.spec.ts`, `e2e/mobile-composition.hof.mobile.spec.ts`; the measure is `npm run perf:census` (doc/guide/velocita-census.md), never `LayoutCount`.
 
 ## Motion
 - Shared variants live in `lib/utils/motionVariants.ts`; `useReducedMotion()` once per component, used inline, with ONE
   `<MotionConfig reducedMotion="user">` in `components/providers/MotionProvider.tsx` at the root layout (the nested
-  copies went on 2026-09-28/29: a nested copy with the same value is inert) — no separate CSS media queries.
+  copies went on 2026-09-28/29: a nested copy with the same value is inert) — no separate CSS media queries for Framer's animations. **A new animation written in CSS carries its own `prefers-reduced-motion` query** (`app/globals.css`); the entrance of Accesso and Registrazione is one (`auth-rise`, 2026-12-25), because it has to run before hydration. Two older kinds have none in the stylesheet: the view-transition scenes (`vt-*`, never started under less motion, `lib/utils/viewTransition.ts`) and the `animate-in`/`animate-out` of the shadcn primitives (`components/ui/`), which run whatever the preference.
 - **Page transitions use `template.tsx`, NOT `layout.tsx` + `AnimatePresence`**; since 2026-09-12 a shell-link click is
   a page SCENE through `lib/utils/viewTransition.ts`, the ONE entry to `document.startViewTransition`; a
   `view-transition-name` is unique among the RENDERED elements (never the tile grid), a named element leaves `root` for

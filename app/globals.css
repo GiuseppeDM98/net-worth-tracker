@@ -1229,6 +1229,22 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   to { opacity: 0; }
 }
 
+/* The entrance of Accesso and Registrazione (components/auth/AuthShell.tsx): the rise framer-motion
+   drew until 2026-12 — 16px, 400ms, ease-out-quart, 80ms between blocks — started by the parser, so
+   the form is on screen before the page hydrates. `backwards` holds the first frame during the delay
+   and lets go at the end: a filling animation (`both`) keeps the block on its own layer, and the
+   text is then antialiased differently from the rest of the app. */
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-rise {
+    animation: auth-rise 400ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+    animation-delay: var(--auth-rise-delay, 0ms);
+  }
+}
+
 /* The printer's shell, scoped to a page that carries a print sheet (the Consulente's book,
    2026-11-08): `#page-main` is an `overflow-y-auto` box inside a screen-high flex column, which a
    printer clips to one screen. Every ancestor of `#page-main` becomes a plain block, every sibling

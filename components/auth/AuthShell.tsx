@@ -1,12 +1,10 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { PageVerdict } from '@/components/ui/page-verdict';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { ThemePicker } from '@/components/layout/ThemePicker';
-import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
 import type { PageVerdictModel } from '@/lib/utils/narrative';
 
 interface AuthShellProps {
@@ -19,6 +17,9 @@ interface AuthShellProps {
   children: ReactNode;
 }
 
+/** The delay of each block of the entrance: 50ms, then 80ms apart (the stagger of the old variants). */
+const riseDelay = (index: number): CSSProperties => ({ '--auth-rise-delay': `${50 + index * 80}ms` }) as CSSProperties;
+
 /**
  * The frame both authentication pages share: the cadence of a redesigned page compressed
  * into one 420px column — eyebrow, verdict, ONE tile, the secondary link.
@@ -27,10 +28,9 @@ interface AuthShellProps {
  * tile, and a grid of one cell is a grid pretending. Everything is left-aligned like the
  * rest of the app, so the column reads as a page and not as a modal.
  *
- * Reduced motion is honoured here through the root `MotionProvider` (app/layout.tsx), which wraps
- * these routes like every other: the `MotionConfig` this frame carried until 2026-09-29 was a
- * nested duplicate with the same value — inert, and the reason doc/guide/motion.md (then AGENTS.md § Motion) could not say
- * «ONE» truthfully.
+ * The entrance is the stylesheet's (`auth-rise`, app/globals.css) and its reduced-motion guard is the
+ * media query there: it has to run before hydration, so the root `MotionProvider` has nothing to
+ * govern on these two pages.
  */
 export function AuthShell({ verdict, verdictAriaLabel, footer, children }: AuthShellProps) {
   return (
@@ -44,22 +44,17 @@ export function AuthShell({ verdict, verdictAriaLabel, footer, children }: AuthS
       </div>
 
       <div className="flex flex-1 items-center justify-center px-4 pb-10 desktop:px-6 desktop:pb-14">
-        <motion.div
-          className="flex w-full max-w-[420px] flex-col"
-          variants={staggerContainer}
-          initial="hidden"
-          animate="visible"
-        >
-          <motion.div variants={cardItem} className="flex flex-col gap-3">
+        <div className="flex w-full max-w-[420px] flex-col">
+          <div className="auth-rise flex flex-col gap-3" style={riseDelay(0)}>
             <p className={TILE_EYEBROW_CLASS}>Net Worth Tracker</p>
             <PageVerdict verdict={verdict} ariaLabel={verdictAriaLabel} />
-          </motion.div>
+          </div>
 
-          <motion.div variants={cardItem} className="mt-6 flex flex-col">
+          <div className="auth-rise mt-6 flex flex-col" style={riseDelay(1)}>
             {children}
-          </motion.div>
+          </div>
 
-          <motion.p variants={cardItem} className="mt-4 text-sm text-muted-foreground">
+          <p className="auth-rise mt-4 text-sm text-muted-foreground" style={riseDelay(2)}>
             {footer.question}{' '}
             <Link
               href={footer.href}
@@ -67,8 +62,8 @@ export function AuthShell({ verdict, verdictAriaLabel, footer, children }: AuthS
             >
               {footer.linkLabel}
             </Link>
-          </motion.p>
-        </motion.div>
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -37,6 +37,12 @@ export function AuthField({
   disabled,
   trailing,
 }: AuthFieldProps) {
+  // The field is on screen before the page hydrates: what was typed (or filled by a password manager)
+  // meanwhile is in the DOM and not in the state, and React leaves it there. Hand it to the form.
+  const adoptTyped = (node: HTMLInputElement | null) => {
+    if (node && value === '' && node.value !== '') onChange(node.value);
+  };
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex min-h-4 items-baseline justify-between gap-3">
@@ -46,6 +52,7 @@ export function AuthField({
         {trailing}
       </div>
       <Input
+        ref={adoptTyped}
         id={id}
         type={type}
         value={value}
