@@ -23,6 +23,9 @@
 import { test, expect } from '@playwright/test';
 import { ASSET_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
 import { afterIdle } from './atRest';
+import { pointAdminAtEmulator } from './emulator';
+
+pointAdminAtEmulator();
 
 test('Storico downloads the PDF engine when «Esporta PDF» is pressed, not with the page', async ({ page }) => {
   test.setTimeout(150_000); // the engine's first compile in `next dev` is the long wait below
@@ -216,3 +219,67 @@ test('Patrimonio drops a dialog still on its way when the tab is switched', asyn
   await afterIdle(page);
   await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 });
+
+for (const [button, heading] of [
+  ['Registra operazione su', 'Registra operazione'],
+  ['Calcola plusvalenze di', 'Quanto costa vendere'],
+] as const) {
+  test(`Patrimonio gives the focus back to «${button}» when its dialog landed late`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const held = await holdChunks(page, ASSET_DIALOG_SIGNATURE);
+    await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('region', { name: 'Verdetto del portafoglio' })).toBeVisible({ timeout: 60_000 });
+    const opener = page.getByRole('button', { name: `${button} Vanguard FTSE All-World` });
+    await opener.click();
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Aggiungi asset' }).focus();
+    held.release();
+    await expect(page.getByRole('dialog', { name: new RegExp(heading, 'i') })).toBeVisible({ timeout: 90_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+}
+
+for (const [when, pressedAfterConfirm] of [['before', false], ['after', true]] as const) {
+test(`Patrimonio drops a dialog asked for ${when} the confirm when an instrument is deleted`, async ({ page }) => {
+  test.setTimeout(150_000);
+  const { initializeApp, getApps } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const db = getFirestore(getApps()[0] ?? initializeApp({ projectId: process.env.GCLOUD_PROJECT }));
+  const ref = db.collection('assets').doc('e2e-lazy-ornitorinco');
+  const now = new Date();
+  // Never bought, so its trash deletes it; removed again in `finally`.
+  await ref.set({
+    userId: 'test-user-1', ticker: 'ORNL', name: 'Ornitorinco', type: 'etf', assetClass: 'equity', currency: 'EUR',
+    quantity: 0, currentPrice: 100, isLiquid: true, autoUpdatePrice: false, createdEmpty: true,
+    allocationRole: 'tradable', createdAt: now, updatedAt: now, lastPriceUpdate: now,
+  });
+  try {
+    const chunk = probeChunks(page, ASSET_DIALOG_SIGNATURE);
+    const held = await holdChunks(page, ASSET_DIALOG_SIGNATURE);
+    await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+    const row = page.getByRole('table').getByRole('row').filter({ hasText: 'Ornitorinco' });
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    // The DELETE is held so that a press can land between the confirm and its answer.
+    let answer = () => {};
+    const released = new Promise<void>((resolve) => { answer = resolve; });
+    await page.route('**/api/assets/e2e-lazy-ornitorinco', async (route) => { await released; await route.continue(); });
+    const edit = row.getByRole('button', { name: 'Modifica Ornitorinco' });
+    if (!pressedAfterConfirm) await edit.click();
+    await row.getByRole('button', { name: 'Elimina Ornitorinco' }).click();
+    await row.getByRole('button', { name: /^Premi di nuovo per eliminare Ornitorinco/ }).click();
+    if (pressedAfterConfirm) await edit.click();
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    answer();
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
+    held.release();
+    await expect.poll(async () => (await chunk.matching()).length, { timeout: 90_000 }).toBeGreaterThan(0);
+    await expect.poll(() => chunk.pending(), { timeout: 30_000 }).toBe(0);
+    await afterIdle(page);
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  } finally {
+    await ref.delete();
+  }
+});
+}

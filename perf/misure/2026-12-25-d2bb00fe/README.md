@@ -29,3 +29,5 @@ node perf/misure/2026-12-25-d2bb00fe/misura.mjs --step=unseed
   (the session's own browser script, one run each).
 - Panoramica's total transferred JavaScript differs after it is ready (582 → 806 KB): the shell's link prefetch
   lands inside the measuring window at a different moment; the JavaScript until ready is the same (247,5 → 247,6).
+
+`budget.txt` was saved before the last `--write`: it prints a ceiling of 675 for `/dashboard/assets`, the one in force is 674.

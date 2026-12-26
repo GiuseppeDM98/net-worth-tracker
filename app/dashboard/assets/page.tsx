@@ -322,7 +322,7 @@ export default function AssetsPage() {
   // `onClose` would cut the exit and drop the focus on `body`. The record stays through the exit,
   // so the dialog leaves on its own title. `initialType` skips the type picker: «Aggiungi conto»
   // already knows it wants a cash account. One whose code has not landed yet covers nothing, and the
-  // next press or a tab switch drops it at once (`dropPendingDialogs`).
+  // next press or a tab switch drops it at once (`dropPendingDialogs`), a delete only its own (`dropDialogsOf`).
   const [assetDialog, setAssetDialog] = useState<{
     open: boolean;
     mounted: boolean;
@@ -546,6 +546,15 @@ export default function AssetsPage() {
     setTradeAsset(null);
     setMovementsAsset(null);
     setTaxAsset(null);
+  };
+  // Only that instrument's dialogs: another one's, waiting or already being typed in, stays. Functional
+  // updates, because the second call comes after an await.
+  const dropDialogsOf = (assetId: string) => {
+    const keep = (current: Asset | null) => (current?.id === assetId ? null : current);
+    setAssetDialog((prev) => (prev.asset?.id === assetId ? { open: false, mounted: false, asset: null } : prev));
+    setTradeAsset(keep);
+    setMovementsAsset(keep);
+    setTaxAsset(keep);
   };
   const openFromPage = (opener: HTMLElement, asset: Asset | null, initialType?: Asset['type']) => {
     dropPendingDialogs();
@@ -1012,6 +1021,7 @@ export default function AssetsPage() {
               onRegisterTrade={openTool(setTradeAsset)}
               onMovements={openTool(setMovementsAsset)}
               onCalculateTaxes={openTool(setTaxAsset)}
+              onDeleteAsset={dropDialogsOf}
               members={familyMembers}
               allAssets={assets}
               tradedAssetIds={tradedAssetIds}

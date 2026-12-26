@@ -127,7 +127,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   It wants a request that ends by itself, or the modal is a trap. Escape and the drag are pinned by
   `__tests__/responsiveModalCostume.test.tsx` › «dismissible».
 - **A dialog on demand** (2026-12-25) has nothing on screen while its code is on its way, so the page drops it at once
-  on the next press or tab switch, without `onExitComplete` (nothing was drawn to animate): AGENTS.md § Dynamic
+  on the next press or tab switch (or at the confirm of its record's delete, and once deleted even a dialog already drawn goes, the one unmount without an exit), without `onExitComplete` (nothing was drawn to animate): AGENTS.md § Dynamic
   Imports and Module Hygiene.
 - **A modal mounted only while it is needed unmounts in `onExitComplete`, never at `onClose`** (2026-10-07,
   Patrimonio's `AssetDialog` and `CashAccountDialog`): the host keeps `{ open, mounted }` (or `{ open, record }`, a

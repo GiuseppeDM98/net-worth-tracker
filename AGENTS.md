@@ -332,8 +332,8 @@ holds it): how it was learned is `git log`'s.
   and preloads the module's array with `usePreloadWhenIdle(ARRAY, <the page's data is in>)`; nothing but types is
   imported from the dialog's own file. **The page's dialogs sit behind ONE `import()` target** (an `export … from`
   module: the files it pulls arrive together): one `import()` per dialog cut the shared modules into more files and
-  added 0,8–2,8 KB gz to four other routes. **While the code is on its way nothing covers the page**, so the latest press wins and a switch of tab drops
-  what is still waiting, and a dialog without `returnFocusTo` of its own gets the opener from the page. Held by
+  added 0,8–2,8 KB gz to four other routes. **While the code is on its way nothing covers the page**, so the latest press wins, a switch of tab drops
+  what is still waiting and a delete drops that record's own (at the confirm and again once done), and a dialog without `returnFocusTo` of its own gets the opener from the page. Held by
   `__tests__/lazyDialogs.test.ts`, `e2e/bundle.lazy.spec.ts` and the route's ceiling; worked example:
   `components/assets/lazyAssetDialogs.tsx` (doc/guide/patrimonio.md).
 - **A surface shown only part of the year, or behind a gate, keeps its weight out of the page's first load**
