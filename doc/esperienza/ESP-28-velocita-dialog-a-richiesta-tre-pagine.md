@@ -7,7 +7,7 @@
 
 > **One `import()` target per page** (2026-12-25, AGENTS.md § Dynamic Imports and Module Hygiene): the code of § 4 below gives each
 > dialog its own `import()`; write ONE `export … from` module instead and import from it, or other routes grow by
-> 0,8–2,8 KB gz (measured on Patrimonio; Cashflow reads 806,6 of its 807). While the code is on its way the page stays pressable: the latest press wins.
+> 0,8–2,8 KB gz (measured on Patrimonio; Cashflow reads 715,9 of its 731 since 2026-12-26). While the code is on its way the page stays pressable: the latest press wins.
 
 ## 1. The problem today (evidence on the code)
 

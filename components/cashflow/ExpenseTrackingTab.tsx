@@ -69,12 +69,14 @@ import {
 import { X, Search, Download, Plus, ArrowRight, MessageSquarePlus } from 'lucide-react';
 import Link from 'next/link';
 
-import { ExpenseDialog, type SavedExpense } from '@/components/expenses/ExpenseDialog';
+import type { SavedExpense } from '@/components/expenses/ExpenseDialog';
+import { EXPENSE_DIALOGS, LazyExpenseDialog, LazyLinkSeriesDialog, LazySeriesDeleteDialog } from '@/components/expenses/lazyExpenseDialogs';
+import { useOpenedOnce, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { ExpenseTable } from '@/components/expenses/ExpenseTable';
 import { isTransferableProperty } from '@/lib/utils/propertyTransfer';
 import { housesByLoan } from '@/lib/utils/propertyLink';
-import { SeriesDeleteDialog, resolveSeriesDeleteMode, type SeriesDeleteRequest } from '@/components/expenses/SeriesDeleteDialog';
-import { LinkSeriesDialog, type LinkSeriesRequest } from '@/components/expenses/LinkSeriesDialog';
+import { resolveSeriesDeleteMode, type SeriesDeleteRequest } from '@/lib/utils/seriesDelete';
+import type { LinkSeriesRequest } from '@/components/expenses/LinkSeriesDialog';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { TransactionFeed } from '@/components/cashflow/TransactionFeed';
 import { EmptyPeriodAddButton } from '@/components/cashflow/EmptyPeriodAddButton';
@@ -347,8 +349,8 @@ export function ExpenseTrackingTab({
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
   const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  // The movement form, the row it edits with it: a delete drops both together (`dropDialogsOf`).
+  const [expenseForm, setExpenseForm] = useState<{ open: boolean; expense: Expense | null }>({ open: false, expense: null });
 
   // The rows of the phone composition and the verdict's «Il perché» (The Closed-Row Rule, since
   // 2026-10-12): at 1440 every `collapse()` is `undefined` and the tab is the tab of every width.
@@ -372,22 +374,70 @@ export function ExpenseTrackingTab({
     setLinkedRow(null);
   };
 
+  // The one question a series adds to a delete from the feed: «solo questa o tutte?»
+  const [seriesRequest, setSeriesRequest] = useState<SeriesDeleteRequest | null>(null);
+  // «Collega la serie…» from a series row's detail (LinkSeriesDialog).
+  const [linkRequest, setLinkRequest] = useState<LinkSeriesRequest | null>(null);
+
+  // ─── The dialogs on demand (lazyExpenseDialogs.tsx) ───────────────────────────
+  // Rendered from their first opening on; their code is preloaded once the rows are in. One asked
+  // for before the code has landed covers nothing, so the page stays pressable: the latest press wins,
+  // a new period, a switch of tab or account and the shell's «Altro» drop what is waiting (`dropPendingDialogs`), a delete only that row's own.
+  const expenseDialogMounted = useOpenedOnce(expenseForm.open);
+  const seriesDialogMounted = useOpenedOnce(seriesRequest !== null);
+  const linkDialogMounted = useOpenedOnce(linkRequest !== null);
+  usePreloadWhenIdle(EXPENSE_DIALOGS, !loading && !loadFailed);
+  // Counted so the table drops its own waiting question too (`ExpenseTable.dropSignal`).
+  const [dialogDrops, setDialogDrops] = useState(0);
+  const dropOwnDialogs = useCallback(() => {
+    setExpenseForm({ open: false, expense: null });
+    setSeriesRequest(null);
+    setLinkRequest(null);
+  }, []);
+  const dropPendingDialogs = useCallback(() => {
+    dropOwnDialogs();
+    setDialogDrops((count) => count + 1);
+  }, [dropOwnDialogs]);
+  // Functional updates: the second call of a delete comes after an await.
+  const dropDialogsOf = useCallback((matches: (row: Expense) => boolean) => {
+    setExpenseForm((current) => (current.expense && matches(current.expense) ? { open: false, expense: null } : current));
+    setSeriesRequest((current) => (current && matches(current.expense) ? null : current));
+    setLinkRequest((current) => (current && matches(current.expense) ? null : current));
+  }, []);
+  // So does a switch of account: the waiting dialog's row belongs to the other one.
+  const [wasActive, setWasActive] = useState(active);
+  const [seenOwnerId, setSeenOwnerId] = useState(ownerId);
+  if (wasActive !== active || seenOwnerId !== ownerId) {
+    setWasActive(active);
+    setSeenOwnerId(ownerId);
+    if (!active || seenOwnerId !== ownerId) dropPendingDialogs();
+  }
+  // Each opening asks for the code again: a mounted dialog whose download failed never retries on its own.
+  const openExpenseForm = (expense: Expense | null) => {
+    dropPendingDialogs();
+    LazyExpenseDialog.preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
+    setExpenseForm({ open: true, expense });
+  };
+  const openNewFromEvent = useEffectEvent(() => openExpenseForm(null));
+  // The phone's «Altro» drawer is the shell's: it says it opens, so a form on its way does not land over it.
+  const dropOnShellMenu = useEffectEvent(() => dropPendingDialogs());
+  useEffect(() => {
+    const handler = () => dropOnShellMenu();
+    window.addEventListener('shell:menu-open', handler);
+    return () => window.removeEventListener('shell:menu-open', handler);
+  }, []);
+
   // Opens the add-expense dialog when one of its sources fires the custom event (the header's «Nuova Spesa», the bottom-nav "+", an empty period's «Aggiungi una voce») — never
   // in demo (2026-10-12): the FAB is not drawn there (`isAddExpenseFabShown`), and a stray event
   // must not open a form that writes to the shared account (`useDemoMode` gates every mutation).
   useEffect(() => {
     const handler = () => {
       if (isDemo) return;
-      setEditingExpense(null);
-      setDialogOpen(true);
+      openNewFromEvent();
     };
     window.addEventListener('cashflow:add-expense', handler);
     return () => window.removeEventListener('cashflow:add-expense', handler);
   }, [isDemo]);
-  // The one question a series adds to a delete from the feed: «solo questa o tutte?»
-  const [seriesRequest, setSeriesRequest] = useState<SeriesDeleteRequest | null>(null);
-  // «Collega la serie…» from a series row's detail (LinkSeriesDialog).
-  const [linkRequest, setLinkRequest] = useState<LinkSeriesRequest | null>(null);
   // The cash accounts: the detail names the account a row moves, and a series is linked to one.
   const { data: allAssets } = useAssets(ownerId ?? undefined);
   const cashAccounts = useMemo(() => (allAssets ?? []).filter((a) => a.type === 'cash' && a.assetClass === 'cash'), [allAssets]);
@@ -480,6 +530,8 @@ export function ExpenseTrackingTab({
 
   // Every gesture that moves the list forgets the saved row: the same setters, one line each.
   const handlePeriodChange = (next: Period) => {
+    // The rows the waiting dialog was asked on give way; after a failed download it would open by itself.
+    dropPendingDialogs();
     forgetSavedRow();
     onPeriodChange(next);
   };
@@ -517,10 +569,7 @@ export function ExpenseTrackingTab({
   const expenses = useMemo(() => filterExpensesByPeriod(windowExpenses, period), [windowExpenses, period]);
   const scheduled = useMemo(() => summarizeScheduled(expenses, now), [expenses, now]);
 
-  const handleAddExpense = () => {
-    setEditingExpense(null);
-    setDialogOpen(true);
-  };
+  const handleAddExpense = () => openExpenseForm(null);
 
   /**
    * Export the current filtered view as a semicolon-delimited CSV.
@@ -567,15 +616,9 @@ export function ExpenseTrackingTab({
     toast.success('Export completato');
   };
 
-  const handleEditExpense = (expense: Expense) => {
-    setEditingExpense(expense);
-    setDialogOpen(true);
-  };
+  const handleEditExpense = (expense: Expense) => openExpenseForm(expense);
 
-  const handleDialogClose = () => {
-    setDialogOpen(false);
-    setEditingExpense(null);
-  };
+  const handleDialogClose = () => setExpenseForm({ open: false, expense: null });
 
   /**
    * A save on a phone opens Movimenti on the row it wrote (since 2026-10-12): only when the row is in
@@ -602,6 +645,9 @@ export function ExpenseTrackingTab({
     async (expense: Expense) => {
       // Read before the try: the React Compiler refuses a logical expression inside a try/catch.
       const invalidationOwner = user && ownerId ? ownerId : null;
+      // Its fee row goes with it (rowsDeletedWith).
+      const isThisRow = (row: Expense) => row.id === expense.id || row.feeOfTransferId === expense.id;
+      dropDialogsOf(isThisRow);
       try {
         // Give back what the row has applied — both accounts of a transfer — before deleting
         // it; a row still waiting for its date moved nothing (mirror of ExpenseTable's delete).
@@ -612,6 +658,7 @@ export function ExpenseTrackingTab({
           if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
         }
         await deleteExpenseRows(expense.userId, rows);
+        dropDialogsOf(isThisRow);
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
         toast.success('Voce eliminata con successo');
         await onRefresh();
@@ -620,7 +667,7 @@ export function ExpenseTrackingTab({
         toast.error("Errore nell'eliminazione della voce");
       }
     },
-    [user, ownerId, queryClient, onRefresh],
+    [user, ownerId, queryClient, onRefresh, dropDialogsOf],
   );
 
   /**
@@ -634,12 +681,14 @@ export function ExpenseTrackingTab({
     (expense: Expense) => {
       const mode = resolveSeriesDeleteMode(expense);
       if (mode) {
+        dropPendingDialogs();
+        LazySeriesDeleteDialog.preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
         setSeriesRequest({ expense, mode });
         return;
       }
       void deleteSingleExpense(expense);
     },
-    [deleteSingleExpense],
+    [deleteSingleExpense, dropPendingDialogs],
   );
 
   const deleteAllRecurringExpenses = async (recurringParentId: string) => {
@@ -647,15 +696,21 @@ export function ExpenseTrackingTab({
     // without an owner there is nothing to delete — and no way to ask for it.
     if (!ownerId) return;
     const invalidationOwner = user && ownerId ? ownerId : null;
+    const isOfSeries = (row: Expense) => row.recurringParentId === recurringParentId;
+    dropDialogsOf(isOfSeries);
     try {
       // Give back what the occurrences already happened have applied, their fees included, in one
       // transaction (lib/utils/expenseFee.ts: each occurrence may carry a fee row of its own).
       const seriesExpenses = await getExpensesByRecurringParentId(ownerId, recurringParentId);
+      const seriesIds = new Set(seriesExpenses.map((row) => row.id));
+      dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       const { deleteRecurringExpenses, getFeesOf } = await loadExpenseService();
       if (await reverseAppliedBalances([...seriesExpenses, ...(await getFeesOf(ownerId, seriesExpenses))])) {
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       }
       await deleteRecurringExpenses(ownerId, recurringParentId);
+      dropDialogsOf(isOfSeries);
+      dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
       toast.success('Tutte le voci ricorrenti sono state eliminate');
       await onRefresh();
@@ -670,14 +725,20 @@ export function ExpenseTrackingTab({
     // without an owner there is nothing to delete — and no way to ask for it.
     if (!ownerId) return;
     const invalidationOwner = user && ownerId ? ownerId : null;
+    const isOfPlan = (row: Expense) => row.installmentParentId === installmentParentId;
+    dropDialogsOf(isOfPlan);
     try {
       // Give back what the instalments already due have applied, their fees included, in one transaction.
       const seriesExpenses = await getExpensesByInstallmentParentId(ownerId, installmentParentId);
+      const seriesIds = new Set(seriesExpenses.map((row) => row.id));
+      dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       const { deleteInstallmentExpenses, getFeesOf } = await loadExpenseService();
       if (await reverseAppliedBalances([...seriesExpenses, ...(await getFeesOf(ownerId, seriesExpenses))])) {
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       }
       await deleteInstallmentExpenses(ownerId, installmentParentId);
+      dropDialogsOf(isOfPlan);
+      dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
       toast.success('Tutte le rate sono state eliminate');
       await onRefresh();
@@ -1012,35 +1073,42 @@ export function ExpenseTrackingTab({
   const dialogs = (
     <>
       {/* Expense Dialog: on a phone the focus goes back to the row it saved, not to the FAB. */}
-      <ExpenseDialog
-        open={dialogOpen}
-        onClose={handleDialogClose}
-        expense={editingExpense}
-        onSuccess={handleSuccess}
-        returnFocusTo={savedRowRef}
-      />
+      {expenseDialogMounted && (
+        <LazyExpenseDialog
+          fallback={null}
+          open={expenseForm.open}
+          onClose={handleDialogClose}
+          expense={expenseForm.expense}
+          onSuccess={handleSuccess}
+          returnFocusTo={savedRowRef}
+        />
+      )}
 
       {/* «Solo questa o tutte?» — for a row of an instalment plan or a recurring series deleted from the feed */}
-      <SeriesDeleteDialog
-        request={seriesRequest}
-        onClose={() => setSeriesRequest(null)}
-        onDeleteOne={(expense) => {
-          setSeriesRequest(null);
-          void deleteSingleExpense(expense);
-        }}
-        onDeleteAll={(expense) => {
-          setSeriesRequest(null);
-          if (expense.isInstallment && expense.installmentParentId) {
-            void deleteAllInstallmentExpenses(expense.installmentParentId);
-          } else if (expense.isRecurring && expense.recurringParentId) {
-            void deleteAllRecurringExpenses(expense.recurringParentId);
-          }
-        }}
-      />
+      {seriesDialogMounted && (
+        <LazySeriesDeleteDialog
+          fallback={null}
+          request={seriesRequest}
+          onClose={() => setSeriesRequest(null)}
+          onDeleteOne={(expense) => {
+            setSeriesRequest(null);
+            void deleteSingleExpense(expense);
+          }}
+          onDeleteAll={(expense) => {
+            setSeriesRequest(null);
+            if (expense.isInstallment && expense.installmentParentId) {
+              void deleteAllInstallmentExpenses(expense.installmentParentId);
+            } else if (expense.isRecurring && expense.recurringParentId) {
+              void deleteAllRecurringExpenses(expense.recurringParentId);
+            }
+          }}
+        />
+      )}
 
       {/* «Collega la serie a un conto» — the occurrences still to come move the account on their date */}
-      {ownerId && (
-        <LinkSeriesDialog
+      {ownerId && linkDialogMounted && (
+        <LazyLinkSeriesDialog
+          fallback={null}
           request={linkRequest}
           ownerId={ownerId}
           cashAccounts={cashAccounts}
@@ -1073,12 +1141,16 @@ export function ExpenseTrackingTab({
       totalCount={filteredExpenses.length}
       showCount={mobileShowCount}
       onLoadMore={showMore}
+      onOpenDetail={dropPendingDialogs}
       grouped={mobileSortKey === 'date-desc' || mobileSortKey === 'date-asc'}
       onEdit={handleEditExpense}
       onDelete={handleDeleteExpense}
       onLinkSeries={(expense, target) => {
         const mode = resolveSeriesDeleteMode(expense);
-        if (mode) setLinkRequest({ expense, mode, target });
+        if (!mode) return;
+        dropPendingDialogs();
+        LazyLinkSeriesDialog.preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
+        setLinkRequest({ expense, mode, target });
       }}
       accountNames={accountNames}
       propertyNames={repayableLoans.length > 0 ? propertyNames : undefined}
@@ -1113,6 +1185,7 @@ export function ExpenseTrackingTab({
   // The two pickers drive the SAME `period` — one axis with two handles, never two axes.
   const mobileToolbar = (
     <MobileFiltersDrawer
+      onOpen={dropPendingDialogs}
       period={period}
       onPeriodChange={handlePeriodChange}
       availableYears={availableYears}
@@ -1411,6 +1484,9 @@ export function ExpenseTrackingTab({
                     categories={categories}
                     memberNames={memberNames}
                     focusRowId={linkedRow}
+                    onAskSeries={dropOwnDialogs}
+                    dropSignal={dialogDrops}
+                    onRowsDeleting={dropDialogsOf}
                   />
                 </div>
                 <div className="desktop:hidden">{feed}</div>

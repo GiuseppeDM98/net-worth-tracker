@@ -21,7 +21,7 @@
  *   the HTML never disagrees with the first client frame.
  * - A failed load leaves the fallback on screen and logs; the next mount retries.
  */
-import { useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 
 export type LazyComponentProps<P> = P & {
   /** What stands in for the component until its chunk has arrived — the same size, so nothing moves. */
@@ -74,6 +74,17 @@ export function lazyComponent<P extends object>(load: () => Promise<ComponentTyp
   }
 
   return Object.assign(Lazy, { preload });
+}
+
+/**
+ * Whether something has been opened at least once. A dialog on demand is rendered behind it: not
+ * before its first opening (a mounted `lazyComponent` downloads its chunk at once), and for good
+ * after it, so the exit animation, the focus return and what the dialog remembers stay its own.
+ */
+export function useOpenedOnce(open: boolean): boolean {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  return open || opened;
 }
 
 /**

@@ -149,6 +149,7 @@
   it asserted `held()`); the four absence checks — two of them in tests a broken signature leaves green — by
   putting a static import back (the PDF engine in `PDFExportDialog`, the Sankey in `FlussoTile`, the Flusso in
   `DettaglioDisclosure`, the sparkline's preload at 1440 in `StrumentiTile`), each red at its own line on both servers.
+- **Cashflow's dialogs** (2026-12-26, `bundle.lazy{,.mobile}.spec.ts`, signatures `expenseDialog`, `seriesDeleteDialog`, `linkSeriesDialog`): absent from the first JavaScript and preloaded with no press; asked early they open once, and a later press, the detail, the filters, a new period, «Altro», a tab switch or a delete drops them; a failed download is asked for again (the route aborts until the second press, so the first press fails too: without that the test stays green with no retry). A signature taken from a JSX attribute must be ASCII: `next dev` writes its «·» and accented letters as \xB7, \xE0 (a plain string literal, a zod message, keeps them). Planted rows go on the base account and are removed in `finally`; a probe's own rows left on it turn `mobile-composition.cashflow` red.
 - **Patrimonio's dialogs** (2026-12-25, `bundle.lazy.spec.ts`, signatures `assetDialog` and `transactionDialog`):
   absent from the first JavaScript and preloaded with no press, asked early and opened once; two asked
   early keep the last one and give the focus back to it; a switch of tab drops the waiting one; a late trade or tax dialog gives the focus back to its button; a delete

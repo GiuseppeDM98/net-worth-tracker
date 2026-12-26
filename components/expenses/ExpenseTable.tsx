@@ -64,7 +64,9 @@ import { isAccruedRow } from '@/lib/utils/accruedRows';
 import { isTradeOwnedRow } from '@/lib/utils/tradeFeeExpense';
 import { useArmedDelete } from '@/lib/hooks/useArmedDelete';
 import { EXPENSE_TYPE_BADGE_CLASS } from '@/lib/constants/expenseTypeColors';
-import { SeriesDeleteDialog, resolveSeriesDeleteMode, type SeriesDeleteRequest } from '@/components/expenses/SeriesDeleteDialog';
+import { LazySeriesDeleteDialog } from '@/components/expenses/lazyExpenseDialogs';
+import { useOpenedOnce } from '@/components/ui/lazy-component';
+import { resolveSeriesDeleteMode, type SeriesDeleteRequest } from '@/lib/utils/seriesDelete';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 type PageSizeOption = (typeof PAGE_SIZE_OPTIONS)[number];
@@ -100,6 +102,12 @@ interface ExpenseTableProps {
    * sort, brings it into view once and marks it. Cleared by the host on the next gesture.
    */
   focusRowId?: string | null;
+  /** The host drops its own waiting dialogs: this table is about to ask its series question. */
+  onAskSeries?: () => void;
+  /** Moves when the host opens a dialog or leaves the tab: the table's waiting question is dropped. */
+  dropSignal?: number;
+  /** A delete was confirmed (and, again, done): the host drops any dialog it holds for those rows. */
+  onRowsDeleting?: (matches: (row: Expense) => boolean) => void;
 }
 
 // ─── The row ──────────────────────────────────────────────────────────────────
@@ -305,7 +313,7 @@ function ExpenseTableRow({ expense, scheduled, ownerLabel, singleType, categoryM
 
 // ─── The table ────────────────────────────────────────────────────────────────
 
-export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasActiveFilters = false, emptyAction, categories = [], now, memberNames = null, focusRowId = null }: ExpenseTableProps) {
+export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasActiveFilters = false, emptyAction, categories = [], now, memberNames = null, focusRowId = null, onAskSeries, dropSignal = 0, onRowsDeleting }: ExpenseTableProps) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const queryClient = useQueryClient();
@@ -326,16 +334,29 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   // The one question a series adds to a delete: «solo questa o tutte?»
   const [seriesRequest, setSeriesRequest] = useState<SeriesDeleteRequest | null>(null);
+  const seriesDialogMounted = useOpenedOnce(seriesRequest !== null);
+  const [seenDropSignal, setSeenDropSignal] = useState(dropSignal);
+  if (seenDropSignal !== dropSignal) {
+    setSeenDropSignal(dropSignal);
+    setSeriesRequest(null);
+  }
+  // An empty list draws no dialog: a question left waiting would open by itself when the rows return.
+  if (expenses.length === 0 && seriesRequest) setSeriesRequest(null);
   // One live region for the whole table (one per row made a reader hear «annullata» on every Tab).
   const [announcement, setAnnouncement] = useState('');
   const announce = useCallback((text: string) => setAnnouncement(text), []);
 
   // ========== Delete Handlers ==========
 
+  // Outside the try blocks: the React Compiler refuses an optional call inside one.
+  const dropHostRows = (matches: (row: Expense) => boolean) => onRowsDeleting?.(matches);
+
   const deleteSingleExpense = async (expense: Expense) => {
     // Read before the try, and the reset after the catch rather than in a finally: the React
     // Compiler does not compile a logical expression inside a try/catch, nor a try/finally.
     const invalidationOwner = user && ownerId ? ownerId : null;
+    const isThisRow = (row: Expense) => row.id === expense.id || row.feeOfTransferId === expense.id;
+    dropHostRows(isThisRow);
     try {
       setDeletingId(expense.id);
       // Give back what the row has applied — both accounts of a transfer — before deleting it;
@@ -346,6 +367,7 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       }
       await deleteExpenseRows(expense.userId, rows);
+      dropHostRows(isThisRow);
       toast.success('Voce eliminata con successo');
       onRefresh();
     } catch (error) {
@@ -360,15 +382,21 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
     // without an owner there is nothing to delete — and no way to ask for it.
     if (!ownerId) return;
     const invalidationOwner = user && ownerId ? ownerId : null;
+    const isOfSeries = (row: Expense) => row.recurringParentId === recurringParentId;
+    dropHostRows(isOfSeries);
     try {
       setDeletingId(recurringParentId);
       // Give back what the occurrences already happened have applied, their fees included, in one
       // transaction (lib/utils/expenseFee.ts); the ones still waiting for their date moved nothing.
       const seriesExpenses = await getExpensesByRecurringParentId(ownerId, recurringParentId);
+      const seriesIds = new Set(seriesExpenses.map((row) => row.id));
+      dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (await reverseAppliedBalances([...seriesExpenses, ...(await getFeesOf(ownerId, seriesExpenses))])) {
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       }
       await deleteRecurringExpenses(ownerId, recurringParentId);
+      dropHostRows(isOfSeries);
+      dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
       toast.success('Tutte le voci ricorrenti sono state eliminate');
       onRefresh();
     } catch (error) {
@@ -383,15 +411,21 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
     // without an owner there is nothing to delete — and no way to ask for it.
     if (!ownerId) return;
     const invalidationOwner = user && ownerId ? ownerId : null;
+    const isOfPlan = (row: Expense) => row.installmentParentId === installmentParentId;
+    dropHostRows(isOfPlan);
     try {
       setDeletingId(installmentParentId);
       // Give back what the instalments already due have applied, their fees included, in one
       // transaction; the ones still waiting for their date moved nothing.
       const seriesExpenses = await getExpensesByInstallmentParentId(ownerId, installmentParentId);
+      const seriesIds = new Set(seriesExpenses.map((row) => row.id));
+      dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (await reverseAppliedBalances([...seriesExpenses, ...(await getFeesOf(ownerId, seriesExpenses))])) {
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       }
       await deleteInstallmentExpenses(ownerId, installmentParentId);
+      dropHostRows(isOfPlan);
+      dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
       toast.success('Tutte le rate sono state eliminate');
       onRefresh();
     } catch (error) {
@@ -405,6 +439,8 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
   const handleDelete = (expense: Expense) => {
     const mode = resolveSeriesDeleteMode(expense);
     if (mode) {
+      onAskSeries?.();
+      LazySeriesDeleteDialog.preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
       setSeriesRequest({ expense, mode });
       return;
     }
@@ -689,16 +725,19 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
         </span>
       </div>
 
-      <SeriesDeleteDialog
-        request={seriesRequest}
-        onClose={() => setSeriesRequest(null)}
-        busy={!!deletingId}
-        onDeleteOne={(expense) => {
-          setSeriesRequest(null);
-          void deleteSingleExpense(expense);
-        }}
-        onDeleteAll={handleDeleteSeries}
-      />
+      {seriesDialogMounted && (
+        <LazySeriesDeleteDialog
+          fallback={null}
+          request={seriesRequest}
+          onClose={() => setSeriesRequest(null)}
+          busy={!!deletingId}
+          onDeleteOne={(expense) => {
+            setSeriesRequest(null);
+            void deleteSingleExpense(expense);
+          }}
+          onDeleteAll={handleDeleteSeries}
+        />
+      )}
     </>
   );
 }
