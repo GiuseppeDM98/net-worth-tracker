@@ -3,7 +3,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type RefObject } from 'react';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ import {
   getTimeFilterTooltip,
   getTimeFilterLabel,
 } from '@/lib/utils/pdfTimeFilters';
+import { loadPDFGenerator } from '@/components/pdf/pdfGeneratorLoader';
 
 export interface PDFExportDialogProps {
   open: boolean;
@@ -42,27 +43,8 @@ export interface PDFExportDialogProps {
   snapshots: MonthlySnapshot[];
   assets: Asset[];
   allocationTargets: AssetAllocationTarget;
-}
-
-type PDFGeneratorModule = typeof import('@/lib/utils/pdfGenerator');
-
-let pdfGeneratorLoad: Promise<PDFGeneratorModule> | null = null;
-
-/**
- * The PDF engine (`@react-pdf/renderer`, pdfkit and the report's sections — 513 KB gz on
- * 2026-09-26) as a chunk of its own, requested when «Esporta PDF» is pressed and never before
- * (since 2026-09-30): until then it sat in Storico's initial graph for a button. The opener calls
- * this at the click so the download overlaps the reader choosing sections; «Genera PDF» awaits the
- * same promise, so a slow network shows the button's own «Generazione...» and no new spinner. One
- * promise for the session; a failed load is forgotten, so the next press retries instead of failing
- * forever.
- */
-export function loadPDFGenerator(): Promise<PDFGeneratorModule> {
-  pdfGeneratorLoad ??= import('@/lib/utils/pdfGenerator').catch((error: unknown) => {
-    pdfGeneratorLoad = null;
-    throw error;
-  });
-  return pdfGeneratorLoad;
+  /** Where the focus goes on close: the control that asked, even if the code landed later. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }
 
 /** The thrown error's own message, or the fallback when it has none. */
@@ -110,6 +92,7 @@ export function PDFExportDialog({
   snapshots,
   assets,
   allocationTargets,
+  returnFocusTo,
 }: PDFExportDialogProps) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
@@ -349,6 +332,7 @@ export function PDFExportDialog({
       onClose={() => onOpenChange(false)}
       eyebrow="Report · PDF"
       title="Esporta un report"
+      returnFocusTo={returnFocusTo}
       reading={
         selectedCount === 0
           ? 'Scegli almeno una sezione: senza, il report non avrebbe nulla da stampare.'

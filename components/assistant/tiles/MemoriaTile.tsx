@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 interface MemoriaTileProps {
   memory: AssistantMemoryDocument | undefined;
   /** Opens the Memoria modal — the one place where items are managed. */
-  onOpenMemory: () => void;
+  onOpenMemory: (opener: HTMLElement) => void;
 }
 
 /** How many of the other facts the footer previews before the count takes over. */
@@ -78,7 +78,7 @@ export function MemoriaTile({ memory, onOpenMemory }: MemoriaTileProps) {
           </span>
           <button
             type="button"
-            onClick={onOpenMemory}
+            onClick={(event) => onOpenMemory(event.currentTarget)}
             className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring desktop:min-h-0"
           >
             Apri memoria

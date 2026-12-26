@@ -28,6 +28,27 @@ const PAGES: ReadonlyArray<{ page: string; dialogs: string[] }> = [
     ],
   },
   {
+    page: 'app/dashboard/hall-of-fame/page.tsx',
+    dialogs: [
+      'components/hall-of-fame/HallOfFameNoteDialog.tsx',
+      'components/hall-of-fame/HallOfFameNoteViewDialog.tsx',
+      'components/month-notes/MonthNoteDialog.tsx',
+    ],
+  },
+  {
+    page: 'app/dashboard/history/page.tsx',
+    dialogs: [
+      'components/pdf/PDFExportDialog.tsx',
+      'components/CreateManualSnapshotModal.tsx',
+      'components/history/SnapshotSearchDialog.tsx',
+      'components/month-notes/MonthNoteDialog.tsx',
+    ],
+  },
+  {
+    page: 'app/dashboard/assistant/page.tsx',
+    dialogs: ['components/assistant/AssistantModals.tsx', 'components/assistant/AssistantRouteChooser.tsx'],
+  },
+  {
     // Not dialogs but the same rule: the five tabs that are not the page's default.
     page: 'app/dashboard/settings/page.tsx',
     dialogs: [
@@ -53,6 +74,23 @@ describe('dialogs on demand', () => {
     const tab = readFileSync('components/cashflow/ExpenseTrackingTab.tsx', 'utf8');
     for (const flag of ['expenseDialogMounted', 'seriesDialogMounted', 'linkDialogMounted']) expect(tab).toContain(`${flag} && (`);
     expect(readFileSync('components/expenses/ExpenseTable.tsx', 'utf8')).toContain('seriesDialogMounted && (');
+  });
+  // Hall of Fame, Storico and the Assistente: preloaded once the page's data is in, drawn from the first opening on.
+  it.each([
+    ['app/dashboard/hall-of-fame/page.tsx', /usePreloadWhenIdle\(HALL_OF_FAME_DIALOGS, !loading\)/, ['noteViewMounted', 'noteEditMounted', 'monthNoteMounted']],
+    ['app/dashboard/history/page.tsx', /usePreloadWhenIdle\(HISTORY_DIALOGS, !loading\)/, ['manualSnapshotMounted', 'noteSearchMounted', 'monthNoteMounted']],
+    ['components/assistant/AssistantPageClient.tsx', /usePreloadWhenIdle\(ASSISTANT_DIALOGS, !loadingThreads\)/, ['modalsMounted', 'chooserMounted']],
+  ])('%s preloads its dialogs once its data is in and renders each once asked for', (file, preload, flags) => {
+    const source = readFileSync(file, 'utf8');
+    expect(source).toMatch(preload);
+    for (const flag of flags) expect(source).toContain(`${flag} && (`);
+  });
+  // The dialog is on demand now, but it must not bring the engine with it either.
+  // The walker matches a package by its bare specifier.
+  it.each(['lib/utils/pdfGenerator.tsx', '@react-pdf/renderer'])('Storico and its PDF dialog reach %s only through import()', (engine) => {
+    if (engine.startsWith('lib/')) expect(existsSync(engine)).toBe(true);
+    expect(staticRouteTo(engine, 'components/pdf/PDFExportDialog.tsx')).toBeNull();
+    expect(staticRouteTo(engine, 'app/dashboard/history/page.tsx')).toBeNull();
   });
   // A preload started while the settings are being read competes with them.
   it('Impostazioni preloads its tabs only once its settings are in', () => {

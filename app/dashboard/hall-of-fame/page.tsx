@@ -107,9 +107,13 @@ import { RecordPatrimonioTile } from '@/components/hall-of-fame/tiles/RecordPatr
 import { RecordBoardTile } from '@/components/hall-of-fame/tiles/RecordBoardTile';
 import { NoteTile } from '@/components/hall-of-fame/tiles/NoteTile';
 import { HallOfFameDettaglio } from '@/components/hall-of-fame/HallOfFameDettaglio';
-import { HallOfFameNoteDialog } from '@/components/hall-of-fame/HallOfFameNoteDialog';
-import { HallOfFameNoteViewDialog } from '@/components/hall-of-fame/HallOfFameNoteViewDialog';
-import { MonthNoteDialog } from '@/components/month-notes/MonthNoteDialog';
+import {
+  HALL_OF_FAME_DIALOGS,
+  LazyHallOfFameNoteDialog,
+  LazyHallOfFameNoteViewDialog,
+  LazyMonthNoteDialog,
+} from '@/components/hall-of-fame/lazyHallOfFameDialogs';
+import { requestChunk, useOpenedOnce, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import type { NotePrefill } from '@/components/hall-of-fame/NoteTrigger';
 
 /** The grid's geometry, for the skeleton: the same spans as the tiles below. */
@@ -212,6 +216,11 @@ export default function HallOfFamePage() {
     : undefined;
   // After «Rimuovi» the marker is gone: the focus goes to the Note tile.
   const noteCellRef = useRef<HTMLDivElement | null>(null);
+  // The note windows' code is not in the page's first JavaScript (lazyHallOfFameDialogs.tsx).
+  const noteViewMounted = useOpenedOnce(noteViewOpen);
+  const noteEditMounted = useOpenedOnce(noteEditOpen);
+  const monthNoteMounted = useOpenedOnce(monthNoteOpen);
+  usePreloadWhenIdle(HALL_OF_FAME_DIALOGS, !loading);
 
   // ─── The numbers (pure layer) ───────────────────────────────────────────────
   const today = useMemo(() => getItalyMonthYear(), []);
@@ -327,19 +336,36 @@ export default function HallOfFamePage() {
     await reloadData();
   };
 
+  // While a window's code is on its way nothing covers the page: the latest press wins.
+  const dropNoteWindows = () => {
+    setNoteViewOpen(false);
+    setNoteEditOpen(false);
+    setMonthNoteOpen(false);
+  };
+
+  // A window still on its way was asked for on the account being left.
+  const [seenOwnerId, setSeenOwnerId] = useState(ownerId);
+  if (seenOwnerId !== ownerId) {
+    setSeenOwnerId(ownerId);
+    dropNoteWindows();
+  }
+
   const rememberOpener = (trigger: HTMLElement | null) => {
+    dropNoteWindows();
     noteOpenerRef.current = trigger;
     setNoteOrigin(trigger ? resolveCenteredModalOrigin(trigger.getBoundingClientRect()) : undefined);
   };
 
   const handleNoteClick = (note: HallOfFameNote, trigger: HTMLElement | null) => {
     rememberOpener(trigger);
+    requestChunk(LazyHallOfFameNoteViewDialog);
     setViewingNote(note);
     setNoteViewOpen(true);
   };
 
   const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) => {
     rememberOpener(trigger);
+    requestChunk(LazyMonthNoteDialog);
     setMonthNotePeriod({ year: view.year, month: view.month });
     setMonthNoteOpen(true);
   };
@@ -347,6 +373,7 @@ export default function HallOfFamePage() {
   /** From a header button or the Note tile: the form opens empty. */
   const handleAddNote = (trigger: HTMLElement | null) => {
     rememberOpener(trigger);
+    requestChunk(LazyHallOfFameNoteDialog);
     setEditingNote(null);
     setNotePrefill(null);
     setNoteEditOpen(true);
@@ -355,6 +382,7 @@ export default function HallOfFamePage() {
   /** From a ranked row: the form opens with that row's period and ranking already written. */
   const handleAddNoteForRow = (prefill: NotePrefill, trigger: HTMLElement | null) => {
     rememberOpener(trigger);
+    requestChunk(LazyHallOfFameNoteDialog);
     setEditingNote(null);
     setNotePrefill(prefill);
     setNoteEditOpen(true);
@@ -413,23 +441,28 @@ export default function HallOfFamePage() {
   const dialogs = (
     <>
     <RowActionsHold queries={[hallOfFameQuery]}>
-      <HallOfFameNoteViewDialog
-        open={noteViewOpen}
-        onOpenChange={(open) => {
-          setNoteViewOpen(open);
-        }}
-        note={viewingNote}
-        onEditClick={() => {
-          setEditingNote(viewingNote);
-          setNoteViewOpen(false);
-          setNoteEditOpen(true);
-        }}
-        triggerOrigin={noteOrigin}
-        returnFocusTo={noteOpenerRef}
-        disabled={isDemo}
-      />
-      {data && (
-        <HallOfFameNoteDialog
+      {noteViewMounted && (
+        <LazyHallOfFameNoteViewDialog
+          fallback={null}
+          open={noteViewOpen}
+          onOpenChange={(open) => {
+            setNoteViewOpen(open);
+          }}
+          note={viewingNote}
+          onEditClick={() => {
+            requestChunk(LazyHallOfFameNoteDialog);
+            setEditingNote(viewingNote);
+            setNoteViewOpen(false);
+            setNoteEditOpen(true);
+          }}
+          triggerOrigin={noteOrigin}
+          returnFocusTo={noteOpenerRef}
+          disabled={isDemo}
+        />
+      )}
+      {data && noteEditMounted && (
+        <LazyHallOfFameNoteDialog
+          fallback={null}
           open={noteEditOpen}
           onOpenChange={(open) => {
             setNoteEditOpen(open);
@@ -450,15 +483,18 @@ export default function HallOfFamePage() {
       )}
     </RowActionsHold>
     <RowActionsHold queries={[monthNotesQuery]}>
-      <MonthNoteDialog
-        open={monthNoteOpen}
-        onOpenChange={setMonthNoteOpen}
-        view={openMonthNoteView}
-        seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
-        context="Hall of Fame"
-        actions={monthNoteActions}
-        returnFocusTo={openMonthNoteView ? noteOpenerRef : noteCellRef}
-      />
+      {monthNoteMounted && (
+        <LazyMonthNoteDialog
+          fallback={null}
+          open={monthNoteOpen}
+          onOpenChange={setMonthNoteOpen}
+          view={openMonthNoteView}
+          seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
+          context="Hall of Fame"
+          actions={monthNoteActions}
+          returnFocusTo={openMonthNoteView ? noteOpenerRef : noteCellRef}
+        />
+      )}
     </RowActionsHold>
     </>
   );

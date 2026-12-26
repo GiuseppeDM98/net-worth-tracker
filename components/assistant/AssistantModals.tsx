@@ -31,9 +31,9 @@ interface AssistantModalsProps {
   isPreferencesPending: boolean;
   isDemo: boolean;
   /**
-   * Where each modal returns the focus: the «⋯» copy that opened its menu (a menu item is unmounted
-   * when its modal opens, so the modal's own restore would land on `body`); null for a modal opened
-   * by a button that stays mounted («Apri memoria»), whose own restore then holds.
+   * Where each modal returns the focus: the control that was pressed, the «⋯» copy that opened its menu
+   * or «Apri memoria» (a menu item is unmounted when its modal opens, and the modal's code can arrive
+   * after the focus has moved, so the modal's own restore would not hold).
    */
   returnFocusTo: React.RefObject<HTMLElement | null>;
 }

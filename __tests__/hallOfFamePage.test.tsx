@@ -6,12 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ demo: false, data: null as unknown, editorProps: null as null | Record<string, (...args: unknown[]) => Promise<void>> }));
+const state = vi.hoisted(() => ({ demo: false, owner: 'u1', data: null as unknown, editorProps: null as null | Record<string, (...args: unknown[]) => Promise<void>> & { open?: boolean } }));
 const services = vi.hoisted(() => ({ getMonthNotes: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn() }));
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
-vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'u1' }) }));
+vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: state.owner }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => state.demo }));
 vi.mock('@/lib/hooks/useHallOfFame', () => ({ useHallOfFame: () => ({ data: state.data, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useFreshness', () => ({ useFreshness: () => undefined }));
@@ -41,18 +41,24 @@ import { sectionPanelId, VERDICT_REST_SECTION } from '@/lib/utils/mobileSections
 
 const USER_NOTE = { id: 'n1', text: 'Il fenicottero.', sections: ['bestMonthsByNetWorthGrowth'], year: 2024, month: 3 };
 
+/** Renders the last mounted page again, on the same client. */
+let rerenderPage = () => {};
+
 function page() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <HallOfFamePage />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree());
+  rerenderPage = () => view.rerender(tree());
   return client;
 }
 
 beforeEach(() => {
   state.demo = false;
+  state.owner = 'u1';
   state.data = hallOfFameData({ notes: [USER_NOTE] as never });
   state.editorProps = null;
   vi.clearAllMocks();
@@ -185,9 +191,22 @@ describe("Hall of Fame — the user's notes in demo (D5)", () => {
     expect((edit as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('writes nothing even if the form is reached', async () => {
-    state.demo = true;
+  it('closes a note window asked for on the account being left', async () => {
     page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi una nota' })[0]);
+    await waitFor(() => expect(state.editorProps?.open).toBe(true));
+    state.owner = 'u2';
+    rerenderPage();
+    await waitFor(() => expect(state.editorProps?.open).toBe(false));
+  });
+
+  it('writes nothing even if the form is reached', async () => {
+    // The form is drawn from its first opening on: opened outside demo, then the demo switched on.
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi una nota' })[0]);
+    await waitFor(() => expect(state.editorProps).not.toBeNull());
+    state.demo = true;
+    rerenderPage();
     await state.editorProps!.onSave({ text: 'x', sections: ['bestMonthsByNetWorthGrowth'], year: 2024, month: 3 });
     await state.editorProps!.onSave({ id: 'n1', text: 'x', sections: ['bestMonthsByNetWorthGrowth'], year: 2024, month: 3 });
     await state.editorProps!.onDelete('n1');
