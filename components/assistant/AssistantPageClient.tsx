@@ -14,8 +14,8 @@ import { AssistantConversazioneTile } from '@/components/assistant/AssistantConv
 import { AssistantHeader } from '@/components/assistant/AssistantHeader';
 import { AssistantLockedState } from '@/components/assistant/AssistantLockedState';
 import type { PromptRow } from '@/components/assistant/AssistantPromptRows';
-import { AssistantModals } from '@/components/assistant/AssistantModals';
-import { AssistantRouteChooser } from '@/components/assistant/AssistantRouteChooser';
+import { ASSISTANT_DIALOGS, LazyAssistantModals, LazyAssistantRouteChooser } from '@/components/assistant/lazyAssistantDialogs';
+import { requestChunk, useOpenedOnce, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { AssistantSuggestionsBanner } from '@/components/assistant/AssistantSuggestionsBanner';
 import { CashflowContestoTile } from '@/components/assistant/tiles/CashflowContestoTile';
 import { MemoriaTile } from '@/components/assistant/tiles/MemoriaTile';
@@ -172,7 +172,7 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // The composer's «Interrompi risposta»: «Rileggi» sends the focus there (the textarea is disabled while streaming).
   const stopRef = useRef<HTMLButtonElement>(null);
-  // The copy of «⋯» last used, and where the open modal returns the focus (null: its own opener).
+  // The copy of «⋯» last used, and where the open modal returns the focus (the pressed control).
   const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
   const modalReturnRef = useRef<HTMLElement | null>(null);
   // The «cambia» that opened the chooser: «Annulla» and Esc return there.
@@ -229,6 +229,17 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     isFetchingNextPage: loadingMoreThreads,
     fetchNextPage: fetchMoreThreads,
   } = useAssistantThreads(ownerId);
+  // The modals' code is not in the page's first JavaScript (lazyAssistantDialogs.tsx).
+  const modalsMounted = useOpenedOnce(isThreadsOpen || isMemoryOpen || isPreferencesOpen);
+  const chooserMounted = useOpenedOnce(isChooserOpen);
+  usePreloadWhenIdle(ASSISTANT_DIALOGS, !loadingThreads);
+  // While a modal's code is on its way nothing covers the page: the latest press wins.
+  const dropPageDialogs = () => {
+    setIsThreadsOpen(false);
+    setIsMemoryOpen(false);
+    setIsPreferencesOpen(false);
+    setIsChooserOpen(false);
+  };
   const { data: threadDetail, isLoading: loadingThreadDetail, error: threadError } = useAssistantThread(
     selectedThreadId,
     ownerId
@@ -262,6 +273,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     contextBundle,
     setContextBundle,
   } = streaming;
+
+  // A chooser still on its way when a turn starts belongs to the answer before it: «Rileggi» would
+  // send the new prompt with the old reading. It can only be asked for while nothing streams.
+  if (isStreaming && isChooserOpen) setIsChooserOpen(false);
 
   // The mode the page is shown in: the last answer's (its `route` event set it), else the thread's.
   const lastAssistant = renderedMessages.findLast((message) => message.role === 'assistant');
@@ -482,6 +497,8 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
   const handleChangeReading = (message: AssistantMessage, opener: HTMLElement) => {
     if (!message.routeReading) return;
     changeOpenerRef.current = opener;
+    dropPageDialogs();
+    requestChunk(LazyAssistantRouteChooser);
     setChooserReading(message.routeReading);
     setIsChooserOpen(true);
   };
@@ -505,6 +522,8 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
   // A «⋯» item opens its modal and records where the focus returns: the menu item is gone by then.
   const openFromMenu = (open: (value: boolean) => void) => {
     modalReturnRef.current = moreTriggerRef.current;
+    dropPageDialogs();
+    requestChunk(LazyAssistantModals);
     open(true);
   };
 
@@ -526,6 +545,8 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     // phase F of 2026-11-25); the page's scroll container is the layout's `main`.
     const main = conversationEndRef.current?.closest('main');
     main?.scrollTo({ top: 0 });
+    // A chooser still on its way belongs to the conversation being left.
+    setIsChooserOpen(false);
     setSelectedThreadId(undefined);
     writeThreadParam(undefined);
     streaming.resetStream();
@@ -618,7 +639,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
             threadsCount={0}
             activeMemoryCount={activeItems.length}
             description="Caricamento…"
-            onNewThread={handleNewThread}
+            onNewThread={() => {
+              dropPageDialogs();
+              handleNewThread();
+            }}
             onOpenThreads={() => openFromMenu(setIsThreadsOpen)}
             onOpenMemory={() => openFromMenu(setIsMemoryOpen)}
             onOpenPreferences={() => openFromMenu(setIsPreferencesOpen)}
@@ -649,9 +673,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
       ) : null}
       <MemoriaTile
         memory={memory}
-        onOpenMemory={() => {
-          // The button stays mounted: the modal's own restore brings the focus back to it.
-          modalReturnRef.current = null;
+        onOpenMemory={(opener) => {
+          modalReturnRef.current = opener;
+          dropPageDialogs();
+          requestChunk(LazyAssistantModals);
           setIsMemoryOpen(true);
         }}
       />
@@ -674,47 +699,56 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
           hasMoreThreads={hasMoreThreads}
           activeMemoryCount={activeItems.length}
           description={headerDescription}
-          onNewThread={handleNewThread}
+          onNewThread={() => {
+            dropPageDialogs();
+            handleNewThread();
+          }}
           onOpenThreads={() => openFromMenu(setIsThreadsOpen)}
           onOpenMemory={() => openFromMenu(setIsMemoryOpen)}
           onOpenPreferences={() => openFromMenu(setIsPreferencesOpen)}
           moreTriggerRef={moreTriggerRef}
         />
 
-        <AssistantModals
-          ownerId={ownerId}
-          isThreadsOpen={isThreadsOpen}
-          onThreadsOpenChange={setIsThreadsOpen}
-          isMemoryOpen={isMemoryOpen}
-          onMemoryOpenChange={setIsMemoryOpen}
-          threads={threads}
-          loadingThreads={loadingThreads}
-          hasMoreThreads={hasMoreThreads}
-          loadingMoreThreads={loadingMoreThreads}
-          onLoadMoreThreads={() => void fetchMoreThreads()}
-          selectedThreadId={selectedThreadId}
-          isStreaming={isStreaming}
-          isDeletingId={deleteThreadMutation.variables as string | undefined}
-          onSelectThread={handleSelectThread}
-          onDeleteThread={handleDeleteThread}
-          memory={memory}
-          loadingMemory={loadingMemory}
-          isPreferencesOpen={isPreferencesOpen}
-          onPreferencesOpenChange={setIsPreferencesOpen}
-          onPreferencesChange={handlePreferencesChange}
-          isPreferencesPending={updateMemoryMutation.isPending}
-          isDemo={isDemo}
-          returnFocusTo={modalReturnRef}
-        />
+        {modalsMounted && (
+          <LazyAssistantModals
+            fallback={null}
+            ownerId={ownerId}
+            isThreadsOpen={isThreadsOpen}
+            onThreadsOpenChange={setIsThreadsOpen}
+            isMemoryOpen={isMemoryOpen}
+            onMemoryOpenChange={setIsMemoryOpen}
+            threads={threads}
+            loadingThreads={loadingThreads}
+            hasMoreThreads={hasMoreThreads}
+            loadingMoreThreads={loadingMoreThreads}
+            onLoadMoreThreads={() => void fetchMoreThreads()}
+            selectedThreadId={selectedThreadId}
+            isStreaming={isStreaming}
+            isDeletingId={deleteThreadMutation.variables as string | undefined}
+            onSelectThread={handleSelectThread}
+            onDeleteThread={handleDeleteThread}
+            memory={memory}
+            loadingMemory={loadingMemory}
+            isPreferencesOpen={isPreferencesOpen}
+            onPreferencesOpenChange={setIsPreferencesOpen}
+            onPreferencesChange={handlePreferencesChange}
+            isPreferencesPending={updateMemoryMutation.isPending}
+            isDemo={isDemo}
+            returnFocusTo={modalReturnRef}
+          />
+        )}
 
-        <AssistantRouteChooser
-          open={isChooserOpen}
-          reading={chooserReading}
-          today={today}
-          onReread={handleReread}
-          onClose={() => setIsChooserOpen(false)}
-          returnFocusTo={changeOpenerRef}
-        />
+        {chooserMounted && (
+          <LazyAssistantRouteChooser
+            fallback={null}
+            open={isChooserOpen}
+            reading={chooserReading}
+            today={today}
+            onReread={handleReread}
+            onClose={() => setIsChooserOpen(false)}
+            returnFocusTo={changeOpenerRef}
+          />
+        )}
 
         {isDemo ? (
           <AssistantLockedState

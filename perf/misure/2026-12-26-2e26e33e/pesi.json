@@ -1,0 +1,684 @@
+{
+  "meta": {
+    "at": "2026-12-26T17:19:46.849Z",
+    "commit": "2e26e33e",
+    "dist": ".next-perf",
+    "unit": "KB = 1024 bytes; gz = Node zlib gzipSync, as perf:budget"
+  },
+  "shared": {
+    "dashboardChunks": 25,
+    "dashboardGzKB": 548.8,
+    "everywhereChunks": 25,
+    "everywhereGzKB": 548.8
+  },
+  "surfaces": [
+    {
+      "surface": "storico",
+      "href": "/dashboard/history",
+      "status": 200,
+      "htmlKB": 66.7,
+      "htmlGzKB": 9.7,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 35,
+        "rawKB": 2457.9,
+        "gzKB": 763.5
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 224.3,
+        "gzKB": 39.1
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "hall-of-fame",
+      "href": "/dashboard/hall-of-fame",
+      "status": 200,
+      "htmlKB": 65.5,
+      "htmlGzKB": 9.5,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 30,
+        "rawKB": 1920.4,
+        "gzKB": 601
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 224.3,
+        "gzKB": 39.1
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    },
+    {
+      "surface": "assistente",
+      "href": "/dashboard/assistant",
+      "status": 200,
+      "htmlKB": 66.9,
+      "htmlGzKB": 9.7,
+      "visibleTextChars": 291,
+      "js": {
+        "chunks": 37,
+        "rawKB": 2368.9,
+        "gzKB": 742.8
+      },
+      "css": {
+        "files": 2,
+        "rawKB": 224.3,
+        "gzKB": 39.1
+      },
+      "fontsPreloaded": {
+        "files": 2,
+        "rawKB": 51.2
+      }
+    }
+  ],
+  "libraries": {
+    "firebase/auth": [
+      {
+        "chunk": "0bu3lomut5_an.js",
+        "rawKB": 110.5,
+        "gzKB": 32.7,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "0f7mjcwhluikq.js",
+        "rawKB": 41.6,
+        "gzKB": 12.3,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "0yegff2-icp0w.js",
+        "rawKB": 22.1,
+        "gzKB": 8.6,
+        "initialOn": [
+          "storico"
+        ]
+      },
+      {
+        "chunk": "2m_pa2thljds5.js",
+        "rawKB": 33.5,
+        "gzKB": 12.6,
+        "initialOn": []
+      },
+      {
+        "chunk": "351zzilxvj958.js",
+        "rawKB": 24.5,
+        "gzKB": 9.6,
+        "initialOn": []
+      },
+      {
+        "chunk": "3oi32h6prptak.js",
+        "rawKB": 42.8,
+        "gzKB": 15.1,
+        "initialOn": [
+          "hall-of-fame"
+        ]
+      },
+      {
+        "chunk": "3th98owh8cxu9.js",
+        "rawKB": 41.5,
+        "gzKB": 15.3,
+        "initialOn": []
+      }
+    ],
+    "firebase/firestore": [
+      {
+        "chunk": "3p32hvu7-jetm.js",
+        "rawKB": 543.1,
+        "gzKB": 160.7,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      }
+    ],
+    "firebase/app": [],
+    "radix-ui": [
+      {
+        "chunk": "081vh6db4orim.js",
+        "rawKB": 23.1,
+        "gzKB": 7.1,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "2fof81dag3-na.js",
+        "rawKB": 25.3,
+        "gzKB": 10,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "2m3dtr71n8eao.js",
+        "rawKB": 20.1,
+        "gzKB": 7.2,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "3gibebebj_hfa.js",
+        "rawKB": 50.7,
+        "gzKB": 17.5,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "43tdyf93h0awh.js",
+        "rawKB": 26.4,
+        "gzKB": 9,
+        "initialOn": [
+          "storico",
+          "assistente"
+        ]
+      }
+    ],
+    "date-fns/locale it": [
+      {
+        "chunk": "0ru-govq-rt0p.js",
+        "rawKB": 33.8,
+        "gzKB": 9.8,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      }
+    ],
+    "papaparse": [
+      {
+        "chunk": "1dq6s20py7r4s.js",
+        "rawKB": 57.5,
+        "gzKB": 19.5,
+        "initialOn": []
+      }
+    ],
+    "framer-motion": [
+      {
+        "chunk": "19ulc3z0fs38l.js",
+        "rawKB": 123.2,
+        "gzKB": 41.2,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      }
+    ],
+    "recharts": [
+      {
+        "chunk": "1jbneje5vsrfd.js",
+        "rawKB": 327.4,
+        "gzKB": 92.3,
+        "initialOn": [
+          "storico"
+        ]
+      }
+    ],
+    "@tanstack/react-query": [
+      {
+        "chunk": "0l0g5yr_9iz31.js",
+        "rawKB": 21.1,
+        "gzKB": 7,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      }
+    ],
+    "react-dom": [
+      {
+        "chunk": "2705xwnn2e-cz.js",
+        "rawKB": 224,
+        "gzKB": 70.1,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      }
+    ],
+    "zod": [
+      {
+        "chunk": "0k29aidzbbtb9.js",
+        "rawKB": 117.9,
+        "gzKB": 33.1,
+        "initialOn": [
+          "assistente"
+        ]
+      },
+      {
+        "chunk": "37qu3j4u8a7sy.js",
+        "rawKB": 34.5,
+        "gzKB": 11.8,
+        "initialOn": []
+      }
+    ],
+    "lucide-react": [
+      {
+        "chunk": "0f7mjcwhluikq.js",
+        "rawKB": 41.6,
+        "gzKB": 12.3,
+        "initialOn": [
+          "storico",
+          "hall-of-fame",
+          "assistente"
+        ]
+      }
+    ]
+  },
+  "initialChunks": [
+    {
+      "chunk": "3p32hvu7-jetm.js",
+      "rawKB": 543.1,
+      "gzKB": 160.7,
+      "loadedBy": 3,
+      "libraries": [
+        "firebase/firestore"
+      ]
+    },
+    {
+      "chunk": "1jbneje5vsrfd.js",
+      "rawKB": 327.4,
+      "gzKB": 92.3,
+      "loadedBy": 1,
+      "libraries": [
+        "recharts"
+      ]
+    },
+    {
+      "chunk": "2705xwnn2e-cz.js",
+      "rawKB": 224,
+      "gzKB": 70.1,
+      "loadedBy": 3,
+      "libraries": [
+        "react-dom"
+      ]
+    },
+    {
+      "chunk": "0e6_4_ackit06.js",
+      "rawKB": 142.8,
+      "gzKB": 47.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1f22mxmtkqbgl.js",
+      "rawKB": 156.7,
+      "gzKB": 43.4,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "19ulc3z0fs38l.js",
+      "rawKB": 123.2,
+      "gzKB": 41.2,
+      "loadedBy": 3,
+      "libraries": [
+        "framer-motion"
+      ]
+    },
+    {
+      "chunk": "0ysjlc1p44wla.js",
+      "rawKB": 137.6,
+      "gzKB": 41.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0cz1d0mv5g_q7.js",
+      "rawKB": 110,
+      "gzKB": 38.7,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "0jsh12vnqqkx4.js",
+      "rawKB": 96,
+      "gzKB": 34,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0k29aidzbbtb9.js",
+      "rawKB": 117.9,
+      "gzKB": 33.1,
+      "loadedBy": 1,
+      "libraries": [
+        "zod"
+      ]
+    },
+    {
+      "chunk": "0bu3lomut5_an.js",
+      "rawKB": 110.5,
+      "gzKB": 32.7,
+      "loadedBy": 3,
+      "libraries": [
+        "firebase/auth"
+      ]
+    },
+    {
+      "chunk": "1wgel_d7n_s-t.js",
+      "rawKB": 61.4,
+      "gzKB": 20.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3gibebebj_hfa.js",
+      "rawKB": 50.7,
+      "gzKB": 17.5,
+      "loadedBy": 3,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "3-10pybupy4u7.js",
+      "rawKB": 51.5,
+      "gzKB": 17,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2nwnmewr-ej6i.js",
+      "rawKB": 45.2,
+      "gzKB": 16.1,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "3gg_-g80f4e-a.js",
+      "rawKB": 55,
+      "gzKB": 16,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "3oi32h6prptak.js",
+      "rawKB": 42.8,
+      "gzKB": 15.1,
+      "loadedBy": 1,
+      "libraries": [
+        "firebase/auth"
+      ]
+    },
+    {
+      "chunk": "26arxzj908ehi.js",
+      "rawKB": 34.3,
+      "gzKB": 12.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2q_hnrjvu4667.js",
+      "rawKB": 37.4,
+      "gzKB": 12.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0f7mjcwhluikq.js",
+      "rawKB": 41.6,
+      "gzKB": 12.3,
+      "loadedBy": 3,
+      "libraries": [
+        "firebase/auth",
+        "lucide-react"
+      ]
+    },
+    {
+      "chunk": "2xvtpuc4715xq.js",
+      "rawKB": 37.9,
+      "gzKB": 11.9,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "35ajrcr3bheui.js",
+      "rawKB": 31.5,
+      "gzKB": 11.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2a8l36erv9tf4.js",
+      "rawKB": 32.9,
+      "gzKB": 11.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0_kvlh6m1fkdv.js",
+      "rawKB": 27.4,
+      "gzKB": 10.5,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2fof81dag3-na.js",
+      "rawKB": 25.3,
+      "gzKB": 10,
+      "loadedBy": 3,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "1njilu67lby4s.js",
+      "rawKB": 27.4,
+      "gzKB": 10,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "12t-xko50ov40.js",
+      "rawKB": 26.7,
+      "gzKB": 9.9,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "0ru-govq-rt0p.js",
+      "rawKB": 33.8,
+      "gzKB": 9.8,
+      "loadedBy": 3,
+      "libraries": [
+        "date-fns/locale it"
+      ]
+    },
+    {
+      "chunk": "43tdyf93h0awh.js",
+      "rawKB": 26.4,
+      "gzKB": 9,
+      "loadedBy": 2,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "0tcbwfq7obznu.js",
+      "rawKB": 23.1,
+      "gzKB": 8.8,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "1ms00kzfe1x5k.js",
+      "rawKB": 22.9,
+      "gzKB": 8.6,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "0yegff2-icp0w.js",
+      "rawKB": 22.1,
+      "gzKB": 8.6,
+      "loadedBy": 1,
+      "libraries": [
+        "firebase/auth"
+      ]
+    },
+    {
+      "chunk": "0yl3ssw0j8cvp.js",
+      "rawKB": 26.8,
+      "gzKB": 8.4,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "2fsdu4zbjifiv.js",
+      "rawKB": 21.8,
+      "gzKB": 8.3,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "0jxv7iq4yef3a.js",
+      "rawKB": 20.9,
+      "gzKB": 8.2,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "17fms_jsrb1ne.js",
+      "rawKB": 29.7,
+      "gzKB": 8,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "2pn2wk662o57h.js",
+      "rawKB": 30.1,
+      "gzKB": 7.4,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "0l9usn_442g0w.js",
+      "rawKB": 22.2,
+      "gzKB": 7.3,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "2m3dtr71n8eao.js",
+      "rawKB": 20.1,
+      "gzKB": 7.2,
+      "loadedBy": 3,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "30g4lx8b8g0kt.js",
+      "rawKB": 22.1,
+      "gzKB": 7.1,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "081vh6db4orim.js",
+      "rawKB": 23.1,
+      "gzKB": 7.1,
+      "loadedBy": 3,
+      "libraries": [
+        "radix-ui"
+      ]
+    },
+    {
+      "chunk": "0l0g5yr_9iz31.js",
+      "rawKB": 21.1,
+      "gzKB": 7,
+      "loadedBy": 3,
+      "libraries": [
+        "@tanstack/react-query"
+      ]
+    },
+    {
+      "chunk": "1pss201kz4_ra.js",
+      "rawKB": 25.2,
+      "gzKB": 6.9,
+      "loadedBy": 2,
+      "libraries": []
+    },
+    {
+      "chunk": "3k0x8d1uzo18s.js",
+      "rawKB": 16.7,
+      "gzKB": 5.6,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "turbopack-077hmtqrhcoji.js",
+      "rawKB": 10.9,
+      "gzKB": 4.3,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "30getrsh8qyka.js",
+      "rawKB": 13.1,
+      "gzKB": 3.6,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "261ke4s79l33g.js",
+      "rawKB": 0.7,
+      "gzKB": 0.5,
+      "loadedBy": 3,
+      "libraries": []
+    },
+    {
+      "chunk": "19hnjcv7r91ww.js",
+      "rawKB": 0.8,
+      "gzKB": 0.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2tx73ml1x7exm.js",
+      "rawKB": 1.2,
+      "gzKB": 0.4,
+      "loadedBy": 1,
+      "libraries": []
+    },
+    {
+      "chunk": "2o7odau9j7jbt.js",
+      "rawKB": 0.4,
+      "gzKB": 0.3,
+      "loadedBy": 1,
+      "libraries": []
+    }
+  ],
+  "chunksOnDisk": 357
+}

@@ -17,7 +17,7 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { describeWriteError, type ModalStatus } from '@/lib/utils/dialogNarrative';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
@@ -38,6 +38,8 @@ interface CreateManualSnapshotModalProps {
   onOpenChange: (open: boolean) => void;
   userId: string;
   onSuccess?: () => void;
+  /** Where the focus goes on close: the control that asked, even if the code landed later. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }
 
 interface AssetEntry {
@@ -65,6 +67,7 @@ export function CreateManualSnapshotModal({
   onOpenChange,
   userId,
   onSuccess,
+  returnFocusTo,
 }: CreateManualSnapshotModalProps) {
   const currentDate = new Date();
   const [year, setYear] = useState<string>(currentDate.getFullYear().toString());
@@ -248,6 +251,7 @@ export function CreateManualSnapshotModal({
       onClose={() => onOpenChange(false)}
       eyebrow="Storico · Snapshot mensile"
       title="Crea uno snapshot a mano"
+      returnFocusTo={returnFocusTo}
       reading={
         status.phase === 'error'
           ? { narrative: [{ text: status.message ?? '' }], tone: 'negative' }

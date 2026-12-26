@@ -14,7 +14,7 @@
  * the year and the month.
  */
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -36,6 +36,8 @@ interface SnapshotSearchDialogProps {
   onOpenChange: (open: boolean) => void;
   snapshots: MonthlySnapshot[];
   onSave: (year: number, month: number, note: string) => Promise<void>;
+  /** Where the focus goes on close: the control that asked, even if the code landed later. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -65,7 +67,8 @@ export function SnapshotSearchDialog({
   open,
   onOpenChange,
   snapshots,
-  onSave
+  onSave,
+  returnFocusTo,
 }: SnapshotSearchDialogProps) {
   // The note is prefilled from the snapshot in memory: neither write starts from a restored copy being reread.
   const held = useRowActionsHeld();
@@ -177,6 +180,7 @@ export function SnapshotSearchDialog({
       onClose={() => onOpenChange(false)}
       eyebrow="Storico · Note"
       title="Annota un mese"
+      returnFocusTo={returnFocusTo}
       reading={reading}
       width="md"
       footer={

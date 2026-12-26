@@ -47,6 +47,10 @@ export const CHUNK_SIGNATURES = {
   /** Impostazioni's non-default tabs, on demand since 2026-12 (components/settings/tabs/lazySettingsTabs.tsx). */
   settingsSpeseTab: { text: 'Errore durante la riassegnazione delle spese', module: 'components/settings/tabs/SpeseTab.tsx' },
   settingsGeneraleTab: { text: 'Email inviata ai destinatari.', module: 'components/settings/tabs/GeneraleTab.tsx' },
+  /** Dialogs on demand since 2026-12: one per page is enough to prove the page's module. */
+  hallOfFameNoteDialog: { text: 'Premi di nuovo per eliminare la nota', module: 'components/hall-of-fame/HallOfFameNoteDialog.tsx' },
+  snapshotSearchDialog: { text: 'Cerca per mese o anno', module: 'components/history/SnapshotSearchDialog.tsx' },
+  assistantModals: { text: 'Riprendi una conversazione', module: 'components/assistant/AssistantModals.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -64,6 +68,9 @@ export const SERIES_DELETE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.seriesDeleteDialo
 export const LINK_SERIES_DIALOG_SIGNATURE = CHUNK_SIGNATURES.linkSeriesDialog.text;
 export const SETTINGS_SPESE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsSpeseTab.text;
 export const SETTINGS_GENERALE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsGeneraleTab.text;
+export const HALL_OF_FAME_NOTE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.hallOfFameNoteDialog.text;
+export const SNAPSHOT_SEARCH_DIALOG_SIGNATURE = CHUNK_SIGNATURES.snapshotSearchDialog.text;
+export const ASSISTANT_MODALS_SIGNATURE = CHUNK_SIGNATURES.assistantModals.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 

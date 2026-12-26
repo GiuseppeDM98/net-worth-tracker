@@ -77,6 +77,14 @@ export function lazyComponent<P extends object>(load: () => Promise<ComponentTyp
 }
 
 /**
+ * The press that opens a dialog on demand asks for its code again: a download that failed would
+ * otherwise leave that button dead (a mounted `lazyComponent` only retries on a new mount).
+ */
+export function requestChunk(lazy: { preload: () => Promise<void> }): void {
+  lazy.preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
+}
+
+/**
  * Whether something has been opened at least once. A dialog on demand is rendered behind it: not
  * before its first opening (a mounted `lazyComponent` downloads its chunk at once), and for good
  * after it, so the exit animation, the focus return and what the dialog remembers stay its own.

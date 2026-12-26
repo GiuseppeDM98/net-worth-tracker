@@ -17,6 +17,9 @@
  * - Patrimonio: its dialogs are not in the page's first JavaScript but arrive while it is idle; one asked for
  *   before its chunk has landed opens when it does, once, with the focus inside.
  *
+ * - Storico and the Assistente: their dialogs are not in the page's first JavaScript but arrive while it is idle
+ *   (Hall of Fame's in bundle.lazy.hof.spec.ts, on its own account).
+ *
  * - Impostazioni: the five non-default tabs are not in the page's first JavaScript but arrive while it is idle
  *   once the settings are read.
  *
@@ -27,7 +30,7 @@
  * rendimenti.md and cashflow-analisi.md say how).
  */
 import { test, expect } from '@playwright/test';
-import { ASSET_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
 import { afterIdle } from './atRest';
 import { pointAdminAtEmulator } from './emulator';
 
@@ -306,6 +309,70 @@ test('Impostazioni keeps its other tabs out of its first JavaScript and preloads
   const initial = await page.evaluate(() => (window as unknown as { __initialScripts: string[] }).__initialScripts ?? []);
   expect(initial.length).toBeGreaterThan(0);
   for (const probe of probes) expect((await probe.matching()).filter((url) => initial.includes(url))).toEqual([]);
+});
+
+for (const { area, path, signature, ready, open, title } of [
+  {
+    area: 'Storico',
+    path: '/dashboard/history',
+    signature: SNAPSHOT_SEARCH_DIALOG_SIGNATURE,
+    ready: 'Verdetto sullo storico',
+    open: async (page: import('@playwright/test').Page) => page.getByRole('button', { name: /aggiungi una nota$/ }).filter({ visible: true }).first().click(),
+    title: 'Annota un mese',
+  },
+  {
+    // Waited: the conversations are read once the header drops «Caricamento…»; the composer needs an API key, the preload does not.
+    area: 'The Assistente',
+    path: '/dashboard/assistant',
+    signature: ASSISTANT_MODALS_SIGNATURE,
+    ready: null,
+    open: async (page: import('@playwright/test').Page) => {
+      await page.getByRole('button', { name: "Altre azioni dell'assistente" }).filter({ visible: true }).click();
+      await page.getByRole('menuitem', { name: /^Conversazioni/ }).click();
+    },
+    title: 'Riprendi una conversazione',
+  },
+]) {
+  test(`${area} keeps its dialogs out of its first JavaScript and preloads them while idle`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const chunk = probeChunks(page, signature);
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        (window as unknown as { __initialScripts: string[] }).__initialScripts = [...document.scripts].map((script) => script.src).filter(Boolean);
+      });
+    });
+    await page.goto(path, { waitUntil: 'load' });
+    if (ready) await expect(page.getByRole('region', { name: ready })).toBeVisible({ timeout: 60_000 });
+    else {
+      await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('Caricamento…')).toHaveCount(0, { timeout: 60_000 });
+    }
+
+    // Nothing pressed, and the code arrives anyway (the idle preload), outside the first JavaScript.
+    await expect.poll(async () => (await chunk.matching()).length, { timeout: 60_000 }).toBeGreaterThan(0);
+    const initial = await page.evaluate(() => (window as unknown as { __initialScripts: string[] }).__initialScripts ?? []);
+    expect(initial.length).toBeGreaterThan(0);
+    expect((await chunk.matching()).filter((url) => initial.includes(url))).toEqual([]);
+
+    await open(page);
+    await expect(page.getByRole('dialog', { name: title })).toBeVisible({ timeout: 60_000 });
+  });
+}
+
+test('Storico keeps the last dialog asked for before the code lands', async ({ page }) => {
+  test.setTimeout(150_000);
+  const held = await holdChunks(page, SNAPSHOT_SEARCH_DIALOG_SIGNATURE);
+  // Not `load`: a held chunk requested before it would keep it from firing.
+  await page.goto('/dashboard/history', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('region', { name: 'Verdetto sullo storico' })).toBeVisible({ timeout: 60_000 });
+  const note = page.getByRole('button', { name: /aggiungi una nota$/ }).filter({ visible: true }).first();
+  await page.getByRole('button', { name: 'Aggiungi uno snapshot passato' }).filter({ visible: true }).first().click();
+  await note.click();
+  await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  held.release();
+  await expect(page.getByRole('dialog', { name: 'Annota un mese' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('[role="dialog"]')).toHaveCount(1);
 });
 
 test('Cashflow asks for a tab\'s code again at the next press when its download failed', async ({ page }) => {
