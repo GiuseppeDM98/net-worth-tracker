@@ -150,7 +150,11 @@ export function BottomNavigation() {
                 aria-haspopup="dialog"
                 aria-expanded={drawerOpen}
                 aria-current={isAltroActive ? 'page' : undefined}
-                onClick={() => setDrawerOpen(true)}
+                onClick={() => {
+                // Cashflow drops a form still on its way, so it does not land over the drawer.
+                window.dispatchEvent(new CustomEvent('shell:menu-open'));
+                setDrawerOpen(true);
+              }}
                 className={cn(
                   'relative flex flex-col items-center justify-center gap-1 px-3 py-2 transition-colors',
                   COSTUME_PILL_RADIUS_CLASS,
