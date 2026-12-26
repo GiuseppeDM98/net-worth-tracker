@@ -38,7 +38,7 @@ import { ACCRUED_ROW_LOCKED, describeMovementDetailReading, EXPENSE_BUDGET_EXCLU
 import { isAccruedRow } from '@/lib/utils/accruedRows';
 import { isTradeFeeRow, isTradeOwnedRow } from '@/lib/utils/tradeFeeExpense';
 import { useArmedDelete } from '@/lib/hooks/useArmedDelete';
-import { resolveSeriesDeleteMode } from '@/components/expenses/SeriesDeleteDialog';
+import { resolveSeriesDeleteMode } from '@/lib/utils/seriesDelete';
 import { isScheduledRow } from '@/lib/utils/tracciamentoSummary';
 import { resolveOwnerLabel } from '@/lib/utils/movementsOwnerFilter';
 import { appliedBalanceEffectsOf } from '@/lib/utils/cashSettlement';
@@ -405,6 +405,8 @@ export interface TransactionFeedProps {
    * the list would shrink (`growFeedWindow`, 2026-10-12).
    */
   onLoadMore: (shown: number) => void;
+  /** A row's detail is about to open: the host drops a dialog still waiting for its code. */
+  onOpenDetail?: () => void;
   /** When true, rows are grouped by day (use only when sorting by date). */
   grouped: boolean;
   onEdit: (expense: Expense) => void;
@@ -465,6 +467,7 @@ export function TransactionFeed({
   totalCount,
   showCount,
   onLoadMore,
+  onOpenDetail,
   grouped,
   onEdit,
   onDelete,
@@ -587,7 +590,10 @@ export function TransactionFeed({
                 <div key={expense.id} className="px-2">
                   <CompactExpenseRow
                     expense={expense}
-                    onSelect={(selected) => setDetail({ expense: selected, open: true })}
+                    onSelect={(selected) => {
+                      onOpenDetail?.();
+                      setDetail({ expense: selected, open: true });
+                    }}
                     categoryIcon={catMeta?.icon}
                     categoryColor={catMeta?.color}
                     scheduled={isScheduledRow(expense, now)}

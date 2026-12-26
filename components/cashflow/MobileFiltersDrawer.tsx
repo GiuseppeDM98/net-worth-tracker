@@ -67,6 +67,8 @@ export interface MobileFiltersDrawerProps {
   totalCount: number;
 
   onReset: () => void;
+  /** The drawer is about to open: the host drops a dialog still waiting for its code. */
+  onOpen?: () => void;
 
   // Sort (rendered in the filter bar row next to Filtri)
   mobileSortKey?: string;
@@ -117,6 +119,7 @@ export function MobileFiltersDrawer({
   shownCount,
   totalCount,
   onReset,
+  onOpen,
   mobileSortKey,
   onSortChange,
   sortOptions,
@@ -145,7 +148,10 @@ export function MobileFiltersDrawer({
             variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
             size="sm"
             className="h-9 gap-1.5"
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              onOpen?.();
+              setOpen(true);
+            }}
             aria-label={
               activeFilterCount > 0
                 ? `Filtri, ${activeFilterCount} ${activeFilterCount === 1 ? 'attivo' : 'attivi'}`

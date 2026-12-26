@@ -115,6 +115,7 @@
 
 ## 🔧 Improvements
 
+- **Cashflow — apertura più veloce** — Improved the first load of Cashflow: the forms of a movement download when they are needed.
 - **Patrimonio — si apre prima** — Improved Patrimonio on a slow connection: the page shows its figures sooner, and its forms are downloaded in the background.
 - **Accesso and Registrazione — on screen at once** — Improved the two pages: the form shows as soon as the page is read, about two seconds sooner on a slow phone line. What you type before it is ready is kept, and the buttons switch on once it is.
 - **Accesso, Registrazione, the public page and the Panoramica — a faster first opening** — Improved how soon these pages answer on a slow connection: they download between a quarter and just over a third less before they are ready.
