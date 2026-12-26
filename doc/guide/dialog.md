@@ -6,7 +6,7 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Dialog e form trasversali**: `components/ui/{responsive-modal,modal-status-line}.tsx` (`ModalWidth` sm/md/lg/xl), `lib/utils/modalOrigin.ts` (`resolveCenteredModalOrigin`), `lib/utils/dialogNarrative.ts` (`describeFormRefusal`, `describeExpenseDeleteConsequence`, `describeSeriesDeleteReading`, `describeMovementDetailReading`, `describeMovementsFilterReading`, `describeSnapshotOverwrite`), `lib/hooks/useArmedDelete.ts`, `components/expenses/SeriesDeleteDialog.tsx` (`resolveSeriesDeleteMode` = the ONE rule for «solo questa o tutte?»), `lib/constants/aiModels.ts`; `components/layout/LogoutDialog.tsx` stays an `AlertDialog` — doc/guide/dialog.md
+- **Dialog e form trasversali**: `components/ui/{responsive-modal,modal-status-line}.tsx` (`ModalWidth` sm/md/lg/xl), `lib/utils/modalOrigin.ts` (`resolveCenteredModalOrigin`), `lib/utils/dialogNarrative.ts` (`describeFormRefusal`, `describeExpenseDeleteConsequence`, `describeSeriesDeleteReading`, `describeMovementDetailReading`, `describeMovementsFilterReading`, `describeSnapshotOverwrite`), `lib/hooks/useArmedDelete.ts`, `components/expenses/SeriesDeleteDialog.tsx`, `lib/utils/seriesDelete.ts` (`resolveSeriesDeleteMode` = the ONE rule for «solo questa o tutte?»), `lib/constants/aiModels.ts`; `components/layout/LogoutDialog.tsx` stays an `AlertDialog` — doc/guide/dialog.md
 - **The mounts**: 49 in 47 files (`grep -rnw '<ResponsiveModal' components app`, re-measured 2026-12-21 with the month's note: a session that adds or deletes a modal runs the grep again, the figure is never derived from the written one — the word match, or
   the props type in `responsive-modal.tsx` counts too); the latest is «Nota del mese»
   (`components/month-notes/MonthNoteDialog.tsx`, mounted by Hall of Fame and Storico: doc/guide/nota-ai.md); before it «Vai a una pagina», the index of the
@@ -127,8 +127,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   It wants a request that ends by itself, or the modal is a trap. Escape and the drag are pinned by
   `__tests__/responsiveModalCostume.test.tsx` › «dismissible».
 - **A dialog on demand** (2026-12-25) has nothing on screen while its code is on its way, so the page drops it at once
-  on the next press or tab switch (or at the confirm of its record's delete, and once deleted even a dialog already drawn goes, the one unmount without an exit), without `onExitComplete` (nothing was drawn to animate): AGENTS.md § Dynamic
+  on the next press or tab switch (or at the confirm of its record's delete, and once deleted even a dialog already drawn goes, the one unmount without an exit — Patrimonio; Cashflow's dialogs stay mounted behind `useOpenedOnce` and close with their exit), without `onExitComplete` (nothing was drawn to animate): AGENTS.md § Dynamic
   Imports and Module Hygiene.
+- **A dialog that was mounted closed goes on demand behind `useOpenedOnce`** (2026-12-26, `components/ui/lazy-component.tsx`): `false` until the first opening, then `true` for the life of the host, so it is not downloaded before it is asked for and its exit, focus return and state between openings are its own.
 - **A modal mounted only while it is needed unmounts in `onExitComplete`, never at `onClose`** (2026-10-07,
   Patrimonio's `AssetDialog` and `CashAccountDialog`): the host keeps `{ open, mounted }` (or `{ open, record }`, a
   record set meaning mounted), `open` drives the

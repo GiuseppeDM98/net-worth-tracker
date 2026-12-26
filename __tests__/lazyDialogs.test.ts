@@ -18,12 +18,30 @@ const PAGES: ReadonlyArray<{ page: string; dialogs: string[] }> = [
       'components/assets/CashAccountDialog.tsx',
     ],
   },
+  {
+    page: 'app/dashboard/cashflow/page.tsx',
+    dialogs: [
+      'components/expenses/ExpenseDialog.tsx',
+      'components/expenses/SeriesDeleteDialog.tsx',
+      'components/expenses/LinkSeriesDialog.tsx',
+      'components/expenses/CategoryManagementDialog.tsx',
+    ],
+  },
 ];
 
 describe('dialogs on demand', () => {
   // A preload started while the data is on its way competes with the first figures.
   it('Patrimonio preloads its dialogs only once its data is in', () => {
     expect(readFileSync('app/dashboard/assets/page.tsx', 'utf8')).toMatch(/usePreloadWhenIdle\(ASSET_DIALOGS, !waiting\)/);
+  });
+  it('Tracciamento preloads its dialogs only once its rows are in', () => {
+    expect(readFileSync('components/cashflow/ExpenseTrackingTab.tsx', 'utf8')).toMatch(/usePreloadWhenIdle\(EXPENSE_DIALOGS, !loading && !loadFailed\)/);
+  });
+  // A lazy dialog mounted closed downloads its chunk at once: each is rendered from its first opening on.
+  it('Cashflow renders each movement dialog only once it has been asked for', () => {
+    const tab = readFileSync('components/cashflow/ExpenseTrackingTab.tsx', 'utf8');
+    for (const flag of ['expenseDialogMounted', 'seriesDialogMounted', 'linkDialogMounted']) expect(tab).toContain(`${flag} && (`);
+    expect(readFileSync('components/expenses/ExpenseTable.tsx', 'utf8')).toContain('seriesDialogMounted && (');
   });
   for (const { page, dialogs } of PAGES) {
     for (const dialog of dialogs) {

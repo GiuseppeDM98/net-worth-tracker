@@ -40,6 +40,10 @@ export const CHUNK_SIGNATURES = {
   /** Patrimonio's dialogs, loaded on demand since 2026-12 (components/assets/lazyAssetDialogs.tsx). */
   assetDialog: { text: 'Titoli azionari quotati in borsa', module: 'components/assets/AssetDialog.tsx' },
   transactionDialog: { text: 'Il rateo non può essere negativo', module: 'components/assets/TransactionDialog.tsx' },
+  /** A movement's dialogs, on demand since 2026-12 (components/expenses/lazyExpenseDialogs.tsx). */
+  expenseDialog: { text: 'Campi rate incompleti o non validi', module: 'components/expenses/ExpenseDialog.tsx' },
+  seriesDeleteDialog: { text: 'Elimina una rata o il piano', module: 'components/expenses/SeriesDeleteDialog.tsx' },
+  linkSeriesDialog: { text: 'Scegli il conto che le voci future della serie scaleranno alla loro data.', module: 'components/expenses/LinkSeriesDialog.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -52,6 +56,9 @@ export const ACCUMULO_TAB_SIGNATURE = CHUNK_SIGNATURES.accumuloTab.text;
 export const SPARKLINE_SIGNATURE = CHUNK_SIGNATURES.assetSparkline.text;
 export const ASSET_DIALOG_SIGNATURE = CHUNK_SIGNATURES.assetDialog.text;
 export const TRANSACTION_DIALOG_SIGNATURE = CHUNK_SIGNATURES.transactionDialog.text;
+export const EXPENSE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.expenseDialog.text;
+export const SERIES_DELETE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.seriesDeleteDialog.text;
+export const LINK_SERIES_DIALOG_SIGNATURE = CHUNK_SIGNATURES.linkSeriesDialog.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 

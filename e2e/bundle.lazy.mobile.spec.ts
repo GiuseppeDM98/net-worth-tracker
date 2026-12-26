@@ -12,7 +12,8 @@
  * in the verdict's `axis` slot since 2026-10-12 — included (`lazyTabLanding.ts`).
  */
 import { test, expect } from '@playwright/test';
-import { SANKEY_SIGNATURE, probeChunks } from './chunkProbe';
+import { EXPENSE_DIALOG_SIGNATURE, SANKEY_SIGNATURE, holdChunks, probeChunks } from './chunkProbe';
+import { afterIdle } from './atRest';
 import { expectAccumuloTabLandsInPlace, expectDividendsTabLandsInPlace, expectPageLandsInPlace } from './lazyTabLanding';
 
 test('Analisi at 390 draws the Flusso as a bar and rows and never downloads the Sankey', async ({ page }) => {
@@ -52,4 +53,23 @@ for (const [name, url, tablist] of [
 
 test('Allocazione › Accumulo at 390 lands where the page drew its placeholder, the tab bar on screen', async ({ page }) => {
   await expectAccumuloTabLandsInPlace(page);
+});
+
+test('Cashflow at 390 drops a form still on its way when the filters are opened', async ({ page }) => {
+  test.setTimeout(150_000);
+  const chunk = probeChunks(page, EXPENSE_DIALOG_SIGNATURE);
+  const held = await holdChunks(page, EXPENSE_DIALOG_SIGNATURE);
+  // Not `load`: a held chunk requested before it would keep it from firing.
+  await page.goto('/dashboard/cashflow', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('region', { name: 'Verdetto del periodo' })).toBeVisible({ timeout: 60_000 });
+  await page.locator('#trk-movimenti-trigger').click();
+  await page.getByRole('button', { name: 'Aggiungi nuova voce' }).click();
+  await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  held.release();
+  await expect.poll(async () => (await chunk.matching()).length, { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect.poll(() => chunk.pending(), { timeout: 30_000 }).toBe(0);
+  await afterIdle(page);
+  await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Che cosa vuoi registrare?' })).toHaveCount(0);
 });

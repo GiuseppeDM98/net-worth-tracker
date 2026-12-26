@@ -390,7 +390,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## The tabs load their code on demand (`components/cashflow/CashflowPageClient.tsx`)
 - **Dividendi, Budget, Divisione and Centri di Costo are `lazyComponent`s** (2026-10-05): only Tracciamento's
-  code is in Cashflow's initial JavaScript. With the React Compiler on, the five tabs as static imports took the page
+  code is in Cashflow's initial JavaScript, and since 2026-12-26 not even its three movement dialogs (doc/guide/cashflow-tracciamento.md). With the React Compiler on, the five tabs as static imports took the page
   from 736 to 832 KB gz and its first figure from 616 to 730 ms cold on the mirror; lazy, 717 KB and the same 593 ms as
   without the compiler (A/B, 7 runs). Each tab is preloaded once Tracciamento's data is in (`usePreloadWhenIdle`, the
   optional two only when their flag is on), so a click usually draws at once; until the chunk arrives the panel shows

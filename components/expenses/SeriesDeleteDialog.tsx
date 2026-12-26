@@ -18,21 +18,8 @@ import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { describeSeriesDeleteReading } from '@/lib/utils/dialogNarrative';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { getExpenseDate } from '@/lib/utils/expenseHelpers';
+import type { SeriesDeleteRequest } from '@/lib/utils/seriesDelete';
 import type { Expense } from '@/types/expenses';
-
-export type SeriesDeleteMode = 'installment' | 'recurring';
-
-export interface SeriesDeleteRequest {
-  expense: Expense;
-  mode: SeriesDeleteMode;
-}
-
-/** The series a row belongs to, or null for a plain row — the ONE rule both surfaces read. */
-export function resolveSeriesDeleteMode(expense: Expense): SeriesDeleteMode | null {
-  if (expense.isInstallment && expense.installmentParentId) return 'installment';
-  if (expense.isRecurring && expense.recurringParentId) return 'recurring';
-  return null;
-}
 
 interface SeriesDeleteDialogProps {
   /** The row and the kind of series it belongs to; null keeps the modal closed. */

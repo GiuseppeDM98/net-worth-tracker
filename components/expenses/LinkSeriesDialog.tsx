@@ -33,7 +33,7 @@ import { getSeriesOf, linkSeriesToCashAccount, linkSeriesToDebt, linkSeriesToPro
 import { getExpenseDate } from '@/lib/utils/expenseHelpers';
 import type { Asset } from '@/types/assets';
 import type { Expense } from '@/types/expenses';
-import type { SeriesDeleteMode } from '@/components/expenses/SeriesDeleteDialog';
+import type { SeriesDeleteMode } from '@/lib/utils/seriesDelete';
 
 /** What a series is linked to: the account its rows move, the loan they repay, or the house they belong to. */
 export type LinkSeriesTarget = 'account' | 'debt' | 'property';
