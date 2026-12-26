@@ -200,6 +200,14 @@ describe("Hall of Fame — the user's notes in demo (D5)", () => {
     await waitFor(() => expect(state.editorProps?.open).toBe(false));
   });
 
+  it('keeps one note window: a later press drops the one asked for before', async () => {
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi una nota' })[0]);
+    await waitFor(() => expect(state.editorProps?.open).toBe(true));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Nota dell'AI su novembre 2024/ }))[0]);
+    await waitFor(() => expect(state.editorProps?.open).toBe(false));
+  });
+
   it('writes nothing even if the form is reached', async () => {
     // The form is drawn from its first opening on: opened outside demo, then the demo switched on.
     page();

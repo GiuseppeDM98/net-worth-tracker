@@ -18,6 +18,7 @@ import {
   THREAD_ID, UID, admin, card, composer, expectDecoyUntouched, installFakeStream, openAssistant, plantExchange, plantFixture,
   proposalBlock, removeFixture, resetFixture, send,
 } from './assistantRegister';
+import { ASSISTANT_MODALS_SIGNATURE, holdChunks, probeChunks } from './chunkProbe';
 import { afterIdle, atRest, settledScrollTop } from './atRest';
 
 const FREE_READING = { route: { intent: 'chat', period: { kind: 'none' }, webSearch: false, confidence: 0.9 }, source: 'router' as const };
@@ -95,6 +96,36 @@ test('E2 — «cambia» → «Un movimento da registrare» → «Rileggi» sends
   await expect(page.getByText('Ti rispondo sui dati di oggi.')).toBeVisible();
   await expect(page.getByText(/^Hai scelto: un movimento da registrare/)).toBeVisible();
 });
+
+// The modals' code is held back: a turn, or «Nuova conversazione», drops what is still on its way.
+for (const how of ['a new message drops the chooser «cambia»', '«Nuova conversazione» drops «Conversazioni»'] as const) {
+  test(`E2b — while the code is on its way, ${how} asked for before it`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const chunk = probeChunks(page, ASSISTANT_MODALS_SIGNATURE);
+    const held = await holdChunks(page, ASSISTANT_MODALS_SIGNATURE);
+    await installFakeStream(page, () => ({ text: 'Ti rispondo sui dati di oggi.', reading: FREE_READING }));
+    await openAssistant(page);
+    await send(page, 'quanto ho speso?');
+    await expect(page.getByText('Ho letto: domanda libera, sui dati di oggi')).toBeVisible({ timeout: 30_000 });
+    if (how.startsWith('a new message')) {
+      await page.getByRole('button', { name: 'Cambia come ho letto la domanda' }).click();
+      await send(page, 'e a novembre?');
+      await expect(page.getByText('Ti rispondo sui dati di oggi.')).toHaveCount(2, { timeout: 30_000 });
+    } else {
+      await moreButton(page).click();
+      await page.getByRole('menuitem', { name: /^Conversazioni/ }).click();
+      await page.getByRole('button', { name: 'Nuova conversazione', exact: true }).filter({ visible: true }).first().click();
+    }
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    held.release();
+    // The code has landed and been evaluated: a dialog still asked for would be on screen by now.
+    await expect.poll(async () => (await chunk.matching()).length, { timeout: 90_000 }).toBeGreaterThan(0);
+    await expect.poll(() => chunk.pending(), { timeout: 30_000 }).toBe(0);
+    await afterIdle(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
 
 test('E3 — a suggestion fills the composer and sends nothing', async ({ page }) => {
   test.setTimeout(90_000);

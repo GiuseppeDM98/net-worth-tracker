@@ -30,7 +30,7 @@
  * rendimenti.md and cashflow-analisi.md say how).
  */
 import { test, expect } from '@playwright/test';
-import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
 import { afterIdle } from './atRest';
 import { pointAdminAtEmulator } from './emulator';
 
@@ -370,10 +370,40 @@ test('Storico keeps the last dialog asked for before the code lands', async ({ p
   await note.click();
   await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Esporta CSV' }).filter({ visible: true }).first().focus();
   held.release();
   await expect(page.getByRole('dialog', { name: 'Annota un mese' })).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(note).toBeFocused();
 });
+
+// «Esporta PDF» holds its dialog's state inside its button: the two directions of «the latest press wins» are its own.
+for (const [first, then, title] of [
+  ['Esporta PDF', 'Aggiungi uno snapshot passato', 'Crea uno snapshot a mano'],
+  ['Aggiungi uno snapshot passato', 'Esporta PDF', 'Esporta un report'],
+] as const) {
+  test(`Storico drops «${first}» for «${then}» while the code is on its way`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const chunks = [PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE].map((signature) => probeChunks(page, signature));
+    const held = await holdChunks(page, [PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE]);
+    await page.goto('/dashboard/history', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('region', { name: 'Verdetto sullo storico' })).toBeVisible({ timeout: 60_000 });
+    const button = (name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first();
+    await button(first).click();
+    await button(then).click();
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(1);
+    // The focus leaves the pressed button: only the dialog's own «give it back» can return it there.
+    await button('Esporta CSV').focus();
+    held.release();
+    await expect(page.getByRole('dialog', { name: title })).toBeVisible({ timeout: 90_000 });
+    // Both codes have landed and been evaluated: the dropped dialog would be on screen by now.
+    for (const chunk of chunks) await settleDialogChunk(page, chunk);
+    await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(button(then)).toBeFocused();
+  });
+}
 
 test('Cashflow asks for a tab\'s code again at the next press when its download failed', async ({ page }) => {
   test.setTimeout(150_000);
