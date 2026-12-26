@@ -132,11 +132,14 @@ import { MutuoTile } from '@/components/assets/tiles/MutuoTile';
 import { useMortgageInstalments } from '@/lib/hooks/useMortgageInstalments';
 import { summarizeMortgage } from '@/lib/utils/mortgageSummary';
 import { StrumentiTile } from '@/components/assets/StrumentiTile';
-import { AssetDialog } from '@/components/assets/AssetDialog';
-import { TransactionDialog } from '@/components/assets/TransactionDialog';
-import { AssetMovementsDialog } from '@/components/assets/AssetMovementsDialog';
-import { TaxCalculatorModal } from '@/components/assets/TaxCalculatorModal';
-import { CashAccountDialog } from '@/components/assets/CashAccountDialog';
+import {
+  ASSET_DIALOGS,
+  LazyAssetDialog,
+  LazyAssetMovementsDialog,
+  LazyCashAccountDialog,
+  LazyTaxCalculatorModal,
+  LazyTransactionDialog,
+} from '@/components/assets/lazyAssetDialogs';
 import { AndamentoTabSkeleton } from '@/components/assets/AndamentoTabSkeleton';
 import { PageTabs, type TabDef } from '@/components/layout/PageTabs';
 import { pageTabPanelId } from '@/components/layout/PageTabBar';
@@ -318,7 +321,8 @@ export default function AssetsPage() {
   // in `onExitComplete`, after Radix has handed the focus back to the opener — unmounting at
   // `onClose` would cut the exit and drop the focus on `body`. The record stays through the exit,
   // so the dialog leaves on its own title. `initialType` skips the type picker: «Aggiungi conto»
-  // already knows it wants a cash account.
+  // already knows it wants a cash account. One whose code has not landed yet covers nothing, and the
+  // next press or a tab switch drops it at once (`dropPendingDialogs`), a delete only its own (`dropDialogsOf`).
   const [assetDialog, setAssetDialog] = useState<{
     open: boolean;
     mounted: boolean;
@@ -330,6 +334,8 @@ export default function AssetsPage() {
   // mounted twice, and Safari never focuses a pressed button), where its close returns the focus.
   const assetOpenerRef = useRef<HTMLElement | null>(null);
   const cashOpenerRef = useRef<HTMLElement | null>(null);
+  // The same for the trade, movements and tax dialogs: their code may land after the focus has moved.
+  const toolOpenerRef = useRef<HTMLElement | null>(null);
   const [tradeAsset, setTradeAsset] = useState<Asset | null>(null);
   const [movementsAsset, setMovementsAsset] = useState<Asset | null>(null);
   const [taxAsset, setTaxAsset] = useState<Asset | null>(null);
@@ -531,9 +537,44 @@ export default function AssetsPage() {
     assetOpenerRef.current = opener;
     setAssetDialog({ open: true, mounted: true, asset, initialType });
   };
-  const openCreate = (opener: HTMLElement) => openAssetDialog(opener, null);
-  const openCreateCashAccount = (opener: HTMLElement) => openAssetDialog(opener, null, 'cash');
-  const openEdit = (asset: Asset, opener: HTMLElement) => openAssetDialog(opener, asset);
+  // A dialog whose code has not landed yet covers nothing, so the page stays pressable: the latest press
+  // wins, or two dialogs would open one over the other. A hand-over from one dialog to the next does not
+  // pass here, so the closing one keeps its exit.
+  const dropPendingDialogs = () => {
+    setAssetDialog({ open: false, mounted: false, asset: null });
+    setCashDetail({ open: false, asset: null });
+    setTradeAsset(null);
+    setMovementsAsset(null);
+    setTaxAsset(null);
+  };
+  // Only that instrument's dialogs: another one's, waiting or already being typed in, stays. Functional
+  // updates, because the second call comes after an await.
+  const dropDialogsOf = (assetId: string) => {
+    const keep = (current: Asset | null) => (current?.id === assetId ? null : current);
+    setAssetDialog((prev) => (prev.asset?.id === assetId ? { open: false, mounted: false, asset: null } : prev));
+    setTradeAsset(keep);
+    setMovementsAsset(keep);
+    setTaxAsset(keep);
+  };
+  const openFromPage = (opener: HTMLElement, asset: Asset | null, initialType?: Asset['type']) => {
+    dropPendingDialogs();
+    openAssetDialog(opener, asset, initialType);
+  };
+  const openCreate = (opener: HTMLElement) => openFromPage(opener, null);
+  const openCreateCashAccount = (opener: HTMLElement) => openFromPage(opener, null, 'cash');
+  const openEdit = (asset: Asset, opener: HTMLElement) => openFromPage(opener, asset);
+  // The pressed control is the focused one at this instant (Safari focuses no button, as before).
+  const openTool = (show: (asset: Asset) => void) => (asset: Asset) => {
+    dropPendingDialogs();
+    toolOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    show(asset);
+  };
+  // A dialog still waiting for its code must not land over the other tab, its opener gone with this one.
+  const changeTab = (value: string) => {
+    // The tab bar reports a press on the tab already shown too, which changes nothing.
+    if (value !== activeTab) dropPendingDialogs();
+    handleTabChange(value);
+  };
   const handleAssetDialogClose = () => {
     setAssetDialog((prev) => ({ ...prev, open: false }));
     invalidatePortfolio();
@@ -544,6 +585,7 @@ export default function AssetsPage() {
   // not go back to the table behind a modal that is opening.
   const handleRegisterTradeFromDialog = (asset: Asset) => {
     assetOpenerRef.current = null;
+    toolOpenerRef.current = null;
     setTradeAsset(asset);
   };
 
@@ -554,6 +596,7 @@ export default function AssetsPage() {
       openEdit(asset, opener);
       return;
     }
+    dropPendingDialogs();
     cashOpenerRef.current = opener;
     setCashDetail({ open: true, asset });
   };
@@ -625,13 +668,17 @@ export default function AssetsPage() {
   );
 
   // ─── Loading and errors ───────────────────────────────────────────────────────
+  // Before the early return, so the hook order never changes; not before the data: an «idle» browser
+  // waiting on Firestore is not idle.
+  usePreloadWhenIdle(ASSET_DIALOGS, !waiting);
+
   // A failed fetch is not an empty set, so an error is an alert, never a skeleton that never lifts.
   if (waiting) {
     return (
       <PageContainer>
         <PageHeader label="Patrimonio" title="Strumenti e conti" actions={headerActions} freshness={freshness} emblem="patrimonio" />
         {/* The tab bar's row exists from the first frame, on either tab. */}
-        <PageTabs tabs={ASSETS_TABS} value={activeTab} onValueChange={handleTabChange} layoutId="assets-tab" ariaLabel="Sezioni di Patrimonio" loading>
+        <PageTabs tabs={ASSETS_TABS} value={activeTab} onValueChange={changeTab} layoutId="assets-tab" ariaLabel="Sezioni di Patrimonio" loading>
           {/* The grid carries its panel's own margin, as the other skeleton does. */}
           {activeTab === 'andamento' ? <AndamentoTabSkeleton /> : <TileGridSkeleton className="mt-4" cells={SKELETON_CELLS} />}
         </PageTabs>
@@ -705,7 +752,7 @@ export default function AssetsPage() {
         <PageTabs
           tabs={ASSETS_TABS}
           value={activeTab}
-          onValueChange={handleTabChange}
+          onValueChange={changeTab}
           layoutId="assets-tab"
           ariaLabel="Sezioni di Patrimonio"
           renderedPanels={new Set([activeTab])}
@@ -844,7 +891,7 @@ export default function AssetsPage() {
                 ledgerReady={ledgerReady}
                 loading={ledgerReady && loadingTrades}
                 assetsById={assetsById}
-                onOpenMovements={setMovementsAsset}
+                onOpenMovements={openTool(setMovementsAsset)}
                 collapse={sections.collapse(PATRIMONIO_SECTION_IDS.movimenti)}
                 asideWhenClosed={monthName}
               />
@@ -971,9 +1018,10 @@ export default function AssetsPage() {
               ownerId={ownerId}
               onAdd={openCreate}
               onEdit={openEdit}
-              onRegisterTrade={setTradeAsset}
-              onMovements={setMovementsAsset}
-              onCalculateTaxes={setTaxAsset}
+              onRegisterTrade={openTool(setTradeAsset)}
+              onMovements={openTool(setMovementsAsset)}
+              onCalculateTaxes={openTool(setTaxAsset)}
+              onDeleteAsset={dropDialogsOf}
               members={familyMembers}
               allAssets={assets}
               tradedAssetIds={tradedAssetIds}
@@ -993,7 +1041,8 @@ export default function AssetsPage() {
 
       {/* ── Dialogs — one instance each, shared by the header and every tile ── */}
       {assetDialog.mounted && (
-        <AssetDialog
+        <LazyAssetDialog
+          fallback={null}
           open={assetDialog.open}
           asset={assetDialog.asset}
           initialType={assetDialog.initialType}
@@ -1005,7 +1054,8 @@ export default function AssetsPage() {
       )}
 
       {cashDetail.asset && (
-        <CashAccountDialog
+        <LazyCashAccountDialog
+          fallback={null}
           asset={cashDetail.asset}
           open={cashDetail.open}
           onClose={closeCashDetail}
@@ -1017,11 +1067,11 @@ export default function AssetsPage() {
         />
       )}
 
-      {tradeAsset && <TransactionDialog open onClose={() => setTradeAsset(null)} asset={tradeAsset} prefill={redemptionPrefill(tradeAsset, new Date())} />}
+      {tradeAsset && <LazyTransactionDialog fallback={null} open onClose={() => setTradeAsset(null)} asset={tradeAsset} prefill={redemptionPrefill(tradeAsset, new Date())} returnFocusTo={toolOpenerRef} />}
 
-      {movementsAsset && <AssetMovementsDialog open onClose={() => setMovementsAsset(null)} asset={movementsAsset} />}
+      {movementsAsset && <LazyAssetMovementsDialog fallback={null} open onClose={() => setMovementsAsset(null)} asset={movementsAsset} returnFocusTo={toolOpenerRef} />}
 
-      {taxAsset && <TaxCalculatorModal open onClose={() => setTaxAsset(null)} asset={taxAsset} />}
+      {taxAsset && <LazyTaxCalculatorModal fallback={null} open onClose={() => setTaxAsset(null)} asset={taxAsset} returnFocusTo={toolOpenerRef} />}
       </RowActionsHold>
     </PageContainer>
   );

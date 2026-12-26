@@ -96,7 +96,7 @@ export function resolvePatrimonioStage(reads: PatrimonioReads): PatrimonioStage 
   const gridPending = activeTab === 'posizioni' && stage === 'verdict';
 ```
 
-  The comment above them is rewritten to say the two stages. ESP-25's `usePreloadWhenIdle(ASSET_DIALOGS, …)`
+  The comment above them is rewritten to say the two stages. The page's `usePreloadWhenIdle(ASSET_DIALOGS, …)`
   takes `!waiting && !gridPending`.
 - In the «posizioni» panel (the stage of 747–774): `PageVerdict` gets `strip={gridPending ? null : <VerdictStrip
   … />}`; `restCollapse={sections.collapse(VERDICT_REST_SECTION)}` is passed in BOTH stages — below `desktop:`

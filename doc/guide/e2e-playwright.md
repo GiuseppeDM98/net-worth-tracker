@@ -149,6 +149,12 @@
   it asserted `held()`); the four absence checks — two of them in tests a broken signature leaves green — by
   putting a static import back (the PDF engine in `PDFExportDialog`, the Sankey in `FlussoTile`, the Flusso in
   `DettaglioDisclosure`, the sparkline's preload at 1440 in `StrumentiTile`), each red at its own line on both servers.
+- **Patrimonio's dialogs** (2026-12-25, `bundle.lazy.spec.ts`, signatures `assetDialog` and `transactionDialog`):
+  absent from the first JavaScript and preloaded with no press, asked early and opened once; two asked
+  early keep the last one and give the focus back to it; a switch of tab drops the waiting one; a late trade or tax dialog gives the focus back to its button; a delete
+  drops a dialog asked for before or after its confirm. Seen red by
+  `usePreloadWhenIdle(…, false)`, a static import of `AssetDialog`, the page's drop removed or applied to the tab
+  already shown, `returnFocusTo` removed from Movements, trade or tax, and the tile's `onDeleteAsset` after the delete removed (the call at the confirm is held by `__tests__/strumentiTile.test.tsx`).
 - **Only four lazy surfaces are held against a placeholder that moves**: Analisi's Sankey (`layout-shift` 0
   and equal heights) and Rendimenti's Dettaglio (no placeholder ever shown), both in `e2e/bundle.lazy.spec.ts`
   (2026-09-30); Cashflow's Dividendi at 390 and Divisione at 390 and 1440 (2026-10-06, `e2e/lazyTabLanding.ts`, run

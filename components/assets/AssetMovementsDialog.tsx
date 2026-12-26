@@ -71,9 +71,11 @@ interface AssetMovementsDialogProps {
   open: boolean;
   onClose: () => void;
   asset: Asset;
+  /** Where the focus goes back at close; see `ResponsiveModal`. */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
 }
 
-export function AssetMovementsDialog({ open, onClose, asset }: AssetMovementsDialogProps) {
+export function AssetMovementsDialog({ open, onClose, asset, returnFocusTo }: AssetMovementsDialogProps) {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
 
@@ -180,6 +182,7 @@ export function AssetMovementsDialog({ open, onClose, asset }: AssetMovementsDia
   return (
     <>
       <ResponsiveModal
+        returnFocusTo={returnFocusTo}
         open={open}
         onClose={onClose}
         eyebrow={`Registro operazioni · ${asset.ticker ? getAssetDisplayTicker(asset) : asset.name}`}

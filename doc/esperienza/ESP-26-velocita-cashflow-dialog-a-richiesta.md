@@ -5,6 +5,12 @@
 > point 2 (Velocità), move 3 «load only when needed». The «before» is the photograph
 > `perf/misure/2026-12-05-a17ae44d/` (`budget.txt`, `tempi-4g-lento.json`).
 
+> **One `import()` target per page** (2026-12-25, AGENTS.md § Dynamic Imports and Module Hygiene): the code of § 4 below gives each
+> dialog its own `import()`; write ONE `export … from` module instead and import from it, or other routes grow by
+> 0,8–2,8 KB gz (measured on Patrimonio; Cashflow reads 806,6 of its 807). While the code is on its way the page stays pressable: the latest press wins, a tab switch drops
+> what is waiting, and a row's delete drops that row's own, at the confirm and again once deleted (`dropDialogsOf` in
+> `app/dashboard/assets/page.tsx`).
+
 ## 1. The problem today (evidence on the code)
 
 - **Tracciamento, the default tab, carries three dialogs in the page's first load.**

@@ -269,6 +269,8 @@ interface StrumentiTileProps {
   onRegisterTrade: (asset: Asset) => void;
   onMovements: (asset: Asset) => void;
   onCalculateTaxes: (asset: Asset) => void;
+  /** Called at the confirm and again once deleted: its dialog still on its way is dropped, and once deleted one already open closes too. */
+  onDeleteAsset: (assetId: string) => void;
   /**
    * The row below `desktop:` (`useMobileSections().collapse(id)`); `undefined` at 1440, where the
    * tile keeps the anchor `#strumenti` the hero's count links to.
@@ -313,6 +315,7 @@ export function StrumentiTile({
   onRegisterTrade,
   onMovements,
   onCalculateTaxes,
+  onDeleteAsset,
   collapse,
   asideWhenClosed,
   members = EMPTY_MEMBERS,
@@ -389,8 +392,11 @@ export function StrumentiTile({
   const handleDelete = useCallback(
     async (assetId: string) => {
       if (!ownerId) return;
+      onDeleteAsset(assetId);
       try {
         await deleteAssetMutation.mutateAsync(assetId);
+        // The row stays pressable while the DELETE is out: a dialog asked for meanwhile goes too.
+        onDeleteAsset(assetId);
         toast.success('Asset eliminato');
       } catch (error) {
         // The server's 409 (a trade created since the ledger was read): the same sentence as the button's.
@@ -403,7 +409,7 @@ export function StrumentiTile({
         toast.error(describeWriteError(error));
       }
     },
-    [ownerId, deleteAssetMutation, assets],
+    [ownerId, deleteAssetMutation, assets, onDeleteAsset],
   );
 
   const toggleShowArchived = () => {

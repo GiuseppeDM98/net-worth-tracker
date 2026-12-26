@@ -10,7 +10,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Asset } from '@/types/assets';
 
-const { layout, deleteMutate, toastMock } = vi.hoisted(() => ({
+const { layout, deleteMutate, deleted, toastMock } = vi.hoisted(() => ({
+  deleted: vi.fn(),
   layout: { compact: false },
   deleteMutate: vi.fn(),
   toastMock: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -63,6 +64,7 @@ function chipOf(asset: Asset, tradedAssetIds: ReadonlySet<string> | null): strin
         onRegisterTrade={() => {}}
         onMovements={() => {}}
         onCalculateTaxes={() => {}}
+        onDeleteAsset={() => {}}
         tradedAssetIds={tradedAssetIds}
       />
     </QueryClientProvider>,
@@ -134,6 +136,7 @@ function renderTile(assets: Asset[], overrides: Partial<React.ComponentProps<typ
         onRegisterTrade={() => {}}
         onMovements={() => {}}
         onCalculateTaxes={() => {}}
+        onDeleteAsset={deleted}
         tradedAssetIds={new Set(footprints.keys())}
         ledgerFootprints={footprints}
         {...overrides}
@@ -153,6 +156,7 @@ describe.each([
     toastMock.info.mockClear();
     toastMock.error.mockClear();
     deleteMutate.mockReset();
+    deleted.mockReset();
   });
 
   // R1 / R3
@@ -257,6 +261,20 @@ describe.each([
 
     await waitFor(() => expect(toastMock.info).toHaveBeenCalledWith(describeDeleteRefusal('ETF Alfa', 2)));
     expect(toastMock.error).not.toHaveBeenCalled();
+    // Refused: told at the confirm only, nothing was deleted.
+    expect(deleted.mock.calls).toEqual([['etf-a']]);
+  });
+
+  it('tells the page which instrument at the confirm, and again once it is deleted', async () => {
+    deleteMutate.mockResolvedValue(undefined);
+    renderTile([held], { ledgerFootprints: null });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina ETF Alfa' }));
+    fireEvent.click(screen.getByLabelText('Premi di nuovo per eliminare ETF Alfa'));
+    expect(deleted).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(deleted).toHaveBeenCalledTimes(2));
+    expect(deleted.mock.calls[1]).toEqual(deleted.mock.calls[0]);
   });
 
   // R6

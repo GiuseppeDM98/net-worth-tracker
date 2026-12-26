@@ -11,6 +11,8 @@
  *   From 640px the Flusso draws the Sankey, so its chunk (`@nivo/sankey`, d3-sankey) DOES arrive — the
  *   positive anchor of `bundle.lazy.mobile.spec.ts`, where it must not — and the chart replaces its
  *   placeholder without moving anything: the placeholder is the plot's own height.
+ * - Patrimonio: its dialogs are not in the page's first JavaScript but arrive while it is idle; one asked for
+ *   before its chunk has landed opens when it does, once, with the focus inside.
  *
  * Chunks are recognised by a string their module carries (`chunkProbe.ts`), on `next dev` (an area
  * run) and on the production build (the whole run, since 2026-11-16) alike: these tests prove the
@@ -19,8 +21,11 @@
  * rendimenti.md and cashflow-analisi.md say how).
  */
 import { test, expect } from '@playwright/test';
-import { FLUSSO_TILE_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { ASSET_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
 import { afterIdle } from './atRest';
+import { pointAdminAtEmulator } from './emulator';
+
+pointAdminAtEmulator();
 
 test('Storico downloads the PDF engine when «Esporta PDF» is pressed, not with the page', async ({ page }) => {
   test.setTimeout(150_000); // the engine's first compile in `next dev` is the long wait below
@@ -133,3 +138,148 @@ test('Analisi at 1440 downloads the Sankey and draws it in the box its placehold
   const chartBox = await chart.boundingBox();
   expect(Math.abs((chartBox?.height ?? 0) - (placeholderBox?.height ?? -1))).toBeLessThan(1);
 });
+
+test('Patrimonio keeps its dialogs out of its first JavaScript, preloads them while idle and opens one asked for early', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  const assetDialog = probeChunks(page, ASSET_DIALOG_SIGNATURE);
+  const transactionDialog = probeChunks(page, TRANSACTION_DIALOG_SIGNATURE);
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      (window as unknown as { __initialScripts: string[] }).__initialScripts = [...document.scripts].map((script) => script.src).filter(Boolean);
+    });
+  });
+  await page.goto('/dashboard/assets', { waitUntil: 'load' });
+  await expect(page.getByRole('region', { name: 'Verdetto del portafoglio' })).toBeVisible({ timeout: 60_000 });
+
+  // Nothing pressed, and both dialogs' code arrives anyway (the idle preload), outside the first JavaScript.
+  await expect.poll(async () => (await assetDialog.matching()).length, { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await transactionDialog.matching()).length, { timeout: 60_000 }).toBeGreaterThan(0);
+  const initial = await page.evaluate(() => (window as unknown as { __initialScripts: string[] }).__initialScripts ?? []);
+  expect(initial.length).toBeGreaterThan(0);
+  expect((await assetDialog.matching()).filter((url) => initial.includes(url))).toEqual([]);
+  expect((await transactionDialog.matching()).filter((url) => initial.includes(url))).toEqual([]);
+
+  // A second page, the chunk held back: the button is pressed before the code is there.
+  const early = await context.newPage();
+  const held = await holdChunks(early, ASSET_DIALOG_SIGNATURE);
+  // Not `load`: a held chunk requested before it would keep it from firing.
+  await early.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+  await expect(early.getByRole('region', { name: 'Verdetto del portafoglio' })).toBeVisible({ timeout: 60_000 });
+  await early.getByRole('button', { name: 'Aggiungi asset' }).click();
+  await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect(early.getByRole('dialog')).toHaveCount(0);
+  held.release();
+
+  const dialog = early.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Che cosa vuoi aggiungere?' })).toBeVisible({ timeout: 90_000 });
+  await expect(dialog.getByText('Patrimonio · Passo 1 di 2')).toBeVisible();
+  await expect(dialog).toHaveCount(1);
+  await expect.poll(() => early.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+});
+
+test('Patrimonio keeps one dialog when two are asked for before the code lands, and gives the focus back to the last button', async ({ page }) => {
+  test.setTimeout(150_000);
+  const held = await holdChunks(page, ASSET_DIALOG_SIGNATURE);
+  await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('region', { name: 'Verdetto del portafoglio' })).toBeVisible({ timeout: 60_000 });
+  const movements = page.getByRole('button', { name: 'Movimenti di Vanguard FTSE All-World' });
+  const add = page.getByRole('button', { name: 'Aggiungi asset' });
+
+  // The second press wins: nothing covers the page while the code is on its way.
+  await add.click();
+  await movements.click();
+  await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The tab already shown changes nothing: the dialog asked for is still coming.
+  await page.getByRole('tab', { name: 'Posizioni' }).click();
+  // The focus moves elsewhere before the dialog is there.
+  await add.focus();
+  held.release();
+
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Movimenti' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  await expect(movements).toBeFocused();
+});
+
+test('Patrimonio drops a dialog still on its way when the tab is switched', async ({ page }) => {
+  test.setTimeout(150_000);
+  const chunk = probeChunks(page, ASSET_DIALOG_SIGNATURE);
+  const held = await holdChunks(page, ASSET_DIALOG_SIGNATURE);
+  await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('region', { name: 'Verdetto del portafoglio' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Movimenti di Vanguard FTSE All-World' }).click();
+  await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+  await page.getByRole('tab', { name: 'Andamento' }).click();
+  held.release();
+  // The code has landed and been evaluated: a dialog still asked for would be on screen by now.
+  await expect.poll(async () => (await chunk.matching()).length, { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect.poll(() => chunk.pending(), { timeout: 30_000 }).toBe(0);
+  await afterIdle(page);
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+});
+
+for (const [button, heading] of [
+  ['Registra operazione su', 'Registra operazione'],
+  ['Calcola plusvalenze di', 'Quanto costa vendere'],
+] as const) {
+  test(`Patrimonio gives the focus back to «${button}» when its dialog landed late`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const held = await holdChunks(page, ASSET_DIALOG_SIGNATURE);
+    await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('region', { name: 'Verdetto del portafoglio' })).toBeVisible({ timeout: 60_000 });
+    const opener = page.getByRole('button', { name: `${button} Vanguard FTSE All-World` });
+    await opener.click();
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Aggiungi asset' }).focus();
+    held.release();
+    await expect(page.getByRole('dialog', { name: new RegExp(heading, 'i') })).toBeVisible({ timeout: 90_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+}
+
+for (const [when, pressedAfterConfirm] of [['before', false], ['after', true]] as const) {
+test(`Patrimonio drops a dialog asked for ${when} the confirm when an instrument is deleted`, async ({ page }) => {
+  test.setTimeout(150_000);
+  const { initializeApp, getApps } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const db = getFirestore(getApps()[0] ?? initializeApp({ projectId: process.env.GCLOUD_PROJECT }));
+  const ref = db.collection('assets').doc('e2e-lazy-ornitorinco');
+  const now = new Date();
+  // Never bought, so its trash deletes it; removed again in `finally`.
+  await ref.set({
+    userId: 'test-user-1', ticker: 'ORNL', name: 'Ornitorinco', type: 'etf', assetClass: 'equity', currency: 'EUR',
+    quantity: 0, currentPrice: 100, isLiquid: true, autoUpdatePrice: false, createdEmpty: true,
+    allocationRole: 'tradable', createdAt: now, updatedAt: now, lastPriceUpdate: now,
+  });
+  try {
+    const chunk = probeChunks(page, ASSET_DIALOG_SIGNATURE);
+    const held = await holdChunks(page, ASSET_DIALOG_SIGNATURE);
+    await page.goto('/dashboard/assets', { waitUntil: 'domcontentloaded' });
+    const row = page.getByRole('table').getByRole('row').filter({ hasText: 'Ornitorinco' });
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    // The DELETE is held so that a press can land between the confirm and its answer.
+    let answer = () => {};
+    const released = new Promise<void>((resolve) => { answer = resolve; });
+    await page.route('**/api/assets/e2e-lazy-ornitorinco', async (route) => { await released; await route.continue(); });
+    const edit = row.getByRole('button', { name: 'Modifica Ornitorinco' });
+    if (!pressedAfterConfirm) await edit.click();
+    await row.getByRole('button', { name: 'Elimina Ornitorinco' }).click();
+    await row.getByRole('button', { name: /^Premi di nuovo per eliminare Ornitorinco/ }).click();
+    if (pressedAfterConfirm) await edit.click();
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    answer();
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
+    held.release();
+    await expect.poll(async () => (await chunk.matching()).length, { timeout: 90_000 }).toBeGreaterThan(0);
+    await expect.poll(() => chunk.pending(), { timeout: 30_000 }).toBe(0);
+    await afterIdle(page);
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  } finally {
+    await ref.delete();
+  }
+});
+}
