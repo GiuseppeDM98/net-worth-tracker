@@ -94,21 +94,24 @@ export function AssistantModals({
           tone: 'neutral',
         }}
       >
-        <AssistantThreadList
-          threads={threads}
-          loadingThreads={loadingThreads}
-          hasMoreThreads={hasMoreThreads}
-          loadingMoreThreads={loadingMoreThreads}
-          onLoadMore={onLoadMoreThreads}
-          selectedThreadId={selectedThreadId}
-          isStreaming={isStreaming}
-          isDeletingId={isDeletingId}
-          onSelect={(thread) => {
-            onSelectThread(thread);
-            onThreadsOpenChange(false);
-          }}
-          onDelete={onDeleteThread}
-        />
+        {/* No conversation: the reading line says it all, and the modal draws no body. */}
+        {threads.length === 0 && !loadingThreads ? null : (
+          <AssistantThreadList
+            threads={threads}
+            loadingThreads={loadingThreads}
+            hasMoreThreads={hasMoreThreads}
+            loadingMoreThreads={loadingMoreThreads}
+            onLoadMore={onLoadMoreThreads}
+            selectedThreadId={selectedThreadId}
+            isStreaming={isStreaming}
+            isDeletingId={isDeletingId}
+            onSelect={(thread) => {
+              onSelectThread(thread);
+              onThreadsOpenChange(false);
+            }}
+            onDelete={onDeleteThread}
+          />
+        )}
       </ResponsiveModal>
 
       {ownerId && (

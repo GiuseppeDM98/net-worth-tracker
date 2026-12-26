@@ -73,6 +73,13 @@ describe.each([
   { label: 'the Drawer (phone)', matches: true },
   { label: 'the Dialog (from 769px)', matches: false },
 ])('ResponsiveModal — $label', ({ matches }) => {
+  it('draws no body, and no rule under the header, when it has no children', () => {
+    stubMatchMedia(matches);
+    render(<ResponsiveModal open onClose={() => {}} title="Vuota">{null}</ResponsiveModal>);
+    const header = titleOf().closest('[data-slot$="header"]')!;
+    expect(header.className.split(' ')).not.toContain('border-b');
+    expect(header.parentElement!.querySelector('.overflow-y-auto')).toBeNull();
+  });
   it('should carry the costume scope when opened inside it', () => {
     stubMatchMedia(matches);
     render(<CostumeScope>{modal}</CostumeScope>);

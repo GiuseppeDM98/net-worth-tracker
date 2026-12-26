@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import {
   filterExpensesByTime,
   DEFAULT_CASHFLOW_HISTORY_START_YEAR,
+  getTimeFilterLabel,
 } from '@/lib/utils/pdfTimeFilters';
 
 function makeExpense(year: number, month: number) {
@@ -45,5 +46,15 @@ describe('filterExpensesByTime', () => {
 
     expect(yearly).toEqual([makeExpense(2024, 3)]);
     expect(monthly).toEqual([makeExpense(2024, 3)]);
+  });
+});
+
+describe('getTimeFilterLabel', () => {
+  const validation = { currentYear: 2030, currentMonth: 3 } as Parameters<typeof getTimeFilterLabel>[1];
+
+  it('names each period in Italian', () => {
+    expect(getTimeFilterLabel('total', validation)).toBe('Tutto lo storico');
+    expect(getTimeFilterLabel('yearly', validation)).toBe('Anno (2030)');
+    expect(getTimeFilterLabel('monthly', validation)).toBe('Mese (3/2030)');
   });
 });

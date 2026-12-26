@@ -30,6 +30,20 @@ test.afterAll(async () => {
   await removeFixture();
 });
 
+// The pill's room is the layout's (the padding of `main`): a second offset on the composer covered the last suggestion.
+test('at rest the composer covers no suggestion', async ({ page }) => {
+  test.setTimeout(90_000);
+  await installFakeStream(page, () => 'Non serve.');
+  await openAssistant(page);
+  const last = page.getByRole('list', { name: 'Domande suggerite' }).getByRole('button').last();
+  await expect(last).toBeVisible({ timeout: 60_000 });
+  // The composer's own box, its top border included: the field sits 13px below it.
+  const composer = page.locator('textarea').first().locator('xpath=ancestor::*[contains(@class,"border-t")][1]');
+  await expect(composer).toBeVisible();
+  const [suggestion, field] = [(await last.boundingBox())!, (await composer.boundingBox())!];
+  expect(suggestion.y + suggestion.height).toBeLessThanOrEqual(field.y);
+});
+
 test('E6 — two 44px header targets, «⋯» as a bottom sheet, «cambia» a 44px target, nothing overflows', async ({ page }) => {
   test.setTimeout(120_000);
   await installFakeStream(page, () => ({ text: 'Ottobre è andato bene: hai risparmiato più del solito.', reading: OCTOBER_READING }));

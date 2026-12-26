@@ -200,7 +200,7 @@ export function AssistantConversazioneTile({
       )}
       {/* Anchor for auto-scroll to latest message; its scroll margin clears the sticky composer
           (and, on a phone in portrait, the bottom pill) when the page brings it into view. */}
-      <div ref={conversationEndRef} className="scroll-mb-36 max-desktop:portrait:scroll-mb-56" />
+      <div ref={conversationEndRef} className="scroll-mb-36 max-desktop:portrait:scroll-mb-46" />
     </Tile>
   );
 }

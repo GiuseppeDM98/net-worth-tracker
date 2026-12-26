@@ -231,11 +231,11 @@ export function getTimeFilterTooltip(
   validation: TimeFilterValidation
 ): string | undefined {
   if (timeFilter === 'monthly' && !validation.hasMonthlyData) {
-    return 'Nessuno snapshot disponibile per export mensile';
+    return 'Nessuno snapshot disponibile per il report del mese';
   }
 
   if (timeFilter === 'yearly' && !validation.hasYearlyData) {
-    return 'Dati insufficienti per export annuale (minimo 2 snapshot in un anno)';
+    return 'Dati insufficienti per il report dell’anno (minimo 2 snapshot in un anno)';
   }
 
   return undefined;
@@ -261,15 +261,15 @@ export function getTimeFilterLabel(
 ): string {
   switch (timeFilter) {
     case 'total':
-      return 'Export Totale';
+      return 'Tutto lo storico';
     case 'yearly':
-      return `Export Annuale (${selectedYear ?? validation.currentYear})`;
+      return `Anno (${selectedYear ?? validation.currentYear})`;
     case 'monthly': {
       const m = selectedMonth ?? validation.currentMonth;
       const y = selectedYear ?? validation.currentYear;
-      return `Export Mensile (${m}/${y})`;
+      return `Mese (${m}/${y})`;
     }
     default:
-      return 'Export Totale';
+      return 'Tutto lo storico';
   }
 }

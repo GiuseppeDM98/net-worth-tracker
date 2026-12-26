@@ -213,7 +213,7 @@ export function ResponsiveModal({
       // leaving the footer buttons stuck away from the bottom edge.
       <Drawer open={open} onOpenChange={(v) => !v && onClose()} dismissible={dismissible} noBodyStyles repositionInputs={false}>
         <DrawerContent onEscapeKeyDown={refuseEscapeWhileArmed} onCloseAutoFocus={handleCloseAutoFocus} {...costumeScopeProps}>
-          <DrawerHeader className="border-b px-4 pb-3 pt-2 text-left">
+          <DrawerHeader className={cn('px-4 pb-3 pt-2 text-left', children && 'border-b')}>
             {eyebrow && <p className={TILE_EYEBROW_CLASS}><HeadingText text={eyebrow} /></p>}
             <DrawerTitle className="costume-title text-[20px] font-semibold leading-[1.25] tracking-[-0.01em]">
               {typeof title === 'string' ? <HeadingText text={title} /> : title}
@@ -227,7 +227,7 @@ export function ResponsiveModal({
             )}
           </DrawerHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+          {children ? <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div> : null}
 
           {(footer || footerNote) && (
             <DrawerFooter>
@@ -258,7 +258,7 @@ export function ResponsiveModal({
       >
         {/* pr-14 clears the close button, which sits at top-4 right-4 in a 36px box. The
             hairline exists because the body scrolls under it: it is a scroll edge, not a rule. */}
-        <DialogHeader className="shrink-0 gap-1.5 border-b px-6 pb-4 pr-14 pt-6 text-left">
+        <DialogHeader className={cn('shrink-0 gap-1.5 px-6 pb-4 pr-14 pt-6 text-left', children && 'border-b')}>
           {eyebrow && <p className={TILE_EYEBROW_CLASS}><HeadingText text={eyebrow} /></p>}
           <DialogTitle className="costume-title text-[20px] font-semibold leading-[1.25] tracking-[-0.01em]">
             {typeof title === 'string' ? <HeadingText text={title} /> : title}
@@ -272,7 +272,7 @@ export function ResponsiveModal({
           )}
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {children ? <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div> : null}
 
         {(footer || footerNote) && (
           <div className="flex shrink-0 items-center gap-3 border-t px-6 pb-6 pt-4">

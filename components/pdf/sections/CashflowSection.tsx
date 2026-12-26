@@ -96,7 +96,7 @@ export function CashflowSection({ data, reportScope }: CashflowSectionProps) {
         <PDFMetrics items={metrics} />
         {data.historyFloorYear !== null ? (
           <PDFNote>
-            Il report Totale parte da {data.historyFloorYear}, l’anno da cui il tuo storico di cashflow è considerato
+            Il report su tutto lo storico parte da {data.historyFloorYear}, l’anno da cui il tuo storico di cashflow è considerato
             attendibile: le registrazioni precedenti non entrano in questa sezione. Patrimonio, Storico, Rendimenti e
             FIRE non hanno questo pavimento.
           </PDFNote>

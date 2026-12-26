@@ -803,7 +803,7 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
                 />
 
                 {/* Sticky composer — stays at the bottom of the viewport as the conversation grows. */}
-                <div className="sticky bottom-0 z-10 max-desktop:portrait:bottom-20">
+                <div className="sticky bottom-0 z-10">
                   <AssistantComposer
                     draft={draft}
                     onChange={setDraft}

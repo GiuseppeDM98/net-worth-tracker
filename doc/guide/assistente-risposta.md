@@ -63,7 +63,7 @@
   SENDS (the count of user messages, never the whole count, which changes when the buffer gives way to the saved
   thread) or opening a thread starts it again; every automatic scroll, the one after `done` included, waits on it
   (the owner's second report: the start and the end of the stream still pulled the page down). The scroll is
-  `block: 'nearest'` on the end anchor, whose `scroll-mb-36` (`scroll-mb-56` on a phone in portrait) clears the
+  `block: 'nearest'` on the end anchor, whose `scroll-mb-36` (`scroll-mb-46` on a phone in portrait) clears the
   sticky composer. E2E `e2e/assistant.chat.spec.ts` › E8 (a slow stream faked in the page) and E9 (a scroll up as
   the stream starts holds through `done`).
 - **A new conversation reads its saved thread while the answer streams** (the id arrives with `meta`): the tile's

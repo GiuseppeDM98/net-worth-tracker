@@ -297,7 +297,8 @@ in doc/guide/assistente-contesto.md (split on 2026-12-17).
 - **Layout**: `PageContainer` (1920, its only width); the verdict alone above the grid (`RegistraContestoTile` in the companion after a registration);
   the grid is `desktop:grid-cols-[2fr_1fr] desktop:items-start`, the companion `desktop:sticky desktop:top-5 desktop:self-start`
   (sticky needs self-start, AGENTS.md § Tailwind Breakpoints) and it renders AFTER the composer on a phone; the composer stays
-  `sticky bottom-0 max-desktop:portrait:bottom-20` inside the left column. The pill's strip bleeds `max-desktop:-mx-4
+  `sticky bottom-0` inside the left column (no offset for the pill: the layout's `main` already pads for it, and a
+  second one put the composer over the fourth suggestion at 390). The pill's strip bleeds `max-desktop:-mx-4
   max-desktop:px-4` (the page padding) and its tabs are 44px there. `TileGridSkeleton` with `cells={[]}` is the verdict's
   placeholder while a bundle loads.
 - **A generated sub-tile's fill is the costume's** (2026-11-23): the question block and the two proposal cards paint

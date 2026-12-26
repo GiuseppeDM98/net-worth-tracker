@@ -20,7 +20,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
-import { HEADLINE, plantMonthNote } from './storicoMonthNote';
+import { HEADLINE, plantMonthNote, plantOlderSnapshots } from './storicoMonthNote';
 
 const TILE = 'section[aria-label="Valore per strumento"]';
 
@@ -107,6 +107,44 @@ test('da tastiera: il primo Tab salta al contenuto e gli strumenti sono UN solo 
   await page.keyboard.press('Tab');
   // Tab LEAVES the list: the next stop is not another instrument.
   expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-roving-item'))).toBe(false);
+});
+
+// The list is absolute inside the modal's scrolling body: without room for it, it was cut under the footer.
+test.describe('«Annota un mese» on a full list', () => {
+  let planted: Awaited<ReturnType<typeof plantOlderSnapshots>>;
+  test.beforeAll(async () => {
+    planted = await plantOlderSnapshots();
+  });
+  test.afterAll(async () => {
+    await planted.remove();
+  });
+
+  test('«Annota un mese» mostra l’elenco dei mesi per intero sopra i suoi pulsanti', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/dashboard/history');
+    await page.getByRole('button', { name: /aggiungi una nota$/ }).filter({ visible: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Annota un mese' });
+    await dialog.getByPlaceholder('Es. marzo 2024').click();
+    const first = dialog.getByRole('button', { name: / - / }).first();
+    await expect(first).toBeVisible();
+    // The whole list, not its first row: the cut was at its bottom. Its box is the scroller around the rows.
+    const list = first.locator('xpath=ancestor::*[contains(@class,"max-h-60")][1]');
+    // The modal's body is what clips the list: its bottom edge, not the footer's buttons further down.
+    const body = list.locator('xpath=ancestor::*[contains(@class,"overflow-y-auto")][1]');
+    const hidden = () =>
+      expect.poll(async () => {
+        const [box, clip] = [(await list.boundingBox())!, (await body.boundingBox())!];
+        return Math.round(box.y + box.height - (clip.y + clip.height));
+      });
+    await hidden().toBeLessThanOrEqual(0);
+
+    // With a month already picked the note's fields are there, and the list must still open whole.
+    await first.click();
+    await expect(dialog.getByRole('textbox').nth(1)).toBeVisible();
+    await dialog.getByRole('textbox').first().click();
+    await expect(first).toBeVisible();
+    await hidden().toBeLessThanOrEqual(0);
+  });
 });
 
 test('ogni tessera è un heading sotto il verdetto', async ({ page }) => {

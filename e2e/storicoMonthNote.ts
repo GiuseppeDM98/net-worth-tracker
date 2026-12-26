@@ -50,3 +50,14 @@ export async function plantMonthNote({ withUserNote = false } = {}) {
     },
   };
 }
+
+/** Eight older invented months, so a list of months is as tall as it can be: the base account holds two. */
+export async function plantOlderSnapshots() {
+  const refs = Array.from({ length: 8 }, (_, i) => db().doc(`monthly-snapshots/${UID}-2019-${i + 1}`));
+  await Promise.all(
+    refs.map((ref, i) =>
+      ref.set({ userId: UID, year: 2019, month: i + 1, totalNetWorth: 1000, liquidNetWorth: 1000, illiquidNetWorth: 0, byAssetClass: {}, byAsset: [], assetAllocation: {}, createdAt: new Date(2019, i, 28, 12) }),
+    ),
+  );
+  return { remove: async () => void (await Promise.all(refs.map((ref) => ref.delete()))) };
+}

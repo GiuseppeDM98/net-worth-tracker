@@ -20,7 +20,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## Dialog e form trasversali
 - **A modal is a tile lifted off the page** (DESIGN.md → The Modal-Is-A-Tile Rule): eyebrow · title 20px · reading ·
-  body · footer. `ResponsiveModal` owns the whole shell, so a caller passes content and never chrome — and never
+  body · footer. With no children it draws no body (no empty band under the reading; 2026-12-26). `ResponsiveModal` owns the whole shell, so a caller passes content and never chrome — and never
   branches on `useMediaQuery` to order two buttons: the footer is `justify-end` on a dialog and `flex-col-reverse` at
   `h-11` on a drawer, so writing «Annulla» then the primary in DOM order puts the primary on TOP on a phone.
 - **The costume follows a portal** (2026-11-22): the dialog, alert, drawer and sheet primitives carry
