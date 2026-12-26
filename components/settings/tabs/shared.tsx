@@ -40,6 +40,8 @@ interface SettingsTabPanelProps {
   /** The panel's accessible name — the label of its tab. */
   label: string;
   children: React.ReactNode;
+  /** False for the stand-in of a panel whose code is on the way. */
+  focusable?: boolean;
 }
 
 /**
@@ -47,7 +49,7 @@ interface SettingsTabPanelProps {
  * tab lays its tiles on. Radix names a Content after ITS trigger; the page's triggers are plain
  * buttons, so the generated reference points at nothing — the name is the label.
  */
-export function SettingsTabPanel({ tab, label, children }: SettingsTabPanelProps) {
+export function SettingsTabPanel({ tab, label, children, focusable = true }: SettingsTabPanelProps) {
   return (
     <TabsContent
       value={tab}
@@ -55,6 +57,8 @@ export function SettingsTabPanel({ tab, label, children }: SettingsTabPanelProps
       aria-label={label}
       aria-labelledby={undefined}
       className="mt-4"
+      // Spread, never `tabIndex={undefined}`: that would take away the one Radix sets.
+      {...(!focusable && { tabIndex: -1 })}
     >
       <div className="grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-12">{children}</div>
     </TabsContent>

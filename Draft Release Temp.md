@@ -115,6 +115,7 @@
 
 ## 🔧 Improvements
 
+- **Impostazioni — si apre prima** — Improved the first load of Impostazioni on a slow connection: the other tabs are downloaded in the background, and a tab whose download failed comes back with a second tap (on Cashflow too).
 - **Cashflow — apertura più veloce** — Improved the first load of Cashflow: the forms of a movement download when they are needed.
 - **Patrimonio — si apre prima** — Improved Patrimonio on a slow connection: the page shows its figures sooner, and its forms are downloaded in the background.
 - **Accesso and Registrazione — on screen at once** — Improved the two pages: the form shows as soon as the page is read, about two seconds sooner on a slow phone line. What you type before it is ready is kept, and the buttons switch on once it is.

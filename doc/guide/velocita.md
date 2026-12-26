@@ -56,7 +56,7 @@ dipende): landing, `/login`, `/register` e Panoramica si aprono senza, chi ne ha
 § Le sessioni della velocità. Le altre pagine leggono Firestore e lo caricano come prima.
 **Misurati il 2026-12-05** (`perf/misure/2026-12-05-a17ae44d/`, `composizione.txt`): `radix-ui` è scosso bene dall'albero (5,2 KB gz su `/login`, 25–36
 sulle pagine, di circa 89 installati); `date-fns` con il locale e `date-fns-tz` pesa 12,1 (il locale 4,4);
-papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prende.
+papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prende da sola (papaparse esce dal primo caricamento di Impostazioni con la scheda Spese, 2026-12-26).
 
 - **`perf:build` fa il type-check di tutto il `tsconfig`, test compresi** (2026-11-21): un test scritto prima del codice,
   che importa un export che ancora non esiste, fa fallire la build («Failed to type check» su `__tests__/…`) e la misura
@@ -112,6 +112,7 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
   `allocationAdviceNarrative.ts`, che Allocazione carica intero, la pagina a 613,2. Vivono in
   `lib/services/effectiveTargets.ts` e `lib/utils/advicePlanNarrative.ts` (534,7 / 522,4 / 611,7). Il genitore si è
   misurato con `git stash -u` + `perf:build` sullo stesso checkout, come sopra.
+- **Prima di `rm -rf .next-perf` si ferma `perf:serve`** (2026-12-26): il server tiene aperta `.next-perf/standalone`, la cancellazione fallisce e la misura legge la build di prima.
 - **Un export solo porta dentro il modulo intero** (2026-12-15, la tessera «Primi passi»): Turbopack non scarta gli
   export inutilizzati di un modulo di frasi. `overviewSummary.ts` che importava `describePrimiPassiAside` da
   `primiPassiNarrative.ts` portava tutte le frasi del percorso nella Panoramica (+1,5 KB gz) e nell'Assistente (+1,2,
@@ -219,6 +220,7 @@ riga lo dice con i due numeri. I profili e i due accessi sono quelli del README 
 
 | Data | Sessione | Superficie e profilo | Prima → dopo (mediana di 3) | Cartella della misura |
 |---|---|---|---|---|
+| 2026-12-26 | Impostazioni carica la scheda che mostra | Impostazioni (e Panoramica, il controllo) · `4g-lento` · primo accesso | peso: /dashboard/settings 734,6 → 602,9 KB gz (tetto 736 → 615). Idratata e Auth 6625 → 5599 ms, pronta 7529 → 6558; il controllo Panoramica 3686 → 3624. Cinque `import()` per le cinque schede: con uno solo Assistente e Primi passi superavano il tetto; con cinque Hall of Fame +1,1 e Rendimenti +0,9 senza codice proprio, sotto il tetto | `perf/misure/2026-12-26-ef4b3206/` |
 | 2026-12-26 | I dialog dei movimenti di Cashflow a richiesta | Cashflow (e Panoramica, il controllo) · `4g-lento` · primo accesso | peso: /dashboard/cashflow 806,6 → 715,9 KB gz (tetto 807 → 731). Idratata e Auth 6707 → 6285 ms, pronta 10293 → 10199, JS fino a pronta 1080 → 1061 KB; il controllo Panoramica 3656 → 3693 (entro il rumore). Il limite di 5700 ms della spec, calcolato sui 6012 del 2026-12-05, è mancato: con il prefetch dei link spento la prima build della sessione leggeva 5229 contro 6206 (provato e annullato). Accettato dal proprietario | `perf/misure/2026-12-26-378bbd19/` |
 | 2026-12-25 | I cinque dialog di Patrimonio a richiesta | Patrimonio (e Panoramica, il controllo) · `4g-lento` · primo accesso | peso: /dashboard/assets 769,4 → 660,5 KB gz (tetto 773 → 674). Patrimonio idratato e Auth 6964 → 6011 ms, prima cifra 8915 → 8016, JS fino a pronta 930 → 824 KB; il controllo Panoramica 4021 → 4097 (entro il rumore), con lo stesso JS fino a pronta (247,5 → 247,6); il totale trasferito dopo è più alto perché il prefetch dei link arriva a finestra ancora aperta. La stima della spec (≈ 5000 ms) partiva da 5702, oggi il «prima» era 6964 | `perf/misure/2026-12-25-d2bb00fe/` |
 | 2026-12-25 | Accesso e Registrazione senza `framer-motion` | login · register · `4g-lento` e `desktop` · primo accesso | peso: login 308,3 → 266,6 · register 309,3 → 267,1 KB gz (tetti 315 → 272 e 316 → 273; la landing +0,8, 19 → 20 chunk, sotto il suo tetto). Login, contenuto più grande 3304 → 1416 ms (primo contenuto 956), idratata 2778 → 2589; register 3300 → 1424 e 2783 → 2596. La spec stimava −50 KB: `framer-motion` rimasto è 1,3 KB, il `MotionConfig` della radice | `perf/misure/2026-12-25-c896a375/` |
@@ -448,7 +450,7 @@ run dura di più. Lo «skeleton della pagina» non è una colonna della tabella:
 | Allocazione | 344 (4) | 106 (3) | sì → 53 ms (lo skeleton di UNA tessera, l'Esposizione) |
 | FIRE e Simulazioni | 1199 (5) | 181 (3) | sì → no |
 | Previdenza | 355 (4) | 122 (3) | sì → no |
-| Impostazioni | 398 (3) | 348 (3) | sì → sì (il documento delle impostazioni era letto con `staleTime: 0` — dal 2026-10-08 la pagina osserva `useSettings` e si semina dalla cache persistita: nessuno skeleton al reload, visto nel giro sul mirror, non rimisurato con `--revisit`) |
+| Impostazioni | 398 (3) | 348 (3) | sì → sì (il documento delle impostazioni era letto con `staleTime: 0` — dal 2026-10-08 la pagina osserva `useSettings` e si semina dalla cache persistita: nessuno skeleton di pagina al reload (dal 2026-12-26 un reload su una scheda diversa da Allocazione mostra lo skeleton nel suo pannello finché arriva il codice), visto nel giro sul mirror, non rimisurato con `--revisit`) |
 
 Quello che la tabella non dice: con il persister l'attesa dell'auth INCLUDE il ripristino (JSON di 0,3–1,5 MB dal
 mirror: `auth` 115 → 179 su Cashflow, 161 → 385 su Storico, dove il record ha sei chiavi) — un costo che PERF-06 ha
