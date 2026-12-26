@@ -17,6 +17,9 @@
  * - Patrimonio: its dialogs are not in the page's first JavaScript but arrive while it is idle; one asked for
  *   before its chunk has landed opens when it does, once, with the focus inside.
  *
+ * - Impostazioni: the five non-default tabs are not in the page's first JavaScript but arrive while it is idle
+ *   once the settings are read.
+ *
  * Chunks are recognised by a string their module carries (`chunkProbe.ts`), on `next dev` (an area
  * run) and on the production build (the whole run, since 2026-11-16) alike: these tests prove the
  * laziness of an IMPORT; the sizes are `npm run perf:budget`'s, on the build.
@@ -24,7 +27,7 @@
  * rendimenti.md and cashflow-analisi.md say how).
  */
 import { test, expect } from '@playwright/test';
-import { ASSET_DIALOG_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { ASSET_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
 import { afterIdle } from './atRest';
 import { pointAdminAtEmulator } from './emulator';
 
@@ -286,6 +289,52 @@ test(`Patrimonio drops a dialog asked for ${when} the confirm when an instrument
   }
 });
 }
+
+test('Impostazioni keeps its other tabs out of its first JavaScript and preloads them while idle', async ({ page }) => {
+  test.setTimeout(150_000);
+  const probes = [SETTINGS_SPESE_TAB_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE].map((signature) => probeChunks(page, signature));
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      (window as unknown as { __initialScripts: string[] }).__initialScripts = [...document.scripts].map((script) => script.src).filter(Boolean);
+    });
+  });
+  await page.goto('/dashboard/settings', { waitUntil: 'load' });
+  await expect(page.getByRole('region', { name: 'Target per classe', exact: true })).toBeVisible({ timeout: 60_000 });
+
+  // No tab opened, and both tabs' code arrives anyway (the idle preload), outside the first JavaScript.
+  for (const probe of probes) await expect.poll(async () => (await probe.matching()).length, { timeout: 60_000 }).toBeGreaterThan(0);
+  const initial = await page.evaluate(() => (window as unknown as { __initialScripts: string[] }).__initialScripts ?? []);
+  expect(initial.length).toBeGreaterThan(0);
+  for (const probe of probes) expect((await probe.matching()).filter((url) => initial.includes(url))).toEqual([]);
+});
+
+test('Cashflow asks for a tab\'s code again at the next press when its download failed', async ({ page }) => {
+  test.setTimeout(150_000);
+  let failing = true;
+  let refused = 0;
+  const chunks = probeChunks(page, DIVIDENDS_TAB_SIGNATURE);
+  await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (failing && body.includes(DIVIDENDS_TAB_SIGNATURE)) {
+      refused++;
+      await route.abort();
+    } else await route.fulfill({ response, body });
+  });
+  await page.goto('/dashboard/cashflow?tab=dividends', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => refused, { timeout: 90_000 }).toBeGreaterThan(0);
+  // The idle preload starts only once Tracciamento has its rows (its panel stays in the DOM, hidden): wait for
+  // them, for the idle callback and for the runtime's own retry, so that only the press can fetch the code.
+  await expect(page.locator('#cashflow-tab-panel-tracking section[aria-label="Cashflow del periodo"]')).toBeAttached({ timeout: 60_000 });
+  await afterIdle(page);
+  await expect.poll(() => chunks.pending(), { timeout: 30_000 }).toBe(0);
+  await page.waitForTimeout(2_000);
+  const tiles = page.getByRole('tabpanel', { name: 'Dividendi' }).locator('section[aria-label]');
+  await expect(tiles).toHaveCount(0);
+  failing = false;
+  await page.getByRole('tab', { name: 'Dividendi' }).filter({ visible: true }).click();
+  await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
+});
 
 /** A movement of the current month on the base account, removed by `finally`. */
 async function plantExpense(id: string, fields: Record<string, unknown> = {}) {

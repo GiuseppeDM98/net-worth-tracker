@@ -13,7 +13,8 @@
  * What this file keeps:
  *   - the read: the settings document OBSERVED through the key every page shares (`useSettings`),
  *     seeding the draft during render — from the persisted cache at once on a warm visit, from
- *     the fresh read behind it while no tab is dirty; the skeleton only for a first visit;
+ *     the fresh read behind it while no tab is dirty; the page skeleton only for a first visit
+ *     (a tab whose code is still on the way draws it inside its own panel);
  *   - the tab: which one is active, which ones were mounted (`aria-controls` only names a panel
  *     that exists), the `?tab=` canonicalised on mount only when absent or invalid;
  *   - the ONE «Salva»: `composeSettingsDocument` validates the tree as it will be written and
@@ -75,13 +76,9 @@ import { ErrorNotice } from '@/components/ui/error-notice';
 import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarrative';
 import { describeTargetProblem, describeUnsavedChanges } from '@/lib/utils/settingsNarrative';
 import { AllocazioneTab } from '@/components/settings/tabs/AllocazioneTab';
-import { AspettoTab } from '@/components/settings/tabs/AspettoTab';
-import { CondivisioneTab } from '@/components/settings/tabs/CondivisioneTab';
-import { DividendiTab } from '@/components/settings/tabs/DividendiTab';
-import { GeneraleTab } from '@/components/settings/tabs/GeneraleTab';
-import { SpeseTab } from '@/components/settings/tabs/SpeseTab';
+import { LazyAspettoTab, LazyCondivisioneTab, LazyDividendiTab, LazyGeneraleTab, LazySpeseTab, preloadSettingsTab, SETTINGS_LAZY_TABS, SettingsTabFallback } from '@/components/settings/tabs/lazySettingsTabs';
 import { runGuarded, SETTINGS_TABS_LAYOUT_ID } from '@/components/settings/tabs/shared';
-import { lazyComponent } from '@/components/ui/lazy-component';
+import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 import { cn } from '@/lib/utils';
 
@@ -151,9 +148,9 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
 
   // The settings document, OBSERVED through the key every page shares (2026-10-08). On a warm
   // visit the persisted cache hands the document at once and the form is seeded from it — no
-  // skeleton — while the fresh read lands behind, dated by «Aggiornato alle…» in the header
-  // (the owner's decision of 2026-09-29, doc/guide/impostazioni.md). The skeleton is for the first
-  // visit of the account only.
+  // page skeleton — while the fresh read lands behind, dated by «Aggiornato alle…» in the header
+  // (the owner's decision of 2026-09-29, doc/guide/impostazioni.md). The page skeleton is for the first
+  // visit of the account only; a tab other than the default draws it until its code lands.
   const settingsQuery = useSettings(ownerId);
   const settingsDocument = settingsQuery.data; // undefined = not read yet; null = no document
   const freshness = useFreshness([settingsQuery, categoriesQuery, accountsQuery]);
@@ -176,6 +173,7 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
   const handleTabChange = (value: string) => {
     setActiveTab(value as SettingsTabId);
     setMountedTabs((prev) => new Set(prev).add(value as SettingsTabId));
+    preloadSettingsTab(value as SettingsTabId);
     router.replace(`${pathname}?tab=${value}`, { scroll: false });
   };
 
@@ -217,6 +215,7 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
   // an account never read). A failed FIRST read is not a form full of defaults (below).
   const loading = settingsDocument === undefined && !settingsQuery.isError;
   const loadFailed = settingsDocument === undefined && settingsQuery.isError;
+  usePreloadWhenIdle(SETTINGS_LAZY_TABS, !loading && !loadFailed);
 
   // Re-read the categories after a write in Spese (a category created, moved, deleted, imported)
   // and «Riprova»: an invalidation of the key every reader shares, never a private re-read.
@@ -458,7 +457,8 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
         {/* Each view is a controlled view of its slice; the two without one (Condivisione,
             Aspetto) write where they act. Every panel but Allocazione mounts once opened. */}
         {mountedTabs.has('generale') && (
-          <GeneraleTab
+          <LazyGeneraleTab
+            fallback={<SettingsTabFallback tab="generale" />}
             slice={generale}
             saved={draft.saved.generale}
             onChange={setGenerale}
@@ -491,7 +491,8 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
 
         {mountedTabs.has('spese') && (
           <RowActionsHold queries={[categoriesQuery]}>
-          <SpeseTab
+          <LazySpeseTab
+            fallback={<SettingsTabFallback tab="spese" />}
             slice={spese}
             onChange={setSpese}
             ownerId={ownerId}
@@ -507,7 +508,8 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
         )}
 
         {mountedTabs.has('dividendi') && (
-          <DividendiTab
+          <LazyDividendiTab
+            fallback={<SettingsTabFallback tab="dividendi" />}
             slice={dividendi}
             onChange={setDividendi}
             ownerId={ownerId}
@@ -521,9 +523,9 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
           />
         )}
 
-        {mountedTabs.has('condivisione') && <CondivisioneTab isDemo={isDemo} />}
+        {mountedTabs.has('condivisione') && <LazyCondivisioneTab fallback={<SettingsTabFallback tab="condivisione" />} isDemo={isDemo} />}
 
-        {mountedTabs.has('aspetto') && <AspettoTab />}
+        {mountedTabs.has('aspetto') && <LazyAspettoTab fallback={<SettingsTabFallback tab="aspetto" />} />}
       </PageTabs>
 
       {/* The save state, where the thumb and the eye are: a bar that sticks to the bottom of the

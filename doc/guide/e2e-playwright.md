@@ -156,6 +156,7 @@
   drops a dialog asked for before or after its confirm. Seen red by
   `usePreloadWhenIdle(…, false)`, a static import of `AssetDialog`, the page's drop removed or applied to the tab
   already shown, `returnFocusTo` removed from Movements, trade or tax, and the tile's `onDeleteAsset` after the delete removed (the call at the confirm is held by `__tests__/strumentiTile.test.tsx`).
+- **Impostazioni's tabs** (2026-12-26, signatures `settingsSpeseTab` and `settingsGeneraleTab`): `bundle.lazy.spec.ts` holds them absent from the first JavaScript and preloaded with no press; `settings.lazy-tabs.spec.ts` holds the chunk and reads the panel `aria-controls` names (busy skeleton inside it, the tab bar still), and fails the download so that only a second press can bring the tab, as `bundle.lazy.spec.ts` does for Cashflow's Dividendi. A retry test waits for the idle preload, for zero chunks on the wire and past the runtime's own retry before pressing.
 - **Only four lazy surfaces are held against a placeholder that moves**: Analisi's Sankey (`layout-shift` 0
   and equal heights) and Rendimenti's Dettaglio (no placeholder ever shown), both in `e2e/bundle.lazy.spec.ts`
   (2026-09-30); Cashflow's Dividendi at 390 and Divisione at 390 and 1440 (2026-10-06, `e2e/lazyTabLanding.ts`, run

@@ -27,6 +27,17 @@ const PAGES: ReadonlyArray<{ page: string; dialogs: string[] }> = [
       'components/expenses/CategoryManagementDialog.tsx',
     ],
   },
+  {
+    // Not dialogs but the same rule: the five tabs that are not the page's default.
+    page: 'app/dashboard/settings/page.tsx',
+    dialogs: [
+      'components/settings/tabs/GeneraleTab.tsx',
+      'components/settings/tabs/SpeseTab.tsx',
+      'components/settings/tabs/DividendiTab.tsx',
+      'components/settings/tabs/CondivisioneTab.tsx',
+      'components/settings/tabs/AspettoTab.tsx',
+    ],
+  },
 ];
 
 describe('dialogs on demand', () => {
@@ -42,6 +53,10 @@ describe('dialogs on demand', () => {
     const tab = readFileSync('components/cashflow/ExpenseTrackingTab.tsx', 'utf8');
     for (const flag of ['expenseDialogMounted', 'seriesDialogMounted', 'linkDialogMounted']) expect(tab).toContain(`${flag} && (`);
     expect(readFileSync('components/expenses/ExpenseTable.tsx', 'utf8')).toContain('seriesDialogMounted && (');
+  });
+  // A preload started while the settings are being read competes with them.
+  it('Impostazioni preloads its tabs only once its settings are in', () => {
+    expect(readFileSync('app/dashboard/settings/page.tsx', 'utf8')).toMatch(/usePreloadWhenIdle\(SETTINGS_LAZY_TABS, !loading && !loadFailed\)/);
   });
   for (const { page, dialogs } of PAGES) {
     for (const dialog of dialogs) {

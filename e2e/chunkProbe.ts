@@ -44,6 +44,9 @@ export const CHUNK_SIGNATURES = {
   expenseDialog: { text: 'Campi rate incompleti o non validi', module: 'components/expenses/ExpenseDialog.tsx' },
   seriesDeleteDialog: { text: 'Elimina una rata o il piano', module: 'components/expenses/SeriesDeleteDialog.tsx' },
   linkSeriesDialog: { text: 'Scegli il conto che le voci future della serie scaleranno alla loro data.', module: 'components/expenses/LinkSeriesDialog.tsx' },
+  /** Impostazioni's non-default tabs, on demand since 2026-12 (components/settings/tabs/lazySettingsTabs.tsx). */
+  settingsSpeseTab: { text: 'Errore durante la riassegnazione delle spese', module: 'components/settings/tabs/SpeseTab.tsx' },
+  settingsGeneraleTab: { text: 'Email inviata ai destinatari.', module: 'components/settings/tabs/GeneraleTab.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -59,6 +62,8 @@ export const TRANSACTION_DIALOG_SIGNATURE = CHUNK_SIGNATURES.transactionDialog.t
 export const EXPENSE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.expenseDialog.text;
 export const SERIES_DELETE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.seriesDeleteDialog.text;
 export const LINK_SERIES_DIALOG_SIGNATURE = CHUNK_SIGNATURES.linkSeriesDialog.text;
+export const SETTINGS_SPESE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsSpeseTab.text;
+export const SETTINGS_GENERALE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsGeneraleTab.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 
