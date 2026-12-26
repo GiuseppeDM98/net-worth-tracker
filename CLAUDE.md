@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module); Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-25): **Accesso and Registrazione are on screen before the page hydrates, without `framer-motion`** (−42 KB gz; doc/guide/accesso-registrazione.md): their entrance is CSS `auth-rise`, and until hydration every button of the form is off while what is typed is kept. In production since 2026-12-25; owed the owner's checks (doc/esperienza/README.md row 24). Those of the installed app and of the server-side registration done. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-25.
+- Latest (2026-12-25): **Patrimonio's five dialogs load when they are needed** (−109 KB gz, first figure −0,9 s on `4g-lento`; AGENTS.md «A dialog on demand», doc/guide/patrimonio.md). Owed: develop → main. Accesso and Registrazione without `framer-motion` are in production, the owner's checks done. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-26.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

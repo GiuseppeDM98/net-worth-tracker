@@ -5,6 +5,10 @@
 > (Velocità), move 3 «load only when needed». The «before» is the photograph
 > `perf/misure/2026-12-05-a17ae44d/` (`budget.txt`).
 
+> **One `import()` target per page** (2026-12-25, AGENTS.md § Dynamic Imports and Module Hygiene): the code of § 4 below gives each
+> dialog its own `import()`; write ONE `export … from` module instead and import from it, or other routes grow by
+> 0,8–2,8 KB gz (measured on Patrimonio; Cashflow reads 806,6 of its 807). While the code is on its way the page stays pressable: the latest press wins.
+
 ## 1. The problem today (evidence on the code)
 
 Three pages mount, closed, dialogs whose code is in their first load:
@@ -27,7 +31,7 @@ Three pages mount, closed, dialogs whose code is in their first load:
 
 | Route | Today (KB gz) | Expected | Ceiling |
 | --- | --- | --- | --- |
-| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 639 → the measure + 2% after `--write` |
+| `/dashboard/hall-of-fame` | 636.5 (2026-12-21) | read on the «before» | 640 → the measure + 2% after `--write` |
 | `/dashboard/assistant` | 764.8 | ≈ 737 | 765 → ≈ 752 after `--write` |
 | `/dashboard/history` | 784.3 | lower; measured, no threshold (the split from the chart is not in the photograph) | 793 → the measure + 2% after `--write`, only if lower |
 
