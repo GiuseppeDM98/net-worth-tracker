@@ -92,6 +92,7 @@
   red chip. Which file follows which depends on the workers: the red comes and goes.
 - **A test that holds a chunk back never waits for `load`** (2026-12-25): asked for before the page has loaded, the chunk keeps `load` from
   firing (`assets.rows.mobile.spec.ts`, 120 s on `page.goto`). `domcontentloaded`, as every caller of `holdChunks`.
+- **«Cashflow keeps the movement dialogs out of its first JavaScript…»** (`bundle.lazy.spec.ts`, 2026-12-26): one «flaky» in a full run, `apiResponse.text: Response has been disposed` in `holdChunks` — probably the test ending while the body of a chunk passing through its route was still being read; the helper is not guarded yet. Green 10/10 alone.
 - **What a verification writes on the base account is a red of the next full run** (2026-12-07/08, twice in one session — NOT flakes).
   Worker 0 is the base project (`demo-net-worth`, `test-user-1`), the same `dev:emulator` shows, and
   `emulators:seed` rewrites its own documents and deletes nothing else. A fund planted on `test-user-1` turned

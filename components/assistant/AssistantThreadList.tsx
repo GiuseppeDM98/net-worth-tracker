@@ -6,7 +6,6 @@ import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { useArmedDelete } from '@/lib/hooks/useArmedDelete';
@@ -205,14 +204,8 @@ export function AssistantThreadList({
     );
   }
 
-  if (threads.length === 0) {
-    return (
-      <EmptyState
-        className="py-2"
-        message="Nessuna conversazione: il primo messaggio ne apre una."
-      />
-    );
-  }
+  // Nothing to list, and nothing to say: the modal's reading line already states it.
+  if (threads.length === 0) return null;
 
   return (
     <>

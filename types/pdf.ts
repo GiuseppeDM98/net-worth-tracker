@@ -231,7 +231,7 @@ export interface SummaryData {
  */
 export interface PerformanceData {
   metrics: PerformanceMetrics;
-  periodLabel: string;  // "YTD 2026" or "Storico Totale"
+  periodLabel: string;  // "YTD 2026" or "Tutto lo storico"
   /**
    * The measured base, in the page's own words (`describeMeasurementBase`): the report measures the
    * SAME capital as the Rendimenti page — the managed portfolio, pension funds in as flows when the

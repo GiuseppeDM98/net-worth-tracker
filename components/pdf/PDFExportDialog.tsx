@@ -35,6 +35,7 @@ import {
   getTimeFilterTooltip,
   getTimeFilterLabel,
 } from '@/lib/utils/pdfTimeFilters';
+import { PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
 import { loadPDFGenerator } from '@/components/pdf/pdfGeneratorLoader';
 
 export interface PDFExportDialogProps {
@@ -317,14 +318,14 @@ export function PDFExportDialog({
   const selectedCount = Object.values(sections).filter(Boolean).length;
 
   const sectionOptions = [
-    { key: 'portfolio' as const, label: 'Portfolio Assets', description: 'Elenco dettagliato degli asset con valori e G/P' },
-    { key: 'allocation' as const, label: 'Asset Allocation', description: 'Confronto allocazione corrente vs target' },
-    { key: 'history' as const, label: 'Storico Patrimonio', description: 'Evoluzione patrimonio e grafici storici' },
-    { key: 'cashflow' as const, label: 'Entrate e Uscite', description: 'Analisi cashflow e categorie di spesa' },
-    { key: 'performance' as const, label: 'Performance', description: 'Metriche di rendimento e rischio (ROI, CAGR, TWR, Sharpe, Drawdown, YOC)' },
-    { key: 'fire' as const, label: 'FIRE Calculator', description: 'Metriche FIRE e progresso verso indipendenza finanziaria' },
-    { key: 'summary' as const, label: 'Riepilogo', description: 'Panoramica key metrics e metadata report' },
-  ];
+    { key: 'portfolio' as const, description: 'Elenco dettagliato degli asset con valori e G/P' },
+    { key: 'allocation' as const, description: 'Allocazione di oggi a confronto con i target' },
+    { key: 'history' as const, description: 'Evoluzione del patrimonio e grafici storici' },
+    { key: 'cashflow' as const, description: 'Entrate, spese e categorie' },
+    { key: 'performance' as const, description: 'Misure di rendimento e rischio (ROI, CAGR, TWR, Sharpe, Drawdown, YOC)' },
+    { key: 'fire' as const, description: 'Misure FIRE e progresso verso l’indipendenza finanziaria' },
+    { key: 'summary' as const, description: 'Le cifre principali e i dati del report' },
+  ].map((section) => ({ ...section, label: PDF_SECTION_TITLES[section.key] }));
 
   return (
     <ResponsiveModal
@@ -336,7 +337,7 @@ export function PDFExportDialog({
       reading={
         selectedCount === 0
           ? 'Scegli almeno una sezione: senza, il report non avrebbe nulla da stampare.'
-          : `${selectedCount === 1 ? 'Una sezione' : `${selectedCount} sezioni`} nel report, sul periodo che scegli qui sopra.`
+          : `${selectedCount === 1 ? 'Una sezione' : `${selectedCount} sezioni`} nel report, sul periodo che scegli qui sotto.`
       }
       width="md"
       footer={
@@ -360,13 +361,13 @@ export function PDFExportDialog({
         <div className="space-y-4">
           {/* Time filter radio group */}
           <div className="space-y-2 pb-4 border-b">
-            <label className="text-sm font-medium">Periodo di Export</label>
+            <label className="text-sm font-medium">Periodo del report</label>
             <TooltipProvider>
               <RadioGroup
                 value={timeFilter}
                 onValueChange={(value) => handleTimeFilterChange(value as TimeFilter)}
               >
-                {/* Export Totale */}
+                {/* Whole history */}
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="total" id="filter-total" disabled={loading} />
                   <label htmlFor="filter-total" className="text-sm cursor-pointer">
@@ -374,7 +375,7 @@ export function PDFExportDialog({
                   </label>
                 </div>
 
-                {/* Export Annuale — with year selector */}
+                {/* One year — with year selector */}
                 <div>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -421,7 +422,7 @@ export function PDFExportDialog({
                   )}
                 </div>
 
-                {/* Export Mensile — with month + year selectors */}
+                {/* One month — with month + year selectors */}
                 <div>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -533,12 +534,12 @@ export function PDFExportDialog({
             {/* Warning for disabled sections based on period selection */}
             {timeFilter === 'monthly' && (
               <div className="text-xs text-warning-foreground dark:text-warning-foreground">
-                Solo la sezione Entrate e Uscite è disponibile per export mensile
+                Per un mese è disponibile solo la sezione Cashflow
               </div>
             )}
             {isPastPeriod && timeFilter === 'yearly' && (
               <div className="text-xs text-warning-foreground dark:text-warning-foreground">
-                Portfolio, Allocation, FIRE e Riepilogo non sono disponibili per anni passati (dati storici solo aggregati)
+                Patrimonio, Allocazione, FIRE e Riepilogo non sono disponibili per anni passati (dati storici solo aggregati)
               </div>
             )}
 

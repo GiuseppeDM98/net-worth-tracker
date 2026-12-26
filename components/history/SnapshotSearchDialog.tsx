@@ -207,7 +207,9 @@ export function SnapshotSearchDialog({
         </>
       }
     >
-        <div className="space-y-4">
+        {/* The month list is absolute inside a body that scrolls: on a dialog the body always holds its room
+            (the field and `max-h-60` of rows), before and after a month is picked, or the list is cut. */}
+        <div className="space-y-4 min-[769px]:min-h-80">
           {/* Snapshot Selection */}
           <div className="space-y-2">
             <Label htmlFor="snapshot-select">Mese</Label>

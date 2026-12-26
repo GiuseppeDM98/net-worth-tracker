@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { Calculator, CornerDownRight, Globe } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AssistantPromptRows, type PromptRow } from '@/components/assistant/AssistantPromptRows';
@@ -27,6 +28,8 @@ interface AssistantConversazioneTileProps {
   loadingThreadDetail: boolean;
   /** A thread is selected but still empty → «no messages yet». */
   hasSelectedThread: boolean;
+  /** Set when the open thread could not be read. */
+  onRetryThread?: () => void;
   isStreaming: boolean;
   streamStatus: 'searching' | 'writing' | 'computing' | 'saving' | null;
   isInterrupted: boolean;
@@ -108,6 +111,7 @@ export function AssistantConversazioneTile({
   renderedMessages,
   loadingThreadDetail,
   hasSelectedThread,
+  onRetryThread,
   isStreaming,
   streamStatus,
   isInterrupted,
@@ -162,6 +166,14 @@ export function AssistantConversazioneTile({
           <Skeleton className="h-3.5 w-full" />
           <Skeleton className="h-3.5 w-5/6" />
         </div>
+      ) : renderedMessages.length === 0 && onRetryThread ? (
+        // A thread that could not be read is not a thread with no messages.
+        <div className="mt-3 flex flex-wrap items-center gap-3" role="alert">
+          <p className="text-[13px] text-destructive">Non riesco a leggere questa conversazione.</p>
+          <Button type="button" variant="outline" size="sm" className="max-desktop:h-11" onClick={onRetryThread}>
+            Riprova
+          </Button>
+        </div>
       ) : renderedMessages.length === 0 && hasSelectedThread ? (
         <p className="mt-3 text-[13px] text-muted-foreground">Nessun messaggio ancora: scrivi la tua domanda qui sotto.</p>
       ) : (
@@ -200,7 +212,7 @@ export function AssistantConversazioneTile({
       )}
       {/* Anchor for auto-scroll to latest message; its scroll margin clears the sticky composer
           (and, on a phone in portrait, the bottom pill) when the page brings it into view. */}
-      <div ref={conversationEndRef} className="scroll-mb-36 max-desktop:portrait:scroll-mb-56" />
+      <div ref={conversationEndRef} className="scroll-mb-36 max-desktop:portrait:scroll-mb-46" />
     </Tile>
   );
 }

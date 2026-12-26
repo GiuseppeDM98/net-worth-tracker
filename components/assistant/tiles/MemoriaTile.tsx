@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { ChevronRight } from 'lucide-react';
 import type { AssistantMemoryDocument, AssistantMemoryItem } from '@/types/assistant';
 import { describeGoalProgress, describeMemory, type GoalProgressReading } from '@/lib/utils/assistantNarrative';
@@ -7,6 +8,10 @@ import { Tile } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
 
 interface MemoriaTileProps {
+  /** The memory could not be read: the tile says so instead of «nessun fatto». */
+  failed?: boolean;
+  loading?: boolean;
+  onRetry?: () => void;
   memory: AssistantMemoryDocument | undefined;
   /** Opens the Memoria modal — the one place where items are managed. */
   onOpenMemory: (opener: HTMLElement) => void;
@@ -39,7 +44,7 @@ function GoalRow({ goal }: { goal: AssistantMemoryItem }) {
  * evaluation (computed server-side against the current month; the row recomputes nothing) and
  * a preview of the other facts. Read-only by design: managing items stays in the modal.
  */
-export function MemoriaTile({ memory, onOpenMemory }: MemoriaTileProps) {
+export function MemoriaTile({ memory, failed, loading, onRetry, onOpenMemory }: MemoriaTileProps) {
   const activeItems = (memory?.items ?? []).filter((item) => item.status === 'active');
   const goals = activeItems.filter((item) => item.category === 'goal');
   const others = activeItems.filter((item) => item.category !== 'goal');
@@ -56,8 +61,14 @@ export function MemoriaTile({ memory, onOpenMemory }: MemoriaTileProps) {
     <Tile
       eyebrow="Cosa sa di te"
       aside={aside}
-      reading={describeMemory({ activeGoals: goals.length, reachedGoals: reached, otherFacts: others.length })}
+      reading={describeMemory({ activeGoals: goals.length, reachedGoals: reached, otherFacts: others.length, failed, loading })}
     >
+      {failed && onRetry && (
+        <Button type="button" variant="outline" size="sm" className="mt-3 self-start max-desktop:h-11" onClick={onRetry}>
+          Riprova
+        </Button>
+      )}
+
       {goals.length > 0 && (
         <ul className="mt-3 divide-y divide-border" aria-label="Obiettivi attivi">
           {goals.map((goal) => (

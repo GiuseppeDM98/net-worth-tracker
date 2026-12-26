@@ -273,7 +273,7 @@ export function CreateManualSnapshotModal({
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="general" className="text-xs sm:text-sm">Dati generali</TabsTrigger>
             <TabsTrigger value="assetclass" className="text-xs sm:text-sm">Asset class</TabsTrigger>
-            <TabsTrigger value="assets" className="text-xs sm:text-sm">Strumenti (opzionale)</TabsTrigger>
+            <TabsTrigger value="assets" className="text-xs sm:text-sm">Strumenti</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-4 py-4">

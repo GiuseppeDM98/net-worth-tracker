@@ -472,8 +472,11 @@ export function describeAssistantCashflow(cashflow: AssistantPeriodInput['cashfl
 }
 
 /** «3 obiettivi attivi, 1 raggiunto; 3 altri fatti guidano le risposte.» */
-export function describeMemory(counts: { activeGoals: number; reachedGoals: number; otherFacts: number }): Narrative {
-  const { activeGoals, reachedGoals, otherFacts } = counts;
+export function describeMemory(counts: { activeGoals: number; reachedGoals: number; otherFacts: number; failed?: boolean; loading?: boolean }): Narrative {
+  const { activeGoals, reachedGoals, otherFacts, failed, loading } = counts;
+  if (loading) return [prose('Sto leggendo la memoria.')];
+  // A read that failed is not an empty memory (The Absence-Has-Three-Names Rule).
+  if (failed) return [prose('Non riesco a leggere la memoria.')];
   if (activeGoals === 0 && otherFacts === 0) {
     return [prose("Nessun fatto in memoria: l'assistente impara dagli obiettivi e dalle preferenze che dichiari.")];
   }
@@ -604,8 +607,9 @@ export function describeConversation(input: {
  * still unread (`hasMore`) the count is of the most RECENT ones, and the sentence says
  * where the others are — a count that stopped at 50 in silence would hide the 51st.
  */
-export function describeThreadsReading(input: { count: number; loading: boolean; hasMore?: boolean }): Narrative {
+export function describeThreadsReading(input: { count: number; loading: boolean; hasMore?: boolean; failed?: boolean }): Narrative {
   if (input.loading) return [prose('Sto leggendo le conversazioni salvate.')];
+  if (input.failed) return [prose('Non riesco a leggere le conversazioni salvate: chiudi e riapri per riprovare.')];
   if (input.hasMore) {
     return [
       prose('Le '),
@@ -629,13 +633,29 @@ export const THREAD_DELETE_CONSEQUENCE = 'Eliminando, la conversazione e i suoi 
  * «6 conversazioni · 3 obiettivi e 3 fatti in memoria» — the compact header's description. With a
  * page of threads still unread (`moreThreads`) the count is a floor: «Più di 50 conversazioni».
  */
-export function describeAssistantHeader(counts: { threads: number; moreThreads?: boolean; goals: number; facts: number }): string {
-  const { threads, moreThreads, goals, facts } = counts;
-  const conversations = moreThreads
+export function describeAssistantHeader(counts: {
+  threads: number;
+  moreThreads?: boolean;
+  goals: number;
+  facts: number;
+  threadsFailed?: boolean;
+  memoryFailed?: boolean;
+  memoryLoading?: boolean;
+  threadsLoading?: boolean;
+}): string {
+  const { threads, moreThreads, goals, facts, threadsFailed, memoryFailed, memoryLoading, threadsLoading } = counts;
+  const conversations = threadsLoading
+    ? 'Sto leggendo le conversazioni'
+    : threadsFailed
+    ? 'Conversazioni non lette'
+    : moreThreads
     ? `Più di ${threads} conversazioni`
     : threads === 0
       ? 'Nessuna conversazione'
       : `${threads} ${plural(threads, 'conversazione', 'conversazioni')}`;
+  // Still reading: the memory is not claimed empty, it is left out.
+  if (memoryLoading) return conversations;
+  if (memoryFailed) return `${conversations} · memoria non letta`;
   if (goals === 0 && facts === 0) return `${conversations} · memoria vuota`;
   const memory: string[] = [];
   if (goals > 0) memory.push(`${goals} ${plural(goals, 'obiettivo', 'obiettivi')}`);

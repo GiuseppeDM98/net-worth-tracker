@@ -51,6 +51,7 @@ import {
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { computeUnrealizedGain } from '@/lib/utils/patrimonioSummary';
 import { ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
+import { PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
 import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/types/expenses';
 import {
@@ -654,7 +655,7 @@ async function preparePerformanceData(
     const displayYear = selectedYear ?? new Date().getFullYear();
     const periodLabel = timeFilter === 'yearly'
       ? (isPastYear ? `Anno ${displayYear}` : `YTD ${displayYear}`)
-      : 'Storico Totale';
+      : 'Tutto lo storico';
 
     return {
       metrics,
@@ -703,13 +704,13 @@ function prepareSummaryData(
 
   // Build sections included list
   const sectionsIncluded: string[] = [];
-  if (sections.portfolio) sectionsIncluded.push('Portfolio Assets');
-  if (sections.allocation) sectionsIncluded.push('Asset Allocation');
-  if (sections.history) sectionsIncluded.push('Storico Patrimonio');
-  if (sections.cashflow) sectionsIncluded.push('Entrate e Uscite');
-  if (sections.performance) sectionsIncluded.push('Performance Portafoglio');
-  if (sections.fire) sectionsIncluded.push('FIRE Calculator');
-  if (sections.summary) sectionsIncluded.push('Riepilogo');
+  if (sections.portfolio) sectionsIncluded.push(PDF_SECTION_TITLES.portfolio);
+  if (sections.allocation) sectionsIncluded.push(PDF_SECTION_TITLES.allocation);
+  if (sections.history) sectionsIncluded.push(PDF_SECTION_TITLES.history);
+  if (sections.cashflow) sectionsIncluded.push(PDF_SECTION_TITLES.cashflow);
+  if (sections.performance) sectionsIncluded.push(PDF_SECTION_TITLES.performance);
+  if (sections.fire) sectionsIncluded.push(PDF_SECTION_TITLES.fire);
+  if (sections.summary) sectionsIncluded.push(PDF_SECTION_TITLES.summary);
 
   return {
     totalNetWorth: portfolio?.totalValue || 0,

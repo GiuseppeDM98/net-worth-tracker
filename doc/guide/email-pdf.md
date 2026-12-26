@@ -10,11 +10,11 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## PDF Export (`lib/utils/pdfGenerator.tsx`, `lib/services/pdfDataService.ts`, `lib/utils/pdfTimeFilters.ts`)
 
-- Seven configurable sections with a Total/Annual/Monthly filter. On Cashflow, **Export Totale applies
+- Seven configurable sections with a Total/Annual/Monthly filter. On Cashflow, **«Tutto lo storico» applies
   `cashflowHistoryStartYear` as a floor** (fallback 2025); Storico, Rendimenti and FIRE stay unbounded — do not "fix"
   the asymmetry, the cashflow before the floor is bulk-imported noise. **The Cashflow section DECLARES that floor**
-  in its scope line and in a note (`historyFloorYear` on `CashflowData`, set only for a Totale export): a reader told
-  "Totale" otherwise reads the missing years as years without spending (DESIGN → *The Declared-Window Rule*).
+  in its scope line and in a note (`historyFloorYear` on `CashflowData`, set only for the whole-history report): a reader told
+  «Tutto lo storico» otherwise reads the missing years as years without spending (DESIGN → *The Declared-Window Rule*).
 - **The Rendimenti section measures the SAME base as the page** (2026-09-07, issue #324): `preparePerformanceData`
   receives the assets, reads the pension contributions and resolves `resolvePerformanceBase` — projected snapshots,
   pension and measured flows — before calling `calculatePerformanceForPeriod`; `PerformanceData.baseLabel`
