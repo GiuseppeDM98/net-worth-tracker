@@ -327,6 +327,15 @@ holds it): how it was learned is `git log`'s.
   lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Next prefetches every shell link's route,
   client chunks included**: only a chunk reached solely by an `import()` stays unfetched (`doc/guide/velocita.md`, «Il
   prefetch dei link della shell»).
+- **A dialog on demand** (2026-12-25): a dialog's code is not part of a page's first load. A `lazy<Area>Dialogs.tsx`
+  module exports each through `lazyComponent`; the page renders it only while it is needed, with `fallback={null}`,
+  and preloads the module's array with `usePreloadWhenIdle(ARRAY, <the page's data is in>)`; nothing but types is
+  imported from the dialog's own file. **The page's dialogs sit behind ONE `import()` target** (an `export … from`
+  module: the files it pulls arrive together): one `import()` per dialog cut the shared modules into more files and
+  added 0,8–2,8 KB gz to four other routes. **While the code is on its way nothing covers the page**, so the latest press wins and a switch of tab drops
+  what is still waiting, and a dialog without `returnFocusTo` of its own gets the opener from the page. Held by
+  `__tests__/lazyDialogs.test.ts`, `e2e/bundle.lazy.spec.ts` and the route's ceiling; worked example:
+  `components/assets/lazyAssetDialogs.tsx` (doc/guide/patrimonio.md).
 - **A surface shown only part of the year, or behind a gate, keeps its weight out of the page's first load**
   (2026-12-17): the gate reads a module that imports nothing heavy, the read and the drawing are a `lazyComponent`
   mounted only when the gate opens. Turbopack keeps every module a page `import`s, whichever function it uses: the

@@ -5,6 +5,9 @@
 > cited @ a17ae44d. Owner's point 2 (Velocità), move 3 «load only when needed». The «before» is the photograph
 > `perf/misure/2026-12-05-a17ae44d/` (`budget.txt`, `tempi-4g-lento.json`).
 
+> **Measure the other routes** (2026-12-25): on Patrimonio one `import()` per module added 0,8–2,8 KB gz to four other
+> routes, mostly cured by one `import()` target for all (Cashflow and Hall of Fame still grew 1–2 KB); check every route before choosing the split.
+
 ## 1. The problem today (evidence on the code)
 
 - **Six tabs, one shown, six downloaded.** `app/dashboard/settings/page.tsx` imports the six tabs statically

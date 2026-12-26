@@ -1,0 +1,67 @@
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 22 | 1170.2 | 370.9 | - | 379 | ok
+/ | 21 | 1120.4 | 359.6 | 0 | 366 | ok
+/dashboard | 31 | 1432.8 | 464.3 | 265 | 476 | ok
+/dashboard/allocation | 31 | 1976.5 | 622.6 | 265 | 624 | ok
+/dashboard/allocation/piano | 36 | 2187.7 | 685.2 | 265 | 687 | ok
+/dashboard/analisi | 34 | 2115.7 | 665.3 | 265 | 667 | ok
+/dashboard/assets | 35 | 2083.6 | 660.5 | 265 | 675 | ok
+/dashboard/assets/compravendita | 31 | 1943.8 | 605.8 | 265 | 607 | ok
+/dashboard/assistant | 39 | 2449.7 | 770.2 | 265 | 771 | ok
+/dashboard/cashflow | 43 | 2550 | 806.6 | 265 | 807 | ok
+/dashboard/fire-simulations | 35 | 2415 | 749.9 | 265 | 751 | ok
+/dashboard/hall-of-fame | 34 | 2030.9 | 639.1 | 265 | 640 | ok
+/dashboard/history | 36 | 2548.7 | 791 | 265 | 794 | ok
+/dashboard/pension | 32 | 1950.6 | 611.6 | 265 | 621 | ok
+/dashboard/performance | 34 | 2122.2 | 667.6 | 265 | 670 | ok
+/dashboard/primi-passi | 28 | 1844.7 | 573.4 | 265 | 574 | ok
+/dashboard/settings | 36 | 2359.4 | 734.6 | 265 | 736 | ok
+/login | 15 | 850 | 266.6 | 328 | 272 | ok
+/register | 14 | 853.2 | 267.1 | 397 | 273 | ok
+
+I 40 chunk iniziali più grandi (gz KB · raw KB · route):
+  3p32hvu7-jetm.js · 160.7 · 543.1 · 14 route
+  1jbneje5vsrfd.js · 92.3 · 327.4 · /dashboard/fire-simulations, /dashboard/history
+  2705xwnn2e-cz.js · 70.1 · 224 · tutte
+  1xi0nshs2abww.js · 56.9 · 171.1 · /dashboard/history
+  06kmp-1eiwcr-.js · 55.4 · 176.2 · /dashboard/settings
+  1pwo3z_xbi2to.js · 50.6 · 147 · /dashboard/assistant
+  03u3h0baxcu4i.js · 44.1 · 129.8 · /dashboard/performance
+  1f22mxmtkqbgl.js · 43.4 · 156.7 · tutte
+  3w5ectpsjlia-.js · 42.1 · 121.1 · /dashboard/cashflow
+  0ysjlc1p44wla.js · 41.2 · 137.6 · /dashboard/assistant
+  19ulc3z0fs38l.js · 41.2 · 123.2 · 16 route
+  3czzdh524ql-8.js · 41 · 118.1 · /dashboard/allocation
+  0-pa__4n52klr.js · 40.1 · 117.5 · /dashboard/analisi
+  0cz1d0mv5g_q7.js · 38.7 · 110 · tutte
+  0k29aidzbbtb9.js · 33.1 · 117.9 · /dashboard/allocation/piano, /dashboard/assistant, /dashboard/cashflow, /dashboard/settings
+  0bu3lomut5_an.js · 32.7 · 110.5 · tutte
+  19ni4n1yr8r20.js · 31.4 · 92.6 · /dashboard/fire-simulations
+  2fyvhy2-ujvit.js · 24.2 · 69.5 · /dashboard/hall-of-fame
+  0_8g6-1w081pr.js · 23.3 · 72.6 · /dashboard/assets/compravendita
+  0r7weo6qiqrbm.js · 22.7 · 64.8 · /dashboard/assets
+  34pbz3xrdem2r.js · 22.2 · 66.2 · /dashboard/settings
+  1ba-xxd4dneko.js · 21.8 · 64.8 · /dashboard/history
+  3jkskctxsw6zd.js · 21.3 · 69 · /dashboard/cashflow
+  1f4ydcw2iq0n0.js · 21.1 · 60.5 · /dashboard/pension
+  3voi432xxnkbq.js · 20.2 · 55.7 · /dashboard/cashflow, /dashboard/settings
+  08m14h5ei7ojg.js · 19.9 · 62.1 · /dashboard/cashflow
+  3nzlc9u5cv-p9.js · 18.2 · 49.7 · /dashboard
+  3gibebebj_hfa.js · 17.5 · 50.7 · 15 route
+  0ag193878cson.js · 17.4 · 50 · /dashboard
+  3-10pybupy4u7.js · 17 · 51.5 · /dashboard/fire-simulations, /dashboard/history
+  1bynbb574acuy.js · 16.6 · 51 · /dashboard/allocation/piano
+  2atcul3zh1k7m.js · 16.6 · 47.8 · /dashboard/assistant
+  2u3fkihf4ypul.js · 16 · 55 · 15 route
+  3th98owh8cxu9.js · 15.3 · 41.5 · /register
+  15qecxg1vdfab.js · 15.3 · 47.3 · /dashboard/analisi
+  0s4kwkjlv4zrm.js · 14.7 · 40 · /dashboard/allocation/piano
+  0j9x7ysloh0wh.js · 14.3 · 42.9 · /dashboard/fire-simulations
+  37h1mz785915w.js · 14 · 40.4 · /dashboard/performance
+  2ef2jejilbkwo.js · 13.6 · 38.9 · /dashboard/cashflow
+  31twcx8rl81gb.js · 13.4 · 39 · /dashboard/allocation/piano
+
+Copie delle librerie (chunk che le contengono, iniziali e pigri · massimo):
+  recharts · 1 · 1
+
+[perf:budget] verde: 19 voci sotto il tetto.

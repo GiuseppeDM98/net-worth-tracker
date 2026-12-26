@@ -60,11 +60,13 @@ interface TaxCalculatorModalProps {
   open: boolean;
   onClose: () => void;
   asset: Asset;
+  /** Where the focus goes back at close; see `ResponsiveModal`. */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
 }
 
 type InputMode = 'quantity' | 'targetValue';
 
-export function TaxCalculatorModal({ open, onClose, asset }: TaxCalculatorModalProps) {
+export function TaxCalculatorModal({ open, onClose, asset, returnFocusTo }: TaxCalculatorModalProps) {
   const [inputMode, setInputMode] = useState<InputMode>('quantity');
   const [quantityInput, setQuantityInput] = useState<string>('');
   const [targetValueInput, setTargetValueInput] = useState<string>('');
@@ -162,6 +164,7 @@ export function TaxCalculatorModal({ open, onClose, asset }: TaxCalculatorModalP
 
   return (
     <ResponsiveModal
+      returnFocusTo={returnFocusTo}
       open={open}
       onClose={onClose}
       eyebrow={`Patrimonio · ${asset.name}`}

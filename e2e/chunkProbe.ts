@@ -37,6 +37,9 @@ export const CHUNK_SIGNATURES = {
   accumuloTab: { text: 'Verdetto sul piano di accumulo', module: 'components/allocation/AccumuloTab.tsx' },
   /** The shortest of them: the one string only the sparkline writes (its name's «in salita»). */
   assetSparkline: { text: 'in salita', module: 'components/assets/AssetSparkline.tsx' },
+  /** Patrimonio's dialogs, loaded on demand since 2026-12 (components/assets/lazyAssetDialogs.tsx). */
+  assetDialog: { text: 'Titoli azionari quotati in borsa', module: 'components/assets/AssetDialog.tsx' },
+  transactionDialog: { text: 'Il rateo non può essere negativo', module: 'components/assets/TransactionDialog.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -47,6 +50,8 @@ export const DIVIDENDS_TAB_SIGNATURE = CHUNK_SIGNATURES.dividendsTab.text;
 export const SPLIT_TAB_SIGNATURE = CHUNK_SIGNATURES.splitTab.text;
 export const ACCUMULO_TAB_SIGNATURE = CHUNK_SIGNATURES.accumuloTab.text;
 export const SPARKLINE_SIGNATURE = CHUNK_SIGNATURES.assetSparkline.text;
+export const ASSET_DIALOG_SIGNATURE = CHUNK_SIGNATURES.assetDialog.text;
+export const TRANSACTION_DIALOG_SIGNATURE = CHUNK_SIGNATURES.transactionDialog.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 
