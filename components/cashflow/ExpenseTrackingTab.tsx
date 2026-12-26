@@ -382,7 +382,7 @@ export function ExpenseTrackingTab({
   // ─── The dialogs on demand (lazyExpenseDialogs.tsx) ───────────────────────────
   // Rendered from their first opening on; their code is preloaded once the rows are in. One asked
   // for before the code has landed covers nothing, so the page stays pressable: the latest press wins,
-  // a switch of tab drops what is waiting (`dropPendingDialogs`), a delete only that row's own.
+  // a new period, a switch of tab or account and the shell's «Altro» drop what is waiting (`dropPendingDialogs`), a delete only that row's own.
   const expenseDialogMounted = useOpenedOnce(expenseForm.open);
   const seriesDialogMounted = useOpenedOnce(seriesRequest !== null);
   const linkDialogMounted = useOpenedOnce(linkRequest !== null);
@@ -419,6 +419,13 @@ export function ExpenseTrackingTab({
     setExpenseForm({ open: true, expense });
   };
   const openNewFromEvent = useEffectEvent(() => openExpenseForm(null));
+  // The phone's «Altro» drawer is the shell's: it says it opens, so a form on its way does not land over it.
+  const dropOnShellMenu = useEffectEvent(() => dropPendingDialogs());
+  useEffect(() => {
+    const handler = () => dropOnShellMenu();
+    window.addEventListener('shell:menu-open', handler);
+    return () => window.removeEventListener('shell:menu-open', handler);
+  }, []);
 
   // Opens the add-expense dialog when one of its sources fires the custom event (the header's «Nuova Spesa», the bottom-nav "+", an empty period's «Aggiungi una voce») — never
   // in demo (2026-10-12): the FAB is not drawn there (`isAddExpenseFabShown`), and a stray event
@@ -523,6 +530,8 @@ export function ExpenseTrackingTab({
 
   // Every gesture that moves the list forgets the saved row: the same setters, one line each.
   const handlePeriodChange = (next: Period) => {
+    // The rows the waiting dialog was asked on give way; after a failed download it would open by itself.
+    dropPendingDialogs();
     forgetSavedRow();
     onPeriodChange(next);
   };

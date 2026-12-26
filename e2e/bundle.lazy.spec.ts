@@ -12,7 +12,8 @@
  *   positive anchor of `bundle.lazy.mobile.spec.ts`, where it must not — and the chart replaces its
  *   placeholder without moving anything: the placeholder is the plot's own height.
  * - Cashflow: the movement dialogs are not in the page's first JavaScript but arrive while it is idle; one asked
- *   for before that opens when the code lands, and a later press, a switch of tab or a delete drop it.
+ *   for before that opens when the code lands, and a later press, a row's detail, a new period, a switch of tab
+ *   or a delete drop it; a failed download is asked for again by the next press.
  * - Patrimonio: its dialogs are not in the page's first JavaScript but arrive while it is idle; one asked for
  *   before its chunk has landed opens when it does, once, with the focus inside.
  *
@@ -383,7 +384,17 @@ test('Cashflow drops a dialog still on its way when the tab is switched', async 
 /** The table view of Movimenti, the desktop's second list. */
 const openTable = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Tabella', exact: true }).or(page.getByRole('radio', { name: 'Tabella' })).or(page.getByRole('tab', { name: 'Tabella' })).first().click();
 
-test('Cashflow drops the edit of a row deleted while its dialog is on its way', async ({ page }) => {
+/** The delete's write held until `finish`, so a press can land between the confirm and its end. */
+async function holdWrites(page: import('@playwright/test').Page) {
+  let finish = () => {};
+  let held = 0;
+  const finished = new Promise<void>((resolve) => { finish = resolve; });
+  await page.route(/google\.firestore\.v1\.Firestore\/(Write|Commit)/, async (route) => { held++; await finished; await route.continue(); });
+  // `held()` proves the write really is waiting: a glob that matched nothing would leave the test green.
+  return { finish: () => finish(), held: () => held };
+}
+
+test('Cashflow drops an edit waiting when its row\'s delete is confirmed', async ({ page }) => {
   test.setTimeout(150_000);
   const ref = await plantExpense('e2e-lazy-elimina');
   try {
@@ -391,11 +402,43 @@ test('Cashflow drops the edit of a row deleted while its dialog is on its way', 
     const held = await openCashflowHeld(page);
     await openTable(page);
     const table = page.getByRole('table');
-    await table.getByRole('button', { name: 'Modifica Ornitorinco', exact: true }).click();
-    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    const edit = table.getByRole('button', { name: 'Modifica Ornitorinco', exact: true });
+    const writes = await holdWrites(page);
+    await edit.click();
     await table.getByRole('button', { name: 'Elimina Ornitorinco', exact: true }).click();
     await table.getByRole('button', { name: 'Premi di nuovo per eliminare Ornitorinco' }).click();
-    await expect(table.getByRole('button', { name: 'Modifica Ornitorinco', exact: true })).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    // The code lands while the delete is still on its way: only the drop at the confirm can hold the form back.
+    await expect.poll(() => writes.held()).toBeGreaterThan(0);
+    held.release();
+    await settleDialogChunk(page, chunk);
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    writes.finish();
+    await expect(edit).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    await ref.delete();
+  }
+});
+
+test('Cashflow drops an edit asked for while its row is being deleted', async ({ page }) => {
+  test.setTimeout(150_000);
+  const ref = await plantExpense('e2e-lazy-elimina-dopo');
+  try {
+    const chunk = probeChunks(page, EXPENSE_DIALOG_SIGNATURE);
+    const held = await openCashflowHeld(page);
+    const row = page.locator('[data-expense-id="e2e-lazy-elimina-dopo"]').filter({ visible: true });
+    const writes = await holdWrites(page);
+    await row.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Elimina Ornitorinco' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Premi di nuovo per eliminare Ornitorinco' }).click();
+    // The row is still listed while the write is on its way: opened again, «Modifica» asks for the form.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => writes.held()).toBeGreaterThan(0);
+    await row.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Modifica Ornitorinco' }).click();
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    writes.finish();
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
     held.release();
     await settleDialogChunk(page, chunk);
     await expect(page.locator('[role="dialog"]')).toHaveCount(0);
@@ -493,3 +536,62 @@ test('Cashflow\'s table drops its series question when another dialog is asked f
     await ref.delete();
   }
 });
+
+test('Cashflow drops a form still on its way when the period moves', async ({ page }) => {
+  test.setTimeout(150_000);
+  const chunk = probeChunks(page, EXPENSE_DIALOG_SIGNATURE);
+  const held = await openCashflowHeld(page);
+  await page.getByRole('button', { name: 'Nuova Spesa' }).click();
+  await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+  const picker = page.getByRole('combobox', { name: /^Periodo selezionato:/ }).filter({ visible: true }).first();
+  await picker.click();
+  await page.getByRole('button', { name: "Quest'anno" }).click();
+  held.release();
+  await settleDialogChunk(page, chunk);
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+});
+
+for (const [opener, heading] of [
+  ['the table\'s trash', 'Elimina una voce o la serie'],
+  ['«Collega la serie a un conto…»', 'Collega la serie a un conto'],
+] as const) {
+  test(`Cashflow asks for the code again from ${opener} when its download failed`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const ref = await plantExpense('e2e-lazy-retry', { isRecurring: true, recurringParentId: 'e2e-lazy-retry-parent', recurringDay: 5, recurringFrequency: 'monthly' });
+    try {
+      let failing = true;
+      let refused = 0;
+      await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
+        const response = await route.fetch();
+        const body = await response.text();
+        if (failing && body.includes(EXPENSE_DIALOG_SIGNATURE)) {
+          refused++;
+          await route.abort();
+        } else await route.fulfill({ response, body });
+      });
+      await page.goto('/dashboard/cashflow', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('region', { name: 'Verdetto del periodo' })).toBeVisible({ timeout: 60_000 });
+      await expect.poll(() => refused, { timeout: 90_000 }).toBeGreaterThan(0);
+      await page.waitForTimeout(2_000);
+      const press = async () => {
+        if (heading === 'Elimina una voce o la serie') {
+          await page.getByRole('table').getByRole('button', { name: 'Elimina Ornitorinco o la sua serie' }).click();
+        } else {
+          await page.locator('[data-expense-id="e2e-lazy-retry"]').filter({ visible: true }).click();
+          await page.getByRole('dialog').getByRole('button', { name: 'Collega la serie a un conto…' }).click();
+        }
+      };
+      if (heading === 'Elimina una voce o la serie') await openTable(page);
+      const beforePress = refused;
+      await press();
+      await expect.poll(() => refused, { timeout: 90_000 }).toBeGreaterThan(beforePress);
+      await page.waitForTimeout(2_000);
+      await expect(page.getByRole('heading', { name: heading })).toHaveCount(0);
+      failing = false;
+      await press();
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible({ timeout: 60_000 });
+    } finally {
+      await ref.delete();
+    }
+  });
+}
