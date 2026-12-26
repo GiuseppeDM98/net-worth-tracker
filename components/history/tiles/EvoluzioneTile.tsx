@@ -38,7 +38,7 @@ interface EvoluzioneTileProps {
   noteCount: number;
   /** The legend's entries for the app's rings, one per ink (`describeMonthNoteLegend`); empty draws none. */
   monthNoteLegend?: readonly MonthNoteLegendEntry[];
-  onAddNote: () => void;
+  onAddNote: (opener: HTMLElement) => void;
   /** Demo mode: the note dialog would write into the shared demo snapshots. */
   disabled?: boolean;
   /** The section's id: THE tile of the phone composition (`storico-evoluzione`), open at every width. */
@@ -322,7 +322,7 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
         </span>
         <button
           type="button"
-          onClick={onAddNote}
+          onClick={(event) => onAddNote(event.currentTarget)}
           disabled={disabled}
           aria-label={disabled ? 'Aggiungi una nota — non disponibile in modalità demo' : undefined}
           className="inline-flex min-h-11 items-center gap-1 text-[11px] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 desktop:min-h-8"

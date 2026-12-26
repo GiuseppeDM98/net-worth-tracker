@@ -42,7 +42,13 @@ import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { useMonthNoteActions, useMonthNotes } from '@/lib/hooks/useMonthNotes';
 import { isMonthNotesShown, monthNoteEditSeed, monthNoteViewOf, type MonthNoteView } from '@/lib/utils/monthNoteView';
-import { LazyMonthNoteDialog } from '@/components/history/lazyHistoryDialogs';
+import {
+  HISTORY_DIALOGS,
+  LazyCreateManualSnapshotModal,
+  LazyMonthNoteDialog,
+  LazySnapshotSearchDialog,
+} from '@/components/history/lazyHistoryDialogs';
+import { requestChunk, useOpenedOnce, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { useSnapshots } from '@/lib/hooks/useSnapshots';
 import { useAssets } from '@/lib/hooks/useAssets';
 import { useSettings } from '@/lib/hooks/useSettings';
@@ -117,8 +123,6 @@ import { ErrorNotice } from '@/components/ui/error-notice';
 import { describeReadFailure, RELOAD_LABEL } from '@/lib/utils/statesNarrative';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { ExportPDFButton } from '@/components/dashboard/ExportPDFButton';
-import { CreateManualSnapshotModal } from '@/components/CreateManualSnapshotModal';
-import { SnapshotSearchDialog } from '@/components/history/SnapshotSearchDialog';
 import { EvoluzioneTile, isEvoluzioneLiftedBlock, type EvoluzioneLiftedBlock } from '@/components/history/tiles/EvoluzioneTile';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { useTabletComposition, useTabletStage } from '@/lib/hooks/useTabletComposition';
@@ -248,6 +252,44 @@ export default function HistoryPage() {
   const monthNoteOpenerRef = useRef<HTMLElement | null>(null);
   // After «Rimuovi» the row is gone: the focus goes to the Note tile's «Aggiungi una nota».
   const notesAddRef = useRef<HTMLButtonElement | null>(null);
+  // The dialogs' code is not in the page's first JavaScript (lazyHistoryDialogs.tsx).
+  const manualSnapshotMounted = useOpenedOnce(showManualSnapshotModal);
+  const noteSearchMounted = useOpenedOnce(noteDialogOpen);
+  const monthNoteMounted = useOpenedOnce(monthNoteOpen);
+  usePreloadWhenIdle(HISTORY_DIALOGS, !loading);
+  const manualSnapshotOpenerRef = useRef<HTMLElement | null>(null);
+  const noteSearchOpenerRef = useRef<HTMLElement | null>(null);
+  // While a dialog's code is on its way nothing covers the page: the latest press wins. The PDF
+  // button holds its dialog's state itself, so a later press reaches it through `dialogPress`.
+  const [dialogPress, setDialogPress] = useState(0);
+  const dropPageDialogs = () => {
+    setShowManualSnapshotModal(false);
+    setNoteDialogOpen(false);
+    setMonthNoteOpen(false);
+  };
+  const askForDialog = (lazy: { preload: () => Promise<void> }) => {
+    dropPageDialogs();
+    setDialogPress((press) => press + 1);
+    requestChunk(lazy);
+  };
+  // A dialog still on its way was asked for on the account being left.
+  const [seenOwnerId, setSeenOwnerId] = useState(ownerId);
+  if (seenOwnerId !== ownerId) {
+    setSeenOwnerId(ownerId);
+    dropPageDialogs();
+    setDialogPress((press) => press + 1);
+  }
+  const openManualSnapshot = (opener: HTMLElement) => {
+    manualSnapshotOpenerRef.current = opener;
+    askForDialog(LazyCreateManualSnapshotModal);
+    setShowManualSnapshotModal(true);
+  };
+  const openNoteSearch = (opener: HTMLElement) => {
+    if (isDemo) return;
+    noteSearchOpenerRef.current = opener;
+    askForDialog(LazySnapshotSearchDialog);
+    setNoteDialogOpen(true);
+  };
 
   /** CSV of the whole history: date, total, liquid, illiquid. */
   const handleExportCSV = () => {
@@ -309,7 +351,9 @@ export default function HistoryPage() {
   // An event handler, not render: the ref is written on a click (React Compiler).
   const handleMonthNoteClick = (view: MonthNoteView, trigger: HTMLElement | null) => {
     monthNoteOpenerRef.current = trigger;
-    // A chunk that failed with the page is asked for again, and a second failure is said.
+    dropPageDialogs();
+    setDialogPress((press) => press + 1);
+    // A chunk whose preload failed is asked for again, and a second failure is said.
     LazyMonthNoteDialog.preload().catch(() =>
       toast.error('La nota non si è aperta: ricarica la pagina.', {
         action: { label: RELOAD_LABEL, onClick: () => window.location.reload() },
@@ -481,14 +525,14 @@ export default function HistoryPage() {
     const size = stacked ? 'h-11 w-full justify-center' : 'h-8 px-2.5 text-xs';
     return (
       <>
-        <ExportPDFButton snapshots={snapshots} assets={assets} allocationTargets={targets || getDefaultTargets()} variant="outline" className={cn('gap-1.5', size)} iconClassName="h-3.5 w-3.5" />
+        <ExportPDFButton onPress={dropPageDialogs} supersededBy={dialogPress} snapshots={snapshots} assets={assets} allocationTargets={targets || getDefaultTargets()} variant="outline" className={cn('gap-1.5', size)} iconClassName="h-3.5 w-3.5" />
         <Button variant="outline" onClick={handleExportCSV} disabled={snapshots.length === 0} className={cn('gap-1.5', size)}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Esporta CSV
         </Button>
         <Button
           variant={stacked ? 'outline' : 'ghost'}
-          onClick={() => setShowManualSnapshotModal(true)}
+          onClick={(event) => openManualSnapshot(event.currentTarget)}
           disabled={isDemo}
           className={cn('gap-1.5', size, stacked ? 'col-span-2' : 'text-muted-foreground hover:text-foreground')}
           aria-label={isDemo ? 'Snapshot passato — non disponibile in modalità demo' : 'Aggiungi uno snapshot passato'}
@@ -511,7 +555,7 @@ export default function HistoryPage() {
         <>
           <div className="hidden items-center gap-2 desktop:flex">{headerActions(false)}</div>
           {/* The sticky navbar's slot is cramped: only the manual snapshot fits there on a phone. */}
-          <Button variant="ghost" size="icon" onClick={() => setShowManualSnapshotModal(true)} disabled={isDemo} className="h-9 w-9 text-muted-foreground desktop:hidden" aria-label="Aggiungi uno snapshot passato">
+          <Button variant="ghost" size="icon" onClick={(event) => openManualSnapshot(event.currentTarget)} disabled={isDemo} className="h-9 w-9 text-muted-foreground desktop:hidden" aria-label="Aggiungi uno snapshot passato">
             <Plus className="h-4 w-4" aria-hidden="true" />
           </Button>
         </>
@@ -521,21 +565,27 @@ export default function HistoryPage() {
 
   const dialogs = (
     <>
-      <CreateManualSnapshotModal open={showManualSnapshotModal} onOpenChange={setShowManualSnapshotModal} userId={ownerId || ''} onSuccess={reloadData} />
+      {manualSnapshotMounted && (
+        <LazyCreateManualSnapshotModal fallback={null} open={showManualSnapshotModal} onOpenChange={setShowManualSnapshotModal} userId={ownerId || ''} onSuccess={reloadData} returnFocusTo={manualSnapshotOpenerRef} />
+      )}
       <RowActionsHold queries={[snapshotsQuery]}>
-        <SnapshotSearchDialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen} snapshots={snapshots} onSave={handleSaveNote} />
+        {noteSearchMounted && (
+          <LazySnapshotSearchDialog fallback={null} open={noteDialogOpen} onOpenChange={setNoteDialogOpen} snapshots={snapshots} onSave={handleSaveNote} returnFocusTo={noteSearchOpenerRef} />
+        )}
       </RowActionsHold>
       <RowActionsHold queries={[monthNotesQuery]}>
-        <LazyMonthNoteDialog
-          fallback={null}
-          open={monthNoteOpen}
-          onOpenChange={setMonthNoteOpen}
-          view={openMonthNoteView}
-          seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
-          context="Storico"
-          actions={monthNoteActions}
-          returnFocusTo={openMonthNoteView ? monthNoteOpenerRef : notesAddRef}
-        />
+        {monthNoteMounted && (
+          <LazyMonthNoteDialog
+            fallback={null}
+            open={monthNoteOpen}
+            onOpenChange={setMonthNoteOpen}
+            view={openMonthNoteView}
+            seed={openMonthNote ? monthNoteEditSeed(openMonthNote) : ''}
+            context="Storico"
+            actions={monthNoteActions}
+            returnFocusTo={openMonthNoteView ? monthNoteOpenerRef : notesAddRef}
+          />
+        )}
       </RowActionsHold>
     </>
   );
@@ -625,7 +675,7 @@ export default function HistoryPage() {
               points={evolutionPoints}
               noteCount={notes.length}
               monthNoteLegend={monthNoteLegend}
-              onAddNote={() => !isDemo && setNoteDialogOpen(true)}
+              onAddNote={openNoteSearch}
               disabled={isDemo}
             />
           </div>
@@ -702,7 +752,7 @@ export default function HistoryPage() {
         labor={laborMetrics}
         notes={notes}
         snapshotCount={growth.snapshotCount}
-        onAddNote={() => !isDemo && setNoteDialogOpen(true)}
+        onAddNote={openNoteSearch}
         disabled={isDemo}
         monthNotes={monthNoteViews}
         ringedNoteCount={ringedMonthNotes.length}

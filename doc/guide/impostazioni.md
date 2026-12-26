@@ -304,6 +304,8 @@ No composition, by design: a configuration page has no verdict and no question t
 
 ## Per-page blind spots
 
+- **A tab whose download failed keeps the skeleton with no word on it** (as every `lazyComponent`): pressing the tab
+  again, the open one included, asks for the code once more.
 - **A tab opened in the first instant shows the page's skeleton, and its tiles may move when the code lands**: the
   skeleton (5 + 7, then one full block) is the shape of no tab: on a desktop Spese stacks three tiles in the left
   column and closes with two full ones, Preferenze opens 6 + 6, Dividendi and Condivisione 7 + 5, Aspetto 4 + 8.

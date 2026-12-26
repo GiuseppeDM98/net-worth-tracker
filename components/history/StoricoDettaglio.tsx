@@ -69,7 +69,7 @@ interface StoricoDettaglioProps {
   /** Newest first. */
   notes: StoricoNote[];
   snapshotCount: number;
-  onAddNote: () => void;
+  onAddNote: (opener: HTMLElement) => void;
   /** Demo mode: the note dialog would write into the shared demo snapshots. */
   disabled?: boolean;
   /** The app's notes on the months that jolted, newest first; empty draws no block. */
@@ -410,7 +410,7 @@ function NotesTile({ notes, snapshotCount, onAddNote, disabled, monthNotes, mont
         <button
           ref={notesAddRef}
           type="button"
-          onClick={onAddNote}
+          onClick={(event) => onAddNote(event.currentTarget)}
           disabled={disabled}
           aria-label={disabled ? 'Aggiungi una nota — non disponibile in modalità demo' : undefined}
           className="inline-flex h-11 items-center gap-1.5 rounded-md border border-border px-3 text-[11px] font-medium text-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 desktop:h-8 desktop:px-2.5"

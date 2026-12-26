@@ -47,6 +47,11 @@ export const CHUNK_SIGNATURES = {
   /** Impostazioni's non-default tabs, on demand since 2026-12 (components/settings/tabs/lazySettingsTabs.tsx). */
   settingsSpeseTab: { text: 'Errore durante la riassegnazione delle spese', module: 'components/settings/tabs/SpeseTab.tsx' },
   settingsGeneraleTab: { text: 'Email inviata ai destinatari.', module: 'components/settings/tabs/GeneraleTab.tsx' },
+  /** Dialogs on demand since 2026-12: one per page is enough to prove the page's module. */
+  hallOfFameNoteDialog: { text: 'Premi di nuovo per eliminare la nota', module: 'components/hall-of-fame/HallOfFameNoteDialog.tsx' },
+  pdfExportDialog: { text: 'Scegli almeno una sezione', module: 'components/pdf/PDFExportDialog.tsx' },
+  snapshotSearchDialog: { text: 'Cerca per mese o anno', module: 'components/history/SnapshotSearchDialog.tsx' },
+  assistantModals: { text: 'Riprendi una conversazione', module: 'components/assistant/AssistantModals.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -64,6 +69,10 @@ export const SERIES_DELETE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.seriesDeleteDialo
 export const LINK_SERIES_DIALOG_SIGNATURE = CHUNK_SIGNATURES.linkSeriesDialog.text;
 export const SETTINGS_SPESE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsSpeseTab.text;
 export const SETTINGS_GENERALE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsGeneraleTab.text;
+export const HALL_OF_FAME_NOTE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.hallOfFameNoteDialog.text;
+export const PDF_EXPORT_DIALOG_SIGNATURE = CHUNK_SIGNATURES.pdfExportDialog.text;
+export const SNAPSHOT_SEARCH_DIALOG_SIGNATURE = CHUNK_SIGNATURES.snapshotSearchDialog.text;
+export const ASSISTANT_MODALS_SIGNATURE = CHUNK_SIGNATURES.assistantModals.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 
@@ -106,7 +115,7 @@ export function probeChunks(page: Page, signature: string): ChunkProbe {
  * is not enough: a chunk requested early (the Sankey's, from FlussoTile's module evaluation) can
  * outlast any delay before the page's reads return and the placeholder is drawn (seen 2026-09-30).
  */
-export async function holdChunks(page: Page, signature: string): Promise<{ release: () => void; held: () => number }> {
+export async function holdChunks(page: Page, signature: string | readonly string[]): Promise<{ release: () => void; held: () => number }> {
   let release!: () => void;
   let held = 0;
   const released = new Promise<void>((resolve) => {
@@ -115,7 +124,7 @@ export async function holdChunks(page: Page, signature: string): Promise<{ relea
   await page.route(CHUNK_URL, async (route) => {
     const response = await route.fetch();
     const body = await response.text();
-    if (body.includes(signature)) {
+    if ([signature].flat().some((text) => body.includes(text))) {
       held++;
       await released;
     }

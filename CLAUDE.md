@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module); Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-26): **Impostazioni loads the tab it shows** (−132 KB gz, hydrated −1 s on `4g-lento`; a press of a tab asks for its code again, on Cashflow too; doc/guide/impostazioni.md § The tabs on demand). Not yet in production. Cashflow's and Patrimonio's dialogs on demand and Accesso/Registrazione without `framer-motion` are. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-28.
+- Latest (2026-12-26): **Hall of Fame, Storico and Assistente load their dialogs on demand** (601,0 / 763,5 / 742,8 KB gz; a press while the code is coming keeps the latest; doc/guide/hall-of-fame.md § Files, storico.md, assistente.md). Not yet in production. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-29.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

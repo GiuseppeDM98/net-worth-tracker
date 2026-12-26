@@ -4,12 +4,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ demo: false, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
+const state = vi.hoisted(() => ({ demo: false, owner: 'u1', manualOpen: null as null | boolean, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
 const services = vi.hoisted(() => ({ getMonthNotes: vi.fn() }));
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
-vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'u1' }) }));
+vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: state.owner }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => state.demo }));
 vi.mock('@/lib/hooks/useSnapshots', () => ({ useSnapshots: () => ({ data: state.snapshots ?? SNAPSHOTS, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useAssets', () => ({ useAssets: () => ({ data: [], isLoading: false, isError: false }) }));
@@ -29,11 +29,11 @@ vi.mock('@/components/history/tiles/ComposizioneTile', () => ({ ComposizioneTile
 vi.mock('@/components/history/tiles/DriverTile', () => ({ DriverTile: () => null }));
 vi.mock('@/components/history/tiles/ValoreStrumentoTile', () => ({ ValoreStrumentoTile: () => null }));
 vi.mock('@/components/dashboard/ExportPDFButton', () => ({ ExportPDFButton: () => null }));
-vi.mock('@/components/CreateManualSnapshotModal', () => ({ CreateManualSnapshotModal: () => null }));
+vi.mock('@/components/CreateManualSnapshotModal', () => ({ CreateManualSnapshotModal: (props: { open: boolean }) => { state.manualOpen = props.open; return null; } }));
 vi.mock('@/components/history/SnapshotSearchDialog', () => ({ SnapshotSearchDialog: () => null }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import HistoryPage from '@/app/dashboard/history/page';
 import { monthNoteAt } from './fixtures/monthNotes';
 
@@ -41,17 +41,23 @@ const snapshotAt = (year: number, month: number, value: number) => ({ year, mont
 const SNAPSHOTS = [1, 2].map((month) => snapshotAt(2030, month, month * 1000));
 
 let client: QueryClient;
+/** Renders the last mounted page again, on the same client. */
+let rerenderPage = () => {};
 function page() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <HistoryPage />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree());
+  rerenderPage = () => view.rerender(tree());
 }
 
 beforeEach(() => {
   state.demo = false;
+  state.owner = 'u1';
+  state.manualOpen = null;
   state.snapshots = null;
   state.evoluzione = null;
   state.dettaglio = null;
@@ -123,5 +129,16 @@ describe('Storico — the month notes', () => {
     expect(services.getMonthNotes).not.toHaveBeenCalled();
     expect(state.evoluzione!.monthNoteLegend).toEqual([]);
     expect(state.dettaglio!.monthNotes).toEqual([]);
+  });
+});
+
+describe('Storico — a dialog on demand', () => {
+  it('closes one asked for on the account being left', async () => {
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi uno snapshot passato' })[0]);
+    await waitFor(() => expect(state.manualOpen).toBe(true));
+    state.owner = 'u2';
+    rerenderPage();
+    await waitFor(() => expect(state.manualOpen).toBe(false));
   });
 });
