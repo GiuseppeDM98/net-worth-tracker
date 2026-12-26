@@ -393,7 +393,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   code is in Cashflow's initial JavaScript, and since 2026-12-26 not even its three movement dialogs (doc/guide/cashflow-tracciamento.md). With the React Compiler on, the five tabs as static imports took the page
   from 736 to 832 KB gz and its first figure from 616 to 730 ms cold on the mirror; lazy, 717 KB and the same 593 ms as
   without the compiler (A/B, 7 runs). Each tab is preloaded once Tracciamento's data is in (`usePreloadWhenIdle`, the
-  optional two only when their flag is on), so a click usually draws at once; until the chunk arrives the panel shows
+  optional two only when their flag is on), so a click usually draws at once; a press of a tab asks for its code again (2026-12-26): a mounted tab never retries by itself, and a failed download left its skeleton for good; until the chunk arrives the panel shows
   the tab's OWN loading state, so nothing moves when the tab mounts: the cells of
   `lib/constants/cashflowTabSkeletons.ts` for Budget and Centri di Costo, and for the two tabs that draw a control row
   while they load the components of `components/cashflow/CashflowTabSkeletons.tsx` (2026-10-06) — Dividendi's IS its

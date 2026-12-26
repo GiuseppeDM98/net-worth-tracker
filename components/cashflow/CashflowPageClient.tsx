@@ -94,6 +94,13 @@ const CostCentersTab = lazyComponent(() => import('@/components/cashflow/CostCen
 const ALWAYS_SHOWN_LAZY_TABS = [DividendTrackingTab, BudgetTab];
 const SPLIT_LAZY_TAB = [ExpenseSplitTab];
 const COST_CENTERS_LAZY_TAB = [CostCentersTab];
+// Asked at every press of a tab: a mounted tab never asks for its code again by itself.
+const LAZY_BY_TAB: Record<Exclude<CashflowTabId, 'tracking'>, { preload: () => Promise<void> }> = {
+  dividends: DividendTrackingTab,
+  budget: BudgetTab,
+  split: ExpenseSplitTab,
+  'cost-centers': CostCentersTab,
+};
 
 function getInitialTab(param: string | null): CashflowTabId {
   return (VALID_CASHFLOW_TABS as readonly string[]).includes(param ?? '') ? (param as CashflowTabId) : 'tracking';
@@ -228,6 +235,9 @@ export function CashflowPageClient({ assistantConfigured }: { assistantConfigure
   const handleTabChange = (value: string, extraSearch = '') => {
     setActiveTab(value);
     setMountedTabs(prev => new Set(prev).add(value));
+    if (value !== 'tracking') {
+      LAZY_BY_TAB[value as keyof typeof LAZY_BY_TAB]?.preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
+    }
     router.replace(`${pathname}?tab=${value}${extraSearch}`, { scroll: false });
   };
 

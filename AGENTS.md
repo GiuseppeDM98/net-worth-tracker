@@ -324,7 +324,7 @@ holds it): how it was learned is `git log`'s.
   decide an empty series outside the lazy module; import types only from it. **A lazy TAB's fallback is the tab's own
   loading state, control rows included** (2026-10-06, `components/cashflow/CashflowTabSkeletons.tsx`,
   `e2e/lazyTabLanding.ts`). Worked examples: `PerformanceDettaglio`, `ConfrontoAnnualeSection`, `FlussoTile`, the four
-  lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Next prefetches every shell link's route,
+  lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Impostazioni's five non-default tabs are the written exception** (2026-12-26): their fallback is the page's own skeleton inside the tab's panel (they draw from the page's draft and have no loading state of their own). **A lazy tab that stays mounted asks for its code again at every press** (`preload()` in the tab's handler): a failed download would otherwise leave its skeleton for good (Cashflow and Impostazioni, `e2e/bundle.lazy.spec.ts`, `e2e/settings.lazy-tabs.spec.ts`; a tab rendered only while active remounts and needs nothing). **Next prefetches every shell link's route,
   client chunks included**: only a chunk reached solely by an `import()` stays unfetched (`doc/guide/velocita.md`, «Il
   prefetch dei link della shell»).
 - **A dialog on demand** (2026-12-25): a dialog's code is not part of a page's first load. A `lazy<Area>Dialogs.tsx`
@@ -332,7 +332,7 @@ holds it): how it was learned is `git log`'s.
   and preloads the module's array with `usePreloadWhenIdle(ARRAY, <the page's data is in>)`; nothing but types is
   imported from the dialog's own file. **The page's dialogs sit behind ONE `import()` target** (an `export … from`
   module: the files it pulls arrive together): one `import()` per dialog cut the shared modules into more files and
-  added 0,8–2,8 KB gz to four other routes. **While the code is on its way nothing covers the page**, so the latest press wins, a switch of tab drops
+  added 0,8–2,8 KB gz to four other routes. **Measure every route before choosing**: for Impostazioni's five tabs (2026-12-26) it was the other way round, one target put two routes over their ceiling (doc/guide/impostazioni.md § The tabs on demand). **While the code is on its way nothing covers the page**, so the latest press wins, a switch of tab drops
   what is still waiting and a delete drops that record's own (at the confirm and again once done), and a dialog without `returnFocusTo` of its own gets the opener from the page. A dialog that was mounted closed (Cashflow's, 2026-12-26) is rendered behind `useOpenedOnce` and stays mounted after its first opening: every press that opens it calls `preload()` again, or a failed download leaves that button dead, and «dropping» one sets it closed, never unmounts it. Held by
   `__tests__/lazyDialogs.test.ts`, `e2e/bundle.lazy.spec.ts` and the route's ceiling; worked example:
   `components/assets/lazyAssetDialogs.tsx` (doc/guide/patrimonio.md).

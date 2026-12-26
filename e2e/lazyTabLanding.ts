@@ -59,7 +59,7 @@ export async function expectAccumuloTabLandsInPlace(page: Page): Promise<void> {
   await expect(cell).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('tab', { name: 'Accumulo' })).toBeVisible();
   const placeholderTop = await settledTopOf(cell);
-  expect(tabChunk.held(), 'the Accumulo tab\'s chunk is held while the placeholder is measured').toBeGreaterThan(0);
+  await expect.poll(() => tabChunk.held(), { timeout: 30_000, message: 'the Accumulo tab\'s chunk is held while the placeholder is measured' }).toBeGreaterThan(0);
 
   tabChunk.release();
   // A tile is a `section` with its `aria-label` (components/ui/tile.tsx); the verdict is one too, so it is
@@ -129,7 +129,7 @@ export async function expectDividendsTabLandsInPlace(page: Page): Promise<void> 
   const placeholderTop = await settledTopOf(cell);
   // The cell measured is the PAGE's placeholder only while the tab's chunk is stopped: since the tab's
   // own loading state is that same element, nothing else here would tell a held chunk from none.
-  expect(tabChunk.held(), 'the Dividendi tab\'s chunk is held while the placeholder is measured').toBeGreaterThan(0);
+  await expect.poll(() => tabChunk.held(), { timeout: 30_000, message: 'the Dividendi tab\'s chunk is held while the placeholder is measured' }).toBeGreaterThan(0);
   const placeholderCell = await cell.elementHandle();
 
   tabChunk.release();
