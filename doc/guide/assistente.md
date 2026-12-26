@@ -298,7 +298,11 @@ in doc/guide/assistente-contesto.md (split on 2026-12-17).
   the grid is `desktop:grid-cols-[2fr_1fr] desktop:items-start`, the companion `desktop:sticky desktop:top-5 desktop:self-start`
   (sticky needs self-start, AGENTS.md § Tailwind Breakpoints) and it renders AFTER the composer on a phone; the composer stays
   `sticky bottom-0` inside the left column (no offset for the pill: the layout's `main` already pads for it, and a
-  second one put the composer over the fourth suggestion at 390). The pill's strip bleeds `max-desktop:-mx-4
+  second one put the composer over the fourth suggestion at 390). Below `desktop:` an EMPTY chat does not pin it
+  (`isEmptyState`, 2026-12-26): pinned, it covered a suggestion on a short screen or under the budget-review invite.
+  A thread list or a memory that could not be read, with nothing on screen, is said as such by the header, the three
+  modals and «Cosa sa di te» (`threadsFailed`, `memoryFailed`), never as empty; reopening from «⋯», or «Riprova»
+  on the tile and on an unread conversation, reads again. A read paused offline is «still reading». The pill's strip bleeds `max-desktop:-mx-4
   max-desktop:px-4` (the page padding) and its tabs are 44px there. `TileGridSkeleton` with `cells={[]}` is the verdict's
   placeholder while a bundle loads.
 - **A generated sub-tile's fill is the costume's** (2026-11-23): the question block and the two proposal cards paint

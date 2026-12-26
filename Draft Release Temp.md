@@ -51,6 +51,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Assistente — failed reads and the empty chat** — Fixed «Nessuna conversazione» and «Nessun fatto in memoria» shown when the read had failed; below 1440px an empty chat no longer pins the field over the suggestions. In the PDF the whole-history report is named «tutto lo storico» throughout
 - **Storico, the PDF window and the Assistente — small visible defects** — Fixed the list of months in «Annota un mese», cut under its buttons on a laptop screen; the PDF window, which pointed «qui sopra» to choices below it and showed English names (now in Italian, the report's own section titles); «Conversazioni» saying twice that there are none; on a phone, the Assistente's field covering the last suggestion and a tab label touching the edge in «Snapshot passato»
 - **Accesso and Registrazione — an address that may not register** — Fixed the check of the allowed addresses, which could be skipped with Google, and what a refused one saw: the Panoramica for a moment, then the form again with no reason. The server now decides, the form stays and says why. Self-hosting: follow SETUP.md → Step 5c before deploying this version, or existing users are locked out.
 - **FIRE and Analisi — the objective's line in the chart** — Fixed three charts that left out the dashed line of the objective when it was far above the curve: a goal's «Traiettoria», the runway in FIRE's «Dettaglio» and «Andamento risparmio» in Analisi. The scale now reaches the objective, and the note under a goal's chart names a line only when it is drawn.

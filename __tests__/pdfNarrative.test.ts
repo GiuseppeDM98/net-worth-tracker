@@ -31,7 +31,7 @@ describe('reportScopeLabel', () => {
   const now = new Date(2026, 8, 1);
 
   it('names the window in sentence case', () => {
-    expect(reportScopeLabel('total', undefined, undefined, now)).toBe('Report totale');
+    expect(reportScopeLabel('total', undefined, undefined, now)).toBe('Report su tutto lo storico');
     expect(reportScopeLabel('yearly', 2025, undefined, now)).toBe('Report annuale · 2025');
     expect(reportScopeLabel('monthly', 2026, 3, now)).toBe('Report mensile · Marzo 2026');
   });
@@ -311,12 +311,12 @@ describe('describePerformanceSection', () => {
     expect(
       plain(
         describePerformanceSection({
-          periodLabel: 'Storico Totale',
+          periodLabel: 'Tutto lo storico',
           baseLabel: 'Base: portafoglio gestito, al netto degli asset esclusi dall’allocazione.',
           metrics: { timeWeightedReturn: 8.41, cagr: 7.9 },
         } as PerformanceData),
       ),
-    ).toBe('Il rendimento time-weighted annualizzato è +8,41% su Storico Totale; il CAGR, con i versamenti nel capitale iniziale, è +7,90%.');
+    ).toBe('Il rendimento time-weighted annualizzato è +8,41% su tutto lo storico; il CAGR, con i versamenti nel capitale iniziale, è +7,90%.');
     expect(
       plain(describePerformanceSection({ periodLabel: 'YTD 2026', baseLabel: 'Base: patrimonio totale.', metrics: { timeWeightedReturn: 8.41, cagr: null } } as PerformanceData)),
     ).toBe('Il rendimento time-weighted annualizzato è +8,41% su YTD 2026.');

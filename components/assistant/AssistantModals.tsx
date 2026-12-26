@@ -25,6 +25,8 @@ interface AssistantModalsProps {
   onDeleteThread: (threadId: string) => void;
   memory: AssistantMemoryDocument | undefined;
   loadingMemory: boolean;
+  threadsFailed: boolean;
+  memoryFailed: boolean;
   isPreferencesOpen: boolean;
   onPreferencesOpenChange: (open: boolean) => void;
   onPreferencesChange: (patch: Partial<AssistantPreferences>) => void;
@@ -67,6 +69,8 @@ export function AssistantModals({
   onDeleteThread,
   memory,
   loadingMemory,
+  threadsFailed,
+  memoryFailed,
   isPreferencesOpen,
   onPreferencesOpenChange,
   onPreferencesChange,
@@ -90,11 +94,11 @@ export function AssistantModals({
         eyebrow="Assistente · Conversazioni"
         title="Riprendi una conversazione"
         reading={{
-          narrative: describeThreadsReading({ count: threads.length, loading: loadingThreads, hasMore: hasMoreThreads }),
-          tone: 'neutral',
+          narrative: describeThreadsReading({ count: threads.length, loading: loadingThreads, hasMore: hasMoreThreads, failed: threadsFailed }),
+          tone: threadsFailed ? 'negative' : 'neutral',
         }}
       >
-        {/* No conversation: the reading line says it all, and the modal draws no body. */}
+        {/* Nothing to list (none saved, or none read): the reading line says which, and there is no body. */}
         {threads.length === 0 && !loadingThreads ? null : (
           <AssistantThreadList
             threads={threads}
@@ -130,12 +134,13 @@ export function AssistantModals({
                     activeGoals: goals.length,
                     reachedGoals,
                     otherFacts: activeItems.length - goals.length,
+                    failed: memoryFailed,
                   }),
-                  tone: 'neutral',
+                  tone: memoryFailed ? 'negative' : 'neutral',
                 }
           }
         >
-          <AssistantMemoryPanel userId={ownerId} memory={memory} isLoading={loadingMemory} />
+          {memoryFailed ? null : <AssistantMemoryPanel userId={ownerId} memory={memory} isLoading={loadingMemory} />}
         </ResponsiveModal>
       )}
 
@@ -146,14 +151,19 @@ export function AssistantModals({
         returnFocusTo={returnFocusTo}
         eyebrow="Assistente · Preferenze"
         title="Come risponde l'Assistente"
-        reading="Le scelte valgono per ogni conversazione e si salvano da sole."
+        reading={
+          memoryFailed
+            ? { narrative: describeMemory({ activeGoals: 0, reachedGoals: 0, otherFacts: 0, failed: true }), tone: 'negative' }
+            : 'Le scelte valgono per ogni conversazione e si salvano da sole.'
+        }
       >
         <AssistantPreferencesFields
           memory={memory}
           onChange={onPreferencesChange}
           isLoading={loadingMemory}
           isPending={isPreferencesPending}
-          disabled={isDemo}
+          // Unread, the controls would show the defaults as if they were the saved choices.
+          disabled={isDemo || memoryFailed}
         />
       </ResponsiveModal>
     </>

@@ -745,3 +745,24 @@ describe('Registra — the verdict and the panel (2026-11)', () => {
     );
   });
 });
+
+describe('a read that failed is not an empty account', () => {
+  const text = (narrative: { text: string }[]) => narrative.map((segment) => segment.text).join('');
+
+  it('says the conversations and the memory were not read', () => {
+    expect(text(describeThreadsReading({ count: 0, loading: false, failed: true }))).toBe('Non riesco a leggere le conversazioni salvate: chiudi e riapri per riprovare.');
+    expect(text(describeMemory({ activeGoals: 0, reachedGoals: 0, otherFacts: 0, failed: true }))).toBe('Non riesco a leggere la memoria.');
+  });
+
+  it('claims nothing about a memory still being read', () => {
+    expect(describeAssistantHeader({ threads: 2, goals: 0, facts: 0, memoryLoading: true })).toBe('2 conversazioni');
+    expect(describeAssistantHeader({ threads: 0, goals: 0, facts: 0, threadsLoading: true, memoryLoading: true })).toBe('Sto leggendo le conversazioni');
+    expect(text(describeMemory({ activeGoals: 0, reachedGoals: 0, otherFacts: 0, loading: true }))).toBe('Sto leggendo la memoria.');
+  });
+
+  it('says it in the header too, one part at a time', () => {
+    expect(describeAssistantHeader({ threads: 0, goals: 0, facts: 0, threadsFailed: true, memoryFailed: true })).toBe('Conversazioni non lette · memoria non letta');
+    expect(describeAssistantHeader({ threads: 2, goals: 0, facts: 0, memoryFailed: true })).toBe('2 conversazioni · memoria non letta');
+    expect(describeAssistantHeader({ threads: 0, goals: 1, facts: 0, threadsFailed: true })).toBe('Conversazioni non lette · 1 obiettivo in memoria');
+  });
+});

@@ -195,7 +195,7 @@ export function validatePDFGeneration(
 ): boolean {
   // Get filter label for error messages
   const filterLabels: Record<TimeFilter, string> = {
-    total: 'totale',
+    total: 'di tutto lo storico',
     yearly: 'annuale',
     monthly: 'mensile',
   };

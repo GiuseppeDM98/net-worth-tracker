@@ -655,7 +655,7 @@ async function preparePerformanceData(
     const displayYear = selectedYear ?? new Date().getFullYear();
     const periodLabel = timeFilter === 'yearly'
       ? (isPastYear ? `Anno ${displayYear}` : `YTD ${displayYear}`)
-      : 'Storico Totale';
+      : 'Tutto lo storico';
 
     return {
       metrics,

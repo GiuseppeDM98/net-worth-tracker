@@ -225,6 +225,9 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     data: threads = [],
     isLoading: loadingThreads,
     error: threadsError,
+    refetch: refetchThreads,
+    isPending: threadsPending,
+    errorUpdateCount: threadsErrorCount,
     hasNextPage: hasMoreThreads,
     isFetchingNextPage: loadingMoreThreads,
     fetchNextPage: fetchMoreThreads,
@@ -240,11 +243,11 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     setIsPreferencesOpen(false);
     setIsChooserOpen(false);
   };
-  const { data: threadDetail, isLoading: loadingThreadDetail, error: threadError } = useAssistantThread(
+  const { data: threadDetail, isLoading: loadingThreadDetail, error: threadError, refetch: refetchThread } = useAssistantThread(
     selectedThreadId,
     ownerId
   );
-  const { data: memory, isLoading: loadingMemory, error: memoryError } = useAssistantMemory(ownerId);
+  const { data: memory, isLoading: loadingMemory, error: memoryError, refetch: refetchMemory, isPending: memoryPending } = useAssistantMemory(ownerId);
   const updateMemoryMutation = useUpdateAssistantMemory(ownerId ?? '');
   const deleteThreadMutation = useDeleteAssistantThread(ownerId ?? '');
 
@@ -434,6 +437,13 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     return contextBundle ? buildAssistantPeriodVerdict(contextBundle, today) : null;
   }, [isRegister, registerSummary, isNoContext, overviewData, overviewError, contextBundle, today]);
 
+  // Failed with nothing to show: listed conversations and a memory already read stay on screen.
+  const threadsFailed = !!threadsError && threads.length === 0;
+  const memoryFailed = !!memoryError && !memory;
+  // Not read and not failed, a read paused offline included (`isLoading` is false there): nothing is claimed.
+  const threadsUnread = !!ownerId && threadsPending;
+  const memoryUnread = !!ownerId && memoryPending && !memoryFailed;
+  const threadUnread = !!selectedThreadId && !threadDetail && !threadError;
   const activeItems = useMemo(() => (memory?.items ?? []).filter((item) => item.status === 'active'), [memory]);
   const activeGoalsCount = activeItems.filter((item) => item.category === 'goal').length;
   const headerDescription = describeAssistantHeader({
@@ -441,6 +451,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     moreThreads: hasMoreThreads,
     goals: activeGoalsCount,
     facts: activeItems.length - activeGoalsCount,
+    threadsFailed,
+    memoryFailed,
+    memoryLoading: memoryUnread,
+    threadsLoading: threadsUnread,
   });
 
   const isEmptyState = renderedMessages.length === 0 && !selectedThreadId && !loadingThreadDetail;
@@ -524,6 +538,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     modalReturnRef.current = moreTriggerRef.current;
     dropPageDialogs();
     requestChunk(LazyAssistantModals);
+    // Reopening is the retry the failed reading asks for.
+    if (open === setIsThreadsOpen) {
+      if (threadsFailed) void refetchThreads();
+    } else if (memoryFailed) void refetchMemory();
     open(true);
   };
 
@@ -629,7 +647,8 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
   }, [reviewRequested, loadingThreads, isDemo, assistantConfigured]);
 
   // Show skeleton while threads resolve on first load
-  if (loadingThreads) {
+  // The FIRST read only: a retry from «⋯» must not put the page back under its skeleton.
+  if (loadingThreads && threadsErrorCount === 0) {
     return (
       <ProtectedRoute>
         <PageContainer>
@@ -673,6 +692,9 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
       ) : null}
       <MemoriaTile
         memory={memory}
+        failed={memoryFailed}
+        loading={memoryUnread}
+        onRetry={() => void refetchMemory()}
         onOpenMemory={(opener) => {
           modalReturnRef.current = opener;
           dropPageDialogs();
@@ -718,7 +740,7 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
             isMemoryOpen={isMemoryOpen}
             onMemoryOpenChange={setIsMemoryOpen}
             threads={threads}
-            loadingThreads={loadingThreads}
+            loadingThreads={loadingThreads || threadsUnread}
             hasMoreThreads={hasMoreThreads}
             loadingMoreThreads={loadingMoreThreads}
             onLoadMoreThreads={() => void fetchMoreThreads()}
@@ -728,7 +750,9 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
             onSelectThread={handleSelectThread}
             onDeleteThread={handleDeleteThread}
             memory={memory}
-            loadingMemory={loadingMemory}
+            loadingMemory={loadingMemory || memoryUnread}
+            threadsFailed={threadsFailed}
+            memoryFailed={memoryFailed}
             isPreferencesOpen={isPreferencesOpen}
             onPreferencesOpenChange={setIsPreferencesOpen}
             onPreferencesChange={handlePreferencesChange}
@@ -785,8 +809,9 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
                   promptRows={promptRows}
                   onPromptSelect={handleSuggestionSelect}
                   renderedMessages={renderedMessages}
-                  loadingThreadDetail={loadingThreadDetail}
+                  loadingThreadDetail={loadingThreadDetail || threadUnread}
                   hasSelectedThread={!!selectedThreadId}
+                  onRetryThread={threadError && !threadDetail ? () => void refetchThread() : undefined}
                   isStreaming={isStreaming}
                   streamStatus={streamStatus}
                   isInterrupted={isInterrupted}
@@ -802,8 +827,9 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
                   reviewInvite={isEmptyState && reviewWindowOpen && ownerId ? { ownerId, todayIso, onStart: startBudgetReview } : undefined}
                 />
 
-                {/* Sticky composer — stays at the bottom of the viewport as the conversation grows. */}
-                <div className="sticky bottom-0 z-10">
+                {/* Sticky composer — stays at the bottom of the viewport as the conversation grows. Below
+                    `desktop:` an empty chat leaves it in the flow: pinned, it covered a suggestion. */}
+                <div className={isEmptyState ? 'desktop:sticky desktop:bottom-0 desktop:z-10' : 'sticky bottom-0 z-10'}>
                   <AssistantComposer
                     draft={draft}
                     onChange={setDraft}

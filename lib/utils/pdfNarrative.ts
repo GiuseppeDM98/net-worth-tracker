@@ -82,7 +82,7 @@ function pluralise(count: number, singular: string, plural: string): string {
 // ─── The report's own vocabulary ──────────────────────────────────────────────
 
 /**
- * What the report covers, as its eyebrow: "Report totale", "Report annuale · 2026".
+ * What the report covers, as its eyebrow: "Report su tutto lo storico", "Report annuale · 2026".
  *
  * Sentence case, not the Title Case the cover used to shout in: the eyebrow is a label, and
  * DESIGN.md gives it 10px uppercase with letter-spacing — shouting twice is once too many.
@@ -102,7 +102,7 @@ export function reportScopeLabel(
     case 'yearly':
       return `Report annuale · ${year}`;
     default:
-      return 'Report totale';
+      return 'Report su tutto lo storico';
   }
 }
 
@@ -356,7 +356,7 @@ export function describePerformanceSection(data: PerformanceData): Narrative {
   const narrative: Narrative = [
     prose('Il rendimento time-weighted annualizzato è '),
     signedPercent(twr, 2),
-    prose(` su ${data.periodLabel}`),
+    prose(` su ${data.periodLabel.replace(/^Tutto/, 'tutto')}`),
   ];
   if (data.metrics.cagr !== undefined && data.metrics.cagr !== null) {
     narrative.push(prose('; il CAGR, con i versamenti nel capitale iniziale, è '), signedPercent(data.metrics.cagr, 2));

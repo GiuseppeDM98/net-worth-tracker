@@ -42,6 +42,33 @@ test('at rest the composer covers no suggestion', async ({ page }) => {
   await expect(composer).toBeVisible();
   const [suggestion, field] = [(await last.boundingBox())!, (await composer.boundingBox())!];
   expect(suggestion.y + suggestion.height).toBeLessThanOrEqual(field.y);
+
+  // On a short screen too: an empty chat leaves the composer in the flow, under the suggestions.
+  await page.setViewportSize({ width: 390, height: 667 });
+  await expect
+    .poll(async () => (await last.boundingBox())!.y + (await last.boundingBox())!.height - (await composer.boundingBox())!.y)
+    .toBeLessThanOrEqual(0);
+
+  // Pressing a suggestion focuses the field where the bottom pill does not cover it.
+  await page.getByRole('list', { name: 'Domande suggerite' }).getByRole('button', { name: /^Oggi ho speso/ }).click();
+  const pill = page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'Altro' }) }).last();
+  await expect
+    .poll(async () => {
+      const box = (await page.locator('textarea').first().boundingBox())!;
+      return box.y + box.height - (await pill.boundingBox())!.y;
+    })
+    .toBeLessThanOrEqual(0);
+});
+
+test('a read that failed is said, not shown as empty', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route(/\/api\/ai\/assistant\/(threads|memory)\?/, (route) => route.fulfill({ status: 500, json: { error: 'Lettura non riuscita' } }));
+  await openAssistant(page);
+  await expect(page.getByText('Conversazioni non lette · memoria non letta').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Non riesco a leggere la memoria.')).toBeVisible();
+  await page.getByRole('button', { name: "Altre azioni dell'assistente" }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: /^Conversazioni/ }).or(page.getByRole('menuitem', { name: /^Conversazioni/ })).first().click();
+  await expect(page.getByRole('dialog')).toContainText('Non riesco a leggere le conversazioni salvate');
 });
 
 test('E6 — two 44px header targets, «⋯» as a bottom sheet, «cambia» a 44px target, nothing overflows', async ({ page }) => {
@@ -72,6 +99,9 @@ test('E6 — two 44px header targets, «⋯» as a bottom sheet, «cambia» a 44
 
   const measurement = await page.locator('main').evaluate((main) => ({ scrollWidth: main.scrollWidth, clientWidth: main.clientWidth }));
   expect(measurement.scrollWidth).toBe(measurement.clientWidth);
+
+  // With a conversation on screen the composer is pinned again.
+  await expect(page.locator('textarea').first().locator('xpath=ancestor::*[contains(@class,"border-t")][1]/..')).toHaveCSS('position', 'sticky');
 });
 
 
