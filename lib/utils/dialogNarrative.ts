@@ -21,7 +21,7 @@ import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative } from './narrative';
-import { cachedFormatCurrencyEUR, formatDate } from './formatters';
+import { cachedFormatCurrencyEUR, formatDate, withTypographicMinus } from './formatters';
 
 /** Where a modal's action is in its lifecycle. */
 export type ModalPhase = 'idle' | 'submitting' | 'success' | 'error';
@@ -928,7 +928,12 @@ export function describeDividendDayReading(counts: DividendDayCounts): Narrative
     clauses.push([
       { text: `${counts.received}`, mono: true },
       { text: counts.received === 1 ? ' incassato (' : ' incassati (' },
-      { text: cachedFormatCurrencyEUR(counts.receivedEur), mono: true, sign: 'positive' },
+      // Below zero: the rateos paid that day outweigh what came in.
+      {
+        text: withTypographicMinus(counts.receivedEur, cachedFormatCurrencyEUR(Math.abs(counts.receivedEur))),
+        mono: true,
+        sign: counts.receivedEur < 0 ? 'negative' : 'positive',
+      },
       { text: ')' },
     ]);
   }

@@ -11,8 +11,8 @@ export interface RankedRow {
   /** A short muted note after the label («Volo · 12 ago»): the subcategory and the date of a single expense. */
   caption?: string;
   amount: number;
-  /** Share of the total, 0-100 — shown as the trailing figure. */
-  percentage: number;
+  /** Share of the total, 0-100 — shown as the trailing figure; null («—») for a row that is a share of nothing (below zero). */
+  percentage: number | null;
   /** The colour this row is keyed to in a legend the host draws (a ring's arc, a type): an 8×8 swatch before the label. */
   swatch?: string;
 }
@@ -43,6 +43,8 @@ const SHARE_COLUMN_LEGEND_CLASS = 'w-[34px] shrink-0 text-right font-mono text-[
 /** The legend's colour key (DESIGN.md → Chart Legend Swatch): a square, carrying no text. */
 const SWATCH_CLASS = 'h-2 w-2 shrink-0 self-center rounded-[2px]';
 
+const shareText = (percentage: number | null): string => (percentage === null ? '—' : `${Math.round(percentage)}%`);
+
 interface RankedRowsProps {
   rows: RankedRow[];
   /** Bar colour, a theme chart slot (`var(--chart-1)`), never a literal hex. */
@@ -52,7 +54,7 @@ interface RankedRowsProps {
    * total: one row on most surfaces (the month total minus the rows shown), two on the
    * Esposizione («Resto letto», then «Non letto»). Omit when rows are exhaustive.
    */
-  remainders?: Array<{ label: string; amount: number; percentage: number; swatch?: string }> | null;
+  remainders?: Array<{ label: string; amount: number; percentage: number | null; swatch?: string }> | null;
   /** false when the list is a ring's legend: the ring is the bar (default true). */
   bars?: boolean;
   /** Width reserved for the label column. */
@@ -111,7 +113,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
       <span data-ranked-line="head" className="flex min-w-0 items-baseline gap-3">
         <span className={cn('min-w-0 flex-1 truncate text-[13px] text-foreground', active && 'font-semibold')}>{row.label}</span>
         <span className="w-[64px] shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">{formatEuroMinus(row.amount)}</span>
-        <span className={shareClass}>{Math.round(row.percentage)}%</span>
+        <span className={shareClass}>{shareText(row.percentage)}</span>
       </span>
       <span data-ranked-line="caption" className="flex min-w-0 items-center gap-3">
         <span className="line-clamp-2 min-w-0 flex-1 break-words font-mono text-[11px] leading-[1.35] tabular-nums text-muted-foreground">{row.caption}</span>
@@ -137,7 +139,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
         {formatEuroMinus(row.amount)}
       </span>
       <span className={shareClass}>
-        {Math.round(row.percentage)}%
+        {shareText(row.percentage)}
       </span>
     </>
   );
@@ -153,7 +155,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
                 type="button"
                 onClick={() => onRowClick(row)}
                 {...roving.itemProps(index)}
-                aria-label={`${row.label}${row.caption ? ` · ${row.caption}` : ''}, ${formatEuroMinus(row.amount)}, ${Math.round(row.percentage)}%`}
+                aria-label={`${row.label}${row.caption ? ` · ${row.caption}` : ''}, ${formatEuroMinus(row.amount)}${row.percentage === null ? '' : `, ${shareText(row.percentage)}`}`}
                 aria-current={active ? 'true' : undefined}
                 className={cn(
                   'flex min-h-[44px] w-full items-center gap-3 py-[9px] text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset desktop:-mx-2 desktop:min-h-0 desktop:w-[calc(100%+16px)] desktop:rounded-md desktop:px-2',
@@ -188,7 +190,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
               {formatEuroMinus(remainder.amount)}
             </span>
             <span className={shareClass}>
-              {Math.round(remainder.percentage)}%
+              {shareText(remainder.percentage)}
             </span>
           </li>
         ))}

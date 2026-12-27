@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Edit, Trash2, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils/formatters';
+import { formatCurrency, withTypographicMinus } from '@/lib/utils/formatters';
 import { formatNumber } from '@/lib/services/chartService';
 import { toDate } from '@/lib/utils/dateHelpers';
 import { tableShellSettle } from '@/lib/utils/motionVariants';
@@ -423,7 +423,7 @@ export function DividendTable({
                 <dt className="text-[12px] text-muted-foreground">
                   Incassate · {totals.received.count} {totals.received.count === 1 ? 'voce' : 'voci'}
                 </dt>
-                <dd className="font-mono text-[13px] font-semibold tabular-nums text-positive">{formatCurrency(totals.received.net)}</dd>
+                <dd className={cn('font-mono text-[13px] font-semibold tabular-nums', totals.received.net < 0 ? 'text-destructive' : 'text-positive')}>{withTypographicMinus(totals.received.net, formatCurrency(Math.abs(totals.received.net)))}</dd>
               </div>
             )}
             {totals.announced.count > 0 && (
@@ -496,7 +496,7 @@ export function DividendTable({
                   </th>
                   <td className={cn(NUM, 'py-3 pl-3 text-[13px] font-semibold')}>{formatCurrency(totals.received.gross)}</td>
                   <td className={cn(NUM, 'py-3 pl-3 text-[13px] text-muted-foreground')}>{formatCurrency(totals.received.tax)}</td>
-                  <td className={cn(NUM, 'py-3 pl-3 text-[13px] font-semibold text-positive')}>{formatCurrency(totals.received.net)}</td>
+                  <td className={cn(NUM, 'py-3 pl-3 text-[13px] font-semibold', totals.received.net < 0 ? 'text-destructive' : 'text-positive')}>{withTypographicMinus(totals.received.net, formatCurrency(Math.abs(totals.received.net)))}</td>
                   <td />
                 </tr>
               )}

@@ -91,7 +91,7 @@ export interface WhatIfEvent {
   months: number;
   /** jobLoss: the income that stops, per year — the UI's sum, whatever its sources. */
   lostAnnualIncome: number;
-  /** jobLoss: `lostAnnualIncome` over the household income (expenses + savings); null when that is 0. */
+  /** jobLoss: `lostAnnualIncome` over the income sources (`selectedIncomeShare`), or over expenses + savings without them; null when that is 0. */
   lostShareOfIncomePct: number | null;
   /** majorPurchase / windfall: the one-off amount. */
   lumpSum: number;
@@ -105,14 +105,21 @@ export interface WhatIfEvent {
   expensesAfter: number;
 }
 
-/** The event as the page states it, from the scenario the UI built and the inputs it produced. */
-export function summarizeWhatIfEvent(scenario: WhatIfScenario, baseline: WhatIfBaseline, adjusted: WhatIfAdjustedInputs): WhatIfEvent {
+/**
+ * The event as the page states it, from the scenario the UI built and the inputs it produced. `lostIncomeShare` (0-1):
+ * the ticked income sources over the sources (`selectedIncomeShare`); absent without sources, where the household's
+ * income is expenses + savings.
+ */
+export function summarizeWhatIfEvent(scenario: WhatIfScenario, baseline: WhatIfBaseline, adjusted: WhatIfAdjustedInputs, lostIncomeShare?: number | null): WhatIfEvent {
   const householdIncome = baseline.annualExpenses + baseline.annualSavings;
   const months = Math.max(0, scenario.monthsWithoutIncome ?? 0);
   const lostAnnualIncome = Math.max(0, scenario.lostAnnualIncome ?? householdIncome);
   const lumpSum = Math.max(0, scenario.lumpSumAmount ?? 0);
   const savingsDelta = scenario.annualSavingsDelta ?? 0;
   const expensesDelta = scenario.annualExpensesDelta ?? 0;
+
+  const householdShare = householdIncome > 0 ? lostAnnualIncome / householdIncome : null;
+  const lostShare = lostIncomeShare === undefined ? householdShare : lostIncomeShare;
 
   const isEmpty = (() => {
     switch (scenario.eventType) {
@@ -131,7 +138,7 @@ export function summarizeWhatIfEvent(scenario: WhatIfScenario, baseline: WhatIfB
     isEmpty,
     months,
     lostAnnualIncome,
-    lostShareOfIncomePct: householdIncome > 0 ? (lostAnnualIncome / householdIncome) * 100 : null,
+    lostShareOfIncomePct: lostShare === null ? null : lostShare * 100,
     lumpSum,
     savingsDelta,
     expensesDelta,

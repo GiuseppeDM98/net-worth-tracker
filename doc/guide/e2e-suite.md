@@ -98,7 +98,7 @@
   red chip. Which file follows which depends on the workers: the red comes and goes.
 - **A test that holds a chunk back never waits for `load`** (2026-12-25): asked for before the page has loaded, the chunk keeps `load` from
   firing (`assets.rows.mobile.spec.ts`, 120 s on `page.goto`). `domcontentloaded`, as every caller of `holdChunks`.
-- **«Cashflow keeps the movement dialogs out of its first JavaScript…»** (`bundle.lazy.spec.ts`, 2026-12-26): one «flaky» in a full run, `apiResponse.text: Response has been disposed` in `holdChunks` — probably the test ending while the body of a chunk passing through its route was still being read; the helper is not guarded yet. Green 10/10 alone.
+- **«Cashflow keeps the movement dialogs out of its first JavaScript…»** (`bundle.lazy.spec.ts`, 2026-12-26): one «flaky» in a full run, `apiResponse.text: Response has been disposed` in `holdChunks` — the test ending while the body of a chunk passing through its route was still being read. Again on Patrimonio's on 2026-12-27, reproduced (10 of 12 tests that end with chunks in flight) and closed: the handler lets a disposed response go (`chunkProbe.ts`).
 - **What a verification writes on the base account is a red of the next full run** (2026-12-07/08, twice in one session — NOT flakes).
   Worker 0 is the base project (`demo-net-worth`, `test-user-1`), the same `dev:emulator` shows, and
   `emulators:seed` rewrites its own documents and deletes nothing else. A fund planted on `test-user-1` turned
@@ -126,8 +126,7 @@
   (`--repeat-each=2`). If it returns, compare with `Math.round` or a half-pixel tolerance rather than widening a timeout. **`e2e/bundle.lazy.spec.ts` › Analisi was red ONCE
   the same way** (2026-10-08, the first full run on Next 16.4, PR #436): `apiResponse.text: Response has been disposed`
   inside `holdChunks`' route handler (`chunkProbe.ts:61`) — a chunk fetched by the handler was disposed before its body
-  was read, i.e. the page had moved on; green ×2 alone right after (`--repeat-each=2`). If it returns, read the body
-  inside a `try` and `route.continue()` on the disposed one rather than widening a timeout. `e2e/cashflow.dividendi.spec.ts` › «the form
+  was read, i.e. the page had moved on; green ×2 alone right after (`--repeat-each=2`). Closed on 2026-12-27 (above). `e2e/cashflow.dividendi.spec.ts` › «the form
   refuses in the reading line…», red on 2026-11-08 with the same timeout, was not this race: the combobox's own, closed
   on 2026-11-19 (above).
 - **`e2e/bundle.lazy.spec.ts` › Rendimenti «opening it draws them with no placeholder» was red ONCE** (2026-12-24, a full run), then **traced and

@@ -640,6 +640,8 @@ describe('Dettaglio readings', () => {
     const five = ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({ categoryId: name, name, amount: 500 - i }));
     expect(flat(describeOtherIncome(five))).toBe('A 500 € · B 499 € · C 498 € e altre 2');
     expect(flat(describeOtherIncome(five.slice(0, 4)))).toBe("A 500 € · B 499 € · C 498 € e un'altra");
+    // A category below zero (a bond's accrued interest paid) keeps its minus: it is subtracted from the figure above.
+    expect(flat(describeOtherIncome([{ categoryId: 'a', name: 'Affitti', amount: 2400 }, { categoryId: 'b', name: 'Cedole', amount: -510 }]))).toBe('Affitti 2400 € · Cedole −510 €');
     expect(describeOtherIncome([])).toBe('nessuna entrata fuori dalle categorie «reddito da lavoro»');
   });
 

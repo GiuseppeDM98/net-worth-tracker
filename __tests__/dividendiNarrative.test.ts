@@ -416,6 +416,7 @@ describe('describeReliability', () => {
     monthsInWindow: 8,
     coveragePct: 0.875,
     topPayerSharePct: 0.341,
+    topThreeSharePct: 0.704,
     topPayerTicker: 'ENI',
     concentrationHhi: 0.208,
     payerCount: 7,
@@ -463,26 +464,27 @@ describe('describeConcentration', () => {
     monthsInWindow: 8,
     coveragePct: 0.875,
     topPayerSharePct: 0.341,
+    topThreeSharePct: 0.704,
     topPayerTicker: 'ENI',
     concentrationHhi: 0.208,
     payerCount: 7,
   };
 
   it('bands the HHI and names the top payer plus the top three', () => {
-    expect(plain(describeConcentration(RELIABILITY, 70.4))).toBe(
+    expect(plain(describeConcentration(RELIABILITY))).toBe(
       'Concentrazione moderata: ENI vale il 34% del netto, i primi tre il 70%.'
     );
   });
 
   it('does not claim a top three that does not exist', () => {
-    expect(plain(describeConcentration({ ...RELIABILITY, payerCount: 2, concentrationHhi: 0.52 }, null))).toBe(
+    expect(plain(describeConcentration({ ...RELIABILITY, payerCount: 2, topThreeSharePct: null, concentrationHhi: 0.52 }))).toBe(
       'Concentrazione alta: ENI vale il 34% del netto.'
     );
   });
 
   it('calls a single payer what it is', () => {
     expect(
-      plain(describeConcentration({ ...RELIABILITY, payerCount: 1, topPayerSharePct: 1, concentrationHhi: 1 }, null))
+      plain(describeConcentration({ ...RELIABILITY, payerCount: 1, topPayerSharePct: 1, topThreeSharePct: null, concentrationHhi: 1 }))
     ).toBe('Tutto il flusso arriva da ENI.');
   });
 });
@@ -948,6 +950,7 @@ describe('describeDividendiClosedAnswers', () => {
     monthsInWindow: 12,
     coveragePct: 0.25,
     topPayerSharePct: 0.6,
+    topThreeSharePct: 0.704,
     topPayerTicker: 'ENEL',
     concentrationHhi: 0.45,
     payerCount: 3,

@@ -288,13 +288,6 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
     [dividends, period, now],
   );
 
-  // The top three HELD payers' combined share, for the concentration footer — null when there
-  // is no third held payer, so the sentence never claims a "primi tre" that does not exist.
-  const topThreeShare = useMemo(() => {
-    if (ranking.heldPayerCount <= 3 || ranking.total <= 0) return null;
-    return ranking.rows.slice(0, 3).reduce((sum, row) => sum + row.percentage, 0);
-  }, [ranking]);
-
   const subject = describeDividendPeriod(period, now);
   const comparisonPhrase = describeComparisonPhrase(period, now);
 
@@ -322,12 +315,12 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
 
   // Affidabilità's footer: the concentration of the held income, then where the sold income went.
   const reliabilityFooter = useMemo<Narrative | null>(() => {
-    const concentration = describeConcentration(reliability, topThreeShare);
+    const concentration = describeConcentration(reliability);
     const sold = describeSoldIncomeNote(ranking.soldNet, ranking.soldPayerCount);
     if (!concentration) return sold;
     if (!sold) return concentration;
     return [...concentration, { text: ' ' }, ...sold];
-  }, [reliability, topThreeShare, ranking.soldNet, ranking.soldPayerCount]);
+  }, [reliability, ranking.soldNet, ranking.soldPayerCount]);
 
   // --- The list's own filters ---
   // Options come from the dividends themselves, not the live portfolio: only instruments that

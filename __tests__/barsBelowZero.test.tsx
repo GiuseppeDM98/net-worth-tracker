@@ -18,6 +18,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { FlowBarsChart } from '@/components/cashflow/tiles/FlowBarsChart';
 import { EntityTrendChart } from '@/components/cashflow/EntityTrendChart';
 import { NetIncomeBars } from '@/components/dividends/tiles/NetIncomeBars';
+import { CalendarDayCell } from '@/components/dividends/CalendarDayCell';
+import type { Dividend } from '@/types/dividend';
 import type { MonthFlow } from '@/lib/utils/tracciamentoSummary';
 
 const HEIGHT = 180;
@@ -26,6 +28,20 @@ const bars = () =>
 const baseline = () => Number(screen.getByRole('img').querySelector('line')!.getAttribute('y1'));
 
 afterEach(cleanup);
+
+describe('Dividendi’s calendar', () => {
+  const day = (net: number, announced = false) => {
+    const { container } = render(<CalendarDayCell date={new Date(2026, 8, 6, 12)} isCurrentMonth isToday={false} dividends={[{ assetTicker: 'BTP', netAmount: net } as Dividend]} onClick={() => {}} ariaLabel="6 settembre" announced={announced} tabIndex={0} onFocus={() => {}} cellRef={() => {}} />);
+    return [...container.querySelectorAll('span')].find((span) => span.textContent?.includes('€') && span.className.includes('font-mono'))!;
+  };
+
+  it('prints a day of rateos paid as a loss, with its minus', () => {
+    expect(day(-160).textContent).toMatch(/^−160/);
+    expect(day(-160).className).toContain('text-destructive');
+    expect(day(160).className).toContain('text-positive');
+    expect(day(-160, true).className).toContain('text-muted-foreground');
+  });
+});
 
 describe('Dividendi’s bars', () => {
   const point = (key: string, value: number) => ({ key, label: key, value, caption: key });

@@ -89,7 +89,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   più answer in the present tense («posso contare su questo reddito?»), so they measure the
   instruments STILL HELD — `computeReliability` and `rankPayerShares` take `heldAssetIds` (the page's
   assets with `quantity > 0`) — and name what the sold ones paid in their own clause: the reading
-  («altri 200 € da 2 strumenti venduti»), the residual row («2 strumenti venduti», so the shares still
+  («altri 200 € da 2 strumenti venduti»), the residual row («2 strumenti venduti», so the amounts still
   add up to the aside's total, which stays the period's), the footer (`describeSoldIncomeNote`) and,
   when every payer was sold, the empty copy of Affidabilità. On a tour «Concentrazione
   alta: ABC.MI vale il 50% del netto» was a risk warning on a stock already sold. The window's length
@@ -360,7 +360,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **A month or a year below zero is drawn and signed** (2026-12-27): its bar hangs from the baseline in `--destructive`
   (`buildBarScale`, doc/guide/grafici.md), the dashed average of the closed years follows it there, and «Per anno» prints
   «Un solo anno chiuso, il 2025: −150 € netti.» — until that day no bar, no line, and the figure without its sign. «Chi paga di più» keeps the sign too, a payer below zero has an
-  empty track (it filled it whole: CSS drops a negative width) and a sold remainder below zero stays in the list. The
+  empty track (it filled it whole: CSS drops a negative width) and a sold remainder below zero stays in the list. Its shares are
+  of the payers above zero (2026-12-27: over the net one read 204%), a row at or below zero, or a remainder that holds one, prints «—»; the amounts add up to the total.
+  In the calendar, in the day's dialog and in the list's totals a received net below zero is in `--destructive`, and a month of them says
+  «−160 € netti». Affidabilità measures the first payer and the first three on the same payers (`topThreeSharePct`). The
   legend reads «Netto incassato (rosso se sotto zero)» only with a month below zero (DESIGN → Chart Legend Swatch). With
   one closed year the footer reads «La tratteggiata è l’unico anno chiuso.»
 

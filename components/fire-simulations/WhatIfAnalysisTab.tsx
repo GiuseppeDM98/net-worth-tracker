@@ -116,7 +116,7 @@ import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { FireLockScope } from './FireLockScope';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarrative';
-import { categoryLeafKeys, collectLeafKeys, sumSelectedIncome } from '@/components/fire-simulations/whatif/incomeSelection';
+import { categoryLeafKeys, collectLeafKeys, selectedIncomeShare, sumSelectedIncome } from '@/components/fire-simulations/whatif/incomeSelection';
 import { WhatIfProjectionChart } from '@/components/fire-simulations/whatif/WhatIfProjectionChart';
 import { PrimaDopoTile } from '@/components/fire-simulations/whatif/tiles/PrimaDopoTile';
 import { DeltaTile } from '@/components/fire-simulations/whatif/tiles/DeltaTile';
@@ -360,7 +360,14 @@ export function WhatIfAnalysisTab() {
   // ─── The numbers (pure layer over the service) ───────────────────────────────
   const currentYear = getItalyYear();
   const impact = useMemo(() => (hasBaseline ? calculateWhatIfImpact(baseline, scenario) : null), [hasBaseline, baseline, scenario]);
-  const event = useMemo(() => (impact ? summarizeWhatIfEvent(scenario, baseline, impact.adjusted) : null), [impact, scenario, baseline]);
+  const lostIncomeShare = useMemo(
+    () => (hasIncomeSources ? selectedIncomeShare(incomeSources, selectedIncomeLeaves) : undefined),
+    [hasIncomeSources, incomeSources, selectedIncomeLeaves],
+  );
+  const event = useMemo(
+    () => (impact ? summarizeWhatIfEvent(scenario, baseline, impact.adjusted, lostIncomeShare) : null),
+    [impact, scenario, baseline, lostIncomeShare],
+  );
   const summary = useMemo(() => (impact ? summarizeWhatIf(impact, baseline, currentYear, WHAT_IF_HORIZON_YEARS) : null), [impact, baseline, currentYear]);
   const series = useMemo(() => (impact ? buildWhatIfComparisonSeries(impact.projections.before, impact.projections.after) : []), [impact]);
   const divergence = useMemo(() => (summary ? summarizeDivergence(series, summary.timeline) : null), [series, summary]);

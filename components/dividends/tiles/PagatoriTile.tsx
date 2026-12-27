@@ -26,7 +26,7 @@ interface PagatoriTileProps {
 /**
  * "Chi paga di più?" — the period's payers as ranked rows, the same primitive the category
  * tiles use: bar width encodes rank (the largest fills the track), the trailing figure encodes
- * share, and the list closes with its residual so the shares visibly add up to the total in
+ * share, and the list closes with its residual so the amounts visibly add up to the total in
  * the aside. When the payers are one positive whole of two parts or more they are a ring (The
  * Ring Rule, 2026-11-12) and the rows its legend, each with its arc's swatch, the remainder in the
  * fold's grey; a part below zero keeps the bars.

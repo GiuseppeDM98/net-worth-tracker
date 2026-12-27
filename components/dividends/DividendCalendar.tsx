@@ -20,7 +20,8 @@ import { DividendDetailsDialog } from './DividendDetailsDialog';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getItalyMonth, getItalyYear, getItalyDate, getItalyMonthYear, toDate } from '@/lib/utils/dateHelpers';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { metricSettleTransition } from '@/lib/utils/motionVariants';
 import { isPaid, type PeriodBounds } from '@/lib/utils/dividendAnalytics';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
@@ -230,13 +231,13 @@ export function DividendCalendar({ dividends, now, bounds }: DividendCalendarPro
               <>
                 <span className="font-mono tabular-nums">{monthSummary.days}</span>{' '}
                 {monthSummary.days === 1 ? 'giorno con pagamenti' : 'giorni con pagamenti'}
-                {monthSummary.received > 0 && (
+                {(monthSummary.received > 0 || isIncomeBelowZero(monthSummary.received)) && (
                   <>
                     {' · '}
                     <span className="font-mono tabular-nums text-foreground">
-                      {cachedFormatCurrencyEUR(monthSummary.received, true)}
+                      {formatEuroMinus(monthSummary.received)}
                     </span>{' '}
-                    incassati
+                    {monthSummary.received > 0 ? 'incassati' : 'netti'}
                   </>
                 )}
                 {monthSummary.announced > 0 && (
