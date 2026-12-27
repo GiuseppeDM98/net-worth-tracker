@@ -3,6 +3,7 @@
 
 import type { Asset, MonthlySnapshot, AssetAllocationTarget } from '@/types/assets';
 import type { PerformanceMetrics } from '@/types/performance';
+import type { CashflowBasis } from '@/lib/utils/cashflowBasis';
 
 // ============================================
 // Core PDF Data Types
@@ -190,6 +191,8 @@ export interface FireData {
   progressToFI: number;         // % (0-100+)
   annualExpenses: number;
   annualIncome: number;
+  /** The months the expenses and the income stand on. */
+  cashflowBasis: CashflowBasis;
   monthlyAllowance: number;
   dailyAllowance: number;
   safeWithdrawalRate: number;   // Default 4%

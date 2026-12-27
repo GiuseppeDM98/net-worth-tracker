@@ -383,7 +383,7 @@
   `getByText`). `getByRole(…, { name })` matches SUBSTRINGS («Avvisi» resolves «Avvisi soglia») and `getByLabel` matches
   substrings case-insensitively («Azioni (€)» resolves «Obbligazioni (€)» — a strict-mode violation naming two inputs
   that reads as the field missing, 2026-08-30): pass `exact: true` on every generated field.
-- **Numbers on the page**: on the BASE account FIRE figures depend on the RUN MONTH, so a spec there asserts STRUCTURE
+- **Numbers on the page**: on the BASE account FIRE figures are one month of rows times twelve, so a spec there asserts STRUCTURE
   and FORMAT, never amounts; the euro regex must accept ungrouped four-digit amounts,
   `(\d{1,3}(\.\d{3})+|\d{1,4}),\d{2}` (CLDR `minimumGroupingDigits = 2`, the AGENTS.md § Italian Localization trap); Node's
   `Intl` puts a NARROW no-break space (U+202F) before `€`, the browser a plain one (U+00A0) — flatten both sides. **And
@@ -482,7 +482,7 @@ The core's summary of this guide, moved here whole from AGENTS.md (§ 5 → Brow
   captures the Firebase session only with `{ path, indexedDB: true }`.
 - **Prove the test can fail before trusting it**, breaking ONE behaviour at a time (2026-09-18). **Assert on Firestore,
   not on pixels**: plant a decoy word absent from the seed, and remove the fixture BY THE APP, not by `curl -X DELETE`
-  (2026-08-31). On the BASE account FIRE figures depend on the run month: assert STRUCTURE and FORMAT, never amounts.
+  (2026-08-31). On the BASE account assert STRUCTURE and FORMAT, never amounts.
 - **Proving a refactor changed no number** (doc/guide/e2e-emulatori.md, its own section): measure the noise floor first (two dumps of unchanged code), compare
   old-vs-new MINUTES apart, and compare the SET of rendered values, not the page text.
 - **In the cloud container** (2026-09-25) the pinned Chromium is missing (a throwaway `playwright.local.config.ts` sets

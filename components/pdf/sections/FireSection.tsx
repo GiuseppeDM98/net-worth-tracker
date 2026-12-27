@@ -6,6 +6,7 @@ import { PDFPage, PDFSection, PDFMetrics, PDFHero, PDFNote, type PDFMetric } fro
 import type { FireData } from '@/types/pdf';
 import { cachedFormatCurrencyEUR, formatPercentageIt, formatNumberIt } from '@/lib/utils/formatters';
 import { describeFireSection, PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
+import { describeCashflowBasis, describeFewMonths } from '@/lib/utils/cashflowBasis';
 
 interface FireSectionProps {
   data: FireData;
@@ -40,6 +41,8 @@ export function FireSection({ data, reportScope }: FireSectionProps) {
 
   const remaining = Math.max(0, data.fireNumber - data.currentNetWorth);
   const multiple = 100 / data.safeWithdrawalRate;
+  const months = describeCashflowBasis(data.cashflowBasis) ?? undefined;
+  const fewMonths = describeFewMonths(data.cashflowBasis);
 
   const position: PDFMetric[] = [
     { label: 'Patrimonio attuale', value: euro(data.currentNetWorth), note: `${formatPercentageIt(data.progressToFI, 1)} del traguardo` },
@@ -52,8 +55,8 @@ export function FireSection({ data, reportScope }: FireSectionProps) {
   ];
 
   const basis: PDFMetric[] = [
-    { label: 'Spese annuali', value: euro(data.annualExpenses), note: 'la base del calcolo' },
-    { label: 'Entrate annuali', value: euro(data.annualIncome) },
+    { label: 'Spese annuali', value: euro(data.annualExpenses), note: months },
+    { label: 'Entrate annuali', value: euro(data.annualIncome), note: months },
     {
       label: 'Tasso di prelievo sicuro',
       value: formatPercentageIt(data.safeWithdrawalRate, 1),
@@ -86,6 +89,7 @@ export function FireSection({ data, reportScope }: FireSectionProps) {
 
       <PDFSection eyebrow="Su cosa poggia" scope="gli ingressi del calcolo">
         <PDFMetrics items={basis} />
+        {fewMonths ? <PDFNote>{fewMonths}</PDFNote> : null}
         {overWithdrawing ? (
           <PDFNote>
             Il tuo tasso di prelievo attuale è {formatPercentageIt(data.currentWithdrawalRate!, 1)}, sopra il{' '}

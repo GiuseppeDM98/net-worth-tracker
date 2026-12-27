@@ -1,8 +1,8 @@
 /**
  * Calcolatore FIRE — desktop regressions that only a real browser can catch.
  *
- * Runs on the BASE account (test-user-1), whose FIRE figures depend on the run month (the
- * cashflow fallback annualizes the current year), so these tests assert STRUCTURE and FORMAT,
+ * Runs on the BASE account (test-user-1), whose FIRE figures are one month
+ * of rows times twelve, so these tests assert STRUCTURE and FORMAT,
  * never exact amounts: the verdict is one of the headlines the narrative can produce, the
  * Traguardo's hero is a well-formed euro amount, the Scenari|Ventaglio toggle actually swaps the
  * chart (via the charts' aria-labels), and the Parametri disclosure really opens and closes
@@ -81,7 +81,7 @@ test('the Scenari | Ventaglio | Distribuzione toggle swaps the projection inside
   await expect(scenariChart).toHaveCount(0);
 
   // The tile's footer states the cumulative FIRE probability — or, on an account already past
-  // its target (the base fixture is, depending on the run month), that every path starts there.
+  // its target, that every path starts there.
   await expect(traguardo.getByText(/Probabilità di FIRE entro il|FIRE già raggiunto oggi/)).toBeVisible();
 
   // Switch to Distribuzione: the histogram of the FIRE year, its three percentile years as KPIs,

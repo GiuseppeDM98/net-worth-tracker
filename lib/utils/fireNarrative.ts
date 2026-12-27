@@ -26,6 +26,7 @@ import type { FIREProjectionScenarios } from '@/types/assets';
 import { FIRE_SECTION_IDS, type FanVerdict, type FireLock, type FireTarget, type FireTargetHonest, type FireTimeline, type PassiveIncome, type ScenarioRow } from '@/lib/utils/fireSummary';
 import type { FireYearDistribution, RetirementSurvival, TailLever } from '@/lib/utils/fireDistribution';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
+import { describeFewMonths, type CashflowBasis } from '@/lib/utils/cashflowBasis';
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
 
@@ -317,7 +318,7 @@ export const FIRE_ROW_NOT_COMPUTABLE = 'non ancora calcolabile';
 const CLOSED_ANSWER_MAX_CHARS = 22;
 
 export interface FireClosedAnswersInput {
-  base: Pick<FireBase, 'referenceYear' | 'isAnnualized'>;
+  base: CashflowBasis;
   passiveIncome: PassiveIncome;
   /** Empty without a projection: the Scenari row then keeps its aside. */
   scenarioRows: ScenarioRow[];
@@ -325,15 +326,16 @@ export interface FireClosedAnswersInput {
 }
 
 /**
- * «cashflow 2025» / «2026 annualizzato» — the window the expenses and the savings come from. Every
+ * «cashflow 2025» / «3 mesi annualizzati» / «12 mesi di cashflow» — the window the expenses and the savings come from. Every
  * figure of its own the tile prints is already above it (the net worth and the SWR in the
  * Traguardo, the savings in the verdict), and the annualised window is the weightiest caveat the
  * landscape would otherwise not show. The comma of the open aside is dropped: the index sets each
- * segment apart, and a comma after the mono year would float.
+ * segment apart, and a comma after the mono figure would float.
  */
 function fireBaseAnswer(base: FireClosedAnswersInput['base']): Narrative | null {
-  if (base.referenceYear === null) return null;
-  return base.isAnnualized ? [year(base.referenceYear), prose('annualizzato')] : [prose('cashflow'), year(base.referenceYear)];
+  if (base.months === 0) return null;
+  if (base.wholeYear !== null) return [prose('cashflow'), year(base.wholeYear)];
+  return [figure(base.months === 1 ? '1 mese' : `${base.months} mesi`), prose(base.months === 12 ? 'di cashflow' : base.months === 1 ? 'annualizzato' : 'annualizzati')];
 }
 
 /**
@@ -404,7 +406,7 @@ export function describeEmptyTiles(kind: FireEmptyKind): FireEmptyTiles {
   }
   return {
     traguardo: 'Il numero FIRE è spese annue ÷ SWR: senza spese registrate nel Cashflow non c\'è un traguardo.',
-    base: 'Il patrimonio c\'è; mancano le spese dell\'ultimo anno, che danno il numero FIRE e il ritmo.',
+    base: 'Il patrimonio c\'è; mancano spese nel Cashflow da gennaio dell\'anno scorso, che danno il numero FIRE e il ritmo.',
     passiveIncome: null,
     scenarios: 'Gli scenari partono dalle spese: senza spese non c\'è un numero FIRE da raggiungere.',
     action: { label: 'Registra le spese nel Cashflow', href: '/dashboard/cashflow' },
@@ -686,15 +688,13 @@ export function describeFireDistributionMethod(binWidthYears: number, honest?: F
 
 // ─── Base di calcolo ──────────────────────────────────────────────────────────
 
-export interface FireBase {
+export interface FireBase extends CashflowBasis {
   netWorth: number;
   annualExpenses: number;
   monthlyExpenses: number;
   annualSavings: number;
   monthlySavings: number;
   swr: number;
-  referenceYear: number | null;
-  isAnnualized: boolean;
   includesResidence: boolean;
   /** The pensions and the tax, considered or declared absent — the tile's two last rows. */
   honest?: FireTargetHonest;
@@ -754,14 +754,9 @@ export function describeTaxRow(honest: FireTargetHonest): { value: string | null
   return { value: null, caption: 'non stimate: nessun PMC in euro nel portafoglio' };
 }
 
-/** «cashflow 2025» / «cashflow 2026, annualizzato» — the window the expenses and savings come from. */
-export function describeBaseAside(base: Pick<FireBase, 'referenceYear' | 'isAnnualized'>): string | null {
-  if (base.referenceYear === null) return null;
-  return `cashflow ${base.referenceYear}${base.isAnnualized ? ', annualizzato' : ''}`;
-}
-
-export function describeBaseFooter(includesResidence: boolean): Narrative {
-  return [prose(`Casa di abitazione ${includesResidence ? 'inclusa' : 'esclusa'}; SWR, casa e regola RITA si modificano in Parametri.`)];
+export function describeBaseFooter(includesResidence: boolean, basis: CashflowBasis): Narrative {
+  const fewMonths = describeFewMonths(basis);
+  return [prose(`${fewMonths ? `${fewMonths} ` : ''}Casa di abitazione ${includesResidence ? 'inclusa' : 'esclusa'}; SWR, casa e regola RITA si modificano in Parametri.`)];
 }
 
 /** The caption under the pension-lock switch: what is locked, until when, and by which rule. */

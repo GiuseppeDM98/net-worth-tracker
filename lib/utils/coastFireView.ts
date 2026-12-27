@@ -48,6 +48,7 @@ import type { FireLock } from '@/lib/utils/fireSummary';
 import { cutAtFirstSentence, fireRestLabel, isLockStated } from '@/lib/utils/fireNarrative';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
+import { describeCashflowBasis, type CashflowBasis } from '@/lib/utils/cashflowBasis';
 
 /** `fireService` keeps the per-scenario shape internal; this is the only public handle on it. */
 export type CoastScenarioMetrics = CoastFIREProjectionResult['scenarios']['base'];
@@ -1061,6 +1062,8 @@ export interface CoastBasisInput {
   retirementAge: number | null;
   annualExpenses: number | undefined;
   usesCustomExpenses: boolean;
+  /** What the detected expenses stand on. */
+  cashflowBasis?: CashflowBasis;
   withdrawalRate: number;
   baseRealReturn: number | null;
   respectPensionLockIn: boolean;
@@ -1082,7 +1085,7 @@ export function buildCoastBasisParts(input: CoastBasisInput): string[] {
 
   parts.push(
     input.annualExpenses !== undefined && input.annualExpenses > 0
-      ? `spese ${formatAmount(input.annualExpenses)} ${input.usesCustomExpenses ? '(personalizzate)' : '(ultimo anno completo)'}`
+      ? `spese ${formatAmount(input.annualExpenses)} ${input.usesCustomExpenses ? '(personalizzate)' : `(${(input.cashflowBasis && describeCashflowBasis(input.cashflowBasis)) ?? 'dal cashflow'})`}`
       : 'spese non disponibili'
   );
 
@@ -1374,7 +1377,7 @@ export function describeCoastEmptyTiles(kind: CoastEmptyKind): CoastEmptyTiles {
       };
     case 'no-expenses':
       return {
-        traguardo: 'Il numero Coast FIRE parte dalle spese annue: nell\'ultimo anno completo non ce ne sono, e nessuna cifra personalizzata le sostituisce.',
+        traguardo: 'Il numero Coast FIRE parte dalle spese annue: nel cashflow non ce ne sono da gennaio dell\'anno scorso, e nessuna cifra personalizzata le sostituisce.',
         afflussi: 'Gli afflussi riducono le spese che il portafoglio deve coprire: senza spese non c\'è un fabbisogno da ridurre.',
         scenari: 'Ogni scenario sconta le spese al suo rendimento reale: senza spese non c\'è un numero Coast FIRE.',
         action: { label: 'Indica le spese nelle Ipotesi', fieldId: 'coastUseCustomExpenses' },

@@ -453,7 +453,7 @@ export function WhatIfAnalysisTab() {
 
   const targetsDiffer = Math.abs(summary.fireNumber.delta) >= 0.5;
   const lastProjectedYear = series.length > 0 ? series[series.length - 1].calendarYear : null;
-  const eventFooterInput = { kind: eventType, referenceYear: cashflowData?.referenceYear ?? null, isAnnualized: cashflowData?.isAnnualized ?? false };
+  const eventFooterInput = { kind: eventType, wholeYear: cashflowData?.wholeYear ?? null, months: cashflowData?.months ?? 0 };
 
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (

@@ -25,7 +25,6 @@ import {
   fireRestLabel,
   fireTitleOnlyRestLabel,
   isLockStated,
-  describeBaseAside,
   describeBaseFooter,
   describeDettaglio,
   describeEmptyTiles,
@@ -424,7 +423,7 @@ const honest = (overrides: Partial<FireTargetHonest> = {}): FireTargetHonest => 
 });
 
 describe('describeBase with the honest inputs', () => {
-  const base = { netWorth: 412_500, annualExpenses: 27_600, monthlyExpenses: 2_300, annualSavings: 22_200, monthlySavings: 1_850, swr: 4, referenceYear: 2025, isAnnualized: false, includesResidence: false };
+  const base = { netWorth: 412_500, annualExpenses: 27_600, monthlyExpenses: 2_300, annualSavings: 22_200, monthlySavings: 1_850, swr: 4, wholeYear: 2025, months: 12, includesResidence: false };
 
   it('names the pension and the tax inside the number', () => {
     expect(plain(describeBase({ ...base, honest: honest() }))).toBe(
@@ -480,21 +479,16 @@ describe('the honest clauses on the Traguardo and the verdict', () => {
 });
 
 describe('describeBase', () => {
-  const base = { netWorth: 412_500, annualExpenses: 27_600, monthlyExpenses: 2_300, annualSavings: 22_200, monthlySavings: 1_850, swr: 4, referenceYear: 2025, isAnnualized: false, includesResidence: false };
+  const base = { netWorth: 412_500, annualExpenses: 27_600, monthlyExpenses: 2_300, annualSavings: 22_200, monthlySavings: 1_850, swr: 4, wholeYear: 2025, months: 12, includesResidence: false };
 
   it('reads the three inputs of the number', () => {
     expect(plain(describeBase(base))).toBe('Calcolato su 412.500 € di patrimonio, spese di 27.600 € l\'anno e un SWR del 4%.');
   });
 
-  it('names the cashflow year in the aside, and whether it is annualized', () => {
-    expect(describeBaseAside(base)).toBe('cashflow 2025');
-    expect(describeBaseAside({ ...base, referenceYear: 2026, isAnnualized: true })).toBe('cashflow 2026, annualizzato');
-    expect(describeBaseAside({ ...base, referenceYear: null })).toBeNull();
-  });
-
   it('footer: the residence rule and where the settings live', () => {
-    expect(plain(describeBaseFooter(false))).toBe('Casa di abitazione esclusa; SWR, casa e regola RITA si modificano in Parametri.');
-    expect(plain(describeBaseFooter(true))).toBe('Casa di abitazione inclusa; SWR, casa e regola RITA si modificano in Parametri.');
+    expect(plain(describeBaseFooter(false, base))).toBe('Casa di abitazione esclusa; SWR, casa e regola RITA si modificano in Parametri.');
+    expect(plain(describeBaseFooter(true, base))).toBe('Casa di abitazione inclusa; SWR, casa e regola RITA si modificano in Parametri.');
+    expect(plain(describeBaseFooter(false, { wholeYear: null, months: 2 }))).toMatch(/^Stima su 2 mesi: una spesa o un'entrata una tantum pesa 6 volte\. Casa di abitazione esclusa;/);
   });
 });
 
@@ -759,7 +753,7 @@ describe('describeFireClosedAnswers', () => {
   /** What the index shows: each segment trimmed, joined by the gap the row draws between them. */
   const visible = (answer: Narrative | null | undefined) => (answer ? answer.map((segment) => segment.text.trim()).join(' ') : answer);
   const answers = (over: Partial<Parameters<typeof describeFireClosedAnswers>[0]> = {}) =>
-    describeFireClosedAnswers({ base: { referenceYear: 2025, isAnnualized: false }, passiveIncome: income(), scenarioRows: scenarios(), horizonYears: 50, ...over });
+    describeFireClosedAnswers({ base: { wholeYear: 2025, months: 12 }, passiveIncome: income(), scenarioRows: scenarios(), horizonYears: 50, ...over });
 
   it('answers the base with its cashflow window, the allowance with the withdrawal rate, the scenarios with the bear', () => {
     const all = answers();
@@ -767,7 +761,8 @@ describe('describeFireClosedAnswers', () => {
     expect(visible(all[FIRE_SECTION_IDS.reddito])).toBe('prelievo attuale 6,7%');
     expect(visible(all[FIRE_SECTION_IDS.scenari])).toBe('Orso nel 2036');
     for (const answer of Object.values(all)) expect([...(visible(answer) ?? '')].length).toBeLessThanOrEqual(22);
-    expect(visible(answers({ base: { referenceYear: 2026, isAnnualized: true } })[FIRE_SECTION_IDS.base])).toBe('2026 annualizzato');
+    const basis = (months: number) => visible(answers({ base: { wholeYear: null, months } })[FIRE_SECTION_IDS.base]);
+    expect([basis(1), basis(11), basis(12)]).toEqual(['1 mese annualizzato', '11 mesi annualizzati', '12 mesi di cashflow']);
   });
 
   it('colours the withdrawal rate red only past the SWR, as the tile does', () => {
@@ -785,7 +780,7 @@ describe('describeFireClosedAnswers', () => {
   });
 
   it('keeps the scope without a cashflow year, a withdrawal rate or a projection', () => {
-    const none = answers({ base: { referenceYear: null, isAnnualized: false }, passiveIncome: income({ currentWR: 0, overSwr: false }), scenarioRows: [] });
+    const none = answers({ base: { wholeYear: null, months: 0 }, passiveIncome: income({ currentWR: 0, overSwr: false }), scenarioRows: [] });
     expect(none).toEqual({ [FIRE_SECTION_IDS.base]: null, [FIRE_SECTION_IDS.reddito]: null, [FIRE_SECTION_IDS.scenari]: null });
   });
 });

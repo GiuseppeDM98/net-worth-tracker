@@ -31,7 +31,7 @@
  * the scenarios' parameters — config-first: open only while no SWR is saved, reopening on an
  * unsaved edit) and «Dettaglio» (the historical runway, the cashflow history, the explainer).
  *
- * The page has NO period axis — a FIRE plan is read today, on the last full year's cashflow. Its
+ * The page has NO period axis — a FIRE plan is read today, on a year of cashflow. Its
  * one live control is the pension-lock switch in the Base di calcolo tile, which SAVES on change
  * (the canvas's proposal): it changes which capital counts, so it sits beside the figure it moves.
  * The Scenari | Ventaglio switch in the Traguardo's aside is that tile's scope, not an axis.
@@ -127,7 +127,6 @@ import Link from 'next/link';
 import {
   buildFireVerdict,
   describeBase,
-  describeBaseAside,
   describeFireClosedAnswers,
   describeBaseFooter,
   describeDettaglio,
@@ -173,6 +172,7 @@ import { RedditoPassivoTile } from '@/components/fire-simulations/tiles/RedditoP
 import { ScenariTile } from '@/components/fire-simulations/tiles/ScenariTile';
 import { FireParametri, type FireSettingsForm } from '@/components/fire-simulations/FireParametri';
 import { FireDettaglio } from '@/components/fire-simulations/FireDettaglio';
+import { describeCashflowBasis } from '@/lib/utils/cashflowBasis';
 import { FIRE_PLOTS, LazyFIREProjectionChart, LazyFireFanChart } from '@/components/fire-simulations/lazyFirePlots';
 import { PlotPlaceholder, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { FireYearDistributionView } from '@/components/fire-simulations/FireYearDistributionView';
@@ -272,7 +272,7 @@ export function FireCalculatorTab() {
   const { data: settings, isPending: isLoadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
   const { data: assets, isPending: isLoadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
 
-  // The cashflow figures — the last full year, else the running year annualised — computed in
+  // The cashflow figures — last year whole, else the last recorded months — computed in
   // memory from the page's RECENT expenses window (January of last year → this December: the key
   // Coast FIRE and What If read too), in parallel with the assets, the settings and the snapshots.
   // The history behind the «Dettaglio» also needs the rows before that window, back to eleven
@@ -457,11 +457,8 @@ export function FireCalculatorTab() {
   // ─── The numbers (pure layer over the existing engines) ──────────────────────
   // The metrics on the PREVIEW withdrawal rate, with the bridge override when the lock is on:
   // free assets must cover the spending bridge until the unlock, then the fund tops up the
-  // standard requirement. The expenses are the projection's (`computeAnnualCashflowData`: the last
-  // full year, else the running year annualized and said so in the Base di calcolo aside) —
-  // ONE basis for the number, the verdict and the chart (The Same-Basis Rule). `buildFIREData`'s
-  // own metrics read the last full year only, which on a fresh account is a 0 that would call
-  // the number «non calcolabile» while the projection kept drawing.
+  // standard requirement. The expenses are the projection's (`computeAnnualCashflowData`: last year
+  // whole, else the last recorded months, said in the Base di calcolo aside) — ONE basis for the number, the verdict and the chart (The Same-Basis Rule).
   // The requirement of TODAY (`resolveFireRequirement`, the ONE rule the walk runs year by
   // year): the bridge while the unlock is ahead, the pensions from their start, the tax on what
   // the portfolio funds. `withoutBridge` is the same number with the fund free — the caption's
@@ -674,8 +671,8 @@ export function FireCalculatorTab() {
         annualSavings,
         monthlySavings: annualSavings / 12,
         swr: previewWithdrawalRate,
-        referenceYear: cashflowData?.referenceYear ?? null,
-        isAnnualized: cashflowData?.isAnnualized ?? false,
+        wholeYear: cashflowData?.wholeYear ?? null,
+        months: cashflowData?.months ?? 0,
         includesResidence: includePrimaryResidence,
         honest: honestSummary,
       }
@@ -1036,7 +1033,7 @@ export function FireCalculatorTab() {
             collapse={sections.collapse(FIRE_SECTION_IDS.base)}
             asideWhenClosed={FIRE_CLOSED_ASIDES[FIRE_SECTION_IDS.base]}
             reading={describeBase(base)}
-            aside={describeBaseAside(base)}
+            aside={describeCashflowBasis(base)}
             base={base}
             lock={lock}
             lockCaption={describeLock(lock)}
@@ -1044,7 +1041,7 @@ export function FireCalculatorTab() {
             // Each save rewrites the whole document from the cache: a second one in flight would undo the first.
             lockDisabled={isDemo || lockMutation.isPending || settingsMutation.isPending || scenarioSaveMutation.isPending}
             lockDisabledReason={isDemo ? 'non modificabile in demo' : null}
-            footer={describeBaseFooter(includePrimaryResidence)}
+            footer={describeBaseFooter(includePrimaryResidence, base)}
             currentYear={currentYear}
           />
         </div>

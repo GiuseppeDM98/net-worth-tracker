@@ -191,7 +191,7 @@ export function FireDettaglioBody({ runwayData, runwaySummary, runwayReading, ch
             <p>
               <strong className="font-semibold text-foreground">Proiezione.</strong> Ogni anno il patrimonio cresce con il rendimento dello scenario, poi
               riceve il risparmio annuo finché il FIRE non è raggiunto; le spese crescono con l&apos;inflazione e con loro il numero FIRE. Risparmio e spese
-              vengono dal cashflow dell&apos;ultimo anno completo o, quando manca, dell&apos;anno in corso annualizzato (la tessera Base di calcolo dice quale).
+              vengono dal cashflow dell&apos;anno scorso, se ne hai registrato ogni mese; altrimenti dagli ultimi mesi in cui hai registrato spese, fino a dodici, riportati a un anno. Un mese con la sola spesa ricorrente o a rate di norma non conta come registrato, e il mese in corso conta solo se non ce n&apos;è uno intero (la tessera Base di calcolo dice quale).
             </p>
             <p>
               <strong className="font-semibold text-foreground">Modello ponte.</strong> Con il fondo pensione bloccato, fino allo sblocco servono solo gli

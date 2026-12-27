@@ -9,10 +9,12 @@ import {
 } from '@/types/assets';
 import { Expense } from '@/types/expenses';
 import { MONTH_NAMES } from '@/lib/constants/months';
-import { getItalyMonth, getItalyMonthYear, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
+import type { CashflowBasis } from '@/lib/utils/cashflowBasis';
+import { isFeeRow } from '@/lib/utils/expenseFee';
+import { getItalyDate, getItalyMonth, getItalyMonthYear, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import { resolveGainShare, resolveTaxMultiplier } from '@/lib/utils/withdrawalTax';
 import { FIRE_HISTORY_LOOKBACK_MONTHS } from '@/lib/utils/expenseWindows';
-import { calculateTotalExpenses, calculateTotalIncome, getExpensesByDateRange } from './expenseService';
+import { calculateTotalExpenses, calculateTotalIncome, getExpensesByDateRange, isCountableExpense } from './expenseService';
 
 export interface FIREMetrics {
   // Input values
@@ -673,60 +675,121 @@ export function selectExpensesBetween(expenses: Expense[], start: Date, end: Dat
   });
 }
 
-/** The calendar bounds of the last full year before `now` (Italian calendar). */
-function lastFullYearBounds(now: Date): { lastYear: number; start: Date; end: Date } {
-  const { year: currentYear } = getItalyMonthYear(now);
-  const lastYear = currentYear - 1;
-  return { lastYear, start: new Date(lastYear, 0, 1), end: new Date(lastYear, 11, 31, 23, 59, 59, 999) };
+/** Taken up after this day, a month recorded too little to count as whole. */
+const LAST_DAY_OF_A_WHOLE_MONTH = 10;
+
+/** The months of last year a series may fill: a quiet month or two, not a year nobody recorded. */
+const MONTHS_A_SERIES_MAY_FILL = 3;
+
+/** A row with its month (`monthKey`) and its day, on the Italian calendar. */
+interface DatedRow {
+  row: Expense;
+  date: Date;
+  key: number;
+  day: number;
+}
+
+type ScaledRows = Pick<CashflowBasis, 'months'> & { factor: number; rows: Expense[] };
+
+/**
+ * The ONE base of the FIRE page and of the PDF: last year when each of its twelve months was recorded; else
+ * the last recorded months, up to twelve, across the two years, brought to twelve by `factor`.
+ *
+ * Until 2026-12-27 last year was a whole year however little it held: an account opened in December read one
+ * month as a year's spending and said «Sei già FIRE». The months run across the two years because a longer
+ * sample dilutes a one-off (a December's thirteenth salary).
+ *
+ * Which months were recorded has two readings: the ones with spending entered for itself, and those plus the
+ * ones a series had been written for by then. An owner who enters everything by hand is misread by the second (a
+ * mortgage alone fills the months before they began), one who lives on series by the first. The rows cannot tell
+ * the two apart, so the HIGHER spending counts: the error never goes towards «Sei già FIRE».
+ *
+ * @param expenses - Any list that holds last year whole and this one up to `now`
+ */
+function resolveCashflowBase(expenses: Expense[], now: Date): ScaledRows & CashflowBasis {
+  const { year: currentYear, month } = getItalyMonthYear(now);
+  const thisJanuary = monthKey(currentYear, 1);
+  const lastJanuary = monthKey(currentYear - 1, 1);
+  const dated: DatedRow[] = expenses
+    .map((row) => ({ row, date: toDate(row.date) }))
+    .filter(({ date }) => date <= now)
+    .map(({ row, date }) => {
+      const italian = getItalyDate(date);
+      return { row, date, key: monthKey(italian.getFullYear(), italian.getMonth() + 1), day: italian.getDate() };
+    })
+    .filter(({ key }) => key >= lastJanuary);
+  if (dated.length === 0) return { wholeYear: null, months: 0, factor: 1, rows: [] };
+
+  // A fee follows its trade or its series into the past: it never says that a month was recorded.
+  const spending = dated.filter(({ row }) => isCountableExpense(row) && !isFeeRow(row));
+  const isSeries = ({ row }: DatedRow) => !!row.isRecurring || !!row.isInstallment;
+  const byHand = spending.filter((entry) => !isSeries(entry));
+  const inTime = spending.filter((entry) => {
+    if (!isSeries(entry)) return true;
+    const written = getItalyMonthYear(toDate(entry.row.createdAt));
+    return monthKey(written.year, written.month) <= entry.key;
+  });
+
+  const lastYearMonths = (list: DatedRow[]) => new Set(list.map(({ key }) => key).filter((key) => key < thisJanuary)).size;
+  const isLastYearKept = byHand.length === 0 || lastYearMonths(byHand) >= 12 - MONTHS_A_SERIES_MAY_FILL;
+  if (isLastYearKept && lastYearMonths(inTime) === 12) {
+    return { wholeYear: currentYear - 1, months: 12, factor: 1, rows: dated.filter(({ key }) => key < thisJanuary).map(({ row }) => row) };
+  }
+
+  const readings = [byHand, inTime].filter((list) => list.length > 0);
+  // Series written for the past alone, or income alone: measured on what there is.
+  if (readings.length === 0) readings.push(spending.length > 0 ? spending : dated);
+  const spentInAYear = ({ rows, factor }: ScaledRows) => calculateTotalExpenses(rows) * factor;
+  const base = readings
+    .map((recorded) => scaleRecordedMonths(dated, recorded, monthKey(currentYear, month), lastJanuary))
+    .reduce((a, b) => (spentInAYear(b) > spentInAYear(a) ? b : a));
+  return { wholeYear: null, ...base };
 }
 
 /**
- * The expenses of the last fully completed year, from a list that holds that year whole.
+ * The last twelve months `recorded` has rows in, with everything dated in them, and the factor to a year.
  *
- * Why last year instead of current year? Using the current year mid-period (e.g., March)
- * gives only 3 months of data, which dramatically understates annual spending and makes
- * FIRE metrics like "years of expenses" misleading. The last full year is the most
- * representative baseline for planning purposes. Coast FIRE computes it on the rows of the FIRE
- * page's recent window (`fireWindows`); `getAnnualExpenses` below is the same figure read by
- * range, for the PDF.
- *
- * @param expenses - Any list that holds the whole of last year
+ * - Only CLOSED months count, as long as there is one: on the 1st the figure would fall by a month not yet spent.
+ * - A month left empty is out of the count, not a month without spending.
+ * - A month taken up late, at the start or after a gap (`LAST_DAY_OF_A_WHOLE_MONTH`), is not a whole one.
+ * - Without a whole month the last one counts, with the tail of the month before: as one, or by its days when
+ *   they run past a month.
  */
-export function computeLastYearExpenses(expenses: Expense[], now: Date): number {
-  const { start, end } = lastFullYearBounds(now);
-  return calculateTotalExpenses(selectExpensesBetween(expenses, start, end));
+function scaleRecordedMonths(dated: DatedRow[], recorded: DatedRow[], thisMonth: number, windowStart: number): ScaledRows {
+  const firstDays = new Map<number, number>();
+  for (const { key, day } of recorded) firstDays.set(key, Math.min(day, firstDays.get(key) ?? day));
+  const keys = [...firstDays.keys()].sort((a, b) => a - b);
+  const rowsOf = (keep: (key: number) => boolean) => dated.filter(({ key }) => keep(key)).map(({ row }) => row);
+
+  const isTakenUpLate = (key: number) => {
+    // Before the window nothing is known: a month that opens it and goes on may well go on from before.
+    const goesOn = firstDays.has(key - 1) || (key === windowStart && firstDays.has(key + 1));
+    return !goesOn && firstDays.get(key)! > LAST_DAY_OF_A_WHOLE_MONTH;
+  };
+  const whole = keys.filter((key) => key < thisMonth && !isTakenUpLate(key)).slice(-12);
+  if (whole.length > 0) return { months: whole.length, factor: 12 / whole.length, rows: rowsOf((key) => whole.includes(key)) };
+
+  const last = keys[keys.length - 1];
+  const from = firstDays.has(last - 1) ? last - 1 : last;
+  const times = recorded.filter(({ key }) => key >= from).map(({ date }) => date.getTime());
+  const days = (Math.max(...times) - Math.min(...times)) / 86_400_000 + 1;
+  return { months: 1, factor: Math.min(12, 365 / days), rows: rowsOf((key) => key >= from && key <= last) };
 }
 
-/**
- * Calculate annual expenses for the last fully completed year (the PDF's reader; the pages
- * compute the same figure in memory with `computeLastYearExpenses`).
- */
-export async function getAnnualExpenses(userId: string): Promise<number> {
+/** A month as one number, so that December and January are neighbours. */
+function monthKey(year: number, month: number): number {
+  return year * 12 + month;
+}
+
+/** The figures of `computeAnnualCashflowData` read by range, for the PDF. */
+export async function getAnnualCashflow(userId: string): Promise<AnnualCashflowData> {
   try {
     const now = new Date();
-    const { start, end } = lastFullYearBounds(now);
-    const expenses = await getExpensesByDateRange(userId, start, end);
-    return computeLastYearExpenses(expenses, now);
+    const lastYearStart = new Date(getItalyMonthYear(now).year - 1, 0, 1);
+    return computeAnnualCashflowData(await getExpensesByDateRange(userId, lastYearStart, now), now);
   } catch (error) {
     console.error('Error calculating annual expenses:', error);
     throw new Error('Failed to calculate annual expenses');
-  }
-}
-
-/**
- * Calculate annual income for current year (January 1st to today)
- */
-export async function getAnnualIncome(userId: string): Promise<number> {
-  try {
-    const now = new Date();
-    const { year: currentYear } = getItalyMonthYear(now);
-    const startDate = new Date(currentYear, 0, 1);
-
-    const expenses = await getExpensesByDateRange(userId, startDate, now);
-    return calculateTotalIncome(expenses);
-  } catch (error) {
-    console.error('Error calculating annual income:', error);
-    throw new Error('Failed to calculate annual income');
   }
 }
 
@@ -817,7 +880,7 @@ export function buildFIREData(
   includePrimaryResidence: boolean,
   now: Date
 ): FIREHistoryData {
-  const metrics = calculateFIREMetrics(currentNetWorth, computeLastYearExpenses(expenses, now), withdrawalRate);
+  const metrics = calculateFIREMetrics(currentNetWorth, computeAnnualCashflowData(expenses, now).annualExpensesFromCashflow, withdrawalRate);
 
   if (snapshots.length === 0) {
     return {
@@ -863,9 +926,7 @@ export function buildFIREData(
  * Calculate annual cashflow data for FIRE projections.
  *
  * Returns both annual savings and annual expenses from the same data source
- * for consistency. Uses the most recent complete calendar year (e.g., 2025
- * if current year is 2026). Falls back to current year annualized if no
- * prior year data exists.
+ * for consistency; which months, and scaled how, is `resolveCashflowBase`'s.
  *
  * Why both from the same source: savings and expenses must come from the same
  * period to avoid inconsistencies (e.g., current year expenses with last year savings).
@@ -885,11 +946,10 @@ export interface IncomeSourceCategory {
   subCategories: IncomeSourceSubCategory[];
 }
 
-export interface AnnualCashflowData {
+export interface AnnualCashflowData extends CashflowBasis {
   annualSavings: number; // Net savings (income - expenses), clamped to 0 minimum
-  annualExpensesFromCashflow: number; // Total expenses from the reference year
-  referenceYear: number; // Which year the data comes from
-  isAnnualized: boolean; // True if current year data was scaled to full year
+  annualIncome: number;
+  annualExpensesFromCashflow: number;
   // Per-source income breakdown for the same reference period. Lets the What If "job loss"
   // scenario attribute the hit to specific income lines (e.g. one partner's salary) instead
   // of assuming the whole household income stops. Empty when there is no categorised income.
@@ -903,10 +963,9 @@ const NO_SUBCATEGORY_NAME = 'Generale';
 /**
  * Group income expenses into a category → subcategory tree with annualised amounts.
  *
- * Pure: takes the already-fetched expenses so it shares the period and the single Firestore
- * read with getAnnualCashflowData. `annualizationFactor` scales each amount the same way the
- * totals are scaled (1 for a full calendar year, 12/monthsElapsed for an annualised partial
- * year) so the breakdown sums back to the period's total income.
+ * Pure: takes the period's expenses. `annualizationFactor` scales each amount the same way the
+ * totals are scaled (1 for a full calendar year, 12 over the months covered for a partial
+ * one) so the breakdown sums back to the period's total income.
  *
  * Only `type === 'income'` entries are considered; income amounts are positive by convention.
  */
@@ -947,54 +1006,23 @@ export function buildIncomeSourceBreakdown(
 }
 
 /**
- * ONE expense figure for the FIRE number, the verdict and the chart: the last full year, else
- * the running year annualised (`isAnnualized` says which; doc/guide/fire.md). Computed in memory
+ * ONE figure a year for the FIRE number, the verdict, the chart, Coast FIRE and the PDF, on the base of
+ * `resolveCashflowBase` (`wholeYear` and `months` say which; doc/guide/fire.md). Computed in memory
  * (2026-09-29) on a list that holds last year and this one up to `now` — the FIRE page's
  * recent window (`fireWindows`). A failed read is that key's `isError`, never a zeroed payload
  * (the 2026-09-01 rule): FIRE › Calcolatore and What If both hold an ErrorNotice branch on it.
  */
 export function computeAnnualCashflowData(allExpenses: Expense[], now: Date): AnnualCashflowData {
-  const { year: currentYear } = getItalyMonthYear(now);
-  const { lastYear, start: lastYearStart, end: lastYearEnd } = lastFullYearBounds(now);
-  const lastYearExpenses = selectExpensesBetween(allExpenses, lastYearStart, lastYearEnd);
-
-  if (lastYearExpenses.length > 0) {
-    const income = calculateTotalIncome(lastYearExpenses);
-    const expenses = calculateTotalExpenses(lastYearExpenses);
-    return {
-      annualSavings: Math.max(income - expenses, 0),
-      annualExpensesFromCashflow: expenses,
-      referenceYear: lastYear,
-      isAnnualized: false,
-      incomeSources: buildIncomeSourceBreakdown(lastYearExpenses, 1),
-    };
-  }
-
-  const currentYearStart = new Date(currentYear, 0, 1);
-  const currentYearExpenses = selectExpensesBetween(allExpenses, currentYearStart, now);
-
-  if (currentYearExpenses.length === 0) {
-    return {
-      annualSavings: 0,
-      annualExpensesFromCashflow: 0,
-      referenceYear: currentYear,
-      isAnnualized: true,
-      incomeSources: [],
-    };
-  }
-
-  const income = calculateTotalIncome(currentYearExpenses);
-  const expenses = calculateTotalExpenses(currentYearExpenses);
-  const savings = income - expenses;
-  const monthsElapsed = Math.max(getItalyMonth(now), 1);
-  const annualizationFactor = 12 / monthsElapsed;
-
+  const { wholeYear, months, factor, rows } = resolveCashflowBase(allExpenses, now);
+  const income = calculateTotalIncome(rows);
+  const expenses = calculateTotalExpenses(rows);
   return {
-    annualSavings: Math.max((savings / monthsElapsed) * 12, 0),
-    annualExpensesFromCashflow: (expenses / monthsElapsed) * 12,
-    referenceYear: currentYear,
-    isAnnualized: true,
-    incomeSources: buildIncomeSourceBreakdown(currentYearExpenses, annualizationFactor),
+    annualSavings: Math.max((income - expenses) * factor, 0),
+    annualIncome: income * factor,
+    annualExpensesFromCashflow: expenses * factor,
+    wholeYear,
+    months,
+    incomeSources: buildIncomeSourceBreakdown(rows, factor),
   };
 }
 

@@ -38,6 +38,7 @@ import {
   PENSION_MODEL_READING,
   type PensionDraftIssue,
 } from '@/lib/utils/coastFireView';
+import { describeCashflowBasis, describeFewMonths, type CashflowBasis } from '@/lib/utils/cashflowBasis';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { cn } from '@/lib/utils';
@@ -58,8 +59,9 @@ interface CoastIpotesiProps {
   description: string;
   draft: CoastFireSettingsDraft;
   isDemo: boolean;
-  /** The last full year's expenses from the cashflow, when any. */
+  /** The year's expenses from the cashflow, when any, and what they stand on. */
   detectedAnnualExpenses: number | undefined;
+  cashflowBasis: CashflowBasis | undefined;
   withdrawalRate: number;
   includePrimaryResidence: boolean;
   /** The FIRE-eligible net worth the page runs on, and its liquid part. */
@@ -98,6 +100,7 @@ export function CoastIpotesi({
   draft,
   isDemo,
   detectedAnnualExpenses,
+  cashflowBasis,
   withdrawalRate,
   includePrimaryResidence,
   currentNetWorth,
@@ -106,6 +109,7 @@ export function CoastIpotesi({
 }: CoastIpotesiProps) {
   const incompleteCount = new Set(draft.pensionIssues.filter((issue) => issue.kind === 'incomplete').map((issue) => issue.pensionId)).size;
   const hasCompactPensionEditor = draft.pensions.length >= 3;
+  const fewMonths = cashflowBasis ? describeFewMonths(cashflowBasis) : null;
 
   // The same bounds `save` enforces (18–100), said AT the field while typing: the toast on
   // «Salva ipotesi» names the problem after the fact, `aria-invalid` names it where it is — the
@@ -193,8 +197,8 @@ export function CoastIpotesi({
                     {draft.useCustomExpenses
                       ? 'Sostituiscono le spese rilevate.'
                       : detectedAnnualExpenses !== undefined && detectedAnnualExpenses > 0
-                        ? `Spese rilevate dall'ultimo anno completo: ${compact(detectedAnnualExpenses)}. Attiva per sostituirle.`
-                        : "Nessuna spesa rilevata nell'ultimo anno completo: attiva e inserisci un importo."}
+                        ? `Spese rilevate dal ${(cashflowBasis && describeCashflowBasis(cashflowBasis)) ?? 'cashflow'}: ${compact(detectedAnnualExpenses)}. ${fewMonths ? `${fewMonths} ` : ''}Attiva per sostituirle.`
+                        : "Nessuna spesa rilevata nel cashflow da gennaio dell'anno scorso: attiva e inserisci un importo."}
                   </p>
                 </div>
                 <Switch
