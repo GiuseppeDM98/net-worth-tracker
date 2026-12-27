@@ -9,7 +9,7 @@
  * they receive did.
  *
  * WHO HAS NO WINDOW, by declared need, and stays on `useExpenses`: Storico (the Driver spans every
- * year), Centri di Costo (a centre is lifetime), Hall of Fame's recalculation — and Analisi. Its
+ * year), Centri di Costo (a centre is lifetime), Hall of Fame's recalculation, Compravendita (series ahead, deposits behind) — and Analisi. Its
  * Scheda, Confronto, Dettaglio and search span the history from the floor on, and the Andamento
  * ranks its categories on the rows after this year too: on a lived account a window would
  * have left rows out, for one more list in memory and on disk (measured 2026-09-30).

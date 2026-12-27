@@ -28,7 +28,7 @@ import { initialAnswers, initialDraft, readStoredDraft, writeStoredDraft, type R
 
 const OWNER = 'owner-1';
 const CONTEXT: RealEstateDraftContext = {
-  todayIso: '2026-12-19', familyMembers: [], splitEnabled: false, assets: [], categories: [], costCenters: [], costCentersEnabled: false, expenses: [], settings: null,
+  todayIso: '2026-12-19', familyMembers: [], splitEnabled: false, assets: [], categories: [], costCenters: [], costCentersEnabled: false, expenses: [], expensesReady: true, settings: null,
 };
 const open = () =>
   render(

@@ -35,10 +35,10 @@ export interface PathCardProps {
   back: { onClick: () => void; disabled: boolean };
   /** «Ricomincia», armed like a movement's delete (`useArmedDelete`). */
   restart: { onConfirm: () => void; disabled: boolean };
-  /** The line over the primary button: a block (warning) or a failure (destructive). */
+  /** The line over the primary button: a block or a wait (warning), or a failure (destructive). */
   status: { tone: 'warning' | 'failure'; text: string } | null;
   /**
-   * `disabled` also while the path writes: the host passes it with the running label. `ref`: a host whose
+   * `disabled` also while the path writes or reads; the wait is said by the label, by `status`, or by both. `ref`: a host whose
    * primary opens a dialog hands it to the dialog's `returnFocusTo` (the first steps' doors, 2026-12-15).
    */
   primary: { label: string; onClick: () => void; disabled: boolean; ref?: Ref<HTMLButtonElement> };

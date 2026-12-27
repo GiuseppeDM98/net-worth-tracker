@@ -204,12 +204,14 @@ holds it): how it was learned is `git log`'s.
 - **The expenses are read by WINDOW, and `lib/utils/expenseWindows.ts` is the ONE source of the windows** (2026-09-30):
   Tracciamento and Divisione (`trackingWindow`), Budget (`budgetWindow`, `budgetSuggestionWindow`) and FIRE
   (`fireWindows`) read `useExpensesInRange(ownerId, window)`, one key per window UNDER `expenses.all`; Storico, Analisi
-  (owner's decision: a window left out only 48 rows of 1547) and the cost centres read the whole list. **A window is the
+  (owner's decision: a window left out only 48 rows of 1547), the cost centres and Compravendita read the whole list. **A window is the
   UNION of what its page reads** — a new reader widens it in the same commit and joins
   `__tests__/expenseWindows.test.ts`; the bounds are calendar days in both calendars, never UTC; never `placeholderData`
   on a window (doc/guide/cashflow.md § Expenses by window).
 - **A page over several keys composes ONE read state** (`composeReadState`, `lib/utils/readState.ts`): `loading` while
-  any query reads, `loadFailed` when any failed — then `resolveSurfaceState`. Storico reads six keys this way.
+  any query reads, `loadFailed` when any failed — then `resolveSurfaceState`. Storico reads six keys this way. A read
+  only a LATER step needs may stay out of the gate if the surface carries a «ready» flag and holds what reads it
+  (Compravendita's expenses, 2026-12-27, `__tests__/compravenditaClient.test.tsx`); its failure is still the notice.
 - Invalidate all related caches after a mutation; **asset mutations need a dual invalidation** (`queryKeys.assets.all`
   + `queryKeys.dashboard.overview`: the Patrimonio hero reads the overview).
 - `useMemo` for derived state, never `useEffect + setState`. **`forceMount` tabs deriving from a sibling's data MUST use

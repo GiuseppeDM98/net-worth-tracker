@@ -14,7 +14,7 @@
  * whole collection and is for the pages with no window to read, which share its one list: Storico
  * (the Driver spans every year), Analisi (the history from the floor on, measured too close to
  * everything to be worth a list of its own), Centri di Costo (a centre is lifetime) and its
- * «Collega spese…». Every key sits under `queryKeys.expenses.all`, so one invalidation reaches
+ * «Collega spese…», Compravendita (series ahead, deposits behind). Every key sits under `queryKeys.expenses.all`, so one invalidation reaches
  * them all.
  */
 

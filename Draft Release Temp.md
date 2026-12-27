@@ -124,6 +124,7 @@
 
 ## 🔧 Improvements
 
+- **Compravendita — si apre prima** — Improved the path on a slow connection: the first question shows without waiting for all your movements, and «Avanti» on the house screen reads «Leggo i movimenti…» until they are in.
 - **Hall of Fame, Storico, FIRE e Simulazioni and Assistente — si aprono prima** — Improved the first load of the four pages on a slow connection: their windows, and the charts of Storico and FIRE, are downloaded in the background.
 - **Impostazioni — si apre prima** — Improved the first load of Impostazioni on a slow connection: the other tabs are downloaded in the background, and a tab whose download failed comes back with a second tap (on Cashflow too).
 - **Cashflow — apertura più veloce** — Improved the first load of Cashflow: the forms of a movement download when they are needed.
