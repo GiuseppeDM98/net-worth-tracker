@@ -340,7 +340,7 @@ describe('describeFireSection', () => {
     fireNumber: 789000,
     currentNetWorth: 312480,
     progressToFI: 39.6,
-    annualExpenses: 31560,
+    annualExpenses: 31560, cashflowBasis: { wholeYear: 2025, months: 12 },
     annualIncome: 50000,
     monthlyAllowance: 2630,
     dailyAllowance: 86,

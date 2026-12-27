@@ -25,6 +25,7 @@ import type { RowAnswerMap } from '@/components/ui/row-answers';
 import type { WhatIfEventType } from '@/types/whatIf';
 import { isWhatIfChange, WHAT_IF_SECTION_IDS, type MetricPair, type SensitivityReading, type WhatIfDivergence, type WhatIfEvent, type WhatIfSummary, type WhatIfTimeline } from '@/lib/utils/whatIfSummary';
 import { cutAtFirstSentence, fireRestLabel } from '@/lib/utils/fireNarrative';
+import { describeCashflowBasis, describeFewMonths, type CashflowBasis } from '@/lib/utils/cashflowBasis';
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
 
@@ -520,10 +521,8 @@ export function describeEvent(event: WhatIfEvent): Narrative {
   }
 }
 
-export interface EventFooterInput {
+export interface EventFooterInput extends CashflowBasis {
   kind: WhatIfEventType;
-  referenceYear: number | null;
-  isAnnualized: boolean;
 }
 
 /** The rule the job-loss hit follows, or the exploration note; then the cashflow window the figures come from. */
@@ -532,7 +531,9 @@ export function describeEventFooter(input: EventFooterInput): Narrative {
     input.kind === 'jobLoss'
       ? 'Il reddito che resta copre prima le spese: dal portafoglio esce solo la parte scoperta.'
       : "L'evento è applicato oggi e non viene salvato: è un'esplorazione.";
-  const data = input.referenceYear !== null ? ` Dati del cashflow ${input.referenceYear}${input.isAnnualized ? ', annualizzati' : ''}.` : '';
+  const basis = describeCashflowBasis(input);
+  const fewMonths = describeFewMonths(input);
+  const data = `${basis ? ` Dati del ${basis}.` : ''}${fewMonths ? ` ${fewMonths}` : ''}`;
   return [prose(`${head}${data}`)];
 }
 

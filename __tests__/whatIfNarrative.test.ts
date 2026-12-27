@@ -431,13 +431,13 @@ describe('describeEvent and describeEventFooter', () => {
   });
 
   it('should explain the job-loss rule in the footer and name the cashflow year', () => {
-    expect(plain(describeEventFooter({ kind: 'jobLoss', referenceYear: 2025, isAnnualized: false }))).toBe(
+    expect(plain(describeEventFooter({ kind: 'jobLoss', wholeYear: 2025, months: 12 }))).toBe(
       'Il reddito che resta copre prima le spese: dal portafoglio esce solo la parte scoperta. Dati del cashflow 2025.',
     );
-    expect(plain(describeEventFooter({ kind: 'windfall', referenceYear: 2026, isAnnualized: true }))).toBe(
-      "L'evento è applicato oggi e non viene salvato: è un'esplorazione. Dati del cashflow 2026, annualizzati.",
+    expect(plain(describeEventFooter({ kind: 'windfall', wholeYear: null, months: 1 }))).toBe(
+      "L'evento è applicato oggi e non viene salvato: è un'esplorazione. Dati del cashflow di 1 mese, annualizzato. Stima su 1 mese: una spesa o un'entrata una tantum pesa 12 volte.",
     );
-    expect(plain(describeEventFooter({ kind: 'windfall', referenceYear: null, isAnnualized: false }))).toBe("L'evento è applicato oggi e non viene salvato: è un'esplorazione.");
+    expect(plain(describeEventFooter({ kind: 'windfall', wholeYear: null, months: 0 }))).toBe("L'evento è applicato oggi e non viene salvato: è un'esplorazione.");
   });
 });
 

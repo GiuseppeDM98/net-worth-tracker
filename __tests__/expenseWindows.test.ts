@@ -60,7 +60,7 @@ import {
   summarizeIncomeTargets,
   trailingMonthKeys,
 } from '@/lib/utils/budgetSummary';
-import { buildFIREData, computeAnnualCashflowData, computeLastYearExpenses } from '@/lib/services/fireService';
+import { buildFIREData, computeAnnualCashflowData } from '@/lib/services/fireService';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -345,14 +345,13 @@ describe('fireWindows', () => {
 
     expect(recentRows.length).toBeLessThan(LEDGER.length);
     expect(computeAnnualCashflowData(recentRows, now)).toEqual(computeAnnualCashflowData(LEDGER, now));
-    expect(computeLastYearExpenses(recentRows, now)).toBe(computeLastYearExpenses(LEDGER, now));
   });
 
-  it('should fall back to the running year, annualised, exactly as on the whole list when last year is empty', () => {
+  it('should fall back to the recorded months of the running year exactly as on the whole list when last year is empty', () => {
     const onlyThisYear = LEDGER.filter((expense) => toDate(expense.date).getFullYear() === 2026);
     const recentRows = inWindow(onlyThisYear, fireWindows(SEPTEMBER, null).recent);
 
-    expect(computeAnnualCashflowData(recentRows, SEPTEMBER).isAnnualized).toBe(true);
+    expect(computeAnnualCashflowData(recentRows, SEPTEMBER).wholeYear).toBeNull();
     expect(computeAnnualCashflowData(recentRows, SEPTEMBER)).toEqual(computeAnnualCashflowData(onlyThisYear, SEPTEMBER));
   });
 

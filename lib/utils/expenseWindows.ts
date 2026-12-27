@@ -143,7 +143,7 @@ export function budgetSuggestionWindow(now: Date, historyStartYear: number): Exp
 export interface FireWindows {
   /**
    * January of last year → the end of this year: what the FIRE number, the verdict and the
-   * projection read (`computeAnnualCashflowData`, `computeLastYearExpenses`) on all three tabs,
+   * projection read (`computeAnnualCashflowData`) on all three tabs,
    * and the recent end of the Calcolatore's history.
    */
   recent: ExpenseWindow;

@@ -63,7 +63,7 @@ import { getPensionContributions } from './pensionContributionReads';
 import { getAssetTransactions } from './assetTransactionService';
 import { resolvePerformanceBase } from '@/lib/utils/performanceBase';
 import { describeMeasurementBase } from '@/lib/utils/performanceNarrative';
-import { getAnnualExpenses, getAnnualIncome, calculateFIREMetrics } from './fireService';
+import { getAnnualCashflow, calculateFIREMetrics } from './fireService';
 import { filterExpensesByTime, DEFAULT_CASHFLOW_HISTORY_START_YEAR } from '@/lib/utils/pdfTimeFilters';
 import { endOfMonthBound } from '@/lib/utils/dateHelpers';
 import { calculatePerformanceForPeriod } from './performanceService';
@@ -534,8 +534,7 @@ async function prepareFireData(
   expenses: Expense[],
   currentNetWorth: number
 ): Promise<FireData> {
-  const annualExpenses = await getAnnualExpenses(userId);
-  const annualIncome = await getAnnualIncome(userId);
+  const { annualExpensesFromCashflow: annualExpenses, annualIncome, wholeYear, months } = await getAnnualCashflow(userId);
 
   // Get user settings for safe withdrawal rate
   const settings = await getSettings(userId);
@@ -547,6 +546,7 @@ async function prepareFireData(
     currentNetWorth,
     progressToFI: fireMetrics.progressToFI,
     annualExpenses,
+    cashflowBasis: { wholeYear, months },
     annualIncome,
     monthlyAllowance: fireMetrics.monthlyAllowance,
     dailyAllowance: fireMetrics.dailyAllowance,

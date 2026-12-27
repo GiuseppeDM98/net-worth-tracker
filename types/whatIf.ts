@@ -65,7 +65,7 @@ export interface WhatIfBaseline {
   netWorth: number; // FIRE net worth (respects includePrimaryResidenceInFIRE)
   liquidNetWorth: number;
   illiquidNetWorth: number;
-  annualExpenses: number; // from cashflow (last completed year)
+  annualExpenses: number; // from the cashflow (`computeAnnualCashflowData`)
   annualSavings: number;
   withdrawalRate: number;
   scenarios: FIREProjectionScenarios;

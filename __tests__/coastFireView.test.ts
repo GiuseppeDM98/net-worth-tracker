@@ -478,6 +478,7 @@ describe('coastFireView — the Ipotesi disclosure', () => {
       retirementAge: null,
       annualExpenses: 24_000,
       usesCustomExpenses: false,
+      cashflowBasis: { wholeYear: null, months: 3 },
       withdrawalRate: 3.5,
       baseRealReturn: null,
       respectPensionLockIn: false,
@@ -486,7 +487,7 @@ describe('coastFireView — the Ipotesi disclosure', () => {
     });
 
     expect(parts[0]).toBe('età da impostare');
-    expect(parts[1].replace(/ /g, ' ')).toBe(`spese ${euro(24_000)} (ultimo anno completo)`);
+    expect(parts[1].replace(/ /g, ' ')).toBe(`spese ${euro(24_000)} (cashflow di 3 mesi, annualizzato)`);
   });
 
   it('should read the pensions tile by count and name the incomplete rows', () => {

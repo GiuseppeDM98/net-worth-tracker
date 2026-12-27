@@ -51,7 +51,6 @@ import { useCoastFireSettingsDraft } from '@/lib/hooks/useCoastFireSettingsDraft
 import {
   calculateCoastFIREProjection,
   computeAnnualCashflowData,
-  computeLastYearExpenses,
   getDefaultScenarios,
   type PensionCapitalInflowToday,
 } from '@/lib/services/fireService';
@@ -167,18 +166,18 @@ export function CoastFireTab() {
   const { data: settings, isPending: isLoadingSettings, isError: settingsError, refetch: rereadSettings } = useSettings(ownerId);
   const { data: assets, isPending: isLoadingAssets, isError: assetsError, refetch: rereadAssets } = useAssets(ownerId);
 
-  // The last full year's expenses and the Calcolatore's savings, both computed in memory from
+  // The Calcolatore's expenses and savings (one base, `computeAnnualCashflowData`), computed in memory from
   // the FIRE page's recent expenses window (January of last year → this December, `fireWindows`):
   // the key the Calcolatore reads, so after it this tab reads nothing.
   const readAt = useMemo(() => new Date(), []);
   const recentWindow = useMemo(() => fireWindows(readAt, null).recent, [readAt]);
   const { data: recentExpenses, isPending: isLoadingAnnualExpenses, isError: expensesError, refetch: rereadExpenses } = useExpensesInRange(ownerId, recentWindow);
-  const annualExpenses = useMemo(() => (recentExpenses ? computeLastYearExpenses(recentExpenses, readAt) : undefined), [recentExpenses, readAt]);
 
   // The Calcolatore's savings — the SAME query key, so the two tabs read one figure — is the
   // pace the verdict names. It rejects on a failed read (never a zeroed payload), so the
   // failure reaches the notice below like the other three.
   const cashflowData = useMemo(() => (recentExpenses ? computeAnnualCashflowData(recentExpenses, readAt) : undefined), [recentExpenses, readAt]);
+  const annualExpenses = cashflowData?.annualExpensesFromCashflow;
   const isLoadingCashflow = isLoadingAnnualExpenses;
   const cashflowError = expensesError;
 
@@ -228,7 +227,7 @@ export function CoastFireTab() {
   const withdrawalTax = useMemo(() => resolveWithdrawalTax(currentNetWorth, taxProfile), [currentNetWorth, taxProfile]);
 
   // Custom expenses when the toggle is on and the value parses to a positive number; otherwise
-  // the last complete year's actuals from the query.
+  // the cashflow's, on the Calcolatore's base.
   const effectiveAnnualExpenses = draft.usesCustomExpenses ? draft.parsedCustomExpenses : annualExpenses;
 
   // ─── The projection (fireService, unchanged) ─────────────────────────────────
@@ -304,6 +303,7 @@ export function CoastFireTab() {
     currentAge,
     retirementAge,
     annualExpenses: effectiveAnnualExpenses,
+    cashflowBasis: cashflowData,
     usesCustomExpenses: draft.usesCustomExpenses,
     withdrawalRate,
     baseRealReturn: baseScenario?.realReturnRate ?? null,
@@ -385,6 +385,7 @@ export function CoastFireTab() {
       draft={draft}
       isDemo={isDemo}
       detectedAnnualExpenses={annualExpenses}
+      cashflowBasis={cashflowData}
       withdrawalRate={withdrawalRate}
       includePrimaryResidence={includePrimaryResidence}
       currentNetWorth={currentNetWorth}
