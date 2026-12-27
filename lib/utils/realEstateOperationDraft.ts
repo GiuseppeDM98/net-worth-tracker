@@ -89,6 +89,19 @@ export function screensFor(answers: RealEstateOperationAnswers, context: RealEst
   return REAL_ESTATE_OPERATION_SCREENS.filter((screen) => needs[screen]);
 }
 
+/** The screens answered before the expenses are read: they ask what and which house; only «Passo n di N» may grow. */
+const SCREENS_BEFORE_EXPENSES: readonly RealEstateOperationScreen[] = ['operazione', 'immobile'];
+
+/** Whether a screen can be shown without the account's expenses. */
+export function screenNeedsExpenses(screen: RealEstateOperationScreen): boolean {
+  return !SCREENS_BEFORE_EXPENSES.includes(screen);
+}
+
+/** Whether «Avanti» on this screen must wait for the expenses: the next screen, or the prefill, may read them. */
+export function nextWaitsForExpenses(screen: RealEstateOperationScreen, context: RealEstatePlanContext): boolean {
+  return screen === 'immobile' && !context.expensesReady;
+}
+
 /** «Passo n di N»: the screen's position among the ones the answers need. */
 export function screenPosition(draft: RealEstateOperationDraft, context: RealEstatePlanContext): { index: number; total: number } {
   const screens = screensFor(draft.answers, context);
@@ -232,6 +245,7 @@ export function realEstateOperationReducer(draft: RealEstateOperationDraft, acti
     case 'removeLifePolicy':
       return { ...draft, answers: { ...answers, lifePolicies: answers.lifePolicies.filter((_, index) => index !== action.index) } };
     case 'next': {
+      if (nextWaitsForExpenses(draft.screen, action.context)) return draft;
       // Leaving the property screen for a new (kind, event, property) fills what depends on it.
       let nextAnswers = answers;
       let preparedFor = draft.preparedFor;
