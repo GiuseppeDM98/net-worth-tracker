@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { SAVINGS_LAZY_CHARTS, SavingsRateTrendSection } from '@/components/cashflow/SavingsRateTrendSection';
 import { ANDAMENTO_LAZY_CHARTS, AndamentoStoricoSection } from '@/components/cashflow/AndamentoStoricoSection';
+import { SectionFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import type { FlussoTileProps } from '@/components/cashflow/analisi/tiles/FlussoTile';
 
@@ -20,7 +21,7 @@ import type { FlussoTileProps } from '@/components/cashflow/analisi/tiles/Flusso
  * from it statically (AGENTS.md § Dynamic Imports: lazy the plot, never the section that owns the
  * trigger — the trigger is this file's, static).
  */
-const FlussoTile = lazyComponent(() => import('./tiles/FlussoTile').then((m) => m.FlussoTile));
+const FlussoTile = lazyComponent(() => import('./tiles/FlussoTile').then((m) => m.FlussoTile), SectionFailure);
 
 /** The lazy content, fetched while the page is idle so an opening draws it at once. */
 const DETTAGLIO_LAZY_CHARTS = [FlussoTile, ...SAVINGS_LAZY_CHARTS, ...ANDAMENTO_LAZY_CHARTS];

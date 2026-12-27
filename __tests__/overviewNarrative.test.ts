@@ -467,6 +467,15 @@ describe('buildOverviewVerdict — the lived part below the savings floor', () =
     const noIncome = plain(buildOverviewVerdict(inputOf(livedOf(0, 500))).sentence);
     expect(noIncome).toContain(' Nessuna entrata finora, 500 € di spese.');
     expect(noIncome).not.toContain('con il calendario');
+    expect(plain(buildOverviewVerdict(inputOf(livedOf(-510, 800))).sentence)).toContain(' Finora hai messo da parte −1310 €: le entrate sono sotto zero.');
+    expect(plain(describeCashflow(readSavings(-510, 800), 0, 8)!)).toBe('Le entrate sono sotto zero.');
+    // No spending at all: the headline names the income, never a spending the tile prints as «0 €».
+    const alone = buildOverviewVerdict(inputOf(livedOf(-510, 0)));
+    expect(alone.headline).toBe('Agosto cresce, ma le entrate sono sotto zero.');
+    expect(alone.tone).toBe('warning');
+    // Still in the calendar, an income below zero is named: 0 − 500 − 300 − 510 = −1310.
+    expect(plain(buildOverviewVerdict(inputOf(livedOf(-510, 800, 300, -510))).sentence)).toContain('con il calendario (−510 € di entrate, 300 € di spese) il mese chiude a −1310 €.');
+    expect(plain(describeScheduledCaption(-510, 30)!)).toBe('di cui −510 € già in calendario, entro il 30');
     const tinyIncome = plain(buildOverviewVerdict(inputOf(livedOf(3, 500))).sentence);
     expect(tinyIncome).toContain(' Finora hai messo da parte −497 €: le spese superano le entrate.');
     expect(tinyIncome).not.toContain('con il calendario');

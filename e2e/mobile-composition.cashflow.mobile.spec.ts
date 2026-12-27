@@ -489,7 +489,7 @@ test.describe('Cashflow › Dividendi, composed for a phone, with one coupon', (
 
   test('a failed stats read is Rendimento\'s row: open at load, red once closed, one live node for the tab', async ({ page }) => {
     await page.route('**/api/dividends/stats*', async (route) => {
-      const response = await route.fetch();
+      const response = await route.fetch({ maxRetries: 2 });
       const body = await response.json();
       await route.fulfill({ response, json: { ...body, stats: null } });
     });

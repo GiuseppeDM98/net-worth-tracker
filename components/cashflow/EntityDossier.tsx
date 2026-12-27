@@ -51,6 +51,7 @@ import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { getItalyMonth, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import { cn } from '@/lib/utils';
 
@@ -59,7 +60,7 @@ const TREND_CHART_HEIGHT = 180;
 
 // The plot is not in Analisi's initial JavaScript (2026-09-30): `lazyComponent` at module level,
 // preloaded when the page is idle by AnalisiTab (`ENTITY_DOSSIER_LAZY_CHARTS`), so a Scheda draws it at once.
-const EntityTrendChart = lazyComponent(() => import('@/components/cashflow/EntityTrendChart').then((m) => m.EntityTrendChart));
+const EntityTrendChart = lazyComponent(() => import('@/components/cashflow/EntityTrendChart').then((m) => m.EntityTrendChart), ChartFailure);
 export const ENTITY_DOSSIER_LAZY_CHARTS = [EntityTrendChart];
 
 // Resolves an expense's Italy-calendar month for the pure layer.

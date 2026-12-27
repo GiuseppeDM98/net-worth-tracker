@@ -7,26 +7,21 @@
  * notes as markers on the line and a tooltip that names the month, its change and its notes.
  *
  * Every figure comes from `storicoSummary.ts` (growth, pace, the per-month deltas); the words
- * from `storicoNarrative.ts`. The chart is Recharts (the app's rule for a plotted series with a
- * tooltip): ticks in `CHART_TICK_STYLE`, the three tooltip styles, `role="img"` on the chart.
+ * from `storicoNarrative.ts`. The curve is `EvoluzionePlot`, on demand: this file holds its box.
  */
 
-import { useId } from 'react';
-import { useReducedMotion } from 'framer-motion';
 import { MessageSquare, TrendingDown, TrendingUp } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { EvolutionPoint, GrowthPace, GrowthSummary } from '@/lib/utils/storicoSummary';
 import { formatPeriodMonth, type MonthNoteLegendEntry } from '@/lib/utils/storicoNarrative';
 import { cachedFormatCurrencyEUR, formatSignedEuro, formatSignedPercentIt, printedSign } from '@/lib/utils/formatters';
 import { formatPercentage } from '@/lib/services/chartService';
-import { formatCurrencyTick, formatEuroTick } from '@/lib/utils/chartTicks';
-import { signChipClass, signTextClass } from '@/lib/utils/metricColors';
+import { signChipClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
-import { AI_GENERATED_EYEBROW_CLASS } from '@/lib/constants/aiAccent';
 import { LIFTED_FIGURE_CLASS, Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { OverviewAnimatedCurrency } from '@/components/dashboard/OverviewAnimatedCurrency';
-import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
+import { PlotPlaceholder } from '@/components/ui/lazy-component';
+import { LazyEvoluzionePlot } from '@/components/history/lazyHistoryPlots';
 
 interface EvoluzioneTileProps {
   aside: string;
@@ -94,84 +89,6 @@ function signedPct(value: number): string {
   return `${value >= 0 ? '+' : '−'}${formatPercentage(Math.abs(value), 1)}`;
 }
 
-// ─── Chart pieces (module-level: an inline component is a new type every render) ──
-
-const MONTH_NOTE_RING = { alone: 5.5, aroundDot: 8, stroke: 1.5 } as const;
-
-/** A note is a marker on the line: the user's a filled amber dot, the app's a hollow ring (the AI's accent while the words are the model's). A month without one draws nothing. */
-export function EvolutionNoteMarker(props: { cx?: number; cy?: number; payload?: EvolutionPoint; layer?: 'ring' | 'note' }) {
-  const { cx, cy, payload, layer } = props;
-  if (cx === undefined || cy === undefined || !payload) return null;
-  const { note, monthNote } = payload;
-  if (!note && !monthNote) return null;
-  return (
-    <g>
-      {monthNote && layer !== 'note' && (
-        <circle
-          cx={cx}
-          cy={cy}
-          r={note ? MONTH_NOTE_RING.aroundDot : MONTH_NOTE_RING.alone}
-          fill="var(--card)"
-          stroke={monthNote.accented ? 'var(--ai-accent)' : 'var(--muted-foreground)'}
-          strokeWidth={MONTH_NOTE_RING.stroke}
-          data-month-note-ring={monthNote.periodKey}
-        />
-      )}
-      {note && layer !== 'ring' && <circle cx={cx} cy={cy} r={4.5} fill="var(--warning-foreground)" stroke="var(--card)" strokeWidth={2} />}
-    </g>
-  );
-}
-
-// Two passes: every ring first, then every amber dot — months are a few pixels apart on a phone, and a
-// ring drawn point by point covered the dot of the month before.
-type NoteDotProps = { key?: React.Key | null; cx?: number; cy?: number; payload?: EvolutionPoint };
-const renderRingDot = ({ key, ...rest }: NoteDotProps) => <EvolutionNoteMarker key={key ?? undefined} {...rest} layer="ring" />;
-const renderUserDot = ({ key, ...rest }: NoteDotProps) => <EvolutionNoteMarker key={key ?? undefined} {...rest} layer="note" />;
-
-const TOOLTIP_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
-  padding: '8px 10px',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-  maxWidth: 260,
-} as const;
-
-interface EvolutionTooltipProps {
-  active?: boolean;
-  payload?: Array<{ payload?: EvolutionPoint }>;
-}
-
-/** The month, its value, its change against the previous month and — when there are any — the user's note and the app's. */
-export function EvolutionTooltip({ active, payload }: EvolutionTooltipProps) {
-  const point = payload?.[0]?.payload;
-  if (!active || !point) return null;
-  return (
-    <div style={TOOLTIP_STYLE} className="flex flex-col gap-1 text-[11px]">
-      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{formatPeriodMonth(point)}</span>
-      <span className="font-mono text-[13px] font-semibold tabular-nums text-card-foreground">{cachedFormatCurrencyEUR(point.totalNetWorth)}</span>
-      {point.delta !== null && (
-        <span className="text-muted-foreground">
-          sul mese prima <span className={cn('font-mono font-semibold tabular-nums', signTextClass(point.delta))}>{signed(point.delta)}</span>
-        </span>
-      )}
-      {point.note && <span className="whitespace-pre-line border-t border-border pt-1 text-card-foreground">{point.note}</span>}
-      {point.monthNote && (
-        <span className="flex flex-col gap-1 border-t border-border pt-1">
-          <span className={cn('font-mono text-[10px] font-semibold uppercase tracking-[0.08em]', point.monthNote.accented ? AI_GENERATED_EYEBROW_CLASS : 'text-muted-foreground')}>
-            {point.monthNote.eyebrow}
-          </span>
-          <span className="font-medium text-card-foreground">{point.monthNote.headline}</span>
-          {point.monthNote.body && <span className="line-clamp-4 text-card-foreground">{point.monthNote.body}</span>}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** `MM/YY` → the year, for the axis. */
-const yearOfTick = (date: string) => `20${date.slice(3)}`;
-
 // ─── Tile ─────────────────────────────────────────────────────────────────────
 
 export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount, monthNoteLegend = [], onAddNote, disabled = false, id, liftedFigures = [], className }: EvoluzioneTileProps) {
@@ -183,18 +100,8 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
   // The chips' row hides whole when every chip in it is lifted, or it would leave its gap behind
   // (PatrimonioTile's rule).
   const chipsRowLifted = (growth.snapshotCount <= 1 || lifted('growth')) && (growth.cagr === null || lifted('cagr')) && (pace.trailingDelta === null || trailingChipLifted);
-  const prefersReducedMotion = useReducedMotion();
-  const gradientId = `evo-${useId().replace(/:/g, '')}`;
-
-  // One tick per January; with fewer than two years of history Recharts picks its own.
-  const januaryTicks = points.filter((p) => p.month === 1).map((p) => p.date);
-  const ticks = januaryTicks.length >= 2 ? januaryTicks : undefined;
   const GrowthIcon = growth.delta >= 0 ? TrendingUp : TrendingDown;
   const hasChart = points.length >= 2;
-  // Below ten thousand euro of span the ticks are written out («30.250 €»), easier to compare than «30,25k €».
-  const values = points.map((p) => p.totalNetWorth);
-  const isNarrowRange = values.length > 0 && Math.max(...values) - Math.min(...values) < 10000;
-  const formatTick = (value: number) => (isNarrowRange ? formatEuroTick(value) : formatCurrencyTick(value));
 
   return (
     <Tile id={id} eyebrow="Evoluzione" aside={aside} reading={reading} className={className} ariaLabel="Evoluzione del patrimonio">
@@ -264,53 +171,7 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
           {/* Below `desktop:` the curve yields to 120px — the curve shortens, never the reading (The First-Screen Rule). */}
           <div className="relative mt-2 flex-1 max-desktop:min-h-[120px] desktop:min-h-[220px]">
             <div className="absolute inset-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={points}
-                  margin={{ top: 8, right: 20, left: 0, bottom: 0 }}
-                  role="img"
-                  aria-label={`Evoluzione del patrimonio da ${formatPeriodMonth(growth.first)} a ${formatPeriodMonth(growth.latest)}: da ${cachedFormatCurrencyEUR(growth.first.value, true)} a ${cachedFormatCurrencyEUR(growth.latest.value, true)}, ${growth.snapshotCount} rilevazioni.`}
-                  accessibilityLayer={false}
-                >
-                  <defs>
-                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="date" ticks={ticks} tickFormatter={ticks ? yearOfTick : undefined} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} minTickGap={24} />
-                  <YAxis tickFormatter={formatTick} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" domain={['auto', 'auto']} />
-                  <Tooltip content={<EvolutionTooltip />} cursor={{ stroke: 'var(--foreground)', strokeOpacity: 0.25, strokeWidth: 1 }} />
-                  <Area
-                    type="monotone"
-                    dataKey="totalNetWorth"
-                    name="Patrimonio"
-                    stroke="var(--chart-1)"
-                    strokeWidth={2}
-                    fill={`url(#${gradientId})`}
-                    dot={renderRingDot}
-                    activeDot={{ r: 4, strokeWidth: 1.5, stroke: 'var(--foreground)', fill: 'var(--chart-1)' }}
-                    isAnimationActive={!prefersReducedMotion}
-                    animationDuration={600}
-                    animationEasing="ease-out"
-                  />
-                  {/* The user's dots over every ring: the same series, nothing else drawn. */}
-                  <Area
-                    type="monotone"
-                    dataKey="totalNetWorth"
-                    stroke="none"
-                    fill="none"
-                    dot={renderUserDot}
-                    activeDot={false}
-                    tooltipType="none"
-                    legendType="none"
-                    isAnimationActive={!prefersReducedMotion}
-                    animationDuration={600}
-                    animationEasing="ease-out"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              <LazyEvoluzionePlot fallback={<PlotPlaceholder />} points={points} growth={growth} />
             </div>
           </div>
         </>

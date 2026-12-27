@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
-vi.mock('@/components/ui/charts/recharts', () => ({ Area: () => null, AreaChart: () => null, CartesianGrid: () => null, ResponsiveContainer: () => null, Tooltip: () => null, XAxis: () => null, YAxis: () => null }));
+vi.mock('@/components/history/lazyHistoryPlots', () => ({ LazyEvoluzionePlot: () => null }));
 vi.mock('@/components/dashboard/OverviewAnimatedCurrency', () => ({ OverviewAnimatedCurrency: () => null }));
 
 import { render, screen } from '@testing-library/react';

@@ -45,7 +45,7 @@ import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
-import { describeCategoryShare } from '@/lib/utils/cashflowNarrative';
+import { describeCategoryShare, describeNoIncomeCategory } from '@/lib/utils/cashflowNarrative';
 import { describeSnapshotOverwrite } from '@/lib/utils/dialogNarrative';
 import { PRIMI_PASSI_EYEBROW, PRIMI_PASSI_HIDE_FAILED } from '@/lib/utils/primiPassiRow';
 import { usePrimiPassiTile } from '@/lib/hooks/usePrimiPassiTile';
@@ -779,7 +779,7 @@ export default function DashboardPage() {
                     color="var(--chart-2)"
                     ring={incomeRing}
                     ringCenterLabel="entrate"
-                    emptyCopy="Nessuna entrata registrata questo mese."
+                    emptyCopy={describeNoIncomeCategory(expenseStats.currentMonth.income, 'questo mese')}
                     onSelectCategory={openCategoryInAnalisi}
                     footer={analisiFooter}
                     collapse={sections.collapse(OVERVIEW_SECTION_IDS.entrate)}

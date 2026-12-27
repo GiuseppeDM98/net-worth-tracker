@@ -190,6 +190,7 @@ test('the chart palette is read once per theme: a client navigation to Storico a
   await page.getByRole('link', { name: 'FIRE e Simulazioni', exact: true }).filter({ visible: true }).first().click();
   await page.waitForURL('**/dashboard/fire-simulations');
   await waitForPage(page, /./);
+  await expect(page.locator('main svg.recharts-surface').first()).toBeVisible({ timeout: 30_000 });
   await afterIdle(page);
 
   expect((await readSpies(page)).paletteTokenReads).toBe(0);

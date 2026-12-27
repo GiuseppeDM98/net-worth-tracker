@@ -11,7 +11,7 @@ vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), deleteField: vi.fn() }));
 
-import { DriverMonthTooltip } from '@/components/history/StoricoDettaglio';
+import { DriverMonthTooltip } from '@/components/history/StoricoDettaglioBody';
 
 const nbsp = (text: string | null) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
 const ROW = { year: 2026, month: 6, period: 'giu 26', taxBar: 0, netWorthGrowth: 1200, netSavings: 1000, market: 0, taxes: 0, debtRepaid: 0, pensionContributions: 0, other: 200, otherProperties: 0, otherPension: 0, otherHoldings: 200, otherAccounts: 0, isMarketMeasured: true };

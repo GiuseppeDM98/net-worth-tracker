@@ -8,6 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { MARKDOWN_PROSE_COMPONENTS } from '@/components/ui/markdown-prose';
+import { SectionFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import { AssistantMessage, AssistantProposalState } from '@/types/assistant';
 import { ExpenseProposalCard } from '@/components/assistant/ExpenseProposalCard';
@@ -96,10 +97,10 @@ function extractCodeText(node: React.ReactNode): string {
  * forms — load on demand: a page with 0,6 KB of room in its first load (doc/guide/velocita.md). The
  * block parses inside the chunk; until it arrives, an empty frame the card's height.
  */
-const LazyTradeProposalBlock = lazyComponent(() => import('@/components/assistant/TradeProposalCard').then((m) => m.TradeProposalBlock));
+const LazyTradeProposalBlock = lazyComponent(() => import('@/components/assistant/TradeProposalCard').then((m) => m.TradeProposalBlock), SectionFailure);
 const TRADE_CARD_FALLBACK = <div aria-hidden="true" className={cn('my-3 h-40 border border-border', COSTUME_FRAME_RADIUS_CLASS)} />;
 /** The account, property, pension fund and loan card (2026-12-01): on demand too, the same frame. */
-const LazyAssetProposalBlock = lazyComponent(() => import('@/components/assistant/AssetProposalCard').then((m) => m.AssetProposalBlock));
+const LazyAssetProposalBlock = lazyComponent(() => import('@/components/assistant/AssetProposalCard').then((m) => m.AssetProposalBlock), SectionFailure);
 /**
  * The yearly budget review's answer: the verdict, a card per proposal, the closing lines, drawn from the table
  * stored on the message — never from fenced blocks. On demand like the trade card; until the chunk arrives the

@@ -273,7 +273,7 @@ export function DividendTrackingTab({ dividends, assets, loading, loadFailed, on
   const payerRing = useMemo(() => payerRingSegments(ranking), [ranking]);
   const yearly = useMemo(() => summarizeYearlyIncome(dividends, now), [dividends, now]);
   const monthly = useMemo(() => resolveMonthlyWindow(dividends, period, now, FLOW_MONTHS), [dividends, period, now]);
-  const coverage = useMemo(() => buildCoverageMonths(dividends, period, now), [dividends, period, now]);
+  const coverage = useMemo(() => buildCoverageMonths(dividends, period, now, undefined, heldAssetIds), [dividends, period, now, heldAssetIds]);
   // What the hero says about announced money is scoped to the period, exactly like its net:
   // an unscoped total sitting beside a scoped one is two windows in one tile, and it printed
   // «127 €» next to a list that held one 57 € coupon.

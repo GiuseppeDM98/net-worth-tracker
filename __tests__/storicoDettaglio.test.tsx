@@ -1,15 +1,19 @@
 /** Dettaglio › Note: the months the app noted, their rows, the failed read, the reading and the focus ref. */
 import { createRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/components/dashboard/LaborMetricsChart', () => ({ default: () => null }));
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { StoricoDettaglio } from '@/components/history/StoricoDettaglio';
+import { LazyStoricoDettaglioBody } from '@/components/history/lazyHistoryPlots';
 import { visibleMonthNotes } from '@/lib/utils/monthNoteView';
 import { describeMonthNoteRow } from '@/lib/utils/storicoNarrative';
 import { appNoteOf, monthNoteAt } from './fixtures/monthNotes';
+
+// The body is on demand: its code in memory first, as the page's idle preload leaves it.
+beforeAll(() => LazyStoricoDettaglioBody.preload(), 30_000);
 
 const retry = vi.fn();
 const open = vi.fn();

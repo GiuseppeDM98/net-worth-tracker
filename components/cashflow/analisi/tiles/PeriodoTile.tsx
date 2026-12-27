@@ -76,7 +76,7 @@ export function PeriodoTile({ eyebrow, aside, reading, totals, pacing, missingBa
   const currentYear = points[0]?.key.slice(0, 4);
   const amountClass = cn('shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground', trioLifted && LIFTED_FIGURE_CLASS);
   const rows = [
-    { label: 'Entrate', amount: cachedFormatCurrencyEUR(totals.income, true), delta: <RowDelta delta={pacedDelta(pacing?.income)} positiveGood={true} /> },
+    { label: 'Entrate', amount: formatEuroMinus(totals.income), delta: <RowDelta delta={pacedDelta(pacing?.income)} positiveGood={true} /> },
     // The spending delta is the first sentence's pacing, printed again a hand lower (owner's call 2026-10-14).
     { label: 'Spese', amount: cachedFormatCurrencyEUR(totals.expenses, true), delta: <RowDelta delta={pacedDelta(pacing?.expenses)} positiveGood={false} lifted={trioLifted} /> },
     // The strip's cell repeats this figure on a phone: ONE formatter decides the «−» (AGENTS.md § Layout and Color Tokens).

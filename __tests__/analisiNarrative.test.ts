@@ -366,6 +366,12 @@ describe('buildAnalisiVerdict', () => {
     expect(plain(noSpending.sentence)).toBe('Nel 2026 nessuna spesa: entrate 39.400 €.');
 
     const nothing = buildAnalisiVerdict({ ...INPUT, totals: { income: 0, expenses: 0, net: 0, savingsRate: null, coverageRatio: null, transferCount: 2 }, pacing: null, topCategory: null, grown: null, shrunk: null, anomalies: [] });
+    // An income below zero is a movement (owner, 2026-12-27).
+    const below = buildAnalisiVerdict({ ...INPUT, totals: { income: -510, expenses: 0, net: -510, savingsRate: null, coverageRatio: null, transferCount: 0 }, pacing: null, topCategory: null, grown: null, shrunk: null, anomalies: [] });
+    expect(below.headline).toBe('Nel 2026 le entrate sono sotto zero.');
+    expect(below.tone).toBe('negative');
+    expect(plain(below.sentence)).toBe('Nel 2026 nessuna spesa: entrate −510 €.');
+
     expect(nothing.headline).toBe('Nessun movimento nel 2026.');
     expect(plain(nothing.sentence)).toBe('Solo 2 trasferimenti tra i tuoi conti.');
   });
@@ -495,6 +501,7 @@ describe('describeFlow', () => {
 
   it('should describe spending without income, and return null with nothing', () => {
     expect(plain(describeFlow({ ...FLOW, incomeTotal: 0, incomeSources: 0 }, readSavings(0, 31200)))).toBe('Nessuna entrata: 31.200 € di spese in 10 categorie. Necessarie 58%, non necessarie 37%, debiti 5%.');
+    expect(plain(describeFlow({ ...FLOW, incomeTotal: -510, incomeSources: 0 }, readSavings(-510, 31200)))).toContain('Le entrate sono sotto zero; 31.200 € di spese in 10 categorie.');
     expect(describeFlow({ incomeTotal: 0, incomeSources: 0, expensesTotal: 0, categoryCount: 0, typeShares: [] }, readSavings(0, 0))).toBeNull();
   });
 
@@ -590,6 +597,9 @@ describe('describeSpendingRolesFlow', () => {
     expect(plain(describeSpendingRolesFlow(summary({ income: 0, want: 300 })))).toBe(
       'Nessuna entrata: 300 € di spese tutti coperti dal patrimonio, desideri 100%. Il riferimento è 50/30/20.'
     );
+    expect(plain(describeSpendingRolesFlow(summary({ income: -200, want: 300 })))).toBe(
+      'Le entrate sono sotto zero; 300 € di spese tutti coperti dal patrimonio, desideri 100%. Il riferimento è 50/30/20.'
+    );
     expect(describeSpendingRolesFlow(summary({ income: 0 }))).toBeNull();
     // A lone reversal of income is no flow either, not a division by zero.
     expect(describeSpendingRolesFlow(summary({ income: -200 }))).toBeNull();
@@ -634,6 +644,10 @@ describe('the Flusso on a phone', () => {
     expect(plain(describeTypeFlowBar(breakdown({ income: 0, surplus: 0, deficit: 2000, noIncome: true })))).toBe(
       'Quote delle spese (2000 €). Nessuna entrata: tutto è coperto dal patrimonio.'
     );
+    expect(plain(describeTypeFlowBar(breakdown({ income: -200, surplus: 0, deficit: 2200, noIncome: true })))).toBe(
+      'Quote delle spese (2000 €). Le entrate sono sotto zero; tutto è coperto dal patrimonio.'
+    );
+    expect(plain(describeSpendingRolesBar(summarizeSpendingRoleShares(rolesSummary({ income: -200, want: 300 }))))).toContain('Le entrate sono sotto zero; tutto è coperto dal patrimonio.');
     expect(plain(describeTypeFlowBar(breakdown({ spending: 0 })))).toBe('Nessuna spesa nel periodo.');
     expect(describeTypeFlowBar(breakdown({ spending: 0, surplus: 0, absence: 'missing' }))).toBeNull();
   });
@@ -726,6 +740,13 @@ describe('describeEntityFocus', () => {
     // When the two figures coincide (a «Da inizio anno» cut), the window is not repeated.
     const cut = describeEntityFocus({ label: 'Mutuo', parentLabel: null, isIncome: false, subject, periodTotal: 5032, shareOfPeriod: 0.168, shareOfParent: null, delta: { amount: 0, percent: 0, sameMonths: true, comparisonYear: 2025, livedTotal: 5032, livedMonths: 8 }, monthlyAverage: 559, hasHistory: true, historyStartYear: 2024 });
     expect(plain(cut)).toBe('Nel 2026 hai speso 5032 € in Mutuo, il 16,8% delle spese; in linea con gli stessi mesi del 2025, al ritmo di 559 € al mese.');
+  });
+
+  it('should say an income below zero with its sign, never as nothing received', () => {
+    const below = describeEntityFocus({ label: 'Cedole', parentLabel: null, isIncome: true, subject, periodTotal: -480, shareOfPeriod: null, shareOfParent: null, delta: null, monthlyAverage: null, hasHistory: true, historyStartYear: 2024 });
+    expect(plain(below)).toBe('Nel 2026 le entrate da Cedole sono sotto zero: −480 €.');
+    const cents = describeEntityFocus({ label: 'Cedole', parentLabel: null, isIncome: true, subject, periodTotal: -0.3, shareOfPeriod: null, shareOfParent: null, delta: null, monthlyAverage: null, hasHistory: true, historyStartYear: 2024 });
+    expect(plain(cents)).not.toContain('−0');
   });
 
   it('should say when the entity has nothing in the period, or nothing at all', () => {
@@ -1056,6 +1077,8 @@ describe('describePeriodoSavings', () => {
     expect(plain(describePeriodoSavings(readSavings(1000, 1300)))).toBe('Le spese superano le entrate del 30%.');
     expect(plain(describePeriodoSavings(readSavings(1000, 1000)))).toBe('Entrate e spese si pareggiano.');
     expect(plain(describePeriodoSavings(readSavings(0, 500)))).toBe('Nessuna entrata: 500 € di spese coperti dal patrimonio.');
+    expect(plain(describePeriodoSavings(readSavings(-510, 800)))).toBe('Le entrate sono sotto zero: il periodo chiude a −1310 €.');
+    expect(plain(describePeriodoSavings(readSavings(-510, 0)))).toBe('Le entrate sono sotto zero: il periodo chiude a −510 €.');
     expect(describePeriodoSavings(readSavings(0, 0))).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { signChipClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { NarrativeText } from '@/components/ui/narrative-text';
+import { SeriesLegend } from '@/components/ui/series-legend';
 import { resolveHeroValueClass } from '@/components/dashboard/overview/PatrimonioTile';
 import { NetIncomeBars, type NetIncomeBarPoint } from './NetIncomeBars';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -136,10 +137,14 @@ export function IncassoNettoTile({
         <>
           <div className="mt-5 flex items-center justify-between gap-3">
             <NarrativeText segments={windowLabel} className={TILE_SUB_EYEBROW_CLASS} figureClassName="font-semibold" />
-            <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span className="h-2 w-2 rounded-[2px]" style={{ background: 'var(--chart-2)' }} aria-hidden="true" />
-              Netto incassato
-            </span>
+            <SeriesLegend
+              className="justify-end text-[11px]"
+              items={[
+                points.some((point) => point.value < 0)
+                  ? { label: 'Netto incassato (rosso se sotto zero)', colors: ['var(--chart-2)', 'var(--destructive)'] }
+                  : { label: 'Netto incassato', colors: ['var(--chart-2)'] },
+              ]}
+            />
           </div>
           <NetIncomeBars
             points={points}

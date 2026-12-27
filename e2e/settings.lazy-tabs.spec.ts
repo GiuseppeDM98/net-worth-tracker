@@ -46,7 +46,7 @@ test('Impostazioni asks for a tab\'s code again at the next press when its downl
   let refused = 0;
   const chunks = probeChunks(page, SETTINGS_SPESE_TAB_SIGNATURE);
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 2 });
     const body = await response.text();
     if (failing && body.includes(SETTINGS_SPESE_TAB_SIGNATURE)) {
       refused++;
@@ -61,6 +61,12 @@ test('Impostazioni asks for a tab\'s code again at the next press when its downl
   await page.waitForTimeout(2_000);
   const tile = page.getByRole('region', { name: 'Conti di default', exact: true });
   await expect(tile).toHaveCount(0);
+  // The notice belongs to its tab: another one, opened meanwhile, does not carry it.
+  const notice = page.getByText('Questa parte della pagina non si è scaricata.');
+  await expect(notice).toBeVisible();
+  await page.getByRole('tab', { name: 'Aspetto' }).filter({ visible: true }).click();
+  await expect(page.getByRole('region', { name: 'Modalità', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(notice).toHaveCount(0);
   failing = false;
   await page.getByRole('tab', { name: 'Spese' }).filter({ visible: true }).click();
   await expect(tile).toBeVisible({ timeout: 60_000 });

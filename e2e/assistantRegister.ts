@@ -441,7 +441,8 @@ export const card = (page: Page, key: string) => page.locator(`[data-proposal="$
 
 /** Opens the Assistente and waits for a usable composer — which needs the key in `.env.local`. */
 export async function openAssistant(page: Page, query = ''): Promise<void> {
-  await page.goto(`/dashboard/assistant${query}`, { waitUntil: 'load' });
+  // Never 'load': a chunk a test holds back (`holdChunks`) keeps it from firing when the idle preload asks for it first.
+  await page.goto(`/dashboard/assistant${query}`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
   await expect(
     composer(page),

@@ -33,6 +33,12 @@
   calls «flaky» — red, then green at its one retry — is read like a red** (since 2026-11-26 the retry is what records
   the trace: `npx playwright show-trace test-results/<test>-retry1/trace.zip`). Each flake below was red once or twice in a full run and green alone right after
   (`--repeat-each=3`); a second red of the same test is a pattern, not noise:
+  - `bundle.lazy.spec.ts` «Cashflow asks for the code again…» [desktop] (2026-12-27, once in a full run): `route.fetch: read ECONNRESET`,
+    a connection of the test's own proxy closed while it was reused, not a page fact. Every `route.fetch()` that asks the server takes
+    `{ maxRetries: 2 }` since that day (Playwright retries `ECONNRESET` alone).
+  - `assistant.chat.spec.ts` E2b «Nuova conversazione» [desktop] (2026-12-27, once in a full run): `page.goto` never returned. The test
+    holds a chunk back (`holdChunks`) and `openAssistant` waited for `load`, which does not fire while a held chunk the idle preload
+    asked for is pending (reproduced with a slow image on the page). **A test that holds a chunk navigates with `domcontentloaded`.**
   - `cashflow.tablet.spec.ts` «the tabs are 44×44…» [tablet] (2026-10-16): 0 visible tabs 1,3 s after the verdict — the tab
     bar not yet painted when `open()` returned on the verdict and THE tile. Returned on 2026-10-20 (landscape, one full run); since then `open()` waits for the tablist and a visible tab too.
   - `overview.mobile.spec.ts` «a cell with a six-figure variation…» (2026-10-16, twice): the strip's second row 1,3–1,6 px

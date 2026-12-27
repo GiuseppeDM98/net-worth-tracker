@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 // @ts-expect-error -- an internal module of Recharts, without types
 import { getNiceTickValues } from 'recharts/lib/util/scale/getNiceTickValues';
-import { formatCurrencyTick, formatEuroTick, formatTickNumber } from '@/lib/utils/chartTicks';
+import { barAxisDomain, formatCurrencyTick, formatEuroTick, formatTickNumber } from '@/lib/utils/chartTicks';
 
 const ROOT = path.resolve(__dirname, '..');
 const plain = (text: string) => text.replace(/\u00A0/g, ' ');
@@ -86,5 +86,18 @@ describe('the axes of the app', () => {
     expect(axes.length).toBeGreaterThan(15);
     expect(axes.filter(({ props }) => /formatCurrencyCompact|Math\.round|toFixed|formatPercentage|formatValue|formatCurrency\(|[fF]ormatCurrencyEUR/.test(props)).map((axis) => axis.where)).toEqual([]);
     expect(axes.filter(({ props }) => /formatCurrencyTick|formatEuroTick/.test(props) && !props.includes('width="auto"')).map((axis) => axis.where)).toEqual([]);
+  });
+});
+
+describe('barAxisDomain', () => {
+  it.each([
+    [[-12_000], ['auto', 0]],
+    [[-1, -5], ['auto', 0]],
+    [[-1, 0], [0, 'auto']],
+    [[-1, 5], [0, 'auto']],
+    [[5], [0, 'auto']],
+    [[], [0, 'auto']],
+  ])('%j → %j', (values, domain) => {
+    expect(barAxisDomain(values)).toEqual(domain);
   });
 });

@@ -994,6 +994,16 @@ describe('generateEmailHtml', () => {
     expect(html).toContain('85,7%');
   });
 
+  it('shares the income over the categories above zero, and prints an income below zero as a loss (2026-12-27)', () => {
+    const mixed = generateEmailHtml(
+      makeMonthlyData({ totalIncome: 1490, allIncomeCategories: [{ key: 'a', name: 'Stipendio', amount: 2000 }, { key: 'b', name: 'Cedole', amount: -510 }] }),
+    );
+    expect(mixed).toContain('100,0%');
+    expect(mixed).not.toContain('134,2%');
+    expect(mixed).toContain('1 categoria');
+    expect(generateEmailHtml(makeMonthlyData({ totalIncome: -510, allIncomeCategories: [] })).replaceAll('\u00a0', ' ')).toContain('−510 €');
+  });
+
   it('omits the income tile when nothing came in by category', () => {
     expect(generateEmailHtml(makeMonthlyData({ allIncomeCategories: [] }))).not.toContain('Entrate per categoria');
   });
@@ -1635,6 +1645,12 @@ describe('buildExpenseSplitTile', () => {
     expect(calendarOnly).not.toContain(PRINT_COLORS.negative);
   });
 
+  it('gives neither sign nor colour to a residual that prints as zero', () => {
+    const html = buildExpenseSplitTile(dataWith([member('Ghiandaia', 1400, 1400), member('Nibbio', -0.3, -0.3)]));
+    expect(html).not.toMatch(/[+−]0/);
+    expect(html).not.toContain(PRINT_COLORS.negative);
+  });
+
   it('adds no calendar sentence when nothing is scheduled', () => {
     const html = buildExpenseSplitTile(dataWith([member('Ghiandaia', 1400, 1400), member('Nibbio', 100, 100)]));
     expect(html).not.toContain('Con le spese ancora in calendario');
@@ -1647,6 +1663,10 @@ describe('buildExpenseSplitTile', () => {
     const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/ /g, ' ');
     const netted = buildExpenseSplitTile(dataWith([member('Ghiandaia', 1400, 1400), member('Nibbio', 100, 100)], 300));
     expect(plain(netted)).toContain('Spese in comune 1000 €, meno 300 € di entrate in comune: 700 € da dividere.');
+
+    // Below zero it adds to the pool, and the reading says it (2026-12-27).
+    const added = buildExpenseSplitTile(dataWith([member('Ghiandaia', 1400, 1400), member('Nibbio', 100, 100)], -510));
+    expect(plain(added)).toContain('Spese in comune 1000 €, più 510 € di entrate in comune sotto zero: 1510 € da dividere.');
 
     const gross = buildExpenseSplitTile(dataWith([member('Ghiandaia', 1400, 1400), member('Nibbio', 100, 100)]));
     expect(plain(gross)).not.toContain('da dividere');

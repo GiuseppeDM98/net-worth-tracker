@@ -265,10 +265,12 @@ function summarizeExpenses(expenses: Expense[]): ExpenseSummary {
 // the rendered slice: a name shared by two keys in the top list gets its type qualifier.
 function buildTopCategories(
   categoryMap: Map<string, CategoryTotal>,
-  total: number,
   limit = 5
 ): DashboardOverviewCategoryAmount[] {
-  const top = [...categoryMap.entries()]
+  // A category netting to zero or below is a share of nothing (`rankCategories`, Tracciamento's rule).
+  const positive = [...categoryMap.entries()].filter(([, category]) => category.amount > 0);
+  const total = positive.reduce((sum, [, category]) => sum + category.amount, 0);
+  const top = positive
     .sort((a, b) => b[1].amount - a[1].amount)
     .slice(0, limit);
 
@@ -318,8 +320,8 @@ function buildExpenseStats(
         ? ((currentMonth.net - previousMonth.net) / Math.abs(previousMonth.net)) * 100
         : 0,
     },
-    topExpenseCategories: buildTopCategories(current.expensesByCategory, currentMonth.expenses),
-    topIncomeCategories: buildTopCategories(current.incomeByCategory, currentMonth.income),
+    topExpenseCategories: buildTopCategories(current.expensesByCategory),
+    topIncomeCategories: buildTopCategories(current.incomeByCategory),
   };
 }
 

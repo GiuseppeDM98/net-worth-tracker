@@ -83,7 +83,7 @@ export function AffidabilitaTile({ reliability, reading, months, footer, emptyCo
           <div
             role="img"
             aria-label={`Incasso per mese: ${months
-              .map((m) => `${MONTH_NAMES[m.month - 1].toLowerCase()} ${m.year} ${m.paid ? cachedFormatCurrencyEUR(m.net, true) : 'niente'}`)
+              .map((m) => `${MONTH_NAMES[m.month - 1].toLowerCase()} ${m.year} ${m.paid || m.net !== 0 ? cachedFormatCurrencyEUR(m.net, true) : m.receivedOther ? 'solo da strumenti venduti' : 'niente'}`)
               .join(', ')}.`}
             className="grid gap-1"
             style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}

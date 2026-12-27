@@ -21,7 +21,7 @@ import { atRest } from './atRest';
 
 test('«Crea snapshot» does not squish, and its confirm grows from ONE origin — the button', async ({ page }) => {
   await page.route('**/api/dashboard/overview*', async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 2 });
     const body = await response.json();
     await route.fulfill({ response, json: { ...body, flags: { ...body.flags, currentMonthSnapshotExists: true } } });
   });

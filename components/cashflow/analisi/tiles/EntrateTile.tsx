@@ -19,6 +19,8 @@ interface EntrateTileProps {
   /** The income by category, ranked (`buildCategoryRanking`'s income slices). */
   slices: CategorySlice[];
   total: number;
+  /** `describeNoIncomeCategory`: what stands in for the ring without a category above zero. */
+  emptyCopy: string;
   /** `describeCategoryShare(incomeRanking, 'income')`. */
   reading: Narrative | null;
   /** The category focused elsewhere on the page (`aria-current` on its row). */
@@ -37,7 +39,7 @@ interface EntrateTileProps {
  * category: the rows past the third are the rest's, and take its swatch. One category is no ring
  * (The Ring Rule): the total stands as the hero line.
  */
-export function EntrateTile({ slices, total, reading, activeKey, onSelect, collapse, asideWhenClosed, className }: EntrateTileProps) {
+export function EntrateTile({ slices, total, emptyCopy, reading, activeKey, onSelect, collapse, asideWhenClosed, className }: EntrateTileProps) {
   const [showAll, setShowAll] = useState(false);
   const bySliceKey = new Map(slices.map((slice) => [slice.key, slice]));
   const head = buildRingShares(slices, RING_PARTS);
@@ -71,7 +73,7 @@ export function EntrateTile({ slices, total, reading, activeKey, onSelect, colla
   return (
     <Tile eyebrow="Entrate" collapse={collapse} asideWhenClosed={asideWhenClosed} reading={reading} className={className}>
       {slices.length === 0 ? (
-        <p className="mt-3 text-[13px] text-muted-foreground">Nessuna entrata registrata nel periodo.</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">{emptyCopy}</p>
       ) : (
         <div className="@container mt-3.5 flex flex-1 flex-col">
           <div className={RING_LAYOUT_CLASS}>

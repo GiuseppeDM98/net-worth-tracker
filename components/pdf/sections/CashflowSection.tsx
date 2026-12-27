@@ -4,7 +4,8 @@
 import { PDFText } from '../primitives/PDFText';
 import { PDFPage, PDFSection, PDFMetrics, PDFRankedRows, PDFNote, type PDFMetric, type PDFRankedRow } from '../primitives/PDFTile';
 import type { CashflowData } from '@/types/pdf';
-import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt } from '@/lib/utils/formatters';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { describeCashflowSection, describeNetSavingsNote, cashflowScopeLine, PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
 
 interface CashflowSectionProps {
@@ -49,9 +50,9 @@ export function CashflowSection({ data, reportScope }: CashflowSectionProps) {
   const metrics: PDFMetric[] = [
     {
       label: 'Entrate',
-      value: euro(data.totalIncome),
-      note: data.numberOfMonthsTracked > 0 ? `${euro(data.totalIncome / data.numberOfMonthsTracked)} al mese in media` : undefined,
-      sign: 'positive',
+      value: formatEuroMinus(data.totalIncome),
+      note: data.numberOfMonthsTracked > 0 ? `${formatEuroMinus(data.totalIncome / data.numberOfMonthsTracked)} al mese in media` : undefined,
+      sign: isIncomeBelowZero(data.totalIncome) ? 'negative' : 'positive',
     },
     {
       label: 'Uscite',
