@@ -19,6 +19,7 @@ import { Expense } from '@/types/expenses';
 import { AsideToggle } from '@/components/cashflow/analisi/AsideToggle';
 import { Tile } from '@/components/ui/tile';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import { getItalyMonth, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -29,7 +30,7 @@ const SAVINGS_CHART_HEIGHT = 200;
 
 // The plot is not in the page's initial JavaScript (2026-09-30): `lazyComponent` at module level,
 // preloaded when the page is idle by `DettaglioDisclosure` (`SAVINGS_LAZY_CHARTS`).
-const SavingsRateLineChart = lazyComponent(() => import('@/components/cashflow/SavingsRateLineChart').then((m) => m.SavingsRateLineChart));
+const SavingsRateLineChart = lazyComponent(() => import('@/components/cashflow/SavingsRateLineChart').then((m) => m.SavingsRateLineChart), ChartFailure);
 export const SAVINGS_LAZY_CHARTS = [SavingsRateLineChart];
 
 // ── Range toggle ──────────────────────────────────────────────────────────────

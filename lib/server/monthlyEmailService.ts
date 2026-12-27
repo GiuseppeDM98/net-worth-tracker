@@ -60,7 +60,8 @@ import {
 } from '@/lib/utils/emailNarrative';
 import { printChartHexForAssetClass } from '@/lib/constants/printTokens';
 import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
-import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt } from '@/lib/utils/formatters';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { getItalyDateIso, getItalyMonthBoundsUtc, isItalyDayAfter } from '@/lib/utils/dateHelpers';
 import { budgetReviewWindow, budgetReviewYear as closedBudgetYear } from '@/lib/utils/budgetReview';
 import { budgetReviewEmailYear } from '@/lib/utils/budgetReviewEmail';
@@ -94,7 +95,7 @@ import { evaluateBudgetAlerts } from '@/lib/utils/budgetUtils';
 import { DEFAULT_ALERT_THRESHOLDS } from '@/types/budget';
 import type { BudgetAlert, BudgetItem } from '@/types/budget';
 import { type Expense, type ExpenseType, EXPENSE_TYPE_LABELS } from '@/types/expenses';
-import { summarizeExpenseSplit, type ExpenseSplitSummary } from '@/lib/utils/expenseSplitSummary';
+import { residualTone, summarizeExpenseSplit, type ExpenseSplitSummary } from '@/lib/utils/expenseSplitSummary';
 import { summarizePeriodSales, type PeriodSalesSummary } from '@/lib/utils/periodSales';
 import { getAssetTransactionsAdmin, getPensionContributionsAdmin, getUserAssetsAdmin } from '@/lib/server/assetAdminRepository';
 import { debtRepaymentsBetween, type MonthFlows, type PendingCashflow } from '@/lib/utils/marketEffect';
@@ -104,6 +105,7 @@ import { movesAnAccount } from '@/lib/utils/cashSettlement';
 import { resolvePensionReturnStart } from '@/lib/utils/pensionReturn';
 import {
   describeCommonIncome,
+  movesPool,
   describeMemberBalance,
   describeMemberCalendar,
   describeSplitBasis,
@@ -422,11 +424,14 @@ function formatExpenseSplitForPrompt(emailData: MonthlyEmailData, label: string)
   // the gross alone would add the shares up to the wrong total.
   const { common } = summary;
   const poolLine =
-    common.income > 0
-      ? `Spese in comune del periodo: ${formatEur(common.total)}, meno ${formatEur(common.income)} di entrate in comune: ` +
-        (common.toSplit > 0
+    movesPool(common)
+      ? `Spese in comune del periodo: ${formatEur(common.total)}, ` +
+        (common.income > 0
+          ? `meno ${formatEur(common.income)} di entrate in comune: `
+          : `più ${formatEur(-common.income)} di entrate in comune sotto zero (rateo pagato o storno): `) +
+        (movesPool({ income: common.toSplit })
           ? `${formatEur(common.toSplit)} da dividere.`
-          : `niente da dividere${common.surplus > 0 ? `, avanzano ${formatEur(common.surplus)}` : ''}.`)
+          : `niente da dividere${movesPool({ income: common.surplus }) ? `, avanzano ${formatEur(common.surplus)}` : ''}.`)
       : `Spese in comune del periodo: ${formatEur(common.total)}.`;
   const lines = [
     `--- DIVISIONE DELLE SPESE IN COMUNE (${label}) ---`,
@@ -1481,19 +1486,20 @@ export function buildExpenseSplitTile(data: MonthlyEmailData): string {
     .filter((balance) => balance.remainingBooked !== null)
     .map((balance) => {
       const calendar = describeMemberCalendar(balance);
-      const caption = [describeMemberBalance(balance), calendar]
+      const tone = residualTone(balance.remainingBooked);
+      const caption = [describeMemberBalance(balance, summary.common), calendar]
         .filter((narrative): narrative is Narrative => narrative !== null)
         .map(narrativeToText)
         .join(' ');
       return {
         label: balance.member.name,
         caption,
-        amount: signedEur(balance.remainingBooked as number),
+        amount: tone ? signedEur(balance.remainingBooked as number) : formatEur(0),
         // On the SIGN of the booked figure, like the tile on the page. `trailingSign` alone never
         // painted anything here: it colours the optional third column, which this list has no use
         // for, so a person who came up short printed the same ink as one who did not (seen in a
-        // render, 2026-09-22).
-        amountSign: ((balance.remainingBooked as number) >= 0 ? 'positive' : 'negative') as 'positive' | 'negative',
+        // render, 2026-09-22). A residual that prints as zero takes neither sign nor colour.
+        amountSign: tone ?? undefined,
       };
     });
   if (rows.length === 0) return '';
@@ -1627,9 +1633,9 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
       scope: periodScopeLabel(period),
       reading: describeCashflowTile({ totalIncome: data.totalIncome, totalExpenses: data.totalExpenses }),
       body: emailKeyFigures([
-        { label: 'Entrate', value: formatEur(data.totalIncome), sign: 'positive' },
+        { label: 'Entrate', value: formatEuroMinus(data.totalIncome), sign: isIncomeBelowZero(data.totalIncome) ? 'negative' : 'positive' },
         { label: 'Uscite', value: `−${formatEur(data.totalExpenses)}`, sign: 'negative' },
-        { label: 'Risparmio netto', value: formatEur(savings), sign: savings >= 0 ? 'positive' : 'negative' },
+        { label: 'Risparmio netto', value: formatEuroMinus(savings), sign: savings >= 0 ? 'positive' : 'negative' },
       ]),
       footer: 'Risparmio netto = entrate − uscite, sull’intero periodo.',
     }),
@@ -1658,12 +1664,15 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
   }
 
   // ── Entrate per categoria ──
-  const incomeRows = rankedCategoryRows(data.allIncomeCategories, data.totalIncome);
+  // Over the categories above zero, as the reading: over the net, one could read 134%.
+  const incomeAboveZero = data.allIncomeCategories.reduce((sum, entry) => sum + Math.max(entry.amount, 0), 0);
+  const incomeSources = data.allIncomeCategories.filter((entry) => entry.amount > 0).length;
+  const incomeRows = rankedCategoryRows(data.allIncomeCategories, incomeAboveZero);
   if (incomeRows.length > 0) {
     tiles.push(
       emailTile({
         eyebrow: 'Entrate per categoria',
-        scope: `${data.allIncomeCategories.length} categorie`,
+        scope: `${incomeSources} ${incomeSources === 1 ? 'categoria' : 'categorie'}`,
         reading: describeIncomeCategoriesTile(data.allIncomeCategories, RANKED_ROWS_SHOWN),
         body: emailRankedRows(incomeRows),
       }),

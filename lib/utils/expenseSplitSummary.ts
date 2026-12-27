@@ -42,6 +42,8 @@ import type { Expense } from '@/types/expenses';
 import type { FamilyMember } from '@/types/assets';
 import { isScheduledRow, summarizeScheduled, type ScheduledSlice } from '@/lib/utils/tracciamentoSummary';
 import { formatEuroMinus, isPrintedZero } from '@/lib/utils/formatters';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
+import { roundToCents } from '@/lib/utils/cents';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
 import { RING_CATEGORY_COLORS, isRingWhole, type RingSegment } from '@/lib/utils/ringChart';
 
@@ -144,6 +146,10 @@ export type SplitBasis =
       kind: 'unavailable';
       reason: SplitUnavailableReason;
       missingNames: string[];
+      /** Of `missingNames`, who has income that adds up below zero: recorded, never «non risulta». Absent with nobody. */
+      belowZeroNames?: string[];
+      /** The same, for an income recorded that adds up to zero (a salary received and given back). */
+      zeroNames?: string[];
       unattributedIncome: number;
     };
 
@@ -153,7 +159,7 @@ export interface CommonSpending {
   total: number;
   /** Spending rows only; the income rows are `incomeRowCount`. */
   rowCount: number;
-  /** Income left «in comune», positive — every income type, a salary nobody attributed included. */
+  /** Income left «in comune», SIGNED — every income type, a salary nobody attributed included; below zero (a bond's accrued interest paid) it ADDS to the pool. */
   income: number;
   incomeRowCount: number;
   /** What the shares actually divide: `max(0, total − income)`. */
@@ -198,6 +204,8 @@ export interface MemberBalance {
    * reason.
    */
   remainingBooked: number | null;
+  /** What of the calendar moves this person's residual, when it is not spending alone: the words name it. */
+  ahead?: 'income' | 'both';
 }
 
 export interface ExpenseSplitSummary {
@@ -206,8 +214,8 @@ export interface ExpenseSplitSummary {
   /** One entry per configured member, in the order the settings list them. */
   members: MemberBalance[];
   /**
-   * Rows whose owner no longer exists, spending (`total`) and income (`income`) apart, both
-   * positive. In neither the pool nor anyone's column: declared so the parts still add up.
+   * Rows whose owner no longer exists, spending (`total`, a magnitude) and income (`income`, signed)
+   * apart. In neither the pool nor anyone's column: declared so the parts still add up.
    */
   unassigned: { total: number; rowCount: number; income: number; incomeRowCount: number };
   /** The common SPENDING rows, for the tile that ranks them by category. */
@@ -252,6 +260,7 @@ function isSpending(expense: Expense): boolean {
 export function resolveSplitBasis(incomeRows: Expense[], members: FamilyMember[]): SplitBasis {
   const knownIds = new Set(members.map((member) => member.id));
   const incomeByMember = new Map<string, number>(members.map((member) => [member.id, 0]));
+  const withRows = new Set<string>();
   let unattributedIncome = 0;
 
   for (const row of incomeRows) {
@@ -261,6 +270,7 @@ export function resolveSplitBasis(incomeRows: Expense[], members: FamilyMember[]
     if (owner === null) unattributedIncome += row.amount;
     if (owner === null || owner === SPLIT_UNASSIGNED_LABEL) continue;
     incomeByMember.set(owner, (incomeByMember.get(owner) ?? 0) + row.amount);
+    withRows.add(owner);
   }
 
   if (members.length < 2) {
@@ -269,11 +279,21 @@ export function resolveSplitBasis(incomeRows: Expense[], members: FamilyMember[]
 
   // A person with nothing recorded cannot be given a share of 0: that would silently hand the
   // whole pool to the other one. The window is declared incomplete instead.
-  const missingNames = members
-    .filter((member) => (incomeByMember.get(member.id) ?? 0) <= 0)
-    .map((member) => member.name);
+  // To the cent: 0,10 + 0,20 − 0,30 is no income, not a share of 5e-17.
+  const incomeOf = (member: FamilyMember) => roundToCents(incomeByMember.get(member.id) ?? 0);
+  const missing = members.filter((member) => incomeOf(member) <= 0);
+  const missingNames = missing.map((member) => member.name);
   if (missingNames.length > 0) {
-    return { kind: 'unavailable', reason: 'missing-income', missingNames, unattributedIncome };
+    const belowZeroNames = missing.filter((member) => isIncomeBelowZero(incomeOf(member))).map((member) => member.name);
+    const zeroNames = missing.filter((member) => withRows.has(member.id) && !isIncomeBelowZero(incomeOf(member))).map((member) => member.name);
+    return {
+      kind: 'unavailable',
+      reason: 'missing-income',
+      missingNames,
+      ...(belowZeroNames.length > 0 && { belowZeroNames }),
+      ...(zeroNames.length > 0 && { zeroNames }),
+      unattributedIncome,
+    };
   }
 
   const totalIncome = members.reduce((sum, member) => sum + (incomeByMember.get(member.id) ?? 0), 0);
@@ -388,21 +408,27 @@ export function summarizeExpenseSplit({ expenses, members, now }: ExpenseSplitIn
     }
   }
 
-  const commonTotal = commonExpenses.reduce((sum, expense) => sum + Math.abs(expense.amount), 0);
-  const commonIncome = commonIncomeRows.reduce((sum, expense) => sum + expense.amount, 0);
+  // Both to the cent: 1,10 + 2,20 against 3,30 leaves nothing to divide, not 4e-16.
+  const commonTotal = roundToCents(commonExpenses.reduce((sum, expense) => sum + Math.abs(expense.amount), 0));
+  const commonIncome = roundToCents(commonIncomeRows.reduce((sum, expense) => sum + expense.amount, 0));
   const scheduled = summarizeScheduled([...commonExpenses, ...commonIncomeRows], now);
   const common: CommonSpending = {
     total: commonTotal,
     rowCount: commonExpenses.length,
     income: commonIncome,
     incomeRowCount: commonIncomeRows.length,
-    toSplit: Math.max(0, commonTotal - commonIncome),
-    surplus: Math.max(0, commonIncome - commonTotal),
+    toSplit: Math.max(0, roundToCents(commonTotal - commonIncome)),
+    surplus: Math.max(0, roundToCents(commonIncome - commonTotal)),
     scheduled,
   };
   // The booked pool is net of the income already RECEIVED, by the same calendar-day rule: a
   // refund dated next week has paid nothing yet.
-  const bookedToSplit = Math.max(0, commonTotal - scheduled.expenses - (commonIncome - scheduled.income));
+  const poolOf = (spending: number, income: number) => Math.max(0, roundToCents(spending - income));
+  const bookedToSplit = poolOf(commonTotal - scheduled.expenses, commonIncome - scheduled.income);
+  // What the calendar does to the pool: a bill a surplus absorbs, or two incomes that cancel out, move nobody.
+  const moves = (change: number) => !isPrintedZero(formatEuroMinus(change));
+  const poolIncomeAhead = moves(poolOf(commonTotal, commonIncome) - poolOf(commonTotal, commonIncome - scheduled.income));
+  const poolSpendingAhead = moves(poolOf(commonTotal, commonIncome) - poolOf(commonTotal - scheduled.expenses, commonIncome));
 
   const basis = resolveSplitBasis(incomeRows, members);
   const shareByMember = new Map<string, MemberShare>(
@@ -419,6 +445,8 @@ export function summarizeExpenseSplit({ expenses, members, now }: ExpenseSplitIn
     const entry = shareByMember.get(member.id);
     const commonShare = entry ? (allocation.get(member.id) ?? 0) : null;
     const bookedShare = entry ? (bookedAllocation.get(member.id) ?? 0) : null;
+    const income = poolIncomeAhead || moves((entry?.income ?? 0) - (bookedIncomeByMember.get(member.id) ?? 0));
+    const spending = poolSpendingAhead || moves(personal.total - personal.booked);
     return {
       member: { id: member.id, name: member.name },
       income: entry?.income ?? 0,
@@ -430,6 +458,7 @@ export function summarizeExpenseSplit({ expenses, members, now }: ExpenseSplitIn
         entry && bookedShare !== null
           ? (bookedIncomeByMember.get(member.id) ?? 0) - bookedShare - personal.booked
           : null,
+      ...(income && { ahead: spending ? ('both' as const) : ('income' as const) }),
     };
   });
 

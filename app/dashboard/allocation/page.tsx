@@ -162,6 +162,7 @@ import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { BilanciamentoTile, isBilanciamentoLiftedBlock } from '@/components/allocation/tiles/BilanciamentoTile';
 import { PianoTile } from '@/components/allocation/tiles/PianoTile';
 import { AccumuloTabSkeleton } from '@/components/allocation/AccumuloTabSkeleton';
+import { TabFailure } from '@/components/ui/tab-failure';
 import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { PerClasseTile } from '@/components/allocation/tiles/PerClasseTile';
 import { EsposizioneTile } from '@/components/allocation/tiles/EsposizioneTile';
@@ -172,7 +173,7 @@ import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 
 // The Accumulo tab and everything it reaches (the plan's engine and its words) stay out of
 // the page's initial JavaScript; its fallback is the tab's own loading state (AccumuloTabSkeleton).
-const AccumuloTab = lazyComponent(() => import('@/components/allocation/AccumuloTab').then((m) => m.AccumuloTab));
+const AccumuloTab = lazyComponent(() => import('@/components/allocation/AccumuloTab').then((m) => m.AccumuloTab), TabFailure);
 const ACCUMULO_LAZY = [AccumuloTab];
 
 /** The grid's geometry, for the skeleton: the same spans as the tiles below. */

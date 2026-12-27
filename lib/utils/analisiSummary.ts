@@ -28,7 +28,7 @@ import {
 } from '@/lib/utils/spendingRoles';
 import type { PeriodCashflowTotals } from '@/lib/utils/tracciamentoSummary';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
-import { meaningfulSavingsRate } from '@/lib/utils/savingsRate';
+import { hasNoFlow, isIncomeBelowZero, meaningfulSavingsRate } from '@/lib/utils/savingsRate';
 
 // ─── The period ───────────────────────────────────────────────────────────────
 
@@ -655,13 +655,13 @@ export function isFlussoLiftedBlock(block: string): block is FlussoLiftedBlock {
  * is in it is calendar, not a figure of the period).
  */
 export function selectAnalisiStrip(totals: Pick<PeriodCashflowTotals, 'income' | 'expenses' | 'net'>, { notStarted = false }: { notStarted?: boolean } = {}): StripFigure[] {
-  if (notStarted || (totals.income <= 0 && totals.expenses <= 0)) return [];
+  if (notStarted || hasNoFlow(totals.income, totals.expenses)) return [];
   return [
     {
       label: 'Entrate',
       value: totals.income,
       format: 'currency',
-      ...(totals.income > 0 ? { tone: 'positive' as const } : {}),
+      ...(totals.income > 0 ? { tone: 'positive' as const } : isIncomeBelowZero(totals.income) ? { tone: 'negative' as const } : {}),
       opens: ANALISI_SECTION_IDS.entrate,
       lifts: { section: ANALISI_SECTION_IDS.periodo, block: ANALISI_TRIO_BLOCK },
     },
@@ -685,11 +685,11 @@ export function selectAnalisiStrip(totals: Pick<PeriodCashflowTotals, 'income' |
  */
 export function buildSavingsRateTrendPoints(
   months: readonly { label: string; month: number; year: number; income: number; expenses: number }[],
-): { label: string; month: number; year: number; rate: number | null; overspent: boolean }[] {
+): { label: string; month: number; year: number; rate: number | null; overspent: boolean; incomeBelowZero: boolean }[] {
   return months.map(({ label, month, year, income, expenses }) => {
     const rate = meaningfulSavingsRate(income, expenses);
     // A gap with income is a deficit beyond the floor: the chart's description says so.
-    return { label, month, year, rate, overspent: rate === null && income > 0 };
+    return { label, month, year, rate, overspent: rate === null && income > 0, incomeBelowZero: isIncomeBelowZero(income) };
   });
 }
 

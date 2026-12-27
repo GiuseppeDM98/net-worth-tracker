@@ -4,7 +4,7 @@
  * sees. The class was in three charts (an objective above every point of the series): every horizontal
  * line extends the axis to itself, save the one at zero, which an axis of amounts always holds.
  *
- * A scan of the sources: Recharts draws nothing under jsdom. Seen red on 2026-12-24 with `ifOverflow`
+ * A scan of the sources: Recharts draws nothing under jsdom without a given size. Seen red on 2026-12-24 with `ifOverflow`
  * taken off each of the three.
  */
 // @vitest-environment node
@@ -50,7 +50,7 @@ describe('a horizontal reference line', () => {
   it('extends the axis to its own value', () => {
     // The scan finds the lines it is about, or it would pass on nothing.
     expect(horizontalLines.map((line) => line.where)).toEqual(
-      expect.arrayContaining(['components/goals/GoalProjectionChart.tsx', 'components/fire-simulations/FireDettaglio.tsx', 'components/cashflow/SavingsRateLineChart.tsx']),
+      expect.arrayContaining(['components/goals/GoalProjectionChart.tsx', 'components/fire-simulations/FireDettaglioBody.tsx', 'components/cashflow/SavingsRateLineChart.tsx']),
     );
     expect(horizontalLines.filter((line) => line.y !== '0' && !line.extends)).toEqual([]);
   });

@@ -127,6 +127,12 @@ describe('buildPeriodEmailVerdict', () => {
     expect(plain(verdict.sentence)).not.toContain('mercato');
   });
 
+  it('says a growing period whose income is below zero', () => {
+    const verdict = buildPeriodEmailVerdict({ ...GROWING, totalIncome: -510, totalExpenses: 0 });
+    expect(verdict.headline).toBe('Agosto è cresciuto, ma le entrate sono state sotto zero.');
+    expect(verdict.tone).toBe('warning');
+  });
+
   it('says a growing period overspent, when it did', () => {
     const verdict = buildPeriodEmailVerdict({ ...GROWING, totalIncome: 2000, totalExpenses: 3000 });
     expect(verdict.headline).toBe('Agosto è cresciuto, ma le spese hanno superato le entrate.');
@@ -454,6 +460,7 @@ describe('describeCashflowTile', () => {
     expect(plain(describeCashflowTile({ totalIncome: 0, totalExpenses: 900 }))).toBe(
       'Sono uscite 900 €, senza entrate registrate.',
     );
+    expect(plain(describeCashflowTile({ totalIncome: -510, totalExpenses: 800 }))).toBe('Le entrate sono sotto zero, −510 €; con 800 € di spese il periodo chiude a −1310 €.');
   });
 
   it('names an empty period', () => {

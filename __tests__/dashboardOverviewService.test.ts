@@ -699,6 +699,18 @@ describe('dashboardOverviewService — one round of reads, the write after the r
     });
   });
 
+  it('ranks only the income categories above zero, on their own sum (2026-12-27)', async () => {
+    const accrued = { id: 'income-2', data: () => ({ ...salary.data(), categoryId: 'coupons', categoryName: 'Cedole', amount: -510 }) };
+    expensesGetMock.mockResolvedValue({ docs: [salary, accrued] });
+    const mixed = await getDashboardOverview('user-1');
+    expect(mixed.expenseStats?.currentMonth.income).toBe(1490);
+    expect(mixed.expenseStats?.topIncomeCategories).toEqual([expect.objectContaining({ category: 'Stipendio', amount: 2000, percentage: 100 })]);
+
+    expensesGetMock.mockResolvedValue({ docs: [accrued] });
+    const alone = await getDashboardOverview('user-1');
+    expect(alone.expenseStats?.topIncomeCategories).toEqual([]);
+  });
+
   describe('the degradable reads', () => {
     it('drops only the sales clause when the ledger read fails', async () => {
       assetTransactionsGetMock.mockRejectedValueOnce(new Error('ledger down'));

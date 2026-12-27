@@ -144,13 +144,14 @@ import { AndamentoTabSkeleton } from '@/components/assets/AndamentoTabSkeleton';
 import { PageTabs, type TabDef } from '@/components/layout/PageTabs';
 import { pageTabPanelId } from '@/components/layout/PageTabBar';
 import { TabsContent } from '@/components/ui/tabs';
+import { TabFailure } from '@/components/ui/tab-failure';
 import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { getInitialTab } from '@/lib/utils/assetsTabs';
 import Link from 'next/link';
 
 // The Andamento tab and everything it reaches (the matrix, its words, recharts) stay out of the
 // page's initial JavaScript; its fallback is the tab's own loading state (AndamentoTabSkeleton).
-const AndamentoTab = lazyComponent(() => import('@/components/assets/AndamentoTab').then((m) => m.AndamentoTab));
+const AndamentoTab = lazyComponent(() => import('@/components/assets/AndamentoTab').then((m) => m.AndamentoTab), TabFailure);
 const ANDAMENTO_LAZY = [AndamentoTab];
 
 const ASSETS_TABS: TabDef[] = [

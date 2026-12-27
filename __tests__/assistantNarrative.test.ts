@@ -263,6 +263,16 @@ describe('buildAssistantPeriodVerdict — a year, the year to date, the history'
     expect(plain(verdict.sentence)).toContain('Da inizio anno il patrimonio è passato da 298.000 € a 312.450 €');
   });
 
+  it('names an income below zero in the headline and the sentence, never a spending of zero (2026-12-27)', () => {
+    const verdict = buildAssistantPeriodVerdict(
+      period({ cashflow: { totalIncome: -510, totalDividends: 0, totalExpenses: 0, netCashFlow: -510 } }),
+      TODAY,
+    );
+    expect(verdict.headline).toBe('Luglio è cresciuto, ma le entrate sono state sotto zero.');
+    expect(plain(verdict.sentence)).toContain('Le entrate sono sotto zero.');
+    expect(plain(verdict.sentence)).not.toContain('Hai speso');
+  });
+
   it('warns on a running year whose spending beats the income', () => {
     const verdict = buildAssistantPeriodVerdict(
       period({
@@ -442,6 +452,7 @@ describe('describeAssistantCashflow', () => {
     expect(plain(describeAssistantCashflow({ totalIncome: 0, totalDividends: 0, totalExpenses: -2690, netCashFlow: -2690 }))).toBe(
       'Nessuna entrata registrata; uscite 2690 €.',
     );
+    expect(plain(describeAssistantCashflow({ totalIncome: -510, totalDividends: 0, totalExpenses: -800, netCashFlow: -1310 }))).toBe('Le entrate sono sotto zero.');
   });
 });
 

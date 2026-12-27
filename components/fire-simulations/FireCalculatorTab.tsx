@@ -173,8 +173,8 @@ import { RedditoPassivoTile } from '@/components/fire-simulations/tiles/RedditoP
 import { ScenariTile } from '@/components/fire-simulations/tiles/ScenariTile';
 import { FireParametri, type FireSettingsForm } from '@/components/fire-simulations/FireParametri';
 import { FireDettaglio } from '@/components/fire-simulations/FireDettaglio';
-import { FIREProjectionChart } from '@/components/fire-simulations/FIREProjectionChart';
-import { FireFanChart } from '@/components/fire-simulations/FireFanChart';
+import { FIRE_PLOTS, LazyFIREProjectionChart, LazyFireFanChart } from '@/components/fire-simulations/lazyFirePlots';
+import { PlotPlaceholder, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { FireYearDistributionView } from '@/components/fire-simulations/FireYearDistributionView';
 
 /** How many Monte Carlo paths the Ventaglio runs — plenty for stable deciles, cheap on mobile. */
@@ -793,6 +793,9 @@ export function FireCalculatorTab() {
     });
   };
 
+  // At mount, not once the data is in: the Traguardo draws its chart on the first screen.
+  usePreloadWhenIdle(FIRE_PLOTS);
+
   // ─── Loading ─────────────────────────────────────────────────────────────────
   // A failed read comes BEFORE the wait: these queries default to undefined, and a plan built
   // on a base that was never read is a number with nothing behind it.
@@ -950,7 +953,8 @@ export function FireCalculatorTab() {
       Nessun dato per la proiezione: servono spese registrate nel Cashflow e un patrimonio FIRE positivo.
     </p>
   ) : view === 'scenari' || !fanAvailable ? (
-    <FIREProjectionChart
+    <LazyFIREProjectionChart
+      fallback={<PlotPlaceholder />}
       yearlyData={projection.yearlyData}
       bearYearsToFIRE={projection.bearYearsToFIRE}
       baseYearsToFIRE={projection.baseYearsToFIRE}
@@ -969,7 +973,7 @@ export function FireCalculatorTab() {
       />
     ) : null
   ) : fanResult && fanVerdict ? (
-    <FireFanChart result={fanResult} startCalendarYear={currentYear} verdict={fanVerdict} height="100%" />
+    <LazyFireFanChart fallback={<PlotPlaceholder />} result={fanResult} startCalendarYear={currentYear} verdict={fanVerdict} height="100%" />
   ) : null;
 
   // ─── Render ──────────────────────────────────────────────────────────────────

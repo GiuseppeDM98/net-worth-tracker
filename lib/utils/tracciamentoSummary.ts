@@ -20,7 +20,7 @@ import { endOfMonthBound, getItalyDate, getItalyDateIso, getItalyMonth, getItaly
 import { getExpenseDate } from '@/lib/utils/expenseHelpers';
 import { getCategoryKey, getCategoryName, resolveDisplayLabels } from '@/lib/utils/expenseGrouping';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
-import { meaningfulSavingsRate, readSavings, weightedSavingsRate, type SavingsReading } from '@/lib/utils/savingsRate';
+import { hasNoFlow, isIncomeBelowZero, meaningfulSavingsRate, readSavings, weightedSavingsRate, type SavingsReading } from '@/lib/utils/savingsRate';
 
 // ─── The phone composition: the ids and the strip (since 2026-10-12) ──────────
 
@@ -71,14 +71,14 @@ export function growFeedWindow({ stored, shown, page = FEED_PAGE_SIZE }: { store
  * then says «Nessun movimento registrato.» whole).
  */
 export function selectTracciamentoStrip({ totals }: { totals: PeriodCashflowTotals }): StripFigure[] {
-  if (totals.income <= 0 && totals.expenses <= 0) return [];
+  if (hasNoFlow(totals.income, totals.expenses)) return [];
   const lifts = { section: TRACKING_SECTION_IDS.periodo, block: TRACKING_TRIO_BLOCK };
   return [
     {
       label: 'Entrate',
       value: totals.income,
       format: 'currency',
-      ...(totals.income > 0 ? { tone: 'positive' as const } : {}),
+      ...(totals.income > 0 ? { tone: 'positive' as const } : isIncomeBelowZero(totals.income) ? { tone: 'negative' as const } : {}),
       opens: TRACKING_SECTION_IDS.entrate,
       lifts,
     },
@@ -97,7 +97,7 @@ export function selectTracciamentoStrip({ totals }: { totals: PeriodCashflowTota
 // ─── Period totals ────────────────────────────────────────────────────────────
 
 export interface PeriodCashflowTotals {
-  /** Income and spending as positive magnitudes; net = income − expenses. */
+  /** Income signed (below zero: more given back than received), spending a magnitude; net = income − expenses. */
   income: number;
   expenses: number;
   net: number;

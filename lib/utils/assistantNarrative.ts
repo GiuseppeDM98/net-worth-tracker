@@ -21,7 +21,7 @@
  * `cachedFormatCurrencyEUR` (no-break space before €) — AGENTS.md → Italian Localization.
  */
 
-import { cachedFormatCurrencyEUR, formatDate } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatDate, formatEuroMinus } from '@/lib/utils/formatters';
 import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import {
@@ -33,7 +33,7 @@ import {
 import { monthSavingsRate } from '@/lib/utils/overviewSummary';
 import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
 import { articleForPercent } from '@/lib/utils/patrimonioNarrative';
-import { meaningfulSavingsRate, readSavings, type SavingsReading } from '@/lib/utils/savingsRate';
+import { isDeficitOfIncome, meaningfulSavingsRate, readSavings, type SavingsReading } from '@/lib/utils/savingsRate';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type { AssistantGoalEvaluationResult, AssistantMode, AssistantMonthContextBundle, AssistantRegisterSummary } from '@/types/assistant';
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
@@ -148,6 +148,7 @@ export function resolveSavingsRate(cashflow: AssistantPeriodInput['cashflow']): 
  * percentage.
  */
 function savingsClause(reading: SavingsReading): Narrative {
+  if (isDeficitOfIncome(reading)) return [prose(' Le entrate sono sotto zero.')];
   if (spentMoreThanCameIn(reading)) return [prose(' Hai speso più di quanto è entrato.')];
   if (reading.kind !== 'rate') return [];
   // The article follows the figure as printed (The Comma Rule): «il 31%», «l'81%».
@@ -159,8 +160,9 @@ function cashflowOnlyClause(cashflow: AssistantPeriodInput['cashflow']): Narrati
   const reading = periodSavings(cashflow);
   const inflows = cashflow.totalIncome + cashflow.totalDividends;
   if (reading.kind === 'none' || reading.kind === 'no-income') return [prose('uscite '), amount(cashflow.totalExpenses), prose('.')];
-  const clause: Narrative = [prose('entrate '), amount(inflows), prose(', uscite '), amount(cashflow.totalExpenses)];
-  if (reading.kind === 'deficit' || reading.rate < 0) clause.push(prose(': hai speso più di quanto è entrato.'));
+  const clause: Narrative = [prose('entrate '), figure(formatEuroMinus(inflows)), prose(', uscite '), amount(cashflow.totalExpenses)];
+  if (isDeficitOfIncome(reading)) clause.push(prose('.'));
+  else if (reading.kind === 'deficit' || reading.rate < 0) clause.push(prose(': hai speso più di quanto è entrato.'));
   else clause.push(prose(`: hai messo da parte ${articleForPercent(Math.round(reading.rate), 0)}`), figure(`${Math.round(reading.rate)}%`), prose('.'));
   return clause;
 }
@@ -174,25 +176,28 @@ function resolveTone(delta: number, reading: SavingsReading): VerdictTone {
 }
 
 /** The headline for each period kind and tone; `subject` is «Luglio» / «Dicembre 2025» / the year. */
-function resolveHeadline(kind: PeriodKind, tone: VerdictTone, subject: string, partial: boolean): string {
+function resolveHeadline(kind: PeriodKind, tone: VerdictTone, subject: string, partial: boolean, reading: SavingsReading): string {
+  const [exceeded, exceed] = isDeficitOfIncome(reading)
+    ? ['le entrate sono state sotto zero', 'le entrate sono sotto zero']
+    : ['le spese hanno superato le entrate', 'le spese superano le entrate'];
   if (kind === 'month') {
     if (tone === 'negative') return `${subject} è andato in calo.`;
-    if (tone === 'warning') return `${subject} è cresciuto, ma le spese hanno superato le entrate.`;
+    if (tone === 'warning') return `${subject} è cresciuto, ma ${exceeded}.`;
     return `${subject} è andato bene.`;
   }
   if (kind === 'history') {
     if (tone === 'negative') return `Dal ${subject} il patrimonio è diminuito.`;
-    if (tone === 'warning') return `Dal ${subject} il patrimonio cresce, ma le spese superano le entrate.`;
+    if (tone === 'warning') return `Dal ${subject} il patrimonio cresce, ma ${exceed}.`;
     return `Dal ${subject} il patrimonio è cresciuto.`;
   }
   // A closed year is read in the past; the running year and the year to date in the present.
   if (kind === 'year' && !partial) {
     if (tone === 'negative') return `Il ${subject} è stato un anno in calo.`;
-    if (tone === 'warning') return `Il ${subject} è cresciuto, ma le spese hanno superato le entrate.`;
+    if (tone === 'warning') return `Il ${subject} è cresciuto, ma ${exceeded}.`;
     return `Il ${subject} è stato un anno in crescita.`;
   }
   if (tone === 'negative') return `Il ${subject} finora è in calo.`;
-  if (tone === 'warning') return `Il ${subject} cresce, ma le spese superano le entrate.`;
+  if (tone === 'warning') return `Il ${subject} cresce, ma ${exceed}.`;
   return `Il ${subject} finora va bene.`;
 }
 
@@ -281,7 +286,7 @@ export function buildAssistantPeriodVerdict(input: AssistantPeriodInput, today: 
 
   const tone = resolveTone(netWorth.delta, savings);
   const subject = kind === 'month' ? monthSubject(selector, today, true) : String(selector.year);
-  const headline = resolveHeadline(kind, tone, subject, partial);
+  const headline = resolveHeadline(kind, tone, subject, partial, savings);
   const change: Narrative = [prose(': '), signedCurrency(netWorth.delta), prose(' ('), signedPercent(netWorth.deltaPct), prose(')')];
 
   let sentence: Narrative;

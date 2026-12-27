@@ -36,6 +36,7 @@ import { Tile } from '@/components/ui/tile';
 import { AsideToggle } from '@/components/ui/aside-toggle';
 import { DrillBreadcrumb } from '@/components/ui/drill-breadcrumb';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import { SpendingRolesMobileFlow } from '@/components/cashflow/analisi/SpendingRolesMobileFlow';
 import { SpendingTypesMobileFlow } from '@/components/cashflow/analisi/SpendingTypesMobileFlow';
@@ -96,7 +97,7 @@ export interface FlussoTileProps {
  * a rotation that brings the Sankey back downloads it at its first draw.
  */
 const SANKEY_DRAWN_QUERY = '(min-width: 640px)';
-const CashflowSankeyChart = lazyComponent(() => import('@/components/cashflow/CashflowSankeyChart').then((m) => m.CashflowSankeyChart));
+const CashflowSankeyChart = lazyComponent(() => import('@/components/cashflow/CashflowSankeyChart').then((m) => m.CashflowSankeyChart), ChartFailure);
 if (typeof window !== 'undefined' && window.matchMedia(SANKEY_DRAWN_QUERY).matches) {
   CashflowSankeyChart.preload().catch(() => {}); // a failure is retried by the first draw
 }

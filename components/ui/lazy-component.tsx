@@ -19,7 +19,8 @@
  *   so the next call retries). A first render starts it too.
  * - The server and the hydration render the `fallback` (the store's server snapshot is `false`), so
  *   the HTML never disagrees with the first client frame.
- * - A failed load leaves the fallback on screen and logs; the next mount retries.
+ * - A failed load leaves the fallback on screen and logs; the next mount retries. With `Failure` (a chart, a
+ *   «Dettaglio», a tab: `components/ui/chunk-failure.tsx`) the component says it instead, with «Riprova».
  */
 import { useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 
@@ -27,6 +28,12 @@ export type LazyComponentProps<P> = P & {
   /** What stands in for the component until its chunk has arrived — the same size, so nothing moves. */
   fallback: ReactNode;
 };
+
+/** What a failure's component receives: the placeholder it may keep for its size, and the way to ask again. */
+export interface ChunkFailureProps {
+  fallback: ReactNode;
+  retry: () => Promise<void>;
+}
 
 export interface LazyComponent<P> {
   (props: LazyComponentProps<P>): ReactNode;
@@ -36,7 +43,7 @@ export interface LazyComponent<P> {
 
 const serverSnapshot = () => false;
 
-export function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>): LazyComponent<P> {
+export function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>, Failure?: ComponentType<ChunkFailureProps>): LazyComponent<P> {
   let Loaded: ComponentType<P> | null = null;
   let pending: Promise<void> | null = null;
   const listeners = new Set<() => void>();
@@ -65,15 +72,25 @@ export function lazyComponent<P extends object>(load: () => Promise<ComponentTyp
 
   function Lazy({ fallback, ...props }: LazyComponentProps<P>) {
     const loaded = useSyncExternalStore(subscribe, isLoaded, serverSnapshot);
+    const [failed, setFailed] = useState(false);
     useEffect(() => {
-      if (!loaded) preload().catch((error: unknown) => console.error('[lazyComponent] chunk failed to load', error));
+      if (loaded) return;
+      preload().catch((error: unknown) => {
+        console.error('[lazyComponent] chunk failed to load', error);
+        setFailed(true);
+      });
     }, [loaded]);
     const Component = Loaded;
-    if (!loaded || Component === null) return <>{fallback}</>;
+    if (!loaded || Component === null) return failed && Failure ? <Failure fallback={fallback} retry={preload} /> : <>{fallback}</>;
     return <Component {...(props as P)} />;
   }
 
   return Object.assign(Lazy, { preload });
+}
+
+/** What stands in for a plot until its chunk lands: the box is the host's, this only fills it. */
+export function PlotPlaceholder() {
+  return <div className="h-full w-full" aria-hidden="true" />;
 }
 
 /**
@@ -103,6 +120,7 @@ export function useOpenedOnce(open: boolean): boolean {
  * `enabled`: pass the page's «data ready» when the caller mounts before its data — the browser is
  * «idle» while it waits for Firestore, and a preload started then competes with the first figures
  * (Analisi's first number ~130 ms later on the mirror, 2026-09-30, until it waited for the data).
+ * Left `true` where the page's FIRST SCREEN draws the chart: its code must be there when the data lands.
  */
 export function usePreloadWhenIdle(lazies: ReadonlyArray<{ preload: () => Promise<void> }>, enabled = true): void {
   useEffect(() => {

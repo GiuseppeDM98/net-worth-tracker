@@ -23,7 +23,7 @@ import {
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { cachedFormatCurrencyEUR, formatPercentageIt, withTypographicMinus } from '@/lib/utils/formatters';
 import { describeOwnershipAnswer } from '@/lib/utils/patrimonioNarrative';
-import { meaningfulSavingsRate, readSavings } from '@/lib/utils/savingsRate';
+import { isIncomeBelowZero, meaningfulSavingsRate, readSavings } from '@/lib/utils/savingsRate';
 import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
 import { describePrimiPassiAside } from '@/lib/utils/primiPassiRow';
 import type { Narrative } from '@/lib/utils/narrative';
@@ -63,12 +63,12 @@ export function monthSavingsRate(stats: DashboardOverviewExpenseStats | null | u
   return meaningfulSavingsRate(income, expenses);
 }
 
-/** income / expenses; `null` without expenses. */
+/** income / expenses; `null` without expenses, or with an income below zero («−0,64×» says nothing). */
 export function monthCoverageRatio(stats: DashboardOverviewExpenseStats | null | undefined): number | null {
   if (!stats) return null;
   const { income, expenses } = stats.currentMonth;
-  if (expenses <= 0) return null;
-  return income / expenses;
+  if (expenses <= 0 || isIncomeBelowZero(income)) return null;
+  return Math.max(income, 0) / expenses;
 }
 
 // ─── The strip ────────────────────────────────────────────────────────────────────────────────
@@ -204,7 +204,7 @@ export function describeOverviewAsides(
     [OVERVIEW_SECTION_IDS.costi]: 'stima annua',
     [OVERVIEW_SECTION_IDS.obiettivo]: goals.some((goal) => goal.currentValue < goal.targetAmount) ? 'in corso' : 'raggiunto',
     [OVERVIEW_SECTION_IDS.spese]: stats && stats.topExpenseCategories.length > 0 ? 'le prime del mese' : 'nessuna spesa questo mese',
-    [OVERVIEW_SECTION_IDS.entrate]: stats && stats.topIncomeCategories.length > 0 ? 'le prime del mese' : 'nessuna entrata questo mese',
+    [OVERVIEW_SECTION_IDS.entrate]: stats && stats.topIncomeCategories.length > 0 ? 'le prime del mese' : stats && isIncomeBelowZero(stats.currentMonth.income) ? 'sotto zero questo mese' : 'nessuna entrata questo mese',
     [OVERVIEW_SECTION_IDS.asset]: (overview.topAssets ?? []).length > 0 ? 'valore, peso, rendimento' : 'nessun asset in portafoglio',
     [OVERVIEW_SECTION_IDS.intestatari]: 'quote per persona',
   };

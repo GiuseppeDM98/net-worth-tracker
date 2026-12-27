@@ -755,10 +755,14 @@ export interface CoverageMonth {
   net: number;
   /** Whether at least one payment landed in this month. */
   paid: boolean;
+  /** Money that is no payment of what is held landed here: from an instrument since sold, or a rateo received. */
+  receivedOther?: boolean;
 }
 
 /**
- * One cell per month of the reliability window, filled when that month paid. Returns an EMPTY
+ * One cell per month of the reliability window, filled when that month paid: a bond's rateo is no
+ * payment, and with `heldAssetIds` only what is still held counts — both as in `computeReliability`,
+ * whose count the tile's reading prints. The window stays the period's. Returns an EMPTY
  * array when the window is longer than `maxMonths`: five years of coverage as sixty squares is
  * not a reading, and drawing a slice of the window under a KPI measured on the whole of it
  * would put two different windows in one tile.
@@ -768,6 +772,7 @@ export function buildCoverageMonths(
   period: DividendPeriod,
   now: Date = new Date(),
   maxMonths = 24,
+  heldAssetIds?: ReadonlySet<string>,
 ): CoverageMonth[] {
   const scoped = filterPaidByPeriod(dividends, period, now);
   const span = monthsInWindow(period, scoped, now);
@@ -775,13 +780,19 @@ export function buildCoverageMonths(
 
   const current = toYearMonth(now);
   const from = period === 'year' ? { year: current.year, month: 1 } : subtractMonths(current, span - 1);
-  return buildMonthWindow(scoped, from, current, now).map((point) => ({
+  const counted = heldAssetIds ? scoped.filter((d) => heldAssetIds.has(d.assetId)) : scoped;
+  const monthsOf = (rows: Dividend[]) => new Set(rows.map((d) => toYearMonth(toDate(d.paymentDate))).map((ym) => `${ym.year}-${ym.month}`));
+  const paidMonths = monthsOf(counted.filter((d) => d.dividendType !== 'accrued'));
+  // Row by row, never the month's sum: a rateo paid can outweigh what did land.
+  const receivedMonths = monthsOf(scoped.filter((d) => netEur(d) > 0));
+  return buildMonthWindow(counted, from, current, now).map((point) => ({
     key: `${point.year}-${point.month}`,
     year: point.year,
     month: point.month,
     label: point.shortLabel,
     net: point.net,
-    paid: point.net !== 0,
+    paid: paidMonths.has(`${point.year}-${point.month}`),
+    receivedOther: !paidMonths.has(`${point.year}-${point.month}`) && receivedMonths.has(`${point.year}-${point.month}`),
   }));
 }
 

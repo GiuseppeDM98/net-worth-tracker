@@ -317,6 +317,8 @@ describe('describeOverviewAsides', () => {
     // Stats present but a month with no rows of one kind.
     const noIncome = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, topIncomeCategories: [] } }));
     expect(noIncome[OVERVIEW_SECTION_IDS.entrate]).toBe('nessuna entrata questo mese');
+    const below = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, currentMonth: { ...STATS.currentMonth, income: -510 }, topIncomeCategories: [] } }));
+    expect(below[OVERVIEW_SECTION_IDS.entrate]).toBe('sotto zero questo mese');
   });
 });
 
@@ -326,6 +328,9 @@ describe('the Cashflow tile\'s ratios (the whole month)', () => {
     expect(monthCoverageRatio(STATS)).toBe(2);
     expect(monthSavingsRate({ ...STATS, currentMonth: { ...STATS.currentMonth, income: 0 } })).toBeNull();
     expect(monthCoverageRatio({ ...STATS, currentMonth: { ...STATS.currentMonth, expenses: 0 } })).toBeNull();
+    expect(monthCoverageRatio({ ...STATS, currentMonth: { ...STATS.currentMonth, income: -510 } })).toBeNull();
+    // A few cents below zero count as none: 0, never «-0,00×».
+    expect(monthCoverageRatio({ ...STATS, currentMonth: { ...STATS.currentMonth, income: -0.3 } })).toBe(0);
     expect(monthSavingsRate(null)).toBeNull();
     expect(monthCoverageRatio(undefined)).toBeNull();
   });

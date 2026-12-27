@@ -77,7 +77,7 @@ export async function patchOverview(page: Page, overrides: Json = {}, { dropFlag
   await page.route('**/api/dashboard/overview*', async (route) => {
     let response;
     try {
-      response = await route.fetch();
+      response = await route.fetch({ maxRetries: 2 });
     } catch (error) {
       // The test ended while a refetch was still in flight («route.fetch: Test ended», the DOM-order tests of
       // Patrimonio and Panoramica at 390: 2026-10-18 once, 2026-11-16 both in one full run with the trace off,

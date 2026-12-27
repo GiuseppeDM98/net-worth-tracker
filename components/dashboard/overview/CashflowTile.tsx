@@ -1,7 +1,7 @@
 import type { DashboardOverviewExpenseStats } from '@/types/dashboardOverview';
 import type { Narrative } from '@/lib/utils/narrative';
 import { cachedFormatCurrencyEUR, formatEuroMinus, withTypographicMinus, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
-import { readSavings } from '@/lib/utils/savingsRate';
+import { isIncomeBelowZero, readSavings } from '@/lib/utils/savingsRate';
 import {
   atPreviousMonth,
   describeCashflow,
@@ -100,8 +100,8 @@ export function CashflowTile({
       <div className="mt-4 grid grid-cols-3 gap-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className={TILE_SUB_EYEBROW_CLASS}>Entrate</p>
-          <p className={cn('font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums', income > 0 ? 'text-positive' : 'text-muted-foreground')}>
-            {cachedFormatCurrencyEUR(income, true)}
+          <p className={cn('font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums', income > 0 ? 'text-positive' : isIncomeBelowZero(income) ? 'text-destructive' : 'text-muted-foreground')}>
+            {formatEuroMinus(income)}
           </p>
           <ScheduledCaption caption={describeScheduledCaption(incomeScheduled, daysInMonth)} />
           <DeltaLine delta={expenseStats.delta.income} positiveGood={true} month={month} />

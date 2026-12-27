@@ -537,6 +537,21 @@ describe('buildCoverageMonths', () => {
     expect(months.map((m) => m.paid)).toEqual([true, false, true, false, false, false]);
   });
 
+  it('leaves a month whose only row is a rateo empty, and fills one whose rateo cancels its coupon', () => {
+    const rateo = (month: number, net: number) => makeDividend({ paymentDate: new Date(2026, month, 10, 12), dividendType: 'accrued', netAmount: net, grossAmount: net, taxAmount: 0 });
+    const months = buildCoverageMonths([...list, rateo(1, -40), rateo(2, -200)], 'year', NOW);
+    expect(months.map((m) => m.paid)).toEqual([true, false, true, false, false, false]);
+  });
+
+  it('fills only the months of what is still held, over the same window, when told what is', () => {
+    const months = buildCoverageMonths([{ ...list[0], assetId: 'venduto' }, { ...list[1], assetId: 'tenuto' }], 'year', NOW, undefined, new Set(['tenuto']));
+    expect(months.map((m) => m.paid)).toEqual([false, false, true, false, false, false]);
+    expect(months.map((m) => m.receivedOther)).toEqual([true, false, false, false, false, false]);
+    // The same month, with a rateo paid that outweighs what the sold one paid: money did land.
+    const rateo = makeDividend({ paymentDate: new Date(2026, 0, 20, 12), assetId: 'tenuto', dividendType: 'accrued', netAmount: -160, grossAmount: -160, taxAmount: 0 });
+    expect(buildCoverageMonths([{ ...list[0], assetId: 'venduto' }, rateo], 'year', NOW, undefined, new Set(['tenuto']))[0]).toMatchObject({ paid: false, receivedOther: true });
+  });
+
   it('refuses to draw a window it cannot fit, rather than drawing a slice of it', () => {
     const old = makeDividend({ paymentDate: new Date(2020, 0, 10, 12), netAmount: 10, grossAmount: 10, taxAmount: 0 });
     expect(buildCoverageMonths([old, ...list], 'all', NOW, 24)).toEqual([]);

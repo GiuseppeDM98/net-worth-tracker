@@ -315,16 +315,24 @@ holds it): how it was learned is `git log`'s.
   `components/ui/charts/recharts.ts`, which binds `export const X = RechartsX` — Turbopack batches a library by where it
   is ENTERED (four identical 350 KB copies, one per page) and a barrel of bare re-exports is transparent to it;
   `perf:budget`'s `libraryCopies` is red at two copies.
-- **A chart inside something closed by default is a `lazyComponent` at MODULE level** (2026-09-30,
-  `components/ui/lazy-component.tsx`) with a `fallback` of the chart's OWN height (`layout-shift` 0). **Not
+- **A chart is a `lazyComponent` at MODULE level** (`components/ui/lazy-component.tsx`; 2026-09-30 for what is closed by
+  default, first screens too since 2026-12-26) with a `fallback` of the chart's OWN height (`layout-shift` 0), or sits
+  inside a module that is one (a lazy tab, a Dettaglio's body): no page, layout or template reaches recharts statically,
+  held by `__tests__/rechartsOnDemand.test.ts`. **Not
   `next/dynamic`**: React.lazy + Suspense suspends on every first render and React 19 holds a committed fallback
   ~300 ms. Preload with `usePreloadWhenIdle(ARRAY, enabled)` — a module-level array, `enabled` = the page's data is in
   (an «idle» browser waiting on Firestore is not idle: +130 ms on Analisi) and, where only one width draws the chart,
-  that width (Patrimonio's sparkline, phone only, 2026-10-07). Lazy the PLOT, never the section that owns the trigger;
-  decide an empty series outside the lazy module; import types only from it. **A lazy TAB's fallback is the tab's own
+  that width (Patrimonio's sparkline, phone only, 2026-10-07). **A chart the FIRST SCREEN draws is preloaded at mount**
+  (`usePreloadWhenIdle(ARRAY)`, no `enabled`: its code must be there when the data lands): the plot is a component of its own
+  that fills the box the tile keeps, `fallback={<PlotPlaceholder />}` (Storico, FIRE: `lazyHistoryPlots.tsx`,
+  `lazyFirePlots.tsx`). **Every chart on demand takes `ChartFailure` as `lazyComponent`'s second argument, a group of tiles or a
+  whole tile `SectionFailure`, a whole TAB `TabFailure` (Impostazioni: `failureOf`, the notice inside the tab's panel)** (owner, 2026-12-27; `components/ui/{chunk-failure,tab-failure}.tsx`, doc/guide/stati.md): a download that failed
+  says so, with «Riprova»; held by the scan in `__tests__/chunkFailure.test.tsx`, which names the one exception
+  (`AssetRow`'s sparkline). Lazy the PLOT, never the section that owns the trigger;
+  decide an empty series outside the lazy module (a Dettaglio's body decides its own); import types only from it. **A lazy TAB's fallback is the tab's own
   loading state, control rows included** (2026-10-06, `components/cashflow/CashflowTabSkeletons.tsx`,
   `e2e/lazyTabLanding.ts`). Worked examples: `PerformanceDettaglio`, `ConfrontoAnnualeSection`, `FlussoTile`, the four
-  lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Impostazioni's five non-default tabs are the written exception** (2026-12-26): their fallback is the page's own skeleton inside the tab's panel (they draw from the page's draft and have no loading state of their own). **A lazy tab that stays mounted asks for its code again at every press** (`preload()` in the tab's handler): a failed download would otherwise leave its skeleton for good (Cashflow and Impostazioni, `e2e/bundle.lazy.spec.ts`, `e2e/settings.lazy-tabs.spec.ts`; a tab rendered only while active remounts and needs nothing). **Next prefetches every shell link's route,
+  lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Impostazioni's five non-default tabs are the written exception** (2026-12-26): their fallback is the page's own skeleton inside the tab's panel (they draw from the page's draft and have no loading state of their own). **A lazy tab that stays mounted asks for its code again at every press** (`preload()` in the tab's handler): a failed download would otherwise wait for «Riprova» (Cashflow and Impostazioni, `e2e/bundle.lazy.spec.ts`, `e2e/settings.lazy-tabs.spec.ts`; a tab rendered only while active remounts and needs nothing). **Next prefetches every shell link's route,
   client chunks included**: only a chunk reached solely by an `import()` stays unfetched (`doc/guide/velocita.md`, «Il
   prefetch dei link della shell»).
 - **A dialog on demand** (2026-12-25): a dialog's code is not part of a page's first load. A `lazy<Area>Dialogs.tsx`
@@ -365,7 +373,8 @@ holds it): how it was learned is `git log`'s.
   `Record<Type, string>` is one copy missing its `dark:` variants — illegible in dark mode with a clean `tsc`.
 - **A savings rate goes through `readSavings` (`lib/utils/savingsRate.ts`)**: below −100% (`SAVINGS_RATE_FLOOR`) or
   without income the app speaks in euros («Finora hai messo da parte −497 €: le spese superano le entrate»), never «il
-  −16567%»; `meaningfulSavingsRate` is the number-or-null door, `weightedSavingsRate` the average of a window (Σ
+  −16567%»; an income BELOW ZERO (a bond's accrued interest paid) is a deficit that holds it, never «nessuna entrata»
+  (owner, 2026-12-27): a sentence tests `isIncomeBelowZero` / `hasNoFlow`, never `income <= 0` alone; `meaningfulSavingsRate` is the number-or-null door, `weightedSavingsRate` the average of a window (Σ
   saved / Σ income, never a mean of rates). A negative rate keeps the typographic minus (`withTypographicMinus`).
   2026-11-12; pinned by `__tests__/savingsRate.test.ts` and by the grep
   `grep -rnE "/ ?\(?[A-Za-z_.]*([Ii]ncome|[Ii]nflows?)\)? ?\* ?100" lib components app`, which prints only

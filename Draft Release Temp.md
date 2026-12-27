@@ -2,7 +2,7 @@
 
 > Accumulates until the next tag (WORKFLOW.md § Where things are recorded). Grouped by area; one entry per surface, rewritten to its final state.
 
-- **Errori di lettura — «Ricarica»** — Added «Ricarica» to the failed-read boxes that have no «Riprova», and to Storico's «La nota non si è aperta»: the installed app has no reload button of its own. The Assistente's cards, «Collega spese», the FIRE tabs, Tracciamento, Divisione and Dividendi's measure notices offer «Riprova», which rereads in place. Where a box has «Riprova», its text no longer tells you to reload the page.
+- **Errori di lettura — «Ricarica»** — Added «Ricarica» to the failed-read boxes that have no «Riprova», and to Storico's «La nota non si è aperta»: the installed app has no reload button of its own. The Assistente's cards, «Collega spese», the FIRE tabs, Tracciamento, Divisione and Dividendi's measure notices offer «Riprova», which rereads in place. Where a failed-read box has «Riprova», its text no longer tells you to reload the page.
 
 ## ✨ New Features
 
@@ -51,6 +51,11 @@
 
 ## 🐛 Bug Fixes
 
+- **Dividendi, Cashflow › Tracciamento, Analisi — months below zero** — Fixed the charts when an income is below zero, as with the accrued interest paid on a bond: the month had no bar in Dividendi and Tracciamento, and now hangs red under the line; in Analisi the axis of a category's «Trend mensile» keeps zero, and its sentence says the figure instead of «Nessuna transazione registrata». Dividendi › «Per anno» keeps the minus sign, «Chi paga di più» no longer draws a full bar for an instrument below zero, and «Affidabilità» no longer fills the square of a month with accrued interest alone or paid by an instrument you have sold.
+- **Grafici — «Riprova»** — Fixed a chart whose download fails, in Analisi and in Rendimenti › Dettaglio, where its box stayed grey until a reload: there, and on Storico and FIRE › Calcolatore, it now says «Il grafico non si è scaricato.» with «Riprova», and one press brings back every chart of the page. A whole tab that does not download (FIRE, Cashflow, Impostazioni, Patrimonio › Andamento, Allocazione › Accumulo), or a proposal of the Assistente's Registra, says so in the same way, instead of staying on its grey placeholder.
+- **Cashflow › Divisione — a shared income below zero** — Fixed the sentences when the income left in common adds up to less than zero, as after paying a bond's accrued interest from the joint account: the shares added up to more than the spending with no explanation, and the tile said the row «riduce» what there is to divide. It now reads «800 €, più 510 € di entrate in comune sotto zero: 1310 € da dividere», on the page and in the email. A person whose own income is below zero, or was received and given back, is named as such, no longer as «non risultano entrate»; «Con le spese in calendario» says «le entrate» when only income is still to come; and a few cents of shared income no longer read «meno 0 €».
+- **Panoramica, Cashflow, Analisi, Assistente, email, PDF — «nessuna entrata» with an income below zero** — Fixed a period whose income adds up to less than zero, as after paying a bond's accrued interest before the salary: they said there was no income, and now say «le entrate sono sotto zero» with the figure. In Panoramica and in the email «Entrate per categoria» leaves out a category below zero, which could push another one past 100%, and an income below zero still in the calendar is named.
+- **Storico › Dettaglio — bars that start from zero** — Fixed «Variazione anno su anno» when every year is negative (a single falling year is enough) and «Risparmio e mercato per mese» when savings and market are both negative in every month shown: the axis could stop short of zero, so a bar did not say how much it was worth, and the smallest ones could disappear.
 - **Assistente — failed reads and the empty chat** — Fixed «Nessuna conversazione» and «Nessun fatto in memoria» shown when the read had failed; below 1440px an empty chat no longer pins the field over the suggestions. In the PDF the whole-history report is named «tutto lo storico» throughout
 - **Storico, the PDF window and the Assistente — small visible defects** — Fixed the list of months in «Annota un mese», cut under its buttons on a laptop screen; the PDF window, which pointed «qui sopra» to choices below it and showed English names (now in Italian, the report's own section titles); «Conversazioni» saying twice that there are none; on a phone, the Assistente's field covering the last suggestion and a tab label touching the edge in «Snapshot passato»
 - **Accesso and Registrazione — an address that may not register** — Fixed the check of the allowed addresses, which could be skipped with Google, and what a refused one saw: the Panoramica for a moment, then the form again with no reason. The server now decides, the form stays and says why. Self-hosting: follow SETUP.md → Step 5c before deploying this version, or existing users are locked out.
@@ -117,7 +122,7 @@
 
 ## 🔧 Improvements
 
-- **Hall of Fame, Storico and Assistente — si aprono prima** — Improved the first load of the three pages on a slow connection: their windows are downloaded in the background.
+- **Hall of Fame, Storico, FIRE e Simulazioni and Assistente — si aprono prima** — Improved the first load of the four pages on a slow connection: their windows, and the charts of Storico and FIRE, are downloaded in the background.
 - **Impostazioni — si apre prima** — Improved the first load of Impostazioni on a slow connection: the other tabs are downloaded in the background, and a tab whose download failed comes back with a second tap (on Cashflow too).
 - **Cashflow — apertura più veloce** — Improved the first load of Cashflow: the forms of a movement download when they are needed.
 - **Patrimonio — si apre prima** — Improved Patrimonio on a slow connection: the page shows its figures sooner, and its forms are downloaded in the background.

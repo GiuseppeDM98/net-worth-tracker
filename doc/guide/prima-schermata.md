@@ -222,6 +222,7 @@ Divisione senza niente da dividere; il fixture non ha quegli stati e il budget n
 - **Il settle legge `main.textContent`, pannelli nascosti compresi**: su una tab di Cashflow la condizione «una cifra»
   è vera già con le cifre di Tracciamento (`forceMount`), quindi è lo skeleton assente, la riga di freschezza vuota e
   la coda di 500 ms a dire che la tab misurata è pronta — non la cifra. Una tab che resta senza cifre non si vede da qui.
+- **Un grafico a richiesta non ancora arrivato non trattiene il settle** (2026-12-26): il suo riquadro vuoto (`PlotPlaceholder`) non è uno skeleton. Il codice è chiesto al montaggio e arriva prima dei dati; `diagnostics.charts` dice se c'era (1 su Storico e sul Calcolatore, alle tre viewport, quel giorno).
 - **`savingsRateBadge` è una diagnostica debole**: il badge si chiude da solo dopo 3 s
   (`components/ui/SavingsRateBadge.tsx`), e il fixture tiene la quota del mese scorso sotto il 30% apposta perché non
   compaia mai; un `true` sul mirror dice solo che era ancora a schermo al momento della misura.

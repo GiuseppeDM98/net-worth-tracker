@@ -38,6 +38,7 @@ import { Button } from '@/components/ui/button';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { TabsContent } from '@/components/ui/tabs';
 import { ExpenseTrackingTab } from '@/components/cashflow/ExpenseTrackingTab';
+import { TabFailure } from '@/components/ui/tab-failure';
 import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { BUDGET_SKELETON_CELLS, COST_CENTERS_SKELETON_CELLS } from '@/lib/constants/cashflowTabSkeletons';
@@ -85,10 +86,10 @@ type CashflowTabId = (typeof VALID_CASHFLOW_TABS)[number];
 // its chunk arrives (`lazyComponent`, no Suspense), and they are preloaded once the page's data is
 // in, so a click usually finds the chunk in memory. Never import a VALUE from these modules here:
 // it would put them back in the page's initial graph (types only).
-const DividendTrackingTab = lazyComponent(() => import('@/components/dividends/DividendTrackingTab').then((m) => m.DividendTrackingTab));
-const BudgetTab = lazyComponent(() => import('@/components/cashflow/BudgetTab').then((m) => m.BudgetTab));
-const ExpenseSplitTab = lazyComponent(() => import('@/components/cashflow/ExpenseSplitTab').then((m) => m.ExpenseSplitTab));
-const CostCentersTab = lazyComponent(() => import('@/components/cashflow/CostCentersTab').then((m) => m.CostCentersTab));
+const DividendTrackingTab = lazyComponent(() => import('@/components/dividends/DividendTrackingTab').then((m) => m.DividendTrackingTab), TabFailure);
+const BudgetTab = lazyComponent(() => import('@/components/cashflow/BudgetTab').then((m) => m.BudgetTab), TabFailure);
+const ExpenseSplitTab = lazyComponent(() => import('@/components/cashflow/ExpenseSplitTab').then((m) => m.ExpenseSplitTab), TabFailure);
+const CostCentersTab = lazyComponent(() => import('@/components/cashflow/CostCentersTab').then((m) => m.CostCentersTab), TabFailure);
 // Module-level arrays (usePreloadWhenIdle runs its effect on the array's identity); the optional
 // tabs are preloaded only for an account that has them on.
 const ALWAYS_SHOWN_LAZY_TABS = [DividendTrackingTab, BudgetTab];

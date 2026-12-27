@@ -243,6 +243,8 @@ export interface SpendingRoleShares {
    * (no income, or a net reversal): there is no income line to draw then, only «no income».
    */
   incomeEdge: number | null;
+  /** The period's SIGNED income. */
+  income: number;
   /** Spending beyond income, «dal patrimonio». */
   deficit: number;
   /** Income ≤ 0 with something spent: the whole outflow came from the wealth. */
@@ -274,7 +276,7 @@ export interface SpendingRoleShares {
 export function summarizeSpendingRoleShares(summary: SpendingRolesSummary): SpendingRoleShares {
   const base = summary.income + summary.deficit;
   const saved = summary.byBucket.saving.total;
-  const common = { deficit: summary.deficit, saved, surplus: summary.surplus };
+  const common = { income: summary.income, deficit: summary.deficit, saved, surplus: summary.surplus };
   const absence = resolveFlowAbsence(summary.rowCount, base);
   if (absence !== null) {
     return { ...common, base: 0, shares: [], incomeEdge: null, noIncome: false, absence };

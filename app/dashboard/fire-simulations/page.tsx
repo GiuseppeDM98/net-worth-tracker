@@ -13,7 +13,8 @@
  * Mobile/tablet pattern (< 1440px): PageTabBar renders a centered segmented pill (icon-only
  * inactive tabs). Desktop (≥ 1440px): standard TabsList with icons.
  *
- * Only the Calcolatore — the tab the page opens on — is in the page's initial JavaScript; the
+ * Only the Calcolatore — the tab the page opens on — is in the page's initial JavaScript, its plots
+ * and its «Dettaglio» excepted (components/fire-simulations/lazyFirePlots.tsx); the
  * other four are a chunk each, fetched once the page is idle or when their tab is opened, whichever
  * comes first (2026-09-30). Only the active panel mounts either way (Radix `TabsContent`),
  * so what the lazy tabs save is their CODE on the page's critical path: before, all five modules
@@ -45,6 +46,7 @@ import {
   WHAT_IF_TAB_SKELETON_CELLS,
 } from '@/components/fire-simulations/tabSkeletons';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
+import { TabFailure } from '@/components/ui/tab-failure';
 import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -55,10 +57,10 @@ import type { TabDef } from '@/components/layout/PageTabs';
 // The four tabs the page does not open on, one chunk each (see the header): `lazyComponent` at module
 // level (AGENTS.md § Dynamic Imports and Module Hygiene), preloaded once the page is idle, so a tab
 // opened later is drawn at once — no Suspense fallback held on screen.
-const CoastFireTab = lazyComponent(() => import('@/components/fire-simulations/CoastFireTab').then((m) => m.CoastFireTab));
-const WhatIfAnalysisTab = lazyComponent(() => import('@/components/fire-simulations/WhatIfAnalysisTab').then((m) => m.WhatIfAnalysisTab));
-const MonteCarloTab = lazyComponent(() => import('@/components/fire-simulations/MonteCarloTab').then((m) => m.MonteCarloTab));
-const GoalBasedInvestingTab = lazyComponent(() => import('@/components/fire-simulations/GoalBasedInvestingTab').then((m) => m.GoalBasedInvestingTab));
+const CoastFireTab = lazyComponent(() => import('@/components/fire-simulations/CoastFireTab').then((m) => m.CoastFireTab), TabFailure);
+const WhatIfAnalysisTab = lazyComponent(() => import('@/components/fire-simulations/WhatIfAnalysisTab').then((m) => m.WhatIfAnalysisTab), TabFailure);
+const MonteCarloTab = lazyComponent(() => import('@/components/fire-simulations/MonteCarloTab').then((m) => m.MonteCarloTab), TabFailure);
+const GoalBasedInvestingTab = lazyComponent(() => import('@/components/fire-simulations/GoalBasedInvestingTab').then((m) => m.GoalBasedInvestingTab), TabFailure);
 const LAZY_TABS = [CoastFireTab, WhatIfAnalysisTab, MonteCarloTab, GoalBasedInvestingTab];
 
 type TabValue = 'fire' | 'coast' | 'whatif' | 'montecarlo' | 'goals';

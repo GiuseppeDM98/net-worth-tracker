@@ -95,7 +95,8 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
       <div
         className={cn('h-full', COSTUME_PILL_RADIUS_CLASS)}
         style={{
-          width: `${maxAmount > 0 ? (row.amount / maxAmount) * 100 : 0}%`,
+          // Never below zero: CSS drops a negative width, and the bar would fill the whole track.
+          width: `${maxAmount > 0 ? (Math.max(row.amount, 0) / maxAmount) * 100 : 0}%`,
           background: color,
         }}
       />
@@ -168,7 +169,8 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
         );
       })}
       {(remainders ?? [])
-        .filter((remainder) => remainder.amount > 0)
+        // Below zero too (the rateos of a bond sold), or the rows would not add up to the total.
+        .filter((remainder) => Math.abs(remainder.amount) >= 0.005)
         .map((remainder) => (
           <li key={remainder.label} className="flex items-center gap-3 py-[9px]">
             {bars ? (

@@ -29,6 +29,7 @@ import { Tile, TILE_CELL_CLASS, TILE_EYEBROW_CLASS, TILE_SUB_EYEBROW_CLASS } fro
 import { TileMethodNote } from '@/components/ui/tile-method-note';
 import { SeriesLegend } from '@/components/ui/series-legend';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 // TYPES only from the lazy module: a value import would put it — and recharts — back in this graph.
 import type { RollingCagrPoint, RollingSharpePoint } from '@/components/performance/RollingLineChart';
@@ -45,8 +46,8 @@ const DETTAGLIO_CHART_HEIGHT = 220;
  * page is idle, so an opening finds them in memory and draws them at once (`lazyComponent`, no
  * Suspense); until then each placeholder is its plot's own height, so nothing moves when it lands.
  */
-const RollingLineChart = lazyComponent(() => import('@/components/performance/RollingLineChart').then((m) => m.RollingLineChart));
-const UnderwaterDrawdownChart = lazyComponent(() => import('@/components/performance/UnderwaterDrawdownChart').then((m) => m.UnderwaterDrawdownChart));
+const RollingLineChart = lazyComponent(() => import('@/components/performance/RollingLineChart').then((m) => m.RollingLineChart), ChartFailure);
+const UnderwaterDrawdownChart = lazyComponent(() => import('@/components/performance/UnderwaterDrawdownChart').then((m) => m.UnderwaterDrawdownChart), ChartFailure);
 const DETTAGLIO_LAZY_CHARTS = [RollingLineChart, UnderwaterDrawdownChart];
 const chartPlaceholder = <Skeleton className="w-full" style={{ height: DETTAGLIO_CHART_HEIGHT }} />;
 

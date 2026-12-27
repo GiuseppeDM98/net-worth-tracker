@@ -24,14 +24,15 @@ import { buildSavingsRateBridges } from '@/lib/utils/analisiSummary';
 const SAVINGS_TARGET = 20;
 
 /** What a month without a rate is, in the chart's description and in its tooltip. */
-const gapLabel = (overspent: boolean) => (overspent ? 'spese oltre le entrate' : 'nessuna entrata');
+const gapLabel = ({ overspent, incomeBelowZero }: { overspent: boolean; incomeBelowZero: boolean }) =>
+  incomeBelowZero ? 'entrate sotto zero' : overspent ? 'spese oltre le entrate' : 'nessuna entrata';
 
 export function SavingsRateLineChart({
   data,
   colors,
   height,
 }: {
-  data: Array<{ label: string; rate: number | null; overspent: boolean }>;
+  data: Array<{ label: string; rate: number | null; overspent: boolean; incomeBelowZero: boolean }>;
   colors: string[];
   height: number;
 }) {
@@ -45,7 +46,7 @@ export function SavingsRateLineChart({
         margin={{ top: 4, right: 28, left: 0, bottom: 0 }}
         role="img"
         accessibilityLayer={false}
-        aria-label={`Tasso di risparmio per mese, obiettivo ${SAVINGS_TARGET}%. ${data.map((point) => `${point.label}: ${point.rate === null ? gapLabel(point.overspent) : formatPercentage(point.rate, 1)}`).join('; ')}`}
+        aria-label={`Tasso di risparmio per mese, obiettivo ${SAVINGS_TARGET}%. ${data.map((point) => `${point.label}: ${point.rate === null ? gapLabel(point) : formatPercentage(point.rate, 1)}`).join('; ')}`}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
 
@@ -68,7 +69,7 @@ export function SavingsRateLineChart({
           // A month without a rate has no item to format (recharts drops a null value): its label says why.
           labelFormatter={(label) => {
             const point = data.find((entry) => entry.label === label);
-            return point && point.rate === null ? `${label} · ${gapLabel(point.overspent)}` : label;
+            return point && point.rate === null ? `${label} · ${gapLabel(point)}` : label;
           }}
           contentStyle={{
             backgroundColor: 'var(--card)',

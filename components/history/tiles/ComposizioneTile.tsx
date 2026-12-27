@@ -9,19 +9,18 @@
  * line from `describeComposition`, then the figures. The maths is untouched and lives in
  * `lib/utils/historyComposition.ts` — the stack is pre-normalised (no `stackOffset`), the
  * residual is a named band, the Previdenza carve-out is measured or estimated per month.
- * This file only renders.
+ * This file only renders; the area is `ComposizionePlot`, on demand, in the box held here.
  */
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useReducedMotion } from 'framer-motion';
 import { Info } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { Tile, TILE_FOOTER_ACTION_CLASS, type TileCollapse } from '@/components/ui/tile';
 import { AsideToggle } from '@/components/ui/aside-toggle';
-import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
+import { PlotPlaceholder } from '@/components/ui/lazy-component';
+import { LazyComposizionePlot } from '@/components/history/lazyHistoryPlots';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { formatCurrency, formatPercentage } from '@/lib/services/chartService';
@@ -30,15 +29,12 @@ import { describeComposition } from '@/lib/utils/storicoNarrative';
 import {
   buildChartAriaLabel,
   formatPeriodLabel,
+  resolveBandColor,
   resolveCompositionSeries,
-  shareKey,
-  valueKey,
   PENSION_BAND_KEY,
   RESIDUAL_BAND_KEY,
-  type CompositionBand,
   type CompositionBreakdownEntry,
   type CompositionCut,
-  type CompositionRow,
   type CompositionSeries,
   type LiquidityHistoryPoint,
 } from '@/lib/utils/historyComposition';
@@ -48,62 +44,6 @@ const COMPOSITION_CUTS: ReadonlyArray<{ value: CompositionCut; label: string }> 
   { value: 'assetClass', label: 'Asset class' },
   { value: 'liquidity', label: 'Liquidità' },
 ];
-
-/**
- * A band with no palette slot is the unattributed remainder, which must read as absence rather
- * than as one more holding — hence a neutral fill instead of the next hue in the ramp.
- */
-function resolveBandColor(band: CompositionBand, chartColors: string[]): string {
-  if (band.colorIndex === null) return 'var(--muted-foreground)';
-  return chartColors[band.colorIndex] ?? `var(--chart-${(band.colorIndex % 5) + 1})`;
-}
-
-/** Tooltip surface tokens. Module-level `as const`: a fresh literal per render re-mounts it. */
-const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
-  padding: '12px',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-} as const;
-
-interface CompositionTooltipProps {
-  active?: boolean;
-  payload?: Array<{ payload?: CompositionRow }>;
-  bands: CompositionBand[];
-  chartColors: string[];
-}
-
-/**
- * The month's balance sheet, not a list of series: the total first, the rows ranked by share,
- * empty bands dropped, both units on every row.
- */
-function CompositionTooltip({ active, payload, bands, chartColors }: CompositionTooltipProps) {
-  const row = payload?.[0]?.payload;
-  if (!active || !row) return null;
-
-  const entries = bands
-    .map((band) => ({ band, share: (row[shareKey(band.key)] as number) ?? 0, value: (row[valueKey(band.key)] as number) ?? 0 }))
-    .filter((entry) => entry.share > 0.05)
-    .sort((a, b) => b.share - a.share);
-
-  return (
-    <div style={TOOLTIP_CONTENT_STYLE}>
-      <p className="text-[13px] font-semibold text-card-foreground">{formatPeriodLabel(row.month as number, row.year as number)}</p>
-      <p className="mt-0.5 font-mono text-[13px] tabular-nums text-card-foreground">{formatCurrency(row.totalNetWorth as number)}</p>
-      <div className="mt-2 space-y-1 border-t border-border pt-2">
-        {entries.map(({ band, share, value }) => (
-          <div key={band.key} className="flex items-center gap-2 text-[12px]">
-            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: resolveBandColor(band, chartColors) }} />
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">{band.label}</span>
-            <span className="shrink-0 font-mono tabular-nums text-card-foreground">{formatCurrency(value)}</span>
-            <span className="w-14 shrink-0 text-right font-mono tabular-nums text-muted-foreground">{formatPercentage(share, 1)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Italian separators: every other number in the row is `Intl('it-IT')`. */
 const PP_FORMATTER = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -175,7 +115,6 @@ interface ComposizioneTileProps {
 export function ComposizioneTile({ assetClassHistory, liquidityHistory, hasPensionFunds, collapse, asideWhenClosed, className }: ComposizioneTileProps) {
   const [cut, setCut] = useState<CompositionCut>('assetClass');
   const chartColors = useChartColors();
-  const prefersReducedMotion = useReducedMotion();
   const isMobile = useMediaQuery('(max-width: 767px)');
 
   const series: CompositionSeries = useMemo(() => resolveCompositionSeries(cut, { assetClassHistory, liquidityHistory }), [cut, assetClassHistory, liquidityHistory]);
@@ -233,42 +172,7 @@ export function ComposizioneTile({ assetClassHistory, liquidityHistory, hasPensi
       ) : (
         <>
           <div className="mt-3 h-[200px] desktop:h-[240px]">
-            <ResponsiveContainer key={cut} width="100%" height="100%">
-              <AreaChart
-                data={series.rows}
-                // `right` reserves room for the last tick, centred on the plot's right edge; `left`
-                // stays at 0 — a negative margin clips "100%" to "0%", a wrong number, not a cropped one.
-                margin={{ top: 4, right: 20, left: 0, bottom: 0 }}
-                role="img"
-                aria-label={buildChartAriaLabel(cut, series)}
-                accessibilityLayer={false}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="date" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isMobile ? 40 : 24} />
-                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(value: number) => `${value}%`} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width={isMobile ? 44 : 48} />
-                <Tooltip cursor={{ stroke: 'var(--border)', strokeWidth: 1 }} content={<CompositionTooltip bands={series.bands} chartColors={chartColors} />} />
-                {series.bands.map((band) => {
-                  const color = resolveBandColor(band, chartColors);
-                  return (
-                    <Area
-                      key={band.key}
-                      type="monotone"
-                      dataKey={shareKey(band.key)}
-                      name={band.label}
-                      // The stack is what makes this a composition; safe because no band can be negative.
-                      stackId="composition"
-                      stroke={color}
-                      fill={color}
-                      fillOpacity={0.75}
-                      strokeWidth={1}
-                      isAnimationActive={!prefersReducedMotion}
-                      animationDuration={600}
-                      animationEasing="ease-out"
-                    />
-                  );
-                })}
-              </AreaChart>
-            </ResponsiveContainer>
+            <LazyComposizionePlot fallback={<PlotPlaceholder />} cut={cut} series={series} chartColors={chartColors} isMobile={isMobile} ariaLabel={buildChartAriaLabel(cut, series)} />
           </div>
 
           {/* The legend, carrying the numbers the chart cannot. Same words at every breakpoint. */}

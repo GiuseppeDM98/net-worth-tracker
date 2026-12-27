@@ -15,7 +15,7 @@ const SLICES = [slice('Stipendio', 700), slice('Dividendi', 700), slice('Affitti
 function renderTile(slices = SLICES) {
   const onSelect = vi.fn();
   const utils = render(
-    <EntrateTile slices={slices} total={slices.reduce((sum, s) => sum + s.value, 0)} reading={null} activeKey={null} onSelect={onSelect} />,
+    <EntrateTile slices={slices} total={slices.reduce((sum, s) => sum + s.value, 0)} emptyCopy="Nessuna entrata registrata nel periodo." reading={null} activeKey={null} onSelect={onSelect} />,
   );
   return { ...utils, onSelect };
 }

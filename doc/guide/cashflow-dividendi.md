@@ -59,7 +59,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   fact, so the sentence says it. Same rule as Tracciamento's running month.
 - **A window it cannot draw is not drawn at all.** `buildCoverageMonths` returns `[]` past `maxMonths`
   (24): five years of coverage as sixty squares is not a reading, and a slice of the window under a KPI
-  measured on the whole of it would put two windows in one tile.
+  measured on the whole of it would put two windows in one tile. A square is filled by a PAYMENT of an instrument still
+  held, as the count above it (`heldAssetIds`): a month whose only row is a rateo, or whose only payer was sold, stays
+  empty (2026-12-27; both were filled, five squares under «3 mesi su 12»). When such a month did receive money (a sold
+  payer, a rateo received) the reading names no dry month: «non è arrivato niente» would be false of it (`receivedOther`).
 - **Italian grammar is data.** `LARGEST_TYPE_PREFIX` gives each `DividendType` its article («la cedola»,
   «l'acconto», «il premio finale») and gives an ordinary dividend NO prefix — a list of dividends does
   not need to say "dividendo". Percentages go through `articleForPercent`/`ofThePercent`. The collaudo
@@ -354,6 +357,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   their sign (`signedEuro`), as the Pagamenti reading its sums and its largest row (a rateo is a row of the list,
   so it stays among its «voci»). A period of rateos received alone reads as money received, not as «Nessun
   dividendo» (`isEmptyPeriod`: no payment, no net, no gross). Found by the guided verification of 2026-12-02.
+- **A month or a year below zero is drawn and signed** (2026-12-27): its bar hangs from the baseline in `--destructive`
+  (`buildBarScale`, doc/guide/grafici.md), the dashed average of the closed years follows it there, and «Per anno» prints
+  «Un solo anno chiuso, il 2025: −150 € netti.» — until that day no bar, no line, and the figure without its sign. «Chi paga di più» keeps the sign too, a payer below zero has an
+  empty track (it filled it whole: CSS drops a negative width) and a sold remainder below zero stays in the list. The
+  legend reads «Netto incassato (rosso se sotto zero)» only with a month below zero (DESIGN → Chart Legend Swatch). With
+  one closed year the footer reads «La tratteggiata è l’unico anno chiuso.»
 
 ## A dividend of a foreign issuer
 

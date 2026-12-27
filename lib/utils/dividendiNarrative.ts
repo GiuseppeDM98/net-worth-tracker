@@ -37,7 +37,7 @@ import type {
 } from '@/lib/utils/dividendAnalytics';
 import { DIVIDEND_SECTION_IDS } from '@/lib/utils/dividendAnalytics';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, ofThePercent, pluralArticleFor } from '@/lib/utils/patrimonioNarrative';
 import type { DividendType } from '@/types/dividend';
@@ -60,7 +60,7 @@ const euro = (value: number) => cachedFormatCurrencyEUR(Math.abs(value), true);
  * A period sum, its sign kept (2026-12-02): a bond's rateo paid can take a period below zero,
  * and «Lordo 89 €» beside a net of −89 € read as money received.
  */
-const signedEuro = (value: number) => `${value < 0 ? '−' : ''}${euro(value)}`;
+const signedEuro = formatEuroMinus;
 
 /** Nothing in the period at all — no payment, no rateo. */
 const isEmptyPeriod = (summary: DividendPeriodSummary) => summary.count === 0 && summary.net === 0 && summary.gross === 0;
@@ -496,7 +496,7 @@ function soldPayersClause(ranking: PayerRanking): Narrative {
   if (ranking.soldPayerCount === 0) return [];
   return [
     prose('; altri '),
-    figure(euro(ranking.soldNet)),
+    figure(signedEuro(ranking.soldNet)),
     prose(` da ${ranking.soldPayerCount} ${pluralize(ranking.soldPayerCount, 'strumento venduto', 'strumenti venduti')}`),
   ];
 }
@@ -515,7 +515,7 @@ export function describePayerRanking(ranking: PayerRanking, inPeriod: string): N
   if (!top) {
     return [
       prose(`Nessuno strumento ancora in portafoglio ha pagato ${inPeriod}: `),
-      figure(euro(ranking.soldNet)),
+      figure(signedEuro(ranking.soldNet)),
       prose(
         soldPayerCount === 1
           ? ' viene da uno strumento venduto.'
@@ -526,7 +526,7 @@ export function describePayerRanking(ranking: PayerRanking, inPeriod: string): N
 
   const leader = top.assetTicker || top.assetName;
   const stacchi: Narrative = [
-    figure(euro(top.net)),
+    figure(signedEuro(top.net)),
     prose(' in '),
     figure(String(top.count)),
     prose(` ${pluralize(top.count, 'stacco', 'stacchi')}`),
@@ -600,14 +600,14 @@ export function describeYearlyIncome(summary: YearlyIncomeSummary): Narrative | 
       prose(`Un solo anno chiuso, il `),
       figure(String(summary.best.year)),
       prose(': '),
-      figure(euro(summary.best.net)),
+      figure(signedEuro(summary.best.net)),
       prose(' netti.'),
     ];
   }
 
   const narrative: Narrative = [
     prose('In media '),
-    figure(euro(summary.average)),
+    figure(signedEuro(summary.average)),
     prose(' netti l’anno sui '),
     figure(String(summary.closedCount)),
     prose(' anni chiusi; '),
@@ -619,18 +619,17 @@ export function describeYearlyIncome(summary: YearlyIncomeSummary): Narrative | 
   } else {
     narrative.push(prose('il migliore è stato il '));
   }
-  narrative.push(figure(String(summary.best.year)), prose(' ('), figure(euro(summary.best.net)), prose(').'));
+  narrative.push(figure(String(summary.best.year)), prose(' ('), figure(signedEuro(summary.best.net)), prose(').'));
   return narrative;
 }
 
 /** The Per anno tile's footer: what the dashed line is, and why the last bar is not judged. */
 export function describeYearlyFooter(summary: YearlyIncomeSummary): Narrative | null {
   if (summary.average === null) return null;
-  const narrative: Narrative = [
-    prose('La tratteggiata è la media dei '),
-    figure(String(summary.closedCount)),
-    prose(' anni chiusi.'),
-  ];
+  const narrative: Narrative =
+    summary.closedCount === 1
+      ? [prose('La tratteggiata è l’unico anno chiuso.')]
+      : [prose('La tratteggiata è la media dei '), figure(String(summary.closedCount)), prose(' anni chiusi.')];
   if (summary.ongoing) {
     narrative.push(prose(' Il '), figure(String(summary.ongoing.year)), prose(' è ancora in corso: non entra nel confronto.'));
   }
@@ -841,8 +840,13 @@ export function describePaymentsFooter(): Narrative {
   ];
 }
 
-/** The names of the months the coverage strip marks as unpaid, in order. */
+/**
+ * The names of the months the coverage strip marks as unpaid, in order — none at all when one of them did
+ * receive money (from an instrument since sold, a rateo): «non è arrivato niente» would be false of it, and a
+ * list without it would not add up to the count.
+ */
 export function dryMonthNames(months: CoverageMonth[]): string[] {
+  if (months.some((month) => month.receivedOther)) return [];
   return months.filter((month) => !month.paid).map((month) => monthInSentence(month.month));
 }
 
@@ -885,11 +889,11 @@ function describePayersAnswer(ranking: PayerRanking): Narrative | null {
   if (ranking.payerCount === 0 || !top) return null;
   const leader = top.assetTicker || top.assetName;
   if (ranking.heldPayerCount < 2) return [prose(`solo ${leader}`)];
-  return [prose(leader), figure(euro(top.net))];
+  return [prose(leader), figure(signedEuro(top.net))];
 }
 
 function describeYearlyAnswer(yearly: YearlyIncomeSummary): Narrative | null {
   if (yearly.closedCount === 0) return yearly.ongoing ? [prose('primo anno')] : null;
   if (yearly.closedCount < 2 || yearly.average === null) return null;
-  return [prose('in media'), figure(euro(yearly.average))];
+  return [prose('in media'), figure(signedEuro(yearly.average))];
 }

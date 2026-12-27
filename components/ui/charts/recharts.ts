@@ -32,6 +32,7 @@ import {
   Line as RechartsLine,
   LineChart as RechartsLineChart,
   ReferenceArea as RechartsReferenceArea,
+  ReferenceDot as RechartsReferenceDot,
   ReferenceLine as RechartsReferenceLine,
   ResponsiveContainer as RechartsResponsiveContainer,
   Tooltip as RechartsTooltip,
@@ -61,6 +62,7 @@ export function Line(props: ComponentProps<typeof RechartsLine>) {
 }
 export const LineChart = RechartsLineChart;
 export const ReferenceArea = RechartsReferenceArea;
+export const ReferenceDot = RechartsReferenceDot;
 export const ReferenceLine = RechartsReferenceLine;
 export const ResponsiveContainer = RechartsResponsiveContainer;
 export const Tooltip = RechartsTooltip;

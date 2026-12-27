@@ -58,6 +58,7 @@ import {
   describeReliabilityWindow,
   describeYearlyFooter,
   describeYearlyIncome,
+  dryMonthNames,
   describeYield,
   describeYieldFooter,
   describeSoldIncomeNote,
@@ -519,6 +520,11 @@ describe('describeYieldFooter', () => {
 });
 
 describe('describePayerRanking', () => {
+  it('keeps the sign of a payer, and of what was sold, below zero', () => {
+    const one = { ...RANKING, payerCount: 2, heldPayerCount: 1, soldPayerCount: 1, soldNet: -40, top: { ...RANKING.top!, assetTicker: 'BTP', net: -150, count: 1 } };
+    expect(plain(describePayerRanking(one, 'nel 2026'))).toBe('Ha pagato un solo strumento ancora in portafoglio nel 2026: BTP, −150 € in 1 stacco; altri −40 € da 1 strumento venduto.');
+  });
+
   const RANKING: PayerRanking = {
     rows: [
       { key: 'a-eni', label: 'ENI', amount: 1062, percentage: 34.1 },
@@ -675,6 +681,15 @@ describe('describeYearlyIncome', () => {
     ).toBe('Un solo anno chiuso, il 2025: 3980 € netti.');
   });
 
+  it('keeps the sign of a year the rateos took below zero', () => {
+    const below = { year: 2025, gross: -150, net: -150, ongoing: false };
+    const worse = { year: 2024, gross: -300, net: -300, ongoing: false };
+    expect(plain(describeYearlyIncome({ ...SUMMARY_YEARS, years: [below], closedCount: 1, average: -150, best: below, worst: below }))).toBe('Un solo anno chiuso, il 2025: −150 € netti.');
+    expect(plain(describeYearlyIncome({ ...SUMMARY_YEARS, years: [worse, below], closedCount: 2, average: -225, best: below, worst: worse, ongoing: null }))).toBe(
+      'In media −225 € netti l’anno sui 2 anni chiusi; il migliore è stato il 2025 (−150 €).'
+    );
+  });
+
   it('does not rank a year against nothing — it says why there is no comparison', () => {
     expect(
       plain(
@@ -705,6 +720,10 @@ describe('describeYearlyFooter', () => {
         })
       )
     ).toBe('La tratteggiata è la media dei 4 anni chiusi. Il 2026 è ancora in corso: non entra nel confronto.');
+  });
+
+  it('calls a single closed year by its name, not an average', () => {
+    expect(plain(describeYearlyFooter({ years: [], closedCount: 1, average: 150, best: null, worst: null, ongoing: null }))).toBe('La tratteggiata è l’unico anno chiuso.');
   });
 
   it('drops the running-year clause once every year on the chart has closed', () => {
@@ -792,6 +811,12 @@ describe('describeMonthlyWindow', () => {
 // A coverage strip is a shape, not a sentence: the only thing the narrative owns is the
 // names of the dry months it feeds describeReliability.
 describe('dry-month names', () => {
+  it('names none when an unpaid month did receive money: «non è arrivato niente» would be false of it', () => {
+    const month = (m: number, paid: boolean, receivedOther = false) => ({ key: `2026-${m}`, year: 2026, month: m, label: '', net: 0, paid, receivedOther });
+    expect(dryMonthNames([month(1, true), month(2, false)])).toEqual(['febbraio']);
+    expect(dryMonthNames([month(1, true), month(2, false), month(3, false, true)])).toEqual([]);
+  });
+
   it('are the months the strip marks as unpaid', () => {
     const months: CoverageMonth[] = [
       { key: '2026-1', year: 2026, month: 1, label: 'gen', net: 96, paid: true },
@@ -952,6 +977,10 @@ describe('describeDividendiClosedAnswers', () => {
   };
   const input = (overrides: Partial<Parameters<typeof describeDividendiClosedAnswers>[0]> = {}) =>
     describeDividendiClosedAnswers({ reliability: RELIABILITY, yieldSummary: YIELD, ranking: RANKING, yearly: YEARLY, ...overrides });
+
+  it('should keep the sign of an average below zero in Per anno', () => {
+    expect(answer(input({ yearly: { ...YEARLY, average: -225 } })[DIVIDEND_SECTION_IDS.perAnno])).toBe('in media −225 €');
+  });
 
   it('should answer Affidabilità with the coverage, as its first KPI prints it', () => {
     expect(answer(input()[DIVIDEND_SECTION_IDS.affidabilita])).toBe('copertura 25%');

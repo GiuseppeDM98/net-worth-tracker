@@ -72,6 +72,16 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   show condition, so a reader who had asked the OS for stillness was never told their savings rate. It now governs the
   entrance transition only, in the component. No surface fires confetti any more (Storico's burst went on 2026-09-13, the
   FIRE Calcolatore's on 2026-09-22 with its critique), so `celebrationUtils` keeps only the once-per-milestone record.
+- **Code that did not download is a failure too, and says it** (owner, 2026-12-27, `components/ui/chunk-failure.tsx`): a
+  chart's box used to stay empty, or its skeleton to go on, until a reload. «Il grafico non si è scaricato. Se «Riprova» non
+  basta, ricarica la pagina.» stands in the plot's own box, which keeps its size; a «Dettaglio», Analisi's Flusso or a whole TAB (FIRE's four, Cashflow's four, Impostazioni's five, Andamento, Accumulo) says
+  «Questa parte della pagina non si è scaricata.» in a tile of its own. Not an `ErrorNotice`: the figures around it were read.
+  One «Riprova» asks again for every notice on screen (their downloads fail together); while it runs, 0,4 s at least, the
+  button reads «Riprovo…» and keeps the focus, which passes to the nearest place still in the page when the code lands; each notice is a
+  `role="status"` of its own, so two charts that fail together are announced twice; a build replaced by a deploy answers no retry, hence the sentence on the reload. The words
+  are in `statesNarrative.ts`. A dialog, a small part of a page (the sold instruments' group, «Primi passi») and the sparkline of an instrument's row stay
+  without a word; a proposal of Registra has the notice. Impostazioni's notice sits in the tab's own panel (`failureOf`), or it would show under every other tab. Held by
+  `__tests__/chunkFailure.test.tsx`, `e2e/bundle.lazy.spec.ts` (Storico, FIRE, Cashflow) and `e2e/settings.lazy-tabs.spec.ts`.
 - **A toast's severity is the icon and a 2px leading rule, never the surface.** Sonner maps `--normal-bg` for every
   type, so before this an error and a success were the same grey tile with a different 16px glyph. The tint variant was
   rejected: `bg-*/10` washes the fill with the text's own hue and this project already records those combinations as

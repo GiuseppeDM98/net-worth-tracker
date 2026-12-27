@@ -46,6 +46,15 @@ describe('CashflowKpiTrio — the savings caption', () => {
   });
 });
 
+describe('CashflowKpiTrio — an income below zero', () => {
+  it('takes the typographic minus and the loss colour', () => {
+    const { container } = render(<CashflowKpiTrio totals={summarizePeriodCashflow(rows(-510, 800))} incomeDelta={null} expensesDelta={null} previousLabel={null} />);
+    const figure = [...container.querySelectorAll('p')].find((p) => p.textContent?.includes('510'))!;
+    expect(figure.textContent).toMatch(/^−510/);
+    expect(figure.className).toContain('text-destructive');
+  });
+});
+
 describe('CashflowKpiTrio — a figure that did not move', () => {
   it('gives the year before its article, a month none', () => {
     const captions = (previousLabel: string) =>

@@ -1,7 +1,7 @@
 'use client';
 
 import type { AssistantMonthContextBundle } from '@/types/assistant';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { describeAssistantCashflow } from '@/lib/utils/assistantNarrative';
 import { Tile } from '@/components/ui/tile';
@@ -41,7 +41,7 @@ export function CashflowContestoTile({ cashflow, periodLabel }: CashflowContesto
   return (
     <Tile eyebrow="Cashflow" aside={periodLabel} reading={describeAssistantCashflow(cashflow)}>
       <div className="mt-3 divide-y divide-border">
-        <Row label="Entrate" value={cachedFormatCurrencyEUR(cashflow.totalIncome + cashflow.totalDividends, true)} />
+        <Row label="Entrate" value={formatEuroMinus(cashflow.totalIncome + cashflow.totalDividends)} />
         {cashflow.totalDividends > 0 && <Row label="di cui dividendi" value={cachedFormatCurrencyEUR(cashflow.totalDividends, true)} />}
         <Row label="Uscite" value={cachedFormatCurrencyEUR(Math.abs(cashflow.totalExpenses), true)} />
         <Row label="Flusso netto" value={netText} className={net !== 0 ? signTextClass(net) : undefined} />

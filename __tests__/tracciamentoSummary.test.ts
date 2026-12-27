@@ -766,6 +766,12 @@ describe('selectTracciamentoStrip', () => {
     expect(cellText(nearZero[2])).toBe(trioNet(-0.3));
   });
 
+  it('should print an income below zero with its minus, in the loss colour, also with no spending', () => {
+    const [income] = selectTracciamentoStrip({ totals: totals(-510, 0) });
+    expect(formatStripFigure(income)!.sign).toBe('negative');
+    expect(cellText(income)).toBe(trioNet(-510));
+  });
+
   it('should not colour a side that is zero, and lift nothing for a cell without a figure', () => {
     const noIncome = selectTracciamentoStrip({ totals: totals(0, 656) });
     expect(formatStripFigure(noIncome[0])!.sign).toBeUndefined();

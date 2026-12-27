@@ -299,6 +299,12 @@ describe('describeCashflowSection', () => {
     expect(reading).not.toContain('messo da parte');
   });
 
+  it('says an income below zero with its figure, never as no income', () => {
+    expect(plain(describeCashflowSection({ ...base, totalIncome: -510, totalExpenses: 800, netCashflow: -1310 }))).toBe(
+      'Le entrate sono sotto zero, −510 €; con 800 € di spese il periodo chiude a −1310 €.',
+    );
+  });
+
   it('names an empty window', () => {
     expect(plain(describeCashflowSection({ ...base, totalIncome: 0, totalExpenses: 0 }))).toBe(
       'Nessun movimento di cassa è registrato in questa finestra.',

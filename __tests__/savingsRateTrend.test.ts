@@ -15,12 +15,14 @@ describe('buildSavingsRateTrendPoints', () => {
       { label: 'Feb 26', month: 2, year: 2026, income: 3, expenses: 500 },
       { label: 'Mar 26', month: 3, year: 2026, income: 0, expenses: 300 },
       { label: 'Apr 26', month: 4, year: 2026, income: 1000, expenses: 800 },
+      { label: 'Mag 26', month: 5, year: 2026, income: -510, expenses: 800 },
     ]);
     expect(points).toEqual([
-      { label: 'Gen 26', month: 1, year: 2026, rate: -30, overspent: false },
-      { label: 'Feb 26', month: 2, year: 2026, rate: null, overspent: true },
-      { label: 'Mar 26', month: 3, year: 2026, rate: null, overspent: false },
-      { label: 'Apr 26', month: 4, year: 2026, rate: 20, overspent: false },
+      { label: 'Gen 26', month: 1, year: 2026, rate: -30, overspent: false, incomeBelowZero: false },
+      { label: 'Feb 26', month: 2, year: 2026, rate: null, overspent: true, incomeBelowZero: false },
+      { label: 'Mar 26', month: 3, year: 2026, rate: null, overspent: false, incomeBelowZero: false },
+      { label: 'Apr 26', month: 4, year: 2026, rate: 20, overspent: false, incomeBelowZero: false },
+      { label: 'Mag 26', month: 5, year: 2026, rate: null, overspent: false, incomeBelowZero: true },
     ]);
   });
 });

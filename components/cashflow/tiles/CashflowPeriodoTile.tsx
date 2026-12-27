@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { CASHFLOW_SERIES_COLOR } from '@/lib/constants/expenseTypeColors';
 import { NarrativeText } from '@/components/ui/narrative-text';
+import { SeriesLegend } from '@/components/ui/series-legend';
 import { CashflowKpiTrio, deltaClass } from './CashflowKpiTrio';
 import { FlowBarsChart } from './FlowBarsChart';
 
@@ -97,16 +98,15 @@ export function CashflowPeriodoTile({
         <>
           <div className="mt-5 flex items-center justify-between gap-3">
             <NarrativeText segments={windowLabel} className={TILE_SUB_EYEBROW_CLASS} figureClassName="font-semibold" />
-            <div className="flex gap-3 text-[11px] text-muted-foreground" aria-hidden="true">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[2px]" style={{ background: CASHFLOW_SERIES_COLOR.income }} />
-                Entrate
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[2px]" style={{ background: CASHFLOW_SERIES_COLOR.expenses }} />
-                Spese
-              </span>
-            </div>
+            <SeriesLegend
+              className="justify-end text-[11px]"
+              items={[
+                flows.some((flow) => flow.income < 0)
+                  ? { label: 'Entrate (rosso se sotto zero)', colors: [CASHFLOW_SERIES_COLOR.income, 'var(--destructive)'] }
+                  : { label: 'Entrate', colors: [CASHFLOW_SERIES_COLOR.income] },
+                { label: 'Spese', colors: [CASHFLOW_SERIES_COLOR.expenses] },
+              ]}
+            />
           </div>
           <FlowBarsChart flows={flows} highlightKey={highlightKey} className="mt-2.5 flex-1" />
         </>

@@ -7,16 +7,30 @@
  * panel shows the page's own skeleton, so the tab bar's `aria-controls` always names a panel that exists.
  */
 
-import { lazyComponent } from '@/components/ui/lazy-component';
+import { SectionFailure } from '@/components/ui/chunk-failure';
+import { lazyComponent, type ChunkFailureProps } from '@/components/ui/lazy-component';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import type { SettingsTabId } from '@/lib/utils/settingsDraft';
 import { SettingsTabPanel } from './shared';
 
-export const LazyGeneraleTab = lazyComponent(() => import('./GeneraleTab').then((module) => module.GeneraleTab));
-export const LazySpeseTab = lazyComponent(() => import('./SpeseTab').then((module) => module.SpeseTab));
-export const LazyDividendiTab = lazyComponent(() => import('./DividendiTab').then((module) => module.DividendiTab));
-export const LazyCondivisioneTab = lazyComponent(() => import('./CondivisioneTab').then((module) => module.CondivisioneTab));
-export const LazyAspettoTab = lazyComponent(() => import('./AspettoTab').then((module) => module.AspettoTab));
+/** The notice inside the tab's own panel: outside it, it would stay on screen under every other tab. */
+function failureOf(tab: LazySettingsTabId) {
+  return function SettingsTabFailure(props: ChunkFailureProps) {
+    return (
+      <SettingsTabPanel tab={tab} label={PANEL_LABELS[tab]}>
+        <div className="col-span-full">
+          <SectionFailure {...props} />
+        </div>
+      </SettingsTabPanel>
+    );
+  };
+}
+
+export const LazyGeneraleTab = lazyComponent(() => import('./GeneraleTab').then((module) => module.GeneraleTab), failureOf('generale'));
+export const LazySpeseTab = lazyComponent(() => import('./SpeseTab').then((module) => module.SpeseTab), failureOf('spese'));
+export const LazyDividendiTab = lazyComponent(() => import('./DividendiTab').then((module) => module.DividendiTab), failureOf('dividendi'));
+export const LazyCondivisioneTab = lazyComponent(() => import('./CondivisioneTab').then((module) => module.CondivisioneTab), failureOf('condivisione'));
+export const LazyAspettoTab = lazyComponent(() => import('./AspettoTab').then((module) => module.AspettoTab), failureOf('aspetto'));
 
 type LazySettingsTabId = Exclude<SettingsTabId, 'allocazione'>;
 
@@ -33,7 +47,7 @@ export const SETTINGS_LAZY_TABS = Object.values(LAZY_BY_TAB);
 
 /**
  * Asked at every press of a tab, the one already open included: a mounted tab never asks for its
- * code again by itself, so a failed download would leave its skeleton there for good.
+ * code again by itself, so a failed download would leave its notice there.
  */
 export function preloadSettingsTab(tab: SettingsTabId): void {
   if (tab === 'allocazione') return;
