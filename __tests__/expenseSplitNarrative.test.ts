@@ -33,7 +33,8 @@ import {
 } from '@/lib/utils/expenseSplitNarrative';
 import type { CommonSpending, ExpenseSplitSummary, MemberBalance, SplitBasis } from '@/lib/utils/expenseSplitSummary';
 import { closedVerdictViolations, composeClosedVerdict } from '@/lib/utils/closedVerdict';
-import { SPLIT_SECTION_IDS, selectSplitStrip, splitMemberSectionId } from '@/lib/utils/expenseSplitSummary';
+import { SPLIT_SECTION_IDS, selectSplitStrip, splitMemberSectionId, summarizeExpenseSplit } from '@/lib/utils/expenseSplitSummary';
+import type { Expense } from '@/types/expenses';
 import { narrativeToText, splitVerdict } from '@/lib/utils/narrative';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { Period } from '@/lib/utils/period';
@@ -685,5 +686,122 @@ describe('describeSplitClosedAnswers', () => {
     for (const narrative of Object.values(describeSplitClosedAnswers(summary()))) {
       if (narrative) expect(answer(narrative)!.length).toBeLessThanOrEqual(22);
     }
+  });
+});
+
+/**
+ * An income below zero — the accrued interest of a bond bought from the joint account — is divided like a
+ * spending. Until 2026-12-27 the sentence hid it: shares adding up to 1310 € under «800 € di spese».
+ */
+describe('an income in comune below zero', () => {
+  const row = (type: 'income' | 'fixed', amount: number, personalMemberId?: string) =>
+    ({ type, amount, personalMemberId, categoryId: type, categoryName: type, date: new Date(2026, 7, 10, 12) }) as unknown as Expense;
+  const SALARIES = [row('income', 3000, 'm-nibbio'), row('income', 2000, 'm-ghiandaia')];
+  const split = (rows: Expense[]) =>
+    summarizeExpenseSplit({ expenses: rows, members: [{ id: 'm-ghiandaia', name: 'Ghiandaia' }, { id: 'm-nibbio', name: 'Nibbio' }], now: NOW });
+  const verdictOf = (rows: Expense[]) => buildSplitVerdict({ summary: split(rows), period: AUGUST, now: NOW });
+
+  it('says what it adds, so the shares add up to a printed figure', () => {
+    const rows = [...SALARIES, row('fixed', -800), row('income', -510)];
+    expect(plain(verdictOf(rows).sentence)).toContain(
+      'le spese in comune sono 800 €, più 510 € di entrate in comune sotto zero: 1310 € da dividere, 524 € a Ghiandaia (40%) e 786 € a Nibbio (60%).',
+    );
+    const summary = split(rows);
+    expect(plain(describeCommonSpending(summary))).toBe("1 voce in comune; 1 entrata in comune per −510 € aumenta quel che c'è da dividere.");
+    expect(plain(describeCommonIncome(summary))).toBe('Spese in comune 800 €, più 510 € di entrate in comune sotto zero: 1310 € da dividere.');
+    expect(plain(describeSplitBasis(summary.basis))).toContain('Le entrate in comune fanno −510 € e non entrano nelle quote.');
+    expect(plain(describeMemberBalance(summary.members[1], summary.common))).toContain('786 € per la parte in comune (il 60%)');
+  });
+
+  it('divides it also with no spending at all, and never says there is nothing to divide', () => {
+    const verdict = verdictOf([...SALARIES, row('income', -510)]);
+    expect(verdict.headline).toBe('Ad agosto resta qualcosa a tutti.');
+    expect(plain(verdict.sentence)).toContain('sono 0 €, più 510 € di entrate in comune sotto zero: 510 € da dividere, 204 € a Ghiandaia (40%) e 306 € a Nibbio (60%).');
+  });
+
+  it('names a person whose income is below zero as such, never as not recorded', () => {
+    const one = verdictOf([row('income', 3000, 'm-nibbio'), row('income', -510, 'm-ghiandaia'), row('fixed', -800)]);
+    expect(plain(one.sentence)).toContain('In questo periodo le entrate di Ghiandaia sono sotto zero: finché è così, le quote non si calcolano.');
+    const bothRows = [row('income', -510, 'm-ghiandaia'), row('fixed', -800)];
+    // The Quota tile's instruction, on the same screen: her income IS recorded.
+    expect(plain(describeSplitBasis(split(bothRows).basis))).toBe(
+      "Registra le entrate di Nibbio in Tracciamento e intestagliele. Le entrate di Ghiandaia sommano sotto zero: se ne manca qualcuna, registrala in Tracciamento e intestala a chi l'ha ricevuta.",
+    );
+    const both = verdictOf(bothRows);
+    expect(plain(both.sentence)).toContain('non risultano entrate di Nibbio; le entrate di Ghiandaia sono sotto zero: finché è così');
+  });
+
+  it('says a salary received and given back cancels out, never that it is not recorded', () => {
+    const rows = [row('income', 3000, 'm-nibbio'), row('income', 1500, 'm-ghiandaia'), row('income', -1500, 'm-ghiandaia'), row('fixed', -800)];
+    expect(plain(verdictOf(rows).sentence)).toContain('In questo periodo le entrate di Ghiandaia si annullano: finché è così, le quote non si calcolano.');
+    expect(plain(describeSplitBasis(split(rows).basis))).toBe(
+      "Le entrate di Ghiandaia si annullano: se ne manca qualcuna, registrala in Tracciamento e intestala a chi l'ha ricevuta.",
+    );
+    // To the cent: a binary residue (0,1 + 0,2 − 0,3) is no income to earn a share with.
+    const residue = split([row('income', 3000, 'm-nibbio'), ...[0.1, 0.2, -0.3].map((amount) => row('income', amount, 'm-ghiandaia'))]);
+    expect(residue.basis.kind).toBe('unavailable');
+  });
+
+  it('names what is in the calendar: the income, the spending, or both', () => {
+    const later = (type: 'income' | 'fixed', amount: number, who?: string) => ({ ...row(type, amount, who), date: new Date(2026, 7, 28, 12) }) as Expense;
+    const spent = [...SALARIES, row('fixed', -800)];
+    const income = [...spent, later('income', 400, 'm-nibbio'), later('income', 500, 'm-ghiandaia')];
+    expect(plain(verdictOf(income).sentence)).toContain(' Con le entrate in calendario, a fine periodo ');
+    expect(plain(describeMemberCalendar(split(income).members[0]))).toMatch(/^Con le entrate ancora in calendario restano /);
+    expect(plain(verdictOf([...spent, later('fixed', -300)]).sentence)).toContain(' Con le spese in calendario, a fine periodo ');
+    expect(plain(verdictOf([...income, later('fixed', -300)]).sentence)).toContain(' Con le entrate e le spese in calendario, a fine periodo ');
+    // One person's income ahead, the other's spending ahead: each tile names its own, the sentence both.
+    const each = [...spent, later('income', 400, 'm-nibbio'), later('fixed', -100, 'm-ghiandaia')];
+    expect(plain(describeMemberCalendar(split(each).members[0]))).toMatch(/^Con le spese ancora in calendario /);
+    expect(plain(describeMemberCalendar(split(each).members[1]))).toMatch(/^Con le entrate ancora in calendario /);
+    expect(plain(verdictOf(each).sentence)).toContain(' Con le entrate e le spese in calendario, ');
+    // An income still to come for the household reaches everybody.
+    expect(plain(verdictOf([...spent, later('income', -510)]).sentence)).toContain(' Con le entrate in calendario, ');
+  });
+
+  it('never prints an income or a surplus of «0 €», and covers no spending where there is none', () => {
+    const cents = [...SALARIES, row('fixed', -800), row('income', 0.3)];
+    expect(plain(verdictOf(cents).sentence)).toContain('le spese in comune sono 800 €: 320 € a Ghiandaia (40%)');
+    expect(plain(describeSplitBasis(split(cents).basis))).not.toContain('0 € di entrate sono in comune');
+    expect(plain(describeCommonIncome(split(cents)))).toBeNull();
+    expect(plain(describeCommonIncome(split([...SALARIES, row('fixed', -800), row('income', 800.3)])))).toBe(
+      "Spese in comune 800 €, coperte per intero dai 800 € di entrate in comune: non c'è niente da dividere.",
+    );
+    const incomeAlone = [...SALARIES, row('fixed', -100, 'm-nibbio'), row('income', 510)];
+    expect(plain(verdictOf(incomeAlone).sentence)).toContain("sono 0 €, con 510 € di entrate in comune: non c'è niente da dividere. ");
+    expect(plain(describeCommonSpending(split(incomeAlone)))).toBe("0 voci in comune; 1 entrata in comune per 510 €, e non c'è niente da dividere.");
+  });
+
+  it('reads as covered a pool the income covers to the cent, or but for cents', () => {
+    const exact = split([...SALARIES, row('fixed', -1.1), row('fixed', -2.2), row('income', 3.3)]);
+    expect(exact.common).toMatchObject({ toSplit: 0, surplus: 0 });
+    expect(plain(describeCommonSpending(exact))).toBe('2 voci in comune; 1 entrata in comune per 3 € le copre per intero.');
+    const cents = verdictOf([...SALARIES, row('fixed', -800), row('income', 799.7)]);
+    expect(plain(cents.sentence)).toContain("coperte per intero dai 800 € di entrate in comune: non c'è niente da dividere. ");
+  });
+
+  it('names in the calendar only what moves the residual', () => {
+    const later = (type: 'income' | 'fixed', amount: number, who?: string) => ({ ...row(type, amount, who), date: new Date(2026, 7, 28, 12) }) as Expense;
+    // Two incomes to come that cancel out, and a bill: the bill alone.
+    const cancelled = [...SALARIES, row('fixed', -800), later('income', 510), later('income', -510), later('fixed', -300)];
+    expect(plain(verdictOf(cancelled).sentence)).toContain(' Con le spese in calendario, ');
+    // A bill the surplus absorbs, and her salary: the salary alone.
+    const absorbed = [...SALARIES, row('fixed', -800), row('income', 1000), later('fixed', -100), later('income', 700, 'm-ghiandaia')];
+    expect(plain(verdictOf(absorbed).sentence)).toContain(' Con le entrate in calendario, a fine periodo a Ghiandaia restano 2700 €.');
+  });
+
+  it('calls nobody short over cents that print as zero', () => {
+    const verdict = verdictOf([row('income', 3000, 'm-nibbio'), row('income', 2000, 'm-ghiandaia'), row('fixed', -3000.3, 'm-nibbio')]);
+    expect(verdict.headline).toBe('Ad agosto resta qualcosa a tutti.');
+    expect(verdict.tone).toBe('positive');
+    expect(plain(verdict.sentence)).not.toContain('mancano');
+  });
+
+  it('keeps the words of a pool without common income, or with cents that print as zero', () => {
+    const cents = verdictOf([...SALARIES, row('fixed', -800), row('income', -0.3)]);
+    expect(plain(cents.sentence)).toContain('le spese in comune sono 800 €: 320 € a Ghiandaia (40%) e 480 € a Nibbio (60%).');
+    expect(plain(describeCommonSpending(split([row('fixed', -800), row('income', 510), row('income', -510)])))).toBe(
+      "1 voce in comune; 2 entrate in comune per 0 € non cambiano quel che c'è da dividere.",
+    );
   });
 });

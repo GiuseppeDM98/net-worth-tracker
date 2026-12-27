@@ -73,7 +73,9 @@ export const DASHBOARD_OVERVIEW_SUMMARY_COLLECTION = 'dashboardOverviewSummaries
 // snapshot, and monthFlows carries `pending` and `unexplained` (2026-12-16), so the month's split names
 // what it called «altre variazioni» — a stored summary would keep the old gap until its next recompute.
 // Bumped from 29→30: a split is no market (2026-12-19) — a stored summary would keep the fall it read.
-export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 30;
+// Bumped from 30→31: expenseStats.incomeAboveZero (2026-12-27), the total «Entrate per categoria» adds up to — a stored
+// summary would keep printing the month's net over rows that exceed it.
+export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 31;
 // The materialized summary is stale when invalidated, of another source version, computed on an
 // earlier Italian DAY (the payload is the day's: the current/previous month and the month-end
 // projection are read from «today»), or older than this. Every mutation of an input already

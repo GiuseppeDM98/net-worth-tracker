@@ -20,6 +20,10 @@
  * - Storico and the Assistente: their dialogs are not in the page's first JavaScript but arrive while it is idle
  *   (Hall of Fame's in bundle.lazy.hof.spec.ts, on its own account).
  *
+ * - Storico and FIRE: recharts and the plots are not in the page's first JavaScript (2026-12). They are asked for at
+ *   mount, while idle, and the plot lands in the box its tile already holds. A download that failed is said in
+ *   that box, and one «Riprova» draws every chart it stopped (seen red without the notice, 2026-12-27).
+ *
  * - Impostazioni: the five non-default tabs are not in the page's first JavaScript but arrive while it is idle
  *   once the settings are read.
  *
@@ -30,9 +34,10 @@
  * rendimenti.md and cashflow-analisi.md say how).
  */
 import { test, expect } from '@playwright/test';
-import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
-import { afterIdle } from './atRest';
+import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EVOLUZIONE_PLOT_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, MONTE_CARLO_TAB_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { afterIdle, atRest } from './atRest';
 import { pointAdminAtEmulator } from './emulator';
+import { LIBRARY_SIGNATURES } from '../lib/utils/perfBudget';
 
 pointAdminAtEmulator();
 
@@ -359,6 +364,49 @@ for (const { area, path, signature, ready, open, title } of [
   });
 }
 
+// The library is known by the string every chart of its writes, the one `perf:budget` counts its copies by.
+for (const { area, path, verdict, tile } of [
+  { area: 'Storico', path: '/dashboard/history', verdict: 'Verdetto sullo storico', tile: 'Evoluzione del patrimonio' },
+  { area: 'FIRE', path: '/dashboard/fire-simulations', verdict: 'Verdetto sul FIRE', tile: 'Traguardo FIRE' },
+]) {
+  test(`${area} keeps recharts out of its first JavaScript, and its chart lands in the box the tile held`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await recordLayoutShifts(page);
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        (window as unknown as { __initialScripts: string[] }).__initialScripts = [...document.scripts].map((script) => script.src).filter(Boolean);
+      });
+    });
+    const held = await holdChunks(page, LIBRARY_SIGNATURES.recharts);
+    // Not `load`: the held chunk may be requested before it, and it would then never fire.
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+
+    // Read first: with recharts back in the first JavaScript, the held chunk would keep the page from ever drawing.
+    const initial = await page.evaluate(() => (window as unknown as { __initialScripts: string[] }).__initialScripts ?? []);
+    expect(initial.length).toBeGreaterThan(0);
+    const bodies = await Promise.all(initial.map(async (url) => (await page.request.get(url)).text()));
+    expect(initial.filter((_, i) => bodies[i].includes(LIBRARY_SIGNATURES.recharts))).toEqual([]);
+
+    // The figures are there without the chart, over an empty box.
+    await expect(page.getByRole('region', { name: verdict })).toBeVisible({ timeout: 60_000 });
+    const region = page.getByRole('region', { name: tile, exact: true });
+    await expect(region.getByText(/\d[\s\u00a0]*€/).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => held.held(), { timeout: 90_000 }).toBeGreaterThan(0);
+    await expect(region.locator('svg.recharts-surface')).toHaveCount(0);
+    const box = region.locator('div.absolute.inset-0');
+    await atRest(page);
+    const before = await box.boundingBox();
+    expect(before!.height).toBeGreaterThan(100);
+    const since = await page.evaluate(() => performance.now());
+    held.release();
+
+    await expect(box.locator('svg.recharts-surface').first()).toBeVisible({ timeout: 90_000 });
+    await atRest(page);
+    expect(await layoutShiftSince(page, since)).toBe(0);
+    expect(await box.boundingBox()).toEqual(before);
+  });
+}
+
 test('Storico keeps the last dialog asked for before the code lands', async ({ page }) => {
   test.setTimeout(150_000);
   const held = await holdChunks(page, SNAPSHOT_SEARCH_DIALOG_SIGNATURE);
@@ -411,7 +459,7 @@ test('Cashflow asks for a tab\'s code again at the next press when its download 
   let refused = 0;
   const chunks = probeChunks(page, DIVIDENDS_TAB_SIGNATURE);
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 2 });
     const body = await response.text();
     if (failing && body.includes(DIVIDENDS_TAB_SIGNATURE)) {
       refused++;
@@ -428,9 +476,69 @@ test('Cashflow asks for a tab\'s code again at the next press when its download 
   await page.waitForTimeout(2_000);
   const tiles = page.getByRole('tabpanel', { name: 'Dividendi' }).locator('section[aria-label]');
   await expect(tiles).toHaveCount(0);
+  await expect(page.getByRole('tabpanel', { name: 'Dividendi' }).getByText('Questa parte della pagina non si è scaricata.')).toBeVisible();
   failing = false;
   await page.getByRole('tab', { name: 'Dividendi' }).filter({ visible: true }).click();
   await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
+});
+
+test('Storico says a chart did not download, and one press draws every chart', async ({ page }) => {
+  test.setTimeout(150_000);
+  let failing = true;
+  let refused = 0;
+  await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
+    const response = await route.fetch({ maxRetries: 2 });
+    const body = await response.text();
+    if (failing && body.includes(EVOLUZIONE_PLOT_SIGNATURE)) {
+      refused++;
+      await route.abort();
+    } else await route.fulfill({ response, body });
+  });
+  await page.goto('/dashboard/history', { waitUntil: 'domcontentloaded' });
+  const evoluzione = page.locator('section[aria-label="Evoluzione del patrimonio"]');
+  await expect(evoluzione.getByText('Il grafico non si è scaricato.')).toBeVisible({ timeout: 90_000 });
+  expect(refused).toBeGreaterThan(0);
+  const notices = page.getByText('Il grafico non si è scaricato.');
+  // They share one download: Composizione, on the same first screen, failed with it.
+  await expect(notices).toHaveCount(2);
+
+  // Still offline: the notice stays, and the button is the same one, with the focus.
+  const retry = evoluzione.getByRole('button', { name: 'Riprova' });
+  const before = refused;
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => refused, { timeout: 60_000 }).toBeGreaterThan(before);
+  await expect(retry).toBeFocused({ timeout: 30_000 });
+
+  failing = false;
+  await page.keyboard.press('Enter');
+  await expect(evoluzione.locator('.recharts-area-curve').first()).toBeVisible({ timeout: 60_000 });
+  await expect(notices).toHaveCount(0);
+  // The keyboard goes on from the chart, not from the top of the page.
+  expect(await evoluzione.evaluate((tile) => tile.contains(document.activeElement))).toBe(true);
+});
+
+test('FIRE says a whole tab did not download, and «Riprova» opens it', async ({ page }) => {
+  test.setTimeout(150_000);
+  let failing = true;
+  await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
+    const response = await route.fetch({ maxRetries: 2 });
+    const body = await response.text();
+    if (failing && body.includes(MONTE_CARLO_TAB_SIGNATURE)) await route.abort();
+    else await route.fulfill({ response, body });
+  });
+  await page.goto('/dashboard/fire-simulations', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('tab', { name: 'Monte Carlo' }).filter({ visible: true }).click({ timeout: 60_000 });
+  const panel = page.getByRole('tabpanel', { name: 'Monte Carlo' });
+  const notice = panel.getByText('Questa parte della pagina non si è scaricata.');
+  await expect(notice).toBeVisible({ timeout: 90_000 });
+
+  failing = false;
+  await panel.getByRole('button', { name: 'Riprova' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.locator('section[aria-label]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(notice).toHaveCount(0);
+  expect(await panel.evaluate((node) => node.contains(document.activeElement))).toBe(true);
 });
 
 /** A movement of the current month on the base account, removed by `finally`. */
@@ -618,7 +726,7 @@ test('Cashflow asks for a dialog\'s code again when its download failed', async 
   let failing = true;
   let refused = 0;
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 2 });
     const body = await response.text();
     if (failing && body.includes(EXPENSE_DIALOG_SIGNATURE)) {
       refused++;
@@ -708,7 +816,7 @@ for (const [opener, heading] of [
       let failing = true;
       let refused = 0;
       await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-        const response = await route.fetch();
+        const response = await route.fetch({ maxRetries: 2 });
         const body = await response.text();
         if (failing && body.includes(EXPENSE_DIALOG_SIGNATURE)) {
           refused++;

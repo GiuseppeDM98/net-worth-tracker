@@ -131,7 +131,7 @@ import {
   describeAnalisiClosedAnswers,
 } from '@/lib/utils/analisiNarrative';
 import { RowAnswers } from '@/components/ui/row-answers';
-import { describeCategoryShare } from '@/lib/utils/cashflowNarrative';
+import { describeCategoryShare, describeNoIncomeCategory } from '@/lib/utils/cashflowNarrative';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -717,9 +717,6 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     // The delta of the year the period is about — the running year's row is partial (same months),
     // a past year's compares with the year before it; a month or the history has no year row to quote.
     const yearRow = period.year !== null && period.month === null ? (yearRows.find((row) => row.year === period.year) ?? null) : null;
-    const parentTotal = focus.subCategory
-      ? computeEntityRunRate(allExpenses, { category: focusScope.category }, focusPeriod, historyStartYear, today, monthOf).periodTotal
-      : null;
     return describeEntityFocus({
       label: focus.subCategory?.label ?? focus.category.label,
       parentLabel: focus.subCategory ? focus.category.label : null,
@@ -727,7 +724,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
       subject: describeAnalisiSubject(period, today, historyStartYear),
       periodTotal: runRate.periodTotal,
       shareOfPeriod: runRate.shareOfPeriodTotal,
-      shareOfParent: parentTotal !== null && parentTotal > 0 ? runRate.periodTotal / parentTotal : null,
+      shareOfParent: runRate.shareOfCategory,
       delta:
         yearRow && yearRow.delta !== null
           ? {
@@ -741,7 +738,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
             }
           : null,
       monthlyAverage: period.month === null ? runRate.periodMonthlyAverage : null,
-      hasHistory: yearRows.some((row) => row.total > 0),
+      hasHistory: yearRows.some((row) => row.total !== 0),
       historyStartYear,
     });
   }, [focus, focusScope, focusPeriod, allExpenses, historyStartYear, today, period]);
@@ -930,6 +927,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
               asideWhenClosed={ANALISI_CLOSED_ASIDES.entrate}
               slices={incomeSlices}
               total={incomeTotal}
+              emptyCopy={describeNoIncomeCategory(totals.income, 'nel periodo')}
               reading={describeCategoryShare(toRanking(incomeSlices), 'income')}
               activeKey={focus?.kind === 'income' ? activeSliceKey : null}
               onSelect={handleCategorySelect}

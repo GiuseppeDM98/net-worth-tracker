@@ -21,7 +21,7 @@
  */
 
 import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
-import { meaningfulSavingsRate } from '@/lib/utils/savingsRate';
+import { hasNoFlow, isIncomeBelowZero, meaningfulSavingsRate } from '@/lib/utils/savingsRate';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { articleForPercent, atThePercent, pluralArticleFor } from '@/lib/utils/patrimonioNarrative';
@@ -310,6 +310,9 @@ function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; to
     if (taxedGrowth) {
       return { headline: taxedGrowthHeadline(subject, taxedGrowth, input.sales, 'è cresciuto'), tone: 'warning' };
     }
+    if (isIncomeBelowZero(input.totalIncome)) {
+      return { headline: `${subject} è cresciuto, ma le entrate sono state sotto zero.`, tone: 'warning' };
+    }
     if (input.totalIncome > 0 && savings < 0) {
       return { headline: `${subject} è cresciuto, ma le spese hanno superato le entrate.`, tone: 'warning' };
     }
@@ -374,9 +377,8 @@ export function buildPeriodEmailVerdict(input: PeriodEmailVerdictInput): PageVer
     sentence.push(prose(' Di quel movimento, '), signedEuro(input.marketEffect), prose(' viene dal mercato'));
     parts.forEach((part, index) => sentence.push(prose(index === parts.length - 1 ? ' e ' : ', '), ...part));
     sentence.push(prose('.'));
-  } else if (input.totalIncome > 0) {
-    // A deficit reads as the tile reads it (`describeCashflowTile`), never as a negative share
-    // of the income (2026-11-12).
+  } else if (input.totalIncome > 0 || isIncomeBelowZero(input.totalIncome)) {
+    // A deficit reads in euros, never as a negative share of the income (2026-11-12).
     const rate = meaningfulSavingsRate(input.totalIncome, input.totalExpenses);
     if (savings < 0 || rate === null) {
       sentence.push(prose(' Sono usciti '), euro(-savings), prose(' più di quanto è entrato.'));
@@ -555,8 +557,11 @@ export function describeClassMovesTile(performers: {
 export function describeCashflowTile(input: { totalIncome: number; totalExpenses: number }): Narrative {
   const savings = input.totalIncome - input.totalExpenses;
 
+  if (isIncomeBelowZero(input.totalIncome)) {
+    return [prose('Le entrate sono sotto zero, '), signedEuro(input.totalIncome), prose('; con '), euro(input.totalExpenses), prose(' di spese il periodo chiude a '), signedEuro(savings), prose('.')];
+  }
   if (input.totalIncome <= 0) {
-    if (input.totalExpenses <= 0) return [prose('Nessun movimento registrato nel periodo.')];
+    if (hasNoFlow(input.totalIncome, input.totalExpenses)) return [prose('Nessun movimento registrato nel periodo.')];
     return [prose('Sono uscite '), euro(input.totalExpenses), prose(', senza entrate registrate.')];
   }
 

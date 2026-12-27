@@ -24,12 +24,13 @@ import type {
   MemberBalance,
   SplitBasis,
 } from '@/lib/utils/expenseSplitSummary';
-import { SPLIT_SECTION_IDS, splitMemberSectionId } from '@/lib/utils/expenseSplitSummary';
+import { SPLIT_SECTION_IDS, residualTone, splitMemberSectionId } from '@/lib/utils/expenseSplitSummary';
 import type { RowAnswerMap } from '@/components/ui/row-answers';
 // Both from the SDK-free formatters module, never from chartService: this narrative is read by
 // the periodic emails too, and chartService would drag the client Firebase SDK into the cron.
-import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus, isPrintedZero, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { articleForPercent } from '@/lib/utils/patrimonioNarrative';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import {
   describePeriodSubject,
   describeScheduledHorizon,
@@ -44,6 +45,23 @@ const signed = (text: string, sign: 'positive' | 'negative'): NarrativeSegment =
 
 /** A whole euro figure, compact — the verdict and the readings never need cents. */
 const euro = (value: number) => cachedFormatCurrencyEUR(Math.abs(value), true);
+
+/** An amount the page prints as «0 €»: it is not said, never «meno 0 €» (the printed-zero rule). */
+const printsZero = (value: number): boolean => isPrintedZero(formatEuroMinus(value));
+
+/** A residual the page prints below zero — the tile's own rule (`residualTone`): −0,30 is not «mancano 0 €». */
+const isShort = (residual: number): boolean => residualTone(residual) === 'negative';
+
+/** Whether the income left «in comune» changes what is divided: it takes off the pool, or below zero adds to it. */
+export function movesPool(common: Pick<CommonSpending, 'income'>): boolean {
+  return !printsZero(common.income);
+}
+
+/** What is still in the calendar, by name: «le spese», «le entrate», «le entrate e le spese». */
+function calendarSubject(members: MemberBalance[]): string {
+  if (members.every((member) => member.ahead === undefined)) return 'le spese';
+  return members.every((member) => member.ahead === 'income') ? 'le entrate' : 'le entrate e le spese';
+}
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -73,8 +91,18 @@ function joinNames(names: string[]): string {
  * (it pays the pool first) is the «In comune» tile's fact, said there and not here.
  */
 function unattributedIncomeClause(unattributedIncome: number): Narrative {
-  if (unattributedIncome <= 0) return [];
+  if (isIncomeBelowZero(unattributedIncome)) {
+    return [prose(' Le entrate in comune fanno '), signed(formatEuroMinus(unattributedIncome), 'negative'), prose(' e non entrano nelle quote.')];
+  }
+  if (printsZero(unattributedIncome)) return [];
   return [prose(' Altri '), figure(euro(unattributedIncome)), prose(' di entrate sono in comune e non entrano nelle quote.')];
+}
+
+/** Who has no share, told apart: nothing recorded, or an income that adds up below zero, or to zero. */
+function missingByKind(basis: Extract<SplitBasis, { kind: 'unavailable' }>): { absent: string[]; belowZero: string[]; zero: string[] } {
+  const belowZero = basis.belowZeroNames ?? [];
+  const zero = basis.zeroNames ?? [];
+  return { absent: basis.missingNames.filter((name) => !belowZero.includes(name) && !zero.includes(name)), belowZero, zero };
 }
 
 /**
@@ -89,8 +117,14 @@ export function describeMissingBasis(basis: Extract<SplitBasis, { kind: 'unavail
   if (basis.reason === 'not-enough-members') {
     return [prose('Per dividere le spese servono almeno due persone.'), ...tail];
   }
+  const { absent, belowZero, zero } = missingByKind(basis);
+  const parts = [
+    ...(absent.length > 0 ? [`non risultano entrate di ${joinNames(absent)}`] : []),
+    ...(belowZero.length > 0 ? [`le entrate di ${joinNames(belowZero)} sono sotto zero`] : []),
+    ...(zero.length > 0 ? [`le entrate di ${joinNames(zero)} si annullano`] : []),
+  ];
   return [
-    prose(`In questo periodo non risultano entrate di ${joinNames(basis.missingNames)}: finché mancano, le quote non si calcolano.`),
+    prose(`In questo periodo ${parts.join('; ')}: finché ${belowZero.length + zero.length > 0 ? 'è così' : 'mancano'}, le quote non si calcolano.`),
     ...tail,
   ];
 }
@@ -105,15 +139,20 @@ export function describeBasisRemedy(basis: Extract<SplitBasis, { kind: 'unavaila
   if (basis.reason === 'not-enough-members') {
     return [prose('Aggiungi le persone che dividono le spese in Impostazioni → Preferenze → Famiglia.')];
   }
-  const names = joinNames(basis.missingNames);
-  const plural = basis.missingNames.length > 1;
-  return [
-    prose(
-      plural
-        ? `Registra le entrate di ${names} in Tracciamento e intestale a chi le ha ricevute.`
-        : `Registra le entrate di ${names} in Tracciamento e intestagliele.`
-    ),
+  const { absent, belowZero, zero } = missingByKind(basis);
+  const names = joinNames(absent);
+  const parts = [
+    ...(absent.length > 1 ? [`Registra le entrate di ${names} in Tracciamento e intestale a chi le ha ricevute.`] : []),
+    ...(absent.length === 1 ? [`Registra le entrate di ${names} in Tracciamento e intestagliele.`] : []),
+    // Recorded already, with a net of zero or below: only a row still missing would change it.
+    ...(belowZero.length > 0
+      ? [`Le entrate di ${joinNames(belowZero)} sommano sotto zero: se ne manca qualcuna, registrala in Tracciamento e intestala a chi l'ha ricevuta.`]
+      : []),
+    ...(zero.length > 0
+      ? [`Le entrate di ${joinNames(zero)} si annullano: se ne manca qualcuna, registrala in Tracciamento e intestala a chi l'ha ricevuta.`]
+      : []),
   ];
+  return [prose(parts.join(' '))];
 }
 
 /**
@@ -191,16 +230,16 @@ function bookedResiduals(summary: ExpenseSplitSummary): number[] {
     .filter((value): value is number => value !== null);
 }
 
-/** True when the period holds no spending at all — neither shared nor anybody's own. */
+/** True when the period holds no spending at all — neither shared nor anybody's own — and no common income below zero, which is divided too. */
 function hasNothingToSplit(summary: ExpenseSplitSummary): boolean {
-  return summary.common.total <= 0 && summary.members.every((member) => member.personalSpending <= 0);
+  return summary.common.total <= 0 && !isIncomeBelowZero(summary.common.income) && summary.members.every((member) => member.personalSpending <= 0);
 }
 
 function resolveTone(summary: ExpenseSplitSummary): VerdictTone {
   if (summary.basis.kind === 'unavailable') return 'neutral';
   const residuals = bookedResiduals(summary);
   if (residuals.length === 0) return 'neutral';
-  if (residuals.some((value) => value < 0)) return 'negative';
+  if (residuals.some(isShort)) return 'negative';
   return 'positive';
 }
 
@@ -216,7 +255,7 @@ function resolveHeadline(summary: ExpenseSplitSummary, inPeriod: string, ongoing
     return `${capitalise(inPeriod)} le quote non si possono calcolare.`;
   }
   const shortNames = summary.members
-    .filter((member) => member.remainingBooked !== null && member.remainingBooked < 0)
+    .filter((member) => member.remainingBooked !== null && isShort(member.remainingBooked))
     .map((member) => member.member.name);
   if (shortNames.length === summary.members.length) {
     return `${capitalise(inPeriod)} le entrate non ${ongoing ? 'bastano' : 'sono bastate'} a nessuno.`;
@@ -231,6 +270,9 @@ function resolveHeadline(summary: ExpenseSplitSummary, inPeriod: string, ongoing
  * ", meno 300 € di entrate in comune: 2110 € da dividere" — what the income left «in comune» did
  * to the pool, right after the gross has been printed; or ", coperte per intero dai 1300 € di
  * entrate in comune: non c'è niente da dividere, e avanzano 300 €" when it covered the lot.
+ * An income below zero (a bond's accrued interest paid from the joint account) ADDS to the pool: ", più
+ * 510 € di entrate in comune sotto zero: 1310 € da dividere" (owner, 2026-12-27: until then the shares
+ * added up to more than the spending, with no word on it).
  * Empty when no income was left in comune: then the gross IS the pool and the shares follow it
  * as they always did.
  *
@@ -238,12 +280,13 @@ function resolveHeadline(summary: ExpenseSplitSummary, inPeriod: string, ongoing
  * it are visibly shares of the NET, and the surplus is said as a surplus, never handed out.
  */
 function poolClause(common: CommonSpending): Narrative {
-  if (common.income <= 0) return [];
-  if (common.toSplit > 0) {
+  if (!movesPool(common)) return [];
+  if (!printsZero(common.toSplit)) {
+    const below = isIncomeBelowZero(common.income);
     return [
-      prose(', meno '),
+      prose(below ? ', più ' : ', meno '),
       figure(euro(common.income)),
-      prose(' di entrate in comune: '),
+      prose(below ? ' di entrate in comune sotto zero: ' : ' di entrate in comune: '),
       figure(euro(common.toSplit)),
       prose(' da dividere'),
     ];
@@ -253,7 +296,9 @@ function poolClause(common: CommonSpending): Narrative {
     figure(euro(common.income)),
     prose(" di entrate in comune: non c'è niente da dividere"),
   ];
-  if (common.surplus > 0) segments.push(prose(', e avanzano '), figure(euro(common.surplus)));
+  // No spending to cover: the income alone is all there is.
+  if (printsZero(common.total)) return [prose(', con '), figure(euro(common.income)), prose(" di entrate in comune: non c'è niente da dividere")];
+  if (!printsZero(common.surplus)) segments.push(prose(', e avanzano '), figure(euro(common.surplus)));
   return segments;
 }
 
@@ -298,9 +343,9 @@ export function buildSplitVerdict({ summary, period, now }: SplitVerdictInput): 
 
   // Over a pool the common income covered whole there is no share to name: a percentage of
   // zero would be a form.
-  const covered = summary.common.income > 0 && summary.common.toSplit <= 0;
+  const covered = movesPool(summary.common) && printsZero(summary.common.toSplit);
   if (!covered) {
-    sentence.push(prose(summary.common.income > 0 ? ', ' : ': '));
+    sentence.push(prose(movesPool(summary.common) ? ', ' : ': '));
     summary.members.forEach((member, index) => {
       if (index > 0) sentence.push(prose(index === summary.members.length - 1 ? ' e ' : ', '));
       sentence.push(
@@ -338,7 +383,7 @@ function remainingClause(members: MemberBalance[]): Narrative {
   const segments: Narrative = [prose(' ')];
   withResidual.forEach((member, index) => {
     const remaining = member.remainingBooked!;
-    const short = remaining < 0;
+    const short = isShort(remaining);
     segments.push(
       prose(index === 0 ? `A ${member.member.name} ` : `; a ${member.member.name} `),
       prose(short ? 'mancano ' : 'restano '),
@@ -366,14 +411,14 @@ function remainingClause(members: MemberBalance[]): Narrative {
  */
 function calendarClause(members: MemberBalance[]): Narrative {
   const moved = members.filter(
-    (member) => member.remaining !== null && member.remainingBooked !== null && member.remaining !== member.remainingBooked
+    (member) => member.remaining !== null && member.remainingBooked !== null && !printsZero(member.remaining - member.remainingBooked)
   );
   if (moved.length === 0) return [];
 
-  const segments: Narrative = [prose(' Con le spese in calendario, a fine periodo ')];
+  const segments: Narrative = [prose(` Con ${calendarSubject(moved)} in calendario, a fine periodo `)];
   moved.forEach((member, index) => {
     const remaining = member.remaining!;
-    const short = remaining < 0;
+    const short = isShort(remaining);
     if (index > 0) segments.push(prose(index === moved.length - 1 ? ' e ' : ', '));
     segments.push(
       prose(`a ${member.member.name} `),
@@ -408,10 +453,15 @@ export function describeCommonSpending(summary: ExpenseSplitSummary): Narrative 
       prose('; '),
       figure(String(common.incomeRowCount)),
       prose(one ? ' entrata in comune per ' : ' entrate in comune per '),
-      figure(euro(common.income)),
+      figure(formatEuroMinus(common.income)),
       prose(
-        common.toSplit > 0
+        printsZero(common.income)
+          ? one ? " non cambia quel che c'è da dividere" : " non cambiano quel che c'è da dividere"
+          : isIncomeBelowZero(common.income)
+          ? one ? " aumenta quel che c'è da dividere" : " aumentano quel che c'è da dividere"
+          : !printsZero(common.toSplit)
           ? one ? " riduce quel che c'è da dividere" : " riducono quel che c'è da dividere"
+          : printsZero(common.total) ? ", e non c'è niente da dividere"
           : one ? ' le copre per intero' : ' le coprono per intero'
       )
     );
@@ -429,7 +479,7 @@ export function describeCommonSpending(summary: ExpenseSplitSummary): Narrative 
     orphans.push([
       figure(String(unassigned.incomeRowCount)),
       prose(unassigned.incomeRowCount === 1 ? ' entrata per ' : ' entrate per '),
-      figure(euro(unassigned.income)),
+      figure(formatEuroMinus(unassigned.income)),
     ]);
   }
   if (orphans.length > 0) {
@@ -458,7 +508,7 @@ export function describeCommonSpending(summary: ExpenseSplitSummary): Narrative 
  * email). Null when no income was left in comune: then the line would only repeat the total.
  */
 export function describeCommonIncome(summary: ExpenseSplitSummary): Narrative | null {
-  if (summary.common.income <= 0) return null;
+  if (!movesPool(summary.common)) return null;
   return [prose('Spese in comune '), figure(euro(summary.common.total)), ...poolClause(summary.common), prose('.')];
 }
 
@@ -466,7 +516,7 @@ export function describeCommonIncome(summary: ExpenseSplitSummary): Narrative | 
  * "1446 € di spese in comune, 320 € di spese personali: dai 2600 € di entrate restano 834 €."
  * — one person's tile, in the owner's own phrasing. This is the sentence the page exists for.
  */
-export function describeMemberBalance(balance: MemberBalance): Narrative {
+export function describeMemberBalance(balance: MemberBalance, common: Pick<CommonSpending, 'income'> = { income: 0 }): Narrative {
   if (balance.share === null || balance.commonShare === null || balance.remainingBooked === null) {
     const segments: Narrative = [
       prose('Spese personali '),
@@ -476,10 +526,11 @@ export function describeMemberBalance(balance: MemberBalance): Narrative {
     return segments;
   }
 
-  const short = balance.remainingBooked < 0;
+  const short = isShort(balance.remainingBooked);
   return [
     figure(euro(balance.commonShare)),
-    prose(' di spese in comune ('),
+    // Below zero the pool is more than the spending: «spese in comune» would name money nobody spent.
+    prose(isIncomeBelowZero(common.income) ? ' per la parte in comune (' : ' di spese in comune ('),
     ...percentWithArticle(balance.share),
     prose('), '),
     figure(euro(balance.personalSpending)),
@@ -502,10 +553,10 @@ export function describeMemberBalance(balance: MemberBalance): Narrative {
  */
 export function describeMemberCalendar(balance: MemberBalance): Narrative | null {
   if (balance.remaining === null || balance.remainingBooked === null) return null;
-  if (balance.remaining === balance.remainingBooked) return null;
-  const short = balance.remaining < 0;
+  if (printsZero(balance.remaining - balance.remainingBooked)) return null;
+  const short = isShort(balance.remaining);
   return [
-    prose('Con le spese ancora in calendario '),
+    prose(`Con ${calendarSubject([balance])} ancora in calendario `),
     prose(short ? 'mancano ' : 'restano '),
     signed(euro(balance.remaining), short ? 'negative' : 'positive'),
     prose('.'),

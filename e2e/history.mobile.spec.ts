@@ -88,6 +88,8 @@ test.describe('the app note on a month, at 390px', () => {
     const evoluzione = page.getByRole('region', { name: 'Evoluzione del patrimonio' });
     await expect(evoluzione.getByText("nota dell'AI")).toBeVisible({ timeout: 60_000 });
     await expect(evoluzione.getByText('con nota')).toBeVisible();
+    // The curve is on demand: the legend can be there before it, and the read below does not retry.
+    await expect(evoluzione.locator('circle[data-month-note-ring]').first()).toBeAttached({ timeout: 30_000 });
     await atRest(page);
 
     // Every ring is painted first, then the user's dots: a ring of the next month must not cover a dot.

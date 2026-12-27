@@ -89,6 +89,7 @@ import {
   describeSplitClosedAnswers,
   describeSplitScope,
   formatBookedResidual,
+  movesPool,
 } from '@/lib/utils/expenseSplitNarrative';
 import { RowAnswers } from '@/components/ui/row-answers';
 import type { Expense } from '@/types/expenses';
@@ -264,7 +265,7 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
             {summary.common.rowCount === 0 ? (
               <EmptyState
                 className="mt-3"
-                message="Nessuna spesa in comune in questo periodo: ogni voce registrata è intestata a una persona."
+                message={`Nessuna spesa in comune in questo periodo${summary.common.incomeRowCount === 0 ? ': ogni voce registrata è intestata a una persona' : ''}.`}
               />
             ) : (
               <p className="mt-3 font-mono text-[32px] leading-none tracking-tight desktop:text-[40px]">
@@ -274,12 +275,15 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
             {/* What the income left «in comune» took off the pool, and what the shares actually
                 divide (owner's decision, 2026-09-27): the hero stays the spending, the arithmetic
                 sits under it. Absent when no income was left in comune — then the hero IS the
-                pool. The «−» is U+2212, the sign the KPI trio prints (DESIGN.md → The Comma Rule). */}
-            {summary.common.rowCount > 0 && summary.common.income > 0 && (
+                pool. An income below zero adds to it («+»), also with no spending beside it. The «−» is U+2212, the sign the KPI trio prints (DESIGN.md → The Comma Rule). */}
+            {movesPool(summary.common) && (summary.common.rowCount > 0 || summary.common.income < 0) && (
               <dl className="mt-3 flex flex-col divide-y divide-border" aria-label="Entrate in comune e quota da dividere">
-                <PoolRow label="Entrate in comune" value={`−${cachedFormatCurrencyEUR(summary.common.income, true)}`} />
+                <PoolRow
+                  label={summary.common.income < 0 ? 'Entrate in comune sotto zero' : 'Entrate in comune'}
+                  value={`${summary.common.income < 0 ? '+' : '−'}${cachedFormatCurrencyEUR(Math.abs(summary.common.income), true)}`}
+                />
                 <PoolRow label="Da dividere" value={cachedFormatCurrencyEUR(summary.common.toSplit, true)} />
-                {summary.common.surplus > 0 && (
+                {movesPool({ income: summary.common.surplus }) && (
                   <PoolRow label="Avanzano" value={cachedFormatCurrencyEUR(summary.common.surplus, true)} />
                 )}
               </dl>
@@ -343,7 +347,7 @@ export function ExpenseSplitTab({ familyMembers, availableYears, active }: Expen
                 <Tile
                   eyebrow={balance.member.name}
                   ariaLabel={`Quanto resta a ${balance.member.name}`}
-                  reading={describeMemberBalance(balance)}
+                  reading={describeMemberBalance(balance, summary.common)}
                   collapse={sections.collapse(sectionId)}
                   asideWhenClosed={SPLIT_CLOSED_ASIDES.member}
                 >

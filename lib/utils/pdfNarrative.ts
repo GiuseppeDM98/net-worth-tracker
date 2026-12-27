@@ -15,7 +15,7 @@
 
 import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage, withTypographicMinus } from '@/lib/utils/formatters';
 import { ofThePercent } from '@/lib/utils/patrimonioNarrative';
-import { meaningfulSavingsRate } from '@/lib/utils/savingsRate';
+import { hasNoFlow, isIncomeBelowZero, meaningfulSavingsRate } from '@/lib/utils/savingsRate';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 import type {
@@ -310,8 +310,11 @@ export function describeNetSavingsNote(income: number, spending: number): string
  * names that floor is the one thing standing between the reader and a wrong conclusion.
  */
 export function describeCashflowSection(data: CashflowData): Narrative {
-  if (data.totalIncome <= 0 && data.totalExpenses <= 0) {
+  if (hasNoFlow(data.totalIncome, data.totalExpenses)) {
     return [prose('Nessun movimento di cassa è registrato in questa finestra.')];
+  }
+  if (isIncomeBelowZero(data.totalIncome)) {
+    return [prose('Le entrate sono sotto zero, '), signedEuro(data.totalIncome), prose('; con '), euro(data.totalExpenses), prose(' di spese il periodo chiude a '), signedEuro(data.netCashflow), prose('.')];
   }
   if (data.totalIncome <= 0) {
     return [prose('Sono uscite '), euro(data.totalExpenses), prose(', senza entrate registrate.')];

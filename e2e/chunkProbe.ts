@@ -47,6 +47,10 @@ export const CHUNK_SIGNATURES = {
   /** Impostazioni's non-default tabs, on demand since 2026-12 (components/settings/tabs/lazySettingsTabs.tsx). */
   settingsSpeseTab: { text: 'Errore durante la riassegnazione delle spese', module: 'components/settings/tabs/SpeseTab.tsx' },
   settingsGeneraleTab: { text: 'Email inviata ai destinatari.', module: 'components/settings/tabs/GeneraleTab.tsx' },
+  /** A tab of FIRE, on demand with its charts. */
+  monteCarloTab: { text: 'Parametri degli scenari salvati', module: 'components/fire-simulations/MonteCarloTab.tsx' },
+  /** Storico's first chart, on demand since 2026-12-26 (components/history/lazyHistoryPlots.tsx). */
+  evoluzionePlot: { text: 'evoluzione-note-dot', module: 'components/history/tiles/EvoluzionePlot.tsx' },
   /** Dialogs on demand since 2026-12: one per page is enough to prove the page's module. */
   hallOfFameNoteDialog: { text: 'Premi di nuovo per eliminare la nota', module: 'components/hall-of-fame/HallOfFameNoteDialog.tsx' },
   pdfExportDialog: { text: 'Scegli almeno una sezione', module: 'components/pdf/PDFExportDialog.tsx' },
@@ -69,6 +73,8 @@ export const SERIES_DELETE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.seriesDeleteDialo
 export const LINK_SERIES_DIALOG_SIGNATURE = CHUNK_SIGNATURES.linkSeriesDialog.text;
 export const SETTINGS_SPESE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsSpeseTab.text;
 export const SETTINGS_GENERALE_TAB_SIGNATURE = CHUNK_SIGNATURES.settingsGeneraleTab.text;
+export const MONTE_CARLO_TAB_SIGNATURE = CHUNK_SIGNATURES.monteCarloTab.text;
+export const EVOLUZIONE_PLOT_SIGNATURE = CHUNK_SIGNATURES.evoluzionePlot.text;
 export const HALL_OF_FAME_NOTE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.hallOfFameNoteDialog.text;
 export const PDF_EXPORT_DIALOG_SIGNATURE = CHUNK_SIGNATURES.pdfExportDialog.text;
 export const SNAPSHOT_SEARCH_DIALOG_SIGNATURE = CHUNK_SIGNATURES.snapshotSearchDialog.text;
@@ -122,7 +128,7 @@ export async function holdChunks(page: Page, signature: string | readonly string
     release = resolve;
   });
   await page.route(CHUNK_URL, async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 2 });
     const body = await response.text();
     if ([signature].flat().some((text) => body.includes(text))) {
       held++;

@@ -2,7 +2,7 @@
 
 import type { Narrative } from '@/lib/utils/narrative';
 import type { MonthFlow, SavingsHistory } from '@/lib/utils/tracciamentoSummary';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { SAVINGS_RATE_FLOOR } from '@/lib/utils/savingsRate';
 import { describeSavingsBar } from '@/lib/utils/cashflowNarrative';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
@@ -125,7 +125,7 @@ function SavingsRateBars({ history, highlightKey }: { history: SavingsHistory; h
               {textOf(hovered)}
             </span>
             <span className="font-mono tabular-nums text-muted-foreground">
-              entrate {cachedFormatCurrencyEUR(hovered.income, true)} · spese {cachedFormatCurrencyEUR(hovered.expenses, true)}
+              entrate {formatEuroMinus(hovered.income)} · spese {cachedFormatCurrencyEUR(hovered.expenses, true)}
             </span>
           </ChartHoverTip>
         )}

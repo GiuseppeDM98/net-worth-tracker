@@ -59,6 +59,15 @@ export interface CompositionBand {
 }
 
 /**
+ * A band with no palette slot is the unattributed remainder, which must read as absence rather
+ * than as one more holding — hence a neutral fill instead of the next hue in the ramp.
+ */
+export function resolveBandColor(band: CompositionBand, chartColors: string[]): string {
+  if (band.colorIndex === null) return 'var(--muted-foreground)';
+  return chartColors[band.colorIndex] ?? `var(--chart-${(band.colorIndex % 5) + 1})`;
+}
+
+/**
  * One month. `share_<bandKey>` holds the plotted percentage and `value_<bandKey>` the euro
  * figure; both live flat on the row because Recharts resolves `dataKey` against the row object
  * and hands the WHOLE row to the tooltip, which is how one hover can show both units.
@@ -347,4 +356,3 @@ export function buildChartAriaLabel(cut: CompositionCut, series: CompositionSeri
     .join(', ');
   return `Grafico ad aree impilate: composizione del patrimonio ${subject}, ${span}. Nell'ultimo mese: ${composition}.`;
 }
-

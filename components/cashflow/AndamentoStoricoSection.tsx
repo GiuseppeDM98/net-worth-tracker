@@ -23,6 +23,7 @@ import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { type Expense } from '@/types/expenses';
 import { Tile } from '@/components/ui/tile';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import { AsideToggle } from '@/components/cashflow/analisi/AsideToggle';
 import {
@@ -44,9 +45,9 @@ const FLOW_CHART_HEIGHT = 280;
  * height, because B and C change theirs with the width.
  */
 const chartSlotPlaceholder = <Skeleton className="h-full w-full" />;
-const FlowComposedChart = lazyComponent(() => import('@/components/cashflow/AndamentoStoricoCharts').then((m) => m.FlowComposedChart));
-const CategoryLinesChart = lazyComponent(() => import('@/components/cashflow/AndamentoStoricoCharts').then((m) => m.CategoryLinesChart));
-const TypeCompositionChart = lazyComponent(() => import('@/components/cashflow/AndamentoStoricoCharts').then((m) => m.TypeCompositionChart));
+const FlowComposedChart = lazyComponent(() => import('@/components/cashflow/AndamentoStoricoCharts').then((m) => m.FlowComposedChart), ChartFailure);
+const CategoryLinesChart = lazyComponent(() => import('@/components/cashflow/AndamentoStoricoCharts').then((m) => m.CategoryLinesChart), ChartFailure);
+const TypeCompositionChart = lazyComponent(() => import('@/components/cashflow/AndamentoStoricoCharts').then((m) => m.TypeCompositionChart), ChartFailure);
 export const ANDAMENTO_LAZY_CHARTS = [FlowComposedChart, CategoryLinesChart, TypeCompositionChart];
 
 type CategoryChartType = 'expenses' | 'income';

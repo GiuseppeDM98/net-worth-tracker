@@ -354,12 +354,12 @@ describe('the boxes inside a tile or a modal are frames', () => {
   });
 
   const TOOLTIP_FILES = [
-    'components/history/tiles/ComposizioneTile.tsx',
-    'components/history/tiles/EvoluzioneTile.tsx',
-    'components/history/tiles/ValoreStrumentoTile.tsx',
-    'components/history/StoricoDettaglio.tsx',
+    'components/history/tiles/ComposizionePlot.tsx',
+    'components/history/tiles/EvoluzionePlot.tsx',
+    'components/history/tiles/ValoreStrumentoPlot.tsx',
+    'components/history/StoricoDettaglioBody.tsx',
     'components/dashboard/LaborMetricsChart.tsx',
-    'components/fire-simulations/FireDettaglio.tsx',
+    'components/fire-simulations/FireDettaglioBody.tsx',
     'components/performance/RollingLineChart.tsx',
     'components/cashflow/AndamentoStoricoCharts.tsx',
     'components/cashflow/ConfrontoAnnualeCharts.tsx',

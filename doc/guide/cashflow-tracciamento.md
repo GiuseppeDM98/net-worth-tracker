@@ -125,7 +125,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   one page only.
 - **Month windows are anchored** (`resolveAnchorMonth`): a month on itself, a year on today's month when current (the
   future is not data) and on December when past, a custom range on the month of its last day. The hero's bars take
-  the trailing 6 (a year takes its own months from January), the savings history the trailing 12; both series are
+  the trailing 6 (a year takes its own months from January), a month whose income is below zero (a bond's rateo paid) under
+  the baseline in `--destructive` (2026-12-27, `buildBarScale`; the legend reads «Entrate (rosso se sotto zero)» only then), the savings history the trailing 12; both series are
   gap-free and bucketed by `getItalyYear`/`getItalyMonth`, while the period slice uses `periodToRange` (local time) —
   the same split `cashflowTimeSeries.ts` already lives with. **The running month is drawn but never ranked**
   (`summarizeSavingsHistory(months, now)` → `ongoing`/`closedCount`): its salary is in and its spending is not, so it
@@ -136,7 +137,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   it to −16.567%); best and worst rank only the months whose reading is a rate (`rankedCount`, the guard of the
   reading and of «Mese per mese»); a month below the floor, or spending without income, is a deficit month and a bar
   from 0 to −100% in full `--destructive` — the floor then sits on the plot's bottom edge, so one such month never
-  flattens the others; its title, label and tip say «Gen: spese oltre le entrate, −497 €» (`describeSavingsBar`).
+  flattens the others; its title, label and tip say «Gen: spese oltre le entrate, −497 €» (`describeSavingsBar`; «entrate sotto zero, −1310 €» with an income below zero).
   A month after today's (`futureMonths`) draws no bar and is not judged. The period trio's caption prints «— ·
   0,01×» below the floor and «−30,0%» with the typographic minus above it; `settleTotals` returns `savingsRate: null`
   below the floor. Pinned by `__tests__/{tracciamentoSummary,cashflowNarrative,savingsRate}.test.ts` and
@@ -145,7 +146,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `to` is today or later) and the headline conjugates on it («sta andando bene» / «è andato bene», «tiene» / «ha
   tenuto»); the article before the savings rate follows the figure AS PRINTED (`articleForPercent(rate, 0)`, now
   exported from `patrimonioNarrative.ts` with `ofThePercent`). Tones: ≥ 20% positive, 0–20 neutral, a deficit or
-  spending without income negative, no movement neutral.
+  spending without income negative, no movement neutral. **An income below zero is not «nessuna entrata»** (owner,
+  2026-12-27): with a bond's accrued interest and no salary the headline is «A dicembre le entrate sono sotto zero.», the
+  sentence «le entrate fanno −510 €, le spese 800 €», the trio and the strip print −510 € in the loss colour, and
+  «Entrate per categoria» says the figure (`describeNoIncomeCategory`) where it has no category to rank.
 - *Risparmio* (€) and *Rapporto* (`income/expenses`, printed «1,67×» through `formatNumber`) encode the same
   relationship in different units and are kept together **on purpose** — do not "deduplicate".
 - **The detail names the account a row moves, and when** (2026-09-19): «Conto · Fenicottero · si muove il 22 settembre»

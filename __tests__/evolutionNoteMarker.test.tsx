@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 
 import { render } from '@testing-library/react';
-import { EvolutionNoteMarker } from '@/components/history/tiles/EvoluzioneTile';
+import { EvolutionNoteMarker } from '@/components/history/tiles/EvoluzionePlot';
 import type { EvolutionPoint } from '@/lib/utils/storicoSummary';
 import type { MonthNoteView } from '@/lib/utils/monthNoteView';
 

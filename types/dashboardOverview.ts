@@ -120,6 +120,9 @@ export interface DashboardOverviewExpenseStats {
   topExpenseCategories: DashboardOverviewCategoryAmount[];
   // Top-5 income categories for the current month, sorted by amount desc.
   topIncomeCategories: DashboardOverviewCategoryAmount[];
+  // Sum of ALL the income categories above zero, the whole `topIncomeCategories` are shares of: the month's
+  // income is lower when a category nets below zero. Absent on a summary written before 2026-12-27.
+  incomeAboveZero?: number;
 }
 
 export interface DashboardOverviewPayload {

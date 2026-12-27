@@ -22,8 +22,8 @@ import type { SpendingAnomaly } from '@/lib/utils/cashflowComposition';
 import type { ExpenseType } from '@/types/expenses';
 import { summarizeSpendingRoleShares, type FlowAbsence, type SpendingRoleShares, type SpendingRolesSummary } from '@/lib/utils/spendingRoles';
 import type { AnalisiPeriod, CategoryChanges, CategoryMover, FlowSummary, MonthRef, SpendingPoint, SpendingType, TopExpenses, TypeFlowBreakdown } from '@/lib/utils/analisiSummary';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import type { SavingsReading } from '@/lib/utils/savingsRate';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
+import { hasNoFlow, isDeficitOfIncome, isIncomeBelowZero, type SavingsReading } from '@/lib/utils/savingsRate';
 import { formatPercentage } from '@/lib/services/chartService';
 import { articleForPercent, monthWithPrepositionA, ofThePercent } from '@/lib/utils/patrimonioNarrative';
 import { baselineAfter, describeCategoryShare, describeCategoryShareAnswer, printedDelta, scheduledScope, scheduledSentence } from '@/lib/utils/cashflowNarrative';
@@ -252,7 +252,8 @@ function resolveHeadline(subject: AnalisiSubject, input: AnalisiVerdictInput): {
   const { totals } = input;
   // A month not lived yet has no verdict: what it holds is the calendar, not spending.
   if (subject.future) return { headline: `${capitalise(subject.inPeriod.replace(/^ad? /, ''))} non è ancora iniziato.`, tone: 'neutral' };
-  if (totals.income <= 0 && totals.expenses <= 0) return { headline: `Nessun movimento ${subject.inPeriod}.`, tone: 'neutral' };
+  if (hasNoFlow(totals.income, totals.expenses)) return { headline: `Nessun movimento ${subject.inPeriod}.`, tone: 'neutral' };
+  if (totals.expenses <= 0 && isIncomeBelowZero(totals.income)) return { headline: `${capitalise(subject.inPeriod)} le entrate sono sotto zero.`, tone: 'negative' };
   if (totals.expenses <= 0) return { headline: `Nessuna spesa ${subject.inPeriod}.`, tone: 'neutral' };
 
   const pacing = resolveSpendingPacing(input.pacing);
@@ -305,7 +306,7 @@ export function buildAnalisiVerdict(input: AnalisiVerdictInput): PageVerdictMode
     return { headline, tone, sentence };
   }
 
-  if (totals.income <= 0 && totals.expenses <= 0) {
+  if (hasNoFlow(totals.income, totals.expenses)) {
     const sentence: Narrative =
       totals.transferCount > 0
         ? [prose(`Solo ${totals.transferCount} ${pluralize(totals.transferCount, 'trasferimento', 'trasferimenti')} tra i tuoi conti.`)]
@@ -313,7 +314,7 @@ export function buildAnalisiVerdict(input: AnalisiVerdictInput): PageVerdictMode
     return { headline, tone, sentence };
   }
   if (totals.expenses <= 0) {
-    const noSpending: Narrative = [prose(`${subject.subject} nessuna spesa: entrate `), figure(euro(totals.income)), prose('.')];
+    const noSpending: Narrative = [prose(`${subject.subject} nessuna spesa: entrate `), figure(formatEuroMinus(totals.income)), prose('.')];
     return { headline, tone, sentence: noSpending, staysWhole: true };
   }
 
@@ -573,6 +574,7 @@ export function describeChangesAnomalies(anomalies: SpendingAnomaly[], month: Mo
 export function describePeriodoSavings(reading: SavingsReading): Narrative | null {
   if (reading.kind === 'none') return null;
   if (reading.kind === 'no-income') return [prose('Nessuna entrata: '), figure(euro(reading.spending)), prose(' di spese coperti dal patrimonio.')];
+  if (reading.kind === 'deficit' && isDeficitOfIncome(reading)) return [prose('Le entrate sono sotto zero: il periodo chiude a '), figure(formatEuroMinus(-reading.deficit)), prose('.')];
   if (reading.kind === 'deficit') return [prose('Le spese superano le entrate di '), figure(euro(reading.deficit)), prose('.')];
   const rounded = Math.round(reading.rate);
   if (rounded === 0) return [prose('Entrate e spese si pareggiano.')];
@@ -595,6 +597,9 @@ export function describeShare(percentage: number): Narrative {
 export function describeShareCompact(percentage: number): string {
   return percentage === 0 ? `<${formatPercentage(1, 0)}` : formatPercentage(percentage, 0);
 }
+
+/** How a flow without a positive income opens: none at all, or one below zero. */
+const noIncomeLead = (income: number): string => (isIncomeBelowZero(income) ? 'Le entrate sono sotto zero; ' : 'Nessuna entrata: ');
 
 /** «necessarie» is an adjective, «debiti» a noun: the single-type clause needs the adjectival form. */
 const SPENDING_TYPE_ADJECTIVES: Record<SpendingType, string> = { fixed: 'necessarie', variable: 'non necessarie', debt: 'di debito' };
@@ -626,7 +631,7 @@ export function describeFlow(flow: FlowSummary, reading: SavingsReading): Narrat
 
   if (flow.incomeTotal <= 0) {
     return [
-      prose('Nessuna entrata: '),
+      prose(noIncomeLead(flow.incomeTotal)),
       figure(euro(flow.expensesTotal)),
       prose(` di spese in ${flow.categoryCount} ${pluralize(flow.categoryCount, 'categoria', 'categorie')}.`),
       ...typeClause(),
@@ -693,7 +698,7 @@ export function describeSpendingRolesFlow(summary: SpendingRolesSummary): Narrat
 
   let lead: Narrative;
   if (roleShares.noIncome) {
-    lead = [prose('Nessuna entrata: '), figure(euro(summary.spending)), prose(' di spese tutti coperti dal patrimonio, ')];
+    lead = [prose(noIncomeLead(summary.income)), figure(euro(summary.spending)), prose(' di spese tutti coperti dal patrimonio, ')];
   } else if (roleShares.deficit > 0) {
     lead = [
       prose('Le spese superano le entrate di '),
@@ -713,7 +718,7 @@ export function describeSpendingRolesFlow(summary: SpendingRolesSummary): Narrat
 // sentences, so they live here like every other Analisi word.
 
 /** « Nessuna entrata: tutto è coperto dal patrimonio.» — the no-income tail of both captions. */
-const NO_INCOME_TAIL: Narrative = [prose(' Nessuna entrata: tutto è coperto dal patrimonio.')];
+const noIncomeTail = (income: number): Narrative => [prose(` ${noIncomeLead(income)}tutto è coperto dal patrimonio.`)];
 
 /**
  * « Oltre la linea delle entrate: 400 € dal patrimonio.» — the deficit tail, beside the red line;
@@ -746,7 +751,7 @@ export function describeSpendingRolesBar(roleShares: SpendingRoleShares, printed
   const narrative: Narrative = printed.has(euro(roleShares.base))
     ? [prose('Quote di quanto è uscito; tacche a 50 e 80, il riferimento 50/30/20.')]
     : [prose('Quote di quanto è uscito ('), figure(euro(roleShares.base)), prose('); tacche a 50 e 80, il riferimento 50/30/20.')];
-  if (roleShares.noIncome) return [...narrative, ...NO_INCOME_TAIL];
+  if (roleShares.noIncome) return [...narrative, ...noIncomeTail(roleShares.income)];
   if (roleShares.deficit > 0) return [...narrative, ...deficitTail(roleShares.deficit, printed)];
   return narrative;
 }
@@ -762,7 +767,7 @@ export function describeTypeFlowBar(breakdown: TypeFlowBreakdown, printed: Reado
   const narrative: Narrative = printed.has(euro(breakdown.spending))
     ? [prose('Quote delle spese.')]
     : [prose('Quote delle spese ('), figure(euro(breakdown.spending)), prose(').')];
-  if (breakdown.noIncome) return [...narrative, ...NO_INCOME_TAIL];
+  if (breakdown.noIncome) return [...narrative, ...noIncomeTail(breakdown.income)];
   if (breakdown.deficit > 0) return [...narrative, ...deficitTail(breakdown.deficit, printed)];
   return narrative;
 }
@@ -844,6 +849,10 @@ export interface EntityFocusInput {
 export function describeEntityFocus(input: EntityFocusInput): Narrative {
   const { subject, label, isIncome } = input;
   if (!input.hasHistory) return [prose(`Nessuna transazione registrata per ${label} dal `), figure(String(input.historyStartYear)), prose('.')];
+  // Income only: a bond's rateo paid is a negative row of its category, never «nessuna entrata».
+  if (isIncome && Math.round(input.periodTotal) < 0) {
+    return [prose(`${subject.subject} le entrate da ${label} sono sotto zero: `), figure(formatEuroMinus(input.periodTotal)), prose('.')];
+  }
   if (input.periodTotal <= 0) {
     return [prose(`${isIncome ? 'Nessuna entrata da' : 'Nessuna spesa in'} ${label} ${subject.inPeriod}; la storia sotto copre tutti gli anni.`)];
   }

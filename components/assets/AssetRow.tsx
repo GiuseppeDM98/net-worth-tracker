@@ -32,8 +32,8 @@ import { lazyComponent } from '@/components/ui/lazy-component';
 
 /**
  * The unit-price sparkline, its code a chunk of its own: it is the only path from Patrimonio to
- * recharts, and it is drawn only inside a row someone opened (AGENTS.md § Dynamic Imports — a chart
- * inside something closed by default). `StrumentiTile` preloads it when idle, on a phone only.
+ * recharts, and it is drawn only inside a row someone opened (AGENTS.md § Dynamic Imports and Module
+ * Hygiene — a chart is on demand). `StrumentiTile` preloads it when idle, on a phone only.
  */
 const AssetSparkline = lazyComponent(() => import('@/components/assets/AssetSparkline').then((m) => m.AssetSparkline));
 

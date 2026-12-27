@@ -170,7 +170,7 @@ test.describe('the app note on a month', () => {
     // By CSS: with the dialog open the page is aria-hidden and no role query reaches it.
     const evoluzione = page.locator('section[aria-label="Evoluzione del patrimonio"]');
     const ring = evoluzione.locator(`[data-month-note-ring="${planted.periodKey}"]`);
-    await expect(ring).toHaveCount(1);
+    await expect(ring).toHaveCount(1, { timeout: 30_000 }); // the curve's code is on demand
     await expect(ring).toHaveAttribute('stroke', 'var(--ai-accent)');
     await expect(evoluzione.getByText("nota dell'AI")).toBeVisible();
 

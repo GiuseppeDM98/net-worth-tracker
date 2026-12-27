@@ -62,6 +62,16 @@ export const RETRY_LABEL = 'Riprova';
 /** The action of a failure with nothing to retry: the installed app's window has no reload button. */
 export const RELOAD_LABEL = 'Ricarica';
 
+/** The same action while it runs. */
+export const RETRYING_LABEL = 'Riprovo…';
+
+/** Code that did not download — a chart's, or a whole «Dettaglio»'s: the figures around it were read. */
+export const CHUNK_FAILURE_MESSAGE = {
+  chart: 'Il grafico non si è scaricato.',
+  section: 'Questa parte della pagina non si è scaricata.',
+} as const;
+export const CHUNK_FAILURE_HINT = 'Se «Riprova» non basta, ricarica la pagina.';
+
 export interface ReadFailureInput {
   /**
    * What could not be read, as the tile's eyebrow names it («Classi», «Rendimento»). Absent on

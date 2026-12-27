@@ -281,7 +281,8 @@ run, in order:
    init script that stores next-themes' key `theme` as the mode; the account's `colorTheme` is removed (Default).
    Every shot: `goto`, the tab, the step, the tile scrolled to the top under the header, then **rest** — the
    fonts in, no skeleton, no running animation, six quiet frames over at least 150 ms (the conditions of `e2e/atRest.ts`, copied as a
-   function of the script) — then the capture.
+   function of the script; a chart on demand is an empty box and no skeleton until its code lands, so a tile that draws one
+   also waits for its `svg.recharts-surface`) — then the capture.
 5. **The showcase**: for each costume theme, `userPreferences/showcase-user.colorTheme` written with the Admin
    SDK and the `color-theme` key stored by the init script (the account's value wins once signed in:
    `e2e/themeEgeo.ts:5-8`); the costume's module and faces awaited (`document.fonts.ready`, the costume's piece

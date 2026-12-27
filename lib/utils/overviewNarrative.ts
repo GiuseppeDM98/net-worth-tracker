@@ -14,7 +14,7 @@
  */
 
 import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
-import { readSavings, type SavingsReading } from '@/lib/utils/savingsRate';
+import { isDeficitOfIncome, readSavings, type SavingsReading } from '@/lib/utils/savingsRate';
 import { projectMonthEndWithScheduled } from '@/lib/utils/spendingProjection';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { articleForPercent, atThePercent } from '@/lib/utils/patrimonioNarrative';
@@ -246,7 +246,8 @@ function resolveHeadline(input: OverviewVerdictInput): ResolvedHeadline {
       return { headline: taxedGrowthHeadline(month, taxedGrowth, input.sales), tone: 'warning', taxIsTheStory: true };
     }
     if (spendingExceedsIncome(input)) {
-      return { headline: `${month} cresce, ma le spese superano le entrate.`, tone: 'warning', taxIsTheStory: false };
+      const why = input.cashflow && isDeficitOfIncome(input.cashflow.monthReading) ? 'le entrate sono sotto zero' : 'le spese superano le entrate';
+      return { headline: `${month} cresce, ma ${why}.`, tone: 'warning', taxIsTheStory: false };
     }
     return { headline: `${month} sta andando bene.`, tone: 'positive', taxIsTheStory: false };
   }
@@ -314,7 +315,7 @@ function describeSavedSoFar(rate: number | null, cashflow: LivedCashflow | null 
     const lead: Narrative =
       reading.kind === 'no-income'
         ? [prose(' Nessuna entrata finora, '), figure(cachedFormatCurrencyEUR(reading.spending, true)), prose(' di spese')]
-        : [prose(' Finora hai messo da parte '), figure(formatEuroMinus(-reading.deficit)), prose(': le spese superano le entrate')];
+        : [prose(' Finora hai messo da parte '), figure(formatEuroMinus(-reading.deficit)), prose(isDeficitOfIncome(reading) ? ': le entrate sono sotto zero' : ': le spese superano le entrate')];
     return [...lead, ...describeCalendarClosing(cashflow)];
   }
   if (rate === null) return [];
@@ -333,9 +334,9 @@ function describeSavedSoFar(rate: number | null, cashflow: LivedCashflow | null 
  */
 function describeCalendarClosing(cashflow: LivedCashflow): Narrative {
   const expenses = cashflow.scheduledExpenses >= 1 ? cashflow.scheduledExpenses : 0;
-  const income = cashflow.scheduledIncome >= 1 ? cashflow.scheduledIncome : 0;
+  const income = Math.abs(cashflow.scheduledIncome) >= 1 ? cashflow.scheduledIncome : 0;
   if (!expenses && !income) return [];
-  const euro = (value: number) => figure(cachedFormatCurrencyEUR(value, true));
+  const euro = (value: number) => figure(formatEuroMinus(value));
   const parts: Narrative =
     income && expenses
       ? [euro(income), prose(' di entrate, '), euro(expenses), prose(' di spese')]
@@ -360,8 +361,8 @@ function describeCalendarClosing(cashflow: LivedCashflow): Narrative {
 function describeCalendarAside(cashflow: LivedCashflow | null | undefined): Narrative {
   if (!cashflow) return [];
   const expenses = cashflow.scheduledExpenses >= 1 ? cashflow.scheduledExpenses : 0;
-  const income = cashflow.scheduledIncome >= 1 ? cashflow.scheduledIncome : 0;
-  const euro = (value: number) => figure(cachedFormatCurrencyEUR(value, true));
+  const income = Math.abs(cashflow.scheduledIncome) >= 1 ? cashflow.scheduledIncome : 0;
+  const euro = (value: number) => figure(formatEuroMinus(value));
   if (expenses && income) {
     return [prose(' (in calendario altri '), euro(expenses), prose(' di spese e '), euro(income), prose(' di entrate)')];
   }
@@ -535,8 +536,8 @@ const SCHEDULED_CAPTION_MIN_EUR = 1;
  * amount is INSIDE the figure above it. `null` under one euro: no caption, never «0 €».
  */
 export function describeScheduledCaption(amount: number, daysInMonth: number): Narrative | null {
-  if (amount < SCHEDULED_CAPTION_MIN_EUR) return null;
-  return [prose('di cui '), figure(cachedFormatCurrencyEUR(amount, true)), prose(` già in calendario, entro il ${daysInMonth}`)];
+  if (Math.abs(amount) < SCHEDULED_CAPTION_MIN_EUR) return null;
+  return [prose('di cui '), figure(formatEuroMinus(amount)), prose(` già in calendario, entro il ${daysInMonth}`)];
 }
 
 /**
@@ -547,7 +548,7 @@ export function describeScheduledCaption(amount: number, daysInMonth: number): N
 export function describeScheduledNetCaption(scheduledExpenses: number, scheduledIncome: number, daysInMonth: number): Narrative | null {
   const parts: Narrative[] = [];
   if (scheduledExpenses >= SCHEDULED_CAPTION_MIN_EUR) parts.push([figure(cachedFormatCurrencyEUR(scheduledExpenses, true)), prose(' di spese')]);
-  if (scheduledIncome >= SCHEDULED_CAPTION_MIN_EUR) parts.push([figure(cachedFormatCurrencyEUR(scheduledIncome, true)), prose(' di entrate')]);
+  if (Math.abs(scheduledIncome) >= SCHEDULED_CAPTION_MIN_EUR) parts.push([figure(formatEuroMinus(scheduledIncome)), prose(' di entrate')]);
   if (parts.length === 0) return null;
   const narrative: Narrative = [prose('di cui ')];
   parts.forEach((part, index) => {
@@ -605,6 +606,7 @@ export function describeCashflow(
   currentMonth: number,
 ): Narrative | null {
   if (reading.kind === 'none' || reading.kind === 'no-income') return null;
+  if (isDeficitOfIncome(reading)) return [prose('Le entrate sono sotto zero.')];
   if (reading.kind === 'deficit' || reading.rate < 0) return [prose('Speso più di quanto è entrato.')];
 
   const narrative: Narrative = [prose(`Messo da parte ${savedArticle(reading.rate)}`), figure(`${Math.round(reading.rate)}%`)];

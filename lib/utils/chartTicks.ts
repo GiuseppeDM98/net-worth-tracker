@@ -1,5 +1,5 @@
 /**
- * The labels of a chart's axis. A module of its own: `formatters.ts` is loaded by the public landing,
+ * The labels of a chart's axis, and the range of an axis that carries bars. A module of its own: `formatters.ts` is loaded by the public landing,
  * which draws no axis (2026-12-24).
  */
 
@@ -27,4 +27,14 @@ export function formatCurrencyTick(value: number): string {
   if (magnitude >= 1_000 && isExactAt(1_000)) return `${formatTickNumber(value / 1_000)}k\u00A0€`;
   if (magnitude >= 1_000_000) return `${formatTickNumber(value / 1_000)}k\u00A0€`;
   return `${formatTickNumber(value)}\u00A0€`;
+}
+
+/**
+ * The range of an axis that carries bars: zero is always on it, since a bar's length is read from there.
+ * Recharts' default, `[0, 'auto']`, is that range until every value is below zero: the top then follows
+ * the highest value, and a bar can start from nowhere (one falling year of −12.000 € was drawn between
+ * −11.998 and −12.002).
+ */
+export function barAxisDomain(values: readonly number[]): [0, 'auto'] | ['auto', 0] {
+  return values.length > 0 && values.every((value) => value < 0) ? ['auto', 0] : [0, 'auto'];
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
+import { buildBarScale } from '@/lib/utils/barScale';
 import { cn } from '@/lib/utils';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
 
@@ -30,7 +31,7 @@ const VIEW_W = 600;
 const VIEW_H = 180;
 /** Share of a slot the bar takes; the rest is the gap between bars. */
 const BAR_SHARE = 0.62;
-/** Head-room above the tallest bar, in viewBox units, so an outline is never clipped. */
+/** Room beyond the tallest and the lowest bar, in viewBox units, so an outline is never clipped. */
 const HEAD_ROOM = 6;
 
 /**
@@ -41,7 +42,8 @@ const HEAD_ROOM = 6;
  * One component serves both the hero's monthly bars and the Per anno tile's yearly ones — two
  * windows of the same quantity, and a second implementation would drift.
  *
- * Colour is `--chart-2`, the slot the rest of the app already uses for income. A window still
+ * Colour is `--chart-2`, the slot the rest of the app already uses for income; a window below zero (the
+ * rateos paid outweigh the coupons) is `--destructive`, under the baseline. A window still
  * running is drawn at reduced opacity and outlined: it is real data, but it is not yet
  * comparable with the closed ones the reading ranks.
  */
@@ -53,15 +55,16 @@ export function NetIncomeBars({
   minHeight = 150,
   className,
 }: NetIncomeBarsProps) {
-  const max = Math.max(...points.map((p) => p.value), reference ?? 0, 1);
+  const { zeroY, yOf, barOf } = buildBarScale([...points.map((p) => p.value), reference ?? 0], VIEW_H, HEAD_ROOM);
+  // Half a unit up on the bottom edge, or the viewBox would cut the line in two.
+  const baseline = Math.min(zeroY, VIEW_H - 0.5);
   const slot = VIEW_W / points.length;
   const barWidth = slot * BAR_SHARE;
-  const heightOf = (value: number) => (value / max) * (VIEW_H - HEAD_ROOM);
 
   const hover = useChartHover(points.length, 'slot');
   const hovered = hover.index !== null ? points[hover.index] : null;
 
-  const label = points.map((p) => `${p.caption}: ${cachedFormatCurrencyEUR(p.value, true)}`).join('; ');
+  const label = points.map((p) => `${p.caption}: ${formatEuroMinus(p.value)}`).join('; ');
 
   return (
     <div className={cn('flex flex-col', className)}>
@@ -73,22 +76,22 @@ export function NetIncomeBars({
           role="img"
           aria-label={`${ariaLabel} ${label}.`}
         >
-          <line x1={0} y1={VIEW_H - 0.5} x2={VIEW_W} y2={VIEW_H - 0.5} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
+          <line x1={0} y1={baseline} x2={VIEW_W} y2={baseline} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
           {hover.index !== null && (
             <rect x={hover.index * slot} y={0} width={slot} height={VIEW_H} fill="var(--foreground)" opacity={0.06} />
           )}
           {points.map((point, i) => {
-            const height = heightOf(point.value);
+            const { y, height } = barOf(point.value);
             const outlined = point.key === highlightKey || point.ongoing === true;
             return (
               <g key={point.key}>
-                <title>{`${point.caption}: ${cachedFormatCurrencyEUR(point.value, true)}`}</title>
+                <title>{`${point.caption}: ${formatEuroMinus(point.value)}`}</title>
                 <rect
                   x={i * slot + (slot - barWidth) / 2}
-                  y={VIEW_H - height}
+                  y={y}
                   width={barWidth}
                   height={height}
-                  fill="var(--chart-2)"
+                  fill={point.value < 0 ? 'var(--destructive)' : 'var(--chart-2)'}
                   fillOpacity={point.ongoing ? 0.55 : 1}
                   stroke={outlined ? 'var(--foreground)' : 'none'}
                   vectorEffect="non-scaling-stroke"
@@ -98,12 +101,12 @@ export function NetIncomeBars({
           })}
           {/* The dashed reference carries no label: the reading above the chart says what it is,
               and a label on the plot would paint over whichever bar stands at the edge. */}
-          {reference !== null && reference > 0 && (
+          {reference !== null && reference !== 0 && (
             <line
               x1={0}
-              y1={VIEW_H - heightOf(reference)}
+              y1={yOf(reference)}
               x2={VIEW_W}
-              y2={VIEW_H - heightOf(reference)}
+              y2={yOf(reference)}
               stroke="var(--foreground)"
               strokeOpacity={0.6}
               strokeDasharray="4 4"
@@ -114,7 +117,7 @@ export function NetIncomeBars({
         {hovered && hover.index !== null && (
           <ChartHoverTip x={(hover.index + 0.5) / points.length} label={hovered.caption}>
             <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-              {cachedFormatCurrencyEUR(hovered.value, true)}
+              {formatEuroMinus(hovered.value)}
             </span>
           </ChartHoverTip>
         )}

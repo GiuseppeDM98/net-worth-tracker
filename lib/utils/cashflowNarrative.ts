@@ -28,7 +28,7 @@ import type {
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { cachedFormatCurrencyEUR, formatEuroMinus, withTypographicMinus } from '@/lib/utils/formatters';
-import type { SavingsReading } from '@/lib/utils/savingsRate';
+import { hasNoFlow, isIncomeBelowZero, type SavingsReading } from '@/lib/utils/savingsRate';
 import { formatNumberIt as formatNumber, formatPercentageIt as formatPercentage } from '@/lib/utils/formatters';
 import { articleForPercent, ofThePercent, pluralArticleFor } from '@/lib/utils/patrimonioNarrative';
 import { getItalyDate, getItalyMonthYear } from '@/lib/utils/dateHelpers';
@@ -48,6 +48,9 @@ const signed = (text: string, sign: 'positive' | 'negative'): NarrativeSegment =
 
 /** A whole euro figure, compact (no decimals) — the verdict and the readings never need cents. */
 const euro = (value: number) => cachedFormatCurrencyEUR(Math.abs(value), true);
+
+/** Whether the calendar holds income to name: some, or a net below zero. */
+const hasScheduledIncome = (scheduled: ScheduledSlice): boolean => scheduled.income > 0 || isIncomeBelowZero(scheduled.income);
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -256,9 +259,9 @@ export function scheduledSentence(scheduled: ScheduledSlice, horizon: string | n
     amounts.push(scheduled.expenses);
     parts.push([figure(euro(scheduled.expenses)), prose(' di spese')]);
   }
-  if (scheduled.income > 0) {
+  if (hasScheduledIncome(scheduled)) {
     amounts.push(scheduled.income);
-    parts.push([figure(euro(scheduled.income)), prose(' di entrate')]);
+    parts.push([figure(formatEuroMinus(scheduled.income)), prose(' di entrate')]);
   }
   if (parts.length === 0) return null;
 
@@ -320,10 +323,16 @@ export const TRACKING_CLOSED_ASIDES = {
   risparmio: 'mese per mese',
 } as const;
 
+/** The income tile without a category to rank: nothing recorded, or income that nets to zero or below. */
+export function describeNoIncomeCategory(income: number, where: string): string {
+  return isIncomeBelowZero(income) ? `Le entrate ${where} fanno ${formatEuroMinus(income)}: nessuna categoria sopra zero.` : `Nessuna entrata registrata ${where}.`;
+}
+
 // The verdict branches on the TOTALS, never on `savingsRate === null`: a null rate is also a deficit
 // beyond the savings floor (`meaningfulSavingsRate`, 2026-11-12), and 3 € in with 500 € out is not
-// «senza entrate».
+// «senza entrate». Nor is an income below zero (`isIncomeBelowZero`): the verdict says it with its figure.
 function resolveTone(totals: PeriodCashflowTotals): VerdictTone {
+  if (isIncomeBelowZero(totals.income)) return 'negative';
   if (totals.income <= 0) return totals.expenses > 0 ? 'negative' : 'neutral';
   if (totals.net < 0) return 'negative';
   return totals.savingsRate !== null && totals.savingsRate >= GOOD_SAVINGS_RATE ? 'positive' : 'neutral';
@@ -332,7 +341,8 @@ function resolveTone(totals: PeriodCashflowTotals): VerdictTone {
 function resolveHeadline(subject: PeriodSubject, totals: PeriodCashflowTotals, settled = false): string {
   const { savingsRate, income, expenses } = totals;
   // Judging the lived part with a calendar still ahead: an empty lived part is «not yet», not «none».
-  if (income <= 0 && expenses <= 0) return settled ? `Nessun movimento ancora ${subject.inPeriod}.` : `Nessuna entrata né spesa ${subject.inPeriod}.`;
+  if (hasNoFlow(income, expenses)) return settled ? `Nessun movimento ancora ${subject.inPeriod}.` : `Nessuna entrata né spesa ${subject.inPeriod}.`;
+  if (isIncomeBelowZero(income)) return `${capitalise(subject.inPeriod)} le entrate sono sotto zero.`;
   if (income <= 0) return `${capitalise(subject.inPeriod)} hai speso senza entrate.`;
   if (totals.net < 0) return `${capitalise(subject.inPeriod)} hai speso più di quanto è entrato.`;
   if (savingsRate === null) return `${subject.subject} ${subject.ongoing ? 'tiene' : 'ha tenuto'}, ma con poco margine.`;
@@ -361,7 +371,9 @@ function expensesDeltaClause(delta: PeriodDelta | null, comparison: string | nul
  */
 function figuresSentence(opening: string, subject: PeriodSubject, totals: PeriodCashflowTotals, delta: PeriodDelta | null, comparison: string | null): Narrative {
   const sentence: Narrative = [];
-  if (totals.income <= 0) {
+  if (isIncomeBelowZero(totals.income)) {
+    sentence.push(prose(`${opening} le entrate fanno `), signed(formatEuroMinus(totals.income), 'negative'), prose(', le spese '), figure(euro(totals.expenses)));
+  } else if (totals.income <= 0) {
     sentence.push(prose(`${opening} nessuna entrata: spese `), figure(euro(totals.expenses)));
   } else {
     if (totals.net < 0 || totals.savingsRate === null) {
@@ -407,8 +419,8 @@ function calendarSentence(period: Period, now: Date, totals: PeriodCashflowTotal
   const horizon = describeScheduledHorizon(period, now);
   const sides: Narrative[] = [];
   if (scheduled.expenses > 0) sides.push([figure(euro(scheduled.expenses)), prose(' di spese')]);
-  if (scheduled.income > 0) sides.push([figure(euro(scheduled.income)), prose(' di entrate')]);
-  const missing = scheduled.expenses > 0 && scheduled.income <= 0 ? 'nessuna entrata attesa' : scheduled.income > 0 && scheduled.expenses <= 0 ? 'nessuna spesa attesa' : null;
+  if (hasScheduledIncome(scheduled)) sides.push([figure(formatEuroMinus(scheduled.income)), prose(' di entrate')]);
+  const missing = !hasScheduledIncome(scheduled) ? 'nessuna entrata attesa' : scheduled.expenses <= 0 ? 'nessuna spesa attesa' : null;
 
   const sentence: Narrative = [prose(' Con ')];
   sides.forEach((side, index) => {
@@ -420,7 +432,7 @@ function calendarSentence(period: Period, now: Date, totals: PeriodCashflowTotal
   if (missing) sentence.push(prose(` e ${missing}`));
   sentence.push(prose(`, ${closingSubject(period)} chiude `));
 
-  if (totals.income <= 0) {
+  if (totals.income <= 0 && !isIncomeBelowZero(totals.income)) {
     sentence.push(prose('con '), figure(euro(totals.expenses)), prose(' di spese e nessuna entrata.'));
   } else if (totals.net < 0) {
     sentence.push(prose('a '), signed(`−${euro(totals.net)}`, 'negative'), prose('.'));
@@ -456,12 +468,12 @@ export function buildCashflowVerdict(input: CashflowVerdictInput): PageVerdictMo
   const subject = describePeriodSubject(input.period, input.now);
   const { totals, scheduled } = input;
   const comparison = describeComparisonPhrase(input.period, input.now);
-  const hasCalendar = scheduled.expenses > 0 || scheduled.income > 0;
+  const hasCalendar = scheduled.expenses > 0 || hasScheduledIncome(scheduled);
 
   if (!hasCalendar) {
     const headline = resolveHeadline(subject, totals);
     const tone = resolveTone(totals);
-    if (totals.income <= 0 && totals.expenses <= 0) {
+    if (hasNoFlow(totals.income, totals.expenses)) {
       // A transfer is a movement, not a flow: the inventory counts it, the verdict must not deny it.
       const sentence =
         totals.transferCount > 0
@@ -483,7 +495,7 @@ export function buildCashflowVerdict(input: CashflowVerdictInput): PageVerdictMo
   const tone = resolveTone(settled);
   const calendar = calendarSentence(input.period, input.now, totals, scheduled);
 
-  if (settled.income <= 0 && settled.expenses <= 0) {
+  if (hasNoFlow(settled.income, settled.expenses)) {
     // Nothing lived yet: the calendar sentence stands alone (its leading space trimmed).
     return {
       headline,
@@ -644,7 +656,7 @@ export function describeSavingsBar(reading: SavingsReading, label: string, isFut
     case 'rate':
       return `${label}: ${withTypographicMinus(reading.rate, formatPercentage(Math.abs(reading.rate), 0))}`;
     case 'deficit':
-      return `${label}: spese oltre le entrate, ${formatEuroMinus(-reading.deficit)}`;
+      return `${label}: ${isIncomeBelowZero(reading.income) ? 'entrate sotto zero' : 'spese oltre le entrate'}, ${formatEuroMinus(-reading.deficit)}`;
     case 'no-income':
       return `${label}: spese oltre le entrate, ${formatEuroMinus(-reading.spending)}`;
     case 'none':

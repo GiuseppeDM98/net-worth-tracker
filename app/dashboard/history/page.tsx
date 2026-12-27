@@ -48,6 +48,7 @@ import {
   LazyMonthNoteDialog,
   LazySnapshotSearchDialog,
 } from '@/components/history/lazyHistoryDialogs';
+import { HISTORY_PLOTS } from '@/components/history/lazyHistoryPlots';
 import { requestChunk, useOpenedOnce, usePreloadWhenIdle } from '@/components/ui/lazy-component';
 import { useSnapshots } from '@/lib/hooks/useSnapshots';
 import { useAssets } from '@/lib/hooks/useAssets';
@@ -257,6 +258,8 @@ export default function HistoryPage() {
   const noteSearchMounted = useOpenedOnce(noteDialogOpen);
   const monthNoteMounted = useOpenedOnce(monthNoteOpen);
   usePreloadWhenIdle(HISTORY_DIALOGS, !loading);
+  // At mount, not once the data is in: Evoluzione draws its curve on the first screen.
+  usePreloadWhenIdle(HISTORY_PLOTS);
   const manualSnapshotOpenerRef = useRef<HTMLElement | null>(null);
   const noteSearchOpenerRef = useRef<HTMLElement | null>(null);
   // While a dialog's code is on its way nothing covers the page: the latest press wins. The PDF

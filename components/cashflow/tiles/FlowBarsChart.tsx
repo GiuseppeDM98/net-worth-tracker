@@ -2,7 +2,9 @@
 
 import type { CSSProperties } from 'react';
 import type { MonthFlow } from '@/lib/utils/tracciamentoSummary';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { buildBarScale } from '@/lib/utils/barScale';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
+import { signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
 import { CASHFLOW_SERIES_COLOR } from '@/lib/constants/expenseTypeColors';
@@ -28,23 +30,28 @@ const VIEW_H = 180;
 /** Share of a month's slot taken by each of its two bars, and the gap between them. */
 const BAR_SHARE = 0.3;
 const BAR_GAP_SHARE = 0.06;
+/** Room beyond the tallest and the lowest bar, in viewBox units, so an outline is never clipped. */
+const HEAD_ROOM = 8;
 
 /**
  * Income beside spending, one pair of bars per month, in the two chart slots the category
  * tiles use (jade income, indigo spending) so the same colour means the same thing across
- * the page. Hand-written SVG, no Recharts: the chart stretches to the tile's free height
+ * the page; a month whose income is below zero (a bond's rateo paid, and little else) is `--destructive`,
+ * under the baseline. Hand-written SVG, no Recharts: the chart stretches to the tile's free height
  * (`absolute inset-0` + `preserveAspectRatio="none"`, the Panoramica's sparkline technique)
  * and the labels live outside the SVG so they never stretch with it.
  */
 export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className }: FlowBarsChartProps) {
-  const max = Math.max(...flows.map((f) => Math.max(f.income, f.expenses)), 1);
+  const { zeroY, barOf } = buildBarScale(flows.flatMap((f) => [f.income, f.expenses]), VIEW_H, HEAD_ROOM);
+  // Half a unit up on the bottom edge, or the viewBox would cut the line in two.
+  const baseline = Math.min(zeroY, VIEW_H - 0.5);
   const slot = VIEW_W / flows.length;
   const barWidth = slot * BAR_SHARE;
   const gap = slot * BAR_GAP_SHARE;
   const pairWidth = barWidth * 2 + gap;
 
   const label = flows
-    .map((f) => `${f.label}: entrate ${cachedFormatCurrencyEUR(f.income, true)}, spese ${cachedFormatCurrencyEUR(f.expenses, true)}${f.scheduled ? ' (in calendario)' : ''}`)
+    .map((f) => `${f.label}: entrate ${formatEuroMinus(f.income)}, spese ${cachedFormatCurrencyEUR(f.expenses, true)}${f.scheduled ? ' (in calendario)' : ''}`)
     .join('; ');
 
   // A mouse over a month reads its two figures (desktop only; the SVG titles serve the rest).
@@ -65,14 +72,14 @@ export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className 
           role="img"
           aria-label={`Entrate e spese per mese. ${label}`}
         >
-          <line x1={0} y1={VIEW_H - 0.5} x2={VIEW_W} y2={VIEW_H - 0.5} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
+          <line x1={0} y1={baseline} x2={VIEW_W} y2={baseline} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
           {hover.index !== null && (
             <rect x={hover.index * slot} y={0} width={slot} height={VIEW_H} fill="var(--foreground)" opacity={0.06} />
           )}
           {flows.map((flow, i) => {
             const x = i * slot + (slot - pairWidth) / 2;
-            const incomeHeight = (flow.income / max) * (VIEW_H - 8);
-            const expensesHeight = (flow.expenses / max) * (VIEW_H - 8);
+            const income = barOf(flow.income);
+            const expenses = barOf(flow.expenses);
             // The month the page is about is outlined, never the others dimmed: a dimmed slot
             // falls under the 3:1 floor for graphical objects on the light card.
             const stroke = flow.key === highlightKey ? 'var(--foreground)' : 'none';
@@ -81,9 +88,9 @@ export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className 
             const opacity = flow.scheduled ? 0.45 : 1;
             return (
               <g key={flow.key}>
-                <title>{`${flow.label}: entrate ${cachedFormatCurrencyEUR(flow.income, true)}, spese ${cachedFormatCurrencyEUR(flow.expenses, true)}${flow.scheduled ? ' (in calendario)' : ''}`}</title>
-                <rect x={x} y={VIEW_H - incomeHeight} width={barWidth} height={incomeHeight} fill={CASHFLOW_SERIES_COLOR.income} fillOpacity={opacity} stroke={stroke} vectorEffect="non-scaling-stroke" />
-                <rect x={x + barWidth + gap} y={VIEW_H - expensesHeight} width={barWidth} height={expensesHeight} fill={CASHFLOW_SERIES_COLOR.expenses} fillOpacity={opacity} stroke={stroke} vectorEffect="non-scaling-stroke" />
+                <title>{`${flow.label}: entrate ${formatEuroMinus(flow.income)}, spese ${cachedFormatCurrencyEUR(flow.expenses, true)}${flow.scheduled ? ' (in calendario)' : ''}`}</title>
+                <rect x={x} y={income.y} width={barWidth} height={income.height} fill={flow.income < 0 ? 'var(--destructive)' : CASHFLOW_SERIES_COLOR.income} fillOpacity={opacity} stroke={stroke} vectorEffect="non-scaling-stroke" />
+                <rect x={x + barWidth + gap} y={expenses.y} width={barWidth} height={expenses.height} fill={CASHFLOW_SERIES_COLOR.expenses} fillOpacity={opacity} stroke={stroke} vectorEffect="non-scaling-stroke" />
               </g>
             );
           })}
@@ -92,7 +99,7 @@ export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className 
           <ChartHoverTip x={(hover.index + 0.5) / flows.length} label={`${hovered.label} ${hovered.year}${hovered.scheduled ? ' · in calendario' : ''}`}>
             <span className="font-mono tabular-nums">
               <span className="text-muted-foreground">Entrate </span>
-              <span className="text-positive">{cachedFormatCurrencyEUR(hovered.income, true)}</span>
+              <span className={signTextClass(hovered.income)}>{formatEuroMinus(hovered.income)}</span>
             </span>
             <span className="font-mono tabular-nums">
               <span className="text-muted-foreground">Spese </span>

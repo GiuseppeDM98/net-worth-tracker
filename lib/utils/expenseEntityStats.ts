@@ -22,6 +22,7 @@
 import { Expense } from '@/types/expenses';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import {
+  getCategoryKey,
   getSubCategoryKey,
   getSubCategoryLabel,
   selectExpensesForDrillDown,
@@ -319,6 +320,19 @@ export function buildEntitySubCategoryDeltas(
     );
 }
 
+/** What parts are shares of: the ones above zero, added up — a part below zero is a share of nothing. */
+function sumOfPartsAboveZero(rows: Expense[], keyOf: (row: Expense) => string): number {
+  const byKey = new Map<string, number>();
+  for (const row of rows) byKey.set(keyOf(row), (byKey.get(keyOf(row)) ?? 0) + sideAmount(row));
+  return [...byKey.values()].reduce((sum, amount) => sum + Math.max(amount, 0), 0);
+}
+
+/** A part of a whole (0-1); null when it is none: an empty whole, or one a sibling below zero made smaller than the part. */
+export function shareOfWhole(part: number, whole: number): number | null {
+  // Half a printed tenth of slack for the binary residue of the two sums.
+  return whole > 0 && part <= whole * 1.0005 ? part / whole : null;
+}
+
 /**
  * The page period as the run-rate reads it. `throughMonth` cuts a year at a month («Da inizio
  * anno» stops at the end of today's month); absent or null, the year runs to December.
@@ -368,9 +382,12 @@ export interface EntityRunRate {
   /**
    * periodTotal as a share (0-1) of the same-side period total: all income magnitude
    * for an income entity, all spending magnitude (type ≠ income/transfer) otherwise.
-   * Null when that denominator is 0.
+   * The income is the categories above zero, as in the «Entrate» tile: over the net, 1000 € beside
+   * −510 € read 204%. Null when that denominator is 0, or smaller than the part.
    */
   shareOfPeriodTotal: number | null;
+  /** A subcategory's share (0-1) of its category's, over the subcategories above zero like the list beside it; null for a category. */
+  shareOfCategory: number | null;
 }
 
 /**
@@ -458,14 +475,11 @@ export function computeEntityRunRate(
   // Same-side denominator: income entities are compared to all income, everything else
   // to all spending — sign never enters the classification, only `type` does.
   const isIncomeEntity = scope.category.expenseType === 'income';
-  let sameSideTotal = 0;
-  for (const row of expenses) {
-    const isSameSide = isIncomeEntity ? row.type === 'income' : row.type !== 'income' && row.type !== 'transfer';
-    if (!isSameSide) continue;
-    if (!isInPeriod(monthOf(row))) continue;
-    sameSideTotal += sideAmount(row);
-  }
-  const shareOfPeriodTotal = sameSideTotal > 0 ? periodTotal / sameSideTotal : null;
+  const sameSide = expenses.filter((row) => (isIncomeEntity ? row.type === 'income' : row.type !== 'income' && row.type !== 'transfer') && isInPeriod(monthOf(row)));
+  const shareOfPeriodTotal = shareOfWhole(periodTotal, sumOfPartsAboveZero(sameSide, (row) => `${row.type}:${getCategoryKey(row)}`));
+  const shareOfCategory = scope.subCategory
+    ? shareOfWhole(periodTotal, sumOfPartsAboveZero(selectExpensesForDrillDown(sameSide, scope.category), getSubCategoryKey))
+    : null;
 
   return {
     periodTotal,
@@ -477,6 +491,7 @@ export function computeEntityRunRate(
     observedMonths,
     currentYearProjection,
     shareOfPeriodTotal,
+    shareOfCategory,
   };
 }
 

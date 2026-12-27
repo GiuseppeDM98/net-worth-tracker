@@ -32,6 +32,7 @@ import { MONTH_NAMES } from '@/lib/constants/months';
 import { AsideToggle } from '@/components/cashflow/analisi/AsideToggle';
 import { Tile } from '@/components/ui/tile';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartFailure } from '@/components/ui/chunk-failure';
 import { lazyComponent } from '@/components/ui/lazy-component';
 import { cn } from '@/lib/utils';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
@@ -42,8 +43,8 @@ const HISTORY_CHART_HEIGHT = 200;
 
 // The plots are not in the page's initial JavaScript (2026-09-30): `lazyComponent` at module level,
 // preloaded when the page is idle by `ConfrontoDisclosure` (`CONFRONTO_LAZY_CHARTS`), so an opening draws them at once.
-const MensileBarChart = lazyComponent(() => import('@/components/cashflow/ConfrontoAnnualeCharts').then((m) => m.MensileBarChart));
-const HistoryBarChart = lazyComponent(() => import('@/components/cashflow/ConfrontoAnnualeCharts').then((m) => m.HistoryBarChart));
+const MensileBarChart = lazyComponent(() => import('@/components/cashflow/ConfrontoAnnualeCharts').then((m) => m.MensileBarChart), ChartFailure);
+const HistoryBarChart = lazyComponent(() => import('@/components/cashflow/ConfrontoAnnualeCharts').then((m) => m.HistoryBarChart), ChartFailure);
 export const CONFRONTO_LAZY_CHARTS = [MensileBarChart, HistoryBarChart];
 
 // ── Module-level helpers ──────────────────────────────────────────────────────

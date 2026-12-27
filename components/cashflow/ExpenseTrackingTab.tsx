@@ -146,6 +146,7 @@ import {
   buildCashflowVerdict,
   describeCategoryShare,
   describeComparisonPhrase,
+  describeNoIncomeCategory,
   describeDeficitMonths,
   describeFlowWindow,
   describeMonthWindow,
@@ -1436,7 +1437,7 @@ export function ExpenseTrackingTab({
             categories={incomeRanking.rows}
             reading={describeCategoryShare(incomeRanking, 'income')}
             color="var(--chart-2)"
-            emptyCopy="Nessuna entrata registrata nel periodo."
+            emptyCopy={describeNoIncomeCategory(totals.income, 'nel periodo')}
             labelClassName="min-w-[72px]"
             ring={incomeRing}
             ringCenterLabel="entrate"

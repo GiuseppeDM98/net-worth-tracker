@@ -39,6 +39,8 @@ import {
   describeScheduledHorizon,
   scheduledSentence,
   describeMovementsCount,
+  describeNoIncomeCategory,
+  describeSavingsBar,
   describePeriodCashflow,
   describePeriodSubject,
   describePreviousPeriodLabel,
@@ -333,6 +335,36 @@ describe('buildCashflowVerdict', () => {
     expect(verdict.headline).toBe('Ad agosto hai speso senza entrate.');
     expect(verdict.tone).toBe('negative');
     expect(plain(verdict.sentence)).toBe('Ad agosto nessuna entrata: spese 2910 €, in calo del 6,4% sui primi 22 giorni di luglio.');
+  });
+
+  // A bond's accrued interest paid with no salary yet (owner, 2026-12-27): until then «nessuna entrata».
+  it('should say an income below zero with its figure, never as no income', () => {
+    const below = { income: -510, expenses: 800, net: -1310, savingsRate: null, coverageRatio: null, transferCount: 0 };
+    const verdict = buildCashflowVerdict({ ...INPUT, totals: below, delta: null });
+    expect(verdict.headline).toBe('Ad agosto le entrate sono sotto zero.');
+    expect(verdict.tone).toBe('negative');
+    expect(plain(verdict.sentence)).toBe('Ad agosto le entrate fanno −510 €, le spese 800 €.');
+
+    const alone = buildCashflowVerdict({ ...INPUT, totals: { ...below, expenses: 0, net: -510 }, delta: null });
+    expect(alone.headline).toBe('Ad agosto le entrate sono sotto zero.');
+    expect(alone.tone).toBe('negative');
+    expect(plain(alone.sentence)).toBe('Ad agosto le entrate fanno −510 €, le spese 0 €.');
+  });
+
+  it('should close a period below zero on its net, and name a calendar whose income is below zero', () => {
+    const below = { income: -510, expenses: 800, net: -1310, savingsRate: null, coverageRatio: null, transferCount: 0 };
+    const ahead = buildCashflowVerdict({ ...INPUT, totals: below, scheduled: { count: 1, expenses: 300, income: 0, throughMonth: 8 }, delta: null });
+    expect(plain(ahead.sentence)).toContain('e nessuna entrata attesa, il mese chiude a −1310 €.');
+    const negativeAhead = buildCashflowVerdict({ ...INPUT, totals: below, scheduled: { count: 1, expenses: 0, income: -510, throughMonth: 8 }, delta: null });
+    expect(negativeAhead.headline).toBe('Ad agosto hai speso senza entrate.');
+    expect(plain(negativeAhead.sentence)).toContain('Con −510 € di entrate già in calendario');
+    expect(plain(negativeAhead.sentence)).toContain('e nessuna spesa attesa, il mese chiude a −1310 €.');
+  });
+
+  it('should name the income of a tile without a category above zero', () => {
+    expect(plain([{ text: describeNoIncomeCategory(-510, 'nel periodo') }])).toBe('Le entrate nel periodo fanno −510 €: nessuna categoria sopra zero.');
+    expect(describeNoIncomeCategory(0, 'nel periodo')).toBe('Nessuna entrata registrata nel periodo.');
+    expect(plain([{ text: describeSavingsBar(readSavings(-510, 800), 'Dic', false) }])).toBe('Dic: entrate sotto zero, −1310 €');
   });
 
   it('should say when there is nothing to judge, without denying the transfers', () => {

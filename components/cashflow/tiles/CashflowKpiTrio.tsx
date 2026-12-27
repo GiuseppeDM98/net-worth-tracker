@@ -1,5 +1,6 @@
 import type { PeriodCashflowTotals } from '@/lib/utils/tracciamentoSummary';
 import { cachedFormatCurrencyEUR, formatEuroMinus, withTypographicMinus } from '@/lib/utils/formatters';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { baselineAfter, printedDelta } from '@/lib/utils/cashflowNarrative';
 import { cn } from '@/lib/utils';
@@ -64,8 +65,8 @@ export function CashflowKpiTrio({ totals, incomeDelta, expensesDelta, previousLa
     <div className={cn('grid grid-cols-3 gap-3.5', className)}>
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className={TILE_SUB_EYEBROW_CLASS}>Entrate</p>
-        <p className={cn(valueClass, income > 0 ? 'text-positive' : 'text-muted-foreground')}>
-          {cachedFormatCurrencyEUR(income, true)}
+        <p className={cn(valueClass, income > 0 ? 'text-positive' : isIncomeBelowZero(income) ? 'text-destructive' : 'text-muted-foreground')}>
+          {formatEuroMinus(income)}
         </p>
         <DeltaLine delta={incomeDelta} positiveGood={true} previousLabel={previousLabel} />
       </div>

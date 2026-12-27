@@ -4,12 +4,13 @@ import { TrendingDown, TrendingUp } from 'lucide-react';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { DividendNetComparison, MonthlyNetPoint, UpcomingPayment } from '@/lib/utils/dividendAnalytics';
 import { describeUpcomingDate, printedDelta } from '@/lib/utils/dividendiNarrative';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { formatPercentage } from '@/lib/services/chartService';
 import { signChipClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { NarrativeText } from '@/components/ui/narrative-text';
+import { SeriesLegend } from '@/components/ui/series-legend';
 import { resolveHeroValueClass } from '@/components/dashboard/overview/PatrimonioTile';
 import { NetIncomeBars, type NetIncomeBarPoint } from './NetIncomeBars';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -92,7 +93,7 @@ export function IncassoNettoTile({
       ariaLabel="Incasso netto del periodo"
     >
       <p className={cn('mt-2.5 block leading-none', resolveHeroValueClass(net))}>
-        {cachedFormatCurrencyEUR(net, true)}
+        {formatEuroMinus(net)}
       </p>
 
       {/* Grouped chips: the change, then what is announced — same kind of fact, one row. */}
@@ -136,10 +137,14 @@ export function IncassoNettoTile({
         <>
           <div className="mt-5 flex items-center justify-between gap-3">
             <NarrativeText segments={windowLabel} className={TILE_SUB_EYEBROW_CLASS} figureClassName="font-semibold" />
-            <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span className="h-2 w-2 rounded-[2px]" style={{ background: 'var(--chart-2)' }} aria-hidden="true" />
-              Netto incassato
-            </span>
+            <SeriesLegend
+              className="justify-end text-[11px]"
+              items={[
+                points.some((point) => point.value < 0)
+                  ? { label: 'Netto incassato (rosso se sotto zero)', colors: ['var(--chart-2)', 'var(--destructive)'] }
+                  : { label: 'Netto incassato', colors: ['var(--chart-2)'] },
+              ]}
+            />
           </div>
           <NetIncomeBars
             points={points}
@@ -166,7 +171,7 @@ export function IncassoNettoTile({
                   {describeUpcomingDate(payment.paymentDate, now)}
                 </span>
                 <span className="w-[68px] shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">
-                  {cachedFormatCurrencyEUR(payment.net, true)}
+                  {formatEuroMinus(payment.net)}
                 </span>
               </div>
             ))}

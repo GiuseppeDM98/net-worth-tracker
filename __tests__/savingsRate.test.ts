@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SAVINGS_RATE_FLOOR,
+  hasNoFlow,
   meaningfulSavingsRate,
   readSavings,
   weightedSavingsRate,
@@ -29,9 +30,19 @@ describe('readSavings', () => {
     expect(reading).toEqual({ kind: 'rate', rate: SAVINGS_RATE_FLOOR, savings: -1000, income: 1000, spending: 2000 });
   });
 
-  it('should count a negative income as none', () => {
-    expect(readSavings(-50, 0)).toEqual({ kind: 'none' });
-    expect(readSavings(-50, 500)).toEqual({ kind: 'no-income', spending: 500 });
+  it('should read an income below zero as a deficit that holds it, with or without spending', () => {
+    expect(readSavings(-50, 500)).toEqual({ kind: 'deficit', deficit: 550, income: -50, spending: 500 });
+    expect(readSavings(-50, 0)).toEqual({ kind: 'deficit', deficit: 50, income: -50, spending: 0 });
+    expect(meaningfulSavingsRate(-50, 500)).toBeNull();
+  });
+
+  it('should count as none an income a few cents below zero, which prints as zero', () => {
+    expect(readSavings(-0.3, 0)).toEqual({ kind: 'none' });
+    expect(readSavings(-0.3, 500)).toEqual({ kind: 'no-income', spending: 500 });
+    expect(hasNoFlow(-0.3, 0)).toBe(true);
+    expect(hasNoFlow(-50, 0)).toBe(false);
+    // −0,50 € prints «−1 €»: it is below zero.
+    expect(readSavings(-0.5, 0).kind).toBe('deficit');
   });
 });
 
