@@ -11,11 +11,12 @@ import {
   initialDraft,
   readStoredDraft,
   realEstateOperationReducer,
+  screenNeedsExpenses,
   screensFor,
   writeStoredDraft,
   type RealEstateOperationDraft,
 } from '@/lib/utils/realEstateOperationDraft';
-import type { RealEstateOperationAnswers } from '@/types/realEstateOperation';
+import { REAL_ESTATE_OPERATION_SCREENS, type RealEstateOperationAnswers } from '@/types/realEstateOperation';
 import { CENTERS, makeContext } from './fixtures/realEstateOperation';
 
 const context = makeContext();
@@ -61,6 +62,24 @@ describe('screensFor', () => {
 
 describe('realEstateOperationReducer', () => {
   const at = (screen: RealEstateOperationDraft['screen'], answers: RealEstateOperationAnswers): RealEstateOperationDraft => ({ screen, answers, preparedFor: null });
+
+  // Mutation: a screen added to or removed from the ones shown before the expenses.
+  it('should need the expenses on every screen but the first two', () => {
+    expect(REAL_ESTATE_OPERATION_SCREENS.filter((screen) => !screenNeedsExpenses(screen))).toEqual(['operazione', 'immobile']);
+  });
+
+  // Mutation: drop the guard from `case 'next'`.
+  it('should not leave the property screen before the expenses are read, and leave it once they are', () => {
+    const answers = answersWith({ kind: 'sale', event: 'rogito', eventDateIso: '2026-06-30', propertyId: 'house', price: 150000 });
+    const waiting = makeContext({ expenses: [], expensesReady: false });
+    const draft = at('immobile', answers);
+    expect(realEstateOperationReducer(draft, { type: 'next', context: waiting })).toBe(draft);
+    const moved = realEstateOperationReducer(draft, { type: 'next', context });
+    expect(moved.screen).not.toBe('immobile');
+    expect(moved.preparedFor).not.toBeNull();
+    expect(moved.answers.depositsReceived).toBe(15000);
+    expect(realEstateOperationReducer(at('operazione', answers), { type: 'next', context: waiting }).screen).toBe('immobile');
+  });
 
   it('should walk forward and back among the screens the answers need', () => {
     let draft = initialDraft(answersWith({}));

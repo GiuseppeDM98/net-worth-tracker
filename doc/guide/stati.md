@@ -33,6 +33,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **An additive reading with its own fallback is not part of the page's gate** (2026-11-30): the daily archive on the
   hero's «3M» and in Rendimenti's «Sui giorni» — pending or failed, the surface shows what it showed before (the monthly
   line, the monthly tile), never a skeleton or an error state for the page.
+- **A wait that holds only the NEXT step is said on its control, not by a skeleton** (2026-12-27): Compravendita opens
+  without the expenses and «Avanti» on the house screen reads «Leggo i movimenti…», disabled, with its sentence in the
+  status line; a screen that cannot be drawn without them keeps the path's skeleton (doc/guide/compravendita.md).
 - **A failed read is checked BEFORE the empty branch, always.** Every query in this app defaults to `[]` or
   `undefined`, so a dropped connection is byte-identical to a new account — and the empty branch would then print a
   verdict about a set that was never read («non hai nessun centro di costo», to someone with eight).

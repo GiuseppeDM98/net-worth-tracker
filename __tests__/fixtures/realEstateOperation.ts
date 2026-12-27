@@ -78,6 +78,7 @@ export function makeContext(overrides: Partial<RealEstateDraftContext> = {}): Re
     costCenters: [],
     costCentersEnabled: true,
     expenses: EXPENSES,
+    expensesReady: true,
     settings: { defaultDebitCashAssetId: 'acc', defaultCreditCashAssetId: 'acc', realEstateCostCategories: [] },
     ...overrides,
   };

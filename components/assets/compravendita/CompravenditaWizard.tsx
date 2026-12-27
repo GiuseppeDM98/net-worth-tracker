@@ -18,8 +18,10 @@ import {
   clearStoredDraft,
   initialAnswers,
   initialDraft,
+  nextWaitsForExpenses,
   readStoredDraft,
   realEstateOperationReducer,
+  screenNeedsExpenses,
   screenPosition,
   screensFor,
   writeStoredDraft,
@@ -30,6 +32,7 @@ import { describeDone, describeFutureRun, describePartialFailure, describePlanSt
 import { executeRealEstatePlan } from '@/lib/services/realEstateOperationService';
 import { PATH_BUTTON_CLASS, PathCard, PathDoneCard } from '@/components/ui/path-card';
 import { Button } from '@/components/ui/button';
+import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { ScreenBody } from './CompravenditaScreens';
 import { COSTUME_FRAME_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 import { cn } from '@/lib/utils';
@@ -138,6 +141,11 @@ export function CompravenditaWizard({ ownerId, context, familyMembers, onRunChan
     onRunChange(false);
   };
 
+  // A draft restored on a later screen: it cannot be drawn until the movements are in.
+  if (screenNeedsExpenses(screen) && !context.expensesReady) {
+    return <TileGridSkeleton cells={[{ span: 12, rows: 2 }]} />;
+  }
+
   if (run.kind === 'done') {
     return (
       <PathDoneCard ariaLabel="Operazione registrata" headline={run.message} help="Ogni voce si modifica dalla sua pagina: la casa e i prestiti in Patrimonio, trasferimenti, spese e serie nel Cashflow.">
@@ -155,12 +163,14 @@ export function CompravenditaWizard({ ownerId, context, familyMembers, onRunChan
   }
 
   const running = run.kind === 'running';
+  const waitingForExpenses = nextWaitsForExpenses(screen, context);
   const listed = run.kind === 'idle' ? plan?.steps.map((step) => describePlanStep(step, names)) : run.steps;
-  const statusText = run.kind === 'failed' ? run.message : block ?? refusal;
+  const statusText =
+    run.kind === 'failed' ? run.message : block ?? refusal ?? (waitingForExpenses ? 'Sto leggendo i movimenti del conto: poi puoi andare avanti.' : null);
   const primary =
     screen === 'riepilogo'
       ? { label: running ? 'Registro…' : 'Conferma', onClick: () => void confirm(), disabled: running || run.kind === 'failed' || refusal !== null || !plan || plan.steps.length === 0 }
-      : { label: 'Avanti', onClick: () => dispatch({ type: 'next', context }), disabled: block !== null };
+      : { label: waitingForExpenses ? 'Leggo i movimenti…' : 'Avanti', onClick: () => dispatch({ type: 'next', context }), disabled: block !== null || waitingForExpenses };
 
   return (
     <PathCard

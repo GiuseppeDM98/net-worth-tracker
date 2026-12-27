@@ -11,7 +11,8 @@
 ## Files
 
 - **Page**: `app/dashboard/assets/compravendita/page.tsx`, `components/assets/compravendita/CompravenditaClient.tsx`
-  (the five reads, the demo gate, the failed read), `CompravenditaWizard.tsx` (the card, «Indietro»/«Avanti», the
+  (the five reads — assets, settings, categories and cost centres gate the page, the expenses gate the third screen
+  on; the demo gate, the failed read), `CompravenditaWizard.tsx` (the card, «Indietro»/«Avanti», the
   summary, «Conferma», the done view — on the shared `PathCard`/`PathDoneCard`, `components/ui/path-card.tsx`,
   2026-11-20), `CompravenditaScreens.tsx` (each screen's controls), `fields.tsx` (`DateField`, `SeriesStartField`),
   `CategoryField.tsx` (the picker — a category or one of its subcategories, by allowed type —, a module of its own
@@ -34,7 +35,7 @@
 - **Setting**: `AssetAllocationSettings.realEstateCostCategories` (Impostazioni › Spese › «Compravendita»,
   `RealEstateDefaultsTile`; the five places in doc/guide/impostazioni.md).
 - **Suites to run after a change here**: `realEstateOperationPlan`, `realEstateOperationDraft`,
-  `realEstateOperationNarrative`, `realEstateOperationService`, `propertyTransfer`, `propertyLink`, `dialogNarrative`,
+  `realEstateOperationNarrative`, `realEstateOperationService`, `compravenditaClient`, `compravenditaWizard`, `propertyTransfer`, `propertyLink`, `dialogNarrative`,
   `settingsDraft`, `settingsRoundTrip`, `reactCompilerCoverage`, `compravenditaCategoryField` (the picker imports nothing of the plan, 2026-12-09) · **Browser** `e2e/settings*.spec.ts` (the same picker in Impostazioni) and `e2e/assets.compravendita.spec.ts`
   (the six acts on the base seed — the second house takes the mortgage above the residual, a third a rogito dated ten days ahead: house and loan now, rows pending, twelve month-end instalments —, every write read back from Firestore; two decoy series in calendar — a debt and a
   life policy of no house — are planted so the sale's pre-tick has something to leave unticked: the base seed has no
@@ -85,6 +86,21 @@
   the deposits already received (every transfer OUT of the property — a property is sold once), each loan financing it
   at its debt, the series proposed to stop, the centre — an open centre already named like the default
   («Vendita Casa X») is picked instead of creating a twin. The same property again keeps what was typed.
+
+## Opening without the expenses (2026-12-27)
+
+- **The first two screens need no expense** («Operazione», «Immobile»); everything after has them all, whatever the
+  operation (one rule, not one per kind and event: a rule per case would have to follow every future reader of
+  `context.expenses`). The page opens on the other four reads; `context.expensesReady` says whether the list is real
+  or the empty stand-in (`screenNeedsExpenses`, `nextWaitsForExpenses`, `realEstateOperationDraft.ts`).
+- **The wait is said on the control**: on «Immobile» the primary reads «Leggo i movimenti…», disabled, with a sentence
+  in the status line, and the reducer refuses `next` (on a sale's rogito the prefill reads the expenses on leaving that screen). A draft
+  restored on a later screen shows the path's skeleton. A failed read of the expenses is the page's notice, as any
+  other of the five.
+- **It reads the whole collection**: a series to stop can be anywhere ahead, a deposit anywhere behind, so no window.
+- **What the speed bought** (measured with `perf/misure/2026-12-27-9c03d0ff/`): on a good connection the path opens about
+  1,7 s earlier, on a slow link 2,2 s, short of the 9,5 s hoped for: all the reads share one Firestore channel, so the
+  four that gate the page probably do not arrive long before the expenses (not measured read by read).
 
 ## What a run writes (`buildRealEstatePlan`)
 
@@ -178,6 +194,23 @@ path — one column at 720px, one card per screen, 44px buttons below `desktop:`
 
 ## Per-page blind spots
 
+- **«Passo n di N» may gain a step while on the first two screens** (the screen «serie» of a sale, once the expenses are
+  in): the list of screens already moves with the answers.
+- **When the expenses land the sentence over the primary leaves and the button moves up** (about 44px on a phone, where
+  «Ricomincia» sits under it, armed: one tap does not clear the path).
+- **The waiting sentence gives no reason** («…poi puoi andare avanti», owner, 2026-12-27): it shows on every operation,
+  and only a sale at its rogito uses the movements (one rule on purpose, so no reason would hold everywhere). The button may read «Leggo i
+  movimenti…» while the line says what the screen still asks («Dai un nome alla casa.»): the screen's block comes first.
+- **Offline the wait does not end and says nothing about the network**: a paused read is neither failed nor done. A draft
+  restored on a later screen then shows the skeleton alone, without «Indietro» or «Ricomincia», until the network returns.
+- **A failed read of the expenses replaces the card mid-path** with the notice, which speaks of a path that cannot
+  start; the answers stay in the browser. «Riprova» brings the card back while it rereads only when the expenses were
+  never read; a failed reread of a restored list keeps the notice until one succeeds.
+- **A screen reader hears the wait start, not end**, and the focus of a pressed «Avanti» that arrives disabled is not
+  moved anywhere.
+- **An account already in the draft and deleted elsewhere is still accepted by «Avanti»** (the block checks only that
+  an account is set): at «Conferma» the house rises and no account falls. Older than 2026-12-27; a path that opens on a
+  restored cache meets it a little sooner.
 - **The Assistente never records the purchase or the sale of a house** (2026-12-01): its contract sends the
   user here, with «Compravendita»; Registra's asset card only adds a property the user already owns (and its
   mortgage), moving no money.

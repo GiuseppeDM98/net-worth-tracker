@@ -73,7 +73,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   spese…» (a centre is lifetime), Hall of Fame's recalculation — and Analisi, by the owner's decision of 2026-09-30:
   its Scheda, Confronto, Dettaglio and search span the history from the floor on and the Andamento ranks its categories
   on the rows after this year too, so a window left out the rows dated after this year, for one more list in
-  memory and in the persisted record. They share the one `useExpenses` list. **Measure before giving a page a
+  memory and in the persisted record. Compravendita reads it whole too (a series to stop can be anywhere ahead, a
+  deposit anywhere behind). They share the one `useExpenses` list. **Measure before giving a page a
   window**: a window pays where the page reads a small part of the collection, and costs a key everywhere.
 - **Every expense write invalidates `queryKeys.expenses.all`, and that is enough**: it is the prefix of every window
   and of the bounds. The windows on screen reread at once; the others (another period, another page) are marked and

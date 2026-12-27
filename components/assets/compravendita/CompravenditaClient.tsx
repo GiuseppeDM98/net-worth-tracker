@@ -6,7 +6,9 @@
  * A path, not a tile grid: one column at 720px, one card per screen, like the Consulente
  * (DESIGN.md → The Conversation-Is-Content Rule, doc/guide/compravendita.md § Composizione mobile).
  * The page reads what the plan needs — assets, settings, categories, cost centres and the expenses
- * (the deposits received, the series a sale stops) — and hands the wizard one context.
+ * (the deposits received, the series a sale stops) — and hands the wizard one context. The first two
+ * screens can be answered without the expenses (only «Passo n di N» counts on them), so the page
+ * opens before that read lands (context.expensesReady).
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -53,7 +55,9 @@ export function CompravenditaClient() {
   const onRunChange = useCallback((isHeld: boolean) => setRunOwnerId(isHeld ? ownerId ?? null : null), [ownerId]);
   const holdsRun = runOwnerId !== null && runOwnerId === ownerId;
 
-  const { loading, loadFailed } = composeReadState([assetsQuery, settingsQuery, categoriesQuery, costCentersQuery, expensesQuery]);
+  // The path opens without the expenses: the wizard holds what waits for them.
+  const { loading, loadFailed: gateFailed } = composeReadState([assetsQuery, settingsQuery, categoriesQuery, costCentersQuery]);
+  const loadFailed = gateFailed || expensesQuery.isError;
 
   const context = useMemo<RealEstateDraftContext>(
     () => ({
@@ -65,6 +69,7 @@ export function CompravenditaClient() {
       costCenters: costCentersQuery.data ?? [],
       costCentersEnabled: settingsQuery.data?.costCentersEnabled ?? false,
       expenses: expensesQuery.data ?? [],
+      expensesReady: expensesQuery.data !== undefined,
       settings: settingsQuery.data ?? null,
     }),
     [todayIso, assetsQuery.data, categoriesQuery.data, costCentersQuery.data, expensesQuery.data, settingsQuery.data]

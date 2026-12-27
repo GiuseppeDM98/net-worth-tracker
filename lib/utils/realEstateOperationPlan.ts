@@ -60,6 +60,11 @@ export interface RealEstatePlanContext {
   costCenters: readonly CostCenter[];
   costCentersEnabled: boolean;
   expenses: readonly Expense[];
+  /**
+   * Whether `expenses` is the account's whole cashflow or still an empty stand-in: the path opens
+   * before the read lands (2026-12) and nothing past the property screen may run without it.
+   */
+  expensesReady: boolean;
 }
 
 // ─── Dates ─────────────────────────────────────────────────────────────────────
