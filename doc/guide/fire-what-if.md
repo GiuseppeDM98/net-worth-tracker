@@ -21,8 +21,9 @@
   (`honestFor`): money that arrives — a windfall — is basis, money that leaves — a purchase, the months without income — is sold at the
   portfolio's own gain share, so the basis shrinks in proportion. Pinned: a 50k windfall on 200k/100k lowers the number (1/(1−0,104)), a 50k
   purchase keeps it (still half gain).
-- **The event clause is household-agnostic**: months, the lost amount and its share of expenses + savings (`lostShareOfIncomePct`,
-  null when the household earns nothing, and the clause drops). The names of the sources live only in the Evento tile's picker.
+- **The event clause is household-agnostic**: months, the lost amount and its share of the income (`lostShareOfIncomePct`,
+  null when the household earns nothing, and the clause drops): the ticked sources over themselves plus the ones left above zero (`selectedIncomeShare`,
+  2026-12-27 — over expenses + savings a source below zero took it past 100%, and a year in deficit under it); without sources, expenses + savings. The names of the sources live only in the Evento tile's picker.
 - **The Prima e dopo tile has no hero on purpose** (the canvas's proposal): the year is the verdict's headline and the Delta's first
   row. Its one figure is the divergence — the phone's second cell, § Composizione mobile — — both capitals at the FIRE year of the plan of today (`summarizeDivergence`; the
   after-event year when today's never gets there; null when neither does or the target is already reached), read from the merged

@@ -24,7 +24,7 @@ import type { IncomeSourceCategory } from '@/lib/services/fireService';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { JobLossHit, WhatIfEvent } from '@/lib/utils/whatIfSummary';
 import type { WhatIfEventType } from '@/types/whatIf';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -43,7 +43,7 @@ const EVENTS: { type: WhatIfEventType; label: string; icon: ElementType }[] = [
   { type: 'windfall', label: 'Entrata straordinaria', icon: Gift },
 ];
 
-const compact = (value: number) => cachedFormatCurrencyEUR(Math.round(value), true);
+const compact = formatEuroMinus;
 
 /** The typed values, one per input, kept across event switches so nothing is lost. */
 export interface WhatIfEventForm {

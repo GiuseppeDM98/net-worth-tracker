@@ -18,9 +18,12 @@ const SWATCH = '[aria-hidden="true"].h-2.w-2';
 
 describe('RankedRows', () => {
   it('draws no bar for a row below zero, and keeps a remainder below zero', () => {
-    const { container } = render(<RankedRows rows={[ROWS[0], { key: 'btp', label: 'BTP', amount: -160, percentage: -5 }]} color="var(--chart-2)" remainders={[{ label: '1 strumento venduto', amount: -40, percentage: -1 }]} ariaLabel="Entrate" />);
+    const { container } = render(<RankedRows rows={[ROWS[0], { key: 'btp', label: 'BTP', amount: -160, percentage: null }]} color="var(--chart-2)" remainders={[{ label: '1 strumento venduto', amount: -40, percentage: null }]} ariaLabel="Entrate" />);
     expect([...container.querySelectorAll<HTMLElement>('[role="presentation"] > div')].slice(0, 2).map((bar) => bar.style.width)).toEqual(['100%', '0%']);
     expect(container.textContent).toContain('1 strumento venduto');
+    // A share of nothing is a dash, never «0%» nor a negative one.
+    expect(container.textContent?.match(/—/g)).toHaveLength(2);
+    expect(container.textContent).toContain('75%');
   });
 
   it('K1: as a legend, puts a swatch before each label and the remainder’s, and draws no bar', () => {

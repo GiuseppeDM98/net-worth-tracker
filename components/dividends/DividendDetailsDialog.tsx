@@ -4,7 +4,7 @@ import { Dividend } from '@/types/dividend';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { describeDividendDayReading } from '@/lib/utils/dialogNarrative';
 import { Badge } from '@/components/ui/badge';
-import { formatCurrency } from '@/lib/utils/formatters';
+import { formatCurrency, withTypographicMinus } from '@/lib/utils/formatters';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -109,8 +109,8 @@ export function DividendDetailsDialog({ open, onOpenChange, date, dividends, now
             {received.length > 0 && (
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[13px] text-muted-foreground">Incassato</span>
-                <span className="font-mono text-[15px] font-semibold tabular-nums text-positive">
-                  {formatCurrency(sum(received))}
+                <span className={cn('font-mono text-[15px] font-semibold tabular-nums', sum(received) < 0 ? 'text-destructive' : 'text-positive')}>
+                  {withTypographicMinus(sum(received), formatCurrency(Math.abs(sum(received))))}
                 </span>
               </div>
             )}

@@ -317,6 +317,10 @@ describe('describeDividendDayReading', () => {
     const announced = narrative.find((s) => s.text.startsWith('20,'));
     expect(received?.sign).toBe('positive');
     expect(announced?.sign).toBeUndefined();
+    // A day of accrued interest paid is a loss, with its minus.
+    const loss = describeDividendDayReading({ received: 1, announced: 0, receivedEur: -160, announcedEur: 0 }).find((s) => s.text.includes('160'));
+    expect(loss?.text.startsWith('−160')).toBe(true);
+    expect(loss?.sign).toBe('negative');
   });
 
   it('drops the half that is empty', () => {

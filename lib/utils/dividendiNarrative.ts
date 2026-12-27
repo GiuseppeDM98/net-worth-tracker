@@ -418,9 +418,9 @@ export function describeReliabilityWindow(months: number): Narrative {
 /**
  * "Concentrazione moderata: ENI vale il 34% del netto, i primi tre il 70%." — how dependent
  * the income is on one payer. HHI bands: < 0,15 diversified, 0,15–0,25 moderate, above that
- * high. `topThreeShare` is null when there is no third payer to sum.
+ * high. The two shares stand on the same payers (the ones held, without their rateos: `computeReliability`).
  */
-export function describeConcentration(reliability: DividendReliability, topThreeShare: number | null): Narrative | null {
+export function describeConcentration(reliability: DividendReliability): Narrative | null {
   if (reliability.payerCount === 0 || !reliability.topPayerTicker) return null;
 
   if (reliability.payerCount === 1) {
@@ -434,8 +434,8 @@ export function describeConcentration(reliability: DividendReliability, topThree
     ...percentWithArticle(reliability.topPayerSharePct * 100),
     prose(' del netto'),
   ];
-  if (topThreeShare !== null && reliability.payerCount > 3) {
-    narrative.push(prose(', i primi tre '), ...percentWithArticle(topThreeShare));
+  if (reliability.topThreeSharePct !== null) {
+    narrative.push(prose(', i primi tre '), ...percentWithArticle(reliability.topThreeSharePct * 100));
   }
   narrative.push(prose('.'));
   return narrative;

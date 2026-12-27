@@ -2,7 +2,8 @@
 
 import type { RefCallback } from 'react';
 import { Dividend } from '@/types/dividend';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { cn } from '@/lib/utils';
 
 interface CalendarDayCellProps {
@@ -26,7 +27,8 @@ interface CalendarDayCellProps {
  *
  * Two colour decisions, both token-driven since the 2026-08-23 redesign. A day that PAID is
  * washed with `--muted`, not with a green fill: twenty green cells in a month would make the
- * calendar the loudest surface on the page, and the amount already carries the sign colour.
+ * calendar the loudest surface on the page, and the amount already carries the sign colour (the loss
+ * colour on a day whose rateos paid outweigh what came in).
  * A day whose payments are only ANNOUNCED keeps a fainter wash and a muted amount — and, since
  * 2026-09-14, a hairline in the warning border and the word «attesa» under the amount: the two
  * washes measured 1,10:1 and 1,05:1 against the tile, a difference no eye is asked to see.
@@ -85,10 +87,10 @@ export function CalendarDayCell({
           <span
             className={cn(
               'truncate font-mono text-[11px] font-semibold tabular-nums desktop:text-[12px]',
-              announced ? 'text-muted-foreground' : 'text-positive',
+              announced ? 'text-muted-foreground' : isIncomeBelowZero(totalNet) ? 'text-destructive' : 'text-positive',
             )}
           >
-            {cachedFormatCurrencyEUR(totalNet, true)}
+            {formatEuroMinus(totalNet)}
           </span>
           {announced && <span className="text-[9px] font-medium uppercase tracking-[0.08em] text-warning-foreground">attesa</span>}
         </span>

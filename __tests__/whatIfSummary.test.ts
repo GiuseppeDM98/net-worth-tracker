@@ -28,6 +28,7 @@ import {
 } from '@/lib/utils/whatIfSummary';
 import type { WhatIfBaseline, WhatIfScenario } from '@/types/whatIf';
 import { formatStripFigure, validateStrip } from '@/lib/utils/verdictStrip';
+import { collectLeafKeys, leafKey, selectedIncomeShare } from '@/components/fire-simulations/whatif/incomeSelection';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 
 function makeBaseline(overrides: Partial<WhatIfBaseline> = {}): WhatIfBaseline {
@@ -124,6 +125,25 @@ describe('summarizeWhatIfEvent', () => {
     const scenario: WhatIfScenario = { eventType: 'cashflowChange', annualSavingsDelta: 0, annualExpensesDelta: 0 };
 
     expect(summarizeWhatIfEvent(scenario, baseline, applyScenarioToBaseline(baseline, scenario)).isEmpty).toBe(true);
+  });
+
+  it('should read the share of the income sources over the sources above zero, never past the whole', () => {
+    // A salary of 1000 beside coupons at −510: over the net of 490 it read 204%.
+    const leaf = (id: string, annualAmount: number) => ({ categoryId: id, categoryName: id, annualAmount, subCategories: [{ subCategoryId: '__none__', subCategoryName: 'Generale', annualAmount }] });
+    const sources = [leaf('stipendio', 1000), leaf('affitto', 250), leaf('cedole', -510)];
+    const key = (id: string) => leafKey(id, '__none__');
+    expect(selectedIncomeShare(sources, new Set([key('stipendio')]))).toBeCloseTo(0.8);
+    expect(selectedIncomeShare(sources, new Set(collectLeafKeys(sources)))).toBe(1);
+    expect(selectedIncomeShare(sources, new Set([key('cedole')]))).toBe(0);
+    // Ticked beside the salary it lowers the figure and the share alike: 490 of 740.
+    expect(selectedIncomeShare(sources, new Set([key('stipendio'), key('cedole')]))).toBeCloseTo(490 / 740);
+    expect(selectedIncomeShare([leaf('cedole', -510)], new Set([key('cedole')]))).toBeNull();
+
+    const baseline = makeBaseline({ annualExpenses: 400, annualSavings: 340 });
+    const scenario: WhatIfScenario = { eventType: 'jobLoss', monthsWithoutIncome: 6, lostAnnualIncome: 1000 };
+    const shareOf = (share?: number | null) => summarizeWhatIfEvent(scenario, baseline, applyScenarioToBaseline(baseline, scenario), share).lostShareOfIncomePct;
+    expect(shareOf(0.8)).toBeCloseTo(80);
+    expect(shareOf(null)).toBeNull();
   });
 
   it('should leave the income share unknown when the household earns nothing', () => {

@@ -15,7 +15,7 @@
  * `cachedFormatCurrencyEUR` (no-break space before €) — AGENTS.md → Italian Localization.
  */
 
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { formatPercentage } from '@/lib/services/chartService';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
@@ -803,7 +803,7 @@ export function describeLabor(metrics: LaborMetricsInput): Narrative {
  */
 export function describeOtherIncome(categories: OtherIncomeCategory[], max = 3): string {
   if (categories.length === 0) return 'nessuna entrata fuori dalle categorie «reddito da lavoro»';
-  const shown = categories.slice(0, max).map((c) => `${c.name} ${cachedFormatCurrencyEUR(Math.abs(c.amount), true)}`);
+  const shown = categories.slice(0, max).map((c) => `${c.name} ${formatEuroMinus(c.amount)}`);
   const rest = categories.length - shown.length;
   if (rest === 0) return shown.join(' · ');
   return `${shown.join(' · ')} e ${rest === 1 ? "un'altra" : `altre ${rest}`}`;

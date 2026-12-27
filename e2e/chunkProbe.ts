@@ -7,7 +7,7 @@
  * What these probes prove is that an IMPORT is lazy (the module is not fetched until the moment it
  * is needed), never how big a chunk is — that is `npm run perf:budget`'s, on the build.
  */
-import type { Page, Route } from '@playwright/test';
+import type { APIResponse, Page, Route } from '@playwright/test';
 
 /**
  * Each signature is a STRING LITERAL of its module (2026-11-16), because the whole run is served from
@@ -128,8 +128,18 @@ export async function holdChunks(page: Page, signature: string | readonly string
     release = resolve;
   });
   await page.route(CHUNK_URL, async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    const body = await response.text();
+    let response: APIResponse;
+    let body: string;
+    try {
+      response = await route.fetch({ maxRetries: 2 });
+      body = await response.text();
+    } catch (error) {
+      // The test ended, or the page moved on, with this chunk passing through (reproduced 10 times out of 12 on
+      // 2026-12-27): nobody is waiting for it. On a page still open it goes on unheld, and `held()` stays at 0.
+      if (!/disposed|Test ended|has been closed/.test(String(error))) throw error;
+      await route.continue().catch(() => {});
+      return;
+    }
     if ([signature].flat().some((text) => body.includes(text))) {
       held++;
       await released;

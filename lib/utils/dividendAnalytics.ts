@@ -367,6 +367,8 @@ export interface DividendReliability {
   // Largest single payer's share of the window's net income (0..1).
   topPayerSharePct: number;
   topPayerTicker: string | null;
+  // The three largest payers' share, on the same base (0..1); null with three payers or fewer.
+  topThreeSharePct: number | null;
   // Herfindahl-Hirschman index over payer shares (0..1). 1 = a single payer; lower =
   // more diversified. A blunt but honest concentration signal for an income stream.
   concentrationHhi: number;
@@ -421,7 +423,10 @@ export function computeReliability(
   let topPayerSharePct = 0;
   let topPayerTicker: string | null = null;
   let concentrationHhi = 0;
+  let topThreeSharePct: number | null = null;
   if (totalNet > 0) {
+    const largest = [...netByAsset.values()].map(({ net }) => net).sort((a, b) => b - a);
+    if (largest.length > 3) topThreeSharePct = largest.slice(0, 3).reduce((sum, net) => sum + net, 0) / totalNet;
     for (const { ticker, net } of netByAsset.values()) {
       const share = net / totalNet;
       concentrationHhi += share * share;
@@ -438,6 +443,7 @@ export function computeReliability(
     coveragePct,
     topPayerSharePct,
     topPayerTicker,
+    topThreeSharePct,
     concentrationHhi,
     payerCount: netByAsset.size,
   };
@@ -450,15 +456,15 @@ export interface PayerRankingRow {
   key: string;
   label: string;
   amount: number;
-  /** Share of `total`, 0-100. */
-  percentage: number;
+  /** Share of the payers above zero, 0-100; null for a row that is not one. */
+  percentage: number | null;
 }
 
 export interface PayerRanking {
   rows: PayerRankingRow[];
-  /** What the cut left out, so the shares visibly add up to `total`; null when nothing was cut. */
-  remainder: { label: string; amount: number; percentage: number } | null;
-  /** The period's whole net income — the denominator every share is measured against. */
+  /** What the cut left out, so the amounts visibly add up to `total`; null when nothing was cut. */
+  remainder: { label: string; amount: number; percentage: number | null } | null;
+  /** The period's whole net income, a payer below zero included: what the rows add up to. The shares are of the payers above zero. */
   total: number;
   /** Distinct payers in the period, cut or not, sold or not. */
   payerCount: number;
@@ -473,6 +479,9 @@ export interface PayerRanking {
 
 /** The payers as ring parts: the rows by rank, then the remainder in the neutral ink; null unless a whole. */
 export function payerRingSegments(ranking: PayerRanking): RingSegment[] | null {
+  // A remainder that nets a payer below zero has no share: its arc, and the others beside it, would stand on
+  // another base than the rows' figures.
+  if (ranking.remainder && ranking.remainder.amount !== 0 && ranking.remainder.percentage === null) return null;
   const segments: RingSegment[] = ranking.rows.map((row, index) => ({
     key: row.key,
     label: row.label,
@@ -494,8 +503,9 @@ export function payerRingSegments(ranking: PayerRanking): RingSegment[] | null {
  *
  * With `heldAssetIds` only the instruments still in the portfolio are ranked; what a sold
  * instrument paid stays in `total` (it was income) and in the remainder row, named as sold,
- * so the shares still add up and the reader sees at once how much of the period's income
- * came from positions that no longer exist (2026-09-14).
+ * so the amounts still add up and the reader sees at once how much of the period's income
+ * came from positions that no longer exist (2026-09-14). The amounts add up to `total`; the shares are of the
+ * payers above zero (2026-12-27).
  */
 export function rankPayerShares(
   dividends: Dividend[],
@@ -527,7 +537,12 @@ export function rankPayerShares(
   const sold = heldAssetIds ? payers.filter((p) => !heldAssetIds.has(p.assetId)) : [];
   const shown = held.slice(0, limit);
   const cut = held.slice(limit);
-  const share = (value: number) => (total > 0 ? (value / total) * 100 : 0);
+  // Shares of the payers above zero: over the net, one beside a payer below zero (the rateos paid on a bond)
+  // read 204%. A row at zero or below is a share of nothing — null, printed «—» —, and so is a remainder
+  // that nets one: its amount and the share of its payers would be two figures.
+  const whole = payers.reduce((sum, p) => sum + Math.max(p.net, 0), 0);
+  const share = (group: PayerRow[]) =>
+    whole > 0 && group.every((p) => p.net > 0) ? (group.reduce((sum, p) => sum + p.net, 0) / whole) * 100 : null;
   const soldNet = sold.reduce((sum, p) => sum + p.net, 0);
   const remainderAmount = cut.reduce((sum, p) => sum + p.net, 0) + soldNet;
 
@@ -543,8 +558,8 @@ export function rankPayerShares(
   }
 
   return {
-    rows: shown.map((p) => ({ key: p.assetId, label: p.assetTicker || p.assetName, amount: p.net, percentage: share(p.net) })),
-    remainder: remainderLabel ? { label: remainderLabel, amount: remainderAmount, percentage: share(remainderAmount) } : null,
+    rows: shown.map((p) => ({ key: p.assetId, label: p.assetTicker || p.assetName, amount: p.net, percentage: share([p]) })),
+    remainder: remainderLabel ? { label: remainderLabel, amount: remainderAmount, percentage: share([...cut, ...sold]) } : null,
     total,
     payerCount: paying(payers).length,
     heldPayerCount: paying(held).length,

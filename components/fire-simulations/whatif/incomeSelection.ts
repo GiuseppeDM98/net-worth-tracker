@@ -32,3 +32,16 @@ export function sumSelectedIncome(sources: IncomeSourceCategory[], selected: Set
   }
   return total;
 }
+
+/**
+ * The lost income (`sumSelectedIncome`, the figure beside it) over itself plus the leaves left that are above
+ * zero, 0-1: a leaf below zero nobody ticked (a bond's accrued interest paid) made one salary 204% of the net.
+ * Null when nothing is left on either side.
+ */
+export function selectedIncomeShare(sources: IncomeSourceCategory[], selected: Set<string>): number | null {
+  const lost = Math.max(sumSelectedIncome(sources, selected), 0);
+  const kept = sources
+    .flatMap((category) => category.subCategories.filter((sub) => !selected.has(leafKey(category.categoryId, sub.subCategoryId))))
+    .reduce((sum, sub) => sum + Math.max(sub.annualAmount, 0), 0);
+  return lost + kept > 0 ? lost / (lost + kept) : null;
+}

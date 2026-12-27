@@ -320,6 +320,32 @@ describe('rankPayerShares', () => {
     expect(ranking.top).toMatchObject({ assetTicker: 'T0', count: 1 });
   });
 
+  it('shares the income over the payers above zero, a row below zero being no share (2026-12-27)', () => {
+    const paid = (assetId: string, net: number, dividendType: Dividend['dividendType'] = 'ordinary') =>
+      makeDividend({ assetId, assetTicker: assetId, dividendType, paymentDate: new Date(2026, 2, 11, 12), grossAmount: net, taxAmount: 0, netAmount: net });
+    const list = [paid('ENI', 1000), paid('A2A', 250), paid('BTP', -510, 'accrued')];
+    const ranking = rankPayerShares(list, 'year', NOW, 5);
+    // The amounts add up to the net total; the shares of the two that paid to 100.
+    expect(ranking.total).toBe(740);
+    expect(ranking.rows.map((r) => [r.label, r.amount, r.percentage])).toEqual([['ENI', 1000, 80], ['A2A', 250, 20], ['BTP', -510, null]]);
+    // Sold, or cut: a remainder below zero is no share, one above zero is its payers' share.
+    expect(rankPayerShares(list, 'year', NOW, 5, new Set(['ENI', 'A2A'])).remainder).toMatchObject({ amount: -510, percentage: null });
+    expect(rankPayerShares(list, 'year', NOW, 5, new Set(['ENI', 'BTP'])).remainder).toMatchObject({ amount: 250, percentage: 20 });
+    // A remainder that nets both is an amount and no share.
+    expect(rankPayerShares(list, 'year', NOW, 5, new Set(['ENI'])).remainder).toMatchObject({ amount: -260, percentage: null });
+    // Above zero with a payer below zero inside: still no share, and no ring on a base of its own.
+    const mixed = rankPayerShares([paid('ENI', 1000), paid('A2A', 250), paid('X', 600), paid('BTP', -100, 'accrued')], 'year', NOW, 5, new Set(['ENI', 'A2A']));
+    expect(mixed.remainder).toMatchObject({ amount: 500, percentage: null });
+    expect(payerRingSegments(mixed)).toBeNull();
+  });
+
+  it('measures the first payer and the first three on the same payers, the held ones', () => {
+    const paid = (assetId: string, net: number) => makeDividend({ assetId, assetTicker: assetId, paymentDate: new Date(2026, 2, 11, 12), grossAmount: net, taxAmount: 0, netAmount: net });
+    const list = [paid('A', 250), paid('B', 250), paid('C', 250), paid('D', 250), paid('SOLD', 3000)];
+    expect(computeReliability(list, 'year', NOW, new Set(['A', 'B', 'C', 'D']))).toMatchObject({ topPayerSharePct: 0.25, topThreeSharePct: 0.75 });
+    expect(computeReliability(list.slice(0, 3), 'year', NOW).topThreeSharePct).toBeNull();
+  });
+
   it('closes a cut list with the residual, so the shares add up to the stated total', () => {
     const ranking = rankPayerShares(payers(7), 'year', NOW, 5);
     expect(ranking.rows).toHaveLength(5);
