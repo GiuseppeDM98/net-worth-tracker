@@ -4,10 +4,12 @@ import {
   buildEntitySubCategoryDeltas,
   buildEntityYearRows,
   computeEntityRunRate,
+  shareOfWhole,
   resolveYearRowWindows,
   type EntityScope,
 } from '@/lib/utils/expenseEntityStats';
 import { Expense, ExpenseType, NO_SUBCATEGORY_KEY } from '@/types/expenses';
+import { getSubCategoryKey } from '@/lib/utils/expenseGrouping';
 
 let nextId = 0;
 
@@ -335,6 +337,25 @@ describe('computeEntityRunRate', () => {
     // Assert — magnitudes work on the income side too: 2000 of 2500
     expect(runRate.periodTotal).toBeCloseTo(2000);
     expect(runRate.shareOfPeriodTotal).toBeCloseTo(0.8);
+  });
+
+  it('should share an income over the categories above zero, never past the whole', () => {
+    // 1000 € beside a coupon category at −510 €: over the net of 490 € it read 204%.
+    const income = (key: string, amount: number, day: number) => makeExpense({ type: 'income', amount, categoryId: key, categoryName: key, date: new Date(2026, 2, day) });
+    const expenses = [income('cat-stip', 1000, 27), income('cat-bonus', 250, 15), income('cat-cedole', -510, 5)];
+    const runRate = computeEntityRunRate(expenses, { category: { expenseType: 'income', key: 'cat-stip' } }, { year: 2026, month: 3 }, 2025, { year: 2026, month: 4 }, monthOf);
+    expect(runRate.shareOfPeriodTotal).toBeCloseTo(0.8);
+    expect(runRate.shareOfCategory).toBeNull();
+    // A subcategory over its siblings above zero: 1000 of 1700, not of the category's net 1200.
+    const sub = (id: string, amount: number) => ({ ...income('cat-stip', amount, 10), subCategoryId: id, subCategoryName: id });
+    const parts = [sub('a', 1000), sub('b', 700), sub('c', -500)];
+    const partOf = (key: string) => computeEntityRunRate(parts, { category: { expenseType: 'income', key: 'cat-stip' }, subCategory: { key: getSubCategoryKey(sub(key, 1)) } }, { year: 2026, month: 3 }, 2025, { year: 2026, month: 4 }, monthOf).shareOfCategory;
+    expect(partOf('a')).toBeCloseTo(1000 / 1700);
+    expect(partOf('b')).toBeCloseTo(700 / 1700);
+    // A part bigger than its whole is no share of it.
+    expect(shareOfWhole(1000, 490)).toBeNull();
+    expect(shareOfWhole(0.1 + 0.2, 0.3)).toBeCloseTo(1);
+    expect(shareOfWhole(-510, 490)).toBeCloseTo(-510 / 490);
   });
 
   it('should declare a null share when the period has no same-side rows', () => {

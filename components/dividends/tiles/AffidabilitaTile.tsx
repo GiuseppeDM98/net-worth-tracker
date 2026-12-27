@@ -2,7 +2,7 @@
 
 import type { Narrative } from '@/lib/utils/narrative';
 import type { CoverageMonth, DividendReliability } from '@/lib/utils/dividendAnalytics';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
 import { formatPercentage } from '@/lib/services/chartService';
 import { cn } from '@/lib/utils';
 import { Tile, TILE_SUB_EYEBROW_CLASS, type TileCollapse } from '@/components/ui/tile';
@@ -83,7 +83,7 @@ export function AffidabilitaTile({ reliability, reading, months, footer, emptyCo
           <div
             role="img"
             aria-label={`Incasso per mese: ${months
-              .map((m) => `${MONTH_NAMES[m.month - 1].toLowerCase()} ${m.year} ${m.paid || m.net !== 0 ? cachedFormatCurrencyEUR(m.net, true) : m.receivedOther ? 'solo da strumenti venduti' : 'niente'}`)
+              .map((m) => `${MONTH_NAMES[m.month - 1].toLowerCase()} ${m.year} ${m.paid || m.net !== 0 ? formatEuroMinus(m.net) : m.receivedOther ? 'solo da strumenti venduti' : 'niente'}`)
               .join(', ')}.`}
             className="grid gap-1"
             style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}

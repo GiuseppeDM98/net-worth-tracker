@@ -261,6 +261,11 @@ function summarizeExpenses(expenses: Expense[]): ExpenseSummary {
   };
 }
 
+/** The categories above zero, added up: what the ranked ones are shares of. */
+function sumAboveZero(categoryMap: Map<string, CategoryTotal>): number {
+  return [...categoryMap.values()].reduce((sum, category) => sum + Math.max(category.amount, 0), 0);
+}
+
 // Build a sorted top-5 category list from a key→totals map. Labels are resolved over
 // the rendered slice: a name shared by two keys in the top list gets its type qualifier.
 function buildTopCategories(
@@ -269,7 +274,7 @@ function buildTopCategories(
 ): DashboardOverviewCategoryAmount[] {
   // A category netting to zero or below is a share of nothing (`rankCategories`, Tracciamento's rule).
   const positive = [...categoryMap.entries()].filter(([, category]) => category.amount > 0);
-  const total = positive.reduce((sum, [, category]) => sum + category.amount, 0);
+  const total = sumAboveZero(categoryMap);
   const top = positive
     .sort((a, b) => b[1].amount - a[1].amount)
     .slice(0, limit);
@@ -322,6 +327,7 @@ function buildExpenseStats(
     },
     topExpenseCategories: buildTopCategories(current.expensesByCategory),
     topIncomeCategories: buildTopCategories(current.incomeByCategory),
+    incomeAboveZero: sumAboveZero(current.incomeByCategory),
   };
 }
 

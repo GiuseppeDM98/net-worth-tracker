@@ -151,10 +151,10 @@ describe('every chart and every tab on demand has the notice', () => {
       ),
   );
   const entryOf = (module: string) => [`${module}.tsx`, `${module}.ts`].find((file) => { try { return readFileSync(file) !== null; } catch { return false; } })!;
-  const charts = lazies.filter(({ name, module }) => isTab(name) || staticRouteTo('recharts', entryOf(module)) !== null || /Sankey|FlussoTile/.test(module));
+  const charts = lazies.filter(({ name, module }) => isTab(name) || /ProposalBlock$/.test(name) || staticRouteTo('recharts', entryOf(module)) !== null || /Sankey|FlussoTile/.test(module));
 
   it('finds them', () => {
-    expect(charts.map(({ name }) => name)).toEqual(expect.arrayContaining(['LazyEvoluzionePlot', 'LazyFireFanChart', 'EntityTrendChart', 'UnderwaterDrawdownChart', 'CashflowSankeyChart', ...WITHOUT]));
+    expect(charts.map(({ name }) => name)).toEqual(expect.arrayContaining(['LazyEvoluzionePlot', 'LazyFireFanChart', 'EntityTrendChart', 'UnderwaterDrawdownChart', 'CashflowSankeyChart', 'LazyTradeProposalBlock', 'LazyAssetProposalBlock', ...WITHOUT]));
     expect(charts.filter(({ name }) => isTab(name))).toHaveLength(15);
   });
 

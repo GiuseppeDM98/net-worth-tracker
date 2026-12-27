@@ -142,7 +142,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   tile keeps the eyebrow, the figure, the chips, the reading, the legend and the sized box; the plot and the Dettaglio's body
   are `lazyComponent`s behind ONE `import()` target (`historyPlots.ts`), asked for at mount while idle
   (`usePreloadWhenIdle(HISTORY_PLOTS)`, with no «data is in»: the first screen draws a chart). An empty series is decided in
-  the tile (in the body, for the Dettaglio's). 763,5 → 646,9 KB gz; on `4g-lento` Auth 6754 → 6066 ms and the curve with the first figure, a frame later at most
+  the tile (in the body, for the Dettaglio's). 763,5 → 647,0 KB gz; on `4g-lento` Auth 6754 → 6066 ms and the curve with the first figure, a frame later at most
   (`perf/misure/2026-12-26-fc39c279/`). The Dettaglio opened before its code shows its own `TileGridSkeleton`.
 - **No scrub, no confetti (2026-09-13).** For one day (4b0a2dd) the Evoluzione series drove every tile under the pointer (`resolveScrubView`, `storicoScrub.ts`); the owner removed it together with the milestone confetti of Raddoppi. The tiles read today, the Recharts tooltip is the whole hover reading, `ComposizioneTile` renders `series.breakdown` as plain rows, the Driver bars light only their own hover, and `EvoluzioneTile`'s head is `OverviewAnimatedCurrency` on the latest value. Do not bring either back on this page (DESIGN.md → The Scrub Rule, retired).
 

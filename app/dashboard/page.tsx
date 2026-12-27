@@ -32,6 +32,7 @@ import {
 import {
   describeOverviewAsides,
   describeOverviewClosedAnswers,
+  incomeCategoriesTotal,
   monthCoverageRatio,
   monthSavingsRate,
   OVERVIEW_PATRIMONIO_ID,
@@ -483,7 +484,7 @@ export default function DashboardPage() {
   const expenseReading = expenseStats
     ? describeCategoryShare(rankingFromOverview(expenseStats.topExpenseCategories, expenseStats.currentMonth.expenses), 'expenses')
     : null;
-  const incomeRanking = expenseStats ? rankingFromOverview(expenseStats.topIncomeCategories, expenseStats.currentMonth.income) : null;
+  const incomeRanking = expenseStats ? rankingFromOverview(expenseStats.topIncomeCategories, incomeCategoriesTotal(expenseStats)) : null;
   const incomeReading = incomeRanking ? describeCategoryShare(incomeRanking, 'income') : null;
   // The income is the ring Tracciamento draws (The Ring Rule, 2026-11-15: the owner's tour aligned the two pages);
   // the spending stays ranked rows, a ranking on both.
@@ -491,7 +492,8 @@ export default function DashboardPage() {
   // The two totals hold the rows still in the calendar: declared under the readings
   // (The Scheduled-Is-Not-Spent Rule, at every width — DESIGN.md → The Binding-Clause Rule).
   const expensesScheduledCaption = expenseStats ? describeScheduledCaption(expenseStats.currentMonth.expensesScheduled ?? 0, today.daysInMonth) : null;
-  const incomeScheduledCaption = expenseStats ? describeScheduledCaption(expenseStats.currentMonth.incomeScheduled ?? 0, today.daysInMonth) : null;
+  // «di cui» is said of a total that holds it: an income to come below zero is not in the categories above zero.
+  const incomeScheduledCaption = expenseStats ? describeScheduledCaption(Math.max(expenseStats.currentMonth.incomeScheduled ?? 0, 0), today.daysInMonth) : null;
 
   // ─── The phone composition (2026-10-11) ───────────────────────────────────────────
   const strip = selectOverviewStrip(overview);
@@ -772,7 +774,7 @@ export default function DashboardPage() {
                 >
                   <CategoryTile
                     eyebrow="Entrate per categoria"
-                    total={expenseStats.currentMonth.income}
+                    total={incomeCategoriesTotal(expenseStats)}
                     categories={expenseStats.topIncomeCategories}
                     reading={incomeReading}
                     scheduledCaption={incomeScheduledCaption}

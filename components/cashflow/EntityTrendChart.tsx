@@ -8,7 +8,7 @@
  */
 
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { barAxisDomain, formatEuroTick } from '@/lib/utils/chartTicks';
 
@@ -32,7 +32,7 @@ const TOOLTIP_ITEM_STYLE = {
 } as const;
 
 /** Whole euros, like every aggregate on the page. */
-const formatCurrency = (value: number): string => cachedFormatCurrencyEUR(value, true);
+const formatCurrency = formatEuroMinus;
 
 export interface EntityTrendChartProps {
   data: Array<{ label: string; value: number; prevYearValue: number | null }>;

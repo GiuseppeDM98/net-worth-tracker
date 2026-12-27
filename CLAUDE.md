@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module); Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- Latest (2026-12-26): **no page has recharts in its first load** — Storico and FIRE draw their charts on demand, preloaded at mount (763,5 → 646,9 and 749,4 → 635,1 KB gz; AGENTS.md § Dynamic Imports and Module Hygiene); a chart or a tab that does not download says so, with «Riprova» (stati.md). Not in production yet. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-30.
+- Latest (2026-12-26): **no page has recharts in its first load** — Storico and FIRE draw their charts on demand, preloaded at mount (763,5 → 647,0 and 749,4 → 636,1 KB gz; AGENTS.md § Dynamic Imports and Module Hygiene); a chart or a tab that does not download says so, with «Riprova» (stati.md). Not in production yet. Open: doc/esperienza/ (README § 6; the cron's first run, 1 January 2027, among them). Next: ESP-30.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.

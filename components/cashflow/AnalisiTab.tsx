@@ -717,9 +717,6 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     // The delta of the year the period is about — the running year's row is partial (same months),
     // a past year's compares with the year before it; a month or the history has no year row to quote.
     const yearRow = period.year !== null && period.month === null ? (yearRows.find((row) => row.year === period.year) ?? null) : null;
-    const parentTotal = focus.subCategory
-      ? computeEntityRunRate(allExpenses, { category: focusScope.category }, focusPeriod, historyStartYear, today, monthOf).periodTotal
-      : null;
     return describeEntityFocus({
       label: focus.subCategory?.label ?? focus.category.label,
       parentLabel: focus.subCategory ? focus.category.label : null,
@@ -727,7 +724,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
       subject: describeAnalisiSubject(period, today, historyStartYear),
       periodTotal: runRate.periodTotal,
       shareOfPeriod: runRate.shareOfPeriodTotal,
-      shareOfParent: parentTotal !== null && parentTotal > 0 ? runRate.periodTotal / parentTotal : null,
+      shareOfParent: runRate.shareOfCategory,
       delta:
         yearRow && yearRow.delta !== null
           ? {

@@ -53,6 +53,7 @@ import type { Narrative } from '@/lib/utils/narrative';
 import {
   describeOverviewAsides,
   describeOverviewClosedAnswers,
+  incomeCategoriesTotal,
   monthCoverageRatio,
   monthSavingsRate,
   OVERVIEW_PATRIMONIO_ID,
@@ -331,6 +332,8 @@ describe('the Cashflow tile\'s ratios (the whole month)', () => {
     expect(monthCoverageRatio({ ...STATS, currentMonth: { ...STATS.currentMonth, income: -510 } })).toBeNull();
     // A few cents below zero count as none: 0, never «-0,00×».
     expect(monthCoverageRatio({ ...STATS, currentMonth: { ...STATS.currentMonth, income: -0.3 } })).toBe(0);
+    expect(incomeCategoriesTotal({ ...STATS, currentMonth: { ...STATS.currentMonth, income: 1490 }, incomeAboveZero: 2000 })).toBe(2000);
+    expect(incomeCategoriesTotal({ ...STATS, currentMonth: { ...STATS.currentMonth, income: 1490 }, incomeAboveZero: undefined })).toBe(1490);
     expect(monthSavingsRate(null)).toBeNull();
     expect(monthCoverageRatio(undefined)).toBeNull();
   });

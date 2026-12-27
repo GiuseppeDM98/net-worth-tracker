@@ -38,7 +38,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   rows when every class is ≥ 0 (`lib/utils/compositionRing.ts`, its own module so the landing never imports `overviewSummary.ts`, «patrimonio» under the total, past six
   classes «Altre N classi» captioned with their names — DESIGN.md → The Ring Rule), the stacked bar otherwise.
   «Entrate per categoria» is the ring Tracciamento draws (2026-11-15, the owner's tour: `incomeRingSegments` from
-  `lib/utils/categoryRing.ts` on `rankingFromOverview`, «entrate» under the total); «Spese per categoria» stays ranked rows. `resolveHeroValueClass` is the one overflow step-down.
+  `lib/utils/categoryRing.ts` on `rankingFromOverview`, «entrate» under the total). The total is the
+  income categories above zero added up (`incomeAboveZero`, 2026-12-27), as on Tracciamento: the month's income is lower when one nets below
+  zero, and the tile's calendar caption then stays silent on an income to come below zero. «Spese per categoria» stays ranked rows. `resolveHeroValueClass` is the one overflow step-down.
 - **The hero's «3M» is drawn on the days** (2026-11-30, `lib/hooks/useHeroSparkline.ts`, the ONE choice for Panoramica and
   Patrimonio): with at least `MIN_DAILY_POINTS` (20) days of the archive in the last 92 (`SPARKLINE_DAILY_DAYS`) the line
   is the daily net worth (`dailySparkline`), otherwise and on every other period the server's months

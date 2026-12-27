@@ -1,8 +1,8 @@
 # Storico and FIRE draw their charts on demand: the measure of 2026-12-26 (parent commit `fc39c279`)
 
 The before and the after on the same machine, in the same evening, with the photograph's script (`misura.mjs`, copied unchanged
-from `perf/misure/2026-12-26-2e26e33e/`). `budget-prima.txt` and `budget.txt` are the weights of the parent commit and of the final
-code, `tempi-*` the times, `census-render-mount-*` the components rendered when the two pages mount (a `--profile --no-mangling` build).
+from `perf/misure/2026-12-26-2e26e33e/`). `budget-prima.txt` and `budget.txt` are the weights of the parent commit and of the
+charts on demand, `tempi-*` the times, `census-render-mount-*` the components rendered when the two pages mount (a `--profile --no-mangling` build).
 
 ```bash
 npm run perf:build && npm run perf:budget -- --dist=.next-perf --top=40
@@ -42,4 +42,5 @@ throwaway probe, not kept): its chunk had landed by about 7,5 s, the figures com
 two states, before and after alike (a prefetch that falls inside the window or not). `mobile:budget` green, 63 measures, no entry moved.
 
 The times and the counts were taken before one last change, `ifOverflow="visible"` on the note markers: the measured account has no noted
-month, so that code never ran there. `budget.txt` is the final build.
+month, so that code never ran there. `budget.txt` is the build of the
+charts on demand alone; `budget-finale.txt` the one merged on 2026-12-27, with «Riprova» and the sentences on an income below zero: Storico 647,0, FIRE 636,1, Analisi 668,1, Rendimenti 671,0.

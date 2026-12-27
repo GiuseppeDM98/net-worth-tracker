@@ -63,6 +63,14 @@ export function monthSavingsRate(stats: DashboardOverviewExpenseStats | null | u
   return meaningfulSavingsRate(income, expenses);
 }
 
+/**
+ * The total of «Entrate per categoria»: the categories above zero, as on Tracciamento (`rankCategories`), so its
+ * rows add up to it. A summary written before the field keeps the month's income.
+ */
+export function incomeCategoriesTotal(stats: DashboardOverviewExpenseStats): number {
+  return stats.incomeAboveZero ?? stats.currentMonth.income;
+}
+
 /** income / expenses; `null` without expenses, or with an income below zero («−0,64×» says nothing). */
 export function monthCoverageRatio(stats: DashboardOverviewExpenseStats | null | undefined): number | null {
   if (!stats) return null;

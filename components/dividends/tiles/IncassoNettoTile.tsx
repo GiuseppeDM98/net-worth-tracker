@@ -4,7 +4,7 @@ import { TrendingDown, TrendingUp } from 'lucide-react';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { DividendNetComparison, MonthlyNetPoint, UpcomingPayment } from '@/lib/utils/dividendAnalytics';
 import { describeUpcomingDate, printedDelta } from '@/lib/utils/dividendiNarrative';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { formatPercentage } from '@/lib/services/chartService';
 import { signChipClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
@@ -93,7 +93,7 @@ export function IncassoNettoTile({
       ariaLabel="Incasso netto del periodo"
     >
       <p className={cn('mt-2.5 block leading-none', resolveHeroValueClass(net))}>
-        {cachedFormatCurrencyEUR(net, true)}
+        {formatEuroMinus(net)}
       </p>
 
       {/* Grouped chips: the change, then what is announced — same kind of fact, one row. */}
@@ -171,7 +171,7 @@ export function IncassoNettoTile({
                   {describeUpcomingDate(payment.paymentDate, now)}
                 </span>
                 <span className="w-[68px] shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">
-                  {cachedFormatCurrencyEUR(payment.net, true)}
+                  {formatEuroMinus(payment.net)}
                 </span>
               </div>
             ))}

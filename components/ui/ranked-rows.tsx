@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
 import { useRovingFocus } from '@/lib/hooks/useRovingFocus';
 
 export interface RankedRow {
@@ -110,7 +110,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span data-ranked-line="head" className="flex min-w-0 items-baseline gap-3">
         <span className={cn('min-w-0 flex-1 truncate text-[13px] text-foreground', active && 'font-semibold')}>{row.label}</span>
-        <span className="w-[64px] shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">{cachedFormatCurrencyEUR(row.amount, true)}</span>
+        <span className="w-[64px] shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">{formatEuroMinus(row.amount)}</span>
         <span className={shareClass}>{Math.round(row.percentage)}%</span>
       </span>
       <span data-ranked-line="caption" className="flex min-w-0 items-center gap-3">
@@ -134,7 +134,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
       </span>
       {bars && bar(row, BAR_TRACK_CLASS)}
       <span className="w-[64px] shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">
-        {cachedFormatCurrencyEUR(row.amount, true)}
+        {formatEuroMinus(row.amount)}
       </span>
       <span className={shareClass}>
         {Math.round(row.percentage)}%
@@ -153,7 +153,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
                 type="button"
                 onClick={() => onRowClick(row)}
                 {...roving.itemProps(index)}
-                aria-label={`${row.label}${row.caption ? ` · ${row.caption}` : ''}, ${cachedFormatCurrencyEUR(row.amount, true)}, ${Math.round(row.percentage)}%`}
+                aria-label={`${row.label}${row.caption ? ` · ${row.caption}` : ''}, ${formatEuroMinus(row.amount)}, ${Math.round(row.percentage)}%`}
                 aria-current={active ? 'true' : undefined}
                 className={cn(
                   'flex min-h-[44px] w-full items-center gap-3 py-[9px] text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset desktop:-mx-2 desktop:min-h-0 desktop:w-[calc(100%+16px)] desktop:rounded-md desktop:px-2',
@@ -185,7 +185,7 @@ export function RankedRows({ rows, color, remainders, bars = true, labelClassNam
             )}
             {bars && <div className={BAR_TRACK_CLASS} aria-hidden="true" />}
             <span className="w-[64px] shrink-0 text-right font-mono text-[13px] tabular-nums text-muted-foreground">
-              {cachedFormatCurrencyEUR(remainder.amount, true)}
+              {formatEuroMinus(remainder.amount)}
             </span>
             <span className={shareClass}>
               {Math.round(remainder.percentage)}%

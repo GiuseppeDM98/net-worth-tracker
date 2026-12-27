@@ -90,7 +90,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   the tab would put it back in the page's graph). **recharts is in no first load** (2026-12-26): the Calcolatore's two charts
   and the body of its «Dettaglio» are behind one `import()` target (`firePlots.ts`), asked for at mount while idle
   (`usePreloadWhenIdle(FIRE_PLOTS)`, above the first conditional return: the Traguardo draws on the first screen), over a
-  `PlotPlaceholder` in the box the tile keeps — 749,4 → 635,1 KB gz, on `4g-lento` Auth 6702 → 6014 ms, the chart with
+  `PlotPlaceholder` in the box the tile keeps — 749,4 → 636,1 KB gz, on `4g-lento` Auth 6702 → 6014 ms, the chart with
   the first figure, a frame later at most. `FireDettaglio` keeps the trigger and the history's wait, one skeleton with the code's.
   Held by `__tests__/rechartsOnDemand.test.ts` and `e2e/bundle.lazy.spec.ts`.
 

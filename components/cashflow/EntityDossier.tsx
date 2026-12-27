@@ -47,7 +47,7 @@ import {
   type EntityYearRow,
 } from '@/lib/utils/expenseEntityStats';
 import { formatPercentage } from '@/lib/services/chartService';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { getItalyMonth, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import { TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -83,7 +83,7 @@ const deltaSignClass = (delta: number | null, isIncome: boolean): string => {
  * Whole euros, like every aggregate on the page: the Scheda printed «6709,68 €» beside a verdict
  * saying «6710 €» (2026-09-14). Cents stay on the transaction rows, which are facts, not sums.
  */
-const formatCurrency = (value: number): string => cachedFormatCurrencyEUR(value, true);
+const formatCurrency = formatEuroMinus;
 
 /** «+50 €» / «−10 €» — the typographic minus (U+2212), never Intl's hyphen. */
 const signedCurrency = (value: number): string => `${value < 0 ? '−' : '+'}${cachedFormatCurrencyEUR(Math.abs(value), true)}`;
@@ -126,7 +126,7 @@ function DossierChip({ label, value, caption }: { label: string; value: number; 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <p className={TILE_SUB_EYEBROW_CLASS}>{label}</p>
-      <p className="font-mono text-[18px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">{cachedFormatCurrencyEUR(value, true)}</p>
+      <p className="font-mono text-[18px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">{formatCurrency(value)}</p>
       {caption && <p className="text-[11px] text-muted-foreground">{caption}</p>}
     </div>
   );

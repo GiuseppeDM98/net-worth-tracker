@@ -1,6 +1,6 @@
 'use client';
 
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { formatEuroMinus } from '@/lib/utils/formatters';
 import { buildBarScale } from '@/lib/utils/barScale';
 import { cn } from '@/lib/utils';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
@@ -64,7 +64,7 @@ export function NetIncomeBars({
   const hover = useChartHover(points.length, 'slot');
   const hovered = hover.index !== null ? points[hover.index] : null;
 
-  const label = points.map((p) => `${p.caption}: ${cachedFormatCurrencyEUR(p.value, true)}`).join('; ');
+  const label = points.map((p) => `${p.caption}: ${formatEuroMinus(p.value)}`).join('; ');
 
   return (
     <div className={cn('flex flex-col', className)}>
@@ -85,7 +85,7 @@ export function NetIncomeBars({
             const outlined = point.key === highlightKey || point.ongoing === true;
             return (
               <g key={point.key}>
-                <title>{`${point.caption}: ${cachedFormatCurrencyEUR(point.value, true)}`}</title>
+                <title>{`${point.caption}: ${formatEuroMinus(point.value)}`}</title>
                 <rect
                   x={i * slot + (slot - barWidth) / 2}
                   y={y}
@@ -117,7 +117,7 @@ export function NetIncomeBars({
         {hovered && hover.index !== null && (
           <ChartHoverTip x={(hover.index + 0.5) / points.length} label={hovered.caption}>
             <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-              {cachedFormatCurrencyEUR(hovered.value, true)}
+              {formatEuroMinus(hovered.value)}
             </span>
           </ChartHoverTip>
         )}

@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react';
 import type { MonthFlow } from '@/lib/utils/tracciamentoSummary';
 import { buildBarScale } from '@/lib/utils/barScale';
-import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
+import { cachedFormatCurrencyEUR, formatEuroMinus } from '@/lib/utils/formatters';
 import { signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
@@ -51,7 +51,7 @@ export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className 
   const pairWidth = barWidth * 2 + gap;
 
   const label = flows
-    .map((f) => `${f.label}: entrate ${cachedFormatCurrencyEUR(f.income, true)}, spese ${cachedFormatCurrencyEUR(f.expenses, true)}${f.scheduled ? ' (in calendario)' : ''}`)
+    .map((f) => `${f.label}: entrate ${formatEuroMinus(f.income)}, spese ${cachedFormatCurrencyEUR(f.expenses, true)}${f.scheduled ? ' (in calendario)' : ''}`)
     .join('; ');
 
   // A mouse over a month reads its two figures (desktop only; the SVG titles serve the rest).
@@ -88,7 +88,7 @@ export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className 
             const opacity = flow.scheduled ? 0.45 : 1;
             return (
               <g key={flow.key}>
-                <title>{`${flow.label}: entrate ${cachedFormatCurrencyEUR(flow.income, true)}, spese ${cachedFormatCurrencyEUR(flow.expenses, true)}${flow.scheduled ? ' (in calendario)' : ''}`}</title>
+                <title>{`${flow.label}: entrate ${formatEuroMinus(flow.income)}, spese ${cachedFormatCurrencyEUR(flow.expenses, true)}${flow.scheduled ? ' (in calendario)' : ''}`}</title>
                 <rect x={x} y={income.y} width={barWidth} height={income.height} fill={flow.income < 0 ? 'var(--destructive)' : CASHFLOW_SERIES_COLOR.income} fillOpacity={opacity} stroke={stroke} vectorEffect="non-scaling-stroke" />
                 <rect x={x + barWidth + gap} y={expenses.y} width={barWidth} height={expenses.height} fill={CASHFLOW_SERIES_COLOR.expenses} fillOpacity={opacity} stroke={stroke} vectorEffect="non-scaling-stroke" />
               </g>
@@ -99,7 +99,7 @@ export function FlowBarsChart({ flows, highlightKey, minHeight = 150, className 
           <ChartHoverTip x={(hover.index + 0.5) / flows.length} label={`${hovered.label} ${hovered.year}${hovered.scheduled ? ' · in calendario' : ''}`}>
             <span className="font-mono tabular-nums">
               <span className="text-muted-foreground">Entrate </span>
-              <span className={signTextClass(hovered.income)}>{cachedFormatCurrencyEUR(hovered.income, true)}</span>
+              <span className={signTextClass(hovered.income)}>{formatEuroMinus(hovered.income)}</span>
             </span>
             <span className="font-mono tabular-nums">
               <span className="text-muted-foreground">Spese </span>

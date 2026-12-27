@@ -705,6 +705,8 @@ describe('dashboardOverviewService — one round of reads, the write after the r
     const mixed = await getDashboardOverview('user-1');
     expect(mixed.expenseStats?.currentMonth.income).toBe(1490);
     expect(mixed.expenseStats?.topIncomeCategories).toEqual([expect.objectContaining({ category: 'Stipendio', amount: 2000, percentage: 100 })]);
+    // What the tile prints as their total: the rows add up to it, not the month's 1490.
+    expect(mixed.expenseStats?.incomeAboveZero).toBe(2000);
 
     expensesGetMock.mockResolvedValue({ docs: [accrued] });
     const alone = await getDashboardOverview('user-1');
@@ -858,13 +860,13 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       warn.mockRestore();
     });
 
-    it('pins the source version at 30 and recomputes a summary stored at 29', async () => {
-      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(30);
+    it('pins the source version at 31 and recomputes a summary stored at 30', async () => {
+      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(31);
       const now = new Date('2026-04-15T13:00:00.000Z');
       overviewSummaryDocGetMock.mockResolvedValue({
         exists: true,
         updateTime: STALE_SUMMARY_UPDATE_TIME,
-        data: () => ({ ...storedSummary(now).data(), sourceVersion: 29 }),
+        data: () => ({ ...storedSummary(now).data(), sourceVersion: 30 }),
       });
 
       const result = await getDashboardOverview('user-1', { now });
