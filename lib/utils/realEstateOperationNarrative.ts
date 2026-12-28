@@ -21,6 +21,7 @@ import {
   loansFinancing,
   propertyValueToday,
   resolveCategoryChoice,
+  selectedProperty,
   firstDateOf,
   seriesLastIso,
   type PlanStep,
@@ -160,6 +161,19 @@ export function screenCopy(screen: RealEstateOperationScreen, answers: RealEstat
   }
 }
 
+/**
+ * The account a run moves money on, checked against the cash accounts read now: a draft (or a list restored from the
+ * cache) can hold one deleted elsewhere: the step would write its row and then fail on the balance, stopping the run halfway.
+ * «Conferma» reads the assets from the server again before this is asked for the last time.
+ */
+function accountBlock(answers: RealEstateOperationAnswers, context: RealEstatePlanContext): string | null {
+  if (!answers.accountId) return 'Scegli il conto.';
+  const exists = context.assets.some((asset) => asset.id === answers.accountId && asset.type === 'cash' && asset.assetClass === 'cash');
+  if (exists) return null;
+  const hasAccounts = context.assets.some((asset) => asset.type === 'cash' && asset.assetClass === 'cash');
+  return hasAccounts ? 'Il conto scelto non c’è più: scegline un altro.' : 'Non hai un conto di liquidità: creane uno in Patrimonio.';
+}
+
 /** Why `screen` cannot advance yet, or null when it can. */
 export function describeScreenBlock(screen: RealEstateOperationScreen, answers: RealEstateOperationAnswers, context: RealEstatePlanContext): string | null {
   const figures = figuresOf(answers, context);
@@ -172,6 +186,7 @@ export function describeScreenBlock(screen: RealEstateOperationScreen, answers: 
     case 'immobile': {
       if (answers.kind === 'sale' && !answers.propertyId) return 'Scegli la casa che vendi.';
       if (answers.kind === 'purchase' && !answers.propertyId && !answers.propertyName.trim()) return 'Dai un nome alla casa.';
+      if (answers.propertyId && !selectedProperty(answers, context)) return 'La casa scelta non c’è più: scegline un’altra.';
       if (!positive(answers.price)) return 'Scrivi il prezzo pattuito.';
       if (answers.kind === 'purchase' && (answers.price ?? 0) < figures.valueToday) return `Il prezzo è sotto quanto la casa vale già (${eur(figures.valueToday)}).`;
       if (answers.kind === 'purchase' && answers.ownership.mode === 'member' && !answers.ownership.memberId) return 'Scegli l’intestatario.';
@@ -182,12 +197,12 @@ export function describeScreenBlock(screen: RealEstateOperationScreen, answers: 
       return null;
     }
     case 'caparra':
-      if (!answers.accountId) return 'Scegli il conto.';
+      if (accountBlock(answers, context)) return accountBlock(answers, context);
       if (!positive(answers.depositAmount)) return 'Scrivi l’importo della caparra.';
       if (answers.kind === 'sale' && (answers.depositAmount ?? 0) > propertyValueToday(answers, context) + 0.005) return `La caparra supera il valore della casa (${eur(propertyValueToday(answers, context))}).`;
       return null;
     case 'saldo':
-      if (!answers.accountId) return 'Scegli il conto.';
+      if (accountBlock(answers, context)) return accountBlock(answers, context);
       if (answers.kind === 'sale' && (answers.depositsReceived ?? 0) < 0) return 'Le caparre ricevute non possono essere negative.';
       if (answers.kind === 'sale' && figures.saleBalance <= 0) return 'Le caparre coprono già tutto il prezzo: controlla gli importi.';
       return null;
@@ -229,10 +244,13 @@ export function describeScreenBlock(screen: RealEstateOperationScreen, answers: 
     }
     case 'estinzione': {
       const included = answers.payoffs.filter((payoff) => payoff.include);
+      // The loans that still finance THIS house with a debt: one deleted, paid off or moved elsewhere has no row on the screen.
+      const financing = answers.propertyId ? loansFinancing(answers.propertyId, context.assets) : [];
       for (const payoff of included) {
-        const loan = context.assets.find((asset) => asset.id === payoff.loanId);
-        if (!positive(payoff.amount)) return `Scrivi quanto estingui di ${loan?.name ?? 'questo prestito'}.`;
-        if (loan && (payoff.amount ?? 0) > loan.quantity + 0.005) return `${loan.name} ha ${eur(loan.quantity)} di debito: l’estinzione non può superarlo.`;
+        const loan = financing.find((asset) => asset.id === payoff.loanId);
+        if (!loan) return 'Un prestito che volevi estinguere non risulta più su questa casa: premi «Ricomincia» e rifai il percorso.';
+        if (!positive(payoff.amount)) return `Scrivi quanto estingui di ${loan.name}.`;
+        if ((payoff.amount ?? 0) > loan.quantity + 0.005) return `${loan.name} ha ${eur(loan.quantity)} di debito: l’estinzione non può superarlo.`;
       }
       if (figures.saleNet < -0.005) return `Il debito supera quanto resta del prezzo (${eur(figures.saleBalance)}): estingui la differenza dal Cashflow, con «Estinzione anticipata».`;
       return null;

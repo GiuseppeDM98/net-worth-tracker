@@ -16,6 +16,8 @@ import type { ExpenseFormData } from '@/types/expenses';
 let minted = 0;
 const batchSets: { id: string; data: Record<string, unknown> }[] = [];
 
+// The presence check has its own test (accountPresence.test.ts).
+vi.mock('@/lib/services/accountPresence', () => ({ GONE_LOAN_MESSAGE: 'gone', assertAccountsPresent: vi.fn(), goneAccountIds: vi.fn(async () => new Set()) }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
 vi.mock('firebase/firestore', () => ({

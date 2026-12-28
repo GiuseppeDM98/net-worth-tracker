@@ -36,6 +36,7 @@ import {
   type DocumentSnapshot
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { assertAccountsPresent, GONE_LOAN_MESSAGE } from '@/lib/services/accountPresence';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { buildRecurrenceDates, resolveRecurrenceFrequency } from '@/lib/utils/recurrenceDates';
@@ -212,6 +213,8 @@ export async function createExpenseSettledOnDate(
   now: Date,
   fee?: ExpenseFee
 ): Promise<{ ids: string[]; parents: Expense[]; appliedEffects: BalanceEffect[]; appliedDebtRows: DebtRow[] }> {
+  await assertAccountsPresent(userId, [expenseData.linkedCashAssetId, expenseData.transferCashAssetId]);
+  await assertAccountsPresent(userId, [expenseData.debtAssetId], GONE_LOAN_MESSAGE);
   const created = await writeExpenseRows(userId, expenseData, categoryName, subCategoryName, now, fee);
   // The rows already happened that repay a loan: applied by the caller with the balances
   // (lib/services/debtRepaymentService.ts), in date order on the debt as it stands. A fee row
@@ -1335,6 +1338,7 @@ export async function getSeriesOf(userId: string, expense: Expense): Promise<Exp
 export async function linkSeriesToCashAccount(userId: string, expense: Expense, cashAssetId: string, now: Date): Promise<number> {
   const linkable = selectLinkableOccurrences(await getSeriesOf(userId, expense), now);
   if (linkable.length === 0) return 0;
+  await assertAccountsPresent(userId, [cashAssetId]);
   const batch = writeBatch(db);
   for (const row of linkable) {
     batch.update(doc(db, EXPENSES_COLLECTION, row.id), { linkedCashAssetId: cashAssetId, balancePending: true, updatedAt: new Date() });
@@ -1397,6 +1401,7 @@ export async function getMortgageInstalments(userId: string, propertyIds: string
 export async function linkSeriesToDebt(userId: string, expense: Expense, debtAssetId: string, now: Date): Promise<number> {
   const linkable = selectDebtLinkableOccurrences(await getSeriesOf(userId, expense), now);
   if (linkable.length === 0) return 0;
+  await assertAccountsPresent(userId, [debtAssetId], GONE_LOAN_MESSAGE);
   const batch = writeBatch(db);
   for (const row of linkable) {
     batch.update(doc(db, EXPENSES_COLLECTION, row.id), { debtAssetId, balancePending: true, updatedAt: new Date() });

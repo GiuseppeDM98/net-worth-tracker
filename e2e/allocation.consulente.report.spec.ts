@@ -376,6 +376,7 @@ test('a printer gets every page but the two that act; the shell opens for it on 
   await openReport(page);
   await expectPage(page, /^Pagina 1 di 11/, 'copertina');
   await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('link', { name: "Torna all'Allocazione" }).filter({ visible: true })).toHaveCount(0);
   const sheet = page.locator('[data-book-print]');
   await expect(sheet).toBeVisible();
   // The pages' titles (`section > div > h2`), not the verdict's own heading (`section > h2`).

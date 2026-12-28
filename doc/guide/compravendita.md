@@ -74,7 +74,8 @@
   the mortgage BEFORE the balance at a purchase (the balance is the price minus the mortgage; **with a mortgage above
   the residual the `saldo` screen asks «Su quale conto la banca accredita quanto avanza del mutuo?», field «Sul conto»,
   never «Da quale conto paghi il resto del prezzo?»**, owner 2026-11-12), «Rivaluta» only when the
-  price moves the property's value, «Estinzione» only with a loan financing the property, «Serie» only with series in
+  price moves the property's value, «Estinzione» only with a loan financing the property or a payoff still ticked (its loan gone, paid off or moved
+  to another house: the screen refuses), «Serie» only with series in
   calendar after the rogito, «Centro» only with the cost centres on. The draft holds the screen by NAME
   (`neighbour` steps from a screen the answers no longer need), and lives on this browser
   (`real-estate-operation-draft:{uid}`; **the summary re-checks every screen of the run before «Conferma»**,
@@ -86,6 +87,16 @@
   the deposits already received (every transfer OUT of the property — a property is sold once), each loan financing it
   at its debt, the series proposed to stop, the centre — an open centre already named like the default
   («Vendita Casa X») is picked instead of creating a twin. The same property again keeps what was typed.
+
+## The account is one that still exists (2026-12-27)
+
+- «Caparra» and «Saldo» refuse an account that is not among the cash accounts read now («Il conto scelto non c’è più:
+  scegline un altro.»; with no account left, it sends to Patrimonio), and so does the summary's recheck: a draft or a cached list can hold one deleted elsewhere, and
+  the step would write its row and fail on the balance, stopping the run halfway (`accountBlock`,
+  `realEstateOperationNarrative.ts`). The same for a house or a loan to pay off that is gone.
+- **«Conferma» reads the assets from the server first** (`readAssetsFromServer`, `realEstateOperationService.ts`): refused, changed
+  steps, a failed read or one with no answer in 15 s write nothing and keep the draft. A deletion between that read and the writes still passes.
+- Browser guard of the header's way out: `e2e/paths.back.{mobile,tablet}.spec.ts` (all four guided paths).
 
 ## Opening without the expenses (2026-12-27)
 
@@ -171,8 +182,9 @@
   carries its name (`AssetRef.name` — the tour read «riducono il debito di il prestito della polizza»).
 - **NOT atomic across steps**: the steps run in plan order and the first failure stops the run; the page says which
   step failed and how many landed (`describePartialFailure`) and disables «Conferma» — a second press would write the
-  landed steps again. The draft leaves the browser at «Conferma», before the first write (2026-12-19): the path left and
-  opened again mid-run starts empty, and the outcome is then a toast. A failure never gives it back — a step can have
+  landed steps again. The draft leaves the browser at «Conferma», after the server read above and before the first write
+  (2026-12-19): the path left and opened again mid-run starts empty, and the outcome is then a toast. Left during the
+  read, nothing is written, a toast says so and the draft is still there. A failure never gives it back — a step can have
   written its row before failing — so the message sends to Patrimonio and Cashflow for what is missing, and the answers stay on the page until it is left, even when the reads after the writes fail (`onRunChange`, 2026-12-20): the notice of the failed read would say that nothing was written. The summary lists the writes as they were confirmed, never the plan recomputed on what the first ones moved; leaving the page hands the message over to a toast. Offline «Conferma» writes nothing. Every reader the steps touch is invalidated either way (assets, overview, expenses, centres).
 
 ## The plain transfer out of a property (the expense form)
@@ -208,9 +220,6 @@ path — one column at 720px, one card per screen, 44px buttons below `desktop:`
   never read; a failed reread of a restored list keeps the notice until one succeeds.
 - **A screen reader hears the wait start, not end**, and the focus of a pressed «Avanti» that arrives disabled is not
   moved anywhere.
-- **An account already in the draft and deleted elsewhere is still accepted by «Avanti»** (the block checks only that
-  an account is set): at «Conferma» the house rises and no account falls. Older than 2026-12-27; a path that opens on a
-  restored cache meets it a little sooner.
 - **The Assistente never records the purchase or the sale of a house** (2026-12-01): its contract sends the
   user here, with «Compravendita»; Registra's asset card only adds a property the user already owns (and its
   mortgage), moving no money.

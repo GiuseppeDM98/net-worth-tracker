@@ -5,7 +5,7 @@
  *
  * The screens are `REAL_ESTATE_OPERATION_SCREENS` filtered by `screensFor`: an answer set needs only
  * its event's screens (a preliminare has no mortgage, a purchase no payoff), «Rivaluta» only when the
- * price moves the property's value, «Estinzione» only with a loan to pay off, «Centro» only with the
+ * price moves the property's value, «Estinzione» only with a loan to pay off or a payoff still ticked, «Centro» only with the
  * cost centres on. The draft lives on this browser (`real-estate-operation-draft:{uid}`); a confirmed
  * run clears it.
  */
@@ -80,7 +80,8 @@ export function screensFor(answers: RealEstateOperationAnswers, context: RealEst
     rivaluta: kind === 'sale' && event === 'rogito' && Math.abs(figures.saleAdjustment) >= 0.01,
     mutuo: kind === 'purchase' && event === 'rogito',
     polizze: kind === 'purchase' && event === 'rogito',
-    estinzione: kind === 'sale' && event === 'rogito' && hasLoans,
+    // Kept for a ticked payoff whose loan is gone or paid off, or its refusal is never asked and the price still pays it.
+    estinzione: kind === 'sale' && event === 'rogito' && (hasLoans || answers.payoffs.some((payoff) => payoff.include)),
     serie: kind === 'sale' && event === 'rogito' && hasSeries,
     costi: true,
     centro: context.costCentersEnabled,
@@ -230,8 +231,11 @@ function neighbour(screen: RealEstateOperationScreen, answers: RealEstateOperati
 export function realEstateOperationReducer(draft: RealEstateOperationDraft, action: RealEstateOperationAction): RealEstateOperationDraft {
   const { answers } = draft;
   switch (action.type) {
-    case 'patch':
-      return { ...draft, answers: { ...answers, ...(action.patch.eventDateIso !== undefined ? followEventDate(answers, action.patch.eventDateIso) : {}), ...action.patch } };
+    case 'patch': {
+      // Another house: the payoffs ticked were the previous one's («Estinzione» is listed while one is ticked).
+      const otherHouse = action.patch.propertyId !== undefined && action.patch.propertyId !== answers.propertyId;
+      return { ...draft, answers: { ...answers, ...(action.patch.eventDateIso !== undefined ? followEventDate(answers, action.patch.eventDateIso) : {}), ...(otherHouse ? { payoffs: [] } : {}), ...action.patch }, preparedFor: otherHouse ? '' : draft.preparedFor };
+    }
     case 'patchCost': {
       const current = answers.costs[action.kind] ?? { amount: null, category: null };
       return { ...draft, answers: { ...answers, costs: { ...answers.costs, [action.kind]: { ...current, ...action.patch } } } };

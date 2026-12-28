@@ -13,7 +13,6 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
@@ -31,7 +30,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
-import { Button } from '@/components/ui/button';
+import { PathBackLink } from '@/components/ui/path-back-link';
 import { PrimiPassiWizard } from './PrimiPassiWizard';
 
 /** One tall cell: the path's card. */
@@ -59,9 +58,7 @@ export function PrimiPassiClient() {
       title={PRIMI_PASSI_TITLE}
       description={PRIMI_PASSI_DESCRIPTION}
       actions={
-        <Button asChild variant="outline" className="hidden h-8 px-2.5 text-xs desktop:inline-flex">
-          <Link href="/dashboard">Torna alla Panoramica</Link>
-        </Button>
+        <PathBackLink href="/dashboard" label="Torna alla Panoramica" />
       }
     />
   );

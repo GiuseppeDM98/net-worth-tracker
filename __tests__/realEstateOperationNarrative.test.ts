@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { emptyLifePolicy, initialAnswers } from '@/lib/utils/realEstateOperationDraft';
+import { emptyLifePolicy, initialAnswers, screensFor } from '@/lib/utils/realEstateOperationDraft';
 import { buildRealEstatePlan } from '@/lib/utils/realEstateOperationPlan';
 import {
   describeBalance,
@@ -59,6 +59,37 @@ const excessRogito: Partial<RealEstateOperationAnswers> = {
 const names: PlanNames = { assetName: (id) => ({ acc: 'Conto Fenicottero', house: 'Casa Gabbiano', loan: 'Mutuo Gabbiano' })[id] ?? id, propertyName: 'Casa Gabbiano', costCenterName: 'Vendita' };
 
 describe('describeScreenBlock', () => {
+  // Mutation: a house or a loan deleted elsewhere accepted — a second house, or a payoff that writes nothing.
+  it('should refuse a house or a loan to pay off that is not there any more', () => {
+    expect(describeScreenBlock('immobile', answersWith({ propertyId: 'gone', price: 100000 }), context)).toBe('La casa scelta non c’è più: scegline un’altra.');
+    expect(describeScreenBlock('estinzione', answersWith({ kind: 'sale', event: 'rogito', propertyId: 'house', price: 100000, payoffs: [{ loanId: 'gone', include: true, amount: 1000 }] }), context)).toBe(
+      'Un prestito che volevi estinguere non risulta più su questa casa: premi «Ricomincia» e rifai il percorso.'
+    );
+  });
+
+  // Mutation: «estinzione» listed only while a loan still carries a debt — the one mortgage gone, nothing refuses.
+  it.each([
+    ['gone', []],
+    ['paid off', [asset({ id: 'loan', type: 'loan', assetClass: 'loan' as never, quantity: 0, financedAssetId: 'house' } as never)]],
+    ['moved to another house', [asset({ id: 'loan', type: 'loan', assetClass: 'loan' as never, quantity: 60000, financedAssetId: 'other' } as never)]],
+  ])('should refuse the only loan %s through the run’s own screens', (_case, loans) => {
+    const alone = makeContext({ assets: [...context.assets.filter((held) => held.id !== 'loan' && held.financedAssetId !== 'house'), ...loans] });
+    const answers = answersWith({ kind: 'sale', event: 'rogito', propertyId: 'house', price: 130000, payoffs: [{ loanId: 'loan', include: true, amount: 60000 }] });
+    expect(firstScreenRefusal(screensFor(answers, alone), answers, alone)).toBe('Un prestito che volevi estinguere non risulta più su questa casa: premi «Ricomincia» e rifai il percorso.');
+  });
+
+  it('should send to Patrimonio when no cash account is left', () => {
+    expect(describeScreenBlock('caparra', answersWith({ accountId: 'gone' }), makeContext({ assets: [] }))).toBe('Non hai un conto di liquidità: creane uno in Patrimonio.');
+  });
+
+  // Mutation: any non-empty account id accepted — the house rises and no balance moves.
+  it.each(['caparra', 'saldo'] as const)('should refuse on «%s» an account that is not among the cash accounts any more', (screen) => {
+    const answers = answersWith({ accountId: 'gone', depositAmount: 1000, price: 100000, depositsReceived: 0, event: screen === 'saldo' ? 'rogito' : 'preliminare' });
+    expect(describeScreenBlock(screen, answers, context)).toBe('Il conto scelto non c’è più: scegline un altro.');
+    expect(describeScreenBlock(screen, { ...answers, accountId: '' }, context)).toBe('Scegli il conto.');
+    expect(describeScreenBlock(screen, { ...answers, accountId: 'house' }, context)).toBe('Il conto scelto non c’è più: scegline un altro.');
+  });
+
   it('should accept an event today, before or ahead (owner, 2026-12-04), and refuse only a day that is none', () => {
     expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '2026-06-16' }), context)).toBeNull();
     expect(describeScreenBlock('operazione', answersWith({ eventDateIso: '2027-01-20' }), context)).toBeNull();

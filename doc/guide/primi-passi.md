@@ -38,7 +38,8 @@ read again when a dialog closes. The Panoramica's tile «Primi passi» says what
   !isDemo`, the path with `undefined` as owner in demo.
 - **Shared**: `PathCard`/`PathDoneCard` (`components/ui/path-card.tsx`), whose `primary` takes an optional `ref`
   (the door every dialog hands the focus back to).
-- **Suites to run after a change here**: `primiPassiNarrative`, `primiPassiWizard`, `primiPassiClient`,
+- **Suites to run after a change here**: **the header's way out** `e2e/paths.back.{mobile,tablet}.spec.ts` ·
+  `primiPassiNarrative`, `primiPassiWizard`, `primiPassiClient`,
   `useEnsureAssetLedger`, `primiPassi`, `vercelConfig` (the cron's hour), `themeCostume`, `reactCompilerCoverage` ·
   **the tile** `primiPassiTile`, `usePrimiPassiTile`, `useUserPreferences`, `overviewSummary`, `persistCache` ·
   **Browser** `e2e/primi-passi.spec.ts` (a throwaway account walks the three steps to the done card) and

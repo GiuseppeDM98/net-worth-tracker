@@ -323,10 +323,15 @@ describe('the tail never fails the run', () => {
     await waitFor(() => expect(cut.result.current.state).toMatchObject({ kind: 'running', stage: 'plan' }));
     await flush();
     expect(stagesSent()).toEqual([...HEAD, 'supervisor']);
+    // Still held after the server lets the step go (330 s): the pause is longer than that. Past one real tick.
+    vi.setSystemTime(T0 + 331_000);
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    expect(stagesSent()).toEqual([...HEAD, 'supervisor']);
     vi.setSystemTime(T0 + 346_000);
-    await waitFor(() => expect(cut.result.current.state).toMatchObject({ kind: 'done' }));
+    // The hold wakes on a REAL tick of up to 1 s (only `Date` is faked): the default 1 s wait lost that race under load.
+    await waitFor(() => expect(cut.result.current.state).toMatchObject({ kind: 'done' }), { timeout: 5_000 });
     expect(stagesSent()).toEqual([...HEAD, 'supervisor', 'plan']);
-  });
+  }, 15_000);
 
   // A stale tab resumes a path another tab finished: every head request comes back done, the report is read.
   // Mutation: `supervise: true` from the run — a second reading paid, the first one's correction wiped.

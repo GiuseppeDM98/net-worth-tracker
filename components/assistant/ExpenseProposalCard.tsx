@@ -48,6 +48,7 @@ import { queryKeys } from '@/lib/query/queryKeys';
 import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
 import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import { createCategory, ensureTransferCategory, getCategoryById, newSubCategoryId, updateCategory } from '@/lib/services/expenseCategoryService';
+import { assertAccountsPresent, GONE_LOAN_MESSAGE } from '@/lib/services/accountPresence';
 import { createExpenseSettledOnDate } from '@/lib/services/expenseService';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { describeRowCreatedToast, describeWriteError, EXPENSE_FEE_NEEDS_CATEGORY, PROPOSAL_STATE_NOT_SAVED } from '@/lib/utils/dialogNarrative';
@@ -135,6 +136,9 @@ async function writeExpenseProposal(
   queryClient: QueryClient,
   now: Date,
 ): Promise<{ ids: string[]; parents: number }> {
+  // Before the categories: a refused row must not leave a new one behind.
+  await assertAccountsPresent(ownerId, [resolved.form.linkedCashAssetId, resolved.form.transferCashAssetId]);
+  await assertAccountsPresent(ownerId, [resolved.form.debtAssetId], GONE_LOAN_MESSAGE);
   const form = await writeCategoriesFirst(ownerId, resolved, created, queryClient);
   const written = await createExpenseSettledOnDate(
     ownerId,
@@ -212,6 +216,7 @@ export function ExpenseProposalCard({ proposal, index }: ExpenseProposalCardProp
       await saveOutcome({ ownerId, threadId, messageId, key, state });
     } catch (error) {
       console.error('Error writing the proposed row:', error);
+      queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
       setWriteError(describeWriteError(error));
     }
     setSaving(false);

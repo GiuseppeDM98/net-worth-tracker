@@ -15,6 +15,9 @@ vi.mock('@/lib/services/debtRepaymentService', () => ({
   reverseDebtRepayments: (...args: unknown[]) => mockReverseDebtRepayments(...args),
 }));
 
+const mockGone = vi.fn();
+vi.mock('@/lib/services/accountPresence', () => ({ goneAccountIds: (...args: unknown[]) => mockGone(...args) }));
+
 import {
   applyBalanceEffects,
   reconcileTransferCreate,
@@ -30,6 +33,8 @@ describe('cashBalanceReconciliation', () => {
     mockUpdateCashAssetBalancesAtomic.mockResolvedValue(undefined);
     mockReverseDebtRepayments.mockReset();
     mockReverseDebtRepayments.mockResolvedValue(false);
+    mockGone.mockReset();
+    mockGone.mockResolvedValue(new Set());
   });
 
   // ─── reconcileTransferCreate ───────────────────────────────────────────────
@@ -134,6 +139,23 @@ describe('cashBalanceReconciliation', () => {
   });
 
   describe('reverseAppliedBalances', () => {
+    // Mutation: the loan asked for anyway — the account committed first, then the refusal: paid back at every retry.
+    it('should give nothing back to a loan deleted since, and still pay the account back once', async () => {
+      mockGone.mockResolvedValue(new Set(['mutuo']));
+      await reverseAppliedBalances([{ userId: 'owner', type: 'debt', amount: -559, linkedCashAssetId: 'bnl', debtAssetId: 'mutuo', debtPrincipalRepaid: 400 }]);
+      expect(mockGone).toHaveBeenCalledWith('owner', ['bnl', 'mutuo']);
+      expect(mockUpdateCashAssetBalancesAtomic).toHaveBeenCalledWith([{ assetId: 'bnl', signedDelta: 559 }]);
+      expect(mockReverseDebtRepayments).toHaveBeenCalledWith([]);
+    });
+
+    // Mutation: every effect asked for — the rules refuse the deleted account and the row cannot be deleted.
+    it('should give back nothing to an account deleted since, and the rest to the others', async () => {
+      mockGone.mockResolvedValue(new Set(['bnl']));
+      await reverseAppliedBalances([{ userId: 'owner', type: 'transfer', amount: 300, linkedCashAssetId: 'bnl', transferCashAssetId: 'carta' }]);
+      expect(mockGone).toHaveBeenCalledWith('owner', ['bnl', 'carta', undefined]);
+      expect(mockUpdateCashAssetBalancesAtomic).toHaveBeenCalledWith([{ assetId: 'carta', signedDelta: -300 }]);
+    });
+
     it('should give back what a series applied, skipping the occurrences still waiting for their date', async () => {
       const result = await reverseAppliedBalances([
         { type: 'debt', amount: -559, linkedCashAssetId: 'bnl' },

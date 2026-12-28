@@ -16,6 +16,9 @@ const batchUpdateMock = vi.fn();
 const batchDeleteMock = vi.fn();
 const batchCommitMock = vi.fn();
 
+// The presence check has its own test (accountPresence.test.ts).
+const goneIds = vi.hoisted(() => ({ read: vi.fn(async (): Promise<Set<string>> => new Set()) }));
+vi.mock('@/lib/services/accountPresence', () => ({ GONE_ACCOUNT_MESSAGE: 'gone', assertAccountsPresent: vi.fn(), goneAccountIds: goneIds.read }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 
 vi.mock('firebase/firestore', () => ({
@@ -604,6 +607,20 @@ describe('deletePensionContribution', () => {
       collectionName: PENSION_CONTRIBUTIONS_COLLECTION,
       id: 'contribution-1',
     });
+  });
+
+  // Mutation: the deleted account asked too — the rules refuse, and the fund keeps a contribution that is gone.
+  it('should give the fund leg back alone when the source account was deleted', async () => {
+    goneIds.read.mockResolvedValueOnce(new Set([CASH_ID]));
+    await deletePensionContribution(makeStoredContribution({ source: 'voluntary', amount: 500, deductible: true, linkedExpenseId: 'transfer-1', sourceCashAssetId: CASH_ID }));
+    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({ originId: undefined, destId: FUND_ID, amount: 500 });
+  });
+
+  // Mutation: the presence read inside the best-effort `try` — the record deleted with nothing given back.
+  it('should delete nothing when the accounts cannot be read', async () => {
+    goneIds.read.mockRejectedValueOnce(new Error('unavailable'));
+    await expect(deletePensionContribution(makeStoredContribution({ source: 'voluntary', amount: 500, sourceCashAssetId: CASH_ID }))).rejects.toThrow('unavailable');
+    expect(deleteDocMock).not.toHaveBeenCalled();
   });
 
   it('should reverse the transfer and delete the linked entry for a voluntary contribution', async () => {

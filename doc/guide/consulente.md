@@ -52,7 +52,7 @@
   «Applica» touches on an asset), `firestore.rules` (`read: canAccess`, `write: false`).
 - **Models**: `lib/constants/aiModels.ts` → `ALLOCATION_ADVICE_STRATEGY_MODEL` (Opus 5.6: the interview, the
   strategy, the review, the operating plan) and `ALLOCATION_ADVICE_INSTRUMENTS_MODEL` (Sonnet 5.6).
-- **Suites to run after a change here**: `questionSet`, `allocationAdviceInterview`, `allocationAdviceProposal`, `allocationAdviceBook`,
+- **Suites to run after a change here**: the header's way out `e2e/paths.back.{mobile,tablet}.spec.ts`, `questionSet`, `allocationAdviceInterview`, `allocationAdviceProposal`, `allocationAdviceBook`,
   `allocationAdviceDraft`, `allocationAdviceDocument`, `allocationAdviceBonds`, `allocationAdviceApply`, `allocationAdviceNarrative`,
   `allocationAdviceHandoff`, `targetInstruments`, `instrumentMatch`, `proposalExposure`,
   `allocationAdvicePrompts`, `allocationAdviceRun`, `allocationAdviceRoutes`, `cashflowBlock`,
