@@ -12,7 +12,6 @@
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
@@ -30,7 +29,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
-import { Button } from '@/components/ui/button';
+import { PathBackLink } from '@/components/ui/path-back-link';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { CompravenditaWizard } from './CompravenditaWizard';
 
@@ -82,9 +81,7 @@ export function CompravenditaClient() {
       title="Compravendita"
       description={COMPRAVENDITA_DESCRIPTION}
       actions={
-        <Button asChild variant="outline" className="hidden h-8 px-2.5 text-xs desktop:inline-flex">
-          <Link href="/dashboard/assets">Torna a Patrimonio</Link>
-        </Button>
+        <PathBackLink href="/dashboard/assets" label="Torna a Patrimonio" />
       }
     />
   );

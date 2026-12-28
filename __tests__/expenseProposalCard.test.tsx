@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 
 const {
   createExpenseSettledOnDateMock, applyDebtRepaymentsMock, applyBalanceEffectsMock, authenticatedFetchMock,
-  toastSuccessMock, toastErrorMock, demoModeMock, dialogPropsMock,
+  toastSuccessMock, presentMock, toastErrorMock, demoModeMock, dialogPropsMock,
   createCategoryMock, updateCategoryMock, getCategoryByIdMock, ensureTransferCategoryMock,
 } = vi.hoisted(() => ({
   createCategoryMock: vi.fn(),
@@ -25,11 +25,14 @@ const {
   applyBalanceEffectsMock: vi.fn(),
   authenticatedFetchMock: vi.fn(),
   toastSuccessMock: vi.fn(),
+  presentMock: vi.fn(),
   toastErrorMock: vi.fn(),
   demoModeMock: vi.fn(() => false),
   dialogPropsMock: vi.fn(),
 }));
 
+// The presence check has its own test (accountPresence.test.ts).
+vi.mock('@/lib/services/accountPresence', () => ({ GONE_LOAN_MESSAGE: 'gone', assertAccountsPresent: presentMock }));
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'owner-1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: demoModeMock }));
@@ -314,6 +317,17 @@ describe('ExpenseProposalCard — «Conferma»', () => {
     expect(screen.queryByRole('button')).toBeNull();
     // The focus follows the buttons to the line that replaced them.
     expect(document.activeElement?.textContent).toContain('Registrata');
+  });
+
+  // Mutation: the accounts asked after the categories — a refused row leaves a new category behind.
+  it('writes no category when an account of the row is gone', async () => {
+    presentMock.mockImplementationOnce(async (_owner: string, ids: unknown[]) => { if (ids.includes('acc-main')) throw new Error('gone'); });
+    const user = userEvent.setup();
+    renderCard(proposal({ categoryId: undefined, subCategoryId: undefined, newCategory: { name: 'Ornitorinco', type: 'variable' } } as never));
+    await user.click(screen.getByRole('button', { name: 'Conferma' }));
+    await waitFor(() => expect(presentMock).toHaveBeenCalled());
+    expect(createCategoryMock).not.toHaveBeenCalled();
+    expect(createExpenseSettledOnDateMock).not.toHaveBeenCalled();
   });
 
   it('toasts «Entrata creata con successo» for an income', async () => {

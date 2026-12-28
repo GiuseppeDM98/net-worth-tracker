@@ -167,3 +167,15 @@ describe('the draft on this browser', () => {
     expect(readStoredDraft(null, 'u1')).toBeNull();
   });
 });
+
+// Mutation: the previous house's payoffs kept — «Passo n di N» counts an «Estinzione» the new house has not.
+describe('another house drops the payoffs ticked for the previous one', () => {
+  it('should forget them and count the new house’s screens', () => {
+    const sale = answersWith({ kind: 'sale', event: 'rogito', propertyId: 'house', price: 150000, payoffs: [{ loanId: 'loan', include: true, amount: 1000 }] });
+    const next = realEstateOperationReducer({ screen: 'immobile', answers: sale, preparedFor: 'x' }, { type: 'patch', patch: { propertyId: 'other' } });
+    expect(next.answers.payoffs).toEqual([]);
+    expect(screensFor(next.answers, context)).not.toContain('estinzione');
+    // Back to the first one, «Avanti» prepares it again.
+    expect(next.preparedFor).toBe('');
+  });
+});

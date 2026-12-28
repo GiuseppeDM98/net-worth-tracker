@@ -228,7 +228,9 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
     if (next === index || next < 0 || next >= pages.length) return;
     const card = cardRef.current;
     const scrollTop = window.document.getElementById('page-main')?.getBoundingClientRect().top ?? 0;
-    if (card && card.getBoundingClientRect().top < scrollTop) card.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    // Above its own scroll margin, not only above the area: under `desktop:` the sticky header covers that strip
+    // and the page's heading with it (2026-12-27).
+    if (card && card.getBoundingClientRect().top < scrollTop + Number.parseFloat(getComputedStyle(card).scrollMarginTop || '0')) card.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
     move(
       turnDirection(index, next),
       () => {
@@ -260,7 +262,7 @@ export function ConsulenteBook(props: ConsulenteBookProps) {
           aria-label={eyebrow}
           data-tile=""
           data-generated={page.generated ? '' : undefined}
-          className={cn(TILE_SURFACE_CLASS, SCENE_CARD_CLASS, 'scroll-mt-4 desktop:scroll-mt-5', page.generated && AI_GENERATED_SURFACE_CLASS)}
+          className={cn(TILE_SURFACE_CLASS, SCENE_CARD_CLASS, 'scroll-mt-20 desktop:scroll-mt-5', page.generated && AI_GENERATED_SURFACE_CLASS)}
         >
           <AnimatePresence mode="wait" custom={direction}>
             <BookPageSlide key={page.id} pageId={page.id} direction={direction} reduced={reduced} turned={turned} cascade={plays.cascade} onSettled={() => focusTarget(sceneTurn)}>

@@ -29,7 +29,7 @@ import {
 } from '@/lib/utils/realEstateOperationDraft';
 import { buildRealEstatePlan, figuresOf, propertyNameOf } from '@/lib/utils/realEstateOperationPlan';
 import { describeDone, describeFutureRun, describePartialFailure, describePlanStep, describeScreenBlock, describeWriteErrorCause, firstScreenRefusal, screenCopy, type PlanNames } from '@/lib/utils/realEstateOperationNarrative';
-import { executeRealEstatePlan } from '@/lib/services/realEstateOperationService';
+import { executeRealEstatePlan, readAssetsFromServer } from '@/lib/services/realEstateOperationService';
 import { PATH_BUTTON_CLASS, PathCard, PathDoneCard } from '@/components/ui/path-card';
 import { Button } from '@/components/ui/button';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
@@ -42,6 +42,13 @@ type RunState = { kind: 'idle' } | { kind: 'running'; steps: string[] } | { kind
 
 /** Long enough to be read whole: it names the step and the place to look. */
 const FAILURE_TOAST_MS = 60_000;
+
+/** The read before the writes gives up: a dead network the browser still calls online has no timeout of its own. */
+export const RECHECK_TIMEOUT_MS = 15_000;
+
+/** Its toast is closed by the next «Conferma»: «nulla è stato registrato» beside a run that succeeded would be false. */
+const LEFT_TOAST_ID = 'compravendita-left';
+const LEFT_BEFORE_WRITING = 'Compravendita: sei uscito prima che iniziassi a scrivere, nulla è stato registrato. Le risposte sono ancora nel percorso.';
 
 interface CompravenditaWizardProps {
   ownerId: string;
@@ -109,9 +116,38 @@ export function CompravenditaWizard({ ownerId, context, familyMembers, onRunChan
       toast.error('Sei senza rete: nulla è stato scritto. Premi «Conferma» quando la rete torna.');
       return;
     }
+    toast.dismiss(LEFT_TOAST_ID);
     const steps = plan.steps.map((step) => describePlanStep(step, names));
+    // Running BEFORE the read below: a second click would start a second run.
     setRun({ kind: 'running', steps });
     onRunChange(true);
+    // The list on screen can be old (a restored cache, a page left open), and a write on an asset that is gone fails.
+    const hold = (message: string) => {
+      toast.error(message);
+      setRun({ kind: 'idle' });
+      onRunChange(false);
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const assets = await Promise.race([
+      readAssetsFromServer(ownerId),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), RECHECK_TIMEOUT_MS);
+      }),
+    ]).catch(() => null);
+    clearTimeout(timer);
+    // Left while reading: nothing is written, the draft is still there, and whoever pressed «Conferma» is told.
+    if (!mountedRef.current) {
+      toast.error(LEFT_BEFORE_WRITING, { id: LEFT_TOAST_ID, duration: FAILURE_TOAST_MS });
+      return;
+    }
+    if (assets === null) return hold('Non riesco a rileggere il patrimonio: nulla è stato scritto. Premi di nuovo «Conferma».');
+    queryClient.setQueryData(queryKeys.assets.all(ownerId), assets);
+    const current = { ...context, assets };
+    const refused = firstScreenRefusal(screensFor(answers, current), answers, current);
+    if (refused) return hold(`Nulla è stato scritto. ${refused}`);
+    if (JSON.stringify(buildRealEstatePlan(answers, current).steps) !== JSON.stringify(plan.steps)) {
+      return hold('Il patrimonio è cambiato: nulla è stato scritto. Rileggi il riepilogo e premi «Conferma».');
+    }
     // Off this browser BEFORE the first write: the path left and opened again mid-run (another page, another account)
     // would offer «Conferma» over the steps already landed. A failure never gives it back: a step can have written a row
     // before failing, and count as not done.

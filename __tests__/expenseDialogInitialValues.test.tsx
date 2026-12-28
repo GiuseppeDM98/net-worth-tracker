@@ -27,6 +27,16 @@ vi.mock('@/lib/hooks/useAssets', () => ({ useAssets: () => ({ data: reads.assets
 vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: reads.settings }) }));
 vi.mock('@/lib/hooks/useCostCenters', () => ({ useCostCenters: () => ({ data: [] }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const writes = vi.hoisted(() => ({ create: vi.fn(async (..._args: unknown[]) => ({ ids: ['row'], parents: [], appliedEffects: [], appliedDebtRows: [] })) }));
+// The server's answer: whatever is not in the list is gone.
+vi.mock('@/lib/services/accountPresence', async (original) => ({
+  ...(await original<typeof import('@/lib/services/accountPresence')>()),
+  goneAccountIds: async (_owner: string, ids: string[]) => new Set(ids.filter((id) => !(reads.assets as { id: string }[]).some((asset) => asset.id === id))),
+}));
+vi.mock('@/lib/services/expenseService', async (original) => ({
+  ...(await original<typeof import('@/lib/services/expenseService')>()),
+  createExpenseSettledOnDate: writes.create,
+}));
 
 import { ExpenseDialog, type ExpenseDialogInitialValues } from '@/components/expenses/ExpenseDialog';
 
@@ -44,6 +54,7 @@ const PROPOSED: ExpenseDialogInitialValues = {
 };
 
 beforeEach(() => {
+  writes.create.mockClear();
   reads.categories = [
     { id: 'cat-cibo', userId: 'owner-1', name: 'Cibo', type: 'variable', subCategories: [{ id: 'sub-spesa', name: 'Spesa' }, { id: 'sub-bar', name: 'Bar' }], createdAt: NOW, updatedAt: NOW },
     { id: 'cat-svago', userId: 'owner-1', name: 'Svago', type: 'variable', subCategories: [], createdAt: NOW, updatedAt: NOW },
@@ -85,6 +96,47 @@ describe('ExpenseDialog — initialValues', () => {
     renderDialog({ ...PROPOSED, linkedCashAssetId: undefined });
     await waitFor(() => expect(field('linkedCashAssetId')?.textContent).toContain('Conto principale'));
     expect(field('subCategoryId')?.value).toBe('Spesa');
+  });
+
+  // Mutations: the dead default sent as it is (every save refused); any account dropped, or a listed one.
+  it.each([
+    ['is left out when the form cannot show it, other accounts left', 'acc-gone', false, undefined],
+    ['is left out with no account left', 'acc-gone', true, undefined],
+    ['is kept while it exists', 'acc-main', false, 'acc-main'],
+  ])('a default account %s', async (_case, id, noAccounts, written) => {
+    if (noAccounts) reads.assets = [];
+    reads.settings = { defaultDebitCashAssetId: id, defaultCreditCashAssetId: id };
+    renderDialog({ ...PROPOSED, linkedCashAssetId: undefined });
+    await waitFor(() => expect(field('amount')?.value).toBe('103'));
+    fireEvent.submit(field('amount')!.closest('form')!);
+    await waitFor(() => expect(writes.create).toHaveBeenCalledTimes(1));
+    expect((writes.create.mock.calls[0][1] as { linkedCashAssetId?: string }).linkedCashAssetId).toBe(written);
+  });
+
+  // Mutations: the account dropped although the reader saw it listed; any dead account dropped, default or not.
+  it('keeps a default account it had listed when it disappears, so the write refuses it', async () => {
+    reads.settings = { defaultDebitCashAssetId: 'acc-main', defaultCreditCashAssetId: 'acc-main' };
+    const queryClient = new QueryClient();
+    const tree = () => (
+      <QueryClientProvider client={queryClient}>
+        <ExpenseDialog open onClose={() => {}} initialValues={{ ...PROPOSED, linkedCashAssetId: undefined }} />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    await waitFor(() => expect(field('linkedCashAssetId')?.textContent).toContain('Conto principale'));
+    reads.assets = [];
+    view.rerender(tree());
+    fireEvent.submit(field('amount')!.closest('form')!);
+    await waitFor(() => expect(writes.create).toHaveBeenCalledTimes(1));
+    expect((writes.create.mock.calls[0][1] as { linkedCashAssetId?: string }).linkedCashAssetId).toBe('acc-main');
+  });
+
+  it('keeps a missing account that is no default', async () => {
+    renderDialog({ ...PROPOSED, linkedCashAssetId: 'acc-other' });
+    await waitFor(() => expect(field('amount')?.value).toBe('103'));
+    fireEvent.submit(field('amount')!.closest('form')!);
+    await waitFor(() => expect(writes.create).toHaveBeenCalledTimes(1));
+    expect((writes.create.mock.calls[0][1] as { linkedCashAssetId?: string }).linkedCashAssetId).toBe('acc-other');
   });
 
   it('starts from the type picker without initial values, as it always did', async () => {

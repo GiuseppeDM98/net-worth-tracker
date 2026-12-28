@@ -33,6 +33,8 @@
  * writes them, and this module belongs to Previdenza (`usePensionContributionMutations`).
  */
 
+import { GONE_ACCOUNT_MESSAGE, goneAccountIds } from '@/lib/services/accountPresence';
+import { userFacingError } from '@/lib/utils/userFacingError';
 import { collection, deleteField, doc, addDoc, deleteDoc, updateDoc, writeBatch, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
@@ -333,13 +335,17 @@ export async function recordPensionContribution(
  */
 export async function updatePensionContribution(before: PensionContribution, input: PensionContributionInput): Promise<void> {
   validatePensionContributionInput(input);
-  await assertFundValueLivesInQuantity(input.assetId);
   const sourceCashAssetId = input.source === 'voluntary' ? input.sourceCashAssetId : undefined;
-  if (sourceCashAssetId) await assertVoluntarySourceIsCashAccount(sourceCashAssetId);
+  // A deleted fund or account the record already named moves nothing and can be kept; a newly chosen one is refused.
+  const gone = await goneAccountIds(before.userId, [before.assetId, input.assetId, before.sourceCashAssetId, sourceCashAssetId]);
+  if (gone.has(input.assetId) && input.assetId !== before.assetId) throw userFacingError(GONE_ACCOUNT_MESSAGE);
+  if (sourceCashAssetId && gone.has(sourceCashAssetId) && sourceCashAssetId !== before.sourceCashAssetId) throw userFacingError(GONE_ACCOUNT_MESSAGE);
+  if (!gone.has(input.assetId)) await assertFundValueLivesInQuantity(input.assetId);
+  if (sourceCashAssetId && !gone.has(sourceCashAssetId)) await assertVoluntarySourceIsCashAccount(sourceCashAssetId);
 
   const after = { ...input, sourceCashAssetId, amount: Math.abs(input.amount) };
-  const typedFunds = await readFundsTypedAfter([before.assetId, after.assetId], before.createdAt);
-  const effects = contributionEditEffects(before, after, (fundId) => typedFunds.has(fundId));
+  const typedFunds = await readFundsTypedAfter([before.assetId, after.assetId].filter((id) => !gone.has(id)), before.createdAt);
+  const effects = contributionEditEffects(before, after, (fundId) => typedFunds.has(fundId)).filter((effect) => !gone.has(effect.assetId));
 
   const createdEntryId = sourceCashAssetId && !before.linkedExpenseId ? await createVoluntaryTransferEntry(before.userId, after) : undefined;
   const removeCreatedEntry = async () => {
@@ -415,13 +421,18 @@ async function readFundsTypedAfter(fundIds: string[], recordedAt: Date): Promise
  *
  * The reversal is best-effort and must never block the record's removal: the fund or the transfer
  * entry may already have been deleted by hand, in which case there is nothing left to reverse and the
- * contribution should still be removable. The balance helpers already skip assets that no longer
- * exist, and the document is deleted last, in every case.
+ * contribution should still be removable. A source or a fund deleted since is left out of the reversal
+ * (the rules refuse its read, `accountPresence.ts`), and the document is deleted last, in every case.
  */
 export async function deletePensionContribution(contribution: PensionContribution): Promise<void> {
   const amount = Math.abs(contribution.amount);
   const typedFunds = await readFundsTypedAfter([contribution.assetId], contribution.createdAt);
   const debitedFundId = contribution.alreadyInValue || typedFunds.has(contribution.assetId) ? undefined : contribution.assetId;
+
+  // A source or a fund deleted since is left out: asking it would refuse the other leg too. Read BEFORE the
+  // best-effort reversal: a read that fails must stop the delete, not be swallowed with it.
+  const gone = contribution.source === 'voluntary' ? await goneAccountIds(contribution.userId, [contribution.sourceCashAssetId, debitedFundId]) : new Set<string>();
+  const stillThere = (id: string | undefined) => (id && !gone.has(id) ? id : undefined);
 
   try {
     if (contribution.source === 'voluntary') {
@@ -429,8 +440,8 @@ export async function deletePensionContribution(contribution: PensionContributio
       // handles a missing origin by moving only the fund leg, so a record written without a source
       // account still un-does the value effect.
       await reconcileTransferDelete({
-        originId: contribution.sourceCashAssetId,
-        destId: debitedFundId,
+        originId: stillThere(contribution.sourceCashAssetId),
+        destId: stillThere(debitedFundId),
         amount,
       });
       if (contribution.linkedExpenseId) {

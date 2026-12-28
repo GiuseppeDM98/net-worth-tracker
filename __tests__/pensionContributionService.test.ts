@@ -16,6 +16,9 @@ const batchUpdateMock = vi.fn();
 const batchDeleteMock = vi.fn();
 const batchCommitMock = vi.fn();
 
+// The presence check has its own test (accountPresence.test.ts).
+const goneIds = vi.hoisted(() => ({ read: vi.fn(async (): Promise<Set<string>> => new Set()) }));
+vi.mock('@/lib/services/accountPresence', () => ({ GONE_ACCOUNT_MESSAGE: 'gone', assertAccountsPresent: vi.fn(), goneAccountIds: goneIds.read }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 
 vi.mock('firebase/firestore', () => ({
@@ -171,6 +174,25 @@ describe('updatePensionContribution', () => {
   const asInput = (overrides: Record<string, unknown> = {}) => ({ assetId: FUND_ID, source: 'tfr' as const, amount: 1500, date: CONTRIBUTION_DATE, taxYear: 2026, ...overrides });
   const voluntary = (overrides: Partial<PensionContribution> = {}) =>
     makeStoredContribution({ source: 'voluntary', sourceCashAssetId: CASH_ID, linkedExpenseId: 'transfer-1', ...overrides });
+
+  // Mutations: a gone account accepted as a new source; a gone unchanged one asked for, the record never editable.
+  it('refuses a source deleted meanwhile when it is newly chosen', async () => {
+    goneIds.read.mockResolvedValueOnce(new Set(['cash-2']));
+    await expect(updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: 'cash-2' }))).rejects.toThrow('gone');
+    expect(applyBalanceEffectsMock).not.toHaveBeenCalled();
+    expect(batchUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('still edits a record whose source account was deleted, moving the fund only', async () => {
+    goneIds.read.mockResolvedValueOnce(new Set([CASH_ID]));
+    // As the rules answer: a deleted account cannot even be read.
+    getAssetByIdMock.mockImplementation(async (assetId: string) => {
+      if (assetId === CASH_ID) throw new Error('permission-denied');
+      return { id: assetId, type: 'pensionFund', assetClass: 'equity', currentPrice: 1, name: 'Fondo' };
+    });
+    await updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID, amount: 1600 }));
+    expect(applyBalanceEffectsMock.mock.calls[0][0].map((effect: { assetId: string }) => effect.assetId)).toEqual([FUND_ID]);
+  });
 
   it('moves the fund by the difference and keeps the month the value moved', async () => {
     await updatePensionContribution(makeStoredContribution(), asInput({ amount: 1800 }));
@@ -604,6 +626,20 @@ describe('deletePensionContribution', () => {
       collectionName: PENSION_CONTRIBUTIONS_COLLECTION,
       id: 'contribution-1',
     });
+  });
+
+  // Mutation: the deleted account asked too — the rules refuse, and the fund keeps a contribution that is gone.
+  it('should give the fund leg back alone when the source account was deleted', async () => {
+    goneIds.read.mockResolvedValueOnce(new Set([CASH_ID]));
+    await deletePensionContribution(makeStoredContribution({ source: 'voluntary', amount: 500, deductible: true, linkedExpenseId: 'transfer-1', sourceCashAssetId: CASH_ID }));
+    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({ originId: undefined, destId: FUND_ID, amount: 500 });
+  });
+
+  // Mutation: the presence read inside the best-effort `try` — the record deleted with nothing given back.
+  it('should delete nothing when the accounts cannot be read', async () => {
+    goneIds.read.mockRejectedValueOnce(new Error('unavailable'));
+    await expect(deletePensionContribution(makeStoredContribution({ source: 'voluntary', amount: 500, sourceCashAssetId: CASH_ID }))).rejects.toThrow('unavailable');
+    expect(deleteDocMock).not.toHaveBeenCalled();
   });
 
   it('should reverse the transfer and delete the linked entry for a voluntary contribution', async () => {

@@ -55,6 +55,7 @@ import { applyDebtRepaymentEdit, applyDebtRepayments } from '@/lib/services/debt
 import { debtBalanceOf, isRepayableDebt, planDebtEdit, splitInstalment } from '@/lib/utils/mortgageRepayment';
 import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
 import { editBalanceEffects, settlesLater } from '@/lib/utils/cashSettlement';
+import { GONE_ACCOUNT_MESSAGE, GONE_LOAN_MESSAGE, goneAccountIds } from '@/lib/services/accountPresence';
 import { exceedsPropertyValue, isTransferableProperty, propertyValueAvailable } from '@/lib/utils/propertyTransfer';
 import {
   describeExpenseFeeNote,
@@ -141,6 +142,7 @@ import {
   EXPENSE_BUDGET_EXCLUSION_SERIES_HINT,
   TRADE_FEE_ROW_NOTE,
   type ModalStatus,
+  userFacingError,
 } from '@/lib/utils/dialogNarrative';
 import { isTradeFeeRow } from '@/lib/utils/tradeFeeExpense';
 import { cn } from '@/lib/utils';
@@ -1564,6 +1566,12 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
   const isFeeRowEdit = !!expense && isFeeRow(expense);
   // A trade's fee row: its trade, in Patrimonio, keeps type, amount, date and account (2026-11-12).
   const isTradeFeeRowEdit = !!expense && isTradeFeeRow(expense);
+  // Every account this opening has listed: one the reader saw is never dropped for them (the save rule below).
+  const listedAccountIds = useRef(new Set<string>());
+  useEffect(() => {
+    if (!open) listedAccountIds.current.clear();
+    else for (const asset of cashAssets) listedAccountIds.current.add(asset.id);
+  }, [open, cashAssets]);
   const defaultDebitCashAssetId = settings?.defaultDebitCashAssetId || '__none__';
   const defaultCreditCashAssetId = settings?.defaultCreditCashAssetId || '__none__';
   const costCentersEnabled = settings?.costCentersEnabled ?? false;
@@ -2197,6 +2205,17 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
       // One «now» for the whole save: whether a row moves its account today or on its date
       // (lib/utils/cashSettlement.ts) must not change between the write and the balances.
       const now = new Date();
+      // A default account deleted since keeps its id in the settings, and the form fills it where nobody can see it
+      // (this opening never listed it): a new row leaves it out. One that was listed stays and is refused by the
+      // write, at every attempt.
+      const isHiddenDefault =
+        !expense &&
+        data.type !== 'transfer' &&
+        !!linkedCashAssetId &&
+        (linkedCashAssetId === settings?.defaultDebitCashAssetId || linkedCashAssetId === settings?.defaultCreditCashAssetId) &&
+        !listedAccountIds.current.has(linkedCashAssetId);
+      if (isHiddenDefault && (await goneAccountIds(ownerId, [linkedCashAssetId])).size > 0) expenseData.linkedCashAssetId = undefined;
+
       // What the host is handed after the write (`onSuccess`), set by the branch that wrote it.
       let saved: SavedExpense | null = null;
 
@@ -2216,6 +2235,19 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
           },
           now,
         );
+        // Before anything is written: an account or a loan the row NEWLY names has to exist. A deleted one the row
+        // already named keeps its name and moves nothing, or the row could never be corrected (accountPresence.ts).
+        const namedNow = [linkedCashAssetId, data.type === 'transfer' ? transferCashAssetId : undefined];
+        const gone = await goneAccountIds(ownerId, [
+          ...namedNow,
+          ...settlement.effects.map((effect) => effect.assetId),
+          savedFee.fee?.linkedCashAssetId,
+          expense.debtAssetId,
+          resolvedDebtAssetId,
+        ]);
+        const isNewGone = (id: string | undefined, before: Array<string | undefined>) => !!id && gone.has(id) && !before.includes(id);
+        if (namedNow.some((id) => isNewGone(id, [expense.linkedCashAssetId, expense.transferCashAssetId]))) throw userFacingError(GONE_ACCOUNT_MESSAGE);
+        if (isNewGone(resolvedDebtAssetId, [expense.debtAssetId])) throw userFacingError(GONE_LOAN_MESSAGE);
         // The fee row follows its parent (created, updated or deleted), BEFORE the parent is
         // written: the parent's pointer is the fee's id, or nothing.
         const fee = await saveExpenseFee(
@@ -2268,15 +2300,20 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
         // a success toast while balances are left inconsistent. One set of effects covers every
         // edit: the old row's APPLIED effect given back, the new one applied unless it waits for
         // its date — amount, account, type across the transfer boundary and date alike.
-        const balancesMoved = await applyBalanceEffects([...settlement.effects, ...fee.effects]);
+        const balancesMoved = await applyBalanceEffects([...settlement.effects, ...fee.effects].filter((effect) => !gone.has(effect.assetId)));
         // The property's debt: what the row had repaid given back, the edited row split again on
         // today's debt if it has happened (lib/utils/mortgageRepayment.ts → planDebtEdit).
-        const debtMoved = await applyDebtRepaymentEdit(
-          expense.id,
-          expense,
-          { type: data.type, amount: -editedAmount, debtAssetId: resolvedDebtAssetId, isDebtPayoff: resolvedIsDebtPayoff, date: data.date },
-          now,
-        );
+        // A deleted loan is left alone: the same one keeps the row's split, another one starts without giving back.
+        const keepsGoneLoan = !!resolvedDebtAssetId && gone.has(resolvedDebtAssetId);
+        const hadGoneLoan = !!expense.debtAssetId && gone.has(expense.debtAssetId);
+        const debtMoved = keepsGoneLoan
+          ? false
+          : await applyDebtRepaymentEdit(
+              expense.id,
+              hadGoneLoan ? { ...expense, debtAssetId: undefined } : expense,
+              { type: data.type, amount: -editedAmount, debtAssetId: resolvedDebtAssetId, isDebtPayoff: resolvedIsDebtPayoff, date: data.date },
+              now,
+            );
         const assetUpdated = balancesMoved || debtMoved;
 
         if (assetUpdated) {
@@ -2372,6 +2409,8 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
       await save();
     } catch (error) {
       console.error('Error saving expense:', error);
+      // A refusal for a deleted account leaves it in the list otherwise: read the accounts again.
+      queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
       setStatus({ phase: 'error', message: describeWriteError(error) });
     }
   };

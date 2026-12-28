@@ -11,6 +11,7 @@ import {
   deleteField,
   runTransaction,
   arrayUnion,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
@@ -48,6 +49,25 @@ export const ASSET_CLASS_ORDER: Record<string, number> = {
   carry: 8,
 };
 
+/** Asset documents as the app reads them: dates converted, sorted by class, then by name. */
+export function assetsFromDocs(docs: QueryDocumentSnapshot[]): Asset[] {
+  const assets = docs.map(doc => ({
+    id: doc.id,
+    ...doc.data(),
+    lastPriceUpdate: doc.data().lastPriceUpdate?.toDate() || new Date(),
+    lastQuoteAt: doc.data().lastQuoteAt?.toDate(),
+    createdAt: doc.data().createdAt?.toDate() || new Date(),
+    updatedAt: doc.data().updatedAt?.toDate() || new Date(),
+    holdingStartDate: doc.data().holdingStartDate?.toDate(),
+  })) as Asset[];
+
+  return assets.sort((a, b) => {
+    const orderA = ASSET_CLASS_ORDER[a.assetClass] || 999;
+    const orderB = ASSET_CLASS_ORDER[b.assetClass] || 999;
+    return orderA !== orderB ? orderA - orderB : a.name.localeCompare(b.name);
+  });
+}
+
 /**
  * Get all assets for a specific user
  * Assets are sorted by asset class (equity, bonds, realestate, crypto, commodity, cash)
@@ -63,28 +83,7 @@ export async function getAllAssets(userId: string): Promise<Asset[]> {
 
     const querySnapshot = await getDocs(q);
 
-    const assets = querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-      lastPriceUpdate: doc.data().lastPriceUpdate?.toDate() || new Date(),
-      lastQuoteAt: doc.data().lastQuoteAt?.toDate(),
-      createdAt: doc.data().createdAt?.toDate() || new Date(),
-      updatedAt: doc.data().updatedAt?.toDate() || new Date(),
-      holdingStartDate: doc.data().holdingStartDate?.toDate(),
-    })) as Asset[];
-
-    // Sort by asset class first, then by name
-    return assets.sort((a, b) => {
-      const orderA = ASSET_CLASS_ORDER[a.assetClass] || 999;
-      const orderB = ASSET_CLASS_ORDER[b.assetClass] || 999;
-
-      if (orderA !== orderB) {
-        return orderA - orderB;
-      }
-
-      // If same asset class, sort by name
-      return a.name.localeCompare(b.name);
-    });
+    return assetsFromDocs(querySnapshot.docs);
   } catch (error) {
     console.error('Failed to fetch assets', {
       userId,

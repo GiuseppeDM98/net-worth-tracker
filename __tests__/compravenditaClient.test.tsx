@@ -20,7 +20,7 @@ vi.mock('@/lib/hooks/useExpenses', () => ({
   useExpenses: () => ({ ...read(page.expenses === 'read' ? [] : undefined), isLoading: page.expenses === 'pending', isError: page.failed || page.expenses === 'failed' }),
 }));
 vi.mock('@/lib/hooks/useCostCenters', () => ({ useCostCenters: () => read([]) }));
-vi.mock('@/lib/services/realEstateOperationService', () => ({ executeRealEstatePlan: async () => ({ done: 1, total: 2, failedAt: 1, error: { code: 'unauthenticated' } }) }));
+vi.mock('@/lib/services/realEstateOperationService', () => ({ readAssetsFromServer: async () => [], executeRealEstatePlan: async () => ({ done: 1, total: 2, failedAt: 1, error: { code: 'unauthenticated' } }) }));
 vi.mock('@/lib/utils/realEstateOperationPlan', async (original) => ({
   ...(await original<typeof import('@/lib/utils/realEstateOperationPlan')>()),
   buildRealEstatePlan: () => ({ steps: [{}, {}], costCenterId: null }),

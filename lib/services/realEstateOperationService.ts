@@ -17,13 +17,15 @@
  * name what was written and what was not (`describePartialFailure`) instead of retrying blindly.
  */
 
-import { createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
+import { collection, getDocsFromServer, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import { assetsFromDocs, createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
 import { createExpenseSettledOnDate, deleteExpenseRows, getFeesOf } from '@/lib/services/expenseService';
 import { applyBalanceEffects, reverseAppliedBalances } from '@/lib/services/cashBalanceReconciliation';
 import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
-import type { AssetFormData } from '@/types/assets';
+import type { Asset, AssetFormData } from '@/types/assets';
 import type { ExpenseCategory, ExpenseFormData } from '@/types/expenses';
 import type { OwnershipAnswer } from '@/types/realEstateOperation';
 import { LAST_DAY_OF_MONTH } from '@/lib/utils/recurrenceDates';
@@ -235,4 +237,13 @@ export async function executeRealEstatePlan(
     }
   }
   return { done: plan.steps.length, total: plan.steps.length, failedAt: null, error: null, createdIds };
+}
+
+/**
+ * The assets as the SERVER holds them, read before «Conferma» writes: fails offline instead of answering from the
+ * local cache. Here and not in `assetService`, whose readers would all carry the import.
+ */
+export async function readAssetsFromServer(ownerId: string): Promise<Asset[]> {
+  const snapshot = await getDocsFromServer(query(collection(db, 'assets'), where('userId', '==', ownerId)));
+  return assetsFromDocs(snapshot.docs);
 }

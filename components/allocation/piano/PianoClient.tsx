@@ -53,6 +53,7 @@ import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { TILE_SURFACE_CLASS } from '@/components/ui/tile';
 import { PATH_BUTTON_CLASS } from '@/components/ui/path-card';
 import { Button } from '@/components/ui/button';
+import { PathBackLink } from '@/components/ui/path-back-link';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { DEPS } from '@/components/allocation/tiles/accumuloShared';
 import { PianoWizard } from './PianoWizard';
@@ -163,9 +164,7 @@ function PianoForAccount({ fromModel: fromModelProp }: { fromModel?: boolean }) 
       title={PLAN_PATH_TITLE}
       description={revision ? PLAN_PATH_REVISION_DESCRIPTION : undefined}
       actions={
-        <Button asChild variant="outline" className="hidden h-8 px-2.5 text-xs desktop:inline-flex">
-          <Link href={ACCUMULO_HREF}>{PLAN_PATH_BACK_LINK}</Link>
-        </Button>
+        <PathBackLink href={ACCUMULO_HREF} label={PLAN_PATH_BACK_LINK} />
       }
     />
   );

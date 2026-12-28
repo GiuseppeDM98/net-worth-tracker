@@ -17,7 +17,6 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
@@ -33,7 +32,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
-import { Button } from '@/components/ui/button';
+import { PathBackLink } from '@/components/ui/path-back-link';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
 import { pageShowsReport, redoAtOfReviewLink } from '@/lib/utils/allocationAdviceDocument';
 import { clearStoredDraft } from '@/lib/utils/allocationAdviceDraft';
@@ -147,9 +146,7 @@ function ConsulenteForAccount({ configured, startFresh = false, initialPage, ope
       title="Consulente"
       description="Imposta la tua allocazione con due agenti: uno propone, l'altro cerca gli strumenti."
       actions={
-        <Button asChild variant="outline" className="hidden h-8 px-2.5 text-xs desktop:inline-flex">
-          <Link href="/dashboard/allocation">Torna all&apos;Allocazione</Link>
-        </Button>
+        <PathBackLink href="/dashboard/allocation" label="Torna all'Allocazione" />
       }
     />
   );
