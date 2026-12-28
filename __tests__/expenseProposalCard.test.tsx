@@ -30,6 +30,8 @@ const {
   dialogPropsMock: vi.fn(),
 }));
 
+// The presence check has its own test (accountPresence.test.ts).
+vi.mock('@/lib/services/accountPresence', () => ({ GONE_LOAN_MESSAGE: 'gone', assertAccountsPresent: vi.fn() }));
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'owner-1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: demoModeMock }));

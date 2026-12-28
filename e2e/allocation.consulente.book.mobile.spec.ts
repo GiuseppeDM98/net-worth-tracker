@@ -79,6 +79,26 @@ test('a turn slides inside the card, nothing overflows, and a long page brings t
   expect(top).toBeLessThan(page.viewportSize()!.height);
 });
 
+// A turn onto a shorter page leaves the card a few pixels down the viewport, under the sticky header (2026-12-27).
+test('after a turn the page’s heading is below the header, not under it', async ({ page }) => {
+  await plant('ready');
+  await openReport(page, '?pagina=modifica');
+  await expectPage(page, /^Pagina 10 di 11/, 'modifica');
+  const next = bookCard(page).getByRole('button', { name: 'Avanti' });
+  await next.scrollIntoViewIfNeeded();
+  await page.locator('#page-main').evaluate((main) => main.scrollBy(0, 400));
+  await next.click();
+  await expectPage(page, /^Pagina 11 di 11/, 'applica');
+  await atRest(page);
+  await expect
+    .poll(async () => {
+      const header = await page.locator('[style*="page-header"]').filter({ visible: true }).first().evaluate((node) => node.getBoundingClientRect().bottom);
+      const heading = await bookCard(page).getByRole('heading', { name: /^Pagina 11 di 11/ }).evaluate((node) => node.getBoundingClientRect().top);
+      return heading - header;
+    })
+    .toBeGreaterThanOrEqual(0);
+});
+
 test('two taps on «Avanti» in the same frame turn one page, and the leaving page is inert', async ({ page }) => {
   await plant('ready');
   await openReport(page);

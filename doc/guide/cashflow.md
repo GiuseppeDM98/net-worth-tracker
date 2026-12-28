@@ -282,6 +282,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   euro move on which account and loan, from the same plan, and the save waits for it. Only an account that no longer exists
   is skipped: a failed read stops the save. Before, the batch changed the type and the sign alone.
   Held by `expenseRetype.test.ts`, `expenseRetypeService.test.ts`, `e2e/settings.retype.spec.ts`.
+- **An account or a loan deleted elsewhere is asked of the SERVER before anything is written** (owner, 2026-12-27,
+  `lib/services/accountPresence.ts`): the rules refuse to READ a missing document, so the «skip» in
+  `updateCashAssetBalancesAtomic` and in the loan transactions never runs in the browser, and the write failed AFTER
+  the row was written (a delete with a repaid loan gave the account back at every retry). A row that NEWLY names a
+  missing one is refused and writes nothing (form, Registra, Compravendita, «Collega la serie»). A row that already
+  named it stays correctable and deletable, and only what still exists moves; a pension contribution the same (from Previdenza only while a fund is left: with the
+  only fund deleted the page is empty).
+  Offline the read fails, so nothing is written. Held by `accountPresence.test.ts`,
+  `cashBalanceReconciliation.test.ts`, `pensionContributionService.test.ts`, `e2e/cashflow.deleted-account.spec.ts`.
 - **The same path refuses to cross the transfer boundary** (`crossesTransferBoundary`): it throws `TransferBoundaryError`
   when expenses exist, since each row would need its own destination account.
 - Changing the type always invalidates the category (categories are type-scoped) — `resolveEquivalentCategory` re-points

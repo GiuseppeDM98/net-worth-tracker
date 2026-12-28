@@ -17,6 +17,7 @@
  * surface could read it (AGENTS.md → Italian Localization).
  */
 
+import { USER_FACING_ERROR, userFacingError } from '@/lib/utils/userFacingError';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -74,21 +75,7 @@ export function describeModalStatus(status: ModalStatus, copy: ModalStatusCopy):
 
 // ── Failures ────────────────────────────────────────────────────────────────
 
-const USER_FACING_ERROR = Symbol.for('nwt.userFacingError');
-
-/**
- * Marks an error whose message is ALREADY the product's own Italian — a 422 body the server
- * wrote for a reader, not a provider string.
- *
- * Without the marker `describeWriteError` cannot tell those apart from an SDK message and
- * has to drop both, which would throw away the only sentences that know why a trade was
- * refused ("Non puoi vendere 12 quote: ne possiedi 8").
- */
-export function userFacingError(message: string): Error {
-  const error = new Error(message);
-  (error as unknown as Record<symbol, boolean>)[USER_FACING_ERROR] = true;
-  return error;
-}
+export { userFacingError };
 
 function isUserFacingError(error: unknown): error is Error {
   return (

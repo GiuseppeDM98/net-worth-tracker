@@ -132,7 +132,9 @@ holds it): how it was learned is `git log`'s.
   `components/ui/path-fields.tsx` — an amount of euro is `MoneyField` (text, read by `lib/utils/italianAmount.ts`: a
   `type="number"` field takes the thousands dot for the decimal mark, 2026-12-04), `NumberField` for the rest; a
   two-line label inside `Label` (`flex items-center`) wants `items-start` —, its browser draft `lib/utils/pathDraftStorage.ts`. The Consulente keeps its own card
-  (the rail, the slide) and imports only the class constants.
+  (the rail, the slide) and imports only the class constants. Every guided path's way out is `PathBackLink`
+  (`components/ui/path-back-link.tsx`) in the header at EVERY width — never hidden below `desktop:` (owner,
+  2026-12-27, `e2e/paths.back.mobile.spec.ts`).
 
 ### Layout and Color Tokens
 - Never hardcode structural colors in shell components — `bg-background`, `text-foreground`, `border-border`.

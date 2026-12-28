@@ -7,7 +7,9 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/services/assetService', () => ({ createAsset: vi.fn(), scheduleAssetEffect: vi.fn(), updateCashAssetBalancesAtomic: vi.fn() }));
+vi.mock('@/lib/services/assetService', () => ({ assetsFromDocs: vi.fn(), createAsset: vi.fn(), scheduleAssetEffect: vi.fn(), updateCashAssetBalancesAtomic: vi.fn() }));
+// The server read imports the client database, which a unit test must not open.
+vi.mock('@/lib/firebase/config', () => ({ auth: {}, db: {} }));
 vi.mock('@/lib/services/costCenterService', () => ({ createCostCenter: vi.fn() }));
 vi.mock('@/lib/services/expenseCategoryService', () => ({ ensureTransferCategory: vi.fn() }));
 vi.mock('@/lib/services/expenseService', () => ({ createExpenseSettledOnDate: vi.fn(), deleteExpenseRows: vi.fn(), getFeesOf: vi.fn() }));

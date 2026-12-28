@@ -8,6 +8,7 @@
  */
 
 import { updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
+import { goneAccountIds } from '@/lib/services/accountPresence';
 import { appliedBalanceEffectsOf, netBalanceEffects, reverseBalanceEffects, type BalanceEffect, type SettlementRow } from '@/lib/utils/cashSettlement';
 import { reverseDebtRepayments } from '@/lib/services/debtRepaymentService';
 import type { Expense } from '@/types/expenses';
@@ -82,9 +83,15 @@ export async function applyBalanceEffects(effects: BalanceEffect[]): Promise<boo
  * linked to a property also gives back the principal it repaid (lib/utils/mortgageRepayment.ts):
  * the property's debt is a balance the row moved, like the account. Returns true when anything moved.
  */
-export async function reverseAppliedBalances(rows: (SettlementRow & Pick<Expense, 'debtPrincipalRepaid'>)[]): Promise<boolean> {
-  const balancesMoved = await applyBalanceEffects(reverseBalanceEffects(rows.flatMap(appliedBalanceEffectsOf)));
-  const debtsMoved = await reverseDebtRepayments(rows);
+export async function reverseAppliedBalances(rows: (SettlementRow & Pick<Expense, 'debtPrincipalRepaid'> & Partial<Pick<Expense, 'userId'>>)[]): Promise<boolean> {
+  const effects = reverseBalanceEffects(rows.flatMap(appliedBalanceEffectsOf));
+  // An account or a loan deleted since gets nothing back: asking it would refuse the write (lib/services/accountPresence.ts),
+  // and the balances, committed first, would be given back again at every retry.
+  const ownerId = rows[0]?.userId;
+  const repaid = rows.map((row) => (row.debtPrincipalRepaid ? row.debtAssetId : undefined));
+  const gone = ownerId ? await goneAccountIds(ownerId, [...effects.map((effect) => effect.assetId), ...repaid]) : new Set<string>();
+  const balancesMoved = await applyBalanceEffects(effects.filter((effect) => !gone.has(effect.assetId)));
+  const debtsMoved = await reverseDebtRepayments(rows.filter((row) => !(row.debtAssetId && gone.has(row.debtAssetId))));
   return balancesMoved || debtsMoved;
 }
 
