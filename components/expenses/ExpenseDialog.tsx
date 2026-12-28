@@ -1566,6 +1566,12 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
   const isFeeRowEdit = !!expense && isFeeRow(expense);
   // A trade's fee row: its trade, in Patrimonio, keeps type, amount, date and account (2026-11-12).
   const isTradeFeeRowEdit = !!expense && isTradeFeeRow(expense);
+  // Every account this opening has listed: one the reader saw is never dropped for them (the save rule below).
+  const listedAccountIds = useRef(new Set<string>());
+  useEffect(() => {
+    if (!open) listedAccountIds.current.clear();
+    else for (const asset of cashAssets) listedAccountIds.current.add(asset.id);
+  }, [open, cashAssets]);
   const defaultDebitCashAssetId = settings?.defaultDebitCashAssetId || '__none__';
   const defaultCreditCashAssetId = settings?.defaultCreditCashAssetId || '__none__';
   const costCentersEnabled = settings?.costCentersEnabled ?? false;
@@ -2199,6 +2205,17 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
       // One «now» for the whole save: whether a row moves its account today or on its date
       // (lib/utils/cashSettlement.ts) must not change between the write and the balances.
       const now = new Date();
+      // A default account deleted since keeps its id in the settings, and the form fills it where nobody can see it
+      // (this opening never listed it): a new row leaves it out. One that was listed stays and is refused by the
+      // write, at every attempt.
+      const isHiddenDefault =
+        !expense &&
+        data.type !== 'transfer' &&
+        !!linkedCashAssetId &&
+        (linkedCashAssetId === settings?.defaultDebitCashAssetId || linkedCashAssetId === settings?.defaultCreditCashAssetId) &&
+        !listedAccountIds.current.has(linkedCashAssetId);
+      if (isHiddenDefault && (await goneAccountIds(ownerId, [linkedCashAssetId])).size > 0) expenseData.linkedCashAssetId = undefined;
+
       // What the host is handed after the write (`onSuccess`), set by the branch that wrote it.
       let saved: SavedExpense | null = null;
 

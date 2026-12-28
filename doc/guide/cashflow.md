@@ -289,6 +289,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   missing one is refused and writes nothing (form, Registra, Compravendita, «Collega la serie»). A row that already
   named it stays correctable and deletable, and only what still exists moves; a pension contribution the same (from Previdenza only while a fund is left: with the
   only fund deleted the page is empty).
+  A default account of Impostazioni › Spese deleted since (the settings keep its id) is left out of a new expense or
+  income at the save, when this opening of the form never listed it and the server says it is gone (`ExpenseDialog`,
+  `expenseDialogInitialValues.test.tsx`); a transfer from it is refused.
   Offline the read fails, so nothing is written. Held by `accountPresence.test.ts`,
   `cashBalanceReconciliation.test.ts`, `pensionContributionService.test.ts`, `e2e/cashflow.deleted-account.spec.ts`.
 - **The same path refuses to cross the transfer boundary** (`crossesTransferBoundary`): it throws `TransferBoundaryError`

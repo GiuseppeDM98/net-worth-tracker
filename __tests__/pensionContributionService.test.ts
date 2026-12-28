@@ -175,6 +175,25 @@ describe('updatePensionContribution', () => {
   const voluntary = (overrides: Partial<PensionContribution> = {}) =>
     makeStoredContribution({ source: 'voluntary', sourceCashAssetId: CASH_ID, linkedExpenseId: 'transfer-1', ...overrides });
 
+  // Mutations: a gone account accepted as a new source; a gone unchanged one asked for, the record never editable.
+  it('refuses a source deleted meanwhile when it is newly chosen', async () => {
+    goneIds.read.mockResolvedValueOnce(new Set(['cash-2']));
+    await expect(updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: 'cash-2' }))).rejects.toThrow('gone');
+    expect(applyBalanceEffectsMock).not.toHaveBeenCalled();
+    expect(batchUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('still edits a record whose source account was deleted, moving the fund only', async () => {
+    goneIds.read.mockResolvedValueOnce(new Set([CASH_ID]));
+    // As the rules answer: a deleted account cannot even be read.
+    getAssetByIdMock.mockImplementation(async (assetId: string) => {
+      if (assetId === CASH_ID) throw new Error('permission-denied');
+      return { id: assetId, type: 'pensionFund', assetClass: 'equity', currentPrice: 1, name: 'Fondo' };
+    });
+    await updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID, amount: 1600 }));
+    expect(applyBalanceEffectsMock.mock.calls[0][0].map((effect: { assetId: string }) => effect.assetId)).toEqual([FUND_ID]);
+  });
+
   it('moves the fund by the difference and keeps the month the value moved', async () => {
     await updatePensionContribution(makeStoredContribution(), asInput({ amount: 1800 }));
 

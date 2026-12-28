@@ -17,7 +17,8 @@ let minted = 0;
 const batchSets: { id: string; data: Record<string, unknown> }[] = [];
 
 // The presence check has its own test (accountPresence.test.ts).
-vi.mock('@/lib/services/accountPresence', () => ({ GONE_LOAN_MESSAGE: 'gone', assertAccountsPresent: vi.fn(), goneAccountIds: vi.fn(async () => new Set()) }));
+const present = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/services/accountPresence', () => ({ GONE_LOAN_MESSAGE: 'gone', assertAccountsPresent: present, goneAccountIds: vi.fn(async () => new Set()) }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
 vi.mock('firebase/firestore', () => ({
@@ -43,7 +44,8 @@ vi.mock('firebase/firestore', () => ({
   Timestamp: { now: () => new Date('2026-10-12T09:00:00Z'), fromDate: (date: Date) => date },
 }));
 
-import { createExpenseSettledOnDate, type ExpenseFee } from '@/lib/services/expenseService';
+import { getDocs } from 'firebase/firestore';
+import { createExpenseSettledOnDate, linkSeriesToCashAccount, linkSeriesToDebt, type ExpenseFee } from '@/lib/services/expenseService';
 
 const NOW = new Date(2026, 9, 12, 12);
 
@@ -125,5 +127,26 @@ describe('createExpenseSettledOnDate → parents', () => {
     expect(result.parents.map((row) => row.amount)).toEqual([-150, -150]);
     expect(result.parents.map((row) => row.installmentNumber)).toEqual([1, 2]);
     expect(result.parents.map((row) => row.id)).toEqual(result.ids);
+  });
+});
+
+// Mutations: any of the asks removed — a row, or a whole series, linked to something that is not there.
+describe('what a write names is asked before it is written', () => {
+  const gone = () => present.mockImplementation(async (_owner: string, ids: unknown[]) => { if (ids.includes('gone')) throw new Error('gone'); });
+  beforeEach(() => {
+    batchSets.length = 0;
+    present.mockReset();
+    gone();
+  });
+
+  it.each([['linkedCashAssetId'], ['transferCashAssetId'], ['debtAssetId']])('refuses a new row whose %s is gone, writing nothing', async (field) => {
+    await expect(createExpenseSettledOnDate('owner', form({ [field]: 'gone' }), 'Alimentari', undefined, NOW)).rejects.toThrow('gone');
+    expect(batchSets).toHaveLength(0);
+  });
+
+  it.each([['account', linkSeriesToCashAccount], ['loan', linkSeriesToDebt]])('refuses to link a series to a %s that is gone', async (_what, link) => {
+    const row = { id: 'r1', userId: 'owner', type: _what === 'loan' ? 'debt' : 'fixed', amount: -10, date: new Date(2026, 11, 1), recurringParentId: 'r1', isRecurring: true };
+    vi.mocked(getDocs).mockResolvedValue({ docs: [{ id: 'r1', data: () => ({ ...row, date: { toDate: () => row.date } }) }] } as never);
+    await expect(link('owner', row as never, 'gone', NOW)).rejects.toThrow('gone');
   });
 });
