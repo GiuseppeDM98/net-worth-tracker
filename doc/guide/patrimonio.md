@@ -384,7 +384,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   meta left out, a reload painted the skeleton over figures it already had until that one read came back (measured:
   452 ms with a skeleton, 144 ms without one). The header's «Aggiornato alle…» reads the overview on its own minute.
 - **A failed overview is an alert, not a skeleton**: the page gates its skeletons on `isLoading` (the assets and the
-  overview for the whole page, three more reads for the grid, and for the notice: the two stages, above; a read that has already failed counts as answered, `errorUpdateCount`, so reading it again never unmounts an open dialog — back on the page within the cache's ten minutes the notice stands at once, until the new read lands) and, when the overview errs, keeps Liquidità, Movimenti and
+  overview for the whole page, three more reads for the grid, and for the notice: the two stages, above; a read that has already failed counts as answered, `errorUpdateCount`, so reading it again never unmounts an open dialog — back on the page without a reload the notice stands at once, until the new read lands) and, when the overview errs, keeps Liquidità, Movimenti and
   Strumenti alive on the live assets (`totalValue` falls back to `calculateTotalValue(assets)`) behind a
   `role="alert"` notice where the verdict would be — the management surface must survive a payload failure.
 - **The hero's «Mercato:» digest names three instruments and closes with «altri»** = `marketEffect − Σ shown`, so

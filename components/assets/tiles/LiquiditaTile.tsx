@@ -25,7 +25,7 @@ interface LiquiditaTileProps {
 
 /**
  * "Quanto è sui conti?" — the cash accounts one per row with their balance, the total as the
- * tile's KPI (net of any account in the red) and the share of the total (net of the loans) in the reading. A
+ * tile's KPI (net of any account in the red and of a personal loan) and the share of the total (net of the loans) in the reading. A
  * row's share is of the money HELD, and an account in the red — a credit card — reads «debito».
  * Each row is a button: the account's detail dialog (edit, delete) opens from here.
  */
@@ -34,7 +34,6 @@ export function LiquiditaTile({ summary, accountsById, onSelect, onAdd, isDemo, 
   const accountCount = accounts.filter((row) => !row.isLoan).length;
   // A repaid loan keeps its row at zero but is no longer one: the verdict's own count.
   const loanCount = accounts.filter((row) => row.isLoan && row.balance < 0).length;
-  // The reading's share is net of the loans, so one account beside a loan is not «su Conto X» alone.
 
   return (
     <Tile
@@ -42,6 +41,7 @@ export function LiquiditaTile({ summary, accountsById, onSelect, onAdd, isDemo, 
       collapse={collapse}
       asideWhenClosed={asideWhenClosed}
       aside={formatHoldingCounts(0, accountCount, loanCount) || undefined}
+      // The reading's share is net of the loans: one account beside a loan is not «su Conto X» alone.
       reading={describeCashAccounts(summary.shareOfTotal, summary.largest, accountCount === 0 ? 0 : accountCount + loanCount)}
       className={className}
     >

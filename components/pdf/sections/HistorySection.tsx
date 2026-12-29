@@ -31,8 +31,8 @@ const signedPct = (value: number) => `${value >= 0 ? '+' : '−'}${formatPercent
  * The Storico section.
  *
  * Two pages when there is a multi-year history: the evolution month by month, then the year over
- * year. The second page exists only when `yoyComparison` has rows — a report covering one
- * calendar year has nothing to compare, and an empty table saying so is worse than no page.
+ * year. The second page exists only when `yoyComparison` has rows — a year of
+ * one snapshot with none before it has nothing to compare, and an empty table saying so is worse than no page.
  */
 export function HistorySection({ data, reportScope }: HistorySectionProps) {
   const title = PDF_SECTION_TITLES.history;

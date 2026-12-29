@@ -479,7 +479,7 @@ export const TOP_ASSETS_LIMIT = 15;
  * with nothing to net against — keeps its negative value and stays at the bottom of the list. The
  * weight is the share of what is owned (owner, 2026-12-28; lib/utils/ownedWeight.ts): the rows above
  * zero added up, the house at its equity. On the net worth a personal loan could push it over 100%.
- * Until October 2026 the list printed the house gross at 43,6% of a net total.
+ * Until October 2026 the list printed the house gross on a net total.
  *
  * The return compares EUR with EUR (`costBasisPerUnitEur`), never the native PMC with the EUR value;
  * `null` (not `undefined`: Firestore rejects it) when the asset has no comparable basis.

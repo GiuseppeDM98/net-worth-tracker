@@ -16,7 +16,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   in its scope line and in a note (`historyFloorYear` on `CashflowData`, set only for the whole-history report): a reader told
   «Tutto lo storico» otherwise reads the missing years as years without spending (DESIGN → *The Declared-Window Rule*).
 - **The Cashflow section stops at the day of the report** (owner, 2026-12-29; `splitAtToday`), in the three windows: a mortgage's
-  instalments are written to the last one, and «Tutto lo storico» ran for decades ahead. What is in the calendar is counted in a
+  instalments are written to the last one, and «Tutto lo storico» ran for years ahead. What is in the calendar is counted in a
   note and in no figure; Analisi, which plans too, keeps its running year whole.
 - **The Rendimenti section measures the SAME base as the page** (2026-09-07, issue #324): `preparePerformanceData`
   receives the assets, reads the pension contributions and resolves `resolvePerformanceBase` — projected snapshots,

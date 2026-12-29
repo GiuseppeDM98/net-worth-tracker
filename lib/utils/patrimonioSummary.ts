@@ -102,7 +102,7 @@ export interface CashAccountRow {
   balance: number;
   /**
    * Share of the money HELD on accounts (the positive balances), 0-100; null for an account in the red
-   * — a credit card is a debt, and a share of a total that nets it out read «138%» and «−57%».
+   * — a credit card is a debt, and a share of a total that nets it out passes 100%.
    */
   shareOfCash: number | null;
   /** A personal loan beside the accounts: a row of the tile, never counted as an account. */

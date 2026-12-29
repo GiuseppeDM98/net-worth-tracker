@@ -6,7 +6,7 @@
  * Features:
  * - Modular data fetching: Only fetch data for selected PDF sections
  * - The expenses are read by the section that needs them: the whole list by Cashflow, their own windows by Rendimenti and FIRE
- * - Time filtering: Support for YTD, 1Y, 3Y, 5Y, All time views
+ * - Time filtering: the whole history, one year or one month
  * - Section types: Portfolio, allocation, rebalancing, history, cashflow, FIRE metrics
  *
  * Architecture:
@@ -14,7 +14,7 @@
  * - Each section function returns typed data matching PDF templates
  * - Nothing survives the report: a list kept from one export to the next missed what was entered in between
  *
- * Used by: PDF export feature (/api/pdf/generate)
+ * Used by: lib/utils/pdfGenerator.tsx, in the browser
  */
 
 import type {

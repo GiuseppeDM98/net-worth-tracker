@@ -88,10 +88,10 @@ describe('two reports in one visit', () => {
     ledger.expenses.length = 0;
   });
 
-  // Three instalments, one paid, one of today, one of thirty years on. Invented.
+  // Three instalments, one paid, one of today, one of years ahead. Invented.
   it('stops the cashflow at the day of the report', async () => {
     const row = (id: string, date: Date) => ({ id, type: 'debt', amount: -100, date, categoryId: 'c', categoryName: 'Mutuo Ornitorinco' });
-    ledger.expenses.push(row('a', new Date(2026, 2, 15, 12)), row('b', new Date(2026, 3, 15, 20)), row('c', new Date(2056, 3, 15, 12)));
+    ledger.expenses.push(row('a', new Date(2026, 2, 15, 12)), row('b', new Date(2026, 3, 15, 20)), row('c', new Date(2030, 3, 15, 12)));
     const context = { snapshots: [], allSnapshots: [], assets: [], allocationTargets: {}, generatedAt: new Date(2026, 3, 15, 9) } as unknown as PDFDataContext;
     const { cashflow, summary } = await fetchPDFData('u-1', context, { cashflow: true, summary: true } as unknown as SectionSelection, 'total');
     expect(cashflow).toMatchObject({ totalExpenses: 200, numberOfMonthsTracked: 2, scheduledCount: 1 });

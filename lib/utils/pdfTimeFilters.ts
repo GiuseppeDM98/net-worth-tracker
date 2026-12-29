@@ -102,7 +102,7 @@ export function filterExpensesByTime<T extends Pick<Expense, 'date'>>(
 
 /**
  * What has happened by the day of the report, apart from the rows already in the calendar (owner, 2026-12-29):
- * a mortgage writes its instalments to the last one, and «tutto lo storico» ran for thirty years ahead.
+ * a mortgage writes its instalments to the last one, and «tutto lo storico» ran for years ahead.
  */
 export function splitAtToday<T extends Pick<Expense, 'date'>>(expenses: T[], today: Date): { lived: T[]; scheduled: T[] } {
   const todayIso = getItalyDateIso(today);
