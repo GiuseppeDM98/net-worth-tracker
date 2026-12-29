@@ -3,6 +3,7 @@
 
 import type { MonthlySnapshot } from '@/types/assets';
 import type { Expense } from '@/types/expenses';
+import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import type { SectionSelection, TimeFilter, TimeFilterValidation } from '@/types/pdf';
 
 /**
@@ -97,6 +98,18 @@ export function filterExpensesByTime<T extends Pick<Expense, 'date'>>(
 
     return true;
   });
+}
+
+/**
+ * What has happened by the day of the report, apart from the rows already in the calendar (owner, 2026-12-29):
+ * a mortgage writes its instalments to the last one, and «tutto lo storico» ran for thirty years ahead.
+ */
+export function splitAtToday<T extends Pick<Expense, 'date'>>(expenses: T[], today: Date): { lived: T[]; scheduled: T[] } {
+  const todayIso = getItalyDateIso(today);
+  const lived: T[] = [];
+  const scheduled: T[] = [];
+  for (const expense of expenses) (getItalyDateIso(expense.date) > todayIso ? scheduled : lived).push(expense);
+  return { lived, scheduled };
 }
 
 /**

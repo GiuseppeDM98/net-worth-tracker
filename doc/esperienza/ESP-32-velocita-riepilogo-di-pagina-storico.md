@@ -485,8 +485,8 @@ history summary' }`. No fallback to the token's uid, ever.
 - The measure: `perf/misure/<date>-<commit>/misura.mjs` is a copy of the photograph's script whose seed and
   unseed (185, 202) also delete `storicoSummaries/{uid}`; a flag `--summary=fresh|stale` (default `stale`: the
   document deleted before each run; `fresh`: one warm-up request before the timed run); for `storico` the copy
-  keeps `ready: ['h1', 'data']` as the first figure, then also waits for `skeletonGone` (up to
-  `SETTLE_TIMEOUT_MS`) before reading the marks, so each run records both the summary's figure and the instant
+  keeps `ready: ['h1', 'data']` as the first figure, then also waits for `skeletonGone` (already in the copy of
+  2026-12-28, up to 30 s: raise it to `SETTLE_TIMEOUT_MS`) before reading the marks, so each run records both the summary's figure and the instant
   the page's own reads land. The later speed sessions copy THIS script, the most recent one (index § 7, C27).
 
 ## 5. Constraints and traps

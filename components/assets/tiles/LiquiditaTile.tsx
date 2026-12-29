@@ -2,7 +2,7 @@
 
 import type { Asset } from '@/types/assets';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { describeCashAccounts } from '@/lib/utils/patrimonioNarrative';
+import { describeCashAccounts, formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import type { CashAccountsSummary } from '@/lib/utils/patrimonioSummary';
 import { cn } from '@/lib/utils';
 import { Tile, TILE_FOOTER_ACTION_CLASS, TILE_SUB_EYEBROW_CLASS, type TileCollapse } from '@/components/ui/tile';
@@ -25,20 +25,24 @@ interface LiquiditaTileProps {
 
 /**
  * "Quanto è sui conti?" — the cash accounts one per row with their balance, the total as the
- * tile's KPI (net of any account in the red) and the share of the gross total in the reading. A
+ * tile's KPI (net of any account in the red) and the share of the total (net of the loans) in the reading. A
  * row's share is of the money HELD, and an account in the red — a credit card — reads «debito».
  * Each row is a button: the account's detail dialog (edit, delete) opens from here.
  */
 export function LiquiditaTile({ summary, accountsById, onSelect, onAdd, isDemo, collapse, asideWhenClosed, className }: LiquiditaTileProps) {
   const { accounts } = summary;
+  const accountCount = accounts.filter((row) => !row.isLoan).length;
+  // A repaid loan keeps its row at zero but is no longer one: the verdict's own count.
+  const loanCount = accounts.filter((row) => row.isLoan && row.balance < 0).length;
+  // The reading's share is net of the loans, so one account beside a loan is not «su Conto X» alone.
 
   return (
     <Tile
       eyebrow="Liquidità"
       collapse={collapse}
       asideWhenClosed={asideWhenClosed}
-      aside={accounts.length > 0 ? `${accounts.length} ${accounts.length === 1 ? 'conto' : 'conti'}` : undefined}
-      reading={describeCashAccounts(summary.shareOfTotal, summary.largest, accounts.length)}
+      aside={formatHoldingCounts(0, accountCount, loanCount) || undefined}
+      reading={describeCashAccounts(summary.shareOfTotal, summary.largest, accountCount === 0 ? 0 : accountCount + loanCount)}
       className={className}
     >
       {accounts.length === 0 ? (
@@ -46,7 +50,7 @@ export function LiquiditaTile({ summary, accountsById, onSelect, onAdd, isDemo, 
       ) : (
         <>
           <div className="mt-3.5 flex flex-col gap-1.5">
-            <p className={TILE_SUB_EYEBROW_CLASS}>Sui conti</p>
+            <p className={TILE_SUB_EYEBROW_CLASS}>{accountCount > 0 ? 'Sui conti' : 'Prestiti'}</p>
             <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
               {cachedFormatCurrencyEUR(summary.total)}
             </p>
@@ -76,7 +80,7 @@ export function LiquiditaTile({ summary, accountsById, onSelect, onAdd, isDemo, 
         </>
       )}
       <p className="mt-auto border-t border-border pt-3.5 text-[11px] text-muted-foreground">
-        {accounts.length > 0 && 'Un conto si apre sul suo dettaglio · '}
+        {accountCount > 0 && 'Un conto si apre sul suo dettaglio · '}
         <button
           type="button"
           onClick={(event) => onAdd(event.currentTarget)}

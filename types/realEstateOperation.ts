@@ -103,13 +103,6 @@ export type OwnershipAnswer =
   | { mode: 'member'; memberId: string }
   | { mode: 'shares'; shares: { memberId: string; percent: number | null }[] };
 
-/** A monthly series' shape: the amount, the first date and how many months. */
-export interface MonthlySeriesAnswer {
-  amount: number | null;
-  firstIso: string;
-  months: number | null;
-}
-
 /** A loan: principal, TAN in percent, years and the first instalment; the instalment is computed, or typed. */
 export interface LoanAnswer {
   principal: number | null;

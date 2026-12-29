@@ -17,8 +17,6 @@ import { NEW_INSTRUMENT_TYPES } from '@/lib/utils/tradeProposalBlock';
 // The constants live apart, for the Assistente's first load (`tradeProposalBlock.ts`).
 export {
   NEW_INSTRUMENT_TYPES,
-  TRADE_PROPOSAL_LANGUAGE,
-  TRADE_PROPOSALS_MAX_PER_MESSAGE,
   TRADE_TYPE_LABELS,
 } from '@/lib/utils/tradeProposalBlock';
 

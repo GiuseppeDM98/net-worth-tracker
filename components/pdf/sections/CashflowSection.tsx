@@ -6,7 +6,7 @@ import { PDFPage, PDFSection, PDFMetrics, PDFRankedRows, PDFNote, type PDFMetric
 import type { CashflowData } from '@/types/pdf';
 import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt } from '@/lib/utils/formatters';
 import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
-import { describeCashflowSection, describeNetSavingsNote, cashflowScopeLine, PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
+import { describeCashflowSection, describeScheduledLeftOut, describeNetSavingsNote, cashflowScopeLine, PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
 
 interface CashflowSectionProps {
   data: CashflowData;
@@ -35,18 +35,24 @@ function formatMonth(key: string): string {
 export function CashflowSection({ data, reportScope }: CashflowSectionProps) {
   const title = PDF_SECTION_TITLES.cashflow;
   const footerNote = `${title} · ${reportScope}`;
-  const scope = cashflowScopeLine(data.windowMonths.map(formatMonth), data.historyFloorYear, data.numberOfMonthsTracked);
+  const scope = cashflowScopeLine(data.windowMonths.map(formatMonth), data.historyFloorYear, data.numberOfMonthsTracked, data.scheduledCount);
 
   if (!data || (data.totalIncome === 0 && data.totalExpenses === 0)) {
     return (
       <PDFPage eyebrow="Net Worth Tracker" section={title} footerNote={footerNote}>
         <PDFSection eyebrow={title} scope={scope} reading={describeCashflowSection(data)} ruled={false}>
-          <PDFText variant="caption">Nessun movimento è registrato in questa finestra.</PDFText>
+          {data && data.scheduledCount > 0 ? (
+            <PDFNote>{describeScheduledLeftOut(data.scheduledCount)}</PDFNote>
+          ) : (
+            <PDFText variant="caption">Nessun movimento è registrato in questa finestra.</PDFText>
+          )}
         </PDFSection>
       </PDFPage>
     );
   }
 
+  // On the printed figure: a few cents are «0 €», with no sign.
+  const printsSpending = Math.round(data.totalExpenses) > 0;
   const metrics: PDFMetric[] = [
     {
       label: 'Entrate',
@@ -56,16 +62,16 @@ export function CashflowSection({ data, reportScope }: CashflowSectionProps) {
     },
     {
       label: 'Uscite',
-      value: `−${euro(data.totalExpenses)}`,
+      value: printsSpending ? `−${euro(data.totalExpenses)}` : euro(0),
       note: data.numberOfMonthsTracked > 0 ? `${euro(data.totalExpenses / data.numberOfMonthsTracked)} al mese in media` : undefined,
-      sign: 'negative',
+      sign: printsSpending ? 'negative' : undefined,
     },
     {
       label: 'Risparmio netto',
-      value: euro(data.netCashflow),
+      value: formatEuroMinus(data.netCashflow),
       // The savings rate is a share of INCOME: none without income or below the floor.
       note: describeNetSavingsNote(data.totalIncome, data.totalExpenses) ?? undefined,
-      sign: data.netCashflow >= 0 ? 'positive' : 'negative',
+      sign: Math.round(Math.abs(data.netCashflow)) === 0 ? undefined : data.netCashflow > 0 ? 'positive' : 'negative',
     },
   ];
 
@@ -102,6 +108,7 @@ export function CashflowSection({ data, reportScope }: CashflowSectionProps) {
             FIRE non hanno questo pavimento.
           </PDFNote>
         ) : null}
+        {data.scheduledCount > 0 ? <PDFNote>{describeScheduledLeftOut(data.scheduledCount)}</PDFNote> : null}
       </PDFSection>
 
       {categoryRows.length > 0 ? (

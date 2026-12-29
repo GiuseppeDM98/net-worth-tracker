@@ -79,8 +79,9 @@ import { hasMarketPrice, requiresManualPricing } from '@/lib/utils/assetPricing'
 import { costBasisPerUnitEur, isEurNative } from '@/lib/utils/costBasisEur';
 import { getMetricValueColor } from '@/lib/utils/metricColors';
 import type { AssetPerformanceData } from '@/lib/utils/assetPerformanceDeltas';
-import { computeTopWeightShare, computeUnrealizedGain, hasCostBasis, isHeld } from '@/lib/utils/patrimonioSummary';
-import { describeInstruments } from '@/lib/utils/patrimonioNarrative';
+import { computeTopWeightShare, computeUnrealizedGain, hasCostBasis, isHeld, sumOwnedValue } from '@/lib/utils/patrimonioSummary';
+import { computeWeight } from '@/lib/utils/ownedWeight';
+import { describeInstruments, formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { cn } from '@/lib/utils';
 import { useRowActionsHeld } from '@/components/ui/row-actions-hold';
@@ -254,8 +255,8 @@ function DeleteButton({ asset, onDelete, operations, disabled, announce }: Delet
 interface StrumentiTileProps {
   /** The instruments — every asset that is not a cash account. */
   assets: Asset[];
-  /** The gross portfolio total every weight is measured against (cash accounts included). */
-  totalValue: number;
+  /** What every weight is measured against (`sumOwnedValue`): accounts included, debts left out. */
+  ownedValue: number;
   performance: Record<string, AssetPerformanceData>;
   unitPriceSeries: Record<string, { value: number }[]>;
   /** The page's `useChartColors()` palette, handed to every phone row's sparkline. */
@@ -303,7 +304,7 @@ export const STRUMENTI_ANCHOR_ID = 'strumenti';
 
 export function StrumentiTile({
   assets,
-  totalValue,
+  ownedValue,
   performance,
   unitPriceSeries,
   chartColors,
@@ -379,12 +380,13 @@ export function StrumentiTile({
 
   // A sold-out row (the group's, or one with no history that stays in the list as «Azzerato») is not
   // something the user owns: the reading counts held positions only.
-  const held = assets.filter(isHeld);
+  const held = assets.filter((asset) => isHeld(asset) && !isLoanAsset(asset));
+  const heldLoanCount = assets.filter((asset) => isHeld(asset) && isLoanAsset(asset)).length;
   // The property a loan finances, for the loan row's sub-line («mutuo su Casa · TAN 3,2%»).
   const financedNameOf = (asset: Asset): string | null =>
     isLoanAsset(asset) && asset.financedAssetId ? (assets.find((candidate) => candidate.id === asset.financedAssetId)?.name ?? null) : null;
   const manualCount = held.filter((asset) => requiresManualPricing(asset)).length;
-  const reading = describeInstruments(held.length, manualCount, computeTopWeightShare(assets, totalValue));
+  const reading = describeInstruments(held.length, manualCount, computeTopWeightShare(assets, ownedValue), heldLoanCount);
 
   // Ledger row actions apply to ledger asset types once migration has produced the meta doc.
   const showLedgerActions = (asset: Asset) => ledgerReady && isLedgerAssetType(asset.type);
@@ -434,6 +436,11 @@ export function StrumentiTile({
       return { column, dir: column === 'name' || column === 'class' ? 'asc' : 'desc' };
     });
   };
+
+  // The tint marks a loan's row and one at zero too, which the reading does not count: the legend follows the rows.
+  const hasTintedRow = live.some((asset) => requiresManualPricing(asset));
+  // With a loan the printed total is net of it: the note says what a weight is a share of.
+  const hasLoanRow = live.some((asset) => isLoanAsset(asset) && isHeld(asset));
 
   // The rows the list draws: the owner filter narrows ONLY the list (the reading counts every
   // position, as Tracciamento's filters narrow Movimenti and never a tile).
@@ -489,6 +496,7 @@ export function StrumentiTile({
 
   const renderRow = (asset: Asset) => {
     const value = calculateAssetValue(asset);
+    const weight = computeWeight(value, ownedValue);
     const isManualPrice = requiresManualPricing(asset);
     // A hand-VALUED holding (no market quote at all, as opposed to a quoted one the owner
     // prices by hand): its quantity, price and PMC describe the storage, not the holding.
@@ -562,7 +570,7 @@ export function StrumentiTile({
           {mortgage ? <RealEstateValueTooltip asset={asset} value={value} debt={mortgage.debt} /> : formatCurrency(value)}
         </td>
         <td className={cn(CELL_CLASS, 'font-mono font-medium tabular-nums')}>
-          {totalValue > 0 ? formatPercentage((value / totalValue) * 100, 2) : '—'}
+          {weight !== null ? formatPercentage(weight, 2) : value < 0 ? <span className="font-normal text-muted-foreground">debito</span> : '—'}
         </td>
         <td className={CELL_CLASS}>
           {withCost ? (
@@ -640,7 +648,12 @@ export function StrumentiTile({
 
   const renderGroupHeader = (cls: string, groupAssets: Asset[]) => {
     const groupTotal = groupAssets.reduce((sum, a) => sum + calculateAssetValue(a), 0);
-    const groupWeight = totalValue > 0 ? (groupTotal / totalValue) * 100 : null;
+    // The rows' weights added up: a class whose loan outweighs it still says how much of what is owned it holds.
+    const groupOwned = sumOwnedValue(groupAssets);
+    const groupWeight = groupOwned === 0 && groupTotal < 0 ? null : computeWeight(groupOwned, ownedValue);
+    const loans = groupAssets.filter(isLoanAsset);
+    // A repaid loan is a row, no longer a loan; an instrument at zero keeps its place in the group's count.
+    const loanCount = loans.filter(isHeld).length;
     const isCollapsed = collapsedGroups.has(cls);
     const Chevron = isCollapsed ? ChevronRight : ChevronDown;
     return (
@@ -656,12 +669,12 @@ export function StrumentiTile({
               <Chevron className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <AssetClassChip assetClass={cls} />
               <span className="text-[11px] text-muted-foreground">
-                {groupAssets.length} {groupAssets.length === 1 ? 'strumento' : 'strumenti'}
+                {formatHoldingCounts(groupAssets.length - loans.length, 0, loanCount) || formatHoldingCounts(0, 0, loans.length)}
               </span>
             </span>
             <span className="flex items-center gap-3 font-mono text-[12px] tabular-nums text-foreground">
               <span className="font-semibold">{formatCurrency(groupTotal)}</span>
-              <span className="w-[52px] text-right text-muted-foreground">{groupWeight === null ? '—' : formatPercentage(groupWeight, 1)}</span>
+              <span className="w-[52px] text-right text-muted-foreground">{groupWeight === null ? (groupTotal < 0 ? 'debito' : '—') : formatPercentage(groupWeight, 1)}</span>
             </span>
           </button>
         </td>
@@ -740,7 +753,7 @@ export function StrumentiTile({
                 <AssetRow
                   key={asset.id}
                   asset={asset}
-                  totalValue={totalValue}
+                  ownedValue={ownedValue}
                   now={now}
                   onEdit={onEdit}
                   onDelete={handleDelete}
@@ -812,12 +825,13 @@ export function StrumentiTile({
           {/* The tint is a theme slot (blue on the default light theme), so the copy names the
               meaning, not a hue; the PMC sentence only where the table exists. */}
           <p className="mt-auto border-t border-border pt-3.5 text-[11px] text-muted-foreground">
-            {manualCount > 0 && <span>Righe evidenziate: prezzo inserito a mano.</span>}
-            {manualCount > 0 && <span className="hidden desktop:inline"> · </span>}
+            {hasTintedRow && <span>Righe evidenziate: prezzo inserito a mano.</span>}
+            {hasLoanRow && <span> Il peso è la quota di ciò che possiedi, conti compresi e debiti esclusi.</span>}
+            {hasTintedRow && <span className="hidden desktop:inline"> · </span>}
             <span className="hidden desktop:inline">
               Il PMC è in euro, senza commissioni; uno strumento in valuta mostra sotto anche il PMC nella sua valuta.
             </span>
-            <span className="desktop:hidden">{manualCount === 0 && 'Apri una riga per i dettagli, le variazioni di prezzo e le azioni.'}</span>
+            <span className="desktop:hidden">{!hasTintedRow && 'Apri una riga per i dettagli, le variazioni di prezzo e le azioni.'}</span>
           </p>
         </>
       )}

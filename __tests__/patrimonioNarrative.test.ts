@@ -273,6 +273,13 @@ describe('tile readings', () => {
     expect(plain(describeInstruments(8, 0, { count: 3, percent: 11 })!)).toBe("8 strumenti; i 3 maggiori pesano l'11,0%.");
     expect(plain(describeInstruments(20, 0, { count: 8, percent: 70 })!)).toBe('20 strumenti; gli 8 maggiori pesano il 70,0%.');
     expect(plain(describeInstruments(1, 1, null)!)).toBe('1 strumento, valutato a mano.');
+    // The loans apart, as in the verdict.
+    expect(plain(describeInstruments(16, 2, { count: 3, percent: 39.3 }, 3)!)).toBe(
+      '16 strumenti e 3 prestiti, 2 strumenti valutati a mano; i 3 maggiori pesano il 39,3%.',
+    );
+    expect(plain(describeInstruments(1, 1, null, 1)!)).toBe('1 strumento e 1 prestito, lo strumento valutato a mano.');
+    expect(plain(describeInstruments(0, 0, null, 1)!)).toBe('1 prestito.');
+    expect(describeInstruments(0, 0, null)).toBeNull();
     expect(plain(describeInstruments(2, 0, null)!)).toBe('2 strumenti.');
     expect(describeInstruments(0, 0, null)).toBeNull();
   });

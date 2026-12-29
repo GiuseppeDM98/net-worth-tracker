@@ -533,9 +533,10 @@ async function seedBtpYield(): Promise<void> {
 }
 
 /**
- * What the specs of Previdenza and of Obiettivi leave on this account when killed midway: the documents they
- * created, listed here by id (a balance one moved is not put back). Their `afterAll` never ran, and on the next run another
- * spec would read it first: a fund with no member is a second contributor, three goals switch Obiettivi on.
+ * What some specs leave on this account when killed midway: the documents they created, listed here by id (a
+ * balance one moved is not put back). Their `afterAll` never ran, and on the next run another spec would read it
+ * first: a fund with no member is a second contributor, three goals switch Obiettivi on, a loan adds a «Prestito»
+ * row to Patrimonio.
  */
 async function clearInterruptedSpecs(): Promise<void> {
   const batch = db.batch();
@@ -544,6 +545,10 @@ async function clearInterruptedSpecs(): Promise<void> {
     batch.delete(db.collection('assets').doc(`e2e-pension-${decoy}`));
   }
   batch.delete(db.collection('assets').doc('e2e-goals-conto'));
+  batch.delete(db.collection('assets').doc('e2e-stages-loan'));
+  batch.delete(db.collection('expenses').doc('e2e-stages-instalment'));
+  // The overview may hold one of them, and these deletes go around the app: always dropped, the app recomputes it.
+  batch.delete(db.collection('dashboardOverviewSummaries').doc(TEST_UID));
   const goals = db.collection('goalBasedInvesting').doc(TEST_UID);
   const planted = ((await goals.get()).data()?.goals ?? []) as { id: string }[];
   if (planted.some((goal) => goal.id === 'e2e-goal-0')) {

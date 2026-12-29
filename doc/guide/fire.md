@@ -63,10 +63,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Goal trajectory is annuity math in a tested pure layer** (`goalTrajectory.ts`), never a `useMemo` in the card; the
   verdict compares the *projected value at the deadline* against the target with a 0.1% tolerance (none past the deadline), not contribution ≥
   requiredMonthly (float flapping). Coast FIRE's nested pension rows must be serialized without `undefined` fields.
-- **The goal math the SERVER also needs lives in `lib/utils/goalMath.ts`, re-exported by `goalService.ts`** — that
+- **The goal math the SERVER also needs lives in `lib/utils/goalMath.ts`** (`calculateGoalProgress` re-exported by `goalService.ts`) — that
   service imports `doc/getDoc/setDoc` + `db` at top level, so server code can never import it. `goalMath` imports
   `calculateAssetValue` DIRECTLY (the second sanctioned route) rather than taking an injected `valueOf`: identical
-  signatures are what let the re-export be literal and leave every client call site untouched.
+  signatures left every client call site untouched when it moved.
 - **`serializeGoalForFirestore` IS the persistence allowlist for `InvestmentGoal`**, the single copy used by
   `saveGoalData` (client) and `POST /api/goals` (server). A new optional field on the type is silently dropped on save
   until it is added there. **A quota (`GoalAssetAssignment`) is a percent of the asset OR a number of its units**

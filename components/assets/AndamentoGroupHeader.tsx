@@ -9,10 +9,11 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { groupRowsByClass, type AndamentoRow } from '@/lib/utils/andamentoMatrix';
 import { AssetClassChip } from '@/components/assets/AssetRow';
+import { formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import { cn } from '@/lib/utils';
 
 export type ListEntry =
-  | { kind: 'header'; key: string; cls: string | null; count: number; collapsed: boolean }
+  | { kind: 'header'; key: string; cls: string | null; instruments: number; loans: number; collapsed: boolean }
   | { kind: 'row'; row: AndamentoRow; index: number };
 
 /** The group key of a class, `''` for the rows whose class is not known. */
@@ -29,7 +30,7 @@ export function listEntries(rows: readonly AndamentoRow[], grouped: boolean, col
     const key = groupKey(group.cls);
     const closed = collapsed.has(key);
     return [
-      { kind: 'header', key, cls: group.cls, count: group.rows.length, collapsed: closed } as ListEntry,
+      { kind: 'header', key, cls: group.cls, instruments: group.rows.filter((row) => !row.isLoan).length, loans: group.rows.filter((row) => row.isLoan).length, collapsed: closed } as ListEntry,
       ...(closed ? [] : group.rows.map((row): ListEntry => ({ kind: 'row', row, index: index++ }))),
     ];
   });
@@ -53,7 +54,7 @@ function HeaderButton({ entry, onToggle, className }: HeaderProps) {
       <Chevron className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       {entry.cls ? <AssetClassChip assetClass={entry.cls} /> : <span className="text-[11px] font-medium text-foreground">Altro</span>}
       <span className="text-[11px] text-muted-foreground">
-        {entry.count} {entry.count === 1 ? 'strumento' : 'strumenti'}
+        {formatHoldingCounts(entry.instruments, 0, entry.loans)}
       </span>
     </button>
   );

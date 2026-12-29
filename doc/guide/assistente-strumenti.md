@@ -16,7 +16,7 @@
   60, `DAYS_CAP` 120) and `lib/utils/dailyBlock.ts` (the 30-day block, doc/guide/assistente-contesto.md § The last 30 days).
 - `lib/server/assistant/tools/`: `define.ts` (`defineAssistantTool`, `AssistantToolContext`, `AssistantToolError`,
   `UNREADABLE`, `AssistantPortfolioReads`), `registry.ts` (`ASSISTANT_TOOLS`, `ASSISTANT_TOOL_DEFINITIONS`,
-  `runAssistantTool`; it re-exports `define.ts`), `filters.ts` (the day, the period, the filters by name),
+  `runAssistantTool`), `filters.ts` (the day, the period, the filters by name),
   `instrumentFilters.ts` (the month, the instrument's name, the two «titolo» errors), one file per tool
   (`cashflowTotals`, `cashflowCompare`, `cashflowRows`, `budgetState`, `costCentersState`, `tradeLedger`,
   `dividendSums`, `netWorthHistory`, `netWorthDaily`), `context.ts` (`readAssistantTurnData`, the one read of a turn,

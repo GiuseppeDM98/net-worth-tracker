@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/services/chartService';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { computeUnrealizedGain, resolveBondRowFacts } from '@/lib/utils/patrimonioSummary';
+import { computeWeight } from '@/lib/utils/ownedWeight';
 import { describeBondRow, describeLoanRow, describeManualValuation, describeQuoteWarning } from '@/lib/utils/patrimonioNarrative';
 import { resolveQuoteWarning } from '@/lib/utils/quoteFreshness';
 import { awaitsRedemption } from '@/lib/utils/bondRedemption';
@@ -212,8 +213,8 @@ export function resolveMortgageOf(asset: Asset, assets: Asset[]): { debt: number
 
 interface AssetRowProps {
   asset: Asset;
-  /** The gross portfolio total the weight is measured against. */
-  totalValue: number;
+  /** What the weight is measured against (`sumOwnedValue`): the holdings above zero, debts left out. */
+  ownedValue: number;
   /** The clock the dated sub-line is read against (one per tile). */
   now: Date;
   /** `opener` is the button pressed: the page hands the focus back to it when the dialog closes. */
@@ -254,7 +255,7 @@ interface AssetRowProps {
  */
 export function AssetRow({
   asset,
-  totalValue,
+  ownedValue,
   now,
   onEdit,
   onDelete,
@@ -312,7 +313,7 @@ export function AssetRow({
   const hasGainLoss = gain !== null;
   const gainLoss = gain?.gainLoss ?? 0;
   const gainLossPercent = gain?.gainPercent ?? 0;
-  const weight = totalValue > 0 ? (value / totalValue) * 100 : null;
+  const weight = computeWeight(value, ownedValue);
   const panelId = `asset-row-${asset.id}`;
   const subLine = describeAssetRowSubLine(asset, now, financedAssetName, ownerLabel);
   // A matured bond still held: the same button opens the form on its redemption.
@@ -336,7 +337,7 @@ export function AssetRow({
     ...(pmcEur !== undefined ? [{ label: 'PMC', value: formatCurrency(pmcEur, 'EUR', 4) }] : []),
     ...(nativePmc !== undefined ? [{ label: `PMC (${asset.currency})`, value: formatCurrency(nativePmc, asset.currency, 4) }] : []),
     ...(asset.totalExpenseRatio ? [{ label: 'TER', value: formatPercentage(asset.totalExpenseRatio, 2) }] : []),
-    { label: 'Peso', value: weight === null ? '—' : formatPercentage(weight, 2) },
+    { label: 'Peso', value: weight === null ? (value < 0 ? 'debito' : '—') : formatPercentage(weight, 2) },
     ...(hasGainLoss
       ? [
           {

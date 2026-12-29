@@ -37,7 +37,7 @@ const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 
  *
  * Lives here, beside the split it feeds, so the settings draft (`lib/utils/settingsDraft.ts`)
  * can settle the auto-calculated pair without importing the service layer (which loads the
- * Firebase SDK at module scope); `assetAllocationService.calculateEquityPercentage` delegates.
+ * Firebase SDK at module scope).
  */
 export function calculateFormulaEquityPercentage(userAge: number, riskFreeRate: number): number {
   const percentage = 125 - userAge - riskFreeRate * 5;
@@ -47,7 +47,7 @@ export function calculateFormulaEquityPercentage(userAge: number, riskFreeRate: 
 /**
  * Resolve the equity and bonds targets for the auto-calculated split.
  *
- * @param formulaEquityPercentage - The Bull's output (`calculateEquityPercentage`), 0-100.
+ * @param formulaEquityPercentage - The Bull's output (`calculateFormulaEquityPercentage`), 0-100.
  * @param otherClassesTotal - Sum of every OTHER asset class target, in percentage points. Cash
  *   must be excluded by the caller when it is configured as a fixed euro amount, since it then
  *   sits outside the percentage budget entirely.

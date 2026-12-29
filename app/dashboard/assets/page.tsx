@@ -29,7 +29,9 @@
  * variations, sparkline, composition, top assets, per-instrument market effect), the assets
  * (rows, cash accounts, unrealized gains), the snapshots (Δ columns) and the trade ledger
  * (the month's movements). Every derived number is a tested pure function in
- * lib/utils/{patrimonioSummary,assetPerformanceDeltas}.ts; the page only wires them.
+ * lib/utils/{patrimonioSummary,assetPerformanceDeltas}.ts; the page only wires them. They arrive in
+ * two stages: the verdict after the assets and the overview, the tiles together after three more
+ * reads, the trades not among them (lib/utils/patrimonioStages.ts).
  *
  * The page owns every dialog — one AssetDialog serves the header's "Aggiungi asset", the
  * Liquidità tile's "Aggiungi conto" and the table's Modifica — so a mutation invalidates the
@@ -82,6 +84,7 @@ import {
 } from '@/lib/utils/tabletComposition';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
+import { isPatrimonioWaiting, resolvePatrimonioStage } from '@/lib/utils/patrimonioStages';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import {
@@ -100,6 +103,7 @@ import {
   summarizeCashAccounts,
   summarizeMonthTrades,
   summarizeUnrealizedGains,
+  sumOwnedValue,
 } from '@/lib/utils/patrimonioSummary';
 import { computeAssetPerformanceDeltas, computeAssetUnitPriceSeries } from '@/lib/utils/assetPerformanceDeltas';
 import { isLoanAsset, type Asset, type FamilyMember } from '@/types/assets';
@@ -243,7 +247,10 @@ export default function AssetsPage() {
   // Andamento's chunk is fetched once the page's own data is in: an «idle» browser waiting on
   // Firestore is not idle (AGENTS.md § Dynamic Imports).
   usePreloadWhenIdle(ANDAMENTO_LAZY, !loadingAssets && !loadingSnapshots);
-  const { data: overview, isLoading: loadingOverview, isError: overviewError } = overviewQuery;
+  const { data: overview, isLoading: readingOverview, isError: overviewError } = overviewQuery;
+  // `errorUpdateCount`, not `isError`: a retry with no data is «pending» again, and saving an asset asks for one — the
+  // page would go back to its skeleton and take the open dialog with it.
+  const loadingOverview = readingOverview && overviewQuery.errorUpdateCount === 0;
   const deleteAssetMutation = useDeleteAsset(ownerId || '');
 
   // ─── Trade-ledger migration trigger ───────────────────────────────────────────
@@ -345,9 +352,12 @@ export default function AssetsPage() {
 
   // ─── Derived data (pure, tested) ──────────────────────────────────────────────
   const today = useMemo(() => getItalyMonthYear(), []);
-  // The overview's gross total; when the overview failed, the same sum over the live assets so
+  // The overview's total, net of the loans; when the overview failed, the same sum over the live assets so
   // the management tiles keep their shares.
   const totalValue = useMemo(() => overview?.metrics.totalValue ?? calculateTotalValue(assets), [overview, assets]);
+
+  // What the weights of Strumenti are measured on: the holdings above zero, debts left out (owner, 2026-12-28).
+  const ownedValue = useMemo(() => sumOwnedValue(assets), [assets]);
 
   const cashAccounts = useMemo(() => assets.filter(isCashAccount), [assets]);
   // The Liquidità tile's rows: the accounts and the personal loans, which read «debito» beside them.
@@ -624,13 +634,14 @@ export default function AssetsPage() {
     }
   };
 
-  // The skeleton waits for EVERY query the active tab reads (a cold ledger meta or snapshot read
-  // would otherwise flash "registro non attivo" or empty Δ columns). Andamento reads the assets and
-  // the snapshots only: it waits for neither the overview nor the instalments.
-  const waiting =
-    activeTab === 'andamento'
-      ? loadingAssets || loadingSnapshots
-      : loadingAssets || loadingOverview || loadingSnapshots || isLedgerMetaLoading || loadingMortgage;
+  // Posizioni arrives in two stages (lib/utils/patrimonioStages.ts): the verdict as soon as the
+  // assets and the overview are in, over the grid's skeleton (`gridPending`); the grid, whole, once
+  // the other three have answered too (the trades are not awaited: «Movimenti» says it is reading them). With the overview unread the notice waits for the grid too.
+  // Andamento reads the assets and the snapshots only; `andamentoPending` is its panel's own wait.
+  const reads = { loadingAssets, loadingOverview, loadingSnapshots, loadingLedgerMeta: isLedgerMetaLoading, loadingMortgage };
+  const waiting = isPatrimonioWaiting(activeTab, reads);
+  const gridPending = activeTab === 'posizioni' && resolvePatrimonioStage(reads) === 'verdict';
+  const andamentoPending = activeTab === 'andamento' && loadingSnapshots;
 
   // Drawn while the page waits too, the ones that need the data off: arriving with it, they made the header's row taller.
   const headerActions = (
@@ -671,7 +682,7 @@ export default function AssetsPage() {
   // ─── Loading and errors ───────────────────────────────────────────────────────
   // Before the early return, so the hook order never changes; not before the data: an «idle» browser
   // waiting on Firestore is not idle.
-  usePreloadWhenIdle(ASSET_DIALOGS, !waiting);
+  usePreloadWhenIdle(ASSET_DIALOGS, !waiting && !gridPending && !andamentoPending);
 
   // A failed fetch is not an empty set, so an error is an alert, never a skeleton that never lifts.
   if (waiting) {
@@ -732,7 +743,7 @@ export default function AssetsPage() {
     mortgages,
     mortgageFailed: mortgageError,
     instruments,
-    totalValue,
+    ownedValue,
     ownership,
   });
 
@@ -782,6 +793,7 @@ export default function AssetsPage() {
         <RowAnswers value={rowAnswers}>
         <div className={STAGE_WRAPPER_CLASS}>
         <div ref={stageRef} className={overviewUnavailable ? 'space-y-4' : STAGE_CLASS}>
+        {!(overviewUnavailable && gridPending) && (
         <motion.div
           variants={cardItem}
           initial="hidden"
@@ -802,12 +814,25 @@ export default function AssetsPage() {
             <PageVerdict
               verdict={composeClosedVerdict(verdict, strip)}
               ariaLabel="Verdetto del portafoglio"
-              strip={<VerdictStrip figures={strip} onOpen={sections.reveal} eyebrows={sections.eyebrows} />}
+              // Shown with the grid: a cell opens a row, and the rows are not there yet. Until then it only
+              // holds its place, or its arrival would push «Il perché» from under a finger. `invisible`
+              // takes it from the eye, the pointer, the focus and the screen reader alike.
+              strip={
+                <div className={cn(gridPending && 'invisible')}>
+                  <VerdictStrip figures={strip} onOpen={sections.reveal} eyebrows={sections.eyebrows} />
+                </div>
+              }
               restCollapse={sections.collapse(VERDICT_REST_SECTION)}
             />
           )}
         </motion.div>
+        )}
 
+        {gridPending ? (
+        <div className={overviewUnavailable ? undefined : COMPACT_GRID_WRAPPER_CLASS}>
+          <TileGridSkeleton verdict={overviewUnavailable} cells={SKELETON_CELLS} />
+        </div>
+        ) : (
         <div className={overviewUnavailable ? undefined : COMPACT_GRID_WRAPPER_CLASS}>
         <motion.div
           variants={staggerContainer}
@@ -1010,7 +1035,7 @@ export default function AssetsPage() {
               collapse={sections.collapse(PATRIMONIO_SECTION_IDS.strumenti)}
               asideWhenClosed={strumentiCount || 'nessuno strumento'}
               assets={instruments}
-              totalValue={totalValue}
+              ownedValue={ownedValue}
               performance={performance}
               unitPriceSeries={unitPriceSeries}
               chartColors={chartColors}
@@ -1032,6 +1057,7 @@ export default function AssetsPage() {
           </div>
         </motion.div>
         </div>
+        )}
         </div>
         </div>
         </RowAnswers>

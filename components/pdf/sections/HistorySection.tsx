@@ -50,7 +50,9 @@ export function HistorySection({ data, reportScope }: HistorySectionProps) {
   }
 
   const metrics: PDFMetric[] = [];
-  if (data.totalGrowth !== undefined && data.totalGrowthAbsolute !== undefined) {
+  if (data.totalGrowth === null && data.totalGrowthAbsolute !== undefined) {
+    metrics.push({ label: 'Variazione del periodo', value: signedEuro(data.totalGrowthAbsolute), sign: data.totalGrowthAbsolute >= 0 ? 'positive' : 'negative', note: 'nessuna percentuale: si parte da zero o da un debito' });
+  } else if (data.totalGrowth != null && data.totalGrowthAbsolute !== undefined) {
     metrics.push({
       label: 'Crescita del periodo',
       value: signedPct(data.totalGrowth),
@@ -104,7 +106,7 @@ export function HistorySection({ data, reportScope }: HistorySectionProps) {
         <PDFPage eyebrow="Net Worth Tracker" section={title} footerNote={footerNote}>
           <PDFSection
             eyebrow="Anno per anno"
-            scope={`${data.yoyComparison.length} anni`}
+            scope={data.yoyComparison.length === 1 ? '1 anno' : `${data.yoyComparison.length} anni`}
             ruled={false}
           >
             <PDFTable
@@ -114,14 +116,15 @@ export function HistorySection({ data, reportScope }: HistorySectionProps) {
                 euro(yoy.startValue),
                 euro(yoy.endValue),
                 signedEuro(yoy.growth),
-                signedPct(yoy.growthPercent),
+                yoy.growthPercent !== null ? signedPct(yoy.growthPercent) : '—',
               ])}
               columnWidths={['14%', '22%', '22%', '22%', '20%']}
               alignRight={[1, 2, 3, 4]}
             />
             <PDFNote>
-              Ogni riga confronta il PRIMO e l’ULTIMO snapshot registrato in quell’anno, non il 1° gennaio e il 31
-              dicembre: se il primo snapshot dell’anno è di marzo, la variazione copre marzo–dicembre e non dodici mesi.
+              Ogni riga parte dall’ultimo snapshot dell’anno prima e arriva all’ultimo di quell’anno. Senza snapshot
+              nell’anno prima parte dal primo registrato: se è di marzo, la variazione copre marzo–dicembre e non dodici mesi.
+              Senza percentuale, si partiva da zero o da un debito.
             </PDFNote>
           </PDFSection>
         </PDFPage>

@@ -162,32 +162,6 @@ export async function removeOwnerPlans(): Promise<void> {
   await remove(`accumulationPlanLocks/${OWNER}`);
 }
 
-/** The account's active plan as written: its sales' months and each instalment's euros, by index; null without one. */
-export async function readActivePlan(): Promise<{ saleMonths: number[]; instalmentEur: number[] } | null> {
-  const res = await fetch(`${FIRESTORE}:runQuery`, {
-    method: 'POST',
-    headers: HEADERS,
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: 'accumulationPlans' }],
-        where: { fieldFilter: { field: { fieldPath: 'userId' }, op: 'EQUAL', value: { stringValue: OWNER } } },
-      },
-    }),
-  });
-  expect(res.ok, `runQuery accumulationPlans: ${res.status}`).toBe(true);
-  type Value = { stringValue?: string; integerValue?: string; doubleValue?: number; mapValue?: { fields: Record<string, Value> }; arrayValue?: { values?: Value[] } };
-  const rows = (await res.json()) as Array<{ document?: { fields: Record<string, Value> } }>;
-  const fields = rows.map((row) => row.document?.fields).find((f) => f?.status?.stringValue === 'active');
-  if (!fields) return null;
-  const num = (v: Value | undefined) => Number(v?.integerValue ?? v?.doubleValue ?? 0);
-  const items = (v: Value | undefined) => (v?.arrayValue?.values ?? []).map((item) => item.mapValue!.fields);
-  const instalments = items(fields.installments).sort((a, b) => num(a.index) - num(b.index));
-  return {
-    saleMonths: items(fields.disposals).map((d) => num(d.monthIndex) || 1),
-    instalmentEur: instalments.map((i) => Math.round(items(i.lines).reduce((sum, line) => sum + num(line.plannedAmountEur), 0) * 100) / 100),
-  };
-}
-
 /** Removes the plan, then its lock; safe to call when they are not there. */
 export async function removeAccumuloFixture(): Promise<void> {
   await remove(`accumulationPlans/${PLAN_ID}`);

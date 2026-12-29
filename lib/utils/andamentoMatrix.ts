@@ -14,7 +14,7 @@
 import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
 import { roundToCents } from '@/lib/utils/cents';
-import { isCashAccount } from '@/types/assets';
+import { isCashAccount, isLoanAsset } from '@/types/assets';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { hasNoMarketPrice, snapshotUnitPrice } from '@/lib/utils/assetPerformanceDeltas';
@@ -77,6 +77,8 @@ export interface AndamentoRow {
   ticker: string;
   /** False for what has no market price (`hasNoMarketPrice`): a pension fund, a property, a loan. */
   priced: boolean;
+  /** A loan is no instrument: a group counts it apart. */
+  isLoan: boolean;
   /**
    * A pension fund read net of its contributions (owner, 2026-11-30): it has no price but its cells carry a monthly
    * return and a market gain, `computePensionReturn`'s. False for everything else, and for a fund while the
@@ -317,6 +319,7 @@ export function buildInstrumentMatrix(input: {
       label: asset?.name ?? lastRow?.name ?? id,
       ticker: asset ? getAssetDisplayTicker(asset) : (lastRow?.ticker ?? ''),
       priced,
+      isLoan: asset ? isLoanAsset(asset) : (lastRow?.totalValue ?? 0) < 0,
       netOfContributions: fundContributions !== null,
       displayClass: asset ? resolveDisplayAssetClass(asset) : null,
       cells,

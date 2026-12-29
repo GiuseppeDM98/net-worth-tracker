@@ -235,7 +235,7 @@ property (with its mortgage), a pension fund or a loan — as the asset form wou
 
   A name already used by an asset of the same type is refused («Hai già un … che si chiama …», folded as
   `foldName`), the mortgage's name too; an unknown member or property is a problem. The light constants are
-  `lib/utils/assetProposalBlock.ts`, re-exported by `assetProposal.ts` (the schema comes with the card's chunk).
+  `lib/utils/assetProposalBlock.ts` (the schema, in `assetProposal.ts`, comes with the card's chunk).
 - **The card** (`AssetProposalCard.tsx`, LAZY through `lazyComponent`, `register` messages only, the first two
   blocks; a third stays code). State from `describeProposalCardState`, outcome under `proposals["asset:N"]`
   (`proposalPatchSchema` accepts `asset`). Lines: «{Tipo} · {nome}», «{Saldo | Valore stimato | Valore attuale |

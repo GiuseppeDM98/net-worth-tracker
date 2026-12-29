@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "ignore": ["components/ui/**", "public/sw.js"],
-  "ignoreDependencies": ["firebase-tools"],
+  "entry": ["e2e/auth*.setup.ts", "perf/misure/**/*.mjs", "scripts/collaudo-finestre.mts"],
+  "ignore": ["components/ui/**", "public/sw.js", ".storybook/mocks/**"],
+  "ignoreDependencies": ["firebase-tools", "@tanstack/react-query-devtools", "@next/env", "playwright"],
   "ignoreExportsUsedInFile": true
 }

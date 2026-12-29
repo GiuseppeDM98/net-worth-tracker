@@ -15,12 +15,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   the asymmetry, the cashflow before the floor is bulk-imported noise. **The Cashflow section DECLARES that floor**
   in its scope line and in a note (`historyFloorYear` on `CashflowData`, set only for the whole-history report): a reader told
   «Tutto lo storico» otherwise reads the missing years as years without spending (DESIGN → *The Declared-Window Rule*).
+- **The Cashflow section stops at the day of the report** (owner, 2026-12-29; `splitAtToday`), in the three windows: a mortgage's
+  instalments are written to the last one, and «Tutto lo storico» ran for decades ahead. What is in the calendar is counted in a
+  note and in no figure; Analisi, which plans too, keeps its running year whole.
 - **The Rendimenti section measures the SAME base as the page** (2026-09-07, issue #324): `preparePerformanceData`
   receives the assets, reads the pension contributions and resolves `resolvePerformanceBase` — projected snapshots,
   pension and measured flows — before calling `calculatePerformanceForPeriod`; `PerformanceData.baseLabel`
   (`describeMeasurementBase`) sits on the section's scope line beside the window. Until then it ran on the RAW
-  snapshots with no flow channel (the whole net worth, house included: +105% annualised against the page's +26% on one
-  account) and told no one. Its words are named for what they are: the TWR «annualizzato», the ROI «sul capitale
+  snapshots with no flow channel (the whole net worth, house included: a return several times the page's) and
+  told no one. Its words are named for what they are: the TWR «annualizzato», the ROI «sul capitale
   iniziale» (the note used to say «sul capitale versato», false), the CAGR beside the TWR and never as its annualised
   form; a «Capitale entrato nella base» row appears when the flows were measured.
 - **A yearly report opens on the previous December** (owner, 2026-12-04), as Rendimenti's «YTD»: the context carries the
@@ -33,6 +36,18 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `PDFNote`, `PDFHero`, `PDFVerdict`), colours from `printTokens`. The `#3B82F6` accent is gone from every page.
 - **`PDF_RAMP` is DESIGN.md's ramp divided by 4/3**: react-pdf measures in POINTS (72/inch), the spec in CSS pixels
   (96/inch). A4 is 595×842pt on a 44pt margin, leaving a 507pt column.
+- **Patrimonio weighs and counts as the page does** (owner, 2026-12-28): `preparePortfolioData` on `lib/utils/ownedWeight.ts` and
+  `countHoldings` — «12 strumenti, 2 conti e 1 prestito» on the cover, in the section and in the Riepilogo, a debt «debito» in the Peso
+  column and never among the «Voci principali», a sold-out position in the inventory and in no count (`pdfPortfolioData.test.ts`).
+- **The report prints no measure nobody made** (2026-12-29): in the Riepilogo what the assets alone can say (value, gain, TER, the
+  distance from the plan) is computed even with its section left out; the FIRE progress, the income over spending and the count
+  of the movements are «—» with their reason («sezione FIRE non inclusa»), and the sentence names only what was measured.
+  Exported alone it read «100 / 100», «0,0%» and «0,00×». The unrealized gain is measured on the price of carry
+  (`summarizeUnrealizedGains`, Patrimonio's Rendimento figure), no longer on the net worth; with no price of carry, or no TER,
+  both sections print «—» (`components/pdf/pdfMetrics.ts`). The other sections follow: no growth rate from a base of zero or below,
+  no income over spending with nothing spent, no dividends «0 €» without their category, no «Oggi vale 0 €» with nothing recorded,
+  no year in «Anno per anno» made of one snapshot alone, no distance from the plan with the debts over what is invested. The expenses
+  are never kept from one report to the next.
 - **There is no monospace and no typographic minus.** react-pdf ships only the standard PDF families unless font
   files are registered, and Geist arrives through `next/font/google` — so figures are Helvetica and their alignment
   comes from fixed-width right-aligned COLUMNS (a declared exception to the Mono Mandate, in `PDF_FONTS`). WinAnsi
@@ -292,7 +307,7 @@ PDF half seen from inside the section, this is the recipe for both surfaces.
   `documentElement.scrollWidth === clientWidth`. Both are throwaway scripts run from INSIDE the repo (or `playwright`
   and the `@/` alias do not resolve); neither check lives in the suite. **A render with hand-built data proves the
   WORDS, not the data path** (2026-09-07: the Rendimenti section rendered 10/10 with typed-in metrics while the real
-  export still ran the base without the ledger — 26,05% against the page's 27,08%): run `fetchPDFData` itself through
+  export still ran the base without the ledger): run `fetchPDFData` itself through
   the client SDK on the emulators, with `globalThis.fetch` prefixing the tour server's origin to the relative `/api/…`
   routes the services call, and compare with the page's payload.
 

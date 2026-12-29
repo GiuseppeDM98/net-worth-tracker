@@ -860,13 +860,13 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       warn.mockRestore();
     });
 
-    it('pins the source version at 31 and recomputes a summary stored at 30', async () => {
-      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(31);
+    it('pins the source version at 32 and recomputes a summary stored at 31', async () => {
+      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(32);
       const now = new Date('2026-04-15T13:00:00.000Z');
       overviewSummaryDocGetMock.mockResolvedValue({
         exists: true,
         updateTime: STALE_SUMMARY_UPDATE_TIME,
-        data: () => ({ ...storedSummary(now).data(), sourceVersion: 30 }),
+        data: () => ({ ...storedSummary(now).data(), sourceVersion: 31 }),
       });
 
       const result = await getDashboardOverview('user-1', { now });

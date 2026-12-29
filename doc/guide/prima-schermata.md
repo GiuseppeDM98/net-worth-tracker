@@ -170,6 +170,10 @@ Divisione senza niente da dividere; il fixture non ha quegli stati e il budget n
 
 ## Per-page blind spots
 
+- **A share printed in ONE text node is a figure, in two it is not** (2026-12-28): the census counts per node, so a refactor that joins «81» and «%»
+  widens `figuresAboveFold` with nothing moved on screen (Analisi and Divisione, doc/guide/prima-schermata-registro.md).
+- **The last row of Patrimonio's landscape index may be counted or not** (2026-12-28): 11 or 12 figures at 1024 on the same build, the row still fading in when
+  the census reads. The ceiling is 12.
 - **The work of 4 December 2026 was not censused** (owner, 2026-12-04): a matured bond's «rimborso da registrare», the pension
   contribution's «Modifica», the shell's quiet texts and the themes' contrast floors landed on a day the fixture refuses, and
   the owner closed the work without the run. A census of a later session that finds a figure moved on Patrimonio, Previdenza or

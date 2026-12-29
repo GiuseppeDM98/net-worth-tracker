@@ -212,6 +212,7 @@ describe('buildInstrumentMatrix — what has no market price', () => {
       expect(r.cells.every((c) => c.pricePct === null)).toBe(true);
       expect(r.cells.every((c) => c.value !== null)).toBe(true);
       expect(r.ytdPricePct).toBeNull();
+      expect(r.isLoan).toBe(id === 'mutuo');
     }
   });
 

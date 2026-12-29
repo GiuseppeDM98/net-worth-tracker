@@ -38,7 +38,7 @@ import type { DashboardOverviewCategoryAmount, DashboardOverviewExpenseStats } f
 
 // The segment shape and its plain-text rendering live in `narrative.ts` so every page's
 // narrative module shares them; re-exported here for the Panoramica's existing importers.
-export type { Narrative, VerdictTone } from '@/lib/utils/narrative';
+export type { Narrative } from '@/lib/utils/narrative';
 export { narrativeToText } from '@/lib/utils/narrative';
 
 export interface OverviewVerdictInput {

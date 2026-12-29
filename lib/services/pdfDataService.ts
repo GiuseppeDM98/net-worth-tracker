@@ -5,14 +5,14 @@
  *
  * Features:
  * - Modular data fetching: Only fetch data for selected PDF sections
- * - Performance optimization: Caches expenses to avoid duplicate fetches
+ * - The expenses are read by the section that needs them: the whole list by Cashflow, their own windows by Rendimenti and FIRE
  * - Time filtering: Support for YTD, 1Y, 3Y, 5Y, All time views
  * - Section types: Portfolio, allocation, rebalancing, history, cashflow, FIRE metrics
  *
  * Architecture:
  * - Main orchestrator: fetchPDFData() routes to section-specific functions
  * - Each section function returns typed data matching PDF templates
- * - Expense caching per user: Reset when userId changes
+ * - Nothing survives the report: a list kept from one export to the next missed what was entered in between
  *
  * Used by: PDF export feature (/api/pdf/generate)
  */
@@ -49,7 +49,9 @@ import {
   calculateFIRENetWorth,
 } from './assetService';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
-import { computeUnrealizedGain } from '@/lib/utils/patrimonioSummary';
+import { computeUnrealizedGain, countHoldings, isHeld, summarizeUnrealizedGains, sumOwnedValue } from '@/lib/utils/patrimonioSummary';
+import { computeWeight } from '@/lib/utils/ownedWeight';
+import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { ASSET_CLASS_SEQUENCE } from '@/lib/utils/allocationUtils';
 import { PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
 import { getCategoryKey, getCategoryName, resolveDisplayLabels, sideAmount } from '@/lib/utils/expenseGrouping';
@@ -64,16 +66,12 @@ import { getAssetTransactions } from './assetTransactionService';
 import { resolvePerformanceBase } from '@/lib/utils/performanceBase';
 import { describeMeasurementBase } from '@/lib/utils/performanceNarrative';
 import { getAnnualCashflow, calculateFIREMetrics } from './fireService';
-import { filterExpensesByTime, DEFAULT_CASHFLOW_HISTORY_START_YEAR } from '@/lib/utils/pdfTimeFilters';
+import { filterExpensesByTime, splitAtToday, DEFAULT_CASHFLOW_HISTORY_START_YEAR } from '@/lib/utils/pdfTimeFilters';
 import { endOfMonthBound } from '@/lib/utils/dateHelpers';
 import { calculatePerformanceForPeriod } from './performanceService';
 import { fetchPerformanceYields } from './performanceYieldsService';
 import { fetchBtpYieldSeries } from './btpYieldReads';
 import { buildRiskFreeReference } from '@/lib/utils/riskFreeRate';
-
-// Cached expenses to avoid duplicate fetching
-let cachedExpenses: Expense[] | null = null;
-let cachedUserId: string | null = null;
 
 /**
  * Main orchestrator: fetch and prepare data for selected PDF sections
@@ -88,11 +86,7 @@ export async function fetchPDFData(
 ): Promise<PDFSectionData> {
   const data: PDFSectionData = {};
 
-  // Reset cache if different user
-  if (cachedUserId !== userId) {
-    cachedExpenses = null;
-    cachedUserId = userId;
-  }
+  let allExpenses: Expense[] | null = null;
 
   try {
     // Portfolio: uses existing assets from context
@@ -110,42 +104,39 @@ export async function fetchPDFData(
       data.history = prepareHistoryData(context.snapshots, context.allSnapshots);
     }
 
-    // Cashflow: fetch expenses if not cached, then filter by timeFilter
-    if (sections.cashflow || sections.fire) {
-      if (!cachedExpenses) {
-        cachedExpenses = await getAllExpenses(userId);
-      }
-    }
-
+    // Cashflow: the whole list, then the period's rows
     if (sections.cashflow) {
+      allExpenses = await getAllExpenses(userId);
       // Filter expenses for cashflow section based on timeFilter and user-selected period.
       // "Totale" has no period selection of its own to bound it, so it also applies the
       // same cashflow-history floor the live Cashflow/Storico pages use to exclude
       // bulk-imported older data (yearly/monthly exports are already bounded by the period).
       const settings = await getSettings(userId);
       const filteredExpenses = filterExpensesByTime(
-        cachedExpenses!,
+        allExpenses,
         timeFilter,
         selectedYear,
         selectedMonth,
         settings?.cashflowHistoryStartYear
       );
+      const { lived, scheduled } = splitAtToday(filteredExpenses, context.generatedAt);
       // Only a Totale export carries a floor; a picked year or month is bounded by itself.
       data.cashflow = prepareCashflowData(
-        filteredExpenses,
+        lived,
         timeFilter === 'total'
           ? (settings?.cashflowHistoryStartYear ?? DEFAULT_CASHFLOW_HISTORY_START_YEAR)
           : null,
+        scheduled.length,
       );
     }
 
-    // FIRE: uses all expenses (not filtered) - FIRE needs complete annual data
+    // FIRE: reads its own annual cashflow (`getAnnualCashflow`)
     if (sections.fire) {
       // Get user settings to determine if primary residence should be included
       const settings = await getSettings(userId);
       const includePrimaryResidence = settings?.includePrimaryResidenceInFIRE ?? false;
       const fireNetWorth = calculateFIRENetWorth(context.assets, includePrimaryResidence);
-      data.fire = await prepareFireData(userId, cachedExpenses!, fireNetWorth);
+      data.fire = await prepareFireData(userId, fireNetWorth);
     }
 
     // Performance: calculate metrics for selected time period (yearly = YTD, or January to December of a past year; total = ALL)
@@ -155,14 +146,14 @@ export async function fetchPDFData(
         context.allSnapshots,
         context.assets,
         timeFilter,
-        cachedExpenses ?? undefined,
+        allExpenses ?? undefined,
         selectedYear
       ) ?? undefined;
     }
 
     // Summary: aggregates all available data
     if (sections.summary) {
-      data.summary = prepareSummaryData(data, context, sections);
+      data.summary = prepareSummaryData(data, context, sections, allExpenses && splitAtToday(allExpenses, context.generatedAt).lived);
     }
 
   } catch (error) {
@@ -176,33 +167,33 @@ export async function fetchPDFData(
 /**
  * Prepare portfolio data with asset details and totals
  */
-function preparePortfolioData(assets: Asset[]): PortfolioData {
+export function preparePortfolioData(assets: Asset[]): PortfolioData {
   if (assets.length === 0) {
     return {
       assets: [],
+      holdings: countHoldings([]),
       totalValue: 0,
       liquidValue: 0,
       illiquidValue: 0,
-      weightedTER: 0,
-      totalUnrealizedGains: 0,
-      totalUnrealizedGainsPercent: 0,
-      annualCost: 0,
+      weightedTER: null,
+      totalUnrealizedGains: null,
+      totalUnrealizedGainsPercent: null,
+      annualCost: null,
     };
   }
 
   const totalValue = calculateTotalValue(assets);
+  const ownedValue = sumOwnedValue(assets);
   const liquidValue = calculateLiquidNetWorth(assets);
   const illiquidValue = calculateIlliquidNetWorth(assets);
-  const weightedTER = calculatePortfolioWeightedTER(assets);
-  const annualCost = calculateAnnualPortfolioCost(assets);
+  const hasTER = assets.some((asset) => isHeld(asset) && (asset.totalExpenseRatio ?? 0) > 0);
+  const gains = summarizeUnrealizedGains(assets);
 
-  let totalUnrealizedGains = 0;
   const assetRows: AssetRow[] = assets.map(asset => {
     const value = calculateAssetValue(asset);
     // The same G/P as the Strumenti table: EUR value against the fee-free EUR PMC
     // (costBasisEur.ts, 2026-11-12); a foreign asset without a EUR PMC prints no G/P rather than a wrong one.
     const gain = computeUnrealizedGain(asset);
-    totalUnrealizedGains += gain?.gainLoss ?? 0;
 
     return {
       ticker: getAssetDisplayTicker(asset),
@@ -212,7 +203,7 @@ function preparePortfolioData(assets: Asset[]): PortfolioData {
       quantity: asset.quantity,
       currentPrice: asset.currentPrice,
       totalValue: value,
-      weight: totalValue > 0 ? (value / totalValue) * 100 : 0,
+      weight: computeWeight(value, ownedValue),
       unrealizedGain: gain?.gainLoss,
       unrealizedGainPercent: gain?.gainPercent,
       ter: asset.totalExpenseRatio,
@@ -225,13 +216,14 @@ function preparePortfolioData(assets: Asset[]): PortfolioData {
 
   return {
     assets: assetRows,
+    holdings: countHoldings(assets),
     totalValue,
     liquidValue,
     illiquidValue,
-    weightedTER,
-    totalUnrealizedGains,
-    totalUnrealizedGainsPercent: totalValue > 0 ? (totalUnrealizedGains / totalValue) * 100 : 0,
-    annualCost,
+    weightedTER: hasTER ? calculatePortfolioWeightedTER(assets) : null,
+    totalUnrealizedGains: gains.count > 0 ? gains.gainLoss : null,
+    totalUnrealizedGainsPercent: gains.gainPercent,
+    annualCost: hasTER ? calculateAnnualPortfolioCost(assets) : null,
   };
 }
 
@@ -247,7 +239,9 @@ function prepareAllocationData(
   const comparisonResult = compareAllocations(assets, targets);
   const totalValue = comparisonResult.totalValue;
 
-  if (totalValue === 0) {
+  // Below zero too (debts over what is invested): no share can be measured, and every gap would read as none.
+  // The market value beside it: a leveraged fund keeps the exposure positive while the money is not.
+  if (totalValue <= 0 || comparisonResult.marketValue <= 0) {
     return {
       byAssetClass: [],
       rebalancingNeeded: false,
@@ -313,7 +307,7 @@ function prepareAllocationData(
  * Prepare historical data from the period's snapshots. The whole history serves the year-over-year rows
  * alone: each year opens on the previous December, which a yearly report does not print.
  */
-function prepareHistoryData(snapshots: MonthlySnapshot[], allSnapshots: MonthlySnapshot[]): HistoryData {
+export function prepareHistoryData(snapshots: MonthlySnapshot[], allSnapshots: MonthlySnapshot[]): HistoryData {
   if (snapshots.length === 0) {
     return {
       netWorthEvolution: [],
@@ -357,9 +351,10 @@ function prepareHistoryData(snapshots: MonthlySnapshot[], allSnapshots: MonthlyS
 
   // Total growth calculation
   const totalGrowthAbsolute = latestSnapshot.totalNetWorth - oldestSnapshot.totalNetWorth;
+  // From zero, or from a debt, there is no growth rate to state.
   const totalGrowth = oldestSnapshot.totalNetWorth > 0
     ? (totalGrowthAbsolute / oldestSnapshot.totalNetWorth) * 100
-    : 0;
+    : null;
 
   return {
     netWorthEvolution,
@@ -375,10 +370,10 @@ function prepareHistoryData(snapshots: MonthlySnapshot[], allSnapshots: MonthlyS
 /**
  * Calculate year-over-year comparison from snapshots.
  *
- * Uses December of the previous year as the starting baseline for each year
- * so that January's performance is included in the annual delta (contiguous
+ * Uses the last snapshot of the previous year, whatever its month, as the starting baseline for
+ * each year, so that January's performance is included in the annual delta (contiguous
  * periods, no month lost). Falls back to first snapshot of the year itself
- * when no prior December exists.
+ * when the previous year has none.
  */
 function calculateYoYComparison(snapshots: MonthlySnapshot[]): YoYDataPoint[] {
   const yearlyData: Record<number, MonthlySnapshot[]> = {};
@@ -397,8 +392,8 @@ function calculateYoYComparison(snapshots: MonthlySnapshot[]): YoYDataPoint[] {
     const yearSnapshots = yearlyData[year].sort((a, b) => a.month - b.month);
     const endValue = yearSnapshots[yearSnapshots.length - 1].totalNetWorth;
 
-    // Use December of previous year as baseline so January is included in the delta.
-    // Falls back to first snapshot of this year when prior December doesn't exist.
+    // The last snapshot of the previous year is the baseline so January is included in the delta.
+    // Falls back to first snapshot of this year when the previous year has none.
     const prevYearSnapshots = yearlyData[year - 1];
     const decPrevYear = prevYearSnapshots
       ? [...prevYearSnapshots].sort((a, b) => a.month - b.month).at(-1)
@@ -407,8 +402,11 @@ function calculateYoYComparison(snapshots: MonthlySnapshot[]): YoYDataPoint[] {
       ? decPrevYear.totalNetWorth
       : yearSnapshots[0].totalNetWorth;
 
+    // One snapshot and no year before it: a position, not a year to compare.
+    if (!decPrevYear && yearSnapshots.length < 2) return;
+
     const growth = endValue - startValue;
-    const growthPercent = startValue > 0 ? (growth / startValue) * 100 : 0;
+    const growthPercent = startValue > 0 ? (growth / startValue) * 100 : null;
 
     yoyData.push({
       year,
@@ -425,7 +423,7 @@ function calculateYoYComparison(snapshots: MonthlySnapshot[]): YoYDataPoint[] {
 /**
  * Prepare cashflow data from expenses
  */
-export function prepareCashflowData(expenses: Expense[], historyFloorYear: number | null): CashflowData {
+export function prepareCashflowData(expenses: Expense[], historyFloorYear: number | null, scheduledCount = 0): CashflowData {
   if (expenses.length === 0) {
     return {
       totalIncome: 0,
@@ -438,6 +436,7 @@ export function prepareCashflowData(expenses: Expense[], historyFloorYear: numbe
       averageMonthlySavings: 0,
       windowMonths: [],
       historyFloorYear,
+      scheduledCount,
     };
   }
 
@@ -523,6 +522,7 @@ export function prepareCashflowData(expenses: Expense[], historyFloorYear: numbe
     // Zero-padded and sorted, so 'YYYY-MM' sorts chronologically as a string.
     windowMonths: Array.from(monthsSet).sort(),
     historyFloorYear,
+    scheduledCount,
   };
 }
 
@@ -531,7 +531,6 @@ export function prepareCashflowData(expenses: Expense[], historyFloorYear: numbe
  */
 async function prepareFireData(
   userId: string,
-  expenses: Expense[],
   currentNetWorth: number
 ): Promise<FireData> {
   const { annualExpensesFromCashflow: annualExpenses, annualIncome, wholeYear, months } = await getAnnualCashflow(userId);
@@ -548,8 +547,6 @@ async function prepareFireData(
     annualExpenses,
     cashflowBasis: { wholeYear, months },
     annualIncome,
-    monthlyAllowance: fireMetrics.monthlyAllowance,
-    dailyAllowance: fireMetrics.dailyAllowance,
     safeWithdrawalRate,
     yearsOfExpensesCovered: fireMetrics.yearsOfExpenses,
     currentWithdrawalRate: fireMetrics.currentWR,
@@ -605,8 +602,8 @@ async function preparePerformanceData(
     // Settings (risk-free rate, dividend category, the three base toggles), the pension
     // contributions the base needs to place the funds' entry and their flows, and the trade ledger
     // the measured boundary flows prefer — the SAME inputs the page and the service give the base,
-    // or the report prints a different TWR under the same title (the owner's own export showed
-    // 26,05% against the page's 27,08% while the ledger was left out, 2026-09-07).
+    // or the report prints a different TWR under the same title (it did while the ledger was left
+    // out, 2026-09-07).
     // The BTP series beside them: the report's Sharpe reads the same reference as the page's. A series
     // that cannot be read is the fixed rate (lib/utils/riskFreeRate.ts), as on the page.
     const [settings, contributions, trades, riskFreeSeries] = await Promise.all([
@@ -661,6 +658,7 @@ async function preparePerformanceData(
       metrics,
       periodLabel,
       baseLabel: describeMeasurementBase(base),
+      dividendsTracked: Boolean(dividendCategoryId),
     };
 
   } catch (error) {
@@ -670,28 +668,33 @@ async function preparePerformanceData(
 }
 
 /**
- * Prepare summary data aggregating key metrics
+ * Prepare summary data aggregating key metrics. What the assets alone can say is computed here when its section
+ * is left out of the report; what needs a read of its own (the expenses, the FIRE settings) stays null, and the
+ * page says why: until 2026-12-29 it read «100 / 100», «FIRE 0,0%» and «0,00×», measures nobody had made.
  */
-function prepareSummaryData(
+export function prepareSummaryData(
   data: PDFSectionData,
   context: PDFDataContext,
-  sections: SectionSelection
+  sections: SectionSelection,
+  /** Every row up to the report's day, when Cashflow read them. */
+  expenses: Expense[] | null = null
 ): SummaryData {
-  const portfolio = data.portfolio;
-  const allocation = data.allocation;
+  const portfolio = data.portfolio ?? preparePortfolioData(context.assets);
+  const { holdings } = portfolio;
+  const allocation = data.allocation ?? prepareAllocationData(context.assets, context.allocationTargets);
   const fire = data.fire;
   const cashflow = data.cashflow;
 
   // Determine top asset class
-  let topAssetClass = 'N/A';
-  if (allocation && allocation.byAssetClass.length > 0) {
+  let topAssetClass: string | null = null;
+  if (allocation.byAssetClass.length > 0) {
     const sorted = [...allocation.byAssetClass].sort((a, b) => b.currentValue - a.currentValue);
     topAssetClass = sorted[0].displayName;
   }
 
   // Calculate allocation score (how close to targets)
-  let allocationScore = 100;
-  if (allocation && allocation.hasTargets) {
+  let allocationScore: number | null = null;
+  if (allocation.hasTargets) {
     const deviations = allocation.byAssetClass
       .filter(a => a.differencePercent !== undefined)
       .map(a => Math.abs(a.differencePercent!));
@@ -708,26 +711,27 @@ function prepareSummaryData(
   if (sections.allocation) sectionsIncluded.push(PDF_SECTION_TITLES.allocation);
   if (sections.history) sectionsIncluded.push(PDF_SECTION_TITLES.history);
   if (sections.cashflow) sectionsIncluded.push(PDF_SECTION_TITLES.cashflow);
-  if (sections.performance) sectionsIncluded.push(PDF_SECTION_TITLES.performance);
+  // Too few snapshots leave it out of the document (`preparePerformanceData`).
+  if (sections.performance && data.performance) sectionsIncluded.push(PDF_SECTION_TITLES.performance);
   if (sections.fire) sectionsIncluded.push(PDF_SECTION_TITLES.fire);
   if (sections.summary) sectionsIncluded.push(PDF_SECTION_TITLES.summary);
 
   return {
-    totalNetWorth: portfolio?.totalValue || 0,
-    liquidNetWorth: portfolio?.liquidValue || 0,
-    assetCount: portfolio?.assets.length || 0,
+    totalNetWorth: portfolio.totalValue,
+    liquidNetWorth: portfolio.liquidValue,
+    holdings,
     topAssetClass,
-    weightedTER: portfolio?.weightedTER || 0,
-    unrealizedGains: portfolio?.totalUnrealizedGains || 0,
+    weightedTER: portfolio.weightedTER,
+    unrealizedGains: portfolio.totalUnrealizedGains,
     allocationScore,
-    fireProgress: fire?.progressToFI || 0,
-    incomeToExpenseRatio: cashflow?.incomeToExpenseRatio || 0,
+    fireProgress: fire && fire.fireNumber > 0 ? fire.progressToFI : null,
+    incomeToExpenseRatio: cashflow && cashflow.totalExpenses > 0 && !isIncomeBelowZero(cashflow.totalIncome) ? cashflow.incomeToExpenseRatio : null,
     generatedAt: context.generatedAt,
     sectionsIncluded,
     dataCompleteness: {
       snapshotCount: context.snapshots.length,
-      assetCount: context.assets.length,
-      expenseCount: cachedExpenses?.length || 0,
+      assetCount: holdings.instruments + holdings.accounts + holdings.loans,
+      expenseCount: expenses?.length ?? null,
     },
   };
 }

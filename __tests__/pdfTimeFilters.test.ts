@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   filterExpensesByTime,
+  splitAtToday,
   DEFAULT_CASHFLOW_HISTORY_START_YEAR,
   getTimeFilterLabel,
 } from '@/lib/utils/pdfTimeFilters';
@@ -46,6 +47,24 @@ describe('filterExpensesByTime', () => {
 
     expect(yearly).toEqual([makeExpense(2024, 3)]);
     expect(monthly).toEqual([makeExpense(2024, 3)]);
+  });
+});
+
+describe('splitAtToday', () => {
+  const at = (iso: string) => ({ date: new Date(iso) });
+
+  it('cuts on the Italian day, whatever the clock of the machine', () => {
+    // 23:30 UTC on 14 July is 01:30 of the 15th in Rome: a row of that day has happened, one of the 16th has not.
+    const today = new Date('2026-07-14T23:30:00Z');
+    const rows = [at('2026-07-15T10:00:00Z'), at('2026-07-15T21:59:00Z'), at('2026-07-15T22:30:00Z')];
+    expect(splitAtToday(rows, today)).toEqual({ lived: rows.slice(0, 2), scheduled: rows.slice(2) });
+  });
+
+  it('leaves out only what is to come in each period', () => {
+    const today = new Date('2026-07-15T10:00:00Z');
+    const rows = [at('2025-07-20T10:00:00Z'), at('2026-07-10T10:00:00Z'), at('2026-07-20T10:00:00Z'), at('2026-09-20T10:00:00Z')];
+    const ahead = (filter: 'total' | 'yearly' | 'monthly', year?: number, month?: number) => splitAtToday(filterExpensesByTime(rows, filter, year, month), today).scheduled.length;
+    expect([ahead('total'), ahead('yearly', 2026), ahead('monthly', 2026, 7), ahead('yearly', 2025)]).toEqual([2, 2, 1, 0]);
   });
 });
 

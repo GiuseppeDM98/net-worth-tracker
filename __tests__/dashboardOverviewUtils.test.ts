@@ -549,29 +549,35 @@ describe('rankTopAssets', () => {
   const mortgage = makeAsset({ id: 'mortgage', name: 'Mutuo Casa', ticker: '', type: 'loan', assetClass: 'realestate', quantity: 95000, currentPrice: 1, financedAssetId: 'house' });
   const etf = makeAsset({ id: 'etf', name: 'World', ticker: 'VWCE', quantity: 100, currentPrice: 500, averageCostEur: 400 });
   const carLoan = makeAsset({ id: 'car', name: 'Prestito auto', ticker: '', type: 'loan', assetClass: 'cash', quantity: 8000, currentPrice: 1 });
-  // The page's net worth: 140000 − 95000 + 50000 − 8000.
-  const total = 87000;
+  // What is owned, the house at its equity: 45000 + 50000. The net worth (87000) is not the base.
+  const owned = 95000;
 
   it('nets the mortgage into its property, declares it, and lists no mortgage row', () => {
-    const rows = rankTopAssets([house, mortgage, etf, carLoan], total);
+    const rows = rankTopAssets([house, mortgage, etf, carLoan]);
     expect(rows.map((r) => r.id)).toEqual(['etf', 'house', 'car']);
     const casa = rows.find((r) => r.id === 'house')!;
     expect(casa.totalValue).toBe(45000);
     expect(casa.debtNetted).toBe(95000);
-    expect(casa.portfolioPercent).toBeCloseTo((45000 / total) * 100, 6);
+    expect(casa.portfolioPercent).toBeCloseTo((45000 / owned) * 100, 6);
     expect(casa.returnPercent).toBeNull();
     // A personal loan has nothing to net against: a negative row, last, undeclared.
-    expect(rows.find((r) => r.id === 'car')).toMatchObject({ totalValue: -8000 });
+    expect(rows.find((r) => r.id === 'car')).toMatchObject({ totalValue: -8000, portfolioPercent: null });
     expect(rows.find((r) => r.id === 'car')).not.toHaveProperty('debtNetted');
   });
 
   it('measures the return on the gross value and carries no debtNetted without a loan', () => {
-    const [world] = rankTopAssets([etf], 50000);
+    const [world] = rankTopAssets([etf]);
     expect(world).toEqual({ id: 'etf', name: 'VWCE', assetType: 'etf', assetClass: 'equity', totalValue: 50000, portfolioPercent: 100, returnPercent: 25 });
   });
 
+  // On the net worth (50000 − 40000) the fund weighed 500%.
+  it('never weighs a position over 100% beside a personal loan', () => {
+    const loan = { ...carLoan, quantity: 40000 };
+    expect(rankTopAssets([etf, loan]).map((r) => r.portfolioPercent)).toEqual([100, null]);
+  });
+
   it('keeps a mortgage whose property is not in the list as its own negative row', () => {
-    const rows = rankTopAssets([mortgage, etf], 50000 - 95000);
+    const rows = rankTopAssets([mortgage, etf]);
     expect(rows.map((r) => [r.id, r.totalValue])).toEqual([['etf', 50000], ['mortgage', -95000]]);
   });
 });

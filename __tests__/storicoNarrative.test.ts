@@ -515,14 +515,16 @@ describe('describeMonthBreakdown', () => {
     month: { key: '2026-7', year: 2026, month: 7, label: 'Luglio 2026' },
     previous: { key: '2026-6', year: 2026, month: 6, label: 'Giugno 2026' },
     total: 248900,
-    instrumentCount: 11,
+    owned: 298900,
+    entryCount: 11,
+    debtCount: 1,
     rows: [],
     change: { delta: 4800, priceEffect: 4930, quantityEffect: -130 },
     departed: [],
   };
 
   it('should state the month\'s value and attribute the change to prices and quantities', () => {
-    expect(plain(describeMonthBreakdown(breakdown))).toBe('A luglio 2026 il portafoglio valeva 248.900 € su 11 strumenti: +4800 € su giugno, di cui +4930 € dai prezzi e −130 € dalle quantità (acquisti, vendite e versamenti).');
+    expect(plain(describeMonthBreakdown(breakdown))).toBe('A luglio 2026 il portafoglio valeva 248.900 € su 11 voci e 1 debito: +4800 € su giugno, di cui +4930 € dai prezzi e −130 € dalle quantità (acquisti, vendite e versamenti).');
     // A flow is neither a gain nor a loss: the quantity effect carries its sign in the text, never a colour.
     const quantity = describeMonthBreakdown(breakdown)!.find((s) => s.text.replace(/\u00a0/g, ' ') === '−130 €');
     expect(quantity).toMatchObject({ mono: true });
@@ -535,7 +537,7 @@ describe('describeMonthBreakdown', () => {
 
   it('should name the previous month with its year when it differs, and use «ad» before a vowel', () => {
     const b = { ...breakdown, month: { key: '2026-1', year: 2026, month: 1, label: 'Gennaio 2026' }, previous: { key: '2025-12', year: 2025, month: 12, label: 'Dicembre 2025' } };
-    expect(plain(describeMonthBreakdown(b))).toContain('A gennaio 2026 il portafoglio valeva 248.900 € su 11 strumenti: +4800 € su dicembre 2025,');
+    expect(plain(describeMonthBreakdown(b))).toContain('A gennaio 2026 il portafoglio valeva 248.900 € su 11 voci e 1 debito: +4800 € su dicembre 2025,');
     const aug = { ...breakdown, month: { key: '2026-8', year: 2026, month: 8, label: 'Agosto 2026' } };
     expect(plain(describeMonthBreakdown(aug))).toContain('Ad agosto 2026 il portafoglio');
   });
@@ -549,7 +551,7 @@ describe('describeMonthBreakdown', () => {
   });
 
   it('should say it is the first month with a breakdown when nothing precedes it', () => {
-    expect(plain(describeMonthBreakdown({ ...breakdown, previous: null, change: null, instrumentCount: 1 }))).toBe('A luglio 2026 il portafoglio valeva 248.900 € su 1 strumento; è il primo mese con il dettaglio.');
+    expect(plain(describeMonthBreakdown({ ...breakdown, previous: null, change: null, entryCount: 1, debtCount: 0 }))).toBe('A luglio 2026 il portafoglio valeva 248.900 € su 1 voce; è il primo mese con il dettaglio.');
     expect(describeMonthBreakdown(null)).toBeNull();
   });
 });
@@ -867,7 +869,9 @@ describe('describeStoricoClosedAnswers', () => {
     month: { key: '2026-9', year: 2026, month: 9, label: 'Settembre 2026' },
     previous: { key: '2026-8', year: 2026, month: 8, label: 'Agosto 2026' },
     total: 300000,
-    instrumentCount: 6,
+    owned: 0,
+    entryCount: 6,
+    debtCount: 0,
     rows: [],
     change: { delta: 660, priceEffect: 700, quantityEffect: -40 },
     departed: [],

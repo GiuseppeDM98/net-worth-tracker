@@ -58,7 +58,7 @@ export interface PricedAssetFields {
  * treated as opted-in, matching the backwards-compatible default in `priceUpdater.ts`.
  *
  * Drives the manual-price row tint on Patrimonio and the «N valutati a mano» count of its
- * Strumenti reading. It does NOT decide how the Δ columns are measured: a hand-priced asset can
+ * Strumenti reading (which counts no loan, though a loan's row is tinted). It does NOT decide how the Δ columns are measured: a hand-priced asset can
  * still have a real unit price (see lib/utils/assetPerformanceDeltas.ts).
  */
 export function requiresManualPricing(asset: PricedAssetFields): boolean {

@@ -100,9 +100,6 @@ export async function getAssetTransactions(
   return sortTransactionsForReplay(transactions);
 }
 
-/** The ledger meta, read alone (`assetLedgerMetaService.ts`): the Assistente reads it without the replay. */
-export { getAssetLedgerMeta } from '@/lib/services/assetLedgerMetaService';
-
 // ---------------------------------------------------------------------------
 // Writes (Admin API via authenticatedFetch)
 // ---------------------------------------------------------------------------
