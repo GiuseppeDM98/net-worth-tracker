@@ -1,5 +1,6 @@
 import { collection, doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import type { MonthlySnapshot } from '@/types/assets';
 import type { Expense, ExpenseCategory, ExpenseType } from '@/types/expenses';
 
@@ -50,6 +51,15 @@ function getRandomGrowthRate(targetRate: number, volatility: number): number {
  * Generates dummy monthly snapshots for testing purposes
  */
 export async function generateDummySnapshots(params: DummySnapshotParams): Promise<void> {
+  try {
+    await writeDummySnapshots(params);
+  } finally {
+    // Also when a write fails half way: the rows before it are already in the pages' figures.
+    await invalidateDashboardOverviewSummary(params.userId, 'dummy_snapshots_created');
+  }
+}
+
+async function writeDummySnapshots(params: DummySnapshotParams): Promise<void> {
   const {
     userId,
     initialNetWorth,

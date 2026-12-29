@@ -870,7 +870,9 @@ export function describeExpenseCategories(counts: ExpenseCategoryCounts): Narrat
 export type ImportReadingInput =
   | { phase: 'idle' }
   | { phase: 'preview'; fileName: string; validCount: number; skippedCount: number; newCategoriesCount: number }
-  | { phase: 'done'; created: number };
+  | { phase: 'done'; created: number }
+  /** Refused half way, and its rows could not be taken back. */
+  | { phase: 'interrupted' };
 
 /** Import CSV — the promise, the preview's three counts, the undoable outcome. */
 export function describeImport(input: ImportReadingInput): Narrative {
@@ -904,6 +906,9 @@ export function describeImport(input: ImportReadingInput): Narrative {
       );
     }
     return segments;
+  }
+  if (input.phase === 'interrupted') {
+    return [prose('Importazione interrotta: alcune transazioni sono rimaste scritte. Premi «Annulla import» prima di lasciare la pagina, poi ricarica il file.')];
   }
   if (input.created === 1) {
     return [

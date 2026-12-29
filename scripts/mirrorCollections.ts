@@ -7,7 +7,7 @@
 export const USER_COLLECTIONS = ['assets', 'expenses', 'expenseCategories', 'monthly-snapshots', 'assetTransactions', 'pensionContributions', 'dividends', 'costCenters', 'assistantThreads', 'accumulationPlans', 'emailDeliveries'];
 
 /** One document per account, keyed by uid, copied from production. */
-export const PER_USER_DOCS = ['users', 'assetAllocationTargets', 'assetTransactionsMeta', 'budgets', 'hall-of-fame', 'performance-cache', 'dashboardOverviewSummaries', 'goalBasedInvesting', 'accumulationPlanLocks', 'modelPortfolios'];
+export const PER_USER_DOCS = ['users', 'assetAllocationTargets', 'assetTransactionsMeta', 'budgets', 'hall-of-fame', 'performance-cache', 'dashboardOverviewSummaries', 'storicoSummaries', 'goalBasedInvesting', 'accumulationPlanLocks', 'modelPortfolios'];
 
 /** One document per account whose rows are a `months` subcollection, copied from production (2026-11-23). */
 export const PER_USER_MONTH_DOCS = ['dailySnapshots', 'monthNotes'];

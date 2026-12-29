@@ -1,7 +1,7 @@
 # ESP-36 — Panoramica arrives with its verdict and its figures in the HTML
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-35 (merged, its
-> cookie seen on production), on ESP-32 (`VerdictStrip` without `onOpen`), on ESP-01 (`resolvePrimiPassi`) and on
+> cookie seen on production), on ESP-32 (merged on 2026-12-29: `VerdictStrip` without `onOpen`), on ESP-01 (`resolvePrimiPassi`) and on
 > ESP-03 (the first-run screen), all merged by then: their contracts are the index § 7 and the code. Written on
 > 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2 (Velocità), move 2; **decisions 64, 70**
 > (figures in the HTML: Panoramica only) **and 145** (the click inside the app stays immediate). The «before» is the

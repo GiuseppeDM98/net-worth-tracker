@@ -246,9 +246,10 @@ export const STORICO_CLOSED_ASIDES = {
 
 /**
  * «Al massimo storico: 68 mesi su 82 in crescita, il peggiore marzo 2020 (−8300 €).» The
- * verdict already names the best month, so this tile names the worst — no row twice.
+ * verdict already names the best month, so this tile names the worst — no row twice. The month still
+ * running is the worst «finora» (owner, 2026-12-29): its snapshot is rewritten every evening.
  */
-export function describeEvolution({ ath, moves }: { ath: AllTimeHigh | null; moves: MonthlyMoves }): Narrative | null {
+export function describeEvolution({ ath, moves, currentMonth }: { ath: AllTimeHigh | null; moves: MonthlyMoves; currentMonth: { year: number; month: number } }): Narrative | null {
   if (!ath || moves.measuredMonths === 0) return null;
   const opening: Narrative = ath.isAtHigh
     ? [prose('Al massimo storico')]
@@ -257,8 +258,9 @@ export function describeEvolution({ ath, moves }: { ath: AllTimeHigh | null; mov
         ...(ath.gapPct === null ? [] : [prose(' ('), figure(formatPercentage(Math.abs(ath.gapPct), 1)), prose(')')]),
         prose(` sotto il massimo di ${formatPeriodMonth(ath.peak)}`),
       ];
+  const isWorstRunning = moves.worst?.year === currentMonth.year && moves.worst.month === currentMonth.month;
   const worst: Narrative = moves.worst
-    ? [prose(`il peggiore ${formatPeriodMonth(moves.worst)} (`), signedCurrency(moves.worst.delta), prose(')')]
+    ? [prose(`il peggiore ${isWorstRunning ? 'finora ' : ''}${formatPeriodMonth(moves.worst)} (`), signedCurrency(moves.worst.delta), prose(')')]
     : [prose('nessun mese in calo')];
   return [...opening, prose(': '), figure(String(moves.risingMonths)), prose(' mesi su '), figure(String(moves.measuredMonths)), prose(' in crescita, '), ...worst, prose('.')];
 }

@@ -389,7 +389,7 @@ describe('setSettings — i criteri del modello', () => {
   });
 });
 
-describe('setSettings — il riepilogo della Panoramica', () => {
+describe('setSettings — i riepiloghi delle pagine', () => {
   // Il riepilogo resta fresco per tutto il giorno: ogni campo che il payload legge deve invalidarlo,
   // anche quando arriva da solo (prima reggeva per caso: Impostazioni manda sempre il bollo).
   beforeEach(() => vi.mocked(invalidateDashboardOverviewSummary).mockClear());
@@ -399,6 +399,8 @@ describe('setSettings — il riepilogo della Panoramica', () => {
     ['pensionReturnStartMonth', { pensionReturnStartMonth: '2026-01' }],
     ['pensionReturnStartMonth svuotato', { pensionReturnStartMonth: undefined }],
     ['stampDutyEnabled', { stampDutyEnabled: false }],
+    // Storico's Driver starts from this year.
+    ['cashflowHistoryStartYear', { cashflowHistoryStartYear: 2026 }],
   ])('invalida per %s', async (_field, update) => {
     await setSettings('user-1', update as Partial<AssetAllocationSettings> as AssetAllocationSettings);
 

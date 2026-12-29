@@ -2,9 +2,16 @@ import 'server-only';
 
 import { fromZonedTime } from 'date-fns-tz';
 import { Timestamp } from 'firebase-admin/firestore';
-import { after } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import type { ServerTimingRecorder } from '@/lib/server/serverTiming';
+import {
+  isPageSummaryStale,
+  normalizeSummaryDate,
+  persistPageSummaryAfterResponse,
+  readPageSummary,
+} from '@/lib/server/materializedSummary';
+import { getAssetsForUser, getSettingsForUser, getSnapshotsForUser } from '@/lib/server/pageSummaryReads';
+import { OVERVIEW_SUMMARY_KIND } from '@/lib/services/pageSummaryKinds';
 import { Asset, AssetAllocationSettings, LOAN_ASSET_TYPE, MonthlySnapshot } from '@/types/assets';
 import { Expense, EXPENSE_TYPE_LABELS } from '@/types/expenses';
 import { splitSpendingAtDate, summarizeScheduled } from '@/lib/utils/tracciamentoSummary';
@@ -52,33 +59,14 @@ import {
   prepareAssetDistributionData,
 } from '@/lib/services/chartService';
 import { calculateMonthlyChange, calculateYearlyChange } from '@/lib/services/snapshotService';
-import { getItalyDateIso, getItalyMonthYear, ITALY_TIMEZONE, toDate } from '@/lib/utils/dateHelpers';
+import { getItalyMonthYear, ITALY_TIMEZONE, toDate } from '@/lib/utils/dateHelpers';
 import { costBasisPerUnitEur } from '@/lib/utils/costBasisEur';
 import { summarizeOwnership } from '@/lib/utils/assetOwnership';
 import { costBasisOf } from '@/lib/utils/patrimonioSummary';
-import {
-  DASHBOARD_OVERVIEW_SOURCE_VERSION,
-  DASHBOARD_OVERVIEW_SUMMARY_COLLECTION,
-  DASHBOARD_OVERVIEW_SUMMARY_TTL_MS,
-} from '@/lib/services/dashboardOverviewConstants';
+import { DASHBOARD_OVERVIEW_SOURCE_VERSION } from '@/lib/services/dashboardOverviewConstants';
 
-interface StoredDashboardOverviewSummary {
-  userId: string;
-  payload: Omit<DashboardOverviewPayload, 'freshness'>;
-  updatedAt: FirebaseFirestore.Timestamp | Date | string;
-  computedAt: FirebaseFirestore.Timestamp | Date | string;
-  sourceVersion: number;
-  invalidatedAt?: FirebaseFirestore.Timestamp | Date | string | null;
-  lastInvalidationReason?: string | null;
-  debug?: {
-    assetCount: number;
-    snapshotCount: number;
-  };
-}
-
-function normalizeDate(value: unknown): Date {
-  return toDate(value as Parameters<typeof toDate>[0]);
-}
+/** What the summary's document holds: the payload without the reading of its own age. */
+type StoredOverviewPayload = Omit<DashboardOverviewPayload, 'freshness'>;
 
 function getMonthDateRangeInItaly(year: number, month: number) {
   const monthLabel = String(month).padStart(2, '0');
@@ -89,87 +77,6 @@ function getMonthDateRangeInItaly(year: number, month: number) {
     start: fromZonedTime(`${year}-${monthLabel}-01T00:00:00.000`, ITALY_TIMEZONE),
     end: fromZonedTime(`${year}-${monthLabel}-${lastDayLabel}T23:59:59.999`, ITALY_TIMEZONE),
   };
-}
-
-async function getAssetsForUser(userId: string): Promise<Asset[]> {
-  const snapshot = await adminDb.collection('assets').where('userId', '==', userId).get();
-
-  return snapshot.docs.map((doc) => {
-    const data = doc.data();
-
-    return {
-      id: doc.id,
-      ...data,
-      lastPriceUpdate: toDate(data.lastPriceUpdate),
-      createdAt: toDate(data.createdAt),
-      updatedAt: toDate(data.updatedAt),
-    };
-  }) as Asset[];
-}
-
-async function getSnapshotsForUser(userId: string): Promise<MonthlySnapshot[]> {
-  const snapshot = await adminDb
-    .collection('monthly-snapshots')
-    .where('userId', '==', userId)
-    .orderBy('year', 'asc')
-    .orderBy('month', 'asc')
-    .get();
-
-  return snapshot.docs.map((doc) => {
-    const data = doc.data();
-
-    return {
-      ...data,
-      createdAt: toDate(data.createdAt),
-    };
-  }) as MonthlySnapshot[];
-}
-
-async function getSettingsForUser(userId: string): Promise<AssetAllocationSettings | null> {
-  const settingsDoc = await adminDb.collection('assetAllocationTargets').doc(userId).get();
-
-  if (!settingsDoc.exists) {
-    return null;
-  }
-
-  const data = settingsDoc.data();
-
-  if (!data) {
-    return null;
-  }
-
-  return {
-    userAge: data.userAge,
-    riskFreeRate: data.riskFreeRate,
-    riskFreeMode: data.riskFreeMode,
-    withdrawalRate: data.withdrawalRate,
-    plannedAnnualExpenses: data.plannedAnnualExpenses,
-    coastFireRetirementAge: data.coastFireRetirementAge,
-    includePrimaryResidenceInFIRE: data.includePrimaryResidenceInFIRE,
-    respectPensionLockInFire: data.respectPensionLockInFire,
-    pensionInpsRetirementAge: data.pensionInpsRetirementAge,
-    pensionRitaLongUnemployment: data.pensionRitaLongUnemployment,
-    dividendIncomeCategoryId: data.dividendIncomeCategoryId,
-    dividendIncomeSubCategoryId: data.dividendIncomeSubCategoryId,
-    fireProjectionScenarios: data.fireProjectionScenarios,
-    monteCarloScenarios: data.monteCarloScenarios,
-    goalBasedInvestingEnabled: data.goalBasedInvestingEnabled,
-    goalDrivenAllocationEnabled: data.goalDrivenAllocationEnabled,
-    defaultDebitCashAssetId: data.defaultDebitCashAssetId,
-    defaultCreditCashAssetId: data.defaultCreditCashAssetId,
-    stampDutyEnabled: data.stampDutyEnabled,
-    stampDutyRate: data.stampDutyRate,
-    pensionReturnStartMonth: data.pensionReturnStartMonth,
-    checkingAccountSubCategory: data.checkingAccountSubCategory,
-    cashflowHistoryStartYear: data.cashflowHistoryStartYear,
-    laborIncomeCategoryIds: data.laborIncomeCategoryIds ?? [],
-    familyMembers: data.familyMembers ?? [],
-    expenseSplitEnabled: data.expenseSplitEnabled,
-    assistantResponseStyle: data.assistantResponseStyle,
-    assistantMacroContextEnabled: data.assistantMacroContextEnabled,
-    assistantMemoryEnabled: data.assistantMemoryEnabled,
-    targets: data.targets,
-  } as AssetAllocationSettings;
 }
 
 async function getExpensesForMonth(userId: string, year: number, month: number): Promise<Expense[]> {
@@ -358,7 +265,7 @@ function buildLiveOverviewPayload(
   transactions: AssetTransaction[] = [],
   // The month's rows, to name what the accounts have not followed yet; null when their read failed.
   monthExpenses: Expense[] | null = null
-): Omit<DashboardOverviewPayload, 'freshness'> {
+): StoredOverviewPayload {
   const { month: currentMonth, year: currentYear } = getItalyMonthYear(now);
   const currentMonthSnapshot = snapshots.find(
     (snapshot) => snapshot.year === currentYear && snapshot.month === currentMonth
@@ -533,37 +440,8 @@ function buildLiveOverviewPayload(
   };
 }
 
-/**
- * Whether the stored summary must be recomputed at `now`: no payload, another source version, an
- * invalidation since it was computed, computed on an earlier Italian day, or older than the TTL.
- *
- * The day test is the one no invalidation can replace: the payload reads «today» (which month is
- * current and previous, the month-end projection, what is still scheduled), and nothing writes
- * when midnight passes — a summary computed at 23:50 is yesterday's at 00:10.
- */
-function isSummaryStale(summary: StoredDashboardOverviewSummary, now: Date): boolean {
-  if (!summary.payload || !summary.computedAt) {
-    return true;
-  }
-
-  if (summary.sourceVersion !== DASHBOARD_OVERVIEW_SOURCE_VERSION) {
-    return true;
-  }
-
-  if (summary.invalidatedAt) {
-    return true;
-  }
-
-  const computedAt = normalizeDate(summary.computedAt);
-  if (getItalyDateIso(computedAt) !== getItalyDateIso(now)) {
-    return true;
-  }
-
-  return (now.getTime() - computedAt.getTime()) > DASHBOARD_OVERVIEW_SUMMARY_TTL_MS;
-}
-
 function toResponsePayload(
-  payload: Omit<DashboardOverviewPayload, 'freshness'>,
+  payload: StoredOverviewPayload,
   metadata: {
     source: DashboardOverviewPayload['freshness']['source'];
     updatedAt: Date;
@@ -649,43 +527,6 @@ function resolvePensionContributions(
   return pensionRead.value;
 }
 
-/** gRPC codes of a precondition the summary write lost: something wrote the document after our read. */
-const LOST_WRITE_RACE_CODES = new Set([6 /* ALREADY_EXISTS */, 9 /* FAILED_PRECONDITION */]);
-
-/**
- * Persists the recomputed summary AFTER the response is sent (`after()` keeps the function alive until
- * the write settles), so the write is no longer part of the wait.
- *
- * Only if nothing touched the document since the read that found it stale: an invalidation landing
- * while we were reading would otherwise be overwritten by `invalidatedAt: null`, and with a summary
- * fresh for the whole day that would hide the mutation for hours instead of the 5 minutes the old TTL
- * allowed. `lastUpdateTime` (an existing document) and `create` (a missing one) make Firestore refuse
- * the write in that case; the next read then recomputes.
- */
-function persistSummaryAfterResponse(
-  userId: string,
-  summaryDoc: StoredDashboardOverviewSummary,
-  readUpdateTime: FirebaseFirestore.Timestamp | null
-): void {
-  after(async () => {
-    const summaryRef = adminDb.collection(DASHBOARD_OVERVIEW_SUMMARY_COLLECTION).doc(userId);
-    try {
-      if (readUpdateTime) {
-        await summaryRef.update({ ...summaryDoc }, { lastUpdateTime: readUpdateTime });
-      } else {
-        await summaryRef.create(summaryDoc);
-      }
-    } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
-      if (typeof code === 'number' && LOST_WRITE_RACE_CODES.has(code)) {
-        console.info('[dashboardOverviewService] Summary changed during the recompute, not persisted:', userId);
-        return;
-      }
-      console.warn('[dashboardOverviewService] Failed to persist materialized summary:', error);
-    }
-  });
-}
-
 async function recomputeDashboardOverview(
   userId: string,
   now: Date,
@@ -737,7 +578,7 @@ async function recomputeDashboardOverview(
   };
   timing?.mark('compute');
 
-  persistSummaryAfterResponse(userId, {
+  persistPageSummaryAfterResponse(OVERVIEW_SUMMARY_KIND, userId, {
     userId,
     payload: payloadWithoutFreshness,
     updatedAt: now,
@@ -769,23 +610,19 @@ export async function getDashboardOverview(
   options: { now?: Date; timing?: ServerTimingRecorder } = {}
 ): Promise<DashboardOverviewPayload> {
   const { now = new Date(), timing } = options;
-  const summaryDoc = await adminDb.collection(DASHBOARD_OVERVIEW_SUMMARY_COLLECTION).doc(userId).get();
+  const { summary, readUpdateTime } = await readPageSummary<StoredOverviewPayload>(OVERVIEW_SUMMARY_KIND, userId);
   timing?.mark('db');
 
-  if (summaryDoc.exists) {
-    const summary = summaryDoc.data() as StoredDashboardOverviewSummary;
-
-    if (summary && !isSummaryStale(summary, now)) {
-      const payload = toResponsePayload(summary.payload, {
-        source: 'materialized_summary',
-        updatedAt: normalizeDate(summary.updatedAt),
-        computedAt: normalizeDate(summary.computedAt),
-        stale: false,
-      });
-      timing?.mark('compute');
-      return payload;
-    }
+  if (summary && !isPageSummaryStale(summary, OVERVIEW_SUMMARY_KIND, now)) {
+    const payload = toResponsePayload(summary.payload, {
+      source: 'materialized_summary',
+      updatedAt: normalizeSummaryDate(summary.updatedAt),
+      computedAt: normalizeSummaryDate(summary.computedAt),
+      stale: false,
+    });
+    timing?.mark('compute');
+    return payload;
   }
 
-  return recomputeDashboardOverview(userId, now, summaryDoc.exists ? summaryDoc.updateTime ?? null : null, timing);
+  return recomputeDashboardOverview(userId, now, readUpdateTime, timing);
 }

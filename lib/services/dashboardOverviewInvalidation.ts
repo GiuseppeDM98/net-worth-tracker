@@ -3,12 +3,13 @@
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 
 /**
- * Mark the materialized dashboard overview summary as stale after a client-side mutation.
+ * Mark EVERY page summary of the owner stale (`PAGE_SUMMARY_KINDS`: the Panoramica's, Storico's) after a
+ * client-side mutation: a writer of a row any of them prints calls it, whatever page it had in mind.
  *
  * The summary document is server-owned, so client-side mutations must go through
  * a private API route rather than writing the materialized collection directly.
  *
- * This helper is intentionally best-effort: overview invalidation should never make
+ * This helper is intentionally best-effort: the invalidation should never make
  * the primary user action fail after the underlying Firestore write already succeeded.
  */
 export async function invalidateDashboardOverviewSummary(

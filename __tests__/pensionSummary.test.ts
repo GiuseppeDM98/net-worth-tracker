@@ -494,6 +494,16 @@ describe('summarizeLedger', () => {
     expect(ledger.rows[0].isStraddling).toBe(true);
   });
 
+  // The process may live in UTC (the server, the second run of the suite): 23:30Z of 31 December is 1 January in Italy.
+  it('reads the accounting month and year on the Italian clock, like the month the value moved', () => {
+    const midnight = new Date('2025-12-31T23:30:00.000Z');
+    const row = { ...contribution('c-midnight', 'fund-1', 'voluntary', 100, midnight, 2026), createdAt: midnight };
+    const [read] = summarizeLedger([row], [FUND], [FUND, CASH], 2026).rows;
+
+    expect(read.isStraddling).toBe(false);
+    expect(read.recordedInLaterMonth).toBe(false);
+  });
+
   it('is empty for a year with nothing recorded', () => {
     const ledger = summarizeLedger(CONTRIBUTIONS, [FUND], [FUND, CASH], 2024);
     expect(ledger.count).toBe(0);

@@ -59,6 +59,11 @@ export const queryKeys = {
     all: (userId: string) => ['hall-of-fame', userId] as const,
   },
 
+  // Storico's first screen as the server keeps it (GET /api/history/summary): never persisted.
+  history: {
+    summary: (userId: string) => ['history', 'summary', userId] as const,
+  },
+
   // The app's notes on the months that jolted (monthNotes/{uid}/months), read by Hall of Fame and Storico.
   monthNotes: {
     all: (userId: string) => ['month-notes', userId] as const,

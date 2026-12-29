@@ -23,6 +23,8 @@ interface TileGridSkeletonProps {
    * the benchmark's auth marker reads that label (scripts/perfBenchmark.mjs).
    */
   label?: string;
+  /** A second skeleton of the same wait, placed apart on the page's grid: drawn, never announced twice. */
+  silent?: boolean;
   className?: string;
 }
 
@@ -93,10 +95,11 @@ export function TileGridSkeleton({
   toolbar,
   axis,
   label = 'Caricamento',
+  silent = false,
   className,
 }: TileGridSkeletonProps) {
   return (
-    <div className={cn('space-y-4', className)} role="status" aria-label={label}>
+    <div className={cn('space-y-4', className)} {...(silent ? { 'aria-hidden': true } : { role: 'status', 'aria-label': label })}>
       {verdict && <VerdictSkeleton className="pt-1" axis={axis} />}
       {toolbar}
       <div className="grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-12">

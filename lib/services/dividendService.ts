@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/firebase/admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { Dividend, DividendFormData } from '@/types/dividend';
 import { resolveEcbRateToEur } from '@/lib/server/tradeFxService';
+import { invalidateDashboardOverviewSummaryServer } from '@/lib/services/dashboardOverviewInvalidation.server';
 import { resolveDividendFx, type DividendFxInput, type DividendFxResolution } from '@/lib/utils/dividendFx';
 import { TradeFxError } from '@/lib/utils/tradeFx';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
@@ -553,7 +554,7 @@ export async function deleteUpcomingCouponsForAsset(
  * No date filter: there is at most one finalPremium per asset.
  *
  * Side effect: any cashflow expense linked to a deleted premium (expenseId) is
- * removed in the same batch, mirroring deleteUpcomingCouponsForAsset.
+ * removed in the same batch.
  */
 export async function deleteUpcomingFinalPremiumForAsset(
   userId: string,
@@ -570,12 +571,16 @@ export async function deleteUpcomingFinalPremiumForAsset(
   if (querySnapshot.empty) return;
 
   const batch = adminDb.batch();
+  let deletedExpense = false;
   querySnapshot.docs.forEach(doc => {
     const expenseId = doc.data().expenseId as string | undefined;
     if (expenseId) {
       batch.delete(adminDb.collection('expenses').doc(expenseId));
+      deletedExpense = true;
     }
     batch.delete(doc.ref);
   });
   await batch.commit();
+  // A cashflow row left with the premium: the page summaries counted it.
+  if (deletedExpense) await invalidateDashboardOverviewSummaryServer(userId, 'final_premium_expense_removed');
 }

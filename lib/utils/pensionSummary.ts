@@ -103,7 +103,7 @@ function monthKey(year: number, month: number): string {
 }
 
 function accountingMonthKey(contribution: PensionContribution): string {
-  return monthKey(contribution.date.getFullYear(), contribution.date.getMonth() + 1);
+  return monthKey(getItalyYear(contribution.date), getItalyMonth(contribution.date));
 }
 
 /** The month of `now` and the calendar month before it, as keys. */
@@ -677,7 +677,7 @@ export function summarizeLedger(
       sourceAccountName: c.sourceCashAssetId ? (assetNameById.get(c.sourceCashAssetId) ?? null) : null,
       recordedOn: c.createdAt ?? c.date,
       recordedInLaterMonth: valueEffectMonth(c) > accountingMonthKey(c),
-      isStraddling: c.date.getFullYear() !== c.taxYear,
+      isStraddling: getItalyYear(c.date) !== c.taxYear,
       alreadyInValue: c.alreadyInValue === true,
       valueTypedSince: isValueTypedAfter(fundById.get(c.assetId), c.createdAt),
       notes: c.notes,

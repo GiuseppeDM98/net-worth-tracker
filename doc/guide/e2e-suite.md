@@ -93,7 +93,8 @@
     matched the placeholder's UNLABELLED `section`, still mounted a frame or two after the chunk lands; measured while
     React removed it, its box was `null`. The routine now waits for the placeholder's `status` to go and reads
     `section[aria-label]`; 16/16 alone after.
-- **A spec that plants assets as an Admin deletes `dashboardOverviewSummaries/{uid}` too** (2026-12-25): the app had stored the
+- **A spec that plants assets as an Admin deletes `dashboardOverviewSummaries/{uid}` too, one that plants snapshots, notes or expenses
+  `storicoSummaries/{uid}`** (`dropStoricoSummary`, 2026-12-29) (2026-12-25): the app had stored the
   Panoramica computed with `cashflow.mortgage.spec.ts`'s loan, and the twelve tests of `theme.neutral.spec.ts`, next on the same worker, read its
   red chip. Which file follows which depends on the workers: the red comes and goes.
 - **A test that holds a chunk back never waits for `load`** (2026-12-25): asked for before the page has loaded, the chunk keeps `load` from
