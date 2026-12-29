@@ -47,14 +47,18 @@ describe('composeStoricoFirstScreen', () => {
 
   it('does not depend on the order the rows were read in', () => {
     const inputs = storicoInputs();
-    const reversed = screenOf({
+    const reversed: Parameters<typeof storicoInputs>[0] = {
       snapshots: [...inputs.snapshots].reverse(),
       expenses: [...inputs.expenses].reverse(),
       transactions: [...inputs.transactions].reverse(),
       assets: [...inputs.assets].reverse(),
       pensionContributions: [...inputs.pensionContributions].reverse(),
-    });
-    expect(reversed).toEqual(screenOf());
+    };
+    expect(screenOf(reversed)).toEqual(screenOf());
+    // The screen prints the Driver's savings alone: trades, assets and contributions show in the whole row.
+    const driverOf = (overrides?: typeof reversed) => computeStoricoFirstScreenParts(storicoInputs(overrides)).featuredDriverYear;
+    expect(driverOf(reversed)).toEqual(driverOf());
+    for (const without of [{ transactions: [] }, { assets: [] }, { pensionContributions: [] }]) expect(driverOf(without)).not.toEqual(driverOf());
   });
 
   it('is the verdict alone without a snapshot', () => {

@@ -172,7 +172,7 @@ const SUMMARY_SKELETON_RIGHT: TileSkeletonCell[] = [
 const SUMMARY_SKELETON_VALORE: TileSkeletonCell[] = [{ span: 12, lines: 6 }];
 /** At 1440 the first placeholder is as tall as Raddoppi with one doubling, so the tile under it starts where it will stay. */
 const SUMMARY_RIGHT_HEIGHT_CLASS = 'desktop:[&>div>div:first-child]:min-h-[412px]';
-/** Why «Esporta PDF», which needs the page's own reads, is off: said in its accessible name. */
+/** Why «Esporta PDF» (off until every read is in) and «Esporta CSV» (until the snapshots are) wait: in their accessible names. */
 const WAITS_FOR_READS = 'disponibile a dati caricati';
 /** No closed row is on the page yet. */
 const NO_ROW_ANSWERS: RowAnswerMap = {};
@@ -550,7 +550,7 @@ export default function HistoryPage() {
     return (
       <>
         <ExportPDFButton onPress={dropPageDialogs} supersededBy={dialogPress} snapshots={snapshots} assets={assets} allocationTargets={targets || getDefaultTargets()} disabled={loading || loadFailed} disabledReason={loading ? WAITS_FOR_READS : undefined} variant="outline" className={cn('gap-1.5', size)} iconClassName="h-3.5 w-3.5" />
-        <Button variant="outline" onClick={handleExportCSV} disabled={snapshots.length === 0} className={cn('gap-1.5', size)}>
+        <Button variant="outline" onClick={handleExportCSV} disabled={snapshots.length === 0} aria-label={snapshotsQuery.isLoading ? `Esporta CSV — ${WAITS_FOR_READS}` : undefined} className={cn('gap-1.5', size)}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Esporta CSV
         </Button>

@@ -49,7 +49,8 @@ export async function getStoricoSummary(
     };
   }
 
-  // ONE round of reads, every one required: a first screen with a missing input is not served.
+  // ONE round of reads, every one required: a first screen with a missing input is not served. The strip prints
+  // the Driver's savings alone, but the Driver is built whole, by the page's own function on the page's own inputs.
   const [snapshots, assets, settings, expenses, transactions, pensionContributions] = await Promise.all([
     getSnapshotsForUser(userId),
     getAssetsForUser(userId),

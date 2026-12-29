@@ -164,8 +164,8 @@ verdict, the strip, Evoluzione — from `GET /api/history/summary`, over the pla
   the screen (layout shift 0,2). In landscape they take `PLACEHOLDER_INDEX_CLASS` / `PLACEHOLDER_GROUP_CLASS`
   (`lib/utils/tabletComposition.ts`); one wait is announced (`TileGridSkeleton`'s `silent`).
 - **What a press does meanwhile**: the strip's cells are text (`VerdictStrip` without `onOpen`: the rows they open are not there);
-  the note's button is off and its own words say why, «potrai aggiungerne una a dati caricati» (owner, 2026-12-29); «Esporta PDF» is off with
-  «disponibile a dati caricati» in its accessible name; «Snapshot passato»
+  the note's button is off and its own words say why, «potrai aggiungerne una a dati caricati» (owner, 2026-12-29); «Esporta PDF» is off until every read is in and
+  «Esporta CSV» until the snapshots are, with «disponibile a dati caricati» in their accessible names; «Snapshot passato»
   works, because the page mounts its dialogs in every branch, on a key that carries the account: a draft typed on one account never
   meets the «Salva» of another.
 - **The document** (`storicoSummaries/{uid}`, Admin only) follows the page summaries' one rule: doc/guide/panoramica.md § The materialized summary.

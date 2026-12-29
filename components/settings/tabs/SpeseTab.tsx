@@ -9,7 +9,7 @@
  * A controlled view of the `spese` slice: `slice` in, `onChange(patch)` out. The categories are
  * NOT the slice's: a category is written where it is edited (the dialogs, the move and the delete
  * below, each invalidating the key every reader shares — `invalidateCategoryCaches`), so what
- * stays local here is dialog state and the list's live region. `CategoryRow` and the category
+ * stays local here is dialog state, the list's live region and the import under way or done (`ImportRun`). `CategoryRow` and the category
  * dialog read the DRAFT's `spendingRolesEnabled`, not the saved one: the switch on and not yet
  * saved already colours the badges and opens the role picker, and so it must stay (#400).
  */
@@ -37,7 +37,7 @@ import { CategoryDeleteConfirmDialog } from '@/components/expenses/CategoryDelet
 import { loadExpensesRetype } from '@/components/expenses/ExpensesRetypeNotice';
 import { CategoryMoveDialog } from '@/components/expenses/CategoryMoveDialog';
 import { LAZY_CATEGORY_ICONS } from '@/components/expenses/IconPickerPopover';
-import ExpenseImportSection from '@/components/settings/ExpenseImportSection';
+import ExpenseImportSection, { type ImportRun } from '@/components/settings/ExpenseImportSection';
 import { RealEstateDefaultsTile } from '@/components/settings/RealEstateDefaultsTile';
 import { cn } from '@/lib/utils';
 import { useRowActionsHeld } from '@/components/ui/row-actions-hold';
@@ -424,6 +424,9 @@ export function SpeseTab({
     setEditingCategory(null);
   };
 
+  // Here and not in the tile: this component stays mounted under another tab, its panel's children do not.
+  const [importRun, setImportRun] = useState<ImportRun | null>(null);
+
   // The dialog has already invalidated the React Query copies (invalidateCategoryCaches, where the
   // write happens): what is left is this list's key.
   const handleExpenseCategorySuccess = async () => {
@@ -675,7 +678,7 @@ export function SpeseTab({
 
       {/* Import CSV — the section renders its own tile (preview-first, undo per batch) */}
       <div data-tile-column className={cn(TILE_CELL_CLASS, 'desktop:col-span-7')}>
-        <ExpenseImportSection onImported={onExpenseImported} />
+        <ExpenseImportSection run={importRun} onRunChange={setImportRun} onImported={onExpenseImported} />
       </div>
 
       {/* Compravendita — the default category of each cost of a house's purchase or sale (2026-10-21) */}

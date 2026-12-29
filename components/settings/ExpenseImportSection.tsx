@@ -40,7 +40,23 @@ import { ImportPlan } from '@/types/expenseImport';
 
 type Phase = 'idle' | 'preview' | 'committing' | 'done';
 
+interface ImportBatch {
+  importBatchId: string;
+  created: number;
+  /** Refused half way, and its rows could not be taken back. */
+  interrupted?: boolean;
+}
+
+/**
+ * The import being written, or the last one written: ONE at a time, so a second can neither start over the
+ * first nor take its undo away.
+ */
+export type ImportRun = { state: 'committing' } | { state: 'done' | 'undoing'; batch: ImportBatch };
+
 interface ExpenseImportSectionProps {
+  /** Held by the host: a tab's panel unmounts this tile when another tab opens, and the undo went with it. */
+  run: ImportRun | null;
+  onRunChange: (run: ImportRun | null) => void;
   /** Called after every commit or undo, failed ones too (one batch may have gone through): the parent rereads the lists. */
   onImported?: () => void;
 }
@@ -63,22 +79,23 @@ function PreviewKpi({ label, value, caption }: { label: string; value: string; c
   );
 }
 
-export default function ExpenseImportSection({ onImported }: ExpenseImportSectionProps) {
+export default function ExpenseImportSection({ run, onRunChange: setRun, onImported }: ExpenseImportSectionProps) {
   const { ownerId } = useActiveAccount();
   const queryClient = useQueryClient();
   const isDemo = useDemoMode();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [phase, setPhase] = useState<Phase>('idle');
+  const [step, setStep] = useState<'idle' | 'preview'>('idle');
+  const phase: Phase = run === null ? step : run.state === 'committing' ? 'committing' : 'done';
+  const lastBatch = run !== null && run.state !== 'committing' ? run.batch : null;
+  const undoing = run?.state === 'undoing';
   const [fileName, setFileName] = useState<string>('');
   const [plan, setPlan] = useState<ImportPlan | null>(null);
-  const [lastBatch, setLastBatch] = useState<{ importBatchId: string; created: number; interrupted?: boolean } | null>(null);
-  const [undoing, setUndoing] = useState(false);
 
   const reset = () => {
-    setPhase('idle');
+    setStep('idle');
     setPlan(null);
     setFileName('');
-    setLastBatch(null);
+    setRun(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -103,7 +120,7 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
       const categories = await queryClient.fetchQuery(categoriesQueryOptions(ownerId));
       const built = buildImportPlan(rows, categories);
       setPlan(built);
-      setPhase('preview');
+      setStep('preview');
       if (built.validRows.length === 0) {
         toast.warning('Nessuna riga valida trovata nel file.');
       }
@@ -116,14 +133,13 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
 
   const handleConfirm = async () => {
     if (!plan || plan.validRows.length === 0 || !ownerId) return;
-    setPhase('committing');
+    setRun({ state: 'committing' });
     try {
       // Re-read categories right before committing (`staleTime: 0`, never the cache): the preview
       // may be stale if the user edited categories elsewhere while this dialog was open.
       const categories = await queryClient.fetchQuery({ ...categoriesQueryOptions(ownerId), staleTime: 0 });
       const result = await commitImportPlan(ownerId, plan, categories);
-      setLastBatch(result);
-      setPhase('done');
+      setRun({ state: 'done', batch: result });
       toast.success(`Importate ${result.created} transazioni.`);
       // An `if`, not `?.()`: the React Compiler refuses optional chaining inside a try.
       if (onImported) onImported();
@@ -131,8 +147,7 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
       console.error('Import commit error:', err);
       // The plan names categories this attempt may have created already: a retry starts again from the file.
       if (err instanceof ImportInterruptedError) {
-        setLastBatch({ ...err.batch, interrupted: true });
-        setPhase('done');
+        setRun({ state: 'done', batch: { ...err.batch, interrupted: true } });
         toast.error('Importazione interrotta: alcune transazioni sono rimaste scritte.');
       } else {
         reset();
@@ -144,7 +159,7 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
 
   const handleUndo = async () => {
     if (!lastBatch || !ownerId) return;
-    setUndoing(true);
+    setRun({ state: 'undoing', batch: lastBatch });
     try {
       const deleted = await deleteExpensesByImportBatch(ownerId, lastBatch.importBatchId);
       toast.success(`Import annullato: ${deleted} transazioni rimosse.`);
@@ -153,11 +168,10 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
     } catch (err) {
       console.error('Undo import error:', err);
       toast.error("Errore durante l'annullamento.");
+      setRun({ state: 'done', batch: lastBatch });
       // One batch of several may have gone through: the lists on screen are reread.
       if (onImported) onImported();
     }
-    // After the try/catch rather than in a `finally`: keeps the section compilable by the React Compiler.
-    setUndoing(false);
   };
 
   const reading =
@@ -336,7 +350,7 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
             </Button>
             {/* Another file would drop the batch id, and with it the only way to take these rows back. */}
             {!lastBatch.interrupted && (
-              <Button variant="ghost" onClick={reset} className="w-full sm:w-auto">
+              <Button variant="ghost" onClick={reset} disabled={undoing} className="w-full sm:w-auto">
                 Importa un altro file
               </Button>
             )}

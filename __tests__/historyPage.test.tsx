@@ -5,7 +5,7 @@
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ loading: false, failed: false, demo: false, owner: 'u1', manualOpen: null as null | boolean, pdf: null as null | Record<string, unknown>, manualMounts: 0, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
+const state = vi.hoisted(() => ({ loading: false, expensesLoading: false, failed: false, demo: false, owner: 'u1', manualOpen: null as null | boolean, pdf: null as null | Record<string, unknown>, manualMounts: 0, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
 const services = vi.hoisted(() => ({ getMonthNotes: vi.fn() }));
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
@@ -15,7 +15,7 @@ vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => state.demo }));
 vi.mock('@/lib/hooks/useSnapshots', () => ({ useSnapshots: () => (state.failed ? { data: undefined, isLoading: false, isError: true } : state.loading ? { data: undefined, isLoading: true, isError: false } : { data: state.snapshots ?? SNAPSHOTS, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useAssets', () => ({ useAssets: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: null, isLoading: false, isError: false }) }));
-vi.mock('@/lib/hooks/useExpenses', () => ({ useExpenses: () => ({ data: [], isLoading: false, isError: false }) }));
+vi.mock('@/lib/hooks/useExpenses', () => ({ useExpenses: () => ({ data: [], isLoading: state.expensesLoading, isError: false }) }));
 vi.mock('@/lib/hooks/useAssetTransactions', () => ({ useAssetTransactions: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/usePensionContributions', () => ({ usePensionContributions: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useFreshness', () => ({ useFreshness: () => undefined }));
@@ -59,6 +59,7 @@ function page() {
 
 beforeEach(() => {
   state.loading = false;
+  state.expensesLoading = false;
   state.failed = false;
   state.demo = false;
   state.owner = 'u1';
@@ -223,6 +224,25 @@ describe('Storico — a dialog on demand', () => {
     expect(state.manualMounts).toBe(0);
   });
 
+  // The CSV prints the snapshots alone: with them here and the expenses still coming it is on, and says nothing else.
+  it('lets the CSV go as soon as the snapshots are in', () => {
+    state.expensesLoading = true;
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    expect(state.pdf).toMatchObject({ disabled: true });
+    const csv = screen.getAllByRole('button', { name: 'Esporta CSV' }) as HTMLButtonElement[];
+    expect(csv.every((button) => !button.disabled)).toBe(true);
+  });
+
+  it('promises no CSV to an account whose snapshots are read and none', () => {
+    state.expensesLoading = true;
+    state.snapshots = [];
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    const csv = screen.getAllByRole('button', { name: 'Esporta CSV' }) as HTMLButtonElement[];
+    expect(csv.every((button) => button.disabled)).toBe(true);
+  });
+
   it('opens it after a failed read too', async () => {
     state.failed = true;
     page();
@@ -235,10 +255,13 @@ describe('Storico — a dialog on demand', () => {
     vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
     page();
     expect(state.pdf).toMatchObject({ disabled: true, disabledReason: 'disponibile a dati caricati' });
+    const csv = screen.getAllByRole('button', { name: 'Esporta CSV — disponibile a dati caricati' }) as HTMLButtonElement[];
+    expect(csv.every((button) => button.disabled)).toBe(true);
     state.loading = false;
     rerenderPage();
     await act(async () => {});
     expect(state.pdf).toMatchObject({ disabled: false });
+    expect(screen.getAllByRole('button', { name: 'Esporta CSV' }).length).toBeGreaterThan(0);
     state.failed = true;
     rerenderPage();
     expect(state.pdf).toMatchObject({ disabled: true, disabledReason: undefined });
