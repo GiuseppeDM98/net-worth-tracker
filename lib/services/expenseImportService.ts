@@ -30,6 +30,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
+import { settleAll } from '@/lib/utils/settleAll';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { createCategory, newSubCategoryId, updateCategory } from '@/lib/services/expenseCategoryService';
 import { categoryMatchKey } from '@/lib/utils/expenseCategoryMatching';
@@ -45,8 +46,21 @@ const genImportBatchId = (): string =>
     ? crypto.randomUUID()
     : `import-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
+/** A failed import whose written rows could not be taken back: the caller still holds the batch to undo. */
+export class ImportInterruptedError extends Error {
+  constructor(readonly batch: { importBatchId: string; created: number }, options?: ErrorOptions) {
+    super('Import interrupted half way', options);
+    this.name = 'ImportInterruptedError';
+  }
+}
+
 /**
  * Commit a validated ImportPlan for a user.
+ *
+ * All or nothing for the rows (2026-12-29): a file over `BATCH_LIMIT` rows is several batches, and when one is
+ * refused the others are taken back, or a second press would write them twice. The categories it created stay.
+ *
+ * @throws ImportInterruptedError when the rows already written could not be taken back; the original error otherwise
  *
  * Creates missing categories/subcategories, then writes plan.validRows as expense
  * documents tagged with a fresh importBatchId. Returns the batch id and the number
@@ -105,7 +119,7 @@ export async function commitImportPlan(
   const now = new Date();
 
   // 3. Bulk-write the expenses in chunks (Firestore hard limit is 500 ops/batch).
-  const batches: ReturnType<typeof writeBatch>[] = [];
+  const batches: { batch: ReturnType<typeof writeBatch>; rows: number }[] = [];
   let currentBatch = writeBatch(db);
   let opCount = 0;
   let created = 0;
@@ -146,17 +160,38 @@ export async function commitImportPlan(
     created++;
     opCount++;
     if (opCount === BATCH_LIMIT) {
-      batches.push(currentBatch);
+      batches.push({ batch: currentBatch, rows: opCount });
       currentBatch = writeBatch(db);
       opCount = 0;
     }
   }
-  if (opCount > 0) batches.push(currentBatch);
+  if (opCount > 0) batches.push({ batch: currentBatch, rows: opCount });
 
-  await Promise.all(batches.map((b) => b.commit()));
+  let written = 0;
+  try {
+    await settleAll(
+      batches.map(async ({ batch, rows }) => {
+        await batch.commit();
+        written += rows;
+      }),
+    );
+  } catch (error) {
+    if (written > 0) await takeBack(userId, { importBatchId, created: written }, error);
+    throw error;
+  }
   await invalidateDashboardOverviewSummary(userId, 'expense_created');
 
   return { importBatchId, created };
+}
+
+/** Removes the rows of a half-written import; the removal marks the page summaries stale by itself. */
+async function takeBack(userId: string, batch: { importBatchId: string; created: number }, cause: unknown): Promise<void> {
+  try {
+    await deleteExpensesByImportBatch(userId, batch.importBatchId);
+  } catch {
+    await invalidateDashboardOverviewSummary(userId, 'expense_created');
+    throw new ImportInterruptedError(batch, { cause });
+  }
 }
 
 /**
@@ -187,8 +222,11 @@ export async function deleteExpensesByImportBatch(userId: string, importBatchId:
   });
   if (opCount > 0) batches.push(currentBatch);
 
-  await Promise.all(batches.map((b) => b.commit()));
-  await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
+  try {
+    await settleAll(batches.map((b) => b.commit()));
+  } finally {
+    await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
+  }
 
   return snapshot.size;
 }

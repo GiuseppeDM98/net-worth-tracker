@@ -286,10 +286,13 @@ holds it): how it was learned is `git log`'s.
   false`; client `staleTime` = server TTL minus headroom. **A shared per-ticker cache the client NEVER reads**
   (`instrument-profile-cache`, 2026-09-28): rules `if false`, Admin SDK only, ONLY the external source's answers
   (`mergeFields` per module) — doc/guide/allocazione.md § Esposizione.
-- **A server-owned materialized summary is fresh only while every write to an input invalidates it**
-  (`dashboardOverviewSummaries/{userId}`, 2026-10-03): a new writer owes its invalidation in the same commit; fresh = no
-  `invalidatedAt`, same `sourceVersion`, same Italian day, ≤ 6 h; rebuilt in `after()` under a precondition —
-  doc/guide/panoramica.md § The materialized summary.
+- **A page summary: a server-owned document per page and owner, fresh only while every write to an input invalidates it**
+  (`PAGE_SUMMARY_KINDS`: `dashboardOverviewSummaries` 2026-10-03, `storicoSummaries` 2026-12-29; Admin only, no rules
+  block): a new writer owes its invalidation in the same commit, and ONE call marks every kind stale; fresh = no
+  `invalidatedAt`, same `sourceVersion`, same Italian day, ≤ 6 h; rebuilt in `after()` under a precondition
+  (`lib/server/materializedSummary.ts`). A writer of several batches invalidates in a `finally` after ALL have ended
+  (`settleAll`). A new summary = a kind, a pure first-screen module the page and the server both call, a service, an
+  owner-scoped route, the mirror's list — doc/guide/panoramica.md § The materialized summary, storico.md § The summary stage.
 - **A control that edits or deletes a ROW of a persisted list reads `useRowActionsHeld()`** (2026-11-26,
   `components/ui/row-actions-hold.tsx`): it waits while the list on screen is a restored copy being reread, under the
   `RowActionsHold` its area mounts on the queries — `doc/guide/cache-persistita.md` § Every load rereads what it restored.
@@ -408,7 +411,7 @@ know before opening the guide — then the pointer. In code comments and the oth
 file used to carry.
 
 ### Panoramica → `doc/guide/panoramica.md`
-- Overview data flows through `GET /api/dashboard/overview` + `useDashboardOverview()` only — no page-level fan-out, no full-history expense queries; `dashboardOverviewSummaries/{userId}` is server-owned, fresh for the Italian day, and every write to an input invalidates it — a new writer owes its invalidation (§ The materialized summary). Both endpoints owner-scoped.
+- Overview data flows through `GET /api/dashboard/overview` + `useDashboardOverview()` only — no page-level fan-out, no full-history expense queries; `dashboardOverviewSummaries/{userId}` is server-owned, fresh for the Italian day, and every write to an input invalidates it, with every other page summary — a new writer owes its invalidation (§ The materialized summary). Both endpoints owner-scoped.
 - `topMovers`/`marketEffect` are MARKET return, never the user's flows: `[]` when the previous snapshot has no `byAsset`, `null` when not attributable (≠ measured 0).
 - Every sentence comes from `overviewNarrative.ts`; a falling month blames the market only when `marketEffect < 0`. The month's and the year's change stand on the LIVE total, never on the stored snapshot, and the residual is named part by part (`residualParts`, 2026-12-16). `resolveDeclineCause` (`lib/utils/periodSales.ts`) is the ONE decision for Panoramica, Patrimonio and the email (the tax in the headline, 2026-09-13), `resolveTaxedGrowth` its twin for a month that did NOT fall (2026-09-19).
 - A driver subject missing from `CLASS_SUBJECTS` drops the clause, never prints itself; the page has no «Dettaglio» of its own.

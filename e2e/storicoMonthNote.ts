@@ -5,6 +5,7 @@
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { PROJECT_ID, pointAdminAtEmulator } from './emulator';
+import { dropStoricoSummary } from './storicoSummary';
 
 pointAdminAtEmulator();
 const UID = 'test-user-1';
@@ -47,6 +48,8 @@ export async function plantMonthNote({ withUserNote = false } = {}) {
     remove: async () => {
       await noteRef.delete();
       if (withUserNote) await previous.ref.update({ note: FieldValue.delete() });
+      // The rows go behind the app's back: a summary written on them would outlive them.
+      await dropStoricoSummary(UID);
     },
   };
 }
@@ -59,5 +62,10 @@ export async function plantOlderSnapshots() {
       ref.set({ userId: UID, year: 2019, month: i + 1, totalNetWorth: 1000, liquidNetWorth: 1000, illiquidNetWorth: 0, byAssetClass: {}, byAsset: [], assetAllocation: {}, createdAt: new Date(2019, i, 28, 12) }),
     ),
   );
-  return { remove: async () => void (await Promise.all(refs.map((ref) => ref.delete()))) };
+  return {
+    remove: async () => {
+      await Promise.all(refs.map((ref) => ref.delete()));
+      await dropStoricoSummary(UID);
+    },
+  };
 }

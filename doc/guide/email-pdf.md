@@ -17,7 +17,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   «Tutto lo storico» otherwise reads the missing years as years without spending (DESIGN → *The Declared-Window Rule*).
 - **The Cashflow section stops at the day of the report** (owner, 2026-12-29; `splitAtToday`), in the three windows: a mortgage's
   instalments are written to the last one, and «Tutto lo storico» ran for years ahead. What is in the calendar is counted in a
-  note and in no figure; Analisi, which plans too, keeps its running year whole.
+  note and in no figure; Analisi, which plans too, keeps its running year whole. The Rendimenti section, like
+  its page, counts to the end of the last snapshot's month (owner, 2026-12-29): in a running month the two outflows may differ.
 - **The Rendimenti section measures the SAME base as the page** (2026-09-07, issue #324): `preparePerformanceData`
   receives the assets, reads the pension contributions and resolves `resolvePerformanceBase` — projected snapshots,
   pension and measured flows — before calling `calculatePerformanceForPeriod`; `PerformanceData.baseLabel`
@@ -39,6 +40,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Patrimonio weighs and counts as the page does** (owner, 2026-12-28): `preparePortfolioData` on `lib/utils/ownedWeight.ts` and
   `countHoldings` — «12 strumenti, 2 conti e 1 prestito» on the cover, in the section and in the Riepilogo, a debt «debito» in the Peso
   column and never among the «Voci principali», a sold-out position in the inventory and in no count (`pdfPortfolioData.test.ts`).
+- **«Distanza dal piano» reads the SAVED targets** (`settings.targets`): with the allocation driven by the life goals, Allocazione's
+  own (`resolveEffectiveTargets`) may differ. Known, left as is on 2026-12-29.
 - **The report prints no measure nobody made** (2026-12-29): in the Riepilogo what the assets alone can say (value, gain, TER, the
   distance from the plan) is computed even with its section left out; the FIRE progress, the income over spending and the count
   of the movements are «—» with their reason («sezione FIRE non inclusa»), and the sentence names only what was measured.

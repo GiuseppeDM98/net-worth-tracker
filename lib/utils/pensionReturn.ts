@@ -46,6 +46,7 @@
 
 import type { MonthlySnapshot } from '@/types/assets';
 import type { PensionContribution, PensionContributionNature } from '@/types/pension';
+import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { hasAssetBreakdown } from '@/lib/utils/snapshotAssetBreakdown';
 
 /**
@@ -184,6 +185,22 @@ export function isPensionReturnMeasurable(result: PensionReturnResult): boolean 
   return !result.isCoverageSuspicious && !result.isCoverageContradictory && !result.hasNoMovement;
 }
 
+/**
+ * Il mese ITALIANO di un istante, come 'YYYY-MM': il riepilogo di una pagina calcola questi mesi sul
+ * server, che vive in UTC, e un versamento del 1° a mezzanotte italiana vi cadeva nel mese prima.
+ *
+ * Una volta per data: il Driver di Storico la chiede per ogni versamento a ogni coppia di snapshot, e
+ * la conversione di fuso costa (180 versamenti su 60 mesi: 42.000 chiamate, 150 ms su un PC).
+ */
+const italyMonthKeys = new WeakMap<Date, string>();
+const italyMonthKey = (date: Date): string => {
+  const known = italyMonthKeys.get(date);
+  if (known !== undefined) return known;
+  const key = getItalyDateIso(date).slice(0, 7);
+  italyMonthKeys.set(date, key);
+  return key;
+};
+
 /** Chiave mensile 'YYYY-MM'. */
 function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
@@ -213,7 +230,7 @@ function monthKey(year: number, month: number): string {
  */
 export function valueEffectMonth(contribution: PensionContribution): string {
   const effectDate = contribution.alreadyInValue ? contribution.date : (contribution.createdAt ?? contribution.date);
-  return monthKey(effectDate.getFullYear(), effectDate.getMonth() + 1);
+  return italyMonthKey(effectDate);
 }
 
 /**
@@ -333,7 +350,7 @@ export function resolvePensionReturnStart(
   if (contributions.length === 0) return null;
 
   return contributions
-    .map((contribution) => monthKey(contribution.date.getFullYear(), contribution.date.getMonth() + 1))
+    .map((contribution) => italyMonthKey(contribution.date))
     .sort()[0];
 }
 

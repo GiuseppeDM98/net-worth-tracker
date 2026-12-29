@@ -157,6 +157,13 @@ checks:
 not answer. Explain it and fix it, or put it at the top of the artifact for the owner to decide.
 Never file it as a blind spot.
 
+**A real defect that is not the spec's is fixed in the same session** (2026-12-28), without asking
+the owner and even when it is long: it was already there, it is in another area, it is a gate already
+red. Real: a test shows it and an agent cannot refute it. It gets its test and its own line in the
+commit; in the artifact it sits among the defects found, marked "outside the spec", never in chat
+alone. Ask only when there is more than one remedy, or before a step that cannot be undone.
+Dependencies stay with rule 8.
+
 ### The independent reading
 
 After the last change to the code, read-only agents that have not seen the conversation compare the
@@ -184,10 +191,11 @@ Nothing else runs on the machine while the suite is measured or gated.
 ### The artifact
 
 One private page in plain words, checked at 1280 and 390 before it is shown, its link in the last
-message. In this order: what is asked of the owner and what could go wrong · what changes, for whom
-and from when · what needs the owner's eye (words, figures, look) · the pairs, most important first,
-identical ones counted in one line · the defects found · the phases · **what was not covered, and who
-covers it** · the steps left to the owner. If the owner asks for a change, capture again the pairs it
+message. **On top the one part to read, within 450 words** (2026-12-28): what changes, what is asked
+of the owner, what the session fixed or chose alone, what could go wrong. Then the pairs, most
+important first, identical ones counted in one line. Below, closed: for whom and from when · words and
+figures for the owner's eye · the defects found · the phases · **what was not covered, and who covers
+it** · the steps left to the owner. If the owner asks for a change, capture again the pairs it
 touches and update the same page: the capture and seeding scripts stay in the scratchpad until the commit.
 
 ### Closing

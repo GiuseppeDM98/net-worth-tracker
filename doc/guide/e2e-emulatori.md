@@ -120,7 +120,8 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
 - **A Firestore `DELETE` on a missing document answers 200**, so a phase-G cleanup aimed at the wrong collection reports
   success. Know where each write lands: a registration plants `users/{uid}` AND `assetAllocationTargets/{uid}`
   (`lib/server/registration.ts`, NOT a `settings` collection); a throwaway account that logs in
-  also leaves `dashboardOverviewSummaries/{uid}` (written on the first dashboard visit). Confirm with
+  also leaves `dashboardOverviewSummaries/{uid}` (written on the first dashboard visit) and, once Storico is opened or anything is
+  invalidated, `storicoSummaries/{uid}`; the mirror, the demo's and the fixtures' cleanups drop both. Confirm with
   `listCollectionIds` and a `GET` per candidate, then grep the exported `output-0` for the uid before calling the
   restore done.
 - **Reading PRODUCTION for a realistic test — read-only, and only this way** (2026-09-06): a throwaway `.mts` inside

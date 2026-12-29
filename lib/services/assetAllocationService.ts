@@ -9,17 +9,19 @@ import { matchesSpecificAsset } from '@/lib/utils/instrumentCodes';
 
 const ALLOCATION_TARGETS_COLLECTION = 'assetAllocationTargets';
 
-// WARNING: every settings field the overview payload reads (dashboardOverviewService.ts →
-// buildLiveOverviewPayload) belongs here — a summary stays fresh for the whole Italian day, so a
-// field missing from this list leaves the Panoramica on the old value for hours.
-// `pensionReturnStartMonth` is cleared by sending the key with no value, so it counts by presence.
-function settingsAffectDashboardOverview(settings: AssetAllocationSettings): boolean {
+// WARNING: every settings field a page summary reads belongs here (lib/services/pageSummaryKinds.ts: the
+// overview through buildLiveOverviewPayload, Storico through computeStoricoFirstScreenParts) — a summary
+// stays fresh for the whole Italian day, so a field missing from this list leaves its page on the old
+// value for hours. `pensionReturnStartMonth` and `cashflowHistoryStartYear` count by presence: sending
+// the key with no value clears the first.
+function settingsAffectPageSummaries(settings: AssetAllocationSettings): boolean {
   return (
     settings.stampDutyEnabled !== undefined ||
     settings.stampDutyRate !== undefined ||
     settings.checkingAccountSubCategory !== undefined ||
     settings.goalBasedInvestingEnabled !== undefined ||
-    'pensionReturnStartMonth' in settings
+    'pensionReturnStartMonth' in settings ||
+    'cashflowHistoryStartYear' in settings
   );
 }
 
@@ -633,7 +635,7 @@ export async function setSettings(
       await setDoc(targetRef, docData, { merge: true });
     }
 
-    if (settingsAffectDashboardOverview(settings)) {
+    if (settingsAffectPageSummaries(settings)) {
       await invalidateDashboardOverviewSummary(userId, 'overview_settings_updated');
     }
   } catch (error) {

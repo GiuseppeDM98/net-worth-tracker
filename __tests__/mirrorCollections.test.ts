@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PAGE_SUMMARY_KINDS } from '@/lib/services/pageSummaryKinds';
 import { PER_USER_DOCS, PER_USER_MONTH_DOCS, TOUR_ONLY_DOCS, USER_COLLECTIONS } from '../scripts/mirrorCollections';
 
 const walked = [...USER_COLLECTIONS, ...PER_USER_DOCS, ...PER_USER_MONTH_DOCS, ...TOUR_ONLY_DOCS];
@@ -37,6 +38,21 @@ describe('the mirror owns every per-account document', () => {
   it('lists no collection the app does not have', () => {
     expect(walked).not.toContain('goals');
     expect(walked).toContain('goalBasedInvesting');
+  });
+
+  // The page summaries hold the owner's figures and no rule names them (Admin only): the scan above cannot see
+  // them. Seen red with 'storicoSummaries' out of PER_USER_DOCS. The census seed keeps a list of its own.
+  it('lists the summary of every page, in the census seed too', () => {
+    const censusSeed = readFileSync('scripts/seedCensusE2E.mts', 'utf8');
+    for (const { collection } of PAGE_SUMMARY_KINDS) {
+      expect(PER_USER_DOCS).toContain(collection);
+      expect(censusSeed).toContain(`'${collection}'`);
+    }
+  });
+
+  it('never copies a page summary from production: the app recomputes it', () => {
+    const mirror = readFileSync('scripts/mirrorProdAccount.mts', 'utf8');
+    for (const { collection } of PAGE_SUMMARY_KINDS) expect(mirror).toContain(`c === '${collection}'`);
   });
 
   it('lists the memory, which the rules deny and only the Admin SDK writes', () => {

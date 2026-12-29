@@ -2,19 +2,20 @@
  * Storico's gate on the month notes: in demo and with the AI off nothing is read, ringed or listed. And the chips THE
  * tile hides on a phone: the growth's two only while the verdict's first sentence, which prints them, is in view.
  */
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ demo: false, owner: 'u1', manualOpen: null as null | boolean, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
+const state = vi.hoisted(() => ({ loading: false, expensesLoading: false, failed: false, demo: false, owner: 'u1', manualOpen: null as null | boolean, pdf: null as null | Record<string, unknown>, manualMounts: 0, snapshots: null as null | unknown[], evoluzione: null as null | Record<string, unknown>, dettaglio: null as null | Record<string, unknown> }));
 const services = vi.hoisted(() => ({ getMonthNotes: vi.fn() }));
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: state.owner }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => state.demo }));
-vi.mock('@/lib/hooks/useSnapshots', () => ({ useSnapshots: () => ({ data: state.snapshots ?? SNAPSHOTS, isLoading: false, isError: false }) }));
+vi.mock('@/lib/hooks/useSnapshots', () => ({ useSnapshots: () => (state.failed ? { data: undefined, isLoading: false, isError: true } : state.loading ? { data: undefined, isLoading: true, isError: false } : { data: state.snapshots ?? SNAPSHOTS, isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useAssets', () => ({ useAssets: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: null, isLoading: false, isError: false }) }));
-vi.mock('@/lib/hooks/useExpenses', () => ({ useExpenses: () => ({ data: [], isLoading: false, isError: false }) }));
+vi.mock('@/lib/hooks/useExpenses', () => ({ useExpenses: () => ({ data: [], isLoading: state.expensesLoading, isError: false }) }));
 vi.mock('@/lib/hooks/useAssetTransactions', () => ({ useAssetTransactions: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/usePensionContributions', () => ({ usePensionContributions: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/useFreshness', () => ({ useFreshness: () => undefined }));
@@ -28,12 +29,14 @@ vi.mock('@/components/history/tiles/RaddoppiTile', () => ({ RaddoppiTile: () => 
 vi.mock('@/components/history/tiles/ComposizioneTile', () => ({ ComposizioneTile: () => null }));
 vi.mock('@/components/history/tiles/DriverTile', () => ({ DriverTile: () => null }));
 vi.mock('@/components/history/tiles/ValoreStrumentoTile', () => ({ ValoreStrumentoTile: () => null }));
-vi.mock('@/components/dashboard/ExportPDFButton', () => ({ ExportPDFButton: () => null }));
-vi.mock('@/components/CreateManualSnapshotModal', () => ({ CreateManualSnapshotModal: (props: { open: boolean }) => { state.manualOpen = props.open; return null; } }));
+vi.mock('@/components/dashboard/ExportPDFButton', () => ({ ExportPDFButton: (props: Record<string, unknown>) => { state.pdf = props; return null; } }));
+vi.mock('@/components/CreateManualSnapshotModal', () => ({ CreateManualSnapshotModal: (props: { open: boolean }) => { state.manualOpen = props.open; useEffect(() => void state.manualMounts++, []); return null; } }));
 vi.mock('@/components/history/SnapshotSearchDialog', () => ({ SnapshotSearchDialog: () => null }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { authenticatedFetch } from '@/lib/utils/authFetch';
+import { composeStoricoFirstScreen, computeStoricoFirstScreenParts } from '@/lib/utils/storicoFirstScreen';
 import HistoryPage from '@/app/dashboard/history/page';
 import { monthNoteAt } from './fixtures/monthNotes';
 
@@ -55,6 +58,9 @@ function page() {
 }
 
 beforeEach(() => {
+  state.loading = false;
+  state.expensesLoading = false;
+  state.failed = false;
   state.demo = false;
   state.owner = 'u1';
   state.manualOpen = null;
@@ -80,6 +86,76 @@ describe("Storico — the chips the verdict's first sentence restates", () => {
     page();
     await act(async () => {});
     expect(state.evoluzione!.liftedFigures).toEqual([]);
+  });
+});
+
+describe('Storico — the server’s first screen while the reads are loading', () => {
+  const summaryOf = (snapshots: unknown[]) => ({
+    ...composeStoricoFirstScreen(computeStoricoFirstScreenParts({ snapshots: snapshots as never, expenses: [], transactions: [], assets: [], pensionContributions: [], settings: null, now: new Date() })),
+    freshness: { source: 'materialized_summary', computedAt: new Date().toISOString(), sourceVersion: 1 },
+  });
+  const answer = (body: unknown, ok = true) => vi.mocked(authenticatedFetch).mockResolvedValue({ ok, json: async () => JSON.parse(JSON.stringify(body)) } as Response);
+  const verdict = () => screen.queryByRole('region', { name: 'Verdetto sullo storico' });
+
+  it('draws it over one announced wait, then the page’s own values on the same nodes', async () => {
+    state.loading = true;
+    answer(summaryOf(SNAPSHOTS));
+    page();
+    await waitFor(() => expect(verdict()).toBeTruthy());
+    expect(vi.mocked(authenticatedFetch).mock.calls).toEqual([['/api/history/summary?userId=u1']]);
+    const during = verdict()!;
+    const text = during.textContent;
+    expect(text).toContain('Il patrimonio è cresciuto dal primo snapshot');
+    expect(screen.getAllByText('dal gen 2030 · 2 rilevazioni').length).toBeGreaterThan(0);
+    expect(state.evoluzione).toMatchObject({ disabled: false, isWaiting: true, noteCount: 0 });
+    expect(screen.getAllByRole('status', { name: 'Caricamento' })).toHaveLength(1);
+    expect(within(during).queryAllByRole('button', { name: /apre/ })).toEqual([]);
+
+    state.loading = false;
+    rerenderPage();
+    await act(async () => {});
+    // The same element: nothing is drawn twice, a count-up does not start again, a focus is not lost.
+    expect(verdict()).toBe(during);
+    expect(screen.queryByRole('status', { name: 'Caricamento' })).toBeNull();
+    expect(state.evoluzione).toMatchObject({ disabled: false, isWaiting: false });
+  });
+
+  it('is not asked with the reads already in the browser', async () => {
+    page();
+    await act(async () => {});
+    expect(authenticatedFetch).not.toHaveBeenCalled();
+  });
+
+  it('is the empty page of an account with no snapshot', async () => {
+    state.loading = true;
+    answer(summaryOf([]));
+    page();
+    await waitFor(() => expect(verdict()?.textContent).toContain('Lo storico comincia con il primo snapshot'));
+    expect(screen.queryByRole('status', { name: 'Caricamento' })).toBeNull();
+    expect(state.evoluzione).toBeNull();
+  });
+
+  it('leaves the skeleton where it is when the server does not answer', async () => {
+    state.loading = true;
+    answer({ error: 'x' }, false);
+    page();
+    await waitFor(() => expect(authenticatedFetch).toHaveBeenCalledTimes(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(verdict()).toBeNull();
+    expect(screen.getAllByRole('status', { name: 'Caricamento' })).toHaveLength(1);
+    expect(authenticatedFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives way to the notice when a read of the page fails', async () => {
+    state.loading = true;
+    answer(summaryOf(SNAPSHOTS));
+    page();
+    await waitFor(() => expect(verdict()).toBeTruthy());
+    state.loading = false;
+    state.failed = true;
+    rerenderPage();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(verdict()).toBeNull();
   });
 });
 
@@ -133,6 +209,64 @@ describe('Storico — the month notes', () => {
 });
 
 describe('Storico — a dialog on demand', () => {
+  // The page looks ready over the server's figures, long before its reads land: a press must answer then too.
+  it('opens the manual snapshot while the reads are on their way, and it is the same dialog when they land', async () => {
+    state.loading = true;
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi uno snapshot passato' })[0]);
+    await waitFor(() => expect(state.manualOpen).toBe(true));
+    state.manualMounts = 0;
+    state.loading = false;
+    rerenderPage();
+    await act(async () => {});
+    expect(state.manualOpen).toBe(true);
+    expect(state.manualMounts).toBe(0);
+  });
+
+  // The CSV prints the snapshots alone: with them here and the expenses still coming it is on, and says nothing else.
+  it('lets the CSV go as soon as the snapshots are in', () => {
+    state.expensesLoading = true;
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    expect(state.pdf).toMatchObject({ disabled: true });
+    const csv = screen.getAllByRole('button', { name: 'Esporta CSV' }) as HTMLButtonElement[];
+    expect(csv.every((button) => !button.disabled)).toBe(true);
+  });
+
+  it('promises no CSV to an account whose snapshots are read and none', () => {
+    state.expensesLoading = true;
+    state.snapshots = [];
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    const csv = screen.getAllByRole('button', { name: 'Esporta CSV' }) as HTMLButtonElement[];
+    expect(csv.every((button) => button.disabled)).toBe(true);
+  });
+
+  it('opens it after a failed read too', async () => {
+    state.failed = true;
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi uno snapshot passato' })[0]);
+    await waitFor(() => expect(state.manualOpen).toBe(true));
+  });
+
+  it('keeps the PDF off without the rows it prints, and says why while they are coming', async () => {
+    state.loading = true;
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    expect(state.pdf).toMatchObject({ disabled: true, disabledReason: 'disponibile a dati caricati' });
+    const csv = screen.getAllByRole('button', { name: 'Esporta CSV — disponibile a dati caricati' }) as HTMLButtonElement[];
+    expect(csv.every((button) => button.disabled)).toBe(true);
+    state.loading = false;
+    rerenderPage();
+    await act(async () => {});
+    expect(state.pdf).toMatchObject({ disabled: false });
+    expect(screen.getAllByRole('button', { name: 'Esporta CSV' }).length).toBeGreaterThan(0);
+    state.failed = true;
+    rerenderPage();
+    expect(state.pdf).toMatchObject({ disabled: true, disabledReason: undefined });
+  });
+
   it('closes one asked for on the account being left', async () => {
     page();
     fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi uno snapshot passato' })[0]);
@@ -140,5 +274,22 @@ describe('Storico — a dialog on demand', () => {
     state.owner = 'u2';
     rerenderPage();
     await waitFor(() => expect(state.manualOpen).toBe(false));
+  });
+
+  // A draft lives inside the dialog: the same one on the next account would save it there.
+  it('is another dialog on the next account, also through its loading', async () => {
+    vi.mocked(authenticatedFetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi uno snapshot passato' })[0]);
+    await waitFor(() => expect(state.manualOpen).toBe(true));
+    state.manualMounts = 0;
+    state.owner = 'u2';
+    state.loading = true;
+    rerenderPage();
+    state.loading = false;
+    rerenderPage();
+    await act(async () => {});
+    expect(state.manualOpen).toBe(false);
+    expect(state.manualMounts).toBe(1);
   });
 });

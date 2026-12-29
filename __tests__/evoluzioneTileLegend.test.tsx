@@ -1,4 +1,4 @@
-/** The Evoluzione legend: «con nota», one entry per ink of the app's rings, nothing when empty; the footer counts the user's notes. */
+/** The Evoluzione footer: a month still running, the note while the page waits. The legend: «con nota», one entry per ink of the app's rings, nothing when empty; the footer counts the user's notes. */
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
@@ -45,5 +45,27 @@ describe('EvoluzioneTile — the legend', () => {
     document.body.innerHTML = '';
     const { container } = tile(0, []);
     expect(container.querySelector('[aria-hidden="true"].text-muted-foreground')).toBeNull();
+  });
+});
+
+describe('EvoluzioneTile — the footer', () => {
+  const footer = (props: Partial<React.ComponentProps<typeof EvoluzioneTile>>) =>
+    render(<EvoluzioneTile aside="x" reading={null} growth={GROWTH} pace={PACE} points={POINTS} noteCount={1} onAddNote={() => {}} {...props} />);
+
+  it('says the latest month is still running, and nothing of it once it is over', () => {
+    footer({ isLatestRunning: true });
+    expect(screen.getByText(/ogni punto è la fotografia di fine mese, febbraio è ancora in corso\.$/)).toBeTruthy();
+    document.body.innerHTML = '';
+    footer({});
+    expect(screen.getByText(/ogni punto è la fotografia di fine mese\.$/)).toBeTruthy();
+  });
+
+  it('is off while the page waits, and its own words say so; in demo they stay the button’s', () => {
+    footer({ isWaiting: true });
+    expect((screen.getByRole('button', { name: '1 nota tua · potrai aggiungerne una a dati caricati' }) as HTMLButtonElement).disabled).toBe(true);
+    document.body.innerHTML = '';
+    footer({ isWaiting: true, disabled: true });
+    const demo = screen.getByRole('button', { name: 'Aggiungi una nota — non disponibile in modalità demo' });
+    expect(demo.textContent).toBe('1 nota tua · aggiungi una nota');
   });
 });

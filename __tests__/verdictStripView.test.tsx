@@ -46,6 +46,21 @@ describe('VerdictStrip', () => {
     expect(screen.getByText('Da inizio anno').classList.contains('[overflow-wrap:anywhere]')).toBe(true);
   });
 
+  // A page's summary stage: the sections a cell opens are not there yet. Seen red with the buttons drawn always.
+  it('prints the same figures as text when there is nothing to open', () => {
+    const { container: pressable } = render(<VerdictStrip figures={FIGURES} onOpen={vi.fn()} />);
+    const buttons = [...pressable.querySelectorAll('button')].map((button) => [...button.children].slice(0, 2).map((node) => node.textContent));
+    cleanup();
+
+    const { container } = render(<VerdictStrip figures={FIGURES} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.textContent).not.toContain('apre');
+    expect(screen.getByText('non misurato')).toBeTruthy();
+    const cells = [...container.querySelectorAll('li > div')];
+    expect(cells.map((cell) => [...cell.children].map((node) => node.textContent))).toEqual(buttons);
+    for (const cell of cells) expect([...cell.classList].filter((name) => /^(active|focus-visible):/.test(name))).toEqual([]);
+  });
+
   it('prints the reason of a cell with no figure, and opens the section of the cell pressed', () => {
     const onOpen = vi.fn();
     render(<VerdictStrip figures={FIGURES} onOpen={onOpen} eyebrows={{ 'riga-a': 'Anni' }} />);

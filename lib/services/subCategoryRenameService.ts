@@ -9,7 +9,7 @@
  * leave one sleeve under two names.
  *
  * Only `subCategory` and `composition` are written, with `updatedAt`: nothing the ledger derives.
- * The server-owned overview summary is marked stale here; the caller invalidates the client queries.
+ * The server-owned page summaries are marked stale here; the caller invalidates the client queries.
  */
 
 import { collection, doc, getDocsFromServer, query, where, writeBatch } from 'firebase/firestore';
@@ -26,7 +26,7 @@ const WRITES_PER_BATCH = 450;
  *
  * The plan is a pure function of that reading: Impostazioni's rename (`planSubCategoryRename`) and the legs
  * the Consulente's «Applica» names (`planLegNames`, 2026-12-07). A plan that throws writes nothing.
- * `reason` marks the overview summary stale.
+ * `reason` marks the page summaries stale.
  *
  * @returns how many instruments were written (0 when the plan has no patch: nothing is written)
  */
@@ -37,15 +37,18 @@ export async function applyAssetSubCategoryPatches(ownerId: string, plan: (asset
   if (patches.length === 0) return 0;
 
   const updatedAt = new Date();
-  for (let start = 0; start < patches.length; start += WRITES_PER_BATCH) {
-    const batch = writeBatch(db);
-    for (const { assetId, ...fields } of patches.slice(start, start + WRITES_PER_BATCH)) {
-      batch.update(doc(db, ASSETS_COLLECTION, assetId), { ...fields, updatedAt });
+  try {
+    for (let start = 0; start < patches.length; start += WRITES_PER_BATCH) {
+      const batch = writeBatch(db);
+      for (const { assetId, ...fields } of patches.slice(start, start + WRITES_PER_BATCH)) {
+        batch.update(doc(db, ASSETS_COLLECTION, assetId), { ...fields, updatedAt });
+      }
+      await batch.commit();
     }
-    await batch.commit();
+  } finally {
+    // Also when a later batch fails: the earlier ones are already in the pages' figures.
+    await invalidateDashboardOverviewSummary(ownerId, reason);
   }
-
-  await invalidateDashboardOverviewSummary(ownerId, reason);
   return patches.length;
 }
 

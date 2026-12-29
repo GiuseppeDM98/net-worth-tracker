@@ -133,7 +133,7 @@ export function isDemoToken(decodedToken: DecodedIdToken): boolean {
  * (`__tests__/demoGuard.test.ts` is the map, with the short list of the ones that stay open).
  *
  * It is NOT part of `assertCanAccessAccount`: the demo reads like any account, and the read routes
- * that persist a server-owned summary (the overview) must keep answering it.
+ * that persist a server-owned summary (the overview's, Storico's) must keep answering it.
  *
  * @param ownerUserId - the account acted upon, when the route has one: a member acting on the demo
  *   account is refused like the demo itself

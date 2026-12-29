@@ -28,6 +28,10 @@ interface ExportPDFButtonProps {
   iconClassName?: string;
   /** Called at the press: the host drops whatever dialog of its own is still on its way. */
   onPress?: () => void;
+  /** The rows the report prints are not here (still being read, or not read): a report on nothing would look like one. */
+  disabled?: boolean;
+  /** Why it is off, said in its accessible name. */
+  disabledReason?: string;
   /** A value the host changes when a later press asks for another dialog: this one is dropped. */
   supersededBy?: number;
 }
@@ -40,6 +44,8 @@ export function ExportPDFButton({
   className,
   iconClassName = 'h-4 w-4',
   onPress,
+  disabled = false,
+  disabledReason,
   supersededBy,
 }: ExportPDFButtonProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -62,6 +68,8 @@ export function ExportPDFButton({
           requestChunk(LazyPDFExportDialog);
           setDialogOpen(true);
         }}
+        disabled={disabled}
+        aria-label={disabled && disabledReason ? `Esporta PDF — ${disabledReason}` : undefined}
         variant={variant}
         className={className}
       >

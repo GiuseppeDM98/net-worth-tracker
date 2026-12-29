@@ -118,7 +118,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `marketEffect` is `null` when not attributable, distinct from a measured `0`. Every class with an effect ≥ 1 € is
   listed, largest first (no top-N cut). **Pension funds are their own "Previdenza" line** (`PENSION_BAND_KEY`, like
   Storico's band — folded into Azioni/Obbligazioni through `composition` their return disappears) and measure
-  **`Δvalue − contributions registered since the previous snapshot`** (attributed by `valueEffectMonth`, exported from `pensionReturn.ts` for exactly this), from
+  **`Δvalue − contributions registered since the previous snapshot`** (attributed by `valueEffectMonth`, exported from `pensionReturn.ts` for exactly this, on the ITALIAN month since 2026-12-29: the server lives in UTC), from
   `pensionReturnStartMonth` (or the first recorded contribution) onwards and 0 before — the service reads
   `pensionContributions` only for a holder of a fund, by literal collection name because
   `pensionContributionReads` top-level-imports the client SDK. Known blind spot: cash and other price-1 assets never
@@ -179,6 +179,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `__tests__/{primiPassi,patrimonioTileNothingRecorded}.test.*`, the first-steps block of
   `dashboardOverviewService.test.ts`, the block «an account with nothing recorded» of `e2e/overview.spec.ts` (the
   `dropFlags` option of `patchOverview` serves a payload without the five flags).
+- **The rule below is every page summary's, not the Panoramica's own** (2026-12-29, `lib/server/materializedSummary.ts` over the kinds of
+  `lib/services/pageSummaryKinds.ts`; Storico is the second, doc/guide/storico.md § The summary stage): the freshness, the write under a
+  precondition and the invalidation are written once; the two helpers `invalidateDashboardOverviewSummary` (client) and
+  `invalidateDashboardOverviewSummaryServer` keep their names and mark EVERY kind stale, so a writer never chooses a page.
 - **The summary is written AFTER the response** (`after()` of `next/server`, which keeps the function alive until the
   write settles) and only if nothing touched the document since the read that found it stale: `update(…, {
   lastUpdateTime })` on an existing document, `create` on a missing one. Firestore refuses the write (codes 9 and 6,
@@ -186,14 +190,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   with `invalidatedAt: null` would erase that mutation for hours (the 5-minute TTL used to hide it). Verified on the
   emulator on 2026-10-03: read → invalidation → stale `update` refused, the invalidation kept, the same write with the
   current `updateTime` accepted.
-- **Fresh = same Italian day, at most 6 h, never after an invalidation** (`isSummaryStale(summary, now)`;
+- **Fresh = same Italian day, at most 6 h, never after an invalidation** (`isPageSummaryStale(summary, kind, now)`;
   `DASHBOARD_OVERVIEW_SUMMARY_TTL_MS` = 6 h). The DAY test is the one nothing else can replace: the payload reads
   «today» (the current and previous month, the month-end projection, what is still scheduled) and nothing writes at
   midnight — computed at 23:50, it is yesterday's at 00:10 (the test of that case went red with the day test removed).
   The 6 h are the safety net for an input no invalidation sees; the daily snapshot cron (18:00 UTC) invalidates every
   account anyway.
 - **The rule that makes the day-long freshness true: every write to an input of the payload invalidates the summary**
-  — assets, snapshots, the five settings fields the payload reads (`settingsAffectDashboardOverview`, a checklist
+  — assets, snapshots, the settings fields a payload reads (`settingsAffectPageSummaries`: the Panoramica's five and Storico's
+  `cashflowHistoryStartYear`, a checklist
   comment in `assetAllocationService.ts`), `goalBasedInvesting`, pension contributions, the trade ledger and the
   expense rows (name, type, amount, date, category). On 2026-10-03 a grep of every writer found five that did not,
   all fixed that day: the category cascades of `expenseService` (rename, type change, reassign, clear, move — the
@@ -399,12 +404,9 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
 - **The first steps read the data, never a stored progress** (2026-12-14): a test snapshot (`isDummy`) counts in `snapshotCount`; deleting the last cashflow row sends `hasExpenses` back to false (the tile reads «Nessun movimento registrato.» again); an instrument created and never bought (`createdEmpty`, quantity 0) keeps the measured zero — «Il patrimonio vale 0,00 €.» and the hero —, its step reads «created, not bought»; a `loan` is never the first instrument (an account holding only a mortgage is not «nothing recorded»: its net worth is a measured negative) and a current account in the red is held; an account that deleted every instrument keeps its snapshots, so today's verdict.
 - **The cron writes a 0 € snapshot for an account whose instruments are all empty**: the snapshot step ignores it while the instrument step is not done (it reads «after the instrument»), by choice.
 - **«Asset principali» lists a property NET of its mortgage** (owner, 2026-10-17, `rankTopAssets`): the house printed its GROSS value as a weight on the NET total, while the mortgage, a negative row, never reached the top five. Now the row is the house minus the loans that finance it, captioned «netto del mutuo di 100.000 €» (an invented figure), the weight on what is owned, the house at its equity (owner, 2026-12-28; on the net worth until then, where a personal loan could push a weight over 100%), and the mortgage is no row (it would count twice); a personal loan keeps its negative value at the bottom of the list, «debito»; the return stays on the gross value (the mortgage is no cost of the house). The other per-asset lists — Patrimonio › Strumenti, Storico › Valore per strumento, the PDF — keep the house GROSS beside the loan as its own negative row, so their columns add up (the owner's choice: net with a caption here, gross with the loan row where the list is a ledger).
-- **Three writers still do not invalidate the summary** (2026-10-03, judged minor and left): `migrateAssetLedger`
-  (once per account, its baseline BUYs move the month's market split), the final-premium cleanup of `dividendService`
-  (`deleteUpcomingFinalPremiumForAsset`, the only cleanup that deletes an expense row since 2026-11-24: such a row
-  exists only for a premium dated today or earlier — it can leave `hasExpenses` true on an account whose last row it
-  was) and the dummy data behind `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` (dev only: `dummySnapshotGenerator.ts`,
-  `dummyDataService.ts` invalidate nothing, so `snapshotCount` and `hasExpenses` wait for the next recompute). Each can leave the Panoramica on the old figure until the next
+- **One writer still does not invalidate the summary** (2026-10-03, judged minor and left; the final-premium cleanup and the
+  test data do since 2026-12-29): `migrateAssetLedger` (once per account, its baseline BUYs move the month's market split). It can
+  leave the Panoramica on the old figure until the next
   invalidation, the next Italian day, six hours or the evening cron — whichever comes first. So can a client
   invalidation whose POST fails: it is best-effort by design (`dashboardOverviewInvalidation.ts`).
 - **The first opening of each day recomputes** — by design: the payload is the day's.

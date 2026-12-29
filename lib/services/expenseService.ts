@@ -322,13 +322,38 @@ const OPERATIONS_PER_BATCH = 450;
 /**
  * Write the given documents in batches under Firestore's 500-operation ceiling: a series of 360
  * instalments with a fee each is 720 documents, which one batch refuses whole.
+ *
+ * All or nothing (2026-12-29): when a later batch is refused the earlier ones are deleted again. No balance has
+ * moved yet — the callers apply them after the write — so a series left behind and deleted from its rows would
+ * give the account back what it never paid.
  */
 async function commitInBatches(docs: { ref: DocumentReference; data: Record<string, unknown> }[]): Promise<void> {
-  for (let start = 0; start < docs.length; start += OPERATIONS_PER_BATCH) {
+  let written = 0;
+  try {
+    for (let start = 0; start < docs.length; start += OPERATIONS_PER_BATCH) {
+      const batch = writeBatch(db);
+      for (const { ref, data } of docs.slice(start, start + OPERATIONS_PER_BATCH)) batch.set(ref, data);
+      await batch.commit();
+      written = Math.min(start + OPERATIONS_PER_BATCH, docs.length);
+    }
+  } catch (error) {
+    // The first failure is the one to say, whatever happens to the clean-up.
+    await deleteInBatches(docs.slice(0, written).map(({ ref }) => ref)).catch((cleanup) => console.error('Half-written series not taken back:', cleanup));
+    throw error;
+  }
+}
+
+async function deleteInBatches(refs: DocumentReference[]): Promise<void> {
+  for (let start = 0; start < refs.length; start += OPERATIONS_PER_BATCH) {
     const batch = writeBatch(db);
-    for (const { ref, data } of docs.slice(start, start + OPERATIONS_PER_BATCH)) batch.set(ref, data);
+    for (const ref of refs.slice(start, start + OPERATIONS_PER_BATCH)) batch.delete(ref);
     await batch.commit();
   }
+}
+
+/** Each occurrence beside its fee, so that no pair is split between two batches (`OPERATIONS_PER_BATCH` is even). */
+function besideTheirFees<T>(docs: T[], fees: T[]): T[] {
+  return docs.flatMap((parent, index) => (fees[index] ? [parent, fees[index]] : [parent]));
 }
 
 /**
@@ -580,8 +605,12 @@ async function createRecurringExpenses(
       parents.push(writtenExpense(docRef.id, cleanedData, expenseDate));
     });
 
-    await commitInBatches([...docs, ...feeDocs.map(({ ref, data }) => ({ ref, data }))]);
-    await invalidateDashboardOverviewSummary(userId, 'expense_created');
+    try {
+      await commitInBatches(besideTheirFees(docs, feeDocs.map(({ ref, data }) => ({ ref, data }))));
+    } finally {
+      // Also when a later batch fails: a summary may have been rebuilt on the rows since taken back.
+      await invalidateDashboardOverviewSummary(userId, 'expense_created');
+    }
 
     return { ids: [...createdIds, ...feeDocs.map((feeDoc) => feeDoc.ref.id)], rows: [...rows, ...feeDocs.map((feeDoc) => feeDoc.row)], parents, isSeries: true };
   } catch (error) {
@@ -721,8 +750,12 @@ async function createInstallmentExpenses(
       parents.push(writtenExpense(docRef.id, cleanedData, installmentDate));
     }
 
-    await commitInBatches([...docs, ...feeDocs.map(({ ref, data }) => ({ ref, data }))]);
-    await invalidateDashboardOverviewSummary(userId, 'expense_created');
+    try {
+      await commitInBatches(besideTheirFees(docs, feeDocs.map(({ ref, data }) => ({ ref, data }))));
+    } finally {
+      // Also when a later batch fails: a summary may have been rebuilt on the rows since taken back.
+      await invalidateDashboardOverviewSummary(userId, 'expense_created');
+    }
 
     console.log(`Created ${installmentCount} installment expenses with parent ID: ${parentId}`);
     return { ids: [...createdIds, ...feeDocs.map((feeDoc) => feeDoc.ref.id)], rows: [...rows, ...feeDocs.map((feeDoc) => feeDoc.row)], parents, isSeries: true };
@@ -756,8 +789,12 @@ export async function deleteInstallmentExpenses(
     );
 
     const querySnapshot = await getDocs(q);
-    await deleteSeriesDocuments(querySnapshot.docs);
-    await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
+    try {
+      await deleteSeriesDocuments(querySnapshot.docs);
+    } finally {
+      // Also when a later batch fails: the earlier ones are already in the pages' figures.
+      await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
+    }
     console.log(`Deleted ${querySnapshot.size} installment expenses with parent ID: ${installmentParentId}`);
   } catch (error) {
     console.error('Error deleting installment expenses:', error);
@@ -916,11 +953,7 @@ async function deleteSeriesDocuments(docs: DocumentSnapshot[]): Promise<void> {
     const feeId = docSnapshot.data()?.transferFeeExpenseId as string | undefined;
     return feeId ? [docSnapshot.ref, doc(db, EXPENSES_COLLECTION, feeId)] : [docSnapshot.ref];
   });
-  for (let start = 0; start < refs.length; start += OPERATIONS_PER_BATCH) {
-    const batch = writeBatch(db);
-    for (const ref of refs.slice(start, start + OPERATIONS_PER_BATCH)) batch.delete(ref);
-    await batch.commit();
-  }
+  await deleteInBatches(refs);
 }
 
 /**
@@ -947,8 +980,12 @@ export async function deleteRecurringExpenses(
     );
 
     const querySnapshot = await getDocs(q);
-    await deleteSeriesDocuments(querySnapshot.docs);
-    await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
+    try {
+      await deleteSeriesDocuments(querySnapshot.docs);
+    } finally {
+      // Also when a later batch fails: the earlier ones are already in the pages' figures.
+      await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
+    }
   } catch (error) {
     console.error('Error deleting recurring expenses:', error);
     throw new Error('Failed to delete recurring expenses');

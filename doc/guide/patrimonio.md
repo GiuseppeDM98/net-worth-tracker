@@ -204,6 +204,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (every sum by class is net, below), so a class's share and its group's Peso differ on an account with debts. A property still carrying its old debt field (the demo, for
   good) is owned net of it, as its Valore reads. The PDF, Storico's «Valore per strumento» and the
   Panoramica's «Asset principali» weigh the same way since that day — there with the house at its equity, so one instrument weighs more there than here.
+- **«Sui conti» stays net of a personal loan too** (owner, 2026-12-29): the tile's KPI and the landscape answer say less than the
+  accounts hold, and the rows under the KPI show both.
 - **A loan is counted apart from accounts and instruments** (2026-12-28): «2 conti e 1 prestito» in Liquidità's aside, «12 strumenti e 1
   prestito» in Strumenti's reading and groups, the words of the verdict (`formatHoldingCounts`). Until then the two tiles counted every row.
 - **Strumenti — the table, the rows, the sold-out group and the delete** live in `doc/guide/patrimonio-strumenti.md` (split off on 2026-11-24, when this guide passed ~500 lines): the table below `desktop:` as `AssetRow`, the composite class chip, no link to the «Andamento» tab, which the tab bar reaches (the Δ columns and their view left the table on 2026-11-29), what the table says that the storage does not, the armed delete, the closed group of sold-out instruments, the refusal to delete over a history.

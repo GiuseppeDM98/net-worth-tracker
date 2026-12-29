@@ -13,7 +13,7 @@ function getErrorMessage(error: unknown): string {
 /**
  * POST /api/dashboard/overview/invalidate
  *
- * Private endpoint that marks the server-owned overview materialized summary as stale
+ * Private endpoint that marks every server-owned page summary (`PAGE_SUMMARY_KINDS`) as stale
  * after a client-side mutation succeeds.
  */
 export async function POST(request: NextRequest) {
@@ -37,8 +37,8 @@ export async function POST(request: NextRequest) {
         ? body as { ownerId?: unknown; reason?: unknown }
         : {};
 
-    // Invalidate the DATA-OWNER's summary, not the caller's: a shared-account
-    // delegate mutating the owner's data must mark the owner's overview stale.
+    // Invalidate the DATA-OWNER's summaries, not the caller's: a shared-account
+    // delegate mutating the owner's data must mark the owner's stale.
     const ownerId =
       typeof requestBody.ownerId === 'string' ? requestBody.ownerId : null;
     await assertCanAccessAccount(decodedToken, ownerId);

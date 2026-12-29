@@ -1,6 +1,6 @@
 # ESP-33 — Analisi answers its default period from a page summary kept by the server
 
-> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-32 (the contract «a page summary»:
+> Series `doc/esperienza/` (index: [README.md](README.md)). Depends on the contract «a page summary», introduced by Storico on 2026-12-29 (index § 7 C32; doc/guide/storico.md § The summary stage:
 > `lib/server/materializedSummary.ts`, `PAGE_SUMMARY_KINDS`, the invalidation that reaches every kind,
 > `VerdictStrip` without `onOpen`) and on ESP-20 (the tab draws `composeClosedVerdict`). Written on 2026-12-05; every `file:line` is cited @ a17ae44d. Owner's point 2
 > (Velocità), move 2; **decision 65**. The «before» is the photograph `perf/misure/2026-12-05-a17ae44d/`
@@ -10,6 +10,11 @@
 > holds `<VerdictStrip figures=`, the text `composeClosedVerdict(` and `verdict={closedVerdict}` (or the call) on the element that draws the
 > strip. Here the composition moves to `lib/utils/analisiFirstScreen.ts` and the page passes `firstScreen.verdict`: both halves are red. Widen the
 > scan in this commit (a model already composed by a pure module, held by that module's test).
+
+> **As Storico built it** (2026-12-29), and it holds here: the stage draws the page's OWN tree, so the verdict and THE tile keep their nodes;
+> its placeholders sit under a `key` (reused as the page's cells they slide across it, layout shift 0,2) and every `TileGridSkeleton`
+> but one is `silent`, or «Caricamento» is announced once per placeholder (§ 4.4 draws two); in landscape they take
+> `PLACEHOLDER_INDEX_CLASS` / `PLACEHOLDER_GROUP_CLASS`; the page's dialogs are mounted during the stage.
 
 ## 1. The problem today (evidence on the code)
 
@@ -361,7 +366,7 @@ doc/guide/velocita.md, doc/guide/prima-schermata.md, doc/guide/e2e-playwright.md
 page summary» e doc/guide/storico.md (il contratto su cui questa poggia) e il README di
 perf/misure/2026-12-05-a17ae44d/ PRIMA di scrivere codice in quei domini.
 
-Due cose PRIMA di scrivere codice. Uno: controlla che ESP-32 e ESP-20 siano unite (i loro file non
+Due cose PRIMA di scrivere codice. Uno: controlla che ESP-32 (unita il 2026-12-29) e ESP-20 siano unite (i loro file non
 sono più in doc/esperienza/) e che `lib/server/materializedSummary.ts` esista con
 `PAGE_SUMMARY_KINDS` e `lib/server/pageSummaryReads.ts` con `getAllExpensesForUser`. Due: di' che
 giorno del mese è oggi in Italia (il censimento gira dal 5 al penultimo giorno) e ricordati che la

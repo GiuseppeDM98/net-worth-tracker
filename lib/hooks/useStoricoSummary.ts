@@ -1,0 +1,29 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query/queryKeys';
+import { authenticatedFetch } from '@/lib/utils/authFetch';
+import type { StoricoSummaryPayload } from '@/types/storicoSummary';
+
+async function fetchStoricoSummary(userId: string): Promise<StoricoSummaryPayload> {
+  const response = await authenticatedFetch(`/api/history/summary?userId=${encodeURIComponent(userId)}`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch history summary');
+  }
+  return response.json() as Promise<StoricoSummaryPayload>;
+}
+
+/**
+ * Storico's first screen as the server keeps it, asked only while the page's own reads are loading
+ * (`enabled`). Not persisted, and a failure is no error of the page: without it the skeleton stays until
+ * the reads land — hence no retry.
+ */
+export function useStoricoSummary(userId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.history.summary(userId ?? ''),
+    queryFn: () => fetchStoricoSummary(userId as string),
+    enabled: !!userId && enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}

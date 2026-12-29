@@ -30,9 +30,14 @@
  * figure a tile shows is derived from them in a pure, tested util (storicoSummary.ts, the
  * chartService preparers, snapshotAssetBreakdown.ts, historyComposition.ts) — never in a
  * component. A snapshot is a frozen photograph: nothing here recomputes a stored value.
+ *
+ * WHILE THE SIX READS ARE LOADING the page draws its first screen — header line, verdict, strip,
+ * Evoluzione — from the summary the server keeps (`useStoricoSummary`), over the skeleton of the rest.
+ * Page and server call the same `composeStoricoFirstScreen`, so the figures do not change when the reads
+ * land; both stages hang the verdict and Evoluzione on the same tree, so React keeps those nodes.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -61,6 +66,8 @@ import { calculateTotalEstimatedTaxes } from '@/lib/services/assetService';
 import { updateSnapshotNote } from '@/lib/services/snapshotService';
 import { getDefaultTargets } from '@/lib/services/assetAllocationService';
 import { composeReadState } from '@/lib/utils/readState';
+import { composeStoricoFirstScreen, DEFAULT_CASHFLOW_START_YEAR } from '@/lib/utils/storicoFirstScreen';
+import { useStoricoSummary } from '@/lib/hooks/useStoricoSummary';
 import {
   prepareNetWorthHistoryData,
   prepareAssetClassHistoryData,
@@ -81,7 +88,6 @@ import {
   projectNextDoubling,
   resolveFeaturedDriverYear,
   selectDriverYears,
-  selectStoricoStrip,
   selectTrailingMonths,
   sortSnapshots,
   STORICO_EVOLUZIONE_ID,
@@ -96,17 +102,11 @@ import {
   type LaborMetrics,
 } from '@/lib/utils/storicoSummary';
 import {
-  buildDriverLedger,
-  buildStoricoVerdict,
-  describeRunningWindowShort,
   STORICO_CLOSED_ASIDES,
   describeDoublings,
   describeDrivers,
-  describeEvolution,
-  describeEvolutionAside,
   describeMonthBreakdown,
   describeStoricoClosedAnswers,
-  describeStoricoHeader,
   describeMonthNoteLegend,
 } from '@/lib/utils/storicoNarrative';
 import { resolveCompositionSeries } from '@/lib/utils/historyComposition';
@@ -133,6 +133,8 @@ import {
   INDEX_CLASS,
   INDEX_GROUP_CLASS,
   LEAD_CELL_CLASS,
+  PLACEHOLDER_GROUP_CLASS,
+  PLACEHOLDER_INDEX_CLASS,
   REST_CELL_CLASS,
   STAGE_CLASS,
   STAGE_WRAPPER_CLASS,
@@ -145,7 +147,7 @@ import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { TILE_ROW_CELL_CLASS } from '@/components/ui/tile';
 import { VerdictStrip } from '@/components/ui/verdict-strip';
 import { PageRest } from '@/components/ui/page-rest';
-import { RowAnswers } from '@/components/ui/row-answers';
+import { RowAnswers, type RowAnswerMap } from '@/components/ui/row-answers';
 import { RaddoppiTile } from '@/components/history/tiles/RaddoppiTile';
 import { ComposizioneTile } from '@/components/history/tiles/ComposizioneTile';
 import { DriverTile } from '@/components/history/tiles/DriverTile';
@@ -161,10 +163,22 @@ const SKELETON_CELLS: TileSkeletonCell[] = [
   { span: 12, lines: 6 },
 ];
 
+/** The same geometry around Evoluzione while the page shows the server's summary: the tiles still to come. */
+const SUMMARY_SKELETON_COMPOSIZIONE: TileSkeletonCell[] = [{ span: 12, lines: 9 }];
+const SUMMARY_SKELETON_RIGHT: TileSkeletonCell[] = [
+  { span: 12, lines: 7 },
+  { span: 12, lines: 12 },
+];
+const SUMMARY_SKELETON_VALORE: TileSkeletonCell[] = [{ span: 12, lines: 6 }];
+/** At 1440 the first placeholder is as tall as Raddoppi with one doubling, so the tile under it starts where it will stay. */
+const SUMMARY_RIGHT_HEIGHT_CLASS = 'desktop:[&>div>div:first-child]:min-h-[412px]';
+/** Why «Esporta PDF» (off until every read is in) and «Esporta CSV» (until the snapshots are) wait: in their accessible names. */
+const WAITS_FOR_READS = 'disponibile a dati caricati';
+/** No closed row is on the page yet. */
+const NO_ROW_ANSWERS: RowAnswerMap = {};
+
 /** How many of the last months the Driver tile draws. */
 const DRIVER_TRAILING_MONTHS = 12;
-/** The cashflow floor when the settings carry none. */
-const DEFAULT_CASHFLOW_START_YEAR = 2025;
 const EMPTY_SNAPSHOTS: MonthlySnapshot[] = [];
 const EMPTY_ASSETS: Asset[] = [];
 const EMPTY_EXPENSES: Expense[] = [];
@@ -212,6 +226,9 @@ export default function HistoryPage() {
     () => composeReadState([snapshotsQuery, assetsQuery, settingsQuery, expensesQuery, transactionsQuery, contributionsQuery]),
     [snapshotsQuery, assetsQuery, settingsQuery, expensesQuery, transactionsQuery, contributionsQuery],
   );
+  // The server's first screen, shown while the page reads: never asked with the reads already in the browser.
+  const summaryQuery = useStoricoSummary(ownerId, loading);
+  const summary = loading ? (summaryQuery.data ?? null) : null;
   const snapshots = snapshotsQuery.data ?? EMPTY_SNAPSHOTS;
   const assets = assetsQuery.data ?? EMPTY_ASSETS;
   const portfolioSettings = settingsQuery.data ?? null;
@@ -231,6 +248,7 @@ export default function HistoryPage() {
       queryKeys.expenses.all(ownerId),
       queryKeys.assetTransactions.all(ownerId),
       queryKeys.pensionContributions.all(ownerId),
+      queryKeys.history.summary(ownerId),
     ]) {
       queryClient.invalidateQueries({ queryKey: key });
     }
@@ -340,8 +358,6 @@ export default function HistoryPage() {
     [doublingSummary, growth, pace.trailingMonthly],
   );
 
-  const verdict = useMemo(() => buildStoricoVerdict({ growth, moves, pace, lastDoubling: lastDoubling ? lastDoubling.endDate : null }), [growth, moves, pace, lastDoubling]);
-
   const netWorthHistory = useMemo(() => prepareNetWorthHistoryData(ordered), [ordered]);
   // Two memos: a read of the notes that brings none must hand the chart the same array.
   const deltaPoints = useMemo(() => withMonthDeltas(netWorthHistory), [netWorthHistory]);
@@ -382,7 +398,7 @@ export default function HistoryPage() {
   // contributions and the rest (lib/utils/growthDrivers.ts). `today` is read when the data
   // changes: a row after it is in calendar, not saved.
   const startYear = portfolioSettings?.cashflowHistoryStartYear ?? DEFAULT_CASHFLOW_START_YEAR;
-  const currentYear = getItalyMonthYear().year;
+  const { year: currentYear, month: currentMonth } = getItalyMonthYear();
   const driverContext = useMemo<GrowthDriverContext>(
     () => ({
       expenses,
@@ -395,6 +411,23 @@ export default function HistoryPage() {
   );
   const driverYears = useMemo(() => selectDriverYears(buildYearlyGrowthDrivers(ordered, driverContext), startYear), [ordered, driverContext, startYear]);
   const featuredDriverYear = useMemo(() => resolveFeaturedDriverYear(driverYears, currentYear), [driverYears, currentYear]);
+  // The first screen: composed by the module the server calls too (lib/utils/storicoFirstScreen.ts).
+  const firstScreen = useMemo(
+    () =>
+      composeStoricoFirstScreen({
+        growth,
+        moves,
+        ath,
+        pace,
+        lastDoublingEnd: lastDoubling ? lastDoubling.endDate : null,
+        evolutionPoints,
+        noteCount: notes.length,
+        featuredDriverYear,
+        currentMonth: { year: currentYear, month: currentMonth },
+      }),
+    [growth, moves, ath, pace, lastDoubling, evolutionPoints, notes, featuredDriverYear, currentYear, currentMonth],
+  );
+  const { headerDescription, verdict, strip, evoluzione } = summary ?? firstScreen;
   const driverTotal = useMemo(() => sumGrowthDrivers(driverYears), [driverYears]);
   const monthlyDrivers = useMemo(() => buildMonthlyGrowthDrivers(ordered, driverContext).filter((row) => row.year >= startYear), [ordered, driverContext, startYear]);
   const driverMeasuredSince = useMemo(() => {
@@ -484,18 +517,6 @@ export default function HistoryPage() {
   const stageRef = useTabletStage();
   const tablet = useTabletComposition({ sections, order: STORICO_ORDER });
   const restCollapse = sections.collapse(VERDICT_REST_SECTION);
-  // The strip: the last twelve months (Evoluzione's third chip, its euro lifted) and ONE cell of the
-  // Driver — the featured year's savings as its ledger prints them (2026-10-10; doc/guide/storico.md
-  // § Composizione mobile). With fewer than two snapshots there is nothing to measure: no strip.
-  const strip =
-    growth && growth.snapshotCount >= 2
-      ? selectStoricoStrip({
-          pace,
-          featured: featuredDriverYear,
-          ledger: featuredDriverYear ? buildDriverLedger(featuredDriverYear.row) : [],
-          window: featuredDriverYear?.isRunning ? describeRunningWindowShort(featuredDriverYear.row) : null,
-        })
-      : [];
   const closedVerdict = composeClosedVerdict(verdict, strip);
   // THE tile hides the chips the first sentence restates (growth, percentage and CAGR), only while
   // that sentence is in view, and the euro of the twelve months the strip prints; its percentage
@@ -528,8 +549,8 @@ export default function HistoryPage() {
     const size = stacked ? 'h-11 w-full justify-center' : 'h-8 px-2.5 text-xs';
     return (
       <>
-        <ExportPDFButton onPress={dropPageDialogs} supersededBy={dialogPress} snapshots={snapshots} assets={assets} allocationTargets={targets || getDefaultTargets()} variant="outline" className={cn('gap-1.5', size)} iconClassName="h-3.5 w-3.5" />
-        <Button variant="outline" onClick={handleExportCSV} disabled={snapshots.length === 0} className={cn('gap-1.5', size)}>
+        <ExportPDFButton onPress={dropPageDialogs} supersededBy={dialogPress} snapshots={snapshots} assets={assets} allocationTargets={targets || getDefaultTargets()} disabled={loading || loadFailed} disabledReason={loading ? WAITS_FOR_READS : undefined} variant="outline" className={cn('gap-1.5', size)} iconClassName="h-3.5 w-3.5" />
+        <Button variant="outline" onClick={handleExportCSV} disabled={snapshots.length === 0} aria-label={snapshotsQuery.isLoading ? `Esporta CSV — ${WAITS_FOR_READS}` : undefined} className={cn('gap-1.5', size)}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Esporta CSV
         </Button>
@@ -552,7 +573,7 @@ export default function HistoryPage() {
       emblem="storico"
       label="Analisi"
       title="Storico"
-      description={describeStoricoHeader(growth)}
+      description={headerDescription}
       freshness={freshness}
       actions={
         <>
@@ -566,8 +587,11 @@ export default function HistoryPage() {
     />
   );
 
+  // In every branch of the page, on one key: «Snapshot passato» is live while the reads are on their way and
+  // after a failed one, and a dialog open when they land stays the same dialog. The account is in the key: a
+  // draft typed on one account must never meet the «Salva» of another.
   const dialogs = (
-    <>
+    <Fragment key={`dialogs-${ownerId}`}>
       {manualSnapshotMounted && (
         <LazyCreateManualSnapshotModal fallback={null} open={showManualSnapshotModal} onOpenChange={setShowManualSnapshotModal} userId={ownerId || ''} onSuccess={reloadData} returnFocusTo={manualSnapshotOpenerRef} />
       )}
@@ -590,7 +614,34 @@ export default function HistoryPage() {
           />
         )}
       </RowActionsHold>
-    </>
+    </Fragment>
+  );
+
+  // ─── The first screen's two cells, in the summary stage and in the page ─────
+  const verdictCell = (
+    <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
+      <PageVerdict
+        verdict={closedVerdict}
+        ariaLabel="Verdetto sullo storico"
+        strip={<VerdictStrip figures={strip} onOpen={summary ? undefined : handleStripOpen} eyebrows={stripEyebrows} />}
+        restCollapse={restCollapse}
+      />
+    </div>
+  );
+  const leadCell = evoluzione && (
+    <div data-stage="lead" className={cn(TILE_CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-8 desktop:row-start-1')}>
+      <EvoluzioneTile
+        {...evoluzione}
+        id={STORICO_EVOLUZIONE_ID}
+        className="scroll-mt-24"
+        liftedFigures={evoluzioneLifted}
+        // The app's month notes are a read of their own: they arrive with the page.
+        monthNoteLegend={summary ? undefined : monthNoteLegend}
+        onAddNote={openNoteSearch}
+        disabled={isDemo}
+        isWaiting={summary !== null}
+      />
+    </div>
   );
 
   // ─── Loading and empty states ───────────────────────────────────────────────
@@ -598,7 +649,41 @@ export default function HistoryPage() {
     return (
       <PageContainer>
         {header}
-        <TileGridSkeleton cells={SKELETON_CELLS} />
+        {summary === null ? (
+          <TileGridSkeleton cells={SKELETON_CELLS} />
+        ) : evoluzione === null ? (
+          <div className="pt-1">
+            <PageVerdict verdict={verdict} ariaLabel="Verdetto sullo storico" />
+          </div>
+        ) : (
+          // The same tree as the page's below, down to the two cells: the figures stay where they are,
+          // and their nodes with them, when the reads land.
+          <RowAnswers value={NO_ROW_ANSWERS}>
+            <div className={STAGE_WRAPPER_CLASS}>
+              <div ref={stageRef} className={STAGE_CLASS}>
+                {verdictCell}
+                <div className={COMPACT_GRID_WRAPPER_CLASS}>
+                  <div className={cn(COMPACT_GRID_CLASS, 'desktop:grid-rows-[1fr_auto]')}>
+                    {leadCell}
+                    {/* The key: these boxes go away, and reused as the page's cells they would slide across it. */}
+                    <div key="summary-index" className={cn(INDEX_CLASS, PLACEHOLDER_INDEX_CLASS)}>
+                      <div className="col-span-full desktop:col-span-8 desktop:col-start-1 desktop:row-start-2">
+                        <TileGridSkeleton verdict={false} silent cells={SUMMARY_SKELETON_COMPOSIZIONE} />
+                      </div>
+                      <div className="col-span-full desktop:col-span-4 desktop:col-start-9 desktop:row-span-2 desktop:row-start-1">
+                        <TileGridSkeleton verdict={false} cells={SUMMARY_SKELETON_RIGHT} className={cn(PLACEHOLDER_GROUP_CLASS, SUMMARY_RIGHT_HEIGHT_CLASS)} />
+                      </div>
+                      <div className="col-span-full">
+                        <TileGridSkeleton verdict={false} silent cells={SUMMARY_SKELETON_VALORE} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </RowAnswers>
+        )}
+        {dialogs}
       </PageContainer>
     );
   }
@@ -618,6 +703,7 @@ export default function HistoryPage() {
             canRetry: true,
           })}
         />
+        {dialogs}
       </PageContainer>
     );
   }
@@ -645,14 +731,7 @@ export default function HistoryPage() {
       <RowAnswers value={rowAnswers}>
       <div className={STAGE_WRAPPER_CLASS}>
       <div ref={stageRef} className={STAGE_CLASS}>
-      <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
-        <PageVerdict
-          verdict={closedVerdict}
-          ariaLabel="Verdetto sullo storico"
-          strip={<VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
-          restCollapse={restCollapse}
-        />
-      </div>
+      {verdictCell}
 
       {/* Below desktop the DOM order is the order (the `order-*` went on 2026-10-14): Evoluzione,
           then Composizione, Raddoppi, Driver and Valore as rows — at 768 Raddoppi beside the Driver, the two
@@ -666,22 +745,7 @@ export default function HistoryPage() {
           on row 2, the right column across both; the `1fr` first row takes the right column's extra
           height, so the Evoluzione chart stretches as the old `flex-1` made it. */}
       <div className={cn(COMPACT_GRID_CLASS, 'desktop:grid-rows-[1fr_auto]')}>
-          <div data-stage="lead" className={cn(TILE_CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-8 desktop:row-start-1')}>
-            <EvoluzioneTile
-              id={STORICO_EVOLUZIONE_ID}
-              className="scroll-mt-24"
-              liftedFigures={evoluzioneLifted}
-              aside={describeEvolutionAside(growth)}
-              reading={describeEvolution({ ath, moves })}
-              growth={growth}
-              pace={pace}
-              points={evolutionPoints}
-              noteCount={notes.length}
-              monthNoteLegend={monthNoteLegend}
-              onAddNote={openNoteSearch}
-              disabled={isDemo}
-            />
-          </div>
+          {leadCell}
           <div className={INDEX_CLASS}>
           <PageRest sections={sections} className={REST_CELL_CLASS} />
           <div className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(STORICO_SECTION_IDS.composizione), 'desktop:col-span-8 desktop:col-start-1 desktop:row-start-2')}>

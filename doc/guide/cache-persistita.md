@@ -70,6 +70,8 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   the BTP's yield, the viewer's preferences (the list is `PERSISTED_QUERY_PREFIXES`, which wins over this sentence) —
   or a client restores the old shape and reads it
   as truth until the refetch lands; a new optional field whose absence means the default does not need it.
+- **Storico's page summary is NOT persisted** (`queryKeys.history.summary`, 2026-12-29): with the six reads restored the page does
+  not ask for it, and a stored one would be a second copy of the same figures.
 
 ### Dates by value
 
