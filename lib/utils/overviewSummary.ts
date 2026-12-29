@@ -282,7 +282,7 @@ export function describeOverviewClosedAnswers(
     : null;
 
   const topAsset = (overview.topAssets ?? [])[0];
-  const topAssetAnswer: Narrative | null = topAsset
+  const topAssetAnswer: Narrative | null = topAsset && topAsset.portfolioPercent !== null
     ? [{ text: `${topAsset.name} ` }, { text: formatPercentageIt(topAsset.portfolioPercent, 1), mono: true }]
     : null;
   const asset = topAssetAnswer && answerFigure(topAssetAnswer) !== answerFigure(composizione) ? topAssetAnswer : null;

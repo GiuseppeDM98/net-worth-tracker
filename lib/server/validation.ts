@@ -231,7 +231,7 @@ export const assistantThreadCursorSchema = z
   .regex(/^[^/]+$/, 'Invalid thread cursor');
 
 /**
- * POST /api/ai/assistant/stream — EVERY field of `AssistantStreamRequest` (types/assistant.ts) is
+ * POST /api/ai/assistant/stream — EVERY field the client sends (lib/hooks/useAssistantStreaming.ts) is
  * declared: zod strips an undeclared key, so a field left out here would silently stop reaching
  * the route. The mode is the app's seven, or `'auto'` (the server reads it,
  * `lib/server/assistant/router.ts`) — an unknown one used to fall through to the chat builder —

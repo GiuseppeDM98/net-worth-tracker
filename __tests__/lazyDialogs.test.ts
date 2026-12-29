@@ -64,7 +64,7 @@ const PAGES: ReadonlyArray<{ page: string; dialogs: string[] }> = [
 describe('dialogs on demand', () => {
   // A preload started while the data is on its way competes with the first figures.
   it('Patrimonio preloads its dialogs only once its data is in', () => {
-    expect(readFileSync('app/dashboard/assets/page.tsx', 'utf8')).toMatch(/usePreloadWhenIdle\(ASSET_DIALOGS, !waiting\)/);
+    expect(readFileSync('app/dashboard/assets/page.tsx', 'utf8')).toMatch(/usePreloadWhenIdle\(ASSET_DIALOGS, !waiting && !gridPending && !andamentoPending\)/);
   });
   it('Tracciamento preloads its dialogs only once its rows are in', () => {
     expect(readFileSync('components/cashflow/ExpenseTrackingTab.tsx', 'utf8')).toMatch(/usePreloadWhenIdle\(EXPENSE_DIALOGS, !loading && !loadFailed\)/);

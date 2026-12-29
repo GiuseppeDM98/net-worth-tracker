@@ -25,7 +25,7 @@ read again when a dialog closes. The Panoramica's tile «Primi passi» says what
 - **Pure**: `lib/utils/primiPassiNarrative.ts` — every sentence of the path (title, questions, doors, help lines,
   status lines, the done card), `SNAPSHOT_CRON_UTC_HOUR` and `usesStartingTargets`; and the tile's («Nascondi»,
   `describePrimiPassiReading`, `describePrimiPassiAction`). The eyebrow, the toast and `describePrimiPassiAside` live in
-  `lib/utils/primiPassiRow.ts`, re-exported from here: the Panoramica's static code and `overviewSummary.ts` read
+  `lib/utils/primiPassiRow.ts` (the first and the last re-exported from here): the Panoramica's static code and `overviewSummary.ts` read
   them, and importing this module there carried every sentence of the path into the initial JS of the Panoramica
   and of the Assistente (+1,5 and +1,2 KB gz; doc/guide/velocita.md § Registro dei tetti alzati).
 - **The tile**: `components/dashboard/overview/PrimiPassiTile.tsx` (a `lazyComponent` of the Panoramica),

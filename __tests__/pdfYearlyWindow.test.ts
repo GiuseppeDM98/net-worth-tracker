@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MonthlySnapshot } from '@/types/assets';
 import type { PDFDataContext, SectionSelection } from '@/types/pdf';
 
+const ledger = vi.hoisted(() => ({ expenses: [] as unknown[] }));
+
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/lib/services/assetAllocationService', async (original) => ({
   ...(await original<typeof import('@/lib/services/assetAllocationService')>()),
@@ -16,7 +18,7 @@ vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributi
 vi.mock('@/lib/services/assetTransactionService', () => ({ getAssetTransactions: async () => [] }));
 vi.mock('@/lib/services/expenseService', async (original) => ({
   ...(await original<typeof import('@/lib/services/expenseService')>()),
-  getAllExpenses: async () => [],
+  getAllExpenses: async () => [...ledger.expenses],
   getExpensesByDateRange: async () => [],
 }));
 vi.mock('@/lib/services/performanceYieldsService', () => ({ fetchPerformanceYields: async () => ({}) }));
@@ -71,5 +73,29 @@ describe('the window of the yearly PDF', () => {
   it('the whole history is untouched', async () => {
     const { performance } = await report('total');
     expect(performance?.metrics).toMatchObject({ timePeriod: 'ALL', numberOfMonths: 17, startNetWorth: 10000 });
+  });
+});
+
+describe('two reports in one visit', () => {
+  // The list lived in a module variable until 2026-12-29: the second report missed what was entered after the first.
+  it('reads the expenses again for each report', async () => {
+    const context = { snapshots: [], allSnapshots: [], assets: [], allocationTargets: {}, generatedAt: new Date(2026, 3, 15, 12) } as unknown as PDFDataContext;
+    const sections = { cashflow: true, summary: true } as unknown as SectionSelection;
+    const countOf = async () => (await fetchPDFData('u-1', context, sections, 'total')).summary?.dataCompleteness.expenseCount;
+    expect(await countOf()).toBe(0);
+    ledger.expenses.push({ id: 'e1', type: 'variable', amount: -10, date: new Date(2026, 2, 10, 12), categoryId: 'c', categoryName: 'Ornitorinchi' });
+    expect(await countOf()).toBe(1);
+    ledger.expenses.length = 0;
+  });
+
+  // Three instalments, one paid, one of today, one of years ahead. Invented.
+  it('stops the cashflow at the day of the report', async () => {
+    const row = (id: string, date: Date) => ({ id, type: 'debt', amount: -100, date, categoryId: 'c', categoryName: 'Mutuo Ornitorinco' });
+    ledger.expenses.push(row('a', new Date(2026, 2, 15, 12)), row('b', new Date(2026, 3, 15, 20)), row('c', new Date(2030, 3, 15, 12)));
+    const context = { snapshots: [], allSnapshots: [], assets: [], allocationTargets: {}, generatedAt: new Date(2026, 3, 15, 9) } as unknown as PDFDataContext;
+    const { cashflow, summary } = await fetchPDFData('u-1', context, { cashflow: true, summary: true } as unknown as SectionSelection, 'total');
+    expect(cashflow).toMatchObject({ totalExpenses: 200, numberOfMonthsTracked: 2, scheduledCount: 1 });
+    expect(summary?.dataCompleteness.expenseCount).toBe(2);
+    ledger.expenses.length = 0;
   });
 });

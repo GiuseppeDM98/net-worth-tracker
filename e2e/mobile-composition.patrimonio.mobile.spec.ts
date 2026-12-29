@@ -182,6 +182,8 @@ test.describe('Patrimonio, composed for a phone', () => {
     await expect(notice).toBeVisible({ timeout: 60_000 });
     await expect(stripOf(page)).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Patrimonio' })).toHaveCount(0);
+    // The notice and the tiles land together, once the page's other reads are in.
+    await expect(page.locator('#patrimonio-movimenti')).toBeVisible();
     // «Il resto della pagina» is the grid's first child: there is no THE tile above it.
     const firstChild = await page.evaluate(() => {
       const grid = document.querySelector('#patrimonio-movimenti')!.closest('.grid')!;

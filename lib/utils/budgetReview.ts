@@ -292,4 +292,4 @@ export function buildBudgetReview(input: BudgetReviewInput): BudgetReview {
 
 // The review's calendar lives in a module that imports nothing (2026-12-17), read by the Assistente on every
 // visit; the rule's readers keep importing it from here.
-export { budgetReviewWindow, budgetReviewYear, isBudgetReviewInvited, type BudgetReviewWindow } from '@/lib/utils/budgetReviewWindow';
+export { budgetReviewWindow, budgetReviewYear, isBudgetReviewInvited } from '@/lib/utils/budgetReviewWindow';

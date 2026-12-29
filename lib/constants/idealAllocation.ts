@@ -4,7 +4,7 @@
  *
  * Why a module of its own (2026-11-12): Impostazioni shows the criteria read-only, and reading these
  * from `weightOptimizer.ts` (900 lines) or from `weightOptimizerNarrative.ts` (which pulls the plan's
- * words) put the optimizer in the Settings bundle. Both modules re-export what they used to define.
+ * words) put the optimizer in the Settings bundle.
  */
 import type { IdealAllocationSettings } from '@/types/assets';
 

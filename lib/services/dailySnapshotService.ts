@@ -26,12 +26,6 @@ function toMonth(snap: DocumentSnapshot): DailySnapshotMonth | null {
   return { userId: data.userId, month: data.month, days: data.days ?? {} };
 }
 
-/** The months of `monthKeys` ('YYYY-MM') that exist, in no particular order. */
-export async function getDailySnapshotMonths(userId: string, monthKeys: string[]): Promise<DailySnapshotMonth[]> {
-  const snaps = await Promise.all(monthKeys.map((key) => readMonth(userId, key)));
-  return snaps.map(toMonth).filter((month): month is DailySnapshotMonth => month !== null);
-}
-
 /** One month, or null when it was never written. */
 export async function getDailySnapshotMonth(userId: string, monthKey: string): Promise<DailySnapshotMonth | null> {
   return toMonth(await readMonth(userId, monthKey));

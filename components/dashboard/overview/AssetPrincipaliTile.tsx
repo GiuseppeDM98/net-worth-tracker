@@ -56,7 +56,7 @@ export function AssetPrincipaliTile({ topAssets, assetCount, collapse, asideWhen
                 {cachedFormatCurrencyEUR(asset.totalValue, true)}
               </span>
               <span className="w-[48px] shrink-0 text-right font-mono text-[11px] tabular-nums text-muted-foreground">
-                {formatPercentage(asset.portfolioPercent, 1)}
+                {asset.portfolioPercent !== null ? formatPercentage(asset.portfolioPercent, 1) : asset.totalValue < 0 ? 'debito' : '–'}
               </span>
               <span
                 className={cn(
@@ -73,6 +73,8 @@ export function AssetPrincipaliTile({ topAssets, assetCount, collapse, asideWhen
         </div>
       )}
       <p className="mt-auto border-t border-border pt-3.5 text-[11px] text-muted-foreground">
+        {/* The page's total is net of the debts: whoever divides by it finds another weight. */}
+        {rows.length > 0 && 'Il peso è la quota di ciò che possiedi: debiti esclusi, immobili al netto del mutuo. '}
         {assetCount > rows.length ? `Tutti e ${assetCount} in ` : 'Dettaglio in '}
         <Link href="/dashboard/assets" className="text-foreground underline-offset-2 hover:underline">
           Patrimonio

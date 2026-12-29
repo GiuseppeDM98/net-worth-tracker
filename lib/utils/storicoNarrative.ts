@@ -92,7 +92,7 @@ export function formatPeriodMonthShort(period: PeriodMonth): string {
 }
 
 /** «a ottobre 2022» / «ad agosto 2024» */
-function atPeriodMonth(period: PeriodMonth): string {
+export function atPeriodMonth(period: PeriodMonth): string {
   return `${monthWithPrepositionA(period.month)} ${period.year}`;
 }
 
@@ -654,7 +654,7 @@ export function describeRunningWindowShort(row: Pick<DriverYear, 'baseline' | 'l
 // ─── Valore per strumento ─────────────────────────────────────────────────────
 
 /**
- * «A luglio 2026 il portafoglio valeva 248.900 € su 11 strumenti: +4800 € su giugno, di cui
+ * «A luglio 2026 il portafoglio valeva 248.900 € su 11 voci e 1 debito: +4800 € su giugno, di cui
  * +4930 € dai prezzi e −130 € dalle quantità (acquisti, vendite e versamenti).» The quantity
  * effect is a flow — a deposit on a cash account lands there too — so it is neither coloured nor
  * called a trade.
@@ -662,13 +662,13 @@ export function describeRunningWindowShort(row: Pick<DriverYear, 'baseline' | 'l
 export function describeMonthBreakdown(breakdown: MonthAssetBreakdown | null): Narrative | null {
   if (!breakdown) return null;
   const { month, previous, change } = breakdown;
-  const count = breakdown.instrumentCount;
+  const { entryCount, debtCount } = breakdown;
   const head: Narrative = [
     prose(`${capitalize(monthWithPrepositionA(month.month))} ${month.year} il portafoglio valeva `),
     amount(breakdown.total),
     prose(' su '),
-    figure(String(count)),
-    prose(count === 1 ? ' strumento' : ' strumenti'),
+    ...(entryCount > 0 || debtCount === 0 ? [figure(String(entryCount)), prose(entryCount === 1 ? ' voce' : ' voci')] : []),
+    ...(debtCount > 0 ? [prose(entryCount > 0 ? ' e ' : ''), figure(String(debtCount)), prose(debtCount === 1 ? ' debito' : ' debiti')] : []),
   ];
   if (!previous || !change) return [...head, prose('; è il primo mese con il dettaglio.')];
   const previousLabel = previous.year === month.year ? MONTH_NAMES[previous.month - 1].toLowerCase() : formatPeriodMonth(previous);

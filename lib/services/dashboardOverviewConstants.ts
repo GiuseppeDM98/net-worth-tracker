@@ -75,7 +75,9 @@ export const DASHBOARD_OVERVIEW_SUMMARY_COLLECTION = 'dashboardOverviewSummaries
 // Bumped from 29→30: a split is no market (2026-12-19) — a stored summary would keep the fall it read.
 // Bumped from 30→31: expenseStats.incomeAboveZero (2026-12-27), the total «Entrate per categoria» adds up to — a stored
 // summary would keep printing the month's net over rows that exceed it.
-export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 31;
+// Bumped from 31→32: topAssets weigh on what is owned, null for a debt (2026-12-28) — a stored summary would keep the net
+// worth as the base.
+export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 32;
 // The materialized summary is stale when invalidated, of another source version, computed on an
 // earlier Italian DAY (the payload is the day's: the current/previous month and the month-end
 // projection are read from «today»), or older than this. Every mutation of an input already

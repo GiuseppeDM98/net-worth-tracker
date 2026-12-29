@@ -1,0 +1,43 @@
+
+> net-worth-tracker@0.1.0 perf:budget
+> tsx scripts/perfBudget.mts --dist=.next-perf
+
+[perf:budget] build .next-perf (BUILD_ID of 28/12/2026, 11:26:36)
+
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 23 | 1170.4 | 371.8 | - | 379 | ok
+/ | 21 | 1120.9 | 359.7 | 0 | 366 | ok
+/dashboard | 33 | 1435.7 | 466.7 | 265 | 476 | ok
+/dashboard/allocation | 31 | 1980.3 | 623.7 | 265 | 624 | ok
+/dashboard/allocation/piano | 37 | 2189.8 | 687.4 | 265 | 688 | ok
+/dashboard/analisi | 36 | 2121.7 | 668.6 | 265 | 669 | ok
+/dashboard/assets | 38 | 2089.7 | 663.5 | 265 | 674 | ok
+/dashboard/assets/compravendita | 32 | 1947.4 | 608.2 | 265 | 609 | ok
+/dashboard/assistant | 38 | 2376 | 746.5 | 265 | 758 | ok
+/dashboard/cashflow | 39 | 2272.7 | 719.1 | 265 | 731 | ok
+/dashboard/fire-simulations | 34 | 2017.8 | 636.9 | 265 | 648 | ok
+/dashboard/hall-of-fame | 32 | 1922.1 | 602.9 | 265 | 614 | ok
+/dashboard/history | 34 | 2051.5 | 647.1 | 265 | 660 | ok
+/dashboard/pension | 33 | 1953.4 | 613.7 | 265 | 621 | ok
+/dashboard/performance | 36 | 2126.7 | 670.9 | 265 | 671 | ok
+/dashboard/primi-passi | 30 | 1846.9 | 575.7 | 265 | 576 | ok
+/dashboard/settings | 32 | 1938.7 | 605.9 | 265 | 615 | ok
+/login | 15 | 850 | 266.4 | 328 | 272 | ok
+/register | 14 | 853.2 | 266.9 | 397 | 273 | ok
+
+I 10 chunk iniziali più grandi (gz KB · raw KB · route):
+  3p32hvu7-jetm.js · 160.7 · 543.1 · 14 route
+  2705xwnn2e-cz.js · 70.1 · 224 · tutte
+  0j490zdbld16y.js · 44.1 · 129.8 · /dashboard/performance
+  1f22mxmtkqbgl.js · 43.4 · 156.7 · tutte
+  0ysjlc1p44wla.js · 41.2 · 137.6 · /dashboard/assistant
+  19ulc3z0fs38l.js · 41.2 · 123.2 · 16 route
+  0ln2ofq5wovoo.js · 41 · 118.2 · /dashboard/allocation
+  0ql6gs4m7ncbj.js · 40.3 · 115.9 · /dashboard/cashflow
+  3hparkp39n2y2.js · 40.1 · 117.7 · /dashboard/analisi
+  0cz1d0mv5g_q7.js · 38.7 · 110 · tutte
+
+Copie delle librerie (chunk che le contengono, iniziali e pigri · massimo):
+  recharts · 1 · 1
+
+[perf:budget] verde: 19 voci sotto il tetto.

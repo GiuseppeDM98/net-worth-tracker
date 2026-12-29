@@ -107,22 +107,3 @@ export async function convertToEur(amount: number, fromCurrency: string): Promis
   return convertedAmount;
 }
 
-/**
- * Convert multiple amounts from the same currency to EUR in a single operation
- * More efficient than calling convertToEur() multiple times
- *
- * @param amounts - Array of amounts in source currency
- * @param fromCurrency - Source currency code
- * @returns Array of amounts converted to EUR
- */
-export async function convertMultipleToEur(
-  amounts: number[],
-  fromCurrency: string
-): Promise<number[]> {
-  if (fromCurrency.toUpperCase() === 'EUR') {
-    return amounts;
-  }
-
-  const rate = await getExchangeRateToEur(fromCurrency);
-  return amounts.map(amount => amount * rate);
-}

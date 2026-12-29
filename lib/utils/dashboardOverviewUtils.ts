@@ -21,6 +21,7 @@ import { calculateAssetValue } from '@/lib/services/assetService';
 import { assignmentFraction, goalAssetValueOf } from '@/lib/utils/goalMath';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { costBasisPerUnitEur } from '@/lib/utils/costBasisEur';
+import { computeWeight, sumPositive } from '@/lib/utils/ownedWeight';
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import { PENSION_BAND_KEY } from '@/lib/utils/historyComposition';
 import { attributeSelectedChange } from '@/lib/utils/snapshotAssetBreakdown';
@@ -475,14 +476,15 @@ export const TOP_ASSETS_LIMIT = 15;
  * A property is listed NET of the loans that finance it (owner, 2026-10-17): the house is what it
  * is worth minus its mortgage, `debtNetted` says how much came off so the row can declare it, and
  * the mortgage is no row of its own here (it would count the debt twice). A personal loan — a debt
- * with nothing to net against — keeps its negative value and therefore never reaches the top. The
- * weight is the share of `totalValue`, the NET worth, like every other figure of the page.
- * Until that day the list printed the house gross at 43,6% of a net total.
+ * with nothing to net against — keeps its negative value and stays at the bottom of the list. The
+ * weight is the share of what is owned (owner, 2026-12-28; lib/utils/ownedWeight.ts): the rows above
+ * zero added up, the house at its equity. On the net worth a personal loan could push it over 100%.
+ * Until October 2026 the list printed the house gross on a net total.
  *
  * The return compares EUR with EUR (`costBasisPerUnitEur`), never the native PMC with the EUR value;
  * `null` (not `undefined`: Firestore rejects it) when the asset has no comparable basis.
  */
-export function rankTopAssets(assets: Asset[], totalValue: number): DashboardOverviewTopAsset[] {
+export function rankTopAssets(assets: Asset[]): DashboardOverviewTopAsset[] {
   const debtByFinancedAsset = new Map<string, number>();
   for (const asset of assets) {
     if (!isLoanAsset(asset) || !asset.financedAssetId || !(asset.quantity > 0)) continue;
@@ -492,7 +494,7 @@ export function rankTopAssets(assets: Asset[], totalValue: number): DashboardOve
   }
   const financedIds = new Set(assets.map((asset) => asset.id));
 
-  return assets
+  const rows = assets
     .filter((asset) => asset.quantity > 0)
     // A mortgage whose property is in the list is inside that property's row.
     .filter((asset) => !(isLoanAsset(asset) && asset.financedAssetId && financedIds.has(asset.financedAssetId)))
@@ -512,11 +514,13 @@ export function rankTopAssets(assets: Asset[], totalValue: number): DashboardOve
         assetType: asset.type,
         assetClass: asset.assetClass,
         totalValue: value,
-        portfolioPercent: totalValue > 0 ? (value / totalValue) * 100 : 0,
         returnPercent,
         ...(debtNetted ? { debtNetted } : {}),
       };
-    })
+    });
+  const owned = sumPositive(rows.map((row) => row.totalValue));
+  return rows
     .sort((a, b) => b.totalValue - a.totalValue)
-    .slice(0, TOP_ASSETS_LIMIT);
+    .slice(0, TOP_ASSETS_LIMIT)
+    .map((row) => ({ ...row, portfolioPercent: computeWeight(row.totalValue, owned) }));
 }

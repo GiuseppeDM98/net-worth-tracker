@@ -3,7 +3,7 @@ import type { PrimiPassi, PrimoPassoId } from '@/lib/utils/primiPassi';
 /**
  * The words of the Panoramica's «Primi passi» that the page's static code reads: the row's eyebrow, the
  * failed write's toast and the closed row's aside. A module of their own because `primiPassiNarrative.ts`,
- * which re-exports them, carries every sentence of the path: imported by `overviewSummary.ts` it entered the
+ * which re-exports the eyebrow and the aside, carries every sentence of the path: imported by `overviewSummary.ts` it entered the
  * initial JS of the Panoramica and of the Assistente whole (2026-12-15, doc/guide/velocita.md).
  */
 

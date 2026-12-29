@@ -22,7 +22,7 @@ vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi
 const layout = vi.hoisted(() => ({ compact: false }));
 vi.mock('@/lib/hooks/useCompactLayout', () => ({ useCompactLayout: () => layout.compact }));
 const archive = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: archive.read, getDailySnapshotMonths: vi.fn(async () => []) }));
+vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: archive.read }));
 vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributions: vi.fn(async () => []) }));
 const navigation = vi.hoisted(() => ({ search: '', replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -87,11 +87,11 @@ function query(data: MonthlySnapshot[]): UseQueryResult<MonthlySnapshot[]> {
   return { data, isLoading: false, isError: false, refetch: vi.fn() } as unknown as UseQueryResult<MonthlySnapshot[]>;
 }
 
-function renderTab(today: { year: number; month: number }) {
+function renderTab(today: { year: number; month: number }, snapshotsQuery = query(year2026())) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = (
     <QueryClientProvider client={client}>
-      <AndamentoTab assets={[alfa, fondo]} snapshotsQuery={query(year2026())} trades={[]} performance={{}} today={today} ownerId="owner-1" />
+      <AndamentoTab assets={[alfa, fondo]} snapshotsQuery={snapshotsQuery} trades={[]} performance={{}} today={today} ownerId="owner-1" />
     </QueryClientProvider>
   );
   return { ...render(view), rerenderTab: () => render(view) };
@@ -275,6 +275,15 @@ describe('the daily window', () => {
 });
 
 describe('a past year reads nothing', () => {
+  it('the service is not called while the snapshots load, whatever year the URL names', async () => {
+    setClock('2026-03-12');
+    navigation.search = 'tab=andamento&anno=2025';
+    const loading = { ...query([]), data: undefined, isLoading: true } as unknown as UseQueryResult<MonthlySnapshot[]>;
+    renderTab({ year: 2026, month: 3 }, loading);
+    await Promise.resolve();
+    expect(archive.read).not.toHaveBeenCalled();
+  });
+
   it('the service is never called on 2025', async () => {
     setClock('2026-03-25');
     navigation.search = 'anno=2025';

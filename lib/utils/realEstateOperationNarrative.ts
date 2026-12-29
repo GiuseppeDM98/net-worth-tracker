@@ -9,9 +9,8 @@
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { describeWriteError } from '@/lib/utils/dialogNarrative';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
-import { REAL_ESTATE_COST_LABELS, type RealEstateCostKind, type RealEstateOperationAnswers, type RealEstateOperationScreen } from '@/types/realEstateOperation';
+import { REAL_ESTATE_COST_LABELS, type RealEstateOperationAnswers, type RealEstateOperationScreen } from '@/types/realEstateOperation';
 import {
-  COST_NOTE,
   dateOfIso,
   figuresOf,
   instalmentOf,
@@ -434,18 +433,6 @@ export function describePartialFailure(stop: { done: number; total: number; fail
     : 'Rifare il percorso da capo potrebbe registrare le stesse voci due volte.';
   const where = isOnPage ? '' : ' del conto su cui stavi registrando';
   return `Mi sono fermato al passo ${done + 1} di ${total} («${failedStep}»)${around}. ${cause} Controlla in Patrimonio e nel Cashflow${where} se questo passo ha lasciato qualcosa, poi completa da lì ciò che manca. ${advice}`;
-}
-
-/** The note of a cost row, for the costs screen: what the row will say. */
-export function costNote(kind: RealEstateCostKind, propertyName: string): string {
-  return `${COST_NOTE[kind]} · ${propertyName}`;
-}
-
-/** Whether the sale's property is financed: the estinzione screen's opening count. */
-export function describeLoansToPayOff(propertyId: string, context: RealEstatePlanContext): string {
-  const loans = loansFinancing(propertyId, context.assets);
-  if (loans.length === 0) return 'Nessun prestito finanzia questa casa.';
-  return loans.map((loan) => `${loan.name}: ${eur(loan.quantity)} di debito`).join(' · ');
 }
 
 /** The mortgage's last instalment month, for the polizze screen's default. */

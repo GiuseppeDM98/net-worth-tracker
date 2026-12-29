@@ -10,7 +10,7 @@
  */
 import { SegmentedPill } from '@/components/ui/segmented-pill';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
-import type { AndamentoCell, AndamentoMeasure, ClassCell } from '@/lib/utils/andamentoMatrix';
+import type { AndamentoCell, AndamentoMeasure } from '@/lib/utils/andamentoMatrix';
 import { formatDayMonth, type DayTrades, type LineGrain, type LineUnit, type SeriesPoint } from '@/lib/utils/andamentoDaily';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -131,17 +131,6 @@ export function buildAndamentoLinePoints(cells: readonly AndamentoCell[], measur
       iso: lastDayIso(cell.year, cell.month),
     };
   });
-}
-
-/** A class's monthly points: its weight or its value, no trades. */
-export function buildClassLinePoints(cells: readonly ClassCell[], measure: 'weight' | 'value', history: boolean): LinePoint[] {
-  return cells.map((cell) => ({
-    month: columnLabel(cell, history),
-    point: measure === 'weight' ? cell.weight : cell.value,
-    trades: null,
-    mark: null,
-    iso: lastDayIso(cell.year, cell.month),
-  }));
 }
 
 /**

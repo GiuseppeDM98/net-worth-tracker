@@ -310,8 +310,6 @@ export const OBJECTIVES_CLASS_TARGETS_READING = 'Il criterio «Classi» porta i 
 export const OBJECTIVES_CLASS_TARGETS_EMPTY = 'Nessun target di classe: il criterio «Classi» non ha nulla da inseguire finché non ne scrivi uno.';
 export const OBJECTIVES_CLASS_TARGETS_LINK = 'Modifica in Impostazioni';
 export const OBJECTIVES_CLASS_TARGETS_HREF = '/dashboard/settings?tab=allocazione';
-export { OBJECTIVES_LINK_FROM_SETTINGS, OBJECTIVES_SETTINGS_EYEBROW } from '@/lib/constants/idealAllocation';
-
 // ---------------------------------------------------------------------------
 // The model portfolio — `PortafoglioModelloTile` and its dialogs
 // ---------------------------------------------------------------------------

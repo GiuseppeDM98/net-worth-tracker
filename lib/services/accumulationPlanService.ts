@@ -68,9 +68,6 @@ import type {
 } from '@/types/accumulationPlan';
 import type { Asset, AssetAllocationTarget } from '@/types/assets';
 
-export { ACCUMULATION_PLANS_COLLECTION } from '@/lib/utils/accumulationPlanDoc';
-export { getAccumulationPlans } from '@/lib/services/accumulationPlanRead';
-
 // ---------------------------------------------------------------------------
 // Money in cents
 // ---------------------------------------------------------------------------

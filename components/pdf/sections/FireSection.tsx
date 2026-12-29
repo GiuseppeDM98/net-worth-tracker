@@ -64,10 +64,12 @@ export function FireSection({ data, reportScope }: FireSectionProps) {
     },
   ];
 
+  // «A traguardo raggiunto»: the three on the FIRE number, never on today's portfolio.
+  const annualAllowance = data.fireNumber * (data.safeWithdrawalRate / 100);
   const allowance: PDFMetric[] = [
-    { label: 'Annuale', value: euro(data.fireNumber * (data.safeWithdrawalRate / 100)) },
-    { label: 'Mensile', value: euro(data.monthlyAllowance) },
-    { label: 'Giornaliera', value: euro(data.dailyAllowance) },
+    { label: 'Annuale', value: euro(annualAllowance) },
+    { label: 'Mensile', value: euro(annualAllowance / 12) },
+    { label: 'Giornaliera', value: euro(annualAllowance / 365) },
   ];
 
   // Only meaningful once there is a portfolio to withdraw from, and worth flagging only when it

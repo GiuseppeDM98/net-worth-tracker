@@ -52,7 +52,7 @@ function chipOf(asset: Asset, tradedAssetIds: ReadonlySet<string> | null): strin
     <QueryClientProvider client={new QueryClient()}>
       <StrumentiTile
         assets={[asset]}
-        totalValue={1000}
+        ownedValue={1000}
         performance={{}}
         unitPriceSeries={{}}
         chartColors={['#000']}
@@ -124,7 +124,7 @@ function renderTile(assets: Asset[], overrides: Partial<React.ComponentProps<typ
       <RowActionsHold held={rereading}>
       <StrumentiTile
         assets={assets}
-        totalValue={1000}
+        ownedValue={1000}
         performance={{}}
         unitPriceSeries={{}}
         chartColors={['#000']}
@@ -313,5 +313,74 @@ describe('STRUMENTI — no link to «Andamento»', () => {
     expect(panel).not.toBeNull();
     expect(within(panel as HTMLElement).queryByRole('button', { name: 'Andamento' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/Andamento/);
+  });
+});
+
+describe('a loan among the instruments (owner, 2026-12-28)', () => {
+  beforeEach(() => {
+    cleanup();
+    layout.compact = false;
+  });
+
+  // Invented: a house of 200.000 with a mortgage of 150.000, a fund of 100.000; what is owned is 300.000.
+  const house = etf({ id: 'casa', ticker: '', name: 'Casa Ornitorinco', type: 'realestate', assetClass: 'realestate', quantity: 200000, currentPrice: 1 });
+  const mortgage = etf({ id: 'mutuo', ticker: '', name: 'Mutuo Ornitorinco', type: 'loan', assetClass: 'realestate', quantity: 150000, currentPrice: 1, financedAssetId: 'casa' });
+  const fund = etf({ id: 'fondo', name: 'ETF Fenicottero', quantity: 1000 });
+
+  it('reads «debito» in place of a weight, and the others weigh on what is owned', () => {
+    renderTile([house, mortgage, fund], { ownedValue: 300000 });
+    const cells = (name: string) => within(screen.getAllByRole('row').find((row) => row.textContent?.includes(name) && !row.textContent.includes('mutuo su'))!).getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells('Casa Ornitorinco')).toContain('66,67%');
+    expect(cells('ETF Fenicottero')).toContain('33,33%');
+    const loanRow = screen.getAllByRole('row').find((row) => row.textContent?.includes('Mutuo Ornitorinco'))!;
+    expect(within(loanRow).getByText('debito')).toBeTruthy();
+    expect(loanRow.textContent).not.toContain('%');
+  });
+
+  it('reads «debito» on the phone row too', () => {
+    layout.compact = true;
+    const { container } = renderTile([mortgage], { ownedValue: 300000 });
+    const trigger = container.querySelector<HTMLElement>('[aria-controls="asset-row-mutuo"]')!;
+    fireEvent.click(trigger);
+    expect(container.textContent).toMatch(/Pesodebito/);
+  });
+
+  it('grouped by class, weighs the rows above zero and counts the loan apart', () => {
+    window.localStorage.clear();
+    renderTile([house, mortgage, fund], { ownedValue: 300000 });
+    fireEvent.click(screen.getByRole('button', { name: /Raggruppa per classe/ }));
+    const header = screen.getAllByRole('button').find((button) => button.textContent?.includes('1 strumento e 1 prestito'))!;
+    expect(header.textContent).toContain('66,7%');
+    window.localStorage.clear();
+  });
+
+  it('keeps the legend of the tinted rows with no hand-priced instrument', () => {
+    const { container } = renderTile([mortgage, fund], { ownedValue: 100000 });
+    expect(container.textContent).toContain('Righe evidenziate: prezzo inserito a mano.');
+    expect(container.textContent).toContain('Il peso è la quota di ciò che possiedi, conti compresi e debiti esclusi.');
+  });
+
+  it('drops the legend and the note on the weight with no row to explain', () => {
+    const { container } = renderTile([fund], { ownedValue: 100000 });
+    expect(container.textContent).not.toContain('Righe evidenziate');
+    expect(container.textContent).not.toContain('Il peso è la quota');
+    cleanup();
+    // A sold-out position in the closed group draws no row, so it asks for no legend.
+    const sold = etf({ id: 'polizza', name: 'Polizza Tapiro', autoUpdatePrice: false });
+    const archived = renderTile([sold, fund], { ownedValue: 100000, ledgerFootprints: new Map([['polizza', { operations: 2, ownOperations: 2, lastSale: null }]]) });
+    expect(archived.container.textContent).not.toContain('Righe evidenziate');
+  });
+
+  it('grouped by class, still counts a repaid loan alone in its group', () => {
+    window.localStorage.clear();
+    renderTile([{ ...mortgage, quantity: 0, assetClass: 'cash' }, fund], { ownedValue: 100000 });
+    fireEvent.click(screen.getByRole('button', { name: /Raggruppa per classe/ }));
+    expect(screen.getAllByRole('button').some((button) => button.textContent?.includes('1 prestito'))).toBe(true);
+    window.localStorage.clear();
+  });
+
+  it('is counted apart from the instruments in the reading', () => {
+    const { container } = renderTile([house, mortgage, fund], { ownedValue: 300000 });
+    expect(container.textContent).toContain('2 strumenti e 1 prestito');
   });
 });

@@ -3,8 +3,8 @@
  *
  * Extracted from `goalService.ts` so the server can reuse it: that module imports the
  * client Firestore SDK (`doc`/`getDoc`/`setDoc` + `db`) at top level, which makes it
- * off-limits to server-only code. Nothing here touches Firestore, so `goalService.ts`
- * re-exports these functions verbatim and no client call site changed.
+ * off-limits to server-only code. Nothing here touches Firestore; `goalService.ts`
+ * re-exports `calculateGoalProgress` for its client call sites.
  *
  * `calculateAssetValue` is imported directly rather than injected as a `valueOf`
  * parameter. That is the second sanctioned route for a pure module (AGENTS.md →

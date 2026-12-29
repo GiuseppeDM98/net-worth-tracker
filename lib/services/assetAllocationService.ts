@@ -4,7 +4,6 @@ import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOver
 import { Asset, AssetClass, AssetAllocationTarget, AssetAllocationSettings, IdealAllocationSettings, AllocationResult, AllocationData, SpecificAssetAllocation } from '@/types/assets';
 import { calculateAssetValue, calculateTotalValue } from './assetService';
 import { expandAssetExposure } from '@/lib/utils/assetExposureUtils';
-import { calculateFormulaEquityPercentage } from '@/lib/utils/equityBondsAutoTargets';
 import { partitionByAllocationRole, ASSET_CLASS_SEQUENCE, NO_SUBCATEGORY_LABEL } from '@/lib/utils/allocationUtils';
 import { matchesSpecificAsset } from '@/lib/utils/instrumentCodes';
 
@@ -180,16 +179,6 @@ export async function getSettings(
     console.error('Error getting allocation settings:', error);
     throw new Error('Failed to fetch allocation settings');
   }
-}
-
-/**
- * Get allocation targets for a user (legacy function for backward compatibility)
- */
-export async function getTargets(
-  userId: string
-): Promise<AssetAllocationTarget | null> {
-  const settings = await getSettings(userId);
-  return settings ? settings.targets : null;
 }
 
 /**
@@ -1122,18 +1111,6 @@ export function compareAllocations(
   const investable = [...tradable, ...frozen];
   const snapshot = calculateCurrentAllocationSnapshot(investable, ALL_ASSET_CLASSES);
   return toLegacyAllocationResult(snapshot, targets, investable);
-}
-
-/**
- * Calculate equity percentage based on age and risk-free rate
- * Formula: 125 - age - (riskFreeRate * 5) — the pure rule lives in
- * `lib/utils/equityBondsAutoTargets.ts`, where the settings draft settles the pair (2026-10-08).
- */
-export function calculateEquityPercentage(
-  userAge: number,
-  riskFreeRate: number
-): number {
-  return calculateFormulaEquityPercentage(userAge, riskFreeRate);
 }
 
 /**

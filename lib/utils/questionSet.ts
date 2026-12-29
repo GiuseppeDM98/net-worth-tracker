@@ -48,7 +48,6 @@ export const questionAnswerSchema = z.object({
   ]),
 });
 
-export type QuestionOption = z.infer<typeof questionOptionSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type QuestionAnswerValue = string | string[] | { other: string } | { entity: string } | typeof QUESTION_DECLINE_VALUE;
 export type QuestionAnswer = { questionId: string; value: QuestionAnswerValue };

@@ -33,6 +33,12 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **An additive reading with its own fallback is not part of the page's gate** (2026-11-30): the daily archive on the
   hero's «3M» and in Rendimenti's «Sui giorni» — pending or failed, the surface shows what it showed before (the monthly
   line, the monthly tile), never a skeleton or an error state for the page.
+- **A page may load in two stages: the answer, then the grid whole** (2026-12-28, Patrimonio, `lib/utils/patrimonioStages.ts`):
+  the verdict as soon as ITS reads are in, `TileGridSkeleton verdict={false}` under it until the tiles' are — never a state
+  per tile. Three rules: the stage is ONE pure function of the loading flags, and a read it leaves out is named there with its
+  reason (Patrimonio's trades: the tile says it is reading them); the verdict is the same node in both stages
+  and nothing in it moves (what arrives with the tiles keeps its room, `invisible`); a control live in the first stage is
+  not taken back in the second. Worth it only with a measure (doc/guide/velocita.md).
 - **A wait that holds only the NEXT step is said on its control, not by a skeleton** (2026-12-27): Compravendita opens
   without the expenses and «Avanti» on the house screen reads «Leggo i movimenti…», disabled, with its sentence in the
   status line; a screen that cannot be drawn without them keeps the path's skeleton (doc/guide/compravendita.md).

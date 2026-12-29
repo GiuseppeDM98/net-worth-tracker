@@ -11,8 +11,6 @@
  */
 
 import type { Asset, AssetAllocationSettings } from '@/types/assets';
-import type { CostCenter } from '@/types/costCenters';
-import type { ExpenseCategory } from '@/types/expenses';
 import {
   REAL_ESTATE_OPERATION_SCREENS,
   realEstateDefaultsByKind,
@@ -278,16 +276,6 @@ export function costKindsOf(answers: RealEstateOperationAnswers): RealEstateCost
 /** The properties the property screen offers: every movable one on a sale, those still being bought on a purchase. */
 export function propertyChoices(answers: RealEstateOperationAnswers, assets: readonly Asset[]): Asset[] {
   return propertiesOf(assets).filter((asset) => (answers.kind === 'sale' ? asset.quantity > 0 : true));
-}
-
-/** The centres a run may book in: the open ones. */
-export function openCostCenters(centers: readonly CostCenter[]): CostCenter[] {
-  return centers.filter((center) => !center.archivedAt);
-}
-
-/** The categories a kind may land in, for its picker. */
-export function categoriesFor(allowed: readonly string[], categories: readonly ExpenseCategory[]): ExpenseCategory[] {
-  return categories.filter((category) => allowed.includes(category.type)).sort((a, b) => a.name.localeCompare(b.name, 'it'));
 }
 
 // ─── localStorage draft ───────────────────────────────────────────────────────

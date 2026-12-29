@@ -101,7 +101,7 @@ export function usesStartingTargets(targets: AssetAllocationTarget | null | unde
 // ─── The Panoramica's tile ───────────────────────────────────────────────────
 
 // The row's eyebrow, the toast and the aside live in primiPassiRow.ts: the Panoramica's static code reads them.
-export { PRIMI_PASSI_EYEBROW, PRIMI_PASSI_HIDE_FAILED, describePrimiPassiAside } from '@/lib/utils/primiPassiRow';
+export { PRIMI_PASSI_EYEBROW, describePrimiPassiAside } from '@/lib/utils/primiPassiRow';
 export const PRIMI_PASSI_HIDE = 'Nascondi';
 
 function missingName(step: PrimoPasso): string {

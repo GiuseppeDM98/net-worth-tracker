@@ -39,7 +39,7 @@ vi.mock('@/components/ui/select', () => ({
   SelectContent: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: vi.fn(async () => null), getDailySnapshotMonths: vi.fn(async () => []) }));
+vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: vi.fn(async () => null) }));
 vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributions: vi.fn(async () => []) }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

@@ -16,19 +16,15 @@ import { invalidateDashboardOverviewSummary } from './dashboardOverviewInvalidat
 // functions for goal progress, allocation analysis, and validation.
 // Data is stored as a single Firestore document per user.
 //
-// The math the server also needs — calculateGoalProgress and
-// deriveTargetAllocationFromGoals — lives in lib/utils/goalMath.ts and is
-// re-exported here: this module imports the client Firestore SDK at top level,
+// The math the server also needs lives in lib/utils/goalMath.ts;
+// calculateGoalProgress is re-exported here. This module imports the client Firestore SDK at top level,
 // so server-only code can never import it (doc/guide/panoramica.md § Panoramica and Dashboard
-// Data Isolation). Client call sites keep importing them from here.
+// Data Isolation). Some client call sites import it from here.
 //
 // A quota is a percent OR a number of units of its asset (2026-10-17, lib/utils/assetSlice.ts):
 // every helper below reads it through `assignmentFraction`, so the two forms are one arithmetic.
 
-export {
-  calculateGoalProgress,
-  deriveTargetAllocationFromGoals,
-} from '@/lib/utils/goalMath';
+export { calculateGoalProgress } from '@/lib/utils/goalMath';
 
 const GOALS_COLLECTION = 'goalBasedInvesting';
 

@@ -22,7 +22,6 @@ export const REVIEW_RISE_MIN_EUR = 20;
 export const REVIEW_RISE_MIN_SHARE = 0.15;
 /** A subcategory «repeats» from this many rows in the month. */
 export const REVIEW_FREQUENT_ROWS = 4;
-export const REVIEW_CUTS_MIN = 3;
 export const REVIEW_CUTS_MAX = 5;
 /** A single row of the month may be a cut on its own from this amount; under it a one-off is never a cut,
  *  not even bundled with rows of another kind (owner, 2026-11-29). A rule of the prompt: a cut names a

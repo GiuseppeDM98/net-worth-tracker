@@ -138,7 +138,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `settledTotalEur` and `withheldTaxEur` (a said tax the estimate never overwrites), applied at the create reset; the
   form takes `returnFocusTo`. `AssetDialog` takes `createPrefill` (name, ticker, ISIN, currency) beside
   `initialType`. `invalidateTradeCaches` is exported for the card. The ledger meta is read alone
-  (`lib/services/assetLedgerMetaService.ts`, `lib/hooks/useAssetLedgerMeta.ts`, both re-exported where they were): the
+  (`lib/services/assetLedgerMetaService.ts`, `lib/hooks/useAssetLedgerMeta.ts`): the
   Assistente's first load reads it without the replay. It is CREATED (`migrateAssetLedger`, once, when it reads `null`)
   by `lib/hooks/useEnsureAssetLedger.ts`, from Patrimonio and from the first steps' path (2026-12-15,
   doc/guide/primi-passi.md): a ledger instrument created before the meta exists takes the classic create, with no row.

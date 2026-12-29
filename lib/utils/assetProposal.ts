@@ -8,9 +8,6 @@ import type { Asset, AssetFormData, FamilyMember } from '@/types/assets';
 import { foldName } from '@/lib/utils/assistantExpenseQueries';
 import { isCalendarDate } from '@/lib/utils/expenseProposal';
 
-// The block's constants live in a light module the first load reads (as the trade card's do).
-export { ASSET_PROPOSAL_LANGUAGE, ASSET_PROPOSALS_MAX_PER_MESSAGE } from '@/lib/utils/assetProposalBlock';
-
 const mortgageSchema = z.object({
   name: z.string().trim().min(1).max(80),
   residualDebt: z.number().positive().max(1_000_000_000),

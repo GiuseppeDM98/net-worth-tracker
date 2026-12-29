@@ -98,7 +98,7 @@ function observeStage(stage: HTMLDivElement): () => void {
   };
 }
 
-/** The callback ref of a page's stage (`STAGE_CLASS`): a page mounts it once its data is read, and the observer follows the node. */
+/** The callback ref of a page's stage (`STAGE_CLASS`): a page mounts it with its verdict, and the observer follows the nodes, THE tile's cell too when it lands later (Patrimonio). */
 export function useTabletStage(): (node: HTMLDivElement | null) => void {
   const cleanup = useRef<(() => void) | null>(null);
   const stageRef = useCallback((node: HTMLDivElement | null) => {

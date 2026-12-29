@@ -79,8 +79,6 @@ export const goalProposalSchema = z.object({
 });
 
 export type GoalProposal = z.infer<typeof goalProposalSchema>;
-export type GoalProposalAssignment = z.infer<typeof goalProposalAssignmentSchema>;
-
 /**
  * A quota as the route writes it — resolved to an asset id by the card, which holds the assets;
  * the server never guesses a name. Percent of the asset, the only form a proposal carries.
