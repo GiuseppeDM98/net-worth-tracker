@@ -149,6 +149,8 @@ export function sumSelectedValues(
  *     included (`quantity: 0, totalValue: 0`), and read as "present" its unit value is 0: a
  *     15.000 € sale became a −15.000 € PRICE effect (seen live). A sale to zero
  *     is a full close, all quantity, and so is the rebuy that starts from that row.
+ *   - A NEGATIVE quantity is held: a cash account overdrawn (a credit card) is a row of the total like
+ *     the others. Left out, the month's change missed what the card moved (2026-12-29).
  *
  * @param previousByAsset - The earlier month's asset breakdown
  * @param currentByAsset - The later month's asset breakdown
@@ -160,7 +162,7 @@ export function attributeSelectedChange(
   currentByAsset: SnapshotAsset[],
   selectedIds: Set<string>
 ): ChangeAttribution {
-  const held = (rows: SnapshotAsset[]) => rows.filter((a) => selectedIds.has(a.assetId) && a.quantity > 0);
+  const held = (rows: SnapshotAsset[]) => rows.filter((a) => selectedIds.has(a.assetId) && a.quantity !== 0);
   const previousById = new Map(held(previousByAsset).map((a) => [a.assetId, a]));
   const currentById = new Map(held(currentByAsset).map((a) => [a.assetId, a]));
 

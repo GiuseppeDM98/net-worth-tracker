@@ -35,13 +35,13 @@ import { describeImport } from '@/lib/utils/settingsNarrative';
 import { useQueryClient } from '@tanstack/react-query';
 import { categoriesQueryOptions } from '@/lib/hooks/useExpenses';
 import { buildImportPlan, parseImportCsv, buildTemplateCsv } from '@/lib/utils/expenseImport';
-import { commitImportPlan, deleteExpensesByImportBatch } from '@/lib/services/expenseImportService';
+import { commitImportPlan, deleteExpensesByImportBatch, ImportInterruptedError } from '@/lib/services/expenseImportService';
 import { ImportPlan } from '@/types/expenseImport';
 
 type Phase = 'idle' | 'preview' | 'committing' | 'done';
 
 interface ExpenseImportSectionProps {
-  /** Called after a successful commit or undo, so the parent can refresh categories/expenses. */
+  /** Called after every commit or undo, failed ones too (one batch may have gone through): the parent rereads the lists. */
   onImported?: () => void;
 }
 
@@ -71,7 +71,7 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
   const [phase, setPhase] = useState<Phase>('idle');
   const [fileName, setFileName] = useState<string>('');
   const [plan, setPlan] = useState<ImportPlan | null>(null);
-  const [lastBatch, setLastBatch] = useState<{ importBatchId: string; created: number } | null>(null);
+  const [lastBatch, setLastBatch] = useState<{ importBatchId: string; created: number; interrupted?: boolean } | null>(null);
   const [undoing, setUndoing] = useState(false);
 
   const reset = () => {
@@ -129,8 +129,16 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
       if (onImported) onImported();
     } catch (err) {
       console.error('Import commit error:', err);
-      toast.error("Errore durante l'importazione.");
-      setPhase('preview');
+      // The plan names categories this attempt may have created already: a retry starts again from the file.
+      if (err instanceof ImportInterruptedError) {
+        setLastBatch({ ...err.batch, interrupted: true });
+        setPhase('done');
+        toast.error('Importazione interrotta: alcune transazioni sono rimaste scritte.');
+      } else {
+        reset();
+        toast.error('Importazione non riuscita: nessuna transazione è stata scritta. Ricarica il file per riprovare.');
+      }
+      if (onImported) onImported();
     }
   };
 
@@ -145,6 +153,8 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
     } catch (err) {
       console.error('Undo import error:', err);
       toast.error("Errore durante l'annullamento.");
+      // One batch of several may have gone through: the lists on screen are reread.
+      if (onImported) onImported();
     }
     // After the try/catch rather than in a `finally`: keeps the section compilable by the React Compiler.
     setUndoing(false);
@@ -160,7 +170,7 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
           newCategoriesCount: plan.summary.newCategoriesCount,
         })
       : phase === 'done' && lastBatch
-        ? describeImport({ phase: 'done', created: lastBatch.created })
+        ? describeImport(lastBatch.interrupted ? { phase: 'interrupted' } : { phase: 'done', created: lastBatch.created })
         : describeImport({ phase: 'idle' });
 
   return (
@@ -307,8 +317,12 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
       {phase === 'done' && lastBatch && (
         <>
           <div className="mt-3.5 flex items-center gap-2 text-[13px]">
-            <CheckCircle2 className="h-5 w-5 text-positive" aria-hidden="true" />
-            <span className="font-medium">Importate {lastBatch.created} transazioni.</span>
+            {lastBatch.interrupted ? (
+              <AlertTriangle className="h-5 w-5 text-warning-foreground" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 text-positive" aria-hidden="true" />
+            )}
+            <span className="font-medium">{lastBatch.interrupted ? 'Importazione interrotta.' : `Importate ${lastBatch.created} transazioni.`}</span>
           </div>
           <div className="mt-auto flex flex-col gap-3 border-t border-border pt-3.5 sm:flex-row">
             <Button
@@ -320,9 +334,12 @@ export default function ExpenseImportSection({ onImported }: ExpenseImportSectio
               {undoing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Undo2 className="mr-2 h-4 w-4" />}
               Annulla import
             </Button>
-            <Button variant="ghost" onClick={reset} className="w-full sm:w-auto">
-              Importa un altro file
-            </Button>
+            {/* Another file would drop the batch id, and with it the only way to take these rows back. */}
+            {!lastBatch.interrupted && (
+              <Button variant="ghost" onClick={reset} className="w-full sm:w-auto">
+                Importa un altro file
+              </Button>
+            )}
           </div>
         </>
       )}

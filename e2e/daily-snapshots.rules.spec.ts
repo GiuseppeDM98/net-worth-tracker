@@ -139,6 +139,7 @@ test.describe('the daily archive — the write', () => {
     await adminDelete('assets/daily-e2e-etf');
     await adminDelete(`monthly-snapshots/${account.uid}-${year}-${month}`);
     await adminDelete(`dashboardOverviewSummaries/${account.uid}`);
+    await adminDelete(`storicoSummaries/${account.uid}`);
     const months = await adminRead(`dailySnapshots/${account.uid}/months`);
     for (const doc of (months.body.documents as { name: string }[] | undefined) ?? []) {
       await adminDelete(`dailySnapshots/${account.uid}/months/${doc.name.split('/').pop()}`);

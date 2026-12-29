@@ -68,24 +68,27 @@ export async function migratePropertyDebtsToLoans(ownerId: string, assets: Asset
   const linkedRows = await linkedRowsOf(ownerId, properties.map((property) => property.id));
   const steps = planLoanMigration(current, linkedRows);
 
-  for (const step of steps) {
-    const loanId = await createAsset(ownerId, step.loan);
-    for (let start = 0; start < step.rowIds.length; start += ROWS_PER_BATCH) {
-      const batch = writeBatch(db);
-      for (const rowId of step.rowIds.slice(start, start + ROWS_PER_BATCH)) {
-        batch.update(doc(db, EXPENSES_COLLECTION, rowId), { debtAssetId: loanId, updatedAt: new Date() });
+  try {
+    for (const step of steps) {
+      const loanId = await createAsset(ownerId, step.loan);
+      for (let start = 0; start < step.rowIds.length; start += ROWS_PER_BATCH) {
+        const batch = writeBatch(db);
+        for (const rowId of step.rowIds.slice(start, start + ROWS_PER_BATCH)) {
+          batch.update(doc(db, EXPENSES_COLLECTION, rowId), { debtAssetId: loanId, updatedAt: new Date() });
+        }
+        await batch.commit();
       }
-      await batch.commit();
+      const property = writeBatch(db);
+      property.update(doc(db, ASSETS_COLLECTION, step.propertyId), {
+        outstandingDebt: deleteField(),
+        debtInterestRate: deleteField(),
+        updatedAt: new Date(),
+      });
+      await property.commit();
     }
-    const property = writeBatch(db);
-    property.update(doc(db, ASSETS_COLLECTION, step.propertyId), {
-      outstandingDebt: deleteField(),
-      debtInterestRate: deleteField(),
-      updatedAt: new Date(),
-    });
-    await property.commit();
+  } finally {
+    // Also when a later house fails: the ones before it are already in the pages' figures.
+    await invalidateDashboardOverviewSummary(ownerId, 'loan_migration');
   }
-
-  await invalidateDashboardOverviewSummary(ownerId, 'loan_migration');
   return { migrated: steps.length };
 }

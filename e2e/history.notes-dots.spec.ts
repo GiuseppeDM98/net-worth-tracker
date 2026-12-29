@@ -11,6 +11,7 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { atRest } from './atRest';
 import { PROJECT_ID, pointAdminAtEmulator } from './emulator';
+import { dropStoricoSummary } from './storicoSummary';
 
 pointAdminAtEmulator();
 
@@ -35,6 +36,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await Promise.all((await latestTwo()).map((doc) => doc.ref.update({ note: FieldValue.delete() })));
+  await dropStoricoSummary('test-user-1');
 });
 
 test('every noted month has its marker and its note in the tooltip, and without notes there is none', async ({ page }) => {

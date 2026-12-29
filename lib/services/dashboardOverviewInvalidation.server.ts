@@ -1,30 +1,16 @@
-import { adminDb } from '@/lib/firebase/admin';
-import {
-  DASHBOARD_OVERVIEW_SOURCE_VERSION,
-  DASHBOARD_OVERVIEW_SUMMARY_COLLECTION,
-} from '@/lib/services/dashboardOverviewConstants';
+import { markPageSummariesStale } from '@/lib/server/materializedSummary';
+import { PAGE_SUMMARY_KINDS } from '@/lib/services/pageSummaryKinds';
 
 /**
- * Server-side counterpart for overview summary invalidation.
+ * Server-side counterpart of the client's invalidation helper, which reaches it through the route.
  *
- * Routes that use the Admin SDK bypass Firestore security rules, so they must mark
- * the materialized summary stale explicitly when they change overview-relevant data.
+ * Marks EVERY page summary of the owner stale, not the overview's alone: a writer never chooses which
+ * page it touches, and the cost is a recompute that was not strictly needed. Routes that use the Admin
+ * SDK bypass Firestore security rules, so they call it explicitly when they change data a summary reads.
  */
 export async function invalidateDashboardOverviewSummaryServer(
   userId: string,
   reason: string
 ): Promise<void> {
-  try {
-    await adminDb.collection(DASHBOARD_OVERVIEW_SUMMARY_COLLECTION).doc(userId).set(
-      {
-        userId,
-        sourceVersion: DASHBOARD_OVERVIEW_SOURCE_VERSION,
-        invalidatedAt: new Date(),
-        lastInvalidationReason: reason,
-      },
-      { merge: true }
-    );
-  } catch (error) {
-    console.warn('[dashboardOverviewInvalidationServer] Failed to mark summary stale:', error);
-  }
+  await markPageSummariesStale(PAGE_SUMMARY_KINDS, userId, reason);
 }

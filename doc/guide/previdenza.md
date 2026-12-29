@@ -57,7 +57,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   deferred salary → denominator, never numerator; the IRPEF saving stays in its own per-taxpayer card.
 - **The window starts where the data is trustworthy, not where the snapshots start** (`resolvePensionReturnStart`), and
   **a contribution is attributed to the month its VALUE MOVED (`createdAt`), not its accounting date** —
-  unless the value already held it (`alreadyInValue`, below): then the month of its date (`valueEffectMonth`).
+  unless the value already held it (`alreadyInValue`, below): then the month of its date (`valueEffectMonth`). Both months, and the
+  accounting ones of `pensionSummary.ts`, are read on the Italian clock (2026-12-29): the server lives in UTC.
 - **A contribution is corrected in its own form** (owner, 2026-12-04; before, a wrong amount was a delete plus a
   re-entry). `updatePensionContribution(before, input)` gives back what the saved row had done and applies the new one:
   one transaction on the fund and the accounts (`contributionEditEffects`), then the record and its transfer in one

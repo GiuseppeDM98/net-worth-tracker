@@ -902,6 +902,10 @@ describe('describeImport', () => {
     ).toBe('Da due.csv: 1 voce da importare, nessuna riga scartata, nessuna categoria da creare.');
   });
 
+  it('never reads a success over an interrupted import', () => {
+    expect(plain(describeImport({ phase: 'interrupted' }))).toBe('Importazione interrotta: alcune transazioni sono rimaste scritte. Premi «Annulla import» prima di lasciare la pagina, poi ricarica il file.');
+  });
+
   it('reads the done state with the undo', () => {
     expect(plain(describeImport({ phase: 'done', created: 142 }))).toBe(
       'Importate 142 transazioni: le trovi in Cashflow e Analisi; «Annulla import» le rimuove tutte insieme.'

@@ -43,6 +43,15 @@ describe('ExportPDFButton', () => {
     expect(screen.getByTestId('pdf-dialog').dataset.open).toBe('true');
   });
 
+  it('is off without the rows it prints, and its name says why', () => {
+    render(<ExportPDFButton {...props} disabled disabledReason="disponibile a dati caricati" />);
+    const button = screen.getByRole('button', { name: 'Esporta PDF — disponibile a dati caricati' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button);
+    expect(loadPDFGenerator).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('pdf-dialog')).toBeNull();
+  });
+
   it('drops a dialog still on its way when the host says a later press asked for another', () => {
     const { rerender } = render(<ExportPDFButton {...props} supersededBy={0} />);
     fireEvent.click(screen.getByRole('button', { name: 'Esporta PDF' }));

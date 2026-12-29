@@ -213,6 +213,14 @@ describe('attributeSelectedChange', () => {
     expect(attributeSelectedChange(soldOut, rebought, new Set(['xeon']))).toEqual({ priceEffect: 0, quantityEffect: 14000 });
   });
 
+  it('counts an overdrawn account: what the card moved is in the month’s change, all quantity', () => {
+    const card = (balance: number) => [makeAsset({ assetId: 'card', quantity: balance, price: 1, totalValue: balance })];
+
+    expect(attributeSelectedChange(card(-1500), card(-2000), new Set(['card']))).toEqual({ priceEffect: 0, quantityEffect: -500 });
+    // Across zero, the whole step and not only the part above it.
+    expect(attributeSelectedChange(card(300), card(-200), new Set(['card']))).toEqual({ priceEffect: 0, quantityEffect: -500 });
+  });
+
   it('ignores assets that are not selected', () => {
     const prev = [
       makeAsset({ assetId: 'a', quantity: 10, totalValue: 1000 }),

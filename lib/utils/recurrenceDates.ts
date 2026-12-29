@@ -45,9 +45,8 @@ export function canTypeRecur(type: ExpenseType): boolean {
  * Upper bound on how many occurrences one series may create, per cadence.
  *
  * 360 monthly occurrences is 30 years, which covers a mortgage and the 17-year insurance
- * policy this feature was built for. Both ceilings sit below the 500-operation limit of the
- * `writeBatch` used to create the series AND of the one used to delete it
- * (`deleteRecurringExpenses`) — raising either past 500 means chunking both.
+ * policy this feature was built for. With a fee each they are 720 documents: the series is created and
+ * deleted in batches of 450 (`commitInBatches`, `deleteInBatches` of `expenseService`).
  */
 export const MAX_RECURRENCE_OCCURRENCES: Record<RecurrenceFrequency, number> = {
   monthly: 360,

@@ -131,6 +131,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   other specs plant spending categories of their own. With the switch
   on, each `CategoryRow` badge wears its role's colour (`categoryRoleColor`: income `--positive`, a transfer its saved
   hue), and the category dialog shows the role picker. The flag's dirty snapshot is Spese's.
+- **An import writes all its rows or none** (2026-12-29, `commitImportPlan`): over 400 rows it is several batches, and when one is refused
+  the others are taken back; until then a second «Importa» wrote them twice. After a failure the tile goes back to the file, because the plan
+  may name categories the attempt has already created. If the rows cannot be taken back (`ImportInterruptedError`) the tile
+  says «Importazione interrotta» and offers only «Annulla import», until the page is left (the batch id lives in the tile); the categories created stay either way.
 - **A category write invalidates what Analisi reads, where the write happens** (2026-09-27): the page used to keep
   its own category list (`loadExpenseCategories`, a private read until 2026-09-29 — now the page reads
   `useExpenseCategories` like Analisi and `loadExpenseCategories` IS the invalidation of that key), while Analisi
@@ -287,12 +291,12 @@ throwaway script on 2026-12-26). Tests: `e2e/settings.lazy-tabs.spec.ts`, `e2e/b
 - **A renamed sub-category reaches the instruments at «Salva»** (owner, 2026-12-07): `SubTargetDraft.savedName` (set at
   read and at `saved`, outside the dirty check) tells a rename from a new row; `lib/utils/subCategoryRename.ts` finds
   them, plans the writes and writes the sentence (pure, tested); `lib/services/subCategoryRenameService.ts` rewrites
-  `subCategory` and `composition[].subCategory` of the owner's instruments in one batch and marks the overview summary
+  `subCategory` and `composition[].subCategory` of the owner's instruments in one batch and marks the page summaries
   stale. The page fetches the service when a save carries a rename (`loadSubCategoryService`, a module-scope loader as
   in `ConsulenteReport`): a chunk that fails to load is the rename failing. The toast says how many: «"World" ora è "Globale" anche su 3 strumenti.». A failure leaves the targets saved and
   says so. Nothing was added to `setSettings`: signup writes as before. The batch itself is
   `applyAssetSubCategoryPatches(ownerId, plan, reason)` — the server's copy of the assets, the patches a pure `plan`
-  returns, one batch, the overview marked stale — which the Consulente's «Applica» uses to name a held fund's leg
+  returns, one batch, the page summaries marked stale — which the Consulente's «Applica» uses to name a held fund's leg
   (doc/guide/consulente-strumenti.md); `applySubCategoryRenames` is that function with the rename's own plan.
 - **Two refusals** (`allocationTargetValidation.ts`, the sentences in `describeTargetProblem`): a negative figure
   (`negative-target`, before the total), and one ticker or ISIN on two rows (`instrument-duplicate`: the second row, the

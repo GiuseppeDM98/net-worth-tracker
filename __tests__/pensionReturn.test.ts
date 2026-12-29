@@ -6,6 +6,7 @@ import {
   isPensionReturnMeasurable,
   overlayLivePensionValue,
   resolvePensionReturnStart,
+  valueEffectMonth,
 } from '@/lib/utils/pensionReturn';
 import type { MonthlySnapshot } from '@/types/assets';
 import type { ContributionSource, PensionContribution } from '@/types/pension';
@@ -155,6 +156,17 @@ describe('overlayLivePensionValue', () => {
     const result = computePensionReturn(overlaid, paidIn, '2026-07');
     expect(result?.twr).toBeCloseTo(0, 5);
     expect(result?.endValue).toBe(10_200);
+  });
+});
+
+// The page summaries compute these months on the server, in UTC. Seen red under TZ=UTC with the process zone's month.
+describe('the month of a contribution', () => {
+  const AFTER_MIDNIGHT_IN_ROME = new Date('2026-06-30T22:30:00.000Z'); // 1 July, 00:30 in Italy
+  const contribution = { id: 'c', userId: 'u1', assetId: 'fondo', source: 'tfr', amount: 100, taxYear: 2026, date: AFTER_MIDNIGHT_IN_ROME, createdAt: AFTER_MIDNIGHT_IN_ROME } as unknown as PensionContribution;
+
+  it('is the Italian one, whatever the process zone', () => {
+    expect(valueEffectMonth(contribution)).toBe('2026-07');
+    expect(resolvePensionReturnStart([contribution])).toBe('2026-07');
   });
 });
 

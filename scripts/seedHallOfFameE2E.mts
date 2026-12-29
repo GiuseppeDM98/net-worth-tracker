@@ -138,6 +138,8 @@ async function clearPreviousRun(): Promise<void> {
   await Promise.all(months.docs.map((doc) => doc.ref.delete()));
   // The rankings are the app's to build: the suite starts from «I record cominciano dal secondo snapshot».
   await db.collection('hall-of-fame').doc(HOF_UID).delete();
+  await db.collection('storicoSummaries').doc(HOF_UID).delete();
+  await db.collection('dashboardOverviewSummaries').doc(HOF_UID).delete();
 }
 
 async function seedData(): Promise<void> {

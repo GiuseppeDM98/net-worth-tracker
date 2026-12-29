@@ -205,21 +205,30 @@ describe('buildStoricoVerdict — the sentence', () => {
 });
 
 describe('describeEvolution', () => {
+  const JULY = { year: 2026, month: 7 };
   const ath = { peak: { year: 2026, month: 7, value: 248900 }, isAtHigh: true, gap: 0, gapPct: 0 };
 
   it('should name the record, the rising months and the worst month', () => {
-    expect(plain(describeEvolution({ ath, moves: MOVES }))).toBe('Al massimo storico: 68 mesi su 82 in crescita, il peggiore marzo 2020 (−8300 €).');
+    expect(plain(describeEvolution({ ath, moves: MOVES, currentMonth: JULY }))).toBe('Al massimo storico: 68 mesi su 82 in crescita, il peggiore marzo 2020 (−8300 €).');
+  });
+
+  it('should call the worst month «finora» only while it is running', () => {
+    const running = { ...MOVES, worst: { ...MOVES.worst!, year: 2026, month: 7 } };
+    expect(plain(describeEvolution({ ath, moves: running, currentMonth: JULY }))).toContain('il peggiore finora luglio 2026 (');
+    expect(plain(describeEvolution({ ath, moves: running, currentMonth: { year: 2026, month: 8 } }))).toContain('il peggiore luglio 2026 (');
+    // The same month of another year is over.
+    expect(plain(describeEvolution({ ath, moves: running, currentMonth: { year: 2027, month: 7 } }))).toContain('il peggiore luglio 2026 (');
   });
 
   it('should measure the distance from an earlier peak', () => {
     const below = { peak: { year: 2026, month: 3, value: 251900 }, isAtHigh: false, gap: -3000, gapPct: -1.19 };
-    expect(plain(describeEvolution({ ath: below, moves: MOVES }))).toBe('3000 € (1,2%) sotto il massimo di marzo 2026: 68 mesi su 82 in crescita, il peggiore marzo 2020 (−8300 €).');
+    expect(plain(describeEvolution({ ath: below, moves: MOVES, currentMonth: JULY }))).toBe('3000 € (1,2%) sotto il massimo di marzo 2026: 68 mesi su 82 in crescita, il peggiore marzo 2020 (−8300 €).');
   });
 
   it('should say when no month fell, and give no reading on a single snapshot', () => {
-    expect(plain(describeEvolution({ ath, moves: { ...MOVES, worst: null, risingMonths: 5, measuredMonths: 5 } }))).toBe('Al massimo storico: 5 mesi su 5 in crescita, nessun mese in calo.');
-    expect(describeEvolution({ ath, moves: { best: null, worst: null, risingMonths: 0, measuredMonths: 0 } })).toBeNull();
-    expect(describeEvolution({ ath: null, moves: MOVES })).toBeNull();
+    expect(plain(describeEvolution({ ath, moves: { ...MOVES, worst: null, risingMonths: 5, measuredMonths: 5 }, currentMonth: JULY }))).toBe('Al massimo storico: 5 mesi su 5 in crescita, nessun mese in calo.');
+    expect(describeEvolution({ ath, moves: { best: null, worst: null, risingMonths: 0, measuredMonths: 0 }, currentMonth: JULY })).toBeNull();
+    expect(describeEvolution({ ath: null, moves: MOVES, currentMonth: JULY })).toBeNull();
   });
 });
 

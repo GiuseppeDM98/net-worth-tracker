@@ -547,8 +547,9 @@ async function clearInterruptedSpecs(): Promise<void> {
   batch.delete(db.collection('assets').doc('e2e-goals-conto'));
   batch.delete(db.collection('assets').doc('e2e-stages-loan'));
   batch.delete(db.collection('expenses').doc('e2e-stages-instalment'));
-  // The overview may hold one of them, and these deletes go around the app: always dropped, the app recomputes it.
+  // A page summary may hold one of them, and these deletes go around the app: always dropped, the app recomputes them.
   batch.delete(db.collection('dashboardOverviewSummaries').doc(TEST_UID));
+  batch.delete(db.collection('storicoSummaries').doc(TEST_UID));
   const goals = db.collection('goalBasedInvesting').doc(TEST_UID);
   const planted = ((await goals.get()).data()?.goals ?? []) as { id: string }[];
   if (planted.some((goal) => goal.id === 'e2e-goal-0')) {

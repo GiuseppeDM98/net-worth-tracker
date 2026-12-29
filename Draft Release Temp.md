@@ -51,6 +51,9 @@
 
 ## 🐛 Bug Fixes
 
+- **Storico — «Valore per strumento» con un conto in rosso** — Fixed the month's change, which left out an account with a negative balance such as a credit card: it now matches the change of the total.
+- **Impostazioni › Spese — un import CSV non riuscito** — Fixed a large import interrupted half way, which left some rows written and doubled them at the next attempt: now those rows are taken back and you start again from the file; if they cannot be, the page says so and offers «Annulla import».
+- **Storico — i pulsanti durante il caricamento** — Fixed «Snapshot passato», which did nothing until the page had loaded; «Esporta PDF» now waits for the data instead of answering that there is none.
 - **PDF — measures nobody made, and the gain's percentage** — Fixed the Riepilogo exported on its own, which printed a plan met at 100 out of 100, a FIRE progress of 0% and no income: a figure not measured is now «—» with its reason, or left out of the sentence. The unrealized gain is a percentage of the price of carry, as in Patrimonio, no longer of the net worth. FIRE's monthly and daily allowance stand on the FIRE number as the yearly one, and a second export sees what was entered after the first. Cashflow stops at the day of the report: the instalments of a mortgage still to come are no longer counted as spent.
 - **Patrimonio — weights and counts with a loan** — Fixed the weight of an instrument and «i 3 maggiori», which could pass 100% beside a mortgage: they are now a share of what you own, and a loan reads «debito». Liquidità and Strumenti no longer count a loan as an account or an instrument. The PDF, Storico's «Valore per strumento» and the Panoramica's «Asset principali» follow the same rule.
 - **Percorsi guidati dal telefono — come tornare indietro** — Fixed Compravendita, Primi passi, the plan of accumulation and the Consulente having no way back in the header on a phone or a tablet: «Torna a …» now shows at every width.
@@ -130,6 +133,7 @@
 
 ## 🔧 Improvements
 
+- **Storico — le cifre arrivano prima** — Improved the opening of Storico on a slow connection: the verdict and «Evoluzione» (on a phone or a tablet the year's savings too) show as soon as you are in, while the rest of the page loads. While the month is running, «Evoluzione» says so.
 - **Compravendita — si apre prima** — Improved the path on a slow connection: the first question shows without waiting for all your movements, and «Avanti» on the house screen reads «Leggo i movimenti…» until they are in.
 - **Hall of Fame, Storico, FIRE e Simulazioni and Assistente — si aprono prima** — Improved the first load of the four pages on a slow connection: their windows, and the charts of Storico and FIRE, are downloaded in the background.
 - **Impostazioni — si apre prima** — Improved the first load of Impostazioni on a slow connection: the other tabs are downloaded in the background, and a tab whose download failed comes back with a second tap (on Cashflow too).

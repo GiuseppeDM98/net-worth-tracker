@@ -11,6 +11,7 @@
  */
 
 import { MessageSquare, TrendingDown, TrendingUp } from 'lucide-react';
+import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { EvolutionPoint, GrowthPace, GrowthSummary } from '@/lib/utils/storicoSummary';
 import { formatPeriodMonth, type MonthNoteLegendEntry } from '@/lib/utils/storicoNarrative';
@@ -18,6 +19,7 @@ import { cachedFormatCurrencyEUR, formatSignedEuro, formatSignedPercentIt, print
 import { formatPercentage } from '@/lib/services/chartService';
 import { signChipClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
+import { LEAD_FOOTER_CLASS } from '@/lib/utils/tabletComposition';
 import { LIFTED_FIGURE_CLASS, Tile, TILE_SUB_EYEBROW_CLASS } from '@/components/ui/tile';
 import { OverviewAnimatedCurrency } from '@/components/dashboard/OverviewAnimatedCurrency';
 import { PlotPlaceholder } from '@/components/ui/lazy-component';
@@ -34,8 +36,12 @@ interface EvoluzioneTileProps {
   /** The legend's entries for the app's rings, one per ink (`describeMonthNoteLegend`); empty draws none. */
   monthNoteLegend?: readonly MonthNoteLegendEntry[];
   onAddNote: (opener: HTMLElement) => void;
+  /** The latest point is of the month still running: the footer says it is not a month's end yet. */
+  isLatestRunning?: boolean;
   /** Demo mode: the note dialog would write into the shared demo snapshots. */
   disabled?: boolean;
+  /** The page's reads are not here yet: the note's button is off and its own words say why (owner, 2026-12-29). */
+  isWaiting?: boolean;
   /** The section's id: THE tile of the phone composition (`storico-evoluzione`), open at every width. */
   id?: string;
   /**
@@ -91,7 +97,7 @@ function signedPct(value: number): string {
 
 // ─── Tile ─────────────────────────────────────────────────────────────────────
 
-export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount, monthNoteLegend = [], onAddNote, disabled = false, id, liftedFigures = [], className }: EvoluzioneTileProps) {
+export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount, monthNoteLegend = [], isLatestRunning = false, onAddNote, disabled = false, isWaiting = false, id, liftedFigures = [], className }: EvoluzioneTileProps) {
   const lifted = (block: EvoluzioneLiftedBlock) => liftedFigures.includes(block);
   // The twelve months' chip keeps its percentage when its euro is lifted; without a percentage (no
   // positive base a year back) the lifted euro was all it held, and it hides whole — an empty
@@ -177,19 +183,21 @@ export function EvoluzioneTile({ aside, reading, growth, pace, points, noteCount
         </>
       )}
 
-      <div className={cn('flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border pt-3.5 text-[11px] leading-[1.45] text-muted-foreground', hasChart ? 'mt-3.5' : 'mt-auto pt-4')}>
+      {/* The note's button under the sentence on a phone and in landscape, beside it elsewhere: with the width deciding
+          (`flex-wrap`), the longer words of the wait sent it to a row of its own and back when the reads landed. */}
+      <div className={cn('flex flex-col items-start gap-x-3 gap-y-1 tablet:flex-row tablet:items-baseline tablet:justify-between border-t border-border pt-3.5 text-[11px] leading-[1.45] text-muted-foreground', LEAD_FOOTER_CLASS, hasChart ? 'mt-3.5' : 'mt-auto pt-4')}>
         <span>
-          Il primo snapshot è {formatPeriodMonth(growth.first)} (<span className="font-mono tabular-nums">{cachedFormatCurrencyEUR(growth.first.value, true)}</span>); ogni punto è la fotografia di fine mese.
+          Il primo snapshot è {formatPeriodMonth(growth.first)} (<span className="font-mono tabular-nums">{cachedFormatCurrencyEUR(growth.first.value, true)}</span>); ogni punto è la fotografia di fine mese{isLatestRunning && `, ${MONTH_NAMES[growth.latest.month - 1].toLowerCase()} è ancora in corso`}.
         </span>
         <button
           type="button"
           onClick={(event) => onAddNote(event.currentTarget)}
-          disabled={disabled}
+          disabled={disabled || isWaiting}
           aria-label={disabled ? 'Aggiungi una nota — non disponibile in modalità demo' : undefined}
-          className="inline-flex min-h-11 items-center gap-1 text-[11px] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 desktop:min-h-8"
+          className="inline-flex shrink-0 min-h-11 items-center gap-1 text-[11px] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 desktop:min-h-8"
         >
           <MessageSquare className="h-3 w-3" aria-hidden="true" />
-          <span className="font-mono tabular-nums">{noteCount}</span> {noteCount === 1 ? 'nota tua' : 'note tue'} · aggiungi una nota
+          <span className="font-mono tabular-nums">{noteCount}</span> {noteCount === 1 ? 'nota tua' : 'note tue'} · {isWaiting && !disabled ? 'potrai aggiungerne una a dati caricati' : 'aggiungi una nota'}
         </button>
       </div>
     </Tile>

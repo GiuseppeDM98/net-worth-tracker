@@ -19,8 +19,8 @@
  * WHAT IT REPLACES. Every row of the account in `USER_COLLECTIONS` and every per-account document of
  * `scripts/mirrorCollections.ts` — except `users/{uid}` (kept as it is, created when missing: the crons
  * loop on it), `userPreferences/{uid}` (the theme a visitor's browser would not write anyway) and
- * `account-access/{uid}`. The caches (`performance-cache`, `dashboardOverviewSummaries`) are deleted
- * and recomputed by the app; the Hall of Fame is recomputed here, because its route refuses the demo.
+ * `account-access/{uid}`. The caches (`performance-cache`, `dashboardOverviewSummaries`, `storicoSummaries`) are
+ * deleted and recomputed by the app; the Hall of Fame is recomputed here, because its route refuses the demo.
  *
  * THE IDS ARE GLOBAL. The rows are written under ids of their own (`demo-vall`, `demo-exp-2026-11-affitto`),
  * not under the uid, so that a second run overwrites the first. Before anything is deleted or written —

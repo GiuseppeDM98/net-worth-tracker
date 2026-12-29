@@ -1,5 +1,7 @@
 import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
+import { settleAll } from '@/lib/utils/settleAll';
 
 export interface DummyDataCount {
   snapshots: number;
@@ -188,11 +190,14 @@ export async function deleteAllDummyData(userId: string): Promise<{
   total: number;
 }> {
   // Delete all types of dummy data in parallel for better performance
-  const [snapshotsDeleted, expensesDeleted, categoriesDeleted] = await Promise.all([
-    deleteDummySnapshots(userId),
-    deleteDummyExpenses(userId),
-    deleteDummyCategories(userId),
-  ]);
+  let deleted: [number, number, number];
+  try {
+    deleted = await settleAll([deleteDummySnapshots(userId), deleteDummyExpenses(userId), deleteDummyCategories(userId)]);
+  } finally {
+    // Also when one of the three fails: the other two may already be gone from the pages' figures.
+    await invalidateDashboardOverviewSummary(userId, 'dummy_data_deleted');
+  }
+  const [snapshotsDeleted, expensesDeleted, categoriesDeleted] = deleted;
 
   return {
     snapshots: snapshotsDeleted,

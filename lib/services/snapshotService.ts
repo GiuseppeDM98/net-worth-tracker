@@ -25,6 +25,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { MonthlySnapshot } from '@/types/assets';
+import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 
 const SNAPSHOTS_COLLECTION = 'monthly-snapshots';
 
@@ -182,4 +183,6 @@ export async function updateSnapshotNote(
       { merge: true }
     );
   }
+  // Storico's summary counts the notes and carries their text (lib/services/pageSummaryKinds.ts).
+  await invalidateDashboardOverviewSummary(userId, 'snapshot_note_updated');
 }
