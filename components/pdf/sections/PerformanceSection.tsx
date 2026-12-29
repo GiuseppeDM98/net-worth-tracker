@@ -88,7 +88,7 @@ export function PerformanceSection({ data, reportScope }: PerformanceSectionProp
       sign: sign(metrics.netCashFlow),
       note: `entrate ${euro(metrics.totalIncome)} · uscite ${euro(metrics.totalExpenses)}`,
     },
-    { label: 'Dividendi incassati', value: euro(metrics.totalDividendIncome), note: 'lordi, nel periodo' },
+    { label: 'Dividendi incassati', ...(data.dividendsTracked ? { value: euro(metrics.totalDividendIncome), note: 'lordi, nel periodo' } : { value: '—', note: 'nessuna categoria dei dividendi impostata' }) },
     // The pension channel, when the funds are in the base: capital that crossed its boundary and is neutralised like a contribution.
     ...(metrics.pensionFlow ? [{ label: 'Flussi dei fondi pensione', value: euro(metrics.pensionFlow), sign: sign(metrics.pensionFlow), note: 'ingresso nella base e versamenti, non rendimento' } satisfies PDFMetric] : []),
     // The measured boundary flows: with a subset base this is what the formulas neutralised, not the savings.

@@ -187,7 +187,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   would dress them. The toasts still render with the default costume.
 - **Portals** (2026-11-22): a portalled primitive spreads `useCostumeScopeProps()` on its content; a new one
   does the same, or the costume stops at `<body>`. `COSTUME_SCOPE_PROPS` and the hook live beside `useCostumeScope`
-  in `ColorThemeContext.tsx` (re-exported by `CostumeScopeContext.tsx`); the spread sits right after the content's
+  in `ColorThemeContext.tsx`; the spread sits right after the content's
   `data-slot` (in `popover.tsx`, which has none, after `data-popper-sheet`) and before `{...props}`, in `popover`,
   `select`, `dropdown-menu`, `tooltip`, `sheet` (so the phone-landscape sidebar too), `drawer`, `dialog` and
   `alert-dialog`. React context crosses the portal; outside the dashboard the hook returns an empty object. The

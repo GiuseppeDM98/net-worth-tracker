@@ -20,10 +20,7 @@ import { netWorthDaily } from './netWorthDaily';
  * is part of the request's prefix, identical for every request and every round.
  */
 export {
-  AssistantToolError,
-  defineAssistantTool,
   UNREADABLE,
-  type AssistantPortfolioReads,
   type AssistantTool,
   type AssistantToolContext,
 } from './define';

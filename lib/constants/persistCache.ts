@@ -31,7 +31,7 @@
 import { isDemoUid } from '@/lib/utils/demoAccount';
 
 /** Bump on any breaking change to a persisted payload's shape — see the header. */
-export const PERSIST_CACHE_VERSION = '1';
+export const PERSIST_CACHE_VERSION = '2';
 
 /** A persisted cache older than this is discarded whole on restore. */
 export const PERSIST_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +41,8 @@ export const PERSIST_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * an inactive query from memory — and, at the next save, from the persisted client too — so a
  * reader who comes back after an hour would find nothing to restore. Applied per key prefix by
  * `applyPersistedQueryDefaults` (lib/query/persistedQueryDefaults.ts), never hook by hook.
+ *
+ * @alias
  */
 export const PERSISTED_GC_TIME_MS = PERSIST_CACHE_MAX_AGE_MS;
 

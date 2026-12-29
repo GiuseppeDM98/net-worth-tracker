@@ -13,7 +13,7 @@ import type { DailyPoint } from '@/lib/utils/dailySnapshot';
 /**
  * The pieces every tool is built from, apart from the registry that lists them: each tool module
  * imports this file and `registry.ts` imports each tool, so keeping the two apart leaves no import
- * cycle for a bundler to resolve half-initialised (the registry re-exports everything here).
+ * cycle for a bundler to resolve half-initialised.
  */
 
 /** A read that failed: its tool answers with an error, the message still goes. */

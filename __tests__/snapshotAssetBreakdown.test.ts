@@ -308,9 +308,30 @@ describe('buildMonthAssetBreakdown', () => {
     const b = buildMonthAssetBreakdown([legacy, june, july], '2026-7')!;
     expect(b.month).toMatchObject({ year: 2026, month: 7, label: 'Luglio 2026' });
     expect(b.total).toBe(63000);
-    expect(b.instrumentCount).toBe(3);
+    expect([b.entryCount, b.debtCount]).toEqual([3, 0]);
     expect(b.rows.map((r) => r.assetId)).toEqual(['vwce', 'cash', 'new']);
     expect(b.rows[0].sharePct).toBeCloseTo((52300 / 63000) * 100, 5);
+  });
+
+  // A house of 200.000 with its mortgage of 150.000 beside 100.000 of funds and an account closed at zero, invented.
+  it('should weigh the rows on what was owned and call a debt a debt', () => {
+    const month = makeSnapshot(2026, 7, [
+      makeAsset({ assetId: 'casa', quantity: 200000, totalValue: 200000 }),
+      makeAsset({ assetId: 'mutuo', quantity: 150000, totalValue: -150000 }),
+      makeAsset({ assetId: 'fondi', quantity: 10, totalValue: 100000 }),
+      makeAsset({ assetId: 'chiuso', quantity: 0, totalValue: 0 }),
+    ]);
+    const b = buildMonthAssetBreakdown([month], '2026-7')!;
+    expect(b.total).toBe(150000);
+    expect(b.owned).toBe(300000);
+    expect([b.entryCount, b.debtCount]).toEqual([2, 1]);
+    const share = new Map(b.rows.map((row) => [row.assetId, row.sharePct]));
+    expect(share.get('casa')).toBeCloseTo(66.67, 1);
+    expect(share.get('mutuo')).toBeNull();
+    expect(share.get('chiuso')).toBe(0);
+    expect(summarizeSelection(b, new Set(['casa', 'fondi'])).sharePct).toBeCloseTo(100, 5);
+    // With a debt ticked the value is net of it: a share beside it would measure something else.
+    expect(summarizeSelection(b, new Set(['casa', 'mutuo']))).toMatchObject({ value: 50000, sharePct: null, debtCount: 1 });
   });
 
   it("should attribute each instrument's change against the previous month WITH a breakdown, price and quantity apart", () => {

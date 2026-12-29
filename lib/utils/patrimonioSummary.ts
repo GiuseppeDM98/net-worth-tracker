@@ -8,11 +8,12 @@
  * service dependency, and it is the single definition of an asset's EUR value.
  */
 
-import { isCashAccount, type Asset } from '@/types/assets';
+import { isCashAccount, isLoanAsset, type Asset } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
 import type { DashboardOverviewTopAsset } from '@/types/dashboardOverview';
 import { calculateAssetValue } from '@/lib/services/assetService';
 import { costBasisPerUnitEur } from '@/lib/utils/costBasisEur';
+import { sumPositive } from '@/lib/utils/ownedWeight';
 import { hasMarketPrice } from '@/lib/utils/assetPricing';
 import { getItalyMonthYear, toDate } from '@/lib/utils/dateHelpers';
 import { getNextCouponDate, hasCouponPayments } from '@/lib/utils/couponUtils';
@@ -77,6 +78,23 @@ export function isHeld(asset: Pick<Asset, 'quantity'>): boolean {
   return asset.quantity > 0;
 }
 
+export interface HoldingCounts {
+  instruments: number;
+  accounts: number;
+  loans: number;
+}
+
+/**
+ * The positions by what they are, as the verdict of Patrimonio counts them: the held instruments, the open
+ * loans, every account — one at zero or in the red is still an account. A loan is neither of the others.
+ */
+export function countHoldings(assets: Asset[]): HoldingCounts {
+  const accounts = assets.filter(isCashAccount).length;
+  const held = assets.filter((asset) => isHeld(asset) && !isCashAccount(asset));
+  const loans = held.filter(isLoanAsset).length;
+  return { instruments: held.length - loans, accounts, loans };
+}
+
 export interface CashAccountRow {
   id: string;
   name: string;
@@ -87,20 +105,23 @@ export interface CashAccountRow {
    * — a credit card is a debt, and a share of a total that nets it out read «138%» and «−57%».
    */
   shareOfCash: number | null;
+  /** A personal loan beside the accounts: a row of the tile, never counted as an account. */
+  isLoan: boolean;
 }
 
 export interface CashAccountsSummary {
   /** Largest balance first. */
   accounts: CashAccountRow[];
   total: number;
-  /** Share of the gross portfolio total, 0-100; null without a total to measure against. */
+  /** Share of the portfolio total, net of the loans, 0-100; null without a total to measure against. */
   shareOfTotal: number | null;
+  /** The largest account; null with none, a personal loan on its own included: nothing is «sui conti» then. */
   largest: CashAccountRow | null;
 }
 
 export function summarizeCashAccounts(cashAccounts: Asset[], totalValue: number): CashAccountsSummary {
   const valued = cashAccounts
-    .map((asset) => ({ id: asset.id, name: asset.name, balance: calculateAssetValue(asset) }))
+    .map((asset) => ({ id: asset.id, name: asset.name, balance: calculateAssetValue(asset), isLoan: isLoanAsset(asset) }))
     .sort((a, b) => b.balance - a.balance);
   const total = valued.reduce((sum, row) => sum + row.balance, 0);
   const held = valued.reduce((sum, row) => sum + Math.max(row.balance, 0), 0);
@@ -109,7 +130,7 @@ export function summarizeCashAccounts(cashAccounts: Asset[], totalValue: number)
     accounts,
     total,
     shareOfTotal: totalValue > 0 ? (total / totalValue) * 100 : null,
-    largest: accounts[0] ?? null,
+    largest: accounts.find((row) => !row.isLoan) ?? null,
   };
 }
 
@@ -275,23 +296,31 @@ export function rankInstrumentReturns(topAssets: DashboardOverviewTopAsset[], be
 // ─── Concentration ────────────────────────────────────────────────────────────
 
 /**
- * The share of the gross total held by the `count` largest positions — the concentration the
- * table does not state out loud. Null when the positions are not more than `count` (the
- * largest n would be the whole table) or there is no total.
+ * What the user OWNS: the sum of the values above zero, cash accounts included, a loan or an account in
+ * the red left out — the base of every weight by asset (lib/utils/ownedWeight.ts). A property still
+ * carrying its old debt field counts net of it, as its row reads.
+ */
+export function sumOwnedValue(assets: Asset[]): number {
+  return sumPositive(assets.map(calculateAssetValue));
+}
+
+/**
+ * The share of what is owned (`sumOwnedValue`) held by the `count` largest positions — the
+ * concentration the table does not state out loud. Null when the positions are not more than `count`
+ * (the largest n would be the whole table) or there is no base. A debt is not a position.
  */
 export function computeTopWeightShare(
   assets: Asset[],
-  totalValue: number,
+  ownedValue: number,
   count = 3,
 ): { count: number; percent: number } | null {
-  const held = assets.filter(isHeld);
-  if (totalValue <= 0 || held.length <= count) return null;
-  const top = held
-    .map((asset) => calculateAssetValue(asset))
-    .sort((a, b) => b - a)
-    .slice(0, count)
-    .reduce((sum, value) => sum + value, 0);
-  return { count, percent: (top / totalValue) * 100 };
+  const values = assets
+    .filter((asset) => isHeld(asset) && !isLoanAsset(asset))
+    .map((asset) => Math.max(calculateAssetValue(asset), 0))
+    .sort((a, b) => b - a);
+  if (ownedValue <= 0 || values.length <= count) return null;
+  const top = values.slice(0, count).reduce((sum, value) => sum + value, 0);
+  return { count, percent: (top / ownedValue) * 100 };
 }
 
 // ─── Last price update ────────────────────────────────────────────────────────
@@ -343,14 +372,14 @@ export const PATRIMONIO_GAIN_BLOCK = 'gain';
 /**
  * The two figures under the verdict on a phone (The First-Screen Rule; doc/guide/patrimonio.md
  * § Composizione mobile): the unrealized gain over the cost basis, with the cents the Rendimento
- * tile prints (its KPI is lifted), and the share of the gross total on the accounts, which repeats
+ * tile prints (its KPI is lifted), and the share of the total (net of the loans) on the accounts, which repeats
  * the Liquidità READING — a reading stays whole (The Lifted-Figure Rule). The month's change is in
  * the verdict's first sentence, the total is THE tile's hero (never lifted). If the census counts
  * more than five figures outside the verdict, the Liquidità cell is the one to go.
  */
 export function selectPatrimonioStrip({ gains, cash }: { gains: UnrealizedGainsSummary; cash: CashAccountsSummary }): StripFigure[] {
   const cashReason =
-    cash.accounts.length === 0
+    cash.largest === null
       ? 'nessun conto registrato'
       : cash.shareOfTotal === null
         ? 'nessun totale su cui misurarla'
@@ -400,9 +429,9 @@ export interface PatrimonioClosedAnswersInput {
   gains: UnrealizedGainsSummary;
   mortgages: readonly MortgageSummary[];
   mortgageFailed: boolean;
-  /** The Strumenti table's positions and the gross total they weigh on (`computeTopWeightShare`). */
+  /** The Strumenti table's positions and what they weigh on (`sumOwnedValue`). */
   instruments: Asset[];
-  totalValue: number;
+  ownedValue: number;
   /** The net worth by Intestatario; null when the tile is absent (no held asset names a person). */
   ownership?: OwnershipSummary | null;
 }
@@ -428,7 +457,7 @@ export function describePatrimonioClosedAnswers(input: PatrimonioClosedAnswersIn
       : [{ text: 'netto ' }, { text: formatSignedEuro(trades.summary.net, true), mono: true }];
 
   answers[PATRIMONIO_SECTION_IDS.liquidita] =
-    cash.accounts.length === 0
+    cash.largest === null
       ? null
       : [{ text: 'sui conti ' }, { text: withTypographicMinus(cash.total, cachedFormatCurrencyEUR(Math.abs(cash.total))), mono: true }];
 
@@ -454,7 +483,7 @@ export function describePatrimonioClosedAnswers(input: PatrimonioClosedAnswersIn
     answers[patrimonioMutuoSectionId(summary.loanId)] = mortgages.length > 1 ? null : describePayoffAnswer(summary.payoff);
   }
 
-  const topShare = computeTopWeightShare(input.instruments, input.totalValue);
+  const topShare = computeTopWeightShare(input.instruments, input.ownedValue);
   answers[PATRIMONIO_SECTION_IDS.strumenti] = topShare
     ? [{ text: `${pluralArticleFor(topShare.count)} ${topShare.count} maggiori ` }, { text: formatPercentageIt(topShare.percent, 1), mono: true }]
     : null;

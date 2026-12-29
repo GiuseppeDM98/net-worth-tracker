@@ -31,7 +31,7 @@ import { isPrintedZero } from '@/lib/utils/verdictStrip';
 import type { MonthFlows } from '@/lib/utils/marketEffect';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
 
-export type { Narrative, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
+export type { Narrative, PageVerdictModel } from '@/lib/utils/narrative';
 
 // ─── The period ───────────────────────────────────────────────────────────────
 

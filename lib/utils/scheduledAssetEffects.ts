@@ -17,7 +17,7 @@
 import { roundToCents } from '@/lib/utils/cents';
 import type { ScheduledAssetEffect } from '@/types/assets';
 
-export type { ScheduledAssetDelta, ScheduledAssetEffect } from '@/types/assets';
+export type { ScheduledAssetEffect } from '@/types/assets';
 
 /** An effect read from a document: anything else stored under the field is dropped. */
 export function readScheduledEffects(value: unknown): ScheduledAssetEffect[] {

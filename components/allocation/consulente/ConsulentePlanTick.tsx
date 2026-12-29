@@ -267,5 +267,3 @@ export function ConsulentePlanTick(props: ConsulentePlanTickProps) {
     </div>
   );
 }
-
-export default ConsulentePlanTick;

@@ -191,7 +191,8 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
   // The daily archive: read only with the tab open and only on the current year — the hook reads nothing without an owner.
   const todayIso = getItalyDateIso();
   const days = compact ? COMPACT_DAILY_DAYS : Math.max(dayOfYear(todayIso), COMPACT_DAILY_DAYS);
-  const dailyEnabled = isCurrentYear && Boolean(ownerId);
+  // Not while the snapshots load (the tab may be mounted then): with no years yet, a past year in the URL reads as the current one.
+  const dailyEnabled = !snapshotsQuery.isLoading && isCurrentYear && Boolean(ownerId);
   const dailyQuery = useDailySnapshots(dailyEnabled ? ownerId : undefined, days);
   const archive: DailyArchive = {
     enabled: dailyEnabled,

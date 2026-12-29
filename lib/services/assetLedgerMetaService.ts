@@ -1,7 +1,6 @@
 /**
  * The ledger's meta document, read alone: the Assistente's register reads (`RegisterRefsContext`)
  * need it in their first load, and `assetTransactionService` would bring the replay with it.
- * Re-exported by `assetTransactionService`.
  */
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';

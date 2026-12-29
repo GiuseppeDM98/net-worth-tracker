@@ -516,7 +516,7 @@ The opening of every redesigned page: the verdict as a headline, the facts as a 
 
 ### Tile (One Question)
 
-The unit of every redesigned page: `Tile` in `components/ui/tile.tsx` (the Panoramica's `OverviewTile` is a re-export of it, as are `NarrativeText` → `components/ui/narrative-text.tsx` and `RankedRows` → `components/ui/ranked-rows.tsx`). `TILE_CELL_CLASS` is the grid-cell wrapper.
+The unit of every redesigned page: `Tile` in `components/ui/tile.tsx` (the Panoramica's `OverviewTile` is a re-export of it, as is `RankedRows` → `components/ui/ranked-rows.tsx`). `TILE_CELL_CLASS` is the grid-cell wrapper.
 
 **Structure:**
 ```tsx

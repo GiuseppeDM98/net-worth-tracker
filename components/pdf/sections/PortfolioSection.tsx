@@ -7,6 +7,8 @@ import { PDFPage, PDFSection, PDFMetrics, PDFRankedRows, type PDFMetric, type PD
 import type { PortfolioData, AssetRow } from '@/types/pdf';
 import { cachedFormatCurrencyEUR, formatPercentageIt } from '@/lib/utils/formatters';
 import { describePortfolioSection, PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
+import { NO_TER, terMetric, unrealizedGainMetric } from '../pdfMetrics';
+import { formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 
 interface PortfolioSectionProps {
   data: PortfolioData;
@@ -41,6 +43,9 @@ function truncate(str: string, maxLength: number): string {
 
 const euro = (value: number) => cachedFormatCurrencyEUR(value, true);
 
+/** «debito» where the app's own tables say it: a debt is a share of nothing owned. */
+const weightOf = (asset: AssetRow) => (asset.weight !== null ? formatPercentageIt(asset.weight, 1) : asset.totalValue < 0 ? 'debito' : '—');
+
 export function PortfolioSection({ data, reportScope }: PortfolioSectionProps) {
   const title = PDF_SECTION_TITLES.portfolio;
   const footerNote = `${title} · ${reportScope}`;
@@ -57,9 +62,13 @@ export function PortfolioSection({ data, reportScope }: PortfolioSectionProps) {
 
   const pages = paginateAssets(data.assets);
   const largest = data.assets[0]?.totalValue ?? 0;
+  const { instruments, accounts, loans } = data.holdings;
+  const counts = formatHoldingCounts(instruments, accounts, loans);
+  // A house, a fund and an account rank together: «voci», and a debt or a sold-out position is none of them.
+  const owned = data.assets.filter((asset) => asset.totalValue > 0);
 
   const metrics: PDFMetric[] = [
-    { label: 'Totale', value: euro(data.totalValue), note: `${data.assets.length} strumenti` },
+    { label: 'Totale', value: euro(data.totalValue), note: counts || undefined },
     {
       label: 'Liquido',
       value: euro(data.liquidValue),
@@ -72,32 +81,35 @@ export function PortfolioSection({ data, reportScope }: PortfolioSectionProps) {
     },
     {
       label: 'Guadagno non realizzato',
-      value: `${data.totalUnrealizedGains >= 0 ? '+' : '−'}${euro(Math.abs(data.totalUnrealizedGains))}`,
-      note: `${data.totalUnrealizedGainsPercent >= 0 ? '+' : '−'}${formatPercentageIt(Math.abs(data.totalUnrealizedGainsPercent), 2)} sul capitale versato`,
-      sign: data.totalUnrealizedGains >= 0 ? 'positive' : 'negative',
+      ...unrealizedGainMetric(data.totalUnrealizedGains),
+      ...(data.totalUnrealizedGainsPercent !== null && {
+        note: `${data.totalUnrealizedGainsPercent >= 0 ? '+' : '−'}${formatPercentageIt(Math.abs(data.totalUnrealizedGainsPercent), 2)} sul prezzo di carico`,
+      }),
     },
-    { label: 'TER medio ponderato', value: formatPercentageIt(data.weightedTER, 2), note: 'sui soli strumenti che ne hanno uno' },
-    { label: 'Costo annuo stimato', value: euro(data.annualCost), note: 'TER × valore, a portafoglio fermo' },
+    terMetric(data.weightedTER),
+    { label: 'Costo annuo stimato', ...(data.annualCost !== null ? { value: euro(data.annualCost), note: 'TER × valore, a portafoglio fermo' } : { value: '—', note: NO_TER }) },
   ];
 
-  const topRows: PDFRankedRow[] = data.assets.slice(0, 8).map((asset) => ({
+  const topRows: PDFRankedRow[] = owned.slice(0, 8).map((asset) => ({
     label: asset.ticker || asset.name,
     caption: asset.ticker ? truncate(asset.name, 44) : undefined,
     amount: euro(asset.totalValue),
-    trailing: formatPercentageIt(asset.weight, 1),
+    trailing: weightOf(asset),
     fill: largest > 0 ? asset.totalValue / largest : 0,
   }));
 
   return (
     <>
       <PDFPage eyebrow="Net Worth Tracker" section={title} footerNote={footerNote}>
-        <PDFSection eyebrow={title} scope={`${data.assets.length} strumenti`} reading={describePortfolioSection(data)} ruled={false}>
+        <PDFSection eyebrow={title} scope={counts || undefined} reading={describePortfolioSection(data)} ruled={false}>
           <PDFMetrics items={metrics} />
         </PDFSection>
 
-        <PDFSection eyebrow="Strumenti principali" scope={`primi ${topRows.length} di ${data.assets.length} per valore`}>
+        {owned.length > 0 && (
+        <PDFSection eyebrow="Voci principali" scope={`${owned.length === 1 ? '1 voce' : `prime ${topRows.length} di ${owned.length} per valore`} · peso su ciò che possiedi`}>
           <PDFRankedRows rows={topRows} />
         </PDFSection>
+        )}
       </PDFPage>
 
       {/* The inventory: every instrument, in the order the portfolio is weighted */}
@@ -109,8 +121,8 @@ export function PortfolioSection({ data, reportScope }: PortfolioSectionProps) {
           footerNote={footerNote}
         >
           <PDFSection
-            eyebrow="Elenco strumenti"
-            scope={pages.length > 1 ? `pagina ${pageIdx + 1} di ${pages.length}` : `${data.assets.length} strumenti`}
+            eyebrow="Elenco del patrimonio"
+            scope={pages.length > 1 ? `pagina ${pageIdx + 1} di ${pages.length}` : counts || undefined}
             ruled={false}
           >
             <PDFTable
@@ -122,7 +134,7 @@ export function PortfolioSection({ data, reportScope }: PortfolioSectionProps) {
                 asset.quantity.toLocaleString('it-IT', { maximumFractionDigits: 2 }),
                 cachedFormatCurrencyEUR(asset.currentPrice),
                 euro(asset.totalValue),
-                formatPercentageIt(asset.weight, 1),
+                weightOf(asset),
                 asset.unrealizedGainPercent !== undefined
                   ? `${asset.unrealizedGainPercent >= 0 ? '+' : '−'}${formatPercentageIt(Math.abs(asset.unrealizedGainPercent), 1)}`
                   : '—',

@@ -413,7 +413,7 @@ export function describeAdvicePlanFailure(
 // The review date of an applied plan lives in its own module (2026-12-08): Allocazione and the plan's path
 // read only that of the Consulente, and loading it from here carried every sentence of this file — and the
 // supervisor's page behind them — onto their routes (doc/guide/velocita.md § Registro).
-export { describeReviewBy, describeReviewInvite, REVIEW_INVITE_LABEL, REVIEW_SOON_DAYS, reviewDueState, type ReviewDue } from '@/lib/utils/adviceReviewDate';
+export { describeReviewBy, describeReviewInvite, REVIEW_INVITE_LABEL, reviewDueState } from '@/lib/utils/adviceReviewDate';
 
 /** The plan of accumulation on «Applica» (2026-11-20): its tick, its states, the outcome of the click. */
 export const ADVICE_PLAN_TICK_COPY = {

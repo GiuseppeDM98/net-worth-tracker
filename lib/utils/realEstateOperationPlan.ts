@@ -587,7 +587,7 @@ export function buildRealEstatePlan(answers: RealEstateOperationAnswers, context
 }
 
 /** The note a cost row is written with (the property's name follows). */
-export const COST_NOTE: Record<RealEstateCostKind, string> = {
+const COST_NOTE: Record<RealEstateCostKind, string> = {
   agency: 'Agenzia',
   notary: 'Notaio',
   purchaseTaxes: 'Imposte d’acquisto',

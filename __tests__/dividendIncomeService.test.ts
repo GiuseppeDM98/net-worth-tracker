@@ -52,7 +52,6 @@ const fake = vi.hoisted(() => {
 
 vi.mock('@/lib/firebase/admin', () => ({ adminDb: fake.adminDb }));
 vi.mock('@/lib/services/currencyConversionService', () => ({
-  convertMultipleToEur: vi.fn(),
   getExchangeRateToEur: vi.fn(),
 }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation.server', () => ({

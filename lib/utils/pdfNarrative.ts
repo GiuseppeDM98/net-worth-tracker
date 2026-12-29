@@ -14,10 +14,11 @@
  */
 
 import { cachedFormatCurrencyEUR, formatPercentageIt as formatPercentage, withTypographicMinus } from '@/lib/utils/formatters';
-import { ofThePercent } from '@/lib/utils/patrimonioNarrative';
+import { articleForPercent, atThePercent, buildCountClause, ofThePercent } from '@/lib/utils/patrimonioNarrative';
 import { hasNoFlow, isIncomeBelowZero, meaningfulSavingsRate } from '@/lib/utils/savingsRate';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import type { Narrative, NarrativeSegment, PageVerdictModel, VerdictTone } from '@/lib/utils/narrative';
+import type { HoldingCounts } from '@/lib/utils/patrimonioSummary';
 import type {
   AllocationData,
   CashflowData,
@@ -56,8 +57,8 @@ export function pdfSafeText(text: string): string {
 const prose = (text: string): NarrativeSegment => ({ text });
 const figure = (text: string): NarrativeSegment => ({ text, mono: true });
 
-const euro = (value: number, compact = true): NarrativeSegment =>
-  figure(cachedFormatCurrencyEUR(value, compact));
+/** Through the magnitude: a few cents below zero print «0 €», never «-0 €». */
+const euro = (value: number, compact = true): NarrativeSegment => figure(withTypographicMinus(value, cachedFormatCurrencyEUR(Math.abs(value), compact)));
 
 function signedEuro(value: number, compact = true): NarrativeSegment {
   return {
@@ -130,10 +131,16 @@ export type PdfSectionKey = keyof typeof PDF_SECTION_TITLES;
 export interface ReportVerdictInput {
   /** Present when the Storico section was selected — the only source of a growth figure. */
   history?: Pick<HistoryData, 'totalGrowth' | 'totalGrowthAbsolute'> | null;
-  portfolio?: Pick<PortfolioData, 'totalValue' | 'assets'> | null;
-  summary?: Pick<SummaryData, 'totalNetWorth' | 'assetCount'> | null;
+  portfolio?: Pick<PortfolioData, 'totalValue' | 'holdings'> | null;
+  summary?: Pick<SummaryData, 'totalNetWorth' | 'holdings'> | null;
   timeFilter?: TimeFilter;
 }
+
+const isEmptyPortfolio = ({ instruments, accounts, loans }: HoldingCounts): boolean => instruments + accounts + loans === 0;
+
+/** «il », «lo », «l’»: the app's article, with the apostrophe the report prints. */
+const articleOf = (percent: number): string => articleForPercent(percent, 1).replace("'", '’');
+const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * The report's opening sentence.
@@ -145,7 +152,7 @@ export interface ReportVerdictInput {
  */
 export function buildReportVerdict(input: ReportVerdictInput): PageVerdictModel {
   const totalValue = input.portfolio?.totalValue ?? input.summary?.totalNetWorth ?? null;
-  const assetCount = input.portfolio?.assets.length ?? input.summary?.assetCount ?? null;
+  const holdings = input.portfolio?.holdings ?? input.summary?.holdings ?? null;
   const growth = input.history?.totalGrowth ?? null;
   const growthAbs = input.history?.totalGrowthAbsolute ?? null;
 
@@ -166,11 +173,12 @@ export function buildReportVerdict(input: ReportVerdictInput): PageVerdictModel 
   }
 
   const sentence: Narrative = [];
-  if (totalValue !== null) {
+  // Nothing recorded is not a worth of zero (DESIGN.md → The Absence-Has-Three-Names Rule).
+  if (totalValue !== null && !(holdings && isEmptyPortfolio(holdings))) {
     sentence.push(prose('Oggi vale '), euro(totalValue));
-    if (assetCount !== null) {
-      sentence.push(prose(` su `), figure(`${assetCount}`), prose(` ${pluralise(assetCount, 'strumento', 'strumenti')}`));
-    }
+    // The clause opens with «, »: «su» takes its place.
+    const [, ...counts] = holdings ? buildCountClause(holdings.instruments, holdings.accounts, holdings.loans) : [];
+    if (counts.length > 0) sentence.push(prose(' su '), ...counts);
     sentence.push(prose('.'));
   }
   if (growthAbs !== null) {
@@ -194,26 +202,29 @@ export function describePortfolioSection(data: PortfolioData): Narrative {
   const narrative: Narrative = [prose('Il patrimonio vale '), euro(data.totalValue)];
   // With no value and no gain every optional clause drops, and the sentence must still close
   // on exactly one full stop — appending it up front left "0 €.." on an empty portfolio.
-  const hasClause = data.totalValue > 0 || data.totalUnrealizedGains !== 0;
+  // A gain that prints as zero is not spoken, as the figure beside it takes no sign.
+  const gain = Math.round(data.totalUnrealizedGains ?? 0);
+  const hasClause = data.totalValue > 0 || gain !== 0;
   if (!hasClause) return [...narrative, prose('.')];
   narrative.push(prose('.'));
 
   if (data.totalValue > 0) {
+    const liquidShare = (data.liquidValue / data.totalValue) * 100;
     narrative.push(
-      prose(' L’'),
-      figure(formatPercentage((data.liquidValue / data.totalValue) * 100, 1)),
+      prose(` ${capitalized(articleOf(liquidShare))}`),
+      figure(formatPercentage(liquidShare, 1)),
       prose(' è liquidabile entro pochi giorni'),
     );
   }
   // A gain is only "unrealised" against a cost basis; with nothing invested there is none.
-  if (data.totalUnrealizedGains !== 0) {
+  if (gain !== 0) {
     narrative.push(
       prose(data.totalValue > 0 ? '; il guadagno non realizzato è ' : ' Il guadagno non realizzato è '),
-      signedEuro(data.totalUnrealizedGains),
-      prose(', il '),
-      signedPercent(data.totalUnrealizedGainsPercent),
-      prose(' su quanto hai versato'),
+      signedEuro(gain),
     );
+    if (data.totalUnrealizedGainsPercent !== null) {
+      narrative.push(prose(', il '), signedPercent(data.totalUnrealizedGainsPercent), prose(' sul prezzo di carico'));
+    }
   }
   narrative.push(prose('.'));
   return narrative;
@@ -311,7 +322,8 @@ export function describeNetSavingsNote(income: number, spending: number): string
  */
 export function describeCashflowSection(data: CashflowData): Narrative {
   if (hasNoFlow(data.totalIncome, data.totalExpenses)) {
-    return [prose('Nessun movimento di cassa è registrato in questa finestra.')];
+    // Rows in the calendar are recorded: what is missing is the day.
+    return [prose(data.scheduledCount > 0 ? 'Nessun movimento di cassa è ancora avvenuto in questa finestra.' : 'Nessun movimento di cassa è registrato in questa finestra.')];
   }
   if (isIncomeBelowZero(data.totalIncome)) {
     return [prose('Le entrate sono sotto zero, '), signedEuro(data.totalIncome), prose('; con '), euro(data.totalExpenses), prose(' di spese il periodo chiude a '), signedEuro(data.netCashflow), prose('.')];
@@ -321,8 +333,8 @@ export function describeCashflowSection(data: CashflowData): Narrative {
   }
 
   const narrative: Narrative = [];
-  if (data.netCashflow >= 0) {
-    narrative.push(prose('Hai messo da parte '), euro(data.netCashflow));
+  if (data.netCashflow >= 0 || Math.round(Math.abs(data.netCashflow)) === 0) {
+    narrative.push(prose('Hai messo da parte '), euro(Math.abs(data.netCashflow)));
   } else {
     narrative.push(prose('Sono usciti '), euro(Math.abs(data.netCashflow)), prose(' più di quanto è entrato'));
   }
@@ -336,11 +348,9 @@ export function describeCashflowSection(data: CashflowData): Narrative {
       prose(' al mese'),
     );
   }
-  narrative.push(
-    prose(': per ogni euro speso ne sono entrati '),
-    figure(data.incomeToExpenseRatio.toFixed(2).replace('.', ',')),
-    prose('.'),
-  );
+  // With nothing spent there is no euro to divide by.
+  if (data.totalExpenses > 0) narrative.push(prose(': per ogni euro speso ne sono entrati '), figure(data.incomeToExpenseRatio.toFixed(2).replace('.', ',')));
+  narrative.push(prose('.'));
   return narrative;
 }
 
@@ -377,9 +387,9 @@ export function describeFireSection(data: FireData): Narrative {
   const narrative: Narrative = [
     prose('Il numero FIRE è '),
     euro(data.fireNumber),
-    prose(' al '),
+    prose(` ${atThePercent(data.safeWithdrawalRate, 1).replace("'", '’')}`),
     figure(formatPercentage(data.safeWithdrawalRate, 1)),
-    prose(' di prelievo: sei al '),
+    prose(` di prelievo: sei ${atThePercent(data.progressToFI, 1).replace("'", '’')}`),
     figure(formatPercentage(data.progressToFI, 1)),
     prose('.'),
   ];
@@ -391,21 +401,39 @@ export function describeFireSection(data: FireData): Narrative {
   return narrative;
 }
 
+/** «12 movimenti già in calendario…»: what the Cashflow section leaves out, said where its figures are. */
+export function describeScheduledLeftOut(count: number): string {
+  return count === 1
+    ? 'Un movimento già in calendario, con una data successiva a quella del report, non è contato.'
+    : `${count} movimenti già in calendario, con una data successiva a quella del report, non sono contati.`;
+}
+
 /** Riepilogo: the two facts that judge the whole report. */
 export function describeSummarySection(data: SummaryData): Narrative {
-  const narrative: Narrative = [
-    prose('L’allocazione è a '),
-    figure(`${Math.round(data.allocationScore)}`),
-    prose(' su 100 dal bersaglio'),
-  ];
-  if (data.incomeToExpenseRatio > 0) {
+  const { allocationScore, incomeToExpenseRatio, fireProgress } = data;
+  const narrative: Narrative = [];
+  if (allocationScore !== null) {
+    narrative.push(prose('L’allocazione è a '), figure(`${Math.round(allocationScore)}`), prose(' su 100 dal bersaglio'));
+  }
+  if (incomeToExpenseRatio !== null) {
     narrative.push(
-      prose(' e per ogni euro speso ne entrano '),
-      figure(data.incomeToExpenseRatio.toFixed(2).replace('.', ',')),
+      prose(allocationScore !== null ? ' e per ogni euro speso ne entrano ' : 'Per ogni euro speso ne entrano '),
+      figure(incomeToExpenseRatio.toFixed(2).replace('.', ',')),
     );
   }
-  narrative.push(prose('. Alla FIRE manca il '), figure(formatPercentage(Math.max(0, 100 - data.fireProgress), 1)), prose(' del percorso.'));
-  return narrative;
+  if (narrative.length > 0) narrative.push(prose('.'));
+  if (fireProgress !== null) {
+    const missing = Math.max(0, 100 - fireProgress);
+    narrative.push(
+      prose(`${narrative.length > 0 ? ' ' : ''}Alla FIRE manca ${articleOf(missing)}`),
+      figure(formatPercentage(missing, 1)),
+      prose(' del percorso.'),
+    );
+  }
+  // None of the three was measured: the portfolio is what the page can answer.
+  if (narrative.length > 0) return narrative;
+  if (isEmptyPortfolio(data.holdings)) return [prose('Nessuna voce è registrata in portafoglio.')];
+  return [prose('Il patrimonio vale '), euro(data.totalNetWorth), prose('.')];
 }
 
 /**
@@ -416,8 +444,8 @@ export function describeSummarySection(data: SummaryData): Narrative {
  * before the floor is bulk-imported noise — but a reader who is not told will read "Totale" as
  * "everything" and conclude their first years had no spending.
  */
-export function cashflowScopeLine(months: string[], floorYear: number | null, monthCount?: number): string {
-  const window = months.length > 0 ? `${months[0]} – ${months[months.length - 1]}` : 'nessun mese registrato';
+export function cashflowScopeLine(months: string[], floorYear: number | null, monthCount?: number, scheduledCount = 0): string {
+  const window = months.length > 0 ? `${months[0]} – ${months[months.length - 1]}` : scheduledCount > 0 ? 'nessun mese ancora trascorso' : 'nessun mese registrato';
   // The count comes from `numberOfMonthsTracked` when the caller has it, so the range and the
   // number can never disagree about the same window.
   const count = monthCount ?? months.length;

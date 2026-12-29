@@ -449,7 +449,7 @@ function buildLiveOverviewPayload(
   const ownership = ownershipSummary.hasOwners ? ownershipSummary : null;
 
   // Top assets for the portfolio list card — a property NET of its mortgage (rankTopAssets, 2026-10-17).
-  const topAssets: DashboardOverviewTopAsset[] = rankTopAssets(assets, totalValue);
+  const topAssets: DashboardOverviewTopAsset[] = rankTopAssets(assets);
 
   return {
     metrics: {

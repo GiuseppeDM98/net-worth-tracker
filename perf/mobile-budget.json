@@ -316,34 +316,34 @@
         "screens": 1.66,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 17,
+        "figuresAboveFold": 18,
         "figuresOutsideVerdict": 7,
         "verdictHeight": 316,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-12-23: la striscia del verdetto impacchettata per il telefono (`stripCellSpans`) — il verdetto è più basso, LA tessera sale e porta una o due cifre in più sopra la piega · 2026-11-21: Geist Sans applicato (il font era system-ui fino ad allora: le righe vanno a capo altrove) — screens 1,63 → 1,66; 2026-10-16: screens 1.62 → 1.63 — la testata più alta di 8 px: l'icona Impostazioni di Cashflow e «Crea snapshot» passano da 36 a 44 px, bersagli per il pollice; 2026-10-12: figuresOutsideVerdict 5 → 7 — le due celle della striscia (una per persona) più le cinque cifre di In comune (eroe, le due righe del pool, le due categorie); la prima riga chiusa inizia a 1015 contro la pill a 767 (LA tessera parte a 478, alta 469: registrata false con raisedBy); la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-28: la quota accanto alla barra («81%») è un nodo di testo solo dal 2026-12-27 e il censimento la conta come cifra; a schermo niente si muove (proprietario); 2026-12-23: la striscia del verdetto impacchettata per il telefono (`stripCellSpans`) — il verdetto è più basso, LA tessera sale e porta una o due cifre in più sopra la piega · 2026-11-21: Geist Sans applicato (il font era system-ui fino ad allora: le righe vanno a capo altrove) — screens 1,63 → 1,66; 2026-10-16: screens 1.62 → 1.63 — la testata più alta di 8 px: l'icona Impostazioni di Cashflow e «Crea snapshot» passano da 36 a 44 px, bersagli per il pollice; 2026-10-12: figuresOutsideVerdict 5 → 7 — le due celle della striscia (una per persona) più le cinque cifre di In comune (eroe, le due righe del pool, le due categorie); la prima riga chiusa inizia a 1015 contro la pill a 767 (LA tessera parte a 478, alta 469: registrata false con raisedBy); la pill a 44 px dal 2026-10-10"
       },
       "768": {
         "screens": 1.2,
         "tilesAboveFold": 4,
         "tilesFullyAboveFold": 3,
-        "figuresAboveFold": 19,
-        "figuresOutsideVerdict": 11,
+        "figuresAboveFold": 23,
+        "figuresOutsideVerdict": 15,
         "verdictHeight": 258,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-10-16: screens 1.19 → 1.2, riga null → false — la testata più alta di 8 px: l'icona Impostazioni di Cashflow e «Crea snapshot» passano da 36 a 44 px, bersagli per il pollice; la prima riga chiusa finisce 50 px sotto la pill a 947 — a 768 LA tessera sta a tutta larghezza dopo il verdetto, la curva già a 120 px (la riga sotto la pill registrata false, estesa a 768; a 1024 è sopra il fondo di main); 2026-10-10: pill a 44 px"
+        "raisedBy": "2026-12-28: la quota accanto alla barra («81%») è un nodo di testo solo dal 2026-12-27 e il censimento la conta come cifra; a schermo niente si muove (proprietario); 2026-10-16: screens 1.19 → 1.2, riga null → false — la testata più alta di 8 px: l'icona Impostazioni di Cashflow e «Crea snapshot» passano da 36 a 44 px, bersagli per il pollice; la prima riga chiusa finisce 50 px sotto la pill a 947 — a 768 LA tessera sta a tutta larghezza dopo il verdetto, la curva già a 120 px (la riga sotto la pill registrata false, estesa a 768; a 1024 è sopra il fondo di main); 2026-10-10: pill a 44 px"
       },
       "1024": {
         "screens": 1.12,
         "tilesAboveFold": 4,
         "tilesFullyAboveFold": 3,
-        "figuresAboveFold": 20,
-        "figuresOutsideVerdict": 12,
+        "figuresAboveFold": 23,
+        "figuresOutsideVerdict": 15,
         "verdictHeight": 258,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
-        "raisedBy": "2026-11-21: Geist Sans applicato (il font era system-ui fino ad allora: le righe vanno a capo altrove) — figuresOutsideVerdict 11 → 12; 2026-10-16: figuresAboveFold 16 → 20, figuresOutsideVerdict 7 → 11 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; la pill a 44 px dal 2026-10-10"
+        "raisedBy": "2026-12-28: la quota accanto alla barra («81%») è un nodo di testo solo dal 2026-12-27 e il censimento la conta come cifra; a schermo niente si muove (proprietario); 2026-11-21: Geist Sans applicato (il font era system-ui fino ad allora: le righe vanno a capo altrove) — figuresOutsideVerdict 11 → 12; 2026-10-16: figuresAboveFold 16 → 20, figuresOutsideVerdict 7 → 11 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-15: la macchina di riferimento è cambiata (il budget ne ha una sola): il budget era stato stretto sull'altra, che misura qualche centesimo in meno; la pill a 44 px dal 2026-10-10"
       }
     },
     "cashflow-dividendi": {
@@ -386,34 +386,34 @@
         "screens": 2.11,
         "tilesAboveFold": 1,
         "tilesFullyAboveFold": 0,
-        "figuresAboveFold": 8,
+        "figuresAboveFold": 9,
         "figuresOutsideVerdict": 4,
         "verdictHeight": 379,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-11-12: Analisi «Classifica» — LA tessera è la classifica con l'anello per tipo (la classifica resta intera: The First-Screen Rule), Periodo diventa una riga, il Flusso entra in «Dettaglio»; misura prima/dopo in doc/guide/prima-schermata-registro.md; 2026-10-14: la prima riga chiusa (Fuori scala) finisce a 1031 contro la pill a 767 — il verdetto è alto 392 (titolo su due righe, l'asse 2×2 e il mese, il primo enunciato, le due celle, lo scope del calendario, «Il perché»), LA tessera (Periodo) 392 con le barre già a 120 px; la riga sotto la pill registrata false con raisedBy, estesa ad Analisi"
+        "raisedBy": "2026-12-28: la quota accanto alla barra («81%») è un nodo di testo solo dal 2026-12-27 e il censimento la conta come cifra; a schermo niente si muove (proprietario); 2026-11-12: Analisi «Classifica» — LA tessera è la classifica con l'anello per tipo (la classifica resta intera: The First-Screen Rule), Periodo diventa una riga, il Flusso entra in «Dettaglio»; misura prima/dopo in doc/guide/prima-schermata-registro.md; 2026-10-14: la prima riga chiusa (Fuori scala) finisce a 1031 contro la pill a 767 — il verdetto è alto 392 (titolo su due righe, l'asse 2×2 e il mese, il primo enunciato, le due celle, lo scope del calendario, «Il perché»), LA tessera (Periodo) 392 con le barre già a 120 px; la riga sotto la pill registrata false con raisedBy, estesa ad Analisi"
       },
       "768": {
         "screens": 1.27,
         "tilesAboveFold": 5,
         "tilesFullyAboveFold": 3,
-        "figuresAboveFold": 14,
-        "figuresOutsideVerdict": 11,
+        "figuresAboveFold": 21,
+        "figuresOutsideVerdict": 18,
         "verdictHeight": 243,
         "firstClosedRowAbovePill": false,
         "overflowX": false,
-        "raisedBy": "2026-11-12: Analisi «Classifica» — LA tessera è la classifica con l'anello per tipo (la classifica resta intera: The First-Screen Rule), Periodo diventa una riga, il Flusso entra in «Dettaglio»; misura prima/dopo in doc/guide/prima-schermata-registro.md"
+        "raisedBy": "2026-12-28: la quota accanto alla barra («81%») è un nodo di testo solo dal 2026-12-27 e il censimento la conta come cifra; a schermo niente si muove (proprietario); 2026-11-12: Analisi «Classifica» — LA tessera è la classifica con l'anello per tipo (la classifica resta intera: The First-Screen Rule), Periodo diventa una riga, il Flusso entra in «Dettaglio»; misura prima/dopo in doc/guide/prima-schermata-registro.md"
       },
       "1024": {
         "screens": 1.43,
         "tilesAboveFold": 5,
         "tilesFullyAboveFold": 4,
-        "figuresAboveFold": 14,
-        "figuresOutsideVerdict": 10,
+        "figuresAboveFold": 18,
+        "figuresOutsideVerdict": 14,
         "verdictHeight": 243,
         "firstClosedRowAbovePill": true,
         "overflowX": false,
-        "raisedBy": "2026-11-12: Analisi «Classifica» — LA tessera è la classifica con l'anello per tipo (la classifica resta intera: The First-Screen Rule), Periodo diventa una riga, il Flusso entra in «Dettaglio»; misura prima/dopo in doc/guide/prima-schermata-registro.md; 2026-10-16: figuresAboveFold 8 → 11, figuresOutsideVerdict 5 → 8 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-14: LA tessera (Periodo) non sta più intera sopra la piega — l'asse sotto il titolo, la striscia, lo scope e «Il perché» (la composizione vale fino a 1439); le colonne a 1024 le ha decise la composizione tablet del 2026-10-16"
+        "raisedBy": "2026-12-28: la quota accanto alla barra («81%») è un nodo di testo solo dal 2026-12-27 e il censimento la conta come cifra; a schermo niente si muove (proprietario); 2026-11-12: Analisi «Classifica» — LA tessera è la classifica con l'anello per tipo (la classifica resta intera: The First-Screen Rule), Periodo diventa una riga, il Flusso entra in «Dettaglio»; misura prima/dopo in doc/guide/prima-schermata-registro.md; 2026-10-16: figuresAboveFold 8 → 11, figuresOutsideVerdict 5 → 8 — lo stage in orizzontale: ogni riga chiusa dell'indice stampa la sua risposta (DESIGN.md → The Closed-Row Rule), una cifra che il censimento conta sopra la piega; 2026-10-14: LA tessera (Periodo) non sta più intera sopra la piega — l'asse sotto il titolo, la striscia, lo scope e «Il perché» (la composizione vale fino a 1439); le colonne a 1024 le ha decise la composizione tablet del 2026-10-16"
       }
     },
     "rendimenti": {

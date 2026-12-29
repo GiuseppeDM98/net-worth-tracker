@@ -880,8 +880,11 @@ file used to carry.
   raises its ceiling with `raisedBy` in the same commit (`doc/guide/velocita.md`).
 - **`firebase deploy --only firestore:rules` with a stale login fails with a 401 on `serviceusage`**: `npx firebase
   logout`, `npx firebase login --no-localhost`, open THAT run's URL, `npx firebase login <code>`. Always `npx firebase`.
-- `npx knip` uses the root `knip.json` (`components/ui/**` and `public/sw.js` ignored, `firebase-tools` an ignored
-  dependency, `ignoreExportsUsedInFile: true`): remaining EXPORT_ONLY findings are deliberate prop surface.
+- `npx knip` is green (owner, 2026-12-28) and stays so: a name nobody reads is deleted, not kept for later (one read only in its
+  own file is not reported: `ignoreExportsUsedInFile`). The root `knip.json` holds the exceptions: `entry`, files a person or
+  Playwright runs; `ignore`, the vendored `components/ui/**` and the Storybook mocks; `ignoreDependencies`, `firebase-tools` (a CLI),
+  `playwright` and `@next/env` (they come with `@playwright/test` and `next`), the React Query devtools (kept unmounted, for
+  debugging). An alias exported on purpose carries `@alias`. `knip` is not in `package.json`: `npx` takes its latest version.
 - Emulators, Playwright, production-build verification and their environment traps: **SETUP.md → Steps 6-7**.
 
 ### Verification (*collaudo*) → `doc/guide/collaudo.md`

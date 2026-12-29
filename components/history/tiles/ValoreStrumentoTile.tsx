@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { Narrative } from '@/lib/utils/narrative';
 import { articleForPercent } from '@/lib/utils/patrimonioNarrative';
-import { describeEmptySelection, describePreviousMonthShort } from '@/lib/utils/storicoNarrative';
+import { atPeriodMonth, describeEmptySelection, describePreviousMonthShort } from '@/lib/utils/storicoNarrative';
 import { NarrativeText } from '@/components/ui/narrative-text';
 import { isFlowDominated, type MonthAssetBreakdown, type MonthAssetRow, type SelectedAssetTrendPoint, type SelectionSummary, type SnapshotMonthOption } from '@/lib/utils/snapshotAssetBreakdown';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
@@ -87,6 +87,9 @@ interface RowProps {
   roving: RovingItemProps;
 }
 
+/** A debt is a share of nothing owned (lib/utils/ownedWeight.ts); a row at zero in a month of debts alone has no share either. */
+const shareOf = (row: MonthAssetRow) => (row.sharePct !== null ? formatPercentage(row.sharePct, 1) : row.totalValue < 0 ? 'debito' : '—');
+
 // `@[760px]` is the container width from which Quantità and Quota are columns of their own; below
 // it they fold under the name and the value. Written out in full: Tailwind reads class names as text.
 
@@ -113,9 +116,9 @@ function TableRow({ row, ticker, selected, onToggle, roving }: RowProps) {
       <td className={cn(CELL_CLASS, 'hidden text-[13px] text-muted-foreground @[760px]:table-cell')}>{formatNumber(row.quantity)}</td>
       <td className={cn(CELL_CLASS, 'text-[13px] text-foreground')}>
         {formatCurrency(row.totalValue)}
-        <span className="block text-[11px] text-muted-foreground @[760px]:hidden">{formatPercentage(row.sharePct, 1)}</span>
+        <span className="block text-[11px] text-muted-foreground @[760px]:hidden">{shareOf(row)}</span>
       </td>
-      <td className={cn(CELL_CLASS, 'hidden text-[11px] text-muted-foreground @[760px]:table-cell')}>{formatPercentage(row.sharePct, 1)}</td>
+      <td className={cn(CELL_CLASS, 'hidden text-[11px] text-muted-foreground @[760px]:table-cell')}>{shareOf(row)}</td>
       <td className={cn(CELL_CLASS, 'text-[13px]')}>
         <Effect value={row.delta} flow={isFlowDominated(row)} />
       </td>
@@ -154,7 +157,7 @@ function FlatRow({ row, ticker, selected, onToggle, roving }: RowProps) {
               <Effect value={row.delta} flow={isFlowDominated(row)} /> ·{' '}
             </>
           )}
-          <span className="text-muted-foreground">{formatPercentage(row.sharePct, 1)}</span>
+          <span className="text-muted-foreground">{shareOf(row)}</span>
         </span>
       </div>
     </label>
@@ -271,7 +274,7 @@ export function ValoreStrumentoTile({
       <p className={TILE_SUB_EYEBROW_CLASS}>
         Selezione{selection && selection.count > 0 && (
           <>
-            {' '}· <span className="font-mono tabular-nums">{selection.count}</span> {selection.count === 1 ? 'strumento' : 'strumenti'}
+            {' '}· <span className="font-mono tabular-nums">{selection.count}</span> {selection.count === 1 ? 'riga' : 'righe'}
           </>
         )}
       </p>
@@ -279,8 +282,14 @@ export function ValoreStrumentoTile({
         <>
           <p className="mt-1.5 font-mono text-[22px] font-bold leading-none tracking-[-0.025em] tabular-nums text-foreground">{formatCurrency(selection.value)}</p>
           <p className="mt-1.5 text-[11px] leading-[1.4] text-muted-foreground">
-            {articleForPercent(selection.sharePct, 1)}
-            <span className="font-mono tabular-nums">{formatPercentage(selection.sharePct, 1)}</span> del patrimonio di {breakdown?.month.label.toLowerCase()}
+            {selection.sharePct === null ? (
+              selection.debtCount === 0 ? '—' : selection.debtCount < selection.count ? 'al netto dei debiti' : selection.count === 1 ? 'debito' : 'debiti'
+            ) : (
+              <>
+                {articleForPercent(selection.sharePct, 1)}
+                <span className="font-mono tabular-nums">{formatPercentage(selection.sharePct, 1)}</span> di ciò che possedevi{breakdown && ` ${atPeriodMonth(breakdown.month)}`}
+              </>
+            )}
             {selection.delta !== null && previousLabel && (
               <>
                 {' '}· su {previousLabel} <Effect value={selection.delta} flow={isFlowDominated(selection)} className="font-mono font-semibold tabular-nums" />
@@ -363,7 +372,7 @@ export function ValoreStrumentoTile({
                 onClick={() => setShowAll((v) => !v)}
                 className="mt-2 h-11 w-full rounded-md border border-border text-[13px] text-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {showAll ? 'Mostra meno' : `Mostra altri ${rows.length - MOBILE_PAGE} strumenti`}
+                {showAll ? 'Mostra meno' : rows.length - MOBILE_PAGE === 1 ? "Mostra un'altra riga" : `Mostra altre ${rows.length - MOBILE_PAGE} righe`}
               </button>
             )}
           </div>
@@ -384,7 +393,7 @@ export function ValoreStrumentoTile({
             : undefined
         }
       >
-        <span>La quota è sul patrimonio del mese. Il Δ confronta con il mese precedente che ha il dettaglio.</span>
+        <span>La quota è su ciò che possedevi quel mese, conti compresi e debiti esclusi. Il Δ confronta con il mese precedente che ha il dettaglio.</span>
         <span>
           <strong className="font-medium text-foreground">Prezzo</strong> è il mercato sulla quantità di allora: un guadagno o una perdita, e ha il colore del segno.
         </span>

@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
-import { deleteModelPortfolio, getModelPortfolio, saveModelPortfolio } from '@/lib/services/modelPortfolioService';
+import { getModelPortfolio, saveModelPortfolio } from '@/lib/services/modelPortfolioService';
 import type { ModelBasis } from '@/lib/utils/modelPortfolio';
 import type { Asset } from '@/types/assets';
 import type { ModelPortfolioInput } from '@/types/modelPortfolio';
@@ -29,10 +29,3 @@ export function useSaveModelPortfolio(ownerId: string) {
   });
 }
 
-export function useDeleteModelPortfolio(ownerId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => deleteModelPortfolio(ownerId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.modelPortfolio.byOwner(ownerId) }),
-  });
-}

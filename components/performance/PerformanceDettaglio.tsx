@@ -34,8 +34,6 @@ import { lazyComponent, usePreloadWhenIdle } from '@/components/ui/lazy-componen
 // TYPES only from the lazy module: a value import would put it — and recharts — back in this graph.
 import type { RollingCagrPoint, RollingSharpePoint } from '@/components/performance/RollingLineChart';
 
-export type { RollingCagrPoint, RollingSharpePoint };
-
 /** Every plot of the Dettaglio is this tall; its placeholder too, so the chart lands in place. */
 const DETTAGLIO_CHART_HEIGHT = 220;
 

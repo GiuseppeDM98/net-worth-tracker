@@ -6,7 +6,7 @@
  * validation or a missing rule is thrown with `userFacingError`, so `describeWriteError` shows the
  * sentence instead of a generic Firestore message (the rule is deployed by hand, see the guide).
  */
-import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { toDate } from '@/lib/utils/dateHelpers';
 import { removeUndefinedDeep } from '@/lib/utils/firestoreData';
@@ -72,8 +72,4 @@ export async function saveModelPortfolio(
       updatedAt: new Date(),
     }),
   );
-}
-
-export async function deleteModelPortfolio(ownerId: string): Promise<void> {
-  await deleteDoc(doc(db, MODEL_PORTFOLIOS_COLLECTION, ownerId));
 }

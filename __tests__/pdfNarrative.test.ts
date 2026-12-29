@@ -51,7 +51,7 @@ describe('PDF_SECTION_TITLES', () => {
 });
 
 describe('buildReportVerdict', () => {
-  const portfolio = { totalValue: 312480, assets: new Array(24).fill(null) } as unknown as PortfolioData;
+  const portfolio = { totalValue: 312480, holdings: { instruments: 24, accounts: 2, loans: 1 } } as unknown as PortfolioData;
 
   it('opens on the growth when the Storico section supplies one', () => {
     const verdict = buildReportVerdict({
@@ -62,7 +62,7 @@ describe('buildReportVerdict', () => {
     expect(verdict.headline).toBe('Il patrimonio è cresciuto del 12,4% da quando lo registri.');
     expect(verdict.tone).toBe('positive');
     expect(plain(verdict.sentence)).toBe(
-      'Oggi vale 312.480 € su 24 strumenti. La variazione del periodo vale +34.580 €.',
+      'Oggi vale 312.480 € su 24 strumenti, 2 conti e 1 prestito. La variazione del periodo vale +34.580 €.',
     );
   });
 
@@ -93,14 +93,22 @@ describe('buildReportVerdict', () => {
     const verdict = buildReportVerdict({ portfolio, timeFilter: 'total' });
     expect(verdict.headline).toBe('Il patrimonio, come si presenta oggi.');
     expect(verdict.tone).toBe('neutral');
-    expect(plain(verdict.sentence)).toBe('Oggi vale 312.480 € su 24 strumenti.');
+    expect(plain(verdict.sentence)).toBe('Oggi vale 312.480 € su 24 strumenti, 2 conti e 1 prestito.');
   });
 
   it('falls back to the summary when the Patrimonio section is absent too', () => {
     const verdict = buildReportVerdict({
-      summary: { totalNetWorth: 90000, assetCount: 1 } as SummaryData,
+      summary: { totalNetWorth: 90000, holdings: { instruments: 1, accounts: 0, loans: 0 } } as SummaryData,
     });
     expect(plain(verdict.sentence)).toBe('Oggi vale 90.000 € su 1 strumento.');
+  });
+
+  it('states no worth with nothing recorded, and no rate from a base of zero', () => {
+    const none = { totalValue: 0, holdings: { instruments: 0, accounts: 0, loans: 0 } } as unknown as PortfolioData;
+    expect(plain(buildReportVerdict({ portfolio: none }).sentence)).not.toContain('Oggi vale');
+    const verdict = buildReportVerdict({ portfolio, history: { totalGrowth: null, totalGrowthAbsolute: 30000 }, timeFilter: 'total' });
+    expect(verdict.headline).toBe('Il patrimonio, come si presenta oggi.');
+    expect(plain(verdict.sentence)).toContain('La variazione del periodo vale +30.000 €.');
   });
 
   it('still says something when no section can supply a figure', () => {
@@ -113,6 +121,7 @@ describe('buildReportVerdict', () => {
 describe('describePortfolioSection', () => {
   const base: PortfolioData = {
     assets: [],
+    holdings: { instruments: 0, accounts: 0, loans: 0 },
     totalValue: 312480,
     liquidValue: 250480,
     illiquidValue: 62000,
@@ -125,13 +134,28 @@ describe('describePortfolioSection', () => {
   it('states the value, the liquid share and the unrealised gain', () => {
     expect(plain(describePortfolioSection(base))).toBe(
       'Il patrimonio vale 312.480 €. L’80,2% è liquidabile entro pochi giorni; ' +
-        'il guadagno non realizzato è +38.940 €, il +14,24% su quanto hai versato.',
+        'il guadagno non realizzato è +38.940 €, il +14,24% sul prezzo di carico.',
     );
+  });
+
+  it('takes the article the percentage asks for', () => {
+    expect(plain(describePortfolioSection({ ...base, liquidValue: 312480 * 0.75 }))).toContain('. Il 75,0% è liquidabile');
+    expect(plain(describePortfolioSection({ ...base, liquidValue: 0 }))).toContain('. Lo 0,0% è liquidabile');
+    const summary = { allocationScore: null, incomeToExpenseRatio: null, fireProgress: 20 } as SummaryData;
+    expect(plain(describeSummarySection(summary))).toBe('Alla FIRE manca l’80,0% del percorso.');
+  });
+
+  it('drops a gain that prints as zero', () => {
+    expect(plain(describePortfolioSection({ ...base, totalUnrealizedGains: 0.3 }))).not.toContain('non realizzato');
   });
 
   it('drops the gain clause when there is nothing unrealised', () => {
     const reading = plain(describePortfolioSection({ ...base, totalUnrealizedGains: 0 }));
     expect(reading).not.toContain('non realizzato');
+  });
+
+  it('says no percentage without a price of carry to measure it on', () => {
+    expect(plain(describePortfolioSection({ ...base, totalUnrealizedGains: null, totalUnrealizedGainsPercent: null }))).toBe('Il patrimonio vale 312.480 €. L’80,2% è liquidabile entro pochi giorni.');
   });
 
   it('divides by nothing when the portfolio is empty', () => {
@@ -285,6 +309,7 @@ describe('describeCashflowSection', () => {
     averageMonthlySavings: 1074,
     windowMonths: ['2025-01', '2026-08'],
     historyFloorYear: 2025,
+    scheduledCount: 0,
   };
 
   it('reads the saving, the pace and the ratio', () => {
@@ -303,6 +328,10 @@ describe('describeCashflowSection', () => {
     expect(plain(describeCashflowSection({ ...base, totalIncome: -510, totalExpenses: 800, netCashflow: -1310 }))).toBe(
       'Le entrate sono sotto zero, −510 €; con 800 € di spese il periodo chiude a −1310 €.',
     );
+  });
+
+  it('has no ratio with nothing spent', () => {
+    expect(plain(describeCashflowSection({ ...base, totalIncome: 2000, totalExpenses: 0, netCashflow: 2000, incomeToExpenseRatio: 0, numberOfMonthsTracked: 1, averageMonthlySavings: 2000 }))).toBe('Hai messo da parte 2000 € su 1 mese, in media 2000 € al mese.');
   });
 
   it('names an empty window', () => {
@@ -342,8 +371,6 @@ describe('describeFireSection', () => {
     progressToFI: 39.6,
     annualExpenses: 31560, cashflowBasis: { wholeYear: 2025, months: 12 },
     annualIncome: 50000,
-    monthlyAllowance: 2630,
-    dailyAllowance: 86,
     safeWithdrawalRate: 4,
     yearsOfExpensesCovered: 9.9,
   };
@@ -376,6 +403,16 @@ describe('describeSummarySection', () => {
         } as SummaryData),
       ),
     ).toBe('L’allocazione è a 92 su 100 dal bersaglio e per ogni euro speso ne entrano 1,34. Alla FIRE manca il 60,4% del percorso.');
+  });
+
+  // Until 2026-12-29 the Riepilogo exported alone read «L’allocazione è a 100 su 100 […] Alla FIRE manca il 100,0%».
+  it('speaks only of what was measured', () => {
+    const nothing = { totalNetWorth: 50000, holdings: { instruments: 1, accounts: 0, loans: 0 }, allocationScore: null, incomeToExpenseRatio: null, fireProgress: null } as SummaryData;
+    expect(plain(describeSummarySection(nothing))).toBe('Il patrimonio vale 50.000 €.');
+    expect(plain(describeSummarySection({ ...nothing, incomeToExpenseRatio: 1.34 }))).toBe('Per ogni euro speso ne entrano 1,34.');
+    expect(plain(describeSummarySection({ ...nothing, fireProgress: 0 }))).toBe('Alla FIRE manca il 100,0% del percorso.');
+    expect(plain(describeSummarySection({ ...nothing, allocationScore: 92 }))).toBe('L’allocazione è a 92 su 100 dal bersaglio.');
+    expect(plain(describeSummarySection({ ...nothing, totalNetWorth: 0, holdings: { instruments: 0, accounts: 0, loans: 0 } }))).toBe('Nessuna voce è registrata in portafoglio.');
   });
 });
 

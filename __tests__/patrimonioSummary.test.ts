@@ -47,6 +47,7 @@ import {
   type CashAccountsSummary,
   type UnrealizedGainsSummary,
   computeTopWeightShare,
+  sumOwnedValue,
   computeUnrealizedGain,
   hasCostBasis,
   isCashAccount,
@@ -58,6 +59,7 @@ import {
   summarizeMonthTrades,
   summarizeUnrealizedGains,
 } from '@/lib/utils/patrimonioSummary';
+import { computeWeight } from '@/lib/utils/ownedWeight';
 
 function makeAsset(overrides: Partial<Asset> = {}): Asset {
   return {
@@ -369,6 +371,29 @@ describe('computeTopWeightShare', () => {
     expect(computeTopWeightShare(assets, 800, 3)).toBeNull();
   });
 
+  // A house of 200.000 with its mortgage of 150.000 beside 100.000 of funds, all invented: on the net
+  // total (150.000) the house weighed 133%, the mortgage −100% and the largest three over 190%.
+  it('should weigh on what is owned, never on the total net of the loans', () => {
+    const house = makeAsset({ id: 'casa', type: 'realestate', assetClass: 'realestate', quantity: 200000, currentPrice: 1 });
+    const mortgage = makeAsset({ id: 'mutuo', type: 'loan', assetClass: 'realestate', quantity: 150000, currentPrice: 1 });
+    const funds = [60000, 30000, 10000].map((value, i) => makeAsset({ id: `f${i}`, quantity: value, currentPrice: 1 }));
+    const card = makeAsset({ id: 'carta', type: 'cash', assetClass: 'cash', quantity: -2000, currentPrice: 1 });
+    const assets = [house, mortgage, ...funds, card];
+    const owned = sumOwnedValue(assets);
+    expect(owned).toBe(300000);
+    expect(computeWeight(200000, owned)).toBeCloseTo(66.67, 1);
+    expect(computeWeight(-150000, owned)).toBeNull();
+    expect(computeWeight(0, owned)).toBe(0);
+    expect(computeWeight(100, 0)).toBeNull();
+    expect(computeTopWeightShare(assets, owned)!.percent).toBeCloseTo(96.67, 1);
+  });
+
+  it('should not count a loan among the positions the largest n are drawn from', () => {
+    const three = ['a', 'b', 'c'].map((id) => makeAsset({ id }));
+    const loan = makeAsset({ id: 'prestito', type: 'loan', assetClass: 'cash', quantity: 5000, currentPrice: 1 });
+    expect(computeTopWeightShare([...three, loan], 3000)).toBeNull();
+  });
+
   it('should be null when the positions are not more than n, or there is no total', () => {
     const assets = [makeAsset({ id: 'a' }), makeAsset({ id: 'b' }), makeAsset({ id: 'c' })];
     expect(computeTopWeightShare(assets, 3000, 3)).toBeNull();
@@ -460,10 +485,10 @@ describe('selectPatrimonioStrip', () => {
   const cellText = (figure: StripFigure) => plain(narrativeToText([formatStripFigure(figure)!]));
   const gains = (gainLoss: number, count = 4): UnrealizedGainsSummary => ({ gainLoss, costBasis: 20000, gainPercent: (gainLoss / 20000) * 100, count });
   const cash = (shareOfTotal: number | null, accounts = 2): CashAccountsSummary => ({
-    accounts: Array.from({ length: accounts }, (_, i) => ({ id: `c${i}`, name: `Conto ${i}`, balance: 1000, shareOfCash: 50 })),
+    accounts: Array.from({ length: accounts }, (_, i) => ({ id: `c${i}`, name: `Conto ${i}`, balance: 1000, shareOfCash: 50, isLoan: false })),
     total: 2000,
     shareOfTotal,
-    largest: accounts > 0 ? { id: 'c0', name: 'Conto 0', balance: 1000, shareOfCash: 50 } : null,
+    largest: accounts > 0 ? { id: 'c0', name: 'Conto 0', balance: 1000, shareOfCash: 50, isLoan: false } : null,
   });
   const KNOWN = [...Object.values(PATRIMONIO_SECTION_IDS), VERDICT_REST_SECTION];
 
@@ -474,6 +499,13 @@ describe('selectPatrimonioStrip', () => {
     expect(validateStrip(strip, KNOWN)).toEqual([]);
     expect(liftedBlocks(strip, PATRIMONIO_SECTION_IDS.rendimento)).toEqual([PATRIMONIO_GAIN_BLOCK]);
     expect(liftedBlocks(strip, PATRIMONIO_SECTION_IDS.liquidita)).toEqual([]);
+  });
+
+  it('should never speak of accounts with a personal loan alone', () => {
+    const loan = makeAsset({ id: 'prestito', type: 'loan', assetClass: 'cash', quantity: 5000, currentPrice: 1 });
+    const alone = summarizeCashAccounts([loan], 100000);
+    expect(alone.largest).toBeNull();
+    expect(selectPatrimonioStrip({ gains: gains(10), cash: alone })[1]).toMatchObject({ value: null, reason: 'nessun conto registrato' });
   });
 
   it('should print the G/P as the tile prints its KPI — with the cents, the U+2212, a zero unsigned', () => {
@@ -513,10 +545,10 @@ describe('describePatrimonioClosedAnswers (the landscape index)', () => {
   const text = (answer: Narrative | null | undefined) => (answer ? plain(narrativeToText(answer)).trim() : null);
   const GAINS: UnrealizedGainsSummary = { gainLoss: 4000, costBasis: 20000, gainPercent: 20, count: 4 };
   const CASH: CashAccountsSummary = {
-    accounts: [{ id: 'c0', name: 'Conto', balance: 8000, shareOfCash: 100 }],
+    accounts: [{ id: 'c0', name: 'Conto', balance: 8000, shareOfCash: 100, isLoan: false }],
     total: 8000,
     shareOfTotal: 2.6,
-    largest: { id: 'c0', name: 'Conto', balance: 8000, shareOfCash: 100 },
+    largest: { id: 'c0', name: 'Conto', balance: 8000, shareOfCash: 100, isLoan: false },
   };
   const LOAN: MortgageSummary = {
     loanId: 'mutuo-casa',
@@ -549,10 +581,15 @@ describe('describePatrimonioClosedAnswers (the landscape index)', () => {
     mortgages: [LOAN],
     mortgageFailed: false,
     instruments: INSTRUMENTS,
-    totalValue: 5000,
+    ownedValue: 5000,
     ...overrides,
   });
   const MUTUO = patrimonioMutuoSectionId(LOAN.loanId);
+
+  it('should keep the aside of Liquidità with a personal loan alone', () => {
+    const loan = makeAsset({ id: 'prestito', type: 'loan', assetClass: 'cash', quantity: 5000, currentPrice: 1 });
+    expect(describePatrimonioClosedAnswers(input({ cash: summarizeCashAccounts([loan], 100000) }))[PATRIMONIO_SECTION_IDS.liquidita]).toBeNull();
+  });
 
   it('should answer every row with words and at most one figure, as the tile prints it', () => {
     const answers = describePatrimonioClosedAnswers(input());
@@ -657,7 +694,7 @@ describe('describePatrimonioClosedAnswers (the landscape index)', () => {
   });
 
   it('should leave Strumenti its count when the largest three are the whole table', () => {
-    const three = describePatrimonioClosedAnswers(input({ instruments: INSTRUMENTS.slice(0, 3), totalValue: 3000 }));
+    const three = describePatrimonioClosedAnswers(input({ instruments: INSTRUMENTS.slice(0, 3), ownedValue: 3000 }));
     expect(three[PATRIMONIO_SECTION_IDS.strumenti]).toBeNull();
   });
 });

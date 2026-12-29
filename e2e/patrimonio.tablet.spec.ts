@@ -17,11 +17,10 @@ test('with the overview unread, Strumenti spans the plain grid at 768 and in lan
   await page.route('**/api/dashboard/overview*', (route) => route.abort());
   await page.goto('/dashboard/assets');
   await expect(page.getByText(/Il riepilogo del patrimonio non è stato letto/)).toBeVisible({ timeout: 60_000 });
-  // No THE tile, so no stage: nothing is measured or sticky.
-  await expect(page.locator('[data-stage="lead"]')).toHaveCount(0);
-
   const strumenti = page.locator('#patrimonio-strumenti');
   await expect(strumenti).toBeVisible();
+  // No THE tile, so no stage: nothing is measured or sticky (read once the grid is there).
+  await expect(page.locator('[data-stage="lead"]')).toHaveCount(0);
   const grid = strumenti.locator('xpath=ancestor::div[contains(concat(" ", @class, " "), " grid ")][1]');
   const [row, gridRect] = await Promise.all([rectOf(strumenti), rectOf(grid)]);
   expect(Math.abs(row.width - gridRect.width), `Strumenti spans the grid (${isLandscape(page) ? 'landscape' : '768'})`).toBeLessThanOrEqual(1);

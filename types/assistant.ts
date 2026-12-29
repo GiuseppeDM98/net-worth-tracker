@@ -450,25 +450,6 @@ export type AssistantTodayContext = Pick<
 // 'none' → the portfolio of today only (AssistantTodayContext); 'month' → monthly bundle; 'year/ytd/history' → respective builders.
 export type AssistantChatContextType = 'none' | 'month' | 'year' | 'ytd' | 'history';
 
-export interface AssistantStreamRequest {
-  userId: string;
-  // 'auto' (2026-11): the server reads mode, period and web search (lib/server/assistant/router.ts).
-  mode: AssistantMode | 'auto';
-  prompt: string;
-  threadId?: string;
-  // Used for month_analysis and chat modes
-  month?: AssistantMonthSelectorValue;
-  // Used for year_analysis mode and chat mode with year context
-  year?: number;
-  // Used only in chat mode to specify the context period type
-  chatContext?: AssistantChatContextType;
-  preferences?: AssistantPreferences;
-  // Only with mode 'auto': a reading chosen by the client, so the router is not called.
-  route?: AssistantRouteOverride;
-  // Only beside `route`: the route was inherited from the previous turn, never picked by the owner.
-  routeCarried?: boolean;
-}
-
 export type AssistantStreamEvent =
   | { type: 'meta'; threadId?: string; title?: string }
   // Only for mode 'auto', right after `meta`: how the server read the message.

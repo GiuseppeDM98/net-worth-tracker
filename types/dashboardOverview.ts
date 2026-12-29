@@ -42,7 +42,8 @@ export interface DashboardOverviewTopAsset {
   // 2026-10-17, `rankTopAssets`): the house is what it is worth minus its mortgage, and the
   // mortgage is no row of its own here.
   totalValue: number;
-  portfolioPercent: number;
+  // The share of what is owned (lib/utils/ownedWeight.ts), a property at its equity; null for a debt.
+  portfolioPercent: number | null;
   // Null when the asset has no cost basis (cash, imported positions).
   returnPercent: number | null;
   // The debt netted off `totalValue` (the mortgages' principal), so the row can say «netto del

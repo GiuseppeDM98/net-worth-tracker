@@ -1,6 +1,7 @@
 // types/pdf.ts
 // TypeScript interfaces for PDF export functionality
 
+import type { HoldingCounts } from '@/lib/utils/patrimonioSummary';
 import type { Asset, MonthlySnapshot, AssetAllocationTarget } from '@/types/assets';
 import type { PerformanceMetrics } from '@/types/performance';
 import type { CashflowBasis } from '@/lib/utils/cashflowBasis';
@@ -68,13 +69,18 @@ export interface PDFSectionData {
 
 export interface PortfolioData {
   assets: AssetRow[];
+  /** The held positions by kind; a sold-out one stays in the inventory and in no count. */
+  holdings: HoldingCounts;
   totalValue: number;
   liquidValue: number;
   illiquidValue: number;
-  weightedTER: number;
-  totalUnrealizedGains: number;
-  totalUnrealizedGainsPercent: number;
-  annualCost: number;
+  /** Null with no instrument carrying a TER, as `annualCost`: a cost nobody recorded is not «0,00%». */
+  weightedTER: number | null;
+  /** Null with no position carrying a price of carry. */
+  totalUnrealizedGains: number | null;
+  /** On the price of carry (`summarizeUnrealizedGains`), the figure of Patrimonio's Rendimento tile. */
+  totalUnrealizedGainsPercent: number | null;
+  annualCost: number | null;
 }
 
 export interface AssetRow {
@@ -85,7 +91,7 @@ export interface AssetRow {
   quantity: number;
   currentPrice: number;
   totalValue: number;
-  weight: number;              // % of total portfolio
+  weight: number | null;       // % of what is owned (lib/utils/ownedWeight.ts); null for a debt
   unrealizedGain?: number;
   unrealizedGainPercent?: number;
   ter?: number;
@@ -121,7 +127,7 @@ export interface HistoryData {
   yoyComparison: YoYDataPoint[];
   latestSnapshot?: MonthlySnapshot;
   oldestSnapshot?: MonthlySnapshot;
-  totalGrowth?: number;         // % growth from oldest to latest
+  totalGrowth?: number | null;  // % growth from oldest to latest; null from a base of zero or below
   totalGrowthAbsolute?: number; // EUR growth
 }
 
@@ -148,7 +154,7 @@ export interface YoYDataPoint {
   startValue: number;
   endValue: number;
   growth: number;               // Absolute EUR
-  growthPercent: number;
+  growthPercent: number | null; // null from a base of zero or below
 }
 
 export interface CashflowData {
@@ -168,6 +174,8 @@ export interface CashflowData {
   // Storico, Rendimenti and FIRE stay unbounded, and a reader told "Totale" will otherwise
   // read the gap as months with no spending (doc/guide/email-pdf.md § PDF Export).
   historyFloorYear: number | null;
+  /** The rows of the period dated after the report's day: in the calendar, left out of every figure. */
+  scheduledCount: number;
 }
 
 export interface CategoryBreakdown {
@@ -193,8 +201,6 @@ export interface FireData {
   annualIncome: number;
   /** The months the expenses and the income stand on. */
   cashflowBasis: CashflowBasis;
-  monthlyAllowance: number;
-  dailyAllowance: number;
   safeWithdrawalRate: number;   // Default 4%
   yearsOfExpensesCovered: number;
   currentWithdrawalRate?: number;
@@ -212,19 +218,21 @@ interface FireHistoricalPoint {
 export interface SummaryData {
   totalNetWorth: number;
   liquidNetWorth: number;
-  assetCount: number;
-  topAssetClass: string;
-  weightedTER: number;
-  unrealizedGains: number;
-  allocationScore: number;      // 0-100 (how close to targets)
-  fireProgress: number;
-  incomeToExpenseRatio: number;
+  holdings: HoldingCounts;
+  /** Every figure below is null when nothing measured it: its section left out, or nothing recorded to stand on. */
+  topAssetClass: string | null;
+  weightedTER: number | null;
+  unrealizedGains: number | null;
+  allocationScore: number | null;      // 0-100 (how close to targets)
+  fireProgress: number | null;
+  incomeToExpenseRatio: number | null;
   generatedAt: Date;
   sectionsIncluded: string[];
   dataCompleteness: {
     snapshotCount: number;
     assetCount: number;
-    expenseCount: number;
+    /** The rows up to the report's day; null without Cashflow, the one section that loads the whole list. */
+    expenseCount: number | null;
   };
 }
 
@@ -241,6 +249,8 @@ export interface PerformanceData {
    * toggle says so — and says it, since a reader told «Rendimenti» otherwise assumes the whole net worth.
    */
   baseLabel: string;
+  /** False without a dividend category in Impostazioni: nothing was counted, which is not «0 €». */
+  dividendsTracked: boolean;
 }
 
 // ============================================

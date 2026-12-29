@@ -36,7 +36,7 @@ import { getItalyMonthYear } from './dateHelpers';
 import type { SectionSpec } from '@/lib/hooks/useMobileSections';
 
 // The month helpers the page's first load reads live in accumuloMonth.ts, without this module's imports.
-export { findOpenInstallment, isPlanDone, summarizePacMonth } from './accumuloMonth';
+export { isPlanDone, summarizePacMonth } from './accumuloMonth';
 import { buysRegularly, countPlanInstalments, findFirstBuyingInstallment, findOpenInstallment, isPlanDone, isRegularLine } from './accumuloMonth';
 import { addMonths } from './planMonths';
 

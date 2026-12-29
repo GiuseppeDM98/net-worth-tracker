@@ -232,7 +232,7 @@ function resolveHeadline(input: PatrimonioVerdictInput): ResolvedHeadline {
  * one; the loans (types/assets.ts → LOAN_ASSET_TYPE) are neither instruments nor accounts and
  * are counted apart, so «18 strumenti» never includes a debt.
  */
-function buildCountClause(instrumentCount: number, accountCount: number, loanCount: number = 0): Narrative {
+export function buildCountClause(instrumentCount: number, accountCount: number, loanCount: number = 0): Narrative {
   const parts: Narrative[] = [];
   if (instrumentCount > 0) {
     parts.push([figure(String(instrumentCount)), prose(` ${pluralize(instrumentCount, 'strumento', 'strumenti')}`)]);
@@ -354,7 +354,7 @@ export function patrimonioRestLabel(subjects: { year: boolean; market: boolean; 
 
 /**
  * "Il 7,2% del patrimonio è sui conti; 18.420 € su Conto Fineco." — the cash accounts' share
- * of the gross total and where most of it sits. With one account the two facts collapse into
+ * of the total (net of the loans) and where most of it sits. With one account the two facts collapse into
  * one sentence; with no account or no total there is nothing to say.
  */
 export function describeCashAccounts(
@@ -416,24 +416,29 @@ export function describeInstrumentReturns(
 }
 
 /**
- * "16 strumenti, 2 valutati a mano; i 3 maggiori pesano il 39,3%." — what the table holds,
- * how many of its prices are typed in by hand, and how concentrated it is. The weight clause
- * is dropped when the largest n ARE the whole table.
+ * "16 strumenti e 2 prestiti, 2 strumenti valutati a mano; i 3 maggiori pesano il 39,3%." — what the
+ * table holds (a loan is no instrument: counted apart, as in the verdict), how many of its prices are
+ * typed in by hand, and how concentrated it is. The weight clause is dropped when the largest n ARE
+ * the whole table.
  */
 export function describeInstruments(
   instrumentCount: number,
   manualCount: number,
   topShare: { count: number; percent: number } | null,
+  loanCount = 0,
 ): Narrative | null {
-  if (instrumentCount <= 0) return null;
+  if (instrumentCount <= 0) {
+    return loanCount > 0 ? [figure(String(loanCount)), prose(` ${pluralize(loanCount, 'prestito', 'prestiti')}.`)] : null;
+  }
   const narrative: Narrative = [figure(String(instrumentCount)), prose(` ${pluralize(instrumentCount, 'strumento', 'strumenti')}`)];
+  if (loanCount > 0) narrative.push(prose(' e '), figure(String(loanCount)), prose(` ${pluralize(loanCount, 'prestito', 'prestiti')}`));
 
   if (manualCount > 0) {
     const valued = pluralize(manualCount, 'valutato', 'valutati');
     if (instrumentCount === 1) {
-      narrative.push(prose(`, ${valued} a mano`));
+      narrative.push(prose(loanCount > 0 ? `, lo strumento ${valued} a mano` : `, ${valued} a mano`));
     } else {
-      narrative.push(prose(', '), figure(String(manualCount)), prose(` ${valued} a mano`));
+      narrative.push(prose(', '), figure(String(manualCount)), prose(loanCount > 0 ? ` ${pluralize(manualCount, 'strumento', 'strumenti')} ${valued} a mano` : ` ${valued} a mano`));
     }
   }
 

@@ -50,8 +50,6 @@ export const SHOCK_MAX_PER_MONTH = 3;
 /** A house bought in the month is worth at least this many times what it was: a deposit before, the price after. */
 export const SHOCK_PURCHASE_MIN_RISE = 2;
 
-export type MonthShockKind = 'market' | 'spending' | 'income' | 'property' | 'unexplained';
-
 /** A named part of a jolt: an instrument and its market, a category and its total. */
 export interface MonthShockDetail {
   label: string;

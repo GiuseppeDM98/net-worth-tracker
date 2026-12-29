@@ -17,6 +17,7 @@
 
 import type { MonthlySnapshot } from '@/types/assets';
 import { MONTH_NAMES } from '@/lib/constants/months';
+import { computeWeight, sumPositive } from '@/lib/utils/ownedWeight';
 
 /** A single asset entry as stored inside a snapshot. */
 export type SnapshotAsset = MonthlySnapshot['byAsset'][number];
@@ -256,8 +257,8 @@ export interface MonthAssetRow {
   ticker: string;
   quantity: number;
   totalValue: number;
-  /** Share of the snapshot's `totalNetWorth`, 0-100 (0 when the total is not positive). */
-  sharePct: number;
+  /** Share of what was owned that month, 0-100 (lib/utils/ownedWeight.ts); null for a debt. */
+  sharePct: number | null;
   /** All three `null` on the first month with a breakdown; otherwise `delta = priceEffect + quantityEffect`. */
   delta: number | null;
   priceEffect: number | null;
@@ -280,7 +281,14 @@ export interface MonthAssetBreakdown {
   previous: SnapshotMonthOption | null;
   /** The snapshot's own total — never a re-derived sum. */
   total: number;
-  instrumentCount: number;
+  /** What the shares stand on: the month's rows above zero. */
+  owned: number;
+  /**
+   * The rows above zero («voci») and below («debiti»): a frozen row carries no type, so an account cannot
+   * be told from an instrument, and a card in the red reads as a loan does. A row at zero is neither.
+   */
+  entryCount: number;
+  debtCount: number;
   /** The month's instruments, largest first. */
   rows: MonthAssetRow[];
   /**
@@ -313,6 +321,7 @@ export function buildMonthAssetBreakdown(snapshots: MonthlySnapshot[], monthKey:
   const snapshot = ordered[index];
   const previous = index > 0 ? ordered[index - 1] : null;
   const total = snapshot.totalNetWorth;
+  const owned = sumPositive(snapshot.byAsset.map((asset) => asset.totalValue));
 
   const rows: MonthAssetRow[] = sortAssetsByValue(snapshot.byAsset).map((asset) => {
     const base = {
@@ -321,7 +330,7 @@ export function buildMonthAssetBreakdown(snapshots: MonthlySnapshot[], monthKey:
       ticker: asset.ticker,
       quantity: asset.quantity,
       totalValue: asset.totalValue,
-      sharePct: total > 0 ? (asset.totalValue / total) * 100 : 0,
+      sharePct: computeWeight(asset.totalValue, owned),
     };
     if (!previous) return { ...base, delta: null, priceEffect: null, quantityEffect: null };
     const { priceEffect, quantityEffect } = attributeSelectedChange(previous.byAsset, snapshot.byAsset, new Set([asset.assetId]));
@@ -349,7 +358,9 @@ export function buildMonthAssetBreakdown(snapshots: MonthlySnapshot[], monthKey:
     month: toOption(snapshot),
     previous: previous ? toOption(previous) : null,
     total,
-    instrumentCount: snapshot.byAsset.length,
+    owned,
+    entryCount: snapshot.byAsset.filter((asset) => asset.totalValue > 0).length,
+    debtCount: snapshot.byAsset.filter((asset) => asset.totalValue < 0).length,
     rows,
     change,
     departed,
@@ -360,8 +371,9 @@ export interface SelectionSummary {
   /** Selected instruments present in this month. */
   count: number;
   value: number;
-  /** Share of the month's total, 0-100. */
-  sharePct: number;
+  /** The ticked rows' shares added up, 0-100; null with a debt among them: `value` is then net of it, a share would not be. */
+  sharePct: number | null;
+  debtCount: number;
   /**
    * Over the ticked instruments of BOTH months, like `change`: one ticked in an earlier month and
    * sold in full counts its whole previous value as a quantity effect, so the panel agrees with
@@ -376,6 +388,7 @@ export interface SelectionSummary {
 export function summarizeSelection(breakdown: MonthAssetBreakdown, selectedIds: Set<string>): SelectionSummary {
   const rows = breakdown.rows.filter((row) => selectedIds.has(row.assetId));
   const value = rows.reduce((sum, row) => sum + row.totalValue, 0);
+  const debtCount = rows.filter((row) => row.totalValue < 0).length;
   const hasChange = breakdown.change !== null;
   const sumOf = (pick: (row: MonthAssetRow) => number | null) => rows.reduce((sum, row) => sum + (pick(row) ?? 0), 0);
   // A full close is a pure quantity action, the same convention as `attributeSelectedChange`.
@@ -383,7 +396,8 @@ export function summarizeSelection(breakdown: MonthAssetBreakdown, selectedIds: 
   return {
     count: rows.length,
     value,
-    sharePct: breakdown.total > 0 ? (value / breakdown.total) * 100 : 0,
+    sharePct: debtCount > 0 ? null : computeWeight(value, breakdown.owned),
+    debtCount,
     delta: hasChange ? sumOf((row) => row.delta) - departedLoss : null,
     priceEffect: hasChange ? sumOf((row) => row.priceEffect) : null,
     quantityEffect: hasChange ? sumOf((row) => row.quantityEffect) - departedLoss : null,

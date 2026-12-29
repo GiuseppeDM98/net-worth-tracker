@@ -6,6 +6,8 @@ import type { SummaryData } from '@/types/pdf';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { cachedFormatCurrencyEUR, formatPercentageIt, formatNumberIt } from '@/lib/utils/formatters';
+import { terMetric, unrealizedGainMetric } from '../pdfMetrics';
+import { formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import { describeSummarySection, PDF_SECTION_TITLES } from '@/lib/utils/pdfNarrative';
 
 interface SummarySectionProps {
@@ -28,11 +30,11 @@ export function SummarySection({ data, reportScope }: SummarySectionProps) {
   const footerNote = `${title} · ${reportScope}`;
 
   /**
-   * The allocation score is `100 − Σ|scarto in punti|`, so it falls as the portfolio drifts.
+   * The allocation score is 100 minus five points per point of average drift, so it falls as the portfolio drifts.
    * The thresholds are the ones the app applies: at or above 80 the plan is met, between 60
    * and 80 it needs a look, below 60 it needs an intervention.
    */
-  const allocationSign = data.allocationScore >= 80 ? 'positive' : data.allocationScore >= 60 ? 'warning' : 'negative';
+  const allocationSign = data.allocationScore === null ? undefined : data.allocationScore >= 80 ? 'positive' : data.allocationScore >= 60 ? 'warning' : 'negative';
 
   /**
    * Income over expenses: at 1,2× a fifth of what comes in is saved, under 0,8× the household
@@ -40,10 +42,13 @@ export function SummarySection({ data, reportScope }: SummarySectionProps) {
    * two pages cannot colour the same number differently.
    */
   const ratioSign =
-    data.incomeToExpenseRatio >= 1.2 ? 'positive' : data.incomeToExpenseRatio >= 0.8 ? 'warning' : 'negative';
+    data.incomeToExpenseRatio === null ? undefined : data.incomeToExpenseRatio >= 1.2 ? 'positive' : data.incomeToExpenseRatio >= 0.8 ? 'warning' : 'negative';
+
+  /** Why a figure is not there: its section was left out, or it had nothing to stand on. */
+  const whyMissing = (section: string, nothing: string) => (data.sectionsIncluded.includes(section) ? nothing : `sezione ${section} non inclusa`);
 
   const metrics: PDFMetric[] = [
-    { label: 'Patrimonio netto', value: euro(data.totalNetWorth), note: `${data.assetCount} strumenti` },
+    { label: 'Patrimonio netto', value: euro(data.totalNetWorth), note: formatHoldingCounts(data.holdings.instruments, data.holdings.accounts, data.holdings.loans) || 'nessuna voce registrata' },
     {
       label: 'Patrimonio liquido',
       value: euro(data.liquidNetWorth),
@@ -52,35 +57,40 @@ export function SummarySection({ data, reportScope }: SummarySectionProps) {
           ? `${formatPercentageIt((data.liquidNetWorth / data.totalNetWorth) * 100, 1)} liquidabile in pochi giorni`
           : undefined,
     },
-    { label: 'Classe principale', value: data.topAssetClass },
+    { label: 'Classe principale', value: data.topAssetClass ?? '—', note: data.topAssetClass === null ? 'niente da ripartire per classe' : undefined },
 
     {
       label: 'Guadagno non realizzato',
-      value: `${data.unrealizedGains >= 0 ? '+' : '−'}${euro(Math.abs(data.unrealizedGains))}`,
-      sign: data.unrealizedGains >= 0 ? 'positive' : 'negative',
+      ...unrealizedGainMetric(data.unrealizedGains),
     },
-    { label: 'TER medio ponderato', value: formatPercentageIt(data.weightedTER, 2), note: 'sui soli strumenti che ne hanno uno' },
+    terMetric(data.weightedTER),
     {
       label: 'Distanza dal piano',
-      value: `${Math.round(data.allocationScore)} / 100`,
+      value: data.allocationScore !== null ? `${Math.round(data.allocationScore)} / 100` : '—',
       sign: allocationSign,
-      note: '100 meno la somma degli scarti in punti',
+      note: data.allocationScore !== null ? '100 è il piano rispettato, 5 in meno per ogni punto di scarto medio' : 'nessuna quota da confrontare con un obiettivo',
     },
 
-    { label: 'Progresso FIRE', value: formatPercentageIt(data.fireProgress, 1) },
+    {
+      label: 'Progresso FIRE',
+      ...(data.fireProgress !== null ? { value: formatPercentageIt(data.fireProgress, 1) } : { value: '—', note: whyMissing(PDF_SECTION_TITLES.fire, 'nessuna spesa annuale su cui calcolarlo') }),
+    },
     {
       label: 'Entrate su uscite',
-      value: `${formatNumberIt(data.incomeToExpenseRatio, 2)}×`,
+      value: data.incomeToExpenseRatio !== null ? `${formatNumberIt(data.incomeToExpenseRatio, 2)}×` : '—',
       sign: ratioSign,
-      note: 'sulla finestra del Cashflow',
+      note: data.incomeToExpenseRatio !== null ? 'sulla finestra del Cashflow' : whyMissing(PDF_SECTION_TITLES.cashflow, 'nessuna uscita, o entrate sotto zero'),
     },
     { label: 'Sezioni incluse', value: `${data.sectionsIncluded.length} di 7` },
   ];
 
   const completeness: PDFMetric[] = [
     { label: 'Snapshot mensili', value: `${data.dataCompleteness.snapshotCount}` },
-    { label: 'Strumenti', value: `${data.dataCompleteness.assetCount}` },
-    { label: 'Movimenti di cassa', value: `${data.dataCompleteness.expenseCount}` },
+    { label: 'Voci in portafoglio', value: `${data.dataCompleteness.assetCount}` },
+    {
+      label: 'Movimenti di cassa',
+      ...(data.dataCompleteness.expenseCount !== null ? { value: `${data.dataCompleteness.expenseCount}`, note: 'tutti quelli avvenuti fino a oggi, di ogni anno' } : { value: '—', note: 'contati con la sezione Cashflow' }),
+    },
   ];
 
   return (
