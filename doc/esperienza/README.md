@@ -138,6 +138,7 @@ ESP-21 (the manifest) and ESP-38 (the entry that offers the install).
 170. (2026-12-28) Patrimonio's tiles would wait for the trades too, unless they landed more than 300 ms later than before: measured 372, taken out.
 171. (2026-12-28) A weight in a list by asset is a share of what is owned, debts left out, in Strumenti, the PDF, Storico and «Asset principali» (there the house at its equity); by class and by Intestatario it stays on the net total.
 172. (2026-12-29) The PDF's Cashflow counts the movements up to the day of the report, in its three windows, and says how many are in the calendar.
+173. (2026-12-29) «Sui conti» in Liquidità stays net of a personal loan; Rendimenti counts the spending in the calendar up to the end of the last snapshot's month, unlike the PDF's Cashflow.
 157. (2026-12-23) Decision 17, two equal figures: a cell of the strip stands for ONE figure of the first sentence. With
     two classes off target by the same points Allocazione keeps its sentence, which names the second.
 158. (2026-12-23, narrows 18) Dividendi and Centri di Costo: a paragraph of at most 160 characters in all stays whole on a phone
