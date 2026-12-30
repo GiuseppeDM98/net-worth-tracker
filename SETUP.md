@@ -190,7 +190,7 @@ NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS=false
 # NEXT_PUBLIC_PERSIST_QUERIES=false
 
 # Session cookie (optional). It tells the server's pages who is signed in; no API route accepts
-# it. `false` stops asking for new ones — the rollback of a deploy; the removal stays.
+# it. `false` stops asking for new ones — the rollback of a deploy; the removal at the sign-out stays.
 # NEXT_PUBLIC_SERVER_SESSION=false
 
 # Resend — Monthly email summaries (optional)

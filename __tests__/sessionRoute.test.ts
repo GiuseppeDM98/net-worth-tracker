@@ -4,7 +4,8 @@
  *
  * Mutations that turn it red: the origin test dropped from POST or from DELETE; `false` passed to `verifyIdToken` or
  * to `verifySessionCookie`; `httpOnly` dropped; the claim `registered` not asked, at the mint or at the read; any other
- * route, or `requireFirebaseAuth`, reading a cookie, itself or through a module it imports; the claim `demo` not read.
+ * route, or `requireFirebaseAuth`, reading a cookie, itself or through a module it imports; the claim `demo` not read, at the
+ * mint or at a page's read; a page's read that asks Auth for the revocation, or loses the name or the email.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,7 @@ const adminAuth = vi.hoisted(() => ({
 vi.mock('@/lib/firebase/admin', () => ({ adminAuth, adminDb: {} }));
 
 import { DELETE, GET, POST } from '@/app/api/auth/session/route';
+import { readServerSession } from '@/lib/server/session';
 
 const URL_ = 'http://localhost:3100/api/auth/session';
 const OWN = { host: 'localhost:3100', origin: 'http://localhost:3100' };
@@ -196,6 +198,31 @@ describe('GET', () => {
     expect(setCookie(response)).toContain(`${COOKIE}=;`);
     expect(setCookie(response)).toContain('Max-Age=0');
     expectKeptByNobody(response);
+  });
+});
+
+describe('what a page reads', () => {
+  it('should know who the cookie names without asking Auth about a revocation', async () => {
+    adminAuth.verifySessionCookie.mockResolvedValue({ uid: 'user-1', registered: true, email: 'lontra@example.com', name: 'Lontra Prova', iat: 1000, exp: 5000 });
+
+    expect(await readServerSession('planted')).toEqual({
+      uid: 'user-1', email: 'lontra@example.com', name: 'Lontra Prova', issuedAt: 1_000_000, expiresAt: 5_000_000, isDemo: false,
+    });
+    expect(adminAuth.verifySessionCookie).toHaveBeenCalledExactlyOnceWith('planted', false);
+  });
+
+  it.each([
+    ['its uid', { uid: 'demo-user' }],
+    ['its claim', { uid: 'another-demo', demo: true }],
+  ])('should recognise the demo by %s, and do without a name or an email', async (_case, who) => {
+    adminAuth.verifySessionCookie.mockResolvedValue({ ...who, registered: true, iat: 1000, exp: 5000 });
+
+    expect(await readServerSession('planted')).toMatchObject({ isDemo: true, name: null, email: null });
+  });
+
+  it('should read nobody without a cookie, asking nobody', async () => {
+    expect(await readServerSession(undefined)).toBeNull();
+    expectNoAdminCall();
   });
 });
 

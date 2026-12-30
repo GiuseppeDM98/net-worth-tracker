@@ -121,7 +121,8 @@ Panoramica (doc/esperienza/).
   who had left back. When the status names somebody
   else and the mint does not follow, refused or never sent, that cookie is removed; a status that could not be read removes nothing, and the
   next document asks again.
-- **`NEXT_PUBLIC_SERVER_SESSION=false`** at build stops the mint, never the removal: the rollback of a deploy.
+- **`NEXT_PUBLIC_SERVER_SESSION=false`** at build, the rollback of a deploy, stops the sync whole: no status, no mint, and so no removal
+  of somebody else's cookie while a user is signed in. The removals at the sign-out and of a document that opens signed out stay.
 
 ## Per-page blind spots
 

@@ -40,7 +40,7 @@ export function shouldMintSession(current: SessionStatus | null, uid: string, no
   return current.expiresAt - now < (current.expiresAt - current.issuedAt) / 2;
 }
 
-/** Only the literal `'false'` switches the mint off (the rollback of a deploy); the removal stays. */
+/** Only the literal `'false'` switches the sync off (the rollback of a deploy); the removal with nobody signed in stays. */
 export function isServerSessionEnabled(flag: string | undefined = process.env.NEXT_PUBLIC_SERVER_SESSION): boolean {
   return flag !== 'false';
 }
