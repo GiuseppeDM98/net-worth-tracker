@@ -188,6 +188,7 @@ Copy `.env.local.example` to `.env.local` and fill in your values:
 | `REGISTRATION_WHITELIST` | No | The allowed emails, comma-separated (server-only) |
 | `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` | No | Enable test snapshot generation in Settings |
 | `NEXT_PUBLIC_PERSIST_QUERIES` | No | `false` switches off the on-device cache of the last successful reads (pages then start from a skeleton on every load); unset keeps it on |
+| `NEXT_PUBLIC_SERVER_SESSION` | No | `false` stops the browser asking for the session cookie that tells the server's pages who is signed in; unset keeps it on |
 | `ANTHROPIC_API_KEY` | No | Enables AI-powered performance analysis, the AI assistant and the month's note |
 | `RESEND_API_KEY` | No | Enables automatic monthly portfolio summary emails (via [Resend](https://resend.com)) |
 | `RESEND_FROM_EMAIL` | No | Sender address for monthly emails (e.g. `onboarding@resend.dev` for personal use) |

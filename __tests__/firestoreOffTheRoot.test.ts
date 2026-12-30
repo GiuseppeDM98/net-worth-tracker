@@ -5,7 +5,8 @@
  * module-level loader. Held on the sources, so no build is needed; a red prints the chain to cut.
  *
  * Mutations that turn it red: `getSharedAccounts` imported statically in contexts/ActiveAccountContext.tsx; the
- * loader there written without its arrow, `const x = import(…)`.
+ * loader there written without its arrow, `const x = import(…)`; `syncServerSession` imported statically in
+ * contexts/AuthContext.tsx.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,10 @@ describe('the static graph of the first load', () => {
 
     expect(chain?.[0]).toBe('app/dashboard/history/page.tsx');
     expect(chain?.at(-1)).toBe(FIRESTORE);
+  });
+
+  it.each(FIRST_LOADS)('should leave the session cookie’s requests out of %s: they wait for the browser to be idle', (entry) => {
+    expect(staticRouteTo('lib/utils/serverSessionClient.ts', entry)).toBeNull();
   });
 
   it('should start no download at module level: an `import()` waits inside a function', () => {

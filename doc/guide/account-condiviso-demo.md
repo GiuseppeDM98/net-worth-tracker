@@ -21,7 +21,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
     (`DEMO_REFUSAL_MESSAGE`). A SEPARATE assertion, called after the access check by every mutating handler and every
     model-call route; `assertCanAccessAccount` is untouched and the GET routes read the demo like any account (the
     server-owned Panoramica summary is still written for it, by the Admin SDK). `__tests__/demoGuard.test.ts` is the MAP: a
-    new route that writes and forgets the guard turns it red, and the three handlers that stay open are named there with
+    new route that writes and forgets the guard turns it red, and the handlers that stay open are named there with
     their reason (`DEMO_OPEN`). `/api/portfolio/snapshot` guards the branch of a visitor's token only: the cron still
     prices and snapshots the demo.
   - **What the client does about it**: `ColorThemeContext.setColorTheme` writes no `userPreferences` for the demo (the
@@ -30,6 +30,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   - Held by `__tests__/firestoreRulesDemo.test.ts` (the rules' source), `__tests__/demoGuard.test.ts`,
     `e2e/demo.rules.spec.ts` (the emulators: an account of its own takes the claim through the Auth emulator, then is
     refused by the rules and by a route; seen red with `isDemo()` returning false).
+- **The demo's session cookie lasts an hour** (2026-12-30; 14 days for an account): it is one account for every visitor, so
+  its control is the hour and not a revocation. A visitor mints and removes their own (`DEMO_OPEN`): no data of the
+  account changes. server.md § The session cookie.
 - **The claim is set by the seed; the rules are deployed by hand.** `setCustomUserClaims(uid, { registered: true, demo: true })` in
   `scripts/seedDemoAccount.mts`; it reaches a signed-in browser at its next token refresh, within the hour.
   `firebase deploy --only firestore:rules` is the owner's.

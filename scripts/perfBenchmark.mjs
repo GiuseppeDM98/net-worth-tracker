@@ -155,6 +155,8 @@ function median(values) {
 function classify(url) {
   if (url.includes(':8080') || url.includes('firestore')) return 'firestore';
   if (url.includes(':9099') || url.includes('identitytoolkit') || url.includes('securetoken')) return 'auth';
+  // The cookie's own requests, once per document when idle: they are not the page's, and would blur its count.
+  if (url.includes('/api/auth/session')) return 'session';
   if (url.includes('/api/')) return 'api';
   if (url.includes('yahoo') || url.includes('borsaitaliana') || url.includes('frankfurter')) return 'external';
   const path = url.split('?')[0];
