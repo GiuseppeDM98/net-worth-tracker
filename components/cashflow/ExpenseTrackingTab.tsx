@@ -52,8 +52,6 @@ import {
   getExpensesByRecurringParentId,
   getExpensesByInstallmentParentId,
 } from '@/lib/services/expenseService';
-import { reverseAppliedBalances } from '@/lib/services/cashBalanceReconciliation';
-import { rowsDeletedWith } from '@/lib/utils/expenseFee';
 import { isRepayableDebt } from '@/lib/utils/mortgageRepayment';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { Button } from '@/components/ui/button';
@@ -301,7 +299,7 @@ function applyListFilters(expenses: Expense[], filters: ListFilters): Expense[] 
 }
 
 // Module-level loader: an `import()` inside the component keeps the React Compiler from compiling it.
-const loadExpenseService = () => import('@/lib/services/expenseService');
+const loadExpenseDeleteService = () => import('@/lib/services/expenseDeleteService');
 
 /** Where the desktop list view is remembered; read once at mount, written on every switch. */
 const LIST_VIEW_STORAGE_KEY = 'cashflow.movimenti.vista';
@@ -442,6 +440,7 @@ export function ExpenseTrackingTab({
   // The cash accounts: the detail names the account a row moves, and a series is linked to one.
   const { data: allAssets } = useAssets(ownerId ?? undefined);
   const cashAccounts = useMemo(() => (allAssets ?? []).filter((a) => a.type === 'cash' && a.assetClass === 'cash'), [allAssets]);
+  const pensionFundIds = useMemo(() => new Set((allAssets ?? []).filter((a) => a.type === 'pensionFund').map((a) => a.id)), [allAssets]);
   // Every asset's name: a transfer can land on a property (a deposit on a house, 2026-10-10), not only on an account.
   const accountNames = useMemo(() => new Map((allAssets ?? []).map((a) => [a.id, a.name.trim()])), [allAssets]);
   // Loans an instalment can repay (lib/utils/mortgageRepayment.ts); the names cover every loan
@@ -646,19 +645,14 @@ export function ExpenseTrackingTab({
     async (expense: Expense) => {
       // Read before the try: the React Compiler refuses a logical expression inside a try/catch.
       const invalidationOwner = user && ownerId ? ownerId : null;
-      // Its fee row goes with it (rowsDeletedWith).
+      // Its fee row goes with it (lib/services/expenseDeleteService.ts).
       const isThisRow = (row: Expense) => row.id === expense.id || row.feeOfTransferId === expense.id;
       dropDialogsOf(isThisRow);
       try {
-        // Give back what the row has applied — both accounts of a transfer — before deleting
-        // it; a row still waiting for its date moved nothing (mirror of ExpenseTable's delete).
-        // The row's fee goes with it (lib/utils/expenseFee.ts), its balance given back too.
-        const { deleteExpenseRows, getFeeOf } = await loadExpenseService();
-        const rows = rowsDeletedWith(expense, await getFeeOf(expense));
-        if (await reverseAppliedBalances(rows)) {
-          if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-        }
-        await deleteExpenseRows(expense.userId, rows);
+        // The row, its fee and what they had moved, in one transaction, on what they hold now (mirror of ExpenseTable's delete).
+        const { deleteRowsGivingBack } = await loadExpenseDeleteService();
+        await deleteRowsGivingBack(expense.userId, [expense]);
+        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
         dropDialogsOf(isThisRow);
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
         toast.success('Voce eliminata con successo');
@@ -666,6 +660,9 @@ export function ExpenseTrackingTab({
       } catch (error) {
         console.error('Error deleting expense:', error);
         toast.error("Errore nell'eliminazione della voce");
+        // Some rows may be gone, their money back: a long series is several transactions, and an answer can be lost.
+        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
+        void onRefresh();
       }
     },
     [user, ownerId, queryClient, onRefresh, dropDialogsOf],
@@ -700,16 +697,14 @@ export function ExpenseTrackingTab({
     const isOfSeries = (row: Expense) => row.recurringParentId === recurringParentId;
     dropDialogsOf(isOfSeries);
     try {
-      // Give back what the occurrences already happened have applied, their fees included, in one
-      // transaction (lib/utils/expenseFee.ts: each occurrence may carry a fee row of its own).
+      // Give back what the occurrences already happened have applied, their fees included
+      // (lib/utils/expenseFee.ts: each occurrence may carry a fee row of its own).
       const seriesExpenses = await getExpensesByRecurringParentId(ownerId, recurringParentId);
       const seriesIds = new Set(seriesExpenses.map((row) => row.id));
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
-      const { deleteRecurringExpenses, getFeesOf } = await loadExpenseService();
-      if (await reverseAppliedBalances([...seriesExpenses, ...(await getFeesOf(ownerId, seriesExpenses))])) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
-      await deleteRecurringExpenses(ownerId, recurringParentId);
+      const { deleteRowsGivingBack } = await loadExpenseDeleteService();
+      await deleteRowsGivingBack(ownerId, seriesExpenses);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropDialogsOf(isOfSeries);
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
@@ -718,6 +713,9 @@ export function ExpenseTrackingTab({
     } catch (error) {
       console.error('Error deleting recurring expenses:', error);
       toast.error("Errore nell'eliminazione delle voci ricorrenti");
+      // Some rows may be gone, their money back: a long series is several transactions, and an answer can be lost.
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
+      void onRefresh();
     }
   };
 
@@ -729,15 +727,13 @@ export function ExpenseTrackingTab({
     const isOfPlan = (row: Expense) => row.installmentParentId === installmentParentId;
     dropDialogsOf(isOfPlan);
     try {
-      // Give back what the instalments already due have applied, their fees included, in one transaction.
+      // Give back what the instalments already due have applied, their fees included.
       const seriesExpenses = await getExpensesByInstallmentParentId(ownerId, installmentParentId);
       const seriesIds = new Set(seriesExpenses.map((row) => row.id));
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
-      const { deleteInstallmentExpenses, getFeesOf } = await loadExpenseService();
-      if (await reverseAppliedBalances([...seriesExpenses, ...(await getFeesOf(ownerId, seriesExpenses))])) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
-      await deleteInstallmentExpenses(ownerId, installmentParentId);
+      const { deleteRowsGivingBack } = await loadExpenseDeleteService();
+      await deleteRowsGivingBack(ownerId, seriesExpenses);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropDialogsOf(isOfPlan);
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
@@ -746,6 +742,9 @@ export function ExpenseTrackingTab({
     } catch (error) {
       console.error('Error deleting installment expenses:', error);
       toast.error("Errore nell'eliminazione delle rate");
+      // Some rows may be gone, their money back: a long series is several transactions, and an answer can be lost.
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
+      void onRefresh();
     }
   };
 
@@ -1154,6 +1153,7 @@ export function ExpenseTrackingTab({
         setLinkRequest({ expense, mode, target });
       }}
       accountNames={accountNames}
+      pensionFundIds={pensionFundIds}
       propertyNames={repayableLoans.length > 0 ? propertyNames : undefined}
       houseNames={houseNames}
       loanHouses={loanHouses}
@@ -1484,6 +1484,7 @@ export function ExpenseTrackingTab({
                     emptyAction={emptyAction}
                     categories={categories}
                     memberNames={memberNames}
+                    pensionFundIds={pensionFundIds}
                     focusRowId={linkedRow}
                     onAskSeries={dropOwnDialogs}
                     dropSignal={dialogDrops}

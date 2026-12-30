@@ -393,7 +393,7 @@ export function QuestoMeseTile({
     // in another tab is `source_missing` and nothing is activated — as the path's «Conferma» and the Consulente's
     // «Applica». `activatePlan` itself runs no gate.
     const handleActivate = async () => {
-      const read = await getAllAssets(ownerId).then(
+      const read = await getAllAssets(ownerId, { answeredOnly: true }).then(
         (assets) => ({ ok: true as const, assets }),
         (error: unknown) => ({ ok: false as const, error })
       );

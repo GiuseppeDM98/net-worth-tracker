@@ -13,11 +13,11 @@
 
 import {
   collection,
-  getDocs,
   query,
   where,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import { toDate } from '@/lib/utils/dateHelpers';
 import { sortTransactionsForReplay } from '@/lib/utils/assetTransactionUtils';
@@ -93,7 +93,7 @@ export async function getAssetTransactions(
   const constraints = [where('userId', '==', ownerId)];
   if (assetId) constraints.push(where('assetId', '==', assetId));
 
-  const snapshot = await getDocs(query(collection(db, ASSET_TRANSACTIONS_COLLECTION), ...constraints));
+  const snapshot = await readList(query(collection(db, ASSET_TRANSACTIONS_COLLECTION), ...constraints), { readInParts: true });
   const transactions = snapshot.docs.map((d) =>
     docToAssetTransaction(d.id, d.data() as Record<string, unknown>)
   );

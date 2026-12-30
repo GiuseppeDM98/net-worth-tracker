@@ -98,7 +98,7 @@ export async function executeAdvicePlan(run: AdvicePlanRun): Promise<{
   }
   if (build.action !== 'create' && !openPlan) throw new Error('Il piano aperto non è più quello della pagina: rileggi la pagina.');
 
-  let assets = await getAllAssets(ownerId);
+  let assets = await getAllAssets(ownerId, { answeredOnly: true });
   const source = assets.find((asset) => asset.id === run.sourceAssetId);
   if (!source || !isPlanSourceAccount(source)) throw new AdvicePlanError('plan', [], ADVICE_PLAN_COPY.sourceGone);
 
@@ -118,7 +118,7 @@ export async function executeAdvicePlan(run: AdvicePlanRun): Promise<{
         const found = findAdviceInstrument(assets, item.formData);
         ids.set(newInstrumentId(item.ref), found ? found.id : await createAsset(ownerId, item.formData));
       }
-      assets = await getAllAssets(ownerId);
+      assets = await getAllAssets(ownerId, { answeredOnly: true });
     });
     done.push('instruments');
   }

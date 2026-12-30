@@ -198,3 +198,25 @@ describe('settleDueBalances — a mortgage instalment on its day', () => {
     expect(collections.assets.get('casa')!.outstandingDebt).toBe(200_000);
   });
 });
+
+// The transfer of a pension contribution put off from Cashflow (lib/services/contributionTransfers.ts).
+describe('settleDueBalances — a transfer into a pension fund', () => {
+  const transfer = (extra: Doc = {}) =>
+    collections.expenses.set('t', { userId: UID, type: 'transfer', amount: 1500, date: new Date(2026, 9, 10, 12), linkedCashAssetId: 'bnl', transferCashAssetId: 'fund', balancePending: true, ...extra });
+  const balances = () => ['bnl', 'fund'].map((id) => collections.assets.get(id)!.quantity);
+  beforeEach(() => void collections.assets.set('fund', { userId: UID, quantity: 11500 }));
+
+  it('should move both, and say when: a value typed from then on holds the sum', async () => {
+    transfer();
+    await settleDueBalances(UID, NOW);
+    expect(balances()).toEqual([3500, 13000]);
+    expect(collections.expenses.get('t')).toMatchObject({ settledAt: NOW });
+  });
+
+  // Mutation: the mark not read — the fund at 13000.
+  it('should move the account alone when the fund kept its value', async () => {
+    transfer({ fundValueKept: true });
+    await settleDueBalances(UID, NOW);
+    expect(balances()).toEqual([3500, 11500]);
+  });
+});

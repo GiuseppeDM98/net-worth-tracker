@@ -13,6 +13,7 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getPensionContributions } from '@/lib/services/pensionContributionReads';
 
 /**
@@ -37,6 +38,6 @@ export function pensionContributionsQueryOptions(ownerId: string, assetId?: stri
     queryKey: assetId
       ? queryKeys.pensionContributions.byAsset(ownerId, assetId)
       : queryKeys.pensionContributions.all(ownerId),
-    queryFn: () => getPensionContributions(ownerId, assetId),
+    queryFn: (context) => keepHeldList(context, () => getPensionContributions(ownerId, assetId)),
   });
 }

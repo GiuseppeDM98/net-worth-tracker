@@ -28,6 +28,15 @@ describe('composeReadState', () => {
     expect(composeReadState([reading, failed])).toEqual({ loading: true, loadFailed: true });
   });
 
+  // React Query calls a read that waits for the network neither loading nor failed. Seen red with `isLoading` alone.
+  it('keeps the page loading while a read with nothing in hand waits for the network, never for one switched off', () => {
+    const paused = { isLoading: false, isError: false, isPending: true, isPaused: true };
+    const switchedOff = { isLoading: false, isError: false, isPending: true, isPaused: false };
+    const heldAndPaused = { isLoading: false, isError: false, isPending: false, isPaused: true };
+    expect(composeReadState([settled, paused])).toEqual({ loading: true, loadFailed: false });
+    expect(composeReadState([switchedOff, heldAndPaused])).toEqual({ loading: false, loadFailed: false });
+  });
+
   it('is settled over no queries at all', () => {
     expect(composeReadState([])).toEqual({ loading: false, loadFailed: false });
   });

@@ -150,7 +150,7 @@
   spending. A debt above what is left of the price is refused on «Mutuo» (the difference is an «Estinzione
   anticipata» from the Cashflow, which stays spending: a personal loan paid off with savings is money spent, owner).
   The series ticked on «Serie» lose their occurrences dated after the rogito — given back if applied, their fees with
-  them (`reverseAppliedBalances` + `deleteExpenseRows`). **Proposed: the series of the house and nothing guessed**
+  them (`deleteRowsGivingBack`, one transaction every 200 rows). **Proposed: the series of the house and nothing guessed**
   (`isProposedToStop`, owner 2026-10-21 tour): a series linked to the property, or repaying one of its loans. A word
   («Assicurazioni › Vita») or a type (`debt`) proposed a personal life policy and a car loan — the owner ticks the rest.
 - **Categories**: one picker per row, starting on the default saved in Impostazioni › Spese, else a name match of an
@@ -174,8 +174,8 @@
 ## The executor
 
 - **Every write through the service that owns it** (`executeRealEstatePlan`): `createAsset` for the property and the
-  loans, `createExpenseSettledOnDate` + `applyDebtRepayments` + `applyBalanceEffects` for every row (a transfer takes
-  the account's transfer category, `ensureTransferCategory`), `updateCashAssetBalancesAtomic` for the value moved by
+  loans, `createExpenseSettledOnDate` for every row, its loan and its accounts in the same write (a transfer takes
+  the account's transfer category, `ensureTransferCategory`), `moveBalances` for the value moved by
   hand, for a loan closed with the price (the loan and the house in ONE transaction) and for a mortgage's disbursement
   beyond the residual (the house and the account in ONE transaction), `createCostCenter`. An asset
   a step creates is named by the next through a ref (`property`, `mortgage`, `lifeLoan:n`); a ref the summary prints

@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getMonthNotes, removeMonthNote, restoreMonthNote, saveMonthNoteEdit } from '@/lib/services/monthNotesService';
 import { applyMonthNoteEdit, applyMonthNoteRemoval, visibleMonthNotes, type MonthNoteView } from '@/lib/utils/monthNoteView';
 import type { MonthNote } from '@/types/monthNote';
@@ -13,7 +14,7 @@ const NO_NOTES: MonthNote[] = [];
 export function useMonthNotes(ownerId: string | undefined, shown: boolean) {
   const query = useQuery<MonthNote[]>({
     queryKey: queryKeys.monthNotes.all(ownerId || ''),
-    queryFn: () => getMonthNotes(ownerId!),
+    queryFn: (context) => keepHeldList(context, (options) => getMonthNotes(ownerId!, options)),
     enabled: !!ownerId && shown,
   });
   const notes = shown ? (query.data ?? NO_NOTES) : NO_NOTES;

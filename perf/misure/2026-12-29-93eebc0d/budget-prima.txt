@@ -1,0 +1,43 @@
+
+> net-worth-tracker@0.1.0 perf:budget
+> tsx scripts/perfBudget.mts --dist=.next-perf
+
+[perf:budget] build .next-perf (BUILD_ID of 29/12/2026, 18:30:44)
+
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 23 | 1170.8 | 371.9 | - | 379 | ok
+/ | 21 | 1121.5 | 359.9 | 0 | 366 | ok
+/dashboard | 33 | 1436.7 | 467 | 265 | 476 | ok
+/dashboard/allocation | 31 | 1981.1 | 623.9 | 265 | 624 | ok
+/dashboard/allocation/piano | 37 | 2190.4 | 687.6 | 265 | 688 | ok
+/dashboard/analisi | 36 | 2122.7 | 668.9 | 265 | 669 | ok
+/dashboard/assets | 38 | 2092.8 | 664.6 | 265 | 674 | ok
+/dashboard/assets/compravendita | 32 | 1948.2 | 608.4 | 265 | 609 | ok
+/dashboard/assistant | 38 | 2377 | 746.9 | 265 | 758 | ok
+/dashboard/cashflow | 39 | 2273.8 | 719.4 | 265 | 731 | ok
+/dashboard/fire-simulations | 34 | 2018.9 | 637.2 | 265 | 648 | ok
+/dashboard/hall-of-fame | 32 | 1923.3 | 603.3 | 265 | 614 | ok
+/dashboard/history | 34 | 2056.2 | 648.9 | 265 | 660 | ok
+/dashboard/pension | 33 | 1954.7 | 614.1 | 265 | 621 | ok
+/dashboard/performance | 36 | 2128.2 | 671.3 | 265 | 672 | ok
+/dashboard/primi-passi | 30 | 1847.7 | 576 | 265 | 576 | ok
+/dashboard/settings | 32 | 1939.6 | 606.2 | 265 | 615 | ok
+/login | 15 | 850.4 | 266.5 | 328 | 272 | ok
+/register | 14 | 853.6 | 267 | 397 | 273 | ok
+
+I 10 chunk iniziali più grandi (gz KB · raw KB · route):
+  3p32hvu7-jetm.js · 160.7 · 543.1 · 14 route
+  2705xwnn2e-cz.js · 70.1 · 224 · tutte
+  0j490zdbld16y.js · 44.1 · 129.8 · /dashboard/performance
+  1f22mxmtkqbgl.js · 43.4 · 156.7 · tutte
+  0ysjlc1p44wla.js · 41.2 · 137.6 · /dashboard/assistant
+  19ulc3z0fs38l.js · 41.2 · 123.2 · 16 route
+  0ln2ofq5wovoo.js · 41 · 118.2 · /dashboard/allocation
+  0ql6gs4m7ncbj.js · 40.3 · 115.9 · /dashboard/cashflow
+  3hparkp39n2y2.js · 40.1 · 117.7 · /dashboard/analisi
+  0cz1d0mv5g_q7.js · 38.7 · 110 · tutte
+
+Copie delle librerie (chunk che le contengono, iniziali e pigri · massimo):
+  recharts · 1 · 1
+
+[perf:budget] verde: 19 voci sotto il tetto.

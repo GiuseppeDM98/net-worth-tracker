@@ -11,6 +11,9 @@
  * - a figure older than its query's own `staleTime` (lib/query/queryDefaults.ts; the overview's
  *   minute) — a page left open and rereading a figure the client itself calls stale.
  *
+ * And when the reread gets no answer the figures stay, and the header says that too: «Aggiornato alle 18:42, il server
+ * non ha risposto.» (2026-12-29).
+ *
  * A refetch of a figure read two minutes ago IN THIS session (an invalidation after a save) is
  * neither: it is the app doing what it always did, in silence.
  *
@@ -25,6 +28,8 @@ export interface FreshnessSource {
   isFetching: boolean;
   /** The first fetch, nothing to show yet: never «old», there is no figure on screen. */
   isLoading: boolean;
+  /** The reread waits for the network: nobody will answer it now. */
+  isPaused?: boolean;
   /** When the data on screen was read (ms since epoch; 0 when there is none). */
   dataUpdatedAt: number;
   /**
@@ -33,6 +38,8 @@ export interface FreshnessSource {
    * of the two is what the reader sees.
    */
   contentUpdatedAt?: number | null;
+  /** When the list on screen was read, if its last reread got no answer (lib/query/unansweredRereads.ts). */
+  unansweredSince?: number;
   /** This query's own threshold, when it is not the global one (the overview's `staleTime`). */
   staleAfterMs?: number;
 }
@@ -50,11 +57,13 @@ export interface FreshnessOptions {
 export interface FreshnessReading {
   /** At least one query is refetching a figure from before this load, or older than its threshold. */
   stale: boolean;
-  /** The oldest such figure on screen, `null` when nothing is stale. */
+  /** Nothing is being reread, and the last reread of at least one list got no answer: its figures are the last known. */
+  unanswered: boolean;
+  /** The oldest such figure on screen, `null` when nothing is old. */
   updatedAt: Date | null;
 }
 
-const NOT_STALE: FreshnessReading = { stale: false, updatedAt: null };
+const NOT_STALE: FreshnessReading = { stale: false, unanswered: false, updatedAt: null };
 
 function effectiveUpdatedAt(source: FreshnessSource): number {
   const content = source.contentUpdatedAt;
@@ -76,12 +85,21 @@ export function resolveFreshness(
   { defaultStaleAfterMs = QUERY_STALE_TIME_MS, openedAt }: FreshnessOptions = {},
 ): FreshnessReading {
   let oldest: number | null = null;
+  let isRereading = false;
   for (const source of sources) {
-    if (!source.isFetching || source.isLoading || source.dataUpdatedAt <= 0) continue;
+    if (source.isLoading || source.dataUpdatedAt <= 0) continue;
+    const unansweredSince = source.unansweredSince ?? (source.isPaused ? effectiveUpdatedAt(source) : undefined);
+    if (unansweredSince !== undefined) {
+      oldest = Math.min(oldest ?? Infinity, unansweredSince);
+      isRereading ||= source.isFetching;
+      continue;
+    }
+    if (!source.isFetching) continue;
     const readBeforeThisLoad = openedAt !== undefined && source.dataUpdatedAt < openedAt;
     const at = effectiveUpdatedAt(source);
     if (!readBeforeThisLoad && now - at < (source.staleAfterMs ?? defaultStaleAfterMs)) continue;
-    oldest = oldest === null ? at : Math.min(oldest, at);
+    isRereading = true;
+    oldest = Math.min(oldest ?? Infinity, at);
   }
-  return oldest === null ? NOT_STALE : { stale: true, updatedAt: new Date(oldest) };
+  return oldest === null ? NOT_STALE : { stale: isRereading, unanswered: !isRereading, updatedAt: new Date(oldest) };
 }

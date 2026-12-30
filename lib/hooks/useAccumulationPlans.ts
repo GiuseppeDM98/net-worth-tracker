@@ -9,6 +9,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 
 export { selectOpenPlan } from '@/lib/utils/openAccumulationPlan';
 
@@ -22,7 +23,7 @@ const loadPlanRead = () => import('@/lib/services/accumulationPlanRead');
 export function useAccumulationPlans(ownerId: string | undefined, options: { refetchOnMount?: 'always' } = {}) {
   return useQuery({
     queryKey: queryKeys.accumulationPlans.all(ownerId || ''),
-    queryFn: async () => (await loadPlanRead()).getAccumulationPlans(ownerId!),
+    queryFn: (context) => keepHeldList(context, async (options) => (await loadPlanRead()).getAccumulationPlans(ownerId!, options)),
     enabled: !!ownerId,
     ...(options.refetchOnMount ? { refetchOnMount: options.refetchOnMount } : {}),
   });

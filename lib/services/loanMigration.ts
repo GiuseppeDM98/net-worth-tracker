@@ -16,8 +16,9 @@
  * operations, so they go in chunks.
  */
 
-import { collection, deleteField, doc, getDocFromServer, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDocFromServer, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { createAsset } from '@/lib/services/assetService';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { planLoanMigration, propertiesWithLegacyDebt } from '@/lib/utils/loanMigration';
@@ -37,7 +38,7 @@ export interface LoanMigrationResult {
 async function linkedRowsOf(ownerId: string, propertyIds: string[]): Promise<{ id: string; debtAssetId: string }[]> {
   const perProperty = await Promise.all(
     propertyIds.map(async (propertyId) => {
-      const snapshot = await getDocs(query(collection(db, EXPENSES_COLLECTION), where('userId', '==', ownerId), where('debtAssetId', '==', propertyId)));
+      const snapshot = await readList(query(collection(db, EXPENSES_COLLECTION), where('userId', '==', ownerId), where('debtAssetId', '==', propertyId)), { readInParts: true });
       return snapshot.docs.map((row) => ({ id: row.id, debtAssetId: propertyId }));
     })
   );

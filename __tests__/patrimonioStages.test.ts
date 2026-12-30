@@ -73,7 +73,7 @@ describe('app/dashboard/assets/page.tsx', () => {
       'const reads = { loadingAssets, loadingOverview, loadingSnapshots, loadingLedgerMeta: isLedgerMetaLoading, loadingMortgage };',
     );
     for (const query of [
-      /isLoading: loadingAssets, .*\} = assetsQuery/,
+      /isPending: loadingAssets, .*\} = assetsQuery/,
       /isLoading: readingOverview, .*\} = overviewQuery/,
       /const loadingOverview = readingOverview && overviewQuery\.errorUpdateCount === 0;/,
       /isLoading: loadingSnapshots \} = snapshotsQuery/,

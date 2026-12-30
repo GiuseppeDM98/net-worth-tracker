@@ -22,6 +22,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { expectRingFiguresInside } from './ringFit';
 import { FIRESTORE_DOCUMENTS } from './emulator';
+import { atRest } from './atRest';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const PREVIOUS_YEAR = CURRENT_YEAR - 1;
@@ -73,6 +74,26 @@ async function measureFlussoOverflow(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/dashboard/analisi');
   await expect(page.getByRole('region', { name: 'Verdetto del periodo' })).toBeVisible({ timeout: 30_000 });
+  // The verdict may be the server's summary: the page is settled when its rows are there.
+  await expect(page.locator('#analisi-periodo-trigger')).toBeVisible({ timeout: 30_000 });
+});
+
+// The axis is on the page twice, one copy hidden by the width: the mark of the chosen period showed on the hidden one.
+// Opened on a period of the URL, where nothing redraws the page after its rows. Seen red with one `layoutId` for the
+// two (components/ui/segmented-pill.tsx).
+test('the chosen period wears its mark, and the next one too', async ({ page }) => {
+  await page.goto('/dashboard/analisi?period=ytd');
+  await expect(page.locator('#analisi-periodo-trigger')).toBeVisible({ timeout: 30_000 });
+  const option = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true });
+  const markOf = (name: string) => option(name).locator('span.absolute');
+  const expectMark = async (name: string) => {
+    await expect(markOf(name)).toBeVisible();
+    await atRest(page.getByRole('radiogroup', { name: 'Periodo di analisi' }).filter({ visible: true })); // the lost mark fades out, it does not vanish
+    await expect(markOf(name)).toHaveCSS('opacity', '1');
+  };
+  await expectMark('Da inizio anno');
+  await option('Storico').click();
+  await expectMark('Storico');
 });
 
 test('stacks the tiles in the DOM\'s order with no horizontal overflow', async ({ page }) => {

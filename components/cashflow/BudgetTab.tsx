@@ -217,7 +217,7 @@ export function BudgetTab({ categories, categoriesLoading, categoriesFailed, his
   // months ahead too) and the trailing months of the hero's bars, never the account's history. Read
   // here and not by the page because the window follows THIS tab's clock, and the tab mounts late.
   const expensesWindow = useMemo(() => budgetWindow(now), [now]);
-  const { data: windowExpenses = EMPTY_EXPENSES, isLoading: expensesLoading, isError: expensesFailed } = useExpensesInRange(ownerId, expensesWindow);
+  const { data: windowExpenses = EMPTY_EXPENSES, isPending: expensesLoading, isError: expensesFailed } = useExpensesInRange(ownerId, expensesWindow);
   const loading = categoriesLoading || expensesLoading;
   const loadFailed = categoriesFailed || expensesFailed;
   const calendar = useMemo(() => resolveBudgetCalendar(now), [now]);

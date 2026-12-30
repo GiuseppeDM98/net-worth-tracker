@@ -18,7 +18,7 @@ import type { PensionContribution } from '@/types/pension';
 // dashboardOverviewUtils pulls in assetService/chartService/assetAllocationService for
 // calculateAssetValue and prepareAssetClassDistributionData, which import the client
 // Firebase SDK at module load time — mock it out so the suite doesn't need real Firebase
-// env vars (same convention as __tests__/updateCashAssetBalancesAtomic.test.ts).
+// env vars (same convention as __tests__/balanceMoves.test.ts).
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({

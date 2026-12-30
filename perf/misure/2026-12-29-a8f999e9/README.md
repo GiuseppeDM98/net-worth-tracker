@@ -35,6 +35,7 @@ asks for the summary, slowed in the same run (1004 → 1574): measured again wit
 a dozen tabs of the owner's browsers were at full CPU after the network had dropped. Panoramica, which asks little of the CPU, did not
 show it: a control that is light does not prove the machine at rest.
 
-**What this does not measure**: production's server and database (its `Server-Timing` is to be read after the deploy), and an account with
+**What this does not measure**: the first figure in production, network included (only the server's own time was read there, the same day on the
+demo account, by `Server-Timing`: 242 ms to recompute, 23 and 46 once ready), and an account with
 many years of pension contributions, for which the month of each is now computed once (180 contributions over 60 months were
 42.000 conversions, 150 ms on this machine).

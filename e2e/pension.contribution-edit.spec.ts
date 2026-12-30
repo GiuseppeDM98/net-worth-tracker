@@ -106,3 +106,38 @@ test('a value typed after the recording stays, and the form says it before the s
   expect(await quantityOf(FUND_ID)).toBe(5_300);
   expect(await quantityOf(CASH_ID)).toBeCloseTo(cashBefore - 50, 2);
 });
+
+async function openMovimenti(page: Page) {
+  await page.goto('/dashboard/cashflow', { waitUntil: 'load' });
+  const movimenti = page.getByRole('region', { name: 'Movimenti' });
+  await movimenti.waitFor({ timeout: 60_000 });
+  await movimenti.getByRole('tab', { name: 'Tabella' }).click();
+  return movimenti;
+}
+
+// The form has no pension fund among its destinations: does it keep the one the row has?
+test('its transfer corrected from Cashflow moves the account and leaves the value typed since', async ({ page }) => {
+  const cashBefore = await quantityOf(CASH_ID);
+  const movimenti = await openMovimenti(page);
+  await movimenti.getByRole('button', { name: 'Modifica Versamento Nibbio', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#amount').fill('320');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect(await quantityOf(FUND_ID)).toBe(5_300);
+  expect(await quantityOf(CASH_ID)).toBeCloseTo(cashBefore - 20, 2);
+});
+
+// The same rule from the other page (2026-12-30): the transfer's row names the fund, not whose its value is. Seen red with the
+// contribution not looked for (lib/services/contributionTransfers.ts): the fund at 5.000.
+test('its transfer deleted from Cashflow gives the account back and leaves the value typed since', async ({ page }) => {
+  const cashBefore = await quantityOf(CASH_ID);
+  const movimenti = await openMovimenti(page);
+  await movimenti.getByRole('button', { name: 'Elimina Versamento Nibbio', exact: true }).click();
+  await expect(movimenti.getByText('se il suo valore non lo comprendeva già e non è stato aggiornato dopo', { exact: false })).toBeVisible();
+  await movimenti.getByRole('button', { name: 'Premi di nuovo per eliminare Versamento Nibbio', exact: true }).click();
+  await expect(page.getByText('Voce eliminata con successo')).toBeVisible({ timeout: 30_000 });
+
+  expect(await quantityOf(FUND_ID)).toBe(5_300);
+  expect(await quantityOf(CASH_ID)).toBeCloseTo(cashBefore + 320, 2);
+});

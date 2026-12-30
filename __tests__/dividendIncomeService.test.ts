@@ -240,6 +240,21 @@ describe('deleteExpenseForDividend', () => {
 });
 
 describe('the overview summary', () => {
+  // The row is gone with the transaction: the route goes on after this failure. Seen red with the mark left last.
+  it('goes stale with the deleted row even when the dividend cannot be updated', async () => {
+    seed({ assetAccount: 'directa' });
+    const expenseId = await createExpenseFromDividend(dividend(), 'cat-1', 'Dividendi', undefined, undefined, NOW);
+    vi.mocked(invalidateDashboardOverviewSummaryServer).mockClear();
+    fake.dividendUpdateMock.mockImplementationOnce(() => {
+      throw new Error('unavailable');
+    });
+
+    await expect(deleteExpenseForDividend('div-1', expenseId)).rejects.toThrow();
+
+    expect(rowOf(expenseId)).toBeUndefined();
+    expect(invalidateDashboardOverviewSummaryServer).toHaveBeenCalledExactlyOnceWith('u1', 'dividend_income_deleted');
+  });
+
   // The ROW is the Panoramica's input (the month's income), credited or not (2026-10-03):
   // invalidating only on a credit left an arrear out of a summary now fresh for the whole day.
   beforeEach(() => vi.mocked(invalidateDashboardOverviewSummaryServer).mockClear());

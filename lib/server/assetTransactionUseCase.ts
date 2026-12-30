@@ -950,7 +950,7 @@ async function commitTradeMutation(plan: PreparedMutation): Promise<CommitOutcom
       })
     );
 
-    // w3: cash settlements (skip zero and missing accounts, like updateCashAssetBalancesAtomic).
+    // w3: cash settlements (skip zero and missing accounts, like balanceMoves.ts).
     for (const { ref, snap } of cashReads) {
       const delta = plan.cashDeltaByDocId.get(ref.id) ?? 0;
       if (delta === 0) continue;

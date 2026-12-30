@@ -83,7 +83,7 @@ async function seed(email: string | undefined) {
     console.info(`read ${c}: ${snap.size}`);
   }
   for (const c of PER_USER_DOCS) {
-    if (c === 'performance-cache' || c === 'dashboardOverviewSummaries' || c === 'storicoSummaries') continue; // recomputed by the app
+    if (c === 'performance-cache' || c === 'dashboardOverviewSummaries' || c === 'storicoSummaries' || c === 'analisiSummaries') continue; // recomputed by the app
     const snap = await db.doc(`${c}/${uid}`).get();
     dump[`doc:${c}`] = snap.exists ? serialise(snap.data(), Timestamp) : null;
   }

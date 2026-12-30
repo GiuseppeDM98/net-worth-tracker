@@ -242,7 +242,7 @@ export default function AssetsPage() {
   // The household's members, for the «Intestatario» of each asset (the ONE settings key; a
   // settings document that does not exist, or one still being read, means no member).
   const { data: settings } = useSettings(ownerId);
-  const { data: assets = [], isLoading: loadingAssets, isError: assetsError } = assetsQuery;
+  const { data: assets = [], isPending: loadingAssets, isError: assetsError } = assetsQuery;
   const { data: snapshots = [], isLoading: loadingSnapshots } = snapshotsQuery;
   // Andamento's chunk is fetched once the page's own data is in: an «idle» browser waiting on
   // Firestore is not idle (AGENTS.md § Dynamic Imports).

@@ -385,6 +385,8 @@ export interface ExpenseDeleteFacts {
   hasAccount: boolean;
   /** A transfer carrying a fee row (`transferFeeExpenseId`): the fee goes with it. */
   hasFee?: boolean;
+  /** A transfer into a pension fund, whose value stays when it was typed since (lib/services/contributionTransfers.ts). */
+  toPensionFund?: boolean;
 }
 
 /**
@@ -395,6 +397,10 @@ export interface ExpenseDeleteFacts {
  */
 export function describeExpenseDeleteConsequence(facts: ExpenseDeleteFacts): string {
   if (facts.type === 'transfer') {
+    if (facts.hasAccount && facts.toPensionFund) {
+      const fund = 'Eliminando, il conto torna come prima del versamento. Il fondo anche, se il suo valore non lo comprendeva già e non è stato aggiornato dopo.';
+      return facts.hasFee ? `${fund} Va via anche la commissione.` : fund;
+    }
     const base = facts.hasAccount ? 'Eliminando, i due conti tornano come prima del trasferimento' : 'Eliminando, il trasferimento sparisce dal registro';
     // The fee is a row of its own (lib/utils/transferFee.ts) that goes with its transfer: said
     // here, or the reader finds a cost missing from the month with no delete to explain it.

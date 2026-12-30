@@ -192,12 +192,13 @@ holds it): how it was learned is `git log`'s.
   `useAssetTransactions`, `useCostCenters`, `useGoalData`, `useDividendReceipts`, `useHallOfFame`, `useMonthNotes`,
   `useMortgageInstalments`, `useDashboardOverview`, `useBudgetConfigQuery`. **A service that computes from collections takes them as an
   argument** (2026-10-04, `getAllPerformanceData(userId, forceRefresh, inputs?)`). An imperative read (a refresh, a
-  dialog reading once after a write, the CSV import before it commits) goes through the hook's exported
+  dialog reading once after a write) goes through the hook's exported
   `…QueryOptions(ownerId)` with `queryClient.fetchQuery` — same key, same reader, the global staleTime; `staleTime: 0`
-  where the CURRENT document is the point («Annulla» on Impostazioni, the pre-read of its «Salva», the import's commit).
+  where the CURRENT document is the point («Annulla» on Impostazioni, the pre-read of its «Salva»). **A write that starts from a LIST calls the service with
+  `answeredOnly`, past the query** (2026-12-29: the import's commit, the path of accumulation): a list's query hands back what it holds when nobody answers.
   **A form seeded from a document OBSERVES its hook and settles the seed during render** (Impostazioni since
   2026-10-08): the owner's first document seeds the draft, a fresher read re-seeds only while nothing is dirty, «Annulla»
-  is a RE-READ (`fetchQuery`, `staleTime: 0`) then a reset — never a copy kept in memory (doc/guide/impostazioni.md).
+  is a RE-READ (`readSettingsNow`) then a reset — never a copy kept in memory (doc/guide/impostazioni.md).
   The closing grep of a session: `grep -rn "getSettings(\|getAllAssets(\|getUserSnapshots(\|getAllExpenses(\|getAllCategories(" app components`
   — hooks and services only. Every writer invalidates the key its readers read (`queryKeys.settings.all` from the
   seven places of doc/guide/impostazioni.md § Settings — the FIVE places, `goals.all` from Obiettivi AND the assistant's
@@ -252,7 +253,9 @@ holds it): how it was learned is `git log`'s.
   in updates` guard, or a price refresh wipes it.
 - **`runTransaction`: ALL `tx.get()` before ANY write** — a `get→update` loop breaks on the second doc and is invisible
   when the function is mocked; aggregate deltas per docId first (template
-  `__tests__/updateCashAssetBalancesAtomic.test.ts`), success toasts AFTER the reconcile returns. **A decision read
+  `__tests__/balanceMoves.test.ts`), success toasts AFTER it returns. **The client runs a transaction AGAIN when its
+  answer is lost**, even if it had landed (2026-12-30): a sum decided outside is added twice unless a repetition looks for
+  its own document first (`isWritten`, `lib/services/balanceMoves.ts`), one worked out from the rows read inside is not. **A decision read
   outside a transaction is re-checked inside it** (2026-11-12; `assetTransactionsRoutes.test.ts` M1, D1, E1). Firestore rejects
   `undefined` inside an array element: `assetAllocationService.ts` builds `docData` by hand, so its array fields need a
   whitelisting serializer with conditional spreads.
@@ -272,6 +275,13 @@ holds it): how it was learned is `git log`'s.
   alone means «gone», any other failure stops the save (2026-12-04, `expenseRetypeService.test.ts`). **Max 3 `.where()` calls** on a chain that will be unit-tested; a 4th breaks the
   mock chain.
 
+- **A list is read through `readList`, never `getDocs`** (2026-12-29, `lib/services/readList.ts`, held by `__tests__/readList.test.ts`): unanswered, the SDK hands back
+  the browser's own copy, empty or a part of the list, and nothing in the rows says so. `readInParts: true` where some page reads the collection by
+  window or by account, and before a write or a count (`answeredOnly` on `getAllAssets` and `getAllCategories`); a hook wraps its read in `keepHeldList` (doc/guide/stati.md, cache-persistita.md).
+- **The delete of a document already gone is refused, and its whole batch with it; so is a query on `documentId()` that names one** (the rule reads `resource.data`): what
+  gives a balance back — a deletion, an edit, a contribution's reversal — reads the rows first (`readRowsStillThere`), never a row off the screen or a pointer, and an
+   edit or a deletion writes rows and balances in ONE transaction that reads them again (2026-12-29, `expenseEditService.ts`, `expenseDeleteService.ts`).
+
 ### Caching
 - **A per-user pre-computed cache keys EVERY determining input** (`performance-cache/{userId}`: a hash of the whole
   snapshot series, the base signature, the risk-free reference (`riskFreeSignature`), the dividend category; a 6h TTL covers what the key cannot;
@@ -287,12 +297,12 @@ holds it): how it was learned is `git log`'s.
   (`instrument-profile-cache`, 2026-09-28): rules `if false`, Admin SDK only, ONLY the external source's answers
   (`mergeFields` per module) — doc/guide/allocazione.md § Esposizione.
 - **A page summary: a server-owned document per page and owner, fresh only while every write to an input invalidates it**
-  (`PAGE_SUMMARY_KINDS`: `dashboardOverviewSummaries` 2026-10-03, `storicoSummaries` 2026-12-29; Admin only, no rules
+  (`PAGE_SUMMARY_KINDS`: `dashboardOverviewSummaries` 2026-10-03, `storicoSummaries` and `analisiSummaries` 2026-12-29; Admin only, no rules
   block): a new writer owes its invalidation in the same commit, and ONE call marks every kind stale; fresh = no
-  `invalidatedAt`, same `sourceVersion`, same Italian day, ≤ 6 h; rebuilt in `after()` under a precondition
+  `invalidatedAt`, same `sourceVersion` (bumped with the payload's shape AND with a word of a verdict or a strip it stores), same Italian day, ≤ 6 h; rebuilt in `after()` under a precondition
   (`lib/server/materializedSummary.ts`). A writer of several batches invalidates in a `finally` after ALL have ended
   (`settleAll`). A new summary = a kind, a pure first-screen module the page and the server both call, a service, an
-  owner-scoped route, the mirror's list — doc/guide/panoramica.md § The materialized summary, storico.md § The summary stage.
+  owner-scoped route, the mirror's list — doc/guide/panoramica.md § The materialized summary, storico.md and cashflow-analisi.md § The summary stage.
 - **A control that edits or deletes a ROW of a persisted list reads `useRowActionsHeld()`** (2026-11-26,
   `components/ui/row-actions-hold.tsx`): it waits while the list on screen is a restored copy being reread, under the
   `RowActionsHold` its area mounts on the queries — `doc/guide/cache-persistita.md` § Every load rereads what it restored.
@@ -391,7 +401,7 @@ holds it): how it was learned is `git log`'s.
   strip)` — never the builder, never on an empty state's instruction —, the builder's test asserts
   `closedVerdictViolations` empty, and a new `export function build<Page>Verdict` joins `CONTRACT_CHECKED` or, with its
   reason, `CONTRACT_EXEMPT` in `__tests__/closedVerdictRegistry.test.ts`, or the suite is red. The same test scans the pages: whoever
-  draws a `VerdictStrip` passes `closedVerdict`, or the call itself, to the element that draws it (2026-12-24). A builder whose strip may send the first sentence
+  draws a `VerdictStrip` passes `closedVerdict`, or the call itself, to the element that draws it (2026-12-24); one whose first screen a pure module composes is named in `COMPOSED_BY` (2026-12-29). A builder whose strip may send the first sentence
   away names the button in both outcomes: `restLabel` for the rest, `titleOnlyRestLabel` (`restLabelOf`, the first sentence named first) for the
   strip that sends the whole sentence behind it. With no strip the builder cuts, and
   passes its model through `cutOnlyWhenLong` (whole up to 160 characters; Storico too, without a last year); `staysWhole` keeps a one-line sentence in view beside a strip (2026-12-24); a page that

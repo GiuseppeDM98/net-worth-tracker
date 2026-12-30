@@ -169,9 +169,12 @@ verdict, the strip, Evoluzione — from `GET /api/history/summary`, over the pla
   works, because the page mounts its dialogs in every branch, on a key that carries the account: a draft typed on one account never
   meets the «Salva» of another.
 - **The document** (`storicoSummaries/{uid}`, Admin only) follows the page summaries' one rule: doc/guide/panoramica.md § The materialized summary.
+  A changed word of the verdict or of a strip cell bumps `STORICO_SUMMARY_SOURCE_VERSION`: the payload holds finished sentences.
   A recompute reads the whole cashflow on the server — the day's first opening, one after six hours, one after a write — only when Storico is opened cold.
+- **The answer is forgotten with the view that asked it** (`gcTime` 0, 2026-12-29, on Analisi's too): a row written on another page marks the server's
+  copy stale, not the one in the browser, and coming back within the minute showed the figures of before.
 - **A script or a spec that writes snapshots, notes or expenses as an Admin deletes `storicoSummaries/{uid}`** (`dropStoricoSummary`,
-  `e2e/storicoSummary.ts`), or the next cold visit shows the old figures for a moment.
+  `e2e/storicoSummary.ts`; expenses delete `analisiSummaries/{uid}` too), or the next cold visit shows the old figures for a moment.
 
 ## Composizione mobile
 

@@ -40,7 +40,7 @@ describe('useMonthNotes', () => {
   it('gives the views of the notes it read', async () => {
     const { result } = renderHook(() => useMonthNotes('u1', true), { wrapper });
     await waitFor(() => expect(result.current.views.map((view) => view.periodKey)).toEqual(['2026-12']));
-    expect(service.getMonthNotes).toHaveBeenCalledExactlyOnceWith('u1');
+    expect(service.getMonthNotes).toHaveBeenCalledExactlyOnceWith('u1', { answeredOnly: false });
   });
 });
 

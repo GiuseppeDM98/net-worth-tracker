@@ -117,7 +117,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   Tracciamento alone it reads the collection itself. **A delete and a rename are writes of EXPENSES** — the delete
   unlinks the centre's rows, the rename rewrites their denormalised `costCenterName` — and until that day they
   invalidated `costCenters.all` only, so Tracciamento kept the chip of a centre that was gone: `CostCentersTab` now
-  invalidates `expenses.all` with it (`invalidateWithRows`), as the detail's link changes always did.
+  invalidates `expenses.all` with it (`invalidateWithRows`), as the detail's link changes always did. Both read their rows from the server or not
+  at all, and the rename before the centre takes its name (2026-12-29); rows REFUSED after it still keep the old one: save again from the open form.
 - **The rows per center come from the ONE expenses key, grouped in memory** (2026-09-29):
   `groupExpensesByCostCenter(allExpenses, centers)` in `costCenterUtils.ts` gives every center TWO numbers,
   `spending` (the rows with `amount < 0`, date ascending like the per-center query it replaced) and `linkedCount`

@@ -102,6 +102,8 @@ async function settleChunk(userId: string, refs: DocumentReference[], now: Date)
       const principal = plan.principals.get(snap.id);
       tx.update(snap.ref, {
         balancePending: FieldValue.delete(),
+        // A fund's value typed from now on holds this transfer (lib/services/contributionTransfers.ts).
+        ...(snap.data()!.type === 'transfer' ? { settledAt: now } : {}),
         ...(principal !== undefined ? { debtPrincipalRepaid: principal, debtInterestPaid: plan.interests.get(snap.id) ?? 0 } : {}),
         updatedAt: new Date(),
       });

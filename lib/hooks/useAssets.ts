@@ -13,6 +13,7 @@
 
 import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getAllAssets, deleteAsset } from '@/lib/services/assetService';
 
 /**
@@ -41,7 +42,7 @@ export function useAssets(userId: string | undefined, options?: { enabled?: bool
 export function assetsQueryOptions(userId: string) {
   return queryOptions({
     queryKey: queryKeys.assets.all(userId),
-    queryFn: () => getAllAssets(userId),
+    queryFn: (context) => keepHeldList(context, (options) => getAllAssets(userId, options)),
   });
 }
 

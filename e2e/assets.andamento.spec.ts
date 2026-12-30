@@ -70,8 +70,9 @@ test('Andamento from the tab bar: the month, the two measures, the scroll and th
   await page.getByRole('radio', { name: 'Valore €' }).click();
   const bitcoinValue = cellOf(rowOf(matrix, 'Bitcoin'), CURRENT_MONTH);
   await expect(bitcoinValue).toHaveText(/^\+/);
-  expect(await bitcoinValue.evaluate((el) => (el as HTMLElement).style.backgroundColor)).not.toBe('');
+  // The sentence first: until the trades are read the change is gross, and its cell plain by design.
   await expect(page.getByText(/Al netto di acquisti e vendite/)).toBeVisible();
+  expect(await bitcoinValue.evaluate((el) => (el as HTMLElement).style.backgroundColor)).not.toBe('');
 
   // «Storico»: every month with a snapshot, the end column «Da sempre», the choice in the URL.
   await page.getByRole('combobox', { name: 'Anno' }).filter({ visible: true }).first().click();

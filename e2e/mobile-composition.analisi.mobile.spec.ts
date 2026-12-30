@@ -41,6 +41,8 @@ const verdictOf = (page: Page) => page.getByRole('region', { name: 'Verdetto del
 async function openAnalisi(page: Page, query = '') {
   await page.goto(`/dashboard/analisi${query}`);
   await verdictOf(page).waitFor({ timeout: 60_000 });
+  // The verdict may be the server's summary: the page is settled when its rows are there.
+  await trigger(page, 'analisi-periodo').waitFor({ timeout: 60_000 });
 }
 
 test.describe('Analisi, composed for a phone', () => {

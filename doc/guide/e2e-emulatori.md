@@ -121,7 +121,7 @@ the rules permitting the writes, real `Timestamp` values surviving `removeUndefi
   success. Know where each write lands: a registration plants `users/{uid}` AND `assetAllocationTargets/{uid}`
   (`lib/server/registration.ts`, NOT a `settings` collection); a throwaway account that logs in
   also leaves `dashboardOverviewSummaries/{uid}` (written on the first dashboard visit) and, once Storico is opened or anything is
-  invalidated, `storicoSummaries/{uid}`; the mirror, the demo's and the fixtures' cleanups drop both. Confirm with
+  invalidated, `storicoSummaries/{uid}` and `analisiSummaries/{uid}`; the mirror's, the demo's and the seeds of the base account, Analisi, Hall of Fame and the census drop all three. Confirm with
   `listCollectionIds` and a `GET` per candidate, then grep the exported `output-0` for the uid before calling the
   restore done.
 - **Reading PRODUCTION for a realistic test — read-only, and only this way** (2026-09-06): a throwaway `.mts` inside

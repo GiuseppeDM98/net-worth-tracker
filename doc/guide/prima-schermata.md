@@ -160,7 +160,7 @@ Dal 2026-12-24 ogni pagina che disegna `<VerdictStrip>` passa a `PageVerdict` (l
 `composeClosedVerdict(verdict, strip)` (`lib/utils/closedVerdict.ts`; DESIGN.md → The Binding-Clause Rule): sotto il titolo resta la prima frase solo se
 dice una cifra che la striscia non stampa e sta in 160 caratteri. Lo tiene `__tests__/closedVerdictRegistry.test.ts`, che legge
 i sorgenti: un costruttore `build*Verdict` sta in `CONTRACT_CHECKED` con il suo test o in `CONTRACT_EXEMPT` con il perché, e
-l'elemento che disegna la striscia riceve `closedVerdict` o la chiamata stessa. **La scansione guarda i nomi**: una striscia vuota
+l'elemento che disegna la striscia riceve `closedVerdict` o la chiamata stessa; una pagina la cui prima schermata è composta da un modulo puro (Analisi, dal 2026-12-29) sta in `COMPOSED_BY` con il modulo e il suo test. **La scansione guarda i nomi**: una striscia vuota
 passata al compositore, o quella di un'altra vista, resterebbe verde. Chi legge «la prima frase» (le cifre sollevate, `hasRest`)
 legge il modello composto. Uno stato vuoto non si compone (The First-Screen Rule).
 

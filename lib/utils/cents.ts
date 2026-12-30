@@ -12,8 +12,8 @@
  * in the sum — 4000.1 + 33.2 is 4033.2999999999997 — which grows a little at every write and
  * surfaced raw in the asset form's «Saldo» («4033,050000000001»). Every writer of a cash account's
  * `quantity` rounds the result too: `lib/server/cashSettlement.ts`, `assetTransactionUseCase.ts`
- * (trade settlement), `assetService.ts` (`updateCashAssetBalance`, `updateCashAssetBalancesAtomic`),
- * `dividendIncomeService.ts` (credit, difference, give-back). A balance saved noisy before that day
+ * (trade settlement), `balanceMoves.ts` (`writeBalances`),
+ * `expenseEditService.ts`, `expenseDeleteService.ts`, `expenseRetypeService.ts`, `lib/server/scheduledAssetEffects.ts`, `dividendIncomeService.ts` (credit, difference, give-back). A balance saved noisy before that day
  * is cleaned by its next movement.
  *
  * SDK-free.

@@ -39,30 +39,31 @@ export function useRecordPensionContribution(ownerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: PensionContributionInput) => recordPensionContribution(ownerId, input),
-    onSuccess: () => invalidatePensionCaches(queryClient, ownerId),
+    // Settled, not only succeeded: the answer may have been lost, not the contribution.
+    onSettled: () => invalidatePensionCaches(queryClient, ownerId),
   });
 }
 
-/** Edit a recorded contribution: takes the stored record too, whose effect the edit gives back first. */
+/** Edit a recorded contribution: takes the record on screen too, read again by the service: its effect the edit gives back first. */
 export function useEditPensionContribution(ownerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ before, input }: { before: PensionContribution; input: PensionContributionInput }) => updatePensionContribution(before, input),
-    onSuccess: () => invalidatePensionCaches(queryClient, ownerId),
+    // Settled, not only succeeded: a refusal because the record is gone must take it off the list.
+    onSettled: () => invalidatePensionCaches(queryClient, ownerId),
   });
 }
 
 /**
  * Delete a contribution and reverse its value/transfer effect.
  *
- * Takes the whole record, not an id: the reversal needs the nature, the amount and the linked
- * transfer/source account, and the caller already holds them from the list query.
+ * Takes the record on screen; the service reads it again and gives back what it holds now.
  */
 export function useDeletePensionContribution(ownerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (contribution: PensionContribution) => deletePensionContribution(contribution),
-    onSuccess: () => invalidatePensionCaches(queryClient, ownerId),
+    onSettled: () => invalidatePensionCaches(queryClient, ownerId),
   });
 }
 

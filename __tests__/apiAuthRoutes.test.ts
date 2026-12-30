@@ -31,6 +31,7 @@ const {
   overviewSummaryDocGetMock,
   overviewSummaryDocSetMock,
   storicoSummaryDocGetMock,
+  analisiSummaryDocGetMock,
   accountAccessDocGetMock,
   goalBasedInvestingDocGetMock,
   goalBasedInvestingDocSetMock,
@@ -58,6 +59,7 @@ const {
   overviewSummaryDocGetMock: vi.fn(),
   overviewSummaryDocSetMock: vi.fn(),
   storicoSummaryDocGetMock: vi.fn(),
+  analisiSummaryDocGetMock: vi.fn(),
   accountAccessDocGetMock: vi.fn(),
   goalBasedInvestingDocGetMock: vi.fn(),
   goalBasedInvestingDocSetMock: vi.fn(),
@@ -152,6 +154,10 @@ vi.mock('@/lib/firebase/admin', () => ({
 
       if (name === 'storicoSummaries') {
         return { doc: vi.fn((id: string) => ({ get: () => storicoSummaryDocGetMock(id), set: vi.fn() })) };
+      }
+
+      if (name === 'analisiSummaries') {
+        return { doc: vi.fn((id: string) => ({ get: () => analisiSummaryDocGetMock(id), set: vi.fn() })) };
       }
 
       // Delegated-access lookup performed by assertCanAccessAccount when the
@@ -259,8 +265,9 @@ import { POST as snapshotRoute } from '@/app/api/portfolio/snapshot/route';
 import { GET as dashboardOverviewRoute } from '@/app/api/dashboard/overview/route';
 import { POST as invalidateDashboardOverviewRoute } from '@/app/api/dashboard/overview/invalidate/route';
 import { GET as storicoSummaryRoute } from '@/app/api/history/summary/route';
+import { GET as analisiSummaryRoute } from '@/app/api/analisi/summary/route';
 import { DASHBOARD_OVERVIEW_SOURCE_VERSION } from '@/lib/services/dashboardOverviewConstants';
-import { STORICO_SUMMARY_SOURCE_VERSION } from '@/lib/services/pageSummaryKinds';
+import { ANALISI_SUMMARY_SOURCE_VERSION, STORICO_SUMMARY_SOURCE_VERSION } from '@/lib/services/pageSummaryKinds';
 
 function createJsonRequest(
   url: string,
@@ -688,23 +695,26 @@ describe('Private API route auth', () => {
     expect(overviewSummaryDocGetMock).toHaveBeenCalledTimes(1);
   });
 
-  // ── GET /api/history/summary: the same request against one's own account, a shared one and a stranger's ──
-  describe('the summary of Storico', () => {
+  // ── The page summaries: the same request against one's own account, a shared one and a stranger's ──
+  describe.each([
+    { page: 'history', route: storicoSummaryRoute, docGet: storicoSummaryDocGetMock, sourceVersion: STORICO_SUMMARY_SOURCE_VERSION },
+    { page: 'analisi', route: analisiSummaryRoute, docGet: analisiSummaryDocGetMock, sourceVersion: ANALISI_SUMMARY_SOURCE_VERSION },
+  ])('GET /api/$page/summary', ({ page, route, docGet, sourceVersion }) => {
     const askFor = (userId: string | null, token: string | null = 'valid-token') =>
-      storicoSummaryRoute(
-        createJsonRequest(`http://localhost/api/history/summary${userId ? `?userId=${userId}` : ''}`, {
+      route(
+        createJsonRequest(`http://localhost/api/${page}/summary${userId ? `?userId=${userId}` : ''}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
       );
 
     beforeEach(() => {
-      storicoSummaryDocGetMock.mockResolvedValue({
+      docGet.mockResolvedValue({
         exists: true,
         data: () => ({
           payload: { verdict: { headline: 'Tenuto.', tone: 'neutral', sentence: [] }, strip: [], evoluzione: null },
           updatedAt: new Date(),
           computedAt: new Date(),
-          sourceVersion: STORICO_SUMMARY_SOURCE_VERSION,
+          sourceVersion,
           invalidatedAt: null,
         }),
       });
@@ -721,7 +731,7 @@ describe('Private API route auth', () => {
     it('answers a member of the account, on the owner’s id', async () => {
       accountAccessDocGetMock.mockResolvedValue({ exists: true, data: () => ({ memberUids: ['user-1'] }) });
       expect((await askFor('user-2')).status).toBe(200);
-      expect(storicoSummaryDocGetMock).toHaveBeenCalledExactlyOnceWith('user-2');
+      expect(docGet).toHaveBeenCalledExactlyOnceWith('user-2');
     });
 
     it.each([
@@ -729,7 +739,7 @@ describe('Private API route auth', () => {
       ['403 for the account of somebody else', 'user-2', 'valid-token', 403],
     ])('answers %s, and reads nothing', async (_name, userId, token, status) => {
       expect((await askFor(userId, token)).status).toBe(status);
-      expect(storicoSummaryDocGetMock).not.toHaveBeenCalled();
+      expect(docGet).not.toHaveBeenCalled();
     });
 
     // Never the token's own account in its place.
@@ -737,15 +747,15 @@ describe('Private API route auth', () => {
       const response = await askFor(null);
       expect(response.status).toBeGreaterThanOrEqual(400);
       expect(response.status).toBeLessThan(500);
-      expect(storicoSummaryDocGetMock).not.toHaveBeenCalled();
+      expect(docGet).not.toHaveBeenCalled();
     });
 
     it('says 500 without the reason when a read fails', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      storicoSummaryDocGetMock.mockRejectedValue(new Error('offline'));
+      docGet.mockRejectedValue(new Error('offline'));
       const response = await askFor('user-1');
       expect(response.status).toBe(500);
-      await expect(response.json()).resolves.toEqual({ error: 'Failed to fetch history summary' });
+      await expect(response.json()).resolves.toEqual({ error: `Failed to fetch ${page} summary` });
       error.mockRestore();
     });
   });

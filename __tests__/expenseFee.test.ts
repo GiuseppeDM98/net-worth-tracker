@@ -14,7 +14,6 @@ import {
   normalizeExpenseFee,
   planExpenseFee,
   resolveExpenseFeeCategory,
-  rowsDeletedWith,
 } from '@/lib/utils/expenseFee';
 import type { ExpenseCategory, ExpenseType } from '@/types/expenses';
 
@@ -158,12 +157,3 @@ describe('describeExpenseFeeNote and expenseFeeCategoryLabel', () => {
   });
 });
 
-describe('rowsDeletedWith', () => {
-  it('should delete a row together with its fee', () => {
-    expect(rowsDeletedWith({ id: 't1' }, { id: 'f1' }).map((row) => row.id)).toEqual(['t1', 'f1']);
-  });
-
-  it('should delete the row alone when it has no fee (or the fee was deleted by hand)', () => {
-    expect(rowsDeletedWith({ id: 't1' }, null).map((row) => row.id)).toEqual(['t1']);
-  });
-});

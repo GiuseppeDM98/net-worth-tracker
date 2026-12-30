@@ -1,0 +1,550 @@
+{
+  "meta": {
+    "startedAt": "2026-12-29T17:31:11.375Z",
+    "minutes": 1.5,
+    "commit": "93eebc0d",
+    "account": "census@example.com",
+    "volume": "1518 invented expense rows added by --step=seed",
+    "profile": {
+      "name": "4g-lento",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mobile": true,
+      "cpu": 4,
+      "network": {
+        "latencyMs": 150,
+        "downKbps": 1600,
+        "upKbps": 750
+      }
+    },
+    "runs": 3,
+    "summary": "stale",
+    "base": "http://localhost:3200",
+    "chromium": "151.0.7922.34",
+    "platform": "win32",
+    "unit": "ms from navigationStart; KB transferred (headers + body as sent)"
+  },
+  "table": [
+    {
+      "surface": "panoramica",
+      "scenario": "primo",
+      "ttfb": 4,
+      "fcp": 920,
+      "lcp": 4904,
+      "hydrated": 4044,
+      "auth": 4044,
+      "h1": 4044,
+      "data": 4738,
+      "verdict": 4738,
+      "skeletonGone": 4738,
+      "skeletonGoneRuns": 3,
+      "ready": 4738,
+      "longTasksMs": 815,
+      "cls": 0,
+      "jsKB": 843.7,
+      "jsKBUntilReady": 304.5,
+      "cssKB": 41.3,
+      "fontKB": 53,
+      "firestoreReqs": 2,
+      "firestoreReqsUntilReady": 0,
+      "authReqs": 1,
+      "apiCalls": 1,
+      "settled": "3/3"
+    },
+    {
+      "surface": "analisi",
+      "scenario": "primo",
+      "ttfb": 4,
+      "fcp": 912,
+      "lcp": 18820,
+      "hydrated": 6478,
+      "auth": 6478,
+      "h1": 6478,
+      "data": 18880,
+      "verdict": 18880,
+      "skeletonGone": 18880,
+      "skeletonGoneRuns": 3,
+      "ready": 18880,
+      "longTasksMs": 6237,
+      "cls": 0,
+      "jsKB": 1109.9,
+      "jsKBUntilReady": 974.6,
+      "cssKB": 41.3,
+      "fontKB": 53,
+      "firestoreReqs": 3,
+      "firestoreReqsUntilReady": 1,
+      "authReqs": 1,
+      "apiCalls": 0,
+      "settled": "3/3"
+    }
+  ],
+  "runs": [
+    {
+      "surface": "panoramica",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 4738,
+      "ttfb": 4,
+      "domContentLoaded": 916,
+      "load": 3554,
+      "fcp": 920,
+      "lcp": 4904,
+      "cls": 0,
+      "longTasksMs": 815,
+      "longTaskCount": 5,
+      "marks": {
+        "authWait": 914,
+        "skeleton": 914,
+        "auth": 4053,
+        "h1": 4053,
+        "hydrated": 4053,
+        "data": 4738,
+        "verdict": 4738,
+        "skeletonGone": 4738,
+        "calm": 4738
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 10.8,
+          "countUntilReady": 1,
+          "kbUntilReady": 10.8
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.3,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.3
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 54,
+          "kb": 843.7,
+          "countUntilReady": 22,
+          "kbUntilReady": 306.2
+        },
+        "auth": {
+          "count": 1,
+          "kb": 0.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.9
+        },
+        "rsc": {
+          "count": 6,
+          "kb": 16.3,
+          "countUntilReady": 6,
+          "kbUntilReady": 16.3
+        },
+        "api": {
+          "count": 1,
+          "kb": 3.4,
+          "countUntilReady": 1,
+          "kbUntilReady": 3.4
+        },
+        "firestore": {
+          "count": 2,
+          "kb": 0.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": [
+        {
+          "path": "/api/dashboard/overview",
+          "ms": 207,
+          "status": 200,
+          "serverTiming": "auth;dur=2.5, db;dur=15.6, compute;dur=0.1, total;dur=18.2, source;desc=materialized"
+        }
+      ],
+      "idbDeleted": 3
+    },
+    {
+      "surface": "panoramica",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 4745,
+      "ttfb": 4,
+      "domContentLoaded": 945,
+      "load": 3545,
+      "fcp": 936,
+      "lcp": 4960,
+      "cls": 0,
+      "longTasksMs": 968,
+      "longTaskCount": 7,
+      "marks": {
+        "authWait": 928,
+        "skeleton": 928,
+        "auth": 4044,
+        "h1": 4044,
+        "hydrated": 4044,
+        "data": 4745,
+        "verdict": 4745,
+        "skeletonGone": 4745,
+        "calm": 4745
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 10.8,
+          "countUntilReady": 1,
+          "kbUntilReady": 10.8
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.3,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.3
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 55,
+          "kb": 885,
+          "countUntilReady": 21,
+          "kbUntilReady": 304.5
+        },
+        "auth": {
+          "count": 1,
+          "kb": 0.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.9
+        },
+        "rsc": {
+          "count": 6,
+          "kb": 16.3,
+          "countUntilReady": 6,
+          "kbUntilReady": 16.3
+        },
+        "api": {
+          "count": 1,
+          "kb": 3.4,
+          "countUntilReady": 1,
+          "kbUntilReady": 3.4
+        },
+        "firestore": {
+          "count": 2,
+          "kb": 0.7,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": [
+        {
+          "path": "/api/dashboard/overview",
+          "ms": 215,
+          "status": 200,
+          "serverTiming": "auth;dur=4.1, db;dur=11.9, compute;dur=0.1, total;dur=16.3, source;desc=materialized"
+        }
+      ],
+      "idbDeleted": 3
+    },
+    {
+      "surface": "panoramica",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 4380,
+      "ttfb": 3,
+      "domContentLoaded": 927,
+      "load": 0,
+      "fcp": 916,
+      "lcp": 4516,
+      "cls": 0,
+      "longTasksMs": 681,
+      "longTaskCount": 5,
+      "marks": {
+        "authWait": 909,
+        "skeleton": 909,
+        "auth": 3878,
+        "h1": 3878,
+        "hydrated": 3878,
+        "data": 4380,
+        "verdict": 4380,
+        "skeletonGone": 4380,
+        "calm": 4380
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 10.8,
+          "countUntilReady": 1,
+          "kbUntilReady": 10.8
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.3,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.3
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 52,
+          "kb": 799.8,
+          "countUntilReady": 18,
+          "kbUntilReady": 264.8
+        },
+        "auth": {
+          "count": 1,
+          "kb": 0.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.9
+        },
+        "rsc": {
+          "count": 6,
+          "kb": 16.3,
+          "countUntilReady": 6,
+          "kbUntilReady": 16.3
+        },
+        "api": {
+          "count": 1,
+          "kb": 3.4,
+          "countUntilReady": 1,
+          "kbUntilReady": 3.4
+        },
+        "firestore": {
+          "count": 1,
+          "kb": 0.4,
+          "countUntilReady": 0,
+          "kbUntilReady": 0
+        }
+      },
+      "api": [
+        {
+          "path": "/api/dashboard/overview",
+          "ms": 204,
+          "status": 200,
+          "serverTiming": "auth;dur=1.8, db;dur=12.8, compute;dur=0.1, total;dur=14.7, source;desc=materialized"
+        }
+      ],
+      "idbDeleted": 3
+    },
+    {
+      "surface": "analisi",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 18587,
+      "ttfb": 3,
+      "domContentLoaded": 934,
+      "load": 6476,
+      "fcp": 940,
+      "lcp": 18528,
+      "cls": 0,
+      "longTasksMs": 6185,
+      "longTaskCount": 20,
+      "marks": {
+        "authWait": 935,
+        "skeleton": 935,
+        "auth": 6436,
+        "h1": 6436,
+        "hydrated": 6436,
+        "data": 18587,
+        "verdict": 18587,
+        "skeletonGone": 18587,
+        "calm": 18587
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 10.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 10.9
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.3,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.3
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 69,
+          "kb": 1109.9,
+          "countUntilReady": 61,
+          "kbUntilReady": 974.6
+        },
+        "auth": {
+          "count": 1,
+          "kb": 0.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.9
+        },
+        "rsc": {
+          "count": 7,
+          "kb": 20.5,
+          "countUntilReady": 7,
+          "kbUntilReady": 20.5
+        },
+        "firestore": {
+          "count": 3,
+          "kb": 1.1,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.4
+        }
+      },
+      "api": [],
+      "idbDeleted": 3
+    },
+    {
+      "surface": "analisi",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 18921,
+      "ttfb": 4,
+      "domContentLoaded": 899,
+      "load": 6518,
+      "fcp": 904,
+      "lcp": 18896,
+      "cls": 0,
+      "longTasksMs": 6268,
+      "longTaskCount": 18,
+      "marks": {
+        "authWait": 898,
+        "skeleton": 898,
+        "auth": 6482,
+        "h1": 6482,
+        "hydrated": 6482,
+        "data": 18921,
+        "verdict": 18921,
+        "skeletonGone": 18921,
+        "calm": 18921
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 10.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 10.9
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.3,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.3
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 69,
+          "kb": 1109.9,
+          "countUntilReady": 61,
+          "kbUntilReady": 974.6
+        },
+        "auth": {
+          "count": 1,
+          "kb": 0.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.9
+        },
+        "rsc": {
+          "count": 7,
+          "kb": 20.5,
+          "countUntilReady": 7,
+          "kbUntilReady": 20.5
+        },
+        "firestore": {
+          "count": 3,
+          "kb": 1.1,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.4
+        }
+      },
+      "api": [],
+      "idbDeleted": 3
+    },
+    {
+      "surface": "analisi",
+      "scenario": "primo",
+      "settled": true,
+      "ready": 18880,
+      "ttfb": 4,
+      "domContentLoaded": 906,
+      "load": 6512,
+      "fcp": 912,
+      "lcp": 18820,
+      "cls": 0,
+      "longTasksMs": 6237,
+      "longTaskCount": 18,
+      "marks": {
+        "authWait": 906,
+        "skeleton": 906,
+        "auth": 6478,
+        "h1": 6478,
+        "hydrated": 6478,
+        "data": 18880,
+        "verdict": 18880,
+        "skeletonGone": 18880,
+        "calm": 18880
+      },
+      "byKind": {
+        "other": {
+          "count": 1,
+          "kb": 10.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 10.9
+        },
+        "css": {
+          "count": 2,
+          "kb": 41.3,
+          "countUntilReady": 2,
+          "kbUntilReady": 41.3
+        },
+        "font": {
+          "count": 2,
+          "kb": 53,
+          "countUntilReady": 2,
+          "kbUntilReady": 53
+        },
+        "js": {
+          "count": 69,
+          "kb": 1109.9,
+          "countUntilReady": 61,
+          "kbUntilReady": 974.6
+        },
+        "auth": {
+          "count": 1,
+          "kb": 0.9,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.9
+        },
+        "rsc": {
+          "count": 7,
+          "kb": 20.5,
+          "countUntilReady": 7,
+          "kbUntilReady": 20.5
+        },
+        "firestore": {
+          "count": 3,
+          "kb": 1.1,
+          "countUntilReady": 1,
+          "kbUntilReady": 0.4
+        }
+      },
+      "api": [],
+      "idbDeleted": 3
+    }
+  ]
+}

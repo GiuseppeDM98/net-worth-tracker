@@ -2,21 +2,19 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   addDoc,
   setDoc,
   updateDoc,
   query,
   where,
   deleteField,
-  runTransaction,
   arrayUnion,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
-import { roundToCents } from '@/lib/utils/cents';
 import { suggestIsLiquid } from '@/lib/utils/assetLiquidity';
 import { costBasisPerUnitEur, fiscalCostPerUnitEur, unitPriceEur } from '@/lib/utils/costBasisEur';
 import { CHECKING_ACCOUNT_STAMP_DUTY_EUR, CHECKING_ACCOUNT_STAMP_DUTY_THRESHOLD_EUR } from '@/lib/constants/stampDuty';
@@ -71,9 +69,10 @@ export function assetsFromDocs(docs: QueryDocumentSnapshot[]): Asset[] {
 /**
  * Get all assets for a specific user
  * Assets are sorted by asset class (equity, bonds, realestate, crypto, commodity, cash)
- * and then by name within each class
+ * and then by name within each class. `answeredOnly`: the server's list or a failure, never this browser's
+ * copy — for a write that decides on it (an account deleted elsewhere must not look alive).
  */
-export async function getAllAssets(userId: string): Promise<Asset[]> {
+export async function getAllAssets(userId: string, { answeredOnly = false } = {}): Promise<Asset[]> {
   try {
     const assetsRef = collection(db, ASSETS_COLLECTION);
     const q = query(
@@ -81,7 +80,7 @@ export async function getAllAssets(userId: string): Promise<Asset[]> {
       where('userId', '==', userId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: answeredOnly });
 
     return assetsFromDocs(querySnapshot.docs);
   } catch (error) {
@@ -231,7 +230,7 @@ export async function updateAsset(
     // emptied TAN, «Nessun immobile»; the form always sends `outstandingDebt` undefined, so a
     // property saved after the migration sheds the legacy field). The `in` guard keeps a partial
     // caller — a price refresh — from wiping a field it never sent; the linked instalments move a
-    // loan's principal through their own transaction (debtRepaymentService).
+    // loan's principal inside the write of the row (debtRepaymentService).
     if ('outstandingDebt' in updates && updates.outstandingDebt === undefined) {
       cleanedUpdates.outstandingDebt = deleteField();
     }
@@ -409,99 +408,6 @@ export async function updateAssetBondDetails(assetId: string, bondDetails: BondD
       error: getErrorMessage(error),
     });
     throw new Error(`Failed to update bond details for asset ${assetId}`, { cause: error });
-  }
-}
-
-/**
- * Update a cash asset's balance by applying a signed delta.
- *
- * Used when a cashflow transaction is created, edited, or deleted to keep
- * the linked cash asset's balance in sync.
- *
- * Formula: newPrice = (currentPrice * quantity + signedDelta) / quantity
- * Works correctly for any quantity (typically 1 for simple bank accounts).
- * No clamping: allows negative values (overdraft scenario).
- *
- * @param assetId - ID of the cash asset to update
- * @param signedDelta - Amount to add (positive = increase, negative = decrease)
- */
-export async function updateCashAssetBalance(assetId: string, signedDelta: number): Promise<void> {
-  try {
-    const asset = await getAssetById(assetId);
-    if (!asset) {
-      // Asset may have been deleted — keep the expense flow non-blocking but make the fallback explicit.
-      console.warn('Skipping cash asset balance update because linked asset was not found', {
-        assetId,
-        operation: 'updateCashAssetBalance',
-        signedDelta,
-      });
-      return;
-    }
-
-    // For cash assets, treat quantity as the direct balance (e.g., €8000 balance = quantity 8000)
-    const newQuantity = roundToCents(asset.quantity + signedDelta);
-    const assetRef = doc(db, ASSETS_COLLECTION, assetId);
-    await updateDoc(assetRef, {
-      quantity: newQuantity,
-      updatedAt: new Date(),
-    });
-    await invalidateDashboardOverviewSummary(asset.userId, 'cash_asset_balance_updated');
-  } catch (error) {
-    console.error('Failed to update cash asset balance', {
-      assetId,
-      operation: 'updateCashAssetBalance',
-      signedDelta,
-      error: getErrorMessage(error),
-    });
-    throw new Error(`Failed to update cash asset balance for ${assetId}`, { cause: error });
-  }
-}
-
-/**
- * Atomically update cash asset balances for multiple assets in a single Firestore transaction.
- * Use this instead of multiple sequential updateCashAssetBalance calls to prevent
- * partial-update corruption on network failure.
- */
-export async function updateCashAssetBalancesAtomic(
-  updates: { assetId: string; signedDelta: number }[]
-): Promise<void> {
-  // Aggregate deltas per asset so a single ref is never read/written twice in the
-  // same transaction (e.g. a self-transfer where origin === destination nets to 0).
-  const aggregated = new Map<string, number>();
-  for (const { assetId, signedDelta } of updates) {
-    aggregated.set(assetId, (aggregated.get(assetId) ?? 0) + signedDelta);
-  }
-  const validUpdates = Array.from(aggregated.entries())
-    .map(([assetId, signedDelta]) => ({ assetId, signedDelta }))
-    .filter(u => u.signedDelta !== 0);
-  if (validUpdates.length === 0) return;
-
-  let userId: string | undefined;
-
-  await runTransaction(db, async (tx) => {
-    // Firestore transactions require ALL reads before ANY writes, so we read every
-    // asset first and only then issue the updates.
-    const refs = validUpdates.map(u => ({ ...u, ref: doc(db, ASSETS_COLLECTION, u.assetId) }));
-    const reads = [];
-    for (const r of refs) {
-      reads.push({ ...r, snap: await tx.get(r.ref) });
-    }
-    for (const { assetId, signedDelta, ref, snap } of reads) {
-      if (!snap.exists()) {
-        console.warn('Skipping balance update: asset not found', { assetId });
-        continue;
-      }
-      const data = snap.data();
-      if (!userId) userId = data.userId as string;
-      tx.update(ref, {
-        quantity: roundToCents((data.quantity as number) + signedDelta),
-        updatedAt: new Date(),
-      });
-    }
-  });
-
-  if (userId) {
-    await invalidateDashboardOverviewSummary(userId, 'cash_asset_balance_updated');
   }
 }
 

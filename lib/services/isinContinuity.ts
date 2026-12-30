@@ -3,8 +3,9 @@
  * Loaded by `createAsset` only for a create with an ISIN: `assetService` is on every page, and this check with
  * the words of its refusal is not (perf:budget).
  */
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, limit, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { userFacingError } from '@/lib/utils/dialogNarrative';
 import type { Asset } from '@/types/assets';
 
@@ -21,15 +22,16 @@ function describeIsinAlreadyHeld(held: Pick<Asset, 'name' | 'quantity'>): string
  * create would replace its quantity, its price and its details with the new form's.
  */
 export async function resolveAssetIdOfIsin(userId: string, isin: string): Promise<string | null> {
-  const payments = await getDocs(
-    query(collection(db, 'dividends'), where('userId', '==', userId), where('assetIsin', '==', isin.trim()), limit(1))
+  const payments = await readList(
+    query(collection(db, 'dividends'), where('userId', '==', userId), where('assetIsin', '==', isin.trim()), limit(1)),
+    { readInParts: true },
   );
   if (payments.empty) return null;
   const assetId: string = payments.docs[0].data().assetId;
 
   // The owner's whole list, not the one document: the rules deny the read of a document that does not
   // exist, by `getDoc` and by a query on its id alike, and a deleted instrument is the case to let through.
-  const owned = await getDocs(query(collection(db, 'assets'), where('userId', '==', userId)));
+  const owned = await readList(query(collection(db, 'assets'), where('userId', '==', userId)), { readInParts: true });
   const held = owned.docs.find((asset) => asset.id === assetId);
   if (held) throw userFacingError(describeIsinAlreadyHeld(held.data() as Asset));
   return assetId;

@@ -34,6 +34,7 @@ import { cachedFormatCurrencyEUR, formatDate } from '@/lib/utils/formatters';
 import { describeImport } from '@/lib/utils/settingsNarrative';
 import { useQueryClient } from '@tanstack/react-query';
 import { categoriesQueryOptions } from '@/lib/hooks/useExpenses';
+import { getAllCategories } from '@/lib/services/expenseCategoryService';
 import { buildImportPlan, parseImportCsv, buildTemplateCsv } from '@/lib/utils/expenseImport';
 import { commitImportPlan, deleteExpensesByImportBatch, ImportInterruptedError } from '@/lib/services/expenseImportService';
 import { ImportPlan } from '@/types/expenseImport';
@@ -135,9 +136,10 @@ export default function ExpenseImportSection({ run, onRunChange: setRun, onImpor
     if (!plan || plan.validRows.length === 0 || !ownerId) return;
     setRun({ state: 'committing' });
     try {
-      // Re-read categories right before committing (`staleTime: 0`, never the cache): the preview
-      // may be stale if the user edited categories elsewhere while this dialog was open.
-      const categories = await queryClient.fetchQuery({ ...categoriesQueryOptions(ownerId), staleTime: 0 });
+      // Re-read categories right before committing, from the server and past the query: the preview may be stale if
+      // the user edited categories elsewhere, the merge below writes over what is read here, and the query would hand
+      // back the list it holds when nobody answers (`keepHeldList`).
+      const categories = await getAllCategories(ownerId, { answeredOnly: true });
       const result = await commitImportPlan(ownerId, plan, categories);
       setRun({ state: 'done', batch: result });
       toast.success(`Importate ${result.created} transazioni.`);

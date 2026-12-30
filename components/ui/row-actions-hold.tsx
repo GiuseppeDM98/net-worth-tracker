@@ -16,11 +16,11 @@
  *
  * The area that owns the queries mounts `RowActionsHold`; a control anywhere below it — a row, a
  * dialog (a portal keeps React's tree) — reads `useRowActionsHeld()` and adds it to its `disabled`.
- * Outside a provider nothing is held.
+ * Outside a provider nothing is held, nor once the reread got no answer («…, il server non ha risposto.»): the wait would have no end.
  */
 
 import { createContext, useContext, type ReactNode } from 'react';
-import type { FreshnessQuery } from '@/lib/hooks/useFreshness';
+import { freshnessSourceOf, type FreshnessQuery } from '@/lib/hooks/useFreshness';
 import { resolveFreshness } from '@/lib/utils/freshness';
 
 const RowActionsHeldContext = createContext(false);
@@ -38,9 +38,7 @@ function pageOpenedAt(): number | undefined {
  * when a query's fetch state changes, and that is a render.
  */
 export function useRestoredCopyReread(queries: readonly (FreshnessQuery | null | undefined)[]): boolean {
-  const sources = queries
-    .filter((query): query is FreshnessQuery => !!query)
-    .map((query) => ({ isFetching: query.isFetching, isLoading: query.isLoading, dataUpdatedAt: query.dataUpdatedAt }));
+  const sources = queries.filter((query): query is FreshnessQuery => !!query).map(freshnessSourceOf);
   return resolveFreshness(sources, new Date().getTime(), { openedAt: pageOpenedAt() }).stale;
 }
 

@@ -64,6 +64,11 @@ export const queryKeys = {
     summary: (userId: string) => ['history', 'summary', userId] as const,
   },
 
+  // Analisi's first screen as the server keeps it (GET /api/analisi/summary): never persisted.
+  analisi: {
+    summary: (userId: string) => ['analisi', 'summary', userId] as const,
+  },
+
   // The app's notes on the months that jolted (monthNotes/{uid}/months), read by Hall of Fame and Storico.
   monthNotes: {
     all: (userId: string) => ['month-notes', userId] as const,

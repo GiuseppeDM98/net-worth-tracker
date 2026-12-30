@@ -195,4 +195,6 @@ await seedAccount();
 await seedCategories();
 await seedExpenses();
 await seedSettings();
+// These writes go around the app: a summary kept from an earlier run would open the page on its figures.
+await Promise.all(['dashboardOverviewSummaries', 'storicoSummaries', 'analisiSummaries'].map((name) => db.collection(name).doc(UID).delete()));
 console.info('Done.');

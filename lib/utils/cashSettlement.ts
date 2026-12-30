@@ -32,6 +32,8 @@ export interface BalanceEffect {
 /** The fields that decide a row's effect on the accounts. */
 export type SettlementRow = Pick<Expense, 'type' | 'amount' | 'linkedCashAssetId' | 'transferCashAssetId' | 'debtAssetId'> & {
   balancePending?: boolean;
+  /** The destination is a pension fund that kept its value when the row was put off (types/expenses.ts). */
+  fundValueKept?: boolean;
 };
 
 /**
@@ -44,7 +46,7 @@ export function settlesLater(date: Date, now: Date): boolean {
 
 /**
  * The effect of a row on its accounts, whether or not it has been applied: a transfer debits its
- * origin and credits its destination by the (positive) amount; any other row adds its signed
+ * origin and credits its destination by the (positive) amount — not a fund that kept its value (`fundValueKept`); any other row adds its signed
  * amount — income positive, spending negative — to the linked account. No account, no effect.
  */
 export function balanceEffectsOf(row: SettlementRow): BalanceEffect[] {
@@ -52,7 +54,7 @@ export function balanceEffectsOf(row: SettlementRow): BalanceEffect[] {
     const amount = Math.abs(row.amount);
     const effects: BalanceEffect[] = [];
     if (row.linkedCashAssetId) effects.push({ assetId: row.linkedCashAssetId, delta: -amount });
-    if (row.transferCashAssetId) effects.push({ assetId: row.transferCashAssetId, delta: amount });
+    if (row.transferCashAssetId && !row.fundValueKept) effects.push({ assetId: row.transferCashAssetId, delta: amount });
     return effects;
   }
   return row.linkedCashAssetId ? [{ assetId: row.linkedCashAssetId, delta: row.amount }] : [];

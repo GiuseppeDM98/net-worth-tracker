@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 const {
-  createExpenseSettledOnDateMock, applyDebtRepaymentsMock, applyBalanceEffectsMock, authenticatedFetchMock,
+  createExpenseSettledOnDateMock, authenticatedFetchMock,
   toastSuccessMock, presentMock, toastErrorMock, demoModeMock, dialogPropsMock,
   createCategoryMock, updateCategoryMock, getCategoryByIdMock, ensureTransferCategoryMock,
 } = vi.hoisted(() => ({
@@ -21,8 +21,6 @@ const {
   getCategoryByIdMock: vi.fn(),
   ensureTransferCategoryMock: vi.fn(),
   createExpenseSettledOnDateMock: vi.fn(),
-  applyDebtRepaymentsMock: vi.fn(),
-  applyBalanceEffectsMock: vi.fn(),
   authenticatedFetchMock: vi.fn(),
   toastSuccessMock: vi.fn(),
   presentMock: vi.fn(),
@@ -36,7 +34,7 @@ vi.mock('@/lib/services/accountPresence', () => ({ GONE_LOAN_MESSAGE: 'gone', as
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'owner-1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: demoModeMock }));
-vi.mock('@/lib/services/expenseService', () => ({ createExpenseSettledOnDate: createExpenseSettledOnDateMock }));
+vi.mock('@/lib/services/expenseCreateService', () => ({ createExpenseSettledOnDate: createExpenseSettledOnDateMock }));
 vi.mock('@/lib/services/expenseCategoryService', () => ({
   createCategory: createCategoryMock,
   updateCategory: updateCategoryMock,
@@ -44,8 +42,6 @@ vi.mock('@/lib/services/expenseCategoryService', () => ({
   ensureTransferCategory: ensureTransferCategoryMock,
   newSubCategoryId: () => '1700000000000-abc123def',
 }));
-vi.mock('@/lib/services/debtRepaymentService', () => ({ applyDebtRepayments: applyDebtRepaymentsMock }));
-vi.mock('@/lib/services/cashBalanceReconciliation', () => ({ applyBalanceEffects: applyBalanceEffectsMock }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: authenticatedFetchMock }));
 vi.mock('sonner', () => ({ toast: { success: toastSuccessMock, error: toastErrorMock } }));
 // The form itself has its own suite: here it is the props «Modifica» hands it.
@@ -149,9 +145,7 @@ const card = (container: HTMLElement) => container.querySelector('[data-proposal
 beforeEach(() => {
   vi.clearAllMocks();
   demoModeMock.mockReturnValue(false);
-  createExpenseSettledOnDateMock.mockResolvedValue({ ids: ['exp-1'], parents: [], appliedEffects: ['effect'], appliedDebtRows: ['debt-row'] });
-  applyDebtRepaymentsMock.mockResolvedValue(undefined);
-  applyBalanceEffectsMock.mockResolvedValue(undefined);
+  createExpenseSettledOnDateMock.mockResolvedValue({ ids: ['exp-1'], parents: [], hasMoved: true });
   authenticatedFetchMock.mockResolvedValue({ ok: true });
 });
 
@@ -298,10 +292,6 @@ describe('ExpenseProposalCard — «Conferma»', () => {
     expect(getItalyDateIso(form.date)).toBe(TODAY_ISO);
     expect([categoryName, subCategoryName]).toEqual(['Cibo', 'Spesa']);
     expect(now).toBeInstanceOf(Date);
-    expect(applyDebtRepaymentsMock).toHaveBeenCalledWith(['debt-row']);
-    expect(applyBalanceEffectsMock).toHaveBeenCalledWith(['effect']);
-    expect(createExpenseSettledOnDateMock.mock.invocationCallOrder[0]).toBeLessThan(applyDebtRepaymentsMock.mock.invocationCallOrder[0]);
-    expect(applyDebtRepaymentsMock.mock.invocationCallOrder[0]).toBeLessThan(applyBalanceEffectsMock.mock.invocationCallOrder[0]);
 
     expect(recordProposal).toHaveBeenCalledWith('expense:0', { status: 'written', writtenIds: ['exp-1'] });
     expect(toastSuccessMock).toHaveBeenCalledWith('Spesa creata con successo');
@@ -352,7 +342,7 @@ describe('ExpenseProposalCard — «Conferma»', () => {
     expect((screen.getByRole('button', { name: 'Ignora' }) as HTMLButtonElement).disabled).toBe(true);
 
     await act(async () => {
-      release({ ids: ['exp-1'], parents: [], appliedEffects: [], appliedDebtRows: [] });
+      release({ ids: ['exp-1'], parents: [], hasMoved: false });
     });
     await waitFor(() => expect(screen.getByText('Registrata')).not.toBeNull());
     expect(createExpenseSettledOnDateMock).toHaveBeenCalledTimes(1);
@@ -459,14 +449,13 @@ describe('ExpenseProposalCard — transfers, instalments, series', () => {
     await user.click(screen.getByRole('button', { name: 'Conferma' }));
     await waitFor(() => expect(screen.getByText('Registrata')).not.toBeNull());
     expect(createExpenseSettledOnDateMock.mock.calls[0][1]).toMatchObject({ type: 'debt', debtAssetId: 'loan-1', linkedCashAssetId: 'acc-main' });
-    expect(applyDebtRepaymentsMock).toHaveBeenCalledWith(['debt-row']);
     expect(toastSuccessMock).toHaveBeenCalledWith('Rata creata con successo');
   });
 
   it('writes a series with its fee in one call and counts parents and fees', async () => {
     const user = userEvent.setup();
     const ids = [...Array.from({ length: 12 }, (_, i) => `row-${i}`), ...Array.from({ length: 12 }, (_, i) => `fee-${i}`)];
-    createExpenseSettledOnDateMock.mockResolvedValue({ ids, parents: ids.slice(0, 12).map((id) => ({ id })), appliedEffects: [], appliedDebtRows: [] });
+    createExpenseSettledOnDateMock.mockResolvedValue({ ids, parents: ids.slice(0, 12).map((id) => ({ id })), hasMoved: false });
     const { container, recordProposal } = renderCard(
       proposal({ recurring: { frequency: 'monthly', count: 12 }, fee: { amount: 1.5 }, note: 'Abbonamento' }),
       { refs: { feeCategory: FEE_CATEGORY } },

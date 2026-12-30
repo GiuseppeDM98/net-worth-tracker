@@ -38,14 +38,20 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   per tile. Three rules: the stage is ONE pure function of the loading flags, and a read it leaves out is named there with its
   reason (Patrimonio's trades: the tile says it is reading them); the verdict is the same node in both stages
   and nothing in it moves (what arrives with the tiles keeps its room, `invisible`); a control live in the first stage is
-  not taken back in the second. Worth it only with a measure (doc/guide/velocita.md). Storico's first stage is the server's summary, used
-  only while its reads load (2026-12-29, doc/guide/storico.md § The summary stage).
+  not taken back in the second. Worth it only with a measure (doc/guide/velocita.md). The first stage of Storico and Analisi is the server's summary,
+  used only while their reads load (2026-12-29, doc/guide/storico.md and cashflow-analisi.md § The summary stage).
 - **A wait that holds only the NEXT step is said on its control, not by a skeleton** (2026-12-27): Compravendita opens
   without the expenses and «Avanti» on the house screen reads «Leggo i movimenti…», disabled, with its sentence in the
   status line; a screen that cannot be drawn without them keeps the path's skeleton (doc/guide/compravendita.md).
 - **A failed read is checked BEFORE the empty branch, always.** Every query in this app defaults to `[]` or
   `undefined`, so a dropped connection is byte-identical to a new account — and the empty branch would then print a
   verdict about a set that was never read («non hai nessun centro di costo», to someone with eight).
+- **A list the server did not answer is a failed read** (2026-12-29, `readList`, `lib/services/readList.ts`): after about ten seconds without the server
+  Firestore's `getDocs` resolves from the browser's own copy. On a browser that never read those rows it is EMPTY, and every page said «nothing recorded»
+  to an account full of rows; after a visit to Cashflow it held two months of a year, and Analisi printed «+212%» on them. An empty copy is refused
+  always, one that may hold a part (`readInParts`: expenses, trades, contributions, dividends, and every read whose rows are then rewritten or counted) too. No
+  service calls `getDocs` itself (`__tests__/readList.test.ts`). **A read paused by the network is a wait** (`composeReadState`, or `isPending`):
+  `isLoading` is false then, and a «Riprova» pressed offline drew the empty page the notice had just denied.
 - **`describeReadFailure` requires its `consequence`.** There is no generic fallback on purpose: a shared module does
   not know the Italian agreement of a subject it was handed («Classi non è stato letto» is wrong), and a sentence that
   claims nothing is worse than no sentence. The caller knows what it lost. `untouched` is optional and defaults to
@@ -137,13 +143,18 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   calendar day, «ieri» the day before, «il 27 settembre» further back; Italy's clock through `Intl` with a `timeZone`,
   whatever the machine's zone, and no Firebase import. `null` when
   nothing on screen is old — the clause disappears, never a placeholder.
+- **When nobody answers the reread, the sentence changes its end instead of going** (owner, 2026-12-29): «Aggiornato alle 18:42, il server non ha
+  risposto.», also with no network at all (React Query pauses the reread), on the same line (further back than yesterday the date alone, or a phone would cut the end), until a reread is answered or the next one starts. `keepHeldList` hands the page back what it held, which is a
+  success to React Query, and asks the server alone when it holds a list (`answeredOnly`), so it marks the list itself (`lib/query/unansweredRereads.ts`, by the data's identity) and `resolveFreshness` reads the mark
+  (`unanswered`), the oldest list deciding the hour. The rows' actions are not held then: the edit and the deletion of an expense or a contribution read it again
+  (doc/guide/cashflow.md). Held by `__tests__/{freshness,readList}.test.ts` and `e2e/freshness.spec.ts`.
 - **Every load rereads what it restored.** The restore marks the restored queries invalidated (`onSuccess` of the
   provider, `refetchType: 'none'`): every hook that mounts on them, and every `fetchQuery`, refetches whatever their
   age — stale-while-revalidate, not stale-instead-of-fresh. Without it a reload within `staleTime` painted the
   restored figures and read NOTHING for five minutes (the full suite found it on 2026-09-29: an Admin write between
   two `goto` stayed invisible), and an F5 asked to refresh would have refreshed nothing — the one behaviour the
   in-memory cache never had.
-- **While the sentence is up, the rows' write actions wait** (2026-11-26): «Modifica», «Elimina» and every other
+- **While it says «sto rileggendo…», the rows' write actions wait** (2026-11-26): «Modifica», «Elimina» and every other
   control that writes from a row of that list are `disabled` on the same reading, so nothing is edited from a copy
   about to be replaced — `components/ui/row-actions-hold.tsx`, doc/guide/cache-persistita.md § Every load rereads what
   it restored. No sentence of its own: the header already says why, and the wait is the reread's.
@@ -161,7 +172,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   back — so nothing under it moves when the sentence goes (a reserved 16px slot under every verdict, or a 16px jump
   when it emptied, were the alternatives). ONE stable `role="status" aria-live="polite" aria-atomic` node per width,
   marked `data-freshness`, that changes text and EMPTIES — never a node that appears and disappears
-  (doc/guide/dialog.md). A page passes its `useQuery` results to `useFreshness` and the reading to `PageHeader`
+  (doc/guide/dialog.md). The mark is looked for on every read a mounted component draws from (`lib/query/unansweredOnPage.ts`,
+  2026-12-30), named to the header or not: Centri di Costo, Budget, Divisione, Accumulo, Andamento and the month's notes kept yesterday's rows in silence. Offline a read only waits and nothing marks it: there the mounted reads that wait count too. A page passes its `useQuery` results to `useFreshness` and the reading to `PageHeader`
   (`freshness`); a tab that owns the header takes it as a prop (Analisi); a page whose queries live in its component
   reads the same hooks itself (Previdenza, FIRE: the same cache entries, no second read).
 - **The skeleton is for a FIRST read only.** During the restore every query is `pending` and not fetching —
@@ -170,11 +182,13 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   false as well, so no page ever sees that frame. With a restored figure the page skips its own skeleton and opens
   on the header's sentence; `e2e/freshness.spec.ts` pins the three facts on Cashflow (no page skeleton on the reload,
   the node HAD the sentence, the node is empty once the fresh read landed).
-- **One surface carries no sentence by construction**: Impostazioni's settings document is read with
-  `staleTime: 0` — there the header dates only the categories and the accounts lists. Rendimenti carries it: it reads
+- **Impostazioni's document is dated like the lists** (2026-12-30, `useSettings`); «Salva» and «Annulla modifiche» read it again
+  from the server or fail (`readSettingsNow`). Rendimenti carries the sentence: it reads
   the shared hooks and its two payloads are persisted, so its reload shows the sentence over restored figures
   (doc/guide/rendimenti.md § every collection read once).
 
 ## Per-page blind spots
 
+- **A copy that holds rows of a collection always read whole is still served when the server is silent** (2026-12-29: assets, snapshots, categories, cost centres, month notes, plans, shared accounts; a write that decides on the first or the third asks `answeredOnly`): it is the list as this browser last saw it, and nothing on the page says so. Only when the page holds no list of its own (the query cache expired or emptied, the SDK's copy not): with one in hand the copy is refused and the header speaks.
+- **«il server non ha risposto» left on a page open past midnight keeps its hour without «ieri»** (2026-12-29): the day is worked out when the page draws, and nothing draws a page nobody touches. A single document (Hall of Fame's records, the settings, the goals) follows the same rule since 2026-12-30 (`readDocument`); the Panoramica asks a route of ours: a reread that fails there is its notice, in place of the figures. And after a save the server confirmed, a reread it does not answer leaves the list as it was BEFORE the save, dated. With nothing in hand (the persisted cache expired after a day away) the instruments, the snapshots, the categories, the centres, the notes, the plans and the single documents are drawn from the SDK's copy of the last visit, with nothing said and dated of that instant: a later reread nobody answers names THAT hour. Beside them the trades and the cashflow fail and say so.
 - **Il ramo `isError` copre 20 superfici, non ogni query**: cablate quelle da cui dipende il verdetto o l'inventario, non le secondarie (prezzi, FX) — una di quelle che fallisce degrada ancora in silenzio; i sei benchmark di Rendimenti lo fanno solo quando falliscono TUTTI (dal 2026-10-14: una serie sola mancante resta un «—» nella riga del modello). (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

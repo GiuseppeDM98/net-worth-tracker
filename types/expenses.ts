@@ -133,6 +133,12 @@ export interface Expense {
   // server settles it on the day (lib/server/cashSettlement.ts). Absent = applied — every row
   // written before the rule moved its account at save, so none is ever applied twice.
   balancePending?: boolean;
+  // On the transfer of a pension contribution, once edited: the fund kept its value (a statement's, or one that
+  // already held the sum), so the row moves the account alone, now and on the day it settles.
+  fundValueKept?: boolean;
+  // On a transfer that waited for its date: when it moved its accounts. A fund's value typed after THIS holds the sum
+  // (lib/services/contributionTransfers.ts); one typed while the row waited does not.
+  settledAt?: Date;
   // The fee of a row is a row of its own (lib/utils/expenseFee.ts): a spending row in the category
   // chosen in Impostazioni, debiting the parent row's account on the parent's date. The two point
   // at each other — the parent names its fee, the fee names its parent — so the fee is edited from

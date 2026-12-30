@@ -175,6 +175,8 @@ function previousIsoDay(isoDay: string): string {
 export interface FreshnessInput {
   /** When the oldest figure on screen was read; `null` when nothing on screen is old. */
   updatedAt: Date | null;
+  /** The reread of that figure got no answer. */
+  isUnanswered?: boolean;
   now: Date;
 }
 
@@ -184,15 +186,18 @@ export interface FreshnessInput {
  *
  * «Aggiornato alle 18:42, sto rileggendo…» — the hour alone on the same Italian calendar day,
  * «ieri» the day before, the date further back. First person, like every other sentence the app
- * says about what it is doing. `null` when nothing is old: the clause disappears, it is never
+ * says about what it is doing. When the reread gets no answer the figures stay and the end changes: «…, il server non ha
+ * risposto.» `null` when nothing is old: the clause disappears, it is never
  * padded with a placeholder (the Narrative Honesty Rule).
  */
-export function describeFreshness({ updatedAt, now }: FreshnessInput): string | null {
+export function describeFreshness({ updatedAt, isUnanswered = false, now }: FreshnessInput): string | null {
   if (!updatedAt) return null;
 
   const day = italyIsoDay(updatedAt);
   const today = italyIsoDay(now);
-  const when =
-    day === today ? '' : day === previousIsoDay(today) ? ' ieri' : ` il ${ITALY_DAY_FORMAT.format(updatedAt)}`;
-  return `Aggiornato${when} alle ${ITALY_TIME_FORMAT.format(updatedAt)}, sto rileggendo…`;
+  const isRecent = day === today || day === previousIsoDay(today);
+  // The header's line is one, and cut on a phone: with a date the longer end leaves no room for the hour.
+  if (isUnanswered && !isRecent) return `Aggiornato il ${ITALY_DAY_FORMAT.format(updatedAt)}, il server non ha risposto.`;
+  const when = day === today ? '' : isRecent ? ' ieri' : ` il ${ITALY_DAY_FORMAT.format(updatedAt)}`;
+  return `Aggiornato${when} alle ${ITALY_TIME_FORMAT.format(updatedAt)}, ${isUnanswered ? 'il server non ha risposto.' : 'sto rileggendo…'}`;
 }

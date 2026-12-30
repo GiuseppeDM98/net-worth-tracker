@@ -277,7 +277,7 @@ describe('QuestoMeseTile — «Attiva piano» reads the assets again', () => {
     renderTile({ plan: draftPlan(), currentIndex: 0 });
     fireEvent.click(screen.getByRole('button', { name: ACCUMULO_ACTION_ACTIVATE }));
     await waitFor(() => expect(spies.toastError).toHaveBeenCalledWith(describeDraftIssue({ code: 'source_missing' })));
-    expect(spies.getAllAssets).toHaveBeenCalledWith('owner-1');
+    expect(spies.getAllAssets).toHaveBeenCalledWith('owner-1', { answeredOnly: true });
     expect(spies.activate).not.toHaveBeenCalled();
   });
 
