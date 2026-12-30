@@ -8,8 +8,7 @@
  *
  * Why the client SDK and not an Admin route (unlike the trade ledger): there is no multi-document
  * replay to serialise here. Every step that moves two balances is ONE Firestore transaction
- * (`reconcileTransferCreate`/`reconcileTransferDelete` for a voluntary contribution, `applyBalanceEffects`
- * for an edit); the records follow, and a failure gives the balances back (`compensate`). Firestore rules authorise owner + delegated members.
+ * (`reconcileTransferCreate` for a voluntary contribution, `applyBalanceEffects` for an edit); the records follow, and a failure gives the balances back (`compensate`). A delete writes balances and records together (`expenseDeleteService.ts`). Firestore rules authorise owner + delegated members.
  *
  * VALUE EFFECT (invariant #2). Every contribution raises the fund's value by `amount` immediately:
  * the fund is a manually-valued asset whose euro value lives in `quantity` at price 1, exactly like a
@@ -35,7 +34,7 @@
 
 import { GONE_ACCOUNT_MESSAGE, goneAccountIds } from '@/lib/services/accountPresence';
 import { userFacingError } from '@/lib/utils/userFacingError';
-import { collection, deleteField, doc, addDoc, deleteDoc, updateDoc, writeBatch, Timestamp } from 'firebase/firestore';
+import { collection, deleteField, doc, addDoc, updateDoc, writeBatch, Timestamp, type DocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
@@ -46,15 +45,23 @@ import {
   reconcileTransferDelete,
 } from '@/lib/services/cashBalanceReconciliation';
 import { createExpense, deleteExpense } from '@/lib/services/expenseService';
+import { readRowsStillThere, readStillThere } from '@/lib/services/readStillThere';
+import { deleteOnce } from '@/lib/services/expenseDeleteService';
+import { MovedOnError, startingOver } from '@/lib/services/startingOver';
 import { ensureTransferCategory, getCategoryById } from '@/lib/services/expenseCategoryService';
-import { PENSION_CONTRIBUTIONS_COLLECTION } from '@/lib/services/pensionContributionReads';
-import { reverseBalanceEffects } from '@/lib/utils/cashSettlement';
-import { contributionEditEffects, isValueTypedAfter } from '@/lib/utils/pensionContributions';
+import { docToPensionContribution, PENSION_CONTRIBUTIONS_COLLECTION } from '@/lib/services/pensionContributionReads';
+import { appliedBalanceEffectsOf, netBalanceEffects, reverseBalanceEffects, type BalanceEffect } from '@/lib/utils/cashSettlement';
+import { contributionBalanceEffects, isValueTypedAfter } from '@/lib/utils/pensionContributions';
+import type { Expense } from '@/types/expenses';
 import {
   isDeductibleSource,
   type ContributionSource,
   type PensionContribution,
 } from '@/types/pension';
+
+/** Said when the contribution, or the transfer it wrote in Cashflow, was deleted elsewhere: nothing is written. */
+const GONE_CONTRIBUTION_MESSAGE = 'Il versamento non c’è più: è stato eliminato da un’altra finestra.';
+const GONE_TRANSFER_MESSAGE = 'Il trasferimento di questo versamento è stato eliminato dal Cashflow: elimina il versamento e registralo di nuovo.';
 
 /** The fund's own document: the statement overwrite writes `quantity` there (price 1). */
 const ASSETS_COLLECTION = 'assets';
@@ -207,6 +214,12 @@ async function writePensionContribution(
   return docRef.id;
 }
 
+/** The transfer category's id and its name as it is today. */
+async function readTransferCategory(userId: string): Promise<{ categoryId: string; categoryName: string }> {
+  const categoryId = await ensureTransferCategory(userId);
+  return { categoryId, categoryName: (await getCategoryById(categoryId))?.name ?? DEFAULT_TRANSFER_CATEGORY_NAME };
+}
+
 /**
  * Create the audit-trail transfer entry for a voluntary contribution (account → fund).
  *
@@ -218,14 +231,13 @@ async function createVoluntaryTransferEntry(
   userId: string,
   input: PensionContributionInput
 ): Promise<string> {
-  const transferCategoryId = await ensureTransferCategory(userId);
-  const transferCategory = await getCategoryById(transferCategoryId);
+  const { categoryId, categoryName } = await readTransferCategory(userId);
 
   const result = await createExpense(
     userId,
     {
       type: 'transfer',
-      categoryId: transferCategoryId,
+      categoryId,
       amount: Math.abs(input.amount),
       currency: 'EUR',
       date: input.date,
@@ -233,7 +245,7 @@ async function createVoluntaryTransferEntry(
       linkedCashAssetId: input.sourceCashAssetId,
       transferCashAssetId: input.assetId,
     },
-    transferCategory?.name ?? DEFAULT_TRANSFER_CATEGORY_NAME
+    categoryName
   );
 
   // Neither `isRecurring` nor `isInstallment` is set, so this is always the single-expense branch.
@@ -331,13 +343,18 @@ export async function recordPensionContribution(
  * Order: the balances first (one transaction), then the record and its transfer entry in ONE batch; a
  * failed batch gives the balances back, so a retry never moves them twice.
  *
- * @throws When the input is not valid, or the linked transfer entry no longer exists
+ * @throws When the input is not valid, or the contribution or its transfer entry no longer exists
  */
-export async function updatePensionContribution(before: PensionContribution, input: PensionContributionInput): Promise<void> {
+export async function updatePensionContribution(onScreen: PensionContribution, input: PensionContributionInput): Promise<void> {
   validatePensionContributionInput(input);
+  // What is given back is what the record holds NOW: another window may have edited or deleted it, balances included.
+  const before = await readContributionStillThere(onScreen);
+  if (!before) throw userFacingError(GONE_CONTRIBUTION_MESSAGE);
   const sourceCashAssetId = input.source === 'voluntary' ? input.sourceCashAssetId : undefined;
+  const entry = await readLinkedTransfer(before);
+  if (before.linkedExpenseId && !entry) throw userFacingError(GONE_TRANSFER_MESSAGE);
   // A deleted fund or account the record already named moves nothing and can be kept; a newly chosen one is refused.
-  const gone = await goneAccountIds(before.userId, [before.assetId, input.assetId, before.sourceCashAssetId, sourceCashAssetId]);
+  const gone = await goneAccountIds(before.userId, [before.assetId, input.assetId, before.sourceCashAssetId, sourceCashAssetId, entry?.linkedCashAssetId, entry?.transferCashAssetId]);
   if (gone.has(input.assetId) && input.assetId !== before.assetId) throw userFacingError(GONE_ACCOUNT_MESSAGE);
   if (sourceCashAssetId && gone.has(sourceCashAssetId) && sourceCashAssetId !== before.sourceCashAssetId) throw userFacingError(GONE_ACCOUNT_MESSAGE);
   if (!gone.has(input.assetId)) await assertFundValueLivesInQuantity(input.assetId);
@@ -345,8 +362,13 @@ export async function updatePensionContribution(before: PensionContribution, inp
 
   const after = { ...input, sourceCashAssetId, amount: Math.abs(input.amount) };
   const typedFunds = await readFundsTypedAfter([before.assetId, after.assetId].filter((id) => !gone.has(id)), before.createdAt);
-  const effects = contributionEditEffects(before, after, (fundId) => typedFunds.has(fundId)).filter((effect) => !gone.has(effect.assetId));
+  const isTyped = (fundId: string) => typedFunds.has(fundId);
+  const effects = netBalanceEffects([...reverseBalanceEffects(movedBy(before, entry, isTyped)), ...contributionBalanceEffects(after, isTyped)]).filter(
+    (effect) => !gone.has(effect.assetId)
+  );
 
+  // Re-typed from Cashflow, the entry is a transfer again: its two legs move with this edit.
+  const transferCategory = entry && sourceCashAssetId && entry.type !== 'transfer' ? await readTransferCategory(before.userId) : undefined;
   const createdEntryId = sourceCashAssetId && !before.linkedExpenseId ? await createVoluntaryTransferEntry(before.userId, after) : undefined;
   const removeCreatedEntry = async () => {
     if (createdEntryId) await deleteExpense(createdEntryId);
@@ -364,11 +386,14 @@ export async function updatePensionContribution(before: PensionContribution, inp
     const entryRef = doc(db, EXPENSES_COLLECTION, before.linkedExpenseId);
     if (sourceCashAssetId) {
       batch.update(entryRef, {
+        ...(transferCategory && { type: 'transfer', ...transferCategory, subCategoryId: deleteField(), subCategoryName: deleteField() }),
         amount: after.amount,
         date: Timestamp.fromDate(after.date),
         notes: after.notes ?? DEFAULT_VOLUNTARY_TRANSFER_NOTE,
         linkedCashAssetId: sourceCashAssetId,
         transferCashAssetId: after.assetId,
+        // Its balances move with this edit: a transfer put off to a later day in Cashflow no longer waits for it.
+        balancePending: deleteField(),
         updatedAt: Timestamp.now(),
       });
     } else {
@@ -400,6 +425,35 @@ export async function updatePensionContribution(before: PensionContribution, inp
   await invalidateDashboardOverviewSummary(before.userId, 'pension_contribution_updated');
 }
 
+/** The contribution as the server holds it now; undefined when another window deleted it. */
+async function readContributionStillThere(contribution: Pick<PensionContribution, 'id' | 'userId'>): Promise<PensionContribution | undefined> {
+  const [snapshot] = await readStillThere(PENSION_CONTRIBUTIONS_COLLECTION, contribution.userId, [contribution.id]);
+  return snapshot && contributionFromSnapshot(snapshot);
+}
+
+function contributionFromSnapshot(snapshot: DocumentSnapshot): PensionContribution {
+  return docToPensionContribution(snapshot.id, snapshot.data() as Record<string, unknown>);
+}
+
+/** The transfer entry of a voluntary contribution as Cashflow holds it now; undefined when it has none, or it is gone. */
+async function readLinkedTransfer(contribution: PensionContribution): Promise<Expense | undefined> {
+  if (contribution.source !== 'voluntary' || !contribution.linkedExpenseId) return undefined;
+  const [entry] = await readRowsStillThere(contribution.userId, [{ id: contribution.linkedExpenseId }]);
+  return entry;
+}
+
+/**
+ * What a contribution has moved so far. Its transfer entry can be edited from Cashflow, balances included, and the
+ * contribution does not hear of it: with an entry, the entry is what counts (2026-12-29). The fund's leg stays out
+ * when the value already held the sum, or was typed since; a transfer re-pointed to another account gives that one back.
+ */
+function movedBy(contribution: PensionContribution, entry: Expense | undefined, isTyped: (fundId: string) => boolean): BalanceEffect[] {
+  if (!entry) return contributionBalanceEffects(contribution, isTyped);
+  return appliedBalanceEffectsOf(entry).filter(
+    ({ assetId }) => assetId !== contribution.assetId || (!contribution.alreadyInValue && !isTyped(assetId))
+  );
+}
+
 /**
  * The funds, among the given ones, whose value was typed by hand after `recordedAt`. A fund that is
  * gone is not among them: its read is refused, and the balance helpers skip it anyway.
@@ -419,48 +473,35 @@ async function readFundsTypedAfter(fundIds: string[], recordedAt: Date): Promise
  * balance and its transfer entry return to where they were (invariant #5). Two contributions leave
  * the fund's value alone: one it already held, and one recorded before the value was typed by hand.
  *
- * The reversal is best-effort and must never block the record's removal: the fund or the transfer
- * entry may already have been deleted by hand, in which case there is nothing left to reverse and the
- * contribution should still be removable. A source or a fund deleted since is left out of the reversal
- * (the rules refuse its read, `accountPresence.ts`), and the document is deleted last, in every case.
+ * The record, its transfer, the fee Cashflow added to it and the balances go in ONE transaction (`deleteOnce`, 2026-12-29):
+ * refused, nothing has changed. A source or a fund deleted since gets nothing back and never keeps the record from being
+ * deleted. A transfer already deleted from Cashflow gave both legs back there, and one edited there gives back what it
+ * holds now (`movedBy`).
  */
-export async function deletePensionContribution(contribution: PensionContribution): Promise<void> {
-  const amount = Math.abs(contribution.amount);
-  const typedFunds = await readFundsTypedAfter([contribution.assetId], contribution.createdAt);
-  const debitedFundId = contribution.alreadyInValue || typedFunds.has(contribution.assetId) ? undefined : contribution.assetId;
-
-  // A source or a fund deleted since is left out: asking it would refuse the other leg too. Read BEFORE the
-  // best-effort reversal: a read that fails must stop the delete, not be swallowed with it.
-  const gone = contribution.source === 'voluntary' ? await goneAccountIds(contribution.userId, [contribution.sourceCashAssetId, debitedFundId]) : new Set<string>();
-  const stillThere = (id: string | undefined) => (id && !gone.has(id) ? id : undefined);
-
-  try {
-    if (contribution.source === 'voluntary') {
-      // Reverse the transfer: credit the account back, debit the fund. `reconcileTransferDelete`
-      // handles a missing origin by moving only the fund leg, so a record written without a source
-      // account still un-does the value effect.
-      await reconcileTransferDelete({
-        originId: stillThere(contribution.sourceCashAssetId),
-        destId: stillThere(debitedFundId),
-        amount,
-      });
-      if (contribution.linkedExpenseId) {
-        await deleteExpense(contribution.linkedExpenseId);
-      }
-    } else if (debitedFundId) {
-      // TFR / employer only credited the fund — debit it back.
-      await updateCashAssetBalance(debitedFundId, -amount);
-    }
-  } catch (error) {
-    console.warn('Pension contribution reversal failed; deleting the record anyway', {
-      contributionId: contribution.id,
-      operation: 'deletePensionContribution',
-      error,
+export async function deletePensionContribution(onScreen: PensionContribution): Promise<void> {
+  const { userId } = onScreen;
+  await startingOver(async () => {
+    // Already deleted in another window, it gave everything back there: nothing is left to do.
+    const contribution = await readContributionStillThere(onScreen);
+    if (!contribution) return;
+    const { assetId, sourceCashAssetId } = contribution;
+    const entryId = contribution.source === 'voluntary' ? contribution.linkedExpenseId : undefined;
+    const typedFunds = await readFundsTypedAfter([assetId], contribution.createdAt);
+    await deleteOnce(userId, entryId ? [{ id: entryId }] : [], {
+      collection: PENSION_CONTRIBUTIONS_COLLECTION,
+      id: contribution.id,
+      assetIds: [assetId, ...(sourceCashAssetId ? [sourceCashAssetId] : [])],
+      movedBy: (snapshot, rows) => {
+        const held = contributionFromSnapshot(snapshot);
+        if (held.linkedExpenseId !== contribution.linkedExpenseId || held.assetId !== assetId || held.sourceCashAssetId !== sourceCashAssetId) throw new MovedOnError();
+        const entry = rows.find((row) => row.id === entryId);
+        if (entryId && !entry) return [];
+        const fees = rows.filter((row) => row !== entry);
+        return [...movedBy(held, entry, (fundId) => typedFunds.has(fundId)), ...fees.flatMap(appliedBalanceEffectsOf)];
+      },
     });
-  }
-
-  await deleteDoc(doc(db, PENSION_CONTRIBUTIONS_COLLECTION, contribution.id));
-  await invalidateDashboardOverviewSummary(contribution.userId, 'pension_contribution_deleted');
+  });
+  await invalidateDashboardOverviewSummary(userId, 'pension_contribution_deleted');
 }
 
 /**

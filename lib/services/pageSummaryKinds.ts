@@ -36,5 +36,18 @@ export const STORICO_SUMMARY_KIND: PageSummaryKind = {
   label: 'storicoSummaryService',
 };
 
+/**
+ * 1 (2026-12): the first screen of Analisi on its default period — verdict, strip, calendar line, «Dove
+ * vanno i soldi». Finished sentences here too: a changed word is a bump.
+ */
+export const ANALISI_SUMMARY_SOURCE_VERSION = 1;
+
+export const ANALISI_SUMMARY_KIND: PageSummaryKind = {
+  collection: 'analisiSummaries',
+  sourceVersion: ANALISI_SUMMARY_SOURCE_VERSION,
+  ttlMs: DASHBOARD_OVERVIEW_SUMMARY_TTL_MS,
+  label: 'analisiSummaryService',
+};
+
 /** Every summary an invalidation marks stale. A new page summary joins here — nowhere else. */
-export const PAGE_SUMMARY_KINDS: readonly PageSummaryKind[] = [OVERVIEW_SUMMARY_KIND, STORICO_SUMMARY_KIND];
+export const PAGE_SUMMARY_KINDS: readonly PageSummaryKind[] = [OVERVIEW_SUMMARY_KIND, STORICO_SUMMARY_KIND, ANALISI_SUMMARY_KIND];

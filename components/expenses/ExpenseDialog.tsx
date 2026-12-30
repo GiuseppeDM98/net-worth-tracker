@@ -50,19 +50,19 @@ import { useSettings } from '@/lib/hooks/useSettings';
 import { useExpenseCategories } from '@/lib/hooks/useExpenses';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Asset, FamilyMember } from '@/types/assets';
-import { createExpenseSettledOnDate, getFeeOf, saveExpenseFee, updateExpense, type ExpenseFee } from '@/lib/services/expenseService';
-import { applyDebtRepaymentEdit, applyDebtRepayments } from '@/lib/services/debtRepaymentService';
+import { createExpenseSettledOnDate, getFeeOf, type ExpenseFee } from '@/lib/services/expenseService';
+import { saveExpenseEdit } from '@/lib/services/expenseEditService';
+import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import { debtBalanceOf, isRepayableDebt, planDebtEdit, splitInstalment } from '@/lib/utils/mortgageRepayment';
 import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
-import { editBalanceEffects, settlesLater } from '@/lib/utils/cashSettlement';
-import { GONE_ACCOUNT_MESSAGE, GONE_LOAN_MESSAGE, goneAccountIds } from '@/lib/services/accountPresence';
+import { settlesLater } from '@/lib/utils/cashSettlement';
+import { goneAccountIds } from '@/lib/services/accountPresence';
 import { exceedsPropertyValue, isTransferableProperty, propertyValueAvailable } from '@/lib/utils/propertyTransfer';
 import {
   describeExpenseFeeNote,
   expenseFeeCategoryLabel,
   isFeeRow,
   normalizeExpenseFee,
-  planExpenseFee,
   resolveExpenseFeeCategory,
   type ExpenseFeeSettings,
 } from '@/lib/utils/expenseFee';
@@ -142,7 +142,6 @@ import {
   EXPENSE_BUDGET_EXCLUSION_SERIES_HINT,
   TRADE_FEE_ROW_NOTE,
   type ModalStatus,
-  userFacingError,
 } from '@/lib/utils/dialogNarrative';
 import { isTradeFeeRow } from '@/lib/utils/tradeFeeExpense';
 import { cn } from '@/lib/utils';
@@ -396,7 +395,7 @@ function ExpenseTypePicker({ selectedType, onSelect }: Readonly<ExpenseTypePicke
 /**
  * The row a save produced, as the readers will hand it out once the refetch lands: on a creation
  * the first parent written (a series hands its first occurrence), on an edit the row as
- * `updateExpense` wrote it. A host that wants to show the row at once (Tracciamento's «+» on a
+ * `saveExpenseEdit` wrote it. A host that wants to show the row at once (Tracciamento's «+» on a
  * phone, 2026-10-12) needs the row and not the id alone: its list in the closure precedes the
  * refetch, and whether the row is in the period or passes the filters is read off the row.
  */
@@ -2223,106 +2222,61 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
         // Editing always has an amount: the instalment toggle is creation-only, so the field is
         // never hidden here. A transfer is stored positive, every other row by the sign of its type.
         const editedAmount = Math.abs(data.amount ?? 0);
-        const settlement = editBalanceEffects(
-          expense,
+        const openedFee = savedFee.fee ? Math.abs(savedFee.fee.amount) : null;
+        const after = {
+          type: data.type,
+          amount: data.type === 'income' || data.type === 'transfer' ? editedAmount : -editedAmount,
+          currency: data.currency,
+          date: data.date,
+          linkedCashAssetId,
+          transferCashAssetId: data.type === 'transfer' ? transferCashAssetId : undefined,
+          debtAssetId: resolvedDebtAssetId,
+          isDebtPayoff: resolvedIsDebtPayoff ? true : undefined,
+        };
+        // The row, its fee, the balances and the loan in one transaction (lib/services/expenseEditService.ts).
+        const edited = await saveExpenseEdit(
+          ownerId,
+          expense.id,
           {
-            type: data.type,
-            amount: data.type === 'income' || data.type === 'transfer' ? editedAmount : -editedAmount,
-            date: data.date,
-            linkedCashAssetId,
-            transferCashAssetId: data.type === 'transfer' ? transferCashAssetId : undefined,
-            debtAssetId: resolvedDebtAssetId,
+            after,
+            fields: {
+              ...expenseData,
+              categoryName: category.name,
+              // Deleted, not left out: the name of a subcategory taken off would stay on the row.
+              subCategoryName: subCategoryName ?? deleteField(),
+              costCenterId: resolvedCostCenterId ?? null,
+              costCenterName: resolvedCostCenterName ?? null,
+              // An update only touches the fields it is handed and removeUndefinedDeep strips
+              // undefined, so moving a row back to «in comune» has to be written explicitly.
+              personalMemberId: resolvedPersonalMemberId ?? null,
+              // `isRecurring: false` above is authoritative, but `recurringDay: undefined` is
+              // stripped by removeUndefinedDeep before the write, leaving the old day behind
+              // in Firestore. Reachable now that a debt can be turned into a plain expense
+              // from this form — see AGENTS.md § Firestore Writes.
+              recurringDay: expenseData.isRecurring ? expenseData.recurringDay : deleteField(),
+              recurringFrequency: expenseData.isRecurring ? expenseData.recurringFrequency : deleteField(),
+              // Form-only: the number of occurrences describes a creation, not a row, and must never reach the document.
+              recurringCount: undefined,
+              // Absent means counted (types/expenses.ts), so unticking has to DELETE the field.
+              excludeFromBudget: resolvedExcludeFromBudget ? true : deleteField(),
+              propertyAssetId: resolvedPropertyAssetId ?? deleteField(),
+            },
+            fee: {
+              requested: requestedFee,
+              isUntouched: !isFeeRowEdit && !originProperty && requestedFee === openedFee,
+              category: feeCategory,
+              notes: feeNote,
+            },
           },
           now,
         );
-        // Before anything is written: an account or a loan the row NEWLY names has to exist. A deleted one the row
-        // already named keeps its name and moves nothing, or the row could never be corrected (accountPresence.ts).
-        const namedNow = [linkedCashAssetId, data.type === 'transfer' ? transferCashAssetId : undefined];
-        const gone = await goneAccountIds(ownerId, [
-          ...namedNow,
-          ...settlement.effects.map((effect) => effect.assetId),
-          savedFee.fee?.linkedCashAssetId,
-          expense.debtAssetId,
-          resolvedDebtAssetId,
-        ]);
-        const isNewGone = (id: string | undefined, before: Array<string | undefined>) => !!id && gone.has(id) && !before.includes(id);
-        if (namedNow.some((id) => isNewGone(id, [expense.linkedCashAssetId, expense.transferCashAssetId]))) throw userFacingError(GONE_ACCOUNT_MESSAGE);
-        if (isNewGone(resolvedDebtAssetId, [expense.debtAssetId])) throw userFacingError(GONE_LOAN_MESSAGE);
-        // The fee row follows its parent (created, updated or deleted), BEFORE the parent is
-        // written: the parent's pointer is the fee's id, or nothing.
-        const fee = await saveExpenseFee(
-          ownerId,
-          { id: expense.id, date: data.date, currency: data.currency, linkedCashAssetId },
-          savedFee.fee,
-          planExpenseFee(savedFee.fee, requestedFee),
-          feeCategory,
-          feeNote,
-          now,
-        );
-        const updatesWithLink = {
-          ...expenseData,
-          linkedCashAssetId: linkedCashAssetId ?? null,
-          transferCashAssetId: data.type === 'transfer' ? (transferCashAssetId ?? null) : null,
-          costCenterId: resolvedCostCenterId ?? null,
-          costCenterName: resolvedCostCenterName ?? null,
-          // updateDoc only touches the fields it is handed and removeUndefinedDeep strips
-          // undefined, so moving a row back to «in comune» has to be written explicitly.
-          personalMemberId: resolvedPersonalMemberId ?? null,
-          // `isRecurring: false` above is authoritative, but `recurringDay: undefined` is
-          // stripped by removeUndefinedDeep before the write, leaving the old day behind
-          // in Firestore. Reachable now that a debt can be turned into a plain expense
-          // from this form — see AGENTS.md § Firestore Writes.
-          recurringDay: expenseData.isRecurring ? expenseData.recurringDay : deleteField(),
-          recurringFrequency: expenseData.isRecurring
-            ? expenseData.recurringFrequency
-            : deleteField(),
-          // Form-only, and `updateExpense` spreads whatever it is handed: the number of
-          // occurrences describes a creation, not a row, and must never reach the document.
-          recurringCount: undefined,
-          // The row's new date decides: still to come → it waits (the server settles it on the
-          // day), today or past → it has moved its account(s) with the effects below.
-          balancePending: settlement.pending,
-          transferFeeExpenseId: fee.feeExpenseId ?? deleteField(),
-          debtAssetId: resolvedDebtAssetId ?? deleteField(),
-          isDebtPayoff: resolvedIsDebtPayoff ? true : deleteField(),
-          // Absent means counted (types/expenses.ts), so unticking has to DELETE the field.
-          excludeFromBudget: resolvedExcludeFromBudget ? true : deleteField(),
-          propertyAssetId: resolvedPropertyAssetId ?? deleteField(),
-        };
-        await updateExpense(
-          expense.id,
-          updatesWithLink as ExpenseFormData,
-          category.name,
-          subCategoryName
-        );
 
-        // Reconcile cash balances BEFORE confirming success — a failed transaction must not show
-        // a success toast while balances are left inconsistent. One set of effects covers every
-        // edit: the old row's APPLIED effect given back, the new one applied unless it waits for
-        // its date — amount, account, type across the transfer boundary and date alike.
-        const balancesMoved = await applyBalanceEffects([...settlement.effects, ...fee.effects].filter((effect) => !gone.has(effect.assetId)));
-        // The property's debt: what the row had repaid given back, the edited row split again on
-        // today's debt if it has happened (lib/utils/mortgageRepayment.ts → planDebtEdit).
-        // A deleted loan is left alone: the same one keeps the row's split, another one starts without giving back.
-        const keepsGoneLoan = !!resolvedDebtAssetId && gone.has(resolvedDebtAssetId);
-        const hadGoneLoan = !!expense.debtAssetId && gone.has(expense.debtAssetId);
-        const debtMoved = keepsGoneLoan
-          ? false
-          : await applyDebtRepaymentEdit(
-              expense.id,
-              hadGoneLoan ? { ...expense, debtAssetId: undefined } : expense,
-              { type: data.type, amount: -editedAmount, debtAssetId: resolvedDebtAssetId, isDebtPayoff: resolvedIsDebtPayoff, date: data.date },
-              now,
-            );
-        const assetUpdated = balancesMoved || debtMoved;
-
-        if (assetUpdated) {
+        if (edited.hasMoved) {
           queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
         }
 
-        // The row as `updateExpense` wrote it: the plain values (never a `deleteField()` sentinel),
-        // the amount signed as the service signs it, the names denormalised.
+        // The row as it was written: the plain values (never a `deleteField()` sentinel), the names denormalised.
         saved = {
           id: expense.id,
           row: {
@@ -2338,8 +2292,8 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
             costCenterId: resolvedCostCenterId,
             costCenterName: resolvedCostCenterName,
             personalMemberId: resolvedPersonalMemberId,
-            balancePending: settlement.pending ? true : undefined,
-            transferFeeExpenseId: fee.feeExpenseId ?? undefined,
+            balancePending: edited.isPending ? true : undefined,
+            transferFeeExpenseId: edited.feeExpenseId ?? undefined,
             debtAssetId: resolvedDebtAssetId,
             isDebtPayoff: resolvedIsDebtPayoff ? true : undefined,
             excludeFromBudget: resolvedExcludeFromBudget ? true : undefined,
@@ -2409,8 +2363,9 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
       await save();
     } catch (error) {
       console.error('Error saving expense:', error);
-      // A refusal for a deleted account leaves it in the list otherwise: read the accounts again.
+      // A refusal for a deleted account, or for a deleted row, leaves it in the list otherwise: read both again.
       queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all(ownerId) });
       setStatus({ phase: 'error', message: describeWriteError(error) });
     }
   };

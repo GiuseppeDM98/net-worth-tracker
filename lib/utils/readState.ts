@@ -12,6 +12,9 @@
 export interface QueryReadFlags {
   isLoading: boolean;
   isError: boolean;
+  /** Nothing read yet, and the read waits for the network: neither loading nor failed for React Query. */
+  isPending?: boolean;
+  isPaused?: boolean;
 }
 
 export interface ComposedReadState {
@@ -24,7 +27,9 @@ export interface ComposedReadState {
 /** Compose the read state of a page over every query it reads. */
 export function composeReadState(queries: readonly QueryReadFlags[]): ComposedReadState {
   return {
-    loading: queries.some((query) => query.isLoading),
+    // A «Riprova» pressed offline pauses the read: `isLoading` alone would let the page say «nothing recorded»,
+    // which the notice had just denied. A query switched off is pending too, and not paused: it holds nobody.
+    loading: queries.some((query) => query.isLoading || (!!query.isPending && !!query.isPaused)),
     loadFailed: queries.some((query) => query.isError),
   };
 }

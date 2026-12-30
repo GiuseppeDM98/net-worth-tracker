@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   addDoc,
   setDoc,
   updateDoc,
@@ -14,6 +13,7 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import { roundToCents } from '@/lib/utils/cents';
@@ -71,9 +71,10 @@ export function assetsFromDocs(docs: QueryDocumentSnapshot[]): Asset[] {
 /**
  * Get all assets for a specific user
  * Assets are sorted by asset class (equity, bonds, realestate, crypto, commodity, cash)
- * and then by name within each class
+ * and then by name within each class. `answeredOnly`: the server's list or a failure, never this browser's
+ * copy — for a write that decides on it (an account deleted elsewhere must not look alive).
  */
-export async function getAllAssets(userId: string): Promise<Asset[]> {
+export async function getAllAssets(userId: string, { answeredOnly = false } = {}): Promise<Asset[]> {
   try {
     const assetsRef = collection(db, ASSETS_COLLECTION);
     const q = query(
@@ -81,7 +82,7 @@ export async function getAllAssets(userId: string): Promise<Asset[]> {
       where('userId', '==', userId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: answeredOnly });
 
     return assetsFromDocs(querySnapshot.docs);
   } catch (error) {

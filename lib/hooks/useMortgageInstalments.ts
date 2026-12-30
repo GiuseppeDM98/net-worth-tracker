@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getMortgageInstalments } from '@/lib/services/expenseService';
 
 /**
@@ -17,7 +18,7 @@ import { getMortgageInstalments } from '@/lib/services/expenseService';
 export function useMortgageInstalments(userId: string | undefined, propertyIds: string[]) {
   return useQuery({
     queryKey: [...queryKeys.assets.all(userId || ''), 'mortgage-instalments', propertyIds],
-    queryFn: () => getMortgageInstalments(userId!, propertyIds),
+    queryFn: (context) => keepHeldList(context, () => getMortgageInstalments(userId!, propertyIds)),
     enabled: !!userId && propertyIds.length > 0,
   });
 }

@@ -18,7 +18,7 @@ vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: null, is
 vi.mock('@/lib/hooks/useExpenses', () => ({ useExpenses: () => ({ data: [], isLoading: state.expensesLoading, isError: false }) }));
 vi.mock('@/lib/hooks/useAssetTransactions', () => ({ useAssetTransactions: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock('@/lib/hooks/usePensionContributions', () => ({ usePensionContributions: () => ({ data: [], isLoading: false, isError: false }) }));
-vi.mock('@/lib/hooks/useFreshness', () => ({ useFreshness: () => undefined }));
+vi.mock('@/lib/hooks/useFreshness', async (original) => ({ ...(await original<object>()), useFreshness: () => undefined }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/services/monthNotesService', () => ({ getMonthNotes: services.getMonthNotes, mayHaveLanded: () => false }));
 vi.mock('@/lib/services/snapshotService', () => ({ updateSnapshotNote: vi.fn() }));

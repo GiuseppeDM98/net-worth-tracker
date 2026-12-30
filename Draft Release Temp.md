@@ -51,6 +51,10 @@
 
 ## 🐛 Bug Fixes
 
+- **Every page — a connection that does not answer** — Fixed pages that said «nessun dato», or showed figures on a part of your entries, when the connection stayed silent for about ten seconds: they now say the read failed and touch nothing. The lists a page was already showing stay (accounts, entries, trades, monthly snapshots), and the line under the title says from when they are: «Aggiornato alle 18:42, il server non ha risposto.» Analisi's notice offers «Riprova».
+- **Cashflow — eliminare tutta la serie** — Fixed a recurring series or an instalment plan that could not be deleted when the fee of one of its entries was already gone: every attempt gave the money back to the account again. The entries now go, and the balance comes back once.
+- **Cashflow, Previdenza — the same entry in two windows** — Fixed the accounts' balances when an entry was edited or deleted while another window still showed it as before, or when a voluntary contribution was edited or deleted after its transfer had been changed or deleted from Cashflow: the balances came out wrong. Editing an entry deleted meanwhile now says «La voce non c’è più», and the edit or the deletion of an entry, and the deletion of a contribution, write everything together or not at all: a connection lost half way no longer moves the money twice.
+- **Analisi — the chosen period on a phone or a tablet** — Fixed the period control, where the chosen option had lost its white mark.
 - **Storico — «Valore per strumento» con un conto in rosso** — Fixed the month's change, which left out an account with a negative balance such as a credit card: it now matches the change of the total.
 - **Impostazioni › Spese — un import CSV non riuscito** — Fixed a large import interrupted half way, which left some rows written and doubled them at the next attempt: now those rows are taken back and you start again from the file; if they cannot be, the page says so and offers «Annulla import».
 - **Storico — i pulsanti durante il caricamento** — Fixed «Snapshot passato», which did nothing until the page had loaded; «Esporta PDF» now waits for the data instead of answering that there is none.
@@ -134,6 +138,7 @@
 ## 🔧 Improvements
 
 - **Storico — le cifre arrivano prima** — Improved the opening of Storico on a slow connection: the verdict and «Evoluzione» (on a phone or a tablet the year's savings too) show as soon as you are in, while the rest of the page loads. While the month is running, «Evoluzione» says so.
+- **Analisi — le cifre arrivano prima** — Improved the opening of Analisi on a slow connection: the verdict and «Dove vanno i soldi» for the current year show as soon as you are in, while the rest of the page loads. A period or a category you pick meanwhile is kept and opens when the data arrives.
 - **Compravendita — si apre prima** — Improved the path on a slow connection: the first question shows without waiting for all your movements, and «Avanti» on the house screen reads «Leggo i movimenti…» until they are in.
 - **Hall of Fame, Storico, FIRE e Simulazioni and Assistente — si aprono prima** — Improved the first load of the four pages on a slow connection: their windows, and the charts of Storico and FIRE, are downloaded in the background.
 - **Impostazioni — si apre prima** — Improved the first load of Impostazioni on a slow connection: the other tabs are downloaded in the background, and a tab whose download failed comes back with a second tap (on Cashflow too).

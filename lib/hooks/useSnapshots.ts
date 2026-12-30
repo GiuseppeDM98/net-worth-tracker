@@ -8,6 +8,7 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getUserSnapshots } from '@/lib/services/snapshotService';
 
 export { useCreateSnapshot } from '@/lib/hooks/useCreateSnapshot';
@@ -32,6 +33,6 @@ export function useSnapshots(userId: string | undefined) {
 export function snapshotsQueryOptions(userId: string) {
   return queryOptions({
     queryKey: queryKeys.snapshots.all(userId),
-    queryFn: () => getUserSnapshots(userId),
+    queryFn: (context) => keepHeldList(context, (options) => getUserSnapshots(userId, options)),
   });
 }

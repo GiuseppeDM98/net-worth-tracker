@@ -16,7 +16,7 @@
  */
 'use client';
 
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
@@ -30,6 +30,7 @@ interface SegmentedPillProps<T extends string> {
   options: ReadonlyArray<SegmentedPillOption<T>>;
   value: T;
   onChange: (value: T) => void;
+  /** Names the sliding mark; each instance of the control has a mark of its own (`useId`). */
   layoutId: string;
   ariaLabel: string;
   className?: string;
@@ -61,6 +62,9 @@ export function SegmentedPill<T extends string>({
   semantics = 'tabs',
   optionClassName,
 }: SegmentedPillProps<T>) {
+  // A page draws its axis twice, one copy hidden by the width, and two marks under ONE id are one mark for Framer
+  // Motion: it showed on the copy mounted last, the hidden one below 1440 (seen 2026-12-24, cured 2026-12-29).
+  const markId = `${layoutId}-${useId()}`;
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const focusAndSelect = (index: number) => {
@@ -140,7 +144,7 @@ export function SegmentedPill<T extends string>({
           >
             {isSelected && (
               <motion.span
-                layoutId={layoutId}
+                layoutId={markId}
                 className={cn('absolute inset-0 bg-background shadow-sm', COSTUME_PILL_RADIUS_CLASS)}
                 transition={{ type: 'spring', stiffness: 400, damping: 35 }}
               />

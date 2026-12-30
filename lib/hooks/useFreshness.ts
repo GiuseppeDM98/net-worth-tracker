@@ -3,18 +3,19 @@
 /**
  * The page's freshness reading for the header: «Aggiornato alle 18:42, sto rileggendo…» while the
  * figures on screen were restored from the persisted cache and the fresh read is in flight;
- * nothing once it has landed. The decision is `resolveFreshness` (lib/utils/freshness.ts),
+ * nothing once it has landed, «…, il server non ha risposto.» when nobody answered it. The decision is `resolveFreshness` (lib/utils/freshness.ts),
  * the words are `describeFreshness` (lib/utils/statesNarrative.ts); this hook only hands them the
  * page's queries and the clock, and `PageHeader` prints the sentence in its one stable
  * `role="status"` node.
  */
 
 import type { UseQueryResult } from '@tanstack/react-query';
+import { unansweredSince } from '@/lib/query/unansweredRereads';
 import { resolveFreshness, type FreshnessSource } from '@/lib/utils/freshness';
 import { describeFreshness } from '@/lib/utils/statesNarrative';
 
 /** What a page passes: its `useQuery` results as they are. */
-export type FreshnessQuery = Pick<UseQueryResult, 'isFetching' | 'isLoading' | 'dataUpdatedAt'>;
+export type FreshnessQuery = Pick<UseQueryResult, 'isFetching' | 'isLoading' | 'dataUpdatedAt'> & Partial<Pick<UseQueryResult, 'data' | 'isPaused'>>;
 
 /** A query with a threshold of its own, or a payload that dates its own content (the overview). */
 export interface FreshnessEntry {
@@ -35,14 +36,16 @@ export interface PageFreshness {
   sentence: string | null;
 }
 
-function toSource(input: FreshnessInput): FreshnessSource {
+export function freshnessSourceOf(input: FreshnessInput): FreshnessSource {
   const entry: FreshnessEntry = 'query' in input ? input : { query: input };
   return {
     isFetching: entry.query.isFetching,
     isLoading: entry.query.isLoading,
+    isPaused: entry.query.isPaused,
     dataUpdatedAt: entry.query.dataUpdatedAt,
     contentUpdatedAt: entry.contentUpdatedAt,
     staleAfterMs: entry.staleAfterMs,
+    unansweredSince: unansweredSince(entry.query.data),
   };
 }
 
@@ -62,6 +65,6 @@ function pageOpenedAt(): number {
  */
 export function useFreshness(inputs: readonly FreshnessInput[]): PageFreshness {
   const now = new Date();
-  const reading = resolveFreshness(inputs.map(toSource), now.getTime(), { openedAt: pageOpenedAt() });
-  return { sentence: describeFreshness({ updatedAt: reading.updatedAt, now }) };
+  const reading = resolveFreshness(inputs.map(freshnessSourceOf), now.getTime(), { openedAt: pageOpenedAt() });
+  return { sentence: describeFreshness({ updatedAt: reading.updatedAt, isUnanswered: reading.unanswered, now }) };
 }

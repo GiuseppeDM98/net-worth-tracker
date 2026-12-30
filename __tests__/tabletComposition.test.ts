@@ -121,6 +121,7 @@ describe('the tablet classes', () => {
       'INDEX_GROUP_CLASS',
       'LEAD_CELL_CLASS',
       'LEAD_FOOTER_CLASS',
+      'PLACEHOLDER_COLUMN_CLASS',
       'PLACEHOLDER_GROUP_CLASS',
       'PLACEHOLDER_INDEX_CLASS',
       'PLAIN_GRID_CLASS',

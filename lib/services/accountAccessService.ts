@@ -1,5 +1,6 @@
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import {
   ACCOUNT_ACCESS_COLLECTION,
   AccountAccess,
@@ -24,7 +25,7 @@ export async function getSharedAccounts(
     collection(db, ACCOUNT_ACCESS_COLLECTION),
     where('memberUids', 'array-contains', viewerId)
   );
-  const snapshot = await getDocs(grantsQuery);
+  const snapshot = await readList(grantsQuery);
 
   return snapshot.docs.map((docSnap) => {
     const data = docSnap.data() as AccountAccess;

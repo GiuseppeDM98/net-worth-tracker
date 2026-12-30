@@ -219,13 +219,15 @@ export async function deleteExpenseForDividend(
       return ownerId;
     });
 
+    // Before the reference: the row is gone whatever happens to the next write.
+    if (rowOwnerId) await invalidateDashboardOverviewSummaryServer(rowOwnerId, 'dividend_income_deleted');
+
     // Remove expense reference from dividend: the key must be PRESENT with `undefined`,
     // because `updateDividend` turns exactly that shape into the Firestore delete sentinel
     // (a plain omission would leave the stale link in place).
     await updateDividend(dividendId, {
       expenseId: undefined,
     });
-    if (rowOwnerId) await invalidateDashboardOverviewSummaryServer(rowOwnerId, 'dividend_income_deleted');
   } catch (error) {
     console.error('Error deleting expense for dividend:', error);
     throw new Error('Failed to delete expense for dividend');

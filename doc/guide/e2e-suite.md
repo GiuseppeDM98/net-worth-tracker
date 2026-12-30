@@ -94,12 +94,13 @@
     React removed it, its box was `null`. The routine now waits for the placeholder's `status` to go and reads
     `section[aria-label]`; 16/16 alone after.
 - **A spec that plants assets as an Admin deletes `dashboardOverviewSummaries/{uid}` too, one that plants snapshots, notes or expenses
-  `storicoSummaries/{uid}`** (`dropStoricoSummary`, 2026-12-29) (2026-12-25): the app had stored the
+  `storicoSummaries/{uid}`, one that plants expenses `analisiSummaries/{uid}`** (`dropStoricoSummary`, `dropAnalisiSummary`, 2026-12-29) (2026-12-25): the app had stored the
   Panoramica computed with `cashflow.mortgage.spec.ts`'s loan, and the twelve tests of `theme.neutral.spec.ts`, next on the same worker, read its
   red chip. Which file follows which depends on the workers: the red comes and goes.
 - **A test that holds a chunk back never waits for `load`** (2026-12-25): asked for before the page has loaded, the chunk keeps `load` from
   firing (`assets.rows.mobile.spec.ts`, 120 s on `page.goto`). `domcontentloaded`, as every caller of `holdChunks`.
 - **«Cashflow keeps the movement dialogs out of its first JavaScript…»** (`bundle.lazy.spec.ts`, 2026-12-26): one «flaky» in a full run, `apiResponse.text: Response has been disposed` in `holdChunks` — the test ending while the body of a chunk passing through its route was still being read. Again on Patrimonio's on 2026-12-27, reproduced (10 of 12 tests that end with chunks in flight) and closed: the handler lets a disposed response go (`chunkProbe.ts`).
+- **«Andamento from the tab bar…»** (`assets.andamento.spec.ts`, 2026-12-30): one «flaky» in a full run, the colour of Bitcoin's cell in «Valore €» read empty. **Traced and closed that day — NOT a flake but a race of the test**: until the trades are read the change is gross and its cell plain by design, and the colour was read once, before the sentence «Al netto di acquisti e vendite» that waits for them; the sentence comes first now.
 - **What a verification writes on the base account is a red of the next full run** (2026-12-07/08, twice in one session — NOT flakes).
   Worker 0 is the base project (`demo-net-worth`, `test-user-1`), the same `dev:emulator` shows, and
   `emulators:seed` rewrites its own documents and deletes nothing else. A fund planted on `test-user-1` turned

@@ -14,7 +14,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' }
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: state.owner }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => state.demo }));
 vi.mock('@/lib/hooks/useHallOfFame', () => ({ useHallOfFame: () => ({ data: state.data, isLoading: false, isError: false }) }));
-vi.mock('@/lib/hooks/useFreshness', () => ({ useFreshness: () => undefined }));
+vi.mock('@/lib/hooks/useFreshness', async (original) => ({ ...(await original<object>()), useFreshness: () => undefined }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/services/monthNotesService', () => ({ getMonthNotes: services.getMonthNotes, mayHaveLanded: () => false }));
 vi.mock('@/lib/services/hallOfFameService', async () => ({

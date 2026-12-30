@@ -32,6 +32,7 @@ const FEE_CATEGORY_NAME = 'Commissioni Ornitorinco';
 const NOTE = 'Giro Fenicottero';
 const SPESA_NOTE = 'Bonifico Ornitorinco';
 const SERIES_NOTE = 'Rata Nibbio';
+const GONE_FEE_NOTE = 'Rata Fenicottero';
 const DEPOSIT_NOTE = 'Caparra Nibbio';
 const HOUSE_ID = 'e2e-fee-house';
 const HOUSE_NAME = 'Casa Nibbio';
@@ -366,6 +367,193 @@ test('a two-row series takes a fee on each occurrence, and deleting the series t
   await expect.poll(async () => (await db.collection('expenses').where('userId', '==', UID).where('notes', '==', SERIES_NOTE).get()).size).toBe(0);
   for (const feeId of feeIds) expect((await db.collection('expenses').doc(feeId).get()).exists).toBe(false);
   await expect.poll(async () => quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore, 2);
+});
+
+// The fee was taken off by a save that never reached its row: the pointer is left on nothing. The rules refuse the delete
+// of a document that is not there and the whole batch with it, AFTER the balances are back: every new attempt gave
+// them back again. Seen red with the fees taken from the pointer and no second pass on a refused batch.
+test('a series pointing at a fee that is gone is deleted whole, its balance given back once', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const originBefore = await quantityOf(db, ORIGIN_ID);
+  const now = new Date();
+  const ids = ['e2e-fee-gone-1', 'e2e-fee-gone-2'];
+  for (const id of ids) {
+    await db.collection('expenses').doc(id).set({
+      userId: UID, type: 'variable', categoryId: FEE_CATEGORY_ID, categoryName: FEE_CATEGORY_NAME, amount: -40, currency: 'EUR', date: now,
+      notes: GONE_FEE_NOTE, linkedCashAssetId: ORIGIN_ID, isRecurring: true, recurringDay: now.getDate(), recurringParentId: ids[0],
+      ...(id === ids[0] ? { transferFeeExpenseId: 'e2e-fee-never-there' } : {}), createdAt: now, updatedAt: now,
+    });
+  }
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore - 80 });
+
+  const table = await openTable(page);
+  await table.getByRole('button', { name: `Elimina ${GONE_FEE_NOTE} o la sua serie`, exact: true }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tutta la serie' }).click();
+  await expect(page.getByText('Tutte le voci ricorrenti sono state eliminate')).toBeVisible({ timeout: 30_000 });
+  expect((await db.collection('expenses').where('userId', '==', UID).where('notes', '==', GONE_FEE_NOTE).get()).size).toBe(0);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore, 2);
+});
+
+// The list on screen still shows a row that another window has deleted, its balance already given back there. Seen red with
+// the balance given back off the row on screen (40 € more at every press).
+test('a row already deleted elsewhere gives nothing back again', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const originBefore = await quantityOf(db, ORIGIN_ID);
+  const now = new Date();
+  const gone = db.collection('expenses').doc('e2e-fee-gone-row');
+  await gone.set({ userId: UID, type: 'variable', categoryId: FEE_CATEGORY_ID, categoryName: FEE_CATEGORY_NAME, amount: -40, currency: 'EUR', date: now, notes: GONE_FEE_NOTE, linkedCashAssetId: ORIGIN_ID, createdAt: now, updatedAt: now });
+  const table = await openTable(page);
+  const remove = table.getByRole('button', { name: `Elimina ${GONE_FEE_NOTE}`, exact: true });
+  await expect(remove).toBeVisible();
+  // The other window: the row gone, the account where it was before the row.
+  await gone.delete();
+
+  await remove.click();
+  await table.getByRole('button', { name: `Premi di nuovo per eliminare ${GONE_FEE_NOTE}`, exact: true }).click();
+  await expect(remove).toHaveCount(0, { timeout: 30_000 });
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore, 2);
+});
+
+// The balances and the rows go in ONE transaction: refused, nothing has changed (that they are one: expenseDeleteService.test.ts).
+test('a refused deletion changes nothing, and the next one gives the money back once', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const originBefore = await quantityOf(db, ORIGIN_ID);
+  const now = new Date();
+  const base = { userId: UID, type: 'variable', categoryId: FEE_CATEGORY_ID, categoryName: FEE_CATEGORY_NAME, currency: 'EUR', date: now, linkedCashAssetId: ORIGIN_ID, createdAt: now, updatedAt: now };
+  const row = db.collection('expenses').doc('e2e-fee-refused-delete');
+  const fee = db.collection('expenses').doc('e2e-fee-refused-delete-fee');
+  await row.set({ ...base, amount: -40, notes: GONE_FEE_NOTE, transferFeeExpenseId: fee.id });
+  await fee.set({ ...base, amount: -2, notes: 'Commissione', feeOfTransferId: row.id });
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore - 42 });
+  const table = await openTable(page);
+  const remove = async () => {
+    await table.getByRole('button', { name: `Elimina ${GONE_FEE_NOTE}`, exact: true }).click();
+    await table.getByRole('button', { name: `Premi di nuovo per eliminare ${GONE_FEE_NOTE}`, exact: true }).click();
+  };
+
+  await page.route('**/documents:commit*', (route) => route.fulfill({ status: 403, json: { error: { code: 403, status: 'PERMISSION_DENIED', message: 'refused by the test' } } }));
+  await remove();
+  await expect(page.getByText("Errore nell'eliminazione della voce")).toBeVisible({ timeout: 30_000 });
+  expect([(await row.get()).exists, (await fee.get()).exists]).toEqual([true, true]);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore - 42, 2);
+
+  await page.unroute('**/documents:commit*');
+  await remove();
+  await expect(page.getByText('Voce eliminata con successo')).toBeVisible({ timeout: 30_000 });
+  expect([(await row.get()).exists, (await fee.get()).exists]).toEqual([false, false]);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore, 2);
+});
+
+// Two windows on one row: the other took it from 40 to 50 €, balance included, while this form was open on 40. Seen red with
+// what the form opened on given back (the account 10 € too low for good).
+test('an edit gives back what the row holds now, and says a row that is gone', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const originBefore = await quantityOf(db, ORIGIN_ID);
+  const now = new Date();
+  const row = db.collection('expenses').doc('e2e-fee-two-windows');
+  await row.set({ userId: UID, type: 'variable', categoryId: FEE_CATEGORY_ID, categoryName: FEE_CATEGORY_NAME, amount: -40, currency: 'EUR', date: now, notes: GONE_FEE_NOTE, linkedCashAssetId: ORIGIN_ID, createdAt: now, updatedAt: now });
+  const table = await openTable(page);
+  const openForm = async () => {
+    await table.getByRole('button', { name: `Modifica ${GONE_FEE_NOTE}`, exact: true }).click();
+    await expect(page.getByRole('dialog').locator('#amount')).toBeVisible();
+    return page.getByRole('dialog');
+  };
+  const dialog = await openForm();
+  await row.update({ amount: -50 });
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore - 50 });
+  await dialog.locator('#amount').fill('60');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect((await row.get()).data()!.amount).toBe(-60);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore - 60, 2);
+
+  // The other window deletes it, the balance given back there.
+  await expect(table.getByRole('button', { name: `Modifica ${GONE_FEE_NOTE}`, exact: true })).toBeEnabled();
+  const again = await openForm();
+  await row.delete();
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore });
+  await again.locator('#amount').fill('70');
+  await again.locator('button[type=submit]').click();
+  await expect(page.getByText('La voce non c’è più', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+  expect((await row.get()).exists).toBe(false);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore, 2);
+  await page.keyboard.press('Escape');
+});
+
+// Row, fee and balances are ONE transaction: refused, nothing has changed, and the next «Salva» is a first one. When they
+// were separate writes the row and its fee were already there, and the second «Salva» wrote another fee.
+test('a refused save changes nothing, and the next one moves the balance once', async ({ page }) => {
+  test.setTimeout(150_000);
+  const db = await admin();
+  const originBefore = await quantityOf(db, ORIGIN_ID);
+  const now = new Date();
+  const row = db.collection('expenses').doc('e2e-fee-half-way');
+  await row.set({ userId: UID, type: 'variable', categoryId: FEE_CATEGORY_ID, categoryName: FEE_CATEGORY_NAME, amount: -40, currency: 'EUR', date: now, notes: GONE_FEE_NOTE, linkedCashAssetId: ORIGIN_ID, createdAt: now, updatedAt: now });
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore - 40 });
+  const table = await openTable(page);
+  await table.getByRole('button', { name: `Modifica ${GONE_FEE_NOTE}`, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#amount').fill('60');
+  await dialog.locator('#fee').fill('2');
+
+  let refused = 0;
+  await page.route('**/documents:commit*', (route) => {
+    refused += 1;
+    return route.fulfill({ status: 403, json: { error: { code: 403, status: 'PERMISSION_DENIED', message: 'refused by the test' } } });
+  });
+  const save = dialog.locator('button[type=submit]');
+  await save.click();
+  await expect.poll(() => refused, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(save).toBeEnabled({ timeout: 30_000 });
+  const feesOfRow = () => db.collection('expenses').where('userId', '==', UID).where('feeOfTransferId', '==', row.id).get();
+  expect((await row.get()).data()!.amount).toBe(-40);
+  expect((await feesOfRow()).size).toBe(0);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore - 40, 2);
+
+  await page.unroute('**/documents:commit*');
+  await save.click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore - 62, 2);
+  expect((await row.get()).data()!.amount).toBe(-60);
+  const fees = await feesOfRow();
+  expect(fees.size).toBe(1);
+
+  await Promise.all([row.delete(), ...fees.docs.map((fee) => fee.ref.delete())]);
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore });
+});
+
+// Another window adds a fee while this form, opened without one, changes the amount alone. Seen red with the empty field
+// read as «no fee»: the fee deleted, in silence.
+test('a fee added elsewhere meanwhile is kept by a save that never touched the field', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const originBefore = await quantityOf(db, ORIGIN_ID);
+  const now = new Date();
+  const base = { userId: UID, type: 'variable', categoryId: FEE_CATEGORY_ID, categoryName: FEE_CATEGORY_NAME, currency: 'EUR', date: now, linkedCashAssetId: ORIGIN_ID, createdAt: now, updatedAt: now };
+  const row = db.collection('expenses').doc('e2e-fee-added-elsewhere');
+  const fee = db.collection('expenses').doc('e2e-fee-added-elsewhere-fee');
+  await row.set({ ...base, amount: -40, notes: GONE_FEE_NOTE });
+  const table = await openTable(page);
+  await table.getByRole('button', { name: `Modifica ${GONE_FEE_NOTE}`, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#amount')).toBeVisible();
+  await fee.set({ ...base, amount: -2, notes: 'Commissione', feeOfTransferId: row.id });
+  await row.update({ transferFeeExpenseId: fee.id });
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore - 42 });
+
+  await dialog.locator('#amount').fill('50');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect((await fee.get()).data()?.amount).toBe(-2);
+  expect((await row.get()).data()!.transferFeeExpenseId).toBe(fee.id);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore - 52, 2);
+
+  await Promise.all([row.delete(), fee.delete()]);
+  await db.collection('assets').doc(ORIGIN_ID).update({ quantity: originBefore });
 });
 
 test('a transfer can land on a property: the account falls and the house\'s value rises by the deposit', async ({ page }) => {

@@ -12,12 +12,11 @@
  * is `debtBalanceField`'s knowledge, never spelled here.
  */
 
-import { deleteField, doc, runTransaction, updateDoc, type DocumentData } from 'firebase/firestore';
+import { deleteField, doc, runTransaction, type DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import {
   debtBalanceField,
-  debtGivenBackBy,
   loanDebtOf,
   planDebtEdit,
   planDebtRepayments,
@@ -82,89 +81,47 @@ export async function applyDebtRepayments(rows: DebtRow[]): Promise<boolean> {
 }
 
 /**
- * Give back to each loan the principal the rows had repaid — every delete path calls this
- * (through `reverseAppliedBalances`) before removing the rows. A row still waiting for its date
- * repaid nothing and gives nothing back. Returns true when a debt moved.
+ * What a deletion writes for the debt, inside its caller's transaction (lib/services/expenseDeleteService.ts): to each
+ * loan just read, the principal its rows had repaid (`debtGivenBackBy`).
  */
-export async function reverseDebtRepayments(rows: Pick<Expense, 'debtAssetId' | 'debtPrincipalRepaid' | 'balancePending'>[]): Promise<boolean> {
-  const givenBack = debtGivenBackBy(rows);
-  if (givenBack.size === 0) return false;
-  const assetIds = [...givenBack.keys()];
-  let userId: string | undefined;
-
-  await runTransaction(db, async (tx) => {
-    const snaps = await Promise.all(assetIds.map((id) => tx.get(doc(db, ASSETS_COLLECTION, id))));
-    snaps.forEach((snap, index) => {
-      if (!snap.exists()) return;
-      userId ??= snap.data().userId as string;
-      const fields = debtFieldsOf(snap.data());
-      tx.update(snap.ref, debtUpdate(fields, toCents(loanDebtOf(fields).debt + givenBack.get(assetIds[index])!)));
-    });
+export function debtGiveBackWrites(givenBack: ReadonlyMap<string, number>, assets: ReadonlyMap<string, DocumentData>): Array<{ assetId: string; update: Record<string, unknown> }> {
+  return [...givenBack].flatMap(([assetId, principal]) => {
+    const data = assets.get(assetId);
+    if (!data) return [];
+    const fields = debtFieldsOf(data);
+    return [{ assetId, update: debtUpdate(fields, toCents(loanDebtOf(fields).debt + principal)) }];
   });
-
-  if (userId) await invalidateDashboardOverviewSummary(userId, 'debt_repayment_reversed');
-  return true;
 }
 
 /**
- * What an edit does to the debt, in one transaction (`planDebtEdit`): the principal the old row
- * had repaid given back, and the edited row — when it has happened and still repays a loan —
- * split again on the debt as it now stands and stamped. An edit that touches nothing the
- * repayment depends on writes nothing. Returns true when a debt moved.
+ * What an edit writes for the debt, inside its caller's transaction (lib/services/expenseEditService.ts), on a plan from
+ * `planDebtEdit` and the loans just read: the principal the old row had repaid given back, and the edited row — when it
+ * has happened and still repays a loan — split again on the debt as it now stands and stamped. An edit that touches
+ * nothing the repayment depends on writes nothing.
  */
-export async function applyDebtRepaymentEdit(
-  rowId: string,
-  before: Pick<Expense, 'type' | 'amount' | 'debtAssetId' | 'isDebtPayoff' | 'debtPrincipalRepaid' | 'balancePending'>,
-  after: Pick<Expense, 'type' | 'amount' | 'debtAssetId' | 'isDebtPayoff'> & { date: Date },
-  now: Date
-): Promise<boolean> {
-  const plan = planDebtEdit(before, after, now);
-  if (plan.unchanged) return false;
-  if (!plan.giveBack && !plan.applyNow) {
-    // Nothing to move; a stamp left on a row that no longer repays anything goes with it.
-    if (before.debtPrincipalRepaid === undefined) return false;
-    await updateDoc(doc(db, EXPENSES_COLLECTION, rowId), { debtPrincipalRepaid: deleteField(), debtInterestPaid: deleteField() });
-    return false;
+export function debtEditWrites(
+  plan: ReturnType<typeof planDebtEdit>,
+  before: Pick<Expense, 'debtPrincipalRepaid'>,
+  after: Pick<Expense, 'amount' | 'debtAssetId' | 'isDebtPayoff'>,
+  assets: ReadonlyMap<string, DocumentData>
+): { rowFields: Record<string, unknown>; assetUpdates: Array<{ assetId: string; update: Record<string, unknown> }>; hasMoved: boolean } {
+  if (plan.unchanged) return { rowFields: {}, assetUpdates: [], hasMoved: false };
+  const cleared = { debtPrincipalRepaid: deleteField(), debtInterestPaid: deleteField() };
+  // Nothing to move; a stamp left on a row that no longer repays anything goes with it.
+  if (!plan.giveBack && !plan.applyNow) return { rowFields: before.debtPrincipalRepaid === undefined ? {} : cleared, assetUpdates: [], hasMoved: false };
+
+  // The old repayment given back first, so the new one is split on the debt it really faces.
+  const newDebts = new Map<string, number>();
+  const given = plan.giveBack && assets.get(plan.giveBack.assetId);
+  if (plan.giveBack && given) newDebts.set(plan.giveBack.assetId, toCents(loanDebtOf(debtFieldsOf(given)).debt + plan.giveBack.principal));
+  let rowFields: Record<string, unknown> = cleared;
+  const repaid = plan.applyNow && after.debtAssetId ? assets.get(after.debtAssetId) : undefined;
+  if (after.debtAssetId && repaid) {
+    const loan = loanDebtOf(debtFieldsOf(repaid));
+    const debt = newDebts.get(after.debtAssetId) ?? loan.debt;
+    const split = splitInstalment(after.amount, debt, loan.annualRatePct, after.isDebtPayoff === true);
+    newDebts.set(after.debtAssetId, toCents(debt - split.principal));
+    rowFields = { debtPrincipalRepaid: split.principal, debtInterestPaid: split.interest };
   }
-
-  const assetIds = [...new Set([plan.giveBack?.assetId, plan.applyNow ? after.debtAssetId : undefined].filter((id): id is string => !!id))];
-  let userId: string | undefined;
-
-  await runTransaction(db, async (tx) => {
-    const snaps = await Promise.all(assetIds.map((id) => tx.get(doc(db, ASSETS_COLLECTION, id))));
-    const debts = new Map<string, LoanDebt>();
-    const assets = new Map<string, DebtAssetFields>();
-    snaps.forEach((snap, index) => {
-      if (!snap.exists()) return;
-      const fields = debtFieldsOf(snap.data());
-      assets.set(assetIds[index], fields);
-      debts.set(assetIds[index], loanDebtOf(fields));
-      userId ??= snap.data().userId as string;
-    });
-
-    // The old repayment given back first, so the new one is split on the debt it really faces.
-    const newDebts = new Map<string, number>();
-    if (plan.giveBack && debts.has(plan.giveBack.assetId)) {
-      newDebts.set(plan.giveBack.assetId, toCents(debts.get(plan.giveBack.assetId)!.debt + plan.giveBack.principal));
-    }
-    let split: { principal: number; interest: number } | null = null;
-    if (plan.applyNow && after.debtAssetId && debts.has(after.debtAssetId)) {
-      const loan = debts.get(after.debtAssetId)!;
-      const debt = newDebts.get(after.debtAssetId) ?? loan.debt;
-      split = splitInstalment(after.amount, debt, loan.annualRatePct, after.isDebtPayoff === true);
-      newDebts.set(after.debtAssetId, toCents(debt - split.principal));
-    }
-
-    for (const [assetId, debt] of newDebts) {
-      tx.update(doc(db, ASSETS_COLLECTION, assetId), debtUpdate(assets.get(assetId)!, debt));
-    }
-    tx.update(doc(db, EXPENSES_COLLECTION, rowId), {
-      debtPrincipalRepaid: split?.principal ?? deleteField(),
-      debtInterestPaid: split?.interest ?? deleteField(),
-      updatedAt: new Date(),
-    });
-  });
-
-  if (userId) await invalidateDashboardOverviewSummary(userId, 'debt_repayment_edited');
-  return true;
+  return { rowFields, assetUpdates: [...newDebts].map(([assetId, debt]) => ({ assetId, update: debtUpdate(debtFieldsOf(assets.get(assetId)!), debt) })), hasMoved: true };
 }

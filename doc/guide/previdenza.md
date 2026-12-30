@@ -34,7 +34,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ### Contributions (`lib/services/pensionContributionService.ts`)
 - **Client SDK, not an Admin route** — there is no multi-doc replay to serialise, and every step that moves two balances is one
-  transaction (`reconcileTransferCreate`/`reconcileTransferDelete`, `applyBalanceEffects` for an edit). That is the discriminator against the trade ledger.
+  transaction (`reconcileTransferCreate`, `applyBalanceEffects` for an edit); a delete writes the record, the transfer and the balances in one (`deleteOnce`, `lib/services/expenseDeleteService.ts`, 2026-12-29). That is the discriminator against the trade ledger.
 - **Two write-side guards, both before anything is written**: the origin must be a real cash account
   (`updateCashAssetBalance` writes `quantity` directly, so a wrong origin subtracts euros from an ETF's share count) and
   `assertFundValueLivesInQuantity` must confirm the destination is a `pensionFund` priced at 1. **Write-side only** —
@@ -61,9 +61,14 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   accounting ones of `pensionSummary.ts`, are read on the Italian clock (2026-12-29): the server lives in UTC.
 - **A contribution is corrected in its own form** (owner, 2026-12-04; before, a wrong amount was a delete plus a
   re-entry). `updatePensionContribution(before, input)` gives back what the saved row had done and applies the new one:
-  one transaction on the fund and the accounts (`contributionEditEffects`), then the record and its transfer in one
+  one transaction on the fund and the accounts, then the record and its transfer in one
   batch, the balances given back if that batch fails; `createdAt` never moves. Before the save the form says which
   balances move and by how much (`describeContributionEdit`, `lib/utils/pensionContributionForm.ts`).
+- **The transfer counts, not the contribution's memory of it** (2026-12-29): the transfer entry of a voluntary contribution can be edited or
+  deleted from Cashflow, balances included, and the contribution keeps its own figures. An edit and a delete read the entry and give
+  back what IT holds (`movedBy`); with the entry gone a delete gives back nothing, Cashflow did, and an edit is refused in words (delete the
+  contribution and record it again). The record itself is read again too (`readContributionStillThere`): deleted in another window it gives
+  nothing back, edited there it gives back what it holds now. A delete takes the fee Cashflow added to the transfer with it, given back, and gives a loan the principal it had repaid.
 - **A value typed after the recording stays** (owner, 2026-12-04): when the fund's `lastPriceUpdate` is later than the
   contribution's `createdAt` (`isValueTypedAfter`) the value is a statement's, so an edit and a delete move the account
   alone and the form and the armed row say it. «Aggiorna valore» and the fund's form in Patrimonio both count as a
@@ -237,6 +242,9 @@ Composed on 2026-10-15 (its spec, retired on 2026-10-16, is in `git log -- doc/m
 - **The specs**: `e2e/pension.mobile.spec.ts` (`mobile`, the base account with `scripts/seedPensionE2E.mts`: the axis inside the verdict, the three cells on Marco's measured return, title only with the sentence behind «Il perché», the rows closed in the DOM's order, Versamenti opened before its delete targets are measured, no overflow with the rows open), `e2e/pension.two-contributors.mobile.spec.ts` (`mobile`, since 2026-12-24: at 768 the title alone beside the three cells; with a second contributor planted, one sentence and «Il perché · l'altro fondo», whole at 768), `e2e/pension.spec.ts` (1440: no `-trigger`, the strip hidden, the whole sentence, one visible axis beside the verdict — seen red on 2026-10-16 with `useCompactLayout` forced true). In Vitest the strip and the rows are `__tests__/pensionSummary.test.ts`'s, the closed rows' answers and the load-error verdict `__tests__/pensionNarrative.test.ts`'s; the first screen is the `previdenza` surface of `perf/mobile-budget.json` (`npm run mobile:budget`).
 
 ## Per-page blind spots
+
+- **«Aggiorna valore» saved elsewhere in the very instant a contribution is deleted** (2026-12-29): whether the value was typed is read just before the deletion's transaction, so the sum comes off the value just typed.
+- **A voluntary contribution's transfer touched from Cashflow** (2026-12-29): deleted or edited THERE, it moves the fund even when the fund's value was typed after the recording, or already held the sum, so the value is off by that sum until the next «Aggiorna valore» (deleting the contribution HERE leaves it alone); the contribution goes on showing its own sum; the sentence «Salvando, …» of its form speaks of that sum too, not of the transfer's. A transfer removed by hand from the database, its balances not given back, reads as one Cashflow deleted: deleting its contribution then moves nothing. A fee added there does not follow an edit made HERE (account, date; a contribution that stops coming from an account deletes its transfer and leaves the fee, still debited), nor does the debt of a loan repaid by a transfer re-typed there as an instalment.
 
 - **The sparkline's line is uneven in thickness** (2026-11-23, declared out of scope of the columns-and-curve change): the SVG's viewBox is stretched (`preserveAspectRatio="none"`) with no `vector-effect` on the stroke, so a steep stretch of the curve is thinner than a flat one — on «Andamento» and on the Panoramica's hero alike. Kept: curing it changes the look of the hero, a design choice of its own. The curve itself no longer leaves its box (monotone path, doc/guide/grafici.md).
 

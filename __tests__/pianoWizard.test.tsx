@@ -149,7 +149,7 @@ describe('PianoWizard › «Conferma» reads the assets again (mutation: validat
     service.createAndActivatePlan.mockRejectedValue(new service.PlanWriteError('plan', 'Il conto non esiste più.'));
     const { confirm } = renderWizard();
     await act(async () => { fireEvent.click(confirm()); });
-    expect(fresh.getAllAssets).toHaveBeenCalledWith('owner-1');
+    expect(fresh.getAllAssets).toHaveBeenCalledWith('owner-1', { answeredOnly: true });
     expect(service.createAndActivatePlan.mock.calls[0][0].activate.allAssets).toEqual(afterDelete);
     expect(flat(document.body.textContent)).toContain('Il conto non esiste più.');
   });

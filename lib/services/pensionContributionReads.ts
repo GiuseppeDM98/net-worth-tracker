@@ -8,15 +8,16 @@
  * `getAssetTransactions` / `getUserSnapshotsAdmin`.
  */
 
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { toDate } from '@/lib/utils/dateHelpers';
 import type { ContributionSource, PensionContribution } from '@/types/pension';
 
 export const PENSION_CONTRIBUTIONS_COLLECTION = 'pensionContributions';
 
 /** Convert a Firestore contribution doc into the domain shape (Timestamp → Date at the boundary). */
-function docToPensionContribution(id: string, data: Record<string, unknown>): PensionContribution {
+export function docToPensionContribution(id: string, data: Record<string, unknown>): PensionContribution {
   return {
     id,
     userId: data.userId as string,
@@ -47,8 +48,9 @@ export async function getPensionContributions(
   const constraints = [where('userId', '==', ownerId)];
   if (assetId) constraints.push(where('assetId', '==', assetId));
 
-  const snapshot = await getDocs(
-    query(collection(db, PENSION_CONTRIBUTIONS_COLLECTION), ...constraints)
+  const snapshot = await readList(
+    query(collection(db, PENSION_CONTRIBUTIONS_COLLECTION), ...constraints),
+    { readInParts: true }
   );
 
   return snapshot.docs

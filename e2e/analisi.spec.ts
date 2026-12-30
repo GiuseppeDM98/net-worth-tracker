@@ -56,8 +56,9 @@ async function openDettaglio(page: Page): Promise<void> {
 
 async function gotoAnalisi(page: Page, query = ''): Promise<void> {
   await page.goto(`/dashboard/analisi${query}`);
-  // The verdict is the first thing rendered once the data lands.
+  // The verdict may be the server's summary: the page is settled when a tile of its own rows is there.
   await expect(page.getByRole('region', { name: 'Verdetto del periodo' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: 'Periodo', exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
 test('opens with the verdict and states the seeded KPI totals with their YoY pacing', async ({ page }) => {

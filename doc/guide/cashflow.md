@@ -16,7 +16,7 @@
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **Cashflow services**: services `lib/services/{budgetService,costCenterService,cashBalanceReconciliation,expenseImportService}.ts`, `lib/utils/expenseImport.ts`; the settlement rule `lib/utils/cashSettlement.ts` (pure) + `lib/server/cashSettlement.ts` (the server half, run by `/api/portfolio/snapshot`), «Collega la serie» (to an account or to a mortgage) in `components/expenses/LinkSeriesDialog.tsx`
-- **Expense fee** (2026-09-25 on a transfer; any row and every occurrence of a series since 2026-10-10): `lib/utils/expenseFee.ts` (pure; `transferFee.ts` until then), `createExpenseSettledOnDate(…, fee)` / `saveExpenseFee` / `getFeeOf` / `getFeesOf` / `deleteExpenseRows` / `deleteSeriesDocuments` in `lib/services/expenseService.ts`, the words `describeExpenseFeeField` + `EXPENSE_FEE_*` in `dialogNarrative.ts`; tests `__tests__/expenseFee.test.ts`, `e2e/cashflow.transfer-fee.spec.ts` (a transfer, a spesa, a two-row series, a transfer onto a property)
+- **Expense fee** (2026-09-25 on a transfer; any row and every occurrence of a series since 2026-10-10): `lib/utils/expenseFee.ts` (pure; `transferFee.ts` until then), `createExpenseSettledOnDate(…, fee)` / `getFeeOf` / `getFeesOf` in `lib/services/expenseService.ts`, the edit of a row with its fee in `lib/services/expenseEditService.ts`, the deletion in `lib/services/expenseDeleteService.ts`, the words `describeExpenseFeeField` + `EXPENSE_FEE_*` in `dialogNarrative.ts`; tests `__tests__/{expenseFee,expenseEditService,expenseDeleteService}.test.ts`, `e2e/cashflow.transfer-fee.spec.ts` (a transfer, a spesa, a two-row series, a transfer onto a property)
 - **50/30/20 roles**: pure `lib/utils/spendingRoles.ts` (resolution, summary, the printed shares `summarizeSpendingRoleShares`, classification counts, the badge colour), the bucket → `--role-*` token map `lib/constants/spendingRoleColors.ts`, the `deleteField()` in `updateCategory` (`lib/services/expenseCategoryService.ts`), the picker and the cache invalidation (`invalidateCategoryCaches`) in `components/expenses/CategoryManagementDialog.tsx`; tests `__tests__/{spendingRoles,expenseCategoryService}.test.ts`, `e2e/settings.roles.spec.ts`
 - **Mortgage instalment → loan debt** (2026-09-25; on a `loan` asset since 2026-10-10, doc/guide/patrimonio.md): `lib/utils/mortgageRepayment.ts` (pure: `splitInstalment` with the payoff, `debtBalanceOf`/`debtBalanceField`, `isRepayableDebt`), `lib/services/debtRepaymentService.ts` (client transactions), the server half inside `lib/server/cashSettlement.ts`; tests `__tests__/{mortgageRepayment,serverCashSettlement,updateAssetDebtFields,loanAssets}.test.ts`, `e2e/cashflow.mortgage.spec.ts`
 - **Category icons** (2026-09-30): the curated names and labels `lib/constants/categoryIcons.ts`, one loader per icon `components/expenses/categoryIconLoaders.ts` (deep paths to lucide's canonical files, typed by `types/lucide-icon-modules.d.ts`), the ONE lazy map `LAZY_CATEGORY_ICONS` + `CategoryIcon` in `components/expenses/IconPickerPopover.tsx`; test `__tests__/categoryIcons.test.ts`
@@ -38,6 +38,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   Until then every one of them read the whole collection to show a month (the whole history of a real-size account),
   and the cost was the SDK deserialising them on the main thread: Cashflow's cold load took 1,9 s to its first figure
   and takes 1,0 with the window's rows alone.
+- **The server reads Analisi's default view by window** (`getExpensesBetween`, last year and this one, 2026-12-29, for its page summary); the page
+  itself still reads the collection (doc/guide/cashflow-analisi.md § The summary stage).
 - **The two whole-history reads of the server are the AI's and the recompute of Storico's summary** (`getAllExpensesForUser`, 2026-12-29,
   doc/guide/storico.md § The summary stage). The AI's (2026-11-07): `fetchCashflowBlockInputs`
   (lib/services/assistantMonthContextService.ts) reads every row up to the Italian end of the month 12 ahead, no
@@ -148,8 +150,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`CompactExpenseRow`, the feed's detail, `ExpenseTable`, `FocusTransactions`). Pinned for the whole class by
   `__tests__/negativeIncome.test.ts`: a new reader of income gets its case there.
 - **`ExpenseDialog` type change is shape-aware across all five types**: `editBalanceEffects` (lib/utils/cashSettlement.ts)
-  gives back the OLD shape's applied effect and applies the new one, both legs of a transfer included, in one transaction.
-  `updateExpense` re-derives the sign from the incoming type and nulls `transferCashAssetId` when it leaves transfer.
+  gives back the OLD shape's applied effect and applies the new one, both legs of a transfer included, in one transaction with the row itself (`saveExpenseEdit`). The form hands
+  the amount signed by the incoming type, and `transferCashAssetId` goes when the row leaves transfer.
   **That control lives in EDIT mode only** — creation picks the type in step 1 (doc/guide/dialog.md § Two-Step Create Dialogs), so the
   reconciliation paths above are reachable exclusively from a saved row.
 - **A transfer IS its two accounts** (2026-09-13): `expenseSchema`'s last `superRefine` refuses a `transfer` without
@@ -170,7 +172,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   save) needs no migration and is never applied twice. An edit is ONE set of effects (`editBalanceEffects`: the old row's
   APPLIED effect given back, the new one applied unless its new date is still to come) — it replaced the four
   `reconcile*Edit` functions; every delete, a single row or a whole series, gives back only what was applied
-  (`reverseAppliedBalances`). `createExpense` keeps the old contract (first row only, nothing pending) for the caller
+  (`deleteRowsGivingBack`). `createExpense` keeps the old contract (first row only, nothing pending) for the caller
   that settles its own transfer — a voluntary pension contribution. Pinned by `__tests__/cashSettlement.test.ts`,
   `__tests__/cashBalanceReconciliation.test.ts` and `e2e/cashflow.accounts.spec.ts` (every row linked, today's debited
   at save, the next one waiting).
@@ -194,13 +196,19 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   rewritten every row. Creation is ONE batch with pre-generated ids (`writeExpenseRows(…, fee)`: a single row and its
   fee, or a series with ONE FEE PER OCCURRENCE, each on its occurrence's date and account, `balancePending` with it;
   `commitInBatches` keeps the 2N documents under Firestore's 500 — the `ids` list the parents first, then the fees).
-  The fee is edited FROM its parent (`planExpenseFee` → `saveExpenseFee`: the update follows the parent's date and
+  The fee is edited FROM its parent (`planExpenseFee`, carried out by `saveExpenseEdit`: the update follows the parent's date and
   account, a cleared field deletes it, a new one needs the category) — its category and note are its own and never
-  rewritten; a fee row (`isFeeRow`) takes no fee of its own, so the field is absent when editing one. A single delete
-  goes through `rowsDeletedWith` + `deleteExpenseRows`: the fee goes with its parent, its applied balance given back; a
-  fee deleted by hand unlinks itself in the same batch; a SERIES delete gives back the fees' balances too
-  (`getFeesOf`, one `in` query per 30 parents — both the tab and the table do it, 2026-10-10: the table's own series
-  delete left a fee's debit behind until the spec found it) and `deleteSeriesDocuments` removes each occurrence's fee.
+  rewritten; a fee row (`isFeeRow`) takes no fee of its own, so the field is absent when editing one. **A deletion is ONE transaction**
+  (`deleteRowsGivingBack`, `lib/services/expenseDeleteService.ts`, 2026-12-29: the tab, the table, a series, Compravendita's stopped series;
+  a pension contribution through its `deleteOnce`): the rows, their fees (`getFeesOf`, one `in` query per 30 parents), the balances and the loans' debt
+  are read there and written together, on what each row holds at that moment. A row already gone gives nothing back, a fee deleted by hand
+  unlinks itself from its row, and a refused deletion has changed nothing. The balances were given back first and the rows deleted after until that
+  day: a pointer left on a fee that was gone, a row another window had deleted, a network lost in between gave the money back again at every
+  attempt. A series over 200 rows is several transactions, each whole: stopped half way it leaves the rows it had, their money with them. **An edit is ONE
+  transaction** (`saveExpenseEdit`, `lib/services/expenseEditService.ts`, 2026-12-29): the row, its fee, the balances and the loan are read
+  there and written together. What is given back is what they hold at that moment, not what the form opened on; a refused save has changed
+  nothing, and the next one is a first one (as separate writes, a save stopped half way left the row rewritten and the account where it was). A
+  row gone meanwhile is said (`GONE_ROW_MESSAGE`); a fee added, changed or removed elsewhere stays as it is there when this form's field was not touched.
   Without a category the field is disabled and LINKS the setting; the edit form refuses to save while the saved fee is
   unread (it could only guess: a duplicate, or an orphan). **The fee is looked up by a QUERY on its back-pointer, never
   by `getDoc` on the parent's pointer** (2026-11-26, `getFeeOf`: `userId` + `feeOfTransferId == parent.id`): the rule on
@@ -235,7 +243,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   STORED (`debtPrincipalRepaid`, and beside it the interest it paid, `debtInterestPaid`, read by Patrimonio's «Mutuo»
   tile) because the interest depends on that day's debt: an edit gives it back and re-splits on today's debt
   (`planDebtEdit`, a no-op when loan, amount, payoff flag and date side are unchanged), a delete gives back exactly it
-  (`reverseAppliedBalances` → `reverseDebtRepayments`). The client applies the rows already happened, `settleDueBalances`
+  (`debtGiveBackWrites`, inside the deletion's transaction). The client applies the rows already happened, `settleDueBalances`
   the rest on their day, in the same transaction as the accounts. **The line under «Riduce il debito di» follows the
   same decision** (`describeDebtRepaymentField`, owner 2026-11-06 — an October instalment opened in November used to
   print today's split): a settled row the form has not changed (`planDebtEdit(...).unchanged`) reads the figures STAMPED
@@ -322,7 +330,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **An absent `recurringFrequency` means monthly, never unknown** (rows predate the cadence): read it through
   `resolveRecurrenceFrequency`. A yearly series' MONTH is not stored — it is the month of the row's own date, which
   every occurrence shares by construction, and `describeRecurrence` is the only place that turns that into words.
-- **`recurringCount` is form-only and must never reach Firestore**: `updateExpense` spreads whatever it is handed, so
+- **`recurringCount` is form-only and must never reach Firestore**: `saveExpenseEdit` writes the `fields` it is handed, so
   the edit path passes it as `undefined` explicitly. The toggle itself is **creation-only** — the length of a saved
   series is not editable from one of its rows.
 
@@ -391,9 +399,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   form-reset effect, so the reset clears the field first in the commit that opens the dialog (the order the old async
   loader had by accident). The form's reset rules are unchanged (doc/guide/dialog.md § Dialog Form Reset).
 - **The other category readers go through the key too**: `CategoryDeleteConfirmDialog`, `CategoryMoveDialog`,
-  `CategoryManagementDialog` and the CSV import read once after a write with
-  `queryClient.fetchQuery(categoriesQueryOptions(ownerId))` — the import's commit with `staleTime: 0`, because the
-  preview may be stale.
+  `CategoryManagementDialog` (once after a write) and the preview of a CSV import with
+  `queryClient.fetchQuery(categoriesQueryOptions(ownerId))`. The import's COMMIT does not (2026-12-29): it reads
+  `getAllCategories(ownerId, { answeredOnly: true })`, because the query hands back the list it holds when nobody answers (`keepHeldList`) and the
+  merge of the subcategories writes over what is read.
 - **A form body handed `form` subscribes to the errors itself: `useFormState({ control })`** (2026-10-05, the React
   Compiler). `FormBody` (here) and `CategoryFormBody` (`CategoryManagementDialog`) receive the `useForm` object, which
   is the same object on every render; with the compiler on, the parent hands them unchanged props, React skips them,
@@ -427,7 +436,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 ## Per-page blind spots
 
-- **A series over 450 documents refused half way is taken back** (2026-12-29, `commitInBatches`): 360 occurrences with a fee each are 720 documents, two batches; when the second is refused the first is deleted again, before any balance has moved. Left, both for a series of more than 225 occurrences with a fee: a tab closed between the two batches, or a clean-up refused too, leaves the first rows, and deleting them gives the account back what it never paid; a DELETION refused half way has the balances already given back, and a second try gives those of the rows left back AGAIN. Check the account after either.
+- **A series over 450 documents refused half way is taken back** (2026-12-29, `commitInBatches`): 360 occurrences with a fee each are 720 documents, two batches; when the second is refused the first is deleted again, before any balance has moved. Left, for a series of more than 225 occurrences with a fee: a tab closed between the two batches, or a clean-up refused too, leaves the first rows, and deleting them gives the account back what it never paid.
 - **A mortgage instalment is split on the debt of the day it SETTLES** (2026-09-25): if the loan's debt is typed by hand after the instalments were linked, the next one is split on the new figure; a debt corrected by hand is never reconciled with the rows. A series started in the past repays its past instalments at save, like its account: if the debt typed on the loan already reflects them, leave the loan empty on the form and link the series afterwards («Collega la serie al mutuo…» takes only the future). A future row of a series written before 2026-09-19 whose account already moved at save cannot be linked to the loan (flagging it pending would debit the account twice). An instalment smaller than the month's interest repays nothing (negative amortisation is not modelled). The fee of a row follows the parent's date and account on every edit, so a date typed on the fee row itself is overwritten by the next edit of its parent. **A payoff never changes the instalment** (2026-10-10): after a partial payoff the bank shortens the plan or lowers the instalment, and the app learns it only from the next rows — the «Fine prevista» keeps projecting on the latest linked instalment. **A fee on a series is N rows the import never sees**: the CSV import still rejects transfers and writes no fee; a series' fees are deleted with the series from the tab and the table, but a fee deleted by hand leaves its occurrence unlinked and the other occurrences' fees in place. **A transfer onto a property is not a purchase**: the property's `lastPriceUpdate` does not move (the sub-line still says «valore a mano dal …» of the last hand-typed value), the Registro knows nothing of it, and a deposit lost (the sale falling through) is re-typed by the owner as a spending row — the app has no «caparra persa».
 - **A row that comes due moves its account in the evening, not at midnight** (2026-09-19): the settlement runs with the snapshot at 18:00 UTC (20:00 in Italy), so until then Patrimonio shows the balance without the day's instalment while Tracciamento already counts it as happened. A row entered TODAY with a past or today's date moves the account at save — including a series started in the past: if the balance typed from the bank already reflects those rows, leave the account empty or they are debited twice. A credit card is a cash account allowed below zero (doc/guide/patrimonio.md); its monthly payment is one transfer typed on the day, since a transfer cannot recur.
 - **A running year is the WHOLE calendar year on Tracciamento and Analisi**, so its figures include what is only scheduled; each verdict declares it with amount and horizon, each such row is chipped «In calendario» and drops its sign colour. **«Da inizio anno» (YTD) is the other window** (`Period.kind = 'ytd'`, Analisi's fourth `PeriodMode`): it runs to the END of today's month, not to today, so it carries scheduled rows too. **On «Anno corrente» the delta compares twelve months against twelve** (`resolveComparisonScope` → `fullYear`), biased downward as the year runs; YTD keeps `sameMonths`, and Tracciamento's verdict and a category's Scheda still say «stessi mesi». Not extended to Panoramica, Storico, Budget or Centri di Costo. DESIGN → *The Scheduled-Is-Not-Spent Rule*. (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

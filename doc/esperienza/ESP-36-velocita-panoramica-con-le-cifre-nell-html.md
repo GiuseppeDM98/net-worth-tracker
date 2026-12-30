@@ -10,7 +10,7 @@
 > **The registry scans this page** (2026-12-24, contract C24 of the index): `__tests__/closedVerdictRegistry.test.ts` wants, in a file that
 > holds `<VerdictStrip figures=`, the text `composeClosedVerdict(` and `verdict={closedVerdict}` (or the call) on the element that draws the
 > strip. `PanoramicaSeedStage` draws the strip with `first.verdict` and composes nothing, on purpose (§ 3 (c)), while C22 asks every stage for the
-> composed model: settle which one holds, then widen the scan or compose, in this commit.
+> composed model: settle which one holds, then compose, or name the module in the scan's `COMPOSED_BY` (it exists since 2026-12-29, for Analisi), in this commit.
 
 ## 1. The problem today (evidence on the code)
 

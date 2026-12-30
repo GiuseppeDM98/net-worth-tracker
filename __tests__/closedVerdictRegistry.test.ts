@@ -4,7 +4,8 @@
  * reads the sources: a builder exported with `export const`, or re-exported under another name, is not found — the
  * convention is `export function build<Page>Verdict`. The pages are scanned too: whoever draws a strip composes the
  * verdict with it. Seen red on 2026-12-24: `composeClosedVerdict(` taken out of a page; `verdict={verdict}` on the
- * element that draws the strip; a new builder in no list.
+ * element that draws the strip; a new builder in no list. A page whose first screen is composed by a pure module names it
+ * in `COMPOSED_BY` (2026-12-29; seen red with the call taken out of the module).
  */
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
@@ -55,6 +56,11 @@ const CONTRACT_EXEMPT: Record<string, string> = {
   'lib/utils/pensionNarrative.ts#buildPensionLoadErrorVerdict': 'a failed read: its sentence whole',
 };
 
+/** A file that draws a strip on a verdict composed elsewhere: the function it calls, its module and the test that asserts the contract. */
+const COMPOSED_BY: Record<string, { call: string; module: string; test: string }> = {
+  'components/cashflow/AnalisiTab.tsx': { call: 'composeAnalisiFirstScreen(', module: 'lib/utils/analisiFirstScreen.ts', test: 'analisiFirstScreen.test.ts' },
+};
+
 function listSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = path.join(dir, name);
@@ -97,7 +103,12 @@ describe('the closed verdict registry', () => {
     expect(drawers.length).toBeGreaterThan(0);
     for (const file of drawers) {
       const source = readFileSync(file, 'utf8');
-      expect(source, path.relative(ROOT, file)).toContain('composeClosedVerdict(');
+      const composer = COMPOSED_BY[path.relative(ROOT, file).split(path.sep).join('/')];
+      expect(source, path.relative(ROOT, file)).toContain(composer?.call ?? 'composeClosedVerdict(');
+      if (composer) {
+        expect(readFileSync(path.join(ROOT, composer.module), 'utf8'), composer.module).toContain('composeClosedVerdict(');
+        expect(readFileSync(path.join(ROOT, '__tests__', composer.test), 'utf8'), composer.test).toContain('closedVerdictViolations(');
+      }
       // The model handed to the element that draws the strip, not only the call: `verdict={verdict}` is red.
       let checked = 0;
       for (const [element] of source.matchAll(/<(?:Page|Overview)Verdict\b[\s\S]*?\/>/g)) {

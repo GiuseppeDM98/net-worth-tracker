@@ -133,17 +133,17 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
   const consumeFocus = () => dispatch({ type: 'focusConsumed' });
 
   // The expense categories from the key Cashflow, Analisi and the expense form read (2026-09-29).
-  // `isLoading` is true before the first read, so an empty list is «not read yet», never «no
+  // `isPending` is true before the first read (paused offline included), so an empty list is «not read yet», never «no
   // categories»; `isError` = the categories were not read, and every tile fed by them says so.
   const categoriesQuery = useExpenseCategories(ownerId);
-  const { data: expenseCategories = EMPTY_CATEGORIES, isLoading: loadingCategories, isError: categoriesFailed } = categoriesQuery;
+  const { data: expenseCategories = EMPTY_CATEGORIES, isPending: loadingCategories, isError: categoriesFailed } = categoriesQuery;
 
   // The cash accounts for the default debit/credit pickers, from the assets key: an actual conto,
   // not just a "cash-class" asset — a money-market ETF (assetClass 'cash') is not a settlement
   // account. Strict convention (doc/guide/patrimonio.md § Asset Pricing, FX and Assets). A failed
   // read is `isError`, never `[]`: the tile used to tell the reader to create an account they had.
   const accountsQuery = useAssets(ownerId);
-  const { data: allAssets = EMPTY_ASSETS, isLoading: loadingAccounts, isError: accountsFailed } = accountsQuery;
+  const { data: allAssets = EMPTY_ASSETS, isPending: loadingAccounts, isError: accountsFailed } = accountsQuery;
   const cashAssets = useMemo(() => allAssets.filter((a) => a.type === 'cash' && a.assetClass === 'cash'), [allAssets]);
 
   // The settings document, OBSERVED through the key every page shares (2026-10-08). On a warm

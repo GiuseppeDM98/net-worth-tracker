@@ -13,7 +13,7 @@ interface PageHeaderProps {
   /**
    * The page's freshness reading (`useFreshness`): «Aggiornato alle 18:42, sto rileggendo…»
    * while the figures on screen were restored from the persisted cache and the fresh read is in
-   * flight, `null` otherwise. Rendered in ONE stable `role="status"` node per width that changes
+   * flight, «…, il server non ha risposto.» when nobody answered it, `null` otherwise. Rendered in ONE stable `role="status"` node per width that changes
    * text and empties — never a node that appears and disappears (doc/guide/dialog.md), and never
    * a line that grows: on desktop it follows the description in the same fixed-height row, on a
    * phone it takes the description's line while it lasts. So nothing under it moves when it goes.

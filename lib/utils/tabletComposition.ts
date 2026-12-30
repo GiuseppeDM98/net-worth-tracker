@@ -111,7 +111,7 @@ export const INDEX_GROUP_CLASS =
   'max-desktop:@[880px]:flex max-desktop:@[880px]:flex-col max-desktop:@[880px]:divide-y max-desktop:@[880px]:divide-border max-desktop:@[880px]:[&>*]:self-stretch';
 
 /**
- * The index while a page shows its first screen over placeholders (Storico's summary stage, 2026-12-29):
+ * The index while a page shows its first screen over placeholders (a page's summary stage, 2026-12-29):
  * the index is ONE card, so the skeleton's tiles inside it lose their own as the rows do, and a skeleton
  * of several tiles gets the hairlines that `divide-y` gives the index's direct children only.
  */
@@ -119,6 +119,8 @@ export const PLACEHOLDER_INDEX_CLASS =
   'max-desktop:@[880px]:[&_[data-tile]]:rounded-none max-desktop:@[880px]:[&_[data-tile]]:border-0';
 export const PLACEHOLDER_GROUP_CLASS =
   'max-desktop:@[880px]:[&>div]:gap-0 max-desktop:@[880px]:[&>div]:divide-y max-desktop:@[880px]:[&>div]:divide-border';
+/** A group of tiles narrower than the grid's half stands side by side on a tablet: in the index, one under the other like its rows. */
+export const PLACEHOLDER_COLUMN_CLASS = 'max-desktop:@[880px]:[&>div]:grid-cols-1';
 
 /** THE tile's footer in the landscape's left column: its sentence, then its button under it (Storico's Evoluzione). */
 export const LEAD_FOOTER_CLASS = 'max-desktop:@[880px]:flex-col max-desktop:@[880px]:items-start';

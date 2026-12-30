@@ -638,12 +638,12 @@ test('Cashflow drops a dialog still on its way when the tab is switched', async 
 /** The table view of Movimenti, the desktop's second list. */
 const openTable = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Tabella', exact: true }).or(page.getByRole('radio', { name: 'Tabella' })).or(page.getByRole('tab', { name: 'Tabella' })).first().click();
 
-/** The delete's write held until `finish`, so a press can land between the confirm and its end. */
+/** The delete's write (a transaction, `documents:commit`) held until `finish`, so a press can land between the confirm and its end. */
 async function holdWrites(page: import('@playwright/test').Page) {
   let finish = () => {};
   let held = 0;
   const finished = new Promise<void>((resolve) => { finish = resolve; });
-  await page.route(/google\.firestore\.v1\.Firestore\/(Write|Commit)/, async (route) => { held++; await finished; await route.continue(); });
+  await page.route(/google\.firestore\.v1\.Firestore\/(Write|Commit)|documents:commit/, async (route) => { held++; await finished; await route.continue(); });
   // `held()` proves the write really is waiting: a glob that matched nothing would leave the test green.
   return { finish: () => finish(), held: () => held };
 }

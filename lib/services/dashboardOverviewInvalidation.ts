@@ -3,7 +3,7 @@
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 
 /**
- * Mark EVERY page summary of the owner stale (`PAGE_SUMMARY_KINDS`: the Panoramica's, Storico's) after a
+ * Mark EVERY page summary of the owner stale (`PAGE_SUMMARY_KINDS`) after a
  * client-side mutation: a writer of a row any of them prints calls it, whatever page it had in mind.
  *
  * The summary document is server-owned, so client-side mutations must go through

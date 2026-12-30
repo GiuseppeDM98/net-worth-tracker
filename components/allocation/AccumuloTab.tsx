@@ -245,7 +245,7 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
     sections.reveal(section);
   };
 
-  const surfaceState = resolveSurfaceState({ loading: plansQuery.isLoading || modelQuery.isLoading || (!!plan && !targets), failed: plansQuery.isError });
+  const surfaceState = resolveSurfaceState({ loading: plansQuery.isPending || modelQuery.isLoading || (!!plan && !targets), failed: plansQuery.isError });
 
   // The same element the page draws while this tab's chunk is on its way: nothing moves when it lands.
   if (surfaceState === 'loading') return <AccumuloTabSkeleton />;

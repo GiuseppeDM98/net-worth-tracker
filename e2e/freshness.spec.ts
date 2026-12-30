@@ -25,6 +25,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { holdReads } from './storicoSummary';
 import { persistedQueryKeys, readPersistedRecord, readRecording, recordLoad } from './freshnessProbe';
 
 /** `test-user-1`'s uid — the owner segment of every persisted key of the base account. */
@@ -90,6 +91,28 @@ test.describe('the last known figures first', () => {
     const freshness = page.locator('[data-freshness]');
     await expect(freshness).toHaveCount(2);
     await expect(freshness).toHaveText(['', '']);
+  });
+
+  // The reread waits about ten seconds before giving up. Seen red with the mark of the unanswered list not set: the sentence
+  // went and nothing took its place. That an answer takes it off within one load: readList.test.ts.
+  test('a reload the server does not answer keeps the figures and says so, until it does', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/dashboard/cashflow', { waitUntil: 'load' });
+    await waitForCashflow(page);
+    await waitForPersistedExpenses(page);
+
+    const release = await holdReads(page);
+    await page.reload({ waitUntil: 'load' });
+    await waitForCashflow(page);
+    const sentence = page.locator('[data-freshness]').first();
+    await expect(sentence).toHaveText(/Aggiornato alle \d\d:\d\d, sto rileggendo…/);
+    await expect(sentence).toHaveText(/^Aggiornato alle \d\d:\d\d, il server non ha risposto\.$/, { timeout: 60_000 });
+    await expect(page.locator('main')).toContainText(/\d,\d{2}\s?€/);
+
+    await release();
+    await page.reload({ waitUntil: 'load' });
+    await waitForCashflow(page);
+    await expect(page.locator('[data-freshness]')).toHaveText(['', ''], { timeout: 30_000 });
   });
 
   test('signing out empties the persisted cache — the next account restores nothing of this one', async ({ page }) => {

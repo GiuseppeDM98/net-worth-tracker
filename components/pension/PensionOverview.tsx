@@ -145,12 +145,12 @@ const VERDICT_LABEL = 'Verdetto sul fondo pensione';
 export function PensionOverview() {
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
-  const { data: assets = [], isLoading: assetsLoading, isError: assetsError } = useAssets(ownerId);
-  const { data: contributions = [], isLoading: contributionsLoading, isError: contributionsError } = usePensionContributions(ownerId);
-  const { data: settings, isLoading: settingsLoading, isError: settingsError } = useSettings(ownerId);
+  const { data: assets = [], isPending: assetsLoading, isError: assetsError } = useAssets(ownerId);
+  const { data: contributions = [], isPending: contributionsLoading, isError: contributionsError } = usePensionContributions(ownerId);
+  const { data: settings, isPending: settingsLoading, isError: settingsError } = useSettings(ownerId);
   // The fund's return is read from the monthly snapshots: the only place its value is frozen
   // month by month (the asset carries only the current value).
-  const { data: snapshots = [], isLoading: snapshotsLoading, isError: snapshotsError } = useSnapshots(ownerId);
+  const { data: snapshots = [], isPending: snapshotsLoading, isError: snapshotsError } = useSnapshots(ownerId);
   const deleteMutation = useDeletePensionContribution(ownerId || '');
 
   // One `now` per mount: the live overlay's month, the digest's window and the year axis agree.

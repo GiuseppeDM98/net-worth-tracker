@@ -48,8 +48,8 @@
   path or a query, and the account is the route's checked `body.userId`, never an input. The tool loop's deadline
   (200 s from the first request) sits under the stream route's `maxDuration = 300`: one model request can take
   minutes, the round cap alone does not bound the time.
-- **A route's latency is a `Server-Timing` header** (`lib/server/serverTiming.ts`; six routes: overview, Storico's first
-  screen (`GET /api/history/summary`, 2026-12-29),
+- **A route's latency is a `Server-Timing` header** (`lib/server/serverTiming.ts`; seven routes: overview, the first screens of Storico
+  and Analisi (`GET /api/{history,analisi}/summary`, 2026-12-29),
   yields, dividend stats, instrument profiles, assistant threads): `startTiming()` at the handler's top, `mark('auth')`
   after `assertCanAccessAccount`, `mark('db')` after ONE round of reads, `mark('compute')` before the response; a service
   with stages of its own takes the recorder (`timing?: ServerTimingRecorder`) instead of returning times, and a count

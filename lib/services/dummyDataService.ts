@@ -1,5 +1,6 @@
-import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { settleAll } from '@/lib/utils/settleAll';
 
@@ -39,7 +40,7 @@ async function countDummySnapshots(userId: string): Promise<number> {
     where('isDummy', '==', true)
   );
 
-  const querySnapshot = await getDocs(q);
+  const querySnapshot = await readList(q, { readInParts: true });
   return querySnapshot.size;
 }
 
@@ -55,7 +56,7 @@ async function countDummyExpenses(userId: string): Promise<number> {
     where('userId', '==', userId)
   );
 
-  const querySnapshot = await getDocs(q);
+  const querySnapshot = await readList(q, { readInParts: true });
 
   // Filter by ID prefix (Firestore doesn't support startsWith in queries)
   const dummyExpenses = querySnapshot.docs.filter(doc =>
@@ -77,7 +78,7 @@ async function countDummyCategories(userId: string): Promise<number> {
     where('userId', '==', userId)
   );
 
-  const querySnapshot = await getDocs(q);
+  const querySnapshot = await readList(q, { readInParts: true });
 
   // Filter by ID prefix
   const dummyCategories = querySnapshot.docs.filter(doc =>
@@ -98,7 +99,7 @@ async function deleteDummySnapshots(userId: string): Promise<number> {
     where('isDummy', '==', true)
   );
 
-  const querySnapshot = await getDocs(q);
+  const querySnapshot = await readList(q, { readInParts: true });
 
   if (querySnapshot.empty) {
     return 0;
@@ -125,7 +126,7 @@ async function deleteDummyExpenses(userId: string): Promise<number> {
     where('userId', '==', userId)
   );
 
-  const querySnapshot = await getDocs(q);
+  const querySnapshot = await readList(q, { readInParts: true });
 
   // Filter by ID prefix
   const dummyExpenses = querySnapshot.docs.filter(doc =>
@@ -157,7 +158,7 @@ async function deleteDummyCategories(userId: string): Promise<number> {
     where('userId', '==', userId)
   );
 
-  const querySnapshot = await getDocs(q);
+  const querySnapshot = await readList(q, { readInParts: true });
 
   // Filter by ID prefix
   const dummyCategories = querySnapshot.docs.filter(doc =>

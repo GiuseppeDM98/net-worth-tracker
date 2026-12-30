@@ -10,8 +10,9 @@
  * those rows touches two accounts, and only the form can say which.
  */
 
-import { collection, deleteField, doc, getDoc, getDocs, query, runTransaction, where, type DocumentData, type Timestamp } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, query, runTransaction, where, type DocumentData, type Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { TransferBoundaryError } from '@/lib/services/expenseService';
 import { roundToCents } from '@/lib/utils/cents';
@@ -36,13 +37,14 @@ export interface RetypeDestination {
 }
 
 async function readRows({ userId, categoryId, subCategoryId }: RetypeSource): Promise<RetypeRow[]> {
-  const snapshot = await getDocs(
+  const snapshot = await readList(
     query(
       collection(db, 'expenses'),
       where('userId', '==', userId),
       where('categoryId', '==', categoryId),
       ...(subCategoryId ? [where('subCategoryId', '==', subCategoryId)] : []),
     ),
+    { readInParts: true },
   );
   return snapshot.docs.map((row) => {
     const data = row.data() as DocumentData;

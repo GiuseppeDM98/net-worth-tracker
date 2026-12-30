@@ -12,15 +12,17 @@ vi.mock('@/lib/services/assetService', () => ({ assetsFromDocs: vi.fn(), createA
 vi.mock('@/lib/firebase/config', () => ({ auth: {}, db: {} }));
 vi.mock('@/lib/services/costCenterService', () => ({ createCostCenter: vi.fn() }));
 vi.mock('@/lib/services/expenseCategoryService', () => ({ ensureTransferCategory: vi.fn() }));
-vi.mock('@/lib/services/expenseService', () => ({ createExpenseSettledOnDate: vi.fn(), deleteExpenseRows: vi.fn(), getFeesOf: vi.fn() }));
-vi.mock('@/lib/services/cashBalanceReconciliation', () => ({ applyBalanceEffects: vi.fn(), reverseAppliedBalances: vi.fn() }));
+vi.mock('@/lib/services/expenseService', () => ({ createExpenseSettledOnDate: vi.fn(), }));
+vi.mock('@/lib/services/expenseDeleteService', () => ({ deleteRowsGivingBack: vi.fn() }));
+vi.mock('@/lib/services/cashBalanceReconciliation', () => ({ applyBalanceEffects: vi.fn() }));
 vi.mock('@/lib/services/debtRepaymentService', () => ({ applyDebtRepayments: vi.fn() }));
 
 import { createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
-import { createExpenseSettledOnDate, deleteExpenseRows, getFeesOf } from '@/lib/services/expenseService';
-import { applyBalanceEffects, reverseAppliedBalances } from '@/lib/services/cashBalanceReconciliation';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseService';
+import { deleteRowsGivingBack } from '@/lib/services/expenseDeleteService';
+import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
 import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import { executeRealEstatePlan, ownershipFields } from '@/lib/services/realEstateOperationService';
 import { buildRealEstatePlan } from '@/lib/utils/realEstateOperationPlan';
@@ -39,7 +41,6 @@ beforeEach(() => {
   vi.mocked(createCostCenter).mockResolvedValue({ id: 'cc-new', name: 'Acquisto Casa Nuova' } as never);
   vi.mocked(ensureTransferCategory).mockResolvedValue('trasf');
   vi.mocked(createExpenseSettledOnDate).mockResolvedValue({ ids: ['e'], parents: [], appliedEffects: [{ assetId: 'acc', delta: -1 }], appliedDebtRows: [] });
-  vi.mocked(getFeesOf).mockResolvedValue([]);
 });
 
 describe('ownershipFields', () => {
@@ -158,14 +159,12 @@ describe('executeRealEstatePlan', () => {
     expect(series.date.getDate()).toBe(28);
   });
 
-  it('should give back and delete the occurrences of a stopped series, its fees with them', async () => {
-    vi.mocked(getFeesOf).mockResolvedValue([{ id: 'fee' } as never]);
+  // Which rows are still there, their fees and what they give back: expenseDeleteService.test.ts.
+  it('should delete the occurrences of a stopped series, given back', async () => {
     const answers = answersWith({ kind: 'sale', event: 'rogito', propertyId: 'house', price: 130000, depositsReceived: 0, stopSeriesIds: ['series-gym'], costCenter: { mode: 'none', name: '', existingId: '' } });
     await executeRealEstatePlan('u1', buildRealEstatePlan(answers, context), CATEGORIES, null);
-
-    const rows = vi.mocked(deleteExpenseRows).mock.calls[0][1].map((row) => row.id);
-    expect(rows).toEqual(['g0', 'g1', 'fee']);
-    expect(vi.mocked(reverseAppliedBalances).mock.calls[0][0].map((row) => (row as unknown as { id: string }).id)).toEqual(['g0', 'g1', 'fee']);
+    const [owner, rows] = vi.mocked(deleteRowsGivingBack).mock.calls[0];
+    expect([owner, rows.map((row) => row.id)]).toEqual(['u1', ['g0', 'g1']]);
   });
 
   it('should close the loan with the price in one transaction, the house falling with it, and write no row for it', async () => {

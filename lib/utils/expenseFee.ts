@@ -146,12 +146,3 @@ export function planExpenseFee(existingFee: Pick<Expense, 'id'> | null, requeste
   if (existingFee) return requested === null ? { kind: 'delete' } : { kind: 'update', amount: requested };
   return requested === null ? { kind: 'none' } : { kind: 'create', amount: requested };
 }
-
-/**
- * The rows a single delete removes: the row itself and the fee row it created — never a fee left
- * behind still debiting its account. `fee` is the fee row as read (null when the row has none, or
- * it was already deleted by hand).
- */
-export function rowsDeletedWith<T extends Pick<Expense, 'id'>>(row: T, fee: T | null): T[] {
-  return fee && fee.id !== row.id ? [row, fee] : [row];
-}

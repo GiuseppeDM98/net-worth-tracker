@@ -16,7 +16,8 @@ async function fetchStoricoSummary(userId: string): Promise<StoricoSummaryPayloa
 /**
  * Storico's first screen as the server keeps it, asked only while the page's own reads are loading
  * (`enabled`). Not persisted, and a failure is no error of the page: without it the skeleton stays until
- * the reads land — hence no retry.
+ * the reads land — hence no retry. Forgotten with the view that asked (`gcTime` 0): a row written on another page
+ * marks the server's copy stale, not this answer.
  */
 export function useStoricoSummary(userId: string | undefined, enabled: boolean) {
   return useQuery({
@@ -24,6 +25,7 @@ export function useStoricoSummary(userId: string | undefined, enabled: boolean) 
     queryFn: () => fetchStoricoSummary(userId as string),
     enabled: !!userId && enabled,
     staleTime: 60_000,
+    gcTime: 0,
     retry: false,
   });
 }
