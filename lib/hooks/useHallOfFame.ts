@@ -9,6 +9,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getHallOfFameData } from '@/lib/services/hallOfFameService';
 import type { HallOfFameData } from '@/types/hall-of-fame';
 
@@ -20,7 +21,7 @@ import type { HallOfFameData } from '@/types/hall-of-fame';
 export function useHallOfFame(ownerId: string | undefined) {
   return useQuery<HallOfFameData | null>({
     queryKey: queryKeys.hallOfFame.all(ownerId || ''),
-    queryFn: () => getHallOfFameData(ownerId!),
+    queryFn: (context) => keepHeldList(context, (options) => getHallOfFameData(ownerId!, options)),
     enabled: !!ownerId,
   });
 }

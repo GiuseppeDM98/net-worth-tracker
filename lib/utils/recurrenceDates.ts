@@ -2,7 +2,7 @@
  * Recurrence date arithmetic — pure layer.
  *
  * A recurring expense is not a rule evaluated at read time: the app materialises the whole
- * series as real, future-dated `Expense` documents (lib/services/expenseService.ts →
+ * series as real, future-dated `Expense` documents (lib/services/expenseRowDocs.ts →
  * createRecurringExpenses). Everything downstream — Cashflow, Analisi, Budget, the assistant —
  * therefore reads ordinary rows and needs to know nothing about recurrence.
  *
@@ -46,7 +46,7 @@ export function canTypeRecur(type: ExpenseType): boolean {
  *
  * 360 monthly occurrences is 30 years, which covers a mortgage and the 17-year insurance
  * policy this feature was built for. With a fee each they are 720 documents: the series is created and
- * deleted in batches of 450 (`commitInBatches`, `deleteInBatches` of `expenseService`).
+ * deleted in several writes (`expenseCreateService.ts`, `expenseDeleteService.ts`).
  */
 export const MAX_RECURRENCE_OCCURRENCES: Record<RecurrenceFrequency, number> = {
   monthly: 360,

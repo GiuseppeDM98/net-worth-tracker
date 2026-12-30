@@ -1,4 +1,5 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
+import { readDocument } from '@/lib/services/readList';
 import { db } from '@/lib/firebase/config';
 import { Asset } from '@/types/assets';
 import {
@@ -32,11 +33,12 @@ const GOALS_COLLECTION = 'goalBasedInvesting';
 
 /** Fetch all goal data for a user, returns null if no document exists */
 export async function getGoalData(
-  userId: string
+  userId: string,
+  options?: { answeredOnly?: boolean }
 ): Promise<GoalBasedInvestingData | null> {
   try {
     const docRef = doc(db, GOALS_COLLECTION, userId);
-    const docSnap = await getDoc(docRef);
+    const docSnap = await readDocument(docRef, options);
 
     if (!docSnap.exists()) {
       return null;
@@ -49,7 +51,7 @@ export async function getGoalData(
     };
   } catch (error) {
     console.error('Error getting goal data:', error);
-    throw new Error('Failed to fetch goal data');
+    throw new Error('Failed to fetch goal data', { cause: error });
   }
 }
 

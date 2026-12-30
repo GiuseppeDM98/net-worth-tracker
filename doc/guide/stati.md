@@ -172,7 +172,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   back — so nothing under it moves when the sentence goes (a reserved 16px slot under every verdict, or a 16px jump
   when it emptied, were the alternatives). ONE stable `role="status" aria-live="polite" aria-atomic` node per width,
   marked `data-freshness`, that changes text and EMPTIES — never a node that appears and disappears
-  (doc/guide/dialog.md). A page passes its `useQuery` results to `useFreshness` and the reading to `PageHeader`
+  (doc/guide/dialog.md). The mark is looked for on every read a mounted component draws from (`lib/query/unansweredOnPage.ts`,
+  2026-12-30), named to the header or not: Centri di Costo, Budget, Divisione, Accumulo, Andamento and the month's notes kept yesterday's rows in silence. Offline a read only waits and nothing marks it: there the mounted reads that wait count too. A page passes its `useQuery` results to `useFreshness` and the reading to `PageHeader`
   (`freshness`); a tab that owns the header takes it as a prop (Analisi); a page whose queries live in its component
   reads the same hooks itself (Previdenza, FIRE: the same cache entries, no second read).
 - **The skeleton is for a FIRST read only.** During the restore every query is `pending` and not fetching —
@@ -181,13 +182,13 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   false as well, so no page ever sees that frame. With a restored figure the page skips its own skeleton and opens
   on the header's sentence; `e2e/freshness.spec.ts` pins the three facts on Cashflow (no page skeleton on the reload,
   the node HAD the sentence, the node is empty once the fresh read landed).
-- **One surface carries no sentence by construction**: Impostazioni's settings document is read with
-  `staleTime: 0` — there the header dates only the categories and the accounts lists. Rendimenti carries it: it reads
+- **Impostazioni's document is dated like the lists** (2026-12-30, `useSettings`); «Salva» and «Annulla modifiche» read it again
+  from the server or fail (`readSettingsNow`). Rendimenti carries the sentence: it reads
   the shared hooks and its two payloads are persisted, so its reload shows the sentence over restored figures
   (doc/guide/rendimenti.md § every collection read once).
 
 ## Per-page blind spots
 
 - **A copy that holds rows of a collection always read whole is still served when the server is silent** (2026-12-29: assets, snapshots, categories, cost centres, month notes, plans, shared accounts; a write that decides on the first or the third asks `answeredOnly`): it is the list as this browser last saw it, and nothing on the page says so. Only when the page holds no list of its own (the query cache expired or emptied, the SDK's copy not): with one in hand the copy is refused and the header speaks.
-- **«il server non ha risposto» left on a page open past midnight keeps its hour without «ieri»** (2026-12-29): the day is worked out when the page draws, and nothing draws a page nobody touches. A single document (Hall of Fame's records, the settings, the goals) is read with `getDoc`, whose copy still passes for fresh, and the Panoramica asks a route of ours: a reread that fails there is its notice, in place of the figures. And after a save the server confirmed, a reread it does not answer leaves the list as it was BEFORE the save, dated.
+- **«il server non ha risposto» left on a page open past midnight keeps its hour without «ieri»** (2026-12-29): the day is worked out when the page draws, and nothing draws a page nobody touches. A single document (Hall of Fame's records, the settings, the goals) follows the same rule since 2026-12-30 (`readDocument`); the Panoramica asks a route of ours: a reread that fails there is its notice, in place of the figures. And after a save the server confirmed, a reread it does not answer leaves the list as it was BEFORE the save, dated. With nothing in hand (the persisted cache expired after a day away) the instruments, the snapshots, the categories, the centres, the notes, the plans and the single documents are drawn from the SDK's copy of the last visit, with nothing said and dated of that instant: a later reread nobody answers names THAT hour. Beside them the trades and the cashflow fail and say so.
 - **Il ramo `isError` copre 20 superfici, non ogni query**: cablate quelle da cui dipende il verdetto o l'inventario, non le secondarie (prezzi, FX) — una di quelle che fallisce degrada ancora in silenzio; i sei benchmark di Rendimenti lo fanno solo quando falliscono TUTTI (dal 2026-10-14: una serie sola mancante resta un «—» nella riga del modello). (moved from `CLAUDE.md` → Known Issues on 2026-09-19)

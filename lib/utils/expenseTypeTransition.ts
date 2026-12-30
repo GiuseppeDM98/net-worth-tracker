@@ -5,7 +5,7 @@
  *
  * 1. The SIGN boundary. Stored amounts follow one convention app-wide so that a plain
  *    sum() yields net cashflow: income and transfers are stored positive,
- *    fixed/variable/debt are stored negative (see createExpense). A move that crosses
+ *    fixed/variable/debt are stored negative (see buildSingleExpenseDoc). A move that crosses
  *    the positive/negative line must flip every stored amount.
  *
  * 2. The TRANSFER boundary. A transfer touches TWO cash accounts (origin +

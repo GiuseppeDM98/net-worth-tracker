@@ -7,10 +7,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getDocs } = vi.hoisted(() => ({ getDocs: vi.fn() }));
+const { getDoc, getDocs } = vi.hoisted(() => ({ getDoc: vi.fn(), getDocs: vi.fn() }));
 vi.mock('firebase/firestore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
+  getDoc,
   getDocs,
+  doc: vi.fn(),
   collection: vi.fn(),
   query: vi.fn(),
   where: vi.fn(),
@@ -23,6 +25,9 @@ import { getAllExpenses, getExpenseDateBounds, getExpensesByDateRange } from '@/
 import { getAllCategories } from '@/lib/services/expenseCategoryService';
 import { getAssetTransactions } from '@/lib/services/assetTransactionService';
 import { getExpensesForCostCenter } from '@/lib/services/costCenterService';
+import { getSettings } from '@/lib/services/assetAllocationService';
+import { getGoalData } from '@/lib/services/goalService';
+import { getHallOfFameData } from '@/lib/services/hallOfFameService';
 import { getPensionContributions } from '@/lib/services/pensionContributionReads';
 import { isUnansweredRead, readList } from '@/lib/services/readList';
 import { keepHeldList } from '@/lib/query/keepHeldList';
@@ -116,6 +121,27 @@ describe('keepHeldList', () => {
     client.setQueryData(queryKey, [{ id: 'kept' }]);
     getDocs.mockRejectedValue(new Error('permission-denied'));
     await expect(keepHeldList({ client, queryKey }, unanswered)).rejects.toThrow('Failed to fetch expenses');
+  });
+});
+
+// A page of one document: its records, its settings, its goals (2026-12-30). Mutations: the option not passed on; offline read as a refusal.
+describe.each([
+  ['the records of Hall of Fame', getHallOfFameData],
+  ['the settings', getSettings],
+  ['the goals', getGoalData],
+])('one document, %s', (_case, read) => {
+  it('should be no answer from the browser’s own copy, or offline, when the page already holds it', async () => {
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({}), metadata: { fromCache: true } });
+    await expect(read('u1', { answeredOnly: true })).rejects.toSatisfy(isUnansweredRead);
+    getDoc.mockRejectedValue(Object.assign(new Error('client is offline'), { code: 'unavailable' }));
+    await expect(read('u1', { answeredOnly: true })).rejects.toSatisfy(isUnansweredRead);
+    getDoc.mockRejectedValue(Object.assign(new Error('refused'), { code: 'permission-denied' }));
+    await expect(read('u1', { answeredOnly: true })).rejects.not.toSatisfy(isUnansweredRead);
+  });
+
+  it('should be served from the copy to a page that has nothing', async () => {
+    getDoc.mockResolvedValue({ exists: () => false, metadata: { fromCache: true } });
+    expect(await read('u1')).toBeNull();
   });
 });
 

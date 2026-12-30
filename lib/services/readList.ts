@@ -1,4 +1,4 @@
-import { getDocs, type DocumentData, type Query, type QuerySnapshot } from 'firebase/firestore';
+import { getDoc, getDocs, type DocumentData, type DocumentReference, type DocumentSnapshot, type Query, type QuerySnapshot } from 'firebase/firestore';
 
 /** The server did not answer, and what this browser holds cannot stand for the list. */
 export class UnansweredReadError extends Error {
@@ -28,5 +28,19 @@ export function isUnansweredRead(error: unknown): boolean {
 export async function readList<T = DocumentData>(listQuery: Query<T>, { readInParts = false } = {}): Promise<QuerySnapshot<T>> {
   const snapshot = await getDocs(listQuery);
   if (snapshot.metadata?.fromCache && (readInParts || snapshot.docs.length === 0)) throw new UnansweredReadError();
+  return snapshot;
+}
+
+/**
+ * One document, for a page that may already hold it (`answeredOnly`, lib/query/keepHeldList.ts): the browser's own copy,
+ * or the SDK giving up offline, is then no answer. With nothing in hand the copy is served, as it always was.
+ */
+export async function readDocument(ref: DocumentReference, { answeredOnly = false } = {}): Promise<DocumentSnapshot> {
+  if (!answeredOnly) return getDoc(ref);
+  const snapshot = await getDoc(ref).catch((error: unknown) => {
+    if ((error as { code?: unknown } | null)?.code === 'unavailable') throw new UnansweredReadError();
+    throw error;
+  });
+  if (snapshot.metadata?.fromCache) throw new UnansweredReadError();
   return snapshot;
 }

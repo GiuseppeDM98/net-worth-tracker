@@ -59,7 +59,7 @@ import type { Asset, AssetAllocationTarget, AssetClass } from '@/types/assets';
 import type { ExpenseCategory } from '@/types/expenses';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { describeSubCategoryRename, findSubCategoryRenames } from '@/lib/utils/subCategoryRename';
-import { settingsQueryOptions, useSettings } from '@/lib/hooks/useSettings';
+import { readSettingsNow, settingsQueryOptions, useSettings } from '@/lib/hooks/useSettings';
 import { useBtpYield } from '@/lib/hooks/useBtpYield';
 import { latestRiskFreeMonth } from '@/lib/utils/riskFreeRate';
 import { useAssets } from '@/lib/hooks/useAssets';
@@ -238,6 +238,9 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all(ownerId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.categories(ownerId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
+      // An undone import gives back what its rows, linked since, had moved.
+      queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(ownerId) });
     }
   };
 
@@ -266,7 +269,7 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
       toast.error(narrativeToText(describeTargetProblem(checked.problem)));
       return;
     }
-    // Offline the read below waits for the network without failing, the form still all the while.
+    // Offline the read below fails after a wait: said at once instead, the form as it is.
     if (!navigator.onLine) {
       toast.error('Sei senza rete: le modifiche restano nel modulo, premi «Salva» quando la rete torna.');
       return;
@@ -277,7 +280,7 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
       setSaving(true);
 
       // Fetch the CURRENT settings (never the cache) to preserve the fields other pages write.
-      const current = await queryClient.fetchQuery({ ...settingsQueryOptions(ownerId), staleTime: 0 });
+      const current = await readSettingsNow(queryClient, ownerId);
       const composed = composeSettingsDocument(draft.slices, current);
       if (!composed.ok) return; // the same tree was just validated
 
@@ -337,12 +340,12 @@ function SettingsForm({ ownerId }: { ownerId: ReturnType<typeof useActiveAccount
   };
 
   // «Annulla modifiche»: back to what is saved, by READING it again (the current document,
-  // `staleTime: 0`, through the shared key) — never a copy kept in memory, so a co-owner's save
+  // into the shared key) — never a copy kept in memory, so a co-owner's save
   // comes back too. A failed re-read leaves the draft as it is and says so.
   const handleRevert = async () => {
     if (!ownerId) return;
     await runGuarded(async () => {
-      const document = await queryClient.fetchQuery({ ...settingsQueryOptions(ownerId), staleTime: 0 });
+      const document = await readSettingsNow(queryClient, ownerId);
       dispatch({ type: 'reset', document, fallbackTargets: getDefaultTargets() });
       toast.info('Modifiche annullate: il modulo mostra di nuovo le impostazioni salvate.');
     }, (error) => {

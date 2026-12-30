@@ -605,3 +605,34 @@ test('deleting the transfer says the fee goes too, and takes it with the balance
   expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originStart, 2);
   expect(await quantityOf(db, DEST_ID)).toBeCloseTo(DEST_START, 2);
 });
+
+// The save lands and its answer is lost: the client runs the transaction again (2026-12-30). Seen red with its row not
+// looked for (`isWritten`, lib/services/expenseCreateService.ts): both accounts moved twice.
+test('a new transfer whose answer is lost moves its accounts once', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = await admin();
+  const [originBefore, destBefore] = [await quantityOf(db, ORIGIN_ID), await quantityOf(db, DEST_ID)];
+  const dialog = await openNewTransfer(page);
+  await dialog.locator('#amount').fill('25');
+  await dialog.locator('#linkedCashAssetId').click();
+  await page.getByRole('option', { name: /^Conto Corrente/ }).first().click();
+  await dialog.locator('#transferCashAssetId').click();
+  await page.getByRole('option', { name: new RegExp(DEST_NAME) }).first().click();
+  await dialog.locator('#notes').fill(NOTE);
+
+  let sent = 0;
+  await page.route('**/documents:commit*', async (route) => {
+    sent += 1;
+    if (sent > 1) return route.continue();
+    await route.fetch();
+    return route.abort('connectionreset');
+  });
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  await page.unroute('**/documents:commit*');
+
+  expect(sent).toBeGreaterThan(0);
+  expect((await db.collection('expenses').where('userId', '==', UID).where('notes', '==', NOTE).get()).size).toBe(1);
+  expect(await quantityOf(db, ORIGIN_ID)).toBeCloseTo(originBefore - 25, 2);
+  expect(await quantityOf(db, DEST_ID)).toBeCloseTo(destBefore + 25, 2);
+});

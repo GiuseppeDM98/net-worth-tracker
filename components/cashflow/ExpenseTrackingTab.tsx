@@ -440,6 +440,7 @@ export function ExpenseTrackingTab({
   // The cash accounts: the detail names the account a row moves, and a series is linked to one.
   const { data: allAssets } = useAssets(ownerId ?? undefined);
   const cashAccounts = useMemo(() => (allAssets ?? []).filter((a) => a.type === 'cash' && a.assetClass === 'cash'), [allAssets]);
+  const pensionFundIds = useMemo(() => new Set((allAssets ?? []).filter((a) => a.type === 'pensionFund').map((a) => a.id)), [allAssets]);
   // Every asset's name: a transfer can land on a property (a deposit on a house, 2026-10-10), not only on an account.
   const accountNames = useMemo(() => new Map((allAssets ?? []).map((a) => [a.id, a.name.trim()])), [allAssets]);
   // Loans an instalment can repay (lib/utils/mortgageRepayment.ts); the names cover every loan
@@ -650,9 +651,8 @@ export function ExpenseTrackingTab({
       try {
         // The row, its fee and what they had moved, in one transaction, on what they hold now (mirror of ExpenseTable's delete).
         const { deleteRowsGivingBack } = await loadExpenseDeleteService();
-        if (await deleteRowsGivingBack(expense.userId, [expense])) {
-          if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-        }
+        await deleteRowsGivingBack(expense.userId, [expense]);
+        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
         dropDialogsOf(isThisRow);
         if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
         toast.success('Voce eliminata con successo');
@@ -703,9 +703,8 @@ export function ExpenseTrackingTab({
       const seriesIds = new Set(seriesExpenses.map((row) => row.id));
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       const { deleteRowsGivingBack } = await loadExpenseDeleteService();
-      if (await deleteRowsGivingBack(ownerId, seriesExpenses)) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
+      await deleteRowsGivingBack(ownerId, seriesExpenses);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropDialogsOf(isOfSeries);
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
@@ -733,9 +732,8 @@ export function ExpenseTrackingTab({
       const seriesIds = new Set(seriesExpenses.map((row) => row.id));
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       const { deleteRowsGivingBack } = await loadExpenseDeleteService();
-      if (await deleteRowsGivingBack(ownerId, seriesExpenses)) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
+      await deleteRowsGivingBack(ownerId, seriesExpenses);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropDialogsOf(isOfPlan);
       dropDialogsOf((row) => seriesIds.has(String(row.feeOfTransferId)));
       if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.costCenters.all(invalidationOwner) });
@@ -1155,6 +1153,7 @@ export function ExpenseTrackingTab({
         setLinkRequest({ expense, mode, target });
       }}
       accountNames={accountNames}
+      pensionFundIds={pensionFundIds}
       propertyNames={repayableLoans.length > 0 ? propertyNames : undefined}
       houseNames={houseNames}
       loanHouses={loanHouses}
@@ -1485,6 +1484,7 @@ export function ExpenseTrackingTab({
                     emptyAction={emptyAction}
                     categories={categories}
                     memberNames={memberNames}
+                    pensionFundIds={pensionFundIds}
                     focusRowId={linkedRow}
                     onAskSeries={dropOwnDialogs}
                     dropSignal={dialogDrops}

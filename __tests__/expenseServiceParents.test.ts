@@ -31,6 +31,13 @@ vi.mock('firebase/firestore', () => ({
     delete: vi.fn(),
     commit: vi.fn().mockResolvedValue(undefined),
   }),
+  // The rows and their balances in one write (expenseCreateService.test.ts): recorded with the batches'.
+  runTransaction: async (_db: unknown, run: (tx: unknown) => Promise<void>) =>
+    run({
+      get: async ({ id }: { id: string }) => ({ id, exists: () => true, data: () => ({ quantity: 0 }) }),
+      set: (ref: { id: string }, data: Record<string, unknown>) => batchSets.push({ id: ref.id, data }),
+      update: vi.fn(),
+    }),
   getDocs: vi.fn(),
   getDoc: vi.fn(),
   addDoc: vi.fn(),
@@ -41,11 +48,17 @@ vi.mock('firebase/firestore', () => ({
   orderBy: (field: string) => ({ orderBy: field }),
   limit: (n: number) => ({ limit: n }),
   deleteField: () => '__deleteField__',
-  Timestamp: { now: () => new Date('2026-10-12T09:00:00Z'), fromDate: (date: Date) => date },
+  Timestamp: class {
+    constructor(readonly seconds: number, readonly nanoseconds: number) {}
+    static now = () => new Date('2026-10-12T09:00:00Z');
+    static fromDate = (date: Date) => date;
+  },
 }));
 
 import { getDocs } from 'firebase/firestore';
-import { createExpenseSettledOnDate, linkSeriesToCashAccount, linkSeriesToDebt, type ExpenseFee } from '@/lib/services/expenseService';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseCreateService';
+import type { ExpenseFee } from '@/lib/services/expenseRowDocs';
+import { linkSeriesToCashAccount, linkSeriesToDebt } from '@/lib/services/expenseService';
 
 const NOW = new Date(2026, 9, 12, 12);
 

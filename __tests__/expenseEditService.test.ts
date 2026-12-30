@@ -3,10 +3,13 @@ import { resetFakeFirestore, store, transaction } from './fixtures/fakeFirestore
 
 /** The edit of a cashflow row: the figures are counted on the documents an in-memory Firestore is left with. */
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
-vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
+const invalidate = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: invalidate }));
 vi.mock('@/lib/services/accountPresence', async (original) => ({ ...(await original<object>()), goneAccountIds: (await import('./fixtures/fakeFirestore')).goneFromStore }));
 vi.mock('firebase/firestore', async () => (await import('./fixtures/fakeFirestore')).fakeFirestore);
 
+import { balanceEffectsOf, type SettlementRow } from '@/lib/utils/cashSettlement';
+import { deleteRowsGivingBack } from '@/lib/services/expenseDeleteService';
 import { saveExpenseEdit, type EditedFee, type EditedRow } from '@/lib/services/expenseEditService';
 
 const OWNER = 'user-1';
@@ -36,14 +39,22 @@ function save(after: Partial<EditedRow>, fee: Partial<EditedFee> = {}) {
 
 beforeEach(() => {
   resetFakeFirestore();
+  invalidate.mockReset();
   store.set('assets/acc', { userId: OWNER, type: 'cash', quantity: 960 });
   store.set('assets/other', { userId: OWNER, type: 'cash', quantity: 500 });
   plant('row', { type: 'variable', amount: -40, linkedCashAssetId: 'acc' });
 });
 
 describe('the row and its accounts', () => {
+  it('moves once when the answer is lost and the client runs the transaction again', async () => {
+    transaction.losesAnswer = true;
+    await save({}, { requested: 2, isUntouched: false });
+    expect(balance('acc')).toBe(938);
+    expect(feesOf('row')).toHaveLength(1);
+  });
+
   it('moves the difference, and writes the row', async () => {
-    expect(await save({})).toEqual({ feeExpenseId: null, isPending: false, hasMoved: true });
+    expect(await save({})).toEqual({ feeExpenseId: null, isPending: false });
     expect(held('row')).toMatchObject({ amount: -60, notes: 'Bolletta', balancePending: false });
     expect(balance('acc')).toBe(940);
   });
@@ -75,6 +86,8 @@ describe('the row and its accounts', () => {
     transaction.refuse = true;
     await expect(save({}, { requested: 2, isUntouched: false })).rejects.toThrow('refused');
     expect(JSON.stringify([...store])).toBe(before);
+    // The answer may have been lost, not the save. Mutation: the summaries marked stale after a success alone.
+    expect(invalidate).toHaveBeenCalledWith(OWNER, 'expense_updated');
     transaction.refuse = false;
     await save({}, { requested: 2, isUntouched: false });
     expect(balance('acc')).toBe(938);
@@ -174,5 +187,74 @@ describe('the loan', () => {
     store.delete('assets/loan');
     await save({ type: 'debt', amount: -600, debtAssetId: 'loan' });
     expect(held('row')).toMatchObject({ amount: -600, debtAssetId: 'loan', debtPrincipalRepaid: 500 });
+  });
+});
+
+describe('the transfer of a pension contribution', () => {
+  const RECORDED = new Date('2026-06-15T12:00:00+02:00');
+  const transfer = (after: Partial<EditedRow>) => save({ type: 'transfer', amount: 1500, transferCashAssetId: 'fund', ...after });
+  beforeEach(() => {
+    store.set('assets/fund', { userId: OWNER, type: 'pensionFund', quantity: 11500, lastPriceUpdate: at(TODAY) });
+    store.set('pensionContributions/c1', { userId: OWNER, assetId: 'fund', source: 'voluntary', amount: 1500, sourceCashAssetId: 'acc', linkedExpenseId: 'row', createdAt: at(RECORDED) });
+    plant('row', { type: 'transfer', amount: 1500, linkedCashAssetId: 'acc', transferCashAssetId: 'fund' });
+  });
+
+  // Mutation: the contribution not asked — the fund at 11600, and at 10000.
+  it('leaves alone a fund whose value was typed since, whatever becomes of the transfer', async () => {
+    await transfer({ amount: 1600 });
+    expect([balance('acc'), balance('fund')]).toEqual([860, 11500]);
+    await transfer({ amount: 1600, transferCashAssetId: 'other' });
+    expect([balance('acc'), balance('other'), balance('fund')]).toEqual([860, 2100, 11500]);
+  });
+
+  // Put off, then settled on its day (serverCashSettlement.test.ts): the fund that kept its value must not take the sum then.
+  // Mutation: the mark not written — the fund at 13000 on the day.
+  it('marks the fund that kept its value when it is put off, and leaves it alone when it moves again', async () => {
+    await transfer({ date: NEXT_MONTH });
+    expect([balance('acc'), balance('fund')]).toEqual([2460, 11500]);
+    expect(held('row')).toMatchObject({ balancePending: true, fundValueKept: true });
+    expect(balanceEffectsOf(held('row') as unknown as SettlementRow)).toEqual([{ assetId: 'acc', delta: -1500 }]);
+    await transfer({ date: TODAY });
+    expect([balance('acc'), balance('fund')]).toEqual([960, 11500]);
+    // And the deletion after it: the mark stays, or the fund would give back what it never took.
+    await deleteRowsGivingBack(OWNER, [{ id: 'row' }]);
+    expect([balance('acc'), balance('fund')]).toEqual([2460, 11500]);
+  });
+
+  // The value typed while the money had not left yet: it does not hold it. Mutation: the date of the recording alone asked —
+  // the fund at 10500 for good. Then a statement after the day the money left holds it.
+  it('credits a fund whose value was typed while the transfer waited, and gives it back until the next statement', async () => {
+    delete store.get('assets/fund')!.lastPriceUpdate;
+    await transfer({ date: NEXT_MONTH });
+    Object.assign(store.get('assets/fund')!, { quantity: 10500, lastPriceUpdate: at(new Date('2026-07-15T10:00:00+02:00')) });
+    await transfer({ date: NEXT_MONTH });
+    expect(held('row')).not.toHaveProperty('fundValueKept');
+    await transfer({ date: TODAY });
+    expect([balance('acc'), balance('fund')]).toEqual([960, 12000]);
+    await transfer({ amount: 1600 });
+    expect(balance('fund')).toBe(12100);
+    store.get('assets/fund')!.lastPriceUpdate = at(new Date('2026-07-16T10:00:00+02:00'));
+    await deleteRowsGivingBack(OWNER, [{ id: 'row' }]);
+    expect([balance('acc'), balance('fund')]).toEqual([2460, 12100]);
+  });
+
+  // Re-typed in another window, saved from a form still open on the transfer. Mutation: the row found alone asked — the fund at 13000.
+  it('does not pay again a fund that keeps its value when the row is made a transfer again', async () => {
+    plant('row', { type: 'variable', amount: -1500, linkedCashAssetId: 'acc' });
+    await transfer({});
+    expect([balance('acc'), balance('fund')]).toEqual([960, 11500]);
+  });
+
+  it('puts off whole a transfer whose fund took the sum', async () => {
+    delete store.get('assets/fund')!.lastPriceUpdate;
+    await transfer({ date: NEXT_MONTH });
+    expect([balance('acc'), balance('fund')]).toEqual([2460, 10000]);
+    expect(held('row')).not.toHaveProperty('fundValueKept');
+  });
+
+  it('moves the fund that did take the sum', async () => {
+    delete store.get('assets/fund')!.lastPriceUpdate;
+    await transfer({ amount: 1600 });
+    expect([balance('acc'), balance('fund')]).toEqual([860, 11600]);
   });
 });

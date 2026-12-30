@@ -323,7 +323,7 @@ transactions and gates chosen calls.
   commit (a few hundred milliseconds) is declared out of scope.
 - **Out of scope, declared (2026-11-12)**: Frankfurter's fetch in `lib/server/tradeFxService.ts` has no timeout — with
   the decision inside the transaction it only lengthens a request; the Compravendita executor
-  (`realEstateOperationService.ts`, its own single transaction) and the expense writes (`expenseService.ts`) are not
+  (`realEstateOperationService.ts`, its own single transaction) and the expense writes (`expense{Create,Edit,Delete,Retype}Service.ts`) are not
   ledger writes and were not reviewed for this shape — no report and no finding on them.
 - The announced-dividend reconciliation runs after the commit and is not serialized: two concurrent trades on one
   asset can leave the earlier verdict written last; the next trade on the asset and the payment-day pass correct it

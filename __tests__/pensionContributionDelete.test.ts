@@ -6,13 +6,12 @@ import { resetFakeFirestore, store, transaction } from './fixtures/fakeFirestore
  * on the documents an in-memory Firestore is left with; the recording and the edit are pensionContributionService.test.ts's.
  */
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
-vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
+const invalidate = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: invalidate }));
 vi.mock('@/lib/services/accountPresence', async (original) => ({ ...(await original<object>()), goneAccountIds: (await import('./fixtures/fakeFirestore')).goneFromStore }));
 vi.mock('firebase/firestore', async () => (await import('./fixtures/fakeFirestore')).fakeFirestore);
 vi.mock('@/lib/services/assetService', () => ({
   getAssetById: async (id: string) => store.get(`assets/${id}`) ?? null,
-  updateCashAssetBalance: vi.fn(),
-  updateCashAssetBalancesAtomic: vi.fn(),
 }));
 
 import { deletePensionContribution } from '@/lib/services/pensionContributionService';
@@ -35,6 +34,7 @@ const isLeft = (path: string) => store.has(path);
 
 beforeEach(() => {
   resetFakeFirestore();
+  invalidate.mockReset();
   store.set('assets/acc', { userId: OWNER, type: 'cash', quantity: 1000 });
   store.set('assets/other', { userId: OWNER, type: 'cash', quantity: 1000 });
   store.set('assets/fund', { userId: OWNER, type: 'pensionFund', quantity: 11500, currentPrice: 1 });
@@ -109,12 +109,26 @@ describe('a transfer Cashflow has touched since', () => {
 });
 
 describe('one transaction', () => {
+  it('should give everything back once when the answer is lost', async () => {
+    transaction.losesAnswer = true;
+    await deletePensionContribution(plant(VOLUNTARY, {}));
+    expect(balances()).toEqual([2500, 1000, 10000]);
+  });
+
+  // Mutation: the fund read before the transaction.
+  it('should leave alone a value typed up to the very moment', async () => {
+    transaction.beforeRead = () => Object.assign(store.get('assets/fund')!, { quantity: 12000, lastPriceUpdate: at(new Date(2026, 6, 20)) });
+    await deletePensionContribution(plant(VOLUNTARY, {}));
+    expect(balances()).toEqual([2500, 1000, 12000]);
+  });
+
   it('should change nothing when it is refused, and give everything back once at the next attempt', async () => {
     const onScreen = plant(VOLUNTARY, {});
     transaction.refuse = true;
     await expect(deletePensionContribution(onScreen)).rejects.toThrow('refused');
     expect(balances()).toEqual([1000, 1000, 11500]);
     expect([isLeft('pensionContributions/c1'), isLeft('expenses/t1')]).toEqual([true, true]);
+    expect(invalidate).toHaveBeenCalledWith(OWNER, 'pension_contribution_deleted');
     transaction.refuse = false;
     await deletePensionContribution(onScreen);
     expect(balances()).toEqual([2500, 1000, 10000]);

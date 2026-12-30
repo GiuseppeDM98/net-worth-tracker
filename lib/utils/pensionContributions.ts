@@ -71,6 +71,17 @@ export function isValueTypedAfter(
 }
 
 /**
+ * Whether the fund's value is the statement's as far as this contribution goes — it already held the sum, or was typed
+ * by hand after the recording — so that nothing done to the contribution, or to its transfer, moves it.
+ */
+export function isFundValueItsOwn(
+  contribution: Pick<PensionContribution, 'alreadyInValue' | 'createdAt'>,
+  fund: Parameters<typeof isValueTypedAfter>[0]
+): boolean {
+  return contribution.alreadyInValue === true || isValueTypedAfter(fund, contribution.createdAt);
+}
+
+/**
  * Sum the DEDUCTIBLE contributions (voluntary + employer; TFR is excluded by law) per tax year.
  *
  * Returns a `taxYear -> EUR` map, ready to be passed straight to `computePensionDeductionState`.

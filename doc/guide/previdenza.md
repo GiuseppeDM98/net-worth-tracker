@@ -33,14 +33,13 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   MEMBER-FILTERED `deductibleByYear`**, or one person's history leaks into another's plafond.
 
 ### Contributions (`lib/services/pensionContributionService.ts`)
-- **Client SDK, not an Admin route** — there is no multi-doc replay to serialise, and every step that moves two balances is one
-  transaction (`reconcileTransferCreate`, `applyBalanceEffects` for an edit); a delete writes the record, the transfer and the balances in one (`deleteOnce`, `lib/services/expenseDeleteService.ts`, 2026-12-29). That is the discriminator against the trade ledger.
+- **Client SDK, not an Admin route** — there is no multi-doc replay to serialise: recording, editing (2026-12-30) and deleting (2026-12-29, `deleteOnce` of
+  `lib/services/expenseDeleteService.ts`) are ONE transaction each — the record, its transfer, the balances. Refused, nothing has changed.
+  A recording whose answer is lost is not repeated on the balances (`isWritten`, doc/guide/cashflow.md § A creation is ONE write too). That is the discriminator against the trade ledger.
 - **Two write-side guards, both before anything is written**: the origin must be a real cash account
-  (`updateCashAssetBalance` writes `quantity` directly, so a wrong origin subtracts euros from an ETF's share count) and
+  (its `quantity` is debited directly, so a wrong origin subtracts euros from an ETF's share count) and
   `assertFundValueLivesInQuantity` must confirm the destination is a `pensionFund` priced at 1. **Write-side only** —
   `deletePensionContribution` has no guard, so a user can undo out of a broken state.
-- **The orphan transfer is the dangerous failure**: a failed reconcile deletes the just-created `Expense`, and a failed
-  contribution write reverses the value effect, both through `compensate` (best-effort, logged, never rethrown).
 - **`taxYear` is validated as ±1 year from `date`** and both roll-ups group by `taxYear`, NEVER `date.getFullYear()`.
   **Contributions never touch spending or savings, by construction** — TFR/employer create no `Expense`, voluntary
   creates a net-zero `transfer`. A nature needing a non-transfer `Expense` means re-auditing every consumer.
@@ -61,18 +60,23 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   accounting ones of `pensionSummary.ts`, are read on the Italian clock (2026-12-29): the server lives in UTC.
 - **A contribution is corrected in its own form** (owner, 2026-12-04; before, a wrong amount was a delete plus a
   re-entry). `updatePensionContribution(before, input)` gives back what the saved row had done and applies the new one:
-  one transaction on the fund and the accounts, then the record and its transfer in one
-  batch, the balances given back if that batch fails; `createdAt` never moves. Before the save the form says which
+  one transaction on the fund, the accounts, the record, its transfer and the fee Cashflow added to it (which follows account
+  and date, and goes away with the transfer); `createdAt` never moves. Before the save the form says which
   balances move and by how much (`describeContributionEdit`, `lib/utils/pensionContributionForm.ts`).
 - **The transfer counts, not the contribution's memory of it** (2026-12-29): the transfer entry of a voluntary contribution can be edited or
   deleted from Cashflow, balances included, and the contribution keeps its own figures. An edit and a delete read the entry and give
   back what IT holds (`movedBy`); with the entry gone a delete gives back nothing, Cashflow did, and an edit is refused in words (delete the
-  contribution and record it again). The record itself is read again too (`readContributionStillThere`): deleted in another window it gives
+  contribution and record it again, then tick the box if the fund's value already holds it: ticked at the recording, the account would not be debited). A transfer re-typed there as an instalment becomes a transfer again at the edit, and its loan gets back what it had repaid. The record itself is read again too (`readContributionStillThere`): deleted in another window it gives
   nothing back, edited there it gives back what it holds now. A delete takes the fee Cashflow added to the transfer with it, given back, and gives a loan the principal it had repaid.
 - **A value typed after the recording stays** (owner, 2026-12-04): when the fund's `lastPriceUpdate` is later than the
   contribution's `createdAt` (`isValueTypedAfter`) the value is a statement's, so an edit and a delete move the account
   alone and the form and the armed row say it. «Aggiorna valore» and the fund's form in Patrimonio both count as a
-  statement: `updateAsset` stamps `lastPriceUpdate` when a `pensionFund`'s `quantity` changes.
+  statement: `updateAsset` stamps `lastPriceUpdate` when a `pensionFund`'s `quantity` changes. **The same from
+  Cashflow** (2026-12-30): its row names the fund, not whether the fund's value took the sum, so the edit and the deletion of a
+  transfer look for the contribution behind it (`lib/services/contributionTransfers.ts`, one query, only for transfers) and leave
+  the fund alone when the value is a statement's or already held the sum (`isFundValueItsOwn`). Until then the fund lost the sum,
+  with no failure needed: «first the contributions, then the value» makes nearly every past contribution such a case. Whether the
+  value was typed is read inside the transaction.
 - **«Il valore del fondo lo comprende già»** (`PensionContribution.alreadyInValue`, owner, 2026-12-04): a past
   contribution the value on screen already contains is recorded without touching the value or any account, and counts
   in the month of its date. It cures the false market loss of a month in which old contributions were entered — on
@@ -243,8 +247,7 @@ Composed on 2026-10-15 (its spec, retired on 2026-10-16, is in `git log -- doc/m
 
 ## Per-page blind spots
 
-- **«Aggiorna valore» saved elsewhere in the very instant a contribution is deleted** (2026-12-29): whether the value was typed is read just before the deletion's transaction, so the sum comes off the value just typed.
-- **A voluntary contribution's transfer touched from Cashflow** (2026-12-29): deleted or edited THERE, it moves the fund even when the fund's value was typed after the recording, or already held the sum, so the value is off by that sum until the next «Aggiorna valore» (deleting the contribution HERE leaves it alone); the contribution goes on showing its own sum; the sentence «Salvando, …» of its form speaks of that sum too, not of the transfer's. A transfer removed by hand from the database, its balances not given back, reads as one Cashflow deleted: deleting its contribution then moves nothing. A fee added there does not follow an edit made HERE (account, date; a contribution that stops coming from an account deletes its transfer and leaves the fee, still debited), nor does the debt of a loan repaid by a transfer re-typed there as an instalment.
+- **A voluntary contribution's transfer touched from Cashflow** (2026-12-29): edited THERE, the contribution goes on showing its own sum; the sentence «Salvando, …» of its form speaks of that sum too, not of the transfer's. A transfer removed by hand from the database, its balances not given back, reads as one Cashflow deleted: deleting its contribution then moves nothing. Put off there to a day still to come, the account gets the sum back and the fund that keeps its value does not move: the row says so (`fundValueKept`), and on the day the server moves the account alone. A fund that did take the sum gives it back and is paid on the day; its value typed while the row waits does not hold the money yet, typed after that day (`settledAt`) it does. Left (2026-12-30), each until the next «Aggiorna valore»: a fund that KEPT its value at the postponement, retyped without the sum while the row waits, is not paid on the day; the time the money moved is lost when the contribution changes fund or account HERE; the sentences HERE («il valore del fondo resta quello aggiornato dopo») look at the recording alone, so after a postponed transfer has settled they can say the fund stays when it moves. After the transfer is deleted THERE the row HERE still says «il conto verrà riaccreditato» when armed, and nothing moves: the account already has it.
 
 - **The sparkline's line is uneven in thickness** (2026-11-23, declared out of scope of the columns-and-curve change): the SVG's viewBox is stretched (`preserveAspectRatio="none"`) with no `vector-effect` on the stroke, so a steep stretch of the curve is thinner than a flat one — on «Andamento» and on the Panoramica's hero alike. Kept: curing it changes the look of the hero, a design choice of its own. The curve itself no longer leaves its box (monotone path, doc/guide/grafici.md).
 

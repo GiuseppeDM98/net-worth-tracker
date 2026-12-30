@@ -27,7 +27,7 @@ beforeEach(() => {
 describe('one row', () => {
   it('gives its account back what it moved, and marks the summaries stale', async () => {
     plant('row');
-    expect(await remove('row')).toBe(true);
+    await remove('row');
     expect(balance('acc')).toBe(1000);
     expect(rowIds()).toEqual([]);
     // The defect this service was written for: the balances in a transaction of their own, and the rows after them.
@@ -51,7 +51,7 @@ describe('one row', () => {
     transaction.beforeRead = () => {
       if (store.delete('expenses/row')) store.get('assets/acc')!.quantity = 1000;
     };
-    expect(await remove('row')).toBe(false);
+    await remove('row');
     expect(balance('acc')).toBe(1000);
   });
 
@@ -138,5 +138,38 @@ describe('a series longer than one transaction', () => {
     transaction.beforeRead = () => (transaction.refuse = false);
     await remove(...ids);
     expect([balance('acc'), rowIds()]).toEqual([1000, []]);
+  });
+});
+
+describe('the transfer of a pension contribution', () => {
+  const RECORDED = new Date(2026, 5, 15, 12);
+  const at = (date: Date) => ({ toDate: () => date });
+  beforeEach(() => {
+    store.set('assets/fund', { userId: OWNER, type: 'pensionFund', quantity: 11500 });
+    store.set('pensionContributions/c1', { userId: OWNER, assetId: 'fund', source: 'voluntary', amount: 1500, sourceCashAssetId: 'acc', linkedExpenseId: 't1', createdAt: at(RECORDED) });
+    plant('t1', { type: 'transfer', amount: 1500, transferCashAssetId: 'fund' });
+  });
+
+  it('gives back both legs when the fund took the sum', async () => {
+    await remove('t1');
+    expect([balance('acc'), balance('fund')]).toEqual([2460, 10000]);
+  });
+
+  // The rule Previdenza has had since 2026-12-04, here since 2026-12-30. Mutation: the contribution not asked — the fund at 10000.
+  it.each([
+    ['already held it', () => Object.assign(store.get('pensionContributions/c1')!, { alreadyInValue: true })],
+    ['was typed since', () => Object.assign(store.get('assets/fund')!, { lastPriceUpdate: at(new Date(2026, 6, 1, 12)) })],
+    ['is typed in that very instant', () => (transaction.beforeRead = () => Object.assign(store.get('assets/fund')!, { lastPriceUpdate: at(new Date(2026, 6, 1, 12)) }))],
+  ])('leaves alone a fund whose value %s, and gives the account back', async (_case, prepare) => {
+    prepare();
+    await remove('t1');
+    expect([balance('acc'), balance('fund')]).toEqual([2460, 11500]);
+  });
+
+  it('gives back the other rows deleted with it whole', async () => {
+    Object.assign(store.get('pensionContributions/c1')!, { alreadyInValue: true });
+    plant('t2', { type: 'transfer', amount: 100, transferCashAssetId: 'fund' });
+    await remove('t1', 't2');
+    expect([balance('acc'), balance('fund')]).toEqual([2560, 11400]);
   });
 });

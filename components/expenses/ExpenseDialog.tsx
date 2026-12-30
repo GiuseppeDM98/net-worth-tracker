@@ -50,11 +50,11 @@ import { useSettings } from '@/lib/hooks/useSettings';
 import { useExpenseCategories } from '@/lib/hooks/useExpenses';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Asset, FamilyMember } from '@/types/assets';
-import { createExpenseSettledOnDate, getFeeOf, type ExpenseFee } from '@/lib/services/expenseService';
+import { getFeeOf } from '@/lib/services/expenseService';
+import type { ExpenseFee } from '@/lib/services/expenseRowDocs';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseCreateService';
 import { saveExpenseEdit } from '@/lib/services/expenseEditService';
-import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import { debtBalanceOf, isRepayableDebt, planDebtEdit, splitInstalment } from '@/lib/utils/mortgageRepayment';
-import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
 import { settlesLater } from '@/lib/utils/cashSettlement';
 import { goneAccountIds } from '@/lib/services/accountPresence';
 import { exceedsPropertyValue, isTransferableProperty, propertyValueAvailable } from '@/lib/utils/propertyTransfer';
@@ -2271,10 +2271,8 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
           now,
         );
 
-        if (edited.hasMoved) {
-          queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
-          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
-        }
+        queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
 
         // The row as it was written: the plain values (never a `deleteField()` sentinel), the names denormalised.
         saved = {
@@ -2305,10 +2303,10 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
         toast.success(data.type === 'transfer' ? 'Trasferimento aggiornato con successo' : 'Spesa aggiornata con successo');
       } else {
         // Every row of the shape carries its account; the rows already happened move it now
-        // (in one transaction, BEFORE the success toast), the ones to come on their own date.
-        // A row with a fee writes the pair in one batch, a series one pair per occurrence
-        // (lib/utils/expenseFee.ts).
-        const { ids: result, parents, appliedEffects, appliedDebtRows } = await createExpenseSettledOnDate(
+        // and repay their loan now, in the same write (lib/services/expenseCreateService.ts), the
+        // ones to come on their own date. A row with a fee writes the pair together, a series one
+        // pair per occurrence (lib/utils/expenseFee.ts).
+        const { ids: result, parents, hasMoved } = await createExpenseSettledOnDate(
           ownerId,
           expenseData,
           category.name,
@@ -2318,9 +2316,7 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
         );
         // The first parent written — a series hands its first occurrence, the fees are not parents.
         saved = parents.length > 0 ? { id: result[0], row: parents[0] } : null;
-        // The instalments already happened repay their loan now, in date order.
-        const debtMoved = await applyDebtRepayments(appliedDebtRows);
-        if ((await applyBalanceEffects(appliedEffects)) || debtMoved) {
+        if (hasMoved) {
           queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview(ownerId) });
         }
@@ -2457,12 +2453,15 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
     if (!expense || selectedType === expense.type) return null;
 
     const wasTransfer = expense.type === 'transfer';
+    const isFromFund = allAssets.some((asset) => asset.id === expense.transferCashAssetId && asset.type === 'pensionFund');
     const isTransfer = selectedType === 'transfer';
 
     const notices: string[] = [];
     if (wasTransfer && !isTransfer) {
       notices.push(
-        'Era un trasferimento: il movimento verrà stornato da entrambi i conti e il nuovo importo applicato al conto selezionato.'
+        isFromFund
+          ? 'Era il trasferimento di un versamento: il conto verrà stornato e il nuovo importo applicato al conto selezionato. Verrà stornato anche il fondo pensione, se il suo valore non lo comprendeva già e non è stato aggiornato dopo.'
+          : 'Era un trasferimento: il movimento verrà stornato da entrambi i conti e il nuovo importo applicato al conto selezionato.'
       );
       notices.push('La voce entrerà nei totali di spesa/entrata e nei budget per tipo, se configurati.');
       if (savedFee.fee) {
@@ -2488,7 +2487,7 @@ export function ExpenseDialog({ open, onClose, expense, initialValues, onSuccess
       notices.push('Fa parte di una serie: il cambio riguarda solo questa voce.');
     }
     return notices.join(' ');
-  }, [expense, selectedType, savedFee.fee]);
+  }, [allAssets, expense, selectedType, savedFee.fee]);
 
   const formBodyProps: FormBodyProps = {
     form,

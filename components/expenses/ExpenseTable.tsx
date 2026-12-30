@@ -53,6 +53,7 @@ import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 import { getExpenseDate } from '@/lib/utils/expenseHelpers';
 import { isScheduledRow } from '@/lib/utils/tracciamentoSummary';
 import { resolveOwnerLabel } from '@/lib/utils/movementsOwnerFilter';
+import { appliedBalanceEffectsOf } from '@/lib/utils/cashSettlement';
 import { ACCRUED_ROW_LOCKED, describeExpenseDeleteConsequence, EXPENSE_BUDGET_EXCLUSION_CHIP, TRADE_FEE_ROW_DELETE_BLOCKED } from '@/lib/utils/dialogNarrative';
 import { isAccruedRow } from '@/lib/utils/accruedRows';
 import { isTradeOwnedRow } from '@/lib/utils/tradeFeeExpense';
@@ -91,6 +92,8 @@ interface ExpenseTableProps {
    * is off, so no row is labelled by a feature the account does not use.
    */
   memberNames?: Map<string, string> | null;
+  /** The pension funds among the assets: a transfer into one says what its deletion does to the fund. */
+  pensionFundIds?: ReadonlySet<string>;
   /**
    * The row a link asked for (`?row=`, 2026-11-11): the table turns to its page under the current
    * sort, brings it into view once and marks it. Cleared by the host on the next gesture.
@@ -108,6 +111,8 @@ interface ExpenseTableProps {
 
 interface ExpenseTableRowProps {
   expense: Expense;
+  /** The transfer goes into a pension fund. */
+  toPensionFund: boolean;
   scheduled: boolean;
   ownerLabel: string | null;
   /** Every listed row shares one type: the badge adds nothing and gives way to plain text. */
@@ -131,7 +136,7 @@ interface ExpenseTableRowProps {
  * Accessibility, the Versamenti precedent). A row of a series does not arm — its first click
  * opens the question the series adds — and says so in its name.
  */
-function ExpenseTableRow({ expense, scheduled, ownerLabel, singleType, categoryMeta, isDemo, busy, onEdit, onDelete, announce, linked }: ExpenseTableRowProps) {
+function ExpenseTableRow({ expense, toPensionFund, scheduled, ownerLabel, singleType, categoryMeta, isDemo, busy, onEdit, onDelete, announce, linked }: ExpenseTableRowProps) {
   const rowName = expense.notes?.trim() || expense.categoryName;
   const isSeries = resolveSeriesDeleteMode(expense) !== null;
   const deleteRef = useRef<HTMLButtonElement | null>(null);
@@ -148,7 +153,7 @@ function ExpenseTableRow({ expense, scheduled, ownerLabel, singleType, categoryM
   }, [armed, announce, rowName]);
 
   const consequence = armed
-    ? describeExpenseDeleteConsequence({ type: expense.type, amount: expense.amount, hasAccount: !!expense.linkedCashAssetId, hasFee: !!expense.transferFeeExpenseId })
+    ? describeExpenseDeleteConsequence({ type: expense.type, amount: expense.amount, hasAccount: appliedBalanceEffectsOf(expense).length > 0, hasFee: !!expense.transferFeeExpenseId, toPensionFund })
     : null;
   // Held too while the rows on screen are a restored copy being reread (components/ui/row-actions-hold.tsx).
   const held = useRowActionsHeld();
@@ -307,7 +312,9 @@ function ExpenseTableRow({ expense, scheduled, ownerLabel, singleType, categoryM
 
 // ─── The table ────────────────────────────────────────────────────────────────
 
-export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasActiveFilters = false, emptyAction, categories = [], now, memberNames = null, focusRowId = null, onAskSeries, dropSignal = 0, onRowsDeleting }: ExpenseTableProps) {
+const NO_FUNDS: ReadonlySet<string> = new Set();
+
+export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasActiveFilters = false, emptyAction, categories = [], now, memberNames = null, pensionFundIds = NO_FUNDS, focusRowId = null, onAskSeries, dropSignal = 0, onRowsDeleting }: ExpenseTableProps) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const queryClient = useQueryClient();
@@ -354,9 +361,8 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
     try {
       setDeletingId(expense.id);
       // The row, its fee and what they had moved, in one transaction, on what they hold now (lib/services/expenseDeleteService.ts).
-      if (await deleteRowsGivingBack(expense.userId, [expense])) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
+      await deleteRowsGivingBack(expense.userId, [expense]);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropHostRows(isThisRow);
       toast.success('Voce eliminata con successo');
       onRefresh();
@@ -384,9 +390,8 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
       const seriesExpenses = await getExpensesByRecurringParentId(ownerId, recurringParentId);
       const seriesIds = new Set(seriesExpenses.map((row) => row.id));
       dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
-      if (await deleteRowsGivingBack(ownerId, seriesExpenses)) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
+      await deleteRowsGivingBack(ownerId, seriesExpenses);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropHostRows(isOfSeries);
       dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
       toast.success('Tutte le voci ricorrenti sono state eliminate');
@@ -415,9 +420,8 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
       const seriesExpenses = await getExpensesByInstallmentParentId(ownerId, installmentParentId);
       const seriesIds = new Set(seriesExpenses.map((row) => row.id));
       dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
-      if (await deleteRowsGivingBack(ownerId, seriesExpenses)) {
-        if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
-      }
+      await deleteRowsGivingBack(ownerId, seriesExpenses);
+      if (invalidationOwner) queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(invalidationOwner) });
       dropHostRows(isOfPlan);
       dropHostRows((row) => seriesIds.has(String(row.feeOfTransferId)));
       toast.success('Tutte le rate sono state eliminate');
@@ -646,6 +650,7 @@ export function ExpenseTable({ expenses, onEdit, onRefresh, isDemo = false, hasA
                 <ExpenseTableRow
                   key={expense.id}
                   expense={expense}
+                  toPensionFund={!!expense.transferCashAssetId && pensionFundIds.has(expense.transferCashAssetId)}
                   scheduled={now ? isScheduledRow(expense, now) : false}
                   ownerLabel={memberNames ? resolveOwnerLabel(expense, memberNames) : null}
                   singleType={singleType}

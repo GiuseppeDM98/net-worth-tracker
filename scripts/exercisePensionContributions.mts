@@ -8,9 +8,8 @@
  *      writes through the CLIENT SDK, so every write is rule-evaluated exactly as in the app;
  *   2. real `Timestamp` values surviving `removeUndefinedDeep` (the unit test's fake returns a Date,
  *      which passes for a different reason than a real Timestamp does);
- *   3. the composition service → `reconcileTransferCreate` → `updateCashAssetBalancesAtomic`, i.e.
- *      a real Firestore transaction rather than a mock;
- *   4. the real `createExpense`, including the transfer sign convention and category denormalisation.
+ *   3. the service's one transaction — record, transfer, balances — on a real Firestore rather than a fake;
+ *   4. the real transfer entry, including the sign convention and the category's denormalised name.
  *
  * Run via `npm run emulators:pension` (emulators must already be up and seeded). It refuses to start
  * unless NEXT_PUBLIC_USE_FIREBASE_EMULATOR is set, so it can never reach production.
@@ -204,11 +203,6 @@ async function main(): Promise<void> {
 
   // ── Guards ────────────────────────────────────────────────────────────────
   console.info('\n── Guards ──');
-  await checkThrows(
-    'voluntary without a source account is rejected',
-    () => recordPensionContribution(TEST_UID, { assetId: FUND_ID, source: 'voluntary', amount: 100, date: new Date() }),
-    'requires a source cash account'
-  );
   await checkThrows(
     'voluntary from a non-cash asset is rejected',
     () =>

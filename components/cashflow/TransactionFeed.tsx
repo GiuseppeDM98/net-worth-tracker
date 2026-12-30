@@ -111,6 +111,8 @@ interface TransactionDetailModalProps {
   memberNames: Map<string, string> | null;
   /** Cash account names by id, for the «Conto» row; absent = the row is not printed. */
   accountNames?: Map<string, string>;
+  /** The pension funds among the assets: a transfer into one says what its deletion does to the fund. */
+  pensionFundIds?: ReadonlySet<string>;
   /**
    * Names of the properties a debt row can repay (lib/utils/mortgageRepayment.ts), for the «Mutuo»
    * row and «Collega la serie al mutuo…»; absent or empty = neither is offered.
@@ -162,6 +164,7 @@ function TransactionDetailModal({
   categoryMetaMap,
   memberNames,
   accountNames,
+  pensionFundIds,
   propertyNames,
   houseNames,
   loanHouses,
@@ -264,7 +267,7 @@ function TransactionDetailModal({
         scheduled,
         phase: armed ? 'armed' : wasArmed ? 'disarmed' : 'idle',
         // A row still waiting for its date has moved nothing, so its delete gives nothing back.
-        deletion: { type: expense.type, amount: expense.amount, hasAccount: appliedBalanceEffectsOf(expense).length > 0, hasFee: !!expense.transferFeeExpenseId },
+        deletion: { type: expense.type, amount: expense.amount, hasAccount: appliedBalanceEffectsOf(expense).length > 0, hasFee: !!expense.transferFeeExpenseId, toPensionFund: !!expense.transferCashAssetId && !!pensionFundIds?.has(expense.transferCashAssetId) },
         tradeFee: isTradeFeeRow(expense),
         accrued: isAccruedRow(expense),
       })}
@@ -415,6 +418,8 @@ export interface TransactionFeedProps {
   onLinkSeries?: (expense: Expense, target: LinkSeriesTarget) => void;
   /** Cash account names by id, for the detail's «Conto» row. */
   accountNames?: Map<string, string>;
+  /** The pension funds among the assets: a transfer into one says what its deletion does to the fund. */
+  pensionFundIds?: ReadonlySet<string>;
   /** Property names by id, for the detail's «Mutuo» row and «Collega la serie al mutuo…». */
   propertyNames?: Map<string, string>;
   /** House names by id, for the detail's «Immobile» row and «Collega la serie a un immobile…». */
@@ -473,6 +478,7 @@ export function TransactionFeed({
   onDelete,
   onLinkSeries,
   accountNames,
+  pensionFundIds,
   propertyNames,
   houseNames,
   loanHouses,
@@ -649,6 +655,7 @@ export function TransactionFeed({
           categoryMetaMap={categoryMetaMap}
           memberNames={memberNames}
           accountNames={accountNames}
+          pensionFundIds={pensionFundIds}
           propertyNames={propertyNames}
           houseNames={houseNames}
           loanHouses={loanHouses}

@@ -1,20 +1,18 @@
 /**
- * Debt Repayment Service — commits what lib/utils/mortgageRepayment.ts decides: a `debt` row linked
+ * Debt Repayment Service — what to write for what lib/utils/mortgageRepayment.ts decides: a `debt` row linked
  * to a loan lowers its outstanding principal by the instalment's principal, on the row's date.
  *
  * The client half, for the rows that have ALREADY happened when they are saved, edited or deleted;
  * the rows still to come are settled on their day by the server (lib/server/cashSettlement.ts),
- * with the same pure plan. Every write is ONE transaction that reads the loans first, moves
- * their debt and stamps each row with the principal it repaid (`debtPrincipalRepaid`), so the
- * stamp and the debt can never disagree.
+ * with the same pure plan. Every write belongs to its caller's transaction, which reads the loans first,
+ * moves their debt and stamps each row with the principal it repaid (`debtPrincipalRepaid`), so the
+ * stamp, the debt and the row can never disagree.
  *
  * Where the debt lives on the document (a loan's `quantity`, a legacy property's `outstandingDebt`)
  * is `debtBalanceField`'s knowledge, never spelled here.
  */
 
-import { deleteField, doc, runTransaction, type DocumentData } from 'firebase/firestore';
-import { db } from '@/lib/firebase/config';
-import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
+import { deleteField, type DocumentData } from 'firebase/firestore';
 import {
   debtBalanceField,
   loanDebtOf,
@@ -26,9 +24,6 @@ import {
   type LoanDebt,
 } from '@/lib/utils/mortgageRepayment';
 import type { Expense } from '@/types/expenses';
-
-const ASSETS_COLLECTION = 'assets';
-const EXPENSES_COLLECTION = 'expenses';
 
 const toCents = (value: number) => Math.round(value * 100) / 100;
 
@@ -42,42 +37,20 @@ function debtUpdate(asset: DebtAssetFields, debt: number): Record<string, unknow
 }
 
 /**
- * Apply the principal of rows that have happened (already written, linked to a loan) to their
- * loans' debt, in date order, and stamp each row with what it repaid. Returns true when
- * anything was written.
+ * What new rows that have happened write for the debt, inside their caller's transaction
+ * (lib/services/expenseCreateService.ts): each loan just read lowered by their principal, in date order, and the stamp
+ * each row is born with.
  */
-export async function applyDebtRepayments(rows: DebtRow[]): Promise<boolean> {
-  if (rows.length === 0) return false;
-  const assetIds = [...new Set(rows.map((row) => row.debtAssetId!))];
-  let userId: string | undefined;
-
-  await runTransaction(db, async (tx) => {
-    // ALL reads before ANY write (Firestore transactions).
-    const snaps = await Promise.all(assetIds.map((id) => tx.get(doc(db, ASSETS_COLLECTION, id))));
-    const debts = new Map<string, LoanDebt>();
-    const assets = new Map<string, DebtAssetFields>();
-    snaps.forEach((snap, index) => {
-      if (!snap.exists()) return;
-      const fields = debtFieldsOf(snap.data());
-      assets.set(assetIds[index], fields);
-      debts.set(assetIds[index], loanDebtOf(fields));
-      userId ??= snap.data().userId as string;
-    });
-    const plan = planDebtRepayments(rows, debts);
-    for (const [assetId, debt] of plan.debts) {
-      tx.update(doc(db, ASSETS_COLLECTION, assetId), debtUpdate(assets.get(assetId)!, debt));
-    }
-    for (const row of rows) {
-      tx.update(doc(db, EXPENSES_COLLECTION, row.id), {
-        debtPrincipalRepaid: plan.principals.get(row.id) ?? 0,
-        debtInterestPaid: plan.interests.get(row.id) ?? 0,
-        updatedAt: new Date(),
-      });
-    }
-  });
-
-  if (userId) await invalidateDashboardOverviewSummary(userId, 'debt_repaid');
-  return true;
+export function debtRepaymentWrites(
+  rows: DebtRow[],
+  assets: ReadonlyMap<string, DocumentData>
+): { rowFields: ReadonlyMap<string, Record<string, unknown>>; assetUpdates: Array<{ assetId: string; update: Record<string, unknown> }> } {
+  const loans = new Map<string, LoanDebt>([...assets].map(([id, data]) => [id, loanDebtOf(debtFieldsOf(data))]));
+  const plan = planDebtRepayments(rows, loans);
+  return {
+    rowFields: new Map(rows.map((row) => [row.id, { debtPrincipalRepaid: plan.principals.get(row.id) ?? 0, debtInterestPaid: plan.interests.get(row.id) ?? 0 }])),
+    assetUpdates: [...plan.debts].map(([assetId, debt]) => ({ assetId, update: debtUpdate(debtFieldsOf(assets.get(assetId)!), debt) })),
+  };
 }
 
 /**
@@ -104,11 +77,11 @@ export function debtEditWrites(
   before: Pick<Expense, 'debtPrincipalRepaid'>,
   after: Pick<Expense, 'amount' | 'debtAssetId' | 'isDebtPayoff'>,
   assets: ReadonlyMap<string, DocumentData>
-): { rowFields: Record<string, unknown>; assetUpdates: Array<{ assetId: string; update: Record<string, unknown> }>; hasMoved: boolean } {
-  if (plan.unchanged) return { rowFields: {}, assetUpdates: [], hasMoved: false };
+): { rowFields: Record<string, unknown>; assetUpdates: Array<{ assetId: string; update: Record<string, unknown> }> } {
+  if (plan.unchanged) return { rowFields: {}, assetUpdates: [] };
   const cleared = { debtPrincipalRepaid: deleteField(), debtInterestPaid: deleteField() };
   // Nothing to move; a stamp left on a row that no longer repays anything goes with it.
-  if (!plan.giveBack && !plan.applyNow) return { rowFields: before.debtPrincipalRepaid === undefined ? {} : cleared, assetUpdates: [], hasMoved: false };
+  if (!plan.giveBack && !plan.applyNow) return { rowFields: before.debtPrincipalRepaid === undefined ? {} : cleared, assetUpdates: [] };
 
   // The old repayment given back first, so the new one is split on the debt it really faces.
   const newDebts = new Map<string, number>();
@@ -123,5 +96,5 @@ export function debtEditWrites(
     newDebts.set(after.debtAssetId, toCents(debt - split.principal));
     rowFields = { debtPrincipalRepaid: split.principal, debtInterestPaid: split.interest };
   }
-  return { rowFields, assetUpdates: [...newDebts].map(([assetId, debt]) => ({ assetId, update: debtUpdate(debtFieldsOf(assets.get(assetId)!), debt) })), hasMoved: true };
+  return { rowFields, assetUpdates: [...newDebts].map(([assetId, debt]) => ({ assetId, update: debtUpdate(debtFieldsOf(assets.get(assetId)!), debt) })) };
 }

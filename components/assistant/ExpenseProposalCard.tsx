@@ -4,8 +4,8 @@
  * The confirmation half of the ```expense-proposal protocol (Assistente › Registra, 2026-11).
  *
  * The model proposes a row; nothing is written until the user presses «Conferma», and then the
- * BROWSER writes it, through the services the expense form uses — `createExpenseSettledOnDate`,
- * the loans, the balances — so a row born here is the row the form would have written: its
+ * BROWSER writes it, through the service the expense form uses — `createExpenseSettledOnDate`,
+ * the loans and the balances with it — so a row born here is the row the form would have written: its
  * account moves on its date, a future date waits (`balancePending`).
  *
  * Once, even after a reload: the outcome is recorded on the message (`proposals["expense:N"]`),
@@ -45,11 +45,9 @@ import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { AI_GENERATED_EYEBROW_CLASS, AI_GENERATED_SURFACE_CLASS } from '@/lib/constants/aiAccent';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { queryKeys } from '@/lib/query/queryKeys';
-import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
-import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import { createCategory, ensureTransferCategory, getCategoryById, newSubCategoryId, updateCategory } from '@/lib/services/expenseCategoryService';
 import { assertAccountsPresent, GONE_LOAN_MESSAGE } from '@/lib/services/accountPresence';
-import { createExpenseSettledOnDate } from '@/lib/services/expenseService';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseCreateService';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { describeRowCreatedToast, describeWriteError, EXPENSE_FEE_NEEDS_CATEGORY, PROPOSAL_STATE_NOT_SAVED } from '@/lib/utils/dialogNarrative';
 import {
@@ -125,9 +123,9 @@ async function writeCategoriesFirst(
 
 /**
  * The write, module-level so the card's `try` holds no branch (the React Compiler): the categories
- * first, then the three calls of the expense form's create path, in its order — the row (every
- * occurrence of a series, each fee) in one batch, the loans, the balances. Returns the ids written,
- * the parents first, and how many parents there are.
+ * first, then the expense form's own create path — the row (every occurrence of a series, each fee)
+ * with its loans and its balances. Returns the ids written, the parents first, and how many parents
+ * there are.
  */
 async function writeExpenseProposal(
   ownerId: string,
@@ -148,8 +146,6 @@ async function writeExpenseProposal(
     now,
     resolved.fee ?? undefined,
   );
-  await applyDebtRepayments(written.appliedDebtRows);
-  await applyBalanceEffects(written.appliedEffects);
   return { ids: written.ids, parents: written.parents.length };
 }
 
@@ -216,7 +212,8 @@ export function ExpenseProposalCard({ proposal, index }: ExpenseProposalCardProp
       await saveOutcome({ ownerId, threadId, messageId, key, state });
     } catch (error) {
       console.error('Error writing the proposed row:', error);
-      queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(ownerId) });
+      // The answer may have been lost, not the row.
+      invalidateAfterWrite(queryClient, ownerId);
       setWriteError(describeWriteError(error));
     }
     setSaving(false);

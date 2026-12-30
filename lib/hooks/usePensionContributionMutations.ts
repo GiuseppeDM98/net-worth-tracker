@@ -39,7 +39,8 @@ export function useRecordPensionContribution(ownerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: PensionContributionInput) => recordPensionContribution(ownerId, input),
-    onSuccess: () => invalidatePensionCaches(queryClient, ownerId),
+    // Settled, not only succeeded: the answer may have been lost, not the contribution.
+    onSettled: () => invalidatePensionCaches(queryClient, ownerId),
   });
 }
 
