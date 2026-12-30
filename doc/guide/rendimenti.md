@@ -295,7 +295,7 @@ daily archive). The monthly figures cannot see a fall and a recovery inside one 
   (`lib/utils/performanceBase.ts`), so what Rendimenti keeps out of its measured base is out here too.
 - **It follows the chosen period** (YTD, 1A, 3A, 5A, Tutto, a custom range), as far back as the archive goes and five
   years at most (`DAILY_RISK_MAX_DAYS`, `dailyRiskDays`); the eyebrow names the day the first return ends on. The
-  archive's closed months are read once a day per device (the persisted cache, `useDailySnapshots`).
+  archive's closed months are read once per load (`useDailySnapshots`), drawn meanwhile from the persisted cache.
 - **Weekends are skipped** (no price moves, and they would thin the figure): Friday → Monday is one return; a gap
   longer than four days (`DAILY_GAP_MAX_DAYS`) is a hole in the archive, not a return. The weekday is read at noon UTC
   on the ISO day, the same in every zone.

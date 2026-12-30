@@ -218,13 +218,13 @@ export async function readCriteriaEnabled(): Promise<boolean> {
   return doc.fields?.idealAllocation?.mapValue?.fields?.enabled?.booleanValue === true;
 }
 
-/** Writes a model portfolio with the given fingerprint. */
-export async function plantModel(fingerprint: string): Promise<void> {
+/** Writes a model portfolio with the given fingerprint: `worldShare` % on the world ETF, the rest on the BTP. */
+export async function plantModel(fingerprint: string, worldShare = 70): Promise<void> {
   await write(MODEL_PATH, {
     userId: OWNER,
     weights: [
-      { assetId: 'seed-vwce', targetPercentage: 70 },
-      { assetId: 'seed-btp', targetPercentage: 30 },
+      { assetId: 'seed-vwce', targetPercentage: worldShare },
+      { assetId: 'seed-btp', targetPercentage: 100 - worldShare },
     ],
     origin: 'manual',
     fingerprint,

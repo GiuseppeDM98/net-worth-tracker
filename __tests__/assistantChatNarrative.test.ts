@@ -128,6 +128,9 @@ describe('buildEmptyChatSuggestions — four rows from what the account holds', 
       'Oggi ho speso…',
     ]);
     expect(build(overview({ income: 2500 }))[1]).toBe('Dove sono andati i soldi questo mese?');
+    // The first category of last month's payload, restored, is not «questo mese». Seen red with the flag not read (2026-12-30).
+    const restored = overview({ assets: 2, income: 2500, expenses: -1120, top: 'Spesa' });
+    expect(labels(buildEmptyChatSuggestions({ overview: restored, today: NOVEMBER, registerFirst: false, isOverviewOfThisMonth: false }))[1]).toBe('Dove sono andati i soldi questo mese?');
   });
 
   it('writes a register row as the start of a sentence, a question whole', () => {

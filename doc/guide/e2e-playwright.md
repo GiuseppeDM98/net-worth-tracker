@@ -269,6 +269,8 @@
   there, the file looks valid and every spec lands on `/login`. **Drive the dev server on `localhost`, never
   `127.0.0.1`**: Next blocks cross-origin dev resources from the bare IP, the page never hydrates and the login form's
   buttons stay disabled, so a `click()` on «Accedi» times out (until 2026-12-25 it submitted natively).
+- **A return days later is `agePersistedRecord(page, ms)`** (`e2e/persistedCache.ts`, 2026-12-30): from `/sw.js`, a document that runs no app code, or the
+  persister writes over it; then `goto` the page. It throws on an empty record. A frozen clock would not do: «old» is read against `performance.timeOrigin`.
 - **And that capture also takes the persisted React Query cache** (since 2026-09-29): the app writes its
   cache to the `nwt-query-cache` database, so a parked session would carry into EVERY spec the figures the setup's
   login happened to read, and the first frame of every spec would be a restore. The six `auth*.setup.ts` strip that

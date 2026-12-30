@@ -16,13 +16,14 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import type { Persister } from '@tanstack/react-query-persist-client';
+import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { createStore, del, get, set, type UseStore } from 'idb-keyval';
 import {
   PERSIST_CACHE_DB_NAME,
   PERSIST_CACHE_KEY,
   PERSIST_CACHE_STORE_NAME,
   PERSIST_CACHE_THROTTLE_MS,
+  pruneExpiredQueries,
 } from '@/lib/constants/persistCache';
 import { deserializeFromPersist, serializeForPersist } from '@/lib/utils/queryPersistence';
 
@@ -32,6 +33,14 @@ let store: UseStore | undefined;
 function persistedStore(): UseStore {
   store ??= createStore(PERSIST_CACHE_DB_NAME, PERSIST_CACHE_STORE_NAME);
   return store;
+}
+
+/**
+ * The record as the restore reads it, without the copies past the retention. Pruned here, on the parsed text, and
+ * not on the live cache: a query removed under a hook that already observes it is detached from that hook.
+ */
+export function deserializePersistedClient(text: string, now: number): PersistedClient {
+  return pruneExpiredQueries(deserializeFromPersist<PersistedClient>(text), now);
 }
 
 /** Build the persister the provider mounts. */
@@ -45,7 +54,7 @@ export function createQueryPersister(): Persister {
     key: PERSIST_CACHE_KEY,
     throttleTime: PERSIST_CACHE_THROTTLE_MS,
     serialize: serializeForPersist,
-    deserialize: (text) => deserializeFromPersist(text),
+    deserialize: (text) => deserializePersistedClient(text, Date.now()),
   });
 }
 

@@ -22,7 +22,7 @@
  * the TYPE of a field in a persisted payload — everything under `PERSISTED_QUERY_PREFIXES`: an
  * asset (the mortgage instalments under its key too), an expense, a snapshot, a category, the
  * settings document, a contribution, a trade, the ledger's meta document, a cost centre, the Hall
- * of Fame rankings, a month's note, a goal, a dividend receipt, an accumulation plan, the overview payload, Rendimenti's
+ * of Fame rankings, a month's note, a goal, a dividend receipt, an accumulation plan, the model portfolio, the overview payload, Rendimenti's
  * `PerformanceData` and its dividend yields, a month of the daily archive, the viewer's preferences document. A client that restores an
  * older shape would read it as truth until the refetch lands. A new optional field whose absence means the default does not need it
  * (AGENTS.md § Caching, beside `CACHE_MATH_VERSION`).
@@ -33,8 +33,11 @@ import { isDemoUid } from '@/lib/utils/demoAccount';
 /** Bump on any breaking change to a persisted payload's shape — see the header. */
 export const PERSIST_CACHE_VERSION = '2';
 
-/** A persisted cache older than this is discarded whole on restore. */
-export const PERSIST_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * Seven days (owner, 2026-12-05). A persisted cache older than this is discarded whole on restore, and so is each
+ * copy in it (`isWithinRetention`): the record's own date is the last SAVE, renewed by every visit.
+ */
+export const PERSIST_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * `gcTime` of every persisted query. It must be ≥ the max age: the global ten minutes would drop
@@ -90,11 +93,13 @@ export const PERSISTED_QUERY_PREFIXES: readonly (readonly string[])[] = [
   ['dividend-receipts'],
   // The accumulation plans: Allocazione's Piano note and the Accumulo tab never arrive after the figures.
   ['accumulation-plans'],
+  // The model portfolio: Accumulo's verdict reads `hasModel`, and waited for this one read on every warm load (2026-12).
+  ['model-portfolio'],
   // Rendimenti: the pre-computed metrics, named by the cache key of the inputs they were computed
   // from (restored inputs resolve to the same key, so the pair is consistent), and the yields.
   ['performance', 'data'],
   ['performance', 'yields'],
-  // The daily archive, a query per month: a closed month is read once and kept (2026-11-23).
+  // The daily archive, a query per month (2026-11-23).
   ['daily-snapshots'],
   // The BTP's monthly yield (2026-12-07): an INPUT of Rendimenti's cache key, so the restored metrics
   // are found only if it is restored beside them — the one public series in the list.
@@ -133,4 +138,56 @@ export function isPersistableQuery(
   const owner = resolvePersistedOwner(queryKey);
   if (owner === null) return false;
   return !isDemoUid(owner, demoUid);
+}
+
+/**
+ * Whether a copy read at `dataUpdatedAt` may still be written and shown: not older than the max age, nor dated in the
+ * future — read while the machine's clock was ahead, it would outlive the week and pass for a read of this load.
+ */
+export function isWithinRetention(dataUpdatedAt: number, now: number): boolean {
+  return dataUpdatedAt > 0 && dataUpdatedAt <= now && now - dataUpdatedAt <= PERSIST_CACHE_MAX_AGE_MS;
+}
+
+/** Prefixes whose key is NAMED BY ITS INPUTS: of an owner only the newest is written. An input put back asks for the older again, and costs one read. */
+const SUPERSEDED_BY_NEWER: readonly (readonly string[])[] = [['performance', 'data']];
+
+export interface PersistCandidate {
+  queryKey: readonly unknown[];
+  dataUpdatedAt: number;
+}
+
+/**
+ * Whether a newer key of the same family and owner exists: the older is no longer written.
+ *
+ * @param family - Every query of the cache, read only for a key of such a family: this runs at every cache event
+ */
+export function isSupersededQuery(candidate: PersistCandidate, family: () => readonly PersistCandidate[]): boolean {
+  const prefix = SUPERSEDED_BY_NEWER.find((entry) => matchesPrefix(candidate.queryKey, entry));
+  if (!prefix) return false;
+  const owner = candidate.queryKey[prefix.length];
+  return family().some(
+    (other) => matchesPrefix(other.queryKey, prefix) && other.queryKey[prefix.length] === owner && other.dataUpdatedAt > candidate.dataUpdatedAt,
+  );
+}
+
+/** The ONE test of what is written: a successful read of the allowlist, within the retention, not superseded. */
+export function shouldPersistQuery(
+  candidate: PersistCandidate & { status: string },
+  family: () => readonly PersistCandidate[],
+  now: number,
+  demoUid: string | undefined = process.env.NEXT_PUBLIC_DEMO_USER_ID,
+): boolean {
+  return (
+    candidate.status === 'success' &&
+    isPersistableQuery(candidate.queryKey, demoUid) &&
+    isWithinRetention(candidate.dataUpdatedAt, now) &&
+    !isSupersededQuery(candidate, family)
+  );
+}
+
+/** A restored client without the copies older than the retention. */
+export function pruneExpiredQueries<T extends { clientState?: { queries?: Array<{ state?: { dataUpdatedAt?: number } }> } }>(client: T, now: number): T {
+  const queries = client.clientState?.queries;
+  if (!queries) return client;
+  return { ...client, clientState: { ...client.clientState, queries: queries.filter((query) => isWithinRetention(query.state?.dataUpdatedAt ?? 0, now)) } };
 }

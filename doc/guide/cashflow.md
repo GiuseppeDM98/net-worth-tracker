@@ -84,7 +84,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   reread when next opened. Found while checking every writer: deleting or renaming a cost centre rewrites expense
   rows and invalidated the centres only — it now invalidates the prefix too (doc/guide/centri-di-costo.md).
 - **A new window is a wait, never the previous window's rows** (no `placeholderData`): the rows of another period
-  under the new one would be figures of the wrong months. A window read in the last 24 hours opens from the
+  under the new one would be figures of the wrong months. A window read in the last seven days opens from the
   persisted cache (doc/guide/cache-persistita.md).
 - **A window has no rollback flag: its rollback is the revert** (owner, 2026-10-01). Nothing written changes shape —
   the collection, the rows and every writer are as before — and every reader filters in memory the list it is handed,

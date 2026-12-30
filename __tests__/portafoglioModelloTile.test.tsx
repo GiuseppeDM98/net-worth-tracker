@@ -11,6 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { Asset, AssetAllocationTarget } from '@/types/assets';
+import type { AccumulationPlan } from '@/types/accumulationPlan';
 import type { ModelPortfolio } from '@/types/modelPortfolio';
 
 const { saveSpy, pushSpy } = vi.hoisted(() => ({ saveSpy: vi.fn(async () => undefined), pushSpy: vi.fn() }));
@@ -43,9 +44,10 @@ vi.mock('@/components/allocation/IdealCompositionDialog', () => ({
 }));
 vi.mock('@/components/allocation/ModelEditDialog', () => ({ ModelEditDialog: () => null }));
 
+import { RowActionsHold } from '@/components/ui/row-actions-hold';
 import { PortafoglioModelloTile } from '@/components/allocation/tiles/PortafoglioModelloTile';
 import { buildModelBasis, modelFingerprint } from '@/lib/utils/modelPortfolio';
-import { MODEL_STALE_ASIDE, MODEL_STALE_READING } from '@/lib/utils/weightOptimizerNarrative';
+import { MODEL_ACTION_EDIT, MODEL_STALE_ASIDE, MODEL_STALE_READING } from '@/lib/utils/weightOptimizerNarrative';
 import { DEFAULT_IDEAL_ALLOCATION } from '@/lib/constants/idealAllocation';
 import { planPathStorageKey } from '@/lib/utils/planPath';
 
@@ -81,9 +83,13 @@ const model = (fingerprint: string | undefined): ModelPortfolio => ({
   updatedAt: new Date('2026-11-10T12:00:00'),
 });
 
-function renderTile(saved: ModelPortfolio, options: { objectives?: boolean; investmentAccountId?: string } = {}) {
+const activePlan = { id: 'plan-1', status: 'active', positions: [] } as unknown as AccumulationPlan;
+
+function renderTile(saved: ModelPortfolio | null, options: { objectives?: boolean; investmentAccountId?: string; held?: boolean; plan?: AccumulationPlan; readFailed?: boolean } = {}) {
   return render(
+    <RowActionsHold held={options.held}>
     <PortafoglioModelloTile
+      plan={options.plan}
       ownerId="owner-1"
       investmentAccountId={options.investmentAccountId ?? null}
       allAssets={assets}
@@ -91,10 +97,11 @@ function renderTile(saved: ModelPortfolio, options: { objectives?: boolean; inve
       targetLeverageRatio={1}
       idealAllocation={options.objectives ? { ...DEFAULT_IDEAL_ALLOCATION, enabled: true } : null}
       model={saved}
-      readFailed={false}
+      readFailed={options.readFailed ?? false}
       modelBasis={basis}
       onAssetsChanged={() => {}}
     />
+    </RowActionsHold>
   );
 }
 
@@ -137,5 +144,30 @@ describe('PortafoglioModelloTile — «superato»', () => {
     const call = (saveSpy.mock.calls[0] as unknown[])[0] as { input: { keepFingerprint?: string }; basis: unknown };
     expect(call.input.keepFingerprint).toBe('00000000');
     expect(call.basis).toBe(basis);
+  });
+});
+
+/**
+ * While the model on screen is a restored copy being reread its actions wait (`RowActionsHold`, 2026-12-30).
+ * SEEN RED with `held` dropped from each of the four buttons, one at a time.
+ */
+describe('PortafoglioModelloTile — the model being reread', () => {
+  const isDisabled = (name: string) => (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+
+  it.each([[true], [false]])('with a model, held %s: the three actions', (held) => {
+    renderTile(model(modelFingerprint(basis, assets)), { objectives: true, held });
+    for (const name of ['Ricalcola', MODEL_ACTION_EDIT, 'Aggiungi strumento da valutare']) expect(isDisabled(name), name).toBe(held);
+  });
+
+  // «Ricalcola» saves over a model nobody could read, and says nothing of replacing one. Seen red with `readFailed` off it.
+  it('a model that could not be read: no action saves over it', () => {
+    renderTile(null, { plan: activePlan, objectives: true, readFailed: true });
+    for (const name of ['Ricalcola', MODEL_ACTION_EDIT, 'Aggiungi strumento da valutare']) expect(isDisabled(name), name).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Usa i pesi del piano' })).toBeNull();
+  });
+
+  it.each([[true], [false]])('without a model and with an active plan, held %s: «Usa i pesi del piano»', (held) => {
+    renderTile(null, { plan: activePlan, held });
+    expect(isDisabled('Usa i pesi del piano')).toBe(held);
   });
 });

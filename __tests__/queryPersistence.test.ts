@@ -4,6 +4,7 @@
  * shape — comes back the `Date` its type declared, and nothing else is touched.
  */
 import { describe, expect, it } from 'vitest';
+import { deserializePersistedClient } from '@/lib/query/queryPersister';
 import { deserializeFromPersist, serializeForPersist } from '@/lib/utils/queryPersistence';
 
 /** What the Firestore SDK's Timestamp looks like to a duck: the two fields and a converter. */
@@ -88,6 +89,22 @@ describe('serializeForPersist / deserializeFromPersist', () => {
     expect(second.date.getTime()).toBe(1_760_000_000_000);
     expect(second.nested?.updatedAt.toISOString()).toBe('2026-09-29T10:00:00.000Z');
     expect(restored.clientState.queries[0].state.dataUpdatedAt).toBe(1_758_000_000_000);
+  });
+
+  // Seen red with the prune taken out of `deserializePersistedClient` (2026-12-30).
+  it('should restore a copy a day old and not one past seven days, though the record was saved later', () => {
+    const readAt = new Date('2026-12-01T12:00:00.000Z').getTime();
+    const day = 24 * 60 * 60 * 1000;
+    const text = serializeForPersist({
+      timestamp: readAt + 8 * day,
+      buster: '2',
+      clientState: { mutations: [], queries: [{ queryKey: ['assets', 'u1'], queryHash: 'a', state: { data: [{ date: new Date(readAt) }], dataUpdatedAt: readAt, status: 'success' } }] },
+    });
+
+    const nextDay = deserializePersistedClient(text, readAt + day).clientState.queries;
+    expect(nextDay).toHaveLength(1);
+    expect((nextDay[0].state.data as Array<{ date: Date }>)[0].date).toBeInstanceOf(Date);
+    expect(deserializePersistedClient(text, readAt + 8 * day).clientState.queries).toEqual([]);
   });
 
   it('should drop an invalid Date rather than store "Invalid Date"', () => {

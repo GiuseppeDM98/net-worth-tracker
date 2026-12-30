@@ -60,7 +60,7 @@ export function expensesInRangeQueryOptions(userId: string, window: ExpenseWindo
 /**
  * Fetch the expenses dated inside a window (lib/utils/expenseWindows.ts), both ends included.
  *
- * No `gcTime` here: the key is under the persisted `expenses` prefix, kept for 24 hours by
+ * No `gcTime` here: the key is under the persisted `expenses` prefix, kept for seven days by
  * `applyPersistedQueryDefaults`. And no `placeholderData`: while a NEW window is read the list is
  * empty and `isLoading` is true — the rows of the previous window under the new period would be
  * figures of the wrong months. Read `isLoading`, not `isPending`, when `enabled` can be false.

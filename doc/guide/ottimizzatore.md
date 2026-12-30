@@ -109,7 +109,7 @@ should look like and the plan is how the monthly inflow gets closer.
   `activeSetQP`, `boxProjection`, `modelPortfolio`, `modelPortfolioGroups`, `modelPortfolioService`, `idealAllocationEditor`,
   `settingsDraft` (the module hygiene), `settingsRoundTrip`, `settingsNarrative`, `allocazioneNarrative` (the page reads no
   model), `accumuloSummary`, `accumuloTileSentences`, `mirrorCollections` · **dom** `idealCompositionDialog`, `obiettiviDialog`,
-  `obiettiviTile`, `portafoglioModelloTile`, `accumuloVuotoTile` · **Browser** `e2e/accumulo{,.mobile,.tablet}.spec.ts`.
+  `obiettiviTile`, `portafoglioModelloTile`, `accumuloVuotoTile`, `accumuloTab`, `heldDocumentHooks`, `pianoClient` · **Browser** `e2e/accumulo{,.mobile,.tablet,.persisted,.piano}.spec.ts`.
 
 ## Per-page blind spots
 
@@ -122,7 +122,9 @@ should look like and the plan is how the monthly inflow gets closer.
   «Raggiungibile col PAC» for an amount to invest — the line under the three modes says so. «Crea un PAC con questi
   pesi» lives only in a calculation's result.
 - **Query key**: saving the model invalidates `queryKeys.modelPortfolio.byOwner`, the key the tile and the plan
-  path read.
+  path read. It is persisted since 2026-12-30 (doc/guide/cache-persistita.md): while a restored model is reread the tile's four actions are
+  disabled (`useRowActionsHeld`), «Ricalcola» included, whose dialog saves; so are they when no model could be read; `getModelPortfolio` goes through
+  `readDocument` and `keepHeldList` like the other single documents, and the plan path takes only a model read since it opened.
 - **The optimizer weighs class, leverage, factor, instrument and group objectives only**; a class objective and a
   leverage objective can disagree, and the report then names the conflict instead of picking a side.
 - **The model never sells**: an instrument above its model weight stays above it, and the tile says so — then points
