@@ -17,9 +17,9 @@
 ## Il budget — «quanto JS spedisce ogni route?»
 
 ```bash
-npm run build && npm run perf:budget                          # legge .next
-npm run perf:build && npm run perf:budget -- --dist=.next-perf # la build del benchmark
-npm run perf:budget -- --write   # abbassa i tetti alla misura di oggi (+2%); non ne alza mai uno
+npm run perf:build && npm run perf:serve   # la build del benchmark, servita su :3200 (in background)
+npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200
+# lo stesso con --write: abbassa i tetti alla misura di oggi (+2%); non ne alza mai uno
 ```
 
 **Dopo `perf:build` il budget vuole `-- --dist=.next-perf`** (2026-12-23): senza legge `.next`, la build di un altro giorno, e risponde lo stesso — un tetto rosso e due misure «identiche» erano di codice vecchio.
@@ -27,7 +27,12 @@ Le due build non leggono uguale (2026-11-30): `.next` di `npm run build` sta fin
 stessa route (Patrimonio 760,1 contro 760,0, nessun codice nuovo); un rosso di quel decimo solo su `.next` si rilegge su
 `.next-perf` prima di alzare un tetto.
 
-Due secondi, nessun server. Per ogni `server/app/<route>.html` della build somma il gzip dei `<script
+**Una route resa a ogni richiesta non ha HTML su disco** (dal 2026-12-30 `/dashboard`, `"served"` in `budget.json`): lo script lo chiede al
+server acceso, senza sessione, e pesa gli stessi chunk; senza `--serve-url` è rossa, mai saltata, e un server che serve un'altra build ferma lo script.
+**Una pagina con il suo `loading.tsx` può spedire il proprio codice due volte**: Turbopack taglia i chunk dei due a parte (la Panoramica
+504,8 KB gz, da 468,6); un `layout.tsx` del gruppo che monta la pagina lo porta una volta sola.
+
+Due secondi. Per ogni `server/app/<route>.html` della build somma il gzip dei `<script
 src="/_next/static/chunks/…">` e lo confronta con il tetto (`lib/utils/perfBudget.ts`, `compareRoutesToBudget`).
 **Esce 1** se una route supera il suo tetto, se una pagina nuova non ha un tetto, se un tetto guarda una pagina che la
 build non ha più, o se un tetto è più alto di quello in `HEAD` senza un `raisedBy` nuovo.
@@ -61,7 +66,7 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 - **`perf:build` fa il type-check di tutto il `tsconfig`, test compresi** (2026-11-21): un test scritto prima del codice,
   che importa un export che ancora non esiste, fa fallire la build («Failed to type check» su `__tests__/…`) e la misura
   non parte. Durante una misura a metà lavoro il test si mette da parte con `git stash push -- <file>` e si riprende dopo.
-- **Una route dinamica (ƒ) non ha HTML prerenderizzato e `perf:budget` non la elenca** (2026-11-19, il Consulente):
+- **Una route dinamica (ƒ) fuori da `served` non è elencata da `perf:budget`** (2026-11-19, il Consulente):
   si misura servendo la build (`perf:serve`, :3200 su `localhost`, non 127.0.0.1) e passando l'HTML della route a
   `extractInitialChunks` + gzip dei chunk, prima e dopo sulla stessa macchina; il numero va nel Registro.
 
@@ -124,6 +129,7 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 
 | Data | Route | Da → a (KB gz) | PR | Perché |
 |---|---|---|---|---|
+| 2026-12-30 | Allocazione · Compravendita | Allocazione 626 → 627 (625,7 → 626,1) · Compravendita 609 → 610 (609,0 → 609,4) | La Panoramica con le cifre nell'HTML | **Il router di Next, comune a ogni pagina**: `experimental.useOffline` (doc/guide/panoramica.md § Per-page blind spots) ci porta l'attesa della rete, 0,7 KB gz contro lo stesso ramo senza l'opzione; le altre route restano sotto il loro tetto. develop @c7e6fc2f contro il ramo, `perf:build` a freddo, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
 | 2026-12-29 | /dashboard/allocation | Allocazione 624 → 626 (623,9 → 625,2) | Analisi risponde da un riepilogo di pagina | **Codice comune, da −1,0 a +1,3 KB gz sulle pagine**: `readList` e `keepHeldList` (una lista senza risposta è una lettura fallita) e la riga «il server non ha risposto» dell'intestazione (doc/guide/stati.md); su Allocazione Turbopack ne fa un chunk in più (31 → 32). develop @93eebc0d contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno. **Oltre 1 KB: accettato dal proprietario il 2026-12-30** |
 | 2026-12-28 | /dashboard/performance | Rendimenti 671 → 672 (670,9 → 671,1) | ramo `feat/patrimonio-verdetto-due-letture` | **La regola comune dei pesi** (`lib/utils/ownedWeight.ts`): `snapshotAssetBreakdown.ts`, già nel JS iniziale della route per l’attribuzione, la importa per la Quota di Storico. develop @20744f68 contro il ramo, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
 | 2026-12-27 | Piano di accumulo · Compravendita | Piano 687 → 688 (686,4 → 687,4) · Compravendita 608 → 609 (607,2 → 608,2) | ramo `fix/compravendita-ritorno-e-conto` | **Conti e mutui cancellati, ritorno dai percorsi**: il controllo di `lib/services/accountPresence.ts` entra nel chunk delle scritture e `PathBackLink` nell’intestazione; in Compravendita la rilettura dal server prima di «Conferma». `userFacingError` è in un modulo suo: importato da `dialogNarrative` portava 7 KB in Analisi. Entro 1 KB senza chiedere. |
@@ -221,12 +227,13 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 ## Le sessioni della velocità (2026-12)
 
 Le sessioni che spostano un tempo o un peso per la velocità, dal 2026-12-05: ognuna misura il suo «prima» e il suo «dopo»
-con lo stesso script della fotografia (`perf/misure/2026-12-05-a17ae44d/misura.mjs`, copiato ogni volta dalla cartella più recente; dal 2026-12-30 ha lo scenario `ritorno`, `--record-age-h=48`: il record del giro rimesso invecchiato prima di ogni pagina; `--surfaces=`, `--profiles=`,
+con lo stesso script della fotografia (`perf/misure/2026-12-05-a17ae44d/misura.mjs`, copiato ogni volta dalla cartella più recente; dal 2026-12-30 ha lo scenario `ritorno`, `--record-age-h=48`: il record del giro rimesso invecchiato prima di ogni pagina; dallo stesso giorno `--wait-active-cookie`, per misurare la Panoramica con le cifre nell'HTML; `--surfaces=`, `--profiles=`,
 `--out=` nella cartella sua) e aggiunge qui una riga; una mossa il cui «dopo» resta sotto la soglia non si committa, e la
 riga lo dice con i due numeri. I profili e i due accessi sono quelli del README della fotografia.
 
 | Data | Sessione | Superficie e profilo | Prima → dopo (mediana di 3) | Cartella della misura |
 |---|---|---|---|---|
+| 2026-12-30 | La Panoramica con le cifre nell'HTML | Panoramica (e Patrimonio, il controllo) · `desktop`, `4g-lento`, `4g-buono` · primo e secondo accesso | prima cifra 4055 → 1193 ms e 931 → 522 su `4g-lento` (limiti 1500 e 800), 1352 → 614 e 550 → 214 su `4g-buono`, 203 → 54 su desktop; pagina intera 4055 → 3875, secondo accesso su desktop 103 → 116. Primo disegno su `4g-lento` 916 → 928, su desktop 48 → 68: lì la cifra è già nel documento e si vede con lui. Clic dentro l'app 63 → 66 (`perf:bench`, giro caldo). Il controllo Patrimonio 7602 → 7638. Peso 468,6 → 471,4 KB gz (tetto 476 fermo). L'avvio a freddo della funzione non è in queste cifre: gli emulatori non ce l'hanno | `perf/misure/2026-12-30-c7e6fc2f/` |
 | 2026-12-30 | Un ritorno entro sette giorni riparte dalle ultime cifre note | Storico, Analisi, Cashflow, Panoramica, Accumulo, Piano · `4g-lento`, `4g-buono` · secondo accesso e `ritorno` a 48 ore | pagina intera (`skeletonGone`) dopo 48 ore: Storico 11401 → 1216 ms, Analisi 9257 → 1084, Cashflow 4208 → 890, Panoramica 889 → 805; su `4g-buono` 5954 → 1049, 4444 → 947, 2639 → 667, 613 → 619. Verdetto di Accumulo dopo l'accesso, secondo accesso: 811 → 0 e 553 → 0 (limiti 600 e 350). Piano 1530 → 1516 (limite +10%). **La prima cifra** di Storico e Analisi, che dal 2026-12-29 arriva dal riepilogo, non è più veloce: 1008 → 1216 e 985 → 1084 (su `4g-buono` 758 → 1049 e 685 → 947), il ripristino del record viene prima. Record dopo il giro 828 → 828 KB. Peso +0,2–0,8 KB gz a pagina, Assistente +1,4, nessun tetto toccato | `perf/misure/2026-12-30-09c6ec61/` |
 | 2026-12-29 | Analisi risponde da un riepilogo di pagina | Analisi (e Panoramica, il controllo) · `4g-lento`, `4g-buono` · primo e secondo accesso | prima cifra 18880 → 6790 ms (riepilogo da ricalcolare) e 6777 (pronto); 6953 → 1793 e 1770: circa 390 e 300 ms dopo l'accesso (limiti 2500, 1500 e 900). La fotografia del 2026-12-05 leggeva 16822 e 6545. **Il «prima» della sera è gonfiato**: anche il controllo scende, 4738 → 4036–4039, quindi le cifre della pagina intera (18880 → 15112–15358) non sono un guadagno. Secondo accesso 1073–1101 e 907–914, senza chiedere il riepilogo. Peso 668,9 → 668,0 KB gz | `perf/misure/2026-12-29-93eebc0d/` |
 | 2026-12-29 | Storico risponde da un riepilogo di pagina | Storico (e Panoramica, il controllo) · `4g-lento`, `4g-buono` · primo accesso | prima cifra 17610 → 6583 ms (riepilogo da ricalcolare) e 6656 (pronto); 7301 → 1644 e 1695: circa 300 ms dopo l'accesso. Le cifre della pagina intera (`skeletonGone`) non si muovono: 17610 → 17330–17405 e 7301 → 7177–7455. Controllo Panoramica 4048 → 4021–4142 e 1327 → 1364–1382. Peso 647,5 → 648,8 KB gz (tetto 660 fermo). Una corsa buttata: con altri programmi a CPU piena Storico raddoppia e Panoramica no, quindi il controllo leggero non prova che la macchina sia ferma (file non conservati). Da qui `perf:bench` su Storico misura a freddo la prima schermata del server e a caldo la pagina intera | `perf/misure/2026-12-29-a8f999e9/` |
@@ -273,7 +280,7 @@ padre e lascia vivo il figlio `next-server` su :3200 (2026-11-11): si ferma per 
 
 | Colonna | Significato |
 |---|---|
-| auth | Firebase Auth risolto: l'attesa dell'auth — lo skeleton generico che `ProtectedRoute` mostra dentro `main`, etichettato «Verifica dell'accesso» — se ne va, nello stesso commit in cui il nome del profilo compare nel piè della sidebar (dal 2026-09-28; prima era lo spinner). Il marcatore vive in UNA funzione dello script, `isAuthPending`; legge `main` e non la sidebar perché con `--mobile` la sidebar è uno Sheet chiuso, fuori dal DOM |
+| auth | Firebase Auth risolto: l'attesa dell'auth — lo skeleton generico che `ProtectedRoute` mostra dentro `main`, etichettato «Verifica dell'accesso» — se ne va, nello stesso commit in cui il nome del profilo compare nel piè della sidebar (dal 2026-09-28; prima era lo spinner). Il marcatore vive in UNA funzione dello script, `isAuthPending`; legge `main` e non la sidebar perché con `--mobile` la sidebar è uno Sheet chiuso, fuori dal DOM. Non su `/dashboard` con i due cookie (dal 2026-12-30): lì l'attesa se ne va quando arrivano le cifre del server, prima di Auth, o non c'è mai («-») |
 | h1 | il titolo della pagina è nel DOM |
 | primo numero (run 1) | la prima cifra in euro dentro `main`: la mediana, e fra parentesi la prima run — una run 1 molto più lenta è una cache fredda, non una regressione (sotto) |
 | LCP · long task · CLS | dal `PerformanceObserver` |
@@ -497,7 +504,7 @@ Comandi, metriche, fixture e ratchet stanno nella loro guida (scorporata da qui 
 
 The core's summary of this guide, moved here whole from AGENTS.md (§ 5 → Performance tooling) on 2026-11-17; AGENTS.md keeps a stub.
 
-- **Three tools, one port**: `npm run perf:budget` (JS per route against `perf/budget.json`, two seconds, no server),
+- **Three tools, one port**: `npm run perf:budget` (JS per route against `perf/budget.json`, two seconds, `perf:serve` up for the served routes),
   `perf:bench` (cold / warm / revisit on the `.next-perf` build that `perf:serve` serves on :3200, mirror data) and
   `perf:census` (React commits and components per keystroke, per tab change, per load, per navigation). Options ALWAYS
   after `--`, and PowerShell 5.1 eats the `--`: use Git Bash.

@@ -496,7 +496,7 @@ describe('every page header names its emblem', () => {
   // A page's guided paths wear the page's mark: Compravendita Patrimonio's, the Consulente and the plan Allocazione's,
   // the first steps the Panoramica's.
   it.each([
-    { file: 'app/dashboard/page.tsx', id: 'panoramica' },
+    { file: 'components/dashboard/overview/PanoramicaPage.tsx', id: 'panoramica' },
     { file: 'components/primi-passi/PrimiPassiClient.tsx', id: 'panoramica' },
     { file: 'app/dashboard/assets/page.tsx', id: 'patrimonio' },
     { file: 'components/assets/compravendita/CompravenditaClient.tsx', id: 'patrimonio' },

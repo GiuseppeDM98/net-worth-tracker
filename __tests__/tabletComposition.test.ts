@@ -82,7 +82,7 @@ describe('stageCustomProperties', () => {
 
 /** The composed grids of the small-screen composition: their container queries come from the constants only. */
 const COMPOSED_GRID_FILES = [
-  'app/dashboard/page.tsx',
+  'components/dashboard/overview/PanoramicaPage.tsx',
   'app/dashboard/assets/page.tsx',
   'app/dashboard/performance/page.tsx',
   'app/dashboard/history/page.tsx',

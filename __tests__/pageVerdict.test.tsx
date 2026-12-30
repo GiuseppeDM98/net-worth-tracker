@@ -97,3 +97,22 @@ describe('PageVerdict — the binding line', () => {
     expect(paragraphs[0].textContent).toContain('di tasse sulla vendita.');
   });
 });
+
+/** Seen red with the trigger drawn as a button, and with the sentence whole. */
+describe('PageVerdict — cut before anything can open it (`restHeld`)', () => {
+  it('should draw the closed cut with «Il perché» as words, in the box of the button', () => {
+    const closed = draw(VERDICT, { open: false });
+    const button = screen.getByRole('button', { name: 'Il perché · le tasse' });
+    const boxOf = (element: Element) => [...element.classList].filter((name) => name !== 'active:bg-muted');
+    const box = boxOf(button);
+    const rest = closed.container.querySelector('#perche-panel')!.className;
+    cleanup();
+
+    const { container } = render(<PageVerdict verdict={VERDICT} ariaLabel="Verdetto del mese" restHeld />);
+    expect(screen.queryByRole('button')).toBeNull();
+    const words = screen.getByText('Il perché · le tasse').parentElement!;
+    expect(boxOf(words)).toEqual(box);
+    expect(container.querySelector('[data-state="closed"]')?.className).toBe(rest);
+    expect(container.querySelector('[data-verdict-binding]')).not.toBeNull();
+  });
+});

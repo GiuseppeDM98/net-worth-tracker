@@ -246,7 +246,8 @@ test.describe('the Panoramica\'s «Primi passi» tile, hidden by a new account',
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('panoramica-verdetto');
 
     await page.reload();
-    await page.getByRole('region', { name: 'Verdetto del mese' }).waitFor({ timeout: 45_000 });
+    // THE tile, which is the page's: the verdict is already in the HTML, on a stage that never draws «Primi passi».
+    await page.getByRole('region', { name: 'Patrimonio', exact: true }).waitFor({ timeout: 45_000 });
     await expect(page.getByRole('region', { name: 'Primi passi' })).toHaveCount(0);
 
     const res = await fetch(`${FIRESTORE}/userPreferences/${account.uid}`, { headers: ADMIN });

@@ -15,13 +15,17 @@
  * Since 2026-09-12 a click on the shell's links runs the navigation as a page SCENE — a
  * native view transition (`useSceneNavigation`, globals.css → Page scene). While one is in
  * flight `<html data-vt="page">` is set and this fade stands down: two fades on one page
- * would compound (t²). It stays the transition for everything else — a browser without the
+ * would compound (t²). It stands down too on the first render of a document of the Panoramica, whose HTML already
+ * carries the figures (lib/utils/seededRoutes.ts): from `opacity: 0` they would wait for hydration. It stays the transition for everything else — a browser without the
  * API, a `router.push` from a page, the back button.
  */
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
+import { useHydrated } from '@/lib/hooks/useHydrated';
 import { pageVariants } from '@/lib/utils/motionVariants';
+import { isSeededRoute } from '@/lib/utils/seededRoutes';
 import { VIEW_TRANSITION_ATTRIBUTE } from '@/lib/utils/viewTransition';
 
 /** True when this mount is the landing of a page scene: the view transition is the entrance. */
@@ -35,10 +39,13 @@ export default function DashboardTemplate({
   children: React.ReactNode;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const pathname = usePathname();
+  // `false` on the server and in the render that hydrates: the document's own page, never one a navigation mounts.
+  const isHydrated = useHydrated();
   // Read once, on the render that mounts the page: the attribute is gone by the time it lands.
-  const [sceneEntrance] = useState(isInsidePageScene);
+  const [standsStill] = useState(() => isInsidePageScene() || (!isHydrated && isSeededRoute(pathname)));
 
-  if (sceneEntrance) return <>{children}</>;
+  if (standsStill) return <>{children}</>;
 
   return (
     <motion.div

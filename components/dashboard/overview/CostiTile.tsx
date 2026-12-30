@@ -37,26 +37,23 @@ export function CostiTile({ metrics, flags, costDrivers, collapse, asideWhenClos
       reading={describeCosts(annualTotal, metrics.totalValue)}
       className={className}
     >
-      <div
-        className={cn(
-          'mt-4 grid gap-4',
-          flags.hasTERTracking ? 'grid-cols-2' : 'grid-cols-1',
-        )}
-      >
+      {/* Two halves while both figures fit, one under the other when they do not: a cost of four digits beside Obiettivi.
+          `mt-auto` keeps them on one line when «Costo annuo» takes two. */}
+      <div className="mt-4 flex flex-wrap gap-x-3 gap-y-4">
         {flags.hasTERTracking && (
-          <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex min-w-min flex-1 flex-col gap-1.5">
             <p className={TILE_SUB_EYEBROW_CLASS}>TER medio</p>
-            <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+            <p className="mt-auto font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
               {formatPercentage(metrics.portfolioTER)}
             </p>
           </div>
         )}
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-min flex-1 flex-col gap-1.5">
           <p className={TILE_SUB_EYEBROW_CLASS}>Costo annuo</p>
           {/* Foreground, not amber: a cost is a fact, and the reading line already judges it
               («lo 0,25% del patrimonio»). A figure painted «caution» on every account, forever,
               says nothing (DESIGN.md → The Data Owns Color Rule). */}
-          <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+          <p className="mt-auto font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
             {cachedFormatCurrencyEUR(annualTotal, true)}
           </p>
         </div>

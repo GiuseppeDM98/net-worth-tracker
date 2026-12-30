@@ -25,6 +25,8 @@ import React, {
   useState,
 } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { activeAccountCookieLine } from '@/lib/utils/panoramicaSeed';
+import { isServerSessionEnabled } from '@/lib/utils/serverSession';
 import { AccessibleAccount } from '@/types/account';
 
 /**
@@ -93,7 +95,7 @@ export function ActiveAccountProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const viewerId = user?.uid;
 
   // Both pieces of state are stored WITH the viewer they belong to and read back only while
@@ -181,6 +183,18 @@ export function ActiveAccountProvider({
     },
     [viewerId, accessibleAccounts]
   );
+
+  // Who is looking at which account, said to the server for the document of the Panoramica (lib/utils/panoramicaSeed.ts).
+  // Removed by the page itself as soon as nobody is signed in: offline too, when the session's own removal cannot leave.
+  // While Auth is resolving nothing is known, and nothing is touched.
+  useEffect(() => {
+    if (authLoading || !isServerSessionEnabled()) return;
+    // The account the next document will open on: the remembered one, also when the discovery failed and this document fell back
+    // on the viewer's own. Of the other the server would write the figures, for the page to replace them.
+    // Meanwhile a click inside this document gets the remembered account's figures, which the page discards.
+    const account = viewerId && ownerId ? { viewerUid: viewerId, ownerUid: readStoredOwner(viewerId) ?? ownerId } : null;
+    document.cookie = activeAccountCookieLine(account, window.location.protocol === 'https:');
+  }, [authLoading, viewerId, ownerId]);
 
   // Expose ownerId with a synchronous fallback to the viewer's own id: once the
   // viewer is known, ownerId is never transiently undefined during the first

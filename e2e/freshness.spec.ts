@@ -26,7 +26,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { agePersistedRecord, readPersistedQuery, rewritePersistedRecord } from './persistedCache';
+import { agePersistedRecord, readPersistedQuery, refuseServerFigures, rewritePersistedRecord } from './persistedCache';
 import { holdReads } from './storicoSummary';
 import { persistedQueryKeys, readPersistedRecord, readRecording, recordLoad } from './freshnessProbe';
 
@@ -141,6 +141,8 @@ test.describe('the last known figures first', () => {
 
   // The payload says «this month» without naming it. Seen red (2026-12-30) with the clock's month on each of the three pages.
   test('in a new month the Panoramica, Patrimonio and the Assistente call last month’s figures by their month, until the reread', async ({ page }) => {
+    // Of a browser the server does not recognise: with its figures in the HTML the restored copy is never on screen.
+    await refuseServerFigures(page);
     await page.goto('/dashboard', { waitUntil: 'load' });
     const cashflowOf = (month: string) => page.locator('main').getByText(`Cashflow · ${month}`).filter({ visible: true }).first();
     const monthName = (date: Date) => new Intl.DateTimeFormat('it-IT', { month: 'long', timeZone: 'Europe/Rome' }).format(date);

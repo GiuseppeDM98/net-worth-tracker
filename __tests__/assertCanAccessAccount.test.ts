@@ -17,7 +17,7 @@ vi.mock('@/lib/firebase/admin', () => ({
   adminDb: { collection: collectionMock },
 }));
 
-import { assertCanAccessAccount } from '@/lib/server/apiAuth';
+import { assertCanAccessAccount, canAccessAccount } from '@/lib/server/apiAuth';
 
 const token = (uid: string) => ({ uid }) as DecodedIdToken;
 
@@ -75,5 +75,26 @@ describe('assertCanAccessAccount', () => {
       assertCanAccessAccount(token('spouse-1'), null)
     ).rejects.toMatchObject({ status: 400 });
     expect(collectionMock).not.toHaveBeenCalled();
+  });
+});
+
+/** The same test, asked by a page that carries the account's figures. Seen red with a missing grant read as access. */
+describe('canAccessAccount', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('answers the owner without reading Firestore', async () => {
+    expect(await canAccessAccount('owner-1', 'owner-1')).toBe(true);
+    expect(collectionMock).not.toHaveBeenCalled();
+  });
+
+  it('answers a member yes, a stranger no, and nobody where no grant exists', async () => {
+    accountAccessDocGetMock.mockResolvedValue({ exists: true, data: () => ({ memberUids: ['spouse-1'] }) });
+    expect(await canAccessAccount('spouse-1', 'owner-1')).toBe(true);
+    expect(await canAccessAccount('stranger-9', 'owner-1')).toBe(false);
+
+    accountAccessDocGetMock.mockResolvedValue({ exists: false, data: () => undefined });
+    expect(await canAccessAccount('spouse-1', 'owner-1')).toBe(false);
   });
 });

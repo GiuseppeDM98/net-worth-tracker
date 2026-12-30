@@ -97,7 +97,7 @@ export function CashflowTile({
       {/* The three figures are the WHOLE month, calendar included; what is still in the calendar is
           declared under each figure that contains it, at every width (The Scheduled-Is-Not-Spent
           Rule, DESIGN.md → The Binding-Clause Rule). */}
-      <div className="mt-4 grid grid-cols-3 gap-3.5">
+      <div className="mt-4 grid grid-cols-3 gap-3.5 pb-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className={TILE_SUB_EYEBROW_CLASS}>Entrate</p>
           <p className={cn('font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums', income > 0 ? 'text-positive' : isIncomeBelowZero(income) ? 'text-destructive' : 'text-muted-foreground')}>

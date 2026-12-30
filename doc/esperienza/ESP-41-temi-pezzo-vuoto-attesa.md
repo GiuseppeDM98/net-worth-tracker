@@ -248,7 +248,7 @@ verdict will.) The failed branch has no slot.
 
 The frames before the page reserve the slot too:
 
-- `PanoramicaSeedStage` (same file): `<ResourceBar figures={selectResourceBar(seed.overview, first.monthWords)} />` becomes
+- `PanoramicaSeedStage` (same file): `<ResourceBar figures={selectResourceBar(seed.overview, monthWords)} />` becomes
   `<CostumePieceSlot overview={seed.overview} />` — the page's gate, on the seed; the piece itself arrives after
   hydration, into a box the HTML already holds.
 - `components/layout/AuthWaitFallback.tsx` (`'use client'`) reads `usePathname()` and draws, between the header's

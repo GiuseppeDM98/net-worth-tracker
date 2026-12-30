@@ -16,6 +16,8 @@
   doc/guide/account-condiviso-demo.md § Demo Mode.
 - Route = auth → validate → fetch → ownership check → delegate → return; no Firestore queries or business logic in the
   handler body. Firestore rules do not protect Admin SDK calls, so enforce record-level ownership after loading the doc.
+- **`canAccessAccount(uid, ownerUserId)` is the one test of who may see an account** (2026-12-30): `assertCanAccessAccount` throws on its
+  no, a page that carries the account's figures renders without them.
 - **Owner-scoped routes authorize with `assertCanAccessAccount(decodedToken, ownerUserId)`**, never a fallback to
   `decodedToken.uid`; viewer-scoped routes (sharing management) just read the token uid.
 - **`PATCH`/`DELETE`/`POST /api/month-notes/[period]`** (2026-12-21) edit, remove and restore a month's note for an account: the
@@ -99,13 +101,13 @@
 ## The session cookie
 
 Since 2026-12-30 the browser of a signed-in user holds `__Host-nwt-session`, a Firebase session cookie: it tells a server
-PAGE who is signed in, which the document request could not say before. No page reads it yet; the first will be the
-Panoramica (doc/esperienza/).
+PAGE who is signed in, which the document request could not say before. One page reads it, the
+Panoramica (`lib/server/panoramicaSeed.ts`; doc/guide/panoramica.md § The figures in the HTML).
 
 - **It is never the identity of an `/api/*` route.** Those take the Bearer token alone, so no request the browser sends by
   itself can read or change anything through them. Held by `apiAuthRoutes.test.ts` (the cookie alone is a 401) and by the
-  scan of `sessionRoute.test.ts`: under `app/api` and `lib` only `/api/auth/session` and `lib/server/session.ts` read a cookie,
-  and no other route imports the second. The next reader is added there by name.
+  scan of `sessionRoute.test.ts`: under `app/api` and `lib` only `/api/auth/session`, `lib/server/session.ts` and `lib/server/panoramicaSeed.ts` read a cookie,
+  and no other route reaches them. The next reader is added there by name.
   A route that one day took it would owe the origin test, the revocation check and a test of its own.
 - **`/api/auth/session`**: `POST { idToken }` mints it, from a token that is good, not revoked and of a REGISTERED user;
   `GET` says whose it is and until when, and removes one that is refused; `DELETE` removes it. `POST` and `DELETE` ask that
@@ -122,13 +124,13 @@ Panoramica (doc/esperienza/).
   else and the mint does not follow, refused or never sent, that cookie is removed; a status that could not be read removes nothing, and the
   next document asks again.
 - **`NEXT_PUBLIC_SERVER_SESSION=false`** at build, the rollback of a deploy, stops the sync whole: no status, no mint, and so no removal
-  of somebody else's cookie while a user is signed in. The removals at the sign-out and of a document that opens signed out stay.
+  of somebody else's cookie while a user is signed in. The removals at the sign-out and of a document that opens signed out stay. The Panoramica goes back to waiting for Auth.
 
 ## Per-page blind spots
 
 - **The session cookie** (2026-12-30):
   - **The emulators do not check its signature nor the service account's permissions**: only a deploy shows
-    that Google signs it. A mint refused for a missing permission answers the same 401 as an expired token: the cause is in the
+    that Google signs it (seen in production on 2026-12-30, on the demo account). A mint refused for a missing permission answers the same 401 as an expired token: the cause is in the
     function's log, `[session] mint refused`. **They always run the revocation lookup** (`checkRevoked || isEmulator` in firebase-admin): in
     production a page (`readServerSession` with no option, on purpose: no round trip at a render) and `requireFirebaseAuth` do not, so a
     disabled user is refused here and still read there until the cookie or the token expires, or the status `GET` removes the cookie.

@@ -35,6 +35,11 @@ export interface PerfBudget {
    * means one copy, shared by every page that draws a chart. Written by hand, never by `--write`.
    */
   libraryCopies?: Record<string, number>;
+  /**
+   * The routes rendered at every request, with no HTML on disk: `scripts/perfBudget.mts` asks a running server for
+   * theirs (`--serve-url`). Written by hand, never by `--write`.
+   */
+  served?: string[];
 }
 
 /** What the script measured on disk, in the same units as the budget. */
@@ -221,8 +226,9 @@ export function tightenBudget(measured: MeasuredBuild, budget: PerfBudget | null
     routes,
     sharedGzKB: shared.initialJsGzKB,
     ...(shared.raisedBy ? { sharedRaisedBy: shared.raisedBy } : {}),
-    // The copies are a rule, not a measure: `--write` carries them over untouched.
+    // The copies and the served routes are rules, not measures: `--write` carries them over untouched.
     ...(budget?.libraryCopies ? { libraryCopies: budget.libraryCopies } : {}),
+    ...(budget?.served ? { served: budget.served } : {}),
   };
 }
 
@@ -238,7 +244,7 @@ export function describeViolation(v: BudgetViolation): string {
     case 'no-ceiling':
       return `${v.key}: ${v.measuredKB} KB gz e nessun tetto in perf/budget.json`;
     case 'not-in-build':
-      return `${v.key}: ha un tetto (${v.ceilingKB} KB) ma la build non ha la sua pagina`;
+      return `${v.key}: ha un tetto (${v.ceilingKB} KB) ma la sua pagina non è stata misurata (tolta dalla build, o servita e senza --serve-url)`;
     case 'library-copies':
       return `${v.key}: in ${v.copies} chunk, il massimo è ${v.maxCopies} — una pagina lo importa senza passare dal suo modulo unico`;
     case 'library-not-found':
@@ -247,7 +253,7 @@ export function describeViolation(v: BudgetViolation): string {
 }
 
 /**
- * The initial chunks of a prerendered page: every `<script src="/_next/static/chunks/…">`, in
+ * The initial chunks of a page's HTML, prerendered or served: every `<script src="/_next/static/chunks/…">`, in
  * document order, once each. Chunks the page loads LATER (a `next/dynamic`, a lazy icon) are not
  * here by construction — which is what «initial» means.
  */
@@ -257,6 +263,16 @@ export function extractInitialChunks(html: string): string[] {
     chunks.add(match[1]);
   }
   return [...chunks];
+}
+
+/**
+ * The chunks EVERY dashboard page loads, prerendered or served: the login and the landing load a different shell,
+ * so they would shrink the intersection to the framework alone.
+ */
+export function sharedChunksOf(pages: readonly { route: string; chunks: string[] }[]): string[] {
+  const dashboard = pages.filter((page) => page.route.startsWith('/dashboard'));
+  if (dashboard.length === 0) return [];
+  return dashboard[0].chunks.filter((chunk) => dashboard.every((page) => page.chunks.includes(chunk)));
 }
 
 /**
