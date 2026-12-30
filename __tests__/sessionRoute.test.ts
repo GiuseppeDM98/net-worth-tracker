@@ -80,7 +80,7 @@ describe('every other route', () => {
       /\bcookies\b|verifySessionCookie|next\/headers|import\(['"]@\/lib\/server\/session|\.get\(\s*['"`]cookie/i.test(readFileSync(path.join(root, file), 'utf8')));
 
     expect(routes.length).toBeGreaterThan(40);
-    expect(readingACookie).toEqual(['app/api/auth/session/route.ts', 'lib/server/session.ts']);
+    expect(readingACookie).toEqual(['app/api/auth/session/route.ts', 'lib/server/panoramicaSeed.ts', 'lib/server/session.ts']);
   });
 });
 

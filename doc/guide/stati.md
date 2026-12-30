@@ -39,7 +39,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   reason (Patrimonio's trades: the tile says it is reading them); the verdict is the same node in both stages
   and nothing in it moves (what arrives with the tiles keeps its room, `invisible`); a control live in the first stage is
   not taken back in the second. Worth it only with a measure (doc/guide/velocita.md). The first stage of Storico and Analisi is the server's summary,
-  used only while their reads load (2026-12-29, doc/guide/storico.md and cashflow-analisi.md § The summary stage).
+  used only while their reads load (2026-12-29, doc/guide/storico.md and cashflow-analisi.md § The summary stage); the
+  Panoramica's is in the HTML, before Auth (2026-12-30, panoramica.md § The figures in the HTML).
 - **A wait that holds only the NEXT step is said on its control, not by a skeleton** (2026-12-27): Compravendita opens
   without the expenses and «Avanti» on the house screen reads «Leggo i movimenti…», disabled, with its sentence in the
   status line; a screen that cannot be drawn without them keeps the path's skeleton (doc/guide/compravendita.md).
@@ -69,7 +70,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `isError`, which the three FIRE tabs route to their `ErrorNotice`. When wiring a new surface, check the service too: an
   `isError` branch above a service that never rejects is decoration.
 - **The auth wait is a skeleton too, and it is in the HTML** (2026-09-28). `ProtectedRoute` renders its
-  `fallback` — the dashboard layout passes `<PageContainer><TileGridSkeleton label="Verifica dell'accesso" /></PageContainer>`
+  `fallback` — the dashboard layout passes `<AuthWaitFallback />`, a header's silhouette over `TileGridSkeleton label="Verifica dell'accesso"`
   — while `useAuth().loading` and through the redirect to `/login`; on the server `loading` is always true, so
   that skeleton is what every prerendered dashboard route carries. The spinner it replaced (`border-gray-300
   border-t-blue-600`, the last hardcoded chrome) is gone. `TileGridSkeleton` takes a `label` so a screen reader hears
@@ -178,7 +179,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   reads the same hooks itself (Previdenza, FIRE: the same cache entries, no second read).
 - **The skeleton is for a FIRST read only.** During the restore every query is `pending` and not fetching —
   `isLoading` false, `data` undefined — and a page mounted then would print «nothing recorded» about a set it is
-  about to receive: `ProtectedRoute` keeps the auth fallback («Verifica dell'accesso») until `useIsRestoring()` is
+  about to receive: `ProtectedRoute` keeps the auth fallback («Verifica dell'accesso»), and the Panoramica's `PanoramicaGate` its page behind the same wait or the server's figures, until `useIsRestoring()` is
   false as well, so no page ever sees that frame. With a restored figure the page skips its own skeleton and opens
   on the header's sentence; `e2e/freshness.spec.ts` pins the three facts on Cashflow (no page skeleton on the reload,
   the node HAD the sentence, the node is empty once the fresh read landed).

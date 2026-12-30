@@ -15,7 +15,7 @@
  * — the allowlist, the version, the retention; lib/query/queryPersister.ts — the store). Only the
  * keys of the allowlist, only successful reads, never the demo account's. The restore is
  * asynchronous: `PersistQueryClientProvider` holds every query idle (`isRestoring`) until it is
- * done, a few milliseconds after the shell (`ProtectedRoute` holds the pages until then). At
+ * done, a few milliseconds after the shell (`ProtectedRoute`, and the Panoramica's own `PanoramicaGate`, hold the pages until then). At
  * sign-out the cache is forgotten, in memory and on disk (`SignOutCacheGuard`).
  * `NEXT_PUBLIC_PERSIST_QUERIES=false` mounts the plain provider instead — the rollback of a deploy.
  *
@@ -56,7 +56,7 @@ const PERSISTENCE_ENABLED = isQueryPersistenceEnabled();
  * cleared under mounted hooks is rebuilt and refetched by them at once — with the outgoing
  * session — and written to disk again a second later (measured: five keys of the signed-out owner
  * back in IndexedDB, 2026-09-29). Here the user is already `null` in the commit that unmounted
- * the pages behind `ProtectedRoute` (children's cleanups run before a parent's effect), so no
+ * the pages behind `ProtectedRoute` and `PanoramicaGate` (children's cleanups run before a parent's effect), so no
  * observer is left to refetch. It also covers a session that ends without the «Esci» button.
  *
  * A switch from one account straight to another, with no `null` in between, is NOT covered: no

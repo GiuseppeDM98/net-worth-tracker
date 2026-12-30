@@ -43,6 +43,12 @@ const nextConfig: NextConfig = {
   // and in silence, and `npm run lint` does not see most of the causes:
   // __tests__/reactCompilerCoverage.test.ts is the map (AGENTS.md § React Compiler and the hooks rules).
   reactCompiler: true,
+  experimental: {
+    // Without a network a page prefetched in the last five minutes opens at once, the Panoramica on the browser's copy; the click on
+    // any other waits for the network instead of leaving the app for the browser's error page. Rollback is this line; what it
+    // costs: doc/guide/panoramica.md § Per-page blind spots.
+    useOffline: true,
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

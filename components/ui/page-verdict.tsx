@@ -48,7 +48,15 @@ interface PageVerdictProps {
    * that cuts on a phone only from `tablet:` (`restOnPhoneOnly`), every page at 1440.
    */
   restCollapse?: TileCollapse;
+  /**
+   * The verdict is cut as `restCollapse` cuts it while closed, before anything can open it (the Panoramica's stage, rendered on
+   * the server): «Il perché» is words in the button's own box, so the page's button takes its place and nothing moves.
+   */
+  restHeld?: boolean;
 }
+
+/** The trigger's box, the same whether it opens (the page) or cannot yet (`restHeld`). */
+const REST_TRIGGER_CLASS = 'flex min-h-11 w-full items-center justify-between gap-3 text-left text-[13px] font-medium text-foreground desktop:hidden';
 
 /**
  * The headline of a redesigned page (DESIGN.md → §5 Page Verdict): the verdict in one sentence,
@@ -84,11 +92,20 @@ const SENTENCE_CLASS = 'text-[14px] leading-[1.6] text-muted-foreground desktop:
  * `pending` keeps the tree's shape: the `section`, then the headline's place, then the axis slot,
  * then the body — the axis is child number two in every state, so React keeps its element.
  */
-export function PageVerdict({ verdict, ariaLabel, axis, strip, scope, restCollapse, pending }: PageVerdictProps) {
+export function PageVerdict({ verdict, ariaLabel, axis, strip, scope, restCollapse, restHeld = false, pending }: PageVerdictProps) {
   const headline = verdict.headline.endsWith('.') ? verdict.headline.slice(0, -1) : verdict.headline;
-  const split = restCollapse ? splitVerdict(verdict) : null;
+  const split = restCollapse || restHeld ? splitVerdict(verdict) : null;
   const restOpen = restCollapse?.open ?? false;
   const hasRest = split !== null && split.rest.length > 0;
+  const restTrigger = (
+    <>
+      <span>Il perché{split?.restLabel ? ` · ${split.restLabel}` : ''}</span>
+      <ChevronDown
+        className={cn('h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-spring', restOpen && 'rotate-180')}
+        aria-hidden="true"
+      />
+    </>
+  );
 
   if (pending) {
     return (
@@ -148,20 +165,17 @@ export function PageVerdict({ verdict, ariaLabel, axis, strip, scope, restCollap
                 aria-expanded={restOpen}
                 aria-controls={sectionPanelId(restCollapse.id)}
                 onClick={() => restCollapse.onOpenChange(!restOpen)}
-                className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[13px] font-medium text-foreground active:bg-muted desktop:hidden"
+                className={cn(REST_TRIGGER_CLASS, 'active:bg-muted')}
               >
-                <span>Il perché{split.restLabel ? ` · ${split.restLabel}` : ''}</span>
-                <ChevronDown
-                  className={cn('h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-spring', restOpen && 'rotate-180')}
-                  aria-hidden="true"
-                />
+                {restTrigger}
               </button>
             )}
-            {hasRest && restCollapse && (
+            {hasRest && !restCollapse && <div className={REST_TRIGGER_CLASS}>{restTrigger}</div>}
+            {hasRest && (
               // Inline at 1440 (the paragraph of today); a block under the button on a phone, and
               // hidden there while closed — the text is in the DOM at every width.
               <span
-                id={sectionPanelId(restCollapse.id)}
+                id={restCollapse ? sectionPanelId(restCollapse.id) : undefined}
                 data-state={restOpen ? 'open' : 'closed'}
                 className={restOpen ? 'max-desktop:mt-1 max-desktop:block' : 'max-desktop:hidden'}
               >

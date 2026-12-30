@@ -14,6 +14,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { refuseServerFigures } from './persistedCache';
 
 type Json = Record<string, unknown>;
 
@@ -74,6 +75,7 @@ const PRIMI_PASSI_FLAGS = ['assetDocCount', 'instrumentDocCount', 'instrumentHel
  * older summary or a restored cache serves it.
  */
 export async function patchOverview(page: Page, overrides: Json = {}, { dropFlags = false }: { dropFlags?: boolean } = {}): Promise<void> {
+  await refuseServerFigures(page);
   await page.route('**/api/dashboard/overview*', async (route) => {
     let response;
     try {

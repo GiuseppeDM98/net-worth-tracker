@@ -42,7 +42,7 @@ interface OverviewAnimatedCurrencyProps {
  *
  * COUNT-UP ISOLATION:
  * Keeping useCountUp here — not in the page component — means each rAF tick
- * causes a re-render of only this tiny leaf, not the entire DashboardPage subtree.
+ * causes a re-render of only this tiny leaf, not the entire PanoramicaPage subtree.
  * The chart section and secondary cards remain completely stable during animation.
  *
  * HOOK RULE COMPLIANCE:

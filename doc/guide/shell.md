@@ -16,7 +16,7 @@ rules below name.
 - **Page frame**: `components/layout/{PageHeader,PageTabs,PageTabBar,PageContainer}.tsx` (`PageHeaderSkeleton`,
   `pageTabPanelId`), `components/ProtectedRoute.tsx`, `contexts/AuthContext.tsx`, `lib/hooks/useMediaQuery.ts`,
   `components/ui/{tile,tile-grid-skeleton,skeleton,page-verdict}.tsx` (`TILE_EYEBROW_CLASS`); the «Crea snapshot»
-  action in `app/dashboard/page.tsx`
+  action in `components/dashboard/overview/PanoramicaPage.tsx`
 - **The installed app**: `app/manifest.ts`, `scripts/buildAppIcons.mts` (`npm run icons:build`), `public/icons/`,
   `__tests__/appManifest.test.ts`
 - **Specs**: `e2e/shell.boot.spec.ts`, `e2e/shell.boot.mobile.spec.ts`, their helper `e2e/shellBoot.ts`;
@@ -27,13 +27,16 @@ rules below name.
   skip link, `AppSidebar`, `<main>` and `BottomNavigation` OUTSIDE `ProtectedRoute`, which wraps only `{children}`
   inside `<main>` with the compact header's silhouette (`PageHeaderSkeleton`, no `h1`) and the generic
   `TileGridSkeleton` (labelled «Verifica dell'accesso») as its `fallback`, kept on screen through the redirect to
-  `/login`; `main h1` therefore still means «the page has mounted». So every shell component runs on the server and
+  `/login`; `main h1` therefore still means «the page has mounted», except on the Panoramica when its HTML carries the figures (below). So every shell component runs on the server and
   hydrates: nothing in it reads `window`/`document` during render, `AppSidebar` and `SecondaryMenuDrawer` accept
   `user` null (the profile is two `Skeleton` lines on a 44px button, no layout shift when the name lands), the demo
   banner appears WITH the user, and `AuthContext` sets `user` and `loading` in the same commit with nothing awaited in
   front (the Firestore `displayName` fallback lands afterwards, doc/guide/accesso-registrazione.md).
   `npm run perf:budget`'s «testo» column reads that HTML: a dashboard route back at 0 has put the shell behind the
   gate again.
+- **One route gates itself: the Panoramica** (2026-12-30, `isSeededRoute`, `lib/utils/seededRoutes.ts`; panoramica.md § The figures in the
+  HTML). For it `ProtectedRoute` takes `passThrough`: the children render in every state of Auth, the redirect to `/login` stays. And
+  `template.tsx` does not fade the first page of its document: from `opacity: 0` the figures would wait for the hydration.
 - **`useMediaQuery` is SSR-safe — `false` on the server and during hydration, the real value right after**
   (`useSyncExternalStore`, 2026-09-28). The shell's FIRST frame is therefore decided by CSS — the fixed sidebar is
   `hidden desktop:block`, the bottom nav `desktop:hidden`, the mobile Sheet mounts only when opened — never by that
@@ -86,7 +89,7 @@ rules below name.
   button in the rail (the collapse toggle) needs its own `group-data-[state=collapsed]:size-11`.
 - **`PageHeader` mounts its `actions` — and its `h1` — TWICE** (desktop row, phone navbar): a `ref` on an action lands
   on whichever copy mounted last and `querySelector` finds the HIDDEN one first (width 0, 2026-09-18). Take the pressed
-  node from `event.currentTarget` (`app/dashboard/page.tsx`, «Crea snapshot»); measure the copy with `offsetWidth > 0`;
+  node from `event.currentTarget` (`PanoramicaPage.tsx`, «Crea snapshot»); measure the copy with `offsetWidth > 0`;
   in a spec `main h1` is a strict-mode violation until it is `.filter({ visible: true })` (2026-09-28, `e2e/shellBoot.ts`).
 - **`PageContainer`** is the 1920px root of a tile page (its only width since 2026-09-06); the loading state must use
   the same width or the page jumps when data lands (the Panoramica's skeleton was 1600 while the page was 1920). The
@@ -97,7 +100,7 @@ rules below name.
   boundary. **A PAGE under `ProtectedRoute` needs no boundary** (verified 2026-10-08, Impostazioni reads
   `useSearchParams` at its root, Cashflow in `CashflowPageClient` (2026-11-11), under the same `ProtectedRoute`, and `/dashboard/settings` is in the prerender manifest): on the server `loading` is
   always true, so `ProtectedRoute` renders only its fallback and the page function never runs at prerender — the rule
-  above is for what sits OUTSIDE it.
+  above is for what sits OUTSIDE it. The Panoramica is the one exception: the server renders its first frame at every request, with the figures for a browser it recognises, and the page itself still mounts only after Auth.
 - **The `PageTabBar` pill's tabs are 44×44 since 2026-10-10** (`min-h-11 min-w-11 justify-center`, DESIGN.md →
   Segmented Pill Control; they measured 38×32 on touch until then): the pill grew from ~40 to 52px, so every tabbed surface
   of the first-screen budget moved ~12px (`perf/mobile-budget.json`, `raisedBy: "2026-10-10: pill a 44 px"`). `layout="size"`

@@ -113,7 +113,7 @@ function makeOverview(overrides: Partial<DashboardOverviewPayload> = {}): Dashbo
   };
 }
 
-/** The verdict's input the way `app/dashboard/page.tsx` builds it from the payload. */
+/** The verdict's input the way `lib/utils/overviewFirstScreen.ts` builds it from the payload. */
 function verdictInput(overview: DashboardOverviewPayload, month = 10): OverviewVerdictInput {
   const cashflow = resolveLivedCashflow(overview.expenseStats);
   return {
@@ -145,7 +145,7 @@ describe('selectOverviewStrip', () => {
     expect(validateStrip(strip, [...ROW_IDS, OVERVIEW_PATRIMONIO_ID, VERDICT_REST_SECTION])).toEqual([]);
     // Without «Il perché» (a sentence with nothing past its lead) the first cell's target is one the
     // controller does not know — `validateStrip` says so, and the PAGE answers it: `handleStripOpen`
-    // puts the focus on the verdict's box instead (app/dashboard/page.tsx). Written in the retirement
+    // puts the focus on the verdict's box instead (components/dashboard/overview/PanoramicaPage.tsx). Written in the retirement
     // of 2026-10-11, where this line was a copy of the one above.
     expect(validateStrip(strip, [...ROW_IDS, OVERVIEW_PATRIMONIO_ID])).toEqual([`«Questo mese» opens an unknown section «${VERDICT_REST_SECTION}»`]);
   });

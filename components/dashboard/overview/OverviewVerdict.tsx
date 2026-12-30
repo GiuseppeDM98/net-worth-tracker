@@ -15,15 +15,17 @@ interface OverviewVerdictProps {
   strip?: ReactNode;
   /** The verdict's «Il perché», the visit's state in the page's controller; absent at 1440. */
   restCollapse?: TileCollapse;
+  /** The stage's: cut as while closed, with nothing to open yet (`PageVerdict`). */
+  restHeld?: boolean;
 }
 
 /** The Panoramica's verdict — `PageVerdict` (components/ui) named after its question. */
-export function OverviewVerdict({ verdict, strip, restCollapse }: OverviewVerdictProps) {
+export function OverviewVerdict({ verdict, strip, restCollapse, restHeld }: OverviewVerdictProps) {
   return (
     // `tabIndex={-1}`: a script can focus it, the Tab order cannot reach it; the ring is the
     // content's, not a box around a paragraph.
     <div id={OVERVIEW_VERDICT_ID} tabIndex={-1} className="focus:outline-none">
-      <PageVerdict verdict={verdict} ariaLabel="Verdetto del mese" strip={strip} restCollapse={restCollapse} />
+      <PageVerdict verdict={verdict} ariaLabel="Verdetto del mese" strip={strip} restCollapse={restCollapse} restHeld={restHeld} />
     </div>
   );
 }

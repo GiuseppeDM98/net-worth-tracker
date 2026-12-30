@@ -19,8 +19,8 @@ import {
   expectThemeOnFirstFrame,
 } from './shellBoot';
 
-test('la risposta HTML di /dashboard porta la shell, bottom nav compresa', async ({ request }) => {
-  await expectShellInHtml(request);
+test('la risposta HTML di /dashboard porta la shell, bottom nav compresa', async () => {
+  await expectShellInHtml();
 });
 
 test('la shell idrata a 390 senza avvisi in console', async ({ page }) => {

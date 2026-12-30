@@ -1,6 +1,6 @@
 /**
  * Tests for lib/utils/sparklinePeriod.ts — the pure slicer behind the hero
- * sparkline's period pill (PeriodSelector, wired into app/dashboard/page.tsx).
+ * sparkline's period pill (PeriodSelector, wired into components/dashboard/overview/PanoramicaPage.tsx).
  */
 
 import { describe, it, expect } from 'vitest';

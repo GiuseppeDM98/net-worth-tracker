@@ -64,17 +64,29 @@ export async function requireFirebaseAuth(request: NextRequest): Promise<Decoded
 }
 
 /**
- * Enforce that the authenticated user may act on `ownerUserId`'s account —
- * either because they ARE the owner, or because the owner granted them
- * delegated access (shared account).
- *
- * This is the delegation-aware auth check for any route whose data is scoped
- * to a data-owner rather than the caller. Membership is read from
- * `account-access/{ownerUserId}.memberUids`.
- *
- * Performance: the self case (caller === owner) returns immediately WITHOUT a
- * Firestore read, so the common path costs nothing; the read happens only when
- * a delegate is acting on someone else's account.
+ * Whether `uid` may act on `ownerUserId`'s account: they ARE the owner, or the owner granted them delegated
+ * access (shared account). Membership is read from `account-access/{ownerUserId}.memberUids`; the owner's own case
+ * answers WITHOUT a Firestore read, so the common path costs nothing. The one test for the API routes
+ * (`assertCanAccessAccount`) and for the page rendered with the account's figures (lib/server/panoramicaSeed.ts).
+ */
+export async function canAccessAccount(uid: string, ownerUserId: string): Promise<boolean> {
+  if (uid === ownerUserId) return true;
+
+  const accessSnap = await adminDb
+    .collection(ACCOUNT_ACCESS_COLLECTION)
+    .doc(ownerUserId)
+    .get();
+
+  const memberUids: unknown = accessSnap.exists
+    ? accessSnap.data()?.memberUids
+    : undefined;
+
+  return Array.isArray(memberUids) && memberUids.includes(uid);
+}
+
+/**
+ * Enforce `canAccessAccount` for the caller: the delegation-aware auth check for any route whose data is scoped
+ * to a data-owner rather than the caller.
  *
  * @throws ApiAuthError(400) if ownerUserId is missing
  * @throws ApiAuthError(403) if the caller is neither the owner nor a member
@@ -87,24 +99,7 @@ export async function assertCanAccessAccount(
     throw new ApiAuthError(400, 'User ID is required');
   }
 
-  // Owner acting on their own account: no membership lookup needed.
-  if (decodedToken.uid === ownerUserId) {
-    return;
-  }
-
-  const accessSnap = await adminDb
-    .collection(ACCOUNT_ACCESS_COLLECTION)
-    .doc(ownerUserId)
-    .get();
-
-  const memberUids: unknown = accessSnap.exists
-    ? accessSnap.data()?.memberUids
-    : undefined;
-
-  const isMember =
-    Array.isArray(memberUids) && memberUids.includes(decodedToken.uid);
-
-  if (!isMember) {
+  if (!(await canAccessAccount(decodedToken.uid, ownerUserId))) {
     throw new ApiAuthError(
       403,
       'Authenticated user does not have access to requested account'

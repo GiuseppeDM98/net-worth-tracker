@@ -58,6 +58,7 @@ const CONTRACT_EXEMPT: Record<string, string> = {
 
 /** A file that draws a strip on a verdict composed elsewhere: the function it calls, its module and the test that asserts the contract. */
 const COMPOSED_BY: Record<string, { call: string; module: string; test: string }> = {
+  'components/dashboard/overview/PanoramicaPage.tsx': { call: 'composeOverviewFirstScreen(', module: 'lib/utils/overviewFirstScreen.ts', test: 'overviewFirstScreen.test.ts' },
   'components/cashflow/AnalisiTab.tsx': { call: 'composeAnalisiFirstScreen(', module: 'lib/utils/analisiFirstScreen.ts', test: 'analisiFirstScreen.test.ts' },
 };
 

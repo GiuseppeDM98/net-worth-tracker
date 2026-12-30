@@ -106,7 +106,8 @@ export function PageHeader({ title, label, description, actions, freshness, embl
  * words are the page's and arrive with it. Measured on 2026-09-28 before it existed: when the page
  * mounted, the tile grid moved down 56px at 1440 and 65px at 390. It carries no `page-header`
  * view-transition name (that belongs to the header replacing it) and no heading: `main h1` still
- * means «the page has mounted» (`e2e/shellBoot.ts`, `scripts/perfBenchmark.mjs`).
+ * means «the page has mounted» (`e2e/shellBoot.ts`, `scripts/perfBenchmark.mjs`) — except on the Panoramica with the server's
+ * figures in its HTML, whose stage draws the real header before Auth: there the page is in when the skeleton is gone.
  */
 export function PageHeaderSkeleton() {
   return (

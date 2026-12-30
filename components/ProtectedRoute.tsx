@@ -12,6 +12,9 @@
  *    the verdict and the navigation shows the same skeleton, not an empty `main`.
  * 3. Authenticated — render the page.
  *
+ * A route that gates itself (`passThrough`: the Panoramica, whose HTML carries the figures of a session the server
+ * recognised) renders its page in every state; the redirect stays here for it too.
+ *
  * Race condition prevention: the redirect checks `!loading && !user` (never before Auth has
  * answered) and runs in `useEffect`, not during render.
  */
@@ -26,9 +29,11 @@ interface ProtectedRouteProps {
   children: ReactNode;
   /** What stands in for the page while Auth resolves (and during the redirect to /login). */
   fallback?: ReactNode;
+  /** The page gates itself: it is rendered whatever Auth says (lib/utils/seededRoutes.ts). */
+  passThrough?: boolean;
 }
 
-export function ProtectedRoute({ children, fallback = null }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, fallback = null, passThrough = false }: ProtectedRouteProps) {
   const { user, loading } = useAuth();
   // The persisted query cache is still being read from IndexedDB (a few ms after the
   // shell): a page mounted before it lands would see every query `pending` and NOT fetching — so
@@ -44,7 +49,7 @@ export function ProtectedRoute({ children, fallback = null }: ProtectedRouteProp
     }
   }, [user, loading, router]);
 
-  if (loading || isRestoring || !user) {
+  if (!passThrough && (loading || isRestoring || !user)) {
     return <>{fallback}</>;
   }
 

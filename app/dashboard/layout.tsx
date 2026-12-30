@@ -1,25 +1,26 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { ChartColorsProvider } from '@/contexts/ChartColorsContext';
 import { CostumeScope } from '@/contexts/CostumeScopeContext';
 import { AppSidebar } from '@/components/layout/Sidebar';
 import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { TabletRail } from '@/components/layout/TabletRail';
-import { PageContainer } from '@/components/layout/PageContainer';
-import { PageHeaderSkeleton } from '@/components/layout/PageHeader';
+import { AuthWaitFallback } from '@/components/layout/AuthWaitFallback';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { FlaskConical } from 'lucide-react';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { isSeededRoute } from '@/lib/utils/seededRoutes';
 import { cn } from '@/lib/utils';
 
 /**
  * The dashboard shell — in the prerendered HTML and on screen BEFORE Firebase Auth resolves
  * (since 2026-09-28): the skip link, the sidebar (its profile in a wait state until the user is known),
  * `<main>` with the generic tile-grid skeleton, the bottom nav. Only the PAGE waits for the user:
- * `ProtectedRoute` sits inside `<main>`. Nothing here may read `window` during render — the first
+ * `ProtectedRoute` sits inside `<main>`, and lets through the one route that waits by itself, the
+ * Panoramica (lib/utils/seededRoutes.ts). Nothing here may read `window` during render — the first
  * frame on a phone is decided by CSS (`hidden desktop:block`), and `useMediaQuery` answers the
  * server's `false` until hydration is done. No `MotionConfig` here: the root `MotionProvider` is
  * the one. `ChartColorsProvider` reads the theme's chart palette once per theme, while the shell
@@ -32,6 +33,7 @@ export default function DashboardLayout({
 }) {
   // `useAuth().user` is null until Auth answers, so the banner appears with the user, never before.
   const isDemo = useDemoMode();
+  const pathname = usePathname();
 
   return (
     <ChartColorsProvider>
@@ -95,19 +97,7 @@ export default function DashboardLayout({
             className="flex-1 overflow-y-auto bg-background p-4 focus:outline-none desktop:p-5 max-desktop:portrait:[padding-bottom:calc(env(safe-area-inset-bottom,0px)+88px)] max-desktop:landscape:pb-6"
             style={{ viewTransitionName: 'page-main' }}
           >
-            {/* The auth wait: the compact header's silhouette and the generic skeleton at the
-                page's own width (1920), so the page — its header, its own cells on the same
-                primitive — replaces it without moving the grid. The skeleton's label names THIS
-                wait; it is also the benchmark's auth marker (scripts/perfBenchmark.mjs). The
-                header's words are the page's and arrive with it. */}
-            <ProtectedRoute
-              fallback={
-                <PageContainer>
-                  <PageHeaderSkeleton />
-                  <TileGridSkeleton label="Verifica dell'accesso" />
-                </PageContainer>
-              }
-            >
+            <ProtectedRoute fallback={<AuthWaitFallback />} passThrough={isSeededRoute(pathname)}>
               {children}
             </ProtectedRoute>
           </main>

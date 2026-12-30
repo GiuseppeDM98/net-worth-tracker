@@ -15,22 +15,16 @@ import { useCreateSnapshot } from '@/lib/hooks/useCreateSnapshot';
 import { DASHBOARD_OVERVIEW_STALE_TIME_MS, useDashboardOverview } from '@/lib/hooks/useDashboardOverview';
 import { useFreshness } from '@/lib/hooks/useFreshness';
 import { SavingsRateBadge } from '@/components/ui/SavingsRateBadge';
-import { getItalyDate, getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { overviewDay, overviewMonthWords } from '@/lib/utils/overviewDay';
 import { useRestoredCopyReread } from '@/components/ui/row-actions-hold';
-import { getGreeting } from '@/lib/utils/getGreeting';
 import { SparklinePeriod } from '@/components/dashboard/PeriodSelector';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
 import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
-import {
-  buildOverviewVerdict,
-  describeScheduledCaption,
-  rankingFromOverview,
-  resolveLivedCashflow,
-  type OverviewVerdictInput,
-} from '@/lib/utils/overviewNarrative';
+import { composeOverviewFirstScreen, composeOverviewHeader } from '@/lib/utils/overviewFirstScreen';
+import { describeScheduledCaption, rankingFromOverview } from '@/lib/utils/overviewNarrative';
 import {
   describeOverviewAsides,
   describeOverviewClosedAnswers,
@@ -39,13 +33,11 @@ import {
   monthSavingsRate,
   OVERVIEW_PATRIMONIO_ID,
   OVERVIEW_SECTION_IDS,
-  selectOverviewStrip,
   selectResourceBar,
   verdictNamesMarket,
 } from '@/lib/utils/overviewSummary';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
-import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { describeCategoryShare, describeNoIncomeCategory } from '@/lib/utils/cashflowNarrative';
@@ -54,6 +46,7 @@ import { PRIMI_PASSI_EYEBROW, PRIMI_PASSI_HIDE_FAILED } from '@/lib/utils/primiP
 import { usePrimiPassiTile } from '@/lib/hooks/usePrimiPassiTile';
 import { resolveCenteredModalOrigin } from '@/lib/utils/modalOrigin';
 import type { DashboardOverviewCategoryAmount } from '@/types/dashboardOverview';
+import type { PanoramicaSeed } from '@/lib/utils/panoramicaSeed';
 import { cn } from '@/lib/utils';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -87,6 +80,7 @@ import {
   COMPACT_GRID_WRAPPER_CLASS,
   INDEX_CLASS,
   LEAD_CELL_CLASS,
+  PLACEHOLDER_INDEX_CLASS,
   REST_CELL_CLASS,
   STAGE_CLASS,
   STAGE_WRAPPER_CLASS,
@@ -122,6 +116,9 @@ import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarr
  *
  * Data still flows through the single overview payload (`useDashboardOverview`); the verdict
  * and every reading are derived from it, nothing is fetched separately.
+ *
+ * This component runs in the browser alone, once Auth has a user (`PanoramicaGate`): the tiles need the viewport,
+ * the theme's colours and the SDK. What the server renders is `PanoramicaSeedStage`, at the end of this file.
  */
 
 /**
@@ -129,13 +126,6 @@ import { describeReadFailure, resolveSurfaceState } from '@/lib/utils/statesNarr
  * needs none of its SDK to open (__tests__/firestoreOffTheRoot.test.ts).
  */
 const loadHallOfFame = () => import('@/lib/services/hallOfFameService');
-
-const ITALIAN_LONG_DATE = new Intl.DateTimeFormat('it-IT', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
 
 /** Grid cell wrapper: the tile stretches to the row height so `mt-auto` footers align. */
 const CELL_CLASS = TILE_CELL_CLASS;
@@ -208,7 +198,14 @@ function resolveSnapshotDialogOrigin(reducedMotion: boolean | null, trigger: HTM
   return reducedMotion ? undefined : resolveCenteredModalOrigin(trigger.getBoundingClientRect());
 }
 
-export default function DashboardPage() {
+interface PanoramicaPageProps {
+  /** The page takes the place of the stage the server rendered: the verdict is already on screen and does not enter again. */
+  fromStage?: boolean;
+  /** The server's clock at that render, for the page to compose its first screen on the same instant. */
+  openedAt?: number;
+}
+
+export function PanoramicaPage({ fromStage = false, openedAt }: PanoramicaPageProps) {
   const { user } = useAuth();
   const { ownerId } = useActiveAccount();
   const isDemo = useDemoMode();
@@ -226,16 +223,6 @@ export default function DashboardPage() {
     },
     [router],
   );
-
-  // ─── Header: greeting + today's date, both in Italian wall-clock time ─────────
-  const header = useMemo(() => {
-    const now = getItalyDate(new Date());
-    const result = getGreeting(now.getHours());
-    const firstName = user?.displayName?.split(' ')[0];
-    const title =
-      firstName && firstName.length <= 20 ? `${result.greeting} ${firstName}` : result.greeting;
-    return { title, date: ITALIAN_LONG_DATE.format(now) };
-  }, [user?.displayName]);
 
   const overviewQuery = useDashboardOverview(ownerId);
   const { data: overview, isLoading: loadingOverview, isError: overviewError, refetch: refetchOverview } = overviewQuery;
@@ -271,10 +258,20 @@ export default function DashboardPage() {
 
   // ─── Derived metrics ──────────────────────────────────────────────────────────
   const totalValue = overview?.metrics.totalValue ?? 0;
-  // The day of the FIGURES: today, or the day of a restored payload while it is reread.
+  // The first screen — header, verdict, strip — is composed by the module the server's stage calls too, on the
+  // instant the page opened. A payload that lands later is read on the clock of then, or a tab left open across a
+  // month's end would name the new month as if it were not this one.
   const overviewUpdatedAt = overview?.freshness.updatedAt;
-  const today = useMemo(() => overviewDay(overviewUpdatedAt, new Date()), [overviewUpdatedAt]);
-  const monthWords = useMemo(() => overviewMonthWords(overviewUpdatedAt, new Date()), [overviewUpdatedAt]);
+  const [opening] = useState(() => ({ at: new Date(openedAt ?? Date.now()), updatedAt: overviewUpdatedAt }));
+  const composedAt = useMemo(() => (overviewUpdatedAt === opening.updatedAt ? opening.at : new Date()), [overviewUpdatedAt, opening]);
+  const first = useMemo(
+    () => (overview ? composeOverviewFirstScreen(overview, composedAt, user?.displayName) : null),
+    [overview, composedAt, user?.displayName],
+  );
+  const header = first ? first.header : composeOverviewHeader(composedAt, user?.displayName);
+  // The day of the FIGURES: today, or the day of a restored payload while it is reread.
+  const today = first ? first.today : overviewDay(undefined, composedAt);
+  const monthWords = first ? first.monthWords : overviewMonthWords(undefined, composedAt);
 
   // The Cashflow tile's two ratios, on the WHOLE month (lib/utils/overviewSummary.ts); the
   // verdict and the strip judge the days lived instead (`resolveLivedCashflow`).
@@ -339,28 +336,6 @@ export default function DashboardPage() {
     () => (overview?.topMovers ?? []).map((m) => ({ key: m.assetClass, label: m.label, delta: m.delta })),
     [overview],
   );
-
-  const verdictInput = useMemo<OverviewVerdictInput | null>(() => {
-    if (!overview) return null;
-    // The verdict judges the cashflow already happened; the Cashflow tile keeps the whole month.
-    const cashflow = resolveLivedCashflow(overview.expenseStats);
-    return {
-      month: today.month,
-      totalValue,
-      monthlyVariation: overview.variations.monthly,
-      yearlyVariation: overview.variations.yearly,
-      yearWords: monthWords.inYear,
-      isNewATH: overview.ath?.isNewATH ?? false,
-      savingsRate: cashflow ? cashflow.savingsRate : savingsRate,
-      cashflow,
-      marketEffect: overview.marketEffect ?? null,
-      monthFlows: overview.monthFlows ?? null,
-      topMover: overview.topMovers?.[0] ?? null,
-      sales: overview.monthSales ?? null,
-      nothingRecorded: primiPassi?.nothingRecorded ?? false,
-    };
-  }, [overview, today.month, monthWords, totalValue, savingsRate, primiPassi]);
-  const verdict = useMemo(() => (verdictInput ? buildOverviewVerdict(verdictInput) : null), [verdictInput]);
 
   // ─── Snapshot handlers ────────────────────────────────────────────────────────
   // The snapshot is written on the clock's month, whatever the figures on screen are of.
@@ -433,7 +408,7 @@ export default function DashboardPage() {
   // skeleton is a WAIT, and a wait that cannot end is a lie (lib/utils/statesNarrative.ts).
   const overviewState = resolveSurfaceState({
     loading: loadingOverview,
-    failed: overviewError || !overview || !verdict,
+    failed: overviewError || !overview,
   });
   useEffect(() => {
     if (overviewState === 'ready') tileGridEntrance.played = true;
@@ -453,9 +428,9 @@ export default function DashboardPage() {
     );
   }
 
-  // The `!overview || !verdict` repeat is what narrows the types below; `overviewState` is what
+  // The `!overview || !first` repeat is what narrows the types below; `overviewState` is what
   // says WHY the page is here.
-  if (overviewState === 'failed' || !overview || !verdict || !verdictInput) {
+  if (overviewState === 'failed' || !overview || !first) {
     return (
       <PageContainer>
         {pageChrome}
@@ -492,10 +467,7 @@ export default function DashboardPage() {
   const incomeScheduledCaption = expenseStats ? describeScheduledCaption(Math.max(expenseStats.currentMonth.incomeScheduled ?? 0, 0), today.daysInMonth) : null;
 
   // ─── The phone composition (2026-10-11) ───────────────────────────────────────────
-  const strip = selectOverviewStrip(overview, monthWords);
-  // With nothing recorded the verdict is the instruction of an empty state and stays whole (The
-  // First-Screen Rule), though a Cashflow row already fills a cell.
-  const closedVerdict = verdictInput.nothingRecorded ? verdict : composeClosedVerdict(verdict, strip);
+  const { closedVerdict, strip, verdictInput } = first;
   const asides = describeOverviewAsides(overview, monthWords, overview.flags.hasExpenses);
   // What each closed row answers in the landscape index (2026-10-16): figures the strip and THE tile do not print.
   const rowAnswers = describeOverviewClosedAnswers(overview, today, overview.flags.hasExpenses);
@@ -586,7 +558,7 @@ export default function DashboardPage() {
         <RowAnswers value={rowAnswers}>
         <div className={STAGE_WRAPPER_CLASS}>
         <div ref={stageRef} className={STAGE_CLASS}>
-        <motion.div variants={cardItem} initial={entranceInitial} animate="visible" data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
+        <motion.div variants={cardItem} initial={fromStage ? false : entranceInitial} animate="visible" data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
           <OverviewVerdict
             verdict={closedVerdict}
             strip={firstScreenOnly ? undefined : <VerdictStrip figures={strip} onOpen={handleStripOpen} eyebrows={stripEyebrows} />}
@@ -867,6 +839,66 @@ export default function DashboardPage() {
             previousMonthExpenses={expenseStats.previousMonth.expenses}
           />
         )}
+      </div>
+    </PageContainer>
+  );
+}
+
+/** The stage's placeholders: the first two rows of the page's grid, each box as tall as its row. */
+const STAGE_BOXES = [
+  { className: 'tablet:col-span-2 desktop:col-span-5 desktop:row-span-2', cells: [{ span: 12, lines: 8 }] },
+  { className: 'desktop:col-span-3', cells: [{ span: 12, lines: 4 }] },
+  { className: 'desktop:col-span-4', cells: [{ span: 12, lines: 4 }] },
+  { className: 'desktop:col-span-3 desktop:row-start-2 desktop:col-start-6', cells: [{ span: 12, lines: 5 }] },
+  { className: 'desktop:col-span-2 desktop:row-start-2 desktop:col-start-9', cells: [{ span: 12, lines: 2 }] },
+  { className: 'desktop:col-span-2 desktop:row-start-2 desktop:col-start-11', cells: [{ span: 12, lines: 2 }] },
+];
+
+/**
+ * The top of the Panoramica on the server's figures — header, verdict, strip — over the skeleton of the rest: what the
+ * HTML carries, and what stands on screen until Auth has resolved and the page takes its place
+ * (doc/guide/panoramica.md § The figures in the HTML). Nothing here reads the viewport or the SDK, and nothing answers a
+ * press: the strip's cells and «Il perché» are text, in the boxes of the buttons the page puts there.
+ */
+export function PanoramicaSeedStage({ seed }: { seed: PanoramicaSeed }) {
+  const { header, monthWords, closedVerdict, strip, noStepDone } = composeOverviewFirstScreen(seed.overview, new Date(seed.renderedAt), seed.viewerName);
+  return (
+    <PageContainer>
+      <div className="space-y-4">
+        <PageHeader
+          label="Panoramica"
+          emblem="panoramica"
+          title={header.title}
+          description={header.date}
+          // The snapshot button's box without a control: the header row is as tall as the page's.
+          actions={<span aria-hidden="true" className="block h-11 desktop:h-9" />}
+        />
+        <ResourceBar figures={selectResourceBar(seed.overview, monthWords)} />
+        <div className={STAGE_WRAPPER_CLASS}>
+          <div className={STAGE_CLASS}>
+            <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
+              <OverviewVerdict
+                verdict={closedVerdict}
+                // With no first step done a phone's first screen has no strip and its sentence is whole (DESIGN.md → The First-Screen Rule).
+                strip={noStepDone ? undefined : <VerdictStrip figures={strip} />}
+                restHeld={!noStepDone}
+              />
+            </div>
+            {/* On a tablet in landscape every box is in the index: THE tile's place under the verdict is measured by a script,
+                and before it runs a box there would cover the figures. */}
+            <div className={COMPACT_GRID_WRAPPER_CLASS}>
+              <div className={COMPACT_GRID_CLASS}>
+                <div className={cn(INDEX_CLASS, PLACEHOLDER_INDEX_CLASS)}>
+                  {STAGE_BOXES.map(({ className, cells }, i) => (
+                    <div key={className} className={className}>
+                      <TileGridSkeleton verdict={false} silent={i > 0} cells={cells} className="h-full [&>div]:h-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </PageContainer>
   );

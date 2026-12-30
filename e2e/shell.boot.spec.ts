@@ -19,8 +19,8 @@ import {
   expectThemeOnFirstFrame,
 } from './shellBoot';
 
-test('la risposta HTML di /dashboard porta la shell, senza JS e senza sessione', async ({ request }) => {
-  await expectShellInHtml(request);
+test('la risposta HTML di /dashboard porta la shell, senza JS e senza sessione', async () => {
+  await expectShellInHtml();
 });
 
 test('la shell idrata a 1440 senza avvisi in console', async ({ page }) => {

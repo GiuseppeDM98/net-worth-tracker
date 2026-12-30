@@ -61,6 +61,45 @@ test('prints a zero variation without a sign, at 1440 too', async ({ page }) => 
   await expect(paragraph).not.toContainText(/[+−-]0,00/);
 });
 
+// The narrowest Costi (beside Obiettivi, two columns of twelve) and the tallest Cashflow (a caption and a change under a
+// figure). Seen red on 2026-12-30 with the two costs in a fixed two-column grid (a cost of five digits ran past the
+// tile's padding, one of four by 14px) and with the Cashflow's figures flush on the divider.
+test('keeps the costs inside their tile and the month figures off the divider, beside a goal', async ({ page }) => {
+  await patchOverview(page, {
+    metrics: { portfolioTER: 0.25, annualPortfolioCost: 12000, annualStampDuty: 400 },
+    flags: { hasTERTracking: true, hasStampDuty: true },
+    goalProgressList: [{ goalId: 'fenicottero', goalName: 'Fenicottero', goalColor: '#888888', currentValue: 5000, targetAmount: 10000, progressPercentage: 50 }],
+    expenseStats: {
+      ...BASE_EXPENSE_STATS,
+      currentMonth: { income: 4000, expenses: 12000, net: -8000, expensesScheduled: 350, incomeScheduled: 0 },
+      delta: { income: 0, expenses: 242.86, net: -1700 },
+    },
+  });
+  await openOverview(page);
+  await expect(page.getByRole('region', { name: /^Obiettiv/ })).toBeVisible();
+  const overflows = await page.getByRole('region', { name: 'Costi' }).evaluate((tile) => {
+    const right = (node: Node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect().right; };
+    const limit = tile.getBoundingClientRect().right - parseFloat(getComputedStyle(tile).paddingRight);
+    return [...tile.querySelectorAll('p')].filter((p) => right(p) > limit + 1).map((p) => p.textContent);
+  });
+  expect(overflows).toEqual([]);
+  // A cost of three digits stays beside the TER, and on its line, though its label takes two there.
+  const tops = await page.getByRole('region', { name: 'Costi' }).evaluate((tile) => {
+    const labels = [...tile.querySelectorAll('p')];
+    const figure = (label: string) => labels.find((p) => p.textContent === label)!.nextElementSibling as HTMLElement;
+    figure('Costo annuo').textContent = '340\u00a0€';
+    return [figure('TER medio'), figure('Costo annuo')].map((p) => Math.round(p.getBoundingClientRect().top));
+  });
+  expect(tops[0]).toBe(tops[1]);
+  const gap = await page.getByRole('region', { name: /^Cashflow/ }).evaluate((tile) => {
+    const divider = [...tile.querySelectorAll('p')].find((p) => p.textContent === 'Spese a fine mese')!.parentElement!;
+    const figures = divider.previousElementSibling!;
+    const bottoms = [...figures.querySelectorAll('p')].map((p) => p.getBoundingClientRect().bottom);
+    return divider.getBoundingClientRect().top - Math.max(...bottoms);
+  });
+  expect(gap).toBeGreaterThanOrEqual(12);
+});
+
 // The savings floor (owner, 2026-11-12): 3 € in and 500 € out so far, a salary of 2600 € still in
 // the calendar — the lived part is said in signed euros, then how the calendar closes the month,
 // never «−16567% delle entrate finora». Seen red on 2026-11-14 with the no-income/deficit branch of

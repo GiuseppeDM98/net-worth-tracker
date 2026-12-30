@@ -22,7 +22,8 @@ const TIMING_SOURCE = {
  * for a shared account, the owner's — `assertCanAccessAccount` authorizes both.
  *
  * Answers with `Server-Timing: auth, db, compute, total, source` — the only place the
- * production latency of a recompute can be read (doc/guide/panoramica.md).
+ * production latency of a recompute can be read (doc/guide/panoramica.md); the one made for the HTML of `/dashboard`
+ * does not pass here, and is inside the document's own wait.
  */
 export async function GET(request: NextRequest) {
   const timing = startTiming();

@@ -126,7 +126,7 @@
   prints only once `onAuthStateChanged` has answered — and the six setup projects run at `SETUP_VIEWPORT` (1440×900,
   `playwright.config.ts`), because below `desktop:` the sidebar is a closed Sheet and the footer is not in the DOM.
   The same fact for any spec: `main`, the skip link and the bottom nav are not proof of a session; the page's `h1`
-  or the footer's email are. `e2e/shell.boot{,.mobile}.spec.ts` are the shell's own specs (the HTML without JS, a
+  or the footer's email are (on a `/dashboard` with the figures in its HTML the `h1` is not: wait for the region «Patrimonio»). `e2e/shell.boot{,.mobile}.spec.ts` are the shell's own specs (the HTML without JS, a
   clean hydration console with a positive `console.error` anchor, the theme at the first frame, and on desktop the manifest, its icons and no service worker — their assertions
   are shared in `e2e/shellBoot.ts`, a helper no project collects). **A hydration mismatch is a `pageerror`, not a
   console line** (2026-09-28): React 19 throws «Hydration failed because the server rendered HTML didn't match the
@@ -265,6 +265,12 @@
   `runSeed` in that `Promise.all` — after another one only if it reads what that one writes —, and a test that patches
   Firestore does it inside the test. **Re-seeding an account mid-suite logs it out** (`auth.updateUser(uid, { password })`
   revokes the refresh tokens and the parked `storageState`): creation once from `global-setup`, data-only per test.
+- **A document of `/dashboard` may arrive with the account's figures in it** (2026-12-30; panoramica.md § The figures in the HTML), and then a response to
+  `/api/dashboard/overview` answered by hand is never asked. The parked sessions come without the active account's cookie, so a test's FIRST document waits
+  for Auth as before; from the second on (`reload`, another `goto`) a spec that answers or holds that request calls `refuseServerFigures(page)`
+  (`e2e/persistedCache.ts`; `patchOverview` does it). There «Verdetto del mese» is in view before the page: wait for something only the page has (the
+  region «Patrimonio») before asserting an absence. The specs of the figures themselves are `e2e/overview.seeded{,.mobile,.tablet}.spec.ts`; the
+  click inside the app runs on the build alone, `next dev` prefetches nothing.
 - **A parked session may or may not hold the session cookie** (2026-12-30, `__Host-nwt-session`): the setups save the state as soon as
   the sidebar shows the account, the mint waits for an idle browser. A spec that needs it polls `context.cookies()`. A cookie
   is not scoped by port, so one minted on a worker's server is good on every other; Auth is one. To plant it, `addCookies` by `domain` and `path`:
