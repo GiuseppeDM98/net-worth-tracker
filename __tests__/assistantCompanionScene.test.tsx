@@ -39,7 +39,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/ProtectedRoute', () => ({ ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'owner-1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => false }));
-vi.mock('@/lib/hooks/useDashboardOverview', () => ({ useDashboardOverview: () => overviewMock.value }));
+vi.mock('@/lib/hooks/useDashboardOverview', () => ({ DASHBOARD_OVERVIEW_STALE_TIME_MS: 60_000, useDashboardOverview: () => overviewMock.value }));
 // One fact in memory: the companion's «Cosa sa di te» tile shows «Apri memoria».
 vi.mock('@/lib/hooks/useAssistantMemory', () => ({
   useAssistantMemory: () => ({

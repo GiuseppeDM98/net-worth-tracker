@@ -27,6 +27,7 @@ import { isIncomeBelowZero, meaningfulSavingsRate, readSavings } from '@/lib/uti
 import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
 import { describePrimiPassiAside } from '@/lib/utils/primiPassiRow';
 import type { Narrative } from '@/lib/utils/narrative';
+import type { OverviewMonthWords } from '@/lib/utils/overviewDay';
 import type { StripFigure } from '@/lib/utils/verdictStrip';
 import type { DashboardOverviewCategoryAmount, DashboardOverviewExpenseStats, DashboardOverviewPayload } from '@/types/dashboardOverview';
 
@@ -102,6 +103,9 @@ function savedSoFarFigure(stats: DashboardOverviewExpenseStats | null | undefine
   return { value: null, format: 'percent', decimals: 0, reason: lived ? 'nessuna entrata finora' : 'nessuna entrata nel mese' };
 }
 
+/** «A dicembre» from «a dicembre»: the words as a cell's label. */
+const asLabel = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
 /**
  * The three figures under the title on a phone: the month's euro (the chip's first figure,
  * lifted from THE tile; it opens «Il perché», where the sentence restates it), the year's
@@ -109,22 +113,22 @@ function savedSoFarFigure(stats: DashboardOverviewExpenseStats | null | undefine
  * saved so far (it opens the Cashflow row, which keeps the whole month). Every cell carries
  * the sentence's rounding. All three `null` → `[]`: no strip at all.
  */
-export function selectOverviewStrip(overview: DashboardOverviewPayload): StripFigure[] {
+export function selectOverviewStrip(overview: DashboardOverviewPayload, words: OverviewMonthWords): StripFigure[] {
   const monthly = overview.variations.monthly;
   const yearly = overview.variations.yearly;
 
   const figures: StripFigure[] = [
     {
-      label: 'Questo mese',
+      label: asLabel(words.inMonth),
       value: monthly ? monthly.value : null,
       format: 'signed-currency',
       decimals: 2,
       opens: VERDICT_REST_SECTION,
       lifts: { section: OVERVIEW_PATRIMONIO_ID, block: 'monthly' },
-      ...(monthly ? {} : { reason: 'nessuno snapshot prima di questo mese' }),
+      ...(monthly ? {} : { reason: `nessuno snapshot prima di ${words.ofMonth}` }),
     },
     {
-      label: 'Da inizio anno',
+      label: asLabel(words.inYear),
       value: yearly ? yearly.percentage : null,
       format: 'signed-percent',
       decimals: 2,
@@ -150,7 +154,7 @@ export type ResourceFigure = Omit<StripFigure, 'opens' | 'lifts'>;
  * (The Lifted-Figure Rule): the hero's and Sintesi's cents, the Cashflow tile's «Risparmio», the
  * year's chip. No asset, or a total at or below zero (Sintesi prints no rows there) → no bar.
  */
-export function selectResourceBar(overview: DashboardOverviewPayload): ResourceFigure[] {
+export function selectResourceBar(overview: DashboardOverviewPayload, words: OverviewMonthWords): ResourceFigure[] {
   if (overview.flags.assetCount === 0 || overview.metrics.totalValue <= 0) return [];
   const month = overview.expenseStats?.currentMonth;
   const yearly = overview.variations.yearly;
@@ -164,7 +168,7 @@ export function selectResourceBar(overview: DashboardOverviewPayload): ResourceF
       ...(month ? {} : { reason: 'nessun movimento nel mese' }),
     },
     {
-      label: 'Da inizio anno',
+      label: asLabel(words.inYear),
       value: yearly ? yearly.percentage : null,
       format: 'signed-percent',
       decimals: 2,
@@ -194,6 +198,7 @@ export function verdictNamesMarket(input: OverviewVerdictInput): boolean {
  */
 export function describeOverviewAsides(
   overview: DashboardOverviewPayload,
+  words: OverviewMonthWords,
   hasExpenses?: boolean,
 ): Record<OverviewSectionId, string> {
   const stats = overview.expenseStats;
@@ -207,12 +212,12 @@ export function describeOverviewAsides(
     // Two absences, two asides (2026-12-14): no row ever written («nessun movimento registrato»), or the month's
     // expenses could not be read — `expenseStats` is null ONLY on a failed read, an empty month is zeros.
     [OVERVIEW_SECTION_IDS.cashflow]:
-      hasExpenses === false ? 'nessun movimento registrato' : stats ? 'entrate, spese e fine mese' : 'nessun dato questo mese',
+      hasExpenses === false ? 'nessun movimento registrato' : stats ? 'entrate, spese e fine mese' : `nessun dato ${words.inMonth}`,
     [OVERVIEW_SECTION_IDS.composizione]: classes.length > 0 ? 'per asset class' : 'nessun asset',
     [OVERVIEW_SECTION_IDS.costi]: 'stima annua',
     [OVERVIEW_SECTION_IDS.obiettivo]: goals.some((goal) => goal.currentValue < goal.targetAmount) ? 'in corso' : 'raggiunto',
-    [OVERVIEW_SECTION_IDS.spese]: stats && stats.topExpenseCategories.length > 0 ? 'le prime del mese' : 'nessuna spesa questo mese',
-    [OVERVIEW_SECTION_IDS.entrate]: stats && stats.topIncomeCategories.length > 0 ? 'le prime del mese' : stats && isIncomeBelowZero(stats.currentMonth.income) ? 'sotto zero questo mese' : 'nessuna entrata questo mese',
+    [OVERVIEW_SECTION_IDS.spese]: stats && stats.topExpenseCategories.length > 0 ? 'le prime del mese' : `nessuna spesa ${words.inMonth}`,
+    [OVERVIEW_SECTION_IDS.entrate]: stats && stats.topIncomeCategories.length > 0 ? 'le prime del mese' : stats && isIncomeBelowZero(stats.currentMonth.income) ? `sotto zero ${words.inMonth}` : `nessuna entrata ${words.inMonth}`,
     [OVERVIEW_SECTION_IDS.asset]: (overview.topAssets ?? []).length > 0 ? 'valore, peso, rendimento' : 'nessun asset in portafoglio',
     [OVERVIEW_SECTION_IDS.intestatari]: 'quote per persona',
   };

@@ -94,12 +94,14 @@ for every route but this one.
 export function composeOverviewHeader(now: Date, displayName: string | null | undefined): { title: string; date: string };
 /* page.tsx 198–204, verbatim, on `getItalyDate(now)` */
 
-export function composeOverviewToday(now: Date): { month: number; year: number; dayOfMonth: number; daysInMonth: number };
-/* page.tsx 238–246, on `getItalyMonthYear(now)` and `getItalyDate(now)` */
+/* `today` is `overviewDay(overview.freshness.updatedAt, now)` (`lib/utils/overviewDay.ts`, since 2026-12-30): the day of the
+   FIGURES, never the clock's — a payload of last month read with today's date said «Gennaio» of December */
 
 export interface OverviewFirstScreen {
   header: { title: string; date: string };
   today: { month: number; year: number; dayOfMonth: number; daysInMonth: number };
+  /** `overviewMonthWords(overview.freshness.updatedAt, now)`: the strip, the chips, the asides and the badge read it. */
+  monthWords: OverviewMonthWords;
   verdictInput: OverviewVerdictInput;
   verdict: ReturnType<typeof buildOverviewVerdict>;
   strip: ReturnType<typeof selectOverviewStrip>;
@@ -108,7 +110,7 @@ export interface OverviewFirstScreen {
 }
 
 export function composeOverviewFirstScreen(overview: DashboardOverviewPayload, now: Date, displayName: string | null | undefined): OverviewFirstScreen;
-/* `today` (`composeOverviewToday(now)`), `savingsRate` (250), `verdictInput` (296–313), `verdict` (314), `strip`
+/* `today` (`overviewDay(overview.freshness.updatedAt, now)`), `monthWords`, `savingsRate` (250), `verdictInput` (296–313), `verdict` (314), `strip`
    (447): the blocks as the page holds them when this session opens, with one change — `verdictInput` reads
    `nothingRecorded: resolvePrimiPassi(overview.flags)?.nothingRecorded ?? false` (the pure function, not the
    page's hook); `noStepDone` is `resolvePrimiPassi(overview.flags)?.steps.every((step) => step.state !== 'done')
@@ -117,10 +119,10 @@ export function composeOverviewFirstScreen(overview: DashboardOverviewPayload, n
 
 The page reads its clock once — `const [openedAt] = useState(() => new Date(props.openedAt ?? Date.now()))`,
 where the prop is the seed's `renderedAt` when the page follows the stage: stage and page compose on the same
-instant, so a midnight or a month's end between the two cannot change the title — and takes `header`, `today`,
-`verdictInput`, `verdict`, `strip` from one memo over this function (`header` and `today` from
-`composeOverviewHeader` and `composeOverviewToday` while there is no payload: `snapshotOverwrite`, 317–320, reads
-`today` before the payload). The verdict the page renders is still the composed one
+instant, so a midnight or a month's end between the two cannot change the title — and takes `header`, `today`, `monthWords`,
+`verdictInput`, `verdict`, `strip` from one memo over this function (`header` from
+`composeOverviewHeader` and `today` from `overviewDay(undefined, now)`, `monthWords` from `overviewMonthWords(undefined, now)` while there is no payload; `snapshotOverwrite` stays on the clock's
+month, `getItalyMonthYear()`, not on `today`). The verdict the page renders is still the composed one
 (`composeClosedVerdict(verdict, strip)`, and the builder's own with `verdictInput.nothingRecorded`: an empty state's
 instruction stays whole); the stage passes no `restCollapse`, so the two read the same.
 
@@ -246,7 +248,7 @@ export function PanoramicaSeedStage({ seed }: { seed: PanoramicaSeed }) {
           // The snapshot button's box without a control: the header row is as tall as the page's.
           actions={<span aria-hidden="true" className="block h-11 desktop:h-9" />}
         />
-        <ResourceBar figures={selectResourceBar(seed.overview)} />
+        <ResourceBar figures={selectResourceBar(seed.overview, first.monthWords)} />
         <div className={STAGE_WRAPPER_CLASS}>
           <div className={STAGE_CLASS}>
             <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>
@@ -407,7 +409,7 @@ chunks: string[] }[]): string[]` in `lib/utils/perfBudget.ts`, fed with the serv
 
 | # | File | Asserts | Mutation that must turn it red |
 | --- | --- | --- | --- |
-| U1 | `__tests__/overviewFirstScreen.test.ts` (new) | on an invented payload: the verdict's headline, the strip's figures, `today` at 00:30 Rome of the 1st (the new month), the greeting at 06:59 and 13:00 Rome, a name longer than 20 characters left out; flags with no asset document → the empty account's headline (`nothingRecorded`), never «Il patrimonio vale 0,00 €.»; flags with no step done → `noStepDone` true, one step done → false; `composeOverviewToday` on the same instants | read `new Date()` in place of `now`; drop `nothingRecorded` from `verdictInput` |
+| U1 | `__tests__/overviewFirstScreen.test.ts` (new) | on an invented payload: the verdict's headline, the strip's figures, `today` of a payload dated 00:30 Rome of the 1st (the new month) and of one dated the month before (that month), the greeting at 06:59 and 13:00 Rome, a name longer than 20 characters left out; flags with no asset document → the empty account's headline (`nothingRecorded`), never «Il patrimonio vale 0,00 €.»; flags with no step done → `noStepDone` true, one step done → false | read `new Date()` in place of `now`; drop `nothingRecorded` from `verdictInput` |
 | U2 | `__tests__/panoramicaSeed.test.ts` (new) | `parseActiveAccount`: `a:b` yes; no colon, three parts, an empty half, a bad escape, 601 characters no; the round trip with a uid holding `:`; `resolveSeedStage`: the table — seed and Auth loading → `seed`; settled, same viewer, owner unknown yet → `seed`; another viewer → `wait`, then `page` when the gate opens; another owner → the same; matching and the gate open but not seeded → `seed`; seeded → `page`; no seed → `wait` / `page`; `arrivedInApp` with the gate open, matching and not seeded → `page` | treat an unknown owner as a mismatch |
 | U3 | `__tests__/panoramicaSeedServer.test.ts` (new; `next/headers`, the Admin and `getDashboardOverview` mocked) | no active cookie → `null` and no Admin call; a session of another uid → `null`, no overview read; a delegate without a grant → `null`; with it → the owner's payload; the overview throws → `null`; the flag `'false'` → `null`; a `Date` in the payload arrives a string | drop the uid comparison |
 | U4 | `__tests__/assertCanAccessAccount.test.ts` (unchanged) + cases on `canAccessAccount` | the owner without a read; a member yes; a stranger no | answer `true` when `account-access/{owner}` does not exist |

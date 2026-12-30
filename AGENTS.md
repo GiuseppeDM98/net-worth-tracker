@@ -308,7 +308,7 @@ holds it): how it was learned is `git log`'s.
   `RowActionsHold` its area mounts on the queries — `doc/guide/cache-persistita.md` § Every load rereads what it restored.
 - **The React Query cache is persisted to IndexedDB** (2026-09-29) → `doc/guide/cache-persistita.md`: only the
   `PERSISTED_QUERY_PREFIXES` keys (`lib/constants/persistCache.ts`), only successful reads, never the demo uid; `gcTime`
-  per prefix (`applyPersistedQueryDefaults`). **Bump `PERSIST_CACHE_VERSION` when a persisted payload's field is
+  per prefix (`applyPersistedQueryDefaults`); seven days, for the record and for each copy in it (2026-12-30, `__tests__/persistRetention.test.ts`). **Bump `PERSIST_CACHE_VERSION` when a persisted payload's field is
   renamed, removed or retyped.** Three traps: a surface outside `ProtectedRoute` gates on `useIsRestoring()`; the cache
   is forgotten at sign-out by the provider (`SignOutCacheGuard`); the persister's first write is immediate
   (`e2e/freshness.spec.ts`). Rollback `NEXT_PUBLIC_PERSIST_QUERIES=false`.

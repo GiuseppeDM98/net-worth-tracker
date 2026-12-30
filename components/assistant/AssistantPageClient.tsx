@@ -28,7 +28,8 @@ import { PageVerdict } from '@/components/ui/page-verdict';
 import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
-import { useDashboardOverview } from '@/lib/hooks/useDashboardOverview';
+import { DASHBOARD_OVERVIEW_STALE_TIME_MS, useDashboardOverview } from '@/lib/hooks/useDashboardOverview';
+import { useFreshness } from '@/lib/hooks/useFreshness';
 import { useAssistantMemory, useUpdateAssistantMemory } from '@/lib/hooks/useAssistantMemory';
 import { useAssistantPeriodContext } from '@/lib/hooks/useAssistantPeriodContext';
 import { useAssistantStreaming } from '@/lib/hooks/useAssistantStreaming';
@@ -51,6 +52,7 @@ import { buildEmptyChatSuggestions, describeRoute, EMPTY_CHAT_QUESTION } from '@
 import { getActivePeriodLabel } from '@/lib/utils/assistantPeriodOptions';
 import { conversationScrollSignal } from '@/lib/utils/assistantStreamBuffer';
 import { getItalyDateIso, getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { overviewDay, overviewMonthWords } from '@/lib/utils/overviewDay';
 import { budgetReviewYear } from '@/lib/utils/budgetReviewWindow';
 import {
   BUDGET_REVIEW_PARAM,
@@ -218,7 +220,8 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
 
   // Dashboard overview — the numbers of «oggi» for a free question with no period attached.
   // Reuses the React Query cache from Panoramica if the user visited it this session.
-  const { data: overviewData, isError: overviewError } = useDashboardOverview(ownerId);
+  const overviewQuery = useDashboardOverview(ownerId);
+  const { data: overviewData, isError: overviewError } = overviewQuery;
 
   // One page of 50 at a time.
   const {
@@ -311,6 +314,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
   // A free question with no period, and the budget review: the verdict and the first tile read the
   // Panoramica's payload («Patrimonio oggi»).
   const isNoContext = previewMode === 'chat' || previewMode === 'budget_review';
+  // «Patrimonio oggi» and the verdict of a free question draw the overview, a restored one too: the header says of when it is.
+  const freshness = useFreshness(
+    isNoContext && !overviewError ? [{ query: overviewQuery, staleAfterMs: DASHBOARD_OVERVIEW_STALE_TIME_MS, contentUpdatedAt: overviewData ? Date.parse(overviewData.freshness.updatedAt) : null }] : [],
+  );
 
   // Fetch the context bundle whenever a period is selected and no SSE bundle is active.
   // SSE bundle always takes priority over the fetched one. Free (chat) mode has no
@@ -432,7 +439,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     if (isRegister) return buildRegisterVerdict(registerSummary);
     if (isNoContext) {
       if (overviewData === undefined && !overviewError) return null;
-      return buildNoContextVerdict(overviewData ? toNoContextVerdictInput(overviewData, today.month) : null);
+      if (!overviewData || overviewError) return buildNoContextVerdict(null);
+      const { updatedAt } = overviewData.freshness;
+      const now = new Date();
+      return buildNoContextVerdict(toNoContextVerdictInput(overviewData, overviewDay(updatedAt, now).month, overviewMonthWords(updatedAt, now).inYear));
     }
     return contextBundle ? buildAssistantPeriodVerdict(contextBundle, today) : null;
   }, [isRegister, registerSummary, isNoContext, overviewData, overviewError, contextBundle, today]);
@@ -476,7 +486,9 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
       : getActivePeriodLabel(displayMode, pinnedMonth ?? today, pinnedYear ?? today.year);
 
   // The four suggestions of an empty chat, from what the account holds; four skeletons while it loads.
-  const suggestions = buildEmptyChatSuggestions({ overview: overviewError ? null : overviewData, today, registerFirst });
+  // Its first category is «questo mese» only while the payload is of this month.
+  const isOverviewOfThisMonth = overviewMonthWords(overviewData?.freshness.updatedAt, new Date()).isThisMonth;
+  const suggestions = buildEmptyChatSuggestions({ overview: overviewError ? null : overviewData, today, registerFirst, isOverviewOfThisMonth });
   const promptRows: PromptRow[] | null =
     overviewData === undefined && !overviewError
       ? null
@@ -721,6 +733,7 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
           hasMoreThreads={hasMoreThreads}
           activeMemoryCount={activeItems.length}
           description={headerDescription}
+          freshness={freshness}
           onNewThread={() => {
             dropPageDialogs();
             handleNewThread();

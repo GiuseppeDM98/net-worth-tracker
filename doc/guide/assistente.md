@@ -244,7 +244,7 @@ in doc/guide/assistente-contesto.md (split on 2026-12-17).
 ## Assistente — a verdict over tiles (`components/assistant/AssistantPageClient.tsx`, `components/assistant/tiles/*`, `lib/utils/assistantNarrative.ts`)
 - **The verdict is the context, and the page computes nothing**: `buildAssistantPeriodVerdict(bundle, today)` reads the period
   bundle the prompt receives (`selector`, `netWorth`, `cashflow`, `dataQuality`) and `buildNoContextVerdict(toNoContextVerdictInput(overview,
-  month))` reads the Panoramica payload for a free question with no period — `buildOverviewVerdict` verbatim, never a second
+  month, yearWords))` reads the Panoramica payload for a free question with no period — `buildOverviewVerdict` verbatim, never a second
   phrasing. `today` is a PARAMETER (`getItalyMonthYear` once per mount).
 - **Tense follows the period, and the bundle has no market attribution**: a closed month «è andato bene / in calo», a closed year
   «è stato un anno in crescita», the running year and YTD «finora va bene», the history «è cresciuto»; growth with spending over

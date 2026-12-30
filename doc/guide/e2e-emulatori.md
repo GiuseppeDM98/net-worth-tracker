@@ -36,6 +36,9 @@
 The archive is read by the client SDK, not through a route (2026-11-30): `page.route` cannot stub it. A spec plants rows through the emulator's REST and removes them in `afterAll`: `e2e/dailyArchiveFixture.ts` (`seedDailyArchive(count)`, `removeDailyArchive(count)`) writes the last `count` Italian days under `dailySnapshots/test-user-1/months/{YYYY-MM}` with the base seed's instruments (`Authorization: Bearer owner`, the pattern of `accumuloFixture.ts`). A tour that wants a FAILED read loads a rules file that denies `dailySnapshots` (`PUT http://127.0.0.1:8080/emulator/v1/projects/demo-net-worth:securityRules`) and loads `firestore.rules` back. Rules overlap as an OR: a catch-all `allow … if true` beside a deny for `dailySnapshots` allows it — the throwaway rules exclude the collection in the one match (`match /{col}/{doc=**} { allow read, write: if col != 'dailySnapshots'; }`).
 
 ## Emulator Exercise Scripts
+- **Seeds that die on `DEADLINE_EXCEEDED` after hours of held reads** (2026-12-30): a browser closed while its Firestore channel is held leaves the
+  emulator queueing for it (`firestore-debug.log`: «too many pending messagings in the back channel»), until every write is slow. Not the code:
+  export (`POST :4400/_admin/export`, body `{"path": "<repo>/.emulator-data"}`), restart the emulators, run again.
 - **The browser connects each SDK apart** (2026-12-25): `lib/firebase/auth.ts` connects Auth, `lib/firebase/config.ts` Firestore,
   each under its own `globalThis` flag (`__firebaseAuthEmulatorConnected`, `__firebaseFirestoreEmulatorConnected`), because
   the two load at different moments. «Connected to LOCAL emulators» comes from `config.ts`: on `/login` it is not in

@@ -5,7 +5,7 @@
  *
  * Configuration Strategy:
  * - staleTime: 5 minutes - Data considered fresh (no automatic refetch)
- * - gcTime: 10 minutes - Cache cleanup time for unused data — 24 hours on the persisted keys
+ * - gcTime: 10 minutes - Cache cleanup time for unused data — seven days on the persisted keys
  *   (`applyPersistedQueryDefaults`), or a reload after ten minutes would restore nothing
  * - retry: 1 - Single retry on failure (default is 3, reduced for faster feedback)
  * - refetchOnWindowFocus: false - Don't refetch when user returns to tab (manual refresh preferred)
@@ -36,10 +36,10 @@ import { PersistQueryClientProvider, type Persister } from '@tanstack/react-quer
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  isPersistableQuery,
   isQueryPersistenceEnabled,
   PERSIST_CACHE_MAX_AGE_MS,
   PERSIST_CACHE_VERSION,
+  shouldPersistQuery,
 } from '@/lib/constants/persistCache';
 import { applyPersistedQueryDefaults } from '@/lib/query/persistedQueryDefaults';
 import { clearPersistedQueries, createQueryPersister } from '@/lib/query/queryPersister';
@@ -62,7 +62,7 @@ const PERSISTENCE_ENABLED = isQueryPersistenceEnabled();
  * A switch from one account straight to another, with no `null` in between, is NOT covered: no
  * path in the UI produces one today (the landing and /login send a signed-in user to the
  * dashboard before a second sign-in can be pressed), and every key carries its owner, so the
- * second account never reads the first one's — the record would only outlive its owner by a day.
+ * second account never reads the first one's — the record would only outlive its owner by a week.
  */
 function SignOutCacheGuard({ queryClient, persister }: { queryClient: QueryClient; persister: Persister | null }) {
   const { user } = useAuth();
@@ -118,8 +118,14 @@ export function QueryClientProvider({ children }: { children: React.ReactNode })
         maxAge: PERSIST_CACHE_MAX_AGE_MS,
         buster: PERSIST_CACHE_VERSION,
         dehydrateOptions: {
-          // Only the allowlist, only what was read — an error or a pending read is nothing to restore.
-          shouldDehydrateQuery: (query) => query.state.status === 'success' && isPersistableQuery(query.queryKey),
+          // Only the allowlist, only what was read — an error or a pending read is nothing to restore —, and no
+          // copy past the retention or replaced by a newer key of its family.
+          shouldDehydrateQuery: (query) =>
+            shouldPersistQuery(
+              { queryKey: query.queryKey, dataUpdatedAt: query.state.dataUpdatedAt, status: query.state.status },
+              () => queryClient.getQueryCache().getAll().map((other) => ({ queryKey: other.queryKey, dataUpdatedAt: other.state.dataUpdatedAt })),
+              Date.now(),
+            ),
           shouldDehydrateMutation: () => false,
         },
       }}

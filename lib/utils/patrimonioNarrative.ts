@@ -48,6 +48,8 @@ export interface PatrimonioVerdictInput {
    * § Composizione mobile).
    */
   yearlyVariation?: { value: number; percentage: number } | null;
+  /** `overviewMonthWords().inYear`: «nel 2026» on a payload of another year; absent, «da inizio anno». */
+  yearWords?: string;
   isNewATH: boolean;
   /** Positions other than cash accounts (the rows of the Strumenti table). */
   instrumentCount: number;
@@ -293,7 +295,8 @@ export function buildPatrimonioVerdict(input: PatrimonioVerdictInput): Patrimoni
 
   const yearly = input.yearlyVariation ?? null;
   if (yearly) {
-    sentence.push(prose(' Da inizio anno '), signedPercent(yearly.percentage), prose(' ('), signedCurrency(yearly.value), prose(').'));
+    const yearWords = input.yearWords ?? 'da inizio anno';
+    sentence.push(prose(` ${yearWords.charAt(0).toUpperCase()}${yearWords.slice(1)} `), signedPercent(yearly.percentage), prose(' ('), signedCurrency(yearly.value), prose(').'));
   }
 
   // The top mover explains the MARKET half, not the month (the Panoramica's driver clause says the

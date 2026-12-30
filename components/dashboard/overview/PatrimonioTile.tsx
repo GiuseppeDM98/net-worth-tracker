@@ -74,7 +74,11 @@ interface PatrimonioTileProps {
   countLine?: ReactNode;
   /** Feeds that default line; ignored once `countLine` is given. */
   assetCount?: number;
-  /** Appends "· snapshot del mese presente" to whichever count line is shown. */
+  /** The month chip's caption: `overviewMonthWords().inMonth`, «a dicembre» on last month's restored payload. */
+  monthCaption: string;
+  /** The year chip's caption: `overviewMonthWords().inYear`. */
+  yearCaption: string;
+  /** Appends "· snapshot del mese presente" to whichever count line is shown: only of THIS month. */
   hasCurrentMonthSnapshot?: boolean;
   /**
    * The `section`'s id (THE tile of the phone composition, open at every width); the «Andamento»
@@ -154,6 +158,8 @@ export function PatrimonioTile({
   movers = [],
   countLine,
   assetCount = 0,
+  monthCaption,
+  yearCaption,
   hasCurrentMonthSnapshot = false,
   id,
   liftedFigures = [],
@@ -196,7 +202,7 @@ export function PatrimonioTile({
             <VariationChip
               value={variations.monthly.value}
               percentage={variations.monthly.percentage}
-              caption="questo mese"
+              caption={monthCaption}
               className={lifted('monthly') ? LIFTED_FIGURE_CLASS : undefined}
             />
           )}
@@ -204,7 +210,7 @@ export function PatrimonioTile({
             <VariationChip
               value={variations.yearly.value}
               percentage={variations.yearly.percentage}
-              caption="da inizio anno"
+              caption={yearCaption}
               className={lifted('yearly') ? LIFTED_FIGURE_CLASS : undefined}
             />
           )}

@@ -47,6 +47,8 @@ export interface OverviewVerdictInput {
   totalValue: number;
   monthlyVariation: { value: number; percentage: number } | null;
   yearlyVariation: { value: number; percentage: number } | null;
+  /** `overviewMonthWords().inYear`: «nel 2026» on a payload of another year; absent, «da inizio anno». */
+  yearWords?: string;
   isNewATH: boolean;
   /**
    * Current-month savings rate in percent; null when it is not a rate (`readSavings`: no income,
@@ -427,7 +429,7 @@ export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdi
     sentence.push(
       prose(', '),
       signedPercent(input.yearlyVariation.percentage),
-      prose(' da inizio anno ('),
+      prose(` ${input.yearWords ?? 'da inizio anno'} (`),
       signedCurrency(input.yearlyVariation.value),
       prose(')'),
     );

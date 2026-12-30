@@ -107,7 +107,7 @@ describe('buildEmptyChatSuggestions — four rows from what the account holds', 
   });
 
   it('gives each state its exact labels', () => {
-    const build = (o: DashboardOverviewPayload | undefined) => labels(buildEmptyChatSuggestions({ overview: o, today: NOVEMBER, registerFirst: false }));
+    const build = (o: DashboardOverviewPayload | undefined) => labels(buildEmptyChatSuggestions({ overview: o, today: NOVEMBER, registerFirst: false, isOverviewOfThisMonth: true }));
     expect(build(undefined)).toEqual(["Com'è andato ottobre?", 'Come sto andando da inizio anno?', 'Come sono cresciuto negli anni?', 'Oggi ho speso…']);
     expect(build(overview({}))).toEqual([
       'Da dove comincio a tenere traccia del patrimonio?',
@@ -128,32 +128,35 @@ describe('buildEmptyChatSuggestions — four rows from what the account holds', 
       'Oggi ho speso…',
     ]);
     expect(build(overview({ income: 2500 }))[1]).toBe('Dove sono andati i soldi questo mese?');
+    // The first category of last month's payload, restored, is not «questo mese». Seen red with the flag not read (2026-12-30).
+    const restored = overview({ assets: 2, income: 2500, expenses: -1120, top: 'Spesa' });
+    expect(labels(buildEmptyChatSuggestions({ overview: restored, today: NOVEMBER, registerFirst: false, isOverviewOfThisMonth: false }))[1]).toBe('Dove sono andati i soldi questo mese?');
   });
 
   it('writes a register row as the start of a sentence, a question whole', () => {
-    const [lastMonth, , , spent] = buildEmptyChatSuggestions({ overview: undefined, today: NOVEMBER, registerFirst: false });
+    const [lastMonth, , , spent] = buildEmptyChatSuggestions({ overview: undefined, today: NOVEMBER, registerFirst: false, isOverviewOfThisMonth: true });
     expect(spent).toEqual({ id: 'spent', label: 'Oggi ho speso…', text: 'Oggi ho speso ', register: true });
     expect(lastMonth).toEqual({ id: 'last-month', label: "Com'è andato ottobre?", text: "Com'è andato ottobre?", register: false });
   });
 
   it('puts the three register rows first for `?mode=registra`, then the state’s first question', () => {
-    const rows = buildEmptyChatSuggestions({ overview: overview({ assets: 2 }), today: NOVEMBER, registerFirst: true });
+    const rows = buildEmptyChatSuggestions({ overview: overview({ assets: 2 }), today: NOVEMBER, registerFirst: true, isOverviewOfThisMonth: true });
     expect(labels(rows)).toEqual(['Oggi ho speso…', 'Ho ricevuto lo stipendio di…', 'Ho spostato…', "Com'è composto il mio patrimonio oggi?"]);
     expect(rows.map((row) => row.register)).toEqual([true, true, true, false]);
-    expect(labels(buildEmptyChatSuggestions({ overview: undefined, today: NOVEMBER, registerFirst: true }))[3]).toBe("Com'è andato ottobre?");
+    expect(labels(buildEmptyChatSuggestions({ overview: undefined, today: NOVEMBER, registerFirst: true, isOverviewOfThisMonth: true }))[3]).toBe("Com'è andato ottobre?");
   });
 
   it('names a category of 40 characters, never one of 41', () => {
     const forty = 'Viaggi'.padEnd(40, 'x');
     const fortyOne = 'Viaggi'.padEnd(41, 'x');
     const second = (top: string) =>
-      buildEmptyChatSuggestions({ overview: overview({ income: 2500, top }), today: NOVEMBER, registerFirst: false })[1].label;
+      buildEmptyChatSuggestions({ overview: overview({ income: 2500, top }), today: NOVEMBER, registerFirst: false, isOverviewOfThisMonth: true })[1].label;
     expect(second(forty)).toBe(`Quanto ho speso in ${forty} questo mese?`);
     expect(second(fortyOne)).toBe('Dove sono andati i soldi questo mese?');
   });
 
   it('asks about December in January', () => {
-    expect(buildEmptyChatSuggestions({ overview: undefined, today: { year: 2027, month: 1 }, registerFirst: false })[0].label).toBe(
+    expect(buildEmptyChatSuggestions({ overview: undefined, today: { year: 2027, month: 1 }, registerFirst: false, isOverviewOfThisMonth: true })[0].label).toBe(
       "Com'è andato dicembre?",
     );
   });

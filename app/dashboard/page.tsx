@@ -16,6 +16,8 @@ import { DASHBOARD_OVERVIEW_STALE_TIME_MS, useDashboardOverview } from '@/lib/ho
 import { useFreshness } from '@/lib/hooks/useFreshness';
 import { SavingsRateBadge } from '@/components/ui/SavingsRateBadge';
 import { getItalyDate, getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { overviewDay, overviewMonthWords } from '@/lib/utils/overviewDay';
+import { useRestoredCopyReread } from '@/components/ui/row-actions-hold';
 import { getGreeting } from '@/lib/utils/getGreeting';
 import { SparklinePeriod } from '@/components/dashboard/PeriodSelector';
 import { useChartColors } from '@/lib/hooks/useChartColors';
@@ -187,9 +189,6 @@ function resolveOverviewSections(present: {
  */
 const PrimiPassiTile = lazyComponent(() => import('@/components/dashboard/overview/PrimiPassiTile').then((m) => m.PrimiPassiTile));
 
-/** What the «Da inizio anno» cell announces it opens: THE tile is no row, so the controller has no eyebrow for it. */
-const PATRIMONIO_CELL_EYEBROW = "l'andamento da inizio anno";
-
 /** The checked option of the curve's period picker — where the «Da inizio anno» cell lands the focus. */
 const CHECKED_PERIOD_SELECTOR = '[role="radiogroup"][aria-label="Periodo del grafico"] [role="radio"][aria-checked="true"]';
 
@@ -250,6 +249,9 @@ export default function DashboardPage() {
       contentUpdatedAt: overview ? Date.parse(overview.freshness.updatedAt) : null,
     },
   ]);
+  // Whether this month has a snapshot is read off the payload: a restored one may be of last month, and «Crea
+  // snapshot» would ask, or not ask, to overwrite on its word.
+  const isRereadingOldCopy = useRestoredCopyReread([overviewQuery]) || overviewQuery.isPaused;
   const createSnapshotMutation = useCreateSnapshot(ownerId || '');
 
   // ─── UI State ─────────────────────────────────────────────────────────────────
@@ -269,15 +271,10 @@ export default function DashboardPage() {
 
   // ─── Derived metrics ──────────────────────────────────────────────────────────
   const totalValue = overview?.metrics.totalValue ?? 0;
-  const today = useMemo(() => {
-    const { month, year } = getItalyMonthYear();
-    return {
-      month,
-      year,
-      dayOfMonth: getItalyDate(new Date()).getDate(),
-      daysInMonth: new Date(year, month, 0).getDate(),
-    };
-  }, []);
+  // The day of the FIGURES: today, or the day of a restored payload while it is reread.
+  const overviewUpdatedAt = overview?.freshness.updatedAt;
+  const today = useMemo(() => overviewDay(overviewUpdatedAt, new Date()), [overviewUpdatedAt]);
+  const monthWords = useMemo(() => overviewMonthWords(overviewUpdatedAt, new Date()), [overviewUpdatedAt]);
 
   // The Cashflow tile's two ratios, on the WHOLE month (lib/utils/overviewSummary.ts); the
   // verdict and the strip judge the days lived instead (`resolveLivedCashflow`).
@@ -352,6 +349,7 @@ export default function DashboardPage() {
       totalValue,
       monthlyVariation: overview.variations.monthly,
       yearlyVariation: overview.variations.yearly,
+      yearWords: monthWords.inYear,
       isNewATH: overview.ath?.isNewATH ?? false,
       savingsRate: cashflow ? cashflow.savingsRate : savingsRate,
       cashflow,
@@ -361,14 +359,12 @@ export default function DashboardPage() {
       sales: overview.monthSales ?? null,
       nothingRecorded: primiPassi?.nothingRecorded ?? false,
     };
-  }, [overview, today.month, totalValue, savingsRate, primiPassi]);
+  }, [overview, today.month, monthWords, totalValue, savingsRate, primiPassi]);
   const verdict = useMemo(() => (verdictInput ? buildOverviewVerdict(verdictInput) : null), [verdictInput]);
 
   // ─── Snapshot handlers ────────────────────────────────────────────────────────
-  const snapshotOverwrite = useMemo(
-    () => describeSnapshotOverwrite({ month: today.month, year: today.year }),
-    [today.month, today.year],
-  );
+  // The snapshot is written on the clock's month, whatever the figures on screen are of.
+  const snapshotOverwrite = useMemo(() => describeSnapshotOverwrite(getItalyMonthYear()), []);
 
   const closeSnapshotConfirm = () => setShowConfirmDialog(false);
 
@@ -420,7 +416,7 @@ export default function DashboardPage() {
   const snapshotAction = (
     <Button
       onClick={handleCreateSnapshot}
-      disabled={isDemo || creatingSnapshot || (overview?.flags.assetCount ?? 0) === 0}
+      disabled={isDemo || creatingSnapshot || isRereadingOldCopy || (overview?.flags.assetCount ?? 0) === 0}
       title={isDemo ? 'Non disponibile in modalità demo' : undefined}
       variant="outline"
       // 44px to the thumb below `desktop:`, the 36px of the header row from it (doc/guide/accessibilita.md § Accessibility).
@@ -496,11 +492,11 @@ export default function DashboardPage() {
   const incomeScheduledCaption = expenseStats ? describeScheduledCaption(Math.max(expenseStats.currentMonth.incomeScheduled ?? 0, 0), today.daysInMonth) : null;
 
   // ─── The phone composition (2026-10-11) ───────────────────────────────────────────
-  const strip = selectOverviewStrip(overview);
+  const strip = selectOverviewStrip(overview, monthWords);
   // With nothing recorded the verdict is the instruction of an empty state and stays whole (The
   // First-Screen Rule), though a Cashflow row already fills a cell.
   const closedVerdict = verdictInput.nothingRecorded ? verdict : composeClosedVerdict(verdict, strip);
-  const asides = describeOverviewAsides(overview, overview.flags.hasExpenses);
+  const asides = describeOverviewAsides(overview, monthWords, overview.flags.hasExpenses);
   // What each closed row answers in the landscape index (2026-10-16): figures the strip and THE tile do not print.
   const rowAnswers = describeOverviewClosedAnswers(overview, today, overview.flags.hasExpenses);
   const restCollapse = sections.collapse(VERDICT_REST_SECTION);
@@ -515,7 +511,7 @@ export default function DashboardPage() {
     ...(verdictNamesMarket(verdictInput) ? (['movers'] as const) : []),
   ];
   // The controller names the rows; the two cells that open no row get their words here.
-  const stripEyebrows = { ...sections.eyebrows, [OVERVIEW_PATRIMONIO_ID]: PATRIMONIO_CELL_EYEBROW, [VERDICT_REST_SECTION]: 'il perché' };
+  const stripEyebrows = { ...sections.eyebrows, [OVERVIEW_PATRIMONIO_ID]: `l'andamento ${monthWords.inYear}`, [VERDICT_REST_SECTION]: 'il perché' };
 
   /**
    * What a strip cell opens: «Questo mese» the verdict's rest (or, with nothing behind the
@@ -583,7 +579,7 @@ export default function DashboardPage() {
         />
 
         {/* A costume theme's four-figure bar, at ≥ 1440 only: nothing in any other theme (DESIGN.md → The Costume Rule). */}
-        <ResourceBar figures={selectResourceBar(overview)} />
+        <ResourceBar figures={selectResourceBar(overview, monthWords)} />
 
         {/* The stage: the verdict over the grid; on a tablet in landscape the answer on the left
             (verdict and THE tile) and the index on the right (lib/utils/tabletComposition.ts). */}
@@ -626,7 +622,9 @@ export default function DashboardPage() {
               sparklineDisplay={sparklineDisplay}
               movers={classMovers}
               assetCount={overview.flags.assetCount}
-              hasCurrentMonthSnapshot={overview.flags.currentMonthSnapshotExists}
+              monthCaption={monthWords.inMonth}
+              yearCaption={monthWords.inYear}
+              hasCurrentMonthSnapshot={monthWords.isThisMonth && overview.flags.currentMonthSnapshotExists}
               liftedFigures={liftedFigures}
               nothingRecorded={primiPassi?.nothingRecorded ?? false}
             />
@@ -697,7 +695,7 @@ export default function DashboardPage() {
                   asideWhenClosed={asides[OVERVIEW_SECTION_IDS.cashflow]}
                 >
                   <p className="mt-3 text-[13px] text-muted-foreground">
-                    {overview.flags.hasExpenses === false ? 'Nessun movimento registrato.' : 'Nessun dato questo mese.'}
+                    {overview.flags.hasExpenses === false ? 'Nessun movimento registrato.' : `Nessun dato ${monthWords.inMonth}.`}
                   </p>
                 </OverviewTile>
               )}
@@ -761,7 +759,7 @@ export default function DashboardPage() {
                     reading={expenseReading}
                     scheduledCaption={expensesScheduledCaption}
                     color="var(--chart-1)"
-                    emptyCopy="Nessuna spesa registrata questo mese."
+                    emptyCopy={`Nessuna spesa registrata ${monthWords.inMonth}.`}
                     onSelectCategory={openCategoryInAnalisi}
                     footer={analisiFooter}
                     collapse={sections.collapse(OVERVIEW_SECTION_IDS.spese)}
@@ -781,7 +779,7 @@ export default function DashboardPage() {
                     color="var(--chart-2)"
                     ring={incomeRing}
                     ringCenterLabel="entrate"
-                    emptyCopy={describeNoIncomeCategory(expenseStats.currentMonth.income, 'questo mese')}
+                    emptyCopy={describeNoIncomeCategory(expenseStats.currentMonth.income, monthWords.inMonth)}
                     onSelectCategory={openCategoryInAnalisi}
                     footer={analisiFooter}
                     collapse={sections.collapse(OVERVIEW_SECTION_IDS.entrate)}
@@ -860,8 +858,9 @@ export default function DashboardPage() {
           </p>
         </ResponsiveModal>
 
-        {/* Savings rate celebration badge */}
-        {expenseStats && ownerId && (
+        {/* Savings rate celebration badge: it takes the month's name, and its once-a-month record, from the clock — on last
+            month's payload `previousMonth` is the month before the one it would name. */}
+        {expenseStats && ownerId && monthWords.isThisMonth && (
           <SavingsRateBadge
             ownerId={ownerId}
             previousMonthIncome={expenseStats.previousMonth.income}

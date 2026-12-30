@@ -6,8 +6,9 @@
  * validation or a missing rule is thrown with `userFacingError`, so `describeWriteError` shows the
  * sentence instead of a generic Firestore message (the rule is deployed by hand, see the guide).
  */
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readDocument } from '@/lib/services/readList';
 import { toDate } from '@/lib/utils/dateHelpers';
 import { removeUndefinedDeep } from '@/lib/utils/firestoreData';
 import { userFacingError } from '@/lib/utils/dialogNarrative';
@@ -33,9 +34,9 @@ function toOptimizerSnapshot(data: Record<string, unknown> | undefined): Optimiz
   };
 }
 
-/** The owner's model portfolio, or `null` when none was saved yet. */
-export async function getModelPortfolio(ownerId: string): Promise<ModelPortfolio | null> {
-  const snapshot = await getDoc(doc(db, MODEL_PORTFOLIOS_COLLECTION, ownerId));
+/** The owner's model portfolio, or `null` when none was saved yet. `answeredOnly`: the server's answer or a failure. */
+export async function getModelPortfolio(ownerId: string, options?: { answeredOnly?: boolean }): Promise<ModelPortfolio | null> {
+  const snapshot = await readDocument(doc(db, MODEL_PORTFOLIOS_COLLECTION, ownerId), options);
   if (!snapshot.exists()) return null;
   const data = snapshot.data() as Record<string, unknown>;
   return {

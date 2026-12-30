@@ -130,7 +130,7 @@ What it reads: the daily archive (doc/guide/storico.md § The daily archive) thr
 
 **The scale.** x is the day (0 at 89 days ago, 1 today), so the line keeps its dates when days are missing; y runs between the lowest and the highest value drawn, 46 of the box's 62 units; a flat series sits in the middle. The svg is stretched to the box's width (`preserveAspectRatio="none"`, strokes non-scaling), so the lit point and the two labels are HTML over it, as the hero curve's marks are.
 
-**The cost.** One read of the archive's months of the last 92 days — three or four documents, each persisted and a closed month never read again (`isDailyMonthFinal`) — on a Panoramica opened at ≥ 1440 in this theme; the reader's chunk (~2.4 KB gz) loads on demand, off the first screen. No route, no model. The threshold is the hero's own, `MIN_DAILY_POINTS`.
+**The cost.** One read of the archive's months of the last 92 days — three or four documents, each persisted, drawn at once and reread at every load — on a Panoramica opened at ≥ 1440 in this theme; the reader's chunk (~2.4 KB gz) loads on demand, off the first screen. No route, no model. The threshold is the hero's own, `MIN_DAILY_POINTS`.
 
 The slot: the box's 64px.
 

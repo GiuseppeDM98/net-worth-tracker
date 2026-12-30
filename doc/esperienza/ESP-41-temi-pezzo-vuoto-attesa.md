@@ -248,7 +248,7 @@ verdict will.) The failed branch has no slot.
 
 The frames before the page reserve the slot too:
 
-- `PanoramicaSeedStage` (same file): `<ResourceBar figures={selectResourceBar(seed.overview)} />` becomes
+- `PanoramicaSeedStage` (same file): `<ResourceBar figures={selectResourceBar(seed.overview, first.monthWords)} />` becomes
   `<CostumePieceSlot overview={seed.overview} />` — the page's gate, on the seed; the piece itself arrives after
   hydration, into a box the HTML already holds.
 - `components/layout/AuthWaitFallback.tsx` (`'use client'`) reads `usePathname()` and draws, between the header's
@@ -265,7 +265,7 @@ from `@/lib/utils/costumePiece` and takes the piece's props:
 
 ```tsx
 export function ResourceBar({ overview }: CostumePieceProps) {
-  const figures = selectResourceBar(overview);
+  const figures = selectResourceBar(overview, overviewMonthWords(overview.freshness.updatedAt, new Date()));
   return (
     <dl aria-label="Quadro rapido" className="flex h-full gap-px border border-border bg-border">
       {/* …the cells, unchanged… */}

@@ -6,6 +6,7 @@
 
 ## ✨ New Features
 
+- **A return within a week** — Improved the reopening of the app: for seven days (it was one) the pages open at once on the last figures they showed, and the header says of which day they are («Aggiornato il 24 dicembre alle 18:42, sto rileggendo…») while it reads the new ones. Allocazione › Accumulo opens at once too.
 - **App installabile** — Added the install from the browser: the app opens in its own window on the Panoramica, with its icon and «Net Worth» under it. It needs a connection.
 - **Storico — the month's note** — Added the app's note on a month that moved a lot: a ring on the «Evoluzione» chart, the note in that point's tooltip, and a list «Mesi movimentati» in Dettaglio › Note, where you read it, rewrite it or remove it.
 - **Hall of Fame — the month's note** — Added the app's note on a month that moved a lot: a ring on its ranking row and a list «Mesi movimentati» in the Note tile, where you read it, rewrite it or remove it, with «Annulla» to take it back.
@@ -51,6 +52,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Panoramica, Patrimonio, Assistente — a new month** — Fixed the first moment after a month's turn, when last month's figures were read under the new month's name, with a projection far too high, and called «questo mese» or «da inizio anno»; the savings badge no longer names the wrong month.
 - **Every page — a connection that does not answer** — Fixed pages that said «nessun dato», or showed figures on a part of your entries, when the connection stayed silent for about ten seconds: they now say the read failed and touch nothing. The lists a page was already showing stay (accounts, entries, trades, monthly snapshots), and the line under the title says from when they are: «Aggiornato alle 18:42, il server non ha risposto.» Analisi's notice offers «Riprova».
 - **Cashflow — eliminare tutta la serie** — Fixed a recurring series or an instalment plan that could not be deleted when the fee of one of its entries was already gone: every attempt gave the money back to the account again. The entries now go, and the balance comes back once.
 - **Cashflow — il trasferimento di un versamento** — Fixed the pension fund's value when the transfer of a voluntary contribution was edited or deleted from Cashflow: a value you had typed since, or that already held the contribution, was lowered by the sum. Now only the account moves, as from Previdenza.
