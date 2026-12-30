@@ -265,6 +265,11 @@
   `runSeed` in that `Promise.all` — after another one only if it reads what that one writes —, and a test that patches
   Firestore does it inside the test. **Re-seeding an account mid-suite logs it out** (`auth.updateUser(uid, { password })`
   revokes the refresh tokens and the parked `storageState`): creation once from `global-setup`, data-only per test.
+- **A parked session may or may not hold the session cookie** (2026-12-30, `__Host-nwt-session`): the setups save the state as soon as
+  the sidebar shows the account, the mint waits for an idle browser. A spec that needs it polls `context.cookies()`. A cookie
+  is not scoped by port, so one minted on a worker's server is good on every other; Auth is one. To plant it, `addCookies` by `domain` and `path`:
+  from an `http` `url` Playwright derives `secure: false` and Chromium refuses the `__Host-` name. `e2eBuild.mjs` and `dev:e2e` keep
+  `NEXT_PUBLIC_SERVER_SESSION` on whatever `.env.local` says. Worked example: `e2e/auth.session.spec.ts`.
 - **`storageState` does NOT capture IndexedDB unless asked** (`{ path, indexedDB: true }`) — the Firebase session lives
   there, the file looks valid and every spec lands on `/login`. **Drive the dev server on `localhost`, never
   `127.0.0.1`**: Next blocks cross-origin dev resources from the bare IP, the page never hydrates and the login form's

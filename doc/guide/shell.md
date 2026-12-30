@@ -40,6 +40,8 @@ rules below name.
   value; a component mounted AFTER login is not hydrating and still reads the real value on its first render.
   `e2e/shell.boot.spec.ts` and `shell.boot.mobile.spec.ts` assert the console carries no hydration message at 1440
   and 390, and that a stored theme is on `<html>` at the first frame (the `<head>` script, doc/guide/temi.md).
+- **What can wait goes through `whenIdle(run)`** (`lib/utils/whenIdle.ts`, 2026-12-30): `requestIdleCallback` within 4 s, 1,5 s where it does
+  not exist (Safari); it returns its cancel. `usePreloadWhenIdle` and the session cookie's requests (`AuthContext`) use it.
 - **The placeholder of `PageTabs loading` has the size of the bar** (2026-12-19): a pill of 52px with its margins on a
   phone and a portrait tablet, the underline bar's height elsewhere; a size changed in `PageTabBar` changes there too.
   **Two more things move the content when the data lands, and a page with `PageTabs loading` owes both**: the grid that

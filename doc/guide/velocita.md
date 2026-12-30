@@ -292,6 +292,8 @@ euro, nessuno skeleton, sulla pagina NUOVA: nulla conta finché il titolo della 
   (`performance-cache`, riepiloghi) e l'app le ricalcola alla prima apertura. Una seconda corsa non lo mostra più.
 - Allocazione chiama Yahoo solo per un ticker assente o scaduto in `instrument-profile-cache`; il benchmark lo vede come
   tempo della route `/api/portfolio/instrument-profiles`, non come chiamata esterna.
+- Le richieste del cookie di sessione (`/api/auth/session`, una o due per documento a browser fermo, dal 2026-12-30) sono della classe
+  `session`: stanno in `byKind`, non nella colonna API, che resta confrontabile con le tabelle di prima.
 - I TEMPI si confrontano solo sulla stessa macchina, nella stessa sessione (rumore ±10%); i CONTEGGI ovunque.
 
 ## Baseline in vigore (cold 2026-09-28 · warm 2026-09-29, macchina Windows, mirror, nessun throttling)

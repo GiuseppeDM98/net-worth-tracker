@@ -35,6 +35,9 @@ export const tickerSchema = z
  */
 const isoDateSchema = z.string().min(1).pipe(z.coerce.date());
 
+/** The Firebase ID token a session cookie is minted from: about 1 KB, so the ceiling only stops a body that is not one. */
+export const sessionMintSchema = z.object({ idToken: z.string().min(1).max(4096) });
+
 export const snapshotRequestSchema = z.object({
   userId: z.string().min(1),
   year: z.number().int().min(2000).max(2100).optional(),

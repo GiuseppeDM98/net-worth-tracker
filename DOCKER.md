@@ -93,6 +93,8 @@ Next.js `NEXT_PUBLIC_*` variables are inlined into the JavaScript bundle **at bu
 | `NEXT_PUBLIC_REGISTRATION_WHITELIST_ENABLED` | No | Enable email allowlist (default: `false`) |
 | `NEXT_PUBLIC_ENABLE_TEST_SNAPSHOTS` | No | Enable dummy data in Settings (default: `false`) |
 | `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` | No | Enable AI assistant and the month's note (default: `true`) |
+| `NEXT_PUBLIC_PERSIST_QUERIES` | No | `false` switches off the on-device cache of the last reads (default: on) |
+| `NEXT_PUBLIC_SERVER_SESSION` | No | `false` stops the browser asking for the session cookie (default: on). Browsers keep that cookie only over HTTPS or on `localhost`; without it the app works the same |
 
 When using docker-compose, these are picked up from `.env.local` via the `args` block in `docker-compose.yml` only if you pass the env file explicitly:
 

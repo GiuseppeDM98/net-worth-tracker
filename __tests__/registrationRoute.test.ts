@@ -183,13 +183,13 @@ describe('POST /api/auth/register', () => {
 });
 
 describe('requireFirebaseAuth', () => {
-  it('should be the only way a route reads a token, but for the one that registers', () => {
-    const others = readdirSync('app/api', { recursive: true, encoding: 'utf8' })
-      .map((file) => `app/api/${file.replaceAll('\\', '/')}`)
-      .filter((file) => file.endsWith('/route.ts'))
-      .filter((file) => /verifyIdToken|verifyCaller/.test(readFileSync(file, 'utf8')));
+  it('should be the only way to read a token, but for the registration and the session cookie', () => {
+    const readers = ['app/api', 'lib/server']
+      .flatMap((folder) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) => `${folder}/${file.replaceAll('\\', '/')}`))
+      .filter((file) => file.endsWith('.ts'))
+      .filter((file) => /verifyIdToken\(|verifyCaller\(/.test(readFileSync(file, 'utf8')));
 
-    expect(others).toEqual(['app/api/auth/register/route.ts']);
+    expect(readers.sort()).toEqual(['app/api/auth/register/route.ts', 'lib/server/apiAuth.ts', 'lib/server/session.ts']);
   });
 
   const request = new NextRequest('http://localhost/api/goals', { headers: { Authorization: 'Bearer token' } });

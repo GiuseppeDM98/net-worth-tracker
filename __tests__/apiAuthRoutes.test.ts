@@ -12,6 +12,7 @@ vi.mock('@/lib/firebase/config', () => ({
 
 const {
   verifyIdTokenMock,
+  verifySessionCookieMock,
   getAllDividendsMock,
   getDividendByIdMock,
   deleteDividendMock,
@@ -40,6 +41,7 @@ const {
   getBondPriceByIsinMock,
 } = vi.hoisted(() => ({
   verifyIdTokenMock: vi.fn(),
+  verifySessionCookieMock: vi.fn(),
   getAllDividendsMock: vi.fn(),
   getDividendByIdMock: vi.fn(),
   deleteDividendMock: vi.fn(),
@@ -71,6 +73,7 @@ const {
 vi.mock('@/lib/firebase/admin', () => ({
   adminAuth: {
     verifyIdToken: verifyIdTokenMock,
+    verifySessionCookie: verifySessionCookieMock,
   },
   adminDb: {
     // POST /api/goals appends inside a transaction: the fake hands the callback a tx
@@ -693,6 +696,29 @@ describe('Private API route auth', () => {
     });
     expect(verifyIdTokenMock).toHaveBeenCalledWith('valid-token');
     expect(overviewSummaryDocGetMock).toHaveBeenCalledTimes(1);
+  });
+
+  // The session cookie says who is signed in to a server PAGE. Taken here, any site's request would carry it.
+  it('refuses the session cookie alone, and does not even read it', async () => {
+    overviewSummaryDocGetMock.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        payload: { metrics: { totalValue: 1234 }, flags: {} },
+        updatedAt: new Date(),
+        computedAt: new Date(),
+        sourceVersion: DASHBOARD_OVERVIEW_SOURCE_VERSION,
+        invalidatedAt: null,
+      }),
+    });
+    verifySessionCookieMock.mockResolvedValue({ uid: 'user-1', registered: true, iat: 1, exp: 2 });
+    const askWith = (headers: Record<string, string>) =>
+      dashboardOverviewRoute(createJsonRequest('http://localhost/api/dashboard/overview?userId=user-1', { headers }));
+
+    expect((await askWith({ Authorization: 'Bearer valid-token' })).status).toBe(200);
+    expect((await askWith({ cookie: '__Host-nwt-session=a-good-one' })).status).toBe(401);
+    verifyIdTokenMock.mockResolvedValueOnce({ uid: 'user-1' });
+    expect((await askWith({ Authorization: 'Bearer unregistered', cookie: '__Host-nwt-session=a-good-one' })).status).toBe(403);
+    expect(verifySessionCookieMock).not.toHaveBeenCalled();
   });
 
   // ── The page summaries: the same request against one's own account, a shared one and a stranger's ──

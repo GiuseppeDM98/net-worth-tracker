@@ -23,6 +23,7 @@
  *   «Dettaglio», a tab: `components/ui/chunk-failure.tsx`) the component says it instead, with «Riprova».
  */
 import { useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { whenIdle } from '@/lib/utils/whenIdle';
 
 export type LazyComponentProps<P> = P & {
   /** What stands in for the component until its chunk has arrived — the same size, so nothing moves. */
@@ -113,9 +114,8 @@ export function useOpenedOnce(open: boolean): boolean {
 }
 
 /**
- * Preload lazy components once the browser is idle — off the page's critical path, before the
- * reader opens what they draw. `requestIdleCallback` where it exists (not in Safari: a short
- * timeout there). Pass a MODULE-level array, so the effect runs once.
+ * Preload lazy components once the browser is idle (`whenIdle`) — off the page's critical path, before
+ * the reader opens what they draw. Pass a MODULE-level array, so the effect runs once.
  *
  * `enabled`: pass the page's «data ready» when the caller mounts before its data — the browser is
  * «idle» while it waits for Firestore, and a preload started then competes with the first figures
@@ -125,12 +125,6 @@ export function useOpenedOnce(open: boolean): boolean {
 export function usePreloadWhenIdle(lazies: ReadonlyArray<{ preload: () => Promise<void> }>, enabled = true): void {
   useEffect(() => {
     if (!enabled) return;
-    const run = () => lazies.forEach((lazy) => lazy.preload().catch(() => {}));
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(run, { timeout: 4000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(run, 1500);
-    return () => window.clearTimeout(id);
+    return whenIdle(() => lazies.forEach((lazy) => lazy.preload().catch(() => {})));
   }, [lazies, enabled]);
 }
