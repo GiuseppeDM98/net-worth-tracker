@@ -316,6 +316,7 @@ holds it): how it was learned is `git log`'s.
 ### Server Layer and API Authorization → `doc/guide/server.md`
 - Route = auth → validate → fetch → ownership check → delegate → return, with no Firestore queries or business logic in the handler. The Admin SDK bypasses Firestore rules, so ownership is checked after the doc loads. **Owner-scoped routes call `assertCanAccessAccount(decodedToken, ownerUserId)`** and never fall back to `decodedToken.uid`.
 - **A route handler authenticates with the Bearer token, never with the session cookie** (2026-12-30, `__Host-nwt-session`, which tells a server PAGE who is signed in): a cookie travels with any site's request. A route that one day read it would owe the origin test (`isSameOriginRequest`), the revocation check and a test of its own. Held by `__tests__/sessionRoute.test.ts` (a scan of `app/api` and `lib`) and `apiAuthRoutes.test.ts`; doc/guide/server.md § The session cookie.
+- **A page with the user's figures in its HTML** (2026-12-30, the Panoramica alone): the session's uid equals the viewer the browser names in a cookie of its own; the owner passes `canAccessAccount` at every render; the answer is `private, no-store`. It is dynamic, so it takes a `loading.tsx` of its own, in a route group; held by `__tests__/panoramicaSeedServer.test.ts` and `e2e/overview.seeded.spec.ts`; doc/guide/panoramica.md § The figures in the HTML.
 - **A date in a request is a STRING first** (2026-10-04): every request date goes through `isoDateSchema` + `parseOr400` in `lib/server/validation.ts`, never an `as { … }` cast. On its own, `z.coerce.date()` turns `null` into 1970-01-01, which gives a 200 instead of a 400. Pinned by `__tests__/performanceYieldsRoute.test.ts` and `serverValidation.test.ts`.
 - **A Vercel Function never `require()`s an ESM-only package, on any Node version** (2026-10-08, PR #436): `package.json` `overrides` → `jwks-rsa ^3.2.2` and `engines.node` `"24.x"`, held by `__tests__/vercelConfig.test.ts`. Grep a new server dependency's `require(` calls. The emulators cannot see this; only a real token on a deploy shows it.
 - **`tsc` does not protect a `server-only` module** (2026-09-06): importing one from a client page type-checks and only fails in the browser. Client pages read through a client reader (`lib/services/dividendReceiptsService.ts`), and tests mock it with `vi.mock('server-only', () => ({}))`.
@@ -382,7 +383,7 @@ holds it): how it was learned is `git log`'s.
   if mapped via `@theme`, the **generated utility name** appears (grep `bg-X`, not the variable); `getPropertyValue`; an
   internal chain; the vendored-surface contract. A confirmed-dead token leaves **every** theme block in one commit.
 - **A page never reads `searchParams` for a UI-only parameter** (2026-11-21): it turns a prerendered route
-  dynamic (○ → ƒ) and perf:budget reads none of its chunks. Read it in the client with `useSyncExternalStore` on
+  dynamic (○ → ƒ) and perf:budget reads none of its chunks, unless `perf/budget.json` lists it in `served`. Read it in the client with `useSyncExternalStore` on
   `window.location.search`, on EVERY render — never once at mount: a client navigation mounts the page before the URL
   changes (`components/allocation/piano/PianoClient.tsx`, `__tests__/pianoClient.test.tsx`, «Rivedi dal modello» in `e2e/accumulo.piano.spec.ts`).
 
@@ -793,7 +794,7 @@ file used to carry.
 - Il resto — a horizontal `ReferenceLine` that extends the axis (2026-12-24, `__tests__/referenceLineOverflow.test.ts`), a series driving the page (the retired scrub, `useMorphingSeries`), `<Legend content=>` and `formatter`, negative bands and the 100% stack, `stackId`, `fontSize`/`interval`/margins, rolling charts that always render, server-cached colours remapped at render time, the sticky `<thead>` — in doc/guide/grafici.md
 
 ### Navigation → `doc/guide/shell.md`
-- **The shell renders BEFORE Firebase Auth resolves** (2026-09-28): skip link, sidebar, `<main>` and bottom nav sit
+- **The shell renders BEFORE Firebase Auth resolves** (2026-09-28; the Panoramica's first figures too since 2026-12-30, `isSeededRoute`): skip link, sidebar, `<main>` and bottom nav sit
   OUTSIDE `ProtectedRoute`, so nothing in them reads `window` during render and the first frame is decided by CSS —
   `useMediaQuery` is `false` on the server and during hydration (`e2e/shell.boot{,.mobile}.spec.ts`).
 - **`PageHeader` mounts its `actions` and its `h1` TWICE** (2026-09-18): take the pressed node from
@@ -889,8 +890,8 @@ file used to carry.
   widening `AssetClass` means `ASSET_CLASS_SEQUENCE` and its readers. **Perf tooling**: `perfBudget`, `perfRoutes`
   (`perf/routes.json` = `navigation.ts`), and for the first-screen census `mobileBudget`, `mobileSurfaces`
   (`perf/mobile-budget.json`'s surfaces = `navigation.ts` minus the assistant), `mobileCensusFigures` and
-  `mobileCensusOptions`; `npm run perf:budget` after `npm run build`, or `-- --dist=.next-perf` after `perf:build`
-  (2026-10-05: without it the script read a `.next` of 15/08 — its first line names the build); a route that grows
+  `mobileCensusOptions`; `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` after `perf:build`, with `perf:serve` up
+  (2026-10-05: without `--dist` the script read a `.next` of 15/08 — its first line names the build); a route that grows
   raises its ceiling with `raisedBy` in the same commit (`doc/guide/velocita.md`).
 - **`firebase deploy --only firestore:rules` with a stale login fails with a 401 on `serviceusage`**: `npx firebase
   logout`, `npx firebase login --no-localhost`, open THAT run's URL, `npx firebase login <code>`. Always `npx firebase`.

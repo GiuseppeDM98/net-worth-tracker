@@ -28,17 +28,23 @@ interface StoredDatabase {
 }
 
 interface StorageStateFile {
-  cookies: unknown[];
+  cookies: Array<{ name: string; [key: string]: unknown }>;
   origins: Array<{ origin: string; indexedDB?: StoredDatabase[]; [key: string]: unknown }>;
 }
 
+/** `ACTIVE_ACCOUNT_COOKIE_NAME` in lib/utils/panoramicaSeed.ts. */
+export const ACTIVE_ACCOUNT_COOKIE = 'nwt-active-account';
+
 /**
- * Remove the app's persisted query cache from a written `storageState` file, in place.
+ * Remove the app's persisted query cache from a written `storageState` file, in place — and the browser's word on
+ * the account it looks at: with it the server would put its own figures in a spec's first Panoramica, before the
+ * responses the spec answers by hand.
  *
  * @returns how many databases were dropped (1 when the login had already persisted, 0 when it had not yet)
  */
 export function stripPersistedQueryCache(statePath: string): number {
   const state = JSON.parse(readFileSync(statePath, 'utf8')) as StorageStateFile;
+  state.cookies = state.cookies.filter((cookie) => cookie.name !== ACTIVE_ACCOUNT_COOKIE);
   let dropped = 0;
   for (const origin of state.origins) {
     if (!origin.indexedDB) continue;
@@ -48,6 +54,24 @@ export function stripPersistedQueryCache(statePath: string): number {
   }
   writeFileSync(statePath, JSON.stringify(state, null, 2));
   return dropped;
+}
+
+/**
+ * This page's browser never says which account it looks at, so every document of the Panoramica waits for Auth and
+ * asks for its overview: for a spec that answers that request by hand, or holds it, across more than one document. The
+ * figures the server puts in the HTML are `overview.seeded.spec.ts`'s.
+ */
+export async function refuseServerFigures(page: Page): Promise<void> {
+  await page.context().clearCookies({ name: ACTIVE_ACCOUNT_COOKIE });
+  await page.addInitScript((name) => {
+    const native = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
+    Object.defineProperty(Document.prototype, 'cookie', {
+      ...native,
+      set(this: Document, line: string) {
+        if (!line.startsWith(`${name}=`)) native.set!.call(this, line);
+      },
+    });
+  }, ACTIVE_ACCOUNT_COOKIE);
 }
 
 /**

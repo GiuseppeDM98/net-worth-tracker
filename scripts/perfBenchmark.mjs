@@ -4,7 +4,8 @@
  *
  * Two scenarios, each N runs, medians:
  *   - COLD: a fresh browser context, the real login form, then a full load of the route. Times are
- *     ms from `navigationStart`: `auth` (the auth wait left `main`: Firebase Auth resolved), `h1`,
+ *     ms from `navigationStart`: `auth` (the auth wait left `main`: Firebase Auth resolved — on
+ *     /dashboard with its two cookies, the server's figures took the wait's place, before Auth), `h1`,
  *     `data` (the first euro figure inside `main`), LCP, long tasks, CLS.
  *   - WARM: one context, one login, then the routes one after the other by clicking the shell's own
  *     links (the page scene). Times are ms from the click: `url` (the pathname changed), `skeleton`
@@ -103,6 +104,8 @@ function installPerfProbe() {
   // that puts the profile name in the sidebar footer (AuthContext sets user and loading together).
   // The wait in `main`, not the footer: on `--mobile` the sidebar is a closed Sheet and the footer
   // is not in the DOM at all. A page's own skeleton is labelled «Caricamento», so it never matches.
+  // NOT on /dashboard for a browser the server recognises: there the stage with its figures replaces the
+  // wait before Auth has answered, or stands from the first frame («-»).
   const AUTH_WAIT_SELECTOR = `main [role="status"][aria-label="Verifica dell'accesso"]`;
   const isAuthPending = () => !!document.querySelector(AUTH_WAIT_SELECTOR);
 
@@ -225,6 +228,20 @@ async function login(page) {
   await page.waitForURL(/\/dashboard/, { timeout: 60_000 });
 }
 
+/**
+ * What the server needs to put the Panoramica's figures in its HTML: the session, asked when the browser is idle, and the
+ * active account. Without the wait a cold /dashboard measured one way or the other by chance. A build without them (or
+ * with `NEXT_PUBLIC_SERVER_SESSION=false`) is measured all the same, and said.
+ */
+async function waitForServerCookies(page) {
+  for (let i = 0; i < 100; i++) {
+    const names = (await page.context().cookies(BASE)).map((cookie) => cookie.name);
+    if (names.includes('__Host-nwt-session') && names.includes('nwt-active-account')) return;
+    await page.waitForTimeout(100);
+  }
+  console.warn('[perf:bench] /dashboard: no session cookie or no active account after 10 s, measured without the figures in the HTML');
+}
+
 /** True once the page's milestones named in `keys` are all set, false after the timeout. */
 async function waitForMarks(page, keys) {
   try {
@@ -297,6 +314,7 @@ async function measureCold(browser, route) {
   const { context, page } = await newMeasuredPage(browser);
   try {
     await login(page);
+    if (route.href === '/dashboard') await waitForServerCookies(page);
     if (REVISIT) {
       await page.goto(`${BASE}${route.href}`, { waitUntil: 'load' });
       await waitForMarks(page, ['h1', 'data']);
@@ -374,6 +392,7 @@ async function measureWarmSequence(browser) {
   try {
     await login(page);
     await waitForMarks(page, ['h1', 'data']);
+    if (ROUTES.some((route) => route.href === '/dashboard')) await waitForServerCookies(page);
     const net = attachNetwork(page);
     for (const route of ROUTES) {
       try {

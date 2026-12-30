@@ -21,7 +21,7 @@ const FIRST_LOADS = [
   'app/login/page.tsx',
   'app/register/page.tsx',
   'app/dashboard/layout.tsx',
-  'app/dashboard/page.tsx',
+  'app/dashboard/(panoramica)/loading.tsx',
 ];
 
 describe('the static graph of the first load', () => {

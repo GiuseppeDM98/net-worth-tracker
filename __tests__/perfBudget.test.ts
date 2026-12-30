@@ -11,6 +11,7 @@ import {
   countLibraryCopies,
   countTextChars,
   extractInitialChunks,
+  sharedChunksOf,
   tightenBudget,
   LIBRARY_SIGNATURES,
   SHARED_KEY,
@@ -249,5 +250,37 @@ describe('reading a prerendered page', () => {
 
   it('counts the visible text only, without scripts, styles or tags', () => {
     expect(countTextChars(html)).toBe('Caricamento'.length);
+  });
+});
+
+/** Mutations seen red: the served routes filtered out of `sharedChunksOf`; `served` dropped by `tightenBudget`. */
+describe('a route served at every request, with no HTML on disk', () => {
+  const served: PerfBudget = { ...budget, served: ['/dashboard'] };
+
+  it('is held to its ceiling like a prerendered one', () => {
+    const measured = { ...measuredWithin, routes: { ...measuredWithin.routes, '/dashboard': 547 } };
+    expect(compareRoutesToBudget(measuredWithin, served, budget).ok).toBe(true);
+    expect(compareRoutesToBudget(measured, served, budget).violations).toEqual([{ kind: 'over-ceiling', key: '/dashboard', measuredKB: 547, ceilingKB: 546 }]);
+  });
+
+  it('is red when nobody measured it', () => {
+    const measured = { ...measuredWithin, routes: { '/dashboard/analisi': 734 } };
+    expect(compareRoutesToBudget(measured, served, budget).violations).toEqual([{ kind: 'not-in-build', key: '/dashboard', ceilingKB: 546 }]);
+  });
+
+  it('counts in the chunks every dashboard page loads', () => {
+    const pages = [
+      { route: '/login', chunks: ['a'] },
+      { route: '/dashboard/analisi', chunks: ['a', 'b', 'c'] },
+      { route: '/dashboard/history', chunks: ['c', 'b', 'a'] },
+      { route: '/dashboard', chunks: ['a', 'b'] },
+    ];
+    expect(sharedChunksOf(pages)).toEqual(['a', 'b']);
+    expect(sharedChunksOf([pages[0]])).toEqual([]);
+  });
+
+  it('stays named when the ceilings are lowered', () => {
+    expect(tightenBudget(measuredWithin, served).served).toEqual(['/dashboard']);
+    expect(tightenBudget(measuredWithin, budget)).not.toHaveProperty('served');
   });
 });

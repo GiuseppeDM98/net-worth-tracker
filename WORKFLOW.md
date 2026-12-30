@@ -222,6 +222,7 @@ changes from repo to repo and is the only part to rewrite when the tooling chang
 | Unit tests | `TZ=Europe/Rome npx vitest run`, then `TZ=UTC npx vitest run` (one area: `npm test -- <file>`). Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22) |
 | Lint | `npm run lint` (flat ESLint config, `eslint.config.mjs`) |
 | Build | `npm run build` |
+| Weight | `npm run perf:build`, `npm run perf:serve` in the background, `npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200` (`doc/guide/velocita.md`) |
 | Browser tests | `npm run test:e2e` (Playwright; needs Java ≥ 21 and the emulators up) — the whole suite once, last, with the documents done, on a production build it makes first when the code changed (since 2026-11-16), on four workers (since 2026-11-26); while working, the touched area's specs on `next dev`, one worker: `npx playwright test e2e/<area>` (Obligation 4, below) |
 
 Browser tests: workers 4 · isolation one Firestore emulator project, one server and one set of parked sessions per worker (Auth shared) · whole run 6,8 min on 2026-11-27 (587 tests)

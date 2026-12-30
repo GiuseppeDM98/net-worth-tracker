@@ -138,13 +138,16 @@ describe('every route that writes refuses the demo', () => {
     expect(tokenBranch.indexOf('assertNotDemo(')).toBeLessThan(tokenBranch.indexOf('}'));
   });
 
-  it('does not put the refusal inside assertCanAccessAccount: the demo reads like any account', () => {
+  it.each([
+    ['canAccessAccount', 'memberUids'],
+    ['assertCanAccessAccount', 'canAccessAccount('],
+  ])('does not put the refusal inside %s: the demo reads like any account', (name, landmark) => {
     const source = readFileSync(join(process.cwd(), 'lib', 'server', 'apiAuth.ts'), 'utf8').replace(/\r\n/g, '\n');
-    const from = source.indexOf('export async function assertCanAccessAccount');
+    const from = source.indexOf(`export async function ${name}(`);
     // To the function's closing brace: the next export's own comment speaks of the demo.
     const body = source.slice(from, source.indexOf('\n}\n', from));
-    expect(body).toContain('memberUids');
     expect(from).toBeGreaterThan(-1);
+    expect(body).toContain(landmark);
     expect(body).not.toMatch(/demo/i);
   });
 });

@@ -52,6 +52,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Panoramica — Costi and Cashflow** — Fixed a yearly cost of four digits or more, which ran past the margin of its tile beside Obiettivi, and the lines under the month's figures, which touched the divider.
 - **Panoramica, Patrimonio, Assistente — a new month** — Fixed the first moment after a month's turn, when last month's figures were read under the new month's name, with a projection far too high, and called «questo mese» or «da inizio anno»; the savings badge no longer names the wrong month.
 - **Every page — a connection that does not answer** — Fixed pages that said «nessun dato», or showed figures on a part of your entries, when the connection stayed silent for about ten seconds: they now say the read failed and touch nothing. The lists a page was already showing stay (accounts, entries, trades, monthly snapshots), and the line under the title says from when they are: «Aggiornato alle 18:42, il server non ha risposto.» Analisi's notice offers «Riprova».
 - **Cashflow — eliminare tutta la serie** — Fixed a recurring series or an instalment plan that could not be deleted when the fee of one of its entries was already gone: every attempt gave the money back to the account again. The entries now go, and the balance comes back once.
@@ -143,6 +144,8 @@
 
 ## 🔧 Improvements
 
+- **Panoramica — le cifre arrivano con la pagina** — Improved the opening of the Panoramica on a device already signed in: the verdict and the figures under the title come with the page itself, about three seconds sooner on a slow connection at the first visit; the tiles follow without moving them.
+- **Every page — a click without a connection** — Improved a click on a link when the network is missing: the app stays open, and a page it could not open yet opens by itself when the connection returns, instead of the browser's error page.
 - **Storico — le cifre arrivano prima** — Improved the opening of Storico on a slow connection: the verdict and «Evoluzione» (on a phone or a tablet the year's savings too) show as soon as you are in, while the rest of the page loads. While the month is running, «Evoluzione» says so.
 - **Analisi — le cifre arrivano prima** — Improved the opening of Analisi on a slow connection: the verdict and «Dove vanno i soldi» for the current year show as soon as you are in, while the rest of the page loads. A period or a category you pick meanwhile is kept and opens when the data arrives.
 - **Compravendita — si apre prima** — Improved the path on a slow connection: the first question shows without waiting for all your movements, and «Avanti» on the house screen reads «Leggo i movimenti…» until they are in.

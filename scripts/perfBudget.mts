@@ -2,18 +2,22 @@
  * perf:budget — how much JavaScript each route ships before it can paint, against perf/budget.json
  * (the manual: doc/guide/velocita.md).
  *
- * Reads a PRODUCTION build on disk (no server, no emulators, two seconds): for every prerendered
+ * Reads a PRODUCTION build on disk (two seconds; a running server only for the `served` routes, below): for every prerendered
  * `server/app/<route>.html` it takes the `<script src="/_next/static/chunks/…">` tags, gzips each
  * chunk and sums them. The decision is `compareRoutesToBudget` (lib/utils/perfBudget.ts), which
  * also receives the budget committed in HEAD (`git show HEAD:perf/budget.json`), so a ceiling
  * raised without a `raisedBy` of its own is red too. It also counts, over EVERY chunk on disk, the
  * copies of each library `libraryCopies` guards (recharts once shipped four times, one per page).
  *
+ * A route rendered at every request has no HTML on disk: the ones `served` names in the budget (the Panoramica) are
+ * asked of a running server with `--serve-url`, without a session, and weighed on the same chunks. Without it they are
+ * red, never skipped.
+ *
  * Usage (options ALWAYS after `--`, or npm keeps them as npm_config_* and this script never sees them):
- *   npm run build && npm run perf:budget
- *   npm run perf:build && npm run perf:budget -- --dist=.next-perf
- *   npm run perf:budget -- --write      lower the ceilings to today's measure (+2%); never raises one
- *   npm run perf:budget -- --top=15     how many of the largest chunks to list (default 10)
+ *   npm run perf:build && npm run perf:serve        (in the background, :3200)
+ *   npm run perf:budget -- --dist=.next-perf --serve-url=http://localhost:3200
+ *   the same with --write               lower the ceilings to today's measure (+2%); never raises one
+ *   the same with --top=15              how many of the largest chunks to list (default 10)
  * Exit 1 on any violation.
  */
 import { execFileSync } from 'node:child_process';
@@ -26,6 +30,7 @@ import {
   countTextChars,
   describeViolation,
   extractInitialChunks,
+  sharedChunksOf,
   tightenBudget,
   LIBRARY_SIGNATURES,
   SHARED_KEY,
@@ -43,6 +48,7 @@ const args = Object.fromEntries(
 );
 const DIST = args.dist ?? process.env.NEXT_DIST_DIR ?? '.next';
 const TOP = Number(args.top ?? 10);
+const SERVE_URL: string | undefined = args['serve-url'];
 
 interface Chunk {
   path: string;
@@ -99,6 +105,27 @@ function measurePages(): RouteMeasure[] {
     .sort((a, b) => a.route.localeCompare(b.route));
 }
 
+/**
+ * The HTML of the served routes, as a browser without a session receives it. The server must be serving THIS build:
+ * a chunk it names that is not on disk stops the script.
+ */
+async function measureServedPages(routes: readonly string[]): Promise<RouteMeasure[]> {
+  if (!SERVE_URL) return [];
+  return Promise.all(
+    routes.map(async (route) => {
+      const response = await fetch(`${SERVE_URL}${route}`);
+      if (!response.ok) throw new Error(`${SERVE_URL}${route} answered ${response.status}`);
+      const html = await response.text();
+      const chunks = extractInitialChunks(html);
+      const missing = chunks.filter((chunk) => !existsSync(join(DIST, chunk)));
+      if (chunks.length === 0 || missing.length > 0) {
+        throw new Error(`${SERVE_URL} is not serving the build in ${DIST}: ${missing.length} chunks of ${route} are not in it (${chunks.length} named).`);
+      }
+      return { route, chunks, textChars: countTextChars(html) };
+    }),
+  );
+}
+
 function readChunk(cache: Map<string, Chunk>, chunkPath: string): Chunk {
   const hit = cache.get(chunkPath);
   if (hit) return hit;
@@ -130,17 +157,19 @@ function assertProductionBuild(): void {
 
 // Measure the build
 assertProductionBuild();
-const pages = measurePages();
+let budget: PerfBudget | null = existsSync(BUDGET_PATH) ? JSON.parse(readFileSync(BUDGET_PATH, 'utf-8')) : null;
+const servedRoutes = budget?.served ?? [];
+if (servedRoutes.length > 0 && !SERVE_URL) {
+  for (const route of servedRoutes) {
+    console.error(`[perf:budget] ${route}: non misurata: passa \`--serve-url=http://localhost:3200\` con \`npm run perf:serve\` acceso`);
+  }
+}
+const pages = [...measurePages(), ...(await measureServedPages(servedRoutes))].sort((a, b) => a.route.localeCompare(b.route));
 const chunkCache = new Map<string, Chunk>();
 const sumGz = (chunks: string[]) => chunks.reduce((total, c) => total + readChunk(chunkCache, c).gzBytes, 0);
 const sumRaw = (chunks: string[]) => chunks.reduce((total, c) => total + readChunk(chunkCache, c).rawBytes, 0);
 
-// The shared chunks are those EVERY dashboard page loads: the login and the landing load a
-// different shell, so they would shrink the intersection to the framework alone.
-const dashboardPages = pages.filter((page) => page.route.startsWith('/dashboard'));
-const sharedChunks = dashboardPages.length
-  ? dashboardPages[0].chunks.filter((chunk) => dashboardPages.every((page) => page.chunks.includes(chunk)))
-  : [];
+const sharedChunks = sharedChunksOf(pages);
 
 const measured: MeasuredBuild = {
   routes: Object.fromEntries(pages.map((page) => [page.route, kb(sumGz(page.chunks))])),
@@ -149,8 +178,9 @@ const measured: MeasuredBuild = {
 };
 
 // Compare with the budget
-let budget: PerfBudget | null = existsSync(BUDGET_PATH) ? JSON.parse(readFileSync(BUDGET_PATH, 'utf-8')) : null;
 if (args.write === 'true') {
+  // A route left out of the measure would lose its ceiling.
+  if (servedRoutes.length > 0 && !SERVE_URL) process.exit(1);
   budget = tightenBudget(measured, budget);
   writeFileSync(BUDGET_PATH, `${JSON.stringify(budget, null, 2)}\n`);
   console.log(`[perf:budget] ${BUDGET_PATH} written: ceilings = measure +2%, only ever lowered.`);

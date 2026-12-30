@@ -298,7 +298,7 @@ export async function POST(request: NextRequest) {
     // Hall of Fame Integration: Client-side trigger pattern
     //
     // Design Decision: Client calls updateHallOfFame after snapshot success
-    // See: app/dashboard/page.tsx createSnapshot function
+    // See: components/dashboard/overview/PanoramicaPage.tsx createSnapshot function
     //
     // Why not update here?
     //   - Client wants to show loading state during Hall of Fame calculation
