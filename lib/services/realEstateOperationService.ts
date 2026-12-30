@@ -3,12 +3,12 @@
  *
  * Every step goes through the service that already owns that write, so a row written here is the row
  * the expense form would write: `createAsset` for the property and the loans, `createExpenseSettledOnDate`
- * (+ `applyBalanceEffects`, `applyDebtRepayments`) for transfers, spending rows and series — each moves
+ * for transfers, spending rows and series — each moves
  * its account ON ITS OWN DATE (lib/utils/cashSettlement.ts), so the rows of an event dated ahead wait
  * for it in calendar; what is no row waits too, on the property (`plan.effectsOnIso` →
  * `scheduleAssetEffect`, lib/utils/scheduledAssetEffects.ts): a loan is created at zero debt with the
  * day it starts, and its principal, the house's rise, the excess, a revaluation and a payoff land
- * together that day, on the server (2026-12-04) —, `updateCashAssetBalancesAtomic` for a
+ * together that day, on the server (2026-12-04) —, `moveBalances` for a
  * value moved by hand (and, in ONE transaction with the account, for a mortgage's disbursement beyond what
  * is left to pay: no row, 2026-11-12), `deleteRowsGivingBack` for the occurrences a sale stops.
  *
@@ -19,13 +19,12 @@
 
 import { collection, getDocsFromServer, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { assetsFromDocs, createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
+import { assetsFromDocs, createAsset, scheduleAssetEffect } from '@/lib/services/assetService';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
-import { createExpenseSettledOnDate } from '@/lib/services/expenseService';
+import { moveBalances } from '@/lib/services/balanceMoves';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseCreateService';
 import { deleteRowsGivingBack } from '@/lib/services/expenseDeleteService';
-import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
-import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import type { Asset, AssetFormData } from '@/types/assets';
 import type { ExpenseCategory, ExpenseFormData } from '@/types/expenses';
 import type { OwnershipAnswer } from '@/types/realEstateOperation';
@@ -143,7 +142,7 @@ export async function executeRealEstatePlan(
   /** Now, or on the event's day when it is ahead: the deltas wait on the property, whole or not at all. */
   const move = async (propertyId: string, deltas: { assetId: string; signedDelta: number }[], requires?: string[]): Promise<void> => {
     if (effectsOnIso) await scheduleAssetEffect(propertyId, { dateIso: effectsOnIso, deltas, requires });
-    else await updateCashAssetBalancesAtomic(deltas);
+    else await moveBalances(deltas);
   };
   const propertyOfRun = (): string => {
     const propertyId = created.property ?? plan.propertyId;
@@ -211,10 +210,8 @@ export async function executeRealEstatePlan(
           categoryName = transferCategory.name;
         }
         const data = expenseFormDataOf(step.row, resolveId, categoryId, costCenter);
-        const { appliedEffects, appliedDebtRows } = await createExpenseSettledOnDate(ownerId, data, categoryName, step.row.category.subCategoryName, now);
         // The rows already happened move their accounts and repay their loans now; the rest on their date.
-        await applyDebtRepayments(appliedDebtRows);
-        await applyBalanceEffects(appliedEffects);
+        await createExpenseSettledOnDate(ownerId, data, categoryName, step.row.category.subCategoryName, now);
         return;
       }
       case 'stopSeries': {

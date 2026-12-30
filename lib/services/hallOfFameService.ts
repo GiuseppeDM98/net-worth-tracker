@@ -14,6 +14,7 @@
 
 import { db } from '@/lib/firebase/config';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { readDocument } from '@/lib/services/readList';
 import { HallOfFameData, HallOfFameNote, HallOfFameSectionKey } from '@/types/hall-of-fame';
 import { getUserSnapshots } from './snapshotService';
 import { getAllExpenses } from './expenseService';
@@ -35,10 +36,10 @@ const COLLECTION_NAME = 'hall-of-fame';
  * @param userId - The user ID to fetch data for
  * @returns Hall of Fame data or null if not found
  */
-export async function getHallOfFameData(userId: string): Promise<HallOfFameData | null> {
+export async function getHallOfFameData(userId: string, options?: { answeredOnly?: boolean }): Promise<HallOfFameData | null> {
   try {
     const docRef = doc(db, COLLECTION_NAME, userId);
-    const docSnap = await getDoc(docRef);
+    const docSnap = await readDocument(docRef, options);
 
     if (!docSnap.exists()) {
       return null;

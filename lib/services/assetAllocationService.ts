@@ -1,4 +1,5 @@
 import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
+import { readDocument } from '@/lib/services/readList';
 import { db } from '@/lib/firebase/config';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { Asset, AssetClass, AssetAllocationTarget, AssetAllocationSettings, IdealAllocationSettings, AllocationResult, AllocationData, SpecificAssetAllocation } from '@/types/assets';
@@ -114,11 +115,12 @@ function serializeRealEstateCostCategories(list: NonNullable<AssetAllocationSett
  * this mapping, and the state/load/save/dirty-snapshot wiring in `app/dashboard/settings/page.tsx`.
  */
 export async function getSettings(
-  userId: string
+  userId: string,
+  options?: { answeredOnly?: boolean }
 ): Promise<AssetAllocationSettings | null> {
   try {
     const targetRef = doc(db, ALLOCATION_TARGETS_COLLECTION, userId);
-    const targetDoc = await getDoc(targetRef);
+    const targetDoc = await readDocument(targetRef, options);
 
     if (!targetDoc.exists()) {
       return null;
@@ -180,7 +182,7 @@ export async function getSettings(
     };
   } catch (error) {
     console.error('Error getting allocation settings:', error);
-    throw new Error('Failed to fetch allocation settings');
+    throw new Error('Failed to fetch allocation settings', { cause: error });
   }
 }
 

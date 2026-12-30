@@ -174,8 +174,8 @@
 ## The executor
 
 - **Every write through the service that owns it** (`executeRealEstatePlan`): `createAsset` for the property and the
-  loans, `createExpenseSettledOnDate` + `applyDebtRepayments` + `applyBalanceEffects` for every row (a transfer takes
-  the account's transfer category, `ensureTransferCategory`), `updateCashAssetBalancesAtomic` for the value moved by
+  loans, `createExpenseSettledOnDate` for every row, its loan and its accounts in the same write (a transfer takes
+  the account's transfer category, `ensureTransferCategory`), `moveBalances` for the value moved by
   hand, for a loan closed with the price (the loan and the house in ONE transaction) and for a mortgage's disbursement
   beyond the residual (the house and the account in ONE transaction), `createCostCenter`. An asset
   a step creates is named by the next through a ref (`property`, `mortgage`, `lifeLoan:n`); a ref the summary prints

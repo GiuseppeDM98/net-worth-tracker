@@ -27,16 +27,13 @@ vi.mock('@/lib/hooks/useAssets', () => ({ useAssets: () => ({ data: reads.assets
 vi.mock('@/lib/hooks/useSettings', () => ({ useSettings: () => ({ data: reads.settings }) }));
 vi.mock('@/lib/hooks/useCostCenters', () => ({ useCostCenters: () => ({ data: [] }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const writes = vi.hoisted(() => ({ create: vi.fn(async (..._args: unknown[]) => ({ ids: ['row'], parents: [], appliedEffects: [], appliedDebtRows: [] })) }));
+const writes = vi.hoisted(() => ({ create: vi.fn(async (..._args: unknown[]) => ({ ids: ['row'], parents: [], hasMoved: false })) }));
 // The server's answer: whatever is not in the list is gone.
 vi.mock('@/lib/services/accountPresence', async (original) => ({
   ...(await original<typeof import('@/lib/services/accountPresence')>()),
   goneAccountIds: async (_owner: string, ids: string[]) => new Set(ids.filter((id) => !(reads.assets as { id: string }[]).some((asset) => asset.id === id))),
 }));
-vi.mock('@/lib/services/expenseService', async (original) => ({
-  ...(await original<typeof import('@/lib/services/expenseService')>()),
-  createExpenseSettledOnDate: writes.create,
-}));
+vi.mock('@/lib/services/expenseCreateService', () => ({ createExpenseSettledOnDate: writes.create }));
 
 import { ExpenseDialog, type ExpenseDialogInitialValues } from '@/components/expenses/ExpenseDialog';
 

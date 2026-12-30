@@ -9,7 +9,9 @@
  * `role="status"` node.
  */
 
-import type { UseQueryResult } from '@tanstack/react-query';
+import { useCallback, useSyncExternalStore } from 'react';
+import { notifyManager, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { parseUnansweredOnPage, readUnansweredOnPage } from '@/lib/query/unansweredOnPage';
 import { unansweredSince } from '@/lib/query/unansweredRereads';
 import { resolveFreshness, type FreshnessSource } from '@/lib/utils/freshness';
 import { describeFreshness } from '@/lib/utils/statesNarrative';
@@ -58,13 +60,20 @@ function pageOpenedAt(): number {
 }
 
 /**
- * The freshness reading over the queries a page paints.
+ * The freshness reading over the queries a page paints: the ones it names, and any other mounted read whose last
+ * reread nobody answered (`readUnansweredOnPage`).
  *
  * The clock is read on every render on purpose: the sentence can change only when a query's fetch
  * state changes, and that is a render — the same sentence again costs nothing.
  */
 export function useFreshness(inputs: readonly FreshnessInput[]): PageFreshness {
+  const client = useQueryClient();
+  const subscribe = useCallback((onChange: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(onChange)), [client]);
+  const elsewhere = parseUnansweredOnPage(useSyncExternalStore(subscribe, () => readUnansweredOnPage(client), () => ''));
+  const sources = inputs.map(freshnessSourceOf);
+  if (elsewhere) sources.push({ isFetching: elsewhere.isFetching, isLoading: false, dataUpdatedAt: elsewhere.since, unansweredSince: elsewhere.since });
+
   const now = new Date();
-  const reading = resolveFreshness(inputs.map(freshnessSourceOf), now.getTime(), { openedAt: pageOpenedAt() });
+  const reading = resolveFreshness(sources, now.getTime(), { openedAt: pageOpenedAt() });
   return { sentence: describeFreshness({ updatedAt: reading.updatedAt, isUnanswered: reading.unanswered, now }) };
 }

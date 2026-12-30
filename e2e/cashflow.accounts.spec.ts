@@ -6,7 +6,7 @@
  * and that a recurring series moves the linked account ON EACH ROW'S DATE (2026-09-19): every
  * occurrence carries the account, today's moves it at save with the sign of its type, the one to
  * come waits (`balancePending`) for the server to settle it on the day. The arithmetic belongs to
- * Vitest (`cashSettlement`, `cashBalanceReconciliation`); this file asserts on Firestore, never on
+ * Vitest (`cashSettlement`, `expenseCreateService`); this file asserts on Firestore, never on
  * the look of the page.
  *
  * Runs on the base seed (`test@example.com`, one cash account «Conto Corrente», category

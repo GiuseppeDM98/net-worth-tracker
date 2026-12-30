@@ -26,8 +26,10 @@ import {
   where,
   writeBatch,
   Timestamp,
+  type DocumentData,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { deleteRowsGivingBack } from '@/lib/services/expenseDeleteService';
 import { readList } from '@/lib/services/readList';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import { settleAll } from '@/lib/utils/settleAll';
@@ -197,6 +199,9 @@ async function takeBack(userId: string, batch: { importBatchId: string; created:
 /**
  * Delete every expense written by a given import batch. Used by the "Annulla import"
  * action. Returns the number of expenses deleted.
+ *
+ * The import moves no account, but a row can have been given one since, a fee or a loan: those go with what they moved
+ * (lib/services/expenseDeleteService.ts, 2026-12-30), first, so that a refusal there leaves the others to a new press.
  */
 export async function deleteExpensesByImportBatch(userId: string, importBatchId: string): Promise<number> {
   const q = query(
@@ -207,11 +212,16 @@ export async function deleteExpensesByImportBatch(userId: string, importBatchId:
   const snapshot = await readList(q, { readInParts: true });
   if (snapshot.empty) return 0;
 
+  const hasMovedSince = ({ linkedCashAssetId, debtAssetId, transferFeeExpenseId }: DocumentData) => !!(linkedCashAssetId || debtAssetId || transferFeeExpenseId);
+  const linked = snapshot.docs.filter((d) => hasMovedSince(d.data()));
+  if (linked.length > 0) await deleteRowsGivingBack(userId, linked);
+  const untouched = snapshot.docs.filter((d) => !linked.includes(d));
+
   const batches: ReturnType<typeof writeBatch>[] = [];
   let currentBatch = writeBatch(db);
   let opCount = 0;
 
-  snapshot.docs.forEach((d) => {
+  untouched.forEach((d) => {
     currentBatch.delete(d.ref);
     opCount++;
     if (opCount === BATCH_LIMIT) {

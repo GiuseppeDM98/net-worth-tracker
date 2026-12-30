@@ -7,16 +7,20 @@
  * next one is a first one.
  *
  * What is given back is what the row and its fee hold NOW, read inside the transaction, never what the form opened on:
- * another window may have changed them since, and the balances already follow that change.
+ * another window may have changed them since, and the balances already follow that change. The transfer of a pension
+ * contribution leaves alone a fund whose value is the statement's (lib/services/contributionTransfers.ts).
  */
-import { collection, deleteField, doc, runTransaction, Timestamp, type DocumentData, type Transaction } from 'firebase/firestore';
+import { collection, deleteField, doc, runTransaction, Timestamp, type Transaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { GONE_ACCOUNT_MESSAGE, GONE_LOAN_MESSAGE, goneAccountIds } from '@/lib/services/accountPresence';
+import { readAssetsIn } from '@/lib/services/balanceMoves';
+import { contributionsOfTransfers, keepsFundValue, readContributionsIn } from '@/lib/services/contributionTransfers';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { debtEditWrites } from '@/lib/services/debtRepaymentService';
 import { GONE_ROW_MESSAGE, readRowsStillThere } from '@/lib/services/readStillThere';
 import { MovedOnError, startingOver } from '@/lib/services/startingOver';
-import { buildSingleExpenseDoc, expenseFromSnapshot, getFeeOf } from '@/lib/services/expenseService';
+import { buildSingleExpenseDoc } from '@/lib/services/expenseRowDocs';
+import { expenseFromSnapshot, getFeeOf } from '@/lib/services/expenseService';
 import { appliedBalanceEffectsOf, editBalanceEffects, netBalanceEffects, reverseBalanceEffects, type BalanceEffect } from '@/lib/utils/cashSettlement';
 import { roundToCents } from '@/lib/utils/cents';
 import { buildExpenseFeeFormData, planExpenseFee, type ExpenseFeeCategory } from '@/lib/utils/expenseFee';
@@ -52,8 +56,6 @@ export interface SavedEdit {
   feeExpenseId: string | null;
   /** The row waits for its date: its balances move then. */
   isPending: boolean;
-  /** An account or a loan moved in the attempt that answered: false when an earlier one, its answer lost, had already moved it. */
-  hasMoved: boolean;
 }
 
 /**
@@ -112,9 +114,12 @@ function planFeeWrite(
  * (lib/services/startingOver.ts): the fee is found by a query, and a row deleted in between is named by the new read.
  */
 export async function saveExpenseEdit(ownerId: string, rowId: string, edit: ExpenseEdit, now: Date): Promise<SavedEdit> {
-  const saved = await startingOver(() => editOnce(ownerId, rowId, edit, now));
-  await invalidateDashboardOverviewSummary(ownerId, 'expense_updated');
-  return saved;
+  try {
+    return await startingOver(() => editOnce(ownerId, rowId, edit, now));
+  } finally {
+    // Also when it fails: the answer may have been lost, not the save.
+    await invalidateDashboardOverviewSummary(ownerId, 'expense_updated');
+  }
 }
 
 /**
@@ -127,9 +132,11 @@ async function editOnce(ownerId: string, rowId: string, edit: ExpenseEdit, now: 
   const [found] = await readRowsStillThere(ownerId, [{ id: rowId }]);
   if (!found) throw userFacingError(GONE_ROW_MESSAGE);
   const foundFee = await getFeeOf(found);
+  // Also of a row that another window had re-typed and this save makes a transfer again.
+  const contributions = await contributionsOfTransfers(ownerId, [{ id: rowId, type: after.type === 'transfer' ? 'transfer' : found.type }]);
 
   const namedBefore = [found.linkedCashAssetId, found.transferCashAssetId];
-  const gone = await goneAccountIds(ownerId, [...namedBefore, after.linkedCashAssetId, after.transferCashAssetId, foundFee?.linkedCashAssetId, found.debtAssetId, after.debtAssetId]);
+  const gone = await goneAccountIds(ownerId, [...namedBefore, after.linkedCashAssetId, after.transferCashAssetId, foundFee?.linkedCashAssetId, found.debtAssetId, after.debtAssetId, ...contributions.map(({ assetId }) => assetId)]);
   const isNewGone = (id: string | undefined, before: Array<string | undefined>) => !!id && gone.has(id) && !before.includes(id);
   if ([after.linkedCashAssetId, after.transferCashAssetId].some((id) => isNewGone(id, namedBefore))) throw userFacingError(GONE_ACCOUNT_MESSAGE);
   if (isNewGone(after.debtAssetId, [found.debtAssetId])) throw userFacingError(GONE_LOAN_MESSAGE);
@@ -143,9 +150,15 @@ async function editOnce(ownerId: string, rowId: string, edit: ExpenseEdit, now: 
     const feeSnapshot = foundFee ? await tx.get(doc(db, EXPENSES_COLLECTION, foundFee.id)) : null;
     const heldFee = feeSnapshot && expenseFromSnapshot(feeSnapshot);
 
+    const contributionsHeld = await readContributionsIn(tx, contributions);
+    const assets = await readAssetsIn(tx, contributionsHeld.flatMap(({ assetId }) => (gone.has(assetId) ? [] : [assetId])));
+    const keptFundIds = new Set(contributionsHeld.flatMap((contribution) => (keepsFundValue(contribution, assets, held) ? [contribution.assetId] : [])));
+
     const settlement = editBalanceEffects(held, after, now);
     const feePlan = planFeeWrite(ownerId, rowId, after, heldFee, fee, now);
-    const effects = netBalanceEffects([...settlement.effects, ...feePlan.effects]).filter((effect) => !gone.has(effect.assetId));
+    const effects = netBalanceEffects([...settlement.effects, ...feePlan.effects]).filter(
+      ({ assetId }) => !gone.has(assetId) && !keptFundIds.has(assetId)
+    );
 
     // The loan: what the row had repaid given back, the edited row split again on today's debt if it has happened. A
     // deleted loan is left alone: the same one keeps the row's split, another one starts without giving back.
@@ -154,12 +167,8 @@ async function editOnce(ownerId: string, rowId: string, edit: ExpenseEdit, now: 
     const debtPlan = keepsGoneLoan ? null : planDebtEdit(debtBefore, after, now);
 
     const assetIds = new Set([...effects.map((effect) => effect.assetId), ...(debtPlan?.giveBack ? [debtPlan.giveBack.assetId] : []), ...(debtPlan?.applyNow && after.debtAssetId ? [after.debtAssetId] : [])]);
-    const assets = new Map<string, DocumentData>();
-    for (const id of assetIds) {
-      const snapshot = await tx.get(doc(db, ASSETS_COLLECTION, id));
-      if (snapshot.exists()) assets.set(id, snapshot.data());
-    }
-    const debt = debtPlan ? debtEditWrites(debtPlan, debtBefore, after, assets) : { rowFields: {}, assetUpdates: [], hasMoved: false };
+    for (const [id, data] of await readAssetsIn(tx, [...assetIds].filter((id) => !assets.has(id)))) assets.set(id, data);
+    const debt = debtPlan ? debtEditWrites(debtPlan, debtBefore, after, assets) : { rowFields: {}, assetUpdates: [] };
 
     feePlan.write(tx);
     tx.update(
@@ -177,6 +186,9 @@ async function editOnce(ownerId: string, rowId: string, edit: ExpenseEdit, now: 
         // The row's new date decides: still to come → it waits (the server settles it on the day), today or past →
         // it moves its accounts here.
         balancePending: settlement.pending,
+        fundValueKept: !!after.transferCashAssetId && keptFundIds.has(after.transferCashAssetId) ? true : deleteField(),
+        // A transfer that waited moves its accounts here instead of on its day.
+        ...(settlement.pending ? { settledAt: deleteField() } : held.balancePending && after.type === 'transfer' ? { settledAt: now } : {}),
         transferFeeExpenseId: feePlan.feeExpenseId ?? deleteField(),
         ...debt.rowFields,
         updatedAt: new Date(),
@@ -188,6 +200,6 @@ async function editOnce(ownerId: string, rowId: string, edit: ExpenseEdit, now: 
     }
     for (const { assetId, update } of debt.assetUpdates) tx.update(doc(db, ASSETS_COLLECTION, assetId), update);
 
-    return { feeExpenseId: feePlan.feeExpenseId, isPending: settlement.pending, hasMoved: effects.length > 0 || debt.hasMoved };
+    return { feeExpenseId: feePlan.feeExpenseId, isPending: settlement.pending };
   });
 }

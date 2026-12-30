@@ -10,6 +10,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getGoalData, saveGoalData } from '@/lib/services/goalService';
 import type { GoalBasedInvestingData } from '@/types/goals';
 
@@ -21,7 +22,7 @@ import type { GoalBasedInvestingData } from '@/types/goals';
 export function useGoalData(ownerId: string | undefined) {
   return useQuery<GoalBasedInvestingData | null>({
     queryKey: queryKeys.goals.all(ownerId || ''),
-    queryFn: () => getGoalData(ownerId!),
+    queryFn: (context) => keepHeldList(context, (options) => getGoalData(ownerId!, options)),
     enabled: !!ownerId,
   });
 }

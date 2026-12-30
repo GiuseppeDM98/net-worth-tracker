@@ -8,6 +8,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const { order, refused } = vi.hoisted(() => ({ order: [] as string[], refused: { batches: [] as number[], made: 0 } }));
+/** The fields a row has been given since the import, by its position. */
+const linked = vi.hoisted((): Record<number, Record<string, string>> => ({}));
+const giveBack = vi.hoisted(() => vi.fn(async (_owner: string, rows: { id: string }[]) => void order.push(`given back ${rows.map((row) => row.id)}`)));
+vi.mock('@/lib/services/expenseDeleteService', () => ({ deleteRowsGivingBack: giveBack }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
@@ -15,7 +19,7 @@ vi.mock('firebase/firestore', () => ({
   query: vi.fn(),
   where: vi.fn(),
   Timestamp: { fromDate: (date: Date) => date },
-  getDocs: vi.fn(async () => ({ empty: false, size: 401, docs: Array.from({ length: 401 }, () => ({ ref: 'r' })) })),
+  getDocs: vi.fn(async () => ({ empty: false, size: 401, docs: Array.from({ length: 401 }, (_, index) => ({ id: `r${index}`, ref: 'r', data: () => linked[index] ?? {} })) })),
   // The batches named in `refused` (by the order they are made) fail at once, the others land a little later.
   writeBatch: vi.fn(() => {
     const index = refused.made++;
@@ -42,6 +46,7 @@ import type { ImportPlan } from '@/types/expenseImport';
 
 beforeEach(() => {
   order.length = 0;
+  for (const index of Object.keys(linked)) delete linked[Number(index)];
   refused.batches = [];
   refused.made = 0;
 });
@@ -74,6 +79,13 @@ it('hands back the batch when its rows cannot be taken back', async () => {
   expect(failure).toBeInstanceOf(ImportInterruptedError);
   expect((failure as ImportInterruptedError).batch).toMatchObject({ created: 400, importBatchId: expect.any(String) });
   expect(order.at(-1)).toBe('u1 expense_created');
+});
+
+// A row given an account, a loan or a fee after the import. Mutation: deleted with the others — the account stays where it moved it.
+it('gives back what the rows have moved since, before the others go', async () => {
+  Object.assign(linked, { 0: { linkedCashAssetId: 'acc' }, 3: { debtAssetId: 'loan' }, 5: { transferFeeExpenseId: 'f' } });
+  expect(await deleteExpensesByImportBatch('u1', 'b1')).toBe(401);
+  expect(order).toEqual(['given back r0,r3,r5', 'removed', 'u1 expense_deleted']);
 });
 
 it('marks the summaries after a half-done «Annulla import»', async () => {

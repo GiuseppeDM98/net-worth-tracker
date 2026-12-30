@@ -73,7 +73,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **One «Salva», so the SAVE STATE is per tab** (critique of 2026-09-22). A tab holding edits carries a dot
   (`TabDef.unsaved` in `PageTabBar`, also in its accessible name) and a bar sticky to the bottom of `<main>` names
   them (`describeUnsavedChanges`) with «Annulla modifiche» beside «Salva». «Annulla» RE-READS the saved document
-  (`fetchQuery(settingsQueryOptions)` with `staleTime: 0`, then `reset`) instead of keeping a second copy, so a
+  (`readSettingsNow`, then `reset`) instead of keeping a second copy, so a
   co-owner's save comes back too; a failed re-read keeps the draft and says so in a toast. A reload or a closed tab
   asks first (`beforeunload`); an in-app link does not — the App Router has no guard, the bar is the reminder.
   «Ripristina default» is the FACTORY targets (`allocazione/replaceTargets`), a different act; the header chip
@@ -210,8 +210,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **One Save button validates the whole page** — `handleSave` returns early when `composeSettingsDocument` names a broken
   target rule (before any read: a refused save costs no round trip), and must `invalidateQueries(queryKeys.settings.all(ownerId))`,
   the ONE settings key every reader shares (2026-09-29). The page's own reads go through the keys too: the form is seeded
-  from `useSettings` (observed, 2026-10-08), «Annulla» re-reads with `queryClient.fetchQuery(settingsQueryOptions)` at
-  `staleTime: 0` and so does the pre-read of «Salva» (the CURRENT document, for the two FIRE fields the write carries
+  from `useSettings` (observed, 2026-10-08), «Annulla» re-reads with `readSettingsNow` (2026-12-30: the server's answer or a failure, never the copy
+  `keepHeldList` hands back) and so does the pre-read of «Salva» (the CURRENT document, for the two FIRE fields the write carries
   through), the cash accounts come from `useAssets` and the categories from `useExpenseCategories`. **A tab must not grow a second Save**: the
   Dividendi one was deleted on 2026-08-29 because `handleSave` already persisted its two fields, so the tab's own button
   was a second write path for the same data (it also re-read the doc first, and could therefore clobber a concurrent edit).

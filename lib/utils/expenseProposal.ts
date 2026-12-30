@@ -298,7 +298,7 @@ export interface ExpenseProposalCreate {
   transferCategory?: true;
 }
 
-/** The fee the row carries, as `createExpenseSettledOnDate` takes it (`ExpenseFee`, lib/services/expenseService.ts). */
+/** The fee the row carries, as `createExpenseSettledOnDate` takes it (`ExpenseFee`, lib/services/expenseRowDocs.ts). */
 export interface ResolvedExpenseFee {
   amount: number;
   category: ExpenseFeeCategory;

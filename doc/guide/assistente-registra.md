@@ -12,7 +12,7 @@
 ## Registra (2026-11)
 
 «Ho fatto spesa per 103 euro» becomes a card; «Conferma» writes the row through the expense form's services (a series
-or a fee: the form's batch of documents); a reload never writes it twice. Since 2026-11-11 also transfers (onto a house too), instalments, series, fees and new categories,
+or a fee: the form's one write); a reload never writes it twice. Since 2026-11-11 also transfers (onto a house too), instalments, series, fees and new categories,
 and the Assistente asks what it needs with options before proposing. Since 2026-11-30 also a purchase or a sale of a security, written
 through the ledger's own route (§ Operazioni sui titoli); since 2026-12-01 an account, a property with its mortgage, a
 pension fund or a loan added to the net worth (§ Conti, immobili, fondi pensione e prestiti).
@@ -103,8 +103,8 @@ pension fund or a loan added to the net worth (§ Conti, immobili, fondi pension
   riproporla» on a message whose id is still `local-` (no buttons). The focus moves to the outcome line; no new live region
   but the write error's (`role="alert"`). The three 44px buttons wrap (`flex-wrap`, held by `expenseProposalCard`'s
   «offers three 44px buttons that wrap»).
-- **The write** is the expense form's create path, in the browser: `createExpenseSettledOnDate` → `applyDebtRepayments` →
-  `applyBalanceEffects` (a future date is a pending row, the balance moves on its day — the card says
+- **The write** is the expense form's create path, in the browser: `createExpenseSettledOnDate`
+  (`lib/services/expenseCreateService.ts`), the rows, their loans and their balances in one write (a future date is a pending row, the balance moves on its day — the card says
   when only if the row has an account), then four invalidations
   (`expenses.all`, `assets.all`, `dashboard.overview`, `costCenters.all`). No server route writes a row. «Modifica»
   opens `ExpenseDialog` on the proposal (`initialValues`, lazy — `lazyComponent`, preloaded on hover and focus) and the

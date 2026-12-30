@@ -227,7 +227,7 @@ describe('recurrenceDates', () => {
     });
 
     it('should keep both ceilings under the 500-operation writeBatch limit', () => {
-      // Firestore's own ceiling. The series is written and deleted in batches (expenseService.ts, `commitInBatches`).
+      // Firestore's own ceiling. The series is written and deleted in several writes (expenseCreateService.ts, expenseDeleteService.ts).
       expect(MAX_RECURRENCE_OCCURRENCES.monthly).toBeLessThanOrEqual(500);
       expect(MAX_RECURRENCE_OCCURRENCES.yearly).toBeLessThanOrEqual(500);
     });

@@ -7,23 +7,21 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/services/assetService', () => ({ assetsFromDocs: vi.fn(), createAsset: vi.fn(), scheduleAssetEffect: vi.fn(), updateCashAssetBalancesAtomic: vi.fn() }));
+vi.mock('@/lib/services/assetService', () => ({ assetsFromDocs: vi.fn(), createAsset: vi.fn(), scheduleAssetEffect: vi.fn() }));
+vi.mock('@/lib/services/balanceMoves', () => ({ moveBalances: vi.fn() }));
 // The server read imports the client database, which a unit test must not open.
 vi.mock('@/lib/firebase/config', () => ({ auth: {}, db: {} }));
 vi.mock('@/lib/services/costCenterService', () => ({ createCostCenter: vi.fn() }));
 vi.mock('@/lib/services/expenseCategoryService', () => ({ ensureTransferCategory: vi.fn() }));
-vi.mock('@/lib/services/expenseService', () => ({ createExpenseSettledOnDate: vi.fn(), }));
+vi.mock('@/lib/services/expenseCreateService', () => ({ createExpenseSettledOnDate: vi.fn() }));
 vi.mock('@/lib/services/expenseDeleteService', () => ({ deleteRowsGivingBack: vi.fn() }));
-vi.mock('@/lib/services/cashBalanceReconciliation', () => ({ applyBalanceEffects: vi.fn() }));
-vi.mock('@/lib/services/debtRepaymentService', () => ({ applyDebtRepayments: vi.fn() }));
 
-import { createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
+import { createAsset, scheduleAssetEffect } from '@/lib/services/assetService';
+import { moveBalances } from '@/lib/services/balanceMoves';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
-import { createExpenseSettledOnDate } from '@/lib/services/expenseService';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseCreateService';
 import { deleteRowsGivingBack } from '@/lib/services/expenseDeleteService';
-import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
-import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import { executeRealEstatePlan, ownershipFields } from '@/lib/services/realEstateOperationService';
 import { buildRealEstatePlan } from '@/lib/utils/realEstateOperationPlan';
 import { initialAnswers } from '@/lib/utils/realEstateOperationDraft';
@@ -40,7 +38,7 @@ beforeEach(() => {
   vi.mocked(createAsset).mockImplementation(async () => `new-${++next}`);
   vi.mocked(createCostCenter).mockResolvedValue({ id: 'cc-new', name: 'Acquisto Casa Nuova' } as never);
   vi.mocked(ensureTransferCategory).mockResolvedValue('trasf');
-  vi.mocked(createExpenseSettledOnDate).mockResolvedValue({ ids: ['e'], parents: [], appliedEffects: [{ assetId: 'acc', delta: -1 }], appliedDebtRows: [] });
+  vi.mocked(createExpenseSettledOnDate).mockResolvedValue({ ids: ['e'], parents: [], hasMoved: true });
 });
 
 describe('ownershipFields', () => {
@@ -77,7 +75,7 @@ describe('executeRealEstatePlan — an event dated ahead (owner, 2026-12-04)', (
     expect(loans).toHaveLength(2);
     expect(loans.every((loan) => loan.type === 'loan' && loan.quantity === 0 && loan.startsOnIso === '2026-12-10')).toBe(true);
     // Nothing moves now: no asset is touched outside the rows' own settlement.
-    expect(updateCashAssetBalancesAtomic).not.toHaveBeenCalled();
+    expect(moveBalances).not.toHaveBeenCalled();
     expect(vi.mocked(scheduleAssetEffect).mock.calls).toEqual([
       ['house', { dateIso: '2026-12-10', deltas: [{ assetId: 'new-1', signedDelta: 160000 }] }],
       // The house and the excess follow the mortgage: with the loan gone they do not land.
@@ -94,7 +92,7 @@ describe('executeRealEstatePlan — an event dated ahead (owner, 2026-12-04)', (
     expect(scheduleAssetEffect).not.toHaveBeenCalled();
     expect(vi.mocked(createAsset).mock.calls[0][1]).toMatchObject({ type: 'loan', quantity: 160000 });
     expect(vi.mocked(createAsset).mock.calls[0][1].startsOnIso).toBeUndefined();
-    expect(updateCashAssetBalancesAtomic).toHaveBeenCalledWith([{ assetId: 'house', signedDelta: 150000 }, { assetId: 'acc', signedDelta: 10000 }]);
+    expect(moveBalances).toHaveBeenCalledWith([{ assetId: 'house', signedDelta: 150000 }, { assetId: 'acc', signedDelta: 10000 }]);
   });
 
   it('should leave a sale’s revaluation and payoff waiting too', async () => {
@@ -105,7 +103,7 @@ describe('executeRealEstatePlan — an event dated ahead (owner, 2026-12-04)', (
     const waiting = plan.steps.filter((step) => step.kind === 'adjustProperty' || step.kind === 'payOffWithSale').length;
     expect(waiting).toBeGreaterThan(0);
     expect(scheduleAssetEffect).toHaveBeenCalledTimes(waiting);
-    expect(updateCashAssetBalancesAtomic).not.toHaveBeenCalled();
+    expect(moveBalances).not.toHaveBeenCalled();
   });
 });
 
@@ -119,8 +117,6 @@ describe('executeRealEstatePlan', () => {
     const [deposit, agency] = vi.mocked(createExpenseSettledOnDate).mock.calls;
     expect(deposit[1]).toMatchObject({ type: 'transfer', categoryId: 'trasf', amount: 20000, linkedCashAssetId: 'acc', transferCashAssetId: 'new-1' });
     expect(agency[1]).toMatchObject({ type: 'fixed', amount: 3000, costCenterId: 'cc-new', costCenterName: 'Acquisto Casa Nuova' });
-    // Each row's applied effects move the accounts now.
-    expect(applyBalanceEffects).toHaveBeenCalledTimes(2);
   });
 
   it('should open the mortgage on the existing property, raise its value and link the series to the new loan', async () => {
@@ -137,10 +133,9 @@ describe('executeRealEstatePlan', () => {
     expect(vi.mocked(createAsset).mock.calls[0][1]).toMatchObject({ type: 'loan', assetClass: 'realestate', quantity: 100000, financedAssetId: 'house', debtInterestRate: 3, stampDutyExempt: true });
     // A mortgage derives its owner from the property: no ownership field of its own.
     expect(vi.mocked(createAsset).mock.calls[0][1]).not.toHaveProperty('ownerMemberId');
-    expect(updateCashAssetBalancesAtomic).toHaveBeenCalledWith([{ assetId: 'house', signedDelta: 100000 }]);
+    expect(moveBalances).toHaveBeenCalledWith([{ assetId: 'house', signedDelta: 100000 }]);
     const series = vi.mocked(createExpenseSettledOnDate).mock.calls[1][1];
     expect(series).toMatchObject({ type: 'debt', amount: 474.21, isRecurring: true, recurringFrequency: 'monthly', recurringDay: 27, recurringCount: 300, debtAssetId: 'new-1' });
-    expect(applyDebtRepayments).toHaveBeenCalled();
   });
 
   it('should write a month-end series on day 31, which the series’ clamp lands on every month’s last day', async () => {
@@ -171,7 +166,7 @@ describe('executeRealEstatePlan', () => {
     const answers = answersWith({ kind: 'sale', event: 'rogito', propertyId: 'house', price: 130000, depositsReceived: 0, payoffs: [{ loanId: 'loan', amount: 60000, include: true }], costCenter: { mode: 'none', name: '', existingId: '' } });
     await executeRealEstatePlan('u1', buildRealEstatePlan(answers, context), CATEGORIES, null);
 
-    expect(updateCashAssetBalancesAtomic).toHaveBeenCalledWith([
+    expect(moveBalances).toHaveBeenCalledWith([
       { assetId: 'loan', signedDelta: -60000 },
       { assetId: 'house', signedDelta: -60000 },
     ]);
@@ -221,8 +216,8 @@ describe('executeRealEstatePlan', () => {
       const result = await executeRealEstatePlan('u1', buildRealEstatePlan(exceeding, depositContext), CATEGORIES, null);
 
       expect(result).toMatchObject({ done: 3, total: 3, failedAt: null });
-      expect(updateCashAssetBalancesAtomic).toHaveBeenCalledTimes(1);
-      expect(updateCashAssetBalancesAtomic).toHaveBeenCalledWith([
+      expect(moveBalances).toHaveBeenCalledTimes(1);
+      expect(moveBalances).toHaveBeenCalledWith([
         { assetId: 'deposit-house', signedDelta: 180000 },
         { assetId: 'acc', signedDelta: 10000 },
       ]);
@@ -231,7 +226,7 @@ describe('executeRealEstatePlan', () => {
     });
 
     it('should stop at the disbursement and say the loan landed', async () => {
-      vi.mocked(updateCashAssetBalancesAtomic).mockRejectedValueOnce(new Error('offline'));
+      vi.mocked(moveBalances).mockRejectedValueOnce(new Error('offline'));
       const plan = buildRealEstatePlan(exceeding, depositContext);
       const result = await executeRealEstatePlan('u1', plan, CATEGORIES, null);
 

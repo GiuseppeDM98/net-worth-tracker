@@ -1,16 +1,16 @@
 /**
- * The cleanup of a bond's final premium may take its cashflow row with it: only then the page summaries
- * counted something that is gone. Seen red with the call dropped, and with the call made always.
+ * Regenerating a bond's final premium replaces the one still to come and leaves a cashed one where it is: its money is on
+ * the account (2026-12-30; it went with its cashflow row until then, and the account kept the sum). Seen red with the
+ * filter on the row dropped.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { premiums, deleted, invalidate } = vi.hoisted(() => ({
+const { premiums, deleted } = vi.hoisted(() => ({
   premiums: { current: [] as Array<{ ref: string; data: () => { expenseId?: string } }> },
   deleted: [] as string[],
-  invalidate: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/services/dashboardOverviewInvalidation.server', () => ({ invalidateDashboardOverviewSummaryServer: invalidate }));
+vi.mock('@/lib/services/dashboardOverviewInvalidation.server', () => ({ invalidateDashboardOverviewSummaryServer: vi.fn() }));
 vi.mock('@/lib/firebase/admin', () => {
   const query = { where: () => query, get: async () => ({ empty: premiums.current.length === 0, docs: premiums.current }) };
   return {
@@ -23,28 +23,21 @@ vi.mock('@/lib/firebase/admin', () => {
 
 import { deleteUpcomingFinalPremiumForAsset } from '@/lib/services/dividendService';
 
+const premium = (ref: string, expenseId?: string) => ({ ref, data: () => ({ expenseId }) });
+
 beforeEach(() => {
   deleted.length = 0;
-  invalidate.mockReset();
 });
 
 describe('deleteUpcomingFinalPremiumForAsset', () => {
-  it('invalidates once, for the account, when a linked expense goes with the premium', async () => {
-    premiums.current = [
-      { ref: 'p1', data: () => ({ expenseId: 'e1' }) },
-      { ref: 'p2', data: () => ({ expenseId: 'e2' }) },
-    ];
-    await deleteUpcomingFinalPremiumForAsset('u1', 'btp');
-    expect(deleted).toEqual(['expenses/e1', 'p1', 'expenses/e2', 'p2']);
-    expect(invalidate.mock.calls).toEqual([['u1', 'final_premium_expense_removed']]);
-  });
-
   it.each([
-    ['a premium with no expense', [{ ref: 'p1', data: () => ({}) }]],
-    ['no premium at all', []],
-  ])('invalidates nothing with %s', async (_name, docs) => {
+    ['one still to come', [premium('p1')], ['p1'], false],
+    ['one cashed', [premium('p1', 'e1')], [], true],
+    ['one cashed beside one to come', [premium('p1', 'e1'), premium('p2')], ['p2'], true],
+    ['none', [], [], false],
+  ])('should delete what is still to come and say whether a cashed one stands: %s', async (_case, docs, gone, isCashed) => {
     premiums.current = docs;
-    await deleteUpcomingFinalPremiumForAsset('u1', 'btp');
-    expect(invalidate).not.toHaveBeenCalled();
+    expect(await deleteUpcomingFinalPremiumForAsset('u1', 'btp')).toBe(isCashed);
+    expect(deleted).toEqual(gone);
   });
 });

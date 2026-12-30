@@ -7,12 +7,15 @@
  * instant. Written together, a refused deletion has changed nothing, and the second of two windows finds nothing to do.
  *
  * What is given back is what each row holds inside the transaction. A row's fee goes with it (lib/utils/expenseFee.ts); a
- * fee deleted alone is unlinked from its row. A row waiting for its date moved nothing and gives nothing back, and an
+ * fee deleted alone is unlinked from its row. The transfer of a pension contribution leaves alone a fund whose value is
+ * the statement's (lib/services/contributionTransfers.ts). A row waiting for its date moved nothing and gives nothing back, and an
  * account or a loan deleted since gets nothing (lib/services/accountPresence.ts).
  */
 import { deleteField, doc, runTransaction, type DocumentData, type DocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { goneAccountIds } from '@/lib/services/accountPresence';
+import { readAssetsIn } from '@/lib/services/balanceMoves';
+import { contributionsOfTransfers, keepsFundValue, readContributionsIn } from '@/lib/services/contributionTransfers';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { debtGiveBackWrites } from '@/lib/services/debtRepaymentService';
 import { expenseFromSnapshot, getFeesOf } from '@/lib/services/expenseService';
@@ -37,43 +40,44 @@ const ROWS_PER_TRANSACTION = 200;
 export interface DeletedRecord {
   collection: string;
   id: string;
-  /** What the record and its rows have moved, read inside the transaction; it replaces the rows' own effects. */
-  movedBy: (record: DocumentSnapshot, rows: Expense[]) => BalanceEffect[];
-  /** The accounts `movedBy` can name beside the rows' own. */
+  /** What the record and its rows have moved, on what the transaction holds; it replaces the rows' own effects. */
+  movedBy: (record: DocumentSnapshot, rows: Expense[], assets: ReadonlyMap<string, DocumentData>) => BalanceEffect[];
+  /** The accounts `movedBy` can name beside the rows' own: it finds them in `assets`, but for the ones gone. */
   assetIds: string[];
 }
 
 /**
  * Delete the rows — one, or a whole series — and give back what they moved. One already gone gave everything back where it
- * was deleted: it is left out. Returns whether a balance moved.
+ * was deleted: it is left out.
  */
-export async function deleteRowsGivingBack(ownerId: string, rows: ReadonlyArray<Pick<Expense, 'id'>>): Promise<boolean> {
-  let hasMoved = false;
+export async function deleteRowsGivingBack(ownerId: string, rows: ReadonlyArray<Pick<Expense, 'id'>>): Promise<void> {
   try {
     for (let start = 0; start < rows.length; start += ROWS_PER_TRANSACTION) {
       const chunk = rows.slice(start, start + ROWS_PER_TRANSACTION);
-      if (await startingOver(() => deleteOnce(ownerId, chunk))) hasMoved = true;
+      await startingOver(() => deleteOnce(ownerId, chunk));
     }
   } finally {
     // Also when a later transaction fails: the earlier ones are already in the pages' figures.
     await invalidateDashboardOverviewSummary(ownerId, 'expense_deleted');
   }
-  return hasMoved;
 }
 
 /** One transaction: the rows still there, their fees and, when there is one, the record they belong to. */
-export async function deleteOnce(ownerId: string, asked: ReadonlyArray<Pick<Expense, 'id'>>, record?: DeletedRecord): Promise<boolean> {
+export async function deleteOnce(ownerId: string, asked: ReadonlyArray<Pick<Expense, 'id'>>, record?: DeletedRecord): Promise<void> {
   const found = await readRowsStillThere(ownerId, asked);
-  if (found.length === 0 && !record) return false;
+  if (found.length === 0 && !record) return;
   const askedIds = new Set(found.map((row) => row.id));
   const rows = [...found, ...(await getFeesOf(ownerId, found)).filter((fee) => !askedIds.has(fee.id))];
   const ids = new Set(rows.map((row) => row.id));
   const parentIds = [...new Set(rows.flatMap((row) => (row.feeOfTransferId && !ids.has(row.feeOfTransferId) ? [row.feeOfTransferId] : [])))];
   // Only a row that points at what is deleted is unlinked: one with two fees keeps the other.
   const parents = (await readRowsStillThere(ownerId, parentIds.map((id) => ({ id })))).filter((parent) => ids.has(String(parent.transferFeeExpenseId)));
-  const gone = await goneAccountIds(ownerId, [...rows.flatMap((row) => [row.linkedCashAssetId, row.transferCashAssetId, row.debtAssetId]), ...(record?.assetIds ?? [])]);
+  // The record is a contribution itself, and says what its transfer moved.
+  const contributions = record ? [] : await contributionsOfTransfers(ownerId, rows);
+  const fundIds = [...contributions.map(({ assetId }) => assetId), ...(record?.assetIds ?? [])];
+  const gone = await goneAccountIds(ownerId, [...rows.flatMap((row) => [row.linkedCashAssetId, row.transferCashAssetId, row.debtAssetId]), ...fundIds]);
 
-  return runTransaction(db, async (tx) => {
+  await runTransaction(db, async (tx) => {
     // ALL reads before ANY write (Firestore transactions).
     const held = await Promise.all(rows.map(async (row) => expenseFromSnapshot(await tx.get(doc(db, EXPENSES_COLLECTION, row.id)))));
     // A row that took a fee, or lost it, since it was read: the fee has to be read too.
@@ -82,15 +86,20 @@ export async function deleteOnce(ownerId: string, asked: ReadonlyArray<Pick<Expe
     const recordRef = record && doc(db, record.collection, record.id);
     const recordHeld = recordRef && (await tx.get(recordRef));
 
-    const moved = record && recordHeld ? record.movedBy(recordHeld, held) : held.flatMap(appliedBalanceEffectsOf);
+    const contributionsHeld = await readContributionsIn(tx, contributions);
+    const assets = await readAssetsIn(tx, fundIds.filter((id) => !gone.has(id)));
+
+    const movedByRow = (row: Expense): BalanceEffect[] => {
+      const contribution = contributionsHeld.find(({ linkedExpenseId }) => linkedExpenseId === row.id);
+      const moved = appliedBalanceEffectsOf(row);
+      return contribution && keepsFundValue(contribution, assets, row) ? moved.filter(({ assetId }) => assetId !== contribution.assetId) : moved;
+    };
+    const moved = record && recordHeld ? record.movedBy(recordHeld, held, assets) : held.flatMap(movedByRow);
     const effects = netBalanceEffects(reverseBalanceEffects(moved)).filter((effect) => !gone.has(effect.assetId));
     const givenBack = new Map([...debtGivenBackBy(held)].filter(([assetId]) => !gone.has(assetId)));
 
-    const assets = new Map<string, DocumentData>();
-    for (const id of new Set([...effects.map((effect) => effect.assetId), ...givenBack.keys()])) {
-      const snapshot = await tx.get(doc(db, ASSETS_COLLECTION, id));
-      if (snapshot.exists()) assets.set(id, snapshot.data());
-    }
+    const others = [...effects.map((effect) => effect.assetId), ...givenBack.keys()].filter((id) => !assets.has(id));
+    for (const [id, data] of await readAssetsIn(tx, others)) assets.set(id, data);
 
     for (const { assetId, delta } of effects) {
       const asset = assets.get(assetId);
@@ -100,6 +109,5 @@ export async function deleteOnce(ownerId: string, asked: ReadonlyArray<Pick<Expe
     for (const row of held) tx.delete(doc(db, EXPENSES_COLLECTION, row.id));
     for (const parent of parents) tx.update(doc(db, EXPENSES_COLLECTION, parent.id), { transferFeeExpenseId: deleteField(), updatedAt: new Date() });
     if (recordRef) tx.delete(recordRef);
-    return effects.length > 0 || givenBack.size > 0;
   });
 }

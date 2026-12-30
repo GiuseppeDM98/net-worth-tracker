@@ -560,6 +560,12 @@ describe('describeExpenseDeleteConsequence — the row says what the second pres
     expect(describeExpenseDeleteConsequence({ type: 'fixed', amount: -40, hasAccount: false })).toBe('Eliminando, la voce sparisce dal periodo e dai budget.');
   });
 
+  // Mutation: the fund left out — «i due conti tornano come prima», and the fund stays where the statement put it.
+  it('says that a pension fund may keep its value', () => {
+    const text = describeExpenseDeleteConsequence({ type: 'transfer', amount: 500, hasAccount: true, hasFee: true, toPensionFund: true });
+    expect(text).toBe('Eliminando, il conto torna come prima del versamento. Il fondo anche, se il suo valore non lo comprendeva già e non è stato aggiornato dopo. Va via anche la commissione.');
+  });
+
   it('says that a transfer takes its fee with it', () => {
     expect(describeExpenseDeleteConsequence({ type: 'transfer', amount: 500, hasAccount: true, hasFee: true })).toBe('Eliminando, i due conti tornano come prima del trasferimento, e la sua commissione con lui.');
     expect(describeExpenseDeleteConsequence({ type: 'transfer', amount: 500, hasAccount: false, hasFee: true })).toBe('Eliminando, il trasferimento sparisce dal registro, e la sua commissione con lui.');

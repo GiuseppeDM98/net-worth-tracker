@@ -152,8 +152,8 @@ service cloud.firestore {
 
     // Collezione pensionContributions - contributi al fondo pensione
     // Scritta dal client SDK (come dividends): non c'è replay atomico multi-doc,
-    // e l'atomicità conto<->fondo del versamento volontario è già garantita da
-    // updateCashAssetBalancesAtomic dentro reconcileTransferCreate.
+    // e versamento, trasferimento e saldi vanno in una sola transazione
+    // (lib/services/pensionContributionService.ts).
     match /pensionContributions/{contributionId} {
       // Lettura: proprietario o membro delegato
       allow read: if canAccess(resource.data.userId);

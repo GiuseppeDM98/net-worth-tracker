@@ -13,8 +13,10 @@
  * never `initialData` (AGENTS.md § React Query and Derived State).
  */
 
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
+import { clearUnanswered } from '@/lib/query/unansweredRereads';
 import { getSettings } from '@/lib/services/assetAllocationService';
 import type { AssetAllocationSettings } from '@/types/assets';
 
@@ -33,10 +35,23 @@ export function useSettings(ownerId: string | undefined, options?: { enabled?: b
   });
 }
 
+/**
+ * The settings as the server holds them NOW, or a failure: for a save, which rewrites the whole document, and for
+ * «Annulla modifiche». The query itself hands back the copy it holds when nobody answers (`keepHeldList`).
+ */
+export async function readSettingsNow(queryClient: QueryClient, ownerId: string): Promise<AssetAllocationSettings | null> {
+  const settings = await getSettings(ownerId, { answeredOnly: true });
+  const { queryKey } = settingsQueryOptions(ownerId);
+  queryClient.setQueryData(queryKey, settings);
+  // The same document keeps its object, and with it the mark of an earlier reread nobody answered.
+  clearUnanswered(queryClient.getQueryData(queryKey));
+  return settings;
+}
+
 /** The settings query as options, for an imperative `queryClient.fetchQuery` on the hook's own cache. */
 export function settingsQueryOptions(ownerId: string) {
   return queryOptions<AssetAllocationSettings | null>({
     queryKey: queryKeys.settings.all(ownerId),
-    queryFn: () => getSettings(ownerId),
+    queryFn: (context) => keepHeldList(context, (options) => getSettings(ownerId, options)),
   });
 }
