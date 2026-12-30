@@ -189,7 +189,10 @@ export function ActiveAccountProvider({
   // While Auth is resolving nothing is known, and nothing is touched.
   useEffect(() => {
     if (authLoading || !isServerSessionEnabled()) return;
-    const account = viewerId && ownerId ? { viewerUid: viewerId, ownerUid: ownerId } : null;
+    // The account the next document will open on: the remembered one, also when the discovery failed and this document fell back
+    // on the viewer's own. Of the other the server would write the figures, for the page to replace them.
+    // Meanwhile a click inside this document gets the remembered account's figures, which the page discards.
+    const account = viewerId && ownerId ? { viewerUid: viewerId, ownerUid: readStoredOwner(viewerId) ?? ownerId } : null;
     document.cookie = activeAccountCookieLine(account, window.location.protocol === 'https:');
   }, [authLoading, viewerId, ownerId]);
 

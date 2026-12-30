@@ -180,7 +180,13 @@ page that does (owner, 2026-12-05); the whole payload travels with it.
   and `loading.tsx`, and the page is there from the browser's copy; the server's answer refreshes the figures of that same page. A page once shown never
   goes back to the stage.
 - **A server render is written once, and never over a later payload** (`shouldWriteSeed`): «back» mounts the router's kept copy of the page,
-  with the figures of then; written again they would be dated «now», over a change made meanwhile.
+  with the figures of then; written again they would be dated «now», over a change made meanwhile. A kept copy that never reached the cache (its answer
+  landed after the reader had left, or they left before Auth answered) is not written on the way back either (`gates` in `PanoramicaClient.tsx`): it
+  may be older than a change made meanwhile, and the page goes by its own copy's freshness, or asks.
+- **An answer that breaks off half way** (a connection that drops, a function stopped at its limit) costs the figures, not the page:
+  `AnswerBoundary` (`PanoramicaClient.tsx`) puts in its place what `loading.tsx` draws, and the page beside it goes by its own copy's freshness, or asks. It starts
+  anew at the next visit: a `router.refresh()` on the spot, which nothing calls today, would find it still broken. Without it the error climbed to Next's
+  root and the whole app gave way to «This page couldn't load» (2026-12-30, seen on the build).
 - **The route group** `(panoramica)` keeps the `loading.tsx` to this page (beside the layout it would wrap every dashboard route). Its
   `layout.tsx` also brings the page's code once: imported by the page and by the boundary alone, the bundler shipped it twice (36 KB gz).
 - **Rollback**: `NEXT_PUBLIC_SERVER_SESSION=false` and a redeploy. The route goes back to a prerendered wait.
@@ -438,6 +444,8 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   - A connection that comes back on `/dashboard` costs one more server render, the router's own check. A reload with no network still fails: there
     is no service worker.
   - `e2e/overview.seeded.spec.ts` holds the prefetched click and the one that waits; the rest was tried by hand.
+- **A revoked session is still read at a render** until its cookie goes (on purpose, doc/guide/server.md § Per-page blind spots): in a browser that opens
+  the app the status check removes it at once.
 - **The document needs the server**: it was a file, it is a function now. A cold one delays the figures, not the shell.
 - **When Auth answers before the server** (a cold function, a fast connection) a document does what a click does: no stage, the page from the
   browser's copy with its own request, then the server's figures in it. The «no request» holds in the other order.

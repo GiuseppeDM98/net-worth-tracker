@@ -5,10 +5,13 @@
  *
  * Mutations that turn it red: the page mounted before the seed is in the cache; the page below the boundary, in the carrier (the
  * answer mounts another); the seed written again when «back» mounts the kept copy; a seed of another account not spent; the seed
- * on screen still announced after its page has gone; the carrier drawing nothing at all beside the page, or after it.
+ * on screen still announced after its page has gone; the carrier drawing nothing at all beside the page, or after it;
+ * a kept copy nobody looked at written on the way back; the answer to
+ * a later visit taken for a kept copy; no boundary around the answer.
  */
 import { act, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanoramicaSeed } from '@/lib/utils/panoramicaSeed';
 import { queryKeys } from '@/lib/query/queryKeys';
@@ -67,8 +70,35 @@ async function mount(first: PanoramicaSeed | null) {
   );
   const view = render(tree());
   const settle = () => act(async () => view.rerender(tree()));
-  return { settle, answer: (next: PanoramicaSeed) => { seed = next; return settle(); }, unmount: view.unmount, again: () => act(async () => { render(tree()); }) };
+  return { settle, answer: (next: PanoramicaSeed) => { seed = next; return settle(); }, leaveWith: (next: PanoramicaSeed | null) => { seed = next; }, unmount: view.unmount, again: async () => {
+    let second!: ReturnType<typeof render>;
+    await act(async () => { second = render(tree()); });
+    return { answer: (next: PanoramicaSeed) => { seed = next; return act(async () => second.rerender(tree())); } };
+  } };
 }
+
+describe('an answer that breaks off half way', () => {
+  it('should leave the page standing on its own copy, and take the figures of the next visit', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    signedIn();
+    client.setQueryData(KEY, overviewPayload({ totalValue: 150000 }));
+    write.mockClear();
+    const { PanoramicaGate, PanoramicaSeedCarrier } = await loadClient();
+    const Broken = (): never => { throw new Error('Connection closed.'); };
+    const tree = (answer: ReactNode) => <QueryClientProvider client={client}><PanoramicaGate>{answer}</PanoramicaGate></QueryClientProvider>;
+
+    const first = render(tree(<PanoramicaSeedCarrier key="loading" seed={null} />));
+    await act(async () => first.rerender(tree(<Broken key="page" />)));
+    expect(screen.getByTestId('page')).toBeTruthy();
+    expect(page.mounts).toHaveLength(1);
+    expect(write).not.toHaveBeenCalled();
+    first.unmount();
+
+    const second = render(tree(<PanoramicaSeedCarrier key="loading" seed={null} />));
+    await act(async () => second.rerender(tree(<PanoramicaSeedCarrier key="page" seed={seedOf()} />)));
+    expect(client.getQueryData(KEY)).toMatchObject({ metrics: { totalValue: 190000 } });
+  });
+});
 
 describe('on a document', () => {
   it('should show the server’s figures while Auth resolves, then the page on the same payload', async () => {
@@ -190,6 +220,34 @@ describe('on an arrival inside the app', () => {
     expect(write).toHaveBeenCalledOnce();
     expect(client.getQueryState(KEY)?.isInvalidated).toBe(true);
     // An arrival like the others, not the end of a stage: on the clock of now.
+    expect(page.mounts[1]).toEqual({ fromStage: false, cached: true });
+  });
+
+  it('should write the answer to a later visit, once the page is there', async () => {
+    signedIn();
+    const { unmount, again, leaveWith } = await mount(seedOf());
+    unmount();
+    leaveWith(null);
+
+    const { answer } = await again();
+    await answer(seedOf(6_000, 200000));
+
+    expect(client.getQueryData(KEY)).toMatchObject({ metrics: { totalValue: 200000 } });
+  });
+
+  it('should not write, on the way back, a render that landed after the reader had left', async () => {
+    signedIn();
+    client.setQueryData(KEY, overviewPayload({ totalValue: 150000 }));
+    write.mockClear();
+    const { unmount, again, leaveWith } = await mount(null);
+    unmount();
+    leaveWith(seedOf());
+    await client.invalidateQueries({ queryKey: KEY });
+
+    await again();
+
+    expect(write).not.toHaveBeenCalled();
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(true);
     expect(page.mounts[1]).toEqual({ fromStage: false, cached: true });
   });
 });

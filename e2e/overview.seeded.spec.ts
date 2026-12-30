@@ -4,9 +4,10 @@
  * HTML). Run on the base account; nothing is written. The clicks are tests of the production build alone.
  *
  * Seen red with: the session's uid no longer compared with the viewer the browser names (the foreign cookie reads
- * a figure); `loading.tsx` removed (the click waits for the held request); `experimental.useOffline` off (the click offline lands on the browser's error page).
+ * a figure); `loading.tsx` removed (the click waits for the held request); `experimental.useOffline` off (the click offline lands on the browser's error page); a kept
+ * copy written on the way back (no request leaves); `AnswerBoundary` removed (the app gives way to «This page couldn't load»).
  */
-import { expect, request, test, type APIResponse, type Page } from '@playwright/test';
+import { expect, request, test, type APIResponse, type Page, type Request } from '@playwright/test';
 import { afterIdle } from './atRest';
 import { BASE_URL, E2E_ON_BUILD } from './emulator';
 import { ACTIVE_ACCOUNT_COOKIE as ACTIVE } from './persistedCache';
@@ -193,6 +194,78 @@ test('a click on «Panoramica» shows the page while the server is still answeri
   expect((await headlineOf(page).boundingBox())?.y).toBeCloseTo(before.box!.y, 0);
   expect(await page.evaluate(() => (window as unknown as { __seen: unknown }).__seen)).toEqual({ wait: false, busy: false });
 });
+
+test('a render that lands after the reader has left does not come back as fresh', async ({ page }) => {
+  test.skip(!E2E_ON_BUILD, '`next dev` prefetches nothing: there the click has no boundary to land on.');
+  test.setTimeout(120_000);
+  await page.clock.install();
+  await signedInCookies(page);
+  const sidebar = page.getByRole('navigation', { name: 'Navigazione principale' }).first();
+  await sidebar.getByRole('link', { name: 'Patrimonio', exact: true }).click();
+  await page.waitForURL(/\/dashboard\/assets/);
+  await afterIdle(page);
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/dashboard\?_rsc=/, async (route) => {
+    if (route.request().headers()['next-router-prefetch']) return route.continue();
+    await held;
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.body() });
+  });
+  const answered = page.waitForResponse((response) => /\/dashboard\?_rsc=/.test(response.url()) && !response.request().headers()['next-router-prefetch']);
+  await sidebar.getByRole('link', { name: 'Panoramica', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Patrimonio', exact: true })).toBeVisible();
+  await sidebar.getByRole('link', { name: 'Cashflow', exact: true }).click();
+  await page.waitForURL(/\/dashboard\/cashflow/);
+  release();
+  expect(await (await answered).text()).toContain('renderedAt');
+  await afterIdle(page);
+
+  // The copy in the browser is no longer fresh: the page has to ask, whatever the router kept.
+  await page.clock.fastForward('02:00');
+  const asked = page.waitForRequest(/\/api\/dashboard\/overview/);
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Patrimonio', exact: true })).toBeVisible();
+  await asked;
+});
+
+/** The answer up to the piece that holds the figures, as a connection that drops leaves it. */
+const brokenOff = (body: string, piece: string) => {
+  expect(body, 'the server rendered the figures').toContain('renderedAt');
+  return body.slice(0, body.lastIndexOf(piece, body.indexOf('renderedAt')));
+};
+
+for (const arrival of ['document', 'click']) {
+  test(`an answer to a ${arrival} that breaks off half way leaves the app and the page standing`, async ({ page }) => {
+    test.skip(!E2E_ON_BUILD, 'the cut is measured on what a build sends, and `next dev` prefetches nothing for the click.');
+    test.setTimeout(120_000);
+    await signedInCookies(page);
+    const isAnswer = (request: Request) => /\/dashboard(\?_rsc=.*)?$/.test(request.url()) && !request.headers()['next-router-prefetch'];
+    if (arrival === 'click') {
+      await page.getByRole('navigation', { name: 'Navigazione principale' }).first().getByRole('link', { name: 'Patrimonio', exact: true }).click();
+      await page.waitForURL(/\/dashboard\/assets/);
+      await afterIdle(page);
+    }
+    await page.route(/\/dashboard(\?_rsc=.*)?$/, async (route) => {
+      if (!isAnswer(route.request())) return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, body: brokenOff(await response.text(), arrival === 'click' ? '\n' : '<script') });
+    });
+
+    const answered = page.waitForResponse((response) => isAnswer(response.request()));
+    if (arrival === 'click') await page.getByRole('navigation', { name: 'Navigazione principale' }).first().getByRole('link', { name: 'Panoramica', exact: true }).click();
+    else await page.reload();
+    const body = await (await answered).text();
+    expect(body.length).toBeGreaterThan(0);
+    expect(body).not.toContain('renderedAt');
+    await expect(page.getByRole('region', { name: 'Patrimonio', exact: true })).toBeVisible({ timeout: 45_000 });
+    await afterIdle(page);
+    await afterIdle(page);
+    await expect(page.getByRole('region', { name: 'Patrimonio', exact: true })).toBeVisible();
+    await expect(headlineOf(page)).toBeVisible();
+  });
+}
 
 test('without a network a click stays in the app: «Panoramica» on the figures of before, a page not prefetched once the network is back', async ({ page }) => {
   test.skip(!E2E_ON_BUILD, '`next dev` prefetches nothing: there the click has no boundary to land on.');

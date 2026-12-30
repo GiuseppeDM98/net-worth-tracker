@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import { AuthWaitFallback } from '@/components/layout/AuthWaitFallback';
 import { PanoramicaPage, PanoramicaSeedStage } from '@/components/dashboard/overview/PanoramicaPage';
@@ -49,6 +49,14 @@ const handover = {
   },
 };
 
+/**
+ * Whether a gate stands, and whether this document has had one before. A carrier that mounts WITH a later gate, its seed already
+ * in hand, is taken for the router's kept copy («back»). If it never reached the cache (it landed after the reader had left, or they
+ * left before Auth answered) it may still be older than what was saved in between. A new answer already whole when the
+ * two mount is spent the same way: it costs a request, never a wrong figure.
+ */
+const gates = { isMounted: false, hasHadOne: false };
+
 const PageIsShownContext = createContext(false);
 
 const loadServerSession = () => import('@/lib/utils/serverSessionClient');
@@ -66,6 +74,24 @@ function useReader() {
   };
 }
 
+/**
+ * The server's answer broke off half way (a connection that drops, a function stopped at its limit). It carries figures and nothing
+ * else, so in its place goes what the route draws before the answer, and the page beside it goes by its own copy, or asks. Without
+ * this the error climbs to the root and takes the whole app off the screen. It starts anew with the next visit, not before. Here and not in an `error.tsx`: one more entry on the route
+ * made the bundler cut other pages' chunks again (Compravendita +1,0 KB gz, 2026-12-30).
+ */
+class AnswerBoundary extends Component<{ children: ReactNode }, { hasBrokenOff: boolean }> {
+  state = { hasBrokenOff: false };
+
+  static getDerivedStateFromError() {
+    return { hasBrokenOff: true };
+  }
+
+  render() {
+    return this.state.hasBrokenOff ? <PanoramicaSeedCarrier seed={null} /> : this.props.children;
+  }
+}
+
 export function PanoramicaGate({ children }: { children: ReactNode }) {
   const reader = useReader();
   const { waiting, renderedAt } = useSyncExternalStore(handover.subscribe, handover.read, handover.readOnServer);
@@ -74,10 +100,19 @@ export function PanoramicaGate({ children }: { children: ReactNode }) {
   const isPageShown = resolveSeedStage({ ...reader, seed: waiting, seeded, hasShownPage }) === 'page';
   if (isPageShown && !hasShownPage) setHasShownPage(true);
 
+  // After the carrier's own effects, a child's: they still read the gate as not mounted when the two mount together.
+  useEffect(() => {
+    gates.isMounted = true;
+    return () => {
+      gates.isMounted = false;
+      gates.hasHadOne = true;
+    };
+  }, []);
+
   return (
     <PageIsShownContext value={isPageShown}>
       {/* First, though beside the page it is an empty box: the router scrolls to the top of what the ROUTE draws. */}
-      {children}
+      <AnswerBoundary>{children}</AnswerBoundary>
       {/* Read as the page mounts: a seed that lands on a page already there changes neither. */}
       {isPageShown && <PanoramicaPage fromStage={seeded} openedAt={seeded ? waiting.renderedAt : undefined} />}
     </PageIsShownContext>
@@ -101,12 +136,13 @@ export function PanoramicaSeedCarrier({ seed }: { seed: PanoramicaSeed | null })
   // No `updatedAt` for the write: the browser's clock dates it, so a server clock ahead cannot keep it fresh for longer.
   useEffect(() => {
     if (!seed || !gateOpen) return;
-    if (viewerUid === seed.viewerUid && ownerId === seed.ownerId) {
+    const isKeptCopy = gates.hasHadOne && !gates.isMounted;
+    if (!isKeptCopy && viewerUid === seed.viewerUid && ownerId === seed.ownerId) {
       const key = queryKeys.dashboard.overview(seed.ownerId);
       const cached = queryClient.getQueryData<DashboardOverviewPayload>(key);
       if (shouldWriteSeed(seed, cached?.freshness.updatedAt, handover.current.renderedAt)) queryClient.setQueryData(key, seed.overview);
     }
-    // Of another account it is spent all the same: a switch to that one, later, would write its old figures as fresh.
+    // A kept copy is spent, and the page asks for itself. Of another account it is spent all the same: a switch to that one, later, would write its old figures as fresh.
     handover.update({ renderedAt: Math.max(handover.current.renderedAt, seed.renderedAt) });
   }, [seed, gateOpen, viewerUid, ownerId, queryClient]);
 

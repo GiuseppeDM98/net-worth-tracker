@@ -106,8 +106,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   doc/guide/primi-passi.md § La tile).
 - **The discovery is loaded on demand** (2026-12-25): `ActiveAccountContext` reaches `accountAccessService` with `import()`, so the
   root layout carries no Firestore; a file that does not arrive falls back on the viewer's own account, as a failed read does.
-- **The server learns the active account from a cookie** (2026-12-30, `nwt-active-account`): `ActiveAccountContext` writes `<viewer>:<owner>` at
-  every change and deletes it when nobody is signed in, offline too; only the Panoramica's document reads it, and authorises the owner half at every render
+- **The server learns the active account from a cookie** (2026-12-30, `nwt-active-account`): `ActiveAccountContext` writes `<viewer>:<owner>` — the owner it remembers, also in a document that fell back on the viewer's own account because the list could not be read — at
+  every change and deletes it when nobody is signed in, offline too; only the Panoramica's render reads it, for the document and for the router's request at every click (in the document that fell back, the page discards those figures and rereads its own), and authorises the owner half at every render
   (panoramica.md § The figures in the HTML). The choice itself stays in `localStorage`.
 - **Grant model**: `account-access/{ownerUid}` with `memberUids` read by the rules and the `array-contains` discovery
   query; the rest is denormalized because a member cannot read `users/{ownerUid}`.
