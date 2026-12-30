@@ -35,6 +35,12 @@
  * three flat params, no composite strings) round-trip through the querystring, so an entity
  * check is a bookmarkable link. The Sankey's internal type-drill state stays out of the URL.
  *
+ * THE SUMMARY STAGE (2026-12): while the reads are on their way, a page opened on its default period shows
+ * the first screen the server keeps (`firstScreen`) over placeholders, on the SAME tree as the page: React
+ * keeps the verdict's and THE tile's nodes when the rows land. A period or a category picked meanwhile
+ * puts the skeleton in the place of those figures, the period control left where it is; the category's
+ * Scheda opens when the rows are in (doc/guide/cashflow-analisi.md § The summary stage).
+ *
  * Every number is born in a pure module (analisiSummary, comparisonDeltas, cashflowComposition,
  * expenseEntityStats, tracciamentoSummary), every sentence in analisiNarrative / cashflowNarrative.
  */
@@ -54,13 +60,15 @@ import {
   COMPACT_GRID_WRAPPER_CLASS,
   INDEX_CLASS,
   LEAD_CELL_CLASS,
+  PLACEHOLDER_COLUMN_CLASS,
+  PLACEHOLDER_GROUP_CLASS,
+  PLACEHOLDER_INDEX_CLASS,
   REST_CELL_CLASS,
   STAGE_CLASS,
   STAGE_WRAPPER_CLASS,
   VERDICT_CELL_CLASS,
 } from '@/lib/utils/tabletComposition';
 import { sectionPanelId, sectionTriggerId, VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
-import { composeClosedVerdict } from '@/lib/utils/closedVerdict';
 import { splitVerdict } from '@/lib/utils/narrative';
 import { liftedBlocks } from '@/lib/utils/verdictStrip';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -72,34 +80,26 @@ import {
   NO_SUBCATEGORY_KEY,
   NO_SUBCATEGORY_LABEL,
 } from '@/types/expenses';
-import { getItalyDate, getItalyMonth, getItalyMonthYear, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
+import { getItalyDate, getItalyMonthYear, getItalyYear, toDate } from '@/lib/utils/dateHelpers';
 import {
   buildExpenseComposition,
   buildIncomeComposition,
   buildSubCategoryComposition,
-  detectSpendingAnomalies,
   type CategorySlice,
   type CompositionSlice,
-  type SpendingAnomaly,
 } from '@/lib/utils/cashflowComposition';
 import { monthWithPrepositionA } from '@/lib/utils/patrimonioNarrative';
 import { getCategoryKey, getSubCategoryKey, getSubCategoryLabel, selectExpensesForDrillDown, type CategoryScope } from '@/lib/utils/expenseGrouping';
-import { buildCategoryComparison, computeTotalsPacing, resolveComparisonScope } from '@/lib/utils/comparisonDeltas';
 import { buildEntityYearRows, computeEntityRunRate, type EntityScope } from '@/lib/utils/expenseEntityStats';
 import { type EntitySearchTarget } from '@/lib/utils/entitySearch';
-import { isScheduledRow, summarizePeriodCashflow, summarizeScheduled } from '@/lib/utils/tracciamentoSummary';
+import { isScheduledRow } from '@/lib/utils/tracciamentoSummary';
 import {
   buildMonthlySpending,
-  buildSubCategoryRanking,
   buildYearlySpending,
   isFlussoLiftedBlock,
   rankTopExpenses,
-  resolveCategoryMovers,
   resolvePeriodThroughMonth,
-  resolveSingleMonth,
-  selectAnalisiStrip,
   summarizeCategoryChanges,
-  summarizeFlow,
   ANALISI_CLASSIFICA_ID,
   ANALISI_SECTION_IDS,
   TOP_EXPENSES_MORE,
@@ -110,12 +110,9 @@ import {
 } from '@/lib/utils/analisiSummary';
 import {
   ANALISI_CLOSED_ASIDES,
-  buildAnalisiVerdict,
   collectPrintedFigures,
-  describeAnalisiScope,
   describeAnalisiScheduledHorizon,
   describeAnalisiSubject,
-  describeBaseline,
   describeCategoryChanges,
   describeChangesAnomalies,
   describeChangesFooter,
@@ -127,9 +124,10 @@ import {
   describePeriodoSavings,
   describeSpendingChart,
   describeSpendingChartFooter,
-  describeSpendingRanking,
   describeAnalisiClosedAnswers,
 } from '@/lib/utils/analisiNarrative';
+import { computeAnalisiFigures, dayOf, monthOf, resolvePeriodLabel } from '@/lib/utils/analisiFigures';
+import { composeAnalisiFirstScreen, toRanking, type AnalisiFirstScreen } from '@/lib/utils/analisiFirstScreen';
 import { RowAnswers } from '@/components/ui/row-answers';
 import { describeCategoryShare, describeNoIncomeCategory } from '@/lib/utils/cashflowNarrative';
 import type { TileSkeletonCell } from '@/lib/utils/tileGridSkeleton';
@@ -214,6 +212,13 @@ const SKELETON_CELLS: TileSkeletonCell[] = [
   { span: 4, lines: 5 },
 ];
 
+/** The same geometry around «Dove vanno i soldi» while the page shows the server's summary: the tiles still to come. */
+const SUMMARY_SKELETON_LEAD: TileSkeletonCell[] = [{ span: 12, lines: 9 }];
+const SUMMARY_SKELETON_MAGGIORI: TileSkeletonCell[] = [{ span: 12, lines: 10 }];
+const SUMMARY_SKELETON_REST = SKELETON_CELLS.slice(2);
+/** At 1440 the placeholder is as tall as THE tile beside it, as «Spese maggiori» will be. */
+const SUMMARY_MAGGIORI_CLASS = 'flex-1 desktop:flex desktop:flex-col desktop:[&>div]:flex-1';
+
 interface AnalisiTabProps {
   allExpenses: Expense[];
   /** Full category taxonomy — resolves labels for a URL-restored focus and feeds the entity search. */
@@ -221,6 +226,10 @@ interface AnalisiTabProps {
   loading: boolean;
   /** The queries behind `allExpenses`/`categories` failed: say so, never render zeros. */
   loadFailed: boolean;
+  /** «Riprova» on that failure: the page asks its reads again. */
+  onRetry: () => void;
+  /** The default period's first screen as the server keeps it; null until it answers. Shown only while `loading`. */
+  firstScreen: AnalisiFirstScreen | null;
   historyStartYear?: number;
   /** settings.spendingRolesEnabled — adds the 50/30/20 view to Flusso, and makes it the default. */
   spendingRolesEnabled?: boolean;
@@ -233,18 +242,6 @@ interface AnalisiTabProps {
 // excluded from every Analisi metric, so a transfer "entity" has no Scheda — a hand-edited
 // ?focusType=transfer degrades to no focus.
 const EXPENSE_TYPE_SET = new Set<string>(Object.keys(EXPENSE_TYPE_LABELS).filter((type) => type !== 'transfer'));
-
-// Resolves an expense's Italy-calendar bucket for the pure layer.
-const monthOf = (expense: Expense): MonthRef => {
-  const date = toDate(expense.date);
-  return { year: getItalyYear(date), month: getItalyMonth(date) };
-};
-
-// The same, with the day — for the caption of a single expense («12 ago»).
-const dayOf = (expense: Expense): MonthRef & { day: number } => {
-  const date = getItalyDate(toDate(expense.date));
-  return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
-};
 
 interface UrlFocus {
   expenseType: ExpenseType;
@@ -318,14 +315,7 @@ function readPeriodFromSearchParams(searchParams: URLSearchParams, currentYear: 
   return { periodMode, selectedYear, selectedMonth };
 }
 
-/** «Agosto 2026», «2026», «Storico completo» — the window every period-scoped block names. */
-function resolvePeriodLabel(period: AnalisiPeriod): string {
-  if (period.year === null) return 'Storico completo';
-  if (period.month !== null) return `${MONTH_NAMES[period.month - 1]} ${period.year}`;
-  return String(period.year);
-}
-
-export function AnalisiTab({ allExpenses, categories, loading, loadFailed, historyStartYear = 2024, spendingRolesEnabled = false, freshness }: AnalisiTabProps) {
+export function AnalisiTab({ allExpenses, categories, loading, loadFailed, onRetry, firstScreen, historyStartYear = 2024, spendingRolesEnabled = false, freshness }: AnalisiTabProps) {
   const COLORS = useChartColors();
   // The Scheda's trend plot is lazy: fetched when the page is idle AFTER its data, so a
   // Scheda draws it at once and the preload never competes with the first figures.
@@ -346,7 +336,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     return { dayOfMonth: date.getDate(), daysInMonth: new Date(today.year, today.month, 0).getDate() };
   }, [today]);
 
-  // Three-state period selector — initial value read once from the URL so a shared/refreshed
+  // The period selector — initial value read once from the URL so a shared/refreshed
   // link reopens on the same period. The entity focus is ALSO in the URL (see the sync effect).
   const [periodMode, setPeriodMode] = useState<PeriodMode>(() => readPeriodFromSearchParams(searchParams, currentYear).periodMode);
   const [selectedYear, setSelectedYear] = useState<number | null>(() => readPeriodFromSearchParams(searchParams, currentYear).selectedYear);
@@ -428,7 +418,12 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
 
   // ─── Rows ────────────────────────────────────────────────────────────────────
 
-  const baseExpenses = useMemo(() => allExpenses.filter((e) => getItalyYear(toDate(e.date)) >= historyStartYear), [allExpenses, historyStartYear]);
+  // Everything from the rows to the verdict, by the ONE function the server's summary calls too.
+  const figures = useMemo(
+    () => computeAnalisiFigures({ expenses: allExpenses, period, today, dayOfMonth: calendar.dayOfMonth, now: nowDate, historyStartYear }),
+    [allExpenses, period, today, calendar.dayOfMonth, nowDate, historyStartYear],
+  );
+  const { baseExpenses, periodExpenses, scheduled, totals, expenseSlices, subCategorySlices, flow, singleMonth, anomalies, comparisonYear, scope, pacing, baseline, comparisonRows } = figures;
 
   // The years the page can be about: from the floor to the CURRENT year. A materialised
   // instalment plan writes rows into 2043, and until 2026-09-14 those years counted («19 anni»)
@@ -446,10 +441,14 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
   // A bookmarked `?year=` below the floor names a year the page cannot show (the KPIs are
   // floored, the Select has no such option): settled during render on the loaded floor, it
   // degrades to the newest past year — the same stance as readPeriodFromSearchParams.
+  // «Anno» picked before the rows were in took last year on trust: the same settling gives it a year with rows.
+  const [yearOnTrust, setYearOnTrust] = useState(false);
   const [settledFloor, setSettledFloor] = useState<number | null>(null);
-  if (!loading && settledFloor !== historyStartYear) {
+  if (!loading && !loadFailed && settledFloor !== historyStartYear) {
     setSettledFloor(historyStartYear);
-    if (periodMode === 'year' && selectedYear !== null && selectedYear < historyStartYear) {
+    setYearOnTrust(false);
+    const isYearMissing = selectedYear !== null && (selectedYear < historyStartYear || (yearOnTrust && !pastYears.includes(selectedYear)));
+    if (periodMode === 'year' && isYearMissing) {
       setSelectedYear(pastYears[0] ?? currentYear - 1);
       setSelectedMonth(null);
     }
@@ -468,6 +467,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     } else {
       // The most recent PAST year — the current one belongs to «Anno corrente».
       setSelectedYear(availableYears.find((y) => y < currentYear) ?? currentYear - 1);
+      setYearOnTrust(loading);
       setSelectedMonth(null);
     }
   };
@@ -476,36 +476,11 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     setSelectedMonth(null);
   };
 
-  // A year is January → December even while it is running (the Tracciamento rule): recurring
-  // series and instalments are materialised as real future-dated rows, and the page shows
-  // them rather than hiding them. What has not happened yet is never passed off as done —
-  // `scheduled` below carries it, and the verdict closes by naming it.
-  const periodExpenses = useMemo(() => {
-    // The history closes on the current year, calendar included — not on the last row written.
-    if (selectedYear === null) return baseExpenses.filter((e) => getItalyYear(toDate(e.date)) <= today.year);
-    // «Da inizio anno» stops at the end of today's month; every other window takes its months whole.
-    const throughMonth = resolvePeriodThroughMonth({ mode: periodMode, year: selectedYear, month: selectedMonth }, today);
-    return baseExpenses.filter((e) => {
-      const date = toDate(e.date);
-      if (getItalyYear(date) !== selectedYear) return false;
-      if (throughMonth !== null && getItalyMonth(date) > throughMonth) return false;
-      return selectedMonth === null || getItalyMonth(date) === selectedMonth;
-    });
-  }, [baseExpenses, periodMode, selectedYear, selectedMonth, today]);
-
-  // The part of the period still ahead. The figures above include it; this is what lets every
-  // sentence say so instead of letting a forecast read as a fact.
-  const scheduled = useMemo(() => summarizeScheduled(periodExpenses, nowDate), [periodExpenses, nowDate]);
-
   // ─── Figures (pure modules) ──────────────────────────────────────────────────
 
-  const totals = useMemo(() => summarizePeriodCashflow(periodExpenses), [periodExpenses]);
   // A row still ahead ranks with the others (it is in the total) and says so in its caption.
   const topExpenses = useMemo(() => rankTopExpenses(periodExpenses, dayOf, TOP_EXPENSES_MORE, (expense) => isScheduledRow(expense, nowDate)), [periodExpenses, nowDate]);
-  const expenseSlices = useMemo(() => buildExpenseComposition(periodExpenses), [periodExpenses]);
-  const subCategorySlices = useMemo(() => buildSubCategoryRanking(periodExpenses), [periodExpenses]);
   const incomeSlices = useMemo(() => buildIncomeComposition(periodExpenses), [periodExpenses]);
-  const flow = useMemo(() => summarizeFlow(periodExpenses), [periodExpenses]);
   // The 50/30/20 view reads the same totals the Sankey draws (summarizeSpendingRoles), off when the setting is.
   const spendingRolesFlow = useMemo(() => {
     if (!spendingRolesEnabled) return null;
@@ -513,35 +488,8 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     return { categories, summary, reading: describeSpendingRolesFlow(summary) };
   }, [spendingRolesEnabled, categories, periodExpenses]);
 
-  // The month the anomalies run on — an Off-Axis figure the tile names; null when none can be meant.
-  const singleMonth = useMemo(() => resolveSingleMonth(period, today), [period, today]);
-  const anomalies = useMemo<SpendingAnomaly[]>(
-    () => (singleMonth ? detectSpendingAnomalies(allExpenses, singleMonth.year, singleMonth.month, monthOf) : []),
-    [allExpenses, singleMonth],
-  );
-
-  // YoY pacing against the year before — scope AND caption from the SAME module the Confronto
-  // reads, so the two cannot diverge on which window they measure. Each period compares on its
-  // OWN span: «Da inizio anno» on the months lived, «Anno corrente» and a closed year on twelve.
-  // Null in Storico, for a month that has not started, or when the previous year predates the
-  // tracked history.
-  const comparisonYear = selectedYear !== null && selectedYear - 1 >= historyStartYear ? selectedYear - 1 : null;
-  // The running month is cut at today's DAY on both sides (Tracciamento's «stessi giorni»), so
-  // the rows go in with their day: `dayOf` is `monthOf` plus the day the cut reads.
-  const scope = useMemo(() => resolveComparisonScope(periodMode, selectedMonth, today.month, calendar.dayOfMonth), [periodMode, selectedMonth, today.month, calendar.dayOfMonth]);
-  const pacing = useMemo(() => {
-    if (selectedYear === null || comparisonYear === null || !scope) return null;
-    return computeTotalsPacing(allExpenses, selectedYear, comparisonYear, scope, dayOf);
-  }, [allExpenses, selectedYear, comparisonYear, scope]);
-  const baseline = scope && comparisonYear !== null && pacing ? describeBaseline(scope, comparisonYear) : null;
   // A baseline window inside the history with no row at all: the Periodo says so, never nothing.
   const missingBaseline = scope && comparisonYear !== null && !pacing ? describeMissingBaseline(scope, comparisonYear) : null;
-  // The category deltas of the same window: the verdict's movers and «Cosa è cambiato» read ONE list.
-  const comparisonRows = useMemo(() => {
-    if (selectedYear === null || comparisonYear === null || !scope || !pacing) return null;
-    return buildCategoryComparison(allExpenses, selectedYear, comparisonYear, scope, dayOf);
-  }, [allExpenses, selectedYear, comparisonYear, scope, pacing]);
-  const movers = useMemo(() => (comparisonRows ? resolveCategoryMovers(comparisonRows) : { grown: null, shrunk: null }), [comparisonRows]);
   const changes = useMemo(() => (pacing && comparisonRows ? summarizeCategoryChanges(comparisonRows, pacing.expenses.delta) : null), [pacing, comparisonRows]);
   // «Anno corrente» compares twelve months against twelve while some of them are still only in
   // the calendar (the owner's Same-Basis call, 2026-08-30): the aside of «Cosa è
@@ -567,12 +515,19 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     `${expenseSlices.length > 0}:${topExpenses.rows.length > 0}`,
   );
 
+  // Whether the page opened on the view the server's summary is about. A focus in the URL is restored only once
+  // the rows land, so `focus` alone would not say it during the load.
+  const [opensOnDefault] = useState(() => periodMode === 'current' && selectedMonth === null && readFocusFromSearchParams(searchParams) === null);
+  // A category picked before the rows are in: its Scheda opens when they are.
+  const [pendingTarget, setPendingTarget] = useState<EntitySearchTarget | null>(null);
+
   // Cold-load focus restore: the URL triple is captured once at mount, then applied as soon as
   // the data needed to validate it has loaded (expenses/taxonomy, both async).
   const initialFocusRef = useRef<UrlFocus | null>(readFocusFromSearchParams(searchParams));
   useEffect(() => {
     const focus = initialFocusRef.current;
-    if (!focus || loading) return;
+    // A failed read validates nothing: the focus waits for the one that answers («Riprova»).
+    if (!focus || loading || loadFailed) return;
     initialFocusRef.current = null;
 
     const withinFloor = allExpenses.filter((e) => getItalyYear(toDate(e.date)) >= historyStartYear);
@@ -588,7 +543,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     landOnScheda(sections.reveal);
     // Fires once when loading settles: the ref is cleared on the first pass; landOnScheda and the
     // controller's reveal are stable.
-  }, [loading, allExpenses, categories, historyStartYear, landOnScheda, sections.reveal]);
+  }, [loading, loadFailed, allExpenses, categories, historyStartYear, landOnScheda, sections.reveal]);
 
 
   // The spending series of the Periodo tile: the year's months beside the previous year's, or
@@ -605,35 +560,9 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
 
   // ─── Words (analisiNarrative / cashflowNarrative) ────────────────────────────
 
-  const verdict = useMemo(
-    () =>
-      buildAnalisiVerdict({
-        period,
-        today,
-        historyStartYear,
-        totals,
-        scheduled,
-        pacing,
-        baseline,
-        topCategory: expenseSlices[0]
-          ? { label: expenseSlices[0].name, percentage: expenseSlices[0].percentage, categoryKey: expenseSlices[0].categoryKey, expenseType: expenseSlices[0].expenseType }
-          : null,
-        grown: movers.grown,
-        shrunk: movers.shrunk,
-        anomalies,
-        anomalyMonth: singleMonth,
-      }),
-    [period, today, historyStartYear, totals, scheduled, pacing, baseline, expenseSlices, movers, anomalies, singleMonth],
-  );
-
   const savings = readSavings(totals.income, totals.expenses);
   const hasBaselineSeries = spendingPoints.some((point) => point.prevYearValue !== null);
 
-  const toRanking = (slices: CategorySlice[]) => ({
-    rows: slices.map((slice) => ({ category: slice.name, categoryKey: slice.key, amount: slice.value, percentage: slice.percentage })),
-    total: slices.reduce((sum, slice) => sum + slice.value, 0),
-    remainder: null,
-  });
   const incomeTotal = incomeSlices.reduce((sum, slice) => sum + slice.value, 0);
 
   // ─── Focus (the Scheda tile) ─────────────────────────────────────────────────
@@ -659,6 +588,18 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     },
     [baseExpenses, categories, landOnScheda, sections.reveal],
   );
+
+  // The replay, once the rows can name the category and the Scheda has a page to land on (a timer's callback,
+  // never a `setState` in the effect's body).
+  useEffect(() => {
+    if (loading || loadFailed || !pendingTarget) return;
+    const timer = setTimeout(() => {
+      handleEntitySelect(pendingTarget);
+      setPendingTarget(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loading, loadFailed, pendingTarget, handleEntitySelect]);
+  const selectEntity = loading ? setPendingTarget : handleEntitySelect;
 
   // «Chiudi»: the focus returns to the opener; on a phone, with no opener (a deep link), to «Apri
   // tutte» — the Scheda is the last row, and nothing follows it in the index.
@@ -774,7 +715,7 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
       title="Analisi Cashflow"
       description="Dove vanno i soldi, e cosa è cambiato"
       freshness={freshness}
-      actions={<EntitySearch categories={categories} expenses={baseExpenses} onSelect={handleEntitySelect} />}
+      actions={<EntitySearch categories={categories} expenses={baseExpenses} onSelect={selectEntity} />}
     />
   );
 
@@ -787,31 +728,29 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
         {header}
         <ErrorNotice
           className="max-w-[920px]"
+          onRetry={onRetry}
           notice={describeReadFailure({
             consequence: 'I movimenti non sono stati letti: senza di essi non c’è nulla da confrontare né da scomporre.',
             untouched: 'I movimenti registrati non sono stati toccati.',
+            canRetry: true,
           })}
         />
       </>
     );
   }
 
-  if (loading && allExpenses.length === 0) {
+  // Both null with the rows in. `summary`: the page opened on the view the server knows, and it answered; `shown`:
+  // the reader is still on that view, so its figures are the page's.
+  const summary = loading && opensOnDefault && firstScreen !== null && firstScreen.hasRows && firstScreen.year === today.year ? firstScreen : null;
+  const isDefaultView = periodMode === 'current' && selectedMonth === null && focus === null && pendingTarget === null;
+  const shown = isDefaultView ? summary : null;
+
+  // Until EVERY read is in, not the rows alone: on a provisional floor they would print other figures.
+  if (loading && summary === null) {
     return (
       <>
         {header}
         <TileGridSkeleton cells={SKELETON_CELLS} className="pt-1" toolbar={<Skeleton className="mx-auto h-9 w-[280px] rounded-md desktop:hidden" />} />
-      </>
-    );
-  }
-
-  if (allExpenses.length === 0) {
-    return (
-      <>
-        {header}
-        <Tile eyebrow="Analisi" className="mt-1">
-          <p className="mt-3 text-[13px] text-muted-foreground">Nessun dato disponibile. Aggiungi alcune spese per vedere dove vanno i soldi.</p>
-        </Tile>
       </>
     );
   }
@@ -828,13 +767,96 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     />
   );
 
-  // The strip: the period's income and what was left, the Periodo's own figures (The Binding-Clause
-  // Rule keeps the calendar in the `scope` under them, at every width). The Periodo hides its amounts,
-  // the Flusso its «Risparmio» block, and in a cell narrower than 608px a caption of the bar drops an
-  // amount the first screen already prints (2026-10-14). No ring's centre is ever lifted.
-  const strip = selectAnalisiStrip(totals, { notStarted: describeAnalisiSubject(period, today, historyStartYear).future });
-  const closedVerdict = composeClosedVerdict(verdict, strip);
-  const scheduledScope = describeAnalisiScope({ scheduled, period, today });
+  // The first screen, composed by the module the server's summary calls too. What the strip prints is
+  // lifted: the Periodo hides its amounts, the Flusso its «Risparmio» block, and in a cell narrower than
+  // 608px a caption of the bar drops an amount the first screen already prints (2026-10-14). No ring's
+  // centre is ever lifted.
+  const { verdict: closedVerdict, strip, scope: scheduledScope, classifica } = shown ?? composeAnalisiFirstScreen(figures, period, today, historyStartYear);
+  // The figures still to come after a pick made during the load: their places hold the skeleton.
+  const isPending = loading && shown === null;
+
+  // ─── The first screen's two cells, in the summary stage and in the page ─────
+  const verdictCell = (
+    /* The verdict, with the one period axis: in its `axis` slot below `desktop:`, beside it from `desktop:`
+       (two instances of one control, DESIGN.md → Page Verdict). */
+    <div data-stage="verdict" className={cn('flex items-start justify-between gap-6 pt-1', VERDICT_CELL_CLASS)}>
+      <div className="min-w-0 flex-1">
+        <PageVerdict
+          verdict={closedVerdict}
+          ariaLabel="Verdetto del periodo"
+          axis={periodControls}
+          pending={isPending ? { kind: 'loading' } : undefined}
+          strip={<VerdictStrip figures={strip} onOpen={loading ? undefined : sections.reveal} eyebrows={sections.eyebrows} />}
+          scope={scheduledScope ? <NarrativeText segments={scheduledScope} className="text-[13px] leading-[1.45] text-muted-foreground" figureClassName="font-medium" /> : undefined}
+          restCollapse={sections.collapse(VERDICT_REST_SECTION)}
+        />
+      </div>
+      {/* Bounded, so the picker wraps to two lines instead of squeezing the headline. */}
+      <div className="hidden desktop:flex desktop:w-[420px] desktop:shrink-0 desktop:justify-end">{periodControls}</div>
+    </div>
+  );
+  const leadCell = (
+    <div ref={classificaCell} data-stage="lead" className={cn(TILE_CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-7')}>
+      {isPending ? (
+        <TileGridSkeleton verdict={false} silent cells={SUMMARY_SKELETON_LEAD} className="min-w-0 flex-1" />
+      ) : (
+        <ClassificaTile
+          id={ANALISI_CLASSIFICA_ID}
+          ariaLabel="Dove vanno i soldi"
+          {...classifica}
+          ringSize={sections.compact ? 120 : 150}
+          activeKey={focus?.kind === 'expenses' ? activeSliceKey : null}
+          activeSubKey={activeSubSliceKey}
+          onSelect={selectEntity}
+          extraRows={classificaExtraRows}
+        />
+      )}
+    </div>
+  );
+
+  if (loading) {
+    return (
+      <>
+        {header}
+        {/* The page's own tree, down to the two cells: the figures stay where they are, and their nodes with
+            them, when the rows land. */}
+        <div className="space-y-4">
+          <div className={STAGE_WRAPPER_CLASS}>
+            <div ref={stageRef} className={STAGE_CLASS}>
+              {verdictCell}
+              <div className={COMPACT_GRID_WRAPPER_CLASS}>
+                <div className={COMPACT_GRID_CLASS}>
+                  {leadCell}
+                  {/* These boxes go away when the rows land: the page holds its cells inside `RowAnswers` here, so React
+                      never reuses one as a tile and slides it across the page (Storico needs a key for it). */}
+                  <div className={cn(INDEX_CLASS, PLACEHOLDER_INDEX_CLASS)}>
+                    <div className="col-span-full flex desktop:col-span-5">
+                      <TileGridSkeleton verdict={false} silent cells={SUMMARY_SKELETON_MAGGIORI} className={SUMMARY_MAGGIORI_CLASS} />
+                    </div>
+                    <div className="col-span-full">
+                      <TileGridSkeleton verdict={false} cells={SUMMARY_SKELETON_REST} className={cn(PLACEHOLDER_GROUP_CLASS, PLACEHOLDER_COLUMN_CLASS)} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (allExpenses.length === 0) {
+    return (
+      <>
+        {header}
+        <Tile eyebrow="Analisi" className="mt-1">
+          <p className="mt-3 text-[13px] text-muted-foreground">Nessun dato disponibile. Aggiungi alcune spese per vedere dove vanno i soldi.</p>
+        </Tile>
+      </>
+    );
+  }
+
   const periodoLifted = liftedBlocks(strip, ANALISI_SECTION_IDS.periodo).filter(isPeriodoLiftedBlock);
   const flussoLifted = liftedBlocks(strip, ANALISI_SECTION_IDS.flusso).filter(isFlussoLiftedBlock);
   const printedFigures = sections.compact ? collectPrintedFigures(splitVerdict(closedVerdict).lead, strip) : undefined;
@@ -850,47 +872,16 @@ export function AnalisiTab({ allExpenses, categories, loading, loadFailed, histo
     <>
       {header}
       <div className="space-y-4">
-        {/* ── Verdict, with the one period axis: in the verdict's `axis` slot below `desktop:`, beside
-            it from `desktop:` (two instances of one control, DESIGN.md → Page Verdict) ──────────────── */}
         {/* The stage: the verdict over the grid; on a tablet in landscape the answer on the left
             (verdict and THE tile) and the index on the right (lib/utils/tabletComposition.ts). */}
         <div className={STAGE_WRAPPER_CLASS}>
         <div ref={stageRef} className={STAGE_CLASS}>
-        <div data-stage="verdict" className={cn('flex items-start justify-between gap-6 pt-1', VERDICT_CELL_CLASS)}>
-          <div className="min-w-0 flex-1">
-            <PageVerdict
-              verdict={closedVerdict}
-              ariaLabel="Verdetto del periodo"
-              axis={periodControls}
-              strip={<VerdictStrip figures={strip} onOpen={sections.reveal} eyebrows={sections.eyebrows} />}
-              scope={scheduledScope ? <NarrativeText segments={scheduledScope} className="text-[13px] leading-[1.45] text-muted-foreground" figureClassName="font-medium" /> : undefined}
-              restCollapse={sections.collapse(VERDICT_REST_SECTION)}
-            />
-          </div>
-          {/* Bounded, so the picker wraps to two lines instead of squeezing the headline. */}
-          <div className="hidden desktop:flex desktop:w-[420px] desktop:shrink-0 desktop:justify-end">{periodControls}</div>
-        </div>
+        {verdictCell}
 
         {/* ── Tile grid ───────────────────────────────────────────────────────────── */}
         <div className={COMPACT_GRID_WRAPPER_CLASS}>
         <div className={COMPACT_GRID_CLASS}>
-          <div ref={classificaCell} data-stage="lead" className={cn(TILE_CELL_CLASS, LEAD_CELL_CLASS, 'desktop:col-span-7')}>
-            <ClassificaTile
-              id={ANALISI_CLASSIFICA_ID}
-              eyebrow={`Dove vanno i soldi · ${periodLabel}`}
-              ariaLabel="Dove vanno i soldi"
-              categories={expenseSlices}
-              subCategories={subCategorySlices}
-              typeShares={flow.typeShares}
-              spending={flow.expensesTotal}
-              ringSize={sections.compact ? 120 : 150}
-              reading={describeSpendingRanking(toRanking(expenseSlices), flow)}
-              activeKey={focus?.kind === 'expenses' ? activeSliceKey : null}
-              activeSubKey={activeSubSliceKey}
-              onSelect={handleEntitySelect}
-              extraRows={classificaExtraRows}
-            />
-          </div>
+          {leadCell}
 
           <RowAnswers value={rowAnswers}>
           <div className={INDEX_CLASS}>

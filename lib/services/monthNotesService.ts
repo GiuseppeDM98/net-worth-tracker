@@ -1,13 +1,14 @@
-import { collection, getDocs, Timestamp } from 'firebase/firestore';
+import { collection, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import type { MonthNote } from '@/types/monthNote';
 
 const toDate = (value: unknown): Date | undefined => (value instanceof Timestamp ? value.toDate() : undefined);
 
 /** Every note of the account, removed ones included (the view drops them): one read of `monthNotes/{uid}/months`. */
-export async function getMonthNotes(ownerId: string): Promise<MonthNote[]> {
-  const snapshot = await getDocs(collection(db, 'monthNotes', ownerId, 'months'));
+export async function getMonthNotes(ownerId: string, { answeredOnly = false } = {}): Promise<MonthNote[]> {
+  const snapshot = await readList(collection(db, 'monthNotes', ownerId, 'months'), { readInParts: answeredOnly });
   return snapshot.docs.map((doc) => {
     const data = doc.data();
     return { ...(data as MonthNote), writtenAt: toDate(data.writtenAt) ?? new Date(0), editedAt: toDate(data.editedAt), removedAt: toDate(data.removedAt) };

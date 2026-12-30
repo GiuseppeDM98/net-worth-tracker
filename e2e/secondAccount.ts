@@ -38,7 +38,7 @@ export async function plantSecondAccount(): Promise<void> {
 }
 
 export async function removeSecondAccount(): Promise<void> {
-  const computed = [`performance-cache/${SECOND_ACCOUNT}`, `dashboardOverviewSummaries/${SECOND_ACCOUNT}`, `storicoSummaries/${SECOND_ACCOUNT}`];
+  const computed = [`performance-cache/${SECOND_ACCOUNT}`, `dashboardOverviewSummaries/${SECOND_ACCOUNT}`, `storicoSummaries/${SECOND_ACCOUNT}`, `analisiSummaries/${SECOND_ACCOUNT}`];
   for (const path of [...Object.keys(DOCUMENTS), ...computed]) {
     const res = await fetch(`${FIRESTORE_DOCUMENTS}/${path}`, { method: 'DELETE', headers: OWNER });
     expect(res.ok).toBe(true);

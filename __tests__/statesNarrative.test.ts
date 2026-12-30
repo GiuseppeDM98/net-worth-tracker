@@ -108,6 +108,11 @@ describe('describeFreshness', () => {
     );
   });
 
+  it('should say the server did not answer, on the same clock', () => {
+    expect(describeFreshness({ updatedAt: new Date('2026-09-28T16:42:00.000Z'), isUnanswered: true, now })).toBe('Aggiornato ieri alle 18:42, il server non ha risposto.');
+    expect(describeFreshness({ updatedAt: new Date('2026-09-27T16:42:00.000Z'), isUnanswered: true, now })).toBe('Aggiornato il 27 settembre, il server non ha risposto.');
+  });
+
   it('should say «ieri» for the day before, on the Italian calendar', () => {
     // 23:30 UTC on the 28th is already 01:30 on the 29th in Rome: today, not yesterday.
     expect(describeFreshness({ updatedAt: new Date('2026-09-28T23:30:00.000Z'), now })).toBe(

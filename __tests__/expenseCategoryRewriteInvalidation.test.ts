@@ -1,10 +1,11 @@
 /**
- * The bulk rewrites of expense rows that a category edit cascades into invalidate the Panoramica's
- * materialized summary AFTER their batch commits (2026-10-03). Since the summary stays fresh
- * for the whole Italian day, a rename, a type change, a reassign or a move that did not invalidate
- * left the Panoramica printing the old category names and the old month totals for hours.
+ * The bulk rewrites of expense rows that a category edit cascades into invalidate the page
+ * summaries AFTER their batch commits (2026-10-03). Since a summary stays fresh for the whole
+ * Italian day, a rename, a type change, a reassign or a move that did not invalidate left a page
+ * printing the old category names and the old month totals for hours.
  * The type changes and the moves are held by `expenseRetypeService.test.ts` (2026-12-04).
- * `reassignExpensesSubCategory` is the one that does not: the payload never reads the subcategory.
+ * `reassignExpensesSubCategory` joined them with Analisi's summary (2026-12), which ranks the subcategories:
+ * its case seen red without the call.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -62,6 +63,7 @@ describe('category rewrites of expense rows → the overview summary', () => {
     ['a rename', () => updateExpensesCategoryName('cat-1', 'Casa e bollette', 'owner'), 'expense_category_renamed'],
     ['a reassign on delete', () => reassignExpensesCategory('cat-1', 'cat-2', 'Svago', 'owner'), 'expense_category_reassigned'],
     ['a clear on delete', () => clearExpensesCategoryAssignment('cat-1', 'owner'), 'expense_category_cleared'],
+    ['a subcategory reassign', () => reassignExpensesSubCategory('cat-1', 'sub-1', 'owner', 'sub-2', 'Bollette'), 'expenses_subcategory_reassigned'],
   ])('invalidates the owner\'s summary after %s commits', async (_case, run, reason) => {
     await run();
 
@@ -72,13 +74,8 @@ describe('category rewrites of expense rows → the overview summary', () => {
     getDocsMock.mockResolvedValue({ empty: true, docs: [] });
 
     await updateExpensesCategoryName('cat-1', 'Casa e bollette', 'owner');
-
-    expect(invalidateDashboardOverviewSummary).not.toHaveBeenCalled();
-  });
-
-  it('does not invalidate a subcategory reassign, which the overview never reads', async () => {
     await reassignExpensesSubCategory('cat-1', 'sub-1', 'owner', 'sub-2', 'Bollette');
 
-    expect(calls).toEqual(['commit']);
+    expect(invalidateDashboardOverviewSummary).not.toHaveBeenCalled();
   });
 });

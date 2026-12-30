@@ -10,7 +10,7 @@
  * day it starts, and its principal, the house's rise, the excess, a revaluation and a payoff land
  * together that day, on the server (2026-12-04) —, `updateCashAssetBalancesAtomic` for a
  * value moved by hand (and, in ONE transaction with the account, for a mortgage's disbursement beyond what
- * is left to pay: no row, 2026-11-12), `reverseAppliedBalances` + `deleteExpenseRows` for the occurrences a sale stops.
+ * is left to pay: no row, 2026-11-12), `deleteRowsGivingBack` for the occurrences a sale stops.
  *
  * NOT atomic across steps: a property, a loan and a 360-row series are separate writes. The steps run
  * in plan order and the first failure stops the run; the result says how many landed, so the page can
@@ -22,8 +22,9 @@ import { db } from '@/lib/firebase/config';
 import { assetsFromDocs, createAsset, scheduleAssetEffect, updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
 import { createCostCenter } from '@/lib/services/costCenterService';
 import { ensureTransferCategory } from '@/lib/services/expenseCategoryService';
-import { createExpenseSettledOnDate, deleteExpenseRows, getFeesOf } from '@/lib/services/expenseService';
-import { applyBalanceEffects, reverseAppliedBalances } from '@/lib/services/cashBalanceReconciliation';
+import { createExpenseSettledOnDate } from '@/lib/services/expenseService';
+import { deleteRowsGivingBack } from '@/lib/services/expenseDeleteService';
+import { applyBalanceEffects } from '@/lib/services/cashBalanceReconciliation';
 import { applyDebtRepayments } from '@/lib/services/debtRepaymentService';
 import type { Asset, AssetFormData } from '@/types/assets';
 import type { ExpenseCategory, ExpenseFormData } from '@/types/expenses';
@@ -217,10 +218,7 @@ export async function executeRealEstatePlan(
         return;
       }
       case 'stopSeries': {
-        const rows = step.series.rows;
-        const all = [...rows, ...(await getFeesOf(ownerId, rows))];
-        await reverseAppliedBalances(all);
-        await deleteExpenseRows(ownerId, all);
+        await deleteRowsGivingBack(ownerId, step.series.rows);
         return;
       }
     }

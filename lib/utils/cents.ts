@@ -13,7 +13,7 @@
  * surfaced raw in the asset form's «Saldo» («4033,050000000001»). Every writer of a cash account's
  * `quantity` rounds the result too: `lib/server/cashSettlement.ts`, `assetTransactionUseCase.ts`
  * (trade settlement), `assetService.ts` (`updateCashAssetBalance`, `updateCashAssetBalancesAtomic`),
- * `dividendIncomeService.ts` (credit, difference, give-back). A balance saved noisy before that day
+ * `expenseEditService.ts`, `expenseDeleteService.ts`, `expenseRetypeService.ts`, `lib/server/scheduledAssetEffects.ts`, `dividendIncomeService.ts` (credit, difference, give-back). A balance saved noisy before that day
  * is cleaned by its next movement.
  *
  * SDK-free.

@@ -5,6 +5,10 @@
 > (`maxAge` 24 h → 7 days). The «before» is the photograph `perf/misure/2026-12-05-a17ae44d/`
 > (`tempi-4g-lento.json`, `tempi-4g-buono.json`, scenario `secondo`).
 
+> **The first figure of two pages no longer waits for the rows** (2026-12-29): with the record expired, Storico and Analisi open on the server's page
+> summary about 0,3–0,4 s after Auth (`perf/misure/2026-12-29-a8f999e9/`, `perf/misure/2026-12-29-93eebc0d/`), so on them this spec moves the page's OWN
+> figures (`skeletonGone`, 15–17 s on `4g-lento`): measure that mark, and declare `--summary=`. Cashflow and the others are as written below.
+
 ## 1. The problem today (evidence on the code)
 
 - **A second access within a day opens every page in about a second** on `4g-lento` (Storico 1583 ms, Analisi

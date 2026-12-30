@@ -14,7 +14,7 @@ vi.mock('@/lib/firebase/config', () => ({ db: {}, auth: {} }));
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'u1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => false }));
 vi.mock('@/lib/hooks/useExpenses', () => ({ categoriesQueryOptions: () => ({ queryKey: ['categories'], queryFn: async () => [] }) }));
-vi.mock('@/lib/services/expenseCategoryService', () => ({ createCategory: vi.fn(), newSubCategoryId: vi.fn(), updateCategory: vi.fn() }));
+vi.mock('@/lib/services/expenseCategoryService', () => ({ createCategory: vi.fn(), getAllCategories: async () => [], newSubCategoryId: vi.fn(), updateCategory: vi.fn() }));
 vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashboardOverviewSummary: vi.fn() }));
 vi.mock('@/lib/services/expenseImportService', async (original) => ({ ...(await original<typeof import('@/lib/services/expenseImportService')>()), commitImportPlan: commit, deleteExpensesByImportBatch: undo }));
 

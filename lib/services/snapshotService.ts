@@ -17,13 +17,13 @@ import {
   collection,
   doc,
   setDoc,
-  getDocs,
   query,
   where,
   orderBy,
   deleteField,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { MonthlySnapshot } from '@/types/assets';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 
@@ -39,7 +39,8 @@ const SNAPSHOTS_COLLECTION = 'monthly-snapshots';
  * @returns Array of snapshots sorted chronologically
  */
 export async function getUserSnapshots(
-  userId: string
+  userId: string,
+  { answeredOnly = false } = {}
 ): Promise<MonthlySnapshot[]> {
   try {
     const snapshotsRef = collection(db, SNAPSHOTS_COLLECTION);
@@ -52,7 +53,7 @@ export async function getUserSnapshots(
       orderBy('month', 'asc')
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: answeredOnly });
 
     return querySnapshot.docs.map((doc) => ({
       ...doc.data(),
@@ -60,7 +61,7 @@ export async function getUserSnapshots(
     })) as MonthlySnapshot[];
   } catch (error) {
     console.error('Error getting snapshots:', error);
-    throw new Error('Failed to fetch snapshots');
+    throw new Error('Failed to fetch snapshots', { cause: error });
   }
 }
 

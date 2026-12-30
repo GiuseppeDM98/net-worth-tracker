@@ -135,8 +135,8 @@ export function CostCentersTab({ active }: CostCentersTabProps) {
   // (lib/utils/expenseWindows.ts). The tab gates on both.
   const centersQuery = useCostCenters(ownerId);
   const expensesQuery = useExpenses(ownerId);
-  const { data: centersData, isLoading: centersLoading, isError: centersError } = centersQuery;
-  const { data: allExpenses, isLoading: expensesLoading, isError: expensesError } = expensesQuery;
+  const { data: centersData, isPending: centersLoading, isError: centersError } = centersQuery;
+  const { data: allExpenses, isPending: expensesLoading, isError: expensesError } = expensesQuery;
   const loading = centersLoading || expensesLoading;
   const isError = centersError || expensesError;
 

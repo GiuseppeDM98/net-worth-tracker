@@ -229,9 +229,9 @@ export default function AllocationPage() {
   const reviewInvited = reviewDue.state === 'soon' || reviewDue.state === 'due';
   const consulenteHref = reviewInvited ? '/dashboard/allocation/consulente?rivedi=1' : '/dashboard/allocation/consulente';
   const consulenteLabel = reviewInvited ? REVIEW_INVITE_LABEL : 'Consulente';
-  const { data: assetsData, isLoading: assetsLoading, isError: assetsError } = assetsQuery;
-  const { data: settings, isLoading: settingsLoading, isError: settingsError } = settingsQuery;
-  const { data: goalData, isLoading: goalsLoading, isError: goalsError } = goalsQuery;
+  const { data: assetsData, isPending: assetsLoading, isError: assetsError } = assetsQuery;
+  const { data: settings, isPending: settingsLoading, isError: settingsError } = settingsQuery;
+  const { data: goalData, isPending: goalsLoading, isError: goalsError } = goalsQuery;
   // The header's «Aggiornato alle…» while figures restored from the persisted cache are being
   // reread. The Esposizione's profiles stay out: they sit behind a server cache of their own.
   const freshness = useFreshness([assetsQuery, settingsQuery, goalsQuery]);

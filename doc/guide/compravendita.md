@@ -150,7 +150,7 @@
   spending. A debt above what is left of the price is refused on «Mutuo» (the difference is an «Estinzione
   anticipata» from the Cashflow, which stays spending: a personal loan paid off with savings is money spent, owner).
   The series ticked on «Serie» lose their occurrences dated after the rogito — given back if applied, their fees with
-  them (`reverseAppliedBalances` + `deleteExpenseRows`). **Proposed: the series of the house and nothing guessed**
+  them (`deleteRowsGivingBack`, one transaction every 200 rows). **Proposed: the series of the house and nothing guessed**
   (`isProposedToStop`, owner 2026-10-21 tour): a series linked to the property, or repaying one of its loans. A word
   («Assicurazioni › Vita») or a type (`debt`) proposed a personal life policy and a car loan — the owner ticks the rest.
 - **Categories**: one picker per row, starting on the default saved in Impostazioni › Spese, else a name match of an

@@ -10,7 +10,8 @@ import { matchesSpecificAsset } from '@/lib/utils/instrumentCodes';
 const ALLOCATION_TARGETS_COLLECTION = 'assetAllocationTargets';
 
 // WARNING: every settings field a page summary reads belongs here (lib/services/pageSummaryKinds.ts: the
-// overview through buildLiveOverviewPayload, Storico through computeStoricoFirstScreenParts) — a summary
+// overview through buildLiveOverviewPayload, Storico through computeStoricoFirstScreenParts, Analisi through
+// getAnalisiSummary) — a summary
 // stays fresh for the whole Italian day, so a field missing from this list leaves its page on the old
 // value for hours. `pensionReturnStartMonth` and `cashflowHistoryStartYear` count by presence: sending
 // the key with no value clears the first.

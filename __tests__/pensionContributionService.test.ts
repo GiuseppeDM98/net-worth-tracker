@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  *
  * Firestore and every collaborating service are mocked (the `fireService.test.ts` pattern): what is
  * under test is the ORCHESTRATION — which value effect each nature triggers, what ends up persisted,
- * and that a delete reverses exactly what the matching create applied (invariant #5).
+ * and that an edit gives back what the record had done. The deletion: pensionContributionDelete.test.ts.
  */
 
 // ─── Firestore mocks ─────────────────────────────────────────────────────────
@@ -54,8 +54,26 @@ vi.mock('@/lib/services/cashBalanceReconciliation', () => ({
   reconcileTransferDelete: (...args: unknown[]) => reconcileTransferDeleteMock(...args),
 }));
 
+/** The record as the server holds it: by default the one the test put on screen, `undefined` when it is gone. */
+let onScreen: PensionContribution;
+const readContributionMock = vi.fn(async (): Promise<PensionContribution | undefined> => onScreen);
+
+// The deletion has its own test (pensionContributionDelete.test.ts).
+vi.mock('@/lib/services/expenseDeleteService', () => ({ deleteOnce: vi.fn() }));
+
 const createExpenseMock = vi.fn();
 const deleteExpenseMock = vi.fn();
+/** The linked transfer as Cashflow holds it; a test that needs another says so with `mockResolvedValueOnce`. */
+const heldTransfer = (overrides: Record<string, unknown> = {}) => ({ id: 'transfer-1', type: 'transfer', amount: 1500, linkedCashAssetId: 'cash-1', transferCashAssetId: 'fund-1', ...overrides });
+const readRowsStillThereMock = vi.fn(async (): Promise<Record<string, unknown>[]> => [heldTransfer()]);
+vi.mock('@/lib/services/readStillThere', () => ({
+  isRefused: () => false,
+  readRowsStillThere: () => readRowsStillThereMock(),
+  readStillThere: async () => {
+    const record = await readContributionMock();
+    return record ? [{ id: record.id, data: () => record }] : [];
+  },
+}));
 vi.mock('@/lib/services/expenseService', () => ({
   createExpense: (...args: unknown[]) => createExpenseMock(...args),
   deleteExpense: (...args: unknown[]) => deleteExpenseMock(...args),
@@ -73,10 +91,9 @@ vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({
   invalidateDashboardOverviewSummary: (...args: unknown[]) => invalidateOverviewMock(...args),
 }));
 
-import { getPensionContributions, PENSION_CONTRIBUTIONS_COLLECTION } from '@/lib/services/pensionContributionReads';
+import { getPensionContributions } from '@/lib/services/pensionContributionReads';
 import {
   recordPensionContribution,
-  deletePensionContribution,
   updatePensionContribution,
 } from '@/lib/services/pensionContributionService';
 import type { PensionContribution } from '@/types/pension';
@@ -93,7 +110,7 @@ function lastWrittenPayload(): Record<string, unknown> {
 
 /** A persisted contribution, as the list query would hand it to the delete path. */
 function makeStoredContribution(overrides: Partial<PensionContribution> = {}): PensionContribution {
-  return {
+  onScreen = {
     id: 'contribution-1',
     userId: USER_ID,
     assetId: FUND_ID,
@@ -105,6 +122,7 @@ function makeStoredContribution(overrides: Partial<PensionContribution> = {}): P
     createdAt: CONTRIBUTION_DATE,
     ...overrides,
   };
+  return onScreen;
 }
 
 beforeEach(() => {
@@ -151,23 +169,6 @@ describe('a contribution the fund already held', () => {
     expect(lastWrittenPayload()).toMatchObject({ amount: 500, alreadyInValue: true });
   });
 
-  it('gives nothing back when deleted', async () => {
-    await deletePensionContribution(makeStoredContribution({ alreadyInValue: true }));
-    expect(updateCashAssetBalanceMock).not.toHaveBeenCalled();
-    expect(deleteDocMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('a fund whose value was typed after the recording', () => {
-  it('keeps its value when the contribution is deleted; the account is still credited back', async () => {
-    stubFundTypedOn(DAY_AFTER_RECORDING);
-
-    await deletePensionContribution(makeStoredContribution());
-    expect(updateCashAssetBalanceMock).not.toHaveBeenCalled();
-
-    await deletePensionContribution(makeStoredContribution({ source: 'voluntary', sourceCashAssetId: CASH_ID, linkedExpenseId: 'transfer-1' }));
-    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({ originId: CASH_ID, destId: undefined, amount: 1500 });
-  });
 });
 
 describe('updatePensionContribution', () => {
@@ -224,6 +225,37 @@ describe('updatePensionContribution', () => {
     ]);
     expect(batchUpdateMock.mock.calls[1][1]).toMatchObject({ linkedExpenseId: 'transfer-1', sourceCashAssetId: CASH_ID });
     expect(batchCommitMock).toHaveBeenCalledTimes(1);
+  });
+
+  // Edited from Cashflow (1500 → 1700, balances included), unknown to the contribution. Mutation: the record's own sum given back.
+  it('gives back what the transfer holds now, not what the contribution remembers', async () => {
+    readRowsStillThereMock.mockResolvedValueOnce([heldTransfer({ amount: 1700 })]);
+    await updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID, amount: 1600 }));
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: CASH_ID, delta: 100 }, { assetId: FUND_ID, delta: -100 }]);
+  });
+
+  // Mutation: the record on screen given back (the fund 100 € too low).
+  it('gives back what the record holds now, when another window edited it', async () => {
+    readContributionMock.mockResolvedValueOnce(makeStoredContribution({ amount: 1600 }));
+    await updatePensionContribution(makeStoredContribution(), asInput({ amount: 1700 }));
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: FUND_ID, delta: 100 }]);
+  });
+
+  it('refuses, moving nothing, a contribution or a transfer deleted elsewhere', async () => {
+    readContributionMock.mockResolvedValueOnce(undefined);
+    await expect(updatePensionContribution(makeStoredContribution(), asInput({ amount: 1700 }))).rejects.toThrow('Il versamento non c’è più');
+    readRowsStillThereMock.mockResolvedValueOnce([]);
+    await expect(updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID }))).rejects.toThrow('stato eliminato dal Cashflow');
+    expect(applyBalanceEffectsMock).not.toHaveBeenCalled();
+    expect(batchCommitMock).not.toHaveBeenCalled();
+  });
+
+  // Re-typed from Cashflow into a spending row. Mutation: the type left as it is — a later delete reads the positive amount as an income.
+  it('makes the entry a transfer again when Cashflow had re-typed it', async () => {
+    readRowsStillThereMock.mockResolvedValueOnce([heldTransfer({ type: 'variable', amount: -1500, transferCashAssetId: undefined })]);
+    await updatePensionContribution(voluntary(), asInput({ source: 'voluntary', sourceCashAssetId: CASH_ID, amount: 1600 }));
+    expect(applyBalanceEffectsMock).toHaveBeenCalledWith([{ assetId: CASH_ID, delta: -100 }, { assetId: FUND_ID, delta: 1600 }]);
+    expect(batchUpdateMock.mock.calls[0][1]).toMatchObject({ type: 'transfer', categoryId: 'category-transfer', categoryName: 'Trasferimenti', amount: 1600 });
   });
 
   it('removes the transfer when the contribution stops coming from an account', async () => {
@@ -584,8 +616,6 @@ describe('recordPensionContribution (validation)', () => {
   });
 });
 
-// ─── deletePensionContribution ───────────────────────────────────────────────
-
 describe('the overview summary', () => {
   // The Panoramica splits a fund's growth into contributions and return from these records: the
   // summary is invalidated once the RECORD is written or gone, not only when the balances moved —
@@ -601,97 +631,6 @@ describe('the overview summary', () => {
     expect(invalidateOverviewMock).toHaveBeenCalledWith(USER_ID, 'pension_contribution_recorded');
   });
 
-  it('is invalidated after the contribution record is deleted', async () => {
-    const order: string[] = [];
-    deleteDocMock.mockImplementation(async () => { order.push('record'); });
-    invalidateOverviewMock.mockImplementation(async (_owner: string, reason: string) => { order.push(reason); });
-
-    await deletePensionContribution(makeStoredContribution());
-
-    expect(order).toEqual(['record', 'pension_contribution_deleted']);
-    expect(invalidateOverviewMock).toHaveBeenCalledWith(USER_ID, 'pension_contribution_deleted');
-  });
-});
-
-describe('deletePensionContribution', () => {
-  it('should debit the fund and remove the record for a TFR contribution', async () => {
-    const contribution = makeStoredContribution({ source: 'tfr', amount: 1500 });
-
-    await deletePensionContribution(contribution);
-
-    expect(updateCashAssetBalanceMock).toHaveBeenCalledWith(FUND_ID, -1500);
-    expect(deleteExpenseMock).not.toHaveBeenCalled();
-    expect(reconcileTransferDeleteMock).not.toHaveBeenCalled();
-    expect(deleteDocMock).toHaveBeenCalledWith({
-      collectionName: PENSION_CONTRIBUTIONS_COLLECTION,
-      id: 'contribution-1',
-    });
-  });
-
-  // Mutation: the deleted account asked too — the rules refuse, and the fund keeps a contribution that is gone.
-  it('should give the fund leg back alone when the source account was deleted', async () => {
-    goneIds.read.mockResolvedValueOnce(new Set([CASH_ID]));
-    await deletePensionContribution(makeStoredContribution({ source: 'voluntary', amount: 500, deductible: true, linkedExpenseId: 'transfer-1', sourceCashAssetId: CASH_ID }));
-    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({ originId: undefined, destId: FUND_ID, amount: 500 });
-  });
-
-  // Mutation: the presence read inside the best-effort `try` — the record deleted with nothing given back.
-  it('should delete nothing when the accounts cannot be read', async () => {
-    goneIds.read.mockRejectedValueOnce(new Error('unavailable'));
-    await expect(deletePensionContribution(makeStoredContribution({ source: 'voluntary', amount: 500, sourceCashAssetId: CASH_ID }))).rejects.toThrow('unavailable');
-    expect(deleteDocMock).not.toHaveBeenCalled();
-  });
-
-  it('should reverse the transfer and delete the linked entry for a voluntary contribution', async () => {
-    const contribution = makeStoredContribution({
-      source: 'voluntary',
-      amount: 500,
-      deductible: true,
-      linkedExpenseId: 'transfer-1',
-      sourceCashAssetId: CASH_ID,
-    });
-
-    await deletePensionContribution(contribution);
-
-    // Account +amount, fund −amount: the exact mirror of the create.
-    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({
-      originId: CASH_ID,
-      destId: FUND_ID,
-      amount: 500,
-    });
-    expect(deleteExpenseMock).toHaveBeenCalledWith('transfer-1');
-    expect(updateCashAssetBalanceMock).not.toHaveBeenCalled();
-    expect(deleteDocMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('should still debit the fund when a voluntary record has no source account', async () => {
-    const contribution = makeStoredContribution({
-      source: 'voluntary',
-      amount: 500,
-      deductible: true,
-      linkedExpenseId: 'transfer-1',
-    });
-
-    await deletePensionContribution(contribution);
-
-    expect(reconcileTransferDeleteMock).toHaveBeenCalledWith({
-      originId: undefined,
-      destId: FUND_ID,
-      amount: 500,
-    });
-  });
-
-  it('should remove the record even when the reversal fails', async () => {
-    // The fund may have been deleted by hand — an orphaned record must stay removable.
-    updateCashAssetBalanceMock.mockRejectedValueOnce(new Error('asset gone'));
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    await expect(deletePensionContribution(makeStoredContribution())).resolves.toBeUndefined();
-
-    expect(deleteDocMock).toHaveBeenCalledTimes(1);
-    expect(warnSpy).toHaveBeenCalled();
-    warnSpy.mockRestore();
-  });
 });
 
 describe('recordPensionContribution — destination fund guard', () => {

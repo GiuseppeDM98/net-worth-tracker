@@ -8,6 +8,7 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getDividendReceipts } from '@/lib/services/dividendReceiptsService';
 import type { DividendReceipt } from '@/lib/utils/performanceAttribution';
 
@@ -27,6 +28,6 @@ export function useDividendReceipts(ownerId: string | undefined) {
 export function dividendReceiptsQueryOptions(ownerId: string) {
   return queryOptions<DividendReceipt[]>({
     queryKey: queryKeys.dividendReceipts.all(ownerId),
-    queryFn: () => getDividendReceipts(ownerId),
+    queryFn: (context) => keepHeldList(context, () => getDividendReceipts(ownerId)),
   });
 }

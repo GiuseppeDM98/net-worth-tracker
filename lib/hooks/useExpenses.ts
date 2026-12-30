@@ -20,6 +20,7 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getAllExpenses, getExpenseDateBounds, getExpensesByDateRange } from '@/lib/services/expenseService';
 import { getAllCategories } from '@/lib/services/expenseCategoryService';
 import type { ExpenseWindow } from '@/lib/utils/expenseWindows';
@@ -36,7 +37,7 @@ import type { ExpenseWindow } from '@/lib/utils/expenseWindows';
 export function useExpenses(userId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.expenses.all(userId || ''),
-    queryFn: () => getAllExpenses(userId!),
+    queryFn: (context) => keepHeldList(context, () => getAllExpenses(userId!)),
     enabled: !!userId, // Only run if userId exists (prevents query before auth)
   });
 }
@@ -52,7 +53,7 @@ const NO_WINDOW: ExpenseWindow = { from: new Date(0), to: new Date(0) };
 export function expensesInRangeQueryOptions(userId: string, window: ExpenseWindow) {
   return queryOptions({
     queryKey: queryKeys.expenses.range(userId, window.from.toISOString(), window.to.toISOString()),
-    queryFn: () => getExpensesByDateRange(userId, window.from, window.to),
+    queryFn: (context) => keepHeldList(context, () => getExpensesByDateRange(userId, window.from, window.to)),
   });
 }
 
@@ -82,7 +83,7 @@ export function useExpensesInRange(userId: string | undefined, window: ExpenseWi
 export function useExpenseBounds(userId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.expenses.bounds(userId || ''),
-    queryFn: () => getExpenseDateBounds(userId!),
+    queryFn: (context) => keepHeldList(context, () => getExpenseDateBounds(userId!)),
     enabled: !!userId,
   });
 }
@@ -108,11 +109,11 @@ export function useExpenseCategories(userId: string | undefined, options?: { ena
 
 /**
  * The categories query as options, for an imperative `queryClient.fetchQuery` on the hook's own
- * cache (a dialog reading the list once after a write, the CSV import before it commits).
+ * cache (a dialog reading the list once after a write, the preview of a CSV import).
  */
 export function categoriesQueryOptions(userId: string) {
   return queryOptions({
     queryKey: queryKeys.expenses.categories(userId),
-    queryFn: () => getAllCategories(userId),
+    queryFn: (context) => keepHeldList(context, (options) => getAllCategories(userId, options)),
   });
 }

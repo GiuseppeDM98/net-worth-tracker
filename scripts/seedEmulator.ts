@@ -324,6 +324,11 @@ async function seedBtpYield(): Promise<void> {
   console.info(`  ✓ BTP yield (${document.monthlyRates.length} months)`);
 }
 
+/** These writes go around the app: a page summary kept from earlier the same day would open its page on the old figures. */
+async function dropPageSummaries(): Promise<void> {
+  await Promise.all(['dashboardOverviewSummaries', 'storicoSummaries', 'analisiSummaries'].map((name) => db.collection(name).doc(TEST_UID).delete()));
+}
+
 async function main(): Promise<void> {
   console.info(`\nSeeding emulator (project ${PROJECT_ID}) …`);
   await seedAuthUser();
@@ -333,6 +338,7 @@ async function main(): Promise<void> {
   await seedSnapshots();
   await seedInstrumentProfiles();
   await seedBtpYield();
+  await dropPageSummaries();
   console.info('\n✅ Seed complete.');
   console.info('   Login:  ' + TEST_EMAIL + '  /  ' + TEST_PASSWORD);
   console.info('   Open the app with `npm run dev:emulator`, then log in with the above.');

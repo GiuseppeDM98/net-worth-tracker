@@ -1,3 +1,4 @@
+import { Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase/admin';
 import type { Asset, AssetAllocationSettings, MonthlySnapshot } from '@/types/assets';
 import type { Expense } from '@/types/expenses';
@@ -86,10 +87,7 @@ export async function getSettingsForUser(userId: string): Promise<AssetAllocatio
   } as AssetAllocationSettings;
 }
 
-/** Every expense of the owner, newest first — the whole collection, for a summary that splits every year. */
-export async function getAllExpensesForUser(userId: string): Promise<Expense[]> {
-  const snapshot = await adminDb.collection('expenses').where('userId', '==', userId).orderBy('date', 'desc').get();
-
+function toExpenses(snapshot: FirebaseFirestore.QuerySnapshot): Expense[] {
   return snapshot.docs.map((doc) => {
     const data = doc.data();
 
@@ -101,4 +99,22 @@ export async function getAllExpensesForUser(userId: string): Promise<Expense[]> 
       updatedAt: toDate(data.updatedAt),
     };
   }) as Expense[];
+}
+
+/** Every expense of the owner, newest first — the whole collection, for a summary that splits every year. */
+export async function getAllExpensesForUser(userId: string): Promise<Expense[]> {
+  return toExpenses(await adminDb.collection('expenses').where('userId', '==', userId).orderBy('date', 'desc').get());
+}
+
+/** The expenses dated between two instants, both included, newest first. */
+export async function getExpensesBetween(userId: string, start: Date, end: Date): Promise<Expense[]> {
+  return toExpenses(
+    await adminDb
+      .collection('expenses')
+      .where('userId', '==', userId)
+      .where('date', '>=', Timestamp.fromDate(start))
+      .where('date', '<=', Timestamp.fromDate(end))
+      .orderBy('date', 'desc')
+      .get()
+  );
 }

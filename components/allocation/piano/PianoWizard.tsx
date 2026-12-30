@@ -159,7 +159,7 @@ export function PianoWizard({ ownerId, context, basis, onMonthChanged, onAssetsC
     setRun({ kind: 'running' });
     const input = planPathToRevision(answers, context);
     // `.then` rather than try/catch, as below (reactCompilerCoverage.test.ts).
-    const written = await getAllAssets(ownerId)
+    const written = await getAllAssets(ownerId, { answeredOnly: true })
       .then((assets) => revisePlan(revision.plan.id, input, { allAssets: assets, deps: context.deps, today: new Date() }).then(() => assets))
       .then(
         (assets) => ({ ok: true as const, assets }),
@@ -195,7 +195,7 @@ export function PianoWizard({ ownerId, context, basis, onMonthChanged, onAssetsC
     writing.current = true;
     setRun({ kind: 'running' });
     // The gate reads the assets as they are NOW: an account deleted in another tab is `source_missing`, nothing written.
-    const read = await getAllAssets(ownerId).then(
+    const read = await getAllAssets(ownerId, { answeredOnly: true }).then(
       (assets) => ({ ok: true as const, assets }),
       (error: unknown) => ({ ok: false as const, error })
     );

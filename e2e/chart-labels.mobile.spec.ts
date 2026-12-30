@@ -22,7 +22,7 @@ const PASSWORD = 'test1234';
 /** 25, not a round two years: Patrimonio's monthly axis prints one month in four from the first, so the last one is printed. */
 const MONTHS = 25;
 const OWNED = ['assets', 'monthly-snapshots', 'expenses', 'expenseCategories'];
-const KEYED = ['assetAllocationTargets', 'dashboardOverviewSummaries', 'storicoSummaries', 'performance-cache', 'userPreferences', 'users'];
+const KEYED = ['assetAllocationTargets', 'dashboardOverviewSummaries', 'storicoSummaries', 'analisiSummaries', 'performance-cache', 'userPreferences', 'users'];
 
 test.describe.configure({ timeout: 120_000 });
 test.use({ storageState: { cookies: [], origins: [] }, contextOptions: { reducedMotion: 'reduce' } });

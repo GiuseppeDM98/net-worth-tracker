@@ -21,7 +21,6 @@ import {
   query,
   where,
   orderBy,
-  getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -30,6 +29,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { CostCenter, CostCenterFormData } from '@/types/costCenters';
 import type { CenterAssignment } from '@/lib/utils/costCenterLinking';
 import { Expense } from '@/types/expenses';
@@ -65,13 +65,13 @@ function docToCostCenter(id: string, data: Record<string, unknown>): CostCenter 
 /**
  * Returns all cost centers for the given user, ordered by creation date ascending.
  */
-export async function getCostCenters(userId: string): Promise<CostCenter[]> {
+export async function getCostCenters(userId: string, { answeredOnly = false } = {}): Promise<CostCenter[]> {
   const q = query(
     collection(db, COST_CENTERS),
     where('userId', '==', userId),
     orderBy('createdAt', 'asc')
   );
-  const snap = await getDocs(q);
+  const snap = await readList(q, { readInParts: answeredOnly });
   return snap.docs.map(d => docToCostCenter(d.id, d.data() as Record<string, unknown>));
 }
 
@@ -89,7 +89,7 @@ export async function getExpensesForCostCenter(
     where('costCenterId', '==', costCenterId),
     orderBy('date', 'asc')
   );
-  const snap = await getDocs(q);
+  const snap = await readList(q, { readInParts: true });
   return snap.docs.map(d => {
     const data = d.data() as Omit<Expense, 'id'>;
     // Dates as `Date`, like `getAllExpenses`: the rows used to leave here as raw Timestamps,
@@ -147,6 +147,9 @@ export async function updateCostCenter(
 ): Promise<void> {
   const ref = doc(db, COST_CENTERS, costCenter.id);
   const newName = formData.name.trim();
+  // Read BEFORE the centre takes its new name: a read that failed after it would leave the rows on the old one, and,
+  // once the list is read again, no change of name to carry over.
+  const renamed = newName === costCenter.name ? [] : await getExpensesForCostCenter(costCenter.userId, costCenter.id);
   await updateDoc(ref, {
     name: newName,
     description: formData.description?.trim() ?? null,
@@ -157,9 +160,7 @@ export async function updateCostCenter(
   });
 
   // Keep denormalized costCenterName in sync when the name changes.
-  if (newName !== costCenter.name) {
-    await renameCostCenterInExpenses(costCenter.userId, costCenter.id, newName);
-  }
+  await renameCostCenterInExpenses(renamed, newName);
 }
 
 /**
@@ -245,15 +246,10 @@ export async function assignExpensesToCostCenter(assignments: ReadonlyArray<Cent
 // --- Internal helpers ---
 
 /**
- * Bulk-updates costCenterName on all expenses belonging to a cost center.
+ * Bulk-updates costCenterName on the given rows, the ones of a cost center.
  * Called by updateCostCenter when the name changes.
  */
-async function renameCostCenterInExpenses(
-  userId: string,
-  costCenterId: string,
-  newName: string
-): Promise<void> {
-  const expenses = await getExpensesForCostCenter(userId, costCenterId);
+async function renameCostCenterInExpenses(expenses: ReadonlyArray<Expense>, newName: string): Promise<void> {
   const batches: ReturnType<typeof writeBatch>[] = [];
   let currentBatch = writeBatch(db);
   let opCount = 0;

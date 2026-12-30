@@ -175,7 +175,7 @@ export default function HallOfFamePage() {
   // The rankings document from its key (2026-09-29): a return visit opens on the cache, and every
   // write below invalidates the key instead of re-reading by hand.
   const hallOfFameQuery = useHallOfFame(ownerId);
-  const { data: loadedData, isLoading: loading, isError: loadFailed } = hallOfFameQuery;
+  const { data: loadedData, isPending: loading, isError: loadFailed } = hallOfFameQuery;
   // The header's «Aggiornato alle…» while a document restored from the persisted cache is being
   // reread.
   const freshness = useFreshness([hallOfFameQuery]);

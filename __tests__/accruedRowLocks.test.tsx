@@ -19,10 +19,10 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'owner
 vi.mock('@/contexts/ActiveAccountContext', () => ({ useActiveAccount: () => ({ ownerId: 'owner-1' }) }));
 vi.mock('@/lib/hooks/useDemoMode', () => ({ useDemoMode: () => false }));
 vi.mock('@/lib/services/expenseService', () => ({
-  deleteExpenseRows: vi.fn(), getFeeOf: vi.fn(), getFeesOf: vi.fn(), deleteRecurringExpenses: vi.fn(),
-  deleteInstallmentExpenses: vi.fn(), getExpensesByRecurringParentId: vi.fn(), getExpensesByInstallmentParentId: vi.fn(),
+  getFeeOf: vi.fn(),
+  getExpensesByRecurringParentId: vi.fn(), getExpensesByInstallmentParentId: vi.fn(),
 }));
-vi.mock('@/lib/services/cashBalanceReconciliation', () => ({ reverseAppliedBalances: vi.fn() }));
+vi.mock('@/lib/services/expenseDeleteService', () => ({ deleteRowsGivingBack: vi.fn() }));
 vi.mock('@/lib/utils/authFetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/components/assets/TransactionDialog', () => ({ TransactionDialog: () => null }));
 vi.mock('@/lib/hooks/useAssetTransactions', () => ({

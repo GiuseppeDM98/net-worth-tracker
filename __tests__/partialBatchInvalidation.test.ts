@@ -1,6 +1,6 @@
 /**
  * A write of several batches that fails half way has already moved the accounts' figures: the page summaries go
- * stale all the same, and the failure is still said. The series of expenses, a renamed sub-category, the move of
+ * stale all the same, and the failure is still said. A renamed sub-category, the move of
  * a house's debt into a loan. A series refused half way is also taken back, each occurrence in the batch of its
  * fee. Seen red with each invalidation taken out of its `finally`, without the take-back, and with the fees
  * written after every occurrence.
@@ -17,8 +17,9 @@ vi.mock('firebase/firestore', async (original) => ({
   where: vi.fn(),
   getDocs: vi.fn(async () => ({ empty: false, size: state.rows.length, docs: state.rows })),
   getDocsFromServer: vi.fn(async () => ({ docs: state.rows })),
-  getDocFromServer: vi.fn(async () => ({ exists: () => true, data: () => HOUSE })),
+  getDocFromServer: vi.fn(async () => ({ id: 'home', exists: () => true, data: () => HOUSE })),
   deleteField: vi.fn(),
+  deleteDoc: vi.fn(),
   // The first batch lands, the second is refused.
   writeBatch: vi.fn(() => {
     const sets: unknown[] = [];
@@ -40,7 +41,7 @@ vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({
   invalidateDashboardOverviewSummary: vi.fn(async (userId: string, reason: string) => void order.push(`${userId} ${reason}`)),
 }));
 
-import { createExpense, createExpenseSettledOnDate, deleteInstallmentExpenses, deleteRecurringExpenses } from '@/lib/services/expenseService';
+import { createExpense, createExpenseSettledOnDate } from '@/lib/services/expenseService';
 import { migratePropertyDebtsToLoans } from '@/lib/services/loanMigration';
 import { applyAssetSubCategoryPatches } from '@/lib/services/subCategoryRenameService';
 import type { Asset } from '@/types/assets';
@@ -61,8 +62,6 @@ beforeEach(() => {
 const FORM = { type: 'variable', categoryId: 'c1', amount: 451, currency: 'EUR', date: new Date(2026, 0, 10, 12) };
 
 it.each([
-  ['a series of instalments deleted', 'expense_deleted', () => deleteInstallmentExpenses('u1', 'p')],
-  ['a recurring series deleted', 'expense_deleted', () => deleteRecurringExpenses('u1', 'p')],
   ['a renamed sub-category', 'renamed', () => applyAssetSubCategoryPatches('u1', (assets) => assets.map(({ id }) => ({ assetId: id, subCategory: 'Nuova' })) as never, 'renamed')],
   ['the debt of a house moved into a loan', 'loan_migration', () => migratePropertyDebtsToLoans('u1', [{ id: 'home', ...HOUSE } as unknown as Asset])],
 ])('marks the summaries stale after a half-done write: %s', async (_name, reason, write) => {

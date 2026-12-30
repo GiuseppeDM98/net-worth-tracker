@@ -15,6 +15,7 @@
 
 import { queryOptions } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getAllPerformanceData, type PerformanceInputs, type PerformanceSetup } from '@/lib/services/performanceService';
 import { fetchPerformanceYields } from '@/lib/services/performanceYieldsService';
 import { EMPTY_PERFORMANCE_YIELDS, type PerformanceYieldPeriod, type PerformanceYields } from '@/lib/utils/dividendYield';
@@ -54,7 +55,9 @@ export function performanceYieldsQueryOptions(ownerId: string, periods: Performa
 export function performanceDataQueryOptions(ownerId: string, inputs: PerformanceInputs, cacheKey: string, forceRefresh = false) {
   return queryOptions<PerformanceData>({
     queryKey: queryKeys.performance.data(ownerId, cacheKey),
-    queryFn: () => getAllPerformanceData(ownerId, forceRefresh, inputs),
+    // «Aggiorna» asks for new figures: metrics it could not compute anew are a failure, not the old ones handed back.
+    queryFn: (context) =>
+      forceRefresh ? getAllPerformanceData(ownerId, true, inputs) : keepHeldList(context, () => getAllPerformanceData(ownerId, false, inputs)),
   });
 }
 

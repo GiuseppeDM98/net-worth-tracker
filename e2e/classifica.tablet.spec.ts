@@ -10,6 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { expectRingFiguresInside } from './ringFit';
 import { FIRESTORE_DOCUMENTS } from './emulator';
+import { dropAnalisiSummary } from './analisiSummary';
 
 const FIRESTORE = FIRESTORE_DOCUMENTS;
 const OWNER = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
@@ -53,11 +54,15 @@ test.describe('Analisi «Classifica» on a tablet', () => {
       // A DELETE on a missing document answers 200 too: the GET is what proves it is gone.
       expect((await fetch(`${FIRESTORE}/expenses/${row.id}`, { headers: OWNER })).status).toBe(404);
     }
+    // Written around the app: the summary the server kept of them would open the next cold visit on their figures.
+    await dropAnalisiSummary('test-user-1');
   });
 
   async function openEntrate(page: Page): Promise<void> {
+    // Waited for: the verdict on screen may be the server's summary, with no row of the page yet.
     const trigger = page.locator('#analisi-entrate-trigger');
-    if ((await trigger.count()) > 0 && (await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+    await expect(trigger).toBeVisible({ timeout: 45_000 });
+    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   }
 
   test('both rings hold their totals inside their holes', async ({ page }) => {

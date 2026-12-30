@@ -22,13 +22,13 @@
 import {
   collection,
   doc,
-  getDocs,
   query,
   where,
   writeBatch,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import { settleAll } from '@/lib/utils/settleAll';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
@@ -204,7 +204,7 @@ export async function deleteExpensesByImportBatch(userId: string, importBatchId:
     where('userId', '==', userId),
     where('importBatchId', '==', importBatchId)
   );
-  const snapshot = await getDocs(q);
+  const snapshot = await readList(q, { readInParts: true });
   if (snapshot.empty) return 0;
 
   const batches: ReturnType<typeof writeBatch>[] = [];

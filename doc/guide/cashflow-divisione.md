@@ -61,7 +61,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   is what a screen reader should meet. Corollary for Playwright: step 1 of the create dialog is ALSO a radiogroup
   («Tipo di voce»), so «no radios in the dialog» is not a valid assertion — name the control.
 - **Writing it is a FOUR-place fan-out**: the three creators in `expenseService.ts` (single, recurring, instalment —
-  a series belongs to one person on EVERY occurrence, unlike `linkedCashAssetId`) plus `updateExpense`, which the
+  a series belongs to one person on EVERY occurrence, unlike `linkedCashAssetId`) plus `saveExpenseEdit`, which the
   dialog hands `?? null` explicitly: `removeUndefinedDeep` strips `undefined`, so moving a row back to «in comune»
   has to be written, not omitted.
 - **An optional tab's id is accepted by `getInitialTab` while its panel is gated on the setting**, which used to leave

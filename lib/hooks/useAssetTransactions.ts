@@ -13,6 +13,7 @@
 
 import { queryOptions, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { dividendStatsQueryKey, queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import {
   getAssetTransactions,
   createAssetTransaction,
@@ -44,7 +45,7 @@ export function assetTransactionsQueryOptions(ownerId: string, assetId?: string)
     queryKey: assetId
       ? queryKeys.assetTransactions.byAsset(ownerId, assetId)
       : queryKeys.assetTransactions.all(ownerId),
-    queryFn: () => getAssetTransactions(ownerId, assetId),
+    queryFn: (context) => keepHeldList(context, () => getAssetTransactions(ownerId, assetId)),
   });
 }
 

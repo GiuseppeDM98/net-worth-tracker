@@ -1,7 +1,6 @@
 import 'server-only';
 
 import { fromZonedTime } from 'date-fns-tz';
-import { Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase/admin';
 import type { ServerTimingRecorder } from '@/lib/server/serverTiming';
 import {
@@ -10,7 +9,7 @@ import {
   persistPageSummaryAfterResponse,
   readPageSummary,
 } from '@/lib/server/materializedSummary';
-import { getAssetsForUser, getSettingsForUser, getSnapshotsForUser } from '@/lib/server/pageSummaryReads';
+import { getAssetsForUser, getExpensesBetween, getSettingsForUser, getSnapshotsForUser } from '@/lib/server/pageSummaryReads';
 import { OVERVIEW_SUMMARY_KIND } from '@/lib/services/pageSummaryKinds';
 import { Asset, AssetAllocationSettings, LOAN_ASSET_TYPE, MonthlySnapshot } from '@/types/assets';
 import { Expense, EXPENSE_TYPE_LABELS } from '@/types/expenses';
@@ -59,7 +58,7 @@ import {
   prepareAssetDistributionData,
 } from '@/lib/services/chartService';
 import { calculateMonthlyChange, calculateYearlyChange } from '@/lib/services/snapshotService';
-import { getItalyMonthYear, ITALY_TIMEZONE, toDate } from '@/lib/utils/dateHelpers';
+import { getItalyMonthYear, ITALY_TIMEZONE } from '@/lib/utils/dateHelpers';
 import { costBasisPerUnitEur } from '@/lib/utils/costBasisEur';
 import { summarizeOwnership } from '@/lib/utils/assetOwnership';
 import { costBasisOf } from '@/lib/utils/patrimonioSummary';
@@ -81,25 +80,7 @@ function getMonthDateRangeInItaly(year: number, month: number) {
 
 async function getExpensesForMonth(userId: string, year: number, month: number): Promise<Expense[]> {
   const { start, end } = getMonthDateRangeInItaly(year, month);
-  const snapshot = await adminDb
-    .collection('expenses')
-    .where('userId', '==', userId)
-    .where('date', '>=', Timestamp.fromDate(start))
-    .where('date', '<=', Timestamp.fromDate(end))
-    .orderBy('date', 'desc')
-    .get();
-
-  return snapshot.docs.map((doc) => {
-    const data = doc.data();
-
-    return {
-      id: doc.id,
-      ...data,
-      date: toDate(data.date),
-      createdAt: toDate(data.createdAt),
-      updatedAt: toDate(data.updatedAt),
-    };
-  }) as Expense[];
+  return getExpensesBetween(userId, start, end);
 }
 
 /** One document is enough: the Panoramica asks «was a row ever written?», not which. No composite index. */

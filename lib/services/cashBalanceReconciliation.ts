@@ -1,17 +1,14 @@
 /**
  * Cash Balance Reconciliation Service
  *
- * Moves cash balances when expenses are created, edited or deleted, always in ONE Firestore
+ * Moves cash balances when expenses are created (an edit and a deletion write their own, with the rows: expenseEditService.ts, expenseDeleteService.ts), always in ONE Firestore
  * transaction per save so a network failure cannot leave half of a transfer written. WHICH
  * rows move an account, and when, is decided by the pure rule in lib/utils/cashSettlement.ts
  * (a linked row moves it on its own date); this module only commits the effects.
  */
 
 import { updateCashAssetBalancesAtomic } from '@/lib/services/assetService';
-import { goneAccountIds } from '@/lib/services/accountPresence';
-import { appliedBalanceEffectsOf, netBalanceEffects, reverseBalanceEffects, type BalanceEffect, type SettlementRow } from '@/lib/utils/cashSettlement';
-import { reverseDebtRepayments } from '@/lib/services/debtRepaymentService';
-import type { Expense } from '@/types/expenses';
+import { netBalanceEffects, type BalanceEffect } from '@/lib/utils/cashSettlement';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -69,30 +66,11 @@ export async function reconcileTransferCreate(params: TransferCreateParams): Pro
 
 /**
  * Apply a list of balance effects (lib/utils/cashSettlement.ts) in ONE transaction, netted per
- * account. The expense form's create and edit paths go through here: the effects already say
+ * account. For a write that moves accounts apart from its row (a creation, a contribution's edit; not the edit nor the deletion of a row): the effects already say
  * which rows move now and which wait for their date. Returns true if any balance was written.
  */
 export async function applyBalanceEffects(effects: BalanceEffect[]): Promise<boolean> {
   return commitNetDeltas(netBalanceEffects(effects).map(({ assetId, delta }) => [assetId, delta]));
-}
-
-/**
- * Give back what the given rows have APPLIED to their accounts, in one transaction — a row still
- * waiting for its date (`balancePending`) moved nothing and gives back nothing. Every delete path
- * (a single row, a whole series) calls this before removing the documents. A mortgage instalment
- * linked to a property also gives back the principal it repaid (lib/utils/mortgageRepayment.ts):
- * the property's debt is a balance the row moved, like the account. Returns true when anything moved.
- */
-export async function reverseAppliedBalances(rows: (SettlementRow & Pick<Expense, 'debtPrincipalRepaid'> & Partial<Pick<Expense, 'userId'>>)[]): Promise<boolean> {
-  const effects = reverseBalanceEffects(rows.flatMap(appliedBalanceEffectsOf));
-  // An account or a loan deleted since gets nothing back: asking it would refuse the write (lib/services/accountPresence.ts),
-  // and the balances, committed first, would be given back again at every retry.
-  const ownerId = rows[0]?.userId;
-  const repaid = rows.map((row) => (row.debtPrincipalRepaid ? row.debtAssetId : undefined));
-  const gone = ownerId ? await goneAccountIds(ownerId, [...effects.map((effect) => effect.assetId), ...repaid]) : new Set<string>();
-  const balancesMoved = await applyBalanceEffects(effects.filter((effect) => !gone.has(effect.assetId)));
-  const debtsMoved = await reverseDebtRepayments(rows.filter((row) => !(row.debtAssetId && gone.has(row.debtAssetId))));
-  return balancesMoved || debtsMoved;
 }
 
 /**

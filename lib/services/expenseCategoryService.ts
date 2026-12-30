@@ -18,7 +18,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -28,6 +27,7 @@ import {
   orderBy
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import {
   ExpenseCategory,
@@ -46,9 +46,10 @@ export function newSubCategoryId(): string {
 }
 
 /**
- * Get all categories for a specific user
+ * Get all categories for a specific user. `answeredOnly`: the server's list or a failure, never this browser's copy —
+ * for a write that starts from it.
  */
-export async function getAllCategories(userId: string): Promise<ExpenseCategory[]> {
+export async function getAllCategories(userId: string, { answeredOnly = false } = {}): Promise<ExpenseCategory[]> {
   try {
     const categoriesRef = collection(db, CATEGORIES_COLLECTION);
     const q = query(
@@ -57,7 +58,7 @@ export async function getAllCategories(userId: string): Promise<ExpenseCategory[
       orderBy('name', 'asc')
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: answeredOnly });
 
     const categories = querySnapshot.docs.map(doc => ({
       id: doc.id,
@@ -70,7 +71,7 @@ export async function getAllCategories(userId: string): Promise<ExpenseCategory[
     return categories;
   } catch (error) {
     console.error('Error getting expense categories:', error);
-    throw new Error('Failed to fetch expense categories');
+    throw new Error('Failed to fetch expense categories', { cause: error });
   }
 }
 
@@ -79,7 +80,8 @@ export async function getAllCategories(userId: string): Promise<ExpenseCategory[
  * Returns the category ID — creates the category if missing.
  */
 export async function ensureTransferCategory(userId: string): Promise<string> {
-  const categories = await getAllCategories(userId);
+  // The server's list: on a copy from before the category was made elsewhere, a second one would be born.
+  const categories = await getAllCategories(userId, { answeredOnly: true });
   const existing = categories.find(c => c.type === 'transfer');
   if (existing) return existing.id;
 

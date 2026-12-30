@@ -21,9 +21,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
   deleteDoc,
   query,
   where,
@@ -31,17 +28,17 @@ import {
   orderBy,
   limit,
   writeBatch,
-  deleteField,
   type DocumentReference,
   type DocumentSnapshot
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { readList } from '@/lib/services/readList';
 import { assertAccountsPresent, GONE_LOAN_MESSAGE } from '@/lib/services/accountPresence';
 import { removeUndefinedDeep as removeUndefinedFields } from '@/lib/utils/firestoreData';
 import { invalidateDashboardOverviewSummary } from '@/lib/services/dashboardOverviewInvalidation';
 import { buildRecurrenceDates, resolveRecurrenceFrequency } from '@/lib/utils/recurrenceDates';
-import { appliedBalanceEffectsOf, editBalanceEffects, hasDatedEffects, repaysDebt, reverseBalanceEffects, selectLinkableOccurrences, settlesLater, type BalanceEffect, type SettlementRow } from '@/lib/utils/cashSettlement';
-import { buildExpenseFeeFormData, type ExpenseFeeCategory, type ExpenseFeePlan } from '@/lib/utils/expenseFee';
+import { appliedBalanceEffectsOf, hasDatedEffects, repaysDebt, selectLinkableOccurrences, settlesLater, type BalanceEffect, type SettlementRow } from '@/lib/utils/cashSettlement';
+import { buildExpenseFeeFormData, type ExpenseFeeCategory } from '@/lib/utils/expenseFee';
 import { selectDebtLinkableOccurrences, type DebtRow } from '@/lib/utils/mortgageRepayment';
 import {
   Expense,
@@ -78,7 +75,7 @@ export async function getAllExpenses(userId: string): Promise<Expense[]> {
       orderBy('date', 'desc')
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
 
     const expenses = querySnapshot.docs.map(doc => ({
       id: doc.id,
@@ -91,7 +88,7 @@ export async function getAllExpenses(userId: string): Promise<Expense[]> {
     return expenses;
   } catch (error) {
     console.error('Error getting expenses:', error);
-    throw new Error('Failed to fetch expenses');
+    throw new Error('Failed to fetch expenses', { cause: error });
   }
 }
 
@@ -114,7 +111,7 @@ export async function getExpenseDateBounds(userId: string): Promise<ExpenseDateB
     const expensesRef = collection(db, EXPENSES_COLLECTION);
     // The `userId` filter is what the rules need on a list, at any size (AGENTS.md § Firestore Queries and the Rules).
     const readEdge = (direction: 'asc' | 'desc') =>
-      getDocs(query(expensesRef, where('userId', '==', userId), orderBy('date', direction), limit(1)));
+      readList(query(expensesRef, where('userId', '==', userId), orderBy('date', direction), limit(1)), { readInParts: true });
     const [oldest, newest] = await Promise.all([readEdge('asc'), readEdge('desc')]);
 
     const oldestDate: Date | undefined = oldest.docs[0]?.data().date?.toDate();
@@ -123,7 +120,7 @@ export async function getExpenseDateBounds(userId: string): Promise<ExpenseDateB
     return { oldest: oldestDate, newest: newestDate };
   } catch (error) {
     console.error('Error getting expense date bounds:', error);
-    throw new Error('Failed to fetch expense date bounds');
+    throw new Error('Failed to fetch expense date bounds', { cause: error });
   }
 }
 
@@ -148,7 +145,7 @@ export async function getExpensesByDateRange(
       orderBy('date', 'desc')
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
 
     const expenses = querySnapshot.docs.map(doc => ({
       id: doc.id,
@@ -161,7 +158,7 @@ export async function getExpensesByDateRange(
     return expenses;
   } catch (error) {
     console.error('Error getting expenses by date range:', error);
-    throw new Error('Failed to fetch expenses by date range');
+    throw new Error('Failed to fetch expenses by date range', { cause: error });
   }
 }
 
@@ -235,66 +232,6 @@ export interface ExpenseFee {
   notes: string;
 }
 
-/**
- * Carry out an `ExpenseFeePlan` on an EDITED row — the fee row created, updated or deleted — and
- * return the effects on the accounts (for the caller to apply with the row's own, in one
- * transaction) and the id the row must now point at (null: no fee).
- *
- * The fee row follows its parent: its date, its account (a transfer's origin), the amount asked
- * for. An update is an edit like any other (`editBalanceEffects`: what it applied given back, the
- * new effect applied unless its date is still to come); a delete gives back only what was applied.
- * Its category, subcategory and note are the row's own and are never touched by an edit — the
- * owner may have re-filed or re-worded it. A new fee needs the category from Impostazioni.
- */
-export async function saveExpenseFee(
-  userId: string,
-  parent: { id: string; date: Date; currency: string; linkedCashAssetId?: string },
-  existingFee: Expense | null,
-  plan: ExpenseFeePlan,
-  category: ExpenseFeeCategory | null,
-  notes: string,
-  now: Date
-): Promise<{ effects: BalanceEffect[]; feeExpenseId: string | null }> {
-  switch (plan.kind) {
-    case 'none':
-      return { effects: [], feeExpenseId: null };
-    case 'delete': {
-      if (!existingFee) return { effects: [], feeExpenseId: null };
-      await deleteDoc(doc(db, EXPENSES_COLLECTION, existingFee.id));
-      await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
-      return { effects: reverseBalanceEffects(appliedBalanceEffectsOf(existingFee)), feeExpenseId: null };
-    }
-    case 'update': {
-      if (!existingFee) throw new Error('A fee update needs the fee row it updates');
-      const after = { type: existingFee.type, amount: -plan.amount, date: parent.date, linkedCashAssetId: parent.linkedCashAssetId };
-      const settlement = editBalanceEffects(existingFee, after, now);
-      await updateDoc(doc(db, EXPENSES_COLLECTION, existingFee.id), {
-        amount: after.amount,
-        date: Timestamp.fromDate(parent.date),
-        currency: parent.currency,
-        linkedCashAssetId: parent.linkedCashAssetId ?? deleteField(),
-        balancePending: settlement.pending ? true : deleteField(),
-        updatedAt: new Date(),
-      });
-      await invalidateDashboardOverviewSummary(userId, 'expense_updated');
-      return { effects: settlement.effects, feeExpenseId: existingFee.id };
-    }
-    case 'create': {
-      // The form disables the field without a category, so reaching here without one is a bug in
-      // the caller — refused rather than written into a category the owner never chose.
-      if (!category) throw new Error('A new fee needs the fee category from Impostazioni');
-      const feeData = {
-        ...buildExpenseFeeFormData({ date: parent.date, currency: parent.currency, linkedCashAssetId: parent.linkedCashAssetId }, plan.amount, category, notes),
-        feeOfTransferId: parent.id,
-      };
-      const { data, row } = buildSingleExpenseDoc(userId, feeData, category.categoryName, category.subCategoryName, now, new Date());
-      const feeRef = await addDoc(collection(db, EXPENSES_COLLECTION), data);
-      await invalidateDashboardOverviewSummary(userId, 'expense_created');
-      return { effects: appliedBalanceEffectsOf(row), feeExpenseId: feeRef.id };
-    }
-  }
-}
-
 /** A written row, as far as its accounts are concerned. */
 type WrittenRow = SettlementRow & { date: Date; isDebtPayoff?: boolean };
 
@@ -343,6 +280,7 @@ async function commitInBatches(docs: { ref: DocumentReference; data: Record<stri
   }
 }
 
+/** The clean-up of a series written half way: no balance has moved yet. */
 async function deleteInBatches(refs: DocumentReference[]): Promise<void> {
   for (let start = 0; start < refs.length; start += OPERATIONS_PER_BATCH) {
     const batch = writeBatch(db);
@@ -389,7 +327,7 @@ function settlementFieldsOf(row: WrittenRow, settleNow: Date | undefined): { bal
  * settlement fields included). Shared by the single-row create and by the transfer-with-fee
  * batch, which writes two such rows at once.
  */
-function buildSingleExpenseDoc(
+export function buildSingleExpenseDoc(
   userId: string,
   expenseData: ExpenseFormData,
   categoryName: string,
@@ -766,87 +704,6 @@ async function createInstallmentExpenses(
 }
 
 /**
- * Delete all expenses in an installment series
- * @param userId - Owner of the series
- * @param installmentParentId - The parent ID linking all installments
- *
- * SCOPED BY userId, and it has to be: `firestore.rules` guards `expenses` with
- * `canAccess(resource.data.userId)`, and Firestore refuses a LIST whose constraints do not
- * already guarantee the rule holds. A query on the parent id alone comes back
- * `permission-denied` at any result size (verified on the emulator), so the series would read
- * as empty and the delete would silently do nothing.
- */
-export async function deleteInstallmentExpenses(
-  userId: string,
-  installmentParentId: string
-): Promise<void> {
-  try {
-    const expensesRef = collection(db, EXPENSES_COLLECTION);
-    const q = query(
-      expensesRef,
-      where('userId', '==', userId),
-      where('installmentParentId', '==', installmentParentId)
-    );
-
-    const querySnapshot = await getDocs(q);
-    try {
-      await deleteSeriesDocuments(querySnapshot.docs);
-    } finally {
-      // Also when a later batch fails: the earlier ones are already in the pages' figures.
-      await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
-    }
-    console.log(`Deleted ${querySnapshot.size} installment expenses with parent ID: ${installmentParentId}`);
-  } catch (error) {
-    console.error('Error deleting installment expenses:', error);
-    throw new Error('Failed to delete installment expenses');
-  }
-}
-
-/**
- * Update an existing expense
- */
-export async function updateExpense(
-  expenseId: string,
-  updates: Partial<ExpenseFormData>,
-  categoryName?: string,
-  subCategoryName?: string
-): Promise<void> {
-  try {
-    const expenseRef = doc(db, EXPENSES_COLLECTION, expenseId);
-    const existingExpense = await getDoc(expenseRef);
-
-    // If amount is being updated, ensure correct sign
-    let updatedAmount = updates.amount;
-    if (updatedAmount !== undefined && updates.type) {
-      updatedAmount = Math.abs(updatedAmount);
-      if (updates.type !== 'income' && updates.type !== 'transfer') {
-        updatedAmount = -updatedAmount;
-      }
-    }
-
-    const cleanedUpdates = removeUndefinedFields({
-      ...updates,
-      amount: updatedAmount,
-      categoryName,
-      subCategoryName,
-      date: updates.date ? Timestamp.fromDate(updates.date) : undefined,
-      linkedCashAssetId: updates.linkedCashAssetId,
-      transferCashAssetId: updates.transferCashAssetId,
-      updatedAt: new Date(),
-    });
-
-    await updateDoc(expenseRef, cleanedUpdates);
-    const userId = existingExpense.data()?.userId as string | undefined;
-    if (userId) {
-      await invalidateDashboardOverviewSummary(userId, 'expense_updated');
-    }
-  } catch (error) {
-    console.error('Error updating expense:', error);
-    throw new Error('Failed to update expense');
-  }
-}
-
-/**
  * Delete an expense
  */
 export async function deleteExpense(expenseId: string): Promise<void> {
@@ -865,7 +722,7 @@ export async function deleteExpense(expenseId: string): Promise<void> {
 }
 
 /** A stored expense document as the app reads it: Timestamps converted to Dates. */
-function expenseFromSnapshot(snapshot: DocumentSnapshot): Expense {
+export function expenseFromSnapshot(snapshot: DocumentSnapshot): Expense {
   const data = snapshot.data()!;
   return {
     id: snapshot.id,
@@ -880,7 +737,7 @@ function expenseFromSnapshot(snapshot: DocumentSnapshot): Expense {
  * The fee row a row created (lib/utils/expenseFee.ts), as stored, or null — the row has no fee,
  * or the fee it points at is gone: deleted by hand, or by a save the list on screen has not read
  * yet (a reload paints the list the persisted cache restored, which can still carry the pointer).
- * Read before an edit (the form shows its amount) and before a delete (the fee goes with its parent).
+ * Read before an edit (the form shows its amount); a deletion reads the fees of all its rows (`getFeesOf`).
  *
  * By QUERY on the fee's own back-pointer (`feeOfTransferId`), never by `getDoc` on the parent's
  * pointer (2026-11-26): the rule reads `resource.data.userId`, and of a document that is gone there
@@ -891,8 +748,9 @@ function expenseFromSnapshot(snapshot: DocumentSnapshot): Expense {
  */
 export async function getFeeOf(expense: Pick<Expense, 'id' | 'userId' | 'transferFeeExpenseId'>): Promise<Expense | null> {
   if (!expense.transferFeeExpenseId) return null;
-  const snapshot = await getDocs(
+  const snapshot = await readList(
     query(collection(db, EXPENSES_COLLECTION), where('userId', '==', expense.userId), where('feeOfTransferId', '==', expense.id)),
+    { readInParts: true },
   );
   const fee = snapshot.docs.find((docSnapshot) => docSnapshot.id === expense.transferFeeExpenseId) ?? snapshot.docs[0];
   return fee ? expenseFromSnapshot(fee) : null;
@@ -900,98 +758,20 @@ export async function getFeeOf(expense: Pick<Expense, 'id' | 'userId' | 'transfe
 
 /**
  * The fee rows of the given rows (a whole series), as stored: ONE `in` query per 30 parents
- * (`chunkForInQuery`), with the `userId` the rules need. A caller deleting a series reverses
- * their balances with the series' own (`reverseAppliedBalances`) before the delete.
+ * (`chunkForInQuery`), with the `userId` the rules need. A deletion takes them with their rows
+ * (lib/services/expenseDeleteService.ts).
  */
 export async function getFeesOf(userId: string, rows: Pick<Expense, 'id' | 'transferFeeExpenseId'>[]): Promise<Expense[]> {
   const parentIds = rows.filter((row) => !!row.transferFeeExpenseId).map((row) => row.id);
   if (parentIds.length === 0) return [];
   const perChunk = await Promise.all(
     chunkForInQuery(parentIds).map(async (ids) => {
-      const snapshot = await getDocs(query(collection(db, EXPENSES_COLLECTION), where('userId', '==', userId), where('feeOfTransferId', 'in', ids)));
+      const snapshot = await readList(query(collection(db, EXPENSES_COLLECTION), where('userId', '==', userId), where('feeOfTransferId', 'in', ids)), { readInParts: true });
       return snapshot.docs.map((docSnapshot) => expenseFromSnapshot(docSnapshot));
     })
   );
   return perChunk.flat();
 }
-
-/**
- * Delete rows that go together — a row and its fee (`rowsDeletedWith`) — in ONE batch. The
- * caller gives back their applied balances first (`reverseAppliedBalances`), as for any delete.
- *
- * A fee row deleted WITHOUT its parent (deleted by hand from the list) unlinks itself from it
- * in the same batch, so the parent never points at a row that is gone.
- */
-export async function deleteExpenseRows(userId: string, rows: Expense[]): Promise<void> {
-  try {
-    const deletedIds = new Set(rows.map((row) => row.id));
-    const batch = writeBatch(db);
-    for (const row of rows) batch.delete(doc(db, EXPENSES_COLLECTION, row.id));
-    for (const row of rows) {
-      if (!row.feeOfTransferId || deletedIds.has(row.feeOfTransferId)) continue;
-      const parentRef = doc(db, EXPENSES_COLLECTION, row.feeOfTransferId);
-      // An update on a missing document fails the whole batch: a parent already gone needs nothing.
-      if ((await getDoc(parentRef)).exists()) {
-        batch.update(parentRef, { transferFeeExpenseId: deleteField(), updatedAt: new Date() });
-      }
-    }
-    await batch.commit();
-    await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
-  } catch (error) {
-    console.error('Error deleting expense rows:', error);
-    throw new Error('Failed to delete expense');
-  }
-}
-
-/**
- * Delete the documents of a whole series — the occurrences the query returns and the fee row of
- * each (`transferFeeExpenseId`) — in batches under Firestore's ceiling. The balances were given
- * back by the caller (`reverseAppliedBalances` over the series AND its fees, `getFeesOf`).
- */
-async function deleteSeriesDocuments(docs: DocumentSnapshot[]): Promise<void> {
-  const refs = docs.flatMap((docSnapshot) => {
-    const feeId = docSnapshot.data()?.transferFeeExpenseId as string | undefined;
-    return feeId ? [docSnapshot.ref, doc(db, EXPENSES_COLLECTION, feeId)] : [docSnapshot.ref];
-  });
-  await deleteInBatches(refs);
-}
-
-/**
- * Delete all recurring expenses with the same parent ID
- * @param userId - Owner of the series
- * @param recurringParentId - The shared parent ID of the recurring series
- *
- * SCOPED BY userId, and it has to be: `firestore.rules` guards `expenses` with
- * `canAccess(resource.data.userId)`, and Firestore refuses a LIST whose constraints do not
- * already guarantee the rule holds. A query on the parent id alone comes back
- * `permission-denied` at any result size (verified on the emulator), so the series would read
- * as empty and the delete would silently do nothing.
- */
-export async function deleteRecurringExpenses(
-  userId: string,
-  recurringParentId: string
-): Promise<void> {
-  try {
-    const expensesRef = collection(db, EXPENSES_COLLECTION);
-    const q = query(
-      expensesRef,
-      where('userId', '==', userId),
-      where('recurringParentId', '==', recurringParentId)
-    );
-
-    const querySnapshot = await getDocs(q);
-    try {
-      await deleteSeriesDocuments(querySnapshot.docs);
-    } finally {
-      // Also when a later batch fails: the earlier ones are already in the pages' figures.
-      await invalidateDashboardOverviewSummary(userId, 'expense_deleted');
-    }
-  } catch (error) {
-    console.error('Error deleting recurring expenses:', error);
-    throw new Error('Failed to delete recurring expenses');
-  }
-}
-
 
 /**
  * Calculate total income for a period
@@ -1042,7 +822,7 @@ export async function getExpenseCountByCategoryId(
       where('categoryId', '==', categoryId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
     return querySnapshot.size;
   } catch (error) {
     console.error('Error counting expenses by category:', error);
@@ -1067,7 +847,7 @@ export async function getExpenseCountBySubCategoryId(
       where('subCategoryId', '==', subCategoryId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
     return querySnapshot.size;
   } catch (error) {
     console.error('Error counting expenses by subcategory:', error);
@@ -1091,7 +871,7 @@ export async function updateExpensesCategoryName(
       where('categoryId', '==', categoryId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
 
     if (querySnapshot.empty) {
       return; // No expenses to update
@@ -1135,7 +915,7 @@ export async function reassignExpensesCategory(
       where('categoryId', '==', oldCategoryId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
 
     if (querySnapshot.empty) {
       return 0; // No expenses to reassign
@@ -1188,7 +968,7 @@ export async function clearExpensesCategoryAssignment(
       where('categoryId', '==', categoryId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
 
     if (querySnapshot.empty) {
       return 0; // No expenses to update
@@ -1238,7 +1018,7 @@ export async function reassignExpensesSubCategory(
       where('subCategoryId', '==', oldSubCategoryId)
     );
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await readList(q, { readInParts: true });
 
     if (querySnapshot.empty) {
       return 0; // No expenses to reassign
@@ -1266,6 +1046,7 @@ export async function reassignExpensesSubCategory(
     });
 
     await batch.commit();
+    await invalidateDashboardOverviewSummary(userId, 'expenses_subcategory_reassigned');
     return count;
   } catch (error) {
     console.error('Error reassigning expenses subcategory:', error);
@@ -1299,7 +1080,7 @@ export async function getExpensesByRecurringParentId(
       where('userId', '==', userId),
       where('recurringParentId', '==', recurringParentId)
     );
-    const snapshot = await getDocs(q);
+    const snapshot = await readList(q, { readInParts: true });
 
     return snapshot.docs.map(doc => ({
       id: doc.id,
@@ -1340,7 +1121,7 @@ export async function getExpensesByInstallmentParentId(
       where('userId', '==', userId),
       where('installmentParentId', '==', installmentParentId)
     );
-    const snapshot = await getDocs(q);
+    const snapshot = await readList(q, { readInParts: true });
 
     return snapshot.docs.map(doc => ({
       id: doc.id,
@@ -1422,7 +1203,7 @@ export function chunkForInQuery<T>(ids: readonly T[], limit: number = FIRESTORE_
 export async function getMortgageInstalments(userId: string, propertyIds: string[]): Promise<Expense[]> {
   const perChunk = await Promise.all(
     chunkForInQuery(propertyIds).map(async (ids) => {
-      const snapshot = await getDocs(query(collection(db, EXPENSES_COLLECTION), where('userId', '==', userId), where('debtAssetId', 'in', ids)));
+      const snapshot = await readList(query(collection(db, EXPENSES_COLLECTION), where('userId', '==', userId), where('debtAssetId', 'in', ids)), { readInParts: true });
       return snapshot.docs.map((docSnapshot) => expenseFromSnapshot(docSnapshot));
     })
   );

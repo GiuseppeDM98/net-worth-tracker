@@ -180,7 +180,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `dashboardOverviewService.test.ts`, the block «an account with nothing recorded» of `e2e/overview.spec.ts` (the
   `dropFlags` option of `patchOverview` serves a payload without the five flags).
 - **The rule below is every page summary's, not the Panoramica's own** (2026-12-29, `lib/server/materializedSummary.ts` over the kinds of
-  `lib/services/pageSummaryKinds.ts`; Storico is the second, doc/guide/storico.md § The summary stage): the freshness, the write under a
+  `lib/services/pageSummaryKinds.ts`; Storico and, the same day, Analisi: doc/guide/storico.md and cashflow-analisi.md § The summary stage): the freshness, the write under a
   precondition and the invalidation are written once; the two helpers `invalidateDashboardOverviewSummary` (client) and
   `invalidateDashboardOverviewSummaryServer` keep their names and mark EVERY kind stale, so a writer never chooses a page.
 - **The summary is written AFTER the response** (`after()` of `next/server`, which keeps the function alive until the
@@ -197,13 +197,13 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   The 6 h are the safety net for an input no invalidation sees; the daily snapshot cron (18:00 UTC) invalidates every
   account anyway.
 - **The rule that makes the day-long freshness true: every write to an input of the payload invalidates the summary**
-  — assets, snapshots, the settings fields a payload reads (`settingsAffectPageSummaries`: the Panoramica's five and Storico's
-  `cashflowHistoryStartYear`, a checklist
+  — assets, snapshots, the settings fields a payload reads (`settingsAffectPageSummaries`: the Panoramica's five and the
+  `cashflowHistoryStartYear` of Storico and Analisi, a checklist
   comment in `assetAllocationService.ts`), `goalBasedInvesting`, pension contributions, the trade ledger and the
   expense rows (name, type, amount, date, category). On 2026-10-03 a grep of every writer found five that did not,
-  all fixed that day: the category cascades of `expenseService` (rename, type change, reassign, clear, move — the
-  subcategory reassign alone stays out, the payload never reads it), a dividend income row NOT credited to an account
-  (create, edit, delete), the two goal writers (`saveGoalData`, `appendInvestmentGoal`), the settings predicate (3 of
+  all fixed that day: the category cascades of `expenseService` (rename, type change, reassign, clear, move; the
+  subcategory reassign since 2026-12-29, when Analisi's summary began to read it), a dividend income row NOT credited to an account
+  (create, edit, delete — the delete marks it right after its transaction since 2026-12-29: the write that follows may fail), the two goal writers (`saveGoalData`, `appendInvestmentGoal`), the settings predicate (3 of
   the 5 fields: it held only because Impostazioni always sends the stamp duty) and the pension contribution record
   (invalidated before the record existed). A new writer of an input owes its invalidation in the same commit.
 - **The request time is ONE `now`, from the freshness test to the payload** (2026-10-03): `getDashboardOverview`

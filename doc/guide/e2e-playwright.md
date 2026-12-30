@@ -235,7 +235,9 @@
 - **What belongs here**: only what needs a real layout — the `desktop:` switch at 1440px, a collapsible, a state flash,
   computed font sizes, bounding boxes, overflow; the arithmetic stays with Vitest. **Two limits**: a race between
   concurrent queries is not reproducible locally (the Firestore Web SDK multiplexes every target onto ONE webchannel),
-  and an error branch is not reachable by cutting the network (the SDK treats an unreachable backend as offline).
+  and an error branch reached by cutting the network takes the SDK's ten seconds: the reads of Firestore held at a gate (`holdReads`,
+  `e2e/storicoSummary.ts`) become a failed read then (2026-12-29, `e2e/summary.analisi.spec.ts`), so a spec that wants the WAIT looks before. `atRest` waits for
+  the visible skeletons to go: on a stage that holds one, `{ skeletons: false }`.
 - **A fixture that cannot put the property on screen makes the spec assert nothing** (2026-09-21): Allocazione's base
   seed had class targets but no SUB-targets, so no class row was expandable and the plans had no level under the
   class — the spec could not reach the row's own figures, the sub-category base or the rebalance's descent. Extending

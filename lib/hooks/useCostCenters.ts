@@ -13,6 +13,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { keepHeldList } from '@/lib/query/keepHeldList';
 import { getCostCenters } from '@/lib/services/costCenterService';
 import type { CostCenter } from '@/types/costCenters';
 
@@ -26,7 +27,7 @@ import type { CostCenter } from '@/types/costCenters';
 export function useCostCenters(ownerId: string | undefined, options?: { enabled?: boolean }) {
   return useQuery<CostCenter[]>({
     queryKey: queryKeys.costCenters.all(ownerId || ''),
-    queryFn: () => getCostCenters(ownerId!),
+    queryFn: (context) => keepHeldList(context, (options) => getCostCenters(ownerId!, options)),
     enabled: !!ownerId && (options?.enabled ?? true),
   });
 }

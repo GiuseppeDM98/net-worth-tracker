@@ -70,8 +70,8 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   the BTP's yield, the viewer's preferences (the list is `PERSISTED_QUERY_PREFIXES`, which wins over this sentence) —
   or a client restores the old shape and reads it
   as truth until the refetch lands; a new optional field whose absence means the default does not need it.
-- **Storico's page summary is NOT persisted** (`queryKeys.history.summary`, 2026-12-29): with the six reads restored the page does
-  not ask for it, and a stored one would be a second copy of the same figures.
+- **The page summaries of Storico and Analisi are NOT persisted** (`queryKeys.{history,analisi}.summary`, 2026-12-29): with its reads restored the page does
+  not ask for one, and a stored one would be a second copy of the same figures.
 
 ### Dates by value
 
@@ -130,6 +130,14 @@ Three traps, each paid for on 2026-09-29:
 - The reader is told when a figure from BEFORE this load is being reread — «Aggiornato alle 18:42, sto rileggendo…»
   in the page header, `useFreshness` + `describeFreshness`, «old» being `dataUpdatedAt < performance.timeOrigin` or
   older than the query's own `staleTime` — doc/guide/stati.md § The fourth reading.
+
+### A reread nobody answers
+
+- **What the page holds stays, with its own date** (`keepHeldList`, `lib/query/keepHeldList.ts`, 2026-12-29): the hooks over a list of Firestore pass their
+  read through it, because `readList` now refuses an answer the server did not give (doc/guide/stati.md) and the refusal would take restored
+  figures off the screen. The query keeps the date the list was read on and stays due, so the next mount asks again, and the header says it meanwhile
+  (doc/guide/stati.md § The fourth reading). The metrics «Aggiorna» asks for
+  on Rendimenti do not pass through it: unanswered, it says so (its five lists do, so a server back half way through recomputes on the ones held).
 
 ## Per-page blind spots
 

@@ -20,7 +20,28 @@ const firstFetch = { isFetching: true, isLoading: true, dataUpdatedAt: 0 };
 
 describe('resolveFreshness', () => {
   it('should be silent when nothing is being fetched', () => {
-    expect(resolveFreshness([idle(3 * 60 * MINUTE)], NOW, { openedAt: OPENED_AT })).toEqual({ stale: false, updatedAt: null });
+    expect(resolveFreshness([idle(3 * 60 * MINUTE)], NOW, { openedAt: OPENED_AT })).toEqual({ stale: false, unanswered: false, updatedAt: null });
+  });
+
+  // The reread ended with nobody answering: the figures stay, and no fetch is there to say it. Mutation: idle read as silent.
+  it('should name a figure whose reread got no answer, by the date it was read on', () => {
+    // For one tick React Query dates the list handed back at the instant of the answer it did not have.
+    const held = { ...idle(0), unansweredSince: NOW - 30 * MINUTE };
+    expect(resolveFreshness([held, idle(MINUTE / 2)], NOW, { openedAt: OPENED_AT })).toEqual({ stale: false, unanswered: true, updatedAt: new Date(NOW - 30 * MINUTE) });
+  });
+
+  it('should say it is rereading while any old list still is, the unanswered one asked again included', () => {
+    const held = { ...idle(0), unansweredSince: NOW - 30 * MINUTE };
+    const oldest = new Date(NOW - 30 * MINUTE);
+    expect(resolveFreshness([held, refetching(6 * MINUTE)], NOW, { openedAt: OPENED_AT })).toEqual({ stale: true, unanswered: false, updatedAt: oldest });
+    expect(resolveFreshness([{ ...held, isFetching: true }], NOW, { openedAt: OPENED_AT })).toEqual({ stale: true, unanswered: false, updatedAt: oldest });
+  });
+
+  // With no network React Query pauses the reread: it neither runs nor fails. Mutation: the pause read as idle.
+  it('should name a figure whose reread waits for the network, and only when there is one', () => {
+    const paused = { ...idle(40 * MINUTE), isPaused: true };
+    expect(resolveFreshness([paused], NOW, { openedAt: OPENED_AT })).toEqual({ stale: false, unanswered: true, updatedAt: new Date(NOW - 40 * MINUTE) });
+    expect(resolveFreshness([{ ...firstFetch, isPaused: true, isLoading: false }], NOW, { openedAt: OPENED_AT }).unanswered).toBe(false);
   });
 
   it('should be silent on a first fetch — there is no figure on screen to be old', () => {
