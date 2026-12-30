@@ -4,7 +4,7 @@
 
 ## Files
 
-- **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review,month-notes}/route.ts`, `/api/portfolio/snapshot`, `/api/month-notes/[period]`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
+- **Server layer**: `app/api/**/route.ts` (the cron routes `app/api/cron/{monthly-snapshot,daily-dividend-processing,periodic-emails,spending-review,month-notes}/route.ts`, `/api/portfolio/snapshot`, `/api/month-notes/[period]`), `lib/server/*` (server-only: `apiAuth.ts` with `assertCanAccessAccount`, `validation.ts` with the reusable schemas, `isoDateSchema` and `parseOr400`, `serverTiming.ts` with `startTiming()` and `ServerTimingRecorder`), `lib/firebase/admin.ts` (the Admin SDK), `vercel.json`, `package.json` (`overrides`, `engines.node`); **the session cookie** (§ below): `lib/utils/serverSession.ts` (the rules, both sides), `lib/server/session.ts`, `app/api/auth/session/route.ts`, `lib/utils/serverSessionClient.ts`, `contexts/AuthContext.tsx`, with `__tests__/{serverSession,sessionRoute,serverSessionClient}.test.ts`, `__tests__/authSessionSync.test.tsx`, `e2e/auth.session.spec.ts`; tests `__tests__/vercelConfig.test.ts`, `__tests__/serverCashSettlement.test.ts`, `__tests__/serverValidation.test.ts`, `__tests__/serverTiming.test.ts`, `__tests__/apiAuthRoutes.test.ts` and the route tests (`__tests__/{performanceYieldsRoute,dividendStatsRoute,instrumentProfilesRoute}.test.ts`), plus the throwaway emulator exercises `scripts/*.tmp.mts` of doc/guide/e2e-emulatori.md
 
 ## Server Layer and API Authorization
 - **A route that writes, or calls the model, refuses the demo with `assertNotDemo(decodedToken, ownerUserId?)`**
@@ -96,7 +96,51 @@
   holds it — as it holds the browser's half, the project read from the page's port only with
   `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` on (doc/guide/e2e-suite.md § The suite's speed).
 
+## The session cookie
+
+Since 2026-12-30 the browser of a signed-in user holds `__Host-nwt-session`, a Firebase session cookie: it tells a server
+PAGE who is signed in, which the document request could not say before. No page reads it yet; the first will be the
+Panoramica (doc/esperienza/).
+
+- **It is never the identity of an `/api/*` route.** Those take the Bearer token alone, so no request the browser sends by
+  itself can read or change anything through them. Held by `apiAuthRoutes.test.ts` (the cookie alone is a 401) and by the
+  scan of `sessionRoute.test.ts`: under `app/api` and `lib` only `/api/auth/session` and `lib/server/session.ts` read a cookie,
+  and no other route imports the second. The next reader is added there by name.
+  A route that one day took it would owe the origin test, the revocation check and a test of its own.
+- **`/api/auth/session`**: `POST { idToken }` mints it, from a token that is good, not revoked and of a REGISTERED user;
+  `GET` says whose it is and until when, and removes one that is refused; `DELETE` removes it. `POST` and `DELETE` ask that
+  `Origin` be the app's own host (403). HttpOnly, Secure, SameSite=Lax, no Domain; every answer `private, no-store`.
+- **14 days, an hour for the demo** (`isDemoToken`: the claim or the configured uid): the demo is one account for every
+  visitor, and a revocation would sign them all out.
+- **The browser asks once per document, when idle** (`whenIdle`, after `admitUser`: never for who is still being
+  registered). Mint when there is none, when it names somebody else, or below half of its life. It is removed at once when
+  the user goes away, wherever the sign-out came from, and once, when idle, by a document that opens signed out: an HttpOnly
+  cookie cannot be seen, so a removal that failed offline can only be repeated.
+- **The last call wins** (`serverSessionClient.ts`): a removal aborts a sync on its way and leaves at once; a sync waits for
+  a removal. In a plain queue a hanging request held the sign-out back; with no order a mint answered late put the cookie of
+  who had left back. When the status names somebody
+  else and the mint does not follow, refused or never sent, that cookie is removed; a status that could not be read removes nothing, and the
+  next document asks again.
+- **`NEXT_PUBLIC_SERVER_SESSION=false`** at build stops the mint, never the removal: the rollback of a deploy.
+
 ## Per-page blind spots
+
+- **The session cookie** (2026-12-30):
+  - **The emulators do not check its signature nor the service account's permissions**: only a deploy shows
+    that Google signs it. A mint refused for a missing permission answers the same 401 as an expired token: the cause is in the
+    function's log, `[session] mint refused`. **They always run the revocation lookup** (`checkRevoked || isEmulator` in firebase-admin): in
+    production a page (`readServerSession` with no option, on purpose: no round trip at a render) and `requireFirebaseAuth` do not, so a
+    disabled user is refused here and still read there until the cookie or the token expires, or the status `GET` removes the cookie.
+  - **When Auth does not answer, `GET` removes a good cookie too** (`[session] cookie not read` in the log); the mint that
+    follows puts it back, or the next document's.
+  - **It says the name of its mint**: a renamed user reads the old one until the renewal.
+  - **«Sign out everywhere» does not exist**: on a device that never opens the app again the cookie lives until its expiry.
+    The same for a tab closed right after «Esci», before the removal could leave: the next document that opens signed out removes it.
+  - **A document kept open past the cookie's life (14 days, an hour for the demo) does not renew it**: it asks once. The next
+    document is requested without a session, and mints it again.
+  - **Over plain HTTP outside `localhost` the browser refuses it**, and so does a proxy that rewrites `Host` (the origin test):
+    the app works as without it, and asks again at every document.
+  - **The Content-Security-Policy is Report-Only** (`next.config.ts`): it stops nothing.
 
 - **The snapshot cron also refreshes the shared rate cache, and it cannot fail it** (2026-12-07): after the
   snapshots, `refreshBtpYieldIfStale` (the ten-year BTP's monthly yield, the ECB Data Portal, no key —

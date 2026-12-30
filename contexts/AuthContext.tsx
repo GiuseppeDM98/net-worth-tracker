@@ -41,12 +41,30 @@ import { auth } from '@/lib/firebase/auth';
 import { User } from '@/types/assets';
 import { resolveDisplayName, type UserDocumentName } from '@/lib/utils/authProfile';
 import { isDemoUid } from '@/lib/utils/demoAccount';
+import { whenIdle } from '@/lib/utils/whenIdle';
 
 /**
  * The Firestore half of the user's record, loaded when it runs. Module-level: an `import()` written
  * inside a component makes the React Compiler skip it whole.
  */
 const loadUserRecords = () => import('@/lib/services/userRecordService');
+
+/** The session cookie's requests, loaded when one is due: they are on no page's first load. */
+const loadServerSession = () => import('@/lib/utils/serverSessionClient');
+
+// Neither throws: the app runs the same without the cookie, and a file that did not arrive is tried again by the
+// next document, as a request that failed is.
+function syncSessionCookie(firebaseUser: FirebaseUser): void {
+  loadServerSession()
+    .then((session) => session.syncServerSession(firebaseUser))
+    .catch((error: unknown) => console.warn('[session] Could not load the sync:', error));
+}
+
+function clearSessionCookie(): void {
+  loadServerSession()
+    .then((session) => session.clearServerSession())
+    .catch((error: unknown) => console.warn('[session] Could not load the removal:', error));
+}
 
 /**
  * Authentication context interface
@@ -252,12 +270,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   // Which announcement of Auth is the last: a registration that ends after another one hands over nobody.
   const lastAnnouncement = useRef(0);
+  // The session cookie (doc/guide/server.md): whether this document had a user, whether it has already asked for
+  // the removal a document that opens signed out owes, and what cancels a request still waiting for the browser.
+  const hadUser = useRef(false);
+  const clearedAtBoot = useRef(false);
+  const cancelIdle = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
       lastAnnouncement.current += 1;
       const announcement = lastAnnouncement.current;
       const isLast = () => announcement === lastAnnouncement.current;
+      // What was waiting was about whoever Auth announced before: a sync for a user who went away never runs.
+      cancelIdle.current?.();
+      cancelIdle.current = null;
 
       if (firebaseUser && !(await isRegistered(firebaseUser))) {
         // Whoever the pages had is no longer the one Auth reads as.
@@ -266,10 +292,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // A failure closes the session, and Auth announces nobody.
         if (!isIn) return;
       }
-      if (isLast()) admitUser(firebaseUser, setUser, setLoading);
+      if (!isLast()) return;
+      admitUser(firebaseUser, setUser, setLoading);
+
+      if (firebaseUser) {
+        hadUser.current = true;
+        cancelIdle.current = whenIdle(() => syncSessionCookie(firebaseUser));
+      } else if (hadUser.current) {
+        // The user of this document went away: «Esci» here or in another tab, a session that ended by itself.
+        hadUser.current = false;
+        clearSessionCookie();
+      } else if (!clearedAtBoot.current) {
+        // A document that opens signed out: a cookie an earlier sign-out could not remove (offline) goes now.
+        cancelIdle.current = whenIdle(() => {
+          clearedAtBoot.current = true;
+          clearSessionCookie();
+        });
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      cancelIdle.current?.();
+      unsubscribe();
+    };
   }, []);
 
   /**

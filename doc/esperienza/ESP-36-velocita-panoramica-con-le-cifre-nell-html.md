@@ -397,8 +397,8 @@ chunks: string[] }[]): string[]` in `lib/utils/perfBudget.ts`, fed with the serv
 - **The measure's `auth` mark** («Verifica dell'accesso» left `main`) fires at the stage on this route: the
   figure is `data`, the page's arrival `skeletonGone` (the stage's `TileGridSkeleton` leaves with it); `ready` =
   `max(h1, data)` is the stage.
-- **`e2e/shell.boot*.spec.ts`** must read `/dashboard` without a session, and the parked storage state now
-  carries the two cookies: `e2e/shellBoot.ts › expectShellInHtml` opens its own `playwright.request.newContext({
+- **`e2e/shell.boot*.spec.ts`** must read `/dashboard` without a session, and the parked storage state may now
+  carry the two cookies: `e2e/shellBoot.ts › expectShellInHtml` opens its own `playwright.request.newContext({
   baseURL, storageState: { cookies: [], origins: [] } })`, so it reads the same shell and the same wait whatever
   the parked session holds.
 - **A change to what a composed page shows first**: the settled first screen is the same; `mobile:census` and

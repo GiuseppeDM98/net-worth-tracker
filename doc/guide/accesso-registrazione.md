@@ -52,7 +52,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   already depends on it. Before this the read stood in front of every page, sidebar included.
 - **Existing in Firebase Auth is not being registered** (2026-12-25; the owner asked it). Auth creates a user for whoever asks —
   the Google popup before anyone can check the address, its public endpoint around the app altogether. Registered means carrying the
-  custom claim `registered`, which only the server writes; three places read it:
+  custom claim `registered`, which only the server writes; it is read here:
   - **The server decides**: `POST /api/auth/register` → `registerUser` (`lib/server/registration.ts`) reads the address from the Auth
     user, never from the request. Allowed, it writes `users/{uid}` and the 60/40 allocation in one transaction, THEN the claim, so a
     call that died half-way is finished by the next. **The list decides for whoever has no claim, a
@@ -60,7 +60,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
     within 24 hours and with no document: another one may be a real account nobody marked, and is refused without being deleted.
   - **`firestore.rules`** (`isAuthenticated()`, which every rule goes through) **and every private route** (`requireFirebaseAuth`)
     refuse a token without it. `verifyCaller` accepts one, and only the route that registers calls it (`registrationRoute` reads the source of
-    the others). An account is shared only with a registered user.
+    `app/api` and `lib/server`). An account is shared only with a registered user.
   - **The browser holds them**: `onAuthStateChanged` hands the pages a user whose token has the claim — already in memory, no
     request — and anybody else after the route has said yes and the token has been minted again. So a refused address never sees the dashboard, whatever
     the way in: Google, the password, a reload, a second tab. The form that started the sign-in says why; a page reloaded meanwhile, or the
@@ -72,6 +72,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **An account of the emulators needs the claim too**: every seed sets it; one made with `accounts:signUp` takes it from
   `setClaims` (`e2e/registeredAccount.ts`) and signs in again, because a token does not learn a claim. In production
   `npm run users:register` marks the accounts of before (SETUP.md → Step 5c).
+- **The session cookie follows who is admitted** (2026-12-30): `AuthContext` asks for it after `admitUser`, so never for who is held or
+  refused, and removes it when they go away. The server asks for the claim again, at the mint and at every read
+  (`lib/server/session.ts`). The rule: server.md § The session cookie.
 - **The name typed in the form is the one thing the browser adds** (`namesBySignUp`): the context saves it in the
   Auth profile (best effort) before asking to be registered, and the server writes in `users/{uid}` the name of the request or, for a
   registration finished later, the profile's. `lib/services/userRecordService.ts` only reads it back, loaded on demand: these pages open without the

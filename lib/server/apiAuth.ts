@@ -17,7 +17,8 @@ class ApiAuthError extends Error {
 
 /**
  * Verify the Firebase ID token attached to a request, registered or not. Only the route that registers
- * calls it directly: every other one goes through `requireFirebaseAuth`.
+ * calls it directly: every other private one goes through `requireFirebaseAuth`. (/api/auth/session takes the token
+ * from the body, and lib/server/session.ts verifies it.)
  *
  * Why this exists:
  * - App Router route handlers use the Admin SDK, which bypasses Firestore rules
