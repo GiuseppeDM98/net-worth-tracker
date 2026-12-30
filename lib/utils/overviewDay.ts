@@ -1,4 +1,6 @@
+import { MONTH_NAMES } from '@/lib/constants/months';
 import { getItalyDate } from '@/lib/utils/dateHelpers';
+import { monthWithPrepositionA } from '@/lib/utils/patrimonioNarrative';
 
 export interface CalendarDay {
   /** 1-12. */
@@ -23,4 +25,24 @@ export function overviewDay(updatedAt: string | undefined, now: Date): CalendarD
   const month = day.getMonth() + 1;
   const year = day.getFullYear();
   return { month, year, dayOfMonth: day.getDate(), daysInMonth: new Date(year, month, 0).getDate() };
+}
+
+export interface OverviewMonthWords {
+  isThisMonth: boolean;
+  /** «questo mese», or «a dicembre». */
+  inMonth: string;
+  /** «questo mese», or «dicembre», after a preposition. */
+  ofMonth: string;
+  /** «da inizio anno», or «nel 2026» on a payload of another year. */
+  inYear: string;
+}
+
+/** How a surface names the month and the year of the overview's figures: «questo mese» only while it is the clock's. */
+export function overviewMonthWords(updatedAt: string | undefined, now: Date): OverviewMonthWords {
+  const day = overviewDay(updatedAt, now);
+  const today = overviewDay(undefined, now);
+  const inYear = day.year === today.year ? 'da inizio anno' : `nel ${day.year}`;
+  if (day.month === today.month && day.year === today.year) return { isThisMonth: true, inMonth: 'questo mese', ofMonth: 'questo mese', inYear };
+  const name = MONTH_NAMES[day.month - 1].toLowerCase();
+  return { isThisMonth: false, inMonth: monthWithPrepositionA(day.month), ofMonth: name, inYear };
 }

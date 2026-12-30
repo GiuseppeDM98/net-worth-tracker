@@ -65,7 +65,7 @@ import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
-import { overviewDay } from '@/lib/utils/overviewDay';
+import { overviewDay, overviewMonthWords } from '@/lib/utils/overviewDay';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
 import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
@@ -460,6 +460,8 @@ export default function AssetsPage() {
     return Math.abs(residual) >= 1 ? [...shown, { key: 'others', label: 'altri', delta: residual }] : shown;
   }, [overview]);
 
+  const overviewUpdatedAt = overview?.freshness.updatedAt;
+  const monthWords = useMemo(() => overviewMonthWords(overviewUpdatedAt, new Date()), [overviewUpdatedAt]);
   const verdict = useMemo(() => {
     if (!overview) return null;
     return buildPatrimonioVerdict({
@@ -469,6 +471,7 @@ export default function AssetsPage() {
       monthlyVariation: overview.variations.monthly,
       // Its sentence opens «Il perché» on a phone, where the year's chip is lifted (at every width since 2026-10-14).
       yearlyVariation: overview.variations.yearly,
+      yearWords: monthWords.inYear,
       isNewATH: overview.ath?.isNewATH ?? false,
       instrumentCount: heldInstruments.length,
       accountCount: cashAccounts.length,
@@ -479,7 +482,7 @@ export default function AssetsPage() {
       sales: overview.monthSales ?? null,
       savings: resolveLivedCashflow(overview.expenseStats)?.savings ?? null,
     });
-  }, [overview, totalValue, heldInstruments.length, cashAccounts.length, heldLoans.length]);
+  }, [overview, monthWords.inYear, totalValue, heldInstruments.length, cashAccounts.length, heldLoans.length]);
 
   // The overview failed (or has not arrived): the management tiles still work on the live assets,
   // the verdict and the payload-fed tiles are replaced by one notice.
@@ -854,7 +857,9 @@ export default function AssetsPage() {
                 heroValueClass={heroValueClass}
                 variations={overview.variations}
                 isNewATH={overview.ath?.isNewATH ?? false}
-                hasCurrentMonthSnapshot={overview.flags.currentMonthSnapshotExists}
+                monthCaption={monthWords.inMonth}
+                yearCaption={monthWords.inYear}
+                hasCurrentMonthSnapshot={monthWords.isThisMonth && overview.flags.currentMonthSnapshotExists}
                 sparklinePeriod={sparklinePeriod}
                 onSparklinePeriodChange={setSparklinePeriod}
                 sparklineDisplay={sparklineDisplay}

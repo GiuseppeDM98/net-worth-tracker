@@ -52,7 +52,7 @@
 
 ## 🐛 Bug Fixes
 
-- **Panoramica, Patrimonio — a new month** — Fixed the first moment after a month's turn, when last month's figures were read under the new month's name, with a projection far too high.
+- **Panoramica, Patrimonio, Assistente — a new month** — Fixed the first moment after a month's turn, when last month's figures were read under the new month's name, with a projection far too high, and called «questo mese» or «da inizio anno»; the savings badge no longer names the wrong month.
 - **Every page — a connection that does not answer** — Fixed pages that said «nessun dato», or showed figures on a part of your entries, when the connection stayed silent for about ten seconds: they now say the read failed and touch nothing. The lists a page was already showing stay (accounts, entries, trades, monthly snapshots), and the line under the title says from when they are: «Aggiornato alle 18:42, il server non ha risposto.» Analisi's notice offers «Riprova».
 - **Cashflow — eliminare tutta la serie** — Fixed a recurring series or an instalment plan that could not be deleted when the fee of one of its entries was already gone: every attempt gave the money back to the account again. The entries now go, and the balance comes back once.
 - **Cashflow — il trasferimento di un versamento** — Fixed the pension fund's value when the transfer of a voluntary contribution was edited or deleted from Cashflow: a value you had typed since, or that already held the contribution, was lowered by the sum. Now only the account moves, as from Previdenza.

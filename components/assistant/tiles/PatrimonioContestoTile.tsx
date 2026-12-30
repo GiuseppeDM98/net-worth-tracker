@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getAssistantPeriodLabel } from '@/lib/utils/assistantPeriodLabel';
 import { describeNetWorthToday, describePeriodNetWorth, type AssistantToday } from '@/lib/utils/assistantNarrative';
 import { MONTH_NAMES } from '@/lib/constants/months';
+import { overviewMonthWords } from '@/lib/utils/overviewDay';
 import { Tile } from '@/components/ui/tile';
 import { VariationChip } from '@/components/dashboard/overview/PatrimonioTile';
 
@@ -37,6 +38,7 @@ export function PatrimonioContestoTile(props: PatrimonioContestoTileProps) {
   if (props.mode === 'today') {
     const { overview } = props;
     const totalValue = overview?.metrics.totalValue ?? null;
+    const monthWords = overviewMonthWords(overview?.freshness.updatedAt, new Date());
     return (
       <Tile eyebrow="Patrimonio oggi" aside="a prezzi correnti" reading={describeNetWorthToday(totalValue, overview?.flags.assetCount ?? 0)}>
         {overview === undefined ? (
@@ -49,10 +51,10 @@ export function PatrimonioContestoTile(props: PatrimonioContestoTileProps) {
             {(overview.variations.monthly || overview.variations.yearly || overview.ath?.isNewATH) && (
               <div className="mt-4 flex flex-col gap-2.5 tablet:flex-row tablet:flex-wrap tablet:items-start tablet:gap-x-2.5 tablet:gap-y-2">
                 {overview.variations.monthly && (
-                  <VariationChip value={overview.variations.monthly.value} percentage={overview.variations.monthly.percentage} caption="questo mese" />
+                  <VariationChip value={overview.variations.monthly.value} percentage={overview.variations.monthly.percentage} caption={monthWords.inMonth} />
                 )}
                 {overview.variations.yearly && (
-                  <VariationChip value={overview.variations.yearly.value} percentage={overview.variations.yearly.percentage} caption="da inizio anno" />
+                  <VariationChip value={overview.variations.yearly.value} percentage={overview.variations.yearly.percentage} caption={monthWords.inYear} />
                 )}
                 {overview.ath?.isNewATH && (
                   <span className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-[var(--costume-control-chip-radius,9px)] bg-positive/10 px-[11px] py-[6px] text-[12px] font-semibold leading-none text-positive">
@@ -63,7 +65,10 @@ export function PatrimonioContestoTile(props: PatrimonioContestoTileProps) {
               </div>
             )}
             <p className="mt-3.5 border-t border-border pt-3.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-              {overview.flags.currentMonthSnapshotExists ? 'Rilevazione del mese presente' : 'Nessuna rilevazione questo mese'} · al lordo delle tasse stimate
+              {/* The flag is of the payload's month: on last month's it says nothing of this one. */}
+              {!monthWords.isThisMonth
+                ? 'Al lordo delle tasse stimate'
+                : `${overview.flags.currentMonthSnapshotExists ? 'Rilevazione del mese presente' : 'Nessuna rilevazione questo mese'} · al lordo delle tasse stimate`}
             </p>
           </>
         )}

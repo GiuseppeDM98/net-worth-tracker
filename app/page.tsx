@@ -273,6 +273,8 @@ export default function HomePage() {
                   totalValue={SAMPLE_TOTAL_VALUE}
                   heroValueClass={resolveHeroValueClass(SAMPLE_TOTAL_VALUE)}
                   variations={SAMPLE_VARIATIONS}
+                  monthCaption="questo mese"
+                  yearCaption="da inizio anno"
                   isNewATH
                   sparklinePeriod={sparklinePeriod}
                   onSparklinePeriodChange={setSparklinePeriod}

@@ -17,6 +17,8 @@ const BASE = {
   totalValue: 0,
   heroValueClass: 'text-[40px]',
   variations: { monthly: null, yearly: null },
+  monthCaption: 'questo mese',
+  yearCaption: 'da inizio anno',
   sparklinePeriod: '1A' as const,
   onSparklinePeriodChange: () => {},
   // Two points and a count: the tile would draw the curve and the count line if it ignored the prop.

@@ -316,7 +316,7 @@ export function buildAssistantPeriodVerdict(input: AssistantPeriodInput, today: 
  * the cashflow ALREADY happened (`resolveLivedCashflow`), the whole month on a payload older than
  * source version 19, null without income.
  */
-export function toNoContextVerdictInput(overview: DashboardOverviewPayload, month: number): OverviewVerdictInput {
+export function toNoContextVerdictInput(overview: DashboardOverviewPayload, month: number, yearWords: string): OverviewVerdictInput {
   const cashflow = resolveLivedCashflow(overview.expenseStats);
   const savingsRate = cashflow ? cashflow.savingsRate : monthSavingsRate(overview.expenseStats);
   return {
@@ -324,6 +324,7 @@ export function toNoContextVerdictInput(overview: DashboardOverviewPayload, mont
     totalValue: overview.metrics.totalValue,
     monthlyVariation: overview.variations.monthly,
     yearlyVariation: overview.variations.yearly,
+    yearWords,
     isNewATH: overview.ath?.isNewATH ?? false,
     savingsRate,
     cashflow,

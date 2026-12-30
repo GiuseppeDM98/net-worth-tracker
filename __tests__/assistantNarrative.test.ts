@@ -574,7 +574,7 @@ describe('toNoContextVerdictInput', () => {
   } as unknown as DashboardOverviewPayload;
 
   it('maps the payload the way the Panoramica page does, savings rate included', () => {
-    const input = toNoContextVerdictInput(overview, 8);
+    const input = toNoContextVerdictInput(overview, 8, 'da inizio anno');
 
     expect(input.month).toBe(8);
     expect(input.totalValue).toBe(312_450);
@@ -597,7 +597,7 @@ describe('toNoContextVerdictInput', () => {
       flags: { assetCount: 0, assetDocCount: 0, instrumentDocCount: 0, instrumentHeldCount: 0, snapshotCount: 0, hasExpenses: false },
     } as unknown as DashboardOverviewPayload;
 
-    expect(buildNoContextVerdict(toNoContextVerdictInput(empty, 8)).headline).toBe(NOTHING_RECORDED_HEADLINE);
+    expect(buildNoContextVerdict(toNoContextVerdictInput(empty, 8, 'da inizio anno')).headline).toBe(NOTHING_RECORDED_HEADLINE);
   });
 
   // A1: the free question's verdict is the Panoramica's sentence for the same payload, below the
@@ -624,15 +624,15 @@ describe('toNoContextVerdictInput', () => {
       ...overview,
       expenseStats: { currentMonth: { income: 2603, expenses: 500, net: 2103, expensesScheduled: 0, incomeScheduled: 2600 } },
     } as unknown as DashboardOverviewPayload;
-    expect(buildNoContextVerdict(toNoContextVerdictInput(current, 8))).toEqual(asThePanoramica(current));
-    expect(plain(buildNoContextVerdict(toNoContextVerdictInput(current, 8)).sentence)).toContain('Finora hai messo da parte −497 €');
+    expect(buildNoContextVerdict(toNoContextVerdictInput(current, 8, 'da inizio anno'))).toEqual(asThePanoramica(current));
+    expect(plain(buildNoContextVerdict(toNoContextVerdictInput(current, 8, 'da inizio anno')).sentence)).toContain('Finora hai messo da parte −497 €');
 
     const older = {
       ...overview,
       variations: { monthly: null, yearly: null },
       expenseStats: { currentMonth: { income: 3, expenses: 500, net: -497, expensesScheduled: 0 } },
     } as unknown as DashboardOverviewPayload;
-    const verdict = buildNoContextVerdict(toNoContextVerdictInput(older, 8));
+    const verdict = buildNoContextVerdict(toNoContextVerdictInput(older, 8, 'da inizio anno'));
     expect(verdict).toEqual(asThePanoramica(older));
     expect(plain(verdict.sentence)).not.toContain('%');
   });
@@ -641,6 +641,7 @@ describe('toNoContextVerdictInput', () => {
     const input = toNoContextVerdictInput(
       { ...overview, expenseStats: null, marketEffect: null, topMovers: [], ath: undefined } as unknown as DashboardOverviewPayload,
       8,
+      'da inizio anno',
     );
 
     expect(input.savingsRate).toBeNull();

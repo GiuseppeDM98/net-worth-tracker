@@ -59,10 +59,10 @@ export async function agePersistedRecord(page: Page, ms: number): Promise<void> 
   await rewritePersistedRecord(page, { ageMs: ms });
 }
 
-/** `agePersistedRecord`'s hand, which can also replace a text wherever the record holds it (a date a payload states). */
-export async function rewritePersistedRecord(page: Page, { ageMs = 0, replace = ['', ''] }: { ageMs?: number; replace?: readonly [string, string] }): Promise<void> {
+/** `agePersistedRecord`'s hand, which can also replace texts wherever the record holds them (a date or a flag a payload states). */
+export async function rewritePersistedRecord(page: Page, { ageMs = 0, replace = [] }: { ageMs?: number; replace?: ReadonlyArray<readonly [string, string]> }): Promise<void> {
   const aged = await page.evaluate(
-    ({ dbName, storeName, recordKey, age, from, to }) =>
+    ({ dbName, storeName, recordKey, age, replacements }) =>
       new Promise<number>((resolve, reject) => {
         const open = indexedDB.open(dbName);
         open.onerror = () => reject(open.error);
@@ -83,8 +83,7 @@ export async function rewritePersistedRecord(page: Page, { ageMs = 0, replace = 
             record.timestamp -= age;
             for (const query of record.clientState.queries) query.state.dataUpdatedAt -= age;
             count = record.clientState.queries.length;
-            const text = JSON.stringify(record);
-            store.put(from ? text.replaceAll(from, to) : text, recordKey);
+            store.put(replacements.reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(record)), recordKey);
           };
           transaction.onerror = () => reject(transaction.error);
           transaction.oncomplete = () => {
@@ -93,7 +92,7 @@ export async function rewritePersistedRecord(page: Page, { ageMs = 0, replace = 
           };
         };
       }),
-    { dbName: PERSISTED_CACHE_DB_NAME, storeName: PERSISTED_CACHE_STORE_NAME, recordKey: PERSISTED_CACHE_RECORD_KEY, age: ageMs, from: replace[0], to: replace[1] },
+    { dbName: PERSISTED_CACHE_DB_NAME, storeName: PERSISTED_CACHE_STORE_NAME, recordKey: PERSISTED_CACHE_RECORD_KEY, age: ageMs, replacements: replace },
   );
   if (aged === 0) throw new Error('No persisted query to age: the visit before left nothing on disk');
 }

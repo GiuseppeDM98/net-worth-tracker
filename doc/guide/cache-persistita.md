@@ -73,7 +73,7 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   the other queries are looked at only for a key of such a family.
 - What a page opens on can therefore be a week old for the time of a reread, and its header names the day («Aggiornato il 24 dicembre alle 18:42,
   sto rileggendo…»). **A payload that says «this month» without naming it is read with ITS date, never the clock's** (`overviewDay`, the overview's
-  `freshness.updatedAt`; Panoramica, Patrimonio's verdict, the Assistente's; «Crea snapshot» waits for the reread, or it would ask to overwrite on last month's word): reopened in January, December's figures read «Gennaio sta andando
+  `freshness.updatedAt`; Panoramica, Patrimonio's verdict, the Assistente's; the chips, the strip and the empty copies say «a dicembre» and, of another year, «nel 2026» through `overviewMonthWords`, the snapshot line goes and the savings badge waits. A tab left open across the month's end is not reread by itself: it keeps «questo mese» until the page changes or reloads, the network comes back, or a write invalidates it; «Crea snapshot» waits for the reread, or it would ask to overwrite on last month's word): reopened in January, December's figures read «Gennaio sta andando
   bene.» and projected a month over three days. A window of the expenses is a new key, and a wait, when its dates
   move: Tracciamento every month, Budget from January to June, FIRE every new year.
 - A copy dated in the FUTURE (a clock that was ahead) is neither written nor restored.

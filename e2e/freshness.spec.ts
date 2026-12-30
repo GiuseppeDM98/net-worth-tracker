@@ -145,15 +145,28 @@ test.describe('the last known figures first', () => {
     const cashflowOf = (month: string) => page.locator('main').getByText(`Cashflow · ${month}`).filter({ visible: true }).first();
     const monthName = (date: Date) => new Intl.DateTimeFormat('it-IT', { month: 'long', timeZone: 'Europe/Rome' }).format(date);
     const now = new Date();
-    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0, 12));
+    // The month before this one, a year ago: another month AND another year, whatever the day the suite runs.
+    const lastMonth = new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth(), 0, 12));
     await expect(cashflowOf(monthName(now))).toBeVisible({ timeout: 30_000 });
-    type Overview = { freshness: { updatedAt: string } } | null;
+    type Overview = { freshness: { updatedAt: string }; expenseStats: { previousMonth: object; topIncomeCategories: object[] } } | null;
     const storedOverview = () => readPersistedQuery(page, ['dashboard', 'overview']) as Promise<Overview>;
     await expect.poll(async () => (await storedOverview())?.freshness.updatedAt ?? null, { timeout: 10_000 }).not.toBeNull();
-    const readAt = (await storedOverview())!.freshness.updatedAt;
+    const stored = (await storedOverview())!;
 
     await page.goto('/sw.js', { waitUntil: 'load' });
-    await rewritePersistedRecord(page, { replace: [readAt, lastMonth.toISOString()] });
+    // That month HAD its snapshot, no income category, and a month before it worth the badge: the line, the empty copy and
+    // the badge have something to say.
+    await rewritePersistedRecord(page, {
+      replace: [
+        [stored.freshness.updatedAt, lastMonth.toISOString()],
+        [`"topIncomeCategories":${JSON.stringify(stored.expenseStats.topIncomeCategories)}`, '"topIncomeCategories":[]'],
+        ['"currentMonthSnapshotExists":false', '"currentMonthSnapshotExists":true'],
+        [`"previousMonth":${JSON.stringify(stored.expenseStats.previousMonth)}`, '"previousMonth":{"income":2500,"expenses":1120,"net":1380}'],
+      ],
+    });
+    // The badge of the month's savings is given once a month: forget the one of the visit above.
+    const badgeRecords = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('savings_rate_')));
+    await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('savings_rate_')).forEach((key) => localStorage.removeItem(key)));
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -164,6 +177,16 @@ test.describe('the last known figures first', () => {
     });
     await page.goto('/dashboard', { waitUntil: 'load' });
     await expect(cashflowOf(monthName(lastMonth))).toBeVisible({ timeout: 30_000 });
+    // The chips' captions and the verdict too, on the three pages; and no line about THIS month's snapshot. Seen red with
+    // «questo mese», «da inizio anno» or the snapshot line left (2026-12-30).
+    const inLastMonth = page.locator('main').getByText(new RegExp(`^ad? ${monthName(lastMonth)}$`)).filter({ visible: true }).first();
+    const inLastYear = page.locator('main').getByText(`nel ${lastMonth.getUTCFullYear()}`, { exact: true }).filter({ visible: true }).first();
+    const ofThisMonth = page.locator('main').getByText(/mese presente|questo mese(?!\?)|da inizio anno(?!\?)/i).filter({ visible: true });
+    await expect(inLastMonth).toBeVisible();
+    await expect(inLastYear).toBeVisible();
+    await expect(ofThisMonth).toHaveCount(0);
+    // Last month's payload would give the badge to the wrong month. Seen red with it mounted (from the 5th: before, none is given).
+    expect(await badgeRecords()).toEqual([]);
     // Whether the month has its snapshot is not known yet: the button waits. Seen red with the wait taken off.
     const createSnapshot = page.getByRole('button', { name: 'Crea snapshot' }).filter({ visible: true }).first();
     await expect(createSnapshot).toBeDisabled();
@@ -174,6 +197,9 @@ test.describe('the last known figures first', () => {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('section[style*="page-verdict"]').first(), path).toContainText(`su ${monthBefore}`, { timeout: 30_000 });
       await expect(page.locator('[data-freshness]').first(), path).toContainText('Aggiornato il ');
+      await expect(inLastMonth, path).toBeVisible();
+      await expect(inLastYear, path).toBeVisible();
+      await expect(ofThisMonth, path).toHaveCount(0);
     }
     await page.goto('/dashboard', { waitUntil: 'load' });
     release();

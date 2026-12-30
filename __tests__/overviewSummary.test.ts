@@ -132,9 +132,12 @@ function verdictInput(overview: DashboardOverviewPayload, month = 10): OverviewV
 
 const ROW_IDS = Object.values(OVERVIEW_SECTION_IDS);
 
+const THIS_MONTH = { isThisMonth: true, inMonth: 'questo mese', ofMonth: 'questo mese', inYear: 'da inizio anno' };
+const LAST_MONTH = { isThisMonth: false, inMonth: 'a dicembre', ofMonth: 'dicembre', inYear: 'nel 2026' };
+
 describe('selectOverviewStrip', () => {
   const overview = makeOverview();
-  const strip = selectOverviewStrip(overview);
+  const strip = selectOverviewStrip(overview, THIS_MONTH);
 
   it('reads three cells — the month, the year, what was saved so far — and passes the strip rules', () => {
     expect(strip.map((figure) => figure.label)).toEqual(['Questo mese', 'Da inizio anno', 'Messo da parte finora']);
@@ -167,7 +170,7 @@ describe('selectOverviewStrip', () => {
       expenseStats: { ...STATS, currentMonth: { income: 4000, expenses: 4500, net: -500, expensesScheduled: 0, incomeScheduled: 0 } },
       variations: { monthly: { value: -0.004, percentage: 0 }, yearly: { value: 0, percentage: 0 } },
     });
-    const strip = selectOverviewStrip(overspent);
+    const strip = selectOverviewStrip(overspent, THIS_MONTH);
     const sentence = plain(narrativeToText(buildOverviewVerdict(verdictInput(overspent)).sentence));
     expect(cellText(strip[2])).toBe('−12%');
     expect(sentence).toContain('il −12% delle entrate');
@@ -188,51 +191,60 @@ describe('selectOverviewStrip', () => {
       });
 
     it('has no value without income so far (S1)', () => {
-      expect(selectOverviewStrip(withLived(0, 500))[2]).toMatchObject({ value: null, reason: 'nessuna entrata finora' });
+      expect(selectOverviewStrip(withLived(0, 500), THIS_MONTH)[2]).toMatchObject({ value: null, reason: 'nessuna entrata finora' });
     });
 
     it('prints a deficit beyond the floor in signed euros, the text of the sentence (S2)', () => {
       const overview = withLived(3, 500);
-      const cell = selectOverviewStrip(overview)[2];
+      const cell = selectOverviewStrip(overview, THIS_MONTH)[2];
       expect(cellText(cell)).toBe('−497 €');
       expect(plain(narrativeToText(buildOverviewVerdict(verdictInput(overview)).sentence))).toContain(cellText(cell));
     });
 
     it('keeps a true −30% as a rate (S3)', () => {
       const overview = withLived(2000, 2600);
-      const cell = selectOverviewStrip(overview)[2];
+      const cell = selectOverviewStrip(overview, THIS_MONTH)[2];
       expect(cellText(cell)).toBe('−30%');
       expect(plain(narrativeToText(buildOverviewVerdict(verdictInput(overview)).sentence))).toContain(cellText(cell));
     });
 
     it('says the deficit in words on a payload without the calendar, whose sentence has no clause', () => {
       const olderPayload = makeOverview({ expenseStats: { ...STATS, currentMonth: { income: 3, expenses: 500, net: -497, expensesScheduled: 0 } } });
-      expect(selectOverviewStrip(olderPayload)[2]).toMatchObject({ value: null, reason: 'spese oltre le entrate' });
+      expect(selectOverviewStrip(olderPayload, THIS_MONTH)[2]).toMatchObject({ value: null, reason: 'spese oltre le entrate' });
       expect(plain(narrativeToText(buildOverviewVerdict(verdictInput(olderPayload)).sentence))).not.toContain('delle entrate');
     });
   });
 
   it('says why a figure is missing, never a zero', () => {
-    const noSnapshots = selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }));
+    const noSnapshots = selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }), THIS_MONTH);
     expect(noSnapshots[0]).toMatchObject({ value: null, reason: 'nessuno snapshot prima di questo mese' });
     expect(noSnapshots[1]).toMatchObject({ value: null, reason: "nessuno snapshot da cui contare l'anno" });
 
     // No income so far (the salary still in the calendar): the lived reading exists and has no rate.
     const salaryTomorrow = selectOverviewStrip(
-      makeOverview({ expenseStats: { ...STATS, currentMonth: { income: 2456, expenses: 300, net: 2156, expensesScheduled: 0, incomeScheduled: 2456 } } }),
-    );
+      makeOverview({ expenseStats: { ...STATS, currentMonth: { income: 2456, expenses: 300, net: 2156, expensesScheduled: 0, incomeScheduled: 2456 } } }), THIS_MONTH);
     expect(salaryTomorrow[2]).toMatchObject({ value: null, reason: 'nessuna entrata finora' });
 
     // A payload without `incomeScheduled` (or without stats): the whole month, and no income in it.
     const olderPayload = selectOverviewStrip(
-      makeOverview({ expenseStats: { ...STATS, currentMonth: { income: 0, expenses: 300, net: -300, expensesScheduled: 0 } } }),
-    );
+      makeOverview({ expenseStats: { ...STATS, currentMonth: { income: 0, expenses: 300, net: -300, expensesScheduled: 0 } } }), THIS_MONTH);
     expect(olderPayload[2]).toMatchObject({ value: null, reason: 'nessuna entrata nel mese' });
-    expect(selectOverviewStrip(makeOverview({ expenseStats: null }))[2]).toMatchObject({ value: null, reason: 'nessuna entrata nel mese' });
+    expect(selectOverviewStrip(makeOverview({ expenseStats: null }), THIS_MONTH)[2]).toMatchObject({ value: null, reason: 'nessuna entrata nel mese' });
+  });
+
+  // Seen red (2026-12-30) with the label and the reason left at «questo mese».
+  it('names the month of a payload restored from last month', () => {
+    expect(selectOverviewStrip(makeOverview(), LAST_MONTH).slice(0, 2).map((cell) => cell.label)).toEqual(['A dicembre', 'Nel 2026']);
+    expect(selectResourceBar(makeOverview(), LAST_MONTH)[3].label).toBe('Nel 2026');
+    const noSnapshots = selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }), LAST_MONTH);
+    expect(noSnapshots[0].reason).toBe('nessuno snapshot prima di dicembre');
+    const asides = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, topExpenseCategories: [], topIncomeCategories: [] } }), LAST_MONTH);
+    expect(asides[OVERVIEW_SECTION_IDS.spese]).toBe('nessuna spesa a dicembre');
+    expect(asides[OVERVIEW_SECTION_IDS.entrate]).toBe('nessuna entrata a dicembre');
   });
 
   it('is empty when every figure is missing', () => {
-    expect(selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null }, expenseStats: null }))).toEqual([]);
+    expect(selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null }, expenseStats: null }), THIS_MONTH)).toEqual([]);
   });
 });
 
@@ -283,7 +295,7 @@ describe('verdictNamesMarket', () => {
 
 describe('describeOverviewAsides', () => {
   it('says in words what each closed row holds, without a figure', () => {
-    const asides = describeOverviewAsides(makeOverview());
+    const asides = describeOverviewAsides(makeOverview(), THIS_MONTH);
     expect(asides).toEqual({
       // The fixture carries no first-steps flags: an older summary, no steps to name.
       [OVERVIEW_SECTION_IDS.primiPassi]: '',
@@ -307,8 +319,7 @@ describe('describeOverviewAsides', () => {
         charts: { assetClassData: [], assetData: [], liquidityData: [] },
         topAssets: [],
         goalProgressList: [{ goalId: 'g', goalName: 'Casa', goalColor: '#000', currentValue: 100000, targetAmount: 100000, progressPercentage: 100 }],
-      }),
-    );
+      }), THIS_MONTH);
     expect(asides[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun dato questo mese');
     expect(asides[OVERVIEW_SECTION_IDS.composizione]).toBe('nessun asset');
     expect(asides[OVERVIEW_SECTION_IDS.obiettivo]).toBe('raggiunto');
@@ -316,9 +327,9 @@ describe('describeOverviewAsides', () => {
     expect(asides[OVERVIEW_SECTION_IDS.entrate]).toBe('nessuna entrata questo mese');
     expect(asides[OVERVIEW_SECTION_IDS.asset]).toBe('nessun asset in portafoglio');
     // Stats present but a month with no rows of one kind.
-    const noIncome = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, topIncomeCategories: [] } }));
+    const noIncome = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, topIncomeCategories: [] } }), THIS_MONTH);
     expect(noIncome[OVERVIEW_SECTION_IDS.entrate]).toBe('nessuna entrata questo mese');
-    const below = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, currentMonth: { ...STATS.currentMonth, income: -510 }, topIncomeCategories: [] } }));
+    const below = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, currentMonth: { ...STATS.currentMonth, income: -510 }, topIncomeCategories: [] } }), THIS_MONTH);
     expect(below[OVERVIEW_SECTION_IDS.entrate]).toBe('sotto zero questo mese');
   });
 });
@@ -391,7 +402,7 @@ describe('describeOverviewClosedAnswers (the landscape index)', () => {
 
   it('never repeats a figure the strip prints (The Lifted-Figure Rule)', () => {
     const o = overview();
-    const stripTexts = selectOverviewStrip(o).filter((cell) => cell.value !== null).map(cellText);
+    const stripTexts = selectOverviewStrip(o, THIS_MONTH).filter((cell) => cell.value !== null).map(cellText);
     for (const answer of Object.values(describeOverviewClosedAnswers(o, CALENDAR))) {
       const figure = answer?.find((segment) => segment.mono);
       if (figure) expect(stripTexts).not.toContain(plain(figure.text));
@@ -472,7 +483,7 @@ describe('describeOverviewClosedAnswers (the landscape index)', () => {
 /** The resource bar of a costume theme (2026-11-22): each cell is the text a tile prints for the same quantity. */
 describe('selectResourceBar', () => {
   const bar = (overrides: Partial<DashboardOverviewPayload> = {}, metrics: Partial<DashboardOverviewPayload['metrics']> = {}) =>
-    selectResourceBar(makeOverview({ metrics: { ...makeOverview().metrics, totalValue: 250000, cashNetWorth: 25000, ...metrics }, ...overrides }));
+    selectResourceBar(makeOverview({ metrics: { ...makeOverview().metrics, totalValue: 250000, cashNetWorth: 25000, ...metrics }, ...overrides }), THIS_MONTH);
   const savings = (net: number): DashboardOverviewExpenseStats => ({ ...STATS, currentMonth: { ...STATS.currentMonth, net } });
   const yearly = (percentage: number) => ({ monthly: { value: 3000, percentage: 1.6 }, yearly: { value: 15000, percentage } });
   const cells = (figures: ReturnType<typeof selectResourceBar>) => figures.map((figure) => cellText(figure as StripFigure));
@@ -513,11 +524,11 @@ describe('selectResourceBar', () => {
     const figures = bar({ expenseStats: null, variations: { monthly: null, yearly: null } });
     expect(figures[2]).toMatchObject({ value: null, reason: 'nessun movimento nel mese' });
     expect(figures[3]).toMatchObject({ value: null, reason: "nessuno snapshot da cui contare l'anno" });
-    expect(figures[3].reason).toBe(selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }))[1].reason);
+    expect(figures[3].reason).toBe(selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }), THIS_MONTH)[1].reason);
   });
 
   it('is absent with no asset, and with a total at or below zero (Sintesi prints no rows there)', () => {
-    expect(selectResourceBar(makeOverview({ flags: { ...makeOverview().flags, assetCount: 0 } }))).toEqual([]);
+    expect(selectResourceBar(makeOverview({ flags: { ...makeOverview().flags, assetCount: 0 } }), THIS_MONTH)).toEqual([]);
     expect(bar({}, { totalValue: -5000 })).toEqual([]);
     expect(bar({}, { totalValue: 0 })).toEqual([]);
   });
@@ -531,16 +542,16 @@ describe('the Cashflow row of an account with no row ever written', () => {
 
   it('says «nessun movimento registrato» and answers nothing when the probe says no row exists', () => {
     const overview = makeOverview();
-    expect(describeOverviewAsides(overview, false)[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun movimento registrato');
+    expect(describeOverviewAsides(overview, THIS_MONTH, false)[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun movimento registrato');
     expect(describeOverviewClosedAnswers(overview, CALENDAR, false)[OVERVIEW_SECTION_IDS.cashflow]).toBeNull();
   });
 
   it("keeps today's words and answer when the flag is absent or true", () => {
     const overview = makeOverview();
-    expect(describeOverviewAsides(overview)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
-    expect(describeOverviewAsides(overview, true)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
+    expect(describeOverviewAsides(overview, THIS_MONTH)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
+    expect(describeOverviewAsides(overview, THIS_MONTH, true)[OVERVIEW_SECTION_IDS.cashflow]).toBe('entrate, spese e fine mese');
     expect(describeOverviewClosedAnswers(overview, CALENDAR)[OVERVIEW_SECTION_IDS.cashflow]).not.toBeNull();
-    expect(describeOverviewAsides(makeOverview({ expenseStats: null }))[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun dato questo mese');
+    expect(describeOverviewAsides(makeOverview({ expenseStats: null }), THIS_MONTH)[OVERVIEW_SECTION_IDS.cashflow]).toBe('nessun dato questo mese');
   });
 });
 
@@ -561,12 +572,12 @@ describe('the «Primi passi» row', () => {
     });
 
   it('carries the next step as its aside, from the flags', () => {
-    expect(describeOverviewAsides(withSteps())[OVERVIEW_SECTION_IDS.primiPassi]).toBe('Prossimo: la prima voce');
-    expect(describeOverviewAsides(withSteps({ instrumentHeldCount: 0 }))[OVERVIEW_SECTION_IDS.primiPassi]).toBe('Prossimo: il primo acquisto');
+    expect(describeOverviewAsides(withSteps(), THIS_MONTH)[OVERVIEW_SECTION_IDS.primiPassi]).toBe('Prossimo: la prima voce');
+    expect(describeOverviewAsides(withSteps({ instrumentHeldCount: 0 }), THIS_MONTH)[OVERVIEW_SECTION_IDS.primiPassi]).toBe('Prossimo: il primo acquisto');
   });
 
   it('says nothing on a payload without the flags (an older summary, a restored copy)', () => {
-    expect(describeOverviewAsides(makeOverview())[OVERVIEW_SECTION_IDS.primiPassi]).toBe('');
+    expect(describeOverviewAsides(makeOverview(), THIS_MONTH)[OVERVIEW_SECTION_IDS.primiPassi]).toBe('');
   });
 
   it('answers nothing in the landscape index: the aside is the answer', () => {

@@ -100,6 +100,8 @@ export function composeOverviewHeader(now: Date, displayName: string | null | un
 export interface OverviewFirstScreen {
   header: { title: string; date: string };
   today: { month: number; year: number; dayOfMonth: number; daysInMonth: number };
+  /** `overviewMonthWords(overview.freshness.updatedAt, now)`: the strip, the chips, the asides and the badge read it. */
+  monthWords: OverviewMonthWords;
   verdictInput: OverviewVerdictInput;
   verdict: ReturnType<typeof buildOverviewVerdict>;
   strip: ReturnType<typeof selectOverviewStrip>;
@@ -108,7 +110,7 @@ export interface OverviewFirstScreen {
 }
 
 export function composeOverviewFirstScreen(overview: DashboardOverviewPayload, now: Date, displayName: string | null | undefined): OverviewFirstScreen;
-/* `today` (`overviewDay(overview.freshness.updatedAt, now)`), `savingsRate` (250), `verdictInput` (296–313), `verdict` (314), `strip`
+/* `today` (`overviewDay(overview.freshness.updatedAt, now)`), `monthWords`, `savingsRate` (250), `verdictInput` (296–313), `verdict` (314), `strip`
    (447): the blocks as the page holds them when this session opens, with one change — `verdictInput` reads
    `nothingRecorded: resolvePrimiPassi(overview.flags)?.nothingRecorded ?? false` (the pure function, not the
    page's hook); `noStepDone` is `resolvePrimiPassi(overview.flags)?.steps.every((step) => step.state !== 'done')
@@ -117,9 +119,9 @@ export function composeOverviewFirstScreen(overview: DashboardOverviewPayload, n
 
 The page reads its clock once — `const [openedAt] = useState(() => new Date(props.openedAt ?? Date.now()))`,
 where the prop is the seed's `renderedAt` when the page follows the stage: stage and page compose on the same
-instant, so a midnight or a month's end between the two cannot change the title — and takes `header`, `today`,
+instant, so a midnight or a month's end between the two cannot change the title — and takes `header`, `today`, `monthWords`,
 `verdictInput`, `verdict`, `strip` from one memo over this function (`header` from
-`composeOverviewHeader` and `today` from `overviewDay(undefined, now)` while there is no payload; `snapshotOverwrite` stays on the clock's
+`composeOverviewHeader` and `today` from `overviewDay(undefined, now)`, `monthWords` from `overviewMonthWords(undefined, now)` while there is no payload; `snapshotOverwrite` stays on the clock's
 month, `getItalyMonthYear()`, not on `today`). The verdict the page renders is still the composed one
 (`composeClosedVerdict(verdict, strip)`, and the builder's own with `verdictInput.nothingRecorded`: an empty state's
 instruction stays whole); the stage passes no `restCollapse`, so the two read the same.
@@ -246,7 +248,7 @@ export function PanoramicaSeedStage({ seed }: { seed: PanoramicaSeed }) {
           // The snapshot button's box without a control: the header row is as tall as the page's.
           actions={<span aria-hidden="true" className="block h-11 desktop:h-9" />}
         />
-        <ResourceBar figures={selectResourceBar(seed.overview)} />
+        <ResourceBar figures={selectResourceBar(seed.overview, first.monthWords)} />
         <div className={STAGE_WRAPPER_CLASS}>
           <div className={STAGE_CLASS}>
             <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>

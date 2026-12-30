@@ -52,7 +52,7 @@ import { buildEmptyChatSuggestions, describeRoute, EMPTY_CHAT_QUESTION } from '@
 import { getActivePeriodLabel } from '@/lib/utils/assistantPeriodOptions';
 import { conversationScrollSignal } from '@/lib/utils/assistantStreamBuffer';
 import { getItalyDateIso, getItalyMonthYear } from '@/lib/utils/dateHelpers';
-import { overviewDay } from '@/lib/utils/overviewDay';
+import { overviewDay, overviewMonthWords } from '@/lib/utils/overviewDay';
 import { budgetReviewYear } from '@/lib/utils/budgetReviewWindow';
 import {
   BUDGET_REVIEW_PARAM,
@@ -439,7 +439,10 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
     if (isRegister) return buildRegisterVerdict(registerSummary);
     if (isNoContext) {
       if (overviewData === undefined && !overviewError) return null;
-      return buildNoContextVerdict(overviewData && !overviewError ? toNoContextVerdictInput(overviewData, overviewDay(overviewData.freshness.updatedAt, new Date()).month) : null);
+      if (!overviewData || overviewError) return buildNoContextVerdict(null);
+      const { updatedAt } = overviewData.freshness;
+      const now = new Date();
+      return buildNoContextVerdict(toNoContextVerdictInput(overviewData, overviewDay(updatedAt, now).month, overviewMonthWords(updatedAt, now).inYear));
     }
     return contextBundle ? buildAssistantPeriodVerdict(contextBundle, today) : null;
   }, [isRegister, registerSummary, isNoContext, overviewData, overviewError, contextBundle, today]);
@@ -484,8 +487,7 @@ function AssistantForAccount({ assistantConfigured, ignoreLinkedThread }: Assist
 
   // The four suggestions of an empty chat, from what the account holds; four skeletons while it loads.
   // Its first category is «questo mese» only while the payload is of this month.
-  const overviewMonth = overviewDay(overviewData?.freshness.updatedAt, new Date());
-  const isOverviewOfThisMonth = overviewMonth.month === today.month && overviewMonth.year === today.year;
+  const isOverviewOfThisMonth = overviewMonthWords(overviewData?.freshness.updatedAt, new Date()).isThisMonth;
   const suggestions = buildEmptyChatSuggestions({ overview: overviewError ? null : overviewData, today, registerFirst, isOverviewOfThisMonth });
   const promptRows: PromptRow[] | null =
     overviewData === undefined && !overviewError
