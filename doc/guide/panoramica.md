@@ -446,7 +446,8 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   - `e2e/overview.seeded.spec.ts` holds the prefetched click and the one that waits; the rest was tried by hand.
 - **A revoked session is still read at a render** until its cookie goes (on purpose, doc/guide/server.md § Per-page blind spots): in a browser that opens
   the app the status check removes it at once.
-- **The document needs the server**: it was a file, it is a function now. A cold one delays the figures, not the shell.
+- **The document needs the server**: it was a file, it is a function now. A cold one delays the figures, not the shell: 2,2 s after sixteen idle minutes against
+  0,15 warm (production, 2026-12-30; kept by the owner).
 - **When Auth answers before the server** (a cold function, a fast connection) a document does what a click does: no stage, the page from the
   browser's copy with its own request, then the server's figures in it. The «no request» holds in the other order.
 - **After a save the first arrival can compute the summary twice**: the page's request and the server's render find it stale together. The
