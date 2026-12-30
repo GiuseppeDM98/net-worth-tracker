@@ -128,7 +128,7 @@ Panoramica (doc/esperienza/).
 
 - **The session cookie** (2026-12-30):
   - **The emulators do not check its signature nor the service account's permissions**: only a deploy shows
-    that Google signs it. A mint refused for a missing permission answers the same 401 as an expired token: the cause is in the
+    that Google signs it (seen in production on 2026-12-30, on the demo account). A mint refused for a missing permission answers the same 401 as an expired token: the cause is in the
     function's log, `[session] mint refused`. **They always run the revocation lookup** (`checkRevoked || isEmulator` in firebase-admin): in
     production a page (`readServerSession` with no option, on purpose: no round trip at a render) and `requireFirebaseAuth` do not, so a
     disabled user is refused here and still read there until the cookie or the token expires, or the status `GET` removes the cookie.
