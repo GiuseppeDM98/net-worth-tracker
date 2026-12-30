@@ -2,6 +2,7 @@
 
 import { Brain, MessagesSquare, MoreHorizontal, Plus, Settings2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import type { PageFreshness } from '@/lib/hooks/useFreshness';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
@@ -14,6 +15,7 @@ interface AssistantHeaderProps {
   activeMemoryCount: number;
   /** «6 conversazioni · 3 obiettivi e 3 fatti in memoria» — from `describeAssistantHeader`. */
   description: string;
+  freshness?: PageFreshness;
   onNewThread: () => void;
   onOpenThreads: () => void;
   onOpenMemory: () => void;
@@ -42,6 +44,7 @@ export function AssistantHeader({
   hasMoreThreads = false,
   activeMemoryCount,
   description,
+  freshness,
   onNewThread,
   onOpenThreads,
   onOpenMemory,
@@ -60,6 +63,7 @@ export function AssistantHeader({
       label="Assistente AI"
       title="Una frase, una risposta"
       description={description}
+      freshness={freshness}
       actions={
         <>
           <DropdownMenu>

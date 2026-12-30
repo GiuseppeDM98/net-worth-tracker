@@ -1,6 +1,6 @@
 /**
  * The plan path's host (components/allocation/piano/PianoClient.tsx): the states before the wizard, the
- * first that applies — plans restored but not fetched after mount (the skeleton), the demo, no targets, an
+ * first that applies — plans or model restored but not fetched after mount (the skeleton), the demo, no targets, an
  * active plan with every instalment closed (the sentence of «nothing to revise»); an ACTIVE plan with an intact
  * instalment opens the wizard in a revision (2026-11-21). The hooks are mocked; the wizard is a marker.
  */
@@ -13,6 +13,8 @@ const { state } = vi.hoisted(() => ({
     settings: { targets: { equity: { targetPercentage: 100 } } } as Record<string, unknown> | null,
     plans: [] as unknown[],
     plansFresh: true,
+    modelFresh: true,
+    model: {} as Record<string, unknown>,
   },
 }));
 
@@ -30,7 +32,7 @@ vi.mock('@/lib/hooks/useAccumulationPlans', () => ({
   useAccumulationPlans: () => ({ ...query(state.plans), isFetchedAfterMount: state.plansFresh }),
   selectOpenPlan: (plans: Array<{ status: string }> | undefined) => plans?.find((plan) => plan.status === 'draft' || plan.status === 'active'),
 }));
-vi.mock('@/lib/hooks/useModelPortfolio', () => ({ useModelPortfolio: () => query(null) }));
+vi.mock('@/lib/hooks/useModelPortfolio', () => ({ useModelPortfolio: () => ({ ...query(null), isFetchedAfterMount: state.modelFresh, ...state.model }) }));
 vi.mock('@/lib/hooks/useAllocationAdvice', () => ({ useAllocationAdvice: () => query(undefined) }));
 vi.mock('@/lib/hooks/useAssetTransactions', () => ({ useAssetLedgerMeta: () => query(undefined), useAssetTransactions: () => query(undefined) }));
 vi.mock('@/lib/services/assetService', () => ({ calculateAssetValue: (a: { quantity: number; currentPrice: number }) => a.quantity * a.currentPrice }));
@@ -44,6 +46,7 @@ vi.mock('@/components/allocation/piano/PianoWizard', () => ({
 }));
 
 import { PianoClient } from '@/components/allocation/piano/PianoClient';
+import { clearUnanswered, markUnanswered } from '@/lib/query/unansweredRereads';
 import { ACCUMULO_PLAN_NOTHING_TO_REVISE } from '@/lib/utils/accumuloCopy';
 
 function activePlan(lineStatus: 'pending' | 'executed', revisions: unknown[] = []) {
@@ -58,6 +61,8 @@ beforeEach(() => {
   state.settings = { targets: { equity: { targetPercentage: 100 } } };
   state.plans = [];
   state.plansFresh = true;
+  state.modelFresh = true;
+  state.model = {};
 });
 
 describe('PianoClient (mutation: keep the «Hai già un piano» screen for an active plan with an intact instalment)', () => {
@@ -69,6 +74,41 @@ describe('PianoClient (mutation: keep the «Hai già un piano» screen for an ac
   it('plans restored but not fetched after mount: the skeleton, no wizard', () => {
     state.plansFresh = false;
     render(<PianoClient />);
+    expect(screen.queryByText('WIZARD')).toBeNull();
+  });
+
+  // Mutation that turns it red: `plansFresh` alone tested before the wizard (2026-12-30).
+  it('the model restored but not fetched after mount: the skeleton, no wizard', () => {
+    state.modelFresh = false;
+    render(<PianoClient />);
+    expect(screen.queryByText('WIZARD')).toBeNull();
+  });
+
+  // The read was Accumulo's, in flight when the link was pressed: nobody answered, and it hands back the copy it held as a
+  // success. Mutation that turns it red: the mark not looked at (2026-12-30).
+  it('a model from before the path opened, handed over by another page’s read: a failed read, then the wait of «Riprova»', () => {
+    const model = { weights: [] };
+    markUnanswered(model, Date.now() - 60_000);
+    state.model = { data: model };
+    const view = render(<PianoClient />);
+    expect(screen.queryByText('WIZARD')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Riprova' })).toBeTruthy();
+
+    state.model = { data: model, isFetching: true };
+    view.rerender(<PianoClient />);
+    expect(screen.queryByRole('button', { name: 'Riprova' })).toBeNull();
+
+    clearUnanswered(model);
+    state.model = { data: model };
+    view.rerender(<PianoClient />);
+    expect(screen.getByText('WIZARD')).toBeTruthy();
+  });
+
+  // Mutation that turns it red: `isRetryingModel` without `isError`.
+  it('a failed model being read again: the wait, not the notice', () => {
+    state.model = { isError: true, isFetching: true };
+    render(<PianoClient />);
+    expect(screen.queryByRole('button', { name: 'Riprova' })).toBeNull();
     expect(screen.queryByText('WIZARD')).toBeNull();
   });
 

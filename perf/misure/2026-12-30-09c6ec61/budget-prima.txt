@@ -1,0 +1,43 @@
+
+> net-worth-tracker@0.1.0 perf:budget
+> tsx scripts/perfBudget.mts --dist=.next-perf
+
+[perf:budget] build .next-perf (BUILD_ID of 30/12/2026, 09:57:52)
+
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 23 | 1170.7 | 371.9 | - | 379 | ok
+/ | 21 | 1121.6 | 359.9 | 0 | 366 | ok
+/dashboard | 33 | 1438.4 | 467.2 | 265 | 476 | ok
+/dashboard/allocation | 32 | 1982.8 | 625.2 | 265 | 626 | ok
+/dashboard/allocation/piano | 36 | 2180.1 | 683.8 | 265 | 688 | ok
+/dashboard/analisi | 35 | 2111.6 | 665.2 | 265 | 669 | ok
+/dashboard/assets | 37 | 2082.2 | 661.8 | 265 | 674 | ok
+/dashboard/assets/compravendita | 31 | 1949.8 | 608.5 | 265 | 609 | ok
+/dashboard/assistant | 39 | 2378.9 | 748.8 | 265 | 758 | ok
+/dashboard/cashflow | 38 | 2269.5 | 718.5 | 265 | 731 | ok
+/dashboard/fire-simulations | 33 | 2009.2 | 634.4 | 265 | 648 | ok
+/dashboard/hall-of-fame | 31 | 1912.2 | 599.8 | 265 | 614 | ok
+/dashboard/history | 33 | 2045.8 | 645.8 | 265 | 660 | ok
+/dashboard/pension | 33 | 1955.5 | 615.6 | 265 | 621 | ok
+/dashboard/performance | 35 | 2117.9 | 668.5 | 265 | 672 | ok
+/dashboard/primi-passi | 29 | 1836 | 572.3 | 265 | 576 | ok
+/dashboard/settings | 31 | 1928.6 | 602.9 | 265 | 615 | ok
+/login | 15 | 850.4 | 266.5 | 328 | 272 | ok
+/register | 14 | 853.6 | 267 | 397 | 273 | ok
+
+I 10 chunk iniziali più grandi (gz KB · raw KB · route):
+  3p32hvu7-jetm.js · 160.7 · 543.1 · 14 route
+  2705xwnn2e-cz.js · 70.1 · 224 · tutte
+  2_h2gnaxaqky0.js · 44.2 · 130 · /dashboard/performance
+  1f22mxmtkqbgl.js · 43.4 · 156.7 · tutte
+  0ysjlc1p44wla.js · 41.2 · 137.6 · /dashboard/assistant
+  19ulc3z0fs38l.js · 41.2 · 123.2 · 16 route
+  2wlm_5bfsvke2.js · 41 · 118.2 · /dashboard/allocation
+  06gnx5psnegqx.js · 40.5 · 116.6 · /dashboard/cashflow
+  175aj0g8u4uya.js · 40.1 · 117.4 · /dashboard/analisi
+  0cz1d0mv5g_q7.js · 38.7 · 110 · tutte
+
+Copie delle librerie (chunk che le contengono, iniziali e pigri · massimo):
+  recharts · 1 · 1
+
+[perf:budget] verde: 19 voci sotto il tetto.

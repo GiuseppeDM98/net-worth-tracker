@@ -11,7 +11,8 @@
  * (`ModelEditDialog`), «Usa i pesi del piano» and «Aggiungi strumento da valutare» (`AssetDialog` in
  * the empty mode) — and, from the calculation, «Crea un PAC con questi pesi»: the seed is written as the guided
  * path's browser draft and the page goes to `/dashboard/allocation/piano` (2026-11-20; no weight in the URL). No
- * calculation and no network call before the reader asks.
+ * calculation and no network call before the reader asks. While the model on screen is a restored copy being reread
+ * every action waits (`useRowActionsHeld`): each one starts from the weights shown, or from there being none.
  */
 import type { ModelBasis } from '@/lib/utils/modelPortfolio';
 import { runGuarded } from '@/lib/utils/runGuarded';
@@ -63,6 +64,7 @@ import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { useSaveModelPortfolio } from '@/lib/hooks/useModelPortfolio';
 import { Tile, TILE_SUB_EYEBROW_CLASS, type TileCollapse } from '@/components/ui/tile';
 import { Button } from '@/components/ui/button';
+import { useRowActionsHeld } from '@/components/ui/row-actions-hold';
 import { AssetDialog } from '@/components/assets/AssetDialog';
 import { IdealCompositionDialog } from '@/components/allocation/IdealCompositionDialog';
 import { ModelEditDialog } from '@/components/allocation/ModelEditDialog';
@@ -121,6 +123,7 @@ export function PortafoglioModelloTile({
   onAssetsChanged,
 }: PortafoglioModelloTileProps) {
   const isDemo = useDemoMode();
+  const held = useRowActionsHeld();
   const saveModel = useSaveModelPortfolio(ownerId);
   const [view, setView] = useState<View>('closed');
   const router = useRouter();
@@ -296,18 +299,18 @@ export function PortafoglioModelloTile({
         {!model && !readFailed && <p className="mt-1 text-[11px] text-muted-foreground">{MODEL_ADD_CANDIDATE_NEEDS_MODEL}</p>}
 
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3.5">
-          <Button className={TILE_ACTION_CLASS} onClick={() => setView('composition')} disabled={!targets || !objectivesOn}>
+          <Button className={TILE_ACTION_CLASS} onClick={() => setView('composition')} disabled={!targets || !objectivesOn || readFailed || held}>
             {MODEL_ACTION_RECALCULATE}
           </Button>
           {canUsePlan && (
-            <Button className={TILE_ACTION_CLASS} onClick={() => void handleUsePlan()} disabled={isDemo || saveModel.isPending}>
+            <Button className={TILE_ACTION_CLASS} onClick={() => void handleUsePlan()} disabled={isDemo || saveModel.isPending || held}>
               {MODEL_ACTION_USE_PLAN}
             </Button>
           )}
-          <Button variant="outline" className={TILE_ACTION_CLASS} onClick={() => setView('edit')} disabled={isDemo || readFailed}>
+          <Button variant="outline" className={TILE_ACTION_CLASS} onClick={() => setView('edit')} disabled={isDemo || readFailed || held}>
             {MODEL_ACTION_EDIT}
           </Button>
-          <Button variant="outline" className={TILE_ACTION_CLASS} onClick={() => setView('candidate')} disabled={isDemo || !model}>
+          <Button variant="outline" className={TILE_ACTION_CLASS} onClick={() => setView('candidate')} disabled={isDemo || !model || held}>
             {MODEL_ACTION_ADD_CANDIDATE}
           </Button>
         </div>

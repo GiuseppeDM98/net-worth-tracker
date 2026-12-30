@@ -164,7 +164,7 @@ weight, month by month, proposes the purchases and never writes a transaction on
   modules so the page imports none of the path, and even those arrive on demand (2026-11-17, doc/guide/velocita.md
   § Registro): `useAccumulationPlans` imports `accumulationPlanRead` (and `accumulationPlanDoc`) inside its query,
   `usePacMonth` imports `accumuloMonth` (and `planMonths`) once a plan is active, `selectOpenPlan` lives alone in
-  `openAccumulationPlan.ts`; the plans' key is persisted (`PERSISTED_QUERY_PREFIXES`).
+  `openAccumulationPlan.ts`; the plans' key is persisted (`PERSISTED_QUERY_PREFIXES`), the model's too since 2026-12-30: reopened, the tab draws with no read; the model's actions wait for its reread (`accumuloTab.test.tsx`, `e2e/accumulo.persisted.spec.ts`).
 - **The page's money is in euros of the month**: the installment is ONE figure («Rata di ottobre»); the average is
   named only in the path's summary (`describeStep3Summary`; its amounts mono, never its words, 2026-11-20).
 
@@ -194,7 +194,9 @@ screen (`PathCard`, DESIGN.md → The Path-Scene Rule), the same shape as Compra
   `set-state-in-effect`). The open plan decides (`restorePlanPathDraft`): with a draft in Accumulo the browser draft counts only if it
   carries that draft's id, else the server draft at the first screen. «Ricomincia» (armed) → the initial draft; a seed
   is lost. The host mounts the wizard only on plans fetched AFTER mount (`refetchOnMount: 'always'`: a link from
-  Accumulo finds the list fresh in the cache and would never refetch — found by the browser spec).
+  Accumulo finds the list fresh in the cache and would never refetch — found by the browser spec) and on a model read since the
+  path opened (`useModelPortfolio(ownerId, { readSince })`, 2026-12-30): a model from before is refused, the SDK's own copy and the one Accumulo's REREAD in flight hands
+  over included (`unansweredSince`; a FIRST read of Accumulo still in flight, reached with Back or Forward, is not marked), and with the server silent the path says the read failed, with «Riprova», instead of starting from last week's weights.
 - **«Conferma»** creates the plan ACTIVE through `createAndActivatePlan` (and the model when the box is on). It first
   reads the Italian month again: another month writes nothing and says «Nel frattempo è cambiato il mese…»; then it reads
   the assets again (`getAllAssets`) and the gate runs on THAT list — an account deleted in another tab is
@@ -300,13 +302,13 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
   header `e2e/paths.back.{mobile,tablet}.spec.ts`, `accumulationPlanUtils`, `accumulationPlanMatching`,
   `accumulationPlanSchema`, `accumulationPlanDoc`, `accumulationPlanService`, `accumulationPlanRevision`,
   `accumulationPlanReviewFlow`, `accumulationClassTrajectory`, `accumulationNarrative`, `accumulationCalendarNarrative`, `accumulationReactivate`,
-  `accumuloMonth`, `accumuloSummary`, `accumuloTileSentences`, `bondLot`, `zeroQuantityChip`, `allocazioneNarrative`,
+  `accumuloMonth`, `accumuloTab` (dom), `accumuloSummary`, `accumuloTileSentences`, `bondLot`, `zeroQuantityChip`, `allocazioneNarrative`,
   `allocazioneSummary`, `mirrorCollections`, `persistCache`, `allocationAdviceHandoff`, `allocationAdviceDocument`, `advicePlan`, `advicePlanService`,
   `advicePlanNarrative`, `effectiveTargets`, `priceUpdater`, `yahooFinanceService`, `modelPortfolioGroups`, `narrativeTextNesting`, `planPath`, `pathDraftStorage` · **dom** `accumuloVuotoTile`, `pianoScreens`, `pianoWizard`, `pianoClient`, `pathCard`, `portafoglioModelloTile`,
   `assetDialogCreateEmpty`, `strumentiTile`, `consulenteBook`, `consulentePlanTick`, `useAdviceQuotes`,
   `questoMeseTile`, `accumulationCalendarDialog`, `choiceList` · **AI context** `assistantPortfolioContext`,
   `assistantPromptBundle`, `allocationAdviceApply`, `allocationAdvicePrompts`, `allocationAdvicePlanRead`, `allocationAdviceRun` · **Browser** `e2e/accumulo.spec.ts`,
-  `e2e/accumulo.{mobile,tablet,piano,piano.mobile}.spec.ts`,
+  `e2e/accumulo.{mobile,tablet,piano,piano.mobile,persisted}.spec.ts`,
   `e2e/allocation.spec.ts` (the tab, the Piano's note), `e2e/bundle.lazy.mobile.spec.ts` (the lazy landing),
   `e2e/allocation.consulente.plan.spec.ts` (the plan the Consulente's click creates).
 

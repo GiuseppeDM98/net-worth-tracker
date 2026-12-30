@@ -10,8 +10,8 @@
  * over the newer ones; FIRE › Obiettivi rewrites its WHOLE document from the list in memory; a
  * pointer on the row can name a document that is gone (the fee of a transfer, 2026-11-26); a write
  * that carries a version is refused (Movimenti, 2026-11-24). So the controls that write from a row
- * are held exactly while the page header says «Aggiornato alle…, sto rileggendo…»: the same
- * reading, `resolveFreshness` (lib/utils/freshness.ts), never `isFetching` alone — a refetch of a
+ * are held on the reading the page header takes for «Aggiornato alle…, sto rileggendo…» (of the area's own
+ * queries: on Allocazione the header does not name the tab's): `resolveFreshness` (lib/utils/freshness.ts), never `isFetching` alone — a refetch of a
  * list read in THIS load (the invalidation after a save) holds nothing.
  *
  * The area that owns the queries mounts `RowActionsHold`; a control anywhere below it — a row, a

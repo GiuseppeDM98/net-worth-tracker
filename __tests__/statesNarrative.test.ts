@@ -127,6 +127,10 @@ describe('describeFreshness', () => {
     expect(describeFreshness({ updatedAt: new Date('2026-09-27T16:42:00.000Z'), now })).toBe(
       'Aggiornato il 27 settembre alle 18:42, sto rileggendo…',
     );
+    // Six days: the oldest copy but one that a return can open on (the persisted cache lives seven).
+    expect(describeFreshness({ updatedAt: new Date('2026-09-23T16:42:00.000Z'), now })).toBe(
+      'Aggiornato il 23 settembre alle 18:42, sto rileggendo…',
+    );
   });
 
   it('should find yesterday across a month edge and a DST edge', () => {

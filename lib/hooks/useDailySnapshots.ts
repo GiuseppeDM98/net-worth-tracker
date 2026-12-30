@@ -5,8 +5,8 @@
  *
  * One query per month touched, never one for the window: a month read after it closed is final
  * (`isDailyMonthFinal`) and never goes stale, so a long window — Rendimenti follows the chosen
- * period, whatever its length — reads its closed months once and keeps them on the device (the
- * prefix is persisted, lib/constants/persistCache.ts). The month in course, and a past month whose
+ * period, whatever its length — reads its closed months once per load. The prefix is persisted
+ * (lib/constants/persistCache.ts): the next load draws them at once and rereads them, as it does all it restores. The month in course, and a past month whose
  * copy was taken while it was still open, take the global five minutes. A restored copy keeps its
  * `dataUpdatedAt`, which is what the finality reads.
  *

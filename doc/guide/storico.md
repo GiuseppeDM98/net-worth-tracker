@@ -76,8 +76,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **The readers**: `useDailySnapshots(ownerId, days)` — the last `days` Italian days, ascending, ONE query per month
   (`['daily-snapshots', uid, 'YYYY-MM']`), `ownerId` the only gate; a month fetched after it closed is final
   (`staleTime: Infinity`, `isDailyMonthFinal`), the month in course and a copy taken while its month was open take the
-  global five minutes. The prefix is persisted (doc/guide/cache-persistita.md), so «read once» means once a day per
-  device at most. «Crea snapshot» invalidates `['daily-snapshots', uid]`. On the server `readDailyPoints(db, uid, from,
+  global five minutes. The prefix is persisted (doc/guide/cache-persistita.md), but what a load restores it rereads: «final» saves the
+  second read inside one load, not the one of the next. «Crea snapshot» invalidates `['daily-snapshots', uid]`. On the server `readDailyPoints(db, uid, from,
   to)`. Read by the hero's «3M» (panoramica.md), Andamento (patrimonio-andamento.md), Rendimenti's
   «Sui giorni» (rendimenti.md), the Assistente and the Consulente (assistente-strumenti.md). The archive started the day it
   shipped, with no reconstruction of the past (owner, 2026-11-23).

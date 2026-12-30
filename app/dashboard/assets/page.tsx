@@ -65,6 +65,7 @@ import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { authenticatedFetch } from '@/lib/utils/authFetch';
 import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { overviewDay } from '@/lib/utils/overviewDay';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
 import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
@@ -462,7 +463,8 @@ export default function AssetsPage() {
   const verdict = useMemo(() => {
     if (!overview) return null;
     return buildPatrimonioVerdict({
-      month: today.month,
+      // The month of the overview's figures: last month's, while a restored payload is reread.
+      month: overviewDay(overview.freshness.updatedAt, new Date()).month,
       totalValue,
       monthlyVariation: overview.variations.monthly,
       // Its sentence opens «Il perché» on a phone, where the year's chip is lifted (at every width since 2026-10-14).
@@ -477,7 +479,7 @@ export default function AssetsPage() {
       sales: overview.monthSales ?? null,
       savings: resolveLivedCashflow(overview.expenseStats)?.savings ?? null,
     });
-  }, [overview, today.month, totalValue, heldInstruments.length, cashAccounts.length, heldLoans.length]);
+  }, [overview, totalValue, heldInstruments.length, cashAccounts.length, heldLoans.length]);
 
   // The overview failed (or has not arrived): the management tiles still work on the live assets,
   // the verdict and the payload-fed tiles are replaced by one notice.

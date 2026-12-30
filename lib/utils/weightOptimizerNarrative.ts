@@ -318,7 +318,7 @@ export const MODEL_TILE_EYEBROW = 'Portafoglio modello';
 export const MODEL_TILE_EMPTY_READING =
   'Nessun portafoglio modello: calcola i pesi con l’ottimizzatore o scrivili a mano, e un piano parte da lì.';
 export const MODEL_TILE_READ_FAILURE_READING =
-  'Non riesco a leggere il portafoglio modello. Se è la prima volta, la regola Firestore della nuova collezione potrebbe non essere ancora pubblicata.';
+  'Il portafoglio modello non è stato letto: finché non lo è, da qui non si cambia.';
 export const MODEL_ACTION_RECALCULATE = 'Ricalcola';
 export const MODEL_ACTION_EDIT = 'Modifica a mano';
 export const MODEL_ACTION_ADD_CANDIDATE = 'Aggiungi strumento da valutare';

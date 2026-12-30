@@ -29,7 +29,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   page's freshness reading covers that key). While a window is read for the first time — or its read failed — the
   two pickers stay MOUNTED, the same elements with their focus, and only the verdict and the tiles give way (a
   `VerdictSkeleton` and the grid's skeleton, or the notice): the tab has two returns that share `periodRows` and
-  `dialogs` at the same positions. A period already opened in the last 24 hours paints from the cache. The pickers'
+  `dialogs` at the same positions. A period already opened in the last seven days paints from the cache. The pickers'
   years come from the collection's bounds (`availableYears`, `listExpenseYears`), not from the rows on screen.
   Pinned by `__tests__/expenseWindows.test.ts` (every reader on the window and on the whole list, nine periods,
   three «today»s) and by `e2e/cashflow.tracciamento.spec.ts` › «a row dated next year shows when the period moves

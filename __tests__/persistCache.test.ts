@@ -44,9 +44,11 @@ describe('isPersistableQuery', () => {
       queryKeys.dividendReceipts.all(OWNER),
       // The plans: the Piano note and the Accumulo tab on the first paint of a warm load.
       queryKeys.accumulationPlans.all(OWNER),
+      // The model portfolio: Accumulo's verdict waited for this one read on a warm load (2026-12).
+      queryKeys.modelPortfolio.byOwner(OWNER),
       queryKeys.performance.data(OWNER, 'v8-cache-key'),
       queryKeys.performance.yields(OWNER, 'ytd:2026-01-01T00:00:00.000Z:2026-10-04:9'),
-      // A month of the daily archive: a closed one is read once and kept (2026-11-23).
+      // A month of the daily archive (2026-11-23).
       queryKeys.dailySnapshots.month(OWNER, '2026-11'),
       // The BTP's yield: an input of Rendimenti's cache key, restored beside its metrics (2026-12-07).
       queryKeys.riskFree.btpYield(OWNER),
@@ -87,6 +89,7 @@ describe('isPersistableQuery', () => {
     expect(isPersistableQuery(queryKeys.dashboard.overview(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.settings.all(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.monthNotes.all(DEMO), DEMO)).toBe(false);
+    expect(isPersistableQuery(queryKeys.modelPortfolio.byOwner(DEMO), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.performance.data(DEMO, 'v8-cache-key'), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.performance.yields(DEMO, 'ytd'), DEMO)).toBe(false);
     expect(isPersistableQuery(queryKeys.dailySnapshots.month(DEMO, '2026-11'), DEMO)).toBe(false);
@@ -132,6 +135,7 @@ describe('every key builder under a persisted prefix', () => {
     'expenses.range',
     'goals.all',
     'hallOfFame.all',
+    'modelPortfolio.byOwner',
     'monthNotes.all',
     'pensionContributions.all',
     'pensionContributions.byAsset',
@@ -181,6 +185,12 @@ describe('the retention', () => {
   it('should keep a persisted query in memory at least as long as the persisted cache is valid', () => {
     // A shorter gcTime would drop an inactive query from the next save: «riaprire dopo un'ora» found nothing.
     expect(PERSISTED_GC_TIME_MS).toBeGreaterThanOrEqual(PERSIST_CACHE_MAX_AGE_MS);
+  });
+
+  it('should be seven days, under the longest wait a timer can hold', () => {
+    expect(PERSIST_CACHE_MAX_AGE_MS).toBe(7 * 24 * 60 * 60 * 1000);
+    // `gcTime` is a `setTimeout`: past 2 ** 31 − 1 ms it fires at once and empties the cache.
+    expect(PERSISTED_GC_TIME_MS).toBeLessThan(2 ** 31);
   });
 });
 

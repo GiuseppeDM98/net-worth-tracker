@@ -120,6 +120,9 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
   const { plansQuery, plan, today, currentIndex } = useOpenAccumuloPlan(ownerId);
   const modelQuery = useModelPortfolio(ownerId);
   const model = modelQuery.data ?? null;
+  // Weights in hand are drawn even when their last read failed (the path's strict one shares this key). «No model»
+  // with the network gone is a read that waits: it is not known, and nothing may be saved on its word.
+  const modelFailed = !model && (modelQuery.isError || modelQuery.isPaused);
   // A model saved on another basis: its row reads «superato», at every width.
   const modelStale = useMemo(() => (model ? isModelStale(model, modelBasis, allAssets) : false), [model, modelBasis, allAssets]);
   const transactionsQuery = useAssetTransactions(ownerId, undefined, { enabled: !!plan && plan.status === 'active' });
@@ -197,8 +200,8 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
   const hasClasses = !!plan && showTrajectory;
   // Always the cells of the DOM, in its order; THE tile (Questo mese, or the empty state) is not among them.
   const sectionSpecs = useMemo(
-    () => resolveAccumuloSections({ hasClasses, hasClosedPlans: closedPlans.length > 0, modelFailed: modelQuery.isError }),
-    [hasClasses, closedPlans.length, modelQuery.isError],
+    () => resolveAccumuloSections({ hasClasses, hasClosedPlans: closedPlans.length > 0, modelFailed }),
+    [hasClasses, closedPlans.length, modelFailed],
   );
   // No row (no plan, or a plan with no trajectory yet): no index and no stage, the grid of before — in
   // landscape the tile across the page, never beside an empty «Il resto» (2026-11-17).
@@ -332,6 +335,8 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
                   {composed && <PageRest sections={sections} className={REST_CELL_CLASS} />}
 
                   <div id={COMPOSITION_ANCHOR_ID} className={cn(TILE_ROW_CELL_CLASS, tablet.cellClass(ACCUMULO_SECTION_IDS.modello), 'scroll-mt-4 desktop:col-span-7 desktop:col-start-1', modelRow)}>
+                    {/* The model's own hold, under the plans': the plans' actions never wait for the model. */}
+                    <RowActionsHold queries={[modelQuery]}>
                     <PortafoglioModelloTile
                       ownerId={ownerId}
                       allAssets={allAssets}
@@ -342,13 +347,14 @@ export function AccumuloTab({ ownerId, allAssets, targets, hasTargets, band, tar
                       plan={plan}
                       modelBasis={modelBasis}
                       investmentAccountId={investmentAccountId}
-                      readFailed={modelQuery.isError}
+                      readFailed={modelFailed}
                       onAssetsChanged={onAssetsChanged}
                       collapse={sections.collapse(ACCUMULO_SECTION_IDS.modello)}
                       asideWhenClosed={
-                        !model ? ACCUMULO_MODEL_MISSING_ASIDE : modelStale ? MODEL_STALE_ASIDE : ACCUMULO_CLOSED_ASIDES[ACCUMULO_SECTION_IDS.modello]
+                        modelFailed ? undefined : !model ? ACCUMULO_MODEL_MISSING_ASIDE : modelStale ? MODEL_STALE_ASIDE : ACCUMULO_CLOSED_ASIDES[ACCUMULO_SECTION_IDS.modello]
                       }
                     />
+                    </RowActionsHold>
                   </div>
 
                   <div

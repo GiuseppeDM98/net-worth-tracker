@@ -73,12 +73,12 @@ export function readEmptyChatState(overview: DashboardOverviewPayload | null | u
 
 /** Four rows for an empty chat, from what the account holds; `registerFirst` for `?mode=registra`. */
 export function buildEmptyChatSuggestions(input: { overview: DashboardOverviewPayload | null | undefined;
-  today: { year: number; month: number }; registerFirst: boolean }): EmptyChatSuggestion[] {
+  today: { year: number; month: number }; registerFirst: boolean; isOverviewOfThisMonth?: boolean }): EmptyChatSuggestion[] {
   const previousMonth = input.today.month === 1 ? 12 : input.today.month - 1;
   const lastMonth = ask('last-month', `Com'è andato ${monthName(previousMonth)}?`);
   const ytd = ask('ytd', 'Come sto andando da inizio anno?');
   const growth = ask('history', 'Come sono cresciuto negli anni?');
-  const top = input.overview?.expenseStats?.topExpenseCategories[0]?.category;
+  const top = input.isOverviewOfThisMonth === false ? undefined : input.overview?.expenseStats?.topExpenseCategories[0]?.category;
   const byState: Record<EmptyChatState, EmptyChatSuggestion[]> = {
     unknown: [lastMonth, ytd, growth, SPENT],
     nothing: [ask('start', 'Da dove comincio a tenere traccia del patrimonio?'), SPENT, SALARY,

@@ -8,7 +8,8 @@
  * The page reads what the plan needs — assets, settings, goals (the effective targets and the model's
  * basis), the plans, the model, the ledger (the «Mai comprato» rule) — and, beside them and never a reason
  * to wait or to fail, the Consulente's document («rivedi entro»). The states, the first that applies:
- * loading (the plans also fetched AFTER mount: a restored list may hold a draft another tab activated),
+ * loading (the plans and the model also fetched AFTER mount: a restored copy may hold a draft another tab activated,
+ * or the weights of a model saved since),
  * demo, a failed read, no targets, an ACTIVE plan with every instalment closed (2026-11-19: one sentence and
  * «Apri Accumulo»), else the wizard — in a REVISION of the active plan when there is one (2026-11-21).
  */
@@ -28,6 +29,7 @@ import { useModelPortfolio } from '@/lib/hooks/useModelPortfolio';
 import { useAllocationAdvice } from '@/lib/hooks/useAllocationAdvice';
 import { useAssetLedgerMeta, useAssetTransactions } from '@/lib/hooks/useAssetTransactions';
 import { queryKeys } from '@/lib/query/queryKeys';
+import { unansweredSince } from '@/lib/query/unansweredRereads';
 import { composeReadState } from '@/lib/utils/readState';
 import { describeReadFailure } from '@/lib/utils/statesNarrative';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
@@ -94,7 +96,8 @@ function PianoForAccount({ fromModel: fromModelProp }: { fromModel?: boolean }) 
   const goalsQuery = useGoalData(ownerId);
   // Read again on mount even when fresh (a link from Accumulo): the mode is decided on the list fetched after mount.
   const plansQuery = useAccumulationPlans(ownerId ?? undefined, { refetchOnMount: 'always' });
-  const modelQuery = useModelPortfolio(ownerId ?? undefined);
+  const [openedAt] = useState(() => Date.now());
+  const modelQuery = useModelPortfolio(ownerId ?? undefined, { readSince: openedAt });
   const ledgerMetaQuery = useAssetLedgerMeta(ownerId ?? undefined);
   const tradesQuery = useAssetTransactions(ownerId ?? undefined, undefined, { enabled: !!ledgerMetaQuery.data });
   // Beside the reads, never a reason to wait or to fail: `null` while it loads or when it fails.
@@ -103,8 +106,15 @@ function PianoForAccount({ fromModel: fromModelProp }: { fromModel?: boolean }) 
   const [todayIso] = useState(() => getItalyDateIso(new Date()));
   const [todayMonth, setTodayMonth] = useState<MonthKey>(() => toMonthKey(new Date()));
 
-  const { loading, loadFailed } = composeReadState([assetsQuery, settingsQuery, goalsQuery, plansQuery, modelQuery]);
+  const reads = composeReadState([assetsQuery, settingsQuery, goalsQuery, plansQuery, modelQuery]);
+  // The answer to a read Accumulo had in flight is the copy it held, when nobody answered: a success, and older than the path.
+  const isModelOlderThanPath = (unansweredSince(modelQuery.data) ?? openedAt) < openedAt;
+  // «Riprova» over a copy in hand leaves the query failed until it is answered: the wait is said here.
+  const isRetryingModel = modelQuery.isFetching && (modelQuery.isError || isModelOlderThanPath);
+  const loading = reads.loading || isRetryingModel;
+  const loadFailed = !isRetryingModel && (reads.loadFailed || isModelOlderThanPath);
   const plansFresh = plansQuery.isFetchedAfterMount;
+  const readsFresh = plansFresh && modelQuery.isFetchedAfterMount;
 
   const assets = assetsQuery.data;
   const settings = settingsQuery.data;
@@ -175,7 +185,7 @@ function PianoForAccount({ fromModel: fromModelProp }: { fromModel?: boolean }) 
     </PageContainer>
   );
 
-  if (!user || !ownerId || (loading && !loadFailed) || (!loadFailed && !plansFresh)) return page(<TileGridSkeleton cells={SKELETON_CELLS} />);
+  if (!user || !ownerId || (loading && !loadFailed) || (!loadFailed && !readsFresh)) return page(<TileGridSkeleton cells={SKELETON_CELLS} />);
   if (isDemo) return page(<EmptyState message={PLAN_PATH_DEMO} />);
   if (loadFailed || !context) {
     return page(

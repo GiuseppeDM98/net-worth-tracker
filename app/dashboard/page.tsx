@@ -16,6 +16,8 @@ import { DASHBOARD_OVERVIEW_STALE_TIME_MS, useDashboardOverview } from '@/lib/ho
 import { useFreshness } from '@/lib/hooks/useFreshness';
 import { SavingsRateBadge } from '@/components/ui/SavingsRateBadge';
 import { getItalyDate, getItalyMonthYear } from '@/lib/utils/dateHelpers';
+import { overviewDay } from '@/lib/utils/overviewDay';
+import { useRestoredCopyReread } from '@/components/ui/row-actions-hold';
 import { getGreeting } from '@/lib/utils/getGreeting';
 import { SparklinePeriod } from '@/components/dashboard/PeriodSelector';
 import { useChartColors } from '@/lib/hooks/useChartColors';
@@ -250,6 +252,9 @@ export default function DashboardPage() {
       contentUpdatedAt: overview ? Date.parse(overview.freshness.updatedAt) : null,
     },
   ]);
+  // Whether this month has a snapshot is read off the payload: a restored one may be of last month, and «Crea
+  // snapshot» would ask, or not ask, to overwrite on its word.
+  const isRereadingOldCopy = useRestoredCopyReread([overviewQuery]) || overviewQuery.isPaused;
   const createSnapshotMutation = useCreateSnapshot(ownerId || '');
 
   // ─── UI State ─────────────────────────────────────────────────────────────────
@@ -269,15 +274,9 @@ export default function DashboardPage() {
 
   // ─── Derived metrics ──────────────────────────────────────────────────────────
   const totalValue = overview?.metrics.totalValue ?? 0;
-  const today = useMemo(() => {
-    const { month, year } = getItalyMonthYear();
-    return {
-      month,
-      year,
-      dayOfMonth: getItalyDate(new Date()).getDate(),
-      daysInMonth: new Date(year, month, 0).getDate(),
-    };
-  }, []);
+  // The day of the FIGURES: today, or the day of a restored payload while it is reread.
+  const overviewUpdatedAt = overview?.freshness.updatedAt;
+  const today = useMemo(() => overviewDay(overviewUpdatedAt, new Date()), [overviewUpdatedAt]);
 
   // The Cashflow tile's two ratios, on the WHOLE month (lib/utils/overviewSummary.ts); the
   // verdict and the strip judge the days lived instead (`resolveLivedCashflow`).
@@ -365,10 +364,8 @@ export default function DashboardPage() {
   const verdict = useMemo(() => (verdictInput ? buildOverviewVerdict(verdictInput) : null), [verdictInput]);
 
   // ─── Snapshot handlers ────────────────────────────────────────────────────────
-  const snapshotOverwrite = useMemo(
-    () => describeSnapshotOverwrite({ month: today.month, year: today.year }),
-    [today.month, today.year],
-  );
+  // The snapshot is written on the clock's month, whatever the figures on screen are of.
+  const snapshotOverwrite = useMemo(() => describeSnapshotOverwrite(getItalyMonthYear()), []);
 
   const closeSnapshotConfirm = () => setShowConfirmDialog(false);
 
@@ -420,7 +417,7 @@ export default function DashboardPage() {
   const snapshotAction = (
     <Button
       onClick={handleCreateSnapshot}
-      disabled={isDemo || creatingSnapshot || (overview?.flags.assetCount ?? 0) === 0}
+      disabled={isDemo || creatingSnapshot || isRereadingOldCopy || (overview?.flags.assetCount ?? 0) === 0}
       title={isDemo ? 'Non disponibile in modalità demo' : undefined}
       variant="outline"
       // 44px to the thumb below `desktop:`, the 36px of the header row from it (doc/guide/accessibilita.md § Accessibility).

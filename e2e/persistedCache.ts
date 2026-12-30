@@ -51,6 +51,54 @@ export function stripPersistedQueryCache(statePath: string): number {
 }
 
 /**
+ * Make the persisted record `ms` older, as if the app had been closed for that long: the record's own date and every
+ * copy's. Called from a document that runs no app code (`/sw.js`), or the persister may write over it. Throws when
+ * there is nothing to age: a return on an empty record would prove nothing.
+ */
+export async function agePersistedRecord(page: Page, ms: number): Promise<void> {
+  await rewritePersistedRecord(page, { ageMs: ms });
+}
+
+/** `agePersistedRecord`'s hand, which can also replace a text wherever the record holds it (a date a payload states). */
+export async function rewritePersistedRecord(page: Page, { ageMs = 0, replace = ['', ''] }: { ageMs?: number; replace?: readonly [string, string] }): Promise<void> {
+  const aged = await page.evaluate(
+    ({ dbName, storeName, recordKey, age, from, to }) =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open(dbName);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const database = open.result;
+          if (!database.objectStoreNames.contains(storeName)) {
+            database.close();
+            resolve(0);
+            return;
+          }
+          let count = 0;
+          const transaction = database.transaction(storeName, 'readwrite');
+          const store = transaction.objectStore(storeName);
+          const read = store.get(recordKey);
+          read.onsuccess = () => {
+            if (typeof read.result !== 'string') return;
+            const record = JSON.parse(read.result) as { timestamp: number; clientState: { queries: Array<{ state: { dataUpdatedAt: number } }> } };
+            record.timestamp -= age;
+            for (const query of record.clientState.queries) query.state.dataUpdatedAt -= age;
+            count = record.clientState.queries.length;
+            const text = JSON.stringify(record);
+            store.put(from ? text.replaceAll(from, to) : text, recordKey);
+          };
+          transaction.onerror = () => reject(transaction.error);
+          transaction.oncomplete = () => {
+            database.close();
+            resolve(count);
+          };
+        };
+      }),
+    { dbName: PERSISTED_CACHE_DB_NAME, storeName: PERSISTED_CACHE_STORE_NAME, recordKey: PERSISTED_CACHE_RECORD_KEY, age: ageMs, from: replace[0], to: replace[1] },
+  );
+  if (aged === 0) throw new Error('No persisted query to age: the visit before left nothing on disk');
+}
+
+/**
  * The data of one persisted query, read from the page's own IndexedDB record — `null` until the
  * persister has written a query whose key starts with `prefix`.
  *

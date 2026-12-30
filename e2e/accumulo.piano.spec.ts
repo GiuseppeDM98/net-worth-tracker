@@ -133,6 +133,22 @@ test('una bozza in Accumulo: «Continua» → il percorso dalla bozza → «Conf
   expect(plans.map((plan) => [plan.id, plan.status])).toEqual([['e2e-accumulo-plan', 'active']]);
 });
 
+// Mutation that turns it red: `readSince` not handed to the path's `useModelPortfolio` (2026-12-30): the copy Accumulo
+// has just read is fresh, the path never reads it again and stays on its wait.
+test('il modello cambiato altrove dopo Accumulo: il percorso parte dai pesi nuovi', async ({ page }) => {
+  await plantModel('e2e-before');
+  await page.goto('/dashboard/allocation?tab=accumulo', { waitUntil: 'load' });
+  await clearPlanPathDraft(page);
+  await expect(page.locator('section[aria-label="Portafoglio modello"]')).toContainText('70,0%', { timeout: 60_000 });
+  await plantModel('e2e-after', 40);
+  await page.locator('section[aria-label="Accumulo"]').getByRole('link', { name: 'Crea piano' }).click();
+
+  await walkPlanPath(page, { start: 'Dal portafoglio modello', monthly: '500', months: '12', accounts: ['Conto Corrente'], stopAt: 7 });
+  const quotas = page.getByRole('list', { name: 'Strumenti del piano' });
+  await expect(quotas.getByLabel('Vanguard FTSE All-World', { exact: true })).toHaveValue('40');
+  await expect(quotas.getByLabel('BTP Valore 2030', { exact: true })).toHaveValue('60');
+});
+
 test.describe('dal portafoglio modello', () => {
   let stored: StoredCriteria = null;
   test.beforeAll(async () => {
