@@ -367,6 +367,8 @@ test.describe('the contract paints what a costume declares', () => {
       return { float: letter.float, size: letter.fontSize, padding: letter.padding, color: letter.color };
     });
     expect((await initial()).float, 'no initial in Egeo').toBe('none');
+    // Egeo's own float is `none` too: only the headline's display tells the rule off from the rule on.
+    expect(await computedOf(page, '#page-main h2.costume-heading', 'display'), 'the initial’s rule is off').not.toBe('flow-root');
 
     await page.addStyleTag({ content: DECLARED });
     await atRest(page);

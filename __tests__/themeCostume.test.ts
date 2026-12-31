@@ -43,8 +43,8 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COLOR_THEMES, COLOR_THEME_META, COSTUME_THEMES } from '@/lib/constants/colorTheme';
 import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';
+import { COSTUME_BUTTON_RADIUS_CLASS } from '@/lib/constants/costumeButtonRadius';
 import {
-  COSTUME_BUTTON_RADIUS_CLASS,
   COSTUME_FRAME_RADIUS_CLASS,
   COSTUME_GENERATED_FILL_CLASS,
   COSTUME_PILL_RADIUS_CLASS,

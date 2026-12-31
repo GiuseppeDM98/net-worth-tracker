@@ -2,8 +2,8 @@
  * The costume contract's names (DESIGN.md → The Costume Rule; doc/guide/temi.md § Il costume): the
  * custom properties a costume theme declares in its scope blocks, and the shape of the parts it draws with
  * React (`CostumeParts`: one module per costume under `components/costumes/`, fetched on demand). A palette
- * theme declares none of the properties and draws nothing. Type imports only, so this module is safe on
- * the server and in the node tests.
+ * theme declares none of the properties and draws nothing. Nothing here imports a component, so this module
+ * is safe on the server and in the node tests.
  */
 import type { ReactNode, SVGProps } from 'react';
 
@@ -65,7 +65,6 @@ export const COSTUME_SCOPE_PROPERTIES = [
 export const COSTUME_PILL_RADIUS_CLASS = 'rounded-[var(--costume-control-pill-radius,calc(infinity*1px))]';
 /** `rounded-xl` unless a costume gives a card-like box the tile's radius. */
 export const COSTUME_FRAME_RADIUS_CLASS = 'rounded-[var(--costume-control-frame-radius,calc(var(--radius)_+_4px))]';
-export { COSTUME_BUTTON_RADIUS_CLASS } from '@/lib/constants/costumeButtonRadius';
 /** `bg-muted/40` unless a costume needs the card for the AI accent's 4.5:1 (DESIGN.md → The AI-Accent Rule). */
 export const COSTUME_GENERATED_FILL_CLASS =
   'bg-[color:var(--costume-page-generated-fill,color-mix(in_oklab,var(--muted)_40%,transparent))]';

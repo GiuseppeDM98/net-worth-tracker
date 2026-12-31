@@ -523,7 +523,8 @@ floor from a drawing: LIGHTNESS alone moved, hue and chroma never.
   (2026-12-31): the emblem's place stays empty, nothing is said, the rest of the costume is on. Going to another page does not
   ask again: the provider sits in the root layout.
 - **On a page whose header is in the server's HTML (the Panoramica) the label moves once, at hydration** (older than 2026-12-31): the
-  server does not know the theme, so the emblem's box is not in the HTML.
+  server does not know the theme, so the emblem's box is not in the HTML, nor, in Orbita at ≥ 1440, the resource bar above
+  the verdict.
 - **The landscape index's own card keeps `shadow-sm`**, whatever `--costume-tile-shadow` says (Egeo and Orbita draw none on a
   tile): a costume with a shadow of its own will want it there too.
 - **A browser without style queries draws no initial**: the headline is the plain one.

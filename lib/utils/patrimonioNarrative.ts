@@ -670,10 +670,11 @@ export function describeMortgageYearScope(entry: MortgageYear, currentYear: numb
  * The reading of the «Intestatari» tile (Panoramica and Patrimonio): who holds what share of the
  * NET total — «Il 54% è intestato a Marco, il 31% a Giulia, il resto in comune.» Members by
  * value, each share the integer the row prints (`Math.round`, the article decided on it:
- * «L'8%»); the shared group closes as «il resto» when it holds something, the orphaned ids as
+ * «L'8%»); the shared group closes as «il resto» when it holds something and no group is in debt (past 100% there
+ * is no rest: it prints its share then), the orphaned ids as
  * «il 5% senza intestatario», which opens the sentence when no member is named («Il 9% è senza
  * intestatario, il resto in comune.»); one member and nothing else is «Tutto è intestato a Marco.»; a
- * group that is a net debt is named as such («Giulia è in negativo»), the shared one apart: it stays «il resto». Null with
+ * group that is a net debt is named as such («Giulia è in negativo», «la parte in comune è in negativo»). Null with
  * no owner set — the tile does not exist then (`OwnershipSummary.hasOwners`) — and on a net total at or below zero.
  *
  * On the Carico basis (the tile's switch, owner 2026-10-18) the same sentence opens by naming
@@ -686,14 +687,21 @@ export function describeOwnership(summary: OwnershipSummary, basis: OwnershipBas
   if (!summary.hasOwners || summary.rows.length === 0) return null;
   // With a net total at or below zero no share is a measure, and a member with money would read as a debtor: the rows speak.
   if ((basis === 'cost' ? summary.costTotal : summary.total) <= 0) return null;
-  const members = summary.rows.filter((row) => row.kind === 'member');
-  const common = summary.rows.find((row) => row.kind === 'common');
-  const unassigned = summary.rows.find((row) => row.kind === 'unassigned');
+  // A debt of cents prints as «0 €» and has no share: the sentence leaves the group out, its row stays.
+  const rows = summary.rows.filter((row) => {
+    const { value } = ownershipRowOn(row, basis);
+    return value >= 0 || Math.abs(value) >= 0.5;
+  });
+  const members = rows.filter((row) => row.kind === 'member');
+  const common = rows.find((row) => row.kind === 'common');
+  const unassigned = rows.find((row) => row.kind === 'unassigned');
   const opening = basis === 'cost' ? [prose('Al prezzo di carico, ')] : [];
 
   if (members.length === 1 && !common && !unassigned) {
     return capitalised([...opening, prose('tutto è intestato a '), prose(members[0].label), prose('.')]);
   }
+
+  if (members.length === 0 && !unassigned) return capitalised([...opening, prose('tutto è in comune.')]);
 
   const inDebt = (subject: string, value: number): Narrative => [prose(`${subject} in negativo (`), figure(cachedFormatCurrencyEUR(Math.abs(value), true)), prose(' di debiti)')];
   const clauses: Narrative[] = [];
@@ -709,12 +717,21 @@ export function describeOwnership(summary: OwnershipSummary, basis: OwnershipBas
     const verb = row === firstMeasured ? 'è intestato a ' : 'a ';
     clauses.push([prose(`${articleForPercent(pct, 0)}`), figure(`${pct}%`), prose(` ${verb}${row.label}`)]);
   });
-  if (common) clauses.push([prose('il resto in comune')]);
   const orphans = unassigned ? ownershipRowOn(unassigned, basis) : null;
+  if (common) {
+    const { value, sharePct } = ownershipRowOn(common, basis);
+    if (value < 0) clauses.push(inDebt('la parte in comune è', value));
+    // With a group in debt the others add up past 100%: there is no rest to speak of, the row's share is printed.
+    else if (rows.some((row) => ownershipRowOn(row, basis).value < 0)) {
+      const pct = Math.round(sharePct ?? 0);
+      const opens = !firstMeasured && !(orphans && orphans.value >= 0);
+      const clause = [prose(`${articleForPercent(pct, 0)}`), figure(`${pct}%`), prose(opens ? ' è in comune' : ' in comune')];
+      if (opens) clauses.unshift(clause);
+      else clauses.push(clause);
+    } else clauses.push([prose('il resto in comune')]);
+  }
   if (orphans && orphans.value < 0) {
-    const clause = inDebt('la parte senza intestatario è', orphans.value);
-    if (members.length === 0) clauses.unshift(clause);
-    else clauses.push(clause);
+    clauses.push(inDebt('la parte senza intestatario è', orphans.value));
   } else if (orphans) {
     const pct = Math.round(orphans.sharePct ?? 0);
     const clause = [prose(`${articleForPercent(pct, 0)}`), figure(`${pct}%`)];
