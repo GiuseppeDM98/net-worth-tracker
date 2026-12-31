@@ -129,6 +129,7 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 
 | Data | Route | Da → a (KB gz) | PR | Perché |
 |---|---|---|---|---|
+| 2026-12-31 | Compravendita | 610 → 611 (609,4 → 610,1) | Il prefetch dei link della shell aspetta la pagina | **La shell, comune a ogni pagina**: `ShellPrefetchGate`, `lib/utils/shellPrefetch.ts` e gli ascoltatori di `SceneLink`, +0,7 KB gz su ogni route della dashboard; solo Compravendita ha superato il tetto. develop @f0f871e4 contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
 | 2026-12-30 | Allocazione · Compravendita | Allocazione 626 → 627 (625,7 → 626,1) · Compravendita 609 → 610 (609,0 → 609,4) | La Panoramica con le cifre nell'HTML | **Il router di Next, comune a ogni pagina**: `experimental.useOffline` (doc/guide/panoramica.md § Per-page blind spots) ci porta l'attesa della rete, 0,7 KB gz contro lo stesso ramo senza l'opzione; le altre route restano sotto il loro tetto. develop @c7e6fc2f contro il ramo, `perf:build` a freddo, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
 | 2026-12-29 | /dashboard/allocation | Allocazione 624 → 626 (623,9 → 625,2) | Analisi risponde da un riepilogo di pagina | **Codice comune, da −1,0 a +1,3 KB gz sulle pagine**: `readList` e `keepHeldList` (una lista senza risposta è una lettura fallita) e la riga «il server non ha risposto» dell'intestazione (doc/guide/stati.md); su Allocazione Turbopack ne fa un chunk in più (31 → 32). develop @93eebc0d contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno. **Oltre 1 KB: accettato dal proprietario il 2026-12-30** |
 | 2026-12-28 | /dashboard/performance | Rendimenti 671 → 672 (670,9 → 671,1) | ramo `feat/patrimonio-verdetto-due-letture` | **La regola comune dei pesi** (`lib/utils/ownedWeight.ts`): `snapshotAssetBreakdown.ts`, già nel JS iniziale della route per l’attribuzione, la importa per la Quota di Storico. develop @20744f68 contro il ramo, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
@@ -227,12 +228,13 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 ## Le sessioni della velocità (2026-12)
 
 Le sessioni che spostano un tempo o un peso per la velocità, dal 2026-12-05: ognuna misura il suo «prima» e il suo «dopo»
-con lo stesso script della fotografia (`perf/misure/2026-12-05-a17ae44d/misura.mjs`, copiato ogni volta dalla cartella più recente; dal 2026-12-30 ha lo scenario `ritorno`, `--record-age-h=48`: il record del giro rimesso invecchiato prima di ogni pagina; dallo stesso giorno `--wait-active-cookie`, per misurare la Panoramica con le cifre nell'HTML; `--surfaces=`, `--profiles=`,
+con lo stesso script della fotografia (`perf/misure/2026-12-05-a17ae44d/misura.mjs`, copiato ogni volta dalla cartella più recente; dal 2026-12-30 ha lo scenario `ritorno`, `--record-age-h=48`: il record del giro rimesso invecchiato prima di ogni pagina; dallo stesso giorno `--wait-active-cookie`, per misurare la Panoramica con le cifre nell'HTML; dal 2026-12-31 lo scenario `navigazione`; `--surfaces=`, `--profiles=`,
 `--out=` nella cartella sua) e aggiunge qui una riga; una mossa il cui «dopo» resta sotto la soglia non si committa, e la
 riga lo dice con i due numeri. I profili e i due accessi sono quelli del README della fotografia.
 
 | Data | Sessione | Superficie e profilo | Prima → dopo (mediana di 3) | Cartella della misura |
 |---|---|---|---|---|
+| 2026-12-31 | Il prefetch della shell aspetta la pagina | nove superfici · `4g-lento` · primo accesso, e il tocco su Cashflow dalla Panoramica | prima cifra: Cashflow 9761 → 8676, Rendimenti 8732 → 7482, Storico 6356 → 5046, FIRE 12120 → 10554, Previdenza 7682 → 6317, Compravendita 12076 → 11418, Patrimonio 7679 → 6637, Allocazione 6826 → 5553; tocco 3557 → 3968 (+11,6%, accettato). Peso +0,7 KB gz a route, tetto di Compravendita 610 → 611. Scenario nuovo `navigazione` in `misura.mjs` | `perf/misure/2026-12-30-f0f871e4/` |
 | 2026-12-30 | La Panoramica con le cifre nell'HTML | Panoramica (e Patrimonio, il controllo) · `desktop`, `4g-lento`, `4g-buono` · primo e secondo accesso | prima cifra 4055 → 1193 ms e 931 → 522 su `4g-lento` (limiti 1500 e 800), 1352 → 614 e 550 → 214 su `4g-buono`, 203 → 54 su desktop; pagina intera 4055 → 3875, secondo accesso su desktop 103 → 116. Primo disegno su `4g-lento` 916 → 928, su desktop 48 → 68: lì la cifra è già nel documento e si vede con lui. Clic dentro l'app 63 → 66 (`perf:bench`, giro caldo). Il controllo Patrimonio 7602 → 7638. Peso 468,6 → 471,4 KB gz (tetto 476 fermo). L'avvio a freddo non è in queste cifre: in produzione, sul conto demo, il documento intero arriva in 0,15 s a caldo e in 2,2 dopo sedici minuti di pausa (una lettura) | `perf/misure/2026-12-30-c7e6fc2f/` |
 | 2026-12-30 | Un ritorno entro sette giorni riparte dalle ultime cifre note | Storico, Analisi, Cashflow, Panoramica, Accumulo, Piano · `4g-lento`, `4g-buono` · secondo accesso e `ritorno` a 48 ore | pagina intera (`skeletonGone`) dopo 48 ore: Storico 11401 → 1216 ms, Analisi 9257 → 1084, Cashflow 4208 → 890, Panoramica 889 → 805; su `4g-buono` 5954 → 1049, 4444 → 947, 2639 → 667, 613 → 619. Verdetto di Accumulo dopo l'accesso, secondo accesso: 811 → 0 e 553 → 0 (limiti 600 e 350). Piano 1530 → 1516 (limite +10%). **La prima cifra** di Storico e Analisi, che dal 2026-12-29 arriva dal riepilogo, non è più veloce: 1008 → 1216 e 985 → 1084 (su `4g-buono` 758 → 1049 e 685 → 947), il ripristino del record viene prima. Record dopo il giro 828 → 828 KB. Peso +0,2–0,8 KB gz a pagina, Assistente +1,4, nessun tetto toccato | `perf/misure/2026-12-30-09c6ec61/` |
 | 2026-12-29 | Analisi risponde da un riepilogo di pagina | Analisi (e Panoramica, il controllo) · `4g-lento`, `4g-buono` · primo e secondo accesso | prima cifra 18880 → 6790 ms (riepilogo da ricalcolare) e 6777 (pronto); 6953 → 1793 e 1770: circa 390 e 300 ms dopo l'accesso (limiti 2500, 1500 e 900). La fotografia del 2026-12-05 leggeva 16822 e 6545. **Il «prima» della sera è gonfiato**: anche il controllo scende, 4738 → 4036–4039, quindi le cifre della pagina intera (18880 → 15112–15358) non sono un guadagno. Secondo accesso 1073–1101 e 907–914, senza chiedere il riepilogo. Peso 668,9 → 668,0 KB gz | `perf/misure/2026-12-29-93eebc0d/` |
@@ -426,14 +428,28 @@ Assistente 659,4 · Impostazioni 623,9; recharts in UN chunk (93,2 gz), iniziale
 Prima (2026-09-28): condivisi 459,9 · Patrimonio 718,2 · Cashflow 729,2 · Analisi 741,4 · Rendimenti 680,2 · Storico
 1189,2 (il PDF: un chunk da 513 KB gz) · FIRE 743,5 · le altre ±1.
 
-**Il prefetch dei link della shell** (osservato il 2026-09-30): Next prefetcha la route di ogni link visibile e con il
-payload arrivano i chunk client di quella route — a freddo, la finestra di una pagina qualsiasi scaricava ~2057 KB di JS
-(tutte le route, le quattro copie di recharts e il PDF compresi), dal 2026-09-30 ~1030. Un chunk raggiunto SOLO da un
-`import()` (il PDF, il Sankey sul telefono, le icone, le tab di FIRE, recharts dal 2026-12-26) non viene prefetchato; uno nel grafo iniziale di
-un'altra route sì. La colonna JS del benchmark lo include: è una traccia, non il budget. **Su una linea lenta il prefetch
-ruba banda alla pagina che si apre** (2026-12-25): da quando la shell idrata senza Firestore, la prima richiesta di un'altra route parte a ~4,1 s, mentre i chunk
-della pagina stanno ancora arrivando — Patrimonio Auth 6926 ms invece di 5653, prima cifra 8867 invece di 8750; con il
-prefetch fermato, su una build di poche ore prima, 5621 e 7385. Accettato dal proprietario lo stesso giorno, fino al prefetch che aspetta la pagina (doc/esperienza/). Il 2026-12-26 lo stesso su Cashflow: Auth 6206 ms, 5229 con il prefetch spento (la prima build di quella sessione) (`perf/misure/2026-12-26-378bbd19/`).
+**Il prefetch dei link della shell aspetta la pagina** (2026-12-31; prima, dal 2026-09-30 osservato, partiva all'idratazione).
+Next prefetcha la route di ogni link visibile e con il payload arrivano i chunk client di quella route: su una linea lenta
+toglieva banda alla pagina che si apriva. Ora `SceneLink` tiene `prefetch={false}` finché `ShellPrefetchGate` non segna
+la pagina pronta (`lib/utils/shellPrefetch.ts`): loggati, copia persistita ripristinata e nessuna query React Query in
+lettura per **1 s** (`SHELL_PREFETCH_QUIET_MS`), oppure **20 s** dopo che la pagina è stata lasciata passare
+(`SHELL_PREFETCH_MAX_WAIT_MS`). Una volta per documento, poi il comportamento di Next di sempre. Un puntatore che entra,
+un tocco che inizia o il focus da tastiera prefetchano quel solo link subito. A/B del giorno su `4g-lento`
+(`perf/misure/2026-12-30-f0f871e4/`): prima cifra Cashflow 9761 → 8676 ms, Rendimenti 8732 → 7482, FIRE 12120 → 10554,
+Previdenza 7682 → 6317, ciascuna entro 300 ms dalla sonda a prefetch spento. **Il prezzo, accettato dal proprietario
+il 2026-12-31**: un tocco su Cashflow cinque secondi dopo le cifre della Panoramica 3557 → 3968 ms (+11,6%, oltre il
+10% della spec), perché la Panoramica ha le cifre nell'HTML a 1,2 s e il segnale arriva a circa 4,7 s (stima: accesso a ~3,7 s più il secondo di quiete).
+
+- **Aspetta solo i link della shell.** Quelli dentro una pagina restano di Next: l'intestazione di Cashflow ne disegna uno
+  prima delle cifre (Impostazioni), due da desktop (anche l'Assistente), prefetchati subito; per questo `e2e/shell.prefetch.spec.ts` esclude le
+  route linkate da `main`.
+- **Su Storico il segnale arriva ~13 s dopo la prima cifra**, quando la lettura di tutta la storia è finita (spec: «nessuna
+  query in lettura»; una lettura per larghezza). Un tocco in quell'intervallo chiede la sua route solo allora; il suo costo non è misurato.
+- **`perf:bench`** clicca i link 600 ms dopo la cifra (giro caldo) e chiude il freddo 1500 ms dopo: ora può misurare route
+  non ancora prefetchate e la colonna JS prende una parte variabile del prefetch. Le baseline warm di prima non sono
+  confrontabili.
+- Un chunk raggiunto SOLO da un `import()` (il PDF, il Sankey sul telefono, le icone, le tab di FIRE, recharts dal
+  2026-12-26) non viene prefetchato comunque; uno nel grafo iniziale di un'altra route sì.
 
 **Un servizio condiviso si alleggerisce dividendolo, non con un `import()` nell'hook** (misurato il 2026-12-04): caricare a
 richiesta le scritture dei versamenti di Previdenza ha spezzato i chunk comuni, +0,6 KB gz su ogni route. La divisione statica fra

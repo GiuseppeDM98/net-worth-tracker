@@ -457,7 +457,8 @@ describe('ExpenseProposalCard — transfers, instalments, series', () => {
     const ids = [...Array.from({ length: 12 }, (_, i) => `row-${i}`), ...Array.from({ length: 12 }, (_, i) => `fee-${i}`)];
     createExpenseSettledOnDateMock.mockResolvedValue({ ids, parents: ids.slice(0, 12).map((id) => ({ id })), hasMoved: false });
     const { container, recordProposal } = renderCard(
-      proposal({ recurring: { frequency: 'monthly', count: 12 }, fee: { amount: 1.5 }, note: 'Abbonamento' }),
+      // A mid-month date: on a 31st the card says «l’ultimo giorno del mese» instead (found on 31 December).
+      proposal({ dateIso: '2026-10-15', recurring: { frequency: 'monthly', count: 12 }, fee: { amount: 1.5 }, note: 'Abbonamento' }),
       { refs: { feeCategory: FEE_CATEGORY } },
     );
     expect(flat(card(container).textContent)).toContain('12 occorrenze mensili, dal');

@@ -18,6 +18,9 @@ npm run perf:census -- --scenario=mount,nav --route=history,fire-simulations,das
 npm run perf:census -- --mobile --scenario=hall-of-fame                                 # un tap su una riga chiusa (dal 2026-10-10)
 ```
 
+Dal 2026-12-31 i link della shell si ridisegnano quando `ShellPrefetchGate` apre (un secondo dopo l'ultima lettura): un
+`mount:*` che chiude a cavallo di quel momento può contare qualche commit in più, e oscillare tra due corse.
+
 Nove scenari (i cinque di default qui, poi i quattro aggiunti), ognuno in un contesto nuovo con il login vero, nulla salvato: **settings** (10 tasti in «Anno inizio
 storico cashflow» di Impostazioni › Preferenze, un input controllato della pagina), **allocation** (dal 2026-10-08,
 PR #439: 10 tasti in «Target Criptovalute» di Impostazioni › Allocazione, la tab più grande — Crypto perché la formula

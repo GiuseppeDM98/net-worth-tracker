@@ -131,7 +131,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `linkedCount` is that read. The delete is the app's one
   mechanism, `useArmedDelete` (the view kept a hand-written copy until 2026-09-18): the armed button is an
   outline «Conferma» with `aria-pressed`, the consequence prints UNDER the action cluster in `text-destructive`
-  on a line reserved from `desktop:` (arming used to push the grid down 20px), arm and disarm are both
+  on a line reserved from `desktop:` (arming used to push the grid down 20px), the delete button as wide at rest as when it reads «Conferma»
+  (2026-12-31: growing by 16px it narrowed the verdict beside it, which wrapped one line and pushed the grid down 24px), arm and disarm are both
   sentences for the live region (emptying one announces nothing).
 - **Session-only lenses are stored WITH their subject** (`{ id, keys }` for the subcategory exclusions,
   `{ id, count }` for the movements window): a stale id falls back to the default with no effect and no extra
@@ -166,6 +167,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log -- doc/mobile/`; the primitives in doc/guide/hall-of-fame.md § Composizione mobile): the list and the detail are each one sequence, the desktop DOM (the `order-*` of both went that day — DESIGN.md → The First-Screen Rule). The rules are DESIGN.md's (§ 5 → Small-Screen Composition: The First-Screen, Lifted-Figure, Closed-Row and Binding-Clause Rules); here is what this page does with them. Not reached, and declared: the spec's «≤ 1,5 screens» at 390 — the fixture measures 1,55 (doc/guide/prima-schermata-misure.md § Il fixture).
 
+- **The open center's buttons**: Below `sm` «Collega spese…» takes a row of its own above «Modifica», «Archivia», «Elimina» (`max-sm:basis-full!`: the row's `[&>button]:flex-1` wins over a plain `basis-full`, which until 2026-12-31 left it sharing its row with the others). The buttons are padded `px-2` below `sm`, so that the other three fit one row at 360 with «Ripristina» too (an archived center). At 320px they do not: «Elimina» goes to a third.
 - **THE tile**: Totale (`cdc-totale`) on the list, Costo (`cdc-centro-costo`) on the detail — open at every width (DESIGN.md → The First-Screen Rule), their charts as they are. Costo's footer is a 96px ring when both fixed and one-off were spent (2026-11-15, § Centri di Costo): at the bottom of THE tile, so the first screen of a detail at 390 changes only below the KPIs and the bars.
 - **The strip**: none (the owner's choice, 2026-10-10): Totale's three figures each name their own window and none is the verdict's; no axis.
 - **Lifted blocks**: none — with no strip no cell repeats a figure, so neither Totale nor Costo takes `liftedFigures`.
@@ -184,7 +186,7 @@ Composed on 2026-10-12 (PR #454; its spec, retired the same day, is in `git log 
   - Ciclo di vita (detail): «ultima spesa oggi», «ultima spesa ieri», «ultima {n} giorni fa» while active; null when dormant or archived (the aside keeps «fermo» / «archiviato»).
   - Per sottocategoria (detail): «{subcategory} {%}» (integer, of the included total); null with one slice, «Senza sottocategoria» first, any exclusion on («2 escluse» stays) or a total ≤ 0.
   - Movimenti collegati (detail): null — it keeps its count.
-- **The specs**: `e2e/cashflow.centri.mobile.spec.ts` (the detail lands at the top and Back finds the Centri row still open — seen red with the list's memory key cleared before going back —, the first sentence and «Il perché» of the list and of a detail at risk, both whole at 768, the 44px targets and no overflow — Centri and Movimenti collegati opened first); `__tests__/costCenterNarrative.test.ts` (the two `describe*ClosedAnswers`); `npm run mobile:budget` holds the surface `cashflow-centri` of `perf/mobile-budget.json`.
+- **The specs**: `e2e/cashflow.centri.mobile.spec.ts` (the detail lands at the top and Back finds the Centri row still open — seen red with the list's memory key cleared before going back —, the first sentence and «Il perché» of the list and of a detail at risk, both whole at 768, «Collega spese…» on its own row on a phone and on the shared one at 768, the 44px targets and no overflow — Centri and Movimenti collegati opened first); `__tests__/costCenterNarrative.test.ts` (the two `describe*ClosedAnswers`); `npm run mobile:budget` holds the surface `cashflow-centri` of `perf/mobile-budget.json`.
 
 ## Per-page blind spots
 

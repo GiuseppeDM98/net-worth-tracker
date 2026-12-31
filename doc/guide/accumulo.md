@@ -314,6 +314,11 @@ landscape the stage and the icon rail. At 1440 nothing changes: two columns, no 
 
 ## Per-page blind spots
 
+- **The shell may prefetch between the lazy tab's chunk and its queries** (2026-12-31): the gate waits for a second of
+  no query fetching, and a slow link can leave more than that between the two. Measured on `4g-lento`: the verdict at
+  7391 ms against 7369 with the prefetch off (8416 before the gate), so 22 ms, within the noise of three runs; not closed. The other lazy tabs
+  (Cashflow, FIRE) were not measured.
+
 - **A bond's lot, its limits** (2026-12-03, declared): a plan saved before that day keeps its unit-sized bond lines until
   revised, and its recalibration proposes 0 while the month's money is under a lot; the sale quantity typed on the path is
   not checked against the lot; a bond priced by hand with no nominal has no lot; «Con vendite mirate» never sells part of a

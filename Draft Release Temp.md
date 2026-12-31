@@ -52,6 +52,8 @@
 
 ## 🐛 Bug Fixes
 
+- **Centri di Costo — «Elimina»** — Fixed the tiles jumping down by a line on a wide screen when «Elimina» turns into «Conferma» on some centers.
+- **Centri di Costo — «Collega spese…» on a phone** — Fixed «Collega spese…» sharing its row with the other buttons of an open center: it now has a row of its own above them.
 - **Panoramica — Costi and Cashflow** — Fixed a yearly cost of four digits or more, which ran past the margin of its tile beside Obiettivi, and the lines under the month's figures, which touched the divider.
 - **Panoramica, Patrimonio, Assistente — a new month** — Fixed the first moment after a month's turn, when last month's figures were read under the new month's name, with a projection far too high, and called «questo mese» or «da inizio anno»; the savings badge no longer names the wrong month.
 - **Every page — a connection that does not answer** — Fixed pages that said «nessun dato», or showed figures on a part of your entries, when the connection stayed silent for about ten seconds: they now say the read failed and touch nothing. The lists a page was already showing stay (accounts, entries, trades, monthly snapshots), and the line under the title says from when they are: «Aggiornato alle 18:42, il server non ha risposto.» Analisi's notice offers «Riprova».
@@ -143,6 +145,8 @@
 
 
 ## 🔧 Improvements
+
+- **Slow connections — the first page** — Improved the first opening of the pages on a slow connection: the app now waits for the page on screen to have its figures before it downloads the other pages, so they arrive about a second sooner. A page tapped before that may take a little longer to open.
 
 - **Panoramica — le cifre arrivano con la pagina** — Improved the opening of the Panoramica on a device already signed in: the verdict and the figures under the title come with the page itself, about three seconds sooner on a slow connection at the first visit; the tiles follow without moving them.
 - **Every page — a click without a connection** — Improved a click on a link when the network is missing: the app stays open, and a page it could not open yet opens by itself when the connection returns, instead of the browser's error page.

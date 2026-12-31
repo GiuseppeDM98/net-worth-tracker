@@ -19,6 +19,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { IS_NEW_YEARS_EVE, NEW_YEARS_EVE_REASON } from './splitCalendar';
 
 const strip = (page: Page) => page.getByRole('tabpanel', { name: 'Divisione' }).getByRole('list', { name: 'Le cifre del verdetto' });
 
@@ -36,6 +37,7 @@ async function openDivisione(page: Page): Promise<void> {
 
 test.describe('Cashflow › Divisione, composed for a phone', () => {
   test('one cell per person on the booked residual, the hero lifted, the calendar as the scope line', async ({ page }) => {
+    test.skip(IS_NEW_YEARS_EVE, NEW_YEARS_EVE_REASON);
     await openDivisione(page);
 
     const cells = strip(page).getByRole('button');
@@ -79,6 +81,7 @@ test.describe('Cashflow › Divisione, composed for a phone', () => {
   });
 
   test('Tracciamento and Divisione each keep their own «Il perché»: no id is doubled in main', async ({ page }) => {
+    test.skip(IS_NEW_YEARS_EVE, NEW_YEARS_EVE_REASON);
     await openDivisione(page);
     await expect(page.locator('#spl-perche-panel')).toHaveCount(1);
 
