@@ -13,7 +13,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const EXCLUDED = /^(e2e|__tests__)\//;
@@ -42,4 +42,13 @@ export function readBuildStamp(dist) {
 
 export function writeBuildStamp(dist, fingerprint) {
   writeFileSync(join(dist, STAMP), `${fingerprint}\n`);
+}
+
+/**
+ * Turbopack's persistent cache in `dist`, dropped before a build: twice (2026-12-07, 2026-12-31) a build on a warm one
+ * came out with the `app/globals.css` of days before, under a stamp that said the tree's — the specs then read computed
+ * styles no file of the session explained, and an assertion on a rule that is not there can pass as well as fail.
+ */
+export function dropBundlerCache(dist) {
+  rmSync(join(dist, 'cache', 'turbopack'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

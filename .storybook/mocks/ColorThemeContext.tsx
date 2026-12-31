@@ -41,6 +41,8 @@ export function useColorTheme() {
 
 // The stories render outside the dashboard: no costume may be worn, as in the real context.
 export const useCostumeScope = (): boolean => false;
+export const useThemeCostume = () => null;
+export const useCostumeParts = () => null;
 
 const NO_SCOPE_PROPS: Readonly<{ 'data-costume-scope'?: '' }> = Object.freeze({});
 export const useCostumeScopeProps = () => NO_SCOPE_PROPS;

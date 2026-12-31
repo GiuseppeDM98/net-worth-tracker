@@ -1,10 +1,13 @@
 /**
  * The costume is worn only in scope (DESIGN.md → The Costume Rule, 2026-11-21): `useThemeCostume`
- * answers the active theme's costume inside `CostumeScope` and `null` outside it; an emblem is drawn
+ * answers the active theme's costume inside `CostumeScope` and `null` outside it; an emblem's box is held
  * only in scope; the provider puts `data-costume` on <html> for a costume theme and takes it off for a
  * palette one; the header band is in the header AND in its skeleton (the prerendered first paint holds
  * it); a synced theme name the registry does not know changes nothing. The registry is stubbed to give
- * `cyberpunk` a costume and an emblem — no theme has one yet.
+ * a palette theme a costume, so the mechanism is tested without a real one: that theme has no parts to fetch, and its
+ * emblem stays the empty box. The art itself is in `costumeScopeEgeo.test.tsx` and `costumeScopeOrbita.test.tsx`.
+ *
+ * The parts' store (2026-12-31), on loaders of the test's own: seen red with a rejected promise kept in `pending`.
  *
  * Seen red on 2026-11-21 with the svg rendered unconditionally, with the removal branch of
  * `applyThemeAttribute` dropped, with the band taken off the skeleton, and with the `isColorTheme`
@@ -28,19 +31,8 @@ vi.mock('@/lib/constants/colorTheme', async (importOriginal) => {
     COLOR_THEME_META: { ...original.COLOR_THEME_META, cyberpunk: { ...original.COLOR_THEME_META.cyberpunk, costume: { resourceBar: false } } },
   };
 });
-vi.mock('@/lib/constants/themeCostume', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/lib/constants/themeCostume')>();
-  const art = { viewBox: '0 0 24 24', shapes: [{ kind: 'circle', cx: 12, cy: 12, r: 8, tone: 'ornament', strokeWidth: 1.5 }] } as const;
-  const emblems = { cyberpunk: { fallback: art, pages: {} } };
-  return {
-    ...original,
-    THEME_EMBLEMS: emblems,
-    resolveEmblem: (theme: Parameters<typeof original.resolveEmblem>[0], page: Parameters<typeof original.resolveEmblem>[1], inScope: boolean) =>
-      original.resolveEmblem(theme, page, inScope, emblems),
-  };
-});
 
-import { ColorThemeProvider, useColorTheme } from '@/contexts/ColorThemeContext';
+import { ColorThemeProvider, createCostumeStore, loadCostume, useColorTheme, useCostumeParts } from '@/contexts/ColorThemeContext';
 import { CostumeScope, useThemeCostume } from '@/contexts/CostumeScopeContext';
 import { ThemeEmblemLead } from '@/components/ui/theme-costume';
 import { PageHeader, PageHeaderSkeleton } from '@/components/layout/PageHeader';
@@ -88,7 +80,7 @@ describe('useThemeCostume and the emblem', () => {
     expect(scope?.className).toBe('contents');
   });
 
-  it('should return only its child out of scope, and the emblem beside it in scope', () => {
+  it('should return only its child out of scope, and the emblem’s empty box beside it in scope', () => {
     localStorage.setItem('color-theme', 'cyberpunk');
     const { container } = render(
       <ColorThemeProvider>
@@ -105,8 +97,81 @@ describe('useThemeCostume and the emblem', () => {
     const out = screen.getByTestId('out');
     expect(out.children).toHaveLength(1);
     expect(out.firstElementChild?.tagName).toBe('H1');
-    expect(screen.getByTestId('in').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    const box = screen.getByTestId('in').querySelector<HTMLElement>('span[aria-hidden="true"]');
+    expect([box?.style.width, box?.style.height]).toEqual(['18px', '18px']);
+    expect(box?.nextElementSibling?.tagName).toBe('H1');
+    expect(container.querySelectorAll('svg')).toHaveLength(0);
+  });
+});
+
+describe('createCostumeStore', () => {
+  const PARTS = { name: 'parts' };
+
+  it('should fetch a theme’s parts once, and tell its listeners once', async () => {
+    const loader = vi.fn(async () => ({ default: PARTS }));
+    const store = createCostumeStore({ egeo: loader });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(store.get('egeo')).toBeNull();
+
+    await Promise.all([store.load('egeo'), store.load('egeo')]);
+    await store.load('egeo');
+
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.get('egeo')).toBe(PARTS);
+  });
+
+  it('should forget a failed fetch, so the next call tries again', async () => {
+    const loader = vi.fn<() => Promise<{ default: typeof PARTS }>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ default: PARTS });
+    const store = createCostumeStore({ egeo: loader });
+
+    await expect(store.load('egeo')).resolves.toBeUndefined();
+    expect(store.get('egeo')).toBeNull();
+    await store.load('egeo');
+
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(store.get('egeo')).toBe(PARTS);
+  });
+
+  it('should stop telling a listener that left, and answer nothing for a theme with no loader', async () => {
+    const store = createCostumeStore({ egeo: async () => ({ default: PARTS }) });
+    const listener = vi.fn();
+    store.subscribe(listener)();
+    await store.load('egeo');
+    await store.load('cyberpunk');
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.get('cyberpunk')).toBeNull();
+    expect(store.themes).toEqual(['egeo']);
+  });
+});
+
+describe('useCostumeParts', () => {
+  function PartsProbe() {
+    return <span data-testid="parts">{useCostumeParts() ? 'parts' : 'none'}</span>;
+  }
+  const seen = () => screen.getAllByTestId('parts').map((node) => node.textContent);
+
+  it('should answer the parts in scope alone, and never a former costume’s after a change of theme', async () => {
+    await loadCostume('egeo');
+    localStorage.setItem('color-theme', 'egeo');
+    render(
+      <ColorThemeProvider>
+        <PartsProbe />
+        <CostumeScope>
+          <PartsProbe />
+        </CostumeScope>
+        <ThemeButtons />
+      </ColorThemeProvider>,
+    );
+    await act(async () => {});
+    expect(seen()).toEqual(['none', 'parts']);
+
+    // The stubbed costume has nothing to fetch: what stays «not loaded yet» for good.
+    fireEvent.click(screen.getByRole('button', { name: 'cyberpunk' }));
+    expect(document.documentElement.hasAttribute('data-costume')).toBe(true);
+    expect(seen()).toEqual(['none', 'none']);
+    await act(async () => {});
   });
 });
 

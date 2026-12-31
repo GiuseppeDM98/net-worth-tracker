@@ -1,14 +1,19 @@
 /**
- * Egeo's temple, drawn by the REAL registry (the sibling `costumeScope.test.tsx` stubs the registry to give a
+ * Egeo's emblems, drawn by the REAL module (the sibling `costumeScope.test.tsx` stubs the registry to give a
  * palette theme a costume, so this half lives in its own file: `vi.mock` is per file). The real provider reads
  * `egeo` from the storage (`useThemeCostume` calls its own module's `useColorTheme`, which a mock of the module
- * would not reach); inside `CostumeScope` the page header draws the temple twice — 18px beside the phone's title, 22px
- * before the desktop label — and outside it nothing (the landing and the access pages wear the palette only).
+ * would not reach); inside `CostumeScope` the page header holds the emblem's place twice — 18px beside the phone's
+ * title, 22px before the desktop label — and draws the art there once the costume's module has arrived; outside it
+ * nothing (the landing and the access pages wear the palette only).
  *
- * Seen red with `THEME_EMBLEMS.egeo` deleted; the page cases (2026-11-22) with `pages: {}` for Egeo; the nine
- * pages of 2026-11-23 with the flame given the lamp's path.
+ * The store of a costume's parts never empties, so «before the parts arrive» is the FIRST case of the file: no later
+ * one can see it.
+ *
+ * Seen red with the registry's Egeo emblems deleted; the page cases (2026-11-22) with `pages: {}` for Egeo; the nine
+ * pages of 2026-11-23 with the flame given the lamp's path; the first case (2026-12-31) with `null` returned while the
+ * parts load.
  */
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
@@ -21,7 +26,7 @@ vi.mock('@/lib/services/userPreferencesService', () => ({
 import { ColorThemeProvider } from '@/contexts/ColorThemeContext';
 import { CostumeScope } from '@/contexts/CostumeScopeContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { THEME_EMBLEMS, type EmblemPage } from '@/lib/constants/themeCostume';
+import type { EmblemPage } from '@/lib/constants/themeCostume';
 
 beforeEach(() => {
   localStorage.setItem('color-theme', 'egeo');
@@ -45,16 +50,37 @@ const PAGE_PATHS: Partial<Record<EmblemPage, string>> = {
   impostazioni: 'M6 4 H16 M6 4 C4 4 4 7 6 7 M16 4 C18 4 18 7 16 7 M6 7 H16 M8 7 V18 M11 7 V18 M14 7 V18 M6 18 H16 M5 20 H17',
 };
 
+/** The page header inside the dashboard's scope, or outside any. */
+function renderHeader({ emblem, inScope = true }: { emblem?: EmblemPage; inScope?: boolean } = {}) {
+  const header = <PageHeader title="Novembre" label="Panoramica" emblem={emblem} />;
+  return render(<ColorThemeProvider>{inScope ? <CostumeScope>{header}</CostumeScope> : header}</ColorThemeProvider>);
+}
+
+/** The two arts, phone (18px) then desktop (22px), once the costume's module has arrived. */
+async function drawnEmblems(container: HTMLElement): Promise<SVGSVGElement[]> {
+  await waitFor(() => expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2));
+  return [...container.querySelectorAll<SVGSVGElement>('svg[aria-hidden="true"]')];
+}
+
+/** The empty boxes that hold the emblem's place while its art is on the way. */
+const emptyBoxes = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>('span[aria-hidden="true"]')].filter((node) => node.style.width !== '').map((node) => [node.style.width, node.style.height, node.childNodes.length]);
+
 describe('PageHeader in Egeo', () => {
-  it('draws the temple at 18px beside the phone title and at 22px before the desktop label, inside the scope', () => {
-    const { container } = render(
-      <ColorThemeProvider>
-        <CostumeScope>
-          <PageHeader title="Novembre" label="Panoramica" />
-        </CostumeScope>
-      </ColorThemeProvider>,
-    );
-    const svgs = [...container.querySelectorAll('svg[aria-hidden="true"]')];
+  it('holds the emblem’s place, empty, before the parts arrive, and draws the temple in the same place after', async () => {
+    const { container } = renderHeader();
+    expect(emptyBoxes(container)).toEqual([['18px', '18px', 0], ['22px', '22px', 0]]);
+    expect(container.querySelectorAll('svg')).toHaveLength(0);
+    const label = container.querySelector('p.tile-eyebrow')!;
+    expect((label.previousElementSibling as HTMLElement).style.width).toBe('22px');
+
+    const svgs = await drawnEmblems(container);
+    expect(emptyBoxes(container)).toEqual([]);
+    expect(label.previousElementSibling).toBe(svgs[1]);
+  });
+
+  it('draws the temple at 18px beside the phone title and at 22px before the desktop label, inside the scope', async () => {
+    const svgs = await drawnEmblems(renderHeader().container);
     expect(svgs.map((svg) => svg.getAttribute('width'))).toEqual(['18', '22']);
     for (const svg of svgs) {
       const paths = svg.querySelectorAll('path');
@@ -65,45 +91,34 @@ describe('PageHeader in Egeo', () => {
     expect(svgs[1].nextElementSibling?.textContent).toContain('Panoramica');
   });
 
-  it('draws no svg outside the scope', () => {
-    const { container } = render(
-      <ColorThemeProvider>
-        <PageHeader title="Novembre" label="Panoramica" />
-      </ColorThemeProvider>,
-    );
+  it('draws neither art nor box outside the scope', async () => {
+    const { container } = renderHeader({ inScope: false });
+    await waitFor(() => expect(document.documentElement.hasAttribute('data-costume')).toBe(true));
     expect(container.querySelectorAll('svg')).toHaveLength(0);
+    expect(emptyBoxes(container)).toEqual([]);
   });
 
-  it('registers the temple as the fallback, and a mark of its own for eleven pages', () => {
-    expect(THEME_EMBLEMS.egeo?.fallback.shapes).toHaveLength(1);
-    expect(Object.keys(THEME_EMBLEMS.egeo?.pages ?? {}).sort()).toEqual([
-      'allocazione', 'analisi', 'assistente', 'cashflow', 'fire', 'hall-of-fame', 'impostazioni', 'patrimonio', 'previdenza', 'rendimenti', 'storico',
-    ]);
+  it('leaves the default theme its title alone', () => {
+    localStorage.setItem('color-theme', 'default');
+    const { container } = renderHeader();
+    expect(container.querySelectorAll('svg')).toHaveLength(0);
+    expect(emptyBoxes(container)).toEqual([]);
+    expect(container.querySelector('h1')?.previousElementSibling).toBeNull();
   });
 
-  it.each(Object.entries(PAGE_PATHS) as Array<[EmblemPage, string]>)('draws the %s mark at both sizes', (page, d) => {
-    const { container } = render(
-      <ColorThemeProvider>
-        <CostumeScope>
-          <PageHeader title="Novembre" label="Pagina" emblem={page} />
-        </CostumeScope>
-      </ColorThemeProvider>,
-    );
-    const paths = [...container.querySelectorAll('svg[aria-hidden="true"] path')];
-    expect(paths.map((path) => path.getAttribute('d'))).toEqual([d, d]);
+  // 2026-11-22: Patrimonio an amphora, Cashflow two waves; the Panoramica names its page and keeps the temple.
+  it.each([
+    ['patrimonio', AMPHORA],
+    ['cashflow', WAVES],
+    ['panoramica', TEMPLE],
+    ...(Object.entries(PAGE_PATHS) as Array<[EmblemPage, string]>),
+  ] as Array<[EmblemPage, string]>)('draws the %s mark at both sizes', async (page, d) => {
+    const svgs = await drawnEmblems(renderHeader({ emblem: page }).container);
+    expect(svgs.map((svg) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d')))).toEqual([[d], [d]]);
   });
 
-  it('draws Previdenza’s shield as two circles on one centre, at both sizes', () => {
-    const { container } = render(
-      <ColorThemeProvider>
-        <CostumeScope>
-          <PageHeader title="Novembre" label="Previdenza" emblem="previdenza" />
-        </CostumeScope>
-      </ColorThemeProvider>,
-    );
-    const svgs = [...container.querySelectorAll('svg[aria-hidden="true"]')];
-    expect(svgs).toHaveLength(2);
-    for (const svg of svgs) {
+  it('draws Previdenza’s shield as two circles on one centre, at both sizes', async () => {
+    for (const svg of await drawnEmblems(renderHeader({ emblem: 'previdenza' }).container)) {
       expect(svg.querySelectorAll('path')).toHaveLength(0);
       expect([...svg.querySelectorAll('circle')].map((circle) => ['cx', 'cy', 'r'].map((name) => circle.getAttribute(name)).join(' '))).toEqual([
         '11 11 8',
@@ -112,33 +127,19 @@ describe('PageHeader in Egeo', () => {
     }
   });
 
-  it('draws twelve arts, no two alike, each an ornament stroked at 1,6 on a 22 × 22 box', () => {
-    const arts = [THEME_EMBLEMS.egeo!.fallback, ...Object.values(THEME_EMBLEMS.egeo!.pages)];
-    expect(arts).toHaveLength(12);
-    expect(new Set(arts.map((art) => JSON.stringify(art.shapes))).size).toBe(12);
-    for (const art of arts) {
-      expect(art.viewBox).toBe('0 0 22 22');
-      for (const shape of art.shapes) {
-        expect(shape.tone).toBe('ornament');
-        expect(shape.strokeWidth).toBe(1.6);
-      }
+  it('draws twelve arts, no two alike, each an ornament stroked at 1,6 on a 22 × 22 box', async () => {
+    const pages: EmblemPage[] = ['panoramica', 'patrimonio', 'cashflow', 'previdenza', ...(Object.keys(PAGE_PATHS) as EmblemPage[])];
+    const arts = new Set<string>();
+    for (const page of pages) {
+      const { container, unmount } = renderHeader({ emblem: page });
+      const [svg] = await drawnEmblems(container);
+      expect(svg.getAttribute('viewBox'), page).toBe('0 0 22 22');
+      expect(svg.getAttribute('stroke'), page).toBe('var(--costume-ornament)');
+      expect(svg.getAttribute('stroke-width'), page).toBe('1.6');
+      expect(svg.querySelectorAll('[stroke]'), `${page}: one tone`).toHaveLength(0);
+      arts.add(svg.innerHTML);
+      unmount();
     }
-  });
-
-  // 2026-11-22: Patrimonio an amphora, Cashflow two waves; the Panoramica names its page and keeps the temple.
-  it.each([
-    { page: 'patrimonio', d: AMPHORA },
-    { page: 'cashflow', d: WAVES },
-    { page: 'panoramica', d: TEMPLE },
-  ] as const)('draws the $page emblem at both sizes', ({ page, d }) => {
-    const { container } = render(
-      <ColorThemeProvider>
-        <CostumeScope>
-          <PageHeader title="Novembre" label="Pagina" emblem={page} />
-        </CostumeScope>
-      </ColorThemeProvider>,
-    );
-    const paths = [...container.querySelectorAll('svg[aria-hidden="true"] path')];
-    expect(paths.map((path) => path.getAttribute('d'))).toEqual([d, d]);
+    expect(arts.size).toBe(12);
   });
 });

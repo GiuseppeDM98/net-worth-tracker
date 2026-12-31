@@ -429,7 +429,7 @@ export function TradeProposalCard({ proposal, index }: TradeProposalCardProps) {
         <ErrorNotice
           compact
           live={false}
-          className="mt-3 shadow-none"
+          className="mt-3 shadow-none!"
           onRetry={retryReads}
           notice={describeReadFailure({
             canRetry: true,

@@ -264,6 +264,70 @@ describe('the words of the Intestatari tile', () => {
     expect(words(describeOwnershipAnswer(summary))).toBe('Marco 53%');
   });
 
+  // Seen red on 2026-12-31 as «Il resto in comune, il 9% senza intestatario.»: the rest of nothing named before it.
+  it('opens on the orphans’ share when only members removed from Famiglia are named, on both bases', () => {
+    const nobody = summarizeOwnership([ETF, GHOST], MEMBERS, valueOf, costOf);
+    expect(nobody.rows.map((row) => row.kind).sort()).toEqual(['common', 'unassigned']);
+    expect(words(describeOwnership(nobody))).toBe('Il 9% è senza intestatario, il resto in comune.');
+    expect(words(describeOwnership(nobody, 'cost'))).toBe('Al prezzo di carico, il 9% è senza intestatario, il resto in comune.');
+  });
+
+  // Seen red on 2026-12-31: Marco, with 5000 € of his own, read «Marco è in negativo (5000 € di debiti)».
+  it('says nothing on a net total at or below zero, where no share is a measure', () => {
+    const account = asset({ id: 'conto', type: 'cash', assetClass: 'cash', quantity: 5000, ownerMemberId: 'marco' });
+    const loan = asset({ id: 'debt', type: 'loan', assetClass: 'cash', quantity: 8000 });
+    const underwater = summarizeOwnership([account, loan], MEMBERS, valueOf, costOf);
+    expect(underwater.total).toBeLessThan(0);
+    expect(underwater.hasOwners).toBe(true);
+    expect(describeOwnership(underwater)).toBeNull();
+    expect(describeOwnership(underwater, 'cost')).toBeNull();
+  });
+
+  it('names the orphans that are a net debt instead of printing a negative share', () => {
+    const summary = summarizeOwnership([ETF, asset({ id: 'debt', type: 'loan', assetClass: 'cash', quantity: 5000, ownerMemberId: 'gone' })], MEMBERS, valueOf, costOf);
+    expect(words(describeOwnership(summary))).toBe('Il 111% è in comune, la parte senza intestatario è in negativo (5000 € di debiti).');
+  });
+
+  // Seen red on 2026-12-31 as «Marco è in negativo (…), il 106% senza intestatario.»: no verb on the first measured share.
+  it('gives the verb to the first measured share when a member before it is in debt', () => {
+    const debt = asset({ id: 'debt', type: 'loan', assetClass: 'cash', quantity: 5000, ownerMemberId: 'marco' });
+    const orphan = asset({ id: 'orphan', type: 'cash', assetClass: 'cash', quantity: 85000, ownerMemberId: 'gone' });
+    expect(words(describeOwnership(summarizeOwnership([debt, orphan], MEMBERS, valueOf, costOf)))).toBe('Il 106% è senza intestatario, Marco è in negativo (5000 € di debiti).');
+  });
+
+  // Seen red on 2026-12-31 as «Il 105% è intestato a Marco, il resto in comune.»: past 100% there is no rest.
+  it('names a shared debt instead of calling it the rest, on both bases', () => {
+    const debt = asset({ id: 'debt', type: 'loan', assetClass: 'cash', quantity: 5000 });
+    const account = asset({ id: 'conto', type: 'cash', assetClass: 'cash', quantity: 105000, ownerMemberId: 'marco' });
+    const summary = summarizeOwnership([account, debt], MEMBERS, valueOf, costOf);
+    expect(words(describeOwnership(summary))).toBe('Il 105% è intestato a Marco, la parte in comune è in negativo (5000 € di debiti).');
+    expect(words(describeOwnership(summary, 'cost'))).toBe('Al prezzo di carico, il 105% è intestato a Marco, la parte in comune è in negativo (5000 € di debiti).');
+    const orphan = asset({ id: 'orphan', type: 'cash', assetClass: 'cash', quantity: 105000, ownerMemberId: 'gone' });
+    expect(words(describeOwnership(summarizeOwnership([orphan, debt], MEMBERS, valueOf, costOf)))).toBe('Il 105% è senza intestatario, la parte in comune è in negativo (5000 € di debiti).');
+  });
+
+  // Seen red on 2026-12-31 as «Marco è in negativo (5000 € di debiti), il resto in comune.» over a row that prints 105%.
+  it('prints the shared group’s share, not «il resto», when someone else is in debt', () => {
+    const debt = asset({ id: 'debt', type: 'loan', assetClass: 'cash', quantity: 5000, ownerMemberId: 'marco' });
+    const shared = asset({ id: 'conto', type: 'cash', assetClass: 'cash', quantity: 105000 });
+    expect(words(describeOwnership(summarizeOwnership([debt, shared], MEMBERS, valueOf, costOf)))).toBe('Il 105% è in comune, Marco è in negativo (5000 € di debiti).');
+    const giulia = asset({ id: 'giulia', type: 'cash', assetClass: 'cash', quantity: 50000, ownerMemberId: 'giulia' });
+    const half = asset({ id: 'half', type: 'cash', assetClass: 'cash', quantity: 55000 });
+    expect(words(describeOwnership(summarizeOwnership([giulia, debt, half], MEMBERS, valueOf, costOf)))).toBe('Il 50% è intestato a Giulia, Marco è in negativo (5000 € di debiti), il 55% in comune.');
+  });
+
+  // Seen red on 2026-12-31 as «(0 € di debiti)», and as a share below zero over a row that prints «—».
+  it('leaves out a group that owes a few cents, which print as 0 €', () => {
+    const account = asset({ id: 'conto', type: 'cash', assetClass: 'cash', quantity: 1000, ownerMemberId: 'marco' });
+    const cents = asset({ id: 'cents', type: 'loan', assetClass: 'cash', quantity: 0.4 });
+    expect(words(describeOwnership(summarizeOwnership([account, cents], MEMBERS, valueOf, costOf)))).toBe('Tutto è intestato a Marco.');
+    const few = asset({ id: 'few', type: 'cash', assetClass: 'cash', quantity: 8, ownerMemberId: 'giulia' });
+    const card = asset({ id: 'card', type: 'loan', assetClass: 'cash', quantity: 0.4, ownerMemberId: 'marco' });
+    const shared = asset({ id: 'shared', type: 'cash', assetClass: 'cash', quantity: 8 });
+    expect(words(describeOwnership(summarizeOwnership([few, card, shared], MEMBERS, valueOf, costOf)))).toBe('Il 51% è intestato a Giulia, il resto in comune.');
+    expect(words(describeOwnership(summarizeOwnership([card, shared], MEMBERS, valueOf, costOf)))).toBe('Tutto è in comune.');
+  });
+
   it('articulates on the printed integer and says «Tutto» for a single owner', () => {
     const eight = summarizeOwnership([asset({ id: 'a', quantity: 8, currentPrice: 1, ownerMemberId: 'marco' }), asset({ id: 'b', quantity: 92, currentPrice: 1 })], MEMBERS, valueOf, costOf);
     expect(words(describeOwnership(eight))).toBe("L'8% è intestato a Marco, il resto in comune.");

@@ -7,8 +7,7 @@
  * Seen red on 2026-11-21: the palette-theme case with `--costume-ground` declared in `:root`; the gate
  * case with the gate stripped off one selector, with `:not(.ai-control)` dropped, and with a
  * `box-shadow: var(--costume-tile-shadow)` outside the banners; the scope-property case with a 19th
- * string in the list; the eyebrow case with the colour losing its fallback; the emblem case with
- * `resolveEmblem` ignoring `inScope`.
+ * string in the list; the eyebrow case with the colour losing its fallback.
  *
  * The controls (2026-11-22): four more scope properties, read ONLY through a `var()` whose fallback is today's
  * value — `COSTUME_PILL_RADIUS_CLASS`, `COSTUME_FRAME_RADIUS_CLASS`, the chip sites' arbitrary radius on the chip property, the
@@ -32,23 +31,29 @@
  * The selector sheets (2026-11-23, found by the closing read of the dialogs' pass): the title of the period
  * picker's, the searchable combobox's and the multi-select's drawer takes `.costume-title` and prints through
  * `HeadingText`, as `ResponsiveModal`'s. Seen red that day on the three files as they were (a bare `DrawerTitle`).
+ *
+ * The contract widened for the costumes to come (2026-12-31): a tile's shape and border, a heading's style, light and
+ * initial, an eyebrow's own face, size and case, the buttons' radius, a second tone. Seen red that day: the print
+ * case with `--costume-accent` out of the print block; the frame case with `:not([data-generated])` dropped from the
+ * border rule and with the drawer's slot added to the radius rule; the button scan with `rounded-md` back on `sidebar.tsx`'s row;
+ * the flat tiles' cases with the `!` taken off the index and the Memoria; the hook's case with `data-tile` off `PianoClient`; the initial's case with its `@container` dropped.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COLOR_THEMES, COLOR_THEME_META, COSTUME_THEMES } from '@/lib/constants/colorTheme';
 import { AI_CONTROL_ACCENT_CLASS } from '@/lib/constants/aiAccent';
+import { COSTUME_BUTTON_RADIUS_CLASS } from '@/lib/constants/costumeButtonRadius';
 import {
   COSTUME_FRAME_RADIUS_CLASS,
   COSTUME_GENERATED_FILL_CLASS,
   COSTUME_PILL_RADIUS_CLASS,
   COSTUME_SCOPE_PROPERTIES,
-  resolveEmblem,
-  type EmblemArt,
-  type ThemeEmblems,
 } from '@/lib/constants/themeCostume';
+import { buttonVariants } from '@/components/ui/button';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
+import { INDEX_CLASS, PLACEHOLDER_INDEX_CLASS } from '@/lib/utils/tabletComposition';
 import { GLOBALS_CSS, themeBlockBody, themeBlockHeader } from './themeBlocks';
 
 const ROOT = resolve(__dirname, '..');
@@ -163,8 +168,8 @@ describe('every costume rule is gated, and nothing outside the section paints wi
 const POPPER_SHEET_RADIUS = 'var(--costume-control-frame-radius, 10px) var(--costume-control-frame-radius, 10px) 0 0';
 
 describe('the scope properties', () => {
-  it('lists the twenty-three properties in the contract order', () => {
-    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(23);
+  it('lists the forty-four properties in the contract order', () => {
+    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(44);
     expect(COSTUME_SCOPE_PROPERTIES).toEqual([
       '--radius',
       '--radius-2xl',
@@ -174,21 +179,42 @@ describe('the scope properties', () => {
       '--costume-tile-image-position',
       '--costume-tile-image-size',
       '--costume-tile-shadow',
+      '--costume-tile-radius',
+      '--costume-tile-border-width',
+      '--costume-tile-border-color',
       '--costume-heading-font',
       '--costume-heading-weight',
       '--costume-heading-tracking',
       '--costume-heading-case',
       '--costume-heading-size',
+      '--costume-heading-style',
+      '--costume-heading-shadow',
+      '--costume-heading-initial-float',
+      '--costume-heading-initial-size',
+      '--costume-heading-initial-leading',
+      '--costume-heading-initial-padding',
+      '--costume-heading-initial-color',
       '--costume-eyebrow-color',
       '--costume-eyebrow-weight',
+      '--costume-eyebrow-font',
+      '--costume-eyebrow-size',
+      '--costume-eyebrow-tracking',
+      '--costume-eyebrow-case',
+      '--costume-eyebrow-style',
+      '--costume-eyebrow-shadow',
+      '--costume-header-label-size',
+      '--costume-shell-eyebrow-size',
+      '--costume-wordmark-size',
       '--costume-header-band',
       '--costume-header-band-height',
       '--costume-primary-glow',
       '--costume-control-frame-radius',
       '--costume-control-pill-radius',
       '--costume-control-chip-radius',
+      '--costume-control-button-radius',
       '--costume-control-switch-on',
       '--costume-page-generated-fill',
+      '--costume-accent',
     ]);
   });
 
@@ -201,10 +227,131 @@ describe('the scope properties', () => {
   });
 });
 
+describe('a tile’s own shape and border', () => {
+  const { rules } = walk(splitSection().section);
+  const selectorsOf = (part: string) => rules.filter(({ selector }) => selector.includes(part)).map(({ selector }) => selector.split(',').map((item) => item.trim()));
+  const declarationsOf = (property: string) => walk(splitSection().section).declarations.filter((declaration) => declaration.property === property && !declaration.selectors.includes('@media print'));
+
+  it('shapes a tile, a dialog and an alert dialog, never a drawer', () => {
+    const shaped = declarationsOf('border-radius');
+    expect(shaped.map(({ value }) => value)).toEqual(['var(--costume-tile-radius)']);
+    expect(shaped[0].selectors[0].split(',').map((item) => item.trim())).toEqual([
+      `${GATE} [data-tile]`,
+      `${GATE}[data-slot="dialog-content"][data-costume-frame]`,
+      `${GATE}[data-slot="alert-dialog-content"][data-costume-frame]`,
+    ]);
+    expect(selectorsOf('drawer')).toEqual([]);
+  });
+
+  it('leaves a generated tile the AI accent’s border', () => {
+    const bordered = (property: string) => declarationsOf(property).flatMap(({ selectors }) => selectors[0].split(',').map((item) => item.trim()));
+    expect(bordered('border-width')).toEqual([`${GATE} [data-tile]:not([data-generated])`]);
+    // A modal, dialog and drawer alike, takes the frame's colour on its own 1px.
+    expect(bordered('border-color')).toEqual([`${GATE} [data-tile]:not([data-generated])`, `${GATE}[data-costume-frame]`]);
+  });
+
+  // The rules above are unlayered: only an important utility keeps a tile without its card.
+  it('leaves flat the tiles that give their card up: the landscape index’s rows and its placeholders', () => {
+    for (const classes of [INDEX_CLASS, PLACEHOLDER_INDEX_CLASS]) {
+      const flattened = classes.split(' ').filter((token) => /\]:(?:rounded-none|border-0|shadow-none)!?$/.test(token));
+      expect(flattened).toHaveLength(3);
+      for (const token of flattened) expect(token.endsWith('!'), token).toBe(true);
+    }
+  });
+
+  /** Every opening tag of one of `names`, whole: a `>` inside braces or a string (an arrow, a nested element) does not close it. */
+  function openingTags(text: string, names: string): string[] {
+    return [...text.matchAll(new RegExp(`<(?:${names})(?=[\\s/>])`, 'g'))].map(({ index }) => {
+      let depth = 0;
+      let quote = '';
+      for (let end = index; end < text.length; end++) {
+        const char = text[end];
+        if (quote) quote = char === quote && text[end - 1] !== '\\' ? '' : quote;
+        // An apostrophe of the prose between two nested elements opens no string: only one that follows code does.
+        else if (char === '"' || ((char === "'" || char === '`') && /[=({[,:?&|+\s]/.test(text[end - 1]))) quote = char;
+        else if (char === '{') depth++;
+        else if (char === '}') depth--;
+        else if (char === '>' && depth === 0) return text.slice(index, end + 1);
+      }
+      return text.slice(index);
+    });
+  }
+
+  /** The tag's own `className`, a nested element's left out: what stands at brace depth 0. */
+  function ownClassName(tag: string): string {
+    let depth = 0;
+    for (let at = 0; at < tag.length; at++) {
+      if (depth === 0 && tag.startsWith('className=', at)) {
+        const value = tag.slice(at + 'className='.length);
+        if (value[0] === '"') return value.slice(0, value.indexOf('"', 1) + 1);
+        let open = 0;
+        for (let end = 0; end < value.length; end++) {
+          if (value[end] === '{') open++;
+          if (value[end] === '}' && --open === 0) return value.slice(0, end + 1);
+        }
+      }
+      if (tag[at] === '{') depth++;
+      if (tag[at] === '}') depth--;
+    }
+    return '';
+  }
+
+  const screens = [...listFiles('components'), ...listFiles('app')].filter((file) => file.endsWith('.tsx'));
+
+  it('is beaten by an important utility alone: no tile gives up its corner, border or shadow with a plain one', () => {
+    const PLAIN = /(?:^|[\s'"`:{])(?:rounded-none|border-0|border-transparent|shadow-none)(?=[\s'"`}]|$)/;
+    const read = screens.flatMap((file) => {
+      const text = source(file);
+      return openingTags(text, 'Tile|ErrorNotice|TileRowShell').map((tag) => {
+        const own = ownClassName(tag);
+        // A class handed by name is read where the file declares it; one a wrapper forwards is not read.
+        const named = [...own.matchAll(/\b[A-Z][A-Z_]+\b/g)].map(([name]) => new RegExp(`const ${name} =[^;]*;`).exec(text)?.[0] ?? '');
+        return { file, classes: [own, ...named].join(' ') };
+      });
+    });
+    expect(read.filter(({ classes }) => PLAIN.test(classes))).toEqual([]);
+    // What the scan reads: a class behind an arrow and a nested element, and (below) one handed by name.
+    const tag = "<Tile onOpen={() => open()} aside={<span className=\"font-mono\">l'anno</span>} className=\"shadow-none\">";
+    expect(ownClassName(openingTags(`${tag}x</Tile>`, 'Tile')[0])).toBe('"shadow-none"');
+    expect(read.some(({ classes }) => classes.includes('border-transparent! bg-muted shadow-none!'))).toBe(true);
+  });
+
+  it('finds every card drawn with the tile’s surface: each carries the hook the frame is painted on', () => {
+    const files = screens.filter((file) => source(file).includes('TILE_SURFACE_CLASS'));
+    expect(files.length).toBeGreaterThan(4);
+    const cards = files.flatMap((file) => {
+      const text = source(file);
+      const names = ['TILE_SURFACE_CLASS', ...[...text.matchAll(/const ([A-Z_]+) = cn\(TILE_SURFACE_CLASS/g)].map((match) => match[1])];
+      return openingTags(text, '[a-z][\\w.]*').filter((tag) => names.some((name) => ownClassName(tag).includes(name))).map((tag) => ({ file, tag }));
+    });
+    expect(cards.length).toBeGreaterThan(8);
+    expect(cards.filter(({ tag }) => !tag.includes('data-tile')).map(({ file, tag }) => `${file}: ${tag.slice(0, 90)}`)).toEqual([]);
+    expect(source('components/assets/AndamentoTabSkeleton.tsx')).toContain('data-tile="" className="flex flex-col gap-2 rounded-2xl');
+  });
+
+  it('gives the index’s own card, which is no tile, the tile’s corner and the colour of its border', () => {
+    expect(INDEX_CLASS.split(' ')).toContain('max-desktop:@[880px]:rounded-[var(--costume-tile-radius,var(--radius-2xl))]');
+    expect(INDEX_CLASS.split(' ')).toContain('max-desktop:@[880px]:border-[color:var(--costume-tile-border-color,var(--border))]');
+  });
+
+  it('shapes the button that fills a closed row as the row', () => {
+    expect(source('components/ui/tile.tsx')).toContain('rounded-[var(--costume-tile-radius,var(--radius-2xl))] px-5');
+  });
+});
+
+describe('the initial', () => {
+  // A `::first-letter` rule that changes nothing still moves the glyphs after it (37 captures of 62, 2026-12-31).
+  it('exists only where a costume floats one', () => {
+    const initial = walk(splitSection().section).rules.filter(({ selector }) => selector.includes('::first-letter'));
+    expect(initial.map(({ atRule }) => atRule)).toEqual(['@container not style(--costume-heading-initial-float: none)']);
+  });
+});
+
 describe('the control radii are layered', () => {
   it('reads each costume radius with today’s value as its fallback', () => {
     expect(COSTUME_PILL_RADIUS_CLASS).toBe('rounded-[var(--costume-control-pill-radius,calc(infinity*1px))]');
     expect(COSTUME_FRAME_RADIUS_CLASS).toBe('rounded-[var(--costume-control-frame-radius,calc(var(--radius)_+_4px))]');
+    expect(COSTUME_BUTTON_RADIUS_CLASS).toBe('rounded-[var(--costume-control-button-radius,calc(var(--radius)_-_2px))]');
   });
 
   it('reads the generated fill with today’s 40 % of --muted as its fallback', () => {
@@ -269,6 +416,23 @@ describe('the sites read the costume radii, not a literal', () => {
     expect(source(file)).toContain(CHIP_ROUNDED);
   });
 
+  // The buttons and the sidebar's rows: the active pill and the row the pointer rests on are one shape.
+  it.each(['components/ui/button.tsx', 'components/layout/Sidebar.tsx'])('%s takes the button radius and no rounded-md', (file) => {
+    const text = source(file);
+    expect(text).toContain('COSTUME_BUTTON_RADIUS_CLASS');
+    expect(text).not.toMatch(/\brounded-md\b/);
+  });
+
+  it('gives a sidebar row the button radius in the primitive', () => {
+    const variants = source('components/ui/sidebar.tsx').split('const sidebarMenuButtonVariants = cva(')[1].split('variants: {')[0];
+    expect(variants).toContain('COSTUME_BUTTON_RADIUS_CLASS');
+    expect(variants).not.toMatch(/\brounded-md\b/);
+  });
+
+  it('lets a caller’s own radius win on a button', () => {
+    expect(cn(buttonVariants({ size: 'sm', className: 'rounded-full' })).split(' ').filter((token) => token.startsWith('rounded-'))).toEqual(['rounded-full']);
+  });
+
   it('gives the popper sheet the frame radius on its top corners', () => {
     const rule = /\n\[data-popper-sheet\] \{([^}]*)\}/.exec(GLOBALS_CSS);
     expect(rule, 'the [data-popper-sheet] rule').not.toBeNull();
@@ -288,7 +452,7 @@ describe('the sites read the costume radii, not a literal', () => {
 });
 
 describe('paper is the palette’s', () => {
-  it('resets each of the twenty-three scope properties in the section’s print block, each !important', () => {
+  it('resets each of the scope properties in the section’s print block, each !important', () => {
     const { section } = splitSection();
     const print = walk(section).declarations.filter(
       ({ selectors }) => selectors.length === 2 && selectors[0] === '@media print' && selectors[1] === GATE,
@@ -532,26 +696,5 @@ describe('the eyebrow colour is layered', () => {
     const merged = cn(TILE_EYEBROW_CLASS, 'text-destructive').split(' ');
     expect(merged).toContain('text-destructive');
     expect(merged.filter((token) => token.startsWith('text-[color:'))).toEqual([]);
-  });
-});
-
-describe('resolveEmblem', () => {
-  const art = (d: string): EmblemArt => ({ viewBox: '0 0 24 24', shapes: [{ kind: 'path', d, tone: 'ornament', strokeWidth: 1.5 }] });
-  const emblems: Partial<Record<(typeof COLOR_THEMES)[number], ThemeEmblems>> = {
-    cyberpunk: { fallback: art('M0 0'), pages: { storico: art('M1 1') } },
-  };
-
-  it('answers null out of scope', () => {
-    expect(resolveEmblem('cyberpunk', 'storico', false, emblems)).toBeNull();
-  });
-
-  it('prefers the page art, then the fallback', () => {
-    expect(resolveEmblem('cyberpunk', 'storico', true, emblems)).toEqual(art('M1 1'));
-    expect(resolveEmblem('cyberpunk', 'analisi', true, emblems)).toEqual(art('M0 0'));
-    expect(resolveEmblem('cyberpunk', undefined, true, emblems)).toEqual(art('M0 0'));
-  });
-
-  it('answers null for a theme without emblems', () => {
-    expect(resolveEmblem('default', 'storico', true, emblems)).toBeNull();
   });
 });

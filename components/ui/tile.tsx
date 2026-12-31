@@ -205,7 +205,7 @@ export function TileRowShell({ collapse, eyebrow, ariaLabel, asideWhenClosed, as
               id={sectionTriggerId(id)}
               aria-expanded={open}
               aria-controls={sectionPanelId(id)}
-              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-5 py-2 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[var(--costume-tile-radius,var(--radius-2xl))] px-5 py-2 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               {eyebrow}
               <span className="flex min-w-min items-center justify-end gap-2">

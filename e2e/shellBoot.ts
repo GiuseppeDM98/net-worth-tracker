@@ -4,16 +4,17 @@
  * `shell.boot.mobile.spec.ts` (390): the dashboard shell is in the HTML before anyone is signed
  * in, hydrates at either width without a mismatch, and a stored colour theme is on <html> from the
  * first frame. A helper, not a spec: the FILENAME chooses the project (AGENTS.md § 5), and this
- * one is collected by none. A spec cannot import `lib/` (no `@/` alias), so the storage key and the
- * labels are repeated here — `__tests__/colorTheme.test.ts` pins the key on the other side.
+ * one is collected by none. A spec cannot import a module that uses the `@/` alias, so the storage key and the
+ * labels are repeated here — `__tests__/colorTheme.test.ts` pins the key on the other side; the registry has none.
  */
 import { expect, request, type Page } from '@playwright/test';
+import { COLOR_THEMES } from '../lib/constants/colorTheme';
 import { BASE_URL } from './emulator';
 
 /** `COLOR_THEME_STORAGE_KEY` in lib/constants/colorTheme.ts. */
 const THEME_STORAGE_KEY = 'color-theme';
 /** A theme that is not the default, so its attribute is visible. */
-const NON_DEFAULT_THEME = 'cyberpunk';
+const NON_DEFAULT_THEME = COLOR_THEMES.find((theme) => theme !== 'default')!;
 
 /** What React (or Next's dev overlay) prints when the server HTML and the client tree disagree: in words on `next dev`, by number on a build. */
 export const HYDRATION_MESSAGE = /hydrat|did not match|server rendered HTML|server-rendered HTML|Minified React error #(?:418|422|423|424)\b/i;

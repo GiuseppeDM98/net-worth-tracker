@@ -1,14 +1,14 @@
 # Temi colore (Color Theme System)
 
-> **When to open this guide** — whoever touches `app/globals.css` (the sixteen theme blocks: `:root` + `.dark`, the five palette themes, Egeo and Orbita, each as `[data-theme="name"]` + `.dark[data-theme="name"]`), `contexts/ColorThemeContext.tsx`, `lib/hooks/useChartColors.ts`, `lib/hooks/useActionColors.ts`, `lib/hooks/useCssColorTokens.ts` (with `lib/utils/cssColorToHex.ts`), `contexts/ChartColorsContext.tsx`, `lib/hooks/useThemePaletteReader.ts`, `lib/utils/{themePalette,colorParse}.ts`, `lib/utils/costCenterColors.ts`, `lib/constants/colors.ts`, `components/layout/ThemePicker.tsx`, the registry `COLOR_THEME_META` in `lib/constants/colorTheme.ts`, the swatches in `components/settings/tabs/AspettoTab.tsx`, or the costume contract (§ Il costume: `lib/constants/themeCostume.ts`, `contexts/CostumeScopeContext.tsx`, `components/ui/{theme-costume,heading-text}.tsx`, the «Theme costume» section of `app/globals.css`). The palette itself is in `DESIGN.md` → §2 (Colors: The Zero-Chroma Foundation). `AGENTS.md` keeps the stub with the essentials plus the repo-wide token rules (`AGENTS.md § Layout and Color Tokens`, `doc/guide/grafici.md § Recharts`); here is the full rule.
+> **When to open this guide** — whoever touches `app/globals.css` (the sixteen theme blocks: `:root` + `.dark`, the five palette themes, Egeo and Orbita, each as `[data-theme="name"]` + `.dark[data-theme="name"]`), `contexts/ColorThemeContext.tsx`, `lib/hooks/useChartColors.ts`, `lib/hooks/useActionColors.ts`, `lib/hooks/useCssColorTokens.ts` (with `lib/utils/cssColorToHex.ts`), `contexts/ChartColorsContext.tsx`, `lib/hooks/useThemePaletteReader.ts`, `lib/utils/{themePalette,colorParse}.ts`, `lib/utils/costCenterColors.ts`, `lib/constants/colors.ts`, `components/layout/ThemePicker.tsx`, the registry `COLOR_THEME_META` in `lib/constants/colorTheme.ts`, the swatches in `components/settings/tabs/AspettoTab.tsx`, or the costume contract (§ Il costume: `lib/constants/{themeCostume,costumeButtonRadius}.ts`, `components/costumes/`, `contexts/CostumeScopeContext.tsx`, `components/ui/{theme-costume,heading-text}.tsx`, the «Theme costume» section of `app/globals.css`). The palette itself is in `DESIGN.md` → §2 (Colors: The Zero-Chroma Foundation). `AGENTS.md` keeps the stub with the essentials plus the repo-wide token rules (`AGENTS.md § Layout and Color Tokens`, `doc/guide/grafici.md § Recharts`); here is the full rule.
 
 ## Files
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
 - **Temi**: `app/globals.css` (sixteen theme blocks — eight themes; Egeo and Orbita also with two scope blocks each —, plus the five `--role-*` aliases in `:root`), `contexts/ColorThemeContext.tsx`, `contexts/ChartColorsContext.tsx` (`ChartColorsProvider`, mounted by `app/dashboard/layout.tsx`), `lib/hooks/{useThemePaletteReader,useChartColors,useActionColors,useCssColorTokens}.ts`, pure `lib/utils/themePalette.ts` (`readThemePalette`: the slots through the luminance filter, the action colours, the `--role-*` hexes), `lib/utils/colorParse.ts` (the ONE colour parser: `oklch()`, `lab()`, `#hex`, `rgb()` → OKLCH, and OKLCH → hex), `lib/utils/cssColorToHex.ts` (a served colour → `#rrggbb` for Nivo), `lib/utils/actionColor.ts` (the COMPRA/VENDI/OK clamp), `lib/utils/costCenterColors.ts` — doc/guide/temi.md; tests `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext}.test.ts`, `e2e/motion.layout.spec.ts` (a client navigation reads no palette token)
-- **The costume** (2026-11-21, § Il costume): `lib/constants/colorTheme.ts` (`COLOR_THEME_META`, `COSTUME_ATTRIBUTE`, `COSTUME_THEMES`, `buildColorThemeInitScript`), `lib/constants/themeCostume.ts` (`COSTUME_SCOPE_PROPERTIES`, the emblem types, `THEME_EMBLEMS`, `resolveEmblem`), `contexts/CostumeScopeContext.tsx` (`CostumeScope`; `useCostumeScope` and `useThemeCostume` re-exported from `contexts/ColorThemeContext.tsx`, where they and the context live), `components/ui/theme-costume.tsx` (`EmblemSvg`, `ThemeEmblem`, `ThemeEmblemLead`, `ThemeHeaderBand`, `HeadingText` re-exported), `components/ui/heading-text.tsx`, pure `lib/utils/headingFigures.ts` (`splitHeadingFigures`), `components/dashboard/overview/ResourceBar.tsx` with `selectResourceBar` in `lib/utils/overviewSummary.ts` (the resource bar, 2026-11-22); tests `__tests__/{themeBlocks.ts,themeCostume,headingFigures,colorTheme}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume}.test.tsx`, `__tests__/themeCostumeContrast.test.ts` (generic over `COSTUME_THEMES`), `e2e/theme.neutral{,.mobile}.spec.ts` on `e2e/themeNeutral.ts` + `e2e/themeNeutral.baseline.json`, `e2e/theme.egeo{,.mobile}.spec.ts` on `e2e/themeEgeo.ts` (they write `userPreferences/test-user-1.colorTheme` and put it back; `e2e/theme.orbita{,.mobile,.tablet}.spec.ts` reuse the same helper), `e2e/shell.boot{,.mobile}.spec.ts` (Geist, the scope's boundary)
-- **Suites to run after a change here**: `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext,mutedForegroundContrast,themeColor,colorTheme,themeCostume,themeCostumeContrast,themeContrast,headingFigures}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume,assistantHeader}.test.tsx`, `__tests__/overviewSummary.test.ts`; `__tests__/{cashflowSankey,chartColorsContext}.test.ts` and `__tests__/{costumePortals,consulenteBook,pathCard,expenseProposalCard}.test.tsx` (the costume on the dialogs and the pages, 2026-11-23); `npx playwright test e2e/theme.neutral e2e/theme.egeo e2e/theme.orbita e2e/theme.costume e2e/shell.boot` on the emulators
+- **The costume** (2026-11-21, § Il costume): `lib/constants/colorTheme.ts` (`COLOR_THEME_META`, `COSTUME_ATTRIBUTE`, `COSTUME_THEMES`, `buildColorThemeInitScript`), `lib/constants/themeCostume.ts` (`COSTUME_SCOPE_PROPERTIES`, `CostumeParts` and the emblem types, `COSTUME_PAINT`, `chartPaint`, `paintAt`, `resolveEmblem`), `lib/constants/costumeButtonRadius.ts`, one module of drawings per costume in `components/costumes/{egeo,orbita}.tsx`, fetched on demand by the store of `contexts/ColorThemeContext.tsx` (`createCostumeStore`, `loadCostume`, `useCostumeParts`), `contexts/CostumeScopeContext.tsx` (`CostumeScope`; `useCostumeScope` and `useThemeCostume` re-exported from `contexts/ColorThemeContext.tsx`, where they and the context live), `components/ui/theme-costume.tsx` (`EmblemSvg`, `ThemeEmblem`, `ThemeEmblemLead`, `ThemeHeaderBand`, `HeadingText` re-exported), `components/ui/heading-text.tsx`, pure `lib/utils/headingFigures.ts` (`splitHeadingFigures`), `components/dashboard/overview/ResourceBar.tsx` with `selectResourceBar` in `lib/utils/overviewSummary.ts` (the resource bar, 2026-11-22); tests `__tests__/{themeBlocks.ts,themeCostume,costumeParts,headingFigures,colorTheme}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume}.test.tsx`, `__tests__/themeCostumeContrast.test.ts` (generic over `COSTUME_THEMES`), `e2e/theme.neutral{,.mobile}.spec.ts` on `e2e/themeNeutral.ts` + `e2e/themeNeutral.baseline.json`, `e2e/theme.egeo{,.mobile}.spec.ts` on `e2e/themeEgeo.ts` (they write `userPreferences/test-user-1.colorTheme` and put it back; `e2e/theme.orbita{,.mobile,.tablet}.spec.ts` reuse the same helper), `e2e/shell.boot{,.mobile}.spec.ts` (Geist, the scope's boundary)
+- **Suites to run after a change here**: `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext,mutedForegroundContrast,themeColor,colorTheme,themeCostume,costumeParts,themeCostumeContrast,themeContrast,headingFigures}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume,assistantHeader}.test.tsx`, `__tests__/overviewSummary.test.ts`; `__tests__/{cashflowSankey,chartColorsContext}.test.ts` and `__tests__/{costumePortals,consulenteBook,pathCard,expenseProposalCard}.test.tsx` (the costume on the dialogs and the pages, 2026-11-23); `npx playwright test e2e/theme.neutral e2e/theme.egeo e2e/theme.orbita e2e/theme.costume e2e/shell.boot` on the emulators
 - **The browser's chrome** (2026-10-17): `lib/utils/themeColor.ts` (`DEFAULT_THEME_COLORS`, `resolveThemeColor`), `components/providers/ThemeColorSync.tsx`, the `viewport.themeColor` export in `app/layout.tsx`, the colour of `app/manifest.ts`, the `html`/`html.dark` rules in `app/globals.css`; tests `__tests__/themeColor.test.ts`, `e2e/shell.boot{,.mobile}.spec.ts` → `expectBrowserChromeFollowsTheme` (`e2e/shellBoot.ts`)
 
 ## Color Theme System
@@ -170,7 +170,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 ## Il costume — «un tema può vestire la dashboard oltre il colore?» (2026-11-21)
 
 DESIGN.md → The Costume Rule. A *palette theme* is colours and a radius (the six of today); a *costume theme* may also
-carry a ground, a frame on the tiles, a heading face, ornaments, a glow on the primary action, the radius of its pills, chips and card-like boxes, the dark switch's ON track, the shell labels' colour, an emblem and — on the Panoramica at ≥ 1440 only — a resource bar — inside the
+carry a ground, a frame on the tiles (a shape, a border, image layers, a shadow), a heading face and one companion for the eyebrows, ornaments, a glow on the primary action, the radius of its pills, chips, buttons and card-like boxes, the dark switch's ON track, the shell labels' colour, an emblem and — on the Panoramica at ≥ 1440 only — a resource bar — inside the
 dashboard, its dialogs and its portalled surfaces only (owner, 2026-11-12: never the emails, the PDF, the landing, the access pages). Every
 mechanism has a neutral default, and the palette themes are held to render exactly as before.
 
@@ -196,7 +196,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   third serves the sync and a pick, no longer the import).
   Held by `__tests__/costumePortals.test.tsx` (Popover, DropdownMenu, Tooltip, Sheet, Dialog, AlertDialog in jsdom)
   and `e2e/theme.costume{,.mobile}.spec.ts` (Select and Drawer).
-- **Three radii** (2026-11-22): `--costume-control-frame-radius` (a card-like box that is not a tile, and the popper
+- **The control radii** (three on 2026-11-22, the buttons' since 2026-12-31): `--costume-control-frame-radius` (a card-like box that is not a tile, and the popper
   sheet's top corners), `--costume-control-pill-radius` (pill controls, bar tracks and fills, pill chips),
   `--costume-control-chip-radius` (chips with a literal radius); Egeo frames at `var(--radius-2xl)` and keeps its
   pills and chips (`initial`), Orbita squares all three. The sites read them through `COSTUME_PILL_RADIUS_CLASS`
@@ -212,46 +212,67 @@ mechanism has a neutral default, and the palette themes are held to render exact
   `PageTabBar`'s), the avatar, the radio. A caller's later `rounded-*` through `cn()` would replace the class: none
   passes an unprefixed one; Analisi's period control gives `SegmentedPill` a `max-sm:rounded-2xl`, the tile's radius below
   `sm:`, which follows the costume through `--radius-2xl` (2026-11-22). Held by `themeCostume.test.ts` (the class case and the site scan).
+  **`--costume-control-button-radius`** shapes a button and a sidebar row through `COSTUME_BUTTON_RADIUS_CLASS`
+  (`rounded-md`'s value as its fallback): `button.tsx`, the active pill and the other three corners of `Sidebar.tsx`, and
+  `sidebarMenuButtonVariants`, or the row the pointer rests on would keep another shape than the active one. Both costumes
+  keep it `initial`. **The class lives in a module of its own**: `button.tsx` is on `/login`, and importing it from
+  `themeCostume.ts` brought the costume's paints there (+0,9 KB gz; +0,4 with the module, 2026-12-31).
 - **The shell** (2026-11-22): `.costume-shell-eyebrow` (the sidebar's and «Altro»'s group labels take
   `--costume-eyebrow-color`, `--muted-foreground` in the palette themes), `.costume-shell-quiet` (the inactive pill labels, the
   account e-mail, the collapse toggle, the account chevron on `--muted-foreground`; `:not(a:hover):not(button:hover)`
   keeps a hovered control's ink, a span stays muted), `.costume-wordmark` (the sidebar's and the top bar's «Net Worth
-  Tracker» in the heading face, weight, tracking and case, `font-synthesis: none`). In a costume theme a dark
+  Tracker» in the heading face, weight, tracking, case and style, at `--costume-wordmark-size`, `font-synthesis: none`); the group
+  labels are eyebrows at `--costume-shell-eyebrow-size`. In a costume theme a dark
   `Switch` paints its ON track `--primary` (`--costume-control-switch-on`, fallback Tailwind's blue-600 written as
   `oklch(54.6% 0.245 262.881)`). The loading tile of `TileGridSkeleton` carries `data-tile`, so the cap line or the
   corner marks are there before the data.
-- **The scope properties** — `COSTUME_SCOPE_PROPERTIES` (`lib/constants/themeCostume.ts`, 23), declared ONLY in a
+- **The scope properties** — `COSTUME_SCOPE_PROPERTIES` (`lib/constants/themeCostume.ts`, 44 since 2026-12-31), declared ONLY in a
   costume theme's `[data-theme="<id>"] [data-costume-scope]` (all of them) and `.dark[data-theme="<id>"]
   [data-costume-scope]` (those that differ); a palette theme declares none. «Off» is the value a palette theme paints:
 
   | Property | Paints | Off |
   | --- | --- | --- |
   | `--radius` | `sm`–`xl` in scope | the theme block's `--radius` |
-  | `--radius-2xl` | tiles, rows, modals | `1rem` |
+  | `--radius-2xl` | rows and the boxes that wear `rounded-2xl`; a tile and a dialog through `--costume-tile-radius` | `1rem` |
   | `--costume-ground` | `#page-main`'s `background` shorthand | `var(--background)` |
   | `--costume-ornament` | band, cap, corners, emblem strokes | `var(--muted-foreground)` |
   | `--costume-tile-image` · `-position` · `-size` | layers over a tile (cap line, corner marks) | `none` · `0 0` · `auto` |
   | `--costume-tile-shadow` | a tile's shadow | `0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a` |
-  | `--costume-heading-font` | verdict headline, eyebrows, the wordmark, a modal's title | `var(--font-geist-sans), system-ui, sans-serif` |
+  | `--costume-tile-radius` | the shape of a tile, a dialog and an alert dialog (up to four corners); a closed row's button | `var(--radius-2xl)` |
+  | `--costume-tile-border-width` | a tile's border, never a generated tile's | `1px` |
+  | `--costume-tile-border-color` | the same border, and a modal's own 1px | `var(--border)` |
+  | `--costume-heading-font` | verdict headline, the wordmark, a modal's title; the eyebrows where `--costume-eyebrow-font` says so | `var(--font-geist-sans), system-ui, sans-serif` |
   | `--costume-heading-weight` · `-tracking` · `-case` | verdict headline | `600` · `-0.025em` · `none` |
   | `--costume-heading-size` | verdict headline at ≥ 1440 | `30px` |
+  | `--costume-heading-style` | verdict headline, a modal's title, the wordmark | `normal` |
+  | `--costume-heading-shadow` | verdict headline, a modal's title | `none` |
+  | `--costume-heading-initial-float` | the headline's initial: any value but `none` turns the four below on | `none` |
+  | `--costume-heading-initial-size` · `-leading` · `-padding` · `-color` | the initial | `1em` · `initial` · `0` · `initial` |
   | `--costume-eyebrow-color` · `--costume-eyebrow-weight` | eyebrows | `var(--muted-foreground)` · `600` |
+  | `--costume-eyebrow-font` | eyebrows: the heading's face, or ONE companion | `var(--font-geist-sans), system-ui, sans-serif` |
+  | `--costume-eyebrow-size` · `-tracking` · `-case` · `-style` · `-shadow` | eyebrows | `10px` · `0.1em` · `uppercase` · `normal` · `none` |
+  | `--costume-header-label-size` · `--costume-shell-eyebrow-size` | the page's label · the shell's group labels | `10px` · `10px` |
+  | `--costume-wordmark-size` | the wordmark | `13px` |
   | `--costume-header-band` · `--costume-header-band-height` | the band under the header | `none` · `0px` |
   | `--costume-primary-glow` | a primary button at rest | `none` |
   | `--costume-control-frame-radius` | a card-like box that is not a tile; the popper sheet's top corners | `initial` (the site's `rounded-xl`; the sheet's `10px`) |
   | `--costume-control-pill-radius` | pill controls, bar tracks and fills, pill chips | `initial` (`rounded-full`) |
   | `--costume-control-chip-radius` | chips with a literal radius | `initial` (the site's px) |
+  | `--costume-control-button-radius` | buttons, sidebar rows | `initial` (`rounded-md`) |
   | `--costume-control-switch-on` | the dark switch's ON track | `initial` (blue-600) |
   | `--costume-page-generated-fill` | a generated sub-tile inside a tile or a modal | `initial` (`bg-muted/40`) |
+  | `--costume-accent` | the second tone of the costume's drawings | `var(--primary)` |
 
-  The four `--costume-control-*` and `--costume-page-generated-fill` (2026-11-23) are `initial` when off — guaranteed-invalid, so a `var()` with a fallback takes the
+  Every `--costume-control-*` and `--costume-page-generated-fill` (2026-11-23) are `initial` when off — guaranteed-invalid, so a `var()` with a fallback takes the
   fallback, while a bare `var()` would make its declaration invalid (radius 0): they are read ONLY through a `var()`
-  carrying today's value.
+  carrying today's value. The initial's `-leading` and `-color` are `initial` when off, so the declaration that reads
+  them is `unset` — inherited.
 - **The gated rule set** — `app/globals.css`, unlayered, between the banners `/* ─── Theme costume (DESIGN.md → The
   Costume Rule) ── */` and `/* ─── End of theme costume ── */`, after the last theme block; later rules go before
   the closing banner. Every selector starts with `[data-costume] [data-costume-scope]`; the hooks are `#page-main`,
   `[data-tile]` (both `Tile` sections and `ErrorNotice`), `.costume-heading` (the verdict's `h2`), `.tile-eyebrow`
-  (inside `TILE_EYEBROW_CLASS`), `.costume-figure`, `.costume-header-band`, `[data-costume-frame]` and
+  (inside `TILE_EYEBROW_CLASS`), `.costume-header-label` and `.costume-resource-label` (two eyebrows with a measure of
+  their own, after it), `.costume-figure`, `.costume-header-band`, `[data-costume-frame]` and
   `.costume-title` (a modal, below) and the primary `[data-slot="button"]
   [data-variant="default"]`. Unlayered beats every utility, so each rule excludes what a utility must keep: the tile
   shadow skips `[data-generated]` (the AI accent's glow), the primary glow skips `.ai-control` (the marker that opens
@@ -260,11 +281,26 @@ mechanism has a neutral default, and the palette themes are held to render exact
   --costume-ornament), …)`), and by one unlayered rule that reads a scope property, `[data-popper-sheet]`, always
   with today's fallback (`var(--costume-control-frame-radius, 10px)`). Held by `__tests__/themeCostume.test.ts` (the
   palette-theme, gate and scope-property cases).
+- **A tile that gives its card up says so with an IMPORTANT utility** (2026-12-31, found by the independent reading): the
+  rules for a tile's shape and border are unlayered, so a plain `rounded-none`, `border-0`, `border-transparent` or `shadow-none` loses —
+  in landscape every row of the index had come back a box, 54px tall, and the Memoria's sub-tiles an outline, while the
+  captures at 1440 and 390 were identical. `INDEX_CLASS`, `PLACEHOLDER_INDEX_CLASS`, `MODAL_SUB_TILE_CLASS` and the
+  proposal cards' `ErrorNotice` carry the `!`; `themeCostume.test.ts` scans every `Tile` and `ErrorNotice`, and at 1024×768
+  `e2e/theme.costume.tablet.spec.ts` reads the rows. The index's own card is no tile: it reads the tile's radius and border
+  colour by itself. **A card drawn with `TILE_SURFACE_CLASS` carries `data-tile`**, or it has no cap, marks nor shadow: three
+  had none until that day (a page part that did not download, «Piano attivo», Andamento's skeleton; the same test scans). **A costume change is
+  captured on a tablet in landscape too.**
+- **The initial's rule exists only in a costume that floats one** (2026-12-31): it sits in `@container not
+  style(--costume-heading-initial-float: none)`. A `::first-letter` rule whose values change nothing still splits the
+  headline's text, and the glyphs after the first land a fraction of a pixel away: 37 captures of 62 differed, 0 with the
+  gate. A headline that opens on a figure shows that digit as its initial, in Geist Mono (the rule
+  names no family). There the headline is a `flow-root`, so it holds the letter wherever it sits (the book, the Consulente's path).
 - **A modal is a tile lifted off the page** (2026-11-23; DESIGN.md → The Modal-Is-A-Tile Rule): `DialogContent`,
   `AlertDialogContent` and `DrawerContent` carry `data-costume-frame`, and ONE gated rule gives a frame the tile's
   image layers (Egeo's cap, Orbita's corner marks) — never `data-tile`, whose rule would trade the Float shadow for
-  the tile's. The dialog's corner is `rounded-2xl`, so it follows `--radius-2xl` on its own; the drawer's top corners
-  read `--costume-control-frame-radius` with their 10px. `.costume-title` (the font and its case, not the size) sits
+  the tile's. The dialog's corner is
+  `--costume-tile-radius`, and the 1px of a dialog and of a drawer takes `--costume-tile-border-color` (2026-12-31); the drawer's top corners
+  read `--costume-control-frame-radius` with their 10px. `.costume-title` (the font, its case, style and shadow, not the size) sits
   on `ResponsiveModal`'s title in both shells, on `AlertDialogTitle` and on the title of a selector's sheet (the
   period picker's, the searchable combobox's, the multi-select's: found in Geist beside a costumed modal and
   dressed on 2026-11-23); a STRING title and the eyebrow go through
@@ -304,7 +340,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
 - **A chart's red is the token, not a hex read once** (2026-11-23): `UnderwaterDrawdownChart` paints
   `var(--destructive)` on its gradient stops and its stroke — an SVG attribute resolves a custom property, so the
   chart follows a theme or a mode change with no state and no effect.
-- **The layered consumers** are `TILE_EYEBROW_CLASS`, `COSTUME_PILL_RADIUS_CLASS`, `COSTUME_FRAME_RADIUS_CLASS`,
+- **The layered consumers** are `TILE_EYEBROW_CLASS`, `COSTUME_PILL_RADIUS_CLASS`, `COSTUME_FRAME_RADIUS_CLASS`, `COSTUME_BUTTON_RADIUS_CLASS`,
   `COSTUME_GENERATED_FILL_CLASS` and the
   chip sites whose arbitrary radius reads `--costume-control-chip-radius`. A doc or a comment never quotes such a class
   with a placeholder in its value: Tailwind scans every file and emits it as invalid CSS (2026-11-22, every page a 500
@@ -322,24 +358,39 @@ mechanism has a neutral default, and the palette themes are held to render exact
   header label and, since 2026-11-23, a modal's eyebrow and string title and a path scene's headline. `HeadingText` lives in `components/ui/heading-text.tsx`, a module with no hooks, re-exported by
   `theme-costume.tsx`: `Tile` and `PageVerdict` render it, and through `theme-costume.tsx` they pulled in
   `ColorThemeContext → AuthContext → Firebase` — eighteen test files failed at import (2026-11-21).
-- **Egeo draws twelve emblems, Orbita one** (2026-11-23): the temple is Egeo's fallback (Panoramica) and its `pages` name
+- **Egeo draws twelve emblems, Orbita one** (2026-11-23): the arts are in `components/costumes/egeo.tsx` and
+  `orbita.tsx`; the temple is Egeo's fallback (Panoramica) and its `pages` name
   eleven arts — Patrimonio's amphora, Cashflow's waves, Analisi's balance, Rendimenti's laurel, Storico's scroll,
   Allocazione's meander, Previdenza's shield (the one with circles), FIRE's flame, Hall of Fame's wreath,
-  Assistente's lamp, Impostazioni's column — of the nine of 2026-11-23 eight are `egeoMark(d)`, a single stroked
-  path on the 22px grid, and the shield two circles; Orbita keeps the planet everywhere (`pages: {}`). Every `PageHeader` host passes `emblem`: the Consulente
+  Assistente's lamp, Impostazioni's column — each a single stroked path on the 22px grid (`mark(d)`), the
+  shield two circles; Orbita keeps the planet everywhere (`pages: {}`). Every `PageHeader` host passes `emblem`: the Consulente
   and the Piano di accumulo are `allocazione`, the Compravendita `patrimonio`, the Primi passi path `panoramica`
   (2026-12-15) (`themeCostume.test.ts`, «every page header names its emblem»; `costumeScopeEgeo.test.tsx`, twelve distinct arts).
-- **Emblems**: `THEME_EMBLEMS` (a theme's `fallback` and optional `pages`), `resolveEmblem(theme, page, inScope)` —
-  `null` out of scope —, drawn by `ThemeEmblem` beside the desktop label (22px) and `ThemeEmblemLead` around the
-  phone's `h1` (18px; without an emblem the `h1` alone, the DOM of today); `PageHeader`'s `emblem?: EmblemPage`. The
-  strokes are scope tokens (`EMBLEM_TONE_COLOR`), the svg `aria-hidden`. A component test that renders `PageHeader`
-  mocks `@/lib/firebase/config` and `AuthContext` (the emblem reads the colour theme): `assistantHeader.test.tsx`.
+- **A costume's parts on demand** (2026-12-31): what a costume draws with React is ONE module, `components/costumes/<id>.tsx`,
+  default-exporting its `CostumeParts`, fetched with `import()` only by who wears it — before, both costumes' arts shipped in
+  the shared chunks to every reader (every dashboard route −0,3 to −0,5 KB gz, the landing −1,0). The loaders and the store
+  (`createCostumeStore`) live in `ColorThemeContext.tsx`, for the reason `CostumeScopeContext` does; nothing else imports
+  `components/costumes/`. `loadCostume(theme)` runs at a pick and at the provider's effect, on the public pages too (no
+  emblem shows there: the dashboard finds the parts ready). The snapshot is keyed by the theme, so a former costume's parts
+  are never drawn under the next; a failed fetch is forgotten, not announced: an ornament carries no meaning. Held by
+  `costumeParts.test.ts`, `costumeScope.test.tsx` and `e2e/theme.costume.spec.ts` (`EGEO_COSTUME_SIGNATURE`).
+- **Emblems**: an `EmblemArt` is a `viewBox` and JSX whose paint is a token of `COSTUME_PAINT`, `chartPaint(slot)` or
+  `paintAt(paint, percent)`, never a literal (the test scans the modules); up to two tones, `--costume-ornament` and
+  `--costume-accent`; the `hand` (width, caps, joins) is the module's. `resolveEmblem(parts, page)` answers the page's art over
+  the costume's `fallback`. `ThemeEmblem` (22px, beside the desktop label) and `ThemeEmblemLead` (18px, around the phone's
+  `h1`; in a palette theme the `h1` alone) hold an EMPTY box of that size from the first client render, so the words beside it do not
+  move when the art arrives; `PageHeader`'s `emblem?: EmblemPage`; the svg is `aria-hidden`. A probe of an emblem waits for the `svg`
+  (`desktopEmblem`, `expectEmblem`). A component test that renders `PageHeader` mocks `@/lib/firebase/config` and
+  `AuthContext`: `assistantHeader.test.tsx`.
+- **A new costume in the E2E loops** (2026-12-31): `COSTUMES` is the registry's list; its measures are rows of the hand-keyed
+  tables read through `rowOf` (`PILL`, `HEADING_CASE`, `TILE_IMAGE`, `EMBLEMS` in `e2e/themeCostume.ts`, the others in the specs): a
+  missing row is a red test that names the costume. The faces are read from the page (`costumeFaceOf`).
 - **A costume's heading face** is ONE `next/font/google` call in `app/layout.tsx` with `preload: false`, `subsets:
   ['latin']`, `variable: '--font-<slug>'`, its `.variable` on `<html>` beside Geist's, named only by that theme's
-  `--costume-heading-font`: the `@font-face` rules ship in the root CSS (no JS, `perf:budget` does not see them) and
+  `--costume-heading-font` — and at most ONE more, the eyebrows' companion, named by `--costume-eyebrow-font`: the `@font-face` rules ship in the root CSS (no JS, `perf:budget` does not see them) and
   the browser fetches the file only when text in scope paints with it.
 - **What a costume must not move** (2026-11-21): the first-screen census finds a tile by `section.rounded-2xl[id]`
-  (`scripts/mobileCensus.mjs`, `isClosedRow`), so a frame comes through `--radius-2xl` and `data-tile`, never a new
+  (`scripts/mobileCensus.mjs`, `isClosedRow`), so a frame comes through `--radius-2xl`, `--costume-tile-radius` and `data-tile`, never a new
   radius class on the tile; `e2e/shellBoot.ts` observes `data-theme` on the whole document, so the swatches'
   `data-theme` divs live on Impostazioni alone, which no shell-boot spec opens; `PageHeader` stays a module without
   `'use client'` and without hooks — the emblem's hooks live in `theme-costume.tsx`.
@@ -348,7 +399,8 @@ mechanism has a neutral default, and the palette themes are held to render exact
 - **The resource bar** (2026-11-22, `ThemeCostume.resourceBar`, Orbita's only): `ResourceBar` prints under the Panoramica's header the four figures of `selectResourceBar` (Patrimonio, Liquidità, Risparmio, Da inizio anno) in a `dl[aria-label="Quadro rapido"]` that is `hidden desktop:flex` — at ≥ 1440 only, on the Panoramica only, absent in every other theme and out of the scope, and absent on an account with no asset or a total at or below zero (Sintesi prints no rows there). It is the one place a figure is printed twice on one screen (DESIGN.md → The Costume Rule), so each cell is the text its tile prints: the hero, Sintesi's rows and the year chip's percentage take the bar's formatters (`withTypographicMinus`, `formatSignedPercentIt(percentage, 2)`: the minus is U+2212, a 0% year reads «0,00%»), and `overviewSummary.test.ts` + `resourceBar.test.tsx` hold the identity; `e2e/theme.orbita.spec.ts` compares each cell with its tile's text, spaces removed (the unit sits in its own span).
 - **A glow, a ring and an AI control** (2026-11-22): the primary glow is a `box-shadow` at rest and the focus ring is another, so the rule skips `:focus-visible`; a control that asks a model (`ai-control`) keeps its own hover and focus glow and takes none of the costume's. The glow's computed value is read through a probe `div` laid inside the scope (`box-shadow: var(--costume-primary-glow)`), never from the authored token.
 - **A nebula is a surface** (2026-11-22, `themeCostumeContrast` K2): a ground whose `radial-gradient` layer has a first size over 2px (the star specks are smaller) is composited at its alpha over `--background`, blended on the gamma-encoded values as a browser does, and `--foreground`, `--muted-foreground`, the eyebrow and both sign tokens are held ≥ 4,5:1 on it too; a guard test fails when no ground in the stylesheet has one, so the case cannot pass vacuously.
-- **A test of the emblem mocks the provider's STORAGE, not the hook** (2026-11-22, `__tests__/costumeScopeEgeo.test.tsx`): `useThemeCostume` calls its own module's `useColorTheme`, which a `vi.mock` of `ColorThemeContext` does not reach, so the scope read `default` and no temple drew. The test mounts the real `ColorThemeProvider` with `color-theme = egeo` in `localStorage`; the sibling `costumeScope.test.tsx` stubs the registry instead, so the real-registry half lives in its own file (`vi.mock` is per file).
+- **A test of the emblem mocks the provider's STORAGE, not the hook** (2026-11-22, `__tests__/costumeScopeEgeo.test.tsx`): `useThemeCostume` calls its own module's `useColorTheme`, which a `vi.mock` of `ColorThemeContext` does not reach, so the scope read `default` and no temple drew. The test mounts the real `ColorThemeProvider` with `color-theme = egeo` in `localStorage`, and waits for the art: the
+  costume's module arrives after an `await`, and the store never empties, so «before the parts arrive» is the file's FIRST case; the sibling `costumeScope.test.tsx` stubs the registry instead, so the real-registry half lives in its own file (`vi.mock` is per file).
 - **A new costume theme runs the ring-fold gate too** (2026-11-22): the four gate tests are not four tests; `chartPaletteDistinctness` also holds every slot ΔE00 ≥ 14 from `--muted-foreground`, and the mock's ink failed it (Egeo light, 11,8 and 12,5). Run all four before trusting a palette, and read the numbers § Per-theme measures records.
 - **The palette themes render as before, measured**: `e2e/theme.neutral{,.mobile}.spec.ts` read eight probes (`html`,
   `body`, `#page-main`, the header label, the verdict `h2`, the first tile and its `h3`, the first primary button),
@@ -467,6 +519,17 @@ floor from a drawing: LIGHTNESS alone moved, hue and chroma never.
 
 ## Per-page blind spots
 
+- **A costume's drawings that did not download stay missing until the page is reloaded or the theme is picked again**
+  (2026-12-31): the emblem's place stays empty, nothing is said, the rest of the costume is on. Going to another page does not
+  ask again: the provider sits in the root layout.
+- **On a page whose header is in the server's HTML (the Panoramica) the label moves once, at hydration** (older than 2026-12-31): the
+  server does not know the theme, so the emblem's box is not in the HTML, nor, in Orbita at ≥ 1440, the resource bar above
+  the verdict.
+- **The landscape index's own card keeps `shadow-sm`**, whatever `--costume-tile-shadow` says (Egeo and Orbita draw none on a
+  tile): a costume with a shadow of its own will want it there too.
+- **A browser without style queries draws no initial**: the headline is the plain one.
+- **«Altro» and the tablet's icon rail do not read the button radius** (2026-12-31): invisible while every costume keeps it
+  `initial`; the first costume that shapes its rows asks the owner whether they follow.
 - **A theme picked and the page reloaded at once can go back to the one before** (seen on 2026-12-25, older than that day): the sync
   reads the document before the save has landed. The same if the service's file never arrives: the pick stays on screen, a
   warning in the console, and the next load brings back the account's theme.

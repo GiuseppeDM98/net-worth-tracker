@@ -17,29 +17,35 @@
  * that has records: `theme.costume.hof.spec.ts`); the Compravendita's and the Consulente's scenes are tiles with a costume headline (the Consulente on a
  * PLANTED document, put back in `afterAll`: nothing is asked of a model); the book printed in Egeo is the
  * palette's; the drawdown's red is the token, through a mode switch and a theme change with no reload.
+ *
+ * A costume's drawings on demand, and the contract's shape, initial and eyebrow (2026-12-31). Seen red that day with
+ * `EmblemBox` removed (the label moved), with Egeo's module imported statically (the default theme carried it) and with
+ * the initial's rule dropped.
  */
 import { expect, test } from '@playwright/test';
 import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
 import {
-  AMPHORA,
   COSTUMES,
-  COSTUME_FACE,
-  FLAME,
-  MEANDER,
+  HEADING_CASE,
   MODES,
   MONO_FACE,
-  SCROLL,
   TEMPLE,
-  WAVES,
+  TILE_EYEBROW,
+  TILE_IMAGE,
   computedOf,
   cornerOf,
+  costumeFaceOf,
   desktopEmblem,
-  isRoundPill,
+  expectEmblem,
+  expectPills,
+  firstFamily,
+  rowOf,
   tokenColorIn,
   type Costume,
 } from './themeCostume';
 import { openReport, plant, rememberHeld, restoreHeld } from './consulenteReport';
-import { atRest } from './atRest';
+import { afterIdle, atRest } from './atRest';
+import { EGEO_COSTUME_SIGNATURE, holdChunks, probeChunks } from './chunkProbe';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -51,22 +57,10 @@ const POPOVER = '[data-radix-popper-content-wrapper] > [role="listbox"][aria-lab
 const SELECT = '[data-slot="select-content"]';
 
 /** Each costume's control radii, light and dark alike (the scope blocks declare them once). */
-const RADII: Record<Costume, { menu: string; chip: string; frame: string }> = {
+const RADII: Partial<Record<Costume, { menu: string; chip: string; frame: string }>> = {
   egeo: { menu: '3px', chip: '9px', frame: '4px' },
   orbita: { menu: '0px', chip: '0px', frame: '0px' },
 };
-
-const EMBLEM: Record<Costume, Record<string, string | 'planet'>> = {
-  egeo: { panoramica: TEMPLE, patrimonio: AMPHORA, cashflow: WAVES },
-  orbita: { panoramica: 'planet', patrimonio: 'planet', cashflow: 'planet' },
-};
-
-async function expectEmblem(page: import('@playwright/test').Page, costume: Costume, route: 'panoramica' | 'patrimonio' | 'cashflow') {
-  const emblem = await desktopEmblem(page);
-  const expected = EMBLEM[costume][route];
-  if (expected === 'planet') expect(emblem.circles, `${route}: the planet`).toBe(1);
-  else expect(emblem.paths, `${route}: the ${costume} art`).toEqual([expected]);
-}
 
 test.afterAll(restoreColorTheme);
 
@@ -84,23 +78,18 @@ for (const costume of COSTUMES) {
 
         const axis = await cornerOf(page, AXIS_PILL);
         const indicator = await cornerOf(page, AXIS_INDICATOR);
-        if (costume === 'orbita') {
-          expect([axis, indicator]).toEqual(['0px', '0px']);
-        } else {
-          expect(isRoundPill(axis ?? undefined), `axis ${axis}`).toBe(true);
-          expect(isRoundPill(indicator ?? undefined), `indicator ${indicator}`).toBe(true);
-        }
-        expect(await cornerOf(page, PATRIMONIO_CHIP)).toBe(RADII[costume].chip);
+        expectPills(costume, [axis, indicator]);
+        expect(await cornerOf(page, PATRIMONIO_CHIP)).toBe(rowOf(RADII, costume).chip);
 
         // The sidebar's «Analisi» label: the costume face, and the very colour of a tile's eyebrow.
         const label = await styleOf(page, '[data-sidebar="group-label"]', ['font-family', 'color']);
         const eyebrow = await styleOf(page, '#page-main [data-tile] .tile-eyebrow', ['color']);
-        expect(label?.['font-family']).toMatch(COSTUME_FACE[costume]);
+        expect(firstFamily(label?.['font-family'])).toBe(await costumeFaceOf(page, TILE_EYEBROW));
         expect(label?.color).toBe(eyebrow?.color);
 
         const wordmark = await styleOf(page, '[data-sidebar="header"] .costume-wordmark', ['font-family', 'text-transform']);
-        expect(wordmark?.['font-family']).toMatch(COSTUME_FACE[costume]);
-        expect(wordmark?.['text-transform']).toBe(costume === 'orbita' ? 'uppercase' : 'none');
+        expect(firstFamily(wordmark?.['font-family'])).toBe(await costumeFaceOf(page));
+        expect(wordmark?.['text-transform']).toBe(rowOf(HEADING_CASE, costume));
 
         await expectEmblem(page, costume, 'panoramica');
 
@@ -108,7 +97,7 @@ for (const costume of COSTUMES) {
         const menu = page.locator(MENU);
         await expect(menu).toBeVisible();
         expect(await menu.evaluate((node) => node.hasAttribute('data-costume-scope'))).toBe(true);
-        expect(await cornerOf(page, MENU)).toBe(RADII[costume].menu);
+        expect(await cornerOf(page, MENU)).toBe(rowOf(RADII, costume).menu);
         await page.keyboard.press('Escape');
         await expect(menu).toBeHidden();
       });
@@ -131,7 +120,7 @@ for (const costume of COSTUMES) {
         const popover = page.locator(POPOVER);
         await expect(popover).toBeVisible();
         expect(await popover.evaluate((node) => node.hasAttribute('data-costume-scope'))).toBe(true);
-        expect(await cornerOf(page, POPOVER)).toBe(RADII[costume].frame);
+        expect(await cornerOf(page, POPOVER)).toBe(rowOf(RADII, costume).frame);
         await page.keyboard.press('Escape');
         await expect(popover).toBeHidden();
 
@@ -151,9 +140,9 @@ for (const costume of COSTUMES) {
 
 const MODAL = '[data-slot="dialog-content"]';
 /** Egeo's cap is one gradient, Orbita's console marks four: the tile's image layers, on a modal or a scene card. */
-const FRAME_RADIUS: Record<Costume, string> = { egeo: '4px', orbita: '0px' };
+const FRAME_RADIUS: Partial<Record<Costume, string>> = { egeo: '4px', orbita: '0px' };
 /** The scene headline at 1440: the costume's own size. */
-const HEADLINE_SIZE: Record<Costume, string> = { egeo: '34px', orbita: '28px' };
+const HEADLINE_SIZE: Partial<Record<Costume, string>> = { egeo: '34px', orbita: '28px' };
 
 /** The Float shadow of the default run: a costume must leave it exactly as it is. */
 let floatShadow: string | null = null;
@@ -189,11 +178,11 @@ test.describe('a modal is a tile lifted off the page', () => {
         expect(surface?.['background-image']).toBe('none');
         expect(title?.['font-family']).toMatch(/^"?Geist(?! Mono)/);
       } else {
-        expect(surface?.['border-top-left-radius']).toBe(FRAME_RADIUS[theme]);
-        expect(surface?.['background-image']).toContain('linear-gradient');
+        expect(surface?.['border-top-left-radius']).toBe(rowOf(FRAME_RADIUS, theme));
+        expect(surface?.['background-image']).toMatch(rowOf(TILE_IMAGE, theme));
         if (floatShadow !== null) expect(surface?.['box-shadow']).toBe(floatShadow);
-        expect(title?.['font-family']).toMatch(COSTUME_FACE[theme]);
-        expect(title?.['text-transform']).toBe(theme === 'orbita' ? 'uppercase' : 'none');
+        expect(firstFamily(title?.['font-family'])).toBe(await costumeFaceOf(page));
+        expect(title?.['text-transform']).toBe(rowOf(HEADING_CASE, theme));
         expect(figure?.['font-family']).toMatch(MONO_FACE);
       }
 
@@ -211,12 +200,10 @@ for (const costume of COSTUMES) {
 
     test('Storico and FIRE draw their own emblem', async ({ page }) => {
       await startWith(page, costume, 'light');
-      for (const [path, art] of [['/dashboard/history', SCROLL], ['/dashboard/fire-simulations', FLAME]] as const) {
+      for (const [path, route] of [['/dashboard/history', 'storico'], ['/dashboard/fire-simulations', 'fire']] as const) {
         await page.goto(path);
         await settle(page);
-        const emblem = await desktopEmblem(page);
-        if (costume === 'orbita') expect(emblem.circles, `${path}: the planet`).toBe(1);
-        else expect(emblem.paths, `${path}: its own art`).toEqual([art]);
+        await expectEmblem(page, costume, route);
       }
     });
 
@@ -241,22 +228,15 @@ for (const costume of COSTUMES) {
         };
       });
       expect(card.tile).toBe(true);
-      expect(card.radius).toBe(FRAME_RADIUS[costume]);
-      expect(card.image).toContain('linear-gradient');
-      expect(card.headlineFace).toMatch(COSTUME_FACE[costume]);
-      expect(card.headlineSize).toBe(HEADLINE_SIZE[costume]);
+      expect(card.radius).toBe(rowOf(FRAME_RADIUS, costume));
+      expect(card.image).toMatch(rowOf(TILE_IMAGE, costume));
+      expect(firstFamily(card.headlineFace)).toBe(await costumeFaceOf(page));
+      expect(card.headlineSize).toBe(rowOf(HEADLINE_SIZE, costume));
       expect(card.figures).toHaveLength(2);
       for (const face of card.figures) expect(face).toMatch(MONO_FACE);
-      await expectEmblemArt(page, costume, AMPHORA);
+      await expectEmblem(page, costume, 'patrimonio');
     });
   });
-}
-
-/** The page header's desktop emblem: the page's Egeo art, Orbita's planet. */
-async function expectEmblemArt(page: import('@playwright/test').Page, costume: Costume, art: string) {
-  const emblem = await desktopEmblem(page);
-  if (costume === 'orbita') expect(emblem.circles).toBe(1);
-  else expect(emblem.paths).toEqual([art]);
 }
 
 test.describe('the Consulente on a planted document', () => {
@@ -275,7 +255,7 @@ test.describe('the Consulente on a planted document', () => {
       const scene = page.getByRole('region', { name: /^Passo 1 di 8: / });
       await expect(scene).toBeVisible({ timeout: 60_000 });
       await atRest(page);
-      await expectEmblemArt(page, costume, MEANDER);
+      await expectEmblem(page, costume, 'allocazione');
 
       const card = await scene.evaluate((node) => {
         const style = getComputedStyle(node);
@@ -290,10 +270,10 @@ test.describe('the Consulente on a planted document', () => {
         };
       });
       expect(card.tile).toBe(true);
-      expect(card.radius).toBe(FRAME_RADIUS[costume]);
-      expect(card.image).toContain('linear-gradient');
-      expect(card.headlineFace).toMatch(COSTUME_FACE[costume]);
-      expect(card.headlineSize).toBe(HEADLINE_SIZE[costume]);
+      expect(card.radius).toBe(rowOf(FRAME_RADIUS, costume));
+      expect(card.image).toMatch(rowOf(TILE_IMAGE, costume));
+      expect(firstFamily(card.headlineFace)).toBe(await costumeFaceOf(page));
+      expect(card.headlineSize).toBe(rowOf(HEADLINE_SIZE, costume));
       expect(card.figures.map((figure) => figure.split(':')[0])).toEqual(['1', '8']);
       for (const figure of card.figures) expect(figure.split(':')[1]).toMatch(MONO_FACE);
 
@@ -303,7 +283,7 @@ test.describe('the Consulente on a planted document', () => {
       await page.getByRole('button', { name: 'Avanti' }).click();
       const scenarios = page.getByRole('list', { name: 'Scenari di perdita sulla tua base' });
       await expect(scenarios).toBeVisible();
-      expect(await scenarios.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe(FRAME_RADIUS[costume]);
+      expect(await scenarios.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe(rowOf(FRAME_RADIUS, costume));
     });
   }
 
@@ -314,14 +294,118 @@ test.describe('the Consulente on a planted document', () => {
     await atRest(page);
     // On screen the costume is on: the band has its height and the header draws the meander.
     expect(await computedOf(page, '.costume-header-band', 'height')).toBe('7px');
-    await expectEmblemArt(page, 'egeo', MEANDER);
+    await expectEmblem(page, 'egeo', 'allocazione');
 
+    // The art is in (`expectEmblem` waited for it): on paper it is the svg that hides, not its empty box.
     await page.emulateMedia({ media: 'print' });
     const heading = await computedOf(page, '[data-book-print] h2', 'font-family');
     expect(heading).toMatch(/^"?Geist(?! Mono)/);
     expect(await computedOf(page, '.costume-header-band', 'height')).toBe('0px');
     expect(await computedOf(page, '#page-main svg[aria-hidden="true"][width="22"]', 'display')).toBe('none');
     await page.emulateMedia({ media: 'screen' });
+  });
+});
+
+test.describe('a costume’s drawings are fetched on demand', () => {
+  const LABEL = '#page-main p.costume-header-label';
+  const leftOf = (page: import('@playwright/test').Page, selector: string) => page.locator(selector).first().evaluate((node) => node.getBoundingClientRect().left);
+
+  test('egeo: the label waits beside an empty box, and does not move when the temple arrives', async ({ page }) => {
+    await setAccountColorTheme('egeo');
+    await startWith(page, 'egeo', 'light');
+    const chunk = await holdChunks(page, EGEO_COSTUME_SIGNATURE);
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await settle(page);
+
+    await expect.poll(chunk.held, 'the temple’s chunk was asked for').toBe(1);
+    const box = await page.locator(LABEL).evaluate((label) => {
+      const node = label.previousElementSibling;
+      return node ? [node.tagName, node.childNodes.length, node.getBoundingClientRect().width, node.getBoundingClientRect().height] : null;
+    });
+    expect(box, 'an empty box holds the place').toEqual(['SPAN', 0, 22, 22]);
+    const before = await leftOf(page, LABEL);
+
+    chunk.release();
+    expect((await desktopEmblem(page)).paths).toEqual([TEMPLE]);
+    expect(await leftOf(page, LABEL)).toBe(before);
+  });
+
+  test('default: nobody downloads a costume’s drawings', async ({ page }) => {
+    await setAccountColorTheme('default');
+    await startWith(page, 'default', 'light');
+    const costume = probeChunks(page, EGEO_COSTUME_SIGNATURE);
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await settle(page);
+    await afterIdle(page);
+    await expect.poll(costume.pending).toBe(0);
+    expect(await costume.matching()).toEqual([]);
+  });
+});
+
+test.describe('the contract paints what a costume declares', () => {
+  // Egeo and Orbita keep every one of these at «off»: a costume to come turns them on in its scope block, as here.
+  const DECLARED = `[data-theme="egeo"] [data-costume-scope] {
+    --costume-tile-radius: 18px 6px 18px 6px !important; --costume-tile-border-width: 3px !important;
+    --costume-tile-border-color: rgb(1, 2, 3) !important; --costume-heading-style: italic !important;
+    --costume-heading-shadow: rgb(4, 5, 6) 0px 0px 8px !important; --costume-heading-initial-float: left !important;
+    --costume-heading-initial-size: 2em !important; --costume-heading-initial-leading: 0.8 !important;
+    --costume-heading-initial-padding: 5px 8px 0 0 !important; --costume-heading-initial-color: rgb(7, 8, 9) !important;
+    --costume-eyebrow-font: Georgia, serif !important; --costume-eyebrow-size: 18px !important;
+    --costume-eyebrow-tracking: 2px !important; --costume-eyebrow-case: lowercase !important;
+    --costume-eyebrow-style: italic !important; --costume-eyebrow-shadow: rgb(4, 5, 6) 0px 0px 6px !important;
+    --costume-header-label-size: 14px !important; --costume-shell-eyebrow-size: 12px !important;
+    --costume-wordmark-size: 16px !important; --costume-control-button-radius: 14px 14px 2px 2px !important;
+  }`;
+
+  test('a tile’s shape and border, a headline’s style and initial, an eyebrow’s own face, the buttons’ shape', async ({ page }) => {
+    await setAccountColorTheme('egeo');
+    await startWith(page, 'egeo', 'light');
+    await page.goto('/dashboard/cashflow?tab=tracking');
+    await settle(page);
+    const initial = () => page.locator('#page-main h2.costume-heading').first().evaluate((node) => {
+      const letter = getComputedStyle(node, '::first-letter');
+      return { float: letter.float, size: letter.fontSize, padding: letter.padding, color: letter.color };
+    });
+    expect((await initial()).float, 'no initial in Egeo').toBe('none');
+    // Egeo's own float is `none` too: only the headline's display tells the rule off from the rule on.
+    expect(await computedOf(page, '#page-main h2.costume-heading', 'display'), 'the initial’s rule is off').not.toBe('flow-root');
+
+    await page.addStyleTag({ content: DECLARED });
+    await atRest(page);
+    expect(await styleOf(page, '#page-main [data-tile]', ['border-radius', 'border-top-width', 'border-top-color'])).toEqual({
+      'border-radius': '18px 6px',
+      'border-top-width': '3px',
+      'border-top-color': 'rgb(1, 2, 3)',
+    });
+    expect(await styleOf(page, '#page-main h2.costume-heading', ['font-style', 'text-shadow', 'font-size'])).toEqual({
+      'font-style': 'italic',
+      'text-shadow': 'rgb(4, 5, 6) 0px 0px 8px',
+      'font-size': '34px',
+    });
+    expect(await computedOf(page, '#page-main h2.costume-heading', 'display'), 'the headline holds its float').toBe('flow-root');
+    expect(await initial()).toEqual({ float: 'left', size: '68px', padding: '5px 8px 0px 0px', color: 'rgb(7, 8, 9)' });
+    expect(await styleOf(page, TILE_EYEBROW, ['font-family', 'font-size', 'letter-spacing', 'text-transform', 'font-style', 'text-shadow'])).toEqual({
+      'font-family': 'Georgia, serif',
+      'font-size': '18px',
+      'letter-spacing': '2px',
+      'text-transform': 'lowercase',
+      'font-style': 'italic',
+      'text-shadow': 'rgb(4, 5, 6) 0px 0px 6px',
+    });
+    expect(await computedOf(page, '#page-main p.costume-header-label', 'font-size')).toBe('14px');
+    expect(await computedOf(page, '[data-sidebar="group-label"]', 'font-size')).toBe('12px');
+    expect(await styleOf(page, '[data-sidebar="header"] .costume-wordmark', ['font-size', 'font-style'])).toEqual({ 'font-size': '16px', 'font-style': 'italic' });
+    // A button, a sidebar row and the active row's pill: one shape.
+    for (const selector of ['#page-main [data-slot="button"][data-variant="default"]', '[data-sidebar="menu-button"]', '[data-sidebar="menu-item"] > div']) {
+      expect(await computedOf(page, selector, 'border-radius'), selector).toBe('14px 14px 2px 2px');
+    }
+
+    // A dialog takes the tile's shape and its colour on a border of its own, and its title the headline's style.
+    await page.getByRole('button', { name: 'Nuova Spesa', exact: true }).click();
+    await expect(page.locator(MODAL)).toBeVisible();
+    await atRest(page);
+    expect(await styleOf(page, MODAL, ['border-radius', 'border-top-width', 'border-top-color'])).toEqual({ 'border-radius': '18px 6px', 'border-top-width': '1px', 'border-top-color': 'rgb(1, 2, 3)' });
+    expect(await styleOf(page, `${MODAL} [data-slot="dialog-title"]`, ['font-style', 'text-shadow'])).toEqual({ 'font-style': 'italic', 'text-shadow': 'rgb(4, 5, 6) 0px 0px 8px' });
   });
 });
 

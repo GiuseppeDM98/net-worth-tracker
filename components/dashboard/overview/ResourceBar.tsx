@@ -21,7 +21,7 @@ export function ResourceBar({ figures }: { figures: readonly ResourceFigure[] })
         const segment = formatStripFigure({ ...figure, opens: '' });
         return (
           <div key={figure.label} className="min-w-0 flex-1 bg-card px-3.5 py-2.5">
-            <dt className={cn(TILE_EYEBROW_CLASS, 'tracking-[0.12em] text-muted-foreground')}>{figure.label}</dt>
+            <dt className={cn(TILE_EYEBROW_CLASS, 'costume-resource-label text-muted-foreground')}>{figure.label}</dt>
             <dd className="mt-1 text-[18px] leading-none">
               {segment ? <NarrativeSegments segments={[segment]} /> : <span className="text-[12px] text-muted-foreground">{figure.reason}</span>}
             </dd>

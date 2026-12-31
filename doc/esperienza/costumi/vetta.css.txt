@@ -108,9 +108,9 @@
   --costume-heading-shadow: none;
   --costume-heading-initial-float: none;
   --costume-heading-initial-size: 1em;
-  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-leading: initial;
   --costume-heading-initial-padding: 0;
-  --costume-heading-initial-color: inherit;
+  --costume-heading-initial-color: initial;
   --costume-eyebrow-color: oklch(0.48 0.14 42);
   --costume-eyebrow-weight: 600;
   --costume-eyebrow-font: var(--font-barlow-condensed), var(--font-geist-sans), system-ui, sans-serif;

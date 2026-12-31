@@ -77,7 +77,7 @@ export function PageHeader({ title, label, description, actions, freshness, embl
         <div className="flex items-baseline gap-3 min-w-0">
           <ThemeEmblem page={emblem} size={22} />
           {label && (
-            <p className={cn(TILE_EYEBROW_CLASS, 'shrink-0')}>
+            <p className={cn(TILE_EYEBROW_CLASS, 'costume-header-label shrink-0')}>
               <HeadingText text={label} />
             </p>
           )}

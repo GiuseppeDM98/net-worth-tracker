@@ -13,7 +13,7 @@
  * older than the tree, so the next run rebuilds instead of trusting a build that may not hold it.
  */
 import { spawnSync } from 'node:child_process';
-import { readBuildStamp, sourceFingerprint, writeBuildStamp } from './buildFingerprint.mjs';
+import { dropBundlerCache, readBuildStamp, sourceFingerprint, writeBuildStamp } from './buildFingerprint.mjs';
 
 export const E2E_DIST = '.next-e2e-build';
 
@@ -26,6 +26,7 @@ if (!force && readBuildStamp(E2E_DIST) === fingerprint) {
 }
 
 console.info(`[e2e:build] Building ${E2E_DIST}${force ? ' (--force)' : ' — the code changed since the last build'}…`);
+dropBundlerCache(E2E_DIST);
 const build = spawnSync('npx next build', {
   stdio: 'inherit',
   shell: true,

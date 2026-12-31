@@ -19,7 +19,7 @@ export function AndamentoTabSkeleton() {
         <VerdictSkeleton />
       </section>
       <div className="grid grid-cols-1 gap-3 desktop:grid-cols-12">
-        <div aria-hidden="true" className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-5 desktop:col-span-12">
+        <div aria-hidden="true" data-tile="" className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-5 desktop:col-span-12">
           <Skeleton className="h-3 w-40" />
           <Skeleton className="mt-1 h-8 w-48" />
           {ROWS.map((row) => (

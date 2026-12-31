@@ -12,8 +12,10 @@
  * Seen red (2026-11-22) with `:not(:focus-visible)` dropped from the glow rule (the focused button kept its glow),
  * with `desktop:flex` → `md:flex` (the bar visible at 1024 — the tablet spec), with `--costume-primary-glow: none`
  * in the dark scope block, with the `font-family` of the heading rule off (no Chakra Petch face loaded).
+ * The wider contract's table (2026-12-31): with `--costume-wordmark-size: 14px`.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { computedOf, tokenColorIn } from './themeCostume';
 import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
 import { installFakeStream, openAssistant, plantFixture, questionBlock, questionCard, removeFixture, resetFixture, send } from './assistantRegister';
 
@@ -22,6 +24,20 @@ const CHAKRA = /^"?Chakra Petch/;
 const GEIST_SANS = /^"?Geist(?! Mono)/;
 const VERDICT = 'main section[style*="page-verdict"] h2';
 const BAR = 'dl[aria-label="Quadro rapido"]';
+
+/**
+ * What Orbita painted on 2026-12-31, before a tile's shape, a heading's style and an eyebrow's size became properties of
+ * the scope: the theme declares each at the value it had, so none of these moves. A headline of one line at 1440.
+ */
+const BEFORE_THE_WIDER_CONTRACT = {
+  headline: { width: 920, height: 32.1875, style: 'normal', shadow: 'none' },
+  tile: { 'border-radius': '0px', 'border-top-width': '1px' },
+  eyebrow: { 'font-size': '10px', 'letter-spacing': '1px', 'text-transform': 'uppercase', 'font-style': 'normal', 'text-shadow': 'none' },
+  headerLabel: '10px',
+  groupLabel: '10px',
+  wordmark: '13px',
+  controlRadius: '0px',
+};
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -83,14 +99,40 @@ test.describe('Orbita, signed in', () => {
       expect(band?.height).toBe('0px');
 
       // The planet before the desktop label: an aria-hidden svg 22px wide holding a circle and a ring.
-      const emblem = await page.locator('#page-main p.tile-eyebrow').first().locator('xpath=preceding-sibling::*[1]').evaluate((node) => ({
+      const emblem = () => page.locator('#page-main p.tile-eyebrow').first().locator('xpath=preceding-sibling::*[1]').evaluate((node) => ({
         tag: node.tagName.toLowerCase(),
         hidden: node.getAttribute('aria-hidden'),
         width: node.getAttribute('width'),
         circles: node.querySelectorAll('circle').length,
         ellipses: node.querySelectorAll('ellipse').length,
       }));
-      expect(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '22', circles: 1, ellipses: 1 });
+      await expect.poll(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '22', circles: 1, ellipses: 1 });
+    });
+  }
+
+  for (const mode of MODES) {
+    test(`/dashboard/cashflow?tab=tracking · ${mode}: the wider contract moved nothing`, async ({ page }) => {
+      await startWith(page, 'orbita', mode);
+      await page.goto('/dashboard/cashflow?tab=tracking');
+      await settle(page);
+      const recorded = BEFORE_THE_WIDER_CONTRACT;
+
+      const headline = await page.locator('main section[style*="page-verdict"] h2').first().evaluate((node) => {
+        const { width, height } = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return { width, height, style: style.fontStyle, shadow: style.textShadow };
+      });
+      expect(headline).toEqual(recorded.headline);
+      expect(await styleOf(page, '#page-main [data-tile]', Object.keys(recorded.tile))).toEqual(recorded.tile);
+      expect(await computedOf(page, '#page-main [data-tile]', 'border-top-color')).toBe(await tokenColorIn(page, '#page-main', '--border'));
+      expect(await styleOf(page, '#page-main [data-tile] .tile-eyebrow', Object.keys(recorded.eyebrow))).toEqual(recorded.eyebrow);
+      expect(await computedOf(page, '#page-main p.costume-header-label', 'font-size')).toBe(recorded.headerLabel);
+      expect(await computedOf(page, '[data-sidebar="group-label"]', 'font-size')).toBe(recorded.groupLabel);
+      expect(await computedOf(page, '[data-sidebar="header"] .costume-wordmark', 'font-size')).toBe(recorded.wordmark);
+      // A primary button, a sidebar row and the active row's pill.
+      for (const selector of ['#page-main [data-slot="button"][data-variant="default"]', '[data-sidebar="menu-button"]', '[data-sidebar="menu-item"] > div']) {
+        expect(await computedOf(page, selector, 'border-radius'), selector).toBe(recorded.controlRadius);
+      }
     });
   }
 
