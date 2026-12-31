@@ -106,14 +106,33 @@ test('the page takes the place of the server’s figures with no request, and th
   expectNoFigure(await (await page.request.get('/dashboard')).text());
 });
 
+/**
+ * The shell asks for a route only once the page has been quiet for a second (`ShellPrefetchGate`): a test whose premise
+ * is «Panoramica is already prefetched» waits for that answer. Call it before the first navigation away.
+ */
+function watchPanoramicaPrefetch(page: Page): () => Promise<void> {
+  let isDone = false;
+  // Chromium reports some of these as failed though the router holds the answer, so both ends count. The first request
+  // of a route may be its tree alone (`/_tree`): the one that carries the boundary is the one waited for.
+  const settle = (request: Request) => {
+    const headers = request.headers();
+    if (/\/dashboard\?_rsc=/.test(request.url()) && headers['next-router-prefetch'] && headers['next-router-segment-prefetch'] !== '/_tree') isDone = true;
+  };
+  page.on('requestfinished', settle);
+  page.on('requestfailed', settle);
+  return () => expect.poll(() => isDone, { message: 'Panoramica was prefetched', timeout: 30_000 }).toBe(true);
+}
+
 test('a click on «Panoramica» shows the page while the server is still answering, and its answer moves nothing', async ({ page }) => {
   test.skip(!E2E_ON_BUILD, '`next dev` prefetches nothing: there the click has no boundary to land on.');
   test.setTimeout(120_000);
   await signedInCookies(page);
+  const prefetched = watchPanoramicaPrefetch(page);
   const link = page.getByRole('navigation', { name: 'Navigazione principale' }).first().getByRole('link', { name: 'Patrimonio', exact: true });
   await link.click();
   await page.waitForURL(/\/dashboard\/assets/);
   await expect(page.locator('main h1').filter({ visible: true })).toBeVisible();
+  await prefetched();
   await afterIdle(page);
   // From the middle of a page: the Panoramica opens at its top.
   await expect
@@ -200,9 +219,11 @@ test('a render that lands after the reader has left does not come back as fresh'
   test.setTimeout(120_000);
   await page.clock.install();
   await signedInCookies(page);
+  const prefetched = watchPanoramicaPrefetch(page);
   const sidebar = page.getByRole('navigation', { name: 'Navigazione principale' }).first();
   await sidebar.getByRole('link', { name: 'Patrimonio', exact: true }).click();
   await page.waitForURL(/\/dashboard\/assets/);
+  await prefetched();
   await afterIdle(page);
 
   let release = () => {};
@@ -243,8 +264,10 @@ for (const arrival of ['document', 'click']) {
     await signedInCookies(page);
     const isAnswer = (request: Request) => /\/dashboard(\?_rsc=.*)?$/.test(request.url()) && !request.headers()['next-router-prefetch'];
     if (arrival === 'click') {
+      const prefetched = watchPanoramicaPrefetch(page);
       await page.getByRole('navigation', { name: 'Navigazione principale' }).first().getByRole('link', { name: 'Patrimonio', exact: true }).click();
       await page.waitForURL(/\/dashboard\/assets/);
+      await prefetched();
       await afterIdle(page);
     }
     await page.route(/\/dashboard(\?_rsc=.*)?$/, async (route) => {
@@ -272,10 +295,12 @@ test('without a network a click stays in the app: «Panoramica» on the figures 
   test.setTimeout(120_000);
   await signedInCookies(page);
   const headline = await headlineOf(page).innerText();
+  const prefetched = watchPanoramicaPrefetch(page);
   const sidebar = page.getByRole('navigation', { name: 'Navigazione principale' }).first();
   await sidebar.getByRole('link', { name: 'Patrimonio', exact: true }).click();
   await page.waitForURL(/\/dashboard\/assets/);
   await expect(page.locator('main h1').filter({ visible: true })).toBeVisible();
+  await prefetched();
   await afterIdle(page);
   // Alive as long as the document is: a navigation of the browser would take it away.
   await page.evaluate(() => { (window as unknown as { __alive: boolean }).__alive = true; });

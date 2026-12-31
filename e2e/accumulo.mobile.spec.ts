@@ -67,7 +67,7 @@ test.describe('Accumulo, composto per un telefono', () => {
     await expect(cells.nth(2)).toHaveAccessibleName(/, apre il perché$/);
     for (let i = 0; i < 3; i++) {
       const box = (await cells.nth(i).boundingBox())!;
-      expect(box.height, `cella ${i}`).toBeGreaterThanOrEqual(TOUCH_FLOOR);
+      expect(box.height, `cella ${i}`).toBeGreaterThanOrEqual(TOUCH_FLOOR - 0.01); // a box reads 43.99998 for 44
     }
 
     // Il verdetto è tagliato: «Il perché · il rientro nella banda» chiuso, il testo del rientro nascosto.
@@ -80,7 +80,7 @@ test.describe('Accumulo, composto per un telefono', () => {
     for (const name of ['Calendario', 'Rivedi il piano', 'Interrompi']) {
       const role = name === 'Rivedi il piano' ? 'link' : 'button';
       const box = (await month.getByRole(role, { name }).boundingBox())!;
-      expect(box.height, name).toBeGreaterThanOrEqual(TOUCH_FLOOR);
+      expect(box.height, name).toBeGreaterThanOrEqual(TOUCH_FLOOR - 0.01); // a box reads 43.99998 for 44
     }
 
     // «Il resto della pagina», poi le righe chiuse: Portafoglio modello sotto LA tessera, chiusa (mai aperta di default).
@@ -189,7 +189,7 @@ test.describe('Con vendite mirate, a 390', () => {
       const rows = dialog.locator('tbody tr');
       expect(await rows.count()).toBeGreaterThan(0);
       for (const height of await rows.evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height))) {
-        expect(height).toBeGreaterThanOrEqual(TOUCH_FLOOR);
+        expect(height).toBeGreaterThanOrEqual(TOUCH_FLOOR - 0.01); // a box reads 43.99998 for 44
       }
       const overflow = await dialog.evaluate((root) => {
         const limit = root.getBoundingClientRect().right + 1;

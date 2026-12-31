@@ -1,0 +1,43 @@
+
+> net-worth-tracker@0.1.0 perf:budget
+> tsx scripts/perfBudget.mts --dist=.next-perf --serve-url=http://localhost:3200
+
+[perf:budget] build .next-perf (BUILD_ID of 31/12/2026, 04:57:35)
+
+route | chunk | raw KB | gz KB | testo | tetto | esito
+(condivisi) | 22 | 1176.9 | 372.8 | - | 379 | ok
+/ | 21 | 1127.8 | 362 | 0 | 366 | ok
+/dashboard | 33 | 1452.8 | 471.6 | 265 | 476 | ok
+/dashboard/allocation | 30 | 1989.2 | 626.1 | 265 | 627 | ok
+/dashboard/allocation/piano | 35 | 2186.7 | 684.8 | 265 | 688 | ok
+/dashboard/analisi | 35 | 2118.1 | 667.3 | 265 | 669 | ok
+/dashboard/assets | 35 | 2089.7 | 662.4 | 265 | 674 | ok
+/dashboard/assets/compravendita | 30 | 1956 | 609.4 | 265 | 610 | ok
+/dashboard/assistant | 38 | 2388.9 | 751.5 | 265 | 758 | ok
+/dashboard/cashflow | 37 | 2275.9 | 719.4 | 265 | 731 | ok
+/dashboard/fire-simulations | 32 | 2015.7 | 634.3 | 265 | 648 | ok
+/dashboard/hall-of-fame | 30 | 1918.6 | 600.8 | 265 | 614 | ok
+/dashboard/history | 32 | 2052.3 | 646.5 | 265 | 660 | ok
+/dashboard/pension | 32 | 1961.9 | 616.4 | 265 | 621 | ok
+/dashboard/performance | 34 | 2124.3 | 669.1 | 265 | 672 | ok
+/dashboard/primi-passi | 28 | 1842.1 | 573.1 | 265 | 576 | ok
+/dashboard/settings | 30 | 1934.6 | 603.7 | 265 | 615 | ok
+/login | 15 | 856.4 | 268.4 | 328 | 272 | ok
+/register | 15 | 859.7 | 269.8 | 397 | 273 | ok
+
+I 10 chunk iniziali più grandi (gz KB · raw KB · route):
+  3p32hvu7-jetm.js · 160.7 · 543.1 · 14 route
+  3xsn7rl-49q08.js · 70.2 · 224.1 · tutte
+  2_h2gnaxaqky0.js · 44.2 · 130 · /dashboard/performance
+  0wcecwyo86rgu.js · 44.1 · 159.6 · tutte
+  05rd-i7plfsp9.js · 41.2 · 137.6 · /dashboard/assistant
+  19ulc3z0fs38l.js · 41.2 · 123.2 · 16 route
+  2wlm_5bfsvke2.js · 41 · 118.2 · /dashboard/allocation
+  06gnx5psnegqx.js · 40.5 · 116.6 · /dashboard/cashflow
+  175aj0g8u4uya.js · 40.1 · 117.4 · /dashboard/analisi
+  0cz1d0mv5g_q7.js · 38.7 · 110 · tutte
+
+Copie delle librerie (chunk che le contengono, iniziali e pigri · massimo):
+  recharts · 1 · 1
+
+[perf:budget] verde: 19 voci sotto il tetto.

@@ -42,5 +42,7 @@ leaves when the stage arrives.
 ceilings (doc/guide/velocita.md § Registro). `mobile:census` then `mobile:budget` green, 63
 measures (`mobile-budget.txt`).
 
-**What this does not measure**: the emulators answer the server's read in a millisecond and never start cold. The wait of the document in
-production, warm and after fifteen idle minutes, is to be written here once it is read there.
+**What this does not measure**: the emulators answer the server's read in a millisecond and never start cold. Read in
+production on 2026-12-30, on the demo account, from the same machine: the first byte (the shell) at 21 to 24 ms always; the document whole,
+figures included, in 145 ms warm (median of 6: 96 to 200) and in 2241 ms at the first request after sixteen idle minutes (one reading; 147,
+231 and 133 right after).

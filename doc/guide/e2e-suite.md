@@ -139,6 +139,10 @@
   the code as it stood when it started, and the server refuses a stamp that no longer matches — «The build in
   .next-e2e-build is not the build of the code as it stands», «Process from config.webServer was not able to start»,
   zero tests run, `.last-run.json` «failed» with no failed test. An untracked note appended mid-build was enough.
+- **The four calendar specs of Divisione skip on 31 December** (`e2e/splitCalendar.ts`, 2026-12-31): the fixture's one future row is
+  dated that day, so nothing is left in the calendar for them to read.
+- **A 44px box can read 43,99998** (`e2e/accumulo.mobile.spec.ts`, 2026-12-31, green only at its retry): the three comparisons of that
+  file take a 0,01px tolerance; the other files still compare against 44 and can turn red the same way.
 
 ## The suite's speed
 

@@ -6,8 +6,10 @@ import { runViewTransition } from '@/lib/utils/viewTransition';
 
 /**
  * How long the scene waits for the next page to land before it plays anyway: a route the dev
- * server is still compiling would otherwise hold the frozen snapshot on screen. In production
- * the routes are prefetched and the pathname changes within a frame or two.
+ * server is still compiling would otherwise hold the frozen snapshot on screen. In production a
+ * route is prefetched and the pathname changes within a frame or two, except on a click made before
+ * the shell's links prefetch (`ShellPrefetchGate`): that one waits for the network and may reach
+ * the guard.
  */
 const NEXT_PAGE_TIMEOUT_MS = 700;
 

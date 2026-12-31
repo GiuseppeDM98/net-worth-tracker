@@ -471,6 +471,11 @@
 - **The first press on a modal's radio can be swallowed by its opening animation** (2026-12-15): a spec that opens a dialog and picks a type at once presses until the next step shows (`expect(...).toPass()`), as `e2e/cashflow-category.spec.ts` does; a fixed wait is the weaker cure.
 - **A second `next dev` with another `NEXT_DIST_DIR` (a demo build on :3300) rewrites `tsconfig.json`'s `include`** (2026-12-15): put the two lines back before the commit; `NEXT_PUBLIC_DEMO_USER_ID` is read at build time, so the demo needs its own server.
 
+- **A test that needs a shell route already prefetched waits for it** (2026-12-31): the links prefetch only after a
+  second of quiet (`ShellPrefetchGate`); Chromium ends some of these requests on `requestfailed`, not only on
+  `requestfinished`, and a route's first one may be its tree alone (`next-router-segment-prefetch: /_tree`), which is not the boundary (`e2e/overview.seeded.spec.ts`,
+  `watchPanoramicaPrefetch`).
+
 ## In brief
 
 The core's summary of this guide, moved here whole from AGENTS.md (§ 5 → Browser-Driven E2E (Playwright)) on 2026-11-17; AGENTS.md keeps a stub.

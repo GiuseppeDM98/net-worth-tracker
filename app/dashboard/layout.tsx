@@ -6,6 +6,7 @@ import { ChartColorsProvider } from '@/contexts/ChartColorsContext';
 import { CostumeScope } from '@/contexts/CostumeScopeContext';
 import { AppSidebar } from '@/components/layout/Sidebar';
 import { BottomNavigation } from '@/components/layout/BottomNavigation';
+import { ShellPrefetchGate } from '@/components/layout/ShellPrefetchGate';
 import { TabletRail } from '@/components/layout/TabletRail';
 import { AuthWaitFallback } from '@/components/layout/AuthWaitFallback';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
@@ -106,6 +107,8 @@ export default function DashboardLayout({
 
       {/* Bottom Navigation — mobile portrait only */}
       <BottomNavigation />
+      {/* Lets the shell's links prefetch the other routes once this page has its figures. */}
+      <ShellPrefetchGate />
       </CostumeScope>
     </ChartColorsProvider>
   );

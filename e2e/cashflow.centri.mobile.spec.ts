@@ -10,6 +10,9 @@
  * 3. Past 160 characters the list's verdict and a centre's are ONE sentence with a figure (since 2026-12-23),
  *    the other facts behind «Il perché», named by what they are.
  *
+ * 4. «Collega spese…» has a row of its own on a phone, and shares one row with the other three on a tablet;
+ *    at 360 the other three share one row on an archived center too (planted by the test).
+ *
  * Runs on the Centri fixture account (`centri-mobile` project — scripts/seedCostCentersE2E.mts).
  *
  * Since 2026-10-12 Centri and Movimenti collegati are closed rows below `desktop:`
@@ -18,6 +21,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { pointAdminAtEmulator } from './emulator';
 
 test.describe('Centri di Costo — mobile', () => {
   test.setTimeout(120_000);
@@ -87,6 +91,61 @@ test.describe('Centri di Costo — mobile', () => {
     await page.goto('/dashboard/cashflow?tab=cost-centers');
     await expect(list.getByText(/^2 centri attivi per .* ferm[oi] da /)).toBeVisible({ timeout: 60_000 });
     await expect(listWhy).toHaveCount(0);
+  });
+
+  // Seen red on 2026-12-31 before the fix: the row's `flex-1` beat `basis-full`, and the four sat two by two.
+  test('«Collega spese…» takes a row of its own above the other three on a phone, not on a tablet', async ({ page }) => {
+    await page.goto('/dashboard/cashflow?tab=cost-centers&center=e2e-cc-fenicottero');
+    const link = page.getByRole('button', { name: 'Collega spese', exact: true });
+    await expect(link).toBeVisible({ timeout: 60_000 });
+    const others = ['Modifica centro di costo', 'Archivia il centro di costo', 'Elimina centro di costo'].map((name) =>
+      page.getByRole('button', { name, exact: true }),
+    );
+    // Retried whole: the boxes are read one by one, and the page is still settling when it first shows.
+    await expect(async () => {
+      const linkBox = (await link.boundingBox())!;
+      const boxes = await Promise.all(others.map(async (button) => (await button.boundingBox())!));
+      // The three share one row, under the first button, which spans from the first to the last of them.
+      for (const box of boxes) {
+        expect(box.y).toBeGreaterThanOrEqual(linkBox.y + linkBox.height);
+        expect(box.y).toBeCloseTo(boxes[0].y, 0);
+      }
+      const last = boxes[boxes.length - 1];
+      expect(linkBox.x).toBeCloseTo(boxes[0].x, 0);
+      expect(linkBox.x + linkBox.width).toBeCloseTo(last.x + last.width, 0);
+    }).toPass({ timeout: 10_000 });
+
+    // Seen red on 2026-12-31 with `max-sm:` dropped from the button's class.
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect
+      .poll(async () => {
+        const tops = await Promise.all([link, ...others].map(async (button) => Math.round((await button.boundingBox())!.y)));
+        return new Set(tops).size;
+      })
+      .toBe(1);
+
+    // An archived center reads «Ripristina», the longest of the three: they still share a row at 360. A center of its
+    // own, planted and removed, so that the two of the fixture are never touched. Seen red on 2026-12-31 without `px-2`.
+    pointAdminAtEmulator();
+    const { initializeApp, getApps } = await import('firebase-admin/app');
+    const { getFirestore } = await import('firebase-admin/firestore');
+    const db = getFirestore(getApps()[0] ?? initializeApp({ projectId: process.env.GCLOUD_PROJECT }));
+    const now = new Date();
+    const gru = db.collection('costCenters').doc('e2e-cc-gru');
+    await gru.set({ userId: 'test-user-centri', name: 'Gru', color: 'chart-5', archivedAt: now, createdAt: now, updatedAt: now });
+    try {
+      await page.setViewportSize({ width: 360, height: 844 });
+      await page.goto('/dashboard/cashflow?tab=cost-centers&center=e2e-cc-gru');
+      const restore = page.getByRole('button', { name: 'Ripristina il centro di costo', exact: true });
+      await expect(restore).toBeVisible({ timeout: 60_000 });
+      const three = [others[0], restore, others[2]];
+      await expect(async () => {
+        const tops = await Promise.all(three.map(async (button) => Math.round((await button.boundingBox())!.y)));
+        expect(new Set(tops).size).toBe(1);
+      }).toPass({ timeout: 10_000 });
+    } finally {
+      await gru.delete();
+    }
   });
 
   test('the detail neither overflows main nor ships a target under 44px', async ({ page }) => {

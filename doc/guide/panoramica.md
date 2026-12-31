@@ -176,7 +176,8 @@ page that does (owner, 2026-12-05); the whole payload travels with it.
 - **The stage has no control**: the strip's cells and «Il perché» are words, in the boxes of the buttons the page puts there. On a phone
   the verdict is already cut as the page cuts it (`PageVerdict.restHeld`; owner, 2026-12-30: whole, the figures jumped up by half a screen).
   While no step of «Primi passi» is done it has no strip and the sentence is whole, as the first-run screen.
-- **On a click inside the app nothing waits for the server** (owner, 2026-12-06): the router lands on the prefetched layout
+- **On a click inside the app nothing waits for the server** (owner, 2026-12-06), once the shell has prefetched (2026-12-31:
+  after the page is quiet for a second, doc/guide/velocita.md): the router lands on the prefetched layout
   and `loading.tsx`, and the page is there from the browser's copy; the server's answer refreshes the figures of that same page. A page once shown never
   goes back to the stage.
 - **A server render is written once, and never over a later payload** (`shouldWriteSeed`): «back» mounts the router's kept copy of the page,
@@ -428,6 +429,10 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
 
 ## Per-page blind spots
 
+- **A click on «Panoramica» before the shell has prefetched** (2026-12-31): if the document was opened on another page
+  it waits for the server's answer; if it was opened on the Panoramica the page shows at once, at the old scroll
+  position, and goes to the top when the answer lands. Offline, such a click does nothing until the network is back.
+
 - **When the server answers with an error a click on «Panoramica» leaves the app** (2026-12-30, tried on the build; until then the page opened on
   the browser's copy): the route is dynamic, the router asks the server for it, and a 500 becomes a navigation of the browser, so the server's error
   page. The other pages of the dashboard, prerendered (all but the Consulente, dynamic too), still open.
@@ -446,7 +451,8 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   - `e2e/overview.seeded.spec.ts` holds the prefetched click and the one that waits; the rest was tried by hand.
 - **A revoked session is still read at a render** until its cookie goes (on purpose, doc/guide/server.md § Per-page blind spots): in a browser that opens
   the app the status check removes it at once.
-- **The document needs the server**: it was a file, it is a function now. A cold one delays the figures, not the shell.
+- **The document needs the server**: it was a file, it is a function now. A cold one delays the figures, not the shell: 2,2 s after sixteen idle minutes against
+  0,15 warm (production, 2026-12-30; kept by the owner).
 - **When Auth answers before the server** (a cold function, a fast connection) a document does what a click does: no stage, the page from the
   browser's copy with its own request, then the server's figures in it. The «no request» holds in the other order.
 - **After a save the first arrival can compute the summary twice**: the page's request and the server's render find it stale together. The
