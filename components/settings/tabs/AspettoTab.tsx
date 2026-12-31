@@ -1,14 +1,15 @@
 'use client';
 
 /**
- * Impostazioni › Aspetto — light/dark/system beside the colour themes.
+ * Impostazioni › Aspetto — light/dark/system beside the colour themes, and the tile that installs
+ * the app on this device.
  *
  * No slice: both choices save themselves (the mode through next-themes, per device; the theme
  * through `ColorThemeContext`, on the account) outside the page's «Salva», and mark no tab
  * (doc/guide/impostazioni.md). The view reads the two contexts itself.
  */
 
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { Sun, Moon, Monitor } from 'lucide-react';
 import { useColorTheme } from '@/contexts/ColorThemeContext';
@@ -16,8 +17,10 @@ import { COLOR_THEME_META, COLOR_THEMES } from '@/lib/constants/colorTheme';
 import { Tile, TILE_CELL_CLASS } from '@/components/ui/tile';
 import { cn } from '@/lib/utils';
 import { applyThemeWithTransition } from '@/lib/utils/themeTransition';
-import { describeColorTheme, describeThemeMode, type ThemeMode } from '@/lib/utils/settingsNarrative';
+import { describeColorTheme, describeInstallState, describeThemeMode, type ThemeMode } from '@/lib/utils/settingsNarrative';
 import { SettingsTabPanel } from './shared';
+import { Button } from '@/components/ui/button';
+import { useInstallState } from '@/lib/hooks/useInstallState';
 import { COSTUME_PILL_RADIUS_CLASS } from '@/lib/constants/themeCostume';
 
 // Stable no-op store for the SSR/hydration split (same guard ThemePicker uses).
@@ -37,6 +40,9 @@ const SWATCH_GRID_COLUMNS_CLASS = COLOR_THEMES.length > 6 ? 'desktop:grid-cols-4
 export function AspettoTab() {
   const { colorTheme, setColorTheme } = useColorTheme();
   const { theme, setTheme } = useTheme();
+  const { state: installState, install } = useInstallState();
+  // The button leaves at the press: the focus stays on its tile instead of falling to the page.
+  const appCellRef = useRef<HTMLDivElement>(null);
   // The active next-themes mode does not exist until hydration (same guard as ThemePicker).
   const isThemeHydrated = useSyncExternalStore(neverChanges, () => true, () => false);
   const resolvedThemeMode = isThemeHydrated ? (theme as ThemeMode | undefined) : undefined;
@@ -46,7 +52,7 @@ export function AspettoTab() {
       {/* Modalità — next-themes, per device, with the circle view transition */}
       <div className={cn(TILE_CELL_CLASS, 'desktop:col-span-4')}>
         <Tile eyebrow="Modalità" aside="questo dispositivo" reading={describeThemeMode(resolvedThemeMode)}>
-          <div className="mt-3.5 flex rounded-lg bg-muted p-1" role="group" aria-label="Modalità del tema">
+          <div className="my-3.5 flex rounded-lg bg-muted p-1" role="group" aria-label="Modalità del tema">
             {THEME_MODES.map(({ value, label, Icon }) => {
               const isActive = resolvedThemeMode === value;
               return (
@@ -73,10 +79,42 @@ export function AspettoTab() {
         </Tile>
       </div>
 
-      {/* Tema colori — the colour themes, synced on the account */}
-      <div className={cn(TILE_CELL_CLASS, 'tablet:col-span-2 desktop:col-span-8')}>
+      {/* App — install on this device; the browser's own banner is held by the script in <head> */}
+      <div ref={appCellRef} tabIndex={-1} className={cn(TILE_CELL_CLASS, 'rounded-2xl desktop:col-span-4')}>
+        <Tile eyebrow="App" aside="questo dispositivo" reading={describeInstallState(installState)}>
+          {installState === 'prompt' && (
+            <Button type="button" className="mt-3.5 h-11 desktop:h-8" onClick={() => {
+                appCellRef.current?.focus();
+                void install();
+              }}>
+              Installa l&apos;app
+            </Button>
+          )}
+          {installState === 'ios' && (
+            <ol className="mt-3.5 list-decimal space-y-1 pl-5 text-[12px] leading-[1.5] text-muted-foreground">
+              <li>Apri questa pagina in Safari.</li>
+              <li>Tocca Condividi.</li>
+              <li>Scegli «Aggiungi alla schermata Home».</li>
+            </ol>
+          )}
+          {installState === 'manual' && (
+            <p className="mt-3.5 text-[12px] leading-[1.5] text-muted-foreground">
+              Dal menu del browser scegli «Installa app», «Aggiungi al Dock» o «Aggiungi a schermata Home».
+            </p>
+          )}
+        </Tile>
+      </div>
+
+      {/* Tema colori — the colour themes, synced on the account. Placed first by the desktop grid,
+          so that «Modalità» and «App» stack in the column on its left */}
+      <div
+        className={cn(
+          TILE_CELL_CLASS,
+          'tablet:col-span-2 desktop:col-span-8 desktop:col-start-5 desktop:row-start-1 desktop:row-span-2',
+        )}
+      >
         <Tile eyebrow="Tema colori" aside="tutti i dispositivi" reading={describeColorTheme(COLOR_THEME_META[colorTheme].name)}>
-          <div className={cn('mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3', SWATCH_GRID_COLUMNS_CLASS)}>
+          <div className={cn('my-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3', SWATCH_GRID_COLUMNS_CLASS)}>
             {COLOR_THEMES.map((id, index) => {
               const isActive = colorTheme === id;
               const { name, description } = COLOR_THEME_META[id];

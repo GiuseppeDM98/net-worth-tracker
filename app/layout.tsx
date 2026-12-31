@@ -33,6 +33,7 @@ import { MotionProvider } from "@/components/providers/MotionProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { ColorThemeProvider } from "@/contexts/ColorThemeContext";
 import { COLOR_THEME_INIT_SCRIPT } from "@/lib/constants/colorTheme";
+import { INSTALL_PROMPT_CAPTURE_SCRIPT } from "@/lib/utils/installPrompt";
 import { ThemeColorSync } from "@/components/providers/ThemeColorSync";
 import { DEFAULT_THEME_COLORS } from "@/lib/utils/themeColor";
 
@@ -111,6 +112,8 @@ export default function RootLayout({
             a rendering opportunity. `suppressHydrationWarning` on <html> covers the attribute the
             server did not render. The script and the key: lib/constants/colorTheme.ts. */}
         <script dangerouslySetInnerHTML={{ __html: COLOR_THEME_INIT_SCRIPT }} />
+        {/* The browser can offer the install before hydration: a late listener would miss it. */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_CAPTURE_SCRIPT }} />
       </head>
       <body className="antialiased">
         {/* Provider hierarchy: AuthProvider → QueryClientProvider → Children

@@ -13,7 +13,7 @@
  * Tre test qui SCRIVONO, i due di «Email periodiche» (2026-11-28) e «Ticker o ISIN» (2026-12-02): salvano, rileggono
  * il campo sull'emulatore e alla fine rimettono il documento delle impostazioni INTERO com'era (un «Salva» della
  * pagina normalizza anche i sotto-target del seed, che i test di questo worker leggono). «cambiando conto» (2026-12-19) pianta un secondo conto e lo toglie. Gli altri modificano il modulo e annullano, o premono «Salva» su
- * un albero che la validazione rifiuta: che nulla sia stato scritto si verifica sull'emulatore
+ * un albero che la validazione rifiuta («Installa l'app» non scrive nulla): che nulla sia stato scritto si verifica sull'emulatore
  * (l'`updateTime` del documento delle impostazioni), non sull'aspetto della pagina.
  *
  * Account base (`test@example.com`): target 60/30/10 su azioni, obbligazioni e criptovalute, due
@@ -361,4 +361,50 @@ test('Email periodiche: «Revisione delle spese» salvata arriva al documento', 
     const res = await fetch(SETTINGS_DOC, { method: 'PATCH', headers: OWNER, body: JSON.stringify({ fields: savedFields }) });
     expect(res.ok).toBe(true);
   }
+});
+
+test('«Installa l\'app»: l\'offerta del browser è trattenuta, la tessera la usa a una pressione sola', async ({ page }) => {
+  await page.goto('/dashboard', { waitUntil: 'load' });
+  // The account's footer is what says the session is there and the shell hydrated.
+  const account = page.locator('[data-sidebar="footer"] button');
+  await expect(account).toContainText('test@example.com', { timeout: 60_000 });
+
+  // The offer as Chromium makes it, before the tile exists: the document's script must hold it.
+  const held = await page.evaluate(() => {
+    const counter = window as unknown as { installPrompts: number };
+    counter.installPrompts = 0;
+    const offer = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => {
+        counter.installPrompts += 1;
+      },
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    window.dispatchEvent(offer);
+    return offer.defaultPrevented;
+  });
+  expect(held).toBe(true);
+
+  // Client navigation: the same document, so the parked offer is still there.
+  await account.click();
+  await page.getByRole('menuitem', { name: 'Impostazioni' }).click();
+  await expect(page).toHaveURL(/\/dashboard\/settings/, { timeout: 60_000 });
+  await visibleTab(page, 'Aspetto').click();
+
+  const tile = page.locator('#settings-tab-pill-panel-aspetto section').filter({ has: page.getByRole('heading', { name: 'App', exact: true }) });
+  const install = tile.getByRole('button', { name: 'Installa l\'app' });
+  await expect(install).toBeVisible({ timeout: 30_000 });
+  const prompts = () => page.evaluate(() => (window as unknown as { installPrompts: number }).installPrompts);
+  expect(await prompts()).toBe(0);
+  await install.click();
+  await expect(install).toHaveCount(0);
+  expect(await prompts()).toBe(1);
+
+  // Without an offer (Chromium may have made one of its own on this document): the browser's line.
+  await openSettings(page, 'aspetto');
+  await page.evaluate(() => {
+    (window as unknown as Record<string, unknown>).__nwtInstallPrompt = null;
+    window.dispatchEvent(new Event('nwt:installprompt'));
+  });
+  await expect(tile).toContainText('Dal menu del browser scegli «Installa app»');
+  await expect(tile.getByRole('button')).toHaveCount(0);
 });

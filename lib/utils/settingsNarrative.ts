@@ -28,6 +28,7 @@ import type { AssetClass, IdealAllocationSettings, ObjectivePriority } from '@/t
 import { ASSET_CLASS_LABELS } from '@/lib/utils/allocationUtils';
 import type { TargetProblem } from '@/lib/utils/allocationTargetValidation';
 import type { RiskFreeMode, RiskFreeMonth } from '@/lib/utils/riskFreeRate';
+import type { InstallState } from '@/lib/utils/installPrompt';
 import { INSTRUMENT_CODE_INVALID } from '@/lib/utils/instrumentCodes';
 
 // ─── Segment helpers ──────────────────────────────────────────────────────────
@@ -993,4 +994,14 @@ export function describeThemeMode(mode: ThemeMode | undefined): Narrative | null
 /** Tema colori — the active palette, synced on the account. */
 export function describeColorTheme(themeName: string): Narrative {
   return [prose(`${themeName} attivo, sincronizzato su tutti i dispositivi.`)];
+}
+
+/** App — whether this device runs the installed app, or what installing it gives. */
+export function describeInstallState(state: InstallState): Narrative {
+  if (state === 'installed') return [prose("Stai usando l'app installata su questo dispositivo.")];
+  if (state === 'installedHere') return [prose("L'app è installata su questo dispositivo: aprila dalla schermata Home, dal Dock o dal menu Start.")];
+  const promise = "puoi installare l'app: si apre in una finestra sua, senza la barra del browser.";
+  // `manual` is what is left when nothing was offered: that browser may not install web apps at all.
+  if (state === 'manual') return [prose(`Se il browser lo permette, ${promise}`)];
+  return [prose(`P${promise.slice(1)}`)];
 }
