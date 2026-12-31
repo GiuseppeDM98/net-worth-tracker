@@ -472,8 +472,8 @@
 - **A second `next dev` with another `NEXT_DIST_DIR` (a demo build on :3300) rewrites `tsconfig.json`'s `include`** (2026-12-15): put the two lines back before the commit; `NEXT_PUBLIC_DEMO_USER_ID` is read at build time, so the demo needs its own server.
 
 - **A test that needs a shell route already prefetched waits for it** (2026-12-31): the links prefetch only after a
-  second of quiet (`ShellPrefetchGate`), and Next aborts a dynamic route's prefetch once it has read what it needs, so
-  the request ends on `requestfailed`, not only on `requestfinished` (`e2e/overview.seeded.spec.ts`,
+  second of quiet (`ShellPrefetchGate`); Chromium ends some of these requests on `requestfailed`, not only on
+  `requestfinished`, and a route's first one may be its tree alone (`next-router-segment-prefetch: /_tree`), which is not the boundary (`e2e/overview.seeded.spec.ts`,
   `watchPanoramicaPrefetch`).
 
 ## In brief

@@ -77,6 +77,7 @@ describe('ShellPrefetchGate', () => {
     expect(isShellPrefetchReady()).toBe(true);
   });
 
+  // Holds the contract, not a line of today: seen red on 2026-12-31 with a reset added to the gate on a new fetch.
   it('should stay ready when a later read starts', () => {
     const { rerender } = render(<ShellPrefetchGate />);
     advance(1_000);
