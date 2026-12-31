@@ -364,6 +364,11 @@ test('Email periodiche: «Revisione delle spese» salvata arriva al documento', 
 });
 
 test('«Installa l\'app»: l\'offerta del browser è trattenuta, la tessera la usa a una pressione sola', async ({ page }) => {
+  // Only the offer this test makes reaches the app: a browser's own one, between it and the press,
+  // would take the counting offer's place.
+  await page.addInitScript(() => {
+    window.addEventListener('beforeinstallprompt', (event) => event.isTrusted && event.stopImmediatePropagation(), true);
+  });
   await page.goto('/dashboard', { waitUntil: 'load' });
   // The account's footer is what says the session is there and the shell hydrated.
   const account = page.locator('[data-sidebar="footer"] button');
@@ -399,7 +404,7 @@ test('«Installa l\'app»: l\'offerta del browser è trattenuta, la tessera la u
   await expect(install).toHaveCount(0);
   expect(await prompts()).toBe(1);
 
-  // Without an offer (Chromium may have made one of its own on this document): the browser's line.
+  // Without an offer (the one above is cleared by hand): the browser's line.
   await openSettings(page, 'aspetto');
   await page.evaluate(() => {
     (window as unknown as Record<string, unknown>).__nwtInstallPrompt = null;

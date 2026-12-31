@@ -177,6 +177,38 @@ describe('AspettoTab — the «App» tile', () => {
     expect(tile().textContent).toContain("Stai usando l'app installata");
   });
 
+  it('should follow the window into standalone while the tile is mounted', () => {
+    const listeners: (() => void)[] = [];
+    let standalone = false;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return standalone && query === '(display-mode: standalone)';
+      },
+      media: query,
+      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+      removeEventListener: () => {},
+    }));
+    renderTab();
+
+    act(() => {
+      standalone = true;
+      listeners.forEach((listener) => listener());
+    });
+
+    expect(tile().textContent).toContain("Stai usando l'app installata");
+  });
+
+  it('should announce what the press led to, from the cell that takes the focus', async () => {
+    parkOffer(undefined, 'accepted');
+    renderTab();
+
+    await act(async () => {
+      fireEvent.click(installButton() as HTMLElement);
+    });
+
+    expect(document.activeElement?.getAttribute('aria-live')).toBe('polite');
+  });
+
   it('should say the app is in use in a standalone window, with nothing under the sentence', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === '(display-mode: standalone)',

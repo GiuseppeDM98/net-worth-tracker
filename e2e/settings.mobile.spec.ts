@@ -142,5 +142,5 @@ test("Aspetto: la riga della nota non tocca il selettore né le schede dei temi"
     (await below.boundingBox())!.y - ((await above.boundingBox())!.y + (await above.boundingBox())!.height);
 
   expect(await gap(panel.getByRole("group", { name: "Modalità del tema" }), note("Il passaggio anima"))).toBeGreaterThanOrEqual(12);
-  expect(await gap(panel.getByRole("button", { name: /^Colore 8 di 8/ }), note("La scelta si salva"))).toBeGreaterThanOrEqual(12);
+  expect(await gap(panel.getByRole("button", { name: /^Colore \d+ di / }).last(), note("La scelta si salva"))).toBeGreaterThanOrEqual(12);
 });

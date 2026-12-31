@@ -80,7 +80,8 @@ export function AspettoTab() {
       </div>
 
       {/* App — install on this device; the browser's own banner is held by the script in <head> */}
-      <div ref={appCellRef} tabIndex={-1} className={cn(TILE_CELL_CLASS, 'rounded-2xl desktop:col-span-4')}>
+      {/* Live: the sentence that says what the press led to is read, not only shown */}
+      <div ref={appCellRef} tabIndex={-1} aria-live="polite" className={cn(TILE_CELL_CLASS, 'rounded-2xl desktop:col-span-4')}>
         <Tile eyebrow="App" aside="questo dispositivo" reading={describeInstallState(installState)}>
           {installState === 'prompt' && (
             <Button type="button" className="mt-3.5 h-11 desktop:h-8" onClick={() => {

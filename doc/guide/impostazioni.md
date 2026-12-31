@@ -347,6 +347,8 @@ No composition, by design: a configuration page has no verdict and no question t
   offers the install again (or names the menu). An install accepted that then fails (no network, no room) keeps
   «L'app è installata» until a reload; an uninstall with the tab open may too. An app window in full screen (F11) was
   not tried: the standalone query may answer no.
+- **While the browser's install dialog is open the tile behind it already names the menu**: the button leaves at the
+  press (one offer answers one `prompt()`), and what follows is known only at the answer. A screen reader hears that line at the press (the cell is `aria-live`), and after a refusal hears nothing new.
 - **The recipients are shared by the three emails** (2026-11-29): one list for «Mensile», «Annuale» and «Revisione
   delle spese»; there is no per-recipient switch, so a co-owner who should receive the monthly summary but not the
   review cannot be told apart.
