@@ -169,6 +169,8 @@ export function ColorThemeProvider({ children }: { children: ReactNode }) {
     if (!uid || syncedUid.current === uid) return;
     syncedUid.current = uid;
     pickedDuringSync.current = false;
+    // The demo's account theme is not read: a visitor's pick is saved in this browser alone, and it would undo it at every reload.
+    if (isDemoUid(uid)) return;
 
     void loadUserPreferences()
       .then(({ getUserPreferences }) => getUserPreferences(uid))
