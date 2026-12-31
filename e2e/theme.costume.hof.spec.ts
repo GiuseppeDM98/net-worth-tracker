@@ -12,7 +12,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { restoreColorThemeOf, setAccountColorTheme, startWith } from './themeEgeo';
-import { COSTUMES, WREATH, cornerOf, desktopEmblem, isRoundPill } from './themeCostume';
+import { COSTUMES, cornerOf, expectEmblem, expectPills } from './themeCostume';
 
 const UID = 'hof-user';
 const BAR_TRACK = '#page-main ul > li div[role="presentation"]';
@@ -34,11 +34,8 @@ for (const costume of COSTUMES) {
 
     const track = await cornerOf(page, BAR_TRACK);
     const fill = await cornerOf(page, `${BAR_TRACK} > div`);
-    if (costume === 'orbita') expect([track, fill]).toEqual(['0px', '0px']);
-    else expect([isRoundPill(track ?? undefined), isRoundPill(fill ?? undefined)], `${track} · ${fill}`).toEqual([true, true]);
+    expectPills(costume, [track, fill]);
 
-    const emblem = await desktopEmblem(page);
-    if (costume === 'orbita') expect(emblem.circles).toBe(1);
-    else expect(emblem.paths).toEqual([WREATH]);
+    await expectEmblem(page, costume, 'hall-of-fame');
   });
 }

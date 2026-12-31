@@ -860,6 +860,27 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-control-switch-on: var(--primary);
   /* The AI accent reads 4,48:1 on 40 % of this theme's muted over the card: the generated sub-tiles sit on the card. */
   --costume-page-generated-fill: var(--card);
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: initial;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: initial;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 10px;
+  --costume-eyebrow-tracking: 0.1em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 10px;
+  --costume-shell-eyebrow-size: 10px;
+  --costume-wordmark-size: 13px;
+  --costume-control-button-radius: initial;
+  --costume-accent: var(--primary);
 }
 
 .dark[data-theme="egeo"] [data-costume-scope] {
@@ -981,6 +1002,28 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-control-chip-radius: 0px;
   --costume-control-switch-on: var(--primary);
   --costume-page-generated-fill: initial;
+  --costume-tile-radius: var(--radius-2xl);
+  --costume-tile-border-width: 1px;
+  --costume-tile-border-color: var(--border);
+  --costume-heading-style: normal;
+  --costume-heading-shadow: none;
+  --costume-heading-initial-float: none;
+  --costume-heading-initial-size: 1em;
+  --costume-heading-initial-leading: initial;
+  --costume-heading-initial-padding: 0;
+  --costume-heading-initial-color: initial;
+  --costume-eyebrow-font: var(--costume-heading-font);
+  --costume-eyebrow-size: 10px;
+  --costume-eyebrow-tracking: 0.1em;
+  --costume-eyebrow-case: uppercase;
+  --costume-eyebrow-style: normal;
+  --costume-eyebrow-shadow: none;
+  --costume-header-label-size: 10px;
+  --costume-shell-eyebrow-size: 10px;
+  --costume-wordmark-size: 13px;
+  --costume-control-button-radius: initial;
+  /* The amber of its labels: the planet's ring. */
+  --costume-accent: var(--costume-eyebrow-color);
 }
 
 .dark[data-theme="orbita"] [data-costume-scope] {
@@ -1022,7 +1065,23 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   font-weight: var(--costume-heading-weight);
   letter-spacing: var(--costume-heading-tracking);
   text-transform: var(--costume-heading-case);
+  font-style: var(--costume-heading-style);
+  text-shadow: var(--costume-heading-shadow);
   font-synthesis: none;
+}
+/* The initial. No font-family: a headline that opens on a figure keeps that digit in Geist Mono. Only in a costume that
+   floats one: a `::first-letter` rule that changes nothing still splits the headline's text in two, and the glyphs after
+   the first land a fraction of a pixel away. A browser without style queries draws the plain headline. */
+@container not style(--costume-heading-initial-float: none) {
+  /* The headline holds its own float: the sentence under it starts below the letter, wherever the headline sits. */
+  [data-costume] [data-costume-scope] .costume-heading { display: flow-root; }
+  [data-costume] [data-costume-scope] .costume-heading::first-letter {
+    float: var(--costume-heading-initial-float);
+    font-size: var(--costume-heading-initial-size);
+    line-height: var(--costume-heading-initial-leading);
+    padding: var(--costume-heading-initial-padding);
+    color: var(--costume-heading-initial-color);
+  }
 }
 @media (width >= 1440px) {
   [data-costume] [data-costume-scope] .costume-heading {
@@ -1030,10 +1089,20 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   }
 }
 [data-costume] [data-costume-scope] .tile-eyebrow {
-  font-family: var(--costume-heading-font);
+  font-family: var(--costume-eyebrow-font);
   font-weight: var(--costume-eyebrow-weight);
+  font-size: var(--costume-eyebrow-size);
+  letter-spacing: var(--costume-eyebrow-tracking);
+  text-transform: var(--costume-eyebrow-case);
+  font-style: var(--costume-eyebrow-style);
+  text-shadow: var(--costume-eyebrow-shadow);
   font-synthesis: none;
 }
+/* After `.tile-eyebrow`: the page's label and the shell's group labels are eyebrows at a size of their own, and
+   the resource bar's labels are set wider. */
+[data-costume] [data-costume-scope] .costume-header-label { font-size: var(--costume-header-label-size); }
+[data-costume] [data-costume-scope] .costume-shell-eyebrow { font-size: var(--costume-shell-eyebrow-size); }
+[data-costume] [data-costume-scope] .costume-resource-label { letter-spacing: 0.12em; }
 /* The Mono Mandate wins over the heading font: a digit in a heading is a figure. */
 [data-costume] [data-costume-scope] .costume-figure {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
@@ -1066,6 +1135,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
 [data-costume] [data-costume-scope] .costume-shell-quiet:not(a:hover):not(button:hover) { color: var(--muted-foreground); }
 /* The wordmark wears the heading face at its own size. */
 [data-costume] [data-costume-scope] .costume-wordmark {
+  font-size: var(--costume-wordmark-size); font-style: var(--costume-heading-style);
   font-family: var(--costume-heading-font); font-weight: var(--costume-heading-weight);
   letter-spacing: var(--costume-heading-tracking); text-transform: var(--costume-heading-case); font-synthesis: none;
 }
@@ -1077,8 +1147,25 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
 }
 /* A modal's title: the heading face at the title's own size. */
 [data-costume] [data-costume-scope] .costume-title {
+  font-style: var(--costume-heading-style); text-shadow: var(--costume-heading-shadow);
   font-family: var(--costume-heading-font); font-weight: var(--costume-heading-weight);
   letter-spacing: var(--costume-heading-tracking); text-transform: var(--costume-heading-case); font-synthesis: none;
+}
+/* A tile's own shape and border: `--radius-2xl` stays one length (rows, frames, the census). A generated tile
+   keeps the AI accent's border; a drawer keeps its two top corners. A tile that gives its card up — a row of the
+   landscape index, a sub-tile of the Memoria modal — says so with an important utility, the one kind that beats this. */
+[data-costume] [data-costume-scope] [data-tile],
+[data-costume] [data-costume-scope][data-slot="dialog-content"][data-costume-frame],
+[data-costume] [data-costume-scope][data-slot="alert-dialog-content"][data-costume-frame] {
+  border-radius: var(--costume-tile-radius);
+}
+[data-costume] [data-costume-scope] [data-tile]:not([data-generated]) {
+  border-width: var(--costume-tile-border-width);
+  border-color: var(--costume-tile-border-color);
+}
+/* A modal keeps its own 1px, in the frame's colour: a dialog and a drawer are one surface at two widths. */
+[data-costume] [data-costume-scope][data-costume-frame] {
+  border-color: var(--costume-tile-border-color);
 }
 /* Paper is the palette's: every scope property back to «off». */
 @media print {
@@ -1097,6 +1184,27 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
     --costume-control-frame-radius: initial !important; --costume-control-pill-radius: initial !important;
     --costume-control-chip-radius: initial !important; --costume-control-switch-on: initial !important;
     --costume-page-generated-fill: initial !important;
+    --costume-tile-radius: var(--radius-2xl) !important;
+    --costume-tile-border-width: 1px !important;
+    --costume-tile-border-color: var(--border) !important;
+    --costume-heading-style: normal !important;
+    --costume-heading-shadow: none !important;
+    --costume-heading-initial-float: none !important;
+    --costume-heading-initial-size: 1em !important;
+    --costume-heading-initial-leading: initial !important;
+    --costume-heading-initial-padding: 0 !important;
+    --costume-heading-initial-color: initial !important;
+    --costume-eyebrow-font: var(--font-geist-sans), system-ui, sans-serif !important;
+    --costume-eyebrow-size: 10px !important;
+    --costume-eyebrow-tracking: 0.1em !important;
+    --costume-eyebrow-case: uppercase !important;
+    --costume-eyebrow-style: normal !important;
+    --costume-eyebrow-shadow: none !important;
+    --costume-header-label-size: 10px !important;
+    --costume-shell-eyebrow-size: 10px !important;
+    --costume-wordmark-size: 13px !important;
+    --costume-control-button-radius: initial !important;
+    --costume-accent: var(--primary) !important;
   }
 }
 /* ─── End of theme costume ── */

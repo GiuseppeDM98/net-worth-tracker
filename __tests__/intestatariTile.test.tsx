@@ -59,4 +59,14 @@ describe('IntestatariTile', () => {
     expect(swatches).toHaveLength(7);
     expect(swatches.slice(5)).toEqual([RING_REST_COLOR, RING_REST_COLOR]);
   });
+
+  // Seen red on 2026-12-31 with «0%» beside −3000 €.
+  it('prints «—», not a 0%, beside a group that is a net debt', () => {
+    const { container } = render(<IntestatariTile summary={summaryOf([member(1, 53_000), member(2, -3_000)])} />);
+    const rows = [...container.querySelectorAll('li')].map((row) => row.textContent ?? '');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('106%');
+    expect(rows[1]).toContain('—');
+    expect(rows[1]).not.toContain('0%');
+  });
 });

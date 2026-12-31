@@ -736,7 +736,8 @@ file used to carry.
 - **A mechanism beyond palette and radius goes through the costume contract** (2026-11-21): `data-costume` on
   `<html>`, `data-costume-scope` on the dashboard shell and a modal's content, the scope properties
   (`COSTUME_SCOPE_PROPERTIES`), every rule gated by `[data-costume] [data-costume-scope]` — doc/guide/temi.md § Il costume.
-  A theme's name, description and costume live in `COLOR_THEME_META`; the gate tests and the swatches derive from it.
+  A theme's name, description and costume live in `COLOR_THEME_META`; the gate tests and the swatches derive from it. Its
+  drawings are `components/costumes/<id>.tsx`, fetched by who wears it (2026-12-31); a tile without its card wears `!` utilities.
 - Il resto — il filtro di luminanza (vivo dal 2026-10-08), gli slot senza backfill, la tinta tenuta tra i due modi, `useActionColors`,
   i sign token per tema, `--chart-6/7/8`, `getAssetClassCssVar`, «Adding a theme» — in `doc/guide/temi.md`.
 

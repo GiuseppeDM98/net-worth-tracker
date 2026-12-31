@@ -43,9 +43,10 @@ function latestEvaluation(goals: AssistantMemoryItem[]): Date | null {
 /**
  * A tile INSIDE a modal is a sub-tile: the modal is already the `bg-card` surface with the
  * border and the shadow, so a second one on top is a card inside a card (DESIGN.md → The
- * Modal-Is-A-Tile Rule). The cadence — eyebrow, reading, rows — is kept; the chrome is not.
+ * Modal-Is-A-Tile Rule). The cadence — eyebrow, reading, rows — is kept; the chrome is not: `!`
+ * because a costume theme's rules for a tile's border and shadow are unlayered (globals.css → Theme costume).
  */
-const MODAL_SUB_TILE_CLASS = 'border-transparent bg-muted shadow-none';
+const MODAL_SUB_TILE_CLASS = 'border-transparent! bg-muted shadow-none!';
 
 /**
  * The Memoria modal's content as two sub-tiles — «Obiettivi» (every active goal with its

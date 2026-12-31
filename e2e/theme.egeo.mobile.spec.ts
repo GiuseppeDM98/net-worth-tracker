@@ -39,12 +39,12 @@ for (const mode of MODES) {
     expect(band?.['background-color']).toBe((await styleOf(page, 'html', ['background-color']))?.['background-color']);
 
     // The temple beside the phone's title: the element right before the visible `h1`'s wrapper content.
-    const emblem = await page.locator('main h1').filter({ visible: true }).first().locator('xpath=preceding-sibling::*[1]').evaluate((node) => ({
+    const emblem = () => page.locator('main h1').filter({ visible: true }).first().locator('xpath=preceding-sibling::*[1]').evaluate((node) => ({
       tag: node.tagName.toLowerCase(),
       hidden: node.getAttribute('aria-hidden'),
       width: node.getAttribute('width'),
     }));
-    expect(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '18' });
+    await expect.poll(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '18' });
 
     const verdict = await styleOf(page, 'main section[style*="page-verdict"] h2', ['font-family', 'font-size']);
     expect(verdict?.['font-family']).toMatch(MARCELLUS);

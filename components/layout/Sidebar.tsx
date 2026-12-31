@@ -44,6 +44,7 @@ import {
   assistantNavItem,
   type NavItem,
 } from '@/lib/constants/navigation';
+import { COSTUME_BUTTON_RADIUS_CLASS } from '@/lib/constants/costumeButtonRadius';
 import { Settings, LogOut, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Check, Users } from 'lucide-react';
 
 function NavItems({ items }: { items: NavItem[] }) {
@@ -63,7 +64,7 @@ function NavItems({ items }: { items: NavItem[] }) {
             {isActive && (
               <motion.div
                 layoutId="sidebar-active-pill"
-                className="absolute inset-0 rounded-md bg-sidebar-accent"
+                className={cn(COSTUME_BUTTON_RADIUS_CLASS, 'absolute inset-0 bg-sidebar-accent')}
                 transition={{ type: 'spring', stiffness: 400, damping: 35 }}
               />
             )}
@@ -123,7 +124,7 @@ export function AppSidebar() {
             <SceneLink
               href="/dashboard"
               onClick={closeMobile}
-              className="flex h-8 flex-1 min-w-0 items-center rounded-md px-2 text-[13px] font-semibold tracking-[-0.01em] hover:bg-sidebar-accent transition-colors group-data-[state=collapsed]:hidden"
+              className={cn(COSTUME_BUTTON_RADIUS_CLASS, 'flex h-8 flex-1 min-w-0 items-center px-2 text-[13px] font-semibold tracking-[-0.01em] hover:bg-sidebar-accent transition-colors group-data-[state=collapsed]:hidden')}
             >
               <span className="truncate costume-wordmark">Net Worth Tracker</span>
             </SceneLink>
@@ -134,7 +135,7 @@ export function AppSidebar() {
                     type="button"
                     onClick={toggleSidebar}
                     aria-label={state === 'expanded' ? 'Comprimi sidebar' : 'Espandi sidebar'}
-                    className="hidden desktop:flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground costume-shell-quiet hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:size-11"
+                    className={cn(COSTUME_BUTTON_RADIUS_CLASS, 'hidden desktop:flex size-8 shrink-0 items-center justify-center text-muted-foreground costume-shell-quiet hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:size-11')}
                   >
                     {state === 'expanded'
                       ? <PanelLeftClose className="size-4" />
@@ -230,7 +231,7 @@ export function AppSidebar() {
                       // square and two lines at the text's own size; the button is 44px tall either
                       // way, so the name lands with no layout shift (`Skeleton` is `aria-hidden`).
                       <>
-                        <Skeleton className="size-7 shrink-0 rounded-md" />
+                        <Skeleton className={cn(COSTUME_BUTTON_RADIUS_CLASS, 'size-7 shrink-0')} />
                         <div className="grid flex-1 gap-1.5 overflow-hidden">
                           <Skeleton className="h-3 w-24" />
                           <Skeleton className="h-2.5 w-32" />

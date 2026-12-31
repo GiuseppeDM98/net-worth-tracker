@@ -263,8 +263,8 @@ whole run AT ONE WORKER, on the Windows machine (8 logical cores, 31,5 GB, Playw
 - **Lever 3, the production build — −31% of wall, −31% of the tests' own time** (965 → 670 s), the six logins 8,1 →
   5,2 s. `scripts/e2eBuild.mjs` builds into `.next-e2e-build` (its own dist dir: `.next-perf` is the benchmark's and the
   census's, built with their options) only when `scripts/buildFingerprint.mjs`'s hash of the sources differs from the
-  build's stamp — every file git sees, tracked or not, `e2e/` and `__tests__/` left out, plus `.env.local`; 51 s cold, ~20 s
-  on Turbopack's warm cache, <1 s to say «not rebuilt». `scripts/perfServe.mjs --port=3100 --dist=.next-e2e-build
+  build's stamp — every file git sees, tracked or not, `e2e/` and `__tests__/` left out, plus `.env.local`; ~40-50 s, always
+  cold since 2026-12-31 (below), <1 s to say «not rebuilt». `scripts/perfServe.mjs --port=3100 --dist=.next-e2e-build
   --env-local --fresh` serves it: the emulator variables first, then `.env.local` with Next's own `@next/env` (which
   never overrides them; without it the Consulente, a dynamic page, reads no key). **Two guards against a stale build**,
   both seen working that day: `--fresh` refuses a build whose stamp is not the tree's («The build in .next-e2e-build is
@@ -279,8 +279,10 @@ whole run AT ONE WORKER, on the Windows machine (8 logical cores, 31,5 GB, Playw
   «retro-arcade·dark» red on desktop and mobile, at the retry too, green alone on `next dev`, and `perf:build` of the
   same tree carried the right CSS (the two chunks differed in 38 declarations). Told apart by reading the built
   stylesheet, never the test: `--foreground` of `.dark[data-theme=retro-arcade]` in `.next-e2e-build/static/chunks/*.css`
-  against `app/globals.css`. Cure: delete `.next-e2e-build/cache/turbopack`, `node scripts/e2eBuild.mjs --force`, the
-  whole run again. A red on computed styles that no file of the session explains is checked there first.
+  against `app/globals.css`. It came back on 2026-12-31, `--force` included (the new rules in no stylesheet of the build,
+  the JavaScript new), so `e2eBuild.mjs` now drops `cache/turbopack` before every build (`dropBundlerCache`,
+  `__tests__/buildFingerprint.test.ts`). `perf:build` has no such guard: `.next-perf` is deleted by hand before a measure
+  (doc/guide/velocita.md).
 - **The measures of 2026-11-13 that still hold**: the first visit of each page costs `next dev` 20,6 s in a whole run (49
   paths, 1236 requests; `.next-e2e/dev/cache` is Turbopack's persistent cache, 1,3 GB) — gone on the build; the six logins
   are slower on `next dev` (15,9 s against 3,7 that day); before lever 2, `global-setup`'s eight seeds were ~5 s each in

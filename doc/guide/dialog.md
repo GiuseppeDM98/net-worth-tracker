@@ -145,8 +145,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`e2e/assets.rows.spec.ts`). On a hand-over to another modal, clear the closing one's opener (or move it to the next
   modal), or its restore sends the focus behind the modal that is opening.
 - **A modal in costume** (2026-11-23; DESIGN.md → The Costume Rule, doc/guide/temi.md § Il costume): the dialog,
-  the alert dialog and the drawer carry `data-costume-frame`, which gives them the tile's corner and its cap or
-  marks and keeps the Float shadow (never `data-tile`: the tile's shadow would replace it); the title is
+  the alert dialog and the drawer carry `data-costume-frame`, which gives them the tile's cap or
+  marks — and the colour of its border, the first two its shape too (`--costume-tile-radius`, 2026-12-31) — and keeps the Float shadow (never `data-tile`: the tile's shadow would replace it); the title is
   `.costume-title` — the costume's face, its 20px unchanged —, a string title and the eyebrow go through
   `HeadingText` so a figure stays mono, a node title is the host's (it wraps its own figures); the drawer's top
   corners read the frame radius with their 10px. A box inside a modal that is not a tile takes

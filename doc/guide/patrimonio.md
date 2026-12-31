@@ -297,7 +297,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (payload `ownership`, source version 24) and this page (live assets + `useSettings`) call it; `hasOwners` false
   (nobody named) means NO tile and no row on either page. The **«Intestatari» tile** (`IntestatariTile`, shared like
   `PatrimonioTile`): reading `describeOwnership` («Il 54% è intestato a Marco, il 31% a Giulia, il resto in comune.»,
-  articles on the printed integer, «Tutto è intestato a Marco.», a group that is a net debt named as such), ranked rows
+  articles on the printed integer, «Tutto è intestato a Marco.», «Il 9% è senza intestatario, il resto in comune.» when only members removed from Famiglia are named, a group that is a net debt named as such — «In comune» apart, which stays «il resto» —, its row a «—» and no share, no sentence on a net total ≤ 0), ranked rows
   with amount, share and «N asset», aside «su N asset», footer where the quotas are set or the warning; a full row
   (`desktop:col-span-12`) before the loans here, after Asset principali on the Panoramica. **The form** (`OwnerSharesRows`
   in `AssetDialog.tsx`, a leaf that watches the quantity and the rows itself): the % | quote `SegmentedPill` on top

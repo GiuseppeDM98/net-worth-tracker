@@ -3,7 +3,8 @@
  * (since 2026-09-28): the script is a string, so it is run here in a bare VM with a fake `localStorage` and
  * `document` — what it does before any module loads is what these cases pin. Since 2026-11-21 it also
  * puts `data-costume` on <html> for a costume theme (DESIGN.md → The Costume Rule): seen red with the
- * script's second `indexOf` dropped; the shipped-script cases read the registry (a theme's costume is null or not).
+ * script's second `indexOf` dropped; the shipped-script cases loop over the registry and name no theme (since 2026-12-31:
+ * seen red with `orbita`'s `costume` set to `null` in `COLOR_THEME_META`).
  */
 import { describe, it, expect, vi } from 'vitest';
 import { runInNewContext } from 'node:vm';
@@ -16,8 +17,12 @@ import {
   COLOR_THEME_INIT_SCRIPT,
   COLOR_THEME_STORAGE_KEY,
   DEFAULT_COLOR_THEME,
+  COSTUME_THEMES,
   isColorTheme,
 } from '@/lib/constants/colorTheme';
+
+/** A theme the script must put on <html>: any but the default. */
+const NON_DEFAULT = COLOR_THEMES.find((theme) => theme !== DEFAULT_COLOR_THEME)!;
 
 /** Runs the inline script against a storage that answers `stored`, and returns what it set. */
 function runInitScript(stored: string | null | (() => never), script: string = COLOR_THEME_INIT_SCRIPT) {
@@ -43,9 +48,9 @@ describe('colour theme constants', () => {
 
 describe('COLOR_THEME_INIT_SCRIPT', () => {
   it('should put a stored non-default theme on the root element', () => {
-    const { setAttribute } = runInitScript('cyberpunk');
+    const { setAttribute } = runInitScript(NON_DEFAULT);
 
-    expect(setAttribute).toHaveBeenCalledWith(COLOR_THEME_ATTRIBUTE, 'cyberpunk');
+    expect(setAttribute).toHaveBeenCalledWith(COLOR_THEME_ATTRIBUTE, NON_DEFAULT);
   });
 
   it('should set nothing for the default theme, which is the :root block', () => {
@@ -58,11 +63,11 @@ describe('COLOR_THEME_INIT_SCRIPT', () => {
 
   it('should refuse a stored value that is not a theme name', () => {
     expect(runInitScript('sepia').setAttribute).not.toHaveBeenCalled();
-    expect(runInitScript('cyberpunk;x').setAttribute).not.toHaveBeenCalled();
+    expect(runInitScript(`${NON_DEFAULT};x`).setAttribute).not.toHaveBeenCalled();
   });
 
   it('should read its own key only', () => {
-    const { getItem } = runInitScript('cyberpunk');
+    const { getItem } = runInitScript(NON_DEFAULT);
 
     expect(getItem).toHaveBeenCalledTimes(1);
     expect(getItem).toHaveBeenCalledWith(COLOR_THEME_STORAGE_KEY);
@@ -94,26 +99,15 @@ describe('buildColorThemeInitScript', () => {
     expect(setAttribute).not.toHaveBeenCalledWith(COSTUME_ATTRIBUTE, expect.anything());
   });
 
-  it('should never set the costume attribute in the shipped script for a theme whose costume is null', () => {
-    for (const theme of COLOR_THEMES.filter((name) => COLOR_THEME_META[name].costume === null)) {
-      expect(runInitScript(theme).setAttribute).not.toHaveBeenCalledWith(COSTUME_ATTRIBUTE, expect.anything());
+  it('should set the theme in the shipped script, and the costume for a costume theme alone', () => {
+    // The default is the :root block: it sets nothing (above).
+    const named = COLOR_THEMES.filter((theme) => theme !== DEFAULT_COLOR_THEME);
+    expect(COSTUME_THEMES.length, 'the registry has costumes to read').toBeGreaterThan(1);
+    for (const theme of named) {
+      const { setAttribute } = runInitScript(theme);
+      const attributes = setAttribute.mock.calls.map(([name, value]) => [name, value]);
+      const expected = [[COLOR_THEME_ATTRIBUTE, theme], ...(COSTUME_THEMES.includes(theme) ? [[COSTUME_ATTRIBUTE, '']] : [])];
+      expect(attributes, theme).toEqual(expected);
     }
-  });
-
-  it('should set the theme and the costume for egeo, and only the theme for cyberpunk', () => {
-    const egeo = runInitScript('egeo').setAttribute;
-    expect(egeo).toHaveBeenCalledWith(COLOR_THEME_ATTRIBUTE, 'egeo');
-    expect(egeo).toHaveBeenCalledWith(COSTUME_ATTRIBUTE, '');
-
-    const cyberpunk = runInitScript('cyberpunk').setAttribute;
-    expect(cyberpunk).toHaveBeenCalledWith(COLOR_THEME_ATTRIBUTE, 'cyberpunk');
-    expect(cyberpunk).not.toHaveBeenCalledWith(COSTUME_ATTRIBUTE, expect.anything());
-  });
-
-  // Seen red on 2026-11-22 with `orbita`'s `costume` set to `null` in the registry.
-  it('should set the theme and the costume for orbita', () => {
-    const orbita = runInitScript('orbita').setAttribute;
-    expect(orbita).toHaveBeenCalledWith(COLOR_THEME_ATTRIBUTE, 'orbita');
-    expect(orbita).toHaveBeenCalledWith(COSTUME_ATTRIBUTE, '');
   });
 });
