@@ -240,7 +240,7 @@ test.describe('Orbita, signed in', () => {
     await page.evaluate(() => {
       (window as unknown as { __noReload: boolean }).__noReload = true;
     });
-    await page.getByRole('button', { name: /Colore 1 di 8: Default/ }).click();
+    await page.getByRole('button', { name: /Colore 1 di \d+: Default/ }).click();
     await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-costume'))).toBe(false);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).not.toBe('orbita');
     // Still the same document (no reload), and the next page, reached by the sidebar, wears nothing.

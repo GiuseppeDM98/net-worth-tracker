@@ -2,7 +2,7 @@
 
 > Series `doc/esperienza/` (index: [README.md](README.md)). Depends on ESP-39 (the theme's module as the home of
 > an on-demand store, `chartPaint` in `lib/constants/themeCostume.ts`), on ESP-23 (the preferences' service behind
-> `import()`: `loadUserPreferences`) and on ESP-38 (the second script in `<head>`, Aspetto's «App» tile). Written on 2026-12-06; every `file:line`
+> `import()`: `loadUserPreferences`) and on the install offer's script (the second in `<head>`) and Aspetto's «App» tile. Written on 2026-12-06; every `file:line`
 > is cited @ a17ae44d. Decisions **77**, **78**, **94** (a layer over every theme, switched on by the Italian
 > month, with a switch per person), **106** (the comp, whole: [comp/13-natale-default.html](comp/13-natale-default.html),
 > [comp/13-natale-notturno.html](comp/13-natale-notturno.html), [comp/13-natale-vetrata.html](comp/13-natale-vetrata.html),
@@ -580,7 +580,7 @@ export function describeSeasonLayer(enabled: boolean, season: Season | null): Na
 ```
 
 (`import type { Season } from '@/lib/constants/colorTheme'`; `prose` is the module's own helper.) In
-`components/settings/tabs/AspettoTab.tsx`, after the «Tema colori» cell, the tab's last in the source (it closes at line 118 @ a17ae44d; since the «App» tile that cell sits on the right over two rows, so from `desktop:` «Stagione» falls in the left column under «Modalità» and «App»):
+`components/settings/tabs/AspettoTab.tsx`, after the «Tema colori» cell, the tab's last in the source (it closes at line 118 @ a17ae44d; since the «App» tile that cell sits on the right over two rows, so from `desktop:` «Stagione» falls in the left column under «Modalità» and «App», and «Tema colori» needs `desktop:row-span-3` in place of `desktop:row-span-2`, or a third row opens with eight empty columns):
 
 ```tsx
       {/* Stagione — the seasonal layers' switch, synced on the account */}

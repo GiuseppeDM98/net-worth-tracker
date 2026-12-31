@@ -19,7 +19,7 @@ rules below name.
   `components/ui/{tile,tile-grid-skeleton,skeleton,page-verdict}.tsx` (`TILE_EYEBROW_CLASS`); the «Crea snapshot»
   action in `components/dashboard/overview/PanoramicaPage.tsx`
 - **The installed app**: `app/manifest.ts`, `scripts/buildAppIcons.mts` (`npm run icons:build`), `public/icons/`,
-  `__tests__/appManifest.test.ts`
+  `__tests__/appManifest.test.ts`; the install offer: `lib/utils/installPrompt.ts` (the script in `<head>` of `app/layout.tsx`), `lib/hooks/useInstallState.ts`, the tile in `components/settings/tabs/AspettoTab.tsx`, `__tests__/installPrompt.test.ts`
 - **Specs**: `e2e/shell.boot.spec.ts`, `e2e/shell.boot.mobile.spec.ts`, their helper `e2e/shellBoot.ts`;
   `e2e/cashflow.split.spec.ts` (a `PageTabs` panel's name)
 
@@ -222,9 +222,14 @@ A browser installs the site as an app with its own window and icon (2026-12-24).
   (no build runs it): 192 and 512 keep the SVG's transparent ground, the maskable one has an opaque ground and the
   glyph moved and scaled inside the safe circle. Change the icon and run it again; for a new light
   background change `DEFAULT_THEME_COLORS` first (`__tests__/themeColor.test.ts` holds it to the stylesheet), then run it.
-- **Not there**: a service worker, an offline mode, `viewport-fit=cover` (nothing is drawn under the status bar), an
-  entry in the app that offers the install.
-- **Checked** by `__tests__/appManifest.test.ts` and `expectInstallable` (`e2e/shellBoot.ts`, desktop).
+- **The install is offered only from Impostazioni › Aspetto** (2026-12-31; owner, 2026-12-05: no banner, no prompt that
+  appears by itself). A second inline script in `<head>`, beside the theme's (`INSTALL_PROMPT_CAPTURE_SCRIPT`), calls
+  `preventDefault()` on `beforeinstallprompt`, which holds Chromium's own bar on every page, and parks the event on
+  `window`. It is not a component: the browser can fire the event before hydration, and a late listener would let the bar show
+  and lose the offer. The tile: doc/guide/impostazioni.md § The tile «App».
+- **Not there**: a service worker, an offline mode, `viewport-fit=cover` (nothing is drawn under the status bar).
+- **Checked** by `__tests__/appManifest.test.ts`, `expectInstallable` (`e2e/shellBoot.ts`, desktop) and the install
+  offer by `__tests__/{installPrompt.test.ts,aspettoTab.test.tsx}` and `e2e/settings.spec.ts`.
 
 ## Per-page blind spots
 
@@ -243,8 +248,9 @@ A browser installs the site as an app with its own window and icon (2026-12-24).
 - **`AssistantLockedState` goes `router.back()`**, which in a window just opened has nowhere to go.
 - **A `target="_blank"` link** leaves the window for the system browser.
 - **An app installed before a change of name or icon** keeps the old ones: remove it and install it again.
-- **Chrome on Android may show its own install bar** by itself: a temporary exception to «no banner that appears by
-  itself», until the app offers the install from Impostazioni.
+- **An app installed from a preview deploy is an app of the preview's address**: install from production.
+- **The offer exists only in Chromium** and only when it judges the site installable: elsewhere the tile names the menu
+  or, on an iPhone and an iPad, the three steps.
 - **Never tried on an iPhone**: Google sign-in (popup only), the file exports and the status bar in the standalone
   window.
 

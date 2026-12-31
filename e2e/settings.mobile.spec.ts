@@ -133,3 +133,14 @@ test('nessun tab scorre di lato', async ({ page }) => {
     expect(overflow, tab).toBe(0);
   }
 });
+
+test("Aspetto: la riga della nota non tocca il selettore né le schede dei temi", async ({ page }) => {
+  await openSettings(page, "aspetto");
+  const panel = page.locator("#settings-tab-pill-panel-aspetto");
+  const note = (start: string) => panel.getByText(start);
+  const gap = async (above: ReturnType<Page["locator"]>, below: ReturnType<Page["locator"]>) =>
+    (await below.boundingBox())!.y - ((await above.boundingBox())!.y + (await above.boundingBox())!.height);
+
+  expect(await gap(panel.getByRole("group", { name: "Modalità del tema" }), note("Il passaggio anima"))).toBeGreaterThanOrEqual(12);
+  expect(await gap(panel.getByRole("button", { name: /^Colore \d+ di / }).last(), note("La scelta si salva"))).toBeGreaterThanOrEqual(12);
+});
