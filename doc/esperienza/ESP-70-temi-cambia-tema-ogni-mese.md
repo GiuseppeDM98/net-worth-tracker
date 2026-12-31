@@ -303,7 +303,7 @@ reading={describeColorTheme(
 )}
 ```
 
-its first child, before the grid of swatches (whose `mt-3.5` becomes `mt-1.5`), is
+its first child, before the grid of swatches (whose `my-3.5` becomes `mt-1.5 mb-3.5`), is
 
 ```tsx
           <label className="mt-3.5 flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">

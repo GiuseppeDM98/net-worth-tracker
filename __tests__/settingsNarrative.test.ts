@@ -1087,3 +1087,32 @@ describe('the risk-free reference of Auto-calcolo', () => {
     expect(describeBtpNow(undefined)).toBeNull();
   });
 });
+
+// Impostazioni › Aspetto, the tile «App».
+import { describeInstallState } from '@/lib/utils/settingsNarrative';
+
+describe('describeInstallState', () => {
+  const PROMISE = "Puoi installare l'app: si apre in una finestra sua, senza la barra del browser.";
+
+  it('says the app is in use when it runs installed', () => {
+    expect(plain(describeInstallState('installed'))).toBe("Stai usando l'app installata su questo dispositivo.");
+  });
+
+  it('says where to open it after an install made from this tab', () => {
+    expect(plain(describeInstallState('installedHere'))).toBe(
+      "L'app è installata su questo dispositivo: aprila dalla schermata Home, dal Dock o dal menu Start.",
+    );
+  });
+
+  it('promises the install where the app can offer it or give the steps', () => {
+    for (const state of ['prompt', 'ios'] as const) {
+      expect(plain(describeInstallState(state))).toBe(PROMISE);
+    }
+  });
+
+  it('makes the promise conditional where only the browser menu is left, which may not install at all', () => {
+    expect(plain(describeInstallState('manual'))).toBe(
+      "Se il browser lo permette, puoi installare l'app: si apre in una finestra sua, senza la barra del browser.",
+    );
+  });
+});

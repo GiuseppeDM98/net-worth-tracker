@@ -133,7 +133,7 @@
   client» as an uncaught error, so a spec listening on `page.on('console')` alone stayed GREEN with a `typeof
   window` branch planted in the layout — read `page.on('pageerror')` too. And a mismatch makes React regenerate the
   tree on the client, which then prints «Encountered a script tag while rendering React component» for the `<head>`
-  theme script: that line is a symptom of the failed hydration, not of the script.
+  scripts: that line is a symptom of the failed hydration, not of the script.
 - **What a page DOWNLOADS is asserted by chunk CONTENT** (`e2e/chunkProbe.ts`, 2026-09-30): chunk names change every
   build, so `probeChunks` reads each body for a STRING LITERAL of the module (`CHUNK_SIGNATURES` in `chunkProbe.ts`, since
   2026-11-16): a minifier renames functions and drops module paths and comments, never a string, so one signature
