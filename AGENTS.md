@@ -352,7 +352,8 @@ holds it): how it was learned is `git log`'s.
   loading state, control rows included** (2026-10-06, `components/cashflow/CashflowTabSkeletons.tsx`,
   `e2e/lazyTabLanding.ts`). Worked examples: `PerformanceDettaglio`, `ConfrontoAnnualeSection`, `FlussoTile`, the four
   lazy FIRE tabs, Cashflow's four non-default tabs, `AssetRow`'s sparkline. **Impostazioni's five non-default tabs are the written exception** (2026-12-26): their fallback is the page's own skeleton inside the tab's panel (they draw from the page's draft and have no loading state of their own). **A lazy tab that stays mounted asks for its code again at every press** (`preload()` in the tab's handler): a failed download would otherwise wait for «Riprova» (Cashflow and Impostazioni, `e2e/bundle.lazy.spec.ts`, `e2e/settings.lazy-tabs.spec.ts`; a tab rendered only while active remounts and needs nothing). **Next prefetches every shell link's route,
-  client chunks included**: only a chunk reached solely by an `import()` stays unfetched (`doc/guide/velocita.md`, «Il
+  client chunks included, once the page has been quiet for a second** (`ShellPrefetchGate`; before, a link prefetches
+  only on pointer, touch or focus): only a chunk reached solely by an `import()` stays unfetched (`doc/guide/velocita.md`, «Il
   prefetch dei link della shell»).
 - **A dialog on demand** (2026-12-25): a dialog's code is not part of a page's first load. A `lazy<Area>Dialogs.tsx`
   module exports each through `lazyComponent`; the page renders it only while it is needed, with `fallback={null}`,

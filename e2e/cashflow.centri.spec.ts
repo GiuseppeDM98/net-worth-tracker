@@ -146,11 +146,15 @@ test.describe('Centri di Costo — desktop', () => {
     const costo = page.getByRole('region', { name: 'Costo di Fenicottero' });
     await expect(costo).toBeVisible();
     const topBefore = await costo.evaluate((el) => el.getBoundingClientRect().top);
+    const remove = page.getByRole('button', { name: 'Elimina centro di costo', exact: true });
+    const widthBefore = (await remove.boundingBox())!.width;
 
-    await page.getByRole('button', { name: 'Elimina centro di costo', exact: true }).click();
+    await remove.click();
     const armed = page.getByRole('button', { name: /^Conferma eliminazione/ });
     await expect(armed).toHaveAttribute('aria-pressed', 'true');
     await expect(armed).toHaveText('Conferma');
+    // As wide as before: a wider button narrows the verdict beside it, which can then wrap one line more.
+    expect((await armed.boundingBox())!.width).toBeCloseTo(widthBefore, 1);
     await expect(page.locator('[role="tabpanel"][data-state="active"]')).toContainText('2 spese restano in Cashflow e perdono solo il collegamento.');
     expect(await costo.evaluate((el) => el.getBoundingClientRect().top)).toBe(topBefore);
 

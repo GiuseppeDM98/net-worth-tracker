@@ -326,13 +326,14 @@ export function CostCenterDetail({
               the eye already is (it used to open at the far left of the row, 11px muted) and
               its line is reserved from `desktop:`, so arming no longer pushes the grid down. */}
           <div className="flex shrink-0 flex-col gap-1.5 desktop:items-end">
-            <div className="flex flex-wrap gap-2 [&>button]:h-11 [&>button]:flex-1 desktop:flex-nowrap desktop:[&>button]:h-8 desktop:[&>button]:flex-none">
-              {/* On a phone it takes a row of its own above the three: four labels do not fit 390px. */}
+            <div className="flex flex-wrap gap-2 [&>button]:h-11 [&>button]:flex-1 max-sm:[&>button]:px-2! desktop:flex-nowrap desktop:[&>button]:h-8 desktop:[&>button]:flex-none">
+              {/* On a phone it takes a row of its own above the three: four labels do not fit 390px.
+                  Important, or the row's `flex-1` on every button wins over the basis. */}
               <Button
                 ref={linkButtonRef}
                 variant="outline"
                 size="sm"
-                className="basis-full desktop:basis-auto"
+                className="max-sm:basis-full!"
                 onClick={() => setLinkOpen(true)}
                 disabled={isDemo || held || isArchived}
                 aria-label={isDemo ? 'Collega spese — non disponibile in modalità demo' : isArchived ? 'Collega spese — il centro è archiviato' : 'Collega spese'}
@@ -372,7 +373,11 @@ export function CostCenterDetail({
                 onBlur={deletion.onBlur}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                {deletion.armed ? 'Conferma' : 'Elimina'}
+                {/* As wide as «Conferma» at rest too (the unseen twin): a button that grows narrows the
+                    verdict beside it, which wrapped a line and pushed the grid down. */}
+                <span className="grid justify-items-start *:col-start-1 *:row-start-1 after:invisible after:col-start-1 after:row-start-1 after:content-['Conferma']">
+                  <span>{deletion.armed ? 'Conferma' : 'Elimina'}</span>
+                </span>
               </Button>
             </div>
             <p className="text-[12px] leading-4 text-destructive desktop:min-h-4 desktop:text-right">

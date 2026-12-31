@@ -176,7 +176,8 @@ page that does (owner, 2026-12-05); the whole payload travels with it.
 - **The stage has no control**: the strip's cells and «Il perché» are words, in the boxes of the buttons the page puts there. On a phone
   the verdict is already cut as the page cuts it (`PageVerdict.restHeld`; owner, 2026-12-30: whole, the figures jumped up by half a screen).
   While no step of «Primi passi» is done it has no strip and the sentence is whole, as the first-run screen.
-- **On a click inside the app nothing waits for the server** (owner, 2026-12-06): the router lands on the prefetched layout
+- **On a click inside the app nothing waits for the server** (owner, 2026-12-06), once the shell has prefetched (2026-12-31:
+  after the page is quiet for a second, doc/guide/velocita.md): the router lands on the prefetched layout
   and `loading.tsx`, and the page is there from the browser's copy; the server's answer refreshes the figures of that same page. A page once shown never
   goes back to the stage.
 - **A server render is written once, and never over a later payload** (`shouldWriteSeed`): «back» mounts the router's kept copy of the page,
@@ -427,6 +428,10 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
 - **The specs**: `e2e/overview.tablet.spec.ts` (projects `tablet` and `tablet-landscape`: «Primi passi» across the grid at 768 and alone in the index in landscape on the first run, then the first row of the index; two columns at 768 and the stage in landscape with the first closed row above the fold, no half grid row at 768, an opened row in place, the icon rail in landscape and the pill at 768, every row open with the left stack still and never overlapped, the header's thumb targets, a rotation, 1440 unchanged). `e2e/overview.mobile.spec.ts` (the tests at 390 — «Primi passi» among them: the first-run screen, the first closed row and the instruction that stays whole beside a cell a Cashflow row fills — on the base account with the overview response patched on the wire — `e2e/overviewFixture.ts`, round invented figures, nothing written: the first screen, the three cells and what each opens, the tax in its line under the strip with the sentence behind «Il perché», in the month it explains and in one it does not, the memory across a reload, the DOM order with zero `order-*` and «Il resto della pagina» held between THE tile and Sintesi (added in the retirement of 2026-10-11), the overflow guard, the six-figure variation on half a row beside two quarters), `e2e/overview.spec.ts` (1440: «Primi passi» beside THE tile on the first row, no trigger, no strip, no «Il perché», the chips and the digest, one `<p>` with the year's euro, the captions, the unsigned zero, the costs inside their tile and the Cashflow's figures off the divider). `__tests__/overviewSummary.test.ts` holds the strip (`selectOverviewStrip`), `verdictNamesMarket`, the asides and the landscape answers.
 
 ## Per-page blind spots
+
+- **A click on «Panoramica» before the shell has prefetched** (2026-12-31): if the document was opened on another page
+  it waits for the server's answer; if it was opened on the Panoramica the page shows at once, at the old scroll
+  position, and goes to the top when the answer lands. Offline, such a click does nothing until the network is back.
 
 - **When the server answers with an error a click on «Panoramica» leaves the app** (2026-12-30, tried on the build; until then the page opened on
   the browser's copy): the route is dynamic, the router asks the server for it, and a 500 becomes a navigation of the browser, so the server's error

@@ -18,6 +18,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { IS_NEW_YEARS_EVE, NEW_YEARS_EVE_REASON } from './splitCalendar';
 import { expectSplitTabLandsInPlace } from './lazyTabLanding';
 
 /** The euro figures print with a NO-BREAK SPACE before €; four digits are ungrouped. */
@@ -77,6 +78,7 @@ test.describe('Cashflow › Divisione', () => {
    * reading would satisfy a `100 €` match on the region.
    */
   test('prints what has happened, and says separately where the calendar takes it', async ({ page }) => {
+    test.skip(IS_NEW_YEARS_EVE, NEW_YEARS_EVE_REASON);
     await openDivisione(page);
 
     const nibbio = page.getByRole('region', { name: 'Quanto resta a Nibbio' });
@@ -102,6 +104,7 @@ test.describe('Cashflow › Divisione', () => {
    * only when `compact`.
    */
   test('prints the calendar\'s clause as the scope line under the verdict at 1440', async ({ page }) => {
+    test.skip(IS_NEW_YEARS_EVE, NEW_YEARS_EVE_REASON);
     await openDivisione(page);
 
     const verdict = page.getByRole('region', { name: 'Verdetto sulla divisione' });

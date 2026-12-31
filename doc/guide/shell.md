@@ -13,6 +13,7 @@ rules below name.
   `components/layout/{Sidebar,BottomNavigation,SecondaryMenuDrawer}.tsx` (`AppSidebar`, `NavItems`, `AddExpenseFab`),
   `components/layout/TabletRail.tsx` (a tablet in landscape, since 2026-10-16), the `tablet-landscape` custom variant
   in `app/globals.css`, `components/ui/sidebar.tsx` (`SIDEBAR_WIDTH_ICON`, `sidebarMenuButtonVariants`)
+- **Prefetch**: `components/layout/ShellPrefetchGate.tsx`, `lib/utils/shellPrefetch.ts`, `e2e/shell.prefetch.spec.ts`
 - **Page frame**: `components/layout/{PageHeader,PageTabs,PageTabBar,PageContainer}.tsx` (`PageHeaderSkeleton`,
   `pageTabPanelId`), `components/ProtectedRoute.tsx`, `contexts/AuthContext.tsx`, `lib/hooks/useMediaQuery.ts`,
   `components/ui/{tile,tile-grid-skeleton,skeleton,page-verdict}.tsx` (`TILE_EYEBROW_CLASS`); the «Crea snapshot»
@@ -70,8 +71,11 @@ rules below name.
   phone spec scopes to the tabpanel by name (`getByRole('tabpanel', { name: 'Budget' })`) or counts only what is visible.
 - **Single source for nav arrays**: `lib/constants/navigation.ts` — Sidebar, BottomNavigation and SecondaryMenuDrawer all
   import from it, never redeclare inline. **A route link in the shell is a `SceneLink`** (`components/layout/SceneLink.tsx`,
-  a `next/link` whose plain left click runs the page scene — prefetch, modifier clicks, `target` and the caller's own
-  `onClick` are untouched); a bare `<Link>` there navigates without the scene. **The assistant is `assistantNavItem`**,
+  a `next/link` whose plain left click runs the page scene — modifier clicks, `target` and the caller's own
+  `onClick` are untouched; its prefetch is held at `false` until `ShellPrefetchGate` finds the page quiet for a second
+  (at most twenty), and a pointer, a touch or a focus on the link prefetches that route at once,
+  doc/guide/velocita.md). A click made before that waits for the network: the page scene may play after its 700 ms guard
+  on the page still on screen (`useSceneNavigation`); a bare `<Link>` there navigates without the scene. **The assistant is `assistantNavItem`**,
   a route rendered by the same `NavItems` as the groups (gated by `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` at render); there
   is no banner component to restyle.
 - **The shell's label is the tiles' eyebrow**: sidebar group labels, the drawer's section labels and the compact

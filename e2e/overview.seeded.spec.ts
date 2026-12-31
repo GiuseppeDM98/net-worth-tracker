@@ -106,14 +106,31 @@ test('the page takes the place of the server’s figures with no request, and th
   expectNoFigure(await (await page.request.get('/dashboard')).text());
 });
 
+/**
+ * The shell asks for a route only once the page has been quiet for a second (`ShellPrefetchGate`): a test whose premise
+ * is «Panoramica is already prefetched» waits for that answer. Call it before the first navigation away.
+ */
+function watchPanoramicaPrefetch(page: Page): () => Promise<void> {
+  let isDone = false;
+  // Next reads what it needs of the answer and aborts the rest: the request ends as finished or as failed.
+  const settle = (request: Request) => {
+    if (/\/dashboard\?_rsc=/.test(request.url()) && request.headers()['next-router-prefetch']) isDone = true;
+  };
+  page.on('requestfinished', settle);
+  page.on('requestfailed', settle);
+  return () => expect.poll(() => isDone, { message: 'Panoramica was prefetched', timeout: 30_000 }).toBe(true);
+}
+
 test('a click on «Panoramica» shows the page while the server is still answering, and its answer moves nothing', async ({ page }) => {
   test.skip(!E2E_ON_BUILD, '`next dev` prefetches nothing: there the click has no boundary to land on.');
   test.setTimeout(120_000);
   await signedInCookies(page);
+  const prefetched = watchPanoramicaPrefetch(page);
   const link = page.getByRole('navigation', { name: 'Navigazione principale' }).first().getByRole('link', { name: 'Patrimonio', exact: true });
   await link.click();
   await page.waitForURL(/\/dashboard\/assets/);
   await expect(page.locator('main h1').filter({ visible: true })).toBeVisible();
+  await prefetched();
   await afterIdle(page);
   // From the middle of a page: the Panoramica opens at its top.
   await expect
@@ -272,10 +289,12 @@ test('without a network a click stays in the app: «Panoramica» on the figures 
   test.setTimeout(120_000);
   await signedInCookies(page);
   const headline = await headlineOf(page).innerText();
+  const prefetched = watchPanoramicaPrefetch(page);
   const sidebar = page.getByRole('navigation', { name: 'Navigazione principale' }).first();
   await sidebar.getByRole('link', { name: 'Patrimonio', exact: true }).click();
   await page.waitForURL(/\/dashboard\/assets/);
   await expect(page.locator('main h1').filter({ visible: true })).toBeVisible();
+  await prefetched();
   await afterIdle(page);
   // Alive as long as the document is: a navigation of the browser would take it away.
   await page.evaluate(() => { (window as unknown as { __alive: boolean }).__alive = true; });
