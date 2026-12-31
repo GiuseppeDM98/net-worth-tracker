@@ -36,14 +36,14 @@ for (const mode of MODES) {
     expect(verdict?.['font-size']).toBe('24px');
 
     // The planet beside the phone's title: right before the visible `h1`.
-    const emblem = await page.locator('main h1').filter({ visible: true }).first().locator('xpath=preceding-sibling::*[1]').evaluate((node) => ({
+    const emblem = () => page.locator('main h1').filter({ visible: true }).first().locator('xpath=preceding-sibling::*[1]').evaluate((node) => ({
       tag: node.tagName.toLowerCase(),
       hidden: node.getAttribute('aria-hidden'),
       width: node.getAttribute('width'),
       circles: node.querySelectorAll('circle').length,
       ellipses: node.querySelectorAll('ellipse').length,
     }));
-    expect(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '18', circles: 1, ellipses: 1 });
+    await expect.poll(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '18', circles: 1, ellipses: 1 });
 
     // The bar is in the DOM (the theme has one) and hidden below desktop:.
     await expect(page.locator('dl[aria-label="Quadro rapido"]')).toBeHidden();

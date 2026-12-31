@@ -56,6 +56,8 @@ export const CHUNK_SIGNATURES = {
   pdfExportDialog: { text: 'Scegli almeno una sezione', module: 'components/pdf/PDFExportDialog.tsx' },
   snapshotSearchDialog: { text: 'Cerca per mese o anno', module: 'components/history/SnapshotSearchDialog.tsx' },
   assistantModals: { text: 'Riprendi una conversazione', module: 'components/assistant/AssistantModals.tsx' },
+  /** Egeo's drawings, fetched only by who wears it: the temple's roof and first column. */
+  egeoCostume: { text: 'M2 8 L11 2 L20 8 M4 8', module: 'components/costumes/egeo.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -79,6 +81,7 @@ export const HALL_OF_FAME_NOTE_DIALOG_SIGNATURE = CHUNK_SIGNATURES.hallOfFameNot
 export const PDF_EXPORT_DIALOG_SIGNATURE = CHUNK_SIGNATURES.pdfExportDialog.text;
 export const SNAPSHOT_SEARCH_DIALOG_SIGNATURE = CHUNK_SIGNATURES.snapshotSearchDialog.text;
 export const ASSISTANT_MODALS_SIGNATURE = CHUNK_SIGNATURES.assistantModals.text;
+export const EGEO_COSTUME_SIGNATURE = CHUNK_SIGNATURES.egeoCostume.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 

@@ -13,6 +13,7 @@ import {
   type ColorTheme,
   type ThemeCostume,
 } from '@/lib/constants/colorTheme';
+import type { CostumeParts } from '@/lib/constants/themeCostume';
 
 export type { ColorTheme };
 
@@ -51,6 +52,62 @@ function applyThemeAttribute(theme: ColorTheme) {
   }
 }
 
+// ─── A costume's React parts, on demand ──────────────────────────────────────
+//
+// One module per costume (components/costumes/<id>.tsx), fetched only by who wears it. The loaders and the
+// store live HERE for the reason `CostumeScopeContext` does: a module of their own in the shared graph cuts a
+// new shared chunk on every route.
+
+/** A store of lazily fetched parts over a set of loaders: each fetched once; a failed fetch is forgotten, so
+ *  the next call tries again. A factory, so a test builds one on loaders of its own. */
+export function createCostumeStore<T>(loaders: Partial<Record<ColorTheme, () => Promise<{ default: T }>>>) {
+  const loaded = new Map<ColorTheme, T>();
+  const pending = new Map<ColorTheme, Promise<void>>();
+  const listeners = new Set<() => void>();
+  return {
+    themes: Object.keys(loaders) as ColorTheme[],
+    get: (theme: ColorTheme): T | null => loaded.get(theme) ?? null,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    load(theme: ColorTheme): Promise<void> {
+      const loader = loaders[theme];
+      if (!loader || loaded.has(theme)) return Promise.resolve();
+      let fetching = pending.get(theme);
+      if (!fetching) {
+        fetching = loader().then(
+          (module) => {
+            loaded.set(theme, module.default);
+            listeners.forEach((listener) => listener());
+          },
+          () => {
+            pending.delete(theme);
+          },
+        );
+        pending.set(theme, fetching);
+      }
+      return fetching;
+    },
+  };
+}
+
+const COSTUME_LOADERS: Partial<Record<ColorTheme, () => Promise<{ default: CostumeParts }>>> = {
+  egeo: () => import('@/components/costumes/egeo'),
+  orbita: () => import('@/components/costumes/orbita'),
+};
+
+const costumeStore = createCostumeStore(COSTUME_LOADERS);
+
+/** Fetches a costume's parts once: the CSS dress does not depend on it, and an ornament that is missing is not
+ *  an error to show. */
+export const loadCostume = (theme: ColorTheme): Promise<void> => costumeStore.load(theme);
+
+/** The themes that have parts to fetch — the registry's costume themes, held equal by a test. */
+export const COSTUME_LOADER_THEMES = costumeStore.themes;
+
 // ─── The theme as an external store ──────────────────────────────────────────
 //
 // localStorage is the source of truth on the client and does not exist on the server, so the
@@ -85,6 +142,7 @@ function readServerTheme(): ColorTheme {
 function writeStoredTheme(theme: ColorTheme) {
   localStorage.setItem(STORAGE_KEY, theme);
   applyThemeAttribute(theme);
+  void loadCostume(theme);
   listeners.forEach((listener) => listener());
 }
 
@@ -103,6 +161,7 @@ export function ColorThemeProvider({ children }: { children: ReactNode }) {
   // theme on the first client render, when no write has happened yet.
   useEffect(() => {
     applyThemeAttribute(colorTheme);
+    void loadCostume(colorTheme);
   }, [colorTheme]);
 
   // Sync from Firestore when user authenticates (once per uid)
@@ -171,4 +230,16 @@ export function useThemeCostume(): ThemeCostume | null {
   const inScope = useCostumeScope();
   const { colorTheme } = useColorTheme();
   return inScope ? COLOR_THEME_META[colorTheme].costume : null;
+}
+
+/** The active costume's parts where one may be worn; `null` out of scope, in a palette theme and while they load. */
+export function useCostumeParts(): CostumeParts | null {
+  const inScope = useCostumeScope();
+  const { colorTheme } = useColorTheme();
+  const parts = useSyncExternalStore(
+    costumeStore.subscribe,
+    () => costumeStore.get(colorTheme),
+    () => null,
+  );
+  return inScope ? parts : null;
 }

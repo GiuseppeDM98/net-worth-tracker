@@ -52,6 +52,8 @@
 
 ## 🐛 Bug Fixes
 
+- **Panoramica e Patrimonio — «Intestatari»** — Fixed the sentence when the only names left are of people removed from Famiglia («Il 9% è senza intestatario, il resto in comune.»), and dropped it when debts exceed what you own: it could call indebted a person who had money.
+- **Temi Egeo e Orbita — tre schede senza cornice** — Fixed three cards that did not wear the theme's frame (Egeo's gold cap, Orbita's corner marks): the box of a page part that did not download, «Piano attivo» in the plan of accumulation's path, and Patrimonio › Andamento while it loads.
 - **Centri di Costo — «Elimina»** — Fixed the tiles jumping down by a line on a wide screen when «Elimina» turns into «Conferma» on some centers.
 - **Centri di Costo — «Collega spese…» on a phone** — Fixed «Collega spese…» sharing its row with the other buttons of an open center: it now has a row of its own above them.
 - **Panoramica — Costi and Cashflow** — Fixed a yearly cost of four digits or more, which ran past the margin of its tile beside Obiettivi, and the lines under the month's figures, which touched the divider.

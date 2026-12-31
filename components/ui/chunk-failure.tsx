@@ -97,7 +97,7 @@ export function ChartFailure({ fallback, retry }: ChunkFailureProps) {
 /** A group of tiles, or a whole tile, that did not arrive: a tile of its own, not a screen of empty space. */
 export function SectionFailure({ retry }: ChunkFailureProps) {
   return (
-    <div data-chunk-failure="" className={cn(TILE_SURFACE_CLASS, 'w-full items-center p-5')}>
+    <div data-chunk-failure="" data-tile="" className={cn(TILE_SURFACE_CLASS, 'w-full items-center p-5')}>
       <FailureNotice message={CHUNK_FAILURE_MESSAGE.section} retry={retry} />
     </div>
   );

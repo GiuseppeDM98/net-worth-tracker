@@ -192,8 +192,8 @@
   exist at /opt/pw-browsers/chromium_headless_shell-XXXX`. Never `playwright install` there: a throwaway
   `playwright.local.config.ts` (listed in `.git/info/exclude`, deleted at the end) spreads `playwright.config.ts` and
   gives every project `launchOptions: { executablePath: '/opt/pw-browsers/chromium' }`; run with `-c` on it.
-- **A spec cannot import app code** (2026-09-25): Playwright does not resolve the `@/` alias, and every `lib/` module
-  uses it, so `import('../lib/server/…')` dies on its first transitive import. A server function is pinned in Vitest
+- **A spec cannot import app code** (2026-09-25): Playwright does not resolve the `@/` alias, and nearly every `lib/` module
+  uses it (one that does not, as `lib/constants/colorTheme.ts`, imports by its relative path), so `import('../lib/server/…')` dies on its first transitive import. A server function is pinned in Vitest
   against an in-memory Admin Firestore that enforces reads-before-writes (`__tests__/serverCashSettlement.test.ts`), and
   exercised ONCE on the real emulator by a throwaway `.mts` run with `tsx` (which does resolve the alias).
 - **A spec that presses Impostazioni's «Salva» restores the whole document** (2026-09-25): the page writes every field
@@ -287,7 +287,7 @@
   login happened to read, and the first frame of every spec would be a restore. The six `auth*.setup.ts` strip that
   database from the state file they just wrote — `stripPersistedQueryCache` in `e2e/persistedCache.ts`, AFTER
   `storageState`, not an `indexedDB.deleteDatabase` from the page before it: the app holds the database open and a
-  delete would wait on that connection forever. The names are repeated in the helper (a spec cannot import `lib/`)
+  delete would wait on that connection forever. The names are repeated in the helper (a spec cannot import a module that uses `@/`)
   and `__tests__/persistCache.test.ts` pins them to `lib/constants/persistCache.ts`. So every spec's first visit is
   a genuine first visit; a spec that RELOADS inside itself sees the restored figures first and the fresh ones as they
   land — an assertion that retries (`toHaveText`, `toBeVisible`) waits for them, a one-shot `innerText()` read right
@@ -508,7 +508,7 @@ The core's summary of this guide, moved here whole from AGENTS.md (§ 5 → Brow
   old-vs-new MINUTES apart, and compare the SET of rendered values, not the page text.
 - **In the cloud container** (2026-09-25) the pinned Chromium is missing (a throwaway `playwright.local.config.ts` sets
   `executablePath`), its own Chromium groups «1.100 €» (four base specs read red there only), and no spec can import
-  `lib/` (no `@/` alias): doc/guide/e2e-playwright.md.
+  a module that uses the `@/` alias: doc/guide/e2e-playwright.md.
 - Il resto — the page-reading traps (`addInitScript`, `innerText`, `boundingBox`, hidden mobile duplicates, hydration
   wiping a `fill()`), the vaul drawer after Escape, locators that are not buttons and substring matching (`exact: true`),
   the euro regex and U+202F, forcing a server flag on the response, the settings reload rule, the armed two-click

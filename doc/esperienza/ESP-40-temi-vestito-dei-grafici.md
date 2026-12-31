@@ -103,7 +103,7 @@ Fifty-nine in all. «Off» — what Egeo, Orbita and the print reset declare:
 | `--costume-ring-image` | the band between a ring's arcs and its figure | `none` |
 | `--costume-tip-background` · `-border` · `-shadow` | every chart tooltip | `initial` (the site's fallback) |
 
-The three `--costume-tip-*` are `initial` when off and read ONLY through a `var()` with a fallback, as the four
+The three `--costume-tip-*` are `initial` when off and read ONLY through a `var()` with a fallback, as the
 `--costume-control-*` are.
 
 ### 4.2 `app/globals.css`, gated rules before the closing banner

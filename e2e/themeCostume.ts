@@ -4,17 +4,60 @@
  * `theme.costume.spec.ts` at 1440, `.mobile` at 390, `.tablet` at 768×1024 and 1024×768.
  */
 import { expect, type Page } from '@playwright/test';
+import { COSTUME_THEMES, type ColorTheme } from '../lib/constants/colorTheme';
 
-export const COSTUMES = ['egeo', 'orbita'] as const;
-export type Costume = (typeof COSTUMES)[number];
+/** Every costume theme of the registry: a theme added there runs through these specs with no edit but its rows (`rowOf`). */
+export const COSTUMES = COSTUME_THEMES;
+export type Costume = ColorTheme;
 export const MODES = ['light', 'dark'] as const;
 
-/** The heading face of each costume, as the browser serialises the family. */
-export const COSTUME_FACE: Record<Costume, RegExp> = { egeo: /^"?Marcellus/, orbita: /^"?Chakra Petch/ };
+/** Where the page itself wears the costume's faces: the verdict's (or a scene's) headline, a tile's eyebrow. */
+const HEADLINE = '#page-main .costume-heading';
+export const TILE_EYEBROW = '#page-main [data-tile] .tile-eyebrow';
+
+/**
+ * The costume's own face as the page paints it: the first family of `selector` — the headline, or the eyebrow for a
+ * label, which a costume may give a companion face —, a loaded face that is not Geist.
+ */
+export async function costumeFaceOf(page: Page, selector: string = HEADLINE): Promise<string> {
+  const face = await page.evaluate(async (selector) => {
+    await document.fonts.ready;
+    const element = document.querySelector(selector);
+    const first = element ? getComputedStyle(element).fontFamily.split(',')[0].trim() : '';
+    return { first, loaded: [...document.fonts].some((font) => font.status === 'loaded' && first !== '' && first.replace(/"/g, '') === font.family.replace(/"/g, '')) };
+  }, selector);
+  expect(face.first).not.toMatch(/Geist/);
+  expect(face.loaded, `${selector}: «${face.first}» is loaded`).toBe(true);
+  return face.first;
+}
+
+/** The first family of a computed `font-family`, as `costumeFaceOf` answers it. */
+export const firstFamily = (fontFamily: string | null | undefined): string => (fontFamily ?? '').split(',')[0].trim();
+
+/** A costume's row of a hand-keyed table of measures; a costume of the registry with no row is a red test. */
+export function rowOf<T>(table: Partial<Record<Costume, T>>, costume: Costume): T {
+  const row = table[costume];
+  if (row === undefined) throw new Error(`no row for ${costume}`);
+  return row;
+}
+
+/** What each costume draws, by hand: the measures a spec that loops over `COSTUMES` reads through `rowOf`. */
+const PILL: Partial<Record<Costume, 'round' | string>> = { egeo: 'round', orbita: '0px' };
+/** `--costume-heading-case`, as the wordmark and a modal's title compute it. */
+export const HEADING_CASE: Partial<Record<Costume, string>> = { egeo: 'none', orbita: 'uppercase' };
+/** The tile's image layers — Egeo's cap, Orbita's corner marks —, on a tile, a modal and a scene. */
+export const TILE_IMAGE: Partial<Record<Costume, RegExp>> = { egeo: /^linear-gradient/, orbita: /^linear-gradient/ };
 
 /** A pill's computed radius: `calc(infinity * 1px)` serialises as a huge length (3.35544e+07px). */
 export function isRoundPill(radius: string | undefined): boolean {
   return parseFloat(radius ?? '0') > 1000;
+}
+
+/** Every one of these corners is the costume's pill: round, or its own length. */
+export function expectPills(costume: Costume, corners: (string | null)[]): void {
+  const pill = rowOf(PILL, costume);
+  if (pill === 'round') expect(corners.every((corner) => isRoundPill(corner ?? undefined)), corners.join(' · ')).toBe(true);
+  else expect(corners).toEqual(corners.map(() => pill));
 }
 
 /** The radius of the first match of `selector` (top-left corner), or `null` when nothing matches. */
@@ -25,8 +68,9 @@ export async function cornerOf(page: Page, selector: string): Promise<string | n
   }, selector);
 }
 
-/** The `d` of every path inside the page header's desktop emblem (the 22px svg before the label). */
+/** The `d` of every path inside the page header's desktop emblem (the 22px svg before the label), once its art has arrived. */
 export async function desktopEmblem(page: Page): Promise<{ paths: string[]; circles: number }> {
+  await page.locator('#page-main svg[aria-hidden="true"][width="22"]').first().waitFor();
   return page.evaluate(() => {
     const svg = [...document.querySelectorAll('#page-main svg[aria-hidden="true"][width="22"]')][0];
     return svg
@@ -80,3 +124,18 @@ export const WREATH =
   'M7 19 C2 15 2 7 7 3 M15 19 C20 15 20 7 15 3 M5 15 L3 14 M4 11 L2 10 M5 7 L3 6 M17 15 L19 14 M18 11 L20 10 M17 7 L19 6';
 export const WAVES =
   'M2 9 C4 6 6 6 7 9 C8 12 10 12 11 9 C12 6 14 6 15 9 C16 12 18 12 20 9 M2 15 C4 12 6 12 7 15 C8 18 10 18 11 15 C12 12 14 12 15 15 C16 18 18 18 20 15';
+
+type EmblemRoute = 'panoramica' | 'patrimonio' | 'cashflow' | 'storico' | 'fire' | 'allocazione' | 'hall-of-fame';
+/** Each costume's mark on the pages these specs open: a path's `d`, or Orbita's planet (a circle and a ring). */
+const EMBLEMS: Partial<Record<Costume, Record<EmblemRoute, string | 'planet'>>> = {
+  egeo: { panoramica: TEMPLE, patrimonio: AMPHORA, cashflow: WAVES, storico: SCROLL, fire: FLAME, allocazione: MEANDER, 'hall-of-fame': WREATH },
+  orbita: { panoramica: 'planet', patrimonio: 'planet', cashflow: 'planet', storico: 'planet', fire: 'planet', allocazione: 'planet', 'hall-of-fame': 'planet' },
+};
+
+/** The page header draws the costume's own mark for the route. */
+export async function expectEmblem(page: Page, costume: Costume, route: EmblemRoute): Promise<void> {
+  const emblem = await desktopEmblem(page);
+  const expected = rowOf(EMBLEMS, costume)[route];
+  if (expected === 'planet') expect(emblem.circles, `${costume} · ${route}: the planet`).toBe(1);
+  else expect(emblem.paths, `${costume} · ${route}: its art`).toEqual([expected]);
+}

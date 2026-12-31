@@ -22,9 +22,9 @@
   --costume-heading-shadow: none;
   --costume-heading-initial-float: none;
   --costume-heading-initial-size: 1em;
-  --costume-heading-initial-leading: inherit;
+  --costume-heading-initial-leading: initial;
   --costume-heading-initial-padding: 0;
-  --costume-heading-initial-color: inherit;
+  --costume-heading-initial-color: initial;
   --costume-eyebrow-color: oklch(0.47 0.10 70);
   --costume-eyebrow-weight: 400;
   --costume-eyebrow-font: var(--costume-heading-font);

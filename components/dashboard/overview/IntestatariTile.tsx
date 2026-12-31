@@ -90,7 +90,8 @@ export function IntestatariTile({ summary, collapse, asideWhenClosed, className 
       label: row.label,
       caption: `${row.assetCount} asset`,
       amount: value,
-      percentage: sharePct === null ? 0 : Math.max(0, sharePct),
+      // A debt, and every row under a net total at or below zero, is a share of nothing: «—», never a 0%.
+      percentage: sharePct === null || sharePct < 0 ? null : sharePct,
       swatch: ring ? ringSwatchAt(ring, index) : undefined,
     };
   });

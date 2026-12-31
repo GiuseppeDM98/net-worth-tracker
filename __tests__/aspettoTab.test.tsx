@@ -4,6 +4,7 @@
  * painted with `bg-background` / `bg-primary` / `bg-accent` — so a preview cannot drift from
  * `app/globals.css`, the way the hand-copied oklch literals had (three dark grounds, two «accents»
  * that were `--secondary`). Seen red with a `style={{ background }}` put back on one row.
+ * The count reads the registry (2026-12-31): seen red with the last theme left out of the map.
  * And the tile «App», which installs the app on this device.
  */
 import { readFileSync } from 'node:fs';
@@ -41,11 +42,12 @@ describe('AspettoTab — the colour swatches', () => {
     });
   });
 
-  it('should offer eight themes, the eighth «Colore 8 di 8: Orbita» described «Spazio profondo e ambra»', () => {
+  it('should offer every theme of the registry and no other, the last one described in its own words', () => {
     renderTab();
-    expect(COLOR_THEMES).toHaveLength(8);
-    const orbita = screen.getByRole('button', { name: 'Colore 8 di 8: Orbita' });
-    expect(orbita.textContent).toContain('Spazio profondo e ambra');
+    expect(screen.getAllByRole('button', { name: /^Colore \d+ di \d+: / })).toHaveLength(COLOR_THEMES.length);
+    const { name, description } = COLOR_THEME_META[COLOR_THEMES.at(-1)!];
+    const last = screen.getByRole('button', { name: `Colore ${COLOR_THEMES.length} di ${COLOR_THEMES.length}: ${name}` });
+    expect(last.textContent).toContain(description);
   });
 
   it('should preview each theme with its own blocks, light row then dark row, and no inline colour', () => {

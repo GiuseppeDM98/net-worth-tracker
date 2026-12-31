@@ -218,7 +218,7 @@ function PianoForAccount({ fromModel: fromModelProp }: { fromModel?: boolean }) 
   }
   if (nothingToRevise) {
     return page(
-      <section className={CARD_CLASS} aria-label="Piano attivo">
+      <section data-tile="" className={CARD_CLASS} aria-label="Piano attivo">
         <p className="text-[15px] leading-[1.55] text-foreground">{ACCUMULO_PLAN_NOTHING_TO_REVISE}</p>
         <div className="mt-4">
           <Button asChild className={PATH_BUTTON_CLASS}>
