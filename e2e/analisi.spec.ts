@@ -14,6 +14,8 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { colorToHex } from '../lib/utils/cssColorToHex';
+import { tokenColorIn } from './themeCostume';
 import { expectRingFiguresInside } from './ringFit';
 import { FIRESTORE_DOCUMENTS } from './emulator';
 import { atRest } from './atRest';
@@ -417,6 +419,12 @@ test.describe('Flusso by 50/30/20 role', () => {
     );
 
     const chart = flusso.getByRole('img');
+    // The roles and «Budget» in the active theme's own tokens (2027-01-01), read by the real palette reader.
+    const hexOf = async (token: string) => colorToHex(await tokenColorIn(page, '#page-main', token))!;
+    const wanted = await Promise.all(['--role-need', '--role-want', '--role-saving', '--role-unclassified', '--chart-7'].map(hexOf));
+    await expect
+      .poll(async () => (await chart.locator('rect').evaluateAll((rects) => rects.map((rect) => rect.getAttribute('fill') ?? ''))).map((fill) => colorToHex(fill) ?? fill))
+      .toEqual(expect.arrayContaining(wanted));
     for (const label of ['Necessità', 'Desideri', 'Da classificare', 'Risparmi', 'Casa (Necessità)', 'Casa (Desideri)']) {
       await expect(chart.locator('text').filter({ hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`) })).toHaveCount(1);
     }

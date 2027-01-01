@@ -8,6 +8,7 @@
  */
 
 import { ComposedChart, LineChart, Line, Area, AreaChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import { formatCurrency, formatPercentage } from '@/lib/services/chartService';
 import { formatCurrencyTick, formatTickNumber } from '@/lib/utils/chartTicks';
 import type { buildCategoryTimeSeries, buildTimeBuckets, buildTypeTimeSeries } from '@/lib/utils/cashflowTimeSeries';
@@ -16,11 +17,9 @@ import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 // ── Shared tooltip style ──────────────────────────────────────────────────────
 // Defined once (mirrors ConfrontoAnnualeCharts) so all sub-charts stay consistent.
 const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
+  ...CHART_TIP_DRESS,
   color: 'var(--card-foreground)',
   fontSize: 12,
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
 } as const;
 
 const TOOLTIP_LABEL_STYLE = { fontWeight: 600, color: 'var(--card-foreground)' } as const;

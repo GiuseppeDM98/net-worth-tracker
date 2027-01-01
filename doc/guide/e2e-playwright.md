@@ -7,7 +7,7 @@
 - **`e2e/tileColumns.ts`** (2026-11-23, a helper no project collects): `expectColumnsEndTogether(page, scope)` reads the bottom edge of the last tile of every `[data-tile-column]` in a scope (≤ 1 px apart), `forceColumnTaller(page, scope, index)` stretches that column's first tile to 900 px with a style tag and FAILS unless that column is the taller by the natural height of its tiles (a forced tile that did not would leave the mutation green for the wrong reason), `expectLastFooterOnEdge` holds the grown tile's `p.mt-auto` within 32 px of its bottom. Used by `performance.degraded.spec.ts` (a PLANTED closed sale), `coast.spec.ts` («Ipotesi» opened) and `settings.spec.ts`.
 - **The Egeo specs** (2026-11-22): `e2e/theme.egeo{,.mobile}.spec.ts` on the helper `e2e/themeEgeo.ts` — `setAccountColorTheme` reads `userPreferences/test-user-1.colorTheme` once through the emulator REST, writes `egeo` (or `default`) and `restoreColorTheme` puts it back in `afterAll` (the account's preference overrides `localStorage` after sign-in, `e2e/motion.layout.spec.ts`); what makes the write safe is that the document is the worker's own (one Firestore project per worker since 2026-11-26, the tests of a file in order in one worker) and that both files restore it; the session path is `STORAGE_STATE`, never written out. Traps: signed out, `/login` has NO `h1` and `/` draws the header's `h1` twice (the phone's hidden at 1440) — wait for the first VISIBLE `h1, h2, h3`; a serial `describe` stops at the first red, so a mutation shows one failure, not all. Signed out on `/login` the check is «every `document.fonts` face of Marcellus is `unloaded`» and the headings are Geist Sans (2026-11-22): «not `loaded`» passed a face in `error`, seen red with the `.woff2` aborted and the font loaded by hand.
 - **A costume spec on another fixture account** (2026-11-23): the FILENAME picks the account, so the Analisi flow under
-  a costume is `e2e/theme.costume.analisi.spec.ts` and the Hall of Fame bar `e2e/theme.costume.hof.spec.ts` (the base
+  every theme is `e2e/theme.costume.analisi.spec.ts` and the Hall of Fame bar `e2e/theme.costume.hof.spec.ts` (the base
   account has no records and Analisi's has no snapshots: the drawdown and the Consulente's book stay in
   `theme.costume.spec.ts`, the book on a PLANTED report). `setAccountColorTheme(theme, uid)` writes that account's
   preference and `restoreColorThemeOf(uid)` puts it back — wrapped in an arrow in `afterAll`, because a hook hands the
@@ -101,7 +101,7 @@
   `localStorage` is falsified by clearing its key before the step (`mobile-sections:cashflow:cost-centers` before Back,
   `cashflow.centri.mobile.spec.ts`), not by editing the hook.
 - **A phone spec freezes the clock BEFORE `goto`, and a closed row holds nothing** (2026-10-10, Hall of Fame composed,
-  `e2e/mobile-composition.hof.mobile.spec.ts`): `page.clock.setFixedTime(new Date('2026-09-15T12:00:00+02:00'))` keeps
+  `e2e/mobile-composition.hof.mobile.spec.ts`): `stopClockAtFixture` (`e2e/fixtureClock.ts`, `page.clock.setFixedTime` on 15 September 2026) keeps
   the `hof` fixture's running month and year whatever the calendar — the parked Firebase token outlives the frozen
   instant and the emulator does not check it, so the session holds (the fallback the spec names, moving the memory
   test to Vitest, was not needed). Below `desktop:` every tile but THE tile is a closed row with an EMPTY panel until

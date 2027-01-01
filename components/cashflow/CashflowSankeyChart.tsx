@@ -8,8 +8,9 @@
  * `onNodeClick` with the node's DESCRIPTOR — the index says what a node is, the handler never
  * infers it from the id's shape.
  *
- * Colours reach it as hex (react-spring cannot interpolate oklch — doc/guide/grafici.md § Recharts): the type
- * view's are hardcoded, the 50/30/20 view's roles are theme tokens resolved by useCssColorTokens.
+ * Colours reach it as hex (react-spring cannot interpolate oklch — doc/guide/grafici.md § Recharts), the labels'
+ * too: the active theme's slots and text, resolved by useCssColorTokens in the tile. The two tooltips are HTML: they
+ * wear the charts' shared dress (chartTip.ts), a costume's included.
  *
  * Drawn from 640px only: below it the Flusso is a share bar and rows (FlowShareMobile), so there is
  * one layout — labels outside, gradients on — and no reduced phone variant.
@@ -22,7 +23,8 @@ import { useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import { ResponsiveSankey } from '@nivo/sankey';
-import { LABEL_TEXT_COLORS, type SankeyNode, type SankeyNodeDescriptor, type SankeyView } from '@/lib/utils/cashflowSankey';
+import type { SankeyNode, SankeyNodeDescriptor, SankeyView } from '@/lib/utils/cashflowSankey';
+import { CHART_TIP_HOVER_DRESS } from '@/components/ui/charts/chartTip';
 import { formatCurrencyForSankey, formatPercentage } from '@/lib/services/chartService';
 import { chartReveal, fadeVariants } from '@/lib/utils/motionVariants';
 
@@ -36,7 +38,9 @@ interface CashflowSankeyChartProps {
   drilled: boolean;
   /** The svg's accessible name: what is drawn, in the tile's words. */
   ariaLabel: string;
-  onNodeClick: (descriptor: SankeyNodeDescriptor, color: string) => void;
+  /** The labels' colour, the theme's text as hex: one for all of them, a label is read, not coloured. */
+  labelColor: string;
+  onNodeClick: (descriptor: SankeyNodeDescriptor) => void;
   /**
    * 'input' keeps the builder's node order inside each column (the 50/30/20 view: a role's
    * categories stay together instead of interleaving by value); 'auto' is d3-sankey's own.
@@ -55,7 +59,20 @@ const CHART_CONFIG = {
   labelOffset: 12,
 };
 
-export function CashflowSankeyChart({ view, viewKey, height, drilled, ariaLabel, onNodeClick, nodeSort = 'auto' }: CashflowSankeyChartProps) {
+/**
+ * Nivo paints the labels in its own `sans-serif` unless told: they inherit the tile's face.
+ * Most of them lie on a flow: a 3px edge of the card's own colour under the ink keeps every letter on its ground —
+ * without it the dark Retro Arcade read at 2,1:1 (2027-01-01).
+ * The container dresses the flow's tooltip, which is Nivo's own, as the node's below.
+ */
+const NIVO_THEME = {
+  labels: { text: { fontFamily: 'inherit', paintOrder: 'stroke', stroke: 'var(--card)', strokeWidth: 3, strokeLinejoin: 'round' } },
+  tooltip: {
+    container: { ...CHART_TIP_HOVER_DRESS, color: 'var(--popover-foreground)', fontSize: '14px', padding: '8px 12px' },
+  },
+} as const;
+
+export function CashflowSankeyChart({ view, viewKey, height, drilled, ariaLabel, labelColor, onNodeClick, nodeSort = 'auto' }: CashflowSankeyChartProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const prefersReducedMotion = useReducedMotion();
@@ -105,8 +122,10 @@ export function CashflowSankeyChart({ view, viewKey, height, drilled, ariaLabel,
           nodeBorderWidth={CHART_CONFIG.nodeBorderWidth}
           nodeBorderColor={{ from: 'color', modifiers: [['darker', 0.8]] }}
           nodeBorderRadius={3}
-          linkOpacity={isDark ? 0.68 : 0.42}
-          linkHoverOpacity={isDark ? 0.88 : 0.62}
+          // Nivo multiplies a flow with the ground under it, and on a dark card every flow went black (owner, 2027-01-01).
+          linkBlendMode={isDark ? 'normal' : 'multiply'}
+          linkOpacity={isDark ? 0.4 : 0.42}
+          linkHoverOpacity={isDark ? 0.6 : 0.62}
           linkContract={3}
           enableLinkGradient={CHART_CONFIG.enableLinkGradient}
           // No `|| node.id` fallback: ids are namespaced, and a missing label would put
@@ -116,18 +135,17 @@ export function CashflowSankeyChart({ view, viewKey, height, drilled, ariaLabel,
           labelPosition={CHART_CONFIG.labelPosition}
           labelPadding={CHART_CONFIG.labelOffset}
           labelOrientation="horizontal"
-          // One neutral per mode (see LABEL_TEXT_COLORS): a label is read, not coloured.
-          labelTextColor={isDark ? LABEL_TEXT_COLORS.dark : LABEL_TEXT_COLORS.light}
+          labelTextColor={labelColor}
           // Links reach this callback too; only node data carries an id.
           onClick={(data) => {
             if (!('id' in data)) return;
             const descriptor = view.index.get(data.id);
-            if (descriptor) onNodeClick(descriptor, data.color);
+            if (descriptor) onNodeClick(descriptor);
           }}
           nodeTooltip={({ node }) => {
             const kind = view.index.get(node.id)?.kind;
             return (
-              <div className="rounded-md border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
+              <div className="px-3 py-2 text-sm text-popover-foreground" style={CHART_TIP_HOVER_DRESS}>
                 <strong>{node.label}</strong>
                 <br />
                 <span className="font-mono tabular-nums">{formatCurrencyForSankey(node.value || 0)}</span>
@@ -152,16 +170,7 @@ export function CashflowSankeyChart({ view, viewKey, height, drilled, ariaLabel,
               </div>
             );
           }}
-          theme={{
-            tooltip: {
-              container: {
-                background: 'var(--popover)',
-                border: '1px solid var(--border)',
-                color: 'var(--popover-foreground)',
-                fontSize: '14px',
-              },
-            },
-          }}
+          theme={NIVO_THEME}
         />
       </motion.div>
     </AnimatePresence>

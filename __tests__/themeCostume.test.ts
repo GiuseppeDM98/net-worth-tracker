@@ -37,6 +37,12 @@
  * case with `--costume-accent` out of the print block; the frame case with `:not([data-generated])` dropped from the
  * border rule and with the drawer's slot added to the radius rule; the button scan with `rounded-md` back on `sidebar.tsx`'s row;
  * the flat tiles' cases with the `!` taken off the index and the Memoria; the hook's case with `data-tile` off `PianoClient`; the initial's case with its `@container` dropped.
+ *
+ * The charts' dress (2027-01-01): fifteen more properties, painted on recharts' own classes, on the ring and on the
+ * tooltips (the tooltips' objects are `chartTip.test.ts`'s, the classes' existence `chartDress.test.tsx`'s). Seen red that
+ * day: the class case with `.recharts-line-curve` renamed in the CSS; the tooltips' case with a bare
+ * `var(--costume-tip-shadow)` in `chartTip.ts`; the «off» case with Orbita's grid at `1 5`; the filter case with a
+ * `url(#glow)` in Egeo's block; the series' case with a `stroke-width` on the curves; the ring's case with the mask's hole at 100 %.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -168,8 +174,8 @@ describe('every costume rule is gated, and nothing outside the section paints wi
 const POPPER_SHEET_RADIUS = 'var(--costume-control-frame-radius, 10px) var(--costume-control-frame-radius, 10px) 0 0';
 
 describe('the scope properties', () => {
-  it('lists the forty-four properties in the contract order', () => {
-    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(44);
+  it('lists the fifty-nine properties in the contract order', () => {
+    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(59);
     expect(COSTUME_SCOPE_PROPERTIES).toEqual([
       '--radius',
       '--radius-2xl',
@@ -215,6 +221,21 @@ describe('the scope properties', () => {
       '--costume-control-switch-on',
       '--costume-page-generated-fill',
       '--costume-accent',
+      '--costume-chart-grid',
+      '--costume-chart-grid-dash',
+      '--costume-chart-grid-width',
+      '--costume-chart-line-cap',
+      '--costume-chart-line-join',
+      '--costume-chart-line-filter',
+      '--costume-chart-bar-stroke',
+      '--costume-chart-bar-stroke-width',
+      '--costume-chart-area-top',
+      '--costume-chart-area-bottom',
+      '--costume-chart-hero-width',
+      '--costume-ring-image',
+      '--costume-tip-background',
+      '--costume-tip-border',
+      '--costume-tip-shadow',
     ]);
   });
 
@@ -336,6 +357,89 @@ describe('a tile’s own shape and border', () => {
 
   it('shapes the button that fills a closed row as the row', () => {
     expect(source('components/ui/tile.tsx')).toContain('rounded-[var(--costume-tile-radius,var(--radius-2xl))] px-5');
+  });
+});
+
+describe('the charts’ dress', () => {
+  const { rules, declarations } = walk(splitSection().section);
+  const painted = (selector: string) =>
+    Object.fromEntries(declarations.filter(({ selectors }) => selectors.length === 1 && selectors[0].split(',').some((item) => item.trim() === `${GATE} ${selector}`)).map(({ property, value }) => [property, value]));
+
+  it('paints recharts by its own classes, so no chart file names a costume', () => {
+    expect(painted('.recharts-cartesian-grid line')).toEqual({
+      stroke: 'var(--costume-chart-grid)',
+      'stroke-dasharray': 'var(--costume-chart-grid-dash)',
+      'stroke-width': 'var(--costume-chart-grid-width)',
+      'stroke-opacity': '1',
+    });
+    expect(painted('.recharts-bar-rectangle path:not([stroke])')).toEqual({
+      stroke: 'var(--costume-chart-bar-stroke)',
+      'stroke-width': 'var(--costume-chart-bar-stroke-width)',
+    });
+  });
+
+  it('gives a series its caps, its joins and a filter, never a width', () => {
+    const series = { 'stroke-linecap': 'var(--costume-chart-line-cap)', 'stroke-linejoin': 'var(--costume-chart-line-join)', filter: 'var(--costume-chart-line-filter)' };
+    expect(painted('.recharts-line-curve')).toEqual(series);
+    expect(painted('.recharts-area-curve')).toEqual(series);
+    expect(rules.filter(({ selector }) => selector.includes('.recharts-'))).toHaveLength(3);
+  });
+
+  it('keeps a ring’s ornament in the band between the arcs and the figure, and off when the figure reaches it', () => {
+    const ring = painted('.costume-ring::before');
+    expect(ring.background).toBe('var(--costume-ring-image)');
+    // The arcs start at 77 % of the radius (38,5 of 50); `RING_ORNAMENT_INNER` (62 %) is where a costume begins to draw.
+    expect(ring['mask-image']).toBe('radial-gradient(closest-side, transparent 60%, #000 61%, #000 77%, transparent 77%)');
+    expect(painted('.costume-ring[data-ring-ornament="off"]::before')).toEqual({ display: 'none' });
+  });
+
+  const OFF: Record<string, string> = {
+    '--costume-chart-grid': 'var(--border)',
+    '--costume-chart-grid-dash': '3 3',
+    '--costume-chart-grid-width': '1px',
+    '--costume-chart-line-cap': 'butt',
+    '--costume-chart-line-join': 'miter',
+    '--costume-chart-line-filter': 'none',
+    '--costume-chart-bar-stroke': 'none',
+    '--costume-chart-bar-stroke-width': '0',
+    '--costume-chart-area-top': '0.22',
+    '--costume-chart-area-bottom': '0',
+    '--costume-chart-hero-width': '1.5',
+    '--costume-ring-image': 'none',
+    '--costume-tip-background': 'initial',
+    '--costume-tip-border': 'initial',
+    '--costume-tip-shadow': 'initial',
+  };
+
+  // A costume that turns one on leaves this list, with its own values in the guide.
+  it.each(['egeo', 'orbita'])('%s keeps every one of the fifteen at «off», in both modes', (theme) => {
+    const blocks = walk(stripComments(GLOBALS_CSS)).declarations.filter(({ selectors }) => selectors.length === 1 && SCOPE_BLOCK.test(selectors[0]) && selectors[0].includes(`"${theme}"`));
+    const declared = blocks.filter(({ property }) => property in OFF);
+    expect(Object.fromEntries(declared.map(({ property, value }) => [property, value]))).toEqual(OFF);
+    expect(declared).toHaveLength(15);
+  });
+
+  it('prints the charts as the palette draws them', () => {
+    const print = declarations.filter(({ selectors, property }) => selectors[0] === '@media print' && property in OFF);
+    expect(Object.fromEntries(print.map(({ property, value }) => [property, value]))).toEqual(
+      Object.fromEntries(Object.entries(OFF).map(([property, value]) => [property, `${value} !important`])),
+    );
+  });
+
+  // A filter reference that does not resolve blanks the whole series: a CSS filter function, never `url(#…)`.
+  it('names no svg reference in a scope block', () => {
+    const scoped = walk(stripComments(GLOBALS_CSS)).declarations.filter(({ selectors }) => SCOPE_BLOCK.test(selectors[selectors.length - 1]));
+    expect(scoped.length).toBeGreaterThan(100);
+    expect(scoped.filter(({ value }) => /url\(\s*["']?#/.test(value))).toEqual([]);
+  });
+
+  it('reads the tooltips’ three properties only through a var() with a fallback', () => {
+    const reads = [...listFiles('components'), ...listFiles('app'), ...listFiles('lib')].flatMap((file) =>
+      [...source(file).matchAll(/var\((--costume-tip-[a-z]+)\s*(.)/g)].map(([, property, next]) => ({ file, property, next })),
+    );
+    expect(new Set(reads.map(({ property }) => property))).toEqual(new Set(['--costume-tip-background', '--costume-tip-border', '--costume-tip-shadow']));
+    expect(reads.filter(({ next }) => next !== ',')).toEqual([]);
+    expect(GLOBALS_CSS).not.toContain('var(--costume-tip-');
   });
 });
 
@@ -515,28 +619,6 @@ describe('the boxes inside a tile or a modal are frames', () => {
     const text = source('components/allocation/IdealCompositionDialog.tsx');
     expect(text).toContain(`max-desktop:${COSTUME_FRAME_RADIUS_CLASS}`);
     expect(text).not.toMatch(ROUNDED_XL);
-  });
-
-  const TOOLTIP_FILES = [
-    'components/history/tiles/ComposizionePlot.tsx',
-    'components/history/tiles/EvoluzionePlot.tsx',
-    'components/history/tiles/ValoreStrumentoPlot.tsx',
-    'components/history/StoricoDettaglioBody.tsx',
-    'components/dashboard/LaborMetricsChart.tsx',
-    'components/fire-simulations/FireDettaglioBody.tsx',
-    'components/performance/RollingLineChart.tsx',
-    'components/cashflow/AndamentoStoricoCharts.tsx',
-    'components/cashflow/ConfrontoAnnualeCharts.tsx',
-    'components/cashflow/EntityTrendChart.tsx',
-    'components/cashflow/SavingsRateLineChart.tsx',
-    'components/goals/GoalProjectionChart.tsx',
-  ];
-
-  it.each(TOOLTIP_FILES)('%s gives its Recharts tooltip the frame radius, today’s value as the fallback', (file) => {
-    const text = source(file);
-    expect(text).not.toMatch(/borderRadius: (?:'8px'|8\b|10\b)/);
-    const fallback = file.endsWith('GoalProjectionChart.tsx') ? '10px' : '8px';
-    expect(text).toContain(`borderRadius: 'var(--costume-control-frame-radius, ${fallback})'`);
   });
 
   it.each([

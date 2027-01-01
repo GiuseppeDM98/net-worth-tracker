@@ -50,6 +50,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`components/dashboard/DailySnapshotsReader.tsx`, published to `useDeferredDailySnapshots`): the hook returns
   `{ points, reader }` and the page renders `reader` in the hero's cell — `useQueries` and the archive's service cost the
   two pages ~2,4 KB gz they would otherwise ship on every load (measured 2026-11-30).
+- **A costume may draw on the hero's curve** (2027-01-01): `PatrimonioTile`'s `chartDress`, which the Panoramica and Patrimonio build with `heroCurveDressOf` and the landing never passes; doc/guide/grafici.md § Il vestito.
 - Count-up lives in `OverviewAnimatedCurrency` leaf nodes, never in the page component.
 - **No `layout` on the page root** (2026-10-08): the page sat in a `motion.div layout="position"` since
   2026-04-03 (`git log -S`: «softer reflow of conditional cards», for metric blocks that the Verdict-over-Tiles redesign

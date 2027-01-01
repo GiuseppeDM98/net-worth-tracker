@@ -345,7 +345,15 @@ describe('calculatePerformanceForPeriod — CUSTOM', () => {
     );
 
     expect(metrics.hasInsufficientData).toBe(true);
-    expect(metrics.errorMessage).toContain('shorter than one month');
+    expect(metrics.errorMessage).toBe('In questo periodo gli snapshot coprono meno di un mese');
+  });
+
+  // Rendimenti prints the reason in its verdict: until 2027-01-01 it was in English, on the default «YTD» all January.
+  it('dice in italiano perché non misura, con meno di due snapshot nel periodo', async () => {
+    const metrics = await metricsFor([snapshot(2026, 1, 100000)], 'CUSTOM', [], new Date(2026, 0, 1), new Date(2026, 0, 31));
+
+    expect(metrics.hasInsufficientData).toBe(true);
+    expect(metrics.errorMessage).toBe('In questo periodo ci sono meno di due snapshot');
   });
 });
 

@@ -7,6 +7,7 @@
 
 import { useReducedMotion } from 'framer-motion';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_SHELL_DRESS } from '@/components/ui/charts/chartTip';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { formatCurrency, formatPercentage } from '@/lib/services/chartService';
 import {
@@ -31,11 +32,8 @@ export interface ComposizionePlotProps {
 
 /** Tooltip surface tokens. Module-level `as const`: a fresh literal per render re-mounts it. */
 const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
+  ...CHART_TIP_SHELL_DRESS,
   padding: '12px',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
 } as const;
 
 interface CompositionTooltipProps {

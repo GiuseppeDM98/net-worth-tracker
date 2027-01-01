@@ -18,7 +18,7 @@ const HEADERS = { Authorization: 'Bearer owner', 'Content-Type': 'application/js
 /** `COLOR_THEME_STORAGE_KEY` in lib/constants/colorTheme.ts (a spec cannot import `lib/`). */
 const COLOR_THEME_STORAGE_KEY = 'color-theme';
 /** next-themes' own storage key: the mode before the first paint. */
-const MODE_STORAGE_KEY = 'theme';
+export const MODE_STORAGE_KEY = 'theme';
 
 /** What each account kept before the spec: a theme name, or `null` for «no field» (the default theme). */
 const originals = new Map<string, string | null>();

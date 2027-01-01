@@ -78,6 +78,26 @@ export interface CellStrip {
 /** Where a cell finds its days: by the row's key and the month. */
 export type StripSource = (rowKey: string, year: number, month: number) => CellStrip | undefined;
 
+/** A row's strips by `YYYY-MM`, each built ONCE: with three years of days a new object per cell redrew thousands of squares at every selection (2027-01-01). */
+export type CellStrips = ReadonlyMap<string, CellStrip>;
+
+export function cellStrips(months: ReadonlyMap<string, readonly DayStep[]>, look: Omit<CellStrip, 'steps'>): CellStrips {
+  return new Map([...months].map(([key, steps]) => [key, { ...look, steps }]));
+}
+
+const NO_DAYS: CellStrip = { steps: [], unit: 'price' };
+
+/**
+ * The strips as the cells ask for them. `level`: in a table row where only some months have days, the others hold
+ * the strip's height, so that the row's figures stay on one line (a past year and «Storico» at `desktop:`).
+ */
+export function stripSource(byRow: ReadonlyMap<string, CellStrips>, level: boolean): StripSource {
+  return (rowKey, year, month) => {
+    const strips = byRow.get(rowKey);
+    return strips?.get(`${year}-${String(month).padStart(2, '0')}`) ?? (level && strips && strips.size > 0 ? NO_DAYS : undefined);
+  };
+}
+
 const STEP_CLASS = {
   coloured: { up: 'bg-positive', down: 'bg-destructive', flat: 'bg-muted-foreground/30' },
   neutral: { up: 'bg-foreground/70', down: 'bg-foreground/25', flat: 'bg-muted-foreground/20' },
@@ -89,6 +109,7 @@ const STEP_CLASS = {
  * reader gets the count. No day name and no number on the squares (owner, 2026-11-30).
  */
 export function DayStrip({ strip }: { strip: CellStrip }) {
+  if (strip.steps.length === 0) return <div className="mt-1 h-1.5" aria-hidden="true" />;
   const tones = strip.neutral ? STEP_CLASS.neutral : STEP_CLASS.coloured;
   const up = strip.steps.filter((step) => step.direction === 'up').length;
   const down = strip.steps.filter((step) => step.direction === 'down').length;
@@ -109,7 +130,7 @@ export function DayStrip({ strip }: { strip: CellStrip }) {
 export function AndamentoCellBlock({ cell, measure, strip }: { cell: AndamentoCell; measure: AndamentoMeasure; strip?: CellStrip }) {
   const body = <AndamentoCellBody cell={cell} measure={measure} />;
   // The strip sits BESIDE the block, never inside it: the block is the tooltip's trigger and the table's `td > span`.
-  return strip && strip.steps.length > 0 ? (
+  return strip ? (
     <>
       {body}
       <DayStrip strip={strip} />

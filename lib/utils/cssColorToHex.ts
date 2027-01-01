@@ -11,7 +11,7 @@
  * 2026-10-08): this module only chooses the route — an sRGB form keeps its exact channels, an
  * `oklch()` / `lab()` one goes through OKLCH.
  *
- * Used by: lib/utils/themePalette.ts (the `--role-*` hexes of the 50/30/20 Sankey)
+ * Used by: lib/utils/themePalette.ts (the Sankey's hexes: the `--role-*` aliases and `SANKEY_TOKEN`)
  */
 
 import { oklchToHex, parseSrgbChannels, parseToOklch, srgbChannelsToHex } from '@/lib/utils/colorParse';

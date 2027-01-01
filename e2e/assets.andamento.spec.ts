@@ -7,10 +7,15 @@
  * scrolls inside its own region with the first column held; «Storico» ends on «Da sempre» and stays
  * in the URL across a reload, with the tab.
  *
+ * Since 2027-01-01 (owner) the days are read on «Storico» and on a past year too: the last block, on an account of
+ * its own.
+ *
  * Seen red on 2026-11-29 with `getInitialTab` always answering `'posizioni'`.
  */
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { openAndamentoHistory, plantAndamentoHistory, removeAndamentoHistory } from './andamentoHistoryFixture';
+import { atRest } from './atRest';
 import { removeDailyArchive, seedDailyArchive } from './dailyArchiveFixture';
 
 test.setTimeout(120_000);
@@ -130,5 +135,74 @@ test.describe('Classi and the daily line — 1440', () => {
     await seedDailyArchive();
     await page.reload({ waitUntil: 'load' });
     await expect(page.locator('[data-line-caption]')).toContainText('Giornaliero dal', { timeout: 60_000 });
+  });
+});
+
+/**
+ * The days of «Storico» and of a past year (owner, 2027-01-01): the months until 12 November 2026, the days from
+ * there, on one true time axis; squares under the months that have days; the sale of 5 December marked once, on the
+ * last day held. Seen red with the axis by index, the strips' height not held in the months without days, a dot on every day, the sale without its date.
+ */
+test.describe('The archive on «Storico» and on 2026 — 1440', () => {
+  test.beforeAll(plantAndamentoHistory);
+  test.afterAll(removeAndamentoHistory);
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const caption = (page: Page) => page.locator('[data-line-caption]');
+  const strips = (row: Locator) => row.locator('[data-day-strip]');
+
+  test('«Storico»: one line of months and then days, a square per day, the grain switch', async ({ page }) => {
+    await openAndamentoHistory(page, 'storico');
+    const matrix = matrixOf(page);
+    const alfa = rowOf(matrix, 'ETF Alfa');
+    await expect(caption(page)).toContainText('Mensile fino a ott 2026, giornaliero dal 12 nov 2026', { timeout: 90_000 });
+    // 19 days of November, 30 of December (the 26th skipped), 15 of January; its first is measured on 31 December.
+    await expect(strips(alfa)).toHaveCount(3);
+    expect(await strips(alfa).evaluateAll((all) => all.map((strip) => strip.querySelectorAll('[data-day]').length))).toEqual([19, 30, 15]);
+    await expect(strips(alfa).nth(2).locator('[data-day]').first()).toHaveAttribute('title', /^1 gen · [+−]/);
+    // The months with days and the ones without keep their figures on one line.
+    const tops = await alfa.locator('td > span[data-figure], td > span[data-absence]').evaluateAll((all) => [...new Set(all.map((block) => Math.round(block.getBoundingClientRect().top)))]);
+    expect(tops, 'the figures of the row sit on one line').toHaveLength(1);
+
+    // The axis is time: thirteen months take some four fifths of the width, sixty-four days the rest. By index the days would take it.
+    await atRest(page);
+    const plot = page.locator('.recharts-wrapper').filter({ visible: true }).first();
+    const dots = await plot.locator('.recharts-line-dots circle').evaluateAll((all) => all.map((dot) => Number(dot.getAttribute('cx'))));
+    const width = await plot.locator('.recharts-line-curve').evaluate((path) => (path as SVGPathElement).getBBox().width);
+    expect(dots, 'a dot a month, none on the days').toHaveLength(13);
+    expect((dots[12] - dots[0]) / width).toBeGreaterThan(0.8);
+    expect((dots[12] - dots[0]) / width).toBeLessThan(0.86);
+    // The purchase of 10 December is one triangle, on its day.
+    await expect(plot.locator('[data-trade-mark]')).toHaveCount(1);
+
+    await page.getByRole('radio', { name: 'Mensile' }).click();
+    await expect(caption(page)).toHaveText('Mensile');
+    await expect(plot.locator('.recharts-line-dots circle')).toHaveCount(15);
+    await page.reload({ waitUntil: 'load' });
+    await expect(caption(page)).toHaveText('Mensile', { timeout: 60_000 });
+    await expect(page.getByRole('radio', { name: 'Mensile' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('2026 ends on its last day, an instrument sold whole keeps its ▼, 2025 says when the archive begins', async ({ page }) => {
+    await openAndamentoHistory(page, '2026');
+    const matrix = matrixOf(page);
+    await expect(caption(page)).toContainText('giornaliero dal 12 nov 2026', { timeout: 90_000 });
+    await expect(page.getByRole('img', { name: /49 giorni, dal 12 nov 2026 .* al 31 dic 2026/ })).toBeVisible();
+
+    await matrix.getByRole('button', { name: /^ETF Beta/ }).click();
+    await expect(page.getByRole('img', { name: /23 giorni, dal 12 nov 2026 .* al 4 dic 2026/ })).toBeVisible();
+    const sale = page.locator('[data-trade-mark="sell"]').filter({ visible: true });
+    await expect(sale).toHaveCount(1);
+    await atRest(page);
+    const mark = (await sale.boundingBox())!;
+    await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    const tip = page.locator('.recharts-tooltip-wrapper').filter({ visible: true });
+    await expect(tip).toContainText('4 dic 2026');
+    await expect(tip).toContainText('5 dic 2026: Venduti');
+
+    await page.getByRole('combobox', { name: 'Anno' }).filter({ visible: true }).first().click();
+    await page.getByRole('option', { name: '2025' }).click();
+    await expect(caption(page)).toHaveText("Mensile · l'archivio giornaliero comincia a novembre 2026");
+    await expect(matrix.locator('[data-day-strip]')).toHaveCount(0);
   });
 });

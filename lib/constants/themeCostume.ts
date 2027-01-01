@@ -57,9 +57,24 @@ export const COSTUME_SCOPE_PROPERTIES = [
   '--costume-control-switch-on',
   '--costume-page-generated-fill',
   '--costume-accent',
+  '--costume-chart-grid',
+  '--costume-chart-grid-dash',
+  '--costume-chart-grid-width',
+  '--costume-chart-line-cap',
+  '--costume-chart-line-join',
+  '--costume-chart-line-filter',
+  '--costume-chart-bar-stroke',
+  '--costume-chart-bar-stroke-width',
+  '--costume-chart-area-top',
+  '--costume-chart-area-bottom',
+  '--costume-chart-hero-width',
+  '--costume-ring-image',
+  '--costume-tip-background',
+  '--costume-tip-border',
+  '--costume-tip-shadow',
 ] as const;
 
-// The control properties and the generated fill are read ONLY through a `var()` whose fallback is today's value: «off» is `initial`,
+// The control properties, the generated fill and the tooltips' three (`components/ui/charts/chartTip.ts`) are read ONLY through a `var()` whose fallback is today's value: «off» is `initial`,
 // guaranteed-invalid, so the fallback applies — a bare `var()` would make the declaration invalid (radius 0).
 /** `rounded-full` unless a costume squares its pills (temi.md § Il costume). Same computed value as today. */
 export const COSTUME_PILL_RADIUS_CLASS = 'rounded-[var(--costume-control-pill-radius,calc(infinity*1px))]';
@@ -119,9 +134,23 @@ export interface CostumeEmblems {
   pages: Partial<Record<EmblemPage, EmblemArt>>;
 }
 
+/** What a costume may draw on the hero curve (Panoramica, Patrimonio). Every part is decorative. */
+export interface CostumeChart {
+  /** SVG children laid inside the plot and clipped to the area under the curve; each stroke writes its own `vectorEffect="non-scaling-stroke"`. */
+  heroArea?: (plot: { width: number; height: number; points: ReadonlyArray<readonly [number, number]>; color: string }) => ReactNode;
+  /** A mark on each point but the last, on a 10 × 10 box, drawn only up to `HERO_POINT_MARKS_MAX` points. */
+  heroPoint?: (color: string) => ReactNode;
+  /** The mark on the last point, on a 16 × 16 box. */
+  heroEnd?: (color: string) => ReactNode;
+}
+
+/** Past this many points the marks would touch one another: the line stays alone. */
+export const HERO_POINT_MARKS_MAX = 24;
+
 /** What a costume draws with React: fetched with `import()` only by who wears it (ColorThemeContext). */
 export interface CostumeParts {
   emblems: CostumeEmblems;
+  chart?: CostumeChart;
 }
 
 /** The art beside a page's name: the page's own over the costume's; none while the parts load. */

@@ -73,10 +73,11 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   other days of the month, the merge would deep-merge the day and keep the row of an instrument sold since the
   morning. A second run the same day replaces that day whole (`__tests__/apiAuthRoutes.test.ts`, the snapshot block;
   `e2e/daily-snapshots.rules.spec.ts` on the emulators).
-- **The readers**: `useDailySnapshots(ownerId, days)` — the last `days` Italian days, ascending, ONE query per month
+- **The readers**: `useDailySnapshots(ownerId, days)` — the last `days` Italian days, or the days between two dates (`{ fromIso, toIso }`, 2027-01-01: Andamento on «Storico» and a past year), ascending, ONE query per month
   (`['daily-snapshots', uid, 'YYYY-MM']`), `ownerId` the only gate; a month fetched after it closed is final
   (`staleTime: Infinity`, `isDailyMonthFinal`), the month in course and a copy taken while its month was open take the
-  global five minutes. The prefix is persisted (doc/guide/cache-persistita.md), but what a load restores it rereads: «final» saves the
+  global five minutes. `useFirstDailyMonth(ownerId)` asks the archive its first month (`['daily-snapshots', uid, 'first']`, one
+  document by id), so that a read of the whole starts there. The prefix is persisted (doc/guide/cache-persistita.md), but what a load restores it rereads: «final» saves the
   second read inside one load, not the one of the next. «Crea snapshot» invalidates `['daily-snapshots', uid]`. On the server `readDailyPoints(db, uid, from,
   to)`. Read by the hero's «3M» (panoramica.md), Andamento (patrimonio-andamento.md), Rendimenti's
   «Sui giorni» (rendimenti.md), the Assistente and the Consulente (assistente-strumenti.md). The archive started the day it

@@ -1,6 +1,6 @@
 # FIRE › What If
 
-> **When to open this guide** — you are touching `components/fire-simulations/WhatIfAnalysisTab.tsx`, `components/fire-simulations/whatif/*` (`tiles/*`, `WhatIfProjectionChart`, `incomeSelection.ts`), `lib/utils/{whatIfSummary,whatIfNarrative}.ts`, `lib/services/whatIfService.ts` or `types/whatIf.ts`. The page-wide rules — the pension unlock, `respectPensionLockInFire`, the bridge model, the config-first collapse, the Ventaglio engine, `deriveMonteCarloAllocation`, the goal math — live in `doc/guide/fire.md § FIRE, What If and Goals` and are not repeated here. In `AGENTS.md` only the stub with the essentials remains (§ FIRE, What If and Goals); modules and files: `doc/guide/fire.md` § *Files*. No Playwright spec covers this tab.
+> **When to open this guide** — you are touching `components/fire-simulations/WhatIfAnalysisTab.tsx`, `components/fire-simulations/whatif/*` (`tiles/*`, `WhatIfProjectionChart`, `incomeSelection.ts`), `lib/utils/{whatIfSummary,whatIfNarrative}.ts`, `lib/services/whatIfService.ts` or `types/whatIf.ts`. The page-wide rules — the pension unlock, `respectPensionLockInFire`, the bridge model, the config-first collapse, the Ventaglio engine, `deriveMonteCarloAllocation`, the goal math — live in `doc/guide/fire.md § FIRE, What If and Goals` and are not repeated here. In `AGENTS.md` only the stub with the essentials remains (§ FIRE, What If and Goals); modules and files: `doc/guide/fire.md` § *Files*.
 
 ## FIRE › What If — a verdict over tiles (`components/fire-simulations/WhatIfAnalysisTab.tsx`, `components/fire-simulations/whatif/*`, `lib/utils/{whatIfSummary,whatIfNarrative}.ts`)
 
@@ -24,6 +24,9 @@
 - **The event clause is household-agnostic**: months, the lost amount and its share of the income (`lostShareOfIncomePct`,
   null when the household earns nothing, and the clause drops): the ticked sources over themselves plus the ones left above zero (`selectedIncomeShare`,
   2026-12-27 — over expenses + savings a source below zero took it past 100%, and a year in deficit under it); without sources, expenses + savings. The names of the sources live only in the Evento tile's picker.
+- **The chart's tooltip prints whole euros, and below `desktop:` each target on a line of its own** (owner, 2027-01-01): on one line the card
+  was 316px wide in a row of 358 and the closed-row panel cut it; at 1440 the sentence of the unlock's year stretched it over the Delta. Held by
+  `e2e/fire.mobile.spec.ts` at 390 and 360 and by `e2e/fire.spec.ts` at 1440.
 - **The Prima e dopo tile has no hero on purpose** (the canvas's proposal): the year is the verdict's headline and the Delta's first
   row. Its one figure is the divergence — the phone's second cell, § Composizione mobile — — both capitals at the FIRE year of the plan of today (`summarizeDivergence`; the
   after-event year when today's never gets there; null when neither does or the target is already reached), read from the merged
@@ -63,7 +66,7 @@ Composed on 2026-10-15 (its spec, retired on 2026-10-16, is in `git log -- doc/m
   - Delta: «progresso {±N,N punti}» (the progress towards FI as the Delta row prints it, toned higher-is-better), «progresso invariato» under 0,05 points; null on an empty event or without a summary.
   - Sensibilità: «spese −10%: {N anni}» — the −10% cell at the baseline savings of the SAME matrix the tile draws (`formatSensitivityYears`: «1 anno», «50+ anni»); null without that cell.
 - **Two inputs the tab did not pass, fixed on 2026-10-16** (found writing the closed rows' answers): **Sensibilità** now walks the verdict's model — `calculateFIRESensitivityMatrix(…, WHAT_IF_HORIZON_YEARS, pensionBridge, honest)`, the page's horizon, locked fund, state pensions and tax — so its base cell is the verdict's year (until then a matrix without taxes or pensions); **the Coast block** (`whatIfService.ts`) passes the withdrawal tax of the Coast tab (`honestFor(…)?.withdrawalTax`, on each side's own net worth) — «Numero Coast oggi» read the untaxed figure until then (249.548 € on the census fixture against the Coast tab's 307.326 €).
-- **The specs**: `e2e/fire.mobile.spec.ts` (`mobile`: the title alone until «Il perché» is tapped; the Evento first in the DOM and first on screen with no `order-*` in `main` — seen red with `order-1` back on the Evento, 2026-10-16 —, the three rows closed), `e2e/fire.spec.ts` (1440: the Evento the left cell of the first row, first in the DOM). The tab has no spec of its own. Vitest: `__tests__/whatIfSummary.test.ts` (`selectWhatIfStrip`), `__tests__/whatIfNarrative.test.ts` (the cut and the bridge's scope line, the asides, `describeWhatIfClosedAnswers`).
+- **The specs**: `e2e/fire.mobile.spec.ts` (`mobile`: the title alone until «Il perché» is tapped; the Evento first in the DOM and first on screen with no `order-*` in `main` — seen red with `order-1` back on the Evento, 2026-10-16 —, the three rows closed), `e2e/fire.spec.ts` (1440: the Evento the left cell of the first row, first in the DOM). The hovered year's card: both files too (in its plot at 390 and 360, in its tile at 1440; 2027-01-01). The tab has no spec of its own. Vitest: `__tests__/whatIfSummary.test.ts` (`selectWhatIfStrip`), `__tests__/whatIfNarrative.test.ts` (the cut and the bridge's scope line, the asides, `describeWhatIfClosedAnswers`).
 
 ## Per-page blind spots
 

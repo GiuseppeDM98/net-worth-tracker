@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { MessageSquare, Settings } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import type { Narrative } from '@/lib/utils/narrative';
 import type { PeriodMonth } from '@/lib/utils/storicoSummary';
 import { buildLaborOtherRows, describeLabor, describeLaborTaxes, describeLaborWindow, describeMonthlyDrivers, describeMonthNoteRow, describeNotes, describeOtherIncome, describeYearlyVariation, DIVIDENDS_OUTSIDE_CASHFLOW, DRIVER_MONTHLY_NO_BAR_NOTE, formatPeriodMonth, OTHER_ROW_CAPTIONS, type LaborMetricsInput, type MonthlyDriverRow, type YearlyVariationRow } from '@/lib/utils/storicoNarrative';
@@ -82,7 +83,7 @@ export interface StoricoDettaglioProps {
   notesAddRef?: RefObject<HTMLButtonElement | null>;
 }
 
-const TOOLTIP_CONTENT_STYLE = { backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--costume-control-frame-radius, 8px)', color: 'var(--card-foreground)', fontSize: 12 } as const;
+const TOOLTIP_CONTENT_STYLE = { ...CHART_TIP_DRESS, color: 'var(--card-foreground)', fontSize: 12 } as const;
 const TOOLTIP_LABEL_STYLE = { color: 'var(--card-foreground)', fontWeight: 600 } as const;
 const TOOLTIP_ITEM_STYLE = { color: 'var(--card-foreground)' } as const;
 const CURSOR_FILL = { fill: 'var(--foreground)', fillOpacity: 0.06 } as const;

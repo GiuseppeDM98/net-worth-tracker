@@ -1,12 +1,12 @@
 /**
  * Patrimonio › Andamento (2026-11-30): the view switch «Strumenti» | «Classi», the line's two grains and
- * its captions, the window of the daily read and the past year that reads nothing. The
+ * its captions, the window of the daily read, and the days of a past year and of «Storico» (2027-01-01). The
  * service of the daily archive and the compact layout are mocked — never the hook: the service's calls
- * are what the window and the past-year blocks assert. Invented, round figures; the Radix Select is a native one.
+ * are what the window and the period blocks assert. Invented, round figures; the Radix Select is a native one.
  *
  * Each block was seen red with its mutation (2026-11-30): the view not read from storage (the view switch); the tab
  * failing with the daily read, and `measure` passed straight for a row with no market price (the line's caption); `days`
- * = the day of the year alone (the window); the owner passed whatever the year (the past year); `hasRest` taken off
+ * = the day of the year alone (the window); the months before the archive's first asked for, the December before not asked, the months of a failed read still drawn (the period); `hasRest` taken off
  * `handleStripOpen` (the cell that opens «Il perché», 2026-12-23: the focus stayed on the cell).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,8 +21,8 @@ vi.mock('@/lib/services/dashboardOverviewInvalidation', () => ({ invalidateDashb
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), deleteField: vi.fn() }));
 const layout = vi.hoisted(() => ({ compact: false }));
 vi.mock('@/lib/hooks/useCompactLayout', () => ({ useCompactLayout: () => layout.compact }));
-const archive = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: archive.read }));
+const archive = vi.hoisted(() => ({ read: vi.fn(), first: vi.fn() }));
+vi.mock('@/lib/services/dailySnapshotService', () => ({ getDailySnapshotMonth: archive.read, getFirstDailySnapshotMonth: archive.first }));
 vi.mock('@/lib/services/pensionContributionReads', () => ({ getPensionContributions: vi.fn(async () => []) }));
 const navigation = vi.hoisted(() => ({ search: '', replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -100,7 +100,7 @@ function renderTab(today: { year: number; month: number }, snapshotsQuery = quer
 const dayRow = (assets: DailySnapshotDay['assets'], iso: string): DailySnapshotDay => ({ netWorth: 100_000, liquid: 10_000, byClass: { equity: 60_000 + Number(iso.slice(8, 10)) * 1_000, bonds: 30_000, cash: 10_000 }, assets, at: `${iso}T20:00:00Z` });
 
 /** Plants `count` consecutive days ending on `endIso` (a day each), ETF Alfa held on the last `heldDays` of them. */
-function plantArchive(endIso: string, count: number, heldDays = count) {
+function plantArchive(endIso: string, count: number, heldDays = count, extra: (back: number) => DailySnapshotDay['assets'] = () => ({})) {
   const months: Record<string, DailySnapshotMonth> = {};
   const end = new Date(`${endIso}T12:00:00Z`);
   for (let back = count - 1; back >= 0; back--) {
@@ -109,9 +109,10 @@ function plantArchive(endIso: string, count: number, heldDays = count) {
     const key = iso.slice(0, 7);
     const held = back < heldDays;
     months[key] ??= { userId: 'owner-1', month: key, days: {} };
-    months[key].days[iso.slice(8, 10)] = dayRow(held ? { alfa: { q: 10, v: 1000 + (count - back) * 10 } } : {}, iso);
+    months[key].days[iso.slice(8, 10)] = dayRow(held ? { alfa: { q: 10, v: 1000 + (count - back) * 10 }, ...extra(back) } : {}, iso);
   }
   archive.read.mockImplementation(async (_owner: string, key: string) => months[key] ?? null);
+  archive.first.mockResolvedValue(Object.keys(months).sort()[0] ?? null);
 }
 
 function setClock(iso: string) {
@@ -128,6 +129,8 @@ beforeEach(() => {
   verdictOverride.noPrice = false;
   archive.read.mockReset();
   archive.read.mockResolvedValue(null);
+  archive.first.mockReset();
+  archive.first.mockResolvedValue(null);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -274,7 +277,7 @@ describe('the daily window', () => {
   });
 });
 
-describe('a past year reads nothing', () => {
+describe('the days of a past year and of «Storico» (owner, 2027-01-01)', () => {
   it('the service is not called while the snapshots load, whatever year the URL names', async () => {
     setClock('2026-03-12');
     navigation.search = 'tab=andamento&anno=2025';
@@ -282,15 +285,179 @@ describe('a past year reads nothing', () => {
     renderTab({ year: 2026, month: 3 }, loading);
     await Promise.resolve();
     expect(archive.read).not.toHaveBeenCalled();
+    expect(archive.first).not.toHaveBeenCalled();
   });
 
-  it('the service is never called on 2025', async () => {
-    setClock('2026-03-25');
-    navigation.search = 'anno=2025';
-    renderTab({ year: 2026, month: 3 });
-    // 2025 has one snapshot only; the tab still renders and the archive stays untouched.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+  /** January 2027 with the archive since 12 November 2026: the owner's own case, on invented figures. */
+  const january = [...year2026(), snapshot(2027, 1, [row(alfa, 10, 113), row(fondo, 1, 5130)], { equity: 73_000, bonds: 30_000, cash: 10_000 })];
+  const open = (search: string, endIso = '2027-01-15', count = 65) => {
+    setClock('2027-01-15');
+    plantArchive(endIso, count);
+    navigation.search = search;
+    return renderTab({ year: 2027, month: 1 }, query(january));
+  };
+  const strips = (name: string) => [...within(screen.getByRole('region', { name: /Matrice/ })).getByRole('button', { name: new RegExp(`^${name}`) }).closest('tr')!.querySelectorAll('[data-day-strip]')];
+
+  it('«Storico» reads from the archive\'s first month, and draws the months, then the days', async () => {
+    open('anno=storico');
+    await waitFor(() => expect(caption()).toMatch(/^Mensile fino a ott 2026, giornaliero dal 12 nov 2026 · Da inizio mese/));
+    expect(readKeys()).toEqual(['2026-11', '2026-12', '2027-01']);
+    expect(screen.getByRole('img', { name: /Prezzo unitario di ETF Alfa: Dic 25 .*Ott 26 .*, 65 giorni, dal 12 nov 2026 .* al 15 gen 2027/ })).toBeTruthy();
+    expect(strips('ETF Alfa').map((strip) => strip.querySelectorAll('[data-day]').length)).toEqual([19, 31, 15]);
+    // 1 January is measured on 31 December.
+    expect(strips('ETF Alfa')[2].querySelector('[data-day]')?.getAttribute('title')).toMatch(/^1 gen · \+/);
+  });
+
+  it('a past year ends on its 31 December, and its first day is measured on the December before, which the line leaves out', async () => {
+    open('anno=2026');
+    await waitFor(() => expect(caption()).toMatch(/^Mensile fino a ott 2026, giornaliero dal 12 nov 2026/));
+    expect(readKeys()).toEqual(['2026-11', '2026-12']);
+    expect(screen.getByRole('img', { name: /50 giorni, dal 12 nov 2026 .* al 31 dic 2026/ })).toBeTruthy();
+    cleanup();
+    archive.read.mockClear();
+
+    setClock('2028-02-10');
+    plantArchive('2028-02-10', 456);
+    navigation.search = 'anno=2027';
+    renderTab({ year: 2028, month: 2 }, query([...january, snapshot(2028, 2, [row(alfa, 10, 120)], { equity: 1 })]));
+    await waitFor(() => expect(caption()).toMatch(/^Giornaliero dal 1 gen 2027/));
+    expect(readKeys()[0]).toBe('2026-12');
+    expect(readKeys().at(-1)).toBe('2027-12');
+    expect(strips('ETF Alfa')[0].querySelector('[data-day]')?.getAttribute('title')).toMatch(/^1 gen · \+/);
+  });
+
+  it('a year gone before the archive reads no month, and says when the archive begins; the switch stays', async () => {
+    open('anno=2025');
+    await waitFor(() => expect(caption()).toBe("Mensile · l'archivio giornaliero comincia a novembre 2026"));
     expect(archive.read).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'Mensile' })).toBeTruthy();
+  });
+
+  it('an empty archive reads no month either, and says so; the three states are three', async () => {
+    setClock('2027-01-15');
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, query(january));
+    expect(caption()).toBeNull();
+    await waitFor(() => expect(caption()).toBe("Mensile · l'archivio giornaliero non ha ancora giorni"));
+    expect(archive.read).not.toHaveBeenCalled();
+  });
+
+  it('a month that cannot be read: the monthly line, «non letto», the notice and no squares', async () => {
+    setClock('2027-01-15');
+    plantArchive('2027-01-15', 65);
+    const answer = archive.read.getMockImplementation()!;
+    archive.read.mockImplementation(async (owner: string, key: string) => {
+      if (key === '2026-12') throw new Error('denied');
+      return answer(owner, key);
+    });
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, query(january));
+    await waitFor(() => expect(caption()).toBe('Mensile · archivio giornaliero non letto'));
+    expect(screen.getByText(/Archivio giornaliero · lettura fallita/)).toBeTruthy();
+    expect(document.querySelector('[data-day-strip]')).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Giornaliero' })).toBeNull();
+  });
+
+  // Seen red with the first month's failure told as an empty archive.
+  it('the archive that does not say its first month is a failed read, not an empty archive', async () => {
+    setClock('2027-01-15');
+    archive.first.mockRejectedValue(new Error('denied'));
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, query(january));
+    await waitFor(() => expect(caption()).toBe('Mensile · archivio giornaliero non letto'));
+    expect(screen.getByText(/Archivio giornaliero · lettura fallita/)).toBeTruthy();
+    expect(archive.read).not.toHaveBeenCalled();
+  });
+
+  it('what has no market price draws its value, with its days from when it has them', async () => {
+    setClock('2027-01-15');
+    plantArchive('2027-01-15', 65, 65, (back): DailySnapshotDay['assets'] => (back < 15 ? { fondo: { q: 1, v: 5130 + (15 - back) * 10 } } : {}));
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, query(january));
+    await waitFor(() => expect(caption()).toMatch(/giornaliero dal/));
+    fireEvent.click(screen.getByRole('button', { name: /^Fondo Gamma/ }));
+    expect(caption()).toMatch(/^Mensile fino a dic 2026, giornaliero dal 1 gen 2027.*operazioni comprese$/);
+    expect(screen.getByText('Senza prezzo di mercato: la linea è il valore.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Valore €' }));
+    expect(strips('Fondo Gamma').map((strip) => strip.querySelectorAll('[data-day]').length)).toEqual([15]);
+  });
+
+  it('a row none of whose days are in the archive says so; a class draws its weight with its days', async () => {
+    open('anno=storico');
+    await waitFor(() => expect(caption()).toMatch(/giornaliero dal/));
+    fireEvent.click(screen.getByRole('button', { name: /^Fondo Gamma/ }));
+    expect(caption()).toBe("Mensile · nessun giorno nell'archivio per questa riga");
+    fireEvent.click(screen.getByRole('radio', { name: 'Classi' }));
+    await waitFor(() => expect(caption()).toMatch(/^Mensile fino a ott 2026, giornaliero dal 12 nov 2026/));
+    expect(strips('Azioni').length).toBe(3);
+  });
+
+  // Seen red with the squares built on the days without their breaks: the first day back read a month and a half as one day's move.
+  it('sold and bought again: the first day back is grey, as the line starts again there', async () => {
+    setClock('2027-01-15');
+    plantArchive('2027-01-15', 65);
+    const answer = archive.read.getMockImplementation()!;
+    archive.read.mockImplementation(async (owner: string, key: string) => {
+      const month = structuredClone(await answer(owner, key)) as DailySnapshotMonth | null;
+      if (key === '2026-12' && month) for (const day of Object.values(month.days)) day.assets = {};
+      return month;
+    });
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, query(january));
+    await waitFor(() => expect(strips('ETF Alfa').length).toBe(2));
+    const back = strips('ETF Alfa')[1].querySelector('[data-day]')!;
+    expect(back.getAttribute('title')).toBe('1 gen · variazione non misurabile');
+    expect(back.getAttribute('data-day')).toBe('flat');
+  });
+
+  // Seen red with the classes' squares built on the days without their breaks.
+  it('a whole month the archive lacks: a class\'s first day after it is not measured across', async () => {
+    setClock('2027-01-15');
+    plantArchive('2027-01-15', 65);
+    const answer = archive.read.getMockImplementation()!;
+    archive.read.mockImplementation(async (owner: string, key: string) => (key === '2026-12' ? null : answer(owner, key)));
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, query(january));
+    fireEvent.click(screen.getByRole('radio', { name: 'Classi' }));
+    await waitFor(() => expect(strips('Azioni').length).toBe(2));
+    expect(strips('Azioni')[1].querySelector('[data-day]')?.getAttribute('title')).toBe('1 gen · variazione non misurabile');
+  });
+
+  it('a month with days and no snapshot is no column on «Storico»; a year has its twelve, and the days under the empty cell', async () => {
+    const noDecember = query(january.filter((item) => !(item.year === 2026 && item.month === 12)));
+    setClock('2027-01-15');
+    plantArchive('2027-01-15', 65);
+    navigation.search = 'anno=storico';
+    renderTab({ year: 2027, month: 1 }, noDecember);
+    await waitFor(() => expect(caption()).toMatch(/giornaliero dal/));
+    expect(strips('ETF Alfa').length).toBe(2);
+    expect(screen.getByRole('img', { name: /65 giorni, dal 12 nov 2026/ })).toBeTruthy();
+    cleanup();
+    navigation.search = 'anno=2026';
+    renderTab({ year: 2027, month: 1 }, noDecember);
+    await waitFor(() => expect(strips('ETF Alfa').length).toBe(2));
+    const december = strips('ETF Alfa')[1];
+    expect(december.querySelectorAll('[data-day]').length).toBe(31);
+    expect(december.parentElement?.querySelector('[data-absence="snapshot"]')).toBeTruthy();
+  });
+
+  it('«Mensile» is the choice already remembered, and draws the months alone', async () => {
+    window.localStorage.setItem('patrimonio.andamento.grana', 'monthly');
+    open('anno=storico');
+    await waitFor(() => expect(caption()).toBe('Mensile'));
+    expect(screen.queryByRole('img', { name: /giorni, dal/ })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Giornaliero' }));
+    expect(caption()).toMatch(/giornaliero dal/);
+  });
+
+  it('an opened row below desktop is titled by the period, not by a window of days', async () => {
+    layout.compact = true;
+    open('anno=storico');
+    const item = document.querySelector('[data-andamento-row="alfa"]') as HTMLElement;
+    fireEvent.click(within(item).getAllByRole('button')[0]);
+    await waitFor(() => expect(within(item).getByText(/^Mensile fino a/)).toBeTruthy());
+    expect(within(item).getByText('Storico')).toBeTruthy();
+    expect(within(item).queryByText('Ultimi 90 giorni')).toBeNull();
   });
 });
 
@@ -348,12 +515,6 @@ describe('the days in the cells and the grain switch (owner, 2026-11-30)', () =>
     await waitFor(() => expect(caption()).toBe('Mensile'));
     fireEvent.click(screen.getByRole('radio', { name: 'Giornaliero' }));
     await waitFor(() => expect(caption()).toMatch(/^Giornaliero dal/));
-  });
-
-  it('a past year has no switch: nothing was read', () => {
-    navigation.search = 'anno=2025';
-    renderTab({ year: 2026, month: 3 });
-    expect(screen.queryByRole('radio', { name: 'Mensile' })).toBeNull();
   });
 
   it('a class\'s days are neutral: no red or green', async () => {

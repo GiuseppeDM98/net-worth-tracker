@@ -18,6 +18,7 @@ import {
   formatRingCenter,
   isRingWhole,
   ringCenterMaxChars,
+  ringFigureClearsOrnament,
   ringSwatchAt,
   type RingSegment,
 } from '@/lib/utils/ringChart';
@@ -88,6 +89,20 @@ describe('ringCenterMaxChars', () => {
     expect(ringCenterMaxChars(120)).toBe(7);
     expect(ringCenterMaxChars(96)).toBe(7);
     expect(ringCenterMaxChars(72)).toBe(4);
+  });
+});
+
+describe('ringFigureClearsOrnament', () => {
+  it('R8: lets a costume draw inside the arcs only when the figure’s corner stays under 62 % of the radius', () => {
+    for (const size of [120, 160]) {
+      expect(ringFigureClearsOrnament(size, 3), `3 at ${size}`).toBe(true);
+      expect(ringFigureClearsOrnament(size, ringCenterMaxChars(size)), `the hole's most at ${size}`).toBe(false);
+    }
+    // At the app's 120 and 96px: «190k €» leaves the band free, «31,9k €» reaches it. Seen red at 60 %.
+    for (const size of [120, 96]) {
+      expect(ringFigureClearsOrnament(size, 6), `6 at ${size}`).toBe(true);
+      expect(ringFigureClearsOrnament(size, 7), `7 at ${size}`).toBe(false);
+    }
   });
 });
 

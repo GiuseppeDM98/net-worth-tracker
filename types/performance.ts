@@ -190,7 +190,7 @@ export interface PerformanceMetrics {
 
   // Data availability flags
   hasInsufficientData: boolean; // Less than 2 snapshots
-  errorMessage?: string; // Error details if calculation failed
+  errorMessage?: string; // Why nothing could be measured, in Italian: Rendimenti prints it in its verdict
 }
 
 // Rolling period performance (for trend analysis).

@@ -6,9 +6,9 @@
 
 Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 
-- **Temi**: `app/globals.css` (sixteen theme blocks — eight themes; Egeo and Orbita also with two scope blocks each —, plus the five `--role-*` aliases in `:root`), `contexts/ColorThemeContext.tsx`, `contexts/ChartColorsContext.tsx` (`ChartColorsProvider`, mounted by `app/dashboard/layout.tsx`), `lib/hooks/{useThemePaletteReader,useChartColors,useActionColors,useCssColorTokens}.ts`, pure `lib/utils/themePalette.ts` (`readThemePalette`: the slots through the luminance filter, the action colours, the `--role-*` hexes), `lib/utils/colorParse.ts` (the ONE colour parser: `oklch()`, `lab()`, `#hex`, `rgb()` → OKLCH, and OKLCH → hex), `lib/utils/cssColorToHex.ts` (a served colour → `#rrggbb` for Nivo), `lib/utils/actionColor.ts` (the COMPRA/VENDI/OK clamp), `lib/utils/costCenterColors.ts` — doc/guide/temi.md; tests `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext}.test.ts`, `e2e/motion.layout.spec.ts` (a client navigation reads no palette token)
-- **The costume** (2026-11-21, § Il costume): `lib/constants/colorTheme.ts` (`COLOR_THEME_META`, `COSTUME_ATTRIBUTE`, `COSTUME_THEMES`, `buildColorThemeInitScript`), `lib/constants/themeCostume.ts` (`COSTUME_SCOPE_PROPERTIES`, `CostumeParts` and the emblem types, `COSTUME_PAINT`, `chartPaint`, `paintAt`, `resolveEmblem`), `lib/constants/costumeButtonRadius.ts`, one module of drawings per costume in `components/costumes/{egeo,orbita}.tsx`, fetched on demand by the store of `contexts/ColorThemeContext.tsx` (`createCostumeStore`, `loadCostume`, `useCostumeParts`), `contexts/CostumeScopeContext.tsx` (`CostumeScope`; `useCostumeScope` and `useThemeCostume` re-exported from `contexts/ColorThemeContext.tsx`, where they and the context live), `components/ui/theme-costume.tsx` (`EmblemSvg`, `ThemeEmblem`, `ThemeEmblemLead`, `ThemeHeaderBand`, `HeadingText` re-exported), `components/ui/heading-text.tsx`, pure `lib/utils/headingFigures.ts` (`splitHeadingFigures`), `components/dashboard/overview/ResourceBar.tsx` with `selectResourceBar` in `lib/utils/overviewSummary.ts` (the resource bar, 2026-11-22); tests `__tests__/{themeBlocks.ts,themeCostume,costumeParts,headingFigures,colorTheme}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume}.test.tsx`, `__tests__/themeCostumeContrast.test.ts` (generic over `COSTUME_THEMES`), `e2e/theme.neutral{,.mobile}.spec.ts` on `e2e/themeNeutral.ts` + `e2e/themeNeutral.baseline.json`, `e2e/theme.egeo{,.mobile}.spec.ts` on `e2e/themeEgeo.ts` (they write `userPreferences/test-user-1.colorTheme` and put it back; `e2e/theme.orbita{,.mobile,.tablet}.spec.ts` reuse the same helper), `e2e/shell.boot{,.mobile}.spec.ts` (Geist, the scope's boundary)
-- **Suites to run after a change here**: `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext,mutedForegroundContrast,themeColor,colorTheme,themeCostume,costumeParts,themeCostumeContrast,themeContrast,headingFigures}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume,assistantHeader}.test.tsx`, `__tests__/overviewSummary.test.ts`; `__tests__/{cashflowSankey,chartColorsContext}.test.ts` and `__tests__/{costumePortals,consulenteBook,pathCard,expenseProposalCard}.test.tsx` (the costume on the dialogs and the pages, 2026-11-23); `npx playwright test e2e/theme.neutral e2e/theme.egeo e2e/theme.orbita e2e/theme.costume e2e/shell.boot` on the emulators
+- **Temi**: `app/globals.css` (sixteen theme blocks — eight themes; Egeo and Orbita also with two scope blocks each —, plus the five `--role-*` aliases in `:root`), `contexts/ColorThemeContext.tsx`, `contexts/ChartColorsContext.tsx` (`ChartColorsProvider`, mounted by `app/dashboard/layout.tsx`), `lib/hooks/{useThemePaletteReader,useChartColors,useActionColors,useCssColorTokens}.ts`, pure `lib/utils/themePalette.ts` (`readThemePalette`: the slots through the luminance filter, the action colours, the Sankey's hexes: `--role-*` and `SANKEY_TOKEN`, `lib/constants/sankeyColors.ts`), `lib/utils/colorParse.ts` (the ONE colour parser: `oklch()`, `lab()`, `#hex`, `rgb()` → OKLCH, and OKLCH → hex), `lib/utils/cssColorToHex.ts` (a served colour → `#rrggbb` for Nivo), `lib/utils/actionColor.ts` (the COMPRA/VENDI/OK clamp), `lib/utils/costCenterColors.ts` — doc/guide/temi.md; tests `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext}.test.ts`, `e2e/motion.layout.spec.ts` (a client navigation reads no palette token)
+- **The costume** (2026-11-21, § Il costume): `lib/constants/colorTheme.ts` (`COLOR_THEME_META`, `COSTUME_ATTRIBUTE`, `COSTUME_THEMES`, `buildColorThemeInitScript`), `lib/constants/themeCostume.ts` (`COSTUME_SCOPE_PROPERTIES`, `CostumeParts`, `CostumeChart` and the emblem types, `COSTUME_PAINT`, `chartPaint`, `paintAt`, `resolveEmblem`), `lib/constants/costumeButtonRadius.ts`, one module of drawings per costume in `components/costumes/{egeo,orbita}.tsx`, fetched on demand by the store of `contexts/ColorThemeContext.tsx` (`createCostumeStore`, `loadCostume`, `useCostumeParts`), `contexts/CostumeScopeContext.tsx` (`CostumeScope`; `useCostumeScope` and `useThemeCostume` re-exported from `contexts/ColorThemeContext.tsx`, where they and the context live), `components/ui/charts/chartTip.ts` (the tooltips' dress, doc/guide/grafici.md § Il vestito), `components/ui/theme-costume.tsx` (`EmblemSvg`, `ThemeEmblem`, `ThemeEmblemLead`, `ThemeHeaderBand`, `HeadingText` re-exported), `components/ui/heading-text.tsx`, pure `lib/utils/headingFigures.ts` (`splitHeadingFigures`), `components/dashboard/overview/ResourceBar.tsx` with `selectResourceBar` in `lib/utils/overviewSummary.ts` (the resource bar, 2026-11-22); tests `__tests__/{themeBlocks.ts,themeCostume,costumeParts,headingFigures,colorTheme}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume}.test.tsx`, `__tests__/themeCostumeContrast.test.ts` (generic over `COSTUME_THEMES`), `e2e/theme.neutral{,.mobile}.spec.ts` on `e2e/themeNeutral.ts` + `e2e/themeNeutral.baseline.json`, `e2e/theme.egeo{,.mobile}.spec.ts` on `e2e/themeEgeo.ts` (they write `userPreferences/test-user-1.colorTheme` and put it back; `e2e/theme.orbita{,.mobile,.tablet}.spec.ts` reuse the same helper), `e2e/shell.boot{,.mobile}.spec.ts` (Geist, the scope's boundary)
+- **Suites to run after a change here**: `__tests__/{chartPaletteDistinctness,cssColorToHex,actionColorContrast,chartColorsContext,mutedForegroundContrast,themeColor,colorTheme,themeCostume,costumeParts,themeCostumeContrast,themeContrast,headingFigures}.test.ts`, `__tests__/{aspettoTab,costumeScope,costumeScopeEgeo,costumeScopeOrbita,resourceBar,responsiveModalCostume,assistantHeader,flussoTile}.test.tsx`, `__tests__/overviewSummary.test.ts`; `__tests__/{cashflowSankey,chartColorsContext,chartTip,ringChart}.test.ts`, `__tests__/{chartDress,netWorthSparkline,ringChart.dom}.test.tsx` (the charts' dress, 2027-01-01) and `__tests__/{costumePortals,consulenteBook,pathCard,expenseProposalCard}.test.tsx` (the costume on the dialogs and the pages, 2026-11-23); `npx playwright test e2e/theme.neutral e2e/theme.egeo e2e/theme.orbita e2e/theme.costume e2e/shell.boot` on the emulators
 - **The browser's chrome** (2026-10-17): `lib/utils/themeColor.ts` (`DEFAULT_THEME_COLORS`, `resolveThemeColor`), `components/providers/ThemeColorSync.tsx`, the `viewport.themeColor` export in `app/layout.tsx`, the colour of `app/manifest.ts`, the `html`/`html.dark` rules in `app/globals.css`; tests `__tests__/themeColor.test.ts`, `e2e/shell.boot{,.mobile}.spec.ts` → `expectBrowserChromeFollowsTheme` (`e2e/shellBoot.ts`)
 
 ## Color Theme System
@@ -163,9 +163,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   **`useCssColorTokens(tokens, fallbacks, enabled)`** — since 2026-10-08 the hexes `ChartColorsProvider` resolved once
   per theme (`tokenHex`, through `lib/utils/cssColorToHex.ts` on `lib/utils/colorParse.ts`, the ONE colour parser),
   memoized on the objects' identity. **`enabled` is whether the caller paints them this render**: it matters only
-  without the provider, where the hook's own read runs only while enabled — `FlussoTile` passes it only while the roles
-  Sankey is on screen (the setting on, «Per ruolo», from 640px), so a tile that draws nothing with them never calls
-  `getComputedStyle`.
+  without the provider, where the hook's own read runs only while enabled — `FlussoTile` passes it for the roles only while
+  their Sankey is on screen (the setting on, «Per ruolo», from 640px), for the slots wherever a Sankey is drawn, so a phone
+  never calls `getComputedStyle` for them.
 
 ## Il costume — «un tema può vestire la dashboard oltre il colore?» (2026-11-21)
 
@@ -226,7 +226,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   `Switch` paints its ON track `--primary` (`--costume-control-switch-on`, fallback Tailwind's blue-600 written as
   `oklch(54.6% 0.245 262.881)`). The loading tile of `TileGridSkeleton` carries `data-tile`, so the cap line or the
   corner marks are there before the data.
-- **The scope properties** — `COSTUME_SCOPE_PROPERTIES` (`lib/constants/themeCostume.ts`, 44 since 2026-12-31), declared ONLY in a
+- **The scope properties** — `COSTUME_SCOPE_PROPERTIES` (`lib/constants/themeCostume.ts`, 59 since 2027-01-01), declared ONLY in a
   costume theme's `[data-theme="<id>"] [data-costume-scope]` (all of them) and `.dark[data-theme="<id>"]
   [data-costume-scope]` (those that differ); a palette theme declares none. «Off» is the value a palette theme paints:
 
@@ -262,8 +262,9 @@ mechanism has a neutral default, and the palette themes are held to render exact
   | `--costume-control-switch-on` | the dark switch's ON track | `initial` (blue-600) |
   | `--costume-page-generated-fill` | a generated sub-tile inside a tile or a modal | `initial` (`bg-muted/40`) |
   | `--costume-accent` | the second tone of the costume's drawings | `var(--primary)` |
+  | `--costume-chart-*` (eleven) · `--costume-ring-image` · `--costume-tip-*` (three) | the charts, the rings, the chart tooltips | the table of doc/guide/grafici.md § Il vestito |
 
-  Every `--costume-control-*` and `--costume-page-generated-fill` (2026-11-23) are `initial` when off — guaranteed-invalid, so a `var()` with a fallback takes the
+  Every `--costume-control-*`, `--costume-page-generated-fill` (2026-11-23) and `--costume-tip-*` are `initial` when off — guaranteed-invalid, so a `var()` with a fallback takes the
   fallback, while a bare `var()` would make its declaration invalid (radius 0): they are read ONLY through a `var()`
   carrying today's value. The initial's `-leading` and `-color` are `initial` when off, so the declaration that reads
   them is `unset` — inherited.
@@ -273,7 +274,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   `[data-tile]` (both `Tile` sections and `ErrorNotice`), `.costume-heading` (the verdict's `h2`), `.tile-eyebrow`
   (inside `TILE_EYEBROW_CLASS`), `.costume-header-label` and `.costume-resource-label` (two eyebrows with a measure of
   their own, after it), `.costume-figure`, `.costume-header-band`, `[data-costume-frame]` and
-  `.costume-title` (a modal, below) and the primary `[data-slot="button"]
+  `.costume-title` (a modal, below), recharts' own four classes and `.costume-ring` (doc/guide/grafici.md § Il vestito) and the primary `[data-slot="button"]
   [data-variant="default"]`. Unlayered beats every utility, so each rule excludes what a utility must keep: the tile
   shadow skips `[data-generated]` (the AI accent's glow), the primary glow skips `.ai-control` (the marker that opens
   `AI_CONTROL_ACCENT_CLASS`) and `:focus-visible` (the ring is a box-shadow too). Outside the banners a `--costume-*`
@@ -316,7 +317,8 @@ mechanism has a neutral default, and the palette themes are held to render exact
 - **A box inside a tile or a modal is a frame; a bar, a pill and a chip read their radius** (2026-11-23): every
   `rounded-xl` box of the dialogs and of the pages beyond the first three is `COSTUME_FRAME_RADIUS_CLASS` through
   `cn()`, every bar track and fill, pill and round chip `COSTUME_PILL_RADIUS_CLASS`, every chip with a literal radius
-  the chip property with its px, every chart tooltip's inline `borderRadius` the frame property with its px.
+  the chip property with its px. A chart tooltip's corner comes with its dress (`chartTip.ts`): the frame property where the dress is an
+  object, `--radius` where the shell is built on classes and on the hover tip.
   `themeCostume.test.ts` holds three file lists: `FRAME_BOX_FILES` (no `rounded-xl` left), `NO_LITERAL_FILES` (no
   `rounded-full` left) and `ONE_ROUND_THING` (the files that keep ONE round thing — a dot, a knob, a spinner, a
   round icon button — named by a substring of its line). A new box in one of those files that is not a tile takes
@@ -331,15 +333,17 @@ mechanism has a neutral default, and the palette themes are held to render exact
   scope property back to its off value with `!important` (`--radius` to `inherit`), and `EmblemSvg` is
   `print:hidden`: the Consulente's book printed from a costume theme has Geist headings, no band, no cap, no emblem.
   A new scope property is added to that block in the same commit (`themeCostume.test.ts`, «paper is the palette’s»).
-- **The Analisi flow under a costume** (2026-11-23): in a palette theme the Sankey's types keep their hexes
-  (`DEFAULT_SANKEY_TYPE_PALETTE`); in a costume theme `FlussoTile` reads the slots of
-  `SANKEY_COSTUME_TOKEN` (`lib/constants/sankeyCostumeColors.ts`; part of `THEME_HEX_TOKENS`, so
-  `ChartColorsProvider` resolves them once per theme) and `costumeSankeyPalette` maps them: fixed `--chart-1`,
-  variable `--chart-4`, debt `--chart-3`, Budget `--positive`, Risparmi `--chart-2`, the incomes the nine slots in
-  turn. Nivo cannot take a CSS token, so the palette is hexes handed to the pure builders (doc/guide/cashflow-analisi.md).
+- **The Analisi flow follows every theme** (a costume since 2026-11-23, a palette since 2027-01-01, owner): `FlussoTile`
+  reads `SANKEY_TOKEN` (`lib/constants/sankeyColors.ts`; part of `THEME_HEX_TOKENS`, so `ChartColorsProvider` resolves
+  them once per theme) and `sankeyTypePalette` maps them: fixed `--chart-1`, variable `--chart-4`, debt `--chart-3`,
+  Risparmi `--chart-2`, Budget `--chart-7`, the incomes the other eight slots in turn, the labels `--card-foreground`. Why slot 7
+  (owner): `--positive` was a second green beside Risparmi in four blocks (ΔE00 5,6–12,7), the text's colour the grey of
+  «Da classificare» in seven (under 14); the nine slots and `--muted-foreground` are ≥ 14 apart by test. Nivo cannot take a CSS token, so the palette is hexes handed to the pure builders (doc/guide/cashflow-analisi.md).
 - **A chart's red is the token, not a hex read once** (2026-11-23): `UnderwaterDrawdownChart` paints
   `var(--destructive)` on its gradient stops and its stroke — an SVG attribute resolves a custom property, so the
   chart follows a theme or a mode change with no state and no effect.
+- **The charts' dress** (2027-01-01): fifteen properties, on recharts' own marks, the ring and the tooltips, and the hero curve's three parts
+  (`CostumeParts.chart`) — doc/guide/grafici.md § Il vestito. A filter is a CSS function, never an svg reference (`themeCostume.test.ts`).
 - **The layered consumers** are `TILE_EYEBROW_CLASS`, `COSTUME_PILL_RADIUS_CLASS`, `COSTUME_FRAME_RADIUS_CLASS`, `COSTUME_BUTTON_RADIUS_CLASS`,
   `COSTUME_GENERATED_FILL_CLASS` and the
   chip sites whose arbitrary radius reads `--costume-control-chip-radius`. A doc or a comment never quotes such a class
@@ -367,7 +371,7 @@ mechanism has a neutral default, and the palette themes are held to render exact
   and the Piano di accumulo are `allocazione`, the Compravendita `patrimonio`, the Primi passi path `panoramica`
   (2026-12-15) (`themeCostume.test.ts`, «every page header names its emblem»; `costumeScopeEgeo.test.tsx`, twelve distinct arts).
 - **A costume's parts on demand** (2026-12-31): what a costume draws with React is ONE module, `components/costumes/<id>.tsx`,
-  default-exporting its `CostumeParts`, fetched with `import()` only by who wears it — before, both costumes' arts shipped in
+  default-exporting its `CostumeParts` (the emblems and, when it has them, what it draws on the hero curve), fetched with `import()` only by who wears it — before, both costumes' arts shipped in
   the shared chunks to every reader (every dashboard route −0,3 to −0,5 KB gz, the landing −1,0). The loaders and the store
   (`createCostumeStore`) live in `ColorThemeContext.tsx`, for the reason `CostumeScopeContext` does; nothing else imports
   `components/costumes/`. `loadCostume(theme)` runs at a pick and at the provider's effect, on the public pages too (no

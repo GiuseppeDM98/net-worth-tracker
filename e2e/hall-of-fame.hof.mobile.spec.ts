@@ -18,11 +18,13 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
+import { stopClockAtFixture } from './fixtureClock';
 
 /** The house floor for a touch target (PRODUCT.md → Accessibility & Inclusion). */
 const TOUCH_FLOOR = 44;
 
 async function openPage(page: Page): Promise<void> {
+  await stopClockAtFixture(page);
   await page.goto('/dashboard/hall-of-fame');
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: 45_000 });
   const empty = page.getByRole('heading', { level: 2, name: 'I record cominciano dal secondo snapshot' });
@@ -103,7 +105,10 @@ test.describe('Hall of Fame (phone)', () => {
     // A closed row holds nothing: open it before reading its rows.
     await page.locator('#hof-anni-trigger').click();
     const anni = page.getByRole('region', { name: 'Gli anni con la crescita di patrimonio più alta' });
-    const label = anni.getByRole('listitem').filter({ hasText: '2026' }).getByText('2026', { exact: true });
+    const row = anni.getByRole('listitem').filter({ hasText: '2026' });
+    // «ora» is what squeezes the label: without it the check would pass on any year.
+    await expect(row).toContainText('ora');
+    const label = row.getByText('2026', { exact: true });
     await label.scrollIntoViewIfNeeded();
     const fits = await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().width > 20);
     expect(fits).toBe(true);

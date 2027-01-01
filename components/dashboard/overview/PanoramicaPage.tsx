@@ -23,6 +23,8 @@ import { useChartColors } from '@/lib/hooks/useChartColors';
 import { useDemoMode } from '@/lib/hooks/useDemoMode';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
 import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
+import { heroCurveDressOf } from '@/components/dashboard/lazyHeroCurveDress';
+import { useCostumeParts } from '@/contexts/ColorThemeContext';
 import { composeOverviewFirstScreen, composeOverviewHeader } from '@/lib/utils/overviewFirstScreen';
 import { describeScheduledCaption, rankingFromOverview } from '@/lib/utils/overviewNarrative';
 import {
@@ -315,6 +317,7 @@ export function PanoramicaPage({ fromStage = false, openedAt }: PanoramicaPagePr
   const tablet = useTabletComposition({ sections, order: overviewSections.map((section) => section.id) });
 
   const { points: sparklineDisplay, reader: dailyReader } = useHeroSparkline(ownerId, sparklinePeriod, overview?.sparklineData);
+  const chartDress = heroCurveDressOf(useCostumeParts()?.chart);
 
   // Overflow guard for the hero number: a 7-8 figure total at 44/54px would wrap in the tile.
   const heroValueClass = useMemo(() => resolveHeroValueClass(totalValue), [totalValue]);
@@ -599,6 +602,7 @@ export function PanoramicaPage({ fromStage = false, openedAt }: PanoramicaPagePr
               hasCurrentMonthSnapshot={monthWords.isThisMonth && overview.flags.currentMonthSnapshotExists}
               liftedFigures={liftedFigures}
               nothingRecorded={primiPassi?.nothingRecorded ?? false}
+              chartDress={chartDress}
             />
           </motion.div>
 

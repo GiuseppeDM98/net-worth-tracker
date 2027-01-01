@@ -142,7 +142,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   strip and is still writable through the client SDK. `npm run demo:seed` sets the claim on the uid of the environment,
   so the two agree after a seed.
 - **A reseeded demo has no daily archive** (2026-12-07): the seed writes the monthly snapshots only, and the cron adds a
-  day at a time. For its first twenty days the «3M» of Panoramica and the line of Patrimonio › Andamento read monthly
+  day at a time. For its first twenty days the «3M» of Panoramica and, on the current year, the line of Patrimonio › Andamento read monthly
   («Mensile · N giorni nell'archivio…»).
 - **The demo's history is invented backwards from today's prices** (2026-12-07): each instrument's past month ends are
   today's quote times a factor (`openFactor`, a wobble), not its real history. Rendimenti's comparison with the

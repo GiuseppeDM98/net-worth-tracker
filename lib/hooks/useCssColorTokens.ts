@@ -22,8 +22,8 @@ import { useThemePaletteReader } from '@/lib/hooks/useThemePaletteReader';
  *
  * Pass module-level constants: the result is memoized on the objects' identity.
  *
- * Used by: components/cashflow/analisi/tiles/FlussoTile.tsx (the 50/30/20 Sankey's role colours and, under a
- * costume theme, the type flow's slots).
+ * Used by: components/cashflow/analisi/tiles/FlussoTile.tsx (the Sankey's: the 50/30/20 roles, and the
+ * slots and the label text of every view).
  */
 export function useCssColorTokens<K extends string>(
   tokens: Readonly<Record<K, string>>,

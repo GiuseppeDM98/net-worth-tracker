@@ -2,6 +2,7 @@
 
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
+import { CHART_TIP_HOVER_DRESS } from '@/components/ui/charts/chartHoverDress';
 import { cn } from '@/lib/utils';
 
 /**
@@ -47,11 +48,11 @@ export function ChartHoverTip({ x, label, children }: ChartHoverTipProps) {
   return (
     <div
       className={cn(
-        'pointer-events-none absolute top-1 z-10 flex w-max flex-col gap-0.5 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-[11px] text-popover-foreground shadow-md',
+        'pointer-events-none absolute top-1 z-10 flex w-max flex-col gap-0.5 whitespace-nowrap px-2.5 py-1.5 text-[11px] text-popover-foreground',
         side === 'center' && '-translate-x-1/2',
         side === 'end' && '-translate-x-full',
       )}
-      style={{ left: `${x * 100}%` }}
+      style={{ left: `${x * 100}%`, ...CHART_TIP_HOVER_DRESS }}
       role="status"
     >
       <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</span>

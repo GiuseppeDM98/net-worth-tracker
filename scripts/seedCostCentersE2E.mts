@@ -10,7 +10,8 @@
  * Analisi account it would move every exact figure those specs assert.
  *
  * THE DATES, chosen so the page reads the same whatever day the suite runs
- * - Fenicottero: 800 € booked on January 15th of the current year, a 300 € instalment on
+ * - Fenicottero: 800 € booked on January 1st of the current year (on the 15th it was still ahead for the
+ *   year's first two weeks, 2027-01-01), a 300 € instalment on
  *   December 31st, an ANNUAL ceiling of 1000 €. What is booked holds (800), the calendar
  *   carries it past (1100): the RISK as the page knows it — never a pace. An annual ceiling,
  *   not a monthly one: a row «later this month» does not exist on the month's last day.
@@ -68,7 +69,7 @@ const CENTERS = [
 ];
 
 const EXPENSES = [
-  { id: 'e2e-cc-exp-booked', costCenterId: 'e2e-cc-fenicottero', date: new Date(CURRENT_YEAR, 0, 15), amount: -800 },
+  { id: 'e2e-cc-exp-booked', costCenterId: 'e2e-cc-fenicottero', date: new Date(CURRENT_YEAR, 0, 1, 12), amount: -800 },
   { id: 'e2e-cc-exp-instalment', costCenterId: 'e2e-cc-fenicottero', date: new Date(CURRENT_YEAR, 11, 31), amount: -300, isInstallment: true },
   ...Array.from({ length: 24 }, (_, i) => ({
     id: `e2e-cc-exp-old-${String(i + 1).padStart(2, '0')}`,

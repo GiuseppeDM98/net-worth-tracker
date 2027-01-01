@@ -13,6 +13,7 @@
  */
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea, ResponsiveContainer } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import { formatPercentage } from '@/lib/services/chartService';
 import { formatTickNumber } from '@/lib/utils/chartTicks';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -72,11 +73,9 @@ export function SavingsRateLineChart({
             return point && point.rate === null ? `${label} · ${gapLabel(point)}` : label;
           }}
           contentStyle={{
-            backgroundColor: 'var(--card)',
-            border: '1px solid var(--border)',
+            ...CHART_TIP_DRESS,
             color: 'var(--card-foreground)',
             fontSize: 12,
-            borderRadius: 'var(--costume-control-frame-radius, 8px)',
           }}
           labelStyle={{ fontWeight: 600, color: 'var(--card-foreground)' }}
         />

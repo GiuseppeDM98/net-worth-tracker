@@ -22,7 +22,7 @@
   its token's claim `demo` since 2026-12-07).
 - **The shell has the three places and none is drawn on.** `<main id="page-main">` is the page's scroller, with
   16px of padding and 20px from `desktop:` (`app/dashboard/layout.tsx:90-97`); every page tile is a
-  `section[data-tile]` (`components/ui/tile.tsx:193`, `:282`), and a closed row of a phone's composition is the
+  `section[data-tile]` (`components/ui/tile.tsx:200`, `:289`), and a closed row of a phone's composition is the
   same element with Radix's `data-state="closed"` (`Collapsible asChild`, `:192`); the sidebar's navigation is a
   flex column that ends where its last group ends (`components/layout/Sidebar.tsx:158-194`).
 - **Every measure the repo takes runs on an emulator build** (`NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`:
@@ -607,7 +607,7 @@ with `const { colorTheme, setColorTheme, season, seasonEnabled, setSeasonEnabled
 with an `updateMask` (the pattern of `e2e/themeEgeo.ts:16-33`), adds a `page.addInitScript` that writes `'on'`
 under `seasonal-layer` ONLY when the key is absent — so the `<head>` script reserves the string on the first
 paint of an emulator build, and a switch turned off in Aspetto survives X1's reload —, calls
-`page.clock.setFixedTime(instant)` (the call `e2e/mobile-composition.hof.mobile.spec.ts:50` already uses) and
+`page.clock.setFixedTime(instant)` (the call `e2e/fixtureClock.ts` already uses) and
 returns a function that puts the document back; a spec calls it in `try`/`finally`. The instant of the specs is `2026-12-15T12:00:00+01:00`.
 
 ## 5. Constraints and traps
