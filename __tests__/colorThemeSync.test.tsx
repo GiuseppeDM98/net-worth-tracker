@@ -3,10 +3,10 @@
  * lands later, since 2026-12 after the Firestore chunk too, so a reader can pick a theme in between.
  *
  * Mutations that turn it red: the `pickedDuringSync` guard removed from the sync (first case); the uid's
- * (last case).
+ * (third case); the demo's (last case, seen red on 2026-12-31).
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const account = vi.hoisted(() => ({
   read: Promise.withResolvers<Record<string, unknown>>(),
@@ -22,6 +22,7 @@ vi.mock('@/lib/services/userPreferencesService', () => ({
 }));
 
 import { ColorThemeProvider, useColorTheme } from '@/contexts/ColorThemeContext';
+import { COLOR_THEME_STORAGE_KEY } from '@/lib/constants/colorTheme';
 
 function PickEgeo() {
   const { colorTheme, setColorTheme } = useColorTheme();
@@ -35,6 +36,8 @@ beforeEach(() => {
   account.write.mockClear();
   account.uid = 'user-1';
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('the theme synced from the account', () => {
   it('should keep the theme picked while the account’s was still on its way', async () => {
@@ -67,5 +70,16 @@ describe('the theme synced from the account', () => {
     await act(async () => firstRead.resolve({ colorTheme: 'cyberpunk' }));
 
     expect(screen.getByRole('button').textContent).toBe('default');
+  });
+
+  it('should keep the visitor’s theme over the demo account’s after a reload', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_USER_ID', 'demo');
+    account.uid = 'demo';
+    localStorage.setItem(COLOR_THEME_STORAGE_KEY, 'egeo');
+    render(<ColorThemeProvider><PickEgeo /></ColorThemeProvider>);
+    await act(async () => account.read.resolve({ colorTheme: 'default' }));
+
+    expect(screen.getByRole('button').textContent).toBe('egeo');
+    expect(account.write).not.toHaveBeenCalled();
   });
 });

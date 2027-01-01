@@ -16,7 +16,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `[data-theme="name"]` for light, `.dark[data-theme="name"]` for dark; `ColorThemeContext` lives inside `AuthProvider`.
   **The theme is an external store** (2026-09-06): `useSyncExternalStore` over localStorage with `'default'` as the
   server snapshot; the `data-theme` attribute is a pure effect on the value, `writeStoredTheme` applies it before the
-  re-render, and the Firestore sync depends on `uid` alone (rewriting an equal value is a no-op in every sink). **The sync and
+  re-render, and the Firestore sync depends on `uid` alone, and the demo's is not made (account-condiviso-demo.md) (rewriting an equal value is a no-op in every sink). **The sync and
   the save load `userPreferencesService` on demand** (2026-12-25, `loadUserPreferences`: Firestore stays off the root
   layout), and the sync gives way to a pick made while it was on its way and to a change of user
   (`pickedDuringSync`, `__tests__/colorThemeSync.test.tsx`); each synced field needs that guard.

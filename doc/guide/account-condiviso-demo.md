@@ -25,7 +25,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
     their reason (`DEMO_OPEN`). `/api/portfolio/snapshot` guards the branch of a visitor's token only: the cron still
     prices and snapshots the demo.
   - **What the client does about it**: `ColorThemeContext.setColorTheme` writes no `userPreferences` for the demo (the
-    theme stays in the visitor's browser), `performanceService` skips its cache write, the ledger-migration trigger of
+    theme stays in the visitor's browser, and since 2026-12-31 the account's theme is not read over it: the demo opens in whatever theme that browser last wore), `performanceService` skips its cache write, the ledger-migration trigger of
     Patrimonio is gated — a refused write would be an error in every visitor's console.
   - Held by `__tests__/firestoreRulesDemo.test.ts` (the rules' source), `__tests__/demoGuard.test.ts`,
     `e2e/demo.rules.spec.ts` (the emulators: an account of its own takes the claim through the Auth emulator, then is
