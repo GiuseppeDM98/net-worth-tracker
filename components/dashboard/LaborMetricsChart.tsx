@@ -17,6 +17,7 @@
  */
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import type { prepareMonthlyLaborMetricsData } from '@/lib/services/chartService';
 import { formatCurrency } from '@/lib/services/chartService';
 import { formatCurrencyTick } from '@/lib/utils/chartTicks';
@@ -32,7 +33,7 @@ interface LaborMetricsChartProps {
   isMobile: boolean;
 }
 
-const TOOLTIP_CONTENT_STYLE = { backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--costume-control-frame-radius, 8px)', color: 'var(--card-foreground)', fontSize: 12 } as const;
+const TOOLTIP_CONTENT_STYLE = { ...CHART_TIP_DRESS, color: 'var(--card-foreground)', fontSize: 12 } as const;
 const TOOLTIP_LABEL_STYLE = { color: 'var(--card-foreground)', fontWeight: 600 } as const;
 const TOOLTIP_ITEM_STYLE = { color: 'var(--card-foreground)' } as const;
 const LABOR_INCOME_COLOR = 'var(--foreground)';

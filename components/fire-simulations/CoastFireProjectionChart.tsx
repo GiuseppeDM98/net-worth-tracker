@@ -44,6 +44,7 @@ import {
   XAxis,
   YAxis,
 } from '@/components/ui/charts/recharts';
+import { CHART_TIP_CARD_DRESS } from '@/components/ui/charts/chartTip';
 
 interface CoastFireProjectionChartProps {
   projectionData: CoastFIREProjectionPoint[];
@@ -99,7 +100,7 @@ function CoastTooltip({
   ];
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
+    <div className="rounded-lg p-3 text-sm" style={CHART_TIP_CARD_DRESS}>
       <p className="font-semibold text-foreground">
         Anno {label} · Età {row.age}
       </p>

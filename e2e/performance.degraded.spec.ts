@@ -24,6 +24,8 @@ import { expectColumnsEndTogether, expectLastFooterOnEdge, forceColumnTaller } f
 import { persistedQueryKeys, readPersistedRecord, readRecording, recordLoad } from './freshnessProbe';
 import { FIRESTORE_DOCUMENTS, pointAdminAtEmulator, runSeedSync } from './emulator';
 import { afterIdle } from './atRest';
+import { runClockFromFixture, stopClockAtFixture, stopClockInNextJanuary } from './fixtureClock';
+import { agePersistedRecord } from './persistedCache';
 
 const UID = 'test-user-degraded';
 const FIRESTORE = FIRESTORE_DOCUMENTS;
@@ -104,6 +106,10 @@ function marketRow(page: Page) {
 
 test.beforeAll(() => {
   seedPerformanceScenario();
+});
+
+test.beforeEach(async ({ page }) => {
+  await stopClockAtFixture(page);
 });
 
 test.afterAll(async () => {
@@ -267,6 +273,7 @@ test('the dividend yields of every period leave in ONE call, and nothing else is
 });
 
 test('a reload paints the last known figures — no page skeleton, the header says it is rereading, then falls silent', async ({ page }) => {
+  await runClockFromFixture(page);
   await setPensionToggle(false);
   await recordLoad(page);
 
@@ -296,7 +303,12 @@ test('a reload paints the last known figures — no page skeleton, the header sa
     )
     .toEqual(['data', 'yields']);
 
-  await page.reload({ waitUntil: 'load' });
+  // Two minutes older, from a document that runs no app code: under a set clock `performance.timeOrigin` stays its first
+  // instant on every load, so the record alone must fall before it — and inside `staleTime`, where only the restore's own
+  // invalidation rereads (`QueryClientProvider`).
+  await page.goto('/sw.js', { waitUntil: 'load' });
+  await agePersistedRecord(page, 120_000);
+  await page.goto('/dashboard/performance', { waitUntil: 'load' });
   await expect(baseCaption(page)).toBeVisible({ timeout: 30_000 });
 
   const reload = await readRecording(page);
@@ -306,6 +318,17 @@ test('a reload paints the last known figures — no page skeleton, the header sa
   await expect(region.locator('h2')).toHaveText(headline);
   await expect(region.locator('p').first()).toHaveText(paragraph);
   await expect(page.locator('[data-freshness]')).toHaveText(['', '']);
+});
+
+test('in January the running year holds too few snapshots, and the page says so in Italian', async ({ page }) => {
+  await stopClockInNextJanuary(page);
+  await page.goto('/dashboard/performance');
+  const verdict = page.getByRole('region', { name: 'Verdetto sui rendimenti' });
+  await expect(verdict).toContainText('Servono almeno due snapshot mensili per misurare un rendimento.', { timeout: 30_000 });
+  await expect(verdict).toContainText('In questo periodo ci sono meno di due snapshot. Ogni snapshot è');
+  // The page keeps January's answer in `performance-cache`, and the next test, back in September, would read it.
+  await page.close();
+  seedPerformanceScenario();
 });
 
 // ─── «Analizza con AI» when the model declines (2026-10-12) ──────────────────

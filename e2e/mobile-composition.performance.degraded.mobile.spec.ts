@@ -41,6 +41,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { runSeedSync } from './emulator';
 import { atRest } from './atRest';
+import { FIXTURE_NOW, stopClockAtFixture } from './fixtureClock';
 
 /** The house floor for a touch target (PRODUCT.md → Accessibility & Inclusion). */
 const TOUCH_FLOOR = 44;
@@ -56,9 +57,9 @@ function seedPerformanceScenario(): void {
   runSeedSync('scripts/seedPensionE2E.mts', ['performance'], 'Seed dello scenario «performance» fallito');
 }
 
-/** Every month of last year and this one — the fixture's window is inside, whatever the day. */
+/** Every month of the fixture's year and of the one before it. */
 function monthsAround(): Array<{ year: number; month: number }> {
-  const year = new Date().getFullYear();
+  const year = FIXTURE_NOW.getFullYear();
   return [year - 1, year].flatMap((y) => Array.from({ length: 12 }, (_, i) => ({ year: y, month: i + 1 })));
 }
 
@@ -105,6 +106,7 @@ test.beforeAll(() => {
 });
 
 test.beforeEach(async ({ page }) => {
+  await stopClockAtFixture(page);
   await countAiCalls(page);
 });
 

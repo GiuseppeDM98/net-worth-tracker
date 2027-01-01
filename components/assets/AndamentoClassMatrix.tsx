@@ -71,7 +71,7 @@ export function classEndText(row: ClassRow, measure: ClassMeasure): string {
 export function ClassCellBlock({ cell, measure, strip }: { cell: ClassCell; measure: ClassMeasure; strip?: CellStrip }) {
   const body = <ClassCellBody cell={cell} measure={measure} />;
   // The days sit beside the block, never inside the tooltip's trigger (owner, 2026-11-30).
-  return strip && strip.steps.length > 0 ? (
+  return strip ? (
     <>
       {body}
       <DayStrip strip={strip} />

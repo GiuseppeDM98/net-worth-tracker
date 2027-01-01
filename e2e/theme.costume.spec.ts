@@ -21,6 +21,11 @@
  * A costume's drawings on demand, and the contract's shape, initial and eyebrow (2026-12-31). Seen red that day with
  * `EmblemBox` removed (the label moved), with Egeo's module imported statically (the default theme carried it) and with
  * the initial's rule dropped.
+ *
+ * The charts' dress (2027-01-01, doc/guide/grafici.md § Il vestito): a costume's tokens reach recharts' own marks and the
+ * tooltip, nothing of it reaches the default theme, and a ring's ornament stays between its arcs and its figure. Seen red
+ * that day with the gate stripped from the grid's rule (the default theme took the probe's grid), with the curves' rule
+ * dropped, with the ring's attribute never written and with the mask's outer stop at 100 % (the ornament in the gaps between the arcs).
  */
 import { expect, test } from '@playwright/test';
 import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
@@ -45,6 +50,7 @@ import {
 } from './themeCostume';
 import { openReport, plant, rememberHeld, restoreHeld } from './consulenteReport';
 import { afterIdle, atRest } from './atRest';
+import { BASE_EXPENSE_STATS, openOverview, patchOverview } from './overviewFixture';
 import { EGEO_COSTUME_SIGNATURE, holdChunks, probeChunks } from './chunkProbe';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -406,6 +412,154 @@ test.describe('the contract paints what a costume declares', () => {
     await atRest(page);
     expect(await styleOf(page, MODAL, ['border-radius', 'border-top-width', 'border-top-color'])).toEqual({ 'border-radius': '18px 6px', 'border-top-width': '1px', 'border-top-color': 'rgb(1, 2, 3)' });
     expect(await styleOf(page, `${MODAL} [data-slot="dialog-title"]`, ['font-style', 'text-shadow'])).toEqual({ 'font-style': 'italic', 'text-shadow': 'rgb(4, 5, 6) 0px 0px 8px' });
+  });
+});
+
+test.describe('the charts wear what a costume declares', () => {
+  // `!important`, because a theme's own scope block declares the same properties with a higher specificity.
+  const DECLARED = `[data-costume-scope] {
+    --costume-chart-grid: rgb(255, 0, 0) !important; --costume-chart-grid-dash: 1 5 !important; --costume-chart-line-cap: round !important;
+    --costume-tip-background: rgb(1, 2, 3) !important; --costume-tip-border: 2px solid rgb(4, 5, 6) !important; --costume-tip-shadow: none !important;
+  }`;
+  const GRID = '#page-main .recharts-cartesian-grid line';
+  const CURVE = '#page-main .recharts-area-curve';
+  const TIP = '#page-main .recharts-tooltip-wrapper > *';
+  const gridOf = (page: import('@playwright/test').Page) => styleOf(page, GRID, ['stroke', 'stroke-dasharray', 'stroke-width', 'stroke-opacity']);
+
+  async function openStorico(page: import('@playwright/test').Page, theme: 'default' | 'egeo') {
+    await setAccountColorTheme(theme);
+    await startWith(page, theme, 'light');
+    await page.goto('/dashboard/history');
+    await settle(page);
+    const plot = page.locator('#page-main .recharts-wrapper').first();
+    await expect(page.locator(CURVE).first()).toBeVisible({ timeout: 30_000 });
+    await plot.scrollIntoViewIfNeeded();
+    await plot.hover();
+    await expect(page.locator(TIP).first()).toBeVisible();
+    await atRest(page);
+  }
+  const read = async (page: import('@playwright/test').Page) => ({
+    grid: await gridOf(page),
+    cap: await computedOf(page, CURVE, 'stroke-linecap'),
+    tip: await styleOf(page, TIP, ['background-color', 'border-top-width', 'border-top-color', 'border-top-left-radius', 'box-shadow']),
+  });
+
+  test('egeo: the grid, the curve’s caps and the tooltip on Storico', async ({ page }) => {
+    await openStorico(page, 'egeo');
+    const border = await tokenColorIn(page, '#page-main', '--border');
+    const before = await read(page);
+    expect(before.grid).toEqual({ stroke: border, 'stroke-dasharray': '3px, 3px', 'stroke-width': '1px', 'stroke-opacity': '1' });
+    expect(before.cap).toBe('butt');
+
+    await page.addStyleTag({ content: DECLARED });
+    const after = await read(page);
+    expect(after.grid).toEqual({ stroke: 'rgb(255, 0, 0)', 'stroke-dasharray': '1px, 5px', 'stroke-width': '1px', 'stroke-opacity': '1' });
+    expect(after.cap).toBe('round');
+    // The corner is the frame's property, which the probe leaves alone.
+    expect(after.tip).toEqual({ 'background-color': 'rgb(1, 2, 3)', 'border-top-width': '2px', 'border-top-color': 'rgb(4, 5, 6)', 'border-top-left-radius': '4px', 'box-shadow': 'none' });
+  });
+
+  test('default: the same declarations change no grid and no curve, and a tooltip keeps the card', async ({ page }) => {
+    await openStorico(page, 'default');
+    const before = await read(page);
+    expect(before.tip).toEqual({
+      'background-color': await tokenColorIn(page, '#page-main', '--card'),
+      'border-top-width': '1px',
+      'border-top-color': await tokenColorIn(page, '#page-main', '--border'),
+      'border-top-left-radius': '8px',
+      'box-shadow': 'rgba(0, 0, 0, 0.15) 0px 4px 12px 0px',
+    });
+    await page.addStyleTag({ content: DECLARED });
+    const after = await read(page);
+    expect({ grid: after.grid, cap: after.cap }).toEqual({ grid: before.grid, cap: before.cap });
+  });
+
+  test('default: the hover tip of the hand-written curve keeps its corner and its shadow', async ({ page }) => {
+    await setAccountColorTheme('default');
+    await startWith(page, 'default', 'light');
+    await page.goto('/dashboard');
+    await settle(page);
+    // Forced: the hit area is a box laid over the plot.
+    await page.locator('#page-main').getByRole('region', { name: 'Patrimonio', exact: true }).locator('svg[preserveAspectRatio="none"]').hover({ force: true });
+    const tip = '#page-main [role="status"].pointer-events-none';
+    await expect(page.locator(tip)).toBeVisible();
+    expect(await styleOf(page, tip, ['background-color', 'border-top-width', 'border-top-color', 'border-top-left-radius', 'box-shadow'])).toEqual({
+      'background-color': await tokenColorIn(page, '#page-main', '--popover'),
+      'border-top-width': '1px',
+      'border-top-color': await tokenColorIn(page, '#page-main', '--border'),
+      'border-top-left-radius': '8px',
+      'box-shadow': 'rgba(0, 0, 0, 0.1) 0px 4px 6px -1px, rgba(0, 0, 0, 0.1) 0px 2px 4px -2px',
+    });
+  });
+
+  test('egeo: FIRE’s three grids, two grey and one at half opacity until then, take the theme’s border whole', async ({ page }) => {
+    await setAccountColorTheme('egeo');
+    await startWith(page, 'egeo', 'light');
+    await page.goto('/dashboard/fire-simulations');
+    await settle(page);
+    const border = await tokenColorIn(page, '#page-main', '--border');
+    for (const tab of [null, 'Coast FIRE', 'What If']) {
+      if (tab) await page.getByRole('tab', { name: tab, exact: true }).filter({ visible: true }).click();
+      const grid = page.getByRole('tabpanel').filter({ visible: true }).locator('.recharts-cartesian-grid line').first();
+      await expect(grid, `${tab ?? 'Calcolatore'}’s grid`).toBeAttached({ timeout: 30_000 });
+      expect(await grid.evaluate((line) => [getComputedStyle(line).stroke, getComputedStyle(line).strokeOpacity]), tab ?? 'Calcolatore').toEqual([border, '1']);
+    }
+  });
+
+  test('egeo: a ring’s ornament sits between its figure and its arcs, and never under a figure that reaches it', async ({ page }) => {
+    await setAccountColorTheme('egeo');
+    await startWith(page, 'egeo', 'light');
+    // «4000 €», six characters, leaves the band free; the Composizione's «1 Mln €» reaches it. Seen red with the band at 60 %.
+    await patchOverview(page, {
+      charts: {
+        assetClassData: [
+          { assetClass: 'equity', name: 'Azioni', value: 700_000, percentage: 70, color: 'var(--chart-1)' },
+          { assetClass: 'bonds', name: 'Obbligazioni', value: 300_000, percentage: 30, color: 'var(--chart-2)' },
+        ],
+      },
+      metrics: { totalValue: 1_000_000 },
+      expenseStats: {
+        ...BASE_EXPENSE_STATS,
+        currentMonth: { ...BASE_EXPENSE_STATS.currentMonth, income: 4_000 },
+        topIncomeCategories: [
+          { category: 'Ornitorinco', categoryKey: 'ornitorinco', expenseType: 'income', amount: 2_500, percentage: 62.5 },
+          { category: 'Fenicottero', categoryKey: 'fenicottero', expenseType: 'income', amount: 1_500, percentage: 37.5 },
+        ],
+      },
+    });
+    await openOverview(page);
+    await page.addStyleTag({ content: '[data-costume-scope] { --costume-ring-image: linear-gradient(rgb(255, 0, 0), rgb(255, 0, 0)) !important; }' });
+
+    /**
+     * The colour at a share of the radius, straight above the centre: two pixels right of it the first arc, one left the
+     * gap the last arc leaves. The gap is the one that tells: the arcs' svg is rotated, so it is painted over the ornament.
+     */
+    const readRing = async (ring: import('@playwright/test').Locator) => {
+      await ring.scrollIntoViewIfNeeded();
+      await atRest(page);
+      const shot = (await ring.screenshot()).toString('base64');
+      return page.evaluate(async (shot) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d')!;
+        context.drawImage(bitmap, 0, 0);
+        const radius = bitmap.height / 2;
+        const isRed = (share: number, dx = 2) => {
+          const [r, g, b] = context.getImageData(Math.round(bitmap.width / 2) + dx, Math.round(radius - radius * share), 1, 1).data;
+          return r > 240 && g < 15 && b < 15;
+        };
+        return { centre: isRed(0), figure: isRed(0.5), band: isRed(0.7), arc: isRed(0.86), gap: isRed(0.86, -1) };
+      }, shot);
+    };
+
+    const free = page.locator('#page-main .costume-ring').filter({ has: page.getByRole('img', { name: /^Entrate per categoria/ }) });
+    await expect(free).toHaveCount(1);
+    await expect(free).not.toHaveAttribute('data-ring-ornament');
+    expect(await readRing(free)).toEqual({ centre: false, figure: false, band: true, arc: false, gap: false });
+
+    const reached = page.locator('#page-main .costume-ring[data-ring-ornament="off"]').first();
+    await expect(reached).toBeAttached();
+    expect(await readRing(reached)).toEqual({ centre: false, figure: false, band: false, arc: false, gap: false });
   });
 });
 

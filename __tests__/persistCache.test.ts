@@ -66,6 +66,8 @@ describe('isPersistableQuery', () => {
     // A window of the expenses and the collection's bounds: persisted with their prefix, never for the demo.
     expect(isPersistableQuery(queryKeys.expenses.range(OWNER, '2025-08-31T22:00:00.000Z', '2026-09-30T21:59:59.999Z'), DEMO)).toBe(true);
     expect(isPersistableQuery(queryKeys.expenses.bounds(OWNER), DEMO)).toBe(true);
+    // The daily archive's first month (2027-01-01).
+    expect(isPersistableQuery(queryKeys.dailySnapshots.first(OWNER), DEMO)).toBe(true);
     expect(isPersistableQuery(queryKeys.expenses.range(DEMO, '2025-08-31T22:00:00.000Z', '2026-09-30T21:59:59.999Z'), DEMO)).toBe(false);
   });
 
@@ -125,6 +127,7 @@ describe('every key builder under a persisted prefix', () => {
     'assets.all',
     'costCenters.all',
     'dailySnapshots.all',
+    'dailySnapshots.first',
     'dailySnapshots.month',
     'dashboard.overview',
     'dividendReceipts.all',

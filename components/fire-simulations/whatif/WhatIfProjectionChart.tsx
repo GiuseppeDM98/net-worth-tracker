@@ -14,8 +14,9 @@
  */
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_CARD_DRESS } from '@/components/ui/charts/chartTip';
 import type { WhatIfComparisonPoint } from '@/lib/utils/whatIfSummary';
-import { formatCurrency } from '@/lib/services/chartService';
+import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -43,7 +44,12 @@ interface ComparisonTooltipProps {
   pensionUnlockCalendarYear: number | null;
 }
 
-/** Module-level custom tooltip: both capitals and both targets of the hovered year. */
+/**
+ * Module-level custom tooltip: both capitals and both targets of the hovered year, in whole euros as the Calcolatore's — a
+ * projection has no cents. Below `desktop:` the target takes a line of its own: beside the capital the card was wider than the
+ * room right of the axis, and the row that holds it cut the last figures (2027-01-01). The width is bounded at 1440 too: the unlock's sentence
+ * stretched the card over the tile beside it.
+ */
 function ComparisonTooltip({ active, payload, label, afterColor, pensionUnlockCalendarYear }: ComparisonTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const row = payload[0]?.payload;
@@ -55,18 +61,18 @@ function ComparisonTooltip({ active, payload, label, afterColor, pensionUnlockCa
   ];
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
+    <div className="rounded-lg p-3 text-sm max-w-[360px] max-desktop:max-w-[230px]" style={CHART_TIP_CARD_DRESS}>
       <p className="font-semibold text-foreground">Anno {label}</p>
       {pensionUnlockCalendarYear !== null && row.calendarYear === pensionUnlockCalendarYear && (
         <p className="mt-1 text-xs text-muted-foreground">Sblocco del fondo pensione: il capitale bloccato rientra quest&apos;anno (il gradino nelle serie).</p>
       )}
       <div className="mt-2 space-y-1.5">
         {rows.map((entry) => (
-          <div key={entry.name} className="flex items-baseline gap-2 text-xs">
+          <div key={entry.name} className="flex items-baseline gap-x-2 text-xs max-desktop:flex-wrap">
             <span className="h-2 w-2 shrink-0 self-center rounded-[2px]" style={{ background: entry.color }} />
             <span className="text-muted-foreground">{entry.name}</span>
-            <span className="ml-auto font-mono font-medium tabular-nums text-foreground">{entry.value === null ? '—' : formatCurrency(entry.value)}</span>
-            {entry.target !== null && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">target {formatCurrency(entry.target)}</span>}
+            <span className="ml-auto font-mono font-medium tabular-nums text-foreground">{entry.value === null ? '—' : cachedFormatCurrencyEUR(entry.value, true)}</span>
+            {entry.target !== null && <span className="font-mono text-[11px] tabular-nums text-muted-foreground max-desktop:basis-full max-desktop:text-right">target {cachedFormatCurrencyEUR(entry.target, true)}</span>}
           </div>
         ))}
       </div>

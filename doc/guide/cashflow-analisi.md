@@ -3,7 +3,7 @@
 > **When to open this guide** — you are editing `components/cashflow/AnalisiTab.tsx`, `components/cashflow/analisi/*`,
 > or `lib/utils/{analisiSummary,analisiNarrative}.ts` (the four-mode axis, the composition tiles, the entity Scheda,
 > the Sankey). In `AGENTS.md` only the short stub remains; the full rule is here. Modules and files: § *Files* below. The block names Playwright — specs `e2e/analisi.spec.ts`,
-> `e2e/analisi.mobile.spec.ts` (auth setup `e2e/auth.analisi.setup.ts`) and `e2e/classifica.tablet.spec.ts` (base account, the two rings at 768 and 1024), seed `scripts/seedAnalisiE2E.mts` via
+> `e2e/analisi.mobile.spec.ts` (auth setup `e2e/auth.analisi.setup.ts`) and `e2e/classifica.tablet.spec.ts` (base account, the two rings at 768 and 1024) and `e2e/theme.costume.analisi.spec.ts` (the Sankey under a theme), seed `scripts/seedAnalisiE2E.mts` via
 > `npm run e2e:seed:analisi` with the emulators up.
 
 ## Files
@@ -18,7 +18,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **The tiles** (2026-11-12, «Classifica»): `components/cashflow/analisi/tiles/{ClassificaTile,SpeseMaggioriTile,CambiatoTile,EntrateTile,PeriodoTile,SchedaTile}.tsx` — the spending ring by type and the ranking (`buildSubCategoryRanking` for the «Sottocategorie» view), the largest rows (`TOP_EXPENSES_SHOWN` / `TOP_EXPENSES_MORE`, `limitTopExpenses`, the note as label; `RankedRows layout="stacked"` since 2026-11-15: the label beside the figures, the caption — category of a noted row · subcategory · day — beside the bar), the movers on a zero-centred track (`summarizeCategoryChanges`), the income ring (`buildRingShares`), the Periodo's three rows; RTL tests `__tests__/{classificaTile,speseMaggioriTile,cambiatoTile,entrateTile}.test.tsx`
 - **The two tiles of the first row fill each other's void** (owner, 2026-11-23; 1440 only, where they share a grid row): at rest «Dove vanno i soldi» draws eight categories and «Spese maggiori» ten rows, and the shorter one is handed the rows that fit between its last row and its footer — more categories beside the ten expenses or beside the twenty of «Mostra altre», more expenses (up to the twenty it has) beside «Mostra tutte». `useBalancedRows(enabled, resetKey)` (`lib/hooks/useBalancedRows.ts`) measures the two cells in a `ResizeObserver` callback through the marks each tile carries — `data-fill-body` (+ `data-fill-extra`, `data-fill-room`), `data-fill-list`, `data-fill-foot` — and `balanceRows` (`lib/utils/rowFill.ts`) is the arithmetic: a tile's slack is its void as drawn plus the rows already added, so the answer is the same before and after the fill and nothing has to be measured at rest; only the tile shorter at rest gets rows, a tile the reader unfolded has `room` 0. One category alone behind «Altre N» takes that row; the toggle goes when nothing is left hidden; the aside and the reading of «Spese maggiori» count the rows shown («14 di 412», «Le quattordici più grandi», a word up to twenty). The residual void is under one row. Tests: `__tests__/{rowFill.test.ts,useBalancedRows.test.tsx}` and the two tiles'; no E2E — no fixture account has more than eight categories and ten expenses, the measure was read in the browser on the tour (1440 and 1920)
 - **Flusso**: `components/cashflow/analisi/tiles/FlussoTile.tsx` (the view, the drill), loaded on demand as the first tile of «Dettaglio» (`components/cashflow/analisi/DettaglioDisclosure.tsx`, a `lazyComponent` in its `DETTAGLIO_LAZY_CHARTS`, preloaded at idle; since 2026-11-12); the drawing is chosen by `DettaglioDisclosure` on the Flusso's CELL width, `FLUSSO_SANKEY_MIN_CELL` = 608 through `lib/hooks/useElementWidth.ts`; in a cell from 608px the Sankey `components/cashflow/CashflowSankeyChart.tsx` on the pure builders of `lib/utils/cashflowSankey.ts` (the roles' at its end), the role colours from `lib/constants/spendingRoleColors.ts` through `lib/hooks/useCssColorTokens.ts` + pure `lib/utils/cssColorToHex.ts`; in a narrower cell (a phone) `components/cashflow/analisi/FlowShareMobile.tsx` on the shared `components/ui/composition-bar.tsx`, with its TWO callers `SpendingTypesMobileFlow.tsx` (the type view, numbers from `buildTypeFlowBreakdown` in `analisiSummary.ts`) and `SpendingRolesMobileFlow.tsx` (the roles view, numbers from `summarizeSpendingRoleShares` in `spendingRoles.ts`); the words in `analisiNarrative.ts` — `describeFlow`, `describeSpendingRolesFlow`, and for the phone `describeTypeFlowBar`, `describeSpendingRolesBar`, `describeFlowSurplus`, `describeFlowAbsence`; tests `__tests__/{cashflowSankey,spendingRoles,analisiSummary,analisiNarrative,cssColorToHex,compositionBar}.test.ts`; browser: the Flusso tests and the «50/30/20» blocks of `e2e/analisi{,.mobile}.spec.ts`, the deficit block of the mobile one
-- **Suites to run after a change here — Analisi** (moved from `AGENTS.md` § Commands on 2026-09-30): `analisiFigures`, `analisiFirstScreen`, `analisiSummaryService`, `analisiPage`, `analisiSummary`, `analisiNarrative` (with `describeAnalisiClosedAnswers`, the landscape index), `tabletComposition` (+ `cashflowNarrative` for the shared readings, `patrimonioNarrative` for the articles), `expenseGrouping`, `cashflowSankey`, `cashflowComposition`, `comparisonDeltas`, `expenseEntityStats`, `entitySearch`; the tiles' RTL suites `classificaTile`, `speseMaggioriTile`, `cambiatoTile`, `entrateTile` and the Scheda's glide `smoothScroll` (2026-11-15)
+- **Suites to run after a change here — Analisi** (moved from `AGENTS.md` § Commands on 2026-09-30): `analisiFigures`, `analisiFirstScreen`, `analisiSummaryService`, `analisiPage`, `analisiSummary`, `analisiNarrative` (with `describeAnalisiClosedAnswers`, the landscape index), `tabletComposition` (+ `cashflowNarrative` for the shared readings, `patrimonioNarrative` for the articles), `expenseGrouping`, `cashflowSankey`, `chartTip` (the Sankey's two tooltips), `cashflowComposition`, `comparisonDeltas`, `expenseEntityStats`, `entitySearch`; the tiles' RTL suites `classificaTile`, `speseMaggioriTile`, `cambiatoTile`, `entrateTile`, `flussoTile` (the flow in the active theme) and the Scheda's glide `smoothScroll` (2026-11-15)
 
 ## Analisi — a verdict over tiles (`components/cashflow/AnalisiTab.tsx`, `components/cashflow/analisi/*`, `lib/utils/{analisiSummary,analisiNarrative}.ts`)
 - **The page reads the WHOLE expense collection, by the owner's decision** (2026-09-30, when Tracciamento, Divisione,
@@ -112,7 +112,8 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   (`countSankeyLayers` → `resolveSankeyHeight`: a 26px row per node, floor 500, cap 1100 — one variant, the Sankey is not drawn in a cell below 608px; a fixed
   500px packed a few dozen categories at 10px of spacing and their labels overlapped), the nodes are aligned `start` (a leaf category
   stays in the categories' column and the savings beside the types; `justify` pushed every leaf to the last column), the labels
-  are one neutral per mode (`LABEL_TEXT_COLORS`, declared in DESIGN.md's hex inventory) and the svg carries the tile's reading as
+  are one colour, the card's text, in the tile's own face (Nivo's default was `sans-serif`), over a 3px edge of the card's colour: most
+  of them lie on a flow, and without the edge the dark Retro Arcade read at 2,1:1 (2027-01-01; with it ≥ 5,6 in every theme), and the svg carries the tile's reading as
   its `ariaLabel`. The subcategory layer opens only the `MAX_SUBCATEGORY_CATEGORIES` (6) largest categories with a real breakdown,
   each into its `MAX_SUBCATEGORIES` (4) largest plus ONE «Altre N» node (a `category` descriptor: it opens the category's Scheda),
   and every other category stays a LEAF with its money — the 5-layer view used to DROP a category without subcategories entirely.
@@ -152,7 +153,11 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   needs). Never recompute the rows in the section.
 - **`CashflowSankeyChart` is a plot, `FlussoTile` is the navigation**: the tile owns the subcategory toggle
   (`aria-pressed`) and the single type drill, builds the `SankeyView` with the pure builders and passes it down;
-  node clicks come back as DESCRIPTORS (`view.index`), never parsed from the id. Colours stay hex (react-spring).
+  node clicks come back as DESCRIPTORS (`view.index`), never parsed from the id. Colours stay hex (react-spring), read from the
+  ACTIVE theme in every theme (owner, 2027-01-01; doc/guide/temi.md). A drill keeps what was pressed, never its colour: a theme or a mode
+  changed inside it repaints it (`flussoTile.test.tsx`, `theme.costume.analisi.spec.ts`). On a dark ground a flow is drawn `normal` at 40 %,
+  not multiplied: Nivo's `multiply` turned every one black (owner, 2027-01-01). Its two tooltips wear `CHART_TIP_HOVER_DRESS`; a node's
+  border stays derived from the node, and a flow takes no costume filter.
   **A drill is stored WITH its subject** (`{ isMobile, drill }`, AGENTS.md → React Query and Derived State): it is a
   place inside the Sankey, so in a cell below 608px it resolves to none — no effect resets it — and it comes back if the
   width does.
@@ -197,11 +202,10 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `describeSpendingRolesFlow`, whose shares come from `summarizeSpendingRoleShares` — the source the phone bar reads
   too — in `SPENDING_ROLE_FLOW_ORDER`, the order the Sankey and the bar draw, rounded so they add up to 100 as printed.
   Its nodes keep the builder's order (`nodeSort="input"`), or a role's categories interleave with another's by value.
-  Entrate and Budget keep the type view's colours — under a costume the theme's slots (`costumeSankeyPalette`); the
-  type view's memo then reads these colours only, never the roles' —; the roles are the five `--role-*` aliases (doc/guide/temi.md), mapped
+  Entrate and Budget keep the type view's colours, the theme's slots (`sankeyTypePalette`); the roles are the five `--role-*` aliases (doc/guide/temi.md), mapped
   once in `lib/constants/spendingRoleColors.ts` (`SPENDING_ROLE_TOKEN`, `spendingRoleColorVar`),
   resolved to hex by `useCssColorTokens` ONLY while the roles Sankey is on screen (its `enabled`), their categories
-  the derived shades as under a type; the type view's memo never depends on them.
+  the derived shades as under a type.
 - **Two owner wordings (2026-09-27).** (a) «Risparmi» keeps its name in the roles view although it is the rows
   classified as saving PLUS the surplus, while the type view's «Risparmi» is the surplus alone — so whenever saving rows
   exist the reading says what it is made of: «risparmi 30% (di cui 300 € accantonati e 450 € avanzati)», or «(tutti
@@ -235,7 +239,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `TypeShare.printedPercentage`, rounded ONCE in `summarizeFlow` with the drift on the largest type (no type is a
   remainder), so three equal types read 34 + 33 + 33 and never 99; `percentage` stays unrounded and nothing on screen
   prints it. Colours: the one type map
-  (`EXPENSE_TYPE_COLOR_VAR`, savings `CASHFLOW_SERIES_COLOR.income`), never the Sankey's hex. The subcategory toggle
+  (`EXPENSE_TYPE_COLOR_VAR`, savings `CASHFLOW_SERIES_COLOR.income`), the slots the Sankey takes too (since 2027-01-01). The subcategory toggle
   and the node count are hidden there. The rules of the roles themselves are in doc/guide/cashflow.md § 50/30/20 roles.
 - **`RankedRows` is a real `<ul>`, and a clickable row is a real `<button>` inside its `<li>`** — named
   «{label} · {caption}, {amount}, {share}%» (the caption is the day and the subcategory of a single expense) with
@@ -245,7 +249,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   run measured 30–95px of horizontal scroll on the Scheda and the disclosures before it did.
 - **Playwright**: `getByRole('region', { name: 'Periodo' })` also matches «Verdetto del periodo» — pass `exact: true`;
   the rows are located by role `button` (not `listitem`), and a Spese maggiori row is named after its category too
-  («Casa · 15 gen · Condominio, …»), so scope a `/^Casa, /` locator to its tile. The analisi projects seed their own account (every row in January).
+  («Casa · 1 gen · Condominio, …»), so scope a `/^Casa, /` locator to its tile. The analisi projects seed their own account (every row in January).
 - **The savings floor** (2026-11-12, `readSavings`): the Flusso's reading takes the period's `SavingsReading`
   (`describeFlow(flow, reading)`) and says a deficit in euros — «; le spese superano le entrate di 600 €» — never as a
   negative share; «Andamento risparmio» draws a month below the floor or without income as a gap
@@ -315,6 +319,11 @@ Composed for a small screen on 2026-10-14 (its spec, retired on 2026-10-15, is i
 - **The specs**: `e2e/mobile-composition.analisi.mobile.spec.ts` (`analisi-mobile`; a decoy row on the 28th of December carries the scope), the scope at 1440 in `e2e/analisi.spec.ts`; `analisi.mobile.spec.ts` and `bundle.lazy.mobile.spec.ts` open their rows (and «Dettaglio» for the Flusso) first; the rings' fit in the last `describe` of `analisi{,.mobile}.spec.ts` (one planted income row) and in `classifica.tablet.spec.ts` — `ringCenterMaxChars` forced to 12 leaves them green (the fixture's «780 €», «1420 €» fit whole): the falsification that turns them red at 390, 768, 1024 and 1440 is the centre's font drawn ×2,5 (2026-11-15); `__tests__/analisiSummary.test.ts` (`selectAnalisiStrip`, the cell's identity) and `__tests__/analisiNarrative.test.ts` (`describeAnalisiClosedAnswers`); `npm run mobile:budget` holds the surface `analisi` of `perf/mobile-budget.json`.
 
 ## Per-page blind spots
+- **A source of income has one colour in the Sankey and another in the «Entrate» ring** (2027-01-01, as in the costumes before): the ring takes
+  `RING_CATEGORY_COLORS`, which skip the types' slots, the Sankey the slots in order. And the amount in the flow's tooltip is in the text's
+  face, not Geist Mono: Nivo writes it.
+- **In the dark Default the smallest categories of «Spese Necessarie» are a deep blue on the card** (2027-01-01, about 1,5:1 from the fourth on):
+  the derived shade starts from a darker slot than the old hex, as the roles view always did; the label beside each is what reads.
 - **The summary covers the default period only** (2026-12-29): the other three modes, a month and a bookmarked Scheda open on the skeleton, as before. Reading the page's own rows by window was measured (−3,6 s against the summary's −12) and not chosen.
 - **When the rows are never answered the server's figures go with them** (2026-12-29): after about ten seconds the notice takes the page's place, summary included, as on Storico. «Riprova» leaves the focus on `body` there too, and a Scheda opened by a category pressed during the wait has no opener for «Chiudi» at 1440, like one opened from a link.
 - **A category of income that nets below zero is not in «Entrate»** (2026-12-02, a bond's rateo paid in a month with no

@@ -10,6 +10,7 @@
  */
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_CARD_DRESS, CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import type { HistoricalFIRERunwayPoint, HistoricalFIRERunwaySummary, MonthlyFIREData } from '@/lib/services/fireService';
 import type { Narrative } from '@/lib/utils/narrative';
 import { CASHFLOW_CHART_READING, EXPLAINER_READING } from '@/lib/utils/fireNarrative';
@@ -34,7 +35,7 @@ export interface FireDettaglioBodyProps {
   simulationCount: number;
 }
 
-const TOOLTIP_CONTENT_STYLE = { backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--costume-control-frame-radius, 8px)', color: 'var(--card-foreground)', fontSize: 12 } as const;
+const TOOLTIP_CONTENT_STYLE = { ...CHART_TIP_DRESS, color: 'var(--card-foreground)', fontSize: 12 } as const;
 const TOOLTIP_LABEL_STYLE = { color: 'var(--card-foreground)', fontWeight: 600 } as const;
 const TOOLTIP_ITEM_STYLE = { color: 'var(--card-foreground)' } as const;
 
@@ -74,7 +75,7 @@ function RunwayTooltip({ active, payload, label }: { active?: boolean; payload?:
     ['Progresso FIRE', point.fireProgressToFI !== null ? formatPercentage(point.fireProgressToFI) : '—'],
   ];
   return (
-    <div className="rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
+    <div className="rounded-lg p-3 text-sm" style={CHART_TIP_CARD_DRESS}>
       <p className="font-semibold text-foreground">{label}</p>
       <div className="mt-2 space-y-1 text-xs text-muted-foreground">
         {rows.map(([name, value]) => (

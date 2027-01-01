@@ -25,6 +25,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { FIRESTORE_DOCUMENTS } from './emulator';
+import { isoDaysAgoThisYear } from './fixtureClock';
 
 const DECOY_NOTE = 'cedola fenicottero';
 const FIRESTORE = FIRESTORE_DOCUMENTS;
@@ -63,12 +64,6 @@ async function removeDecoyRows(page: Page) {
   }
   await expect.poll(decoyDividendIds).toEqual([]);
 }
-
-const isoDaysAgo = (days: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
-};
 
 test.beforeEach(async ({ page }) => {
   await openDividendi(page);
@@ -142,8 +137,8 @@ test('the form refuses in the reading line, proposes the instrument’s rate, wr
   await expect(dialog.locator('#withholdingTax')).toHaveValue('0.8125');
   await expect(dialog.getByText('proposta al 12,5%')).toBeVisible();
 
-  await dialog.locator('#exDate').fill(isoDaysAgo(2));
-  await dialog.locator('#paymentDate').fill(isoDaysAgo(1));
+  await dialog.locator('#exDate').fill(isoDaysAgoThisYear(2));
+  await dialog.locator('#paymentDate').fill(isoDaysAgoThisYear(1));
   await dialog.locator('#notes').fill(DECOY_NOTE);
   const created = page.waitForResponse((r) => r.url().endsWith('/api/dividends') && r.request().method() === 'POST');
   await submit.click();

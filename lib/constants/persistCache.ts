@@ -99,7 +99,7 @@ export const PERSISTED_QUERY_PREFIXES: readonly (readonly string[])[] = [
   // from (restored inputs resolve to the same key, so the pair is consistent), and the yields.
   ['performance', 'data'],
   ['performance', 'yields'],
-  // The daily archive, a query per month (2026-11-23).
+  // The daily archive, a query per month (2026-11-23) and one for its first month (2027-01-01).
   ['daily-snapshots'],
   // The BTP's monthly yield (2026-12-07): an INPUT of Rendimenti's cache key, so the restored metrics
   // are found only if it is restored beside them — the one public series in the list.

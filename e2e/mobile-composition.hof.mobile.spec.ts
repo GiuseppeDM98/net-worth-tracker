@@ -40,17 +40,16 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
+import { stopClockAtFixture } from './fixtureClock';
 import { expectStripFits, PHONES } from './verdictStripFit';
 
 /** The house floor for a touch target (PRODUCT.md → Accessibility & Inclusion). */
 const TOUCH_FLOOR = 44;
 const STORAGE_KEY = 'mobile-sections:hall-of-fame';
 const ROW_IDS = ['hof-entrate', 'hof-risparmio', 'hof-anni', 'hof-note'] as const;
-/** The fixture's story is written for September 2026: freeze the page there. */
-const FIXTURE_NOW = new Date('2026-09-15T12:00:00+02:00');
 
 async function openPage(page: Page): Promise<void> {
-  await page.clock.setFixedTime(FIXTURE_NOW);
+  await stopClockAtFixture(page);
   await page.goto('/dashboard/hall-of-fame');
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: 45_000 });
   const empty = page.getByRole('heading', { level: 2, name: 'I record cominciano dal secondo snapshot' });

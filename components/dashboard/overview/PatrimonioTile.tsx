@@ -7,7 +7,7 @@ import { cachedFormatCurrencyEUR, formatSignedPercentIt } from '@/lib/utils/form
 import { signChipClass, signTextClass } from '@/lib/utils/metricColors';
 import { cn } from '@/lib/utils';
 import { OverviewAnimatedCurrency } from '@/components/dashboard/OverviewAnimatedCurrency';
-import { NetWorthSparkline } from '@/components/dashboard/NetWorthSparkline';
+import { NetWorthSparkline, type HeroCurveDrawing } from '@/components/dashboard/NetWorthSparkline';
 import { PeriodSelector, type SparklinePeriod } from '@/components/dashboard/PeriodSelector';
 import { LIFTED_FIGURE_CLASS } from '@/components/ui/tile';
 import { OverviewTile, TILE_SUB_EYEBROW_CLASS } from './OverviewTile';
@@ -97,6 +97,8 @@ interface PatrimonioTileProps {
    * here: the tile that owns the absence is Patrimonio's «Strumenti», and «Primi passi» carries the step.
    */
   nothingRecorded?: boolean;
+  /** Draws what the active costume lays on the curve. The Panoramica and Patrimonio pass it; the landing wears no costume. */
+  chartDress?: HeroCurveDrawing | null;
   className?: string;
 }
 
@@ -164,6 +166,7 @@ export function PatrimonioTile({
   id,
   liftedFigures = [],
   nothingRecorded = false,
+  chartDress = null,
   className,
 }: PatrimonioTileProps) {
   if (nothingRecorded) {
@@ -237,9 +240,10 @@ export function PatrimonioTile({
               ratio — an in-flow SVG with height:100% in an auto-height parent grows to
               width × (viewBox height / width), hundreds of pixels. preserveAspectRatio="none"
               makes the stretch safe. Below `desktop:` the curve yields to 120px — the curve
-              shortens, never the reading (The First-Screen Rule). */}
-          <div className="relative -mx-5 mt-3 flex-1 max-desktop:min-h-[120px] desktop:min-h-[180px] [&_svg]:absolute [&_svg]:inset-0 [&_svg]:h-full [&_svg]:w-full">
-            <NetWorthSparkline data={sparklineDisplay} filled={true} color="var(--chart-1)" height={180} interactive />
+              shortens, never the reading (The First-Screen Rule). The plot's svg alone is stretched
+              (the component's div, then its svg): a costume's mark has an svg of its own, deeper. */}
+          <div className="relative -mx-5 mt-3 flex-1 max-desktop:min-h-[120px] desktop:min-h-[180px] [&>div>svg]:absolute [&>div>svg]:inset-0 [&>div>svg]:h-full [&>div>svg]:w-full">
+            <NetWorthSparkline data={sparklineDisplay} filled={true} color="var(--chart-1)" height={180} interactive dress={chartDress} />
           </div>
           <div className="mt-1.5 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
             <span>{cachedFormatCurrencyEUR(sparklineDisplay[0].totalNetWorth, true)}</span>

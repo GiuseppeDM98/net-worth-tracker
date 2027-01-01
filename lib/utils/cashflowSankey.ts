@@ -53,7 +53,7 @@ import {
   type SpendingExpenseType,
   type SpendingRoleSource,
 } from '@/lib/utils/spendingRoles';
-import type { SankeyCostumeKey } from '@/lib/constants/sankeyCostumeColors';
+import type { SankeyColorKey } from '@/lib/constants/sankeyColors';
 import {
   getCategoryKey,
   getCategoryName,
@@ -66,36 +66,16 @@ import {
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 
-// Color palette for income category nodes. These are semantic hex values that
-// remain stable across the palette themes — the Sankey uses intentional semantic colors
-// (blue=fixed, violet=variable, amber=debt) that should not follow the chart palette; a
-// costume theme paints the types with its slots (`costumeSankeyPalette`).
-export const COLORS = [
-  '#3b82f6', // blue
-  '#ef4444', // red
-  '#10b981', // green
-  '#f59e0b', // amber
-  '#8b5cf6', // violet
-  '#ec4899', // pink
-  '#06b6d4', // cyan
-  '#f97316', // orange
-  '#6366f1', // indigo
-  '#14b8a6', // teal
-];
-
-/** Semantic per-type node colors. Theme-independent in the palette themes, see COLORS. */
-export const TYPE_COLORS: Record<ExpenseType, string> = {
-  fixed: '#3b82f6',     // blue
-  variable: '#8b5cf6',  // violet
-  debt: '#f59e0b',      // amber
-  income: '#10b981',    // green (not used in expense flow)
-  transfer: '#6b7280',  // gray
+/**
+ * The colours the flow is painted with until the theme is read, or where a token cannot be: one per token of
+ * `SANKEY_TOKEN`. Since 2027-01-01 every theme, a palette as a costume, gives the flow its own slots.
+ */
+export const SANKEY_FALLBACK: Readonly<Record<SankeyColorKey, string>> = {
+  slot1: '#3b82f6', slot2: '#14b8a6', slot3: '#f59e0b', slot4: '#8b5cf6', slot5: '#ef4444',
+  slot6: '#ec4899', slot7: '#06b6d4', slot8: '#f97316', slot9: '#6366f1', text: '#737373',
 };
 
-const BUDGET_NODE_COLOR = '#10b981';
-const SAVINGS_NODE_COLOR = '#3b82f6';
-
-/** The colours a type flow paints with: today's hexes, or a costume's slots. */
+/** The colours a type flow paints with. */
 export interface SankeyTypePalette {
   types: Record<SpendingExpenseType, string>;
   income: readonly string[];
@@ -103,22 +83,22 @@ export interface SankeyTypePalette {
   savings: string;
 }
 
-export const DEFAULT_SANKEY_TYPE_PALETTE: SankeyTypePalette = {
-  types: { fixed: TYPE_COLORS.fixed, variable: TYPE_COLORS.variable, debt: TYPE_COLORS.debt },
-  income: COLORS,
-  budget: BUDGET_NODE_COLOR,
-  savings: SAVINGS_NODE_COLOR,
-};
-
-/** A costume paints the types as every other chart of the page does (EXPENSE_TYPE_COLOR_VAR). */
-export function costumeSankeyPalette(hex: Record<SankeyCostumeKey, string>): SankeyTypePalette {
+/**
+ * The theme's slots, each type on the one every other chart of the page gives it (EXPENSE_TYPE_COLOR_VAR). «Budget»
+ * takes slot 7 (owner, 2027-01-01), which no type, role, «Risparmi» nor source of income wears: `--positive` was a second green beside
+ * «Risparmi» in the dark Default, in Egeo and in the dark Orbita, the text's colour the grey of «Da classificare» in others.
+ */
+export function sankeyTypePalette(hex: Readonly<Record<SankeyColorKey, string>>): SankeyTypePalette {
   return {
     types: { fixed: hex.slot1, variable: hex.slot4, debt: hex.slot3 },
-    income: [hex.slot1, hex.slot2, hex.slot3, hex.slot4, hex.slot5, hex.slot6, hex.slot7, hex.slot8, hex.slot9],
-    budget: hex.positive,
+    // Without slot 7: every source is linked to «Budget», and the seventh would have been one block with it.
+    income: [hex.slot1, hex.slot2, hex.slot3, hex.slot4, hex.slot5, hex.slot6, hex.slot8, hex.slot9],
+    budget: hex.slot7,
     savings: hex.slot2,
   };
 }
+
+const FALLBACK_TYPE_PALETTE = sankeyTypePalette(SANKEY_FALLBACK);
 
 /**
  * The subcategory layer is a detail of the biggest categories, not a fifth column for every
@@ -130,14 +110,6 @@ export function costumeSankeyPalette(hex: Record<SankeyCostumeKey, string>): San
  */
 export const MAX_SUBCATEGORY_CATEGORIES = 6;
 export const MAX_SUBCATEGORIES = 4;
-
-/**
- * Label text, one neutral per mode — the labels used to take each node's colour brightened
- * 1.5×, which put rgb(255,255,19) yellow beside the type's violet. Hex because the chart is
- * Nivo on react-spring (doc/guide/grafici.md § Recharts: never a CSS token here); the values are the
- * sRGB of DESIGN.md's off-blanc and charcoal, declared in the DOM-side hex inventory.
- */
-export const LABEL_TEXT_COLORS = { dark: '#e5e5e5', light: '#262626' } as const;
 
 /** Nodes per column, the input of `resolveSankeyHeight` — exported for the tile's aside and its tests. */
 export interface SankeyLayerCounts {
@@ -464,9 +436,9 @@ interface BudgetFlowOptions {
  * (→ Subcategories) + Savings.
  *
  * @param expenses All rows for the period, income and expenses together.
- * @param palette Today's hexes, or a costume theme's slots.
+ * @param palette The theme's slots (`sankeyTypePalette`).
  */
-function buildBudgetFlow(expenses: Expense[], options: BudgetFlowOptions, palette: SankeyTypePalette = DEFAULT_SANKEY_TYPE_PALETTE): SankeyView {
+function buildBudgetFlow(expenses: Expense[], options: BudgetFlowOptions, palette: SankeyTypePalette = FALLBACK_TYPE_PALETTE): SankeyView {
   const { withSubcategories } = options;
   const totals = aggregateFlow(expenses);
   const savings = totals.totalIncome - totals.totalExpenses;
@@ -672,7 +644,7 @@ export function buildTypeDrillDownData(
 // Risparmi carries the saving-classified categories plus the surplus, which has no child: a Sankey
 // node's value is max(in, out), so the surplus simply ends there.
 //
-// Income and Budget keep the type view's colours (the costume's slots under a costume); the roles take theme tokens (the five `--role-*`
+// Income and Budget keep the type view's colours (the theme's slots); the roles take theme tokens (the five `--role-*`
 // aliases in globals.css), resolved to hex by the tile through useCssColorTokens, and their
 // categories the same derived shades as a type's.
 
@@ -800,7 +772,7 @@ function buildSpendingRolesFlow(
   categories: SpendingRoleSource[],
   palette: SpendingRolePalette,
   options: BudgetFlowOptions,
-  typePalette: SankeyTypePalette = DEFAULT_SANKEY_TYPE_PALETTE
+  typePalette: SankeyTypePalette = FALLBACK_TYPE_PALETTE
 ): SankeyView {
   const { withSubcategories } = options;
   const summary = summarizeSpendingRoles(expenses, categories);

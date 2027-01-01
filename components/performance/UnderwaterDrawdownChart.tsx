@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { UnderwaterDrawdownData } from '@/types/performance';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/ui/charts/recharts';
+import { CHART_TIP_CARD_DRESS } from '@/components/ui/charts/chartTip';
 import { formatPercentage } from '@/lib/services/chartService';
 import { formatTickNumber } from '@/lib/utils/chartTicks';
 import { chartShellSettle } from '@/lib/utils/motionVariants';
@@ -13,6 +14,13 @@ interface UnderwaterDrawdownChartProps {
   data: UnderwaterDrawdownData[];
   height?: number;
 }
+
+/** The page's ground and a deeper shadow than the other cards'. */
+const TOOLTIP_DRESS = {
+  ...CHART_TIP_CARD_DRESS,
+  background: 'var(--costume-tip-background, var(--background))',
+  boxShadow: 'var(--costume-tip-shadow, 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a)',
+} as const;
 
 interface CustomTooltipProps {
   active?: boolean;
@@ -32,7 +40,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   const drawdown = payload[0].value;
 
   return (
-    <div className="bg-background border border-border rounded-lg shadow-lg p-3">
+    <div className="rounded-lg p-3" style={TOOLTIP_DRESS}>
       <p className="font-semibold mb-2">{label}</p>
       <div className="flex items-center gap-2 text-sm">
         <div className="w-3 h-3 rounded-full bg-destructive" />
@@ -116,8 +124,9 @@ export function UnderwaterDrawdownChart({
     >
       <ResponsiveContainer width="100%" height={height}>
       {/* Recharts puts `role="application"` + `tabIndex=0` on its svg: an unnamed Tab stop with
-          nothing to operate. An image with a name that says what the curve says instead. */}
-      <AreaChart data={data} role="img" aria-label={describeUnderwaterChart(data)} accessibilityLayer={false}>
+          nothing to operate. An image with a name that says what the curve says instead.
+          The right margin (the rolling lines' own) holds half the last month's label: at 5px, and at 12, «01/27» was cut. */}
+      <AreaChart data={data} margin={{ top: 5, right: 28, bottom: 5, left: 5 }} role="img" aria-label={describeUnderwaterChart(data)} accessibilityLayer={false}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--destructive)" stopOpacity={0.72} />

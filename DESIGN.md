@@ -360,7 +360,7 @@ Slots 6-8 differ from the first five in one way, and it is deliberate: each hold
 
 **The Data Owns Color Rule.** Chart palettes, performance indicators, and the named themes are the only sanctioned sources of chromatic energy, with one declared exception: the AI accent on what a model wrote and on the hover of a control that asks a model (The AI-Accent Rule). Interface chrome in the default theme is otherwise achromatic.
 
-**The Costume Rule.** A theme is a palette and a radius — a *palette theme*. A *costume theme* may also carry a ground behind the page, a frame on the tiles (a shape, a border, a cap line, corner marks, a shadow), a heading font for the verdict's headline, the eyebrows, the wordmark and a modal's title — which may be italic, lit, or open on an initial — and a companion face, size and case for the eyebrows, ornaments (a band under the page header), a glow on the primary action, the radius of its pills, chips, buttons and card-like boxes, the dark switch's ON track, the shell labels' colour, an emblem beside the page's name (drawn in the costume's tokens, in up to two tones) and — on the Panoramica at ≥ 1440 only — a resource bar of four figures its tiles print, each with the tile's rounding (the one place a figure is printed twice on one screen: The Lifted-Figure Rule holds below `desktop:`), within five limits: every figure stays Geist Mono, a digit inside a heading included; an ornament or an emblem is decorative, `aria-hidden`, carries no meaning and never sits under text; no costume token printed as text reads under 4,5:1 on the surfaces it lands on; nothing moves, or it stops under `prefers-reduced-motion`; and the costume exists only inside the dashboard and its dialogs — the emails, the PDF, the landing and the access pages wear the default costume (owner, 2026-11-12). A surface portalled out of the page (a menu, a popover, a sheet) wears it too. The contract is in doc/guide/temi.md § Il costume.
+**The Costume Rule.** A theme is a palette and a radius — a *palette theme*. A *costume theme* may also carry a ground behind the page, a frame on the tiles (a shape, a border, a cap line, corner marks, a shadow), a heading font for the verdict's headline, the eyebrows, the wordmark and a modal's title — which may be italic, lit, or open on an initial — and a companion face, size and case for the eyebrows, ornaments (a band under the page header), a glow on the primary action, a dress for the charts (the grid, the stroke's caps and glow, a bar's outline, the tooltip, an ornament inside a ring that never reaches its figure nor its arcs, the hero curve's width, its area and a mark on its points) that changes no colour of the data, the radius of its pills, chips, buttons and card-like boxes, the dark switch's ON track, the shell labels' colour, an emblem beside the page's name (drawn in the costume's tokens, in up to two tones) and — on the Panoramica at ≥ 1440 only — a resource bar of four figures its tiles print, each with the tile's rounding (the one place a figure is printed twice on one screen: The Lifted-Figure Rule holds below `desktop:`), within five limits: every figure stays Geist Mono, a digit inside a heading included; an ornament or an emblem is decorative, `aria-hidden`, carries no meaning and never sits under text; no costume token printed as text reads under 4,5:1 on the surfaces it lands on; nothing moves, or it stops under `prefers-reduced-motion`; and the costume exists only inside the dashboard and its dialogs — the emails, the PDF, the landing and the access pages wear the default costume (owner, 2026-11-12). A surface portalled out of the page (a menu, a popover, a sheet) wears it too. The contract is in doc/guide/temi.md § Il costume.
 
 **The Sign-Color Token Rule.** Positive/negative *value* coloring (gain vs loss, income vs expense, up vs down deltas, variation chips, fiscal gains) always uses the theme-aware semantic tokens: `text-positive` for positive, `text-destructive` for negative, with `bg-positive/10` / `bg-destructive/10` for chip tints. Raw Tailwind `text-green-*` / `text-red-*` is forbidden here — those classes stay literal regardless of the active theme and diverge from `--destructive` on non-default themes (e.g. Cyberpunk renders destructive as orange), which would put two different "negative" colors on the same screen. `getMetricValueColor()` in `lib/utils/metricColors.ts` is the single source of truth for resolving the sign color. (Buy/sell *signal* chips — COMPRA/VENDI/OK — are a separate case, theme-mapped to the chart palette via `useActionColors`; see the ActionChip component.) **Time gates the sign as much as the number does** (2026-08-28): an amount dated after today takes NEITHER token but `text-muted-foreground`, because the sign tokens mean money gained and money lost and a scheduled row is not yet either — the rule holds wherever that row is printed (feed, table, detail drawer) and on the charts, where a month not started recedes instead of colouring (see **The Scheduled-Is-Not-Spent Rule**).
 
@@ -382,13 +382,11 @@ divider, table head and metric-card border.
 true out of the DOM. Inside it, a literal hex is legitimate in exactly these places, each for a
 reason a CSS variable cannot serve, and nowhere else:
 
-- `lib/utils/cashflowSankey.ts` — the Sankey's node palette (twenty-one Tailwind-500 hexes): its
-  hues are SEMANTIC (blue = fixed, violet = variable, amber = debt) and do not follow a palette
-  theme's chart slots; under a costume theme the types take the slots every other chart of the page
-  gives them (`EXPENSE_TYPE_COLOR_VAR`, `costumeSankeyPalette`), so the flow agrees with the ring
-  beside it (The Costume Rule). Since 2026-09-14 also its two label neutrals
-  (`LABEL_TEXT_COLORS`, `#e5e5e5` dark / `#262626` light — the sRGB of the off-blanc and charcoal
-  steps): a label is read, not coloured, and Nivo on react-spring cannot take a CSS token.
+- `lib/utils/cashflowSankey.ts` — `SANKEY_FALLBACK` (ten hexes) and `DEFAULT_SPENDING_ROLE_PALETTE` (five), painted until the theme is read or where a token cannot be.
+  Since 2027-01-01 (owner) the flow follows the ACTIVE theme, a palette as a costume: each type on the slot
+  every other chart of the page gives it (`EXPENSE_TYPE_COLOR_VAR`, `sankeyTypePalette`), «Budget» on slot 7,
+  the labels in the card's text; Nivo on react-spring cannot take a CSS token, so it is handed the slots as hex.
+  (**Superseded** — one set of semantic hexes in every palette theme, and two label neutrals per mode.)
 - `lib/constants/benchmarks.ts` — one hex per model portfolio (six): a benchmark's identity across
   Rendimenti and the email, not a series slot.
 - `lib/constants/colors.ts` — `ASSET_CLASS_COLORS` (above) and `CHART_COLORS`, the static pad
@@ -1076,11 +1074,11 @@ The canonical top-of-page layout when a hero card needs a companion context card
 
 A minimal area chart rendered inside the hero card, breaking out of card padding to fill the full card width. No axes, no grid, no legend — the variation chips above carry numeric context; the sparkline adds only visual shape. Since 2026-08-22 a mouse reads a point (`interactive`, **The Hover Reading Rule** below); the touch surfaces keep the bare shape.
 
-**Implementation** (the live form, `components/dashboard/overview/PatrimonioTile.tsx:170`):
+**Implementation** (the live form, `components/dashboard/overview/PatrimonioTile.tsx`):
 ```tsx
 {/* Container with negative margin matching the TILE's padding (p-5), stretching to the tile's free height */}
-<div className="relative -mx-5 mt-3 min-h-[180px] flex-1 [&_svg]:absolute [&_svg]:inset-0 [&_svg]:h-full [&_svg]:w-full">
-  <NetWorthSparkline data={sparkline12m} filled={true} color="var(--chart-1)" interactive />
+<div className="relative -mx-5 mt-3 flex-1 max-desktop:min-h-[120px] desktop:min-h-[180px] [&>div>svg]:absolute [&>div>svg]:inset-0 [&>div>svg]:h-full [&>div>svg]:w-full">
+  <NetWorthSparkline data={sparklineDisplay} filled={true} color="var(--chart-1)" height={180} interactive dress={chartDress} />
 </div>
 {/* Start/end labels rendered by parent, outside the -mx container */}
 <div className="flex justify-between mt-1 px-px text-[10px] text-muted-foreground font-mono">
@@ -1093,7 +1091,7 @@ A minimal area chart rendered inside the hero card, breaking out of card padding
 - The `-mx-[N]` value must match the container's padding exactly: `-mx-5` for the tile's `p-5`. (**Superseded, 2026-09-06** — `-mx-[22px]` for `p-[22px]`, the hero card's pair: 0 uses.) The SVG uses `preserveAspectRatio="none"` and `width="100%"` to fill the container.
 - When `filled=true`, the `NetWorthSparkline` component expects the parent to render the start/end labels externally — it does not render them internally to avoid misalignment with the bleed.
 - Use `color="var(--chart-1)"` so the sparkline respects theme. Never hard-code a hex.
-- Gradient fill: opacity `0.22` at top, `0` at bottom. This is intentionally subtle — the area shape conveys trend, not emphasis.
+- Gradient fill: opacity `0.22` at top, `0` at bottom. This is intentionally subtle — the area shape conveys trend, not emphasis. A costume may set the two and the line's width (The Costume Rule).
 
 ### Animated SVG Donut (Inline Data Viz)
 

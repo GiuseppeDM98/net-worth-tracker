@@ -8,6 +8,7 @@
  */
 
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import { formatEuroMinus } from '@/lib/utils/formatters';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { barAxisDomain, formatEuroTick } from '@/lib/utils/chartTicks';
@@ -15,11 +16,9 @@ import { barAxisDomain, formatEuroTick } from '@/lib/utils/chartTicks';
 // ── Shared chart styles (module-level, as-const — see doc/guide/grafici.md § Recharts) ──
 
 const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
+  ...CHART_TIP_DRESS,
   color: 'var(--card-foreground)',
   fontSize: 12,
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
 } as const;
 
 const TOOLTIP_LABEL_STYLE = {

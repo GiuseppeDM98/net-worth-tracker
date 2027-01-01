@@ -13,6 +13,7 @@
 import { useId } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_SHELL_DRESS } from '@/components/ui/charts/chartTip';
 import type { EvolutionPoint, GrowthSummary } from '@/lib/utils/storicoSummary';
 import { formatPeriodMonth } from '@/lib/utils/storicoNarrative';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
@@ -67,11 +68,8 @@ export function EvolutionNoteMarker(props: { cx?: number; cy?: number; payload?:
 const NOTE_LAYER_Z_INDEX = { ring: 600, note: 601 } as const;
 
 const TOOLTIP_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
+  ...CHART_TIP_SHELL_DRESS,
   padding: '8px 10px',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
   maxWidth: 260,
 } as const;
 

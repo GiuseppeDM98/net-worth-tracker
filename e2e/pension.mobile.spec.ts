@@ -17,6 +17,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { atRest } from './atRest';
+import { stopClockAtFixture } from './fixtureClock';
 
 /** `Intl` puts a non-breaking space before the €; anchoring avoids a partial match too. */
 const FUND_VALUE = /^29\.800,00[\s ]*€$/;
@@ -26,6 +27,7 @@ const trigger = (page: Page, id: string) => page.locator(`#${id}-trigger`);
 const verdictOf = (page: Page) => page.getByRole('region', { name: 'Verdetto sul fondo pensione' });
 
 test.beforeEach(async ({ page }) => {
+  await stopClockAtFixture(page);
   await page.goto('/dashboard/pension');
   await expect(page.getByRole('region', { name: 'Il fondo oggi' }).getByText(FUND_VALUE)).toBeVisible({ timeout: 30_000 });
 });

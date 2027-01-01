@@ -14,6 +14,7 @@
 
 import { useId } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import type { GoalProjectionPoint } from '@/lib/utils/goalTrajectory';
 import { formatCurrency } from '@/lib/services/chartService';
 import { formatCurrencyTick } from '@/lib/utils/chartTicks';
@@ -71,8 +72,9 @@ export function GoalProjectionChart({ series, deadlineTs, color, height = '100%'
             formatter={(value, name) => [formatCurrency(value as number), name === 'target' ? 'Target' : 'Proiezione']}
             labelFormatter={(ts) => formatShortMonthYear(new Date(ts as number))}
             contentStyle={{
-              backgroundColor: 'var(--popover)',
-              border: '1px solid var(--border)',
+              ...CHART_TIP_DRESS,
+              // On the popover, with a corner of its own: a goal's card is rounder than a page's chart.
+              background: 'var(--costume-tip-background, var(--popover))',
               borderRadius: 'var(--costume-control-frame-radius, 10px)',
               color: 'var(--popover-foreground)',
               fontSize: 12,

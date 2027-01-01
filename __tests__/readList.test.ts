@@ -18,6 +18,7 @@ vi.mock('firebase/firestore', async (importOriginal) => ({
   where: vi.fn(),
   orderBy: vi.fn(),
   limit: vi.fn(),
+  documentId: vi.fn(),
 }));
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
 
@@ -28,6 +29,7 @@ import { getExpensesForCostCenter } from '@/lib/services/costCenterService';
 import { getSettings } from '@/lib/services/assetAllocationService';
 import { getGoalData } from '@/lib/services/goalService';
 import { getHallOfFameData } from '@/lib/services/hallOfFameService';
+import { getFirstDailySnapshotMonth } from '@/lib/services/dailySnapshotService';
 import { getPensionContributions } from '@/lib/services/pensionContributionReads';
 import { isUnansweredRead, readList } from '@/lib/services/readList';
 import { keepHeldList } from '@/lib/query/keepHeldList';
@@ -62,6 +64,7 @@ describe('readList', () => {
     ['the rows of a cost centre', () => getExpensesForCostCenter('u1', 'c1')],
     ['the trades', () => getAssetTransactions('u1')],
     ['the pension contributions', () => getPensionContributions('u1')],
+    ['the first month of the daily archive', () => getFirstDailySnapshotMonth('u1')],
   ])('refuses the browser’s copy of %s, empty or holding a part of it', async (_case, run) => {
     for (const docs of [[], [{ id: 'a', data: () => ({}) }]]) {
       getDocs.mockResolvedValue(answer(docs, true));

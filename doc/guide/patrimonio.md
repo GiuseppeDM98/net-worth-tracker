@@ -391,6 +391,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   `role="alert"` notice where the verdict would be — the management surface must survive a payload failure.
 - **The hero's «Mercato:» digest names three instruments and closes with «altri»** = `marketEffect − Σ shown`, so
   the three can never hide a negative total behind three gains (the class digest lists every class instead).
+- **A costume may draw on the hero's curve** (2027-01-01): the page hands `heroCurveDressOf(useCostumeParts()?.chart)` to the tile as `chartDress`, as the Panoramica does; doc/guide/grafici.md § Il vestito.
 - **The hero's curve is 120px below `desktop:`** (since 2026-10-11, the Panoramica's composition; `max-desktop:min-h-[120px]`
   on the shared `PatrimonioTile`): the curve shortens, never the reading (DESIGN.md → The First-Screen Rule, 2026-09-27). The page is
   composed since 2026-10-14: below `desktop:` the chips and the curve's last label are lifted, the digest when the

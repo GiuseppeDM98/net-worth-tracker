@@ -11,7 +11,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ db: {}, auth: { currentUser: null } }));
 
-import { lineAxis } from '@/components/assets/AndamentoLine';
+import { drawPeriodSeries, lineAxis } from '@/components/assets/AndamentoLine';
+import type { AndamentoCell } from '@/lib/utils/andamentoMatrix';
 
 const noon = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
 const point = (iso: string) => ({ month: '', point: 100, trades: null, mark: null, iso, time: noon(iso) });
@@ -66,5 +67,36 @@ describe('lineAxis — a daily line', () => {
     const axis = lineAxis(days, 'daily');
     expect(axis.ticks).toEqual([noon('2026-09-01'), noon('2026-10-01'), noon('2026-11-01')]);
     expect(axis.ticks.map(axis.format)).toEqual(['set', 'ott', 'nov']);
+  });
+
+  // Seen red with the two ends standing in for one: two labels on each other, and two equal keys.
+  it('a line of one day has one tick', () => {
+    const axis = lineAxis([point('2026-12-31')], 'daily');
+    expect(axis.ticks.map(axis.format)).toEqual(['31 dic']);
+  });
+});
+
+describe('a line of months and then days', () => {
+  // Seen red with the mixed line's ticks on the month starts.
+  it('keeps its ticks on the month ends, the days included', () => {
+    const axis = lineAxis(['2026-10-31', '2026-11-30', '2026-12-04', '2027-01-10'].map(point), 'mixed');
+    expect(axis.ticks).toEqual(['2026-10-31', '2026-11-30', '2026-12-31'].map(noon));
+    expect(axis.ticks.map(axis.format)).toEqual(['ott 26', 'nov 26', 'dic 26']);
+  });
+
+  const at = (iso: string, value: number | null = 100) => ({ iso, value });
+
+  // Seen red with `alone` always false: a day between two breaks has no segment, and would draw nothing.
+  it('a day between two breaks is alone, a day beside another is not', () => {
+    const drawn = drawPeriodSeries([at('2026-10-31'), at('2026-11-30', null), at('2026-12-04'), at('2026-12-05', null), at('2026-12-08'), at('2026-12-09')], '2026-12-04', { history: true });
+    expect(drawn.filter((entry) => entry.daily && entry.point !== null).map((entry) => entry.alone)).toEqual([true, false, false]);
+  });
+
+  // Seen red with the cells not handed to the months.
+  it('the months keep their own mark, the days the trades placed on them', () => {
+    const cell = (month: number, boughtEur: number, soldEur: number) => ({ year: 2026, month, traded: true, boughtEur, soldEur, grossValueDelta: 0 }) as unknown as AndamentoCell;
+    const placed = new Map([['2026-12-04', [{ iso: '2026-12-04', boughtEur: 1000, soldEur: 0 }]]]);
+    const drawn = drawPeriodSeries([at('2026-10-31'), at('2026-11-30'), at('2026-12-04'), at('2026-12-05')], '2026-12-04', { history: true, cells: [cell(10, 0, 2000), cell(12, 1000, 0)], placed });
+    expect(drawn.map((entry) => entry.mark)).toEqual(['sell', null, 'buy', null]);
   });
 });

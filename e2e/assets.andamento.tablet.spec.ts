@@ -7,6 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { HISTORY_ROW, openAndamentoHistory, plantAndamentoHistory, removeAndamentoHistory } from './andamentoHistoryFixture';
 import { expectNoOverflow, isLandscape } from './tabletLayout';
 
 test.setTimeout(120_000);
@@ -42,4 +43,20 @@ test('«Classi»: the list of rows, no table, an opened row with nothing sideway
   await first.getByRole('button').first().click();
   await expect(first.locator('[data-andamento-cell]')).toHaveCount(12);
   await expectNoOverflow(page);
+});
+
+/** The days on «Storico» on a tablet, in an opened row (owner, 2027-01-01). Seen red with the squares built for the current year only. */
+test.describe('The archive on «Storico» — tablet', () => {
+  test.beforeAll(plantAndamentoHistory);
+  test.afterAll(removeAndamentoHistory);
+
+  test('the opened row joins months and days, with the squares and the switch, nothing sideways', async ({ page }) => {
+    await openAndamentoHistory(page, 'storico');
+    const row = page.locator(`li[data-andamento-row="${HISTORY_ROW.alfa}"]`);
+    await row.getByRole('button').first().click({ timeout: 90_000 });
+    await expect(row.locator('[data-line-caption]')).toContainText('Mensile fino a ott 2026, giornaliero dal 12 nov 2026');
+    await expect(row.locator('[data-day]')).toHaveCount(64);
+    await expect(row.getByRole('radio', { name: 'Giornaliero' })).toHaveAttribute('aria-checked', 'true');
+    await expectNoOverflow(page);
+  });
 });
