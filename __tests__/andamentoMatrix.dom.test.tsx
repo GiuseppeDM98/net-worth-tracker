@@ -11,7 +11,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { buildAndamentoLinePoints, describeAndamentoLine } from '@/components/assets/AndamentoLine';
+import { drawSeries } from '@/components/assets/AndamentoLine';
+import { buildInstrumentLine } from '@/components/assets/andamentoLineModel';
+import type { AndamentoRow } from '@/lib/utils/andamentoMatrix';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
@@ -214,12 +216,12 @@ describe('Andamento — the line draws the measure on screen', () => {
   // Seen red (2026-11-29) with the line drawing `unitPrice` whatever the measure.
   it('draws the unit price in «Prezzo %», the value in «Valore €», and the value for a row with no market price', () => {
     const cell = { year: 2026, month: 1, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0, traded: false, boughtEur: 0, soldEur: 0, stale: false, incomplete: false };
-    expect(describeAndamentoLine('price', true)).toMatchObject({ title: 'Prezzo unitario', note: null, series: 'unitPrice' });
-    expect(describeAndamentoLine('value', true).series).toBe('value');
-    expect(describeAndamentoLine('price', false)).toMatchObject({ series: 'value', note: 'Senza prezzo di mercato: la linea è il valore.' });
-    expect(buildAndamentoLinePoints([cell], 'price', true, false)[0].point).toBe(100);
-    expect(buildAndamentoLinePoints([cell], 'value', true, false)[0].point).toBe(1000);
-    expect(buildAndamentoLinePoints([cell], 'price', false, false)[0].point).toBe(1000);
+    const archive = { reach: 'window', enabled: false, isPending: false, isError: false, days: [], firstMonth: null } as unknown as Parameters<typeof buildInstrumentLine>[2]['archive'];
+    const line = (measure: 'price' | 'value', priced: boolean) =>
+      buildInstrumentLine({ id: 'etf', priced, cells: [cell] } as unknown as AndamentoRow, measure, { period: 2026, todayIso: '2026-02-10', archive, grain: 'daily', trades: null });
+    expect(line('price', true)).toMatchObject({ title: 'Prezzo unitario', note: null, points: [{ point: 100 }] });
+    expect(line('value', true)).toMatchObject({ title: 'Valore', note: null, points: [{ point: 1000 }] });
+    expect(line('price', false)).toMatchObject({ title: 'Valore', note: 'Senza prezzo di mercato: la linea è il valore.', points: [{ point: 1000 }] });
   });
 });
 
@@ -263,19 +265,18 @@ describe('Andamento — «Storico»', () => {
 });
 
 describe('Andamento — the line marks the months with trades', () => {
-  it('draws ▼ on a month that sold more than it bought, ▲ on a buy, a dot elsewhere, in both measures', () => {
+  it('draws ▼ on a month that sold more than it bought, ▲ on a buy, a dot elsewhere', () => {
     const base = { year: 2026, snapshot: true, held: true, pricePct: 0, value: 1000, valueDelta: 0, valuePct: 0, unitPrice: 100, inProgress: false, grossValueDelta: 0, stale: false, incomplete: false };
     const cells = [
       { ...base, month: 1, traded: false, boughtEur: 0, soldEur: 0 },
       { ...base, month: 2, traded: true, boughtEur: 0, soldEur: 50_000 },
       { ...base, month: 3, traded: true, boughtEur: 1000, soldEur: 200 },
     ];
-    for (const measure of ['price', 'value'] as const) {
-      const points = buildAndamentoLinePoints(cells, measure, true, false);
-      expect(points.map((p) => p.mark)).toEqual([null, 'sell', 'buy']);
-      expect(points[1].trades).toMatch(/^Venduti 50\.000\s€$/);
-      expect(points[2].trades).toMatch(/^Venduti 200\s€ · Comprati 1000\s€$/);
-    }
+    const series = ['2026-01-31', '2026-02-28', '2026-03-31'].map((iso) => ({ iso, value: 100 }));
+    const points = drawSeries(series, 'monthly', { history: false, cells });
+    expect(points.map((p) => p.mark)).toEqual([null, 'sell', 'buy']);
+    expect(points[1].trades).toMatch(/^Venduti 50\.000\s€$/);
+    expect(points[2].trades).toMatch(/^Venduti 200\s€ · Comprati 1000\s€$/);
   });
 });
 

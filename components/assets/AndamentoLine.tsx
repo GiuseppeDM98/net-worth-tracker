@@ -12,7 +12,7 @@
 import { SegmentedPill } from '@/components/ui/segmented-pill';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
 import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
-import type { AndamentoCell, AndamentoMeasure } from '@/lib/utils/andamentoMatrix';
+import type { AndamentoCell } from '@/lib/utils/andamentoMatrix';
 import { formatDayMonth, type DayTrades, type LineGrain, type LineShape, type LineUnit, type PlacedTrades, type SeriesPoint } from '@/lib/utils/andamentoDaily';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
@@ -59,13 +59,6 @@ const TOOLTIP_ITEM_STYLE = { color: 'var(--card-foreground)', fontFamily: 'var(-
 /** 20 on the right: the last month can be a tick, and the svg cut it (doc/guide/grafici.md § Recharts). */
 const CHART_MARGIN = { top: 8, right: 20, left: 0, bottom: 0 } as const;
 
-/** What the line draws, and how it is titled: the unit price only for an instrument that has one. */
-export function describeAndamentoLine(measure: AndamentoMeasure, priced: boolean): { title: string; note: string | null; series: 'unitPrice' | 'value' } {
-  if (measure === 'price' && priced) return { title: 'Prezzo unitario', note: null, series: 'unitPrice' };
-  if (measure === 'price') return { title: 'Valore', note: 'Senza prezzo di mercato: la linea è il valore.', series: 'value' };
-  return { title: 'Valore', note: null, series: 'value' };
-}
-
 /** The title of a line by what it draws. */
 export function lineTitle(unit: LineUnit): string {
   return unit === 'price' ? 'Prezzo unitario' : unit === 'weight' ? 'Peso' : 'Valore';
@@ -85,9 +78,6 @@ export interface LinePoint {
   daily?: boolean;
   alone?: boolean;
 }
-
-const lastDayIso = (year: number, month: number) =>
-  `${year}-${String(month).padStart(2, '0')}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
 
 /** A day at noon UTC: no timezone moves it across a date. */
 const noonOf = (iso: string): number => Date.parse(`${iso}T12:00:00Z`);
@@ -119,21 +109,6 @@ function LineTooltip({ active, payload, title, unit }: { active?: boolean; paylo
       {entry.trades && <span style={TOOLTIP_ITEM_STYLE}>{entry.trades}</span>}
     </div>
   );
-}
-
-/** The instrument's monthly points as the matrix's cells give them: the series of the measure, and a month's trades with their mark. */
-export function buildAndamentoLinePoints(cells: readonly AndamentoCell[], measure: AndamentoMeasure, priced: boolean, history: boolean): LinePoint[] {
-  const { series } = describeAndamentoLine(measure, priced);
-  return cells.map((cell) => {
-    const trades = describeMonthTrades(cell);
-    return {
-      month: columnLabel(cell, history),
-      point: cell[series],
-      trades: trades?.trades ?? null,
-      mark: trades ? (cell.soldEur > cell.boughtEur ? 'sell' : 'buy') : null,
-      iso: lastDayIso(cell.year, cell.month),
-    };
-  });
 }
 
 /**
@@ -240,8 +215,8 @@ export function lineAxis(data: ReadonlyArray<LinePoint & { time: number }>, shap
   }
   const step = Math.max(1, Math.ceil(months.length / 8));
   const thinned = months.filter((_, index) => index % step === 0);
-  // Under two month starts the axis would have nothing to say: the line's two ends stand in.
-  const ticks = thinned.length >= 2 ? thinned : [first, last];
+  // Under two month starts the axis would have nothing to say: the line's two ends stand in, and a line of one day has one end.
+  const ticks = thinned.length >= 2 ? thinned : first === last ? [first] : [first, last];
   const multiYear = new Date(domain[1]).getUTCFullYear() !== new Date(domain[0]).getUTCFullYear();
   const format = (time: number) => {
     const date = new Date(time);
