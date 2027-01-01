@@ -146,7 +146,8 @@
   `stopClockAtFixture` before the first `goto`; `runClockFromFixture` where the cache must be written, its persister throttles on `Date`).
   On the real clock stay `pension.degraded`, `theme.costume.hof` and `bundle.lazy.hof`, which read no date of today, and `pension.two-contributors` and `pension.contribution-edit`, whose rows are
   dated today. Under a set clock `performance.timeOrigin` is its first instant on every load, so a reload never reads «from before this load»: the
-  record is aged instead (`agePersistedRecord`). What January itself looks like has two tests of its own (`stopClockInNextJanuary`). Analisi's and Centri's rows of the running year are dated 1 January at
+  record is aged instead (`agePersistedRecord`). And `performance.now()` goes on across the loads: on the live site (2027-01-01), with a set
+  clock, the first page opened was drawn and every later one in the same tab stayed blank, its entrance at opacity 0 (on the real clock none did) — a capture under a set clock opens one page per context and looks at it. What January itself looks like has two tests of its own (`stopClockInNextJanuary`). Analisi's and Centri's rows of the running year are dated 1 January at
   noon, not the 15th, when they were still in the calendar for two weeks; a dividend planted «yesterday» is never before 1 January
   (`isoDaysAgoThisYear`), or the page's «Anno» hides it and the spec cannot delete it. One was the app's: the last label of «Distanza dal massimo» was cut.
 - **A 44px box can read 43,99998** (`e2e/accumulo.mobile.spec.ts`, 2026-12-31, green only at its retry): the three comparisons of that
