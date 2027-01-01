@@ -14,18 +14,36 @@
  *   color       — stroke and gradient color; accepts CSS vars like "var(--chart-1)"
  *   height      — SVG height in px (default 48)
  *   interactive — hover reading of each point (requires a positioned parent, as the hero tile's)
+ *   dress       — draws what a costume lays on the curve (an area dress, a mark per point, an end mark), handed by
+ *                 the page (`heroCurveDressOf`): nothing here reads the theme nor carries that code. The marks
+ *                 position against that same parent
  *
  * When filled=true, start/end labels are NOT rendered internally — the parent
  * is expected to render them outside the component (below the -mx container).
  * When filled=false (default), labels are rendered inline as before.
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SparklinePoint } from '@/lib/utils/sparklinePeriod';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { ChartHoverTip, useChartHover } from '@/components/ui/chart-hover';
 import { monotonePath } from '@/lib/utils/sparklinePath';
+
+/** The plot as what is drawn on it needs it, in its own units: 100 wide, `height` tall. */
+export interface HeroCurvePlot {
+  width: number;
+  height: number;
+  points: ReadonlyArray<readonly [number, number]>;
+  color: string;
+  /** The closed path under the line; `null` on a curve drawn without its area. */
+  areaPath: string | null;
+  /** An id of this instance, for the area's clip. */
+  clipId: string;
+}
+
+/** Draws one layer over the plot: inside its svg («area») or above it («marks»). */
+export type HeroCurveDrawing = (layer: 'area' | 'marks', plot: HeroCurvePlot) => ReactNode;
 
 /** The hover's name of a point: «Nov 2026» for a month (YYYY-MM), «12 Nov» for a day (YYYY-MM-DD). */
 function pointLabel(label: string): string {
@@ -39,6 +57,7 @@ interface NetWorthSparklineProps {
   color?: string;     // default "var(--chart-2)"
   height?: number;    // default 48
   interactive?: boolean; // default false
+  dress?: HeroCurveDrawing | null; // default null — no costume
 }
 
 export function NetWorthSparkline({
@@ -47,6 +66,7 @@ export function NetWorthSparkline({
   color = 'var(--chart-2)',
   height = 48,
   interactive = false,
+  dress = null,
 }: NetWorthSparklineProps) {
   const [ready, setReady] = useState(false);
   // Hooks before the early return: the hover state exists whether or not the chart renders.
@@ -55,6 +75,7 @@ export function NetWorthSparkline({
   // useId gives a stable per-instance ID so multiple sparklines don't conflict on gradient IDs
   const uid = useId();
   const gradId = `spark-grad-${uid.replace(/:/g, '')}`;
+  const clipId = `spark-clip-${uid.replace(/:/g, '')}`;
 
   useEffect(() => {
     // Defer one rAF tick so the browser finishes layout before we paint SVG.
@@ -99,6 +120,8 @@ export function NetWorthSparkline({
     ? `${linePath} L ${pts[pts.length - 1][0]},${H} L ${pts[0][0]},${H} Z`
     : null;
 
+  const plot: HeroCurvePlot = { width: W, height: H, points: pts, color: strokeColor, areaPath, clipId };
+
   const showHover = interactive && hover.enabled;
   const hoveredIndex = showHover ? hover.index : null;
   const hoveredPoint = hoveredIndex !== null ? data[hoveredIndex] : null;
@@ -119,18 +142,22 @@ export function NetWorthSparkline({
         {filled && (
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              {/* CSS variables work in SVG stopColor in all modern browsers */}
-              <stop offset="0%" stopColor={color} stopOpacity={0.22} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
+              {/* CSS variables work in SVG stopColor in all modern browsers; the opacity in `style`: a custom property resolves there, not in the attribute. */}
+              <stop offset="0%" stopColor={color} style={{ stopOpacity: 'var(--costume-chart-area-top, 0.22)' }} />
+              <stop offset="100%" stopColor={color} style={{ stopOpacity: 'var(--costume-chart-area-bottom, 0)' }} />
             </linearGradient>
           </defs>
         )}
         {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
-        <path d={linePath} stroke={strokeColor} strokeWidth={1.5} fill="none" strokeLinecap="round" />
+        {dress?.('area', plot)}
+        {/* In plot units, as it always was: the line stretches with the plot, a part's own strokes do not. */}
+        <path d={linePath} stroke={strokeColor} fill="none" strokeLinecap="round" style={{ strokeWidth: 'var(--costume-chart-hero-width, 1.5)' }} />
         {hoveredXY && (
           <line x1={hoveredXY[0]} y1={0} x2={hoveredXY[0]} y2={H} stroke="var(--foreground)" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" />
         )}
       </svg>
+      {/* Under the hover: a mark is an ornament, never a target. */}
+      {dress?.('marks', plot)}
       {showHover && (
         // The hit area, the dot and the tip are HTML: an SVG circle would stretch with the
         // plot (preserveAspectRatio="none"); percentages of the positioned parent do not.

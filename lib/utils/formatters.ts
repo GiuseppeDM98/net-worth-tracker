@@ -153,11 +153,20 @@ export function formatPercentage(value: number, decimals: number = 2): string {
  * This module imports nothing but date-fns, so a narrative built on it travels everywhere.
  */
 export function formatPercentageIt(value: number, decimals: number = 2): string {
-  return new Intl.NumberFormat('it-IT', {
-    style: 'percent',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(value / 100);
+  return fixedFormat('percent', decimals).format(value / 100);
+}
+
+const fixedFormats = new Map<string, Intl.NumberFormat>();
+
+/** One formatter per style and decimals: building one costs more than using it, and Andamento writes a figure per archived day. */
+function fixedFormat(style: 'percent' | 'decimal', decimals: number): Intl.NumberFormat {
+  const key = `${style}${decimals}`;
+  let format = fixedFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat('it-IT', { style, minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    fixedFormats.set(key, format);
+  }
+  return format;
 }
 
 /**
@@ -169,10 +178,7 @@ export function formatPercentageIt(value: number, decimals: number = 2): string 
  * read by server code, and `chartService` carries the client Firebase SDK.
  */
 export function formatNumberIt(value: number, decimals: number = 2): string {
-  return new Intl.NumberFormat('it-IT', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(value);
+  return fixedFormat('decimal', decimals).format(value);
 }
 
 /**

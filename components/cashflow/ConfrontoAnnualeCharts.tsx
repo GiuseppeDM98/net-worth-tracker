@@ -9,6 +9,7 @@
  */
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from '@/components/ui/charts/recharts';
+import { CHART_TIP_DRESS } from '@/components/ui/charts/chartTip';
 import { formatCurrency as formatCurrencyWithCents } from '@/lib/services/chartService';
 import { formatCurrencyTick } from '@/lib/utils/chartTicks';
 import { cachedFormatCurrencyEUR } from '@/lib/utils/formatters';
@@ -17,11 +18,9 @@ import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 // ── Shared chart styles (module-level, as-const — see doc/guide/grafici.md § Recharts) ──
 
 const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
+  ...CHART_TIP_DRESS,
   color: 'var(--card-foreground)',
   fontSize: 12,
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
 } as const;
 
 const TOOLTIP_LABEL_STYLE = {

@@ -298,7 +298,7 @@ run, in order:
 The named steps: `open-dettaglio` opens Analisi's disclosure, closed by default
 (`components/cashflow/analisi/DettaglioDisclosure.tsx:50`), by its trigger — the button named «Dettaglio»
 (`:67-68`) — and waits for the tile «Flusso», which holds the Sankey
-(`components/cashflow/analisi/tiles/FlussoTile.tsx:237`); `open-scheda` clicks the category «Spesa» in «Dove vanno i soldi» and waits for its Scheda;
+(`components/cashflow/analisi/tiles/FlussoTile.tsx:226`); `open-scheda` clicks the category «Spesa» in «Dove vanno i soldi» and waits for its Scheda;
 `calendar-view` switches the payments tile to its calendar; `open-thread` opens the stored thread
 (`?thread=<id>`); `open-report` opens the stored report at its first page.
 

@@ -881,6 +881,22 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-wordmark-size: 13px;
   --costume-control-button-radius: initial;
   --costume-accent: var(--primary);
+  /* The charts' dress at «off» (doc/guide/grafici.md § Il vestito). */
+  --costume-chart-grid: var(--border);
+  --costume-chart-grid-dash: 3 3;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: butt;
+  --costume-chart-line-join: miter;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.22;
+  --costume-chart-area-bottom: 0;
+  --costume-chart-hero-width: 1.5;
+  --costume-ring-image: none;
+  --costume-tip-background: initial;
+  --costume-tip-border: initial;
+  --costume-tip-shadow: initial;
 }
 
 .dark[data-theme="egeo"] [data-costume-scope] {
@@ -1024,6 +1040,22 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-control-button-radius: initial;
   /* The amber of its labels: the planet's ring. */
   --costume-accent: var(--costume-eyebrow-color);
+  /* The charts' dress at «off» (doc/guide/grafici.md § Il vestito). */
+  --costume-chart-grid: var(--border);
+  --costume-chart-grid-dash: 3 3;
+  --costume-chart-grid-width: 1px;
+  --costume-chart-line-cap: butt;
+  --costume-chart-line-join: miter;
+  --costume-chart-line-filter: none;
+  --costume-chart-bar-stroke: none;
+  --costume-chart-bar-stroke-width: 0;
+  --costume-chart-area-top: 0.22;
+  --costume-chart-area-bottom: 0;
+  --costume-chart-hero-width: 1.5;
+  --costume-ring-image: none;
+  --costume-tip-background: initial;
+  --costume-tip-border: initial;
+  --costume-tip-shadow: initial;
 }
 
 .dark[data-theme="orbita"] [data-costume-scope] {
@@ -1167,6 +1199,38 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
 [data-costume] [data-costume-scope][data-costume-frame] {
   border-color: var(--costume-tile-border-color);
 }
+/* The charts' dress (doc/guide/grafici.md § Il vestito). CSS beats a presentation attribute: no chart file
+   names a costume. A series keeps its own width. */
+[data-costume] [data-costume-scope] .recharts-cartesian-grid line {
+  stroke: var(--costume-chart-grid);
+  stroke-dasharray: var(--costume-chart-grid-dash);
+  stroke-width: var(--costume-chart-grid-width);
+  stroke-opacity: 1;
+}
+[data-costume] [data-costume-scope] .recharts-line-curve,
+[data-costume] [data-costume-scope] .recharts-area-curve {
+  stroke-linecap: var(--costume-chart-line-cap);
+  stroke-linejoin: var(--costume-chart-line-join);
+  filter: var(--costume-chart-line-filter);
+}
+[data-costume] [data-costume-scope] .recharts-bar-rectangle path:not([stroke]) {
+  stroke: var(--costume-chart-bar-stroke);
+  stroke-width: var(--costume-chart-bar-stroke-width);
+}
+/* A ring's ornament: the band from 61 % to 77 % of the radius alone (drawn from 62 %), and none under a figure that reaches it
+   (DESIGN.md → The Costume Rule). The arcs are painted over it anyway, their svg being rotated: the 77 % keeps it
+   out of the gaps between them. */
+[data-costume] [data-costume-scope] .costume-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--costume-ring-image);
+  mask-image: radial-gradient(closest-side, transparent 60%, #000 61%, #000 77%, transparent 77%);
+  pointer-events: none;
+}
+[data-costume] [data-costume-scope] .costume-ring[data-ring-ornament="off"]::before {
+  display: none;
+}
 /* Paper is the palette's: every scope property back to «off». */
 @media print {
   [data-costume] [data-costume-scope] {
@@ -1205,6 +1269,21 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
     --costume-wordmark-size: 13px !important;
     --costume-control-button-radius: initial !important;
     --costume-accent: var(--primary) !important;
+    --costume-chart-grid: var(--border) !important;
+    --costume-chart-grid-dash: 3 3 !important;
+    --costume-chart-grid-width: 1px !important;
+    --costume-chart-line-cap: butt !important;
+    --costume-chart-line-join: miter !important;
+    --costume-chart-line-filter: none !important;
+    --costume-chart-bar-stroke: none !important;
+    --costume-chart-bar-stroke-width: 0 !important;
+    --costume-chart-area-top: 0.22 !important;
+    --costume-chart-area-bottom: 0 !important;
+    --costume-chart-hero-width: 1.5 !important;
+    --costume-ring-image: none !important;
+    --costume-tip-background: initial !important;
+    --costume-tip-border: initial !important;
+    --costume-tip-shadow: initial !important;
   }
 }
 /* ─── End of theme costume ── */

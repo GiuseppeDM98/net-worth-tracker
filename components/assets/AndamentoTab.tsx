@@ -6,19 +6,19 @@
  *
  * The page's second tab, loaded on demand (its chunk and recharts stay out of Posizioni's first
  * load). It reads what the page already read — the assets, the snapshots' query, the ledger, the
- * Δ the page computes once — plus two reads of its own: the daily archive of the current year, and the
- * pension funds' contributions, which a fund's months are net of (owner, 2026-11-30).
+ * Δ the page computes once — plus two reads of its own: the daily archive, of the period on screen
+ * (`useAndamentoArchive`; a past year and «Storico» too since 2027-01-01, the owner), and the pension funds' contributions, which a fund's months are net of (owner, 2026-11-30).
  *
  *   ≥ desktop: verdict with the period as its axis — a year, or «Storico», every month with a snapshot
  *              (owner, 2026-11-29; `?anno=` in the URL) and the view «Strumenti» | «Classi» beside it ·
  *              «Strumenti · {anno}» or «Classi · {anno}» (12): the measure pill, the matrix, the legend ·
- *              «Andamento» (12): the selected row's line, daily on the current year once the archive
- *              holds enough days.
+ *              «Andamento» (12): the selected row's line: on the current year daily once the archive
+ *              holds enough days, elsewhere the months and, from where the archive begins, the days.
  *   below it:  verdict · year · the view · a strip of two cells · THE tile, always open, its rows opening in
  *              place. No other tile and no «Il resto della pagina»: the only sections the strip opens
  *              are THE tile and the verdict's «Il perché».
  *
- * The matrices are built in the component body from stable props (React Compiler on, no manual memo).
+ * The matrices and the cells' days are built and kept by `useAndamentoMatrices`.
  */
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -27,8 +27,6 @@ import type { Asset, MonthlySnapshot } from '@/types/assets';
 import type { AssetTransaction } from '@/types/assetTransactions';
 import type { AssetPerformanceData } from '@/lib/utils/assetPerformanceDeltas';
 import {
-  buildClassMatrix,
-  buildInstrumentMatrix,
   listMatrixYears,
   sameMonth,
   summarizeMatrix,
@@ -38,10 +36,9 @@ import {
   type ClassRow,
 } from '@/lib/utils/andamentoMatrix';
 import { buildAndamentoVerdict, buildClassVerdict, selectAndamentoStrip, selectClassStrip } from '@/lib/utils/andamentoNarrative';
-import { classDailyLine, dayChanges, dayOfYear, instrumentDailyLine, tradesByDay, type DayStep, type LineGrain, type LineUnit } from '@/lib/utils/andamentoDaily';
+import type { LineGrain } from '@/lib/utils/andamentoDaily';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { useCompactLayout } from '@/lib/hooks/useCompactLayout';
-import { useDailySnapshots } from '@/lib/hooks/useDailySnapshots';
 import { usePensionContributions } from '@/lib/hooks/usePensionContributions';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
@@ -62,12 +59,13 @@ import { HeatmapLegend, type HeatmapEmptyLabel } from '@/components/ui/heatmap-s
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AndamentoTabSkeleton } from '@/components/assets/AndamentoTabSkeleton';
 import { AndamentoMatrix } from '@/components/assets/AndamentoMatrix';
-import type { StripSource } from '@/components/assets/andamentoCells';
 import { AndamentoRows } from '@/components/assets/AndamentoRows';
 import { AndamentoClassMatrix, type ClassMeasure } from '@/components/assets/AndamentoClassMatrix';
 import { AndamentoClassRows } from '@/components/assets/AndamentoClassRows';
 import { AndamentoLine } from '@/components/assets/AndamentoLine';
-import { buildClassLine, buildInstrumentLine, type DailyArchive } from '@/components/assets/andamentoLineModel';
+import { buildClassLine, buildInstrumentLine } from '@/components/assets/andamentoLineModel';
+import { useAndamentoArchive } from '@/components/assets/useAndamentoArchive';
+import { useAndamentoMatrices } from '@/components/assets/useAndamentoMatrices';
 
 export interface AndamentoTabProps {
   assets: Asset[];
@@ -89,7 +87,6 @@ type AndamentoView = 'instruments' | 'classes';
 
 const NO_ROWS: readonly SectionSpec[] = [];
 const EMPTY_SNAPSHOTS: MonthlySnapshot[] = [];
-const NO_POINTS: never[] = [];
 const MEASURE_STORAGE_KEY = 'patrimonio.andamento.misura';
 const VIEW_STORAGE_KEY = 'patrimonio.andamento.vista';
 const CLASS_MEASURE_STORAGE_KEY = 'patrimonio.andamento.misuraClassi';
@@ -97,8 +94,6 @@ const CLASS_MEASURE_STORAGE_KEY = 'patrimonio.andamento.misuraClassi';
 const GROUP_STORAGE_KEY = 'patrimonio.andamento.raggruppa';
 /** The line's grain, daily or monthly: the reader's choice, remembered (owner, 2026-11-30). */
 const GRAIN_STORAGE_KEY = 'patrimonio.andamento.grana';
-/** The daily window below `desktop:`: the last 90 days; at `desktop:` the year so far, never less, so January never falls back to months (owner, 2026-11-23). */
-const COMPACT_DAILY_DAYS = 90;
 const MEASURE_OPTIONS = [
   { value: 'price', label: 'Prezzo %' },
   { value: 'value', label: 'Valore €' },
@@ -184,22 +179,14 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
   // The pension funds' contributions: one read, only when a fund is held; pending or failed, a fund stays a plain value row.
   const hasPensionFund = assets.some((asset) => asset.type === 'pensionFund');
   const contributionsQuery = usePensionContributions(ownerId, undefined, { enabled: hasPensionFund });
-  const matrix = buildInstrumentMatrix({ year: period, assets, snapshots, trades, today, pensionContributions: contributionsQuery.data });
-  const classMatrix = buildClassMatrix({ period, snapshots, today, trades, assets });
-  const summary = summarizeMatrix(matrix);
-
-  // The daily archive: read only with the tab open and only on the current year — the hook reads nothing without an owner.
+  // The daily archive, read only with the tab open. Not while the snapshots load (the tab may be mounted then): with
+  // no years yet, a past year in the URL reads as the current one.
   const todayIso = getItalyDateIso();
-  const days = compact ? COMPACT_DAILY_DAYS : Math.max(dayOfYear(todayIso), COMPACT_DAILY_DAYS);
-  // Not while the snapshots load (the tab may be mounted then): with no years yet, a past year in the URL reads as the current one.
-  const dailyEnabled = !snapshotsQuery.isLoading && isCurrentYear && Boolean(ownerId);
-  const dailyQuery = useDailySnapshots(dailyEnabled ? ownerId : undefined, days);
-  const archive: DailyArchive = {
-    enabled: dailyEnabled,
-    points: dailyQuery.data ?? NO_POINTS,
-    isPending: dailyEnabled && dailyQuery.isPending,
-    isError: dailyEnabled && dailyQuery.isError,
-  };
+  const archive = useAndamentoArchive({ ownerId, enabled: !snapshotsQuery.isLoading, period, isCurrentYear, todayIso, compact });
+  const { matrix, classMatrix, strips } = useAndamentoMatrices({
+    period, assets, snapshots, trades, today, pensionContributions: contributionsQuery.data, archive, isClasses, measure, classMeasure, compact,
+  });
+  const summary = summarizeMatrix(matrix);
   const lineContext = { period, todayIso, archive, grain: lineGrain };
   const grainSwitch = {
     value: lineGrain,
@@ -207,31 +194,6 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
       setLineGrain(next);
       writeStored(GRAIN_STORAGE_KEY, next);
     },
-  };
-  // The days of each cell (owner, 2026-11-30): a square per archive day, from the same daily series the line draws.
-  const archiveUsable = archive.enabled && !archive.isPending && !archive.isError && archive.points.length > 0;
-  const instrumentStrips = (): StripSource | undefined => {
-    if (!archiveUsable) return undefined;
-    const byRow = new Map<string, { unit: LineUnit; months: Map<string, DayStep[]> }>();
-    for (const row of matrix.rows) {
-      const unit: 'price' | 'value' = row.priced ? measure : 'value';
-      const days = tradesByDay(trades, row.id);
-      byRow.set(row.id, { unit, months: dayChanges(instrumentDailyLine(archive.points, row.id, unit), unit, new Set(days.keys())) });
-    }
-    return (rowKey, year, month) => {
-      const entry = byRow.get(rowKey);
-      const steps = entry?.months.get(`${year}-${String(month).padStart(2, '0')}`);
-      return entry && steps ? { steps, unit: entry.unit } : undefined;
-    };
-  };
-  const classStrips = (): StripSource | undefined => {
-    if (!archiveUsable) return undefined;
-    const byClass = new Map<string, Map<string, DayStep[]>>();
-    for (const row of classMatrix.rows) byClass.set(row.cls, dayChanges(classDailyLine(archive.points, row.cls, classMeasure), classMeasure));
-    return (cls, year, month) => {
-      const steps = byClass.get(cls)?.get(`${year}-${String(month).padStart(2, '0')}`);
-      return steps ? { steps, unit: classMeasure, neutral: true } : undefined;
-    };
   };
   const instrumentLineFor = (row: AndamentoRow) => buildInstrumentLine(row, measure, { ...lineContext, trades });
   const classLineFor = (row: ClassRow) => buildClassLine(row, classMeasure, lineContext);
@@ -404,9 +366,9 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
                   className="mt-2 w-fit"
                 />
                 {compact ? (
-                  <AndamentoClassRows matrix={classMatrix} measure={classMeasure} focusMonth={focusOf(classMatrix.months)} lineFor={classLineFor} todayIso={todayIso} lineNotice={dailyNotice} strips={classStrips()} grainSwitch={grainSwitch} />
+                  <AndamentoClassRows matrix={classMatrix} measure={classMeasure} focusMonth={focusOf(classMatrix.months)} lineFor={classLineFor} todayIso={todayIso} lineNotice={dailyNotice} strips={strips.classes} grainSwitch={grainSwitch} />
                 ) : (
-                  <AndamentoClassMatrix matrix={classMatrix} measure={classMeasure} selectedCls={selectedClass?.cls ?? null} onSelect={setChosenClass} strips={classStrips()} />
+                  <AndamentoClassMatrix matrix={classMatrix} measure={classMeasure} selectedCls={selectedClass?.cls ?? null} onSelect={setChosenClass} strips={strips.classes} />
                 )}
                 <TileMethodNote
                   className="mt-4"
@@ -443,7 +405,7 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
                   </Button>
                 </div>
                 {compact ? (
-                  <AndamentoRows matrix={matrix} measure={measure} focusMonth={focusOf(matrix.months)} lineFor={instrumentLineFor} todayIso={todayIso} lineNotice={dailyNotice} grouped={grouped} collapsedGroups={collapsedGroups} onToggleGroup={toggleGroup} strips={instrumentStrips()} grainSwitch={grainSwitch} />
+                  <AndamentoRows matrix={matrix} measure={measure} focusMonth={focusOf(matrix.months)} lineFor={instrumentLineFor} todayIso={todayIso} lineNotice={dailyNotice} grouped={grouped} collapsedGroups={collapsedGroups} onToggleGroup={toggleGroup} strips={strips.instruments} grainSwitch={grainSwitch} />
                 ) : (
                   <AndamentoMatrix
                     matrix={matrix}
@@ -455,7 +417,7 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
                     grouped={grouped}
                     collapsedGroups={collapsedGroups}
                     onToggleGroup={toggleGroup}
-                    strips={instrumentStrips()}
+                    strips={strips.instruments}
                   />
                 )}
                 <HeatmapLegend className="mt-4" emptyLabels={measure === 'price' ? LEGEND_EMPTY_LABELS : VALUE_LEGEND_EMPTY_LABELS} />
@@ -503,7 +465,7 @@ export function AndamentoTab({ assets, snapshotsQuery, trades, performance, toda
                   label={selectedLabel}
                   title={selectedLine.title}
                   points={selectedLine.points}
-                  grain={selectedLine.grain}
+                  shape={selectedLine.shape}
                   caption={selectedLine.caption}
                   unit={selectedLine.unit}
                   note={selectedLine.note}

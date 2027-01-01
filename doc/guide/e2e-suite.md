@@ -141,6 +141,14 @@
   zero tests run, `.last-run.json` «failed» with no failed test. An untracked note appended mid-build was enough.
 - **The four calendar specs of Divisione skip on 31 December** (`e2e/splitCalendar.ts`, 2026-12-31): the fixture's one future row is
   dated that day, so nothing is left in the calendar for them to read.
+- **On 1 January 2027 thirty-six tests were red on unchanged code** (found by a full run that day, cured the same day): a fixture that ends in a fixed
+  month of 2026 (Previdenza, the degraded account, the Hall of Fame) opens with its clock on 15 September 2026 (`e2e/fixtureClock.ts`:
+  `stopClockAtFixture` before the first `goto`; `runClockFromFixture` where the cache must be written, its persister throttles on `Date`).
+  On the real clock stay `pension.degraded`, `theme.costume.hof` and `bundle.lazy.hof`, which read no date of today, and `pension.two-contributors` and `pension.contribution-edit`, whose rows are
+  dated today. Under a set clock `performance.timeOrigin` is its first instant on every load, so a reload never reads «from before this load»: the
+  record is aged instead (`agePersistedRecord`). What January itself looks like has two tests of its own (`stopClockInNextJanuary`). Analisi's and Centri's rows of the running year are dated 1 January at
+  noon, not the 15th, when they were still in the calendar for two weeks; a dividend planted «yesterday» is never before 1 January
+  (`isoDaysAgoThisYear`), or the page's «Anno» hides it and the spec cannot delete it. One was the app's: the last label of «Distanza dal massimo» was cut.
 - **A 44px box can read 43,99998** (`e2e/accumulo.mobile.spec.ts`, 2026-12-31, green only at its retry): the three comparisons of that
   file take a 0,01px tolerance; the other files still compare against 44 and can turn red the same way.
 

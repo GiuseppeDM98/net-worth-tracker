@@ -17,9 +17,9 @@
 - **The shell needs nothing more.** `SeasonTop` and `SeasonSide` (`components/layout/SeasonLayer.tsx`) draw
   whatever `SeasonParts` the month's module exports; the switch, its sync and the pre-paint script read the
   registry. A second season is a name, a month, a module and its rules.
-- **The page's grids leave 12px between two tiles** (`gap-3`: `components/assets/AndamentoTab.tsx:328`, `:382`,
+- **The page's grids leave 12px between two tiles** (`gap-3`: `components/assets/AndamentoTab.tsx:287`, `:353`,
   `components/allocation/AllocazioneDettaglio.tsx:134`) **and a tile is padded by 20px** (`p-5`,
-  `components/ui/tile.tsx:282`; `px-5 pb-5` on an opened row, `:227`): the room a thing resting on a tile's top
+  `components/ui/tile.tsx:289`; `px-5 pb-5` on an opened row, `:234`): the room a thing resting on a tile's top
   edge has above it.
 
 ## 2. Goal and acceptance criteria

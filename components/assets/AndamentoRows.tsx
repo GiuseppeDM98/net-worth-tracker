@@ -149,7 +149,7 @@ function AndamentoRowItem({
                     label={row.label}
                     title={rowLineTitle(line, todayIso, matrix.period)}
                     points={line.points}
-                    grain={line.grain}
+                    shape={line.shape}
                     caption={line.caption}
                     unit={line.unit}
                     note={line.note}

@@ -129,6 +129,23 @@ export function ringCenterMaxChars(size: number): number {
 }
 
 /**
+ * How far a figure may reach under a costume's ornament, as a share of the ring's outer radius: the costumes draw from 62 %
+ * on (a line centred there lies beside the empty corner of the figure's box, never on its ink).
+ * Six characters end at 61,4–61,6 % at 120 and 96px («302k €»), seven at 67 % or more: at 60 % the net worth's ring
+ * would almost never have worn one (owner, 2027-01-01).
+ */
+export const RING_ORNAMENT_INNER = 0.62;
+
+/** Whether a figure of `chars` characters in the hole stays inside the ornament band's inner edge: its block's
+ *  corner (half its width, the same reach `ringCenterMaxChars` reads) against 62 % of the outer radius. */
+export function ringFigureClearsOrnament(size: number, chars: number): boolean {
+  const font = ringCenterFontPx(size);
+  const halfWidth = (chars * font * MONO_ADVANCE_EM) / 2;
+  const reach = (font + LABEL_BLOCK_PX) / 2;
+  return Math.hypot(halfWidth, reach) <= (size / 2) * RING_ORNAMENT_INNER;
+}
+
+/**
  * The total in the hole, in the first form of at most `maxChars` characters: «31.900 €», «31,9k €»,
  * «32k €»; from a million «1,2 Mln €», «1 Mln €» (the words of `formatCurrencyCompact`,
  * without its forced decimal; U+00A0 before «€» and «Mln»). '' when none fits: the ring prints the

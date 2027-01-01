@@ -69,10 +69,9 @@ test.describe('Centri di Costo — mobile', () => {
     await expect(list.locator('#cdc-perche-panel')).toBeVisible();
     await expect(list.locator('#cdc-perche-panel')).toContainText(/ferm[oi] da /);
 
-    // From 1 to 14 January Fenicottero's only booked row (15 January) is still ahead: no lifetime cost. On 31
-    // December its instalment is booked, and a ceiling crossed for real reads within 160 characters: whole.
+    // On 31 December Fenicottero's instalment is booked, and a ceiling crossed for real reads within 160 characters: whole.
     const [, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).split('-').map(Number);
-    if ((month === 1 && day < 15) || (month === 12 && day === 31)) return;
+    if (month === 12 && day === 31) return;
     await page.goto('/dashboard/cashflow?tab=cost-centers&center=e2e-cc-fenicottero');
     const detail = page.getByRole('region', { name: 'Verdetto su Fenicottero' });
     await expect(detail).toBeVisible({ timeout: 60_000 });

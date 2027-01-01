@@ -9,6 +9,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { HISTORY_ROW, openAndamentoHistory, plantAndamentoHistory, removeAndamentoHistory } from './andamentoHistoryFixture';
 import { expectNoOverflow } from './tabletLayout';
 
 test.setTimeout(120_000);
@@ -95,4 +96,27 @@ test('«Il perché · il migliore e il peggiore» is closed, and the «Migliore�
   await page.getByRole('list', { name: 'Le cifre del verdetto' }).getByRole('button', { name: /^Migliore/ }).click();
   await expect(perche).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(/Il migliore: /)).toBeVisible();
+});
+
+/** The days on «Storico» in an opened row (owner, 2027-01-01): titled by the period, the squares under their months. Seen red with the row titled by its window. */
+test.describe('The archive on «Storico» and on 2026 — 390', () => {
+  test.beforeAll(plantAndamentoHistory);
+  test.afterAll(removeAndamentoHistory);
+
+  for (const { period, title, days } of [
+    { period: 'storico', title: 'Storico', days: 64 },
+    { period: '2026', title: '2026', days: 49 },
+  ]) {
+    test(`${title}: the opened row has its days, its switch and its title, nothing sideways`, async ({ page }) => {
+      await openAndamentoHistory(page, period);
+      const row = page.locator(`li[data-andamento-row="${HISTORY_ROW.alfa}"]`);
+      await row.getByRole('button').first().click({ timeout: 90_000 });
+      await expect(row.locator('[data-line-caption]')).toContainText('Mensile fino a ott 2026, giornaliero dal 12 nov 2026');
+      await expect(row.locator('p', { hasText: new RegExp(`^${title}$`) }).last()).toBeVisible();
+      await expect(row.locator('[data-day]')).toHaveCount(days);
+      const choice = await row.getByRole('radio', { name: 'Mensile' }).boundingBox();
+      expect(choice!.height).toBeGreaterThanOrEqual(TOUCH_FLOOR);
+      await expectNoOverflow(page);
+    });
+  }
 });

@@ -13,7 +13,7 @@
  * «entrate» line inside the bar, where the income ends (clamped by the pure layer).
  *
  * Colours: the slots of the ONE type colour map (`EXPENSE_TYPE_COLOR_VAR`) and income's series slot
- * for what is kept (`CASHFLOW_SERIES_COLOR.income`) — never the desktop Sankey's hex.
+ * for what is kept (`CASHFLOW_SERIES_COLOR.income`), the slots the desktop Sankey takes too.
  */
 
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/types/expenses';

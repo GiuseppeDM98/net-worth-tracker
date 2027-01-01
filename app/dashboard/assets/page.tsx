@@ -68,6 +68,8 @@ import { getItalyMonthYear } from '@/lib/utils/dateHelpers';
 import { overviewDay, overviewMonthWords } from '@/lib/utils/overviewDay';
 import { ASSET_CLASS_CHART_INDEX } from '@/lib/utils/allocationUtils';
 import { useHeroSparkline } from '@/lib/hooks/useHeroSparkline';
+import { heroCurveDressOf } from '@/components/dashboard/lazyHeroCurveDress';
+import { useCostumeParts } from '@/contexts/ColorThemeContext';
 import { cardItem, staggerContainer } from '@/lib/utils/motionVariants';
 import { buildPatrimonioVerdict, describeLastPriceUpdate, describePriceUpdateResult, formatHoldingCounts } from '@/lib/utils/patrimonioNarrative';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
@@ -435,6 +437,7 @@ export default function AssetsPage() {
   const lastPriceUpdate = useMemo(() => describeLastPriceUpdate(resolveLastPriceUpdate(assets), new Date()), [assets]);
 
   const { points: sparklineDisplay, reader: dailyReader } = useHeroSparkline(ownerId, sparklinePeriod, overview?.sparklineData);
+  const chartDress = heroCurveDressOf(useCostumeParts()?.chart);
 
   const heroValueClass = useMemo(() => resolveHeroValueClass(totalValue), [totalValue]);
   const holdingCounts = formatHoldingCounts(heldInstruments.length, cashAccounts.length, heldLoans.length);
@@ -863,6 +866,7 @@ export default function AssetsPage() {
                 sparklinePeriod={sparklinePeriod}
                 onSparklinePeriodChange={setSparklinePeriod}
                 sparklineDisplay={sparklineDisplay}
+                chartDress={chartDress}
                 movers={instrumentMovers}
                 countLine={
                   // The count is the way to the table, «18 strumenti» the line a reader looks for it

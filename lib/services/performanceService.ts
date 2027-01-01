@@ -1012,7 +1012,7 @@ export async function calculatePerformanceForPeriod(
   };
 
   if (snapshots.length < 2) {
-    baseMetrics.errorMessage = 'Insufficient data: need at least 2 snapshots';
+    baseMetrics.errorMessage = 'In questo periodo ci sono meno di due snapshot';
     return baseMetrics;
   }
 
@@ -1043,7 +1043,7 @@ export async function calculatePerformanceForPeriod(
   if (numberOfMonths < 1) {
     // Two snapshots in the same month (duplicates): there is no measurable span, and every
     // annualized metric would divide by zero years.
-    baseMetrics.errorMessage = 'Insufficient data: period shorter than one month';
+    baseMetrics.errorMessage = 'In questo periodo gli snapshot coprono meno di un mese';
     return baseMetrics;
   }
 

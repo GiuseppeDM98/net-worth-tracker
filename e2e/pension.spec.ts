@@ -14,6 +14,7 @@
  */
 
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { stopClockAtFixture, stopClockInNextJanuary } from './fixtureClock';
 
 /**
  * Match an exact euro amount as the app prints it.
@@ -42,6 +43,7 @@ function heroValue(page: Page): Locator {
 }
 
 async function gotoPension(page: Page): Promise<void> {
+  await stopClockAtFixture(page);
   await page.goto('/dashboard/pension');
   // The hero value is the last thing to settle; waiting on it makes every later assertion stable.
   await expect(heroValue(page)).toBeVisible({ timeout: 30_000 });
@@ -141,6 +143,17 @@ test('lays the grid out at 1440px: the hero spans two rows, Versato closes the s
   // The hero figure steps up to 54px on desktop (DESIGN.md §3); the TWR is a 22px tile KPI.
   expect(await fontSizePx(heroValue(page))).toBe(54);
   expect(await fontSizePx(twrKpi(page))).toBe(22);
+});
+
+test('in January the axis opens on a year with nothing paid, and the fund is measured all the same', async ({ page }) => {
+  await stopClockInNextJanuary(page);
+  await page.goto('/dashboard/pension');
+  await expect(heroValue(page)).toBeVisible({ timeout: 30_000 });
+  const verdict = page.getByRole('region', { name: 'Verdetto sul fondo pensione' });
+  await expect(verdict).toContainText(`il mercato ha reso ${TWR}`);
+  await expect(verdict).not.toContainText('il datore ha aggiunto');
+  await expect(page.getByRole('radiogroup', { name: 'Anno fiscale' }).filter({ visible: true }).getByRole('radio')).toHaveText(['2027', '2026', '2025']);
+  await expect(page.getByRole('region', { name: 'Versamenti 2027' })).toBeVisible();
 });
 
 test('the year axis governs the annual tiles and the annual clauses, and leaves the fund alone', async ({ page }) => {

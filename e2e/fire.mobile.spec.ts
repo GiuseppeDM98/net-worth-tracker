@@ -212,6 +212,47 @@ test.describe('FIRE, composto per un telefono', () => {
     await expect(page.getByRole('group', { name: 'Tipo di evento' })).toBeVisible();
   });
 
+  // Il riquadro era più largo del grafico e la riga lo tagliava: «1.525.428,00», senza «€». Visto rosso il 2027-01-01 con
+  // la riga su una linea sola e con i centesimi.
+  test('What If: il riquadro di un anno sta intero nella sua riga, a 390 e a 360', async ({ page }) => {
+    await gotoFire(page);
+    await page.getByRole('tab', { name: 'What If' }).click();
+    const panel = page.getByRole('tabpanel', { name: 'What If' });
+    await panel.locator('#whatif-prima-dopo-trigger').click();
+    const row = panel.getByRole('region', { name: "Prima e dopo l'evento" });
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      const plot = row.locator('.recharts-wrapper');
+      await expect(plot).toBeVisible({ timeout: 30_000 });
+      // Al centro: in fondo lo copre la barra di navigazione.
+      await plot.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      // La riga che si apre sposta il grafico: si misura a cose ferme.
+      await atRest(page);
+      const box = (await plot.boundingBox())!;
+      // Un anno a sinistra, uno a metà e l'ultimo, quello del fondo che si sblocca: la frase in più allarga il riquadro.
+      for (const x of [box.x + box.width * 0.3, box.x + box.width * 0.6, box.x + box.width - 20]) {
+        await page.mouse.move(x - 4, box.y + box.height / 2);
+        await page.mouse.move(x, box.y + box.height / 2);
+        // Il riquadro scorre verso il punto nuovo: si legge a cose ferme, o si misura quello di prima.
+        await atRest(page);
+        const tip = plot.locator('.recharts-tooltip-wrapper > *');
+        await expect(tip).toContainText('target');
+        if (x > box.x + box.width * 0.9) await expect(tip).toContainText('Sblocco del fondo pensione');
+        await expect(tip).not.toContainText(/,\d\d\s?€/);
+        await expect
+          .poll(() =>
+            row.evaluate((section) => {
+              const card = section.querySelector('.recharts-tooltip-wrapper > *')!.getBoundingClientRect();
+              const tile = section.getBoundingClientRect();
+              const targets = [...section.querySelectorAll('.recharts-tooltip-wrapper span')].filter((span) => span.textContent?.startsWith('target'));
+              return { left: card.left >= tile.left, right: card.right <= tile.right, wholeTargets: targets.length > 0 && targets.every((span) => span.getBoundingClientRect().height < 20) };
+            }),
+          )
+          .toEqual({ left: true, right: true, wholeTargets: true });
+      }
+    }
+  });
+
   // Visto rosso il 2026-12-24 con il modello del costruttore passato al verdetto dei due tab.
   for (const { tab, region, label, hidden } of [
     { tab: 'What If', region: 'Verdetto sul What If', label: /^Il perché · i numeri/, hidden: /il patrimonio FIRE scende di/ },

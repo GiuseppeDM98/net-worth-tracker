@@ -13,6 +13,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { expectRingFiguresInside } from './ringFit';
 import { FIRESTORE_DOCUMENTS } from './emulator';
+import { isoDaysAgoThisYear } from './fixtureClock';
 
 const DECOY_NOTE = 'dividendo ornitorinco';
 const FIRESTORE = FIRESTORE_DOCUMENTS;
@@ -32,12 +33,6 @@ async function decoyDividendIds(): Promise<string[]> {
     .filter((d) => d.fields?.userId?.stringValue === 'test-user-1' && d.fields?.notes?.stringValue === DECOY_NOTE)
     .map((d) => d.name.split('/').pop() as string);
 }
-
-const isoDaysAgo = (days: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
-};
 
 async function openDividendi(page: Page): Promise<void> {
   await page.goto('/dashboard/cashflow?tab=dividends');
@@ -73,8 +68,8 @@ async function createDividend(page: Page, dividend: (typeof DIVIDENDS)[number]):
   await dialog.getByRole('button', { name: dividend.option }).click();
   await dialog.locator('#grossAmountPerShare').fill(dividend.grossPerUnit);
   await dialog.locator('#withholdingTax').fill('0');
-  await dialog.locator('#exDate').fill(isoDaysAgo(2));
-  await dialog.locator('#paymentDate').fill(isoDaysAgo(1));
+  await dialog.locator('#exDate').fill(isoDaysAgoThisYear(2));
+  await dialog.locator('#paymentDate').fill(isoDaysAgoThisYear(1));
   await dialog.locator('#notes').fill(DECOY_NOTE);
   const created = page.waitForResponse((r) => r.url().endsWith('/api/dividends') && r.request().method() === 'POST');
   await dialog.getByRole('button', { name: 'Registra pagamento', exact: true }).click();

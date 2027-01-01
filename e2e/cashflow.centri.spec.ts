@@ -277,9 +277,9 @@ test.describe('Centri di Costo — collegare e scollegare', () => {
     await openDetail(page, 'e2e-cc-fenicottero', 'Fenicottero');
     const movimenti = page.getByRole('region', { name: 'Movimenti collegati' });
     const year = new Date().getFullYear();
-    const unlink = movimenti.getByRole('button', { name: `Scollega Progetti del 15/01/${year}`, exact: true }).filter({ visible: true });
+    const unlink = movimenti.getByRole('button', { name: `Scollega Progetti del 01/01/${year}`, exact: true }).filter({ visible: true });
     await unlink.click();
-    const armed = movimenti.getByRole('button', { name: `Conferma: scollega Progetti del 15/01/${year}`, exact: true }).filter({ visible: true });
+    const armed = movimenti.getByRole('button', { name: `Conferma: scollega Progetti del 01/01/${year}`, exact: true }).filter({ visible: true });
     await expect(armed).toHaveText('Conferma');
     await expect(armed).toHaveAttribute('aria-pressed', 'true');
     await expect(movimenti).toContainText('Scollegando, la spesa resta in Cashflow ed esce dal centro.');
@@ -287,11 +287,11 @@ test.describe('Centri di Costo — collegare e scollegare', () => {
     await expect(unlink).toBeVisible();
     expect((await centerOf('e2e-cc-exp-booked')).costCenterId).toBe('e2e-cc-fenicottero');
 
-    await movimenti.getByRole('button', { name: `Apri Progetti del 15/01/${year}`, exact: true }).filter({ visible: true }).click();
+    await movimenti.getByRole('button', { name: `Apri Progetti del 01/01/${year}`, exact: true }).filter({ visible: true }).click();
     const form = page.getByRole('dialog');
     await expect(form.getByRole('heading', { name: 'Modifica spesa', exact: true })).toBeVisible();
     // The center's reader used to hand raw Firestore Timestamps to a form that formats a Date:
     // it threw «Invalid time value» on this very field (found by this test, 2026-09-18).
-    await expect(form.locator('input[type="date"]')).toHaveValue(`${year}-01-15`);
+    await expect(form.locator('input[type="date"]')).toHaveValue(`${year}-01-01`);
   });
 });

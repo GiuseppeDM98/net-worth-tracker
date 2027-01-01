@@ -31,7 +31,7 @@ Moved here from `AGENTS.md` § Caching on 2026-09-30.
   Measured on the mirror (2026-10-04, one visit to Rendimenti): the metrics are ~40 KB and the yields ~3 KB of a
   136 KB record whose snapshots are 55.
 
-- **The daily archive** (2026-11-23): `['daily-snapshots']` is persisted, one query per month. A month copy fetched on
+- **The daily archive** (2026-11-23): `['daily-snapshots']` is persisted, one query per month and one for the archive's first month (`'first'`, 2027-01-01). A month copy fetched on
   an Italian day after the month's last is FINAL (`isDailyMonthFinal`, `lib/utils/dailySnapshot.ts`) and takes
   `staleTime: Infinity`; the month in course, and a past month whose copy was fetched while it was still open, take the
   global five minutes. A restored query keeps its `dataUpdatedAt`, which is what the rule reads: a copy taken on the

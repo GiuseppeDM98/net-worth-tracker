@@ -4,6 +4,7 @@
  * ring, and the arcs that do not draw themselves on mount. The pure module is `ringChart.test.ts`.
  * Seen red on 2026-11-15: C1-C2 with a ring rendered for one part, C3-C4 with the figure always in
  * the hole, C5 with `reducedMotion` ignored.
+ * C6 (2027-01-01), where a costume's ornament may sit: seen red with the class dropped and with the attribute never written.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -80,5 +81,20 @@ describe('RingChart', () => {
     reducedMotion.value = true;
     const reduced = render(<RingChart segments={INCOME} centerValue={4000} centerLabel="entrate" ariaLabel="Entrate per categoria" />);
     expect((reduced.container.querySelector('circle') as SVGCircleElement).style.transition).toBe('none');
+  });
+
+  it('C6: offers a costume the band inside its arcs, unless the figure in the hole reaches it', () => {
+    const boxOf = (centerValue: number, size?: number) => {
+      const { container, unmount } = render(<RingChart segments={INCOME} centerValue={centerValue} centerLabel="entrate" ariaLabel="Entrate per categoria" size={size} />);
+      const box = container.querySelector('.costume-ring')!;
+      const answer = { ornament: box.getAttribute('data-ring-ornament'), figure: box.querySelector('[data-ring-center="hole"]')?.textContent, children: [...box.children].map((node) => node.tagName) };
+      unmount();
+      return answer;
+    };
+    // «9 €», three characters: the whole ornament. «31,9k €», the hole's seven: none of it.
+    expect(boxOf(9)).toEqual({ ornament: null, figure: `9${NBSP}€`, children: ['svg', 'DIV'] });
+    expect(boxOf(31900)).toEqual({ ornament: 'off', figure: `31,9k${NBSP}€`, children: ['svg', 'DIV'] });
+    // The figure stands above a 72px ring: its hole is empty.
+    expect(boxOf(821, 72)).toEqual({ ornament: null, figure: undefined, children: ['svg'] });
   });
 });

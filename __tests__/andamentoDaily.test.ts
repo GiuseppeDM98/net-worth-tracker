@@ -13,9 +13,12 @@ import {
   dayOfYear,
   describeDayStep,
   describeLineCaption,
+  describePeriodCaption,
   instrumentDailyLine,
+  mixedLine,
   monthlyLine,
   monthToDate,
+  placeDayTrades,
   type SeriesPoint,
 } from '@/lib/utils/andamentoDaily';
 import { MIN_DAILY_POINTS, type DailyPoint } from '@/lib/utils/dailySnapshot';
@@ -85,6 +88,112 @@ describe('chooseLine / monthlyLine', () => {
   });
 });
 
+/** Months and then days in one line (owner, 2027-01-01): a past year and «Storico». */
+describe('mixedLine', () => {
+  const months = series([['2026-09-30', 100], ['2026-10-31', 102], ['2026-11-30', 110], ['2026-12-31', 120], ['2027-01-31', 130]]);
+  const archive = ['2026-11-12', '2026-11-13', '2026-12-31', '2027-01-01', '2027-01-02'];
+  const all = series(archive.map((iso, index) => [iso, 104 + index]));
+  const dated = (line: ReturnType<typeof mixedLine>) => line.points.map((point) => `${point.iso} ${point.value}`);
+
+  // Seen red with the month the days begin in kept among the months.
+  it('an archive that starts mid-month: the months before it, then the days; no month twice, across the year', () => {
+    const line = mixedLine(months, all, archive);
+    expect(dated(line)).toEqual(['2026-09-30 100', '2026-10-31 102', '2026-11-12 104', '2026-11-13 105', '2026-12-31 106', '2027-01-01 107', '2027-01-02 108']);
+    expect(line).toMatchObject({ shape: 'mixed', firstDay: '2026-11-12' });
+  });
+
+  it('the days follow the ROW: an instrument bought in January keeps no month of its own, and five days are enough', () => {
+    const line = mixedLine([], all.slice(3), archive);
+    expect(dated(line)).toEqual(['2027-01-01 107', '2027-01-02 108']);
+    expect(line.shape).toBe('daily');
+  });
+
+  it('a row with no day stays the months, whole', () => {
+    expect(mixedLine(months, [], archive)).toEqual({ points: months, shape: 'monthly', firstDay: null });
+  });
+
+  // Seen red with the null points left out.
+  it('breaks where the row was not held, where a month is missing before the days, and across a month the archive lacks', () => {
+    const sold = mixedLine([], series([['2026-11-12', 1], ['2027-01-02', 5]]), archive);
+    expect(dated(sold)).toEqual(['2026-11-12 1', '2026-11-13 null', '2027-01-02 5']);
+    const noOctober = mixedLine(months.slice(0, 1), all.slice(0, 1), archive);
+    expect(dated(noOctober)).toEqual(['2026-09-30 100', '2026-10-31 null', '2026-11-12 104']);
+    const noDecember = mixedLine([], series([['2026-11-13', 1], ['2027-01-01', 2]]), ['2026-11-13', '2027-01-01']);
+    expect(dated(noDecember)).toEqual(['2026-11-13 1', '2026-12-31 null', '2027-01-01 2']);
+  });
+
+  it('from the first day on a month is the days\' alone: one the archive lacks is a gap, its snapshot not drawn', () => {
+    const line = mixedLine(months, series([['2026-11-13', 1], ['2027-01-01', 2]]), ['2026-11-13', '2027-01-01']);
+    expect(dated(line)).toEqual(['2026-09-30 100', '2026-10-31 102', '2026-11-13 1', '2026-12-31 null', '2027-01-01 2']);
+  });
+
+  it('spans a single skipped day, and ends with the row: the days after a sale are not a tail', () => {
+    expect(dated(mixedLine([], series([['2026-11-12', 1], ['2026-11-14', 2]]), ['2026-11-12', '2026-11-14', '2026-11-15']))).toEqual(['2026-11-12 1', '2026-11-14 2']);
+  });
+
+  it('«Storico» has no column for a month without a snapshot: the monthly line breaks there too', () => {
+    const line = monthlyLine(0, [{ year: 2025, month: 11, value: 1 }, { year: 2026, month: 1, value: 2 }]);
+    expect(line).toEqual(series([['2025-11-30', 1], ['2025-12-31', null], ['2026-01-31', 2]]));
+  });
+
+  it('a break is not a day\'s move: the swing does not measure across it', () => {
+    expect(dailySwing(series([['2026-11-12', 100], ['2026-11-13', 101], ['2026-11-14', null], ['2027-01-02', 200]]))!.best.iso).toBe('2026-11-13');
+  });
+});
+
+describe('placeDayTrades', () => {
+  const line = series([['2026-10-31', 1], ['2026-11-12', 1], ['2026-12-04', 1], ['2026-12-05', null], ['2027-01-10', 1]]);
+  const trade = (iso: string, boughtEur: number, soldEur: number) => [iso, { boughtEur, soldEur }] as const;
+  const where = (...trades: ReturnType<typeof trade>[]) => [...placeDayTrades(line, '2026-11-12', new Map(trades), '2027-01-31', '2027-01-10')].map(([iso, days]) => `${iso}: ${days.map((day) => day.iso).join(' ')}`);
+
+  // Seen red with a sale placed on the first point after it.
+  it('on its own day; a whole sale on the last day held, a purchase on the first', () => {
+    expect(where(trade('2026-12-04', 10, 0))).toEqual(['2026-12-04: 2026-12-04']);
+    expect(where(trade('2026-12-05', 0, 10))).toEqual(['2026-12-04: 2026-12-05']);
+    expect(where(trade('2027-01-09', 10, 0))).toEqual(['2027-01-10: 2027-01-09']);
+  });
+
+  // Seen red with the purchase falling back on any day before it: the sale's ▼ turned into a ▲.
+  it('a purchase with no day after it waits for the evening\'s row, unless the last day held is the archive\'s last', () => {
+    expect(where(trade('2027-01-11', 10, 0))).toEqual(['2027-01-10: 2027-01-11']);
+    const sold = line.slice(0, 4);
+    const placed = placeDayTrades(sold, '2026-11-12', new Map([trade('2026-12-05', 0, 10), trade('2027-01-11', 15, 0)]), '2027-01-31', '2027-01-10');
+    expect([...placed].map(([iso, days]) => [iso, days.map((day) => day.iso)])).toEqual([['2026-12-04', ['2026-12-05']]]);
+  });
+
+  // Seen red with the lower bound dropped.
+  it('a trade of a month drawn as a month is not marked again, one before the first day of its own month is; nothing past the period', () => {
+    expect(where(trade('2026-10-20', 10, 0))).toEqual([]);
+    expect(where(trade('2026-11-05', 10, 0))).toEqual(['2026-11-12: 2026-11-05']);
+    expect(where(trade('2027-02-01', 10, 0))).toEqual([]);
+  });
+});
+
+describe('describePeriodCaption', () => {
+  const months = series([['2026-09-30', 100], ['2026-10-31', 102]]);
+  const days = series([['2026-11-12', 104], ['2026-11-13', 103], ['2027-01-02', 106]]);
+  const archive = { isError: false, firstMonth: '2026-11', days: 3 };
+  const caption = (line: ReturnType<typeof mixedLine>, over: Partial<typeof archive> | { firstMonth: null; days: 0 } = {}, unit: 'price' | 'value' = 'price') =>
+    describePeriodCaption({ line, unit, todayIso: '2027-01-02', archive: { ...archive, ...over } });
+  const line = { points: [...months, ...days], shape: 'mixed' as const, firstDay: '2026-11-12' };
+
+  it('says since when it is daily, with the years, and what the days say', () => {
+    expect(caption(line)).toBe('Mensile fino a ott 2026, giornaliero dal 12 nov 2026 · Da inizio mese: +2,9% · Escursione dei giorni 2,9% · peggior giorno −1,0% il 13 nov 2026 · migliore +2,9% il 2 gen 2027');
+    expect(caption(line, {}, 'value')).toMatch(/operazioni comprese$/);
+    expect(caption({ points: days, shape: 'daily', firstDay: '2026-11-12' })).toMatch(/^Giornaliero dal 12 nov 2026 · /);
+  });
+
+  // Seen red with the failed read after the empty archive.
+  it('without a day names which absence it is: not read, empty, before it began, not this row', () => {
+    const none = { points: months, shape: 'monthly' as const, firstDay: null };
+    expect(caption(none, { isError: true, firstMonth: null, days: 0 } as never)).toBe('Mensile · archivio giornaliero non letto');
+    expect(caption(none, { firstMonth: null, days: 0 })).toBe("Mensile · l'archivio giornaliero non ha ancora giorni");
+    expect(caption(none, { days: 0 })).toBe("Mensile · l'archivio giornaliero comincia a novembre 2026");
+    expect(caption(none)).toBe("Mensile · nessun giorno nell'archivio per questa riga");
+    expect(caption({ ...none, points: series([['2028-03-31', 100]]) }, { days: 0 })).toBe("Mensile · nessun giorno nell'archivio per questo periodo");
+  });
+});
+
 describe('monthToDate', () => {
   const line = series([
     ['2026-02-20', 900],
@@ -104,6 +213,12 @@ describe('monthToDate', () => {
     expect(monthToDate(series([['2026-02-27', 0], ['2026-03-10', 5]]), '2026-03-10', 'ratio')).toBeNull();
     expect(monthToDate(line, '2026-03-10', 'ratio')).toBeCloseTo(50, 5);
   });
+});
+
+// Seen red with the null points filtered out.
+it('monthToDate does not reach across a break for its base: bought again in the month, after a month without, it starts from there', () => {
+  const again = series([['2026-11-09', 100], ['2026-11-10', null], ['2027-01-04', 130], ['2027-01-15', 143]]);
+  expect(monthToDate(again, '2027-01-15', 'ratio')).toBeCloseTo(10, 5);
 });
 
 describe('dailySwing', () => {
@@ -133,7 +248,7 @@ describe('dailySwing', () => {
 
 describe('describeLineCaption', () => {
   const daily = series([['2026-02-27', 100], ['2026-03-02', 104], ['2026-03-03', 98]]);
-  const base = { points: daily, todayIso: '2026-03-03', currentYear: true, archive: { isError: false, days: 3, rowPoints: 3 } };
+  const base = { points: daily, todayIso: '2026-03-03', archiveRead: true, archive: { isError: false, days: 3, rowPoints: 3 } };
 
   it('a daily price says since when, the month so far and the swing; never a euro disclaimer', () => {
     const text = describeLineCaption({ ...base, grain: 'daily', unit: 'price' });
@@ -149,9 +264,9 @@ describe('describeLineCaption', () => {
     expect(weight).not.toContain('Escursione');
   });
 
-  it('a monthly line names why: a past year, a failed read, an empty archive, too few days', () => {
+  it('a monthly line names why: an archive not asked, a failed read, an empty archive, too few days', () => {
     const monthly = { ...base, grain: 'monthly' as const, unit: 'price' as const };
-    expect(describeLineCaption({ ...monthly, currentYear: false })).toBe('Mensile');
+    expect(describeLineCaption({ ...monthly, archiveRead: false })).toBe('Mensile');
     expect(describeLineCaption({ ...monthly, archive: { isError: true, days: 0, rowPoints: 0 } })).toBe('Mensile · archivio giornaliero non letto');
     expect(describeLineCaption({ ...monthly, archive: { isError: false, days: 0, rowPoints: 0 } })).toBe("Mensile · l'archivio giornaliero non ha ancora giorni");
     expect(describeLineCaption({ ...monthly, archive: { isError: false, days: 60, rowPoints: 5 } })).toBe("Mensile · 5 giorni nell'archivio per questa riga, ne servono 20");
@@ -178,6 +293,15 @@ describe('dayChanges / describeDayStep (owner, 2026-11-30)', () => {
     const traded = new Set(['2026-03-02']);
     expect(dayChanges(line, 'value', traded).get('2026-03')![0]).toMatchObject({ direction: 'flat', traded: true });
     expect(dayChanges(line, 'price', traded).get('2026-03')![0].direction).toBe('up');
+  });
+
+  // Seen red with the base kept across the null, and with every missing change told as the archive's first day.
+  it('a break gives the day after it no base, and only the first point of all is the archive\'s first day', () => {
+    const steps = dayChanges(series([['2026-11-09', 100], ['2026-11-10', null], ['2027-01-04', 130]]), 'price').get('2027-01')!;
+    expect(steps[0]).toMatchObject({ change: null, first: false, direction: 'flat' });
+    expect(describeDayStep(steps[0], 'price')).toBe('4 gen · variazione non misurabile');
+    const zero = dayChanges(series([['2026-11-12', 0], ['2026-11-13', 0]]), 'value').get('2026-11')!;
+    expect(zero.map((step) => describeDayStep(step, 'value'))).toEqual(['12 nov · primo giorno in archivio', '13 nov · variazione non misurabile']);
   });
 
   it('says the day and its change on hover', () => {

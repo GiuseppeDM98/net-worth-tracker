@@ -18,6 +18,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore, type DocumentData } from 'firebase-admin/firestore';
 import { FIRESTORE_DOCUMENTS, PROJECT_ID, pointAdminAtEmulator } from './emulator';
+import { stopClockAtFixture } from './fixtureClock';
 
 pointAdminAtEmulator();
 const UID = 'hof-user';
@@ -27,6 +28,7 @@ const OWNER_HEADERS = { Authorization: 'Bearer owner' };
 
 /** The page as the seed leaves it: no document yet, so the empty verdict, or whatever is there. */
 async function gotoPage(page: Page): Promise<void> {
+  await stopClockAtFixture(page);
   await page.goto('/dashboard/hall-of-fame');
   // Never `networkidle`: Firestore keeps its sockets open for the life of the page.
   await expect(page.getByRole('heading', { level: 2 })).toBeVisible({ timeout: 45_000 });

@@ -83,7 +83,7 @@ async function signUpOrIn(email: string): Promise<{ uid: string; idToken: string
   return signIn(email);
 }
 
-/** A month document of the archive, read as an end user (the rule decides). */
+/** A month document of the archive, or the list of them, read as an end user (the rule decides). */
 function readAs(idToken: string, path: string): Promise<Response> {
   return fetch(`${FIRESTORE}/${path}`, { headers: { Authorization: `Bearer ${idToken}` } });
 }
@@ -106,6 +106,11 @@ test.describe('the daily archive — the rule', () => {
       expect((await readAs(owner.idToken, path)).status).toBe(200);
       expect((await readAs(other.idToken, path)).status).toBe(403);
       expect((await readAs(owner.idToken, `dailySnapshots/${owner.uid}/months/${NEVER_WRITTEN}`)).status).toBe(404);
+      // The list, read for the archive's first month (2027-01-01).
+      const list = `dailySnapshots/${owner.uid}/months?pageSize=1`;
+      const first = await readAs(owner.idToken, list);
+      expect(((await first.json()) as { documents: { name: string }[] }).documents[0].name).toMatch(new RegExp(`/${PLANTED_MONTH}$`));
+      expect((await readAs(other.idToken, list)).status).toBe(403);
 
       const patch = await fetch(`${FIRESTORE}/${path}`, {
         method: 'PATCH',
@@ -116,6 +121,7 @@ test.describe('the daily archive — the rule', () => {
 
       await adminWrite(`account-access/${owner.uid}`, { ownerUid: owner.uid, memberUids: [other.uid] });
       expect((await readAs(other.idToken, path)).status).toBe(200);
+      expect((await readAs(other.idToken, list)).status).toBe(200);
     } finally {
       await adminDelete(`account-access/${owner.uid}`);
       await adminDelete(path);

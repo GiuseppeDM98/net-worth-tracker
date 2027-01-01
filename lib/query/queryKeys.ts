@@ -82,11 +82,12 @@ export const queryKeys = {
       ['snapshots', userId, 'range', startYear, startMonth, endYear, endMonth] as const,
   },
 
-  // The daily archive, one query per month (lib/hooks/useDailySnapshots.ts). `all` is the prefix
-  // of every month, what «Crea snapshot» invalidates.
+  // The daily archive, one query per month and one for its first (lib/hooks/useDailySnapshots.ts). `all` is
+  // the prefix of them all, what «Crea snapshot» invalidates.
   dailySnapshots: {
     all: (userId: string) => ['daily-snapshots', userId] as const,
     month: (userId: string, monthKey: string) => ['daily-snapshots', userId, monthKey] as const,
+    first: (userId: string) => ['daily-snapshots', userId, 'first'] as const,
   },
 
   // Expenses

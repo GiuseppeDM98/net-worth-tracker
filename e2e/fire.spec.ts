@@ -21,6 +21,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { atRest } from './atRest';
 import { FIRESTORE_DOCUMENTS } from './emulator';
 import { plantSecondAccount, removeSecondAccount, switchToOwnAccount, switchToSecondAccount } from './secondAccount';
 
@@ -318,4 +319,25 @@ test('cambiando conto le ipotesi non salvate del primo non passano al secondo', 
   } finally {
     await removeSecondAccount();
   }
+});
+
+// L'ultimo anno è quello in cui si sblocca il fondo: la sua frase allargava il riquadro sopra la tessera accanto. Visto rosso
+// il 2027-01-01 senza la larghezza massima.
+test('What If: il riquadro dell’anno dello sblocco resta nella sua tessera, a 1440', async ({ page }) => {
+  await page.goto('/dashboard/fire-simulations');
+  await page.getByRole('tab', { name: 'What If' }).click({ timeout: 30_000 });
+  const tile = page.getByRole('tabpanel', { name: 'What If' }).getByRole('region', { name: "Prima e dopo l'evento" });
+  const plot = tile.locator('.recharts-wrapper');
+  await expect(plot).toBeVisible({ timeout: 30_000 });
+  await plot.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await atRest(page);
+  const box = (await plot.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 24, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
+  const card = plot.locator('.recharts-tooltip-wrapper > *');
+  await expect(card).toContainText('Sblocco del fondo pensione');
+  await atRest(page);
+  const [inner, outer] = [(await card.boundingBox())!, (await tile.boundingBox())!];
+  expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
 });

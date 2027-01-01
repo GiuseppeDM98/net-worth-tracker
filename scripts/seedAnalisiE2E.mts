@@ -10,11 +10,12 @@
  * run date and with any future change to the base seed. Same isolation reasoning as the degraded
  * Previdenza account.
  *
- * WHY EVERY EXPENSE IS DATED JANUARY 15th
+ * WHY EVERY EXPENSE IS DATED JANUARY 1st
  * The Analisi page windows on the REAL clock (Anno Corrente, YTD "stessi mesi", trailing windows).
  * January is the one month guaranteed to be inside every year-to-date window whatever month the
  * suite runs in, so totals, YoY deltas and pacing percentages stay byte-identical all year round.
- * Years are RELATIVE (current/previous) for the same reason.
+ * Years are RELATIVE (current/previous) for the same reason. The 1st, not the 15th: until the 15th the year's rows
+ * were «in calendario» and the planted one was not alone there (2027-01-01).
  *
  * THE FIGURES, chosen so every derived number is exact:
  *   current year (CY), all January:  Condominio −300 · Elettricità −80 · Alimentari −400 ·
@@ -57,8 +58,8 @@ const db = getFirestore();
 const auth = getAuth();
 const now = new Date();
 
-/** January 15th — inside every YTD window regardless of when the suite runs. */
-const january = (year: number) => new Date(year, 0, 15);
+/** Noon of January 1st — inside every YTD window regardless of when the suite runs. */
+const january = (year: number) => new Date(year, 0, 1, 12);
 
 interface CategoryFixture {
   id: string;

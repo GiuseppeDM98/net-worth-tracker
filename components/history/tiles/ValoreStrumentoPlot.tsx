@@ -7,6 +7,7 @@
 
 import { useReducedMotion } from 'framer-motion';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from '@/components/ui/charts/recharts';
+import { CHART_TIP_SHELL_DRESS } from '@/components/ui/charts/chartTip';
 import { CHART_TICK_STYLE } from '@/components/cashflow/costCenterStyles';
 import { MONTH_NAMES_SHORT } from '@/lib/utils/period';
 import { isFlowDominated, type SelectedAssetTrendPoint } from '@/lib/utils/snapshotAssetBreakdown';
@@ -40,11 +41,8 @@ function shortTick(key: string): string {
 }
 
 const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--costume-control-frame-radius, 8px)',
+  ...CHART_TIP_SHELL_DRESS,
   padding: '8px 10px',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
 } as const;
 
 interface TrendTooltipProps {

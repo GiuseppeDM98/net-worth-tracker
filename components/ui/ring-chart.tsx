@@ -19,6 +19,7 @@ import {
   formatRingCenter,
   ringCenterFontPx,
   ringCenterMaxChars,
+  ringFigureClearsOrnament,
   type RingSegment,
 } from '@/lib/utils/ringChart';
 
@@ -63,7 +64,12 @@ export function RingChart({ segments, centerValue, centerLabel, ariaLabel, size 
           <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
         </p>
       )}
-      <div className="relative" style={{ width: size, height: size }}>
+      {/* `costume-ring`: where a costume may draw inside the arcs, unless the figure reaches that band (grafici.md § Il vestito). */}
+      <div
+        className="costume-ring relative"
+        style={{ width: size, height: size }}
+        data-ring-ornament={inHole && !ringFigureClearsOrnament(size, inHole.length) ? 'off' : undefined}
+      >
         <svg
           width={size}
           height={size}

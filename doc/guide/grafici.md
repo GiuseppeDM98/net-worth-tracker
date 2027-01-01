@@ -1,10 +1,10 @@
 # Grafici — Recharts and the hand-written SVG charts
 
-> **When to open this guide** — anyone touching a chart: `components/ui/charts/recharts.ts` (the ONE door to recharts), every `*Chart.tsx`, every `*Sparkline.tsx`, `components/hall-of-fame/RecordBars.tsx`, `lib/hooks/useChartColors.ts`, `lib/hooks/useMorphingSeries.ts`, `components/ui/series-legend.tsx`, `components/ui/chart-hover.tsx`, `components/ui/ring-chart.tsx` or `lib/utils/ringChart.ts`. The chart colours (the theme slots, the provider, the contrast floors) have their own guide, `doc/guide/temi.md`. `AGENTS.md` keeps the stub under its heading «Recharts»; here is the full rule.
+> **When to open this guide** — anyone touching a chart: `components/ui/charts/recharts.ts` (the ONE door to recharts), `components/ui/charts/chartTip.ts` (every tooltip's dress), every `*Chart.tsx`, every `*Sparkline.tsx`, `components/hall-of-fame/RecordBars.tsx`, `lib/hooks/useChartColors.ts`, `lib/hooks/useMorphingSeries.ts`, `components/ui/series-legend.tsx`, `components/ui/chart-hover.tsx`, `components/ui/ring-chart.tsx` or `lib/utils/ringChart.ts`. The chart colours (the theme slots, the provider, the contrast floors) have their own guide, `doc/guide/temi.md`. `AGENTS.md` keeps the stub under its heading «Recharts»; here is the full rule.
 
 ## Files
 
-- **Grafici**: `components/ui/charts/recharts.ts` (the ONE door to recharts: the one module of real code that keeps the library in ONE chunk), the plots of Storico `components/history/tiles/*Plot.tsx`, the bodies `components/history/StoricoDettaglioBody.tsx` and `components/fire-simulations/FireDettaglioBody.tsx`, every `*Chart.tsx` (`components/{cashflow,dashboard,fire-simulations,goals,monte-carlo,performance}/…`), every `*Sparkline.tsx` (`components/assets/AssetSparkline.tsx`, `components/dashboard/NetWorthSparkline.tsx`), `components/hall-of-fame/RecordBars.tsx`, `lib/hooks/useChartColors.ts`, `lib/hooks/useMorphingSeries.ts` (a hand-written SVG gliding between windows), `components/ui/series-legend.tsx` (`SeriesLegend`), `components/ui/chart-hover.tsx`, `components/ui/ring-chart.tsx` + `lib/utils/ringChart.ts` (the ring, § The ring); `lib/utils/sparklinePath.ts` (the sparkline's monotone path); tests `__tests__/referenceLineOverflow.test.ts`, `__tests__/sparklinePath.test.ts`, `__tests__/netWorthSparkline.test.tsx`, `__tests__/ringChart.test.ts`, `__tests__/ringChart.dom.test.tsx`, `__tests__/rankedRows.test.tsx`, `e2e/ring-chart{,.mobile,.tablet}.spec.ts` (body `e2e/ringChartSuite.ts`, helper `e2e/ringFit.ts`); the minor tiles' (2026-11-15): `e2e/ring-chart.{split,centri,owners}{,.mobile}.spec.ts`, `e2e/ring-chart.dividendi.spec.ts` and one assertion in `e2e/cashflow.mortgage.spec.ts`, `__tests__/chartColorsContext.test.ts`, `__tests__/actionColorContrast.test.ts`, `e2e/bundle.lazy.spec.ts`
+- **Grafici**: `components/ui/charts/recharts.ts` (the ONE door to recharts: the one module of real code that keeps the library in ONE chunk), `components/ui/charts/{chartTip,chartHoverDress}.ts`, `components/dashboard/{HeroCurveDress,lazyHeroCurveDress}.tsx` (§ Il vestito; tests `__tests__/{chartTip.test.ts,chartDress.test.tsx}`, «the charts wear what a costume declares» in `e2e/theme.costume.spec.ts`), the plots of Storico `components/history/tiles/*Plot.tsx`, the bodies `components/history/StoricoDettaglioBody.tsx` and `components/fire-simulations/FireDettaglioBody.tsx`, every `*Chart.tsx` (`components/{cashflow,dashboard,fire-simulations,goals,monte-carlo,performance}/…`), every `*Sparkline.tsx` (`components/assets/AssetSparkline.tsx`, `components/dashboard/NetWorthSparkline.tsx`), `components/hall-of-fame/RecordBars.tsx`, `lib/hooks/useChartColors.ts`, `lib/hooks/useMorphingSeries.ts` (a hand-written SVG gliding between windows), `components/ui/series-legend.tsx` (`SeriesLegend`), `components/ui/chart-hover.tsx`, `components/ui/ring-chart.tsx` + `lib/utils/ringChart.ts` (the ring, § The ring); `lib/utils/sparklinePath.ts` (the sparkline's monotone path); tests `__tests__/referenceLineOverflow.test.ts`, `__tests__/sparklinePath.test.ts`, `__tests__/netWorthSparkline.test.tsx`, `__tests__/ringChart.test.ts`, `__tests__/ringChart.dom.test.tsx`, `__tests__/rankedRows.test.tsx`, `e2e/ring-chart{,.mobile,.tablet}.spec.ts` (body `e2e/ringChartSuite.ts`, helper `e2e/ringFit.ts`); the minor tiles' (2026-11-15): `e2e/ring-chart.{split,centri,owners}{,.mobile}.spec.ts`, `e2e/ring-chart.dividendi.spec.ts` and one assertion in `e2e/cashflow.mortgage.spec.ts`, `__tests__/chartColorsContext.test.ts`, `__tests__/actionColorContrast.test.ts`, `e2e/bundle.lazy.spec.ts`
 
 ## Recharts
 - **Import recharts from `@/components/ui/charts/recharts`, never from `'recharts'`** (2026-09-30): the one module of
@@ -19,7 +19,7 @@
   Storico's scrub was retired on 2026-09-13 (DESIGN.md → The Scrub Rule; the example is `git show 4b0a2dd`). A
   hand-written SVG gliding between windows resamples the OLD series (`lib/hooks/useMorphingSeries.ts`).
 - **Never pass `useChartColors()` to a Nivo/react-spring component**: it cannot interpolate hex→oklch and throws. Sankey
-  colours are HEX — hardcoded, or a token resolved by `useCssColorTokens` + `lib/utils/cssColorToHex.ts` (taking
+  colours are HEX, the theme's tokens resolved by `useCssColorTokens` + `lib/utils/cssColorToHex.ts` (taking
   `enabled`) — doc/guide/cashflow-analisi.md.
 - **A null value has no tooltip item** (recharts 3.8, 2026-11-23): the payload drops it, so `formatter` is never called
   for a gap — what a missing point is goes in `labelFormatter` («Mar 26 · spese oltre le entrate»,
@@ -27,7 +27,8 @@
   with `connectNulls`, which would draw the gap as a rate (the segments are computed and tested apart, the drawing
   is not: doc/guide/cashflow-analisi.md).
 - **Three tooltip style props, none inherited**: `contentStyle`, `labelStyle`, `itemStyle` (without `itemStyle` the rows
-  are invisible on dark) — module-level `as const` objects on `var(--card)`/`var(--border)`/`var(--card-foreground)`.
+  are invisible on dark) — objects with static values (two are still written inline: `SavingsRateLineChart`, `GoalProjectionChart`). The card, the border, the corner and the shadow are
+  `chartTip.ts`'s (§ Il vestito), the ink and the size the chart's own.
 - **Axis ticks and legends are numbers: the Mono Mandate covers them, a Tailwind class cannot reach them** — `tick=
   {CHART_TICK_STYLE}` (canonical in `costCenterStyles.ts`) on every axis; `<Legend>` needs `wrapperStyle`.
 - **`<Legend content=>` needs a module-level component** (an inline arrow flickers); `Legend` reads `<Bar fill>`, not
@@ -52,7 +53,7 @@
 - **`fontSize` on `<Legend>` is silently dropped** — size it through `wrapperStyle`. **`interval="preserveStartEnd"`
   leaves the last tick too little room** — reserve `margin.right`; a negative `margin.left` clips «100%» to «0%»,
   and a cropped number reads as a wrong number. Recharts does move the last date inside, by the width it
-  measures in the page's font: the label is in Geist Mono, wider, and the svg clips the difference (4–5px of a month, about one of a year): 20 for «dic 26», 16 for a year. Held by
+  measures in the page's font: the label is in Geist Mono, wider, and the svg clips the difference (4–5px of a month, about one of a year): 20 for «dic 26», 16 for a year; 12 still cut «01/27» on Rendimenti's drawdown (2027-01-01, now the rolling lines' 28). Held by
   `e2e/chart-labels.mobile.spec.ts` (2026-12-24), left and right edge, at 390 and at 1440, on the plots its `PAGES` open: Analisi (the
   Dettaglio by month, the Confronto annuale, a category's Scheda), FIRE's Calcolatore in both views, Coast FIRE, Monte Carlo and its
   Dettaglio, Storico with an instrument chosen, Patrimonio › Andamento, Rendimenti. Not opened, so not held: What If, Obiettivi, Storico's
@@ -83,7 +84,7 @@
   `ringCenterMaxChars`, `ringCenterFontPx`; `RING_CATEGORY_COLORS` (six slots, `--chart-2, 7, 6, 3, 8, 4`: income's
   first, never `--chart-1` nor `--chart-5`), `RING_REST_COLOR` (`--muted-foreground`); `RING_LAYOUT_CLASS` /
   `RING_ROWS_CLASS` (side by side from a 400px container, stacked below); DOM hooks `data-ring`,
-  `data-ring-max-chars`, `data-ring-center="hole" | "above"`. `RingChart` renders nothing under two parts.
+  `data-ring-max-chars`, `data-ring-center="hole" | "above"`, `.costume-ring` and `data-ring-ornament="off"` (§ Il vestito). `RingChart` renders nothing under two parts.
 - **`RankedRows` as a legend**: `bars={false}` and a `swatch` per row and per remainder — an 8×8 swatch before the
   label, no bar track, the share column hidden only under a 200px container (the floors without a bar add up to 194px).
 - **The figure stays inside its hole** (the owner's remark of 2026-11-12): `ringCenterMaxChars(size)` is the chord of
@@ -112,7 +113,59 @@
   already fit their hole in full, so `formatRingCenter` returning the full form leaves their specs green — the seven
   specs of the minor tiles were seen red with the centre figure drawn at three times its font size in `ring-chart.tsx`.
 
+## Il vestito — what a costume changes on a chart (2027-01-01)
+
+DESIGN.md → The Costume Rule. A costume dresses every chart through fifteen scope properties and, on the hero curve, three drawings; a
+chart file names no costume, and no colour of the data changes. Egeo and Orbita hold all fifteen at «off».
+
+| Property | Paints | Off |
+| --- | --- | --- |
+| `--costume-chart-grid` · `-dash` · `-width` | every recharts grid line | `var(--border)` · `3 3` · `1px` |
+| `--costume-chart-line-cap` · `-join` · `-filter` | every recharts line and area outline | `butt` · `miter` · `none` |
+| `--costume-chart-bar-stroke` · `-width` | every recharts bar with no stroke of its own | `none` · `0` |
+| `--costume-chart-area-top` · `-bottom` | the gradient's two stops under the hero curve, Previdenza's too | `0.22` · `0` |
+| `--costume-chart-hero-width` | the same curve's stroke, in plot units | `1.5` |
+| `--costume-ring-image` | the band between a ring's arcs and its figure | `none` |
+| `--costume-tip-background` · `-border` · `-shadow` | every chart tooltip, the Sankey's two included | `initial` (the site's fallback) |
+
+- **Recharts is dressed by CSS on its own classes** (`.recharts-cartesian-grid`, `.recharts-line-curve`, `.recharts-area-curve`,
+  `.recharts-bar-rectangle`), in the gated section of `app/globals.css`: recharts writes strokes as attributes, which CSS beats, so no chart
+  passes a prop. `chartDress.test.tsx` renders one chart of each kind: an upgrade that renames a class is red there.
+- **A series keeps its own width**: a costume sets caps, joins and a filter. The filter is a CSS function, never an svg reference, which
+  blanks the series when it does not resolve; a flat line keeps its drop-shadow (tried in Chromium). A bar that names its own
+  stroke (Storico's running year) keeps it.
+- **Every tooltip wears one of four objects** (`chartTip.ts`): `CHART_TIP_DRESS` (recharts' `contentStyle`, and two custom ones with no shadow: Andamento's line, the Driver's month), `CHART_TIP_SHELL_DRESS` (a custom
+  one built on an object, lifted), `CHART_TIP_CARD_DRESS` (one built on classes, which keeps `rounded-lg`), `CHART_TIP_HOVER_DRESS`
+  (`ChartHoverTip` and the Sankey's two, the node's and the flow's Nivo draws; its module is `chartHoverDress.ts`, re-exported: the tip is in a page's first load, the others in the plots on
+  demand, and one module for both made FIRE 1,4 KB gz heavier). Two cards keep two values of their own after the spread: the goal's and the drawdown's. Until that day thirteen files copied the
+  card and eight wrote it as classes, and a costume reached the corner alone; `chartTip.test.ts` refuses a new copy.
+- **The hero curve takes three parts** (`CostumeChart` in `lib/constants/themeCostume.ts`): `heroArea`, svg clipped under the line, its strokes
+  non-scaling; `heroPoint`, a mark on every point but the last, up to `HERO_POINT_MARKS_MAX` (24); `heroEnd`, the mark on the last. The marks are
+  HTML placed in %, as the hover's dot is, because the plot is stretched (`preserveAspectRatio="none"`); they sit under the hover and take no
+  pointer. None is printed: the print reset is CSS and cannot reach a React drawing. The Panoramica and Patrimonio hand the drawing to
+  `PatrimonioTile` (`heroCurveDressOf(useCostumeParts()?.chart)`), so no chart imports the theme's context, and its code
+  (`HeroCurveDress.tsx`) is fetched only when a costume draws: inside `NetWorthSparkline` it weighed 1,5 KB gz on Patrimonio and up
+  to 1,3 on routes that show no such curve (FIRE and the Assistente import a helper of the tile). It is asked for after the costume's own
+  module, when the curve is drawn: on a slow line the curve is plain first. The tile stretches `[&>div>svg]`, the plot's svg alone: with `[&_svg]` a mark fills the plot.
+- **A ring's ornament is a `::before` behind a mask** that shows 61–77 % of the radius. The arcs' svg is rotated, so it is painted over the
+  ornament anyway: what the 77 % protects is the gaps between the arcs (a check that reads an arc stays green with the mask open). A figure whose corner
+  passes 62 % of the radius, where the costumes begin to draw (owner, 2027-01-01; `ringFigureClearsOrnament`, `RING_ORNAMENT_INNER`) turns the ornament off whole. A test of an ornament takes a ring
+  WITHOUT `data-ring-ornament`: on an «off» one `getComputedStyle(…, '::before')` still answers the background.
+
 ## Per-page blind spots
+- **A figure of seven characters has no ornament around it** (2027-01-01): «31,9k €» and «1 Mln €» turn it off, «4000 €» and «190k €»
+  keep it, at 120 and 96px as at 150. The mask
+  is unprefixed: Safari from 15.4, before it the ornament reaches the figure.
+- **A costume's end mark stands half outside the tile** (2027-01-01): the curve ends on the tile's edge, so 8 of its 16 pixels fall on the gap
+  between the tiles, where nothing cuts them; a drawing that grows to the right of its centre is outside whole.
+- **Round and square caps shorten the gaps of a dashed series** by its own width: «2 3» (Coast FIRE's savings line) and «4 3» stay dashed, tighter. A
+  selector on `stroke-dasharray` cannot spare them: recharts keeps that attribute on an animated solid line too.
+- **A wide bar outline eats a thin bar**: with two years of months on a phone a bar is about 3px. **A glow is cut at the edges of a row's
+  sparkline** (`AssetSparkline`, 2px of margin).
+- **Printed from Egeo or Orbita, FIRE's three grids are the theme's border**, not recharts' grey nor Coast FIRE's half opacity.
+- **The heatmaps and the HTML bars wear no chart dress; the Sankey wears the tooltip's alone**: its nodes keep a border derived from their
+  own colour and its flows take no filter (owner, 2027-01-01).
+- **Andamento storico still draws recharts' `<Legend>`** in its three charts (`AndamentoStoricoCharts.tsx`), the Confronto annuale in its own (`ConfrontoAnnualeCharts.tsx`), against the rule above: open.
 - **No ring in the PDF and the emails** (2026-11-12, declared, no heir): out of the DOM the parts stay rows (DESIGN.md →
   The Out-Of-DOM Token Rule). **`BalanceRing` stays a score, not a `RingChart`**: one figure on a bounded domain is not
   parts (DESIGN.md → Savings / Metric Ring Chart).

@@ -31,6 +31,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
 import { BASE_EXPENSE_STATS, openOverview, patchOverview } from './overviewFixture';
 import { expectRingFiguresInside } from './ringFit';
 import { FIRESTORE_DOCUMENTS } from './emulator';
+import { stopClockAtFixture } from './fixtureClock';
 
 const NBSP = ' ';
 const USER_ID = 'test-user-1';
@@ -145,6 +146,7 @@ export function registerRingChartSuite({ openRows }: { openRows: boolean }): voi
   });
 
   test('Previdenza: 2026’s three natures are a ring with «821 €» inside; 2025’s one nature keeps its bar', async ({ page }) => {
+    await stopClockAtFixture(page);
     await page.goto('/dashboard/pension');
     const tile = page.getByRole('region', { name: 'Versato nel 2026' });
     await expect(tile).toBeVisible({ timeout: 45_000 });

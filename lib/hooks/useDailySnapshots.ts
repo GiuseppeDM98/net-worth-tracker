@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * The last `days` Italian days of the daily archive, ascending (2026-11-23).
+ * The last `days` Italian days of the daily archive, ascending (2026-11-23), or the days between two dates
+ * (2027-01-01: Andamento on «Storico» and on a past year, which starts from `useFirstDailyMonth`).
  *
  * One query per month touched, never one for the window: a month read after it closed is final
  * (`isDailyMonthFinal`) and never goes stale, so a long window — Rendimenti follows the chosen
@@ -14,10 +15,10 @@
  * without it nothing is read. Pass the account (`ownerId`), never `user.uid`.
  */
 
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/queryKeys';
 import { QUERY_STALE_TIME_MS } from '@/lib/query/queryDefaults';
-import { getDailySnapshotMonth } from '@/lib/services/dailySnapshotService';
+import { getDailySnapshotMonth, getFirstDailySnapshotMonth } from '@/lib/services/dailySnapshotService';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import {
   flattenDailyMonths,
@@ -36,9 +37,28 @@ export interface DailySnapshotsResult {
   isError: boolean;
 }
 
-export function useDailySnapshots(ownerId: string | undefined, days: number): DailySnapshotsResult {
-  const toIso = getItalyDateIso();
-  const fromIso = isoDaysBefore(toIso, Math.max(1, days) - 1);
+/** Two Italian days, both included. */
+export interface DailyRange {
+  fromIso: string;
+  toIso: string;
+}
+
+/**
+ * The archive's first month (`YYYY-MM`), null when it holds none. Once known it does not move within a load; an
+ * empty archive is asked again after the global five minutes, and «Crea snapshot» invalidates its prefix.
+ */
+export function useFirstDailyMonth(ownerId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.dailySnapshots.first(ownerId ?? ''),
+    queryFn: () => getFirstDailySnapshotMonth(ownerId ?? ''),
+    enabled: Boolean(ownerId),
+    staleTime: (query: { state: { data: string | null | undefined } }) => (query.state.data ? Infinity : QUERY_STALE_TIME_MS),
+  });
+}
+
+export function useDailySnapshots(ownerId: string | undefined, span: number | DailyRange): DailySnapshotsResult {
+  const todayIso = getItalyDateIso();
+  const { fromIso, toIso } = typeof span === 'number' ? { fromIso: isoDaysBefore(todayIso, Math.max(1, span) - 1), toIso: todayIso } : span;
   const monthKeys = monthKeysBetween(fromIso, toIso);
 
   return useQueries({
